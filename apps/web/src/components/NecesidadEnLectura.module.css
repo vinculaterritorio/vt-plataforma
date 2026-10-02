@@ -1,0 +1,100 @@
+/**
+ * Necesidad en sólo lectura (revisión de admisibilidad, 0081).
+ * Sin literales: color, tamaño, espaciado, radio y borde salen de tokens.css.
+ */
+
+.bloque {
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  padding: var(--vt-space-md);
+  margin-bottom: var(--vt-space-lg);
+}
+
+.encabezado {
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  margin: 0 0 var(--vt-space-xs);
+}
+
+.subencabezado {
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  margin: var(--vt-space-md) 0 var(--vt-space-sm);
+}
+
+.explicacion {
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+  margin: 0 0 var(--vt-space-md);
+}
+
+.campos {
+  margin: 0;
+  display: grid;
+  gap: var(--vt-space-xs);
+}
+
+.campos dt {
+  font-size: var(--vt-type-caption);
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  margin-top: var(--vt-space-sm);
+}
+
+.campos dt:first-child {
+  margin-top: 0;
+}
+
+/* El texto de una persona se lee entero: respeta sus saltos de línea y no se
+   desborda aunque traiga una palabra larga o una URL. */
+.campos dd {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.documentos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.documento {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vt-space-sm) var(--vt-space-md);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+.nombre {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.peso {
+  color: var(--vt-sem-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.vacio {
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-tertiary);
+  margin: 0;
+}
+
+.error {
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-fb-danger-text);
+  margin: var(--vt-space-sm) 0 0;
+  overflow-wrap: anywhere;
+}

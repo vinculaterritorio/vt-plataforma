@@ -15,7 +15,7 @@ import { validarCampoDeNecesidad, validarCamposDeTexto } from "../../common/sani
 import { validarAccesoATenant, validarActualizacionAhora } from "../../common/tenant-access";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
-import { withTenantContext, type Tx } from "@vt/auth";
+import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -497,6 +497,43 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
     if (!need) noExiste();
     // Validación explícita de tenant (VT-08: IDOR prevention, defensa en profundidad)
     validarAccesoATenant(need, ctx, `need/${id}`);
+    return need!;
+  });
+
+/**
+ * Leer UNA necesidad para MOSTRARLA — y sólo para eso.
+ *
+ * Es la única lectura de necesidades que declara el alcance de revisión de
+ * admisibilidad (migración 0081; DECISIÓN INTERINA del 02-10-2026, a ratificar
+ * por el dueño): quien revisa un desafío que otra organización le envió puede
+ * leer la necesidad DE ORIGEN de ese desafío. Sin desafío enviado, la
+ * necesidad ajena sigue siendo el 404 de siempre.
+ *
+ * `obtenerNecesidad`, la de arriba, NO cambia y sigue exigiendo que la
+ * necesidad sea de la organización del contexto: es la que usan los caminos
+ * que escriben (estructurar con IA, aplicar una sugerencia, convertir). Así,
+ * que una necesidad ajena se pueda LEER no abre ninguna escritura.
+ *
+ * Devuelve además el nombre de la organización dueña, para que la pantalla
+ * diga de quién es lo que se está leyendo.
+ */
+export const obtenerNecesidadParaLeer = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<Row> =>
+  withAdmissibilityReviewContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
+    const need = rows(
+      await t.query(
+        `SELECT ${CON_COMUNA}, o.legal_name AS organization_name
+           FROM need n ${UNIR_COMUNA}
+           JOIN organization o ON o.id = n.organization_id
+          WHERE n.id = $1`,
+        [id],
+      ),
+    )[0];
+    if (!need) noExiste();
     return need!;
   });
 

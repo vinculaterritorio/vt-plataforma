@@ -28,6 +28,14 @@ export interface Challenge {
   closureReason: string | null;
   createdAt: string;
   updatedAt?: string;
+  /**
+   * 0081. Quién lo presenta, y si es de la organización activa. `false` sólo
+   * cuando el desafío es de OTRA organización y se lee porque ésta lo envió a
+   * la revisión de admisibilidad de la activa: entonces se puede leer y
+   * decidir su admisibilidad, y nada más. Ausente se trata como propio.
+   */
+  organizationName?: string | null;
+  ownedByActiveOrganization?: boolean;
 }
 
 export interface ChallengeDraftInput {

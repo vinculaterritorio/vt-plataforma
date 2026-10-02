@@ -289,3 +289,45 @@ describe('lista de desafíos — ordenar por columna (#225)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+/**
+ * 0081 — en la lista de quien revisa la admisibilidad aparecen desafíos de
+ * otras organizaciones, y cada uno dice quién lo presenta.
+ */
+describe('lista de desafíos · enviados a la revisión de esta organización (0081)', () => {
+  it('el ajeno dice quién lo presenta y para qué está ahí; el propio, no', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([
+      fila({
+        id: 'ch-ajeno',
+        title: 'Frío en poscosecha',
+        status: 'submitted',
+        organizationName: 'Agrícola Las Vegas Ltda.',
+        ownedByActiveOrganization: false,
+      }),
+      fila({ id: 'ch-propio', title: 'Riego tecnificado', ownedByActiveOrganization: true }),
+    ]);
+    render(<ChallengesList />);
+    await waitFor(() => expect(screen.getByRole('table')).toBeDefined());
+    const filas = screen.getAllByRole('row').slice(1);
+    const ajena = filas.find((r) => within(r).queryByRole('link', { name: 'Frío en poscosecha' }))!;
+    const propia = filas.find((r) => within(r).queryByRole('link', { name: 'Riego tecnificado' }))!;
+    expect(
+      within(ajena).getByText('Presentado por Agrícola Las Vegas Ltda. · Para revisar su admisibilidad'),
+    ).toBeDefined();
+    // «Privado» a secas sería falso: lo ve su organización y quien lo revisa.
+    expect(within(ajena).getByText('Su organización y quien revisa su admisibilidad')).toBeDefined();
+    expect(within(propia).queryByText(/Presentado por/)).toBeNull();
+    // El nombre accesible del enlace sigue siendo el título, sin el añadido.
+    expect(within(ajena).getByRole('link').textContent).toBe('Frío en poscosecha');
+  });
+
+  it('pasa axe con un desafío ajeno en la lista', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([
+      fila({ status: 'admissible', organizationName: 'Agrícola Las Vegas Ltda.', ownedByActiveOrganization: false }),
+    ]);
+    const { container } = render(<ChallengesList />);
+    await waitFor(() => expect(screen.getByRole('table')).toBeDefined());
+    expect(within(container).getByText('Presentado por Agrícola Las Vegas Ltda.')).toBeDefined();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

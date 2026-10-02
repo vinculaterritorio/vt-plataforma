@@ -473,7 +473,7 @@ paths:
     get:
       tags: [challenges]
       operationId: listChallenges
-      summary: Desafíos del contexto activo
+      summary: "Desafíos del contexto activo, más los que otra organización envió a su revisión de admisibilidad (0081; ownedByActiveOrganization = false)"
       # Desde #285 (H-71-10) manda X-Total-Count como el resto de los listados;
       # antes aceptaba limit/offset y callaba el total.
       parameters:
@@ -4602,7 +4602,7 @@ paths:
       tags: [challenges]
       operationId: reviewChallenge
       summary: "Registrar el resultado de la revisión (P-05: la hace otra identidad)"
-      description: admisible → 'admissible'; antecedentes → vuelve a 'draft' con infoRequest; inadmisible → 'closed' con closureReason. Quien creó el desafío no puede revisarlo (CHECK challenge_revision_no_es_autorrevision, por identidad).
+      description: "admisible → 'admissible'; antecedentes → vuelve a 'draft' con infoRequest; inadmisible → 'closed' con closureReason. Quien creó el desafío no puede revisarlo (CHECK challenge_revision_no_es_autorrevision, por identidad). Desde 0081 (decisión interina del 02-10-2026) también decide la organización que revisa la admisibilidad de lo que otra le envió (kind = operador; misma región si ambas la declaran): sólo sobre un desafío 'submitted' (si ya se decidió, 409), y el evento queda en el historial de la organización dueña con detail.reviewerOrganizationId."
       x-vt-policy: challenge.review
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -5056,6 +5056,7 @@ paths:
                         siguienteAccion: {type: string}
                         plazo: {type: string, format: date, nullable: true}
                         urgencia: {type: string, enum: [atrasado, por_vencer, sin_plazo]}
+                        organizacion: {type: string, nullable: true, description: "Sólo en desafíos: nombre de la organización que lo presenta cuando NO es la activa (enviado a su revisión de admisibilidad, 0081); null si es propio"}
                   resumen:
                     type: object
                     required: [total, atrasados, porVencer]
@@ -6572,6 +6573,8 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
+        organizationName: {type: string, nullable: true, readOnly: true, description: "SÓLO en GET /needs/{id}: nombre de la organización dueña de la necesidad (0081)"}
+        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "SÓLO en GET /needs/{id}: false cuando la necesidad es de otra organización y se lee por ser el origen de un desafío enviado a la revisión de admisibilidad de la organización activa; en ese caso es de sólo lectura (0081)"}
     ChallengeDraftInput:
       type: object
       properties:
@@ -6603,6 +6606,11 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
+        # 0081 (02-10-2026, decisión interina): enviar a revisión comparte el
+        # desafío con la organización que revisa su admisibilidad, así que un
+        # desafío leído puede ser de otra organización.
+        organizationName: {type: string, nullable: true, readOnly: true, description: "Nombre de la organización que presenta el desafío"}
+        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "false cuando el desafío es de otra organización y se lee por haber sido enviado a la revisión de admisibilidad de la organización activa: sólo se puede leer y decidir (actions/review)"}
     AiSuggestions:
       type: object
       required: [suggestions]

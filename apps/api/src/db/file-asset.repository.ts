@@ -14,7 +14,18 @@
  *  - file_name puede llevar PII: no sale de aquí hacia audit_event.detail.
  */
 import type { RequestContext } from "@vt/contracts";
-import { withTenantContext, type Tx } from "@vt/auth";
+import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
+
+/**
+ * Con qué alcance se LEE. `propio` es el de siempre: sólo lo de la
+ * organización del contexto. `revision` declara además el alcance de revisión
+ * de admisibilidad (migración 0081; DECISIÓN INTERINA del 02-10-2026): quien
+ * revisa un desafío que le enviaron lee los documentos de su necesidad de
+ * origen. Las escrituras de este archivo no lo aceptan: van siempre en `propio`.
+ */
+export type AlcanceDeLectura = "propio" | "revision";
+const contextoDe = (alcance: AlcanceDeLectura) =>
+  alcance === "revision" ? withAdmissibilityReviewContext : withTenantContext;
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => {
@@ -46,8 +57,13 @@ const toMetaDto = (r: Row): FileAssetMetaDto => ({
  * ¿La need existe Y es visible en el tenant del contexto? RLS filtra: una need
  * ajena responde igual que una inexistente (base del 404 indistinguible).
  */
-export const needVisible = async (tx: Tx, ctx: RequestContext, needId: string): Promise<boolean> =>
-  withTenantContext(tx, ctx, async (t) => {
+export const needVisible = async (
+  tx: Tx,
+  ctx: RequestContext,
+  needId: string,
+  alcance: AlcanceDeLectura = "propio",
+): Promise<boolean> =>
+  contextoDe(alcance)(tx, ctx, async (t) => {
     const res = await t.query(`SELECT 1 FROM need WHERE id = $1`, [needId]);
     return rows(res).length > 0;
   });
@@ -90,8 +106,9 @@ export const listNeedDocuments = async (
   tx: Tx,
   ctx: RequestContext,
   needId: string,
+  alcance: AlcanceDeLectura = "propio",
 ): Promise<FileAssetMetaDto[]> =>
-  withTenantContext(tx, ctx, async (t) =>
+  contextoDe(alcance)(tx, ctx, async (t) =>
     rows(
       await t.query(
         `SELECT id, file_name, mime_type, size_bytes, created_at
@@ -119,8 +136,9 @@ export const getNeedDocumentContent = async (
   ctx: RequestContext,
   needId: string,
   docId: string,
+  alcance: AlcanceDeLectura = "propio",
 ): Promise<FileAssetContent | null> =>
-  withTenantContext(tx, ctx, async (t) => {
+  contextoDe(alcance)(tx, ctx, async (t) => {
     const row = rows(
       await t.query(
         `SELECT file_name, mime_type, size_bytes, content

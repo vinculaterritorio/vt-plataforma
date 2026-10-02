@@ -61,6 +61,13 @@ export interface Pendiente {
   /** Fecha límite, si el objeto tiene una. `null` es «no hay», no «hoy». */
   plazo: string | null;
 
+  /**
+   * Quién lo presenta, cuando el pendiente NO es de la organización del
+   * contexto: hoy, sólo un desafío que otra organización envió a la revisión
+   * de admisibilidad de ésta (0081). `null` o ausente: es de la propia.
+   */
+  organizacion?: string | null;
+
   urgencia: Urgencia;
 }
 

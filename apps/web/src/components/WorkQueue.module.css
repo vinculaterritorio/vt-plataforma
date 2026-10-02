@@ -114,3 +114,10 @@
   font-weight: 600;
   color: var(--vt-sem-text-primary);
 }
+
+/* De qué organización viene un pendiente que no es de la propia (0081). */
+.origen {
+  margin: var(--vt-space-xs) 0 0;
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+}

@@ -26,6 +26,7 @@ import {
   updateNeed,
 } from '@/services/needs';
 import { attachNeedDocument, listNeedDocuments } from '@/services/documents';
+import { getAuditLog } from '@/services/audit';
 
 expect.extend(toHaveNoViolations);
 
@@ -811,5 +812,62 @@ describe('#311 · el selector de archivo es del producto, no del navegador', () 
     expect(document.activeElement).toBe(entrada);
     // Y el rótulo lo envuelve: `:focus-within` puede pintar el anillo en él.
     expect(entrada.closest('label')?.textContent).toBe('Adjuntar archivo');
+  });
+});
+
+/**
+ * 0081 — la necesidad de OTRA organización, leída por ser el origen de un
+ * desafío enviado a la revisión de admisibilidad de la activa (decisión
+ * interina del 02-10-2026). No hay flujo: sólo lectura.
+ */
+describe('necesidad de otra organización, leída por quien revisa su desafío (0081)', () => {
+  const ajena = {
+    ...necesidad,
+    status: 'converted',
+    organizationName: 'Agrícola del Itata SpA',
+    ownedByActiveOrganization: false,
+  };
+
+  beforeEach(() => {
+    sesion.role = 'gestor_regional';
+    vi.mocked(getNeed).mockResolvedValue(ajena as never);
+    vi.mocked(getAuditLog).mockClear();
+    vi.mocked(listNeedDocuments).mockResolvedValue([
+      { id: 'd-1', fileName: 'informe.pdf', mimeType: 'application/pdf', sizeBytes: 2048, createdAt: 'x' },
+    ] as never);
+  });
+
+  it('se pinta en sólo lectura, diciendo de quién es y por qué se ve', async () => {
+    const { container } = render(<NeedDetailPage />);
+    expect(await screen.findByRole('heading', { name: 'Necesidad de origen' })).toBeDefined();
+    const texto = (container.textContent ?? '').replace(/\s+/g, ' ');
+    expect(texto).toContain('Sólo lectura.');
+    expect(texto).toContain(
+      'es el origen de un desafío que Agrícola del Itata SpA envió a la revisión de admisibilidad de Agrícola Las Vegas',
+    );
+    expect(texto).not.toContain('Guardar no publica');
+    expect(await screen.findByRole('button', { name: 'Descargar informe.pdf' })).toBeDefined();
+  });
+
+  it('sin nada que escribir: ni formulario, ni pasos, ni asistente, ni conversión, ni historial', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByRole('heading', { name: 'Necesidad de origen' });
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    expect(screen.queryByText(/Paso 1|Paso 2|Paso 3/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /guardar|adjuntar|convert|revis/i })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Historial' })).toBeNull();
+  });
+
+  it('no pide el historial ajeno: daría 404 y tumbaría la carga de la ficha', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByRole('heading', { name: 'Necesidad de origen' });
+    expect(getAuditLog).not.toHaveBeenCalled();
+    expect(getNeedSuggestions).not.toHaveBeenCalled();
+  });
+
+  it('pasa axe', async () => {
+    const { container } = render(<NeedDetailPage />);
+    await screen.findByRole('button', { name: 'Descargar informe.pdf' });
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

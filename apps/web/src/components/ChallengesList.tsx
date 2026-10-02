@@ -210,6 +210,14 @@ export function ChallengesList({
                 <Link href={`/challenges/${ch.id}`} className={styles.titleLink}>
                   {ch.title || 'Sin título'}
                 </Link>
+                {/* 0081: un desafío de otra organización, enviado a la revisión
+                    de admisibilidad de ésta, se nombra con quien lo presenta. */}
+                {ch.ownedByActiveOrganization === false && (
+                  <span className={styles.presentadoPor}>
+                    Presentado por {ch.organizationName ?? 'otra organización'}
+                    {ch.status === 'submitted' ? ' · Para revisar su admisibilidad' : ''}
+                  </span>
+                )}
               </td>
               <td data-label="Estado">
                 <Badge status={TONO_POR_ESTADO[ch.status] ?? 'draft'}>
@@ -228,7 +236,11 @@ export function ChallengesList({
                 })}
               </td>
               <td data-label="Quién puede verlo" className={styles.visibility}>
-                {visibilityLabel(ch.visibility)}
+                {/* De un desafío ajeno, «Privado» a secas sería falso: lo ve su
+                    organización y, porque lo envió a revisión, también ésta. */}
+                {ch.ownedByActiveOrganization === false && ch.visibility === 'private'
+                  ? 'Su organización y quien revisa su admisibilidad'
+                  : visibilityLabel(ch.visibility)}
               </td>
             </tr>
           ))}

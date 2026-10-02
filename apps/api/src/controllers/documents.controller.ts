@@ -165,9 +165,12 @@ export class DocumentsController {
   async listDocuments(@Param("id") needId: string, @Req() req: Request) {
     const ctx = await domainCtx(req);
     if (!isUuid(needId)) notFound();
+    // Lectura con el alcance de revisión (0081): quien revisa la admisibilidad
+    // de un desafío que le enviaron ve los documentos de su necesidad de
+    // origen. ADJUNTAR, arriba, sigue en el alcance propio: 404 para lo ajeno.
     return withTx(async (tx) => {
-      if (!(await needVisible(tx, ctx, needId))) notFound();
-      return listNeedDocuments(tx, ctx, needId);
+      if (!(await needVisible(tx, ctx, needId, "revision"))) notFound();
+      return listNeedDocuments(tx, ctx, needId, "revision");
     });
   }
 
@@ -184,8 +187,8 @@ export class DocumentsController {
     if (!isUuid(needId) || !isUuid(docId)) notFound();
 
     const doc = await withTx(async (tx) => {
-      if (!(await needVisible(tx, ctx, needId))) notFound();
-      const found = await getNeedDocumentContent(tx, ctx, needId, docId);
+      if (!(await needVisible(tx, ctx, needId, "revision"))) notFound();
+      const found = await getNeedDocumentContent(tx, ctx, needId, docId, "revision");
       if (!found) notFound();
       return found!;
     });

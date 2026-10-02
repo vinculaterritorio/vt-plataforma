@@ -173,7 +173,25 @@ export class AuditController {
       eventType: evento.event_type,
       actorKind: evento.actor_kind,
       actorRole: evento.actor_role ?? null,
-      ...(conNombre ? { actorDisplayName: evento.actor_name ?? null } : {}),
+      /*
+       * 0081. Cuando la decisión la tomó OTRA organización, lo que el historial
+       * de la dueña dice es QUÉ ORGANIZACIÓN decidió (`detail.
+       * reviewerOrganizationName`), no el nombre de la persona: quien revisa no
+       * es de esta organización y su nombre no hace falta para leer el
+       * historial (minimización, data/privacidad.md §2). La identidad queda en
+       * la fila, `actor_identity`, para quien tenga que peritarla.
+       *
+       * Las dos interinas del 02-10 se suman, no se pisan: la clave sólo viaja
+       * para quien administra (#287) y, aun para esa persona, va en `null`
+       * cuando decidió otra organización (0081).
+       */
+      ...(conNombre
+        ? {
+            actorDisplayName: resuelto[i]?.reviewerOrganizationName
+              ? null
+              : (evento.actor_name ?? null),
+          }
+        : {}),
       performedByAi: evento.performed_by_ai,
       occurredAt: evento.occurred_at,
       detail: { ...(evento.detail as Record<string, unknown>), ...resuelto[i] },
@@ -282,7 +300,16 @@ export class AuditController {
       ),
     ];
 
-    const { desafio, etiquetas } = await enTransaccion((tx) =>
+    // Las organizaciones que decidieron la admisibilidad desde fuera (0081).
+    const revisoras = [
+      ...new Set(
+        eventos
+          .map((e) => (e.detail as Record<string, unknown> | null)?.reviewerOrganizationId)
+          .filter((id): id is string => typeof id === "string" && isUuid(id)),
+      ),
+    ];
+
+    const { desafio, etiquetas, organizaciones } = await enTransaccion((tx) =>
       withTenantContext(tx, ctx, async (t) => {
         const filas = (await t.query(
           `SELECT closure_reason, info_request FROM challenge WHERE id = $1`,
@@ -295,10 +322,21 @@ export class AuditController {
                 `SELECT code, label FROM capability_taxonomy WHERE code = ANY($1::text[])`,
                 [codigos],
               )) as Array<Record<string, unknown>>);
+        // `organization` es el directorio y no lleva RLS; sólo se pide el nombre.
+        const orgs =
+          revisoras.length === 0
+            ? []
+            : ((await t.query(
+                `SELECT id, legal_name FROM organization WHERE id = ANY($1::uuid[])`,
+                [revisoras],
+              )) as Array<Record<string, unknown>>);
         return {
           desafio: (Array.isArray(filas) ? filas[0] : undefined) ?? {},
           etiquetas: new Map(
             (Array.isArray(nodos) ? nodos : []).map((n) => [String(n.code), n.label]),
+          ),
+          organizaciones: new Map(
+            (Array.isArray(orgs) ? orgs : []).map((o) => [String(o.id), String(o.legal_name)]),
           ),
         };
       }),
@@ -306,12 +344,26 @@ export class AuditController {
 
     return eventos.map((e) => {
       const detail = (e.detail as Record<string, unknown> | null) ?? {};
+      // Quién decidió, por su nombre: el id solo obliga a ir a averiguarlo.
+      const nombreRevisora = organizaciones.get(String(detail.reviewerOrganizationId));
+      const quienDecidio: Record<string, unknown> = nombreRevisora
+        ? { reviewerOrganizationName: nombreRevisora }
+        : {};
       switch (e.event_type) {
+        case "ChallengeAdmitted":
+          return quienDecidio;
         case "ChallengeClosed":
-        case "ChallengeRejected":
           return desafio.closure_reason ? { reason: desafio.closure_reason } : {};
+        case "ChallengeRejected":
+          return {
+            ...quienDecidio,
+            ...(desafio.closure_reason ? { reason: desafio.closure_reason } : {}),
+          };
         case "ChallengeInfoRequested":
-          return desafio.info_request ? { request: desafio.info_request } : {};
+          return {
+            ...quienDecidio,
+            ...(desafio.info_request ? { request: desafio.info_request } : {}),
+          };
         case "ChallengeClassified":
         case "ChallengeUnclassified": {
           const label = etiquetas.get(String(detail.code));
