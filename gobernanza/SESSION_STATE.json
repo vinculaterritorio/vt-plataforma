@@ -1,17 +1,19 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-01 (L-175 · 503 del asistente resuelto; concilio del contrato: 212 contratadas, 211 servidas)",
+  "actualizado": "2026-10-02 (L-176 · #242: estado, LEDGER y tablero reconciliados contra lo medido; cifras A/B/C sin regla reproducible, NO MEDIDO)",
   "rama": "main",
-  "sha": "132ed517a816e328eea11d5040f74290daf35e89",
+  "sha": "698c4c52bfbe194379e658c81c3ffcc015c162f2",
   "pr": null,
-  "modulo_en_curso": "Sprint 1 · Asistente real en el flujo de necesidades (EP-1 #304, EP-2 #305). Plan: gobernanza/PLAN_SPRINTS_2026-10.md.",
-  "fase_actual": "Certificación completada: pnpm verify 16/16 ok, pnpm gate 28/28 ok sobre vt_ci (19 suites SQL, API 1936, Web 856, UI 431). Ciclo cerrado Human-in-the-Loop ejecutado con el adaptador simulado (ver L-170) en http://localhost:3000 con sesión gestor_institucional: Gemini responde 503 VT_AI_PROVIDER_UNAVAILABLE (<2s) ante límite 429 de Google AI Studio, degradando con elegancia y sin pérdida de datos. Con asistencia activa, 4 sugerencias emitidas, linaje auditado en ai_interaction, ai_suggestion y audit_event, sugerencia aplicada con edición humana y KPI M-08 recalculado en /indicators (25 % de emitidas). Catálogo ai_agent restaurado a herencia limpia.",
+  "modulo_en_curso": "Plan por sprints (gobernanza/PLAN_SPRINTS_2026-10.md). En el tablero, las cinco épicas #304-#308 están En curso; Sprint 1 con 5 cerradas y 3 abiertas; Sprints 2, 3 y 4 sin ninguna cerrada. En curso en este commit: EP-4 (#307), issues #302 y #242.",
+  "fase_actual": "Medido el 02-10-2026 (gobernanza/evidencia/issue-242/RECONCILIACION_2026-10-02.md): 188 issues, 52 abiertas y 136 cerradas; readiness-v1 83, 46 abiertas y 37 cerradas; tablero con 273 ítems (144 issues, 129 PR). Las cifras A/B/C y el global del acta son NO MEDIDO: el acta no define cómo se puntúa cada dimensión.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "main con gate 28/28 (API 2038, web 897). Producción en dc299bd hasta desplegar.",
+  "estado_fase": "main local 698c4c5: pnpm verify exit 0, 16 de 16 (supervisor, 02-10). pnpm gate y pnpm e2e sin medir sobre este commit. main local va por delante de origin/main (8 commits en 698c4c5; 11 en 3c7e17d) y no está empujado. Producción: pnpm vigilar exit 0 el 02-10, API y web en origin/main e0afd12; ese despliegue no tiene asiento en el LEDGER y la migración 0076 en producción está sin comprobar.",
   "fuentes": [
-    "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "gobernanza/LEDGER.md",
+    "gobernanza/PLAN_SPRINTS_2026-10.md",
+    "gobernanza/evidencia/issue-242/RECONCILIACION_2026-10-02.md",
+    "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
     "docs/agent-memory/INDEX.md"
   ],
   "destino_github": {
@@ -19,36 +21,49 @@
     "propietario": "vinculaterritorio",
     "proyecto_numero": 1,
     "proyecto_id": "PVT_kwHOEwV7jM4Biv8r",
-    "items_observados": 226,
-    "evidencia": "gobernanza/evidencia/issue-239/recibo.json (observación 2026-09-29)",
-    "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso"
+    "items_observados": 273,
+    "evidencia": "gobernanza/evidencia/issue-242/RECONCILIACION_2026-10-02.md (observación 2026-10-02, por scripts/gh-vt.sh)",
+    "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso",
+    "items_detalle": "144 issues y 129 PR. Status: Done 220, In progress 8, Todo 45. Estado: Hecho 67, Listo 17, Backlog 26, En curso 8, Bloqueada 7, vacío 148.",
+    "issues": {
+      "total": 188,
+      "abiertas": 52,
+      "cerradas": 136,
+      "readiness_v1": {
+        "total": 83,
+        "abiertas": 46,
+        "cerradas": 37
+      }
+    }
   },
   "hallazgos_verificados": [
-    "2026-10-01 (L-169): pnpm verify 16/16 ok; pnpm gate 28/28 ok. Google AI Studio free tier satura en 20 RPD devolviendo 429 RESOURCE_EXHAUSTED; el adaptador mapea a 503 VT_AI_PROVIDER_UNAVAILABLE en 1.0s permitiendo edición manual. Ciclo HITL completado en vivo con sugerencia aplicada y M-08 recalculado a 25% (1 de 4). Base vt_dev sincronizada con comuna_cut=08101 para UBB. docker-compose.yml monta packages/contracts/src en web.",
-    "HEAD local incluye cuatro commits de #237 posteriores a origin/main; no acreditar despliegue por su presencia local.",
-    "Docker responde con contexto default; contexto desktop-linux seleccionado no resuelve su tubería. Servicios compose de VT en ejecución y PostgreSQL saludable.",
-    "2026-09-29: check:learning 44 lecciones, exit 0. evaluar: recall@3 0.941, MRR 0.852, falso recuerdo 0, set ciego 19/20. El 20/20 escrito en LEARN-046 quedó corregido. INDEX.md regenerado (42 nodos en disco contra 44 lecciones era el corte a medias).",
-    "origin/main e2ab1c3: #257 dejó pnpm gate 28/28 y #258 retiró la clave de Gemini del árbol (según readiness_v1_257/258 del remoto; se re-mide tras el merge).",
-    "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
+    "2026-10-02: pnpm verify sobre 698c4c5 exit 0, 16 de 16 pasos (medido por el supervisor; este encargo no lo corre).",
+    "2026-10-02: node scripts/vigilar-produccion.mjs exit 0: api=e0afd123 main=e0afd123, vercel=success, 52 rutas servidas, 37 cierres readiness-v1 con «## Evidencia». «main» ahí es origin/main.",
+    "2026-10-02: el API de producción corre e0afd12 y el LEDGER no registra ese despliegue (último registrado: 5802c85, L-174).",
+    "2026-10-02: node --test scripts/pruebas: 338 pruebas, 331 pasan, 0 fallan, 6 omitidas, 1 pendiente.",
+    "2026-10-02: check:learning exit 0 con 51 lecciones activas (LEARN-053 nueva, #302); INDEX.md al día.",
+    "2026-10-02: tablero: Status coherente con el estado de cada issue; Estado no (20 cerradas con Estado distinto de Hecho, 14 abiertas sin Estado, 44 cerradas fuera del tablero). Sin corregir: este encargo no escribe en GitHub.",
+    "2026-10-02: #310, #311, #312, #313, #315 y #276 siguen abiertas en GitHub con su arreglo ya mezclado en el main local, sin empujar.",
+    "LEDGER: numeración no monótona (L-145, L-050…L-054, L-059, L-146) e IDs repetidos (L-156, L-157), ya explicados en L-158. Es de sólo añadir: no se corrige."
   ],
   "siguientes": [
-    310,
-    312,
-    311,
-    313,
-    315,
+    296,
+    297,
     298,
-    297
+    301,
+    316,
+    317
   ],
   "bloqueos": [
-    "A6: Auth0 tenant real",
-    "P-11/P-12: plan GitHub + CI",
-    "#94: facturación Actions",
-    "#95: rotación secretos",
-    "P-05: visibilidad ST",
-    "P-26: GORE/CORFO/SERCOTEC",
-    "P-27: Gemini pago / Vertex",
-    "H-2: rotar secret Google si aplica"
+    "Épicas #4 (T-TEST) y #5 (GD-DOCS): Estado = Bloqueada en el tablero desde el 02-10.",
+    "Decisiones del dueño con Estado = Bloqueada: #291, #300, #303, #314.",
+    "A6 (#15): Auth0 tenant real",
+    "P-11/P-12 (#9, #10): plan de GitHub y CI; #238 y el PR #262 (verify.yml) sin mezclar; Actions no arranca por facturación",
+    "#16 y #17: rotación de credenciales sin acreditar (#95 está cerrada; la auditoría del 27-09 cuestionó su evidencia)",
+    "P-05 (#8): visibilidad ST",
+    "P-26 (#13): GORE/CORFO/SERCOTEC",
+    "P-27 (#14): Gemini pago / Vertex",
+    "#243: credencial para el smoke autenticado de producción (#67)"
   ],
   "invariantes": {
     "definicion_solo_lectura": true,
@@ -59,12 +74,13 @@
     "base_final_codigo": "apps/ + packages/"
   },
   "incertidumbres": [
-    "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión del dueño.",
-    "pnpm e2e sin correr con los cinco specs actualizados por el rediseño.",
-    "Producción: falta un ingreso real de una persona tras el despliegue. GEMINI_FALLBACK_MODELS no fijada en Railway (P-27).",
-    "Base local: 02a290c declara vt, el .env sigue en vt_dev. Decisión del dueño (#290).",
-    "pnpm e2e en limpio sin medir: dos sesiones corriendo suites a la vez.",
-    "Decisiones abiertas: #281, #283, P-27 (#14)."
+    "Cifras A/B/C y global del acta: NO MEDIDO. Falta que el dueño o quien audite fije la regla de puntuación por dimensión.",
+    "Producción: quién desplegó e0afd12 y cuándo; si la migración 0076 está aplicada. Exige credenciales de producción.",
+    "pnpm gate y pnpm e2e sin medir sobre 698c4c5; pnpm verify sin medir sobre 3c7e17d. e2e sin corrida limpia (#301).",
+    "Producción: falta un ingreso real de una persona tras el despliegue.",
+    "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión interina del dueño (L-174); P-27 sin ratificar.",
+    "Base local: 02a290c declara vt y el .env seguía en vt_dev (L-168). Decisión del dueño (#290). Sin re-medir el 02-10.",
+    "Decisiones abiertas: 19 issues con decision-humana o type:decision, entre ellas #281, #282, #283, #287, #314 y P-27 (#14)."
   ],
   "historial_sesiones": [
     {
@@ -701,6 +717,54 @@
         "ledger": "L-161",
         "no_medido": "producción; firma de las definiciones (acto del dueño en el producto)"
       }
+    },
+    {
+      "historico": true,
+      "motivo": "Raíz anterior a la reconciliación del 02-10-2026 (#242, L-176), preservada: afirmaba producción «en dc299bd hasta desplegar», 226 ítems en el tablero y un HEAD local que ya no eran ciertos.",
+      "estado": {
+        "actualizado": "2026-10-01 (L-175 · 503 del asistente resuelto; concilio del contrato: 212 contratadas, 211 servidas)",
+        "sha": "132ed517a816e328eea11d5040f74290daf35e89",
+        "modulo_en_curso": "Sprint 1 · Asistente real en el flujo de necesidades (EP-1 #304, EP-2 #305). Plan: gobernanza/PLAN_SPRINTS_2026-10.md.",
+        "fase_actual": "Certificación completada: pnpm verify 16/16 ok, pnpm gate 28/28 ok sobre vt_ci (19 suites SQL, API 1936, Web 856, UI 431). Ciclo cerrado Human-in-the-Loop ejecutado con el adaptador simulado (ver L-170) en http://localhost:3000 con sesión gestor_institucional: Gemini responde 503 VT_AI_PROVIDER_UNAVAILABLE (<2s) ante límite 429 de Google AI Studio, degradando con elegancia y sin pérdida de datos. Con asistencia activa, 4 sugerencias emitidas, linaje auditado en ai_interaction, ai_suggestion y audit_event, sugerencia aplicada con edición humana y KPI M-08 recalculado en /indicators (25 % de emitidas). Catálogo ai_agent restaurado a herencia limpia.",
+        "estado_fase": "main con gate 28/28 (API 2038, web 897). Producción en dc299bd hasta desplegar.",
+        "items_observados": 226,
+        "evidencia_tablero": "gobernanza/evidencia/issue-239/recibo.json (observación 2026-09-29)",
+        "hallazgos_verificados": [
+          "2026-10-01 (L-169): pnpm verify 16/16 ok; pnpm gate 28/28 ok. Google AI Studio free tier satura en 20 RPD devolviendo 429 RESOURCE_EXHAUSTED; el adaptador mapea a 503 VT_AI_PROVIDER_UNAVAILABLE en 1.0s permitiendo edición manual. Ciclo HITL completado en vivo con sugerencia aplicada y M-08 recalculado a 25% (1 de 4). Base vt_dev sincronizada con comuna_cut=08101 para UBB. docker-compose.yml monta packages/contracts/src en web.",
+          "HEAD local incluye cuatro commits de #237 posteriores a origin/main; no acreditar despliegue por su presencia local.",
+          "Docker responde con contexto default; contexto desktop-linux seleccionado no resuelve su tubería. Servicios compose de VT en ejecución y PostgreSQL saludable.",
+          "2026-09-29: check:learning 44 lecciones, exit 0. evaluar: recall@3 0.941, MRR 0.852, falso recuerdo 0, set ciego 19/20. El 20/20 escrito en LEARN-046 quedó corregido. INDEX.md regenerado (42 nodos en disco contra 44 lecciones era el corte a medias).",
+          "origin/main e2ab1c3: #257 dejó pnpm gate 28/28 y #258 retiró la clave de Gemini del árbol (según readiness_v1_257/258 del remoto; se re-mide tras el merge).",
+          "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
+        ],
+        "siguientes": [
+          310,
+          312,
+          311,
+          313,
+          315,
+          298,
+          297
+        ],
+        "bloqueos": [
+          "A6: Auth0 tenant real",
+          "P-11/P-12: plan GitHub + CI",
+          "#94: facturación Actions",
+          "#95: rotación secretos",
+          "P-05: visibilidad ST",
+          "P-26: GORE/CORFO/SERCOTEC",
+          "P-27: Gemini pago / Vertex",
+          "H-2: rotar secret Google si aplica"
+        ],
+        "incertidumbres": [
+          "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión del dueño.",
+          "pnpm e2e sin correr con los cinco specs actualizados por el rediseño.",
+          "Producción: falta un ingreso real de una persona tras el despliegue. GEMINI_FALLBACK_MODELS no fijada en Railway (P-27).",
+          "Base local: 02a290c declara vt, el .env sigue en vt_dev. Decisión del dueño (#290).",
+          "pnpm e2e en limpio sin medir: dos sesiones corriendo suites a la vez.",
+          "Decisiones abiertas: #281, #283, P-27 (#14)."
+        ]
+      }
     }
   ],
   "supervisiones_agy": [
@@ -799,5 +863,6 @@
       ],
       "siguiente": "#284/#285 (rama sin integrar, 65 commits detrás), #286 y #290."
     }
-  ]
+  ],
+  "siguientes_nota": "Abiertas con Estado = Listo en el tablero que no tienen aún arreglo en el main local. #310-#313 y #315 también están en Listo, pero lo que les falta es empujar, medir y cerrar con evidencia. #302 y #242 se resuelven en este commit y su cierre queda al supervisor."
 }

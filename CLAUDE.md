@@ -69,8 +69,12 @@ Guía completa: `docs/operaciones/DEPLOYMENT-LOCAL-GUIA.md` (`DOCKER_SETUP.md` n
 navegador → plataforma.vinculaterritorio.cl     Vercel · proyecto `web` · equipo vt-5419
           → rewrite /api/v1/*                   mismo origen; cookie vt_sid HttpOnly host-only
           → vinculaterritorio-api               Railway us-west2 · 1 réplica
-          → PostgreSQL 18.6 · base `vt`         69 tablas + 2 vistas · 46 con RLS FORCE
+          → PostgreSQL 18.6 · base `vt`         69 tablas + 2 vistas · 46 con RLS FORCE (medido el 17-09)
 ```
+
+Las cifras de la base son del 17-09 y **no se han vuelto a medir**: el respaldo
+del 01-10 traía 76 tablas (L-171) y el inventario del árbol cuenta 73
+(`pnpm docs:check`, 02-10).
 
 `vinculaterritorio.cl` y `www` son **sólo marketing** (proyecto `vt-landing`).
 
@@ -116,11 +120,21 @@ según lo que se haga desde el panel de Railway:
   después no lo corrige**: sólo sirve fijarla al commit correcto ANTES de
   reconstruir, o reconstruir otra vez tras fijarla. Lo mismo vale para
   cualquier reconstrucción que no pase por `desplegar-api.sh`.
-- **Imagen anterior a #237**, o si Railway no entrega la variable del servicio
-  como argumento de construcción (**no medido**; su documentación dice que sí;
-  se sabrá en el primer despliegue: si `.vt-commit` sale `desconocido`), no hay
-  fichero útil y manda `VT_COMMIT` del servicio: tras una vuelta atrás hay que
-  fijarla a mano.
+- **Imagen anterior a #237**: no hay fichero útil y manda `VT_COMMIT` del
+  servicio; tras una vuelta atrás hay que fijarla a mano. Que Railway entrega la
+  variable del servicio como argumento de construcción **quedó medido el 01-10**
+  (L-171: `/health` publica el commit); si alguna vez `.vt-commit` sale
+  `desconocido`, es que dejó de hacerlo.
+
+### Migrar la base antes de desplegar
+
+`desplegar-api.sh` **no aplica migraciones**, y van antes que el API. Se sigue
+`docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` (#302, LEARN-053): respaldo
+sin `--no-owner`, **ensayo obligatorio sobre una copia con los propietarios de
+producción**, y luego `migrar.mjs` como `vt_migrator`. En producción
+`schema_migration` es del superusuario y el migrador **no puede borrar recibos**:
+una migración que los borre (la 0072) se aplica a mano como superusuario, con su
+recibo. Ni `pnpm gate` ni el ensayo de `migrar.mjs` ven ese fallo.
 
 ### Comprobar que llegó
 
@@ -178,12 +192,23 @@ propio, no llama al proveedor.
 
 **GitHub — regla de oro del dueño (LEARN-049):** todo `gh` sobre `vinculaterritorio/vt-plataforma` y su Project va con **`GITHUB_TOKEN_CLASIC` de este `.env`** como `GH_TOKEN`, nunca con la cuenta activa de `gh`: `bash scripts/gh-vt.sh <orden gh>`, que exporta el token sin imprimirlo, exige la identidad `vinculaterritorio` y se detiene si no coincide. «No tengo acceso al tablero» sin haber usado esa credencial es un error de memoria, no un NO MEDIDO.
 
-## Estado actual (rama `main`, reconciliado contra el árbol el 17-09-2026)
+## Estado actual (rama `main`, reconciliado el 02-10-2026 — #242, L-176)
 
-> Esta tabla declaraba pendientes tres cosas que estaban hechas —S-005, Tanda 2 y
-> CODE-03— y apuntaba a una rama `dev` que dejó de ser el tronco. Como es lo
-> primero que lee cada sesión, arrancaba con datos falsos. Corregido comprobando
-> fichero a fichero (avance parcial de #27; la issue sigue abierta por el resto).
+> Lo primero que lee cada sesión. El 17-09 se corrigió fichero a fichero (#27,
+> cerrada el 24-09). El 02-10 se volvió a medir lo que cambia de un día a otro:
+> árbol, producción, issues y tablero. Las filas S-001…Tokens no se re-midieron
+> el 02-10: conservan su fecha. Medición completa, con cada orden:
+> `gobernanza/evidencia/issue-242/RECONCILIACION_2026-10-02.md`.
+
+| Medido el 02-10-2026 | Valor |
+|---|---|
+| `main` local | `698c4c5` con `pnpm verify` exit 0, 16 de 16 (supervisor). Después entraron 3 commits (`3c7e17d`), sin medir. **Sin empujar:** 11 commits por delante de `origin/main` (`e0afd12`) |
+| Producción | `pnpm vigilar` exit 0: API y web en `e0afd12`, que es `origin/main`, no el `main` local. **Ese despliegue no tiene asiento en el LEDGER** (el último registrado es `5802c85`, L-174) y la migración `0076` en producción está sin comprobar |
+| Sin medir | `pnpm gate` y `pnpm e2e` sobre el commit de hoy (último gate: 28/28 en L-175; e2e sin corrida limpia, #301) |
+| Issues | 188: 52 abiertas, 136 cerradas. `readiness-v1`: 83, con 46 abiertas |
+| Tablero | 273 ítems (144 issues, 129 PR). Épicas #304…#308 En curso; **#4 y #5 Bloqueadas**. `Status` es de fiar; `Estado` no: 20 cerradas lo conservan viejo y 14 abiertas no lo tienen |
+| Hecho y sin cerrar | #310, #311, #312, #313, #315 y #276: arreglo ya en el `main` local; falta empujar, medir y cerrar con `## Evidencia` |
+| Cifras A/B/C del acta | **NO MEDIDO.** El acta no define cómo se puntúa cada dimensión; las últimas con desglose son las del 27-09 (global ≈74) |
 
 | Spec | Estado | Detalle |
 |------|--------|---------|
@@ -195,26 +220,55 @@ propio, no llama al proveedor.
 | **S-009** | ✅ Completado | Aislamiento multi-tenant: `vt_app_runtime NOLOGIN NOBYPASSRLS`, need ajena → 404 indistinguible, `db/tests/cross-tenant.sql` (#42, cerrada 17-09) |
 | **Tanda 1 UI** | ✅ Completado | Input, Textarea, Select, Checkbox, Radio (DoD 7/7, WCAG AA) |
 | **Tanda 2 UI** | ✅ Completado | Combobox, Alert, Toast, Card, Skeleton, Empty State — los seis en `packages/ui/src/components/` |
-| **CODE-03** | ✅ Completado | 29 controladores en `apps/api/src/controllers/`, `policy.guard.ts`, 1192 pruebas en 93 ficheros. Gate G-CODE-03 cerrado (L-051) |
-| **E2E Tests** | ⚠️ Suite completa sin re-medir | Los 6 de **#168** y los 10 que arrastraban: **25/25 en dos corridas seguidas** (23-09, rama `fix/209-168-alta-organizacion`, con #209). Requiere `vt` sembrada y **`api`/`web` de Docker detenidos**: Playwright levanta los suyos en 3000/3001. La suite completa (181 + 6 del 17-09) no se volvió a medir |
+| **CODE-03** | ✅ Completado | Gate G-CODE-03 cerrado (L-051) con 29 controladores y 1192 pruebas en 93 ficheros (17-09). Hoy: 33 ficheros `*.controller.ts` (`git ls-files`, 02-10) y 212 rutas (`pnpm docs:check`); la última puerta contó 2038 pruebas de API (L-175) |
+| **E2E Tests** | ⚠️ Sin corrida limpia | #168 y #209 cerradas. Las dos últimas corridas completas se contaminaron con otra sesión: 216 de 243 (L-167; los 7 ficheros afectados, a solas, 31 de 31) y 240 de 243 (L-168). **No hay una corrida completa limpia** (#301). Requiere `vt` sembrada y **`api`/`web` de Docker detenidos**: Playwright levanta los suyos en 3000/3001 |
 | **Tokens** | ✅ Verificado | 56/56 contraste AA (medido 14-09-2026), `tokens.css` centralizado. Escala tipográfica `--vt-type-*` publicada (#102); tema y densidad conmutables (#103, cerrada 17-09) |
 | **Producción** | ✅ Persistencia demostrada | Auditoría del 17-09: cadena escritura → fila → lectura → auditoría acreditada en PostgreSQL **y** en el log del API; RLS verificada bajo `vt_app_runtime` (sin tenant → 0 filas). Acta: `gobernanza/evidencia/AUDITORIA_PERSISTENCIA_PRODUCCION_2026-09-17.md` |
 
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
+### Retomar aquí (02-10-2026) — reconciliación (#242) y runbook de migraciones (#302)
+
+Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada: valen
+por lo que explican, no por lo que dan como pendiente.
+
+1. **Empujar `main`.** Va 11 commits por delante de `origin/main` y producción
+   corre `origin/main` (`e0afd12`). Antes: `pnpm verify` sobre `3c7e17d` (sólo
+   está medido `698c4c5`) y `pnpm gate`.
+2. **Anotar el despliegue de `e0afd12`**, que no tiene asiento, y **comprobar la
+   `0076` en producción** (L-174 la dejó pendiente). Para migrar:
+   `docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md`, con el ensayo sobre una
+   copia.
+3. **Cerrar con `## Evidencia`** lo que ya está en el `main` local: #310, #311,
+   #312, #313, #315 y #276. Y poner al día el campo `Estado` del tablero (20
+   cerradas con valor viejo, 14 abiertas sin valor).
+4. **Siguientes en «Listo» sin arreglo aún:** #296, #297, #298, #301, #316, #317.
+5. **Del dueño:** fijar cómo se puntúan las dimensiones del acta (sin eso A/B/C
+   es NO MEDIDO); las épicas #4 y #5 y las decisiones #291, #300, #303 y #314,
+   Bloqueadas; #16 y #17 (rotar credenciales).
+6. **`pnpm e2e` sigue sin una corrida limpia** (#301). Una sola sesión corriendo
+   suites a la vez.
+
+`node scripts/check-session-state.mjs` exige que `rama` sea la rama en la que se
+está: en un worktree de agente falla sólo por eso, y no es un defecto del estado.
+
 ### Retomar aquí (01-10-2026) — asistente AI-01 y datos
 
-`main` lleva `pnpm gate` 28/28 (L-164..L-168). Cerradas con evidencia: #264, #265, #284, #285, #286 y #288. Abierta: #290.
+`main` lleva `pnpm gate` 28/28 (L-164..L-168). Cerradas con evidencia: #264, #265, #284, #285, #286 y #288.
 
 - **Asistente:** se mide con `pnpm smoke:ia` (catálogo → registro → adaptador, sin modelo de repuesto; falla si resuelve el mock). El adaptador va con `thinkingBudget: 0` (`GEMINI_THINKING_BUDGET` lo cede): sin eso no cabía en el reloj de 20 s (LEARN-051). Sólo `AI-01` está habilitado e implementado.
 - **La cuota gratuita de Gemini se agota en un día de pruebas** (429 el 01-10): el producto responde 503 `VT_AI_PROVIDER_UNAVAILABLE` y deja guardar. **No se pone `provider = mock` en `ai_agent` para «arreglarlo»:** la pantalla mostraría texto fijo como si fuera de IA. Calidad con datos reales: P-27 (#14).
 - **Datos:** el umbral small-N vive sólo en `apps/api/src/common/small-n.ts` (k = 5 como suelo). M-06, M-08 y M-12 llevan `valor: null` cuando no hay dato, nunca 0. Las rutas `platform.admin` pasan por `enPlataforma` y no exigen contexto.
 - **Entorno:** `pnpm preflight` mide `esquema` (recibos de la base del API contra `db/migrations`). `pnpm e2e` detiene `vt_api` y `vt_web` mientras corre: avisar al dueño antes. **Una sola sesión corriendo suites a la vez**: el 01-10 dos sesiones contaminaron dos corridas de e2e (240 de 243, sin medir en limpio).
-- **Sin decidir (dueño):** base local única (`vt`) o dos; `02a290c` declara `vt` pero el `.env` sigue en `vt_dev`. #281, #283. Desplegar el API: producción sigue en `e243c6e`.
+- **Sin decidir (dueño):** base local única (`vt`) o dos; `02a290c` declara `vt` pero el `.env` sigue en `vt_dev`. #281, #283. El API se desplegó ese mismo día (`97e40dc`, L-171; `5802c85`, L-174); el estado de hoy está en el bloque del 02-10.
 - Antes de empezar, mirar `git branch --no-merged main` y `git worktree list`: el 01-10 había dos trabajos con QA sin integrar desde hacía días.
 
 ### Retomar aquí (28-09-2026) — cierre V1.0 readiness
+
+> **Histórico (02-10).** El despliegue que aquí figura pendiente se hizo el 01-10
+> (L-171), con la 0071 incluida. #237, #253, #254 y #255 están cerradas; de
+> #238..#244 siguen abiertas #238, #242 y #243. El método de trabajo sí vale.
 
 `main` `6f0d90c` integra #231, #232, #235, #236, #250 y #252 (L-155): `verify:quick` 10/10; `pnpm gate` 6/27 en rojo, todos preexistentes. **Pendiente del dueño: desplegar el API**, que en producción corre `e243c6e`. La `0071` corrige el 500 que hoy da revocar o reactivar una membresía en producción. Orden: respaldo → migraciones en `vt` → `bash scripts/desplegar-api.sh` → `pnpm vigilar`. Siguiente trabajo: #237 y #238..#244 del prompt de cierre, más #253, #254 y #255.
 
@@ -226,6 +280,10 @@ no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
 ### Retomar aquí (21-09-2026) — PR #185
 
+> **Histórico (02-10).** El PR #185 ya no está abierto (en el tablero, `Done`) y
+> producción se desplegó después varias veces. Nada de esta lista está pendiente
+> tal como se escribe. Si P-30 sigue abierta se mira en `PREGUNTAS_ABIERTAS.md`.
+
 ONDA 1 está integrada en **`integration/reconciliacion-2026-09-17`**, con **PR #185 abierto y SIN mezclar** (`verify` exit 0, `gate` «Todo pasa»). Detalle en **L-140**. Lo que falta, todo de decisión del dueño:
 
 1. **OK para mezclar #185.** Mezclar despliega la web en Vercel, **no el API** (#70).
@@ -234,6 +292,11 @@ ONDA 1 está integrada en **`integration/reconciliacion-2026-09-17`**, con **PR 
 4. **P-30 sigue abierta:** `preautorizada()` entró por orden del dueño, pero la pregunta no se contestó.
 
 ### Por dónde seguir (17-09-2026, fin de jornada)
+
+> **Histórico (02-10).** #168, #209, #126, #69, #27, #77, #70 y #95 están
+> cerradas en GitHub. #70 y #95 se cerraron el 23-09 en la tanda que la auditoría
+> del 27-09 cuestionó: los despliegues del 01-10 fueron a mano y la rotación de
+> credenciales sigue abierta en #16 y #17. Siguen abiertas #13 y #8.
 
 El orden vive en **#77** (triaje del tablero, con puntuación y muro humano). Al
 cerrar la jornada:
@@ -261,6 +324,9 @@ excusa para no entrar. La suite que no inicia sesión en Google puede seguir
 automatizada; el ingreso de una persona, no.
 
 ### Estado del árbol a 08-09-2026 — léelo antes de mezclar nada
+
+> **Histórico (02-10).** El tronco es `main`; el párrafo siguiente describe una
+> rama de integración del 08-09. La lista de «lo que hay que saber» sigue valiendo.
 
 El trabajo vive en **`integracion/main-a-la-raiz`**, que ya trae `origin/main`
 entero: **127 commits por delante y CERO por detrás**. No está empujada. El punto
