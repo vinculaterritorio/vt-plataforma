@@ -26,6 +26,11 @@
  * algo con esto». Añadirlos exigiría inventar ese estado, y una bandeja con
  * pendientes inventados es peor que una bandeja corta —enseña a ignorarla—.
  *
+ * Desde la 0081 hay una excepción escrita a «lo de la organización»: los
+ * desafíos que OTRA organización envió a la revisión de admisibilidad de ésta
+ * aparecen aquí, con el nombre de quien los presenta (`organizacion`). Es el
+ * pendiente que hacía falta para que la operación base se pudiera completar.
+ *
  * Y es la bandeja de la ORGANIZACIÓN, no de la persona: RLS acota al tenant, y
  * repartir por persona exige una asignación que hoy sólo existe en los acuerdos
  * de reunión. Está dicho aquí para que no se confunda con un descuido.
@@ -64,13 +69,18 @@ export class BandejaController {
 
     const ahora = new Date();
     const crudos: SinUrgencia[] = await enTransaccion(async (tx) => {
+      // Los desafíos van ANTES y solos, no dentro del `Promise.all`: su consulta
+      // declara el alcance de revisión de admisibilidad (0081) —la bandeja de
+      // quien revisa trae lo que otra organización le envió— y ese alcance dura
+      // hasta que la función lo retira. Intercalado con las otras tres, las
+      // demás consultas correrían con un alcance que no es el suyo.
+      const deDesafios = await desafios.pendientes(tx, ctx);
       const partes = await Promise.all([
-        desafios.pendientes(tx, ctx),
         proyectos.pendientes(tx, ctx),
         reuniones.pendientes(tx, ctx),
         convenios.pendientes(tx, ctx),
       ]);
-      return partes.flat() as SinUrgencia[];
+      return [deDesafios, ...partes].flat() as SinUrgencia[];
     });
 
     const items = ordenarPendientes(

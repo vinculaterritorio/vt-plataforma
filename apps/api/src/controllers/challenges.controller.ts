@@ -21,11 +21,33 @@
  *
  * -------------------------------------------------- QUÉ POLÍTICA LLEVA CADA UNA
  *
- * Hoy TODAS las de escritura llevan `challenge.create`, que en policy.guard.ts
- * son `representante_empresarial` y `gestor_institucional`. NO es una decisión
- * de producto: es que el catálogo de políticas vive en un archivo compartido y
- * añadir `challenge.review` es un cambio que este frente no aplica. El diff va
- * propuesto aparte.
+ * Las de escritura llevan `challenge.create` (`representante_empresarial` y
+ * `gestor_institucional`), salvo la revisión, que lleva `challenge.review`
+ * (`gestor_regional` y `gestor_institucional`).
+ *
+ * ------------------------------------ QUIÉN REVISA, Y QUÉ PUEDE (0081, 02-10-2026)
+ *
+ * DECISIÓN INTERINA del supervisor por orden del dueño, a ratificar: enviar a
+ * revisión comparte el desafío con la organización `kind = 'operador'` (la
+ * Secretaría Técnica). Ruta por ruta, para una persona de la organización
+ * revisora sobre un desafío AJENO que le enviaron:
+ *
+ *   GET    /challenges                      lo lista, con quién lo presenta
+ *   GET    /challenges/:id                  lo lee (un borrador ajeno: 404)
+ *   POST   /challenges/:id/actions/review   decide, si está `submitted` (si no: 409)
+ *   PATCH  /challenges/:id                  403 por rol; con rol que edita, 404
+ *   POST   …/actions/submit                 403 por rol; con rol que edita, 404
+ *   POST   …/actions/send-to-matching       403 / 404
+ *   POST   …/actions/close                  403 / 404
+ *   PATCH  /challenges/:id/priority         403 / 404
+ *   GET    /challenges/:id/taxonomies       404 (la clasificación no se comparte)
+ *   POST   /challenges/:id/taxonomies       403 / 404
+ *   DELETE /challenges/:id/taxonomies/:t    403 / 404
+ *
+ * El 403 es el del guard: `gestor_regional` no tiene `challenge.create`. El 404
+ * es el de RLS: esas rutas no declaran el alcance de revisión, así que el
+ * desafío ajeno no existe para ellas. Quien revisa decide la admisibilidad; lo
+ * demás es de la dueña.
  *
  * Mientras tanto, lo que impide que la revisión de admisibilidad sea un trámite
  * NO es el guard, es el motor: `challenge_revision_no_es_autorrevision` prohíbe
@@ -35,7 +57,7 @@
  */
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, Res, HttpCode } from "@nestjs/common";
 import { Request, Response } from "express";
-import type { ChallengeDraftInput } from "@vt/contracts";
+import type { ChallengeDraftInput, RequestContext } from "@vt/contracts";
 import * as challengeService from "../modules/challenges/challenge.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
@@ -44,10 +66,19 @@ import { RequirePolicy } from "../guards/policy.guard";
 
 type Fila = Record<string, unknown>;
 
-/** Fila de `challenge` → forma del contrato (OpenAPI §Challenge + 0036). */
-function comoDesafio(fila: Fila) {
+/** Fila de `challenge` → forma del contrato (OpenAPI §Challenge + 0036 + 0081). */
+function comoDesafio(fila: Fila, ctx: RequestContext) {
   return {
     id: fila.id,
+    /*
+     * 0081. Quién lo presenta y si es de la organización del contexto. Con la
+     * revisión de admisibilidad entre organizaciones, un desafío de la lista
+     * puede ser de otra: la pantalla tiene que poder decir de quién es y no
+     * ofrecer controles que sólo son de la dueña. Es un nombre de organización
+     * (persona jurídica) y un booleano: el `organizationId` no viaja.
+     */
+    organizationName: fila.organization_name ?? null,
+    ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
     needId: fila.need_id ?? null,
     title: fila.title,
     objective: fila.objective ?? null,
@@ -112,7 +143,7 @@ export class ChallengesController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const fila = await enTransaccion((tx) => challengeService.crearDesafio(tx, ctx, input ?? {}));
-    return comoDesafio(fila);
+    return comoDesafio(fila, ctx);
   }
 
   /** Con tope y paginado, por lo mismo que `/needs`. Ver `listado/tope.ts`. */
@@ -130,14 +161,16 @@ export class ChallengesController {
     const desplazamiento = acotarDesplazamiento(offset);
     // La misma forma que /needs y /projects (H-71-10, #285): el total va en la
     // cabecera, contado con el mismo alcance que la página.
+    // `conRevision` (0081): quien revisa la admisibilidad ve también los
+    // desafíos que otra organización le envió. Página y total, mismo alcance.
     const { filas, total } = await enTransaccion(async (tx) => ({
-      filas: await challengeService.listarDesafios(tx, ctx, { limite, desplazamiento }),
-      total: await challengeService.contarDesafios(tx, ctx),
+      filas: await challengeService.listarDesafios(tx, ctx, { limite, desplazamiento, conRevision: true }),
+      total: await challengeService.contarDesafios(tx, ctx, { conRevision: true }),
     }));
     res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
-    return filas.map(comoDesafio);
+    return filas.map((fila) => comoDesafio(fila, ctx));
   }
 
   @Get(":id")
@@ -146,7 +179,7 @@ export class ChallengesController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const fila = await enTransaccion((tx) => challengeService.obtenerDesafio(tx, ctx, id));
-    return comoDesafio(fila);
+    return comoDesafio(fila, ctx);
   }
 
   @Patch(":id")
@@ -161,7 +194,7 @@ export class ChallengesController {
     const fila = await enTransaccion((tx) =>
       challengeService.editarBorrador(tx, ctx, id, input ?? {}),
     );
-    return comoDesafio(fila);
+    return comoDesafio(fila, ctx);
   }
 
   /** draft → submitted. Lo que pone el desafío en manos de quien revisa. */
@@ -171,14 +204,17 @@ export class ChallengesController {
   async submitChallenge(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    return comoDesafio(await enTransaccion((tx) => challengeService.enviarARevision(tx, ctx, id)));
+    return comoDesafio(await enTransaccion((tx) => challengeService.enviarARevision(tx, ctx, id)), ctx);
   }
 
   /**
    * RF-004 y RF-005. `outcome` decide: 'admisible', 'antecedentes' (vuelve a
    * borrador con la lista de lo que falta) o 'inadmisible' (cierra con motivo).
    *
-   * Es la ruta que cambiará de política cuando P-05 se resuelva.
+   * Quien decide puede ser de OTRA organización: la que revisa la
+   * admisibilidad de lo que le enviaron (0081, decisión interina del
+   * 02-10-2026). El servicio declara ese alcance; la base comprueba que le
+   * corresponde y que sólo toca lo que una decisión toca.
    */
   @Post(":id/actions/review")
   @HttpCode(200)
@@ -192,6 +228,7 @@ export class ChallengesController {
     exigirBaseDeDatos(req);
     return comoDesafio(
       await enTransaccion((tx) => challengeService.registrarRevision(tx, ctx, id, input ?? {})),
+      ctx,
     );
   }
 
@@ -207,7 +244,7 @@ export class ChallengesController {
   async sendToMatching(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    return comoDesafio(await enTransaccion((tx) => challengeService.enviarAMatching(tx, ctx, id)));
+    return comoDesafio(await enTransaccion((tx) => challengeService.enviarAMatching(tx, ctx, id)), ctx);
   }
 
   /** RF-010. Cerrar exige motivo; el motor no acepta uno de dos letras. */
@@ -223,6 +260,7 @@ export class ChallengesController {
     exigirBaseDeDatos(req);
     return comoDesafio(
       await enTransaccion((tx) => challengeService.cerrarDesafio(tx, ctx, id, input?.reason)),
+      ctx,
     );
   }
 
@@ -241,6 +279,7 @@ export class ChallengesController {
     exigirBaseDeDatos(req);
     return comoDesafio(
       await enTransaccion((tx) => challengeService.fijarPrioridad(tx, ctx, id, input?.priority)),
+      ctx,
     );
   }
 

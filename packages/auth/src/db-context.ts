@@ -73,3 +73,53 @@ export async function withPlatformContext<T>(
   await tx.query("SELECT set_config('vt.alcance', 'plataforma', true) AS _ctx_set");
   return withIdentityContext(tx, identityId, fn);
 }
+
+/**
+ * Declara el alcance de REVISIÓN DE ADMISIBILIDAD para la transacción — 0081.
+ *
+ * Enviar un desafío a revisión es un acto explícito de compartir con quien
+ * revisa. Las políticas de la 0081 sólo se abren si la transacción declara
+ * `vt.alcance = 'admisibilidad'`: sin eso, la organización revisora ve
+ * exactamente lo mismo que cualquier otra, sólo lo suyo. Así los listados de
+ * necesidades, la exportación, los indicadores y la portabilidad no cambian de
+ * alcance por el hecho de que exista la revisión.
+ *
+ * No es un interruptor: la base comprueba además que el inquilino sea la
+ * organización que revisa (DECISIÓN INTERINA del 02-10-2026, a ratificar por
+ * el dueño: `kind = 'operador'`, misma región si ambas la declaran). Declararlo
+ * desde una universidad o una empresa sigue dando cero filas ajenas.
+ *
+ * Fija también la identidad de la sesión: la decisión queda a nombre de quien
+ * la toma y el disparador de `challenge` lo exige. Sale SIEMPRE de la sesión
+ * (ADR-026).
+ *
+ * El alcance se RETIRA al terminar `fn`: los GUC locales duran toda la
+ * transacción, y lo que venga después en la misma —otros servicios que el
+ * controlador compone— no debe heredar una lectura más ancha que la suya. Si
+ * `fn` lanza, la transacción se deshace entera y no hay nada que retirar.
+ *
+ * NO se llama dentro de un `Promise.all` con otras consultas de la misma
+ * transacción: se intercalarían con el alcance puesto.
+ */
+const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function withAdmissibilityReviewContext<T>(
+  tx: Tx,
+  ctx: RequestContext,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return withTenantContext(tx, ctx, async (t) => {
+    // Sólo un uuid: `vt_current_identity()` lo convierte, y un valor que no lo
+    // sea rompería la consulta entera en vez de dejarla sin identidad. Sin
+    // identidad se puede leer lo enviado, pero la base no deja decidir.
+    const identidad = String(ctx.identityId ?? "");
+    await t.query(
+      "SELECT set_config('vt.alcance', 'admisibilidad', true) AS _ctx_set, " +
+        "set_config('vt.identity_id', $1::text, true) AS _id_set",
+      [ES_UUID.test(identidad) ? identidad : ""],
+    );
+    const resultado = await fn(t);
+    await t.query("SELECT set_config('vt.alcance', '', true) AS _ctx_set");
+    return resultado;
+  });
+}

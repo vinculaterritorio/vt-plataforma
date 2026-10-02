@@ -202,18 +202,25 @@ const NEED_UPDATE_ROLES = ["representante_empresarial", "gestor_institucional"] 
 // sería admitir su propio desafío; los otros dos sí.
 //
 // Sobre `gestor_regional` —la Secretaría Técnica, que en el documento es quien
-// revisa— hay que decir la verdad medida: hoy no puede llegar. `challenge`
-// tiene una sola política de RLS, `organization_id = vt_current_org()`, así que
-// la Secretaría Técnica no ve los desafíos de otra organización ni para
-// leerlos. Este rol está aquí porque es el correcto el día que exista una
-// política que se los enseñe; hoy la revisión real la hace otro
-// `gestor_institucional` de la misma organización.
+// revisa—: hasta el 02-10-2026 este comentario decía la verdad medida de
+// entonces, «hoy no puede llegar», porque `challenge` tenía una sola política
+// de RLS y la Secretaría Técnica no veía los desafíos de otra organización ni
+// para leerlos. Una empresa enviaba su desafío a revisión y se quedaba ahí para
+// siempre. La migración 0081 lo cierra: enviar a revisión comparte el desafío
+// con la organización que revisa.
 //
-// Y de ahí sale un límite que es decisión de producto, no de código: como la
-// regla de no autorrevisión va por IDENTIDAD, una organización con UN SOLO
-// gestor no puede sacar ningún desafío de «enviado a revisión». En el corpus
-// sembrado le pasa a UnACh, donde la única persona es María. Está anotado en
-// DECISIONES_PENDIENTES.
+// DECISIÓN INTERINA del supervisor por orden del dueño del 02-10-2026, a
+// ratificar o cambiar por el dueño: revisa la organización `kind = 'operador'`
+// (la Secretaría Técnica), con la misma región si ambas la declaran. Esa regla
+// vive en la base (`vt_organizaciones_en_revision()`), no en este set: aquí
+// sólo se dice qué ROL puede pulsar el botón. La revisión por otro
+// `gestor_institucional` de la misma organización sigue existiendo y no cambia.
+//
+// Queda un límite que es decisión de producto: la regla de no autorrevisión va
+// por IDENTIDAD, así que un desafío no lo revisa quien lo creó, tampoco desde
+// la Secretaría Técnica. En el corpus sembrado le pasa a los desafíos que María
+// crea en UnACh: ella es también la única persona de la Secretaría Técnica.
+// Está anotado en DECISIONES_PENDIENTES.
 //
 // Esto NO sustituye al control del motor, lo dobla. Una regla de rol se esquiva
 // cambiando de contexto —la identidad ...031 tiene dos membresías activas con

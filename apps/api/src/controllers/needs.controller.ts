@@ -366,14 +366,25 @@ export class NeedsController {
   async getNeed(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
+    // `obtenerNecesidadParaLeer` y no `obtenerNecesidad`: quien revisa la
+    // admisibilidad de un desafío que le enviaron lee aquí su necesidad de
+    // origen (0081). Toda ESCRITURA de esta ruta hacia abajo sigue usando
+    // `obtenerNecesidad`, que sólo ve lo de la organización del contexto.
     const { fila, origenes } = await enTransaccion(async (tx) => ({
-      fila: await needService.obtenerNecesidad(tx, ctx, id),
+      fila: await needService.obtenerNecesidadParaLeer(tx, ctx, id),
       origenes: await origenesDe(tx, ctx, "need", id),
     }));
     // Un campo sin fila de origen es un dato que existía antes de que esto se
     // registrara: se dice «desconocido» en vez de suponer que lo escribió una
     // persona, que es la suposición cómoda y la que el requisito quiere evitar.
-    return { ...comoNecesidad(fila), fieldOrigins: origenes };
+    return {
+      ...comoNecesidad(fila),
+      fieldOrigins: origenes,
+      // 0081. De quién es y si es de la organización del contexto: la pantalla
+      // la muestra en sólo lectura cuando no lo es. El `organizationId` no viaja.
+      organizationName: fila.organization_name ?? null,
+      ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
+    };
   }
 
   @Patch(":id")

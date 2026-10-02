@@ -70,6 +70,11 @@ export const CLAVES_DE_DETALLE = new Set([
   "fileAssetId", "substitutionId", "successorMembershipId", "unitId", "taxonomyId",
   "capabilityId", "suggestionId", "parentId", "agreementId", "applicationId",
   "offerId", "targetIdentityId", "outgoing",
+  // QUIÉN DECIDIÓ, cuando la decisión de admisibilidad la toma otra organización
+  // (0081). El evento vive en la bitácora de la dueña del desafío, y sin esta
+  // clave su historial no podría decir qué organización lo revisó. Es un uuid de
+  // organización, no de persona; la base exige que sea el inquilino que escribe.
+  "reviewerOrganizationId",
   // Qué pasó, en códigos.
   "disposition", "outcomeCode", "reason", "code", "status", "role", "origin",
   "priority", "previous", "from", "to", "format", "depth", "kind", "result", "gapId",

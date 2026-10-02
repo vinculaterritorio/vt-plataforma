@@ -13,7 +13,7 @@ import { validarDetalle } from "../../bitacora/detalle";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type ChallengeDraftInput } from "@vt/contracts";
-import { withTenantContext, type Tx } from "@vt/auth";
+import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
 import { ES_UUID } from "../needs/need.service";
 import { validarCamposDeTexto } from "../../common/sanitize";
 
@@ -46,6 +46,57 @@ const mandado = (input: object, clave: string): boolean =>
   Object.prototype.hasOwnProperty.call(input, clave) &&
   (input as Record<string, unknown>)[clave] !== undefined;
 
+/*
+ * ───────────────────────────── LA REVISIÓN DE ADMISIBILIDAD ENTRE ORGANIZACIONES
+ *
+ * Migración 0081. Enviar un desafío a revisión es un acto explícito de
+ * compartir con quien revisa: desde ese momento, y sólo desde ese momento, la
+ * organización revisora puede leer el desafío y registrar su decisión.
+ *
+ * DECISIÓN INTERINA del supervisor por orden del dueño del 02-10-2026, a
+ * ratificar o cambiar por el dueño: revisa la organización `kind = 'operador'`
+ * (hoy una, la Secretaría Técnica Ñuble); si las dos organizaciones declaran
+ * región, deben coincidir. La regla NO está en este archivo: vive en la
+ * función `vt_organizaciones_en_revision()` de la base. Aquí sólo se decide
+ * QUÉ operaciones declaran el alcance, y son cuatro:
+ *
+ *   · leer un desafío (`obtenerDesafio`),
+ *   · listarlos y contarlos para la pantalla (`listarDesafios` y
+ *     `contarDesafios` con `conRevision`),
+ *   · registrar la decisión (`registrarRevision`), y
+ *   · la bandeja (`pendientes`).
+ *
+ * Todo lo demás —editar, enviar, priorizar, clasificar, enviar a matching,
+ * cerrar— corre SIN el alcance, así que para quien revisa el desafío ajeno no
+ * existe en esas rutas: el 404 de siempre, sin una rama nueva que mantener.
+ * «Quien revisa decide la admisibilidad; lo demás es de la dueña.»
+ *
+ * La exportación (`exports.controller.ts`) llama a `listarDesafios` sin
+ * `conRevision`: una copia del catálogo no se lleva desafíos de otra
+ * organización.
+ */
+
+/** Las columnas del desafío más el nombre de la organización que lo presenta. */
+const CON_ORGANIZACION = `SELECT c.*, o.legal_name AS organization_name
+     FROM challenge c
+     JOIN organization o ON o.id = c.organization_id`;
+
+/**
+ * Añade a una fila recién escrita el nombre de su organización. `organization`
+ * no lleva RLS: es el directorio. Los `UPDATE … RETURNING *` no lo traen, y la
+ * respuesta tiene que tener la misma forma venga de una lectura o de una acción.
+ */
+const conOrganizacion = async (t: Tx, fila: Row): Promise<Row> => {
+  const org = rows(
+    await t.query(`SELECT legal_name FROM organization WHERE id = $1`, [fila.organization_id]),
+  )[0];
+  return { ...fila, organization_name: org?.legal_name ?? null };
+};
+
+/** ¿Es de otra organización que la del contexto? Sólo puede serlo bajo el alcance de revisión. */
+const esAjeno = (fila: Row, ctx: RequestContext): boolean =>
+  String(fila.organization_id) !== String(ctx.organizationId);
+
 export const crearDesafio = async (tx: Tx, ctx: RequestContext, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     // #219: texto o nada. Una lista llegaba a `pg` y se guardaba como `{"a","b"}`.
@@ -63,7 +114,7 @@ export const crearDesafio = async (tx: Tx, ctx: RequestContext, input: Challenge
        VALUES ($1, $2, 'ChallengeCreated', 'challenge', $3, false, $4::jsonb, $5)`,
       [ctx.organizationId, ctx.identityId, challenge.id, JSON.stringify({ subjectId: challenge.id }), ctx.correlationId],
     );
-    return challenge;
+    return conOrganizacion(t, challenge);
   });
 
 /**
@@ -75,12 +126,20 @@ export const crearDesafio = async (tx: Tx, ctx: RequestContext, input: Challenge
 export const listarDesafios = async (
   tx: Tx,
   ctx: RequestContext,
-  opciones: { limite?: number; desplazamiento?: number } = {},
+  opciones: {
+    limite?: number;
+    desplazamiento?: number;
+    /**
+     * Incluye los desafíos que otra organización envió a la revisión de ésta.
+     * Sólo lo pide la pantalla (`GET /challenges`); la exportación no.
+     */
+    conRevision?: boolean;
+  } = {},
 ): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) =>
+  (opciones.conRevision ? withAdmissibilityReviewContext : withTenantContext)(tx, ctx, async (t) =>
     rows(
       await t.query(
-        `SELECT * FROM challenge ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2`,
+        `${CON_ORGANIZACION} ORDER BY c.created_at DESC, c.id DESC LIMIT $1 OFFSET $2`,
         [opciones.limite ?? TOPE_DEL_LISTADO, opciones.desplazamiento ?? 0],
       ),
     ),
@@ -91,15 +150,24 @@ export const listarDesafios = async (
  * más. Sin él, `GET /challenges` era el único listado paginado que no mandaba
  * `X-Total-Count` y la pantalla sólo podía decir «llegó al tope» (H-71-10, #285).
  */
-export const contarDesafios = async (tx: Tx, ctx: RequestContext): Promise<number> =>
-  withTenantContext(tx, ctx, async (t) =>
+export const contarDesafios = async (
+  tx: Tx,
+  ctx: RequestContext,
+  opciones: { conRevision?: boolean } = {},
+): Promise<number> =>
+  (opciones.conRevision ? withAdmissibilityReviewContext : withTenantContext)(tx, ctx, async (t) =>
     Number(rows(await t.query(`SELECT count(*)::int AS n FROM challenge`, []))[0]?.n ?? 0),
   );
 
+/**
+ * Leer UN desafío. Declara el alcance de revisión: quien revisa la
+ * admisibilidad abre aquí el desafío que le enviaron. Un borrador ajeno, o un
+ * desafío de una organización que ésta no revisa, sigue siendo el mismo 404.
+ */
 export const obtenerDesafio = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
+  withAdmissibilityReviewContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
-    const challenge = rows(await t.query(`SELECT * FROM challenge WHERE id = $1`, [id]))[0];
+    const challenge = rows(await t.query(`${CON_ORGANIZACION} WHERE c.id = $1`, [id]))[0];
     if (!challenge) noExiste();
     return challenge!;
   });
@@ -163,7 +231,7 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     // JSON ya vive en la columna `subject_id`, y ninguna de las otras ocho
     // llamadas a `anotar` de este archivo lo duplica.
     await anotar(t, ctx, "ChallengeUpdated", id, {});
-    return updated;
+    return conOrganizacion(t, updated);
   });
 
 // ===========================================================================
@@ -216,8 +284,8 @@ const POR_RESTRICCION: Record<string, string> = {
     `Cerrar un desafío exige un motivo de al menos ${MINIMO_DE_MOTIVO} caracteres: es lo que ` +
     `queda en el historial explicando por qué se cerró.`,
   challenge_revision_no_es_autorrevision:
-    "La revisión de admisibilidad no la puede hacer quien creó el desafío. Que la haga otra " +
-    "persona de tu organización.",
+    "La revisión de admisibilidad no la puede hacer quien creó el desafío. La hace otra " +
+    "persona: de tu organización o de la Secretaría Técnica.",
   challenge_admisible_lleva_revision:
     "Un desafío admisible conserva constancia de quién lo revisó y cuándo; esa constancia no " +
     "se puede borrar.",
@@ -282,6 +350,14 @@ export const anotar = (
   eventType: string,
   subjectId: string,
   detail: Record<string, unknown>,
+  /**
+   * En qué bitácora cae el evento. Es la del contexto salvo en UN caso: la
+   * decisión de admisibilidad que toma otra organización, que se escribe en el
+   * historial de la DUEÑA del desafío —es su desafío y es donde ella lo lee—
+   * con `reviewerOrganizationId` diciendo quién decidió. La base sólo acepta
+   * ese INSERT para el evento de una decisión recién tomada (0081).
+   */
+  organizacionDelHistorial: string = ctx.organizationId,
 ) => {
   // La tercera puerta a la bitácora. Hasta el 07-09-2026 era un INSERT crudo sin
   // comprobar nada, y por aquí entró todo el ciclo de vida del desafío.
@@ -291,7 +367,7 @@ export const anotar = (
                               subject_id, performed_by_ai, detail, correlation_id)
      VALUES ($1, $2, $3, 'challenge', $4, false, $5::jsonb, $6)`,
     [
-      ctx.organizationId,
+      organizacionDelHistorial,
       ctx.identityId,
       eventType,
       subjectId,
@@ -346,7 +422,7 @@ export const enviarARevision = async (tx: Tx, ctx: RequestContext, id: string): 
       // `detail` son ids, códigos y contadores (data/privacidad.md §2), y el
       // `subjectId` ya dice de qué desafío se habla. La migración 0040 lo impone.
       await anotar(t, ctx, "ChallengeSubmitted", id, transicion(antes, fila));
-      return fila;
+      return conOrganizacion(t, fila);
     }),
   );
 
@@ -364,7 +440,8 @@ export const registrarRevision = async (
   id: string,
   input: RevisionInput,
 ): Promise<Row> =>
-  withTenantContext(tx, ctx, (t) =>
+  // El alcance de revisión: quien decide puede ser de otra organización (0081).
+  withAdmissibilityReviewContext(tx, ctx, (t) =>
     conTraduccion(async () => {
       const outcome = input.outcome as ResultadoDeRevision | undefined;
       if (!outcome || !(RESULTADOS_DE_REVISION as readonly string[]).includes(outcome)) {
@@ -387,6 +464,38 @@ export const registrarRevision = async (
 
       const antes = await exigirDesafio(t, id);
 
+      /*
+       * Cuando decide OTRA organización, dos cosas cambian y ninguna es una
+       * regla nueva: el evento va al historial de la dueña con quién decidió, y
+       * el caso «ya no está en revisión» se dice aquí. La base sólo deja
+       * escribir a quien revisa sobre un desafío `submitted`; fuera de eso el
+       * UPDATE afecta a cero filas sin error, y cero filas no es un mensaje.
+       */
+      const ajeno = esAjeno(antes, ctx);
+      if (ajeno && antes.status !== "submitted") {
+        throw new DomainError(
+          ErrorCodes.CONFLICT,
+          "Este desafío no está esperando revisión de admisibilidad: ya se decidió. " +
+            "Si hace falta volver a revisarlo, su organización tiene que enviarlo de nuevo.",
+        );
+      }
+      const historial = String(antes.organization_id);
+      const firma = (despues: Row) => ({
+        ...transicion(antes, despues),
+        ...(ajeno ? { reviewerOrganizationId: ctx.organizationId } : {}),
+      });
+      /** La fila decidida, o el conflicto de una carrera: otra decisión llegó antes. */
+      const decidida = (res: unknown): Row => {
+        const fila = rows(res)[0];
+        if (!fila) {
+          throw new DomainError(
+            ErrorCodes.CONFLICT,
+            "La decisión no se registró: el desafío cambió mientras lo revisabas. Vuelve a abrirlo.",
+          );
+        }
+        return fila;
+      };
+
       if (outcome === "admisible") {
         const res = await t.query(
           `UPDATE challenge
@@ -394,9 +503,9 @@ export const registrarRevision = async (
             WHERE id = $1 RETURNING *`,
           [id, ctx.identityId],
         );
-        const fila = rows(res)[0]!;
-        await anotar(t, ctx, "ChallengeAdmitted", id, transicion(antes, fila));
-        return fila;
+        const fila = decidida(res);
+        await anotar(t, ctx, "ChallengeAdmitted", id, firma(fila), historial);
+        return conOrganizacion(t, fila);
       }
 
       if (outcome === "antecedentes") {
@@ -407,11 +516,11 @@ export const registrarRevision = async (
             WHERE id = $1 RETURNING *`,
           [id, nota, ctx.identityId],
         );
-        const fila = rows(res)[0]!;
+        const fila = decidida(res);
         // La nota ya quedó arriba, en `info_request`, que es su sitio. Repetirla
         // aquí la metía en la bitácora, donde el contrato prohíbe texto libre.
-        await anotar(t, ctx, "ChallengeInfoRequested", id, transicion(antes, fila));
-        return fila;
+        await anotar(t, ctx, "ChallengeInfoRequested", id, firma(fila), historial);
+        return conOrganizacion(t, fila);
       }
 
       // Inadmisible: se cierra, y el motivo del cierre ES el de la revisión.
@@ -422,10 +531,10 @@ export const registrarRevision = async (
           WHERE id = $1 RETURNING *`,
         [id, ctx.identityId, nota],
       );
-      const fila = rows(res)[0]!;
+      const fila = decidida(res);
       // Igual que arriba: el motivo vive en `closure_reason`, no en la bitácora.
-      await anotar(t, ctx, "ChallengeRejected", id, transicion(antes, fila));
-      return fila;
+      await anotar(t, ctx, "ChallengeRejected", id, firma(fila), historial);
+      return conOrganizacion(t, fila);
     }),
   );
 
@@ -448,7 +557,7 @@ export const enviarAMatching = async (tx: Tx, ctx: RequestContext, id: string): 
       );
       const fila = rows(res)[0]!;
       await anotar(t, ctx, "ChallengeSentToMatching", id, transicion(antes, fila));
-      return fila;
+      return conOrganizacion(t, fila);
     }),
   );
 
@@ -479,7 +588,7 @@ export const cerrarDesafio = async (
       );
       const fila = rows(res)[0]!;
       await anotar(t, ctx, "ChallengeClosed", id, transicion(antes, fila));
-      return fila;
+      return conOrganizacion(t, fila);
     }),
   );
 
@@ -518,7 +627,7 @@ export const fijarPrioridad = async (
         // prioridad no lo movió. Quien lea el historial no tiene que deducirlo.
         status: fila.status,
       });
-      return fila;
+      return conOrganizacion(t, fila);
     }),
   );
 
@@ -616,25 +725,38 @@ export const desclasificar = async (
  * partir de `updated_at`, que sería un plazo que nadie acordó.
  */
 export const pendientes = async (tx: Tx, ctx: RequestContext) =>
-  withTenantContext(tx, ctx, async (t) => {
+  // Con el alcance de revisión (0081): en la bandeja de quien revisa aparecen
+  // los desafíos que otra organización le envió, con el nombre de quien los
+  // presenta. Un borrador ajeno devuelto con antecedentes NO aparece: volvió a
+  // ser sólo de su organización.
+  withAdmissibilityReviewContext(tx, ctx, async (t) => {
     const filas = rows(
       await t.query(
-        `SELECT id, title, status, info_request
-           FROM challenge
-          WHERE status = 'submitted'
-             OR (status = 'draft' AND info_request IS NOT NULL)
-          ORDER BY updated_at ASC`,
+        `SELECT c.id, c.title, c.status, c.info_request, c.organization_id,
+                o.legal_name AS organization_name
+           FROM challenge c
+           JOIN organization o ON o.id = c.organization_id
+          WHERE c.status = 'submitted'
+             OR (c.status = 'draft' AND c.info_request IS NOT NULL)
+          ORDER BY c.updated_at ASC`,
       ),
     );
-    return filas.map((f) => ({
-      tipo: "challenge",
-      id: String(f.id),
-      titulo: String(f.title),
-      estado: String(f.status),
-      siguienteAccion:
-        f.status === "submitted"
-          ? "Revisar la admisibilidad. La revisa otra persona: quien registró el desafío no puede admitirlo."
-          : "Responder los antecedentes que se pidieron y volver a enviarlo a revisión.",
-      plazo: null,
-    }));
+    return filas.map((f) => {
+      const ajeno = esAjeno(f, ctx);
+      return {
+        tipo: "challenge",
+        id: String(f.id),
+        titulo: String(f.title),
+        estado: String(f.status),
+        siguienteAccion: ajeno
+          ? `Revisar la admisibilidad de este desafío, que presentó ${String(f.organization_name)}: ` +
+            "declararlo admisible, pedir antecedentes o declararlo inadmisible."
+          : f.status === "submitted"
+            ? "Revisar la admisibilidad. La revisa otra persona: quien registró el desafío no puede admitirlo."
+            : "Responder los antecedentes que se pidieron y volver a enviarlo a revisión.",
+        plazo: null,
+        // Quién lo presenta, sólo cuando no es de esta organización.
+        organizacion: ajeno ? String(f.organization_name) : null,
+      };
+    });
   });
