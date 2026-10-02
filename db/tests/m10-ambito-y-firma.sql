@@ -6,6 +6,12 @@
 \set AGRICOLA '00000000-0000-4000-8000-000000000004'
 \set IDENT    '00000000-0000-4000-8000-000000000031'
 BEGIN;
+-- Desde la 0079 (#300, interina del 02-10-2026) `indicator_definition` lleva RLS
+-- forzada: firmar una definición exige el alcance de plataforma verificado
+-- contra `platform_admin`. Quién administra se fija aquí, como superusuario,
+-- antes de bajar al rol de la aplicación; los bloques de firma (h, i, j)
+-- declaran el alcance, que es lo que hace `enPlataforma` en el API.
+INSERT INTO platform_admin (vt_identity_id) VALUES (:'IDENT') ON CONFLICT DO NOTHING;
 SET LOCAL ROLE vt_app_runtime;
 SELECT set_config('vt.organization_id', :'UNACH', true);
 
@@ -76,6 +82,12 @@ SELECT id, 'organizacion', :'UNACH', '2026-08-01', '2026-08-31', 99, 'otra consu
 \echo '     ^ debe fallar: dos calculos del mismo mes se sumarian y doblarian la cifra'
 ROLLBACK TO g;
 
+-- Los tres bloques de firma van con la autoridad de plataforma declarada. Sin
+-- ella el UPDATE no falla: no toca ninguna fila, y (h) e (i) dejarían de medir
+-- sus CHECK mientras (j) pasaría sin haber firmado nada.
+SELECT set_config('vt.alcance', 'plataforma', true);
+SELECT set_config('vt.identity_id', :'IDENT', true);
+
 \echo ''
 \echo '=== (h) firmar una definicion SIN decir quien ==='
 SAVEPOINT h;
@@ -99,6 +111,16 @@ UPDATE indicator_definition
  WHERE code = 'M-03';
 SELECT code, status, signed_by IS NOT NULL AS con_responsable
   FROM indicator_definition WHERE code = 'M-03';
+-- Que haya pasado DE VERDAD: con RLS, un UPDATE sin autoridad son cero filas y
+-- ningún error, y este bloque se daría por bueno sin firmar nada.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM indicator_definition WHERE code = 'M-03' AND status = 'firmada') THEN
+    RAISE EXCEPTION 'M-03 no quedó firmada: la firma no tocó ninguna fila';
+  END IF;
+END $$;
+SELECT set_config('vt.alcance', '', true);
+SELECT set_config('vt.identity_id', '', true);
 
 \echo ''
 \echo '=== (k) RLS: Agricola NO ve la medicion de UnACh ==='

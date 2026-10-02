@@ -10,8 +10,16 @@
  * Quien administra la plataforma y no ha elegido organización recibía 403
  * `VT_CONTEXT_INVALID` en operaciones que no son de ninguna organización: las
  * tablas que tocan (`security_incident`, `capability_taxonomy`,
- * `indicator_definition`) no llevan `organization_id` ni RLS. El inquilino no
+ * `indicator_definition`) no llevan `organization_id`. El inquilino no
  * decidía nada; sólo cerraba la puerta.
+ *
+ * Desde la migración 0079 (#300, decisión interina del 02-10-2026) esas tres
+ * tablas SÍ llevan RLS, forzada, y su política es de AUTORIDAD, no de
+ * inquilino: sólo se escriben —y los incidentes sólo se leen— si la
+ * transacción declara el alcance de plataforma y la identidad figura en
+ * `platform_admin`. Es decir: pasar por aquí dejó de ser una convención. Un
+ * servicio de plataforma llamado fuera de `enPlataforma` lo rechaza la base
+ * (`plataforma-segunda-barrera.test.ts`).
  *
  * ──────────────────────────────────────────────────────────── QUÉ HACE
  *
