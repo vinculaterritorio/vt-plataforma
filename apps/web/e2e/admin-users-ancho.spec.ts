@@ -96,14 +96,17 @@ for (const ancho of [1440, 1024]) {
  * pantalla y quedaba en «Gestor i…» a 1024 y «Gestor insti…» a 1440, porque
  * nombre y rol encogían a la par. Ahora cede primero el nombre, hasta un suelo.
  *
- * ESCRITO SIN CORRER (02-10-2026): quien lo añadió no podía levantar la suite.
- * Los umbrales salen de medir la hoja en Chromium con celdas sueltas de 300 y
- * 450 px, no de esta pantalla; si la primera corrida da otro ancho de columna,
- * se ajusta el umbral con la medida real, no se borra la prueba.
+ * MEDIDO en esta pantalla el 02-10-2026. Se compara la caja del rol con el ancho
+ * de su TEXTO (un `Range`), en píxeles con decimales, y no `clientWidth` contra
+ * `scrollWidth`: esos dos redondean cada uno por su lado, y la primera corrida
+ * dio «88 de 89 px» a 1440 con el rol entero (caja 88,48 · texto 88,53; sin
+ * puntos suspensivos). Medidas reales: a 1440 los tres roles enteros (≥ 0,999);
+ * a 1024 la fila de una sola membresía queda en 78,1 de 88,5 (0,88) y las otras
+ * enteras. Los umbrales dejan ese margen y nada más.
  */
 for (const [ancho, minimoVisible] of [
-  [1440, 1],
-  [1024, 0.8],
+  [1440, 0.99],
+  [1024, 0.85],
 ] as const) {
   test(`#289 · a ${ancho} px el rol plegado se lee y el nombre conserva su suelo`, async ({ page, baseURL }) => {
     await page.setViewportSize({ width: ancho, height: 900 });
@@ -112,11 +115,15 @@ for (const [ancho, minimoVisible] of [
     await expect(page.getByRole("table")).toBeVisible();
 
     const pastillas = await page.evaluate(() =>
-      [...document.querySelectorAll("table [data-recortable]")].map((el) => ({
-        texto: el.textContent ?? "",
-        visible: el.clientWidth,
-        entero: el.scrollWidth,
-      })),
+      [...document.querySelectorAll("table [data-recortable]")].map((el) => {
+        const texto = document.createRange();
+        texto.selectNodeContents(el);
+        return {
+          texto: el.textContent ?? "",
+          visible: el.getBoundingClientRect().width,
+          entero: texto.getBoundingClientRect().width,
+        };
+      }),
     );
     const roles = pastillas.filter((p) => !p.texto.startsWith("Corporación"));
     const nombres = pastillas.filter((p) => p.texto.startsWith("Corporación"));
@@ -125,7 +132,7 @@ for (const [ancho, minimoVisible] of [
     for (const r of roles) {
       expect(
         r.visible / r.entero,
-        `«${r.texto}» se ve ${r.visible} de ${r.entero} px a ${ancho}`,
+        `«${r.texto}» se ve ${r.visible.toFixed(2)} de ${r.entero.toFixed(2)} px a ${ancho}`,
       ).toBeGreaterThanOrEqual(minimoVisible);
     }
     // El suelo del nombre es --vt-space-4xl (64 px): no vuelve a quedar en cero.
@@ -136,8 +143,11 @@ for (const [ancho, minimoVisible] of [
 /*
  * #289 (reparo 2) — con «Ver completa» abierto, estrechar de 1024 a 390 quitaba
  * el recorte (bajo 768 el texto parte línea) y el botón y el panel se
- * desmontaban con el foco dentro. ESCRITO SIN CORRER, como el de arriba; el
- * comportamiento sí está probado en MembresiasDePersona.test.tsx.
+ * desmontaban con el foco dentro. MEDIDO el 02-10-2026. La primera corrida falló
+ * por la prueba, no por el producto: el botón se buscaba por «Ver completa» y,
+ * una vez abierto, se llama «Ver menos», así que el localizador dejaba de
+ * encontrarlo justo después de pulsarlo (a 1024 el nombre mide 64 de 485 px: sí
+ * hay recorte y el botón sí está). Se busca por los dos rótulos.
  */
 test("#289 · con «Ver completa» abierto, pasar de 1024 a 390 px no manda el foco a body", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
@@ -145,7 +155,9 @@ test("#289 · con «Ver completa» abierto, pasar de 1024 a 390 px no manda el f
   await page.goto("/admin/users", { waitUntil: "networkidle" });
 
   // La persona 1 tiene UNA membresía de nombre largo: recortada, sin «+N más».
-  const boton = page.getByTestId("persona-p-1").getByRole("button", { name: /Ver completa/ });
+  const boton = page.getByTestId("persona-p-1").getByRole("button", { name: /Ver (completa|menos)/ });
+  await expect(boton).toHaveText(/Ver completa/);
+  await expect(boton).toHaveAttribute("aria-expanded", "false");
   await boton.focus();
   await page.keyboard.press("Enter");
   await expect(boton).toHaveAttribute("aria-expanded", "true");
