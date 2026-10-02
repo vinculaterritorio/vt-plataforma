@@ -3,6 +3,7 @@ import { ChevronDown } from "lucide-react";
 import styles from "./select.module.css";
 import { FieldLabel } from "../required-mark/required-mark";
 import { describedBy } from "../required-mark/described-by";
+import { invalido } from "../required-mark/invalido";
 
 type Variant = "primary" | "secondary" | "tertiary";
 type Size = "comfortable" | "compact";
@@ -57,6 +58,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
       onChange,
       className,
       "aria-describedby": ariaDescribedByConsumidor,
+      "aria-invalid": ariaInvalidConsumidor,
       ...props
     },
     ref
@@ -134,7 +136,7 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                   }
                 : props.onKeyDown
             }
-            aria-invalid={hasError}
+            aria-invalid={invalido(hasError, ariaInvalidConsumidor)}
             aria-readonly={readOnly || undefined}
             /*
              * El texto de ayuda TAMBIEN se anuncia, y hasta el 13-09-2026 no se
