@@ -34,6 +34,7 @@ import {
   type CampoDeNecesidad,
   type Need,
 } from '@/services/needs';
+import { esConflictoDeVersion } from '@/services/conflicto-de-version';
 import styles from './NeedAssistant.module.css';
 
 export const CLASE_ANTECEDENTE = 'Antecedente faltante';
@@ -50,6 +51,17 @@ const CAIDA_POR_DEFECTO =
 
 export interface NeedAssistantProps {
   needId: string;
+  /**
+   * B-06 (#316). La `version` de la necesidad que la ficha tiene leída. Aplicar
+   * una sugerencia reemplaza un campo entero, así que viaja como precondición:
+   * si otra persona guardó entretanto, el servidor no la aplica.
+   */
+  version?: number;
+  /**
+   * El servidor rechazó aplicar porque la necesidad cambió. El aviso —y la
+   * salida: leer la versión vigente sin perder lo escrito— es de la ficha.
+   */
+  onConflicto?: () => void;
   /** Cambia al conmutar de contexto: las sugerencias de otra membresía se olvidan. */
   claveDeContexto: string;
   /** Lo que hay AHORA en el formulario, para comparar con la propuesta. */
@@ -79,6 +91,8 @@ const corto = (texto: string) => (texto.length > 60 ? `${texto.slice(0, 60)}…`
 
 export function NeedAssistant({
   needId,
+  version,
+  onConflicto,
   claveDeContexto,
   valoresActuales,
   antesDePedir,
@@ -185,7 +199,13 @@ export function NeedAssistant({
     setOcupada(s.suggestionId);
     setError(null);
     try {
-      const necesidad = await applySuggestion(needId, s.suggestionId, finalText, disposition);
+      const necesidad = await applySuggestion(
+        needId,
+        s.suggestionId,
+        finalText,
+        disposition,
+        version,
+      );
       quitar(s.suggestionId);
       onAplicada(campo, finalText, necesidad);
       setAviso(
@@ -195,6 +215,12 @@ export function NeedAssistant({
       );
       onMovimiento?.();
     } catch (err) {
+      // La sugerencia NO se aplicó y sigue en la lista: se podrá aplicar tras
+      // leer la versión vigente. El aviso lo pinta la ficha, con el foco.
+      if (onConflicto && esConflictoDeVersion(err)) {
+        onConflicto();
+        return;
+      }
       setError(err instanceof Error ? err.message : 'No se pudo aplicar la sugerencia.');
     } finally {
       setOcupada(null);

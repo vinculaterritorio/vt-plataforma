@@ -35,6 +35,7 @@ const necesidad = (over: Partial<Need> = {}): Need => ({
   updatedAt: '2026-10-01T10:00:00.000Z',
   organizationName: 'Agrícola Las Vegas Ltda.',
   ownedByActiveOrganization: false,
+  version: 0,
   ...over,
 });
 

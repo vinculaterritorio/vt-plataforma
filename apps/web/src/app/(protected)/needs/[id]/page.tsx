@@ -66,6 +66,12 @@ import { ConvertStepper } from '@/components/ConvertStepper';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import { NeedAssistant } from '@/components/NeedAssistant';
 import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
+import {
+  ConflictoDeVersion,
+  type DiferenciaGuardada,
+  type FaseDelConflicto,
+} from '@/components/ConflictoDeVersion';
+import { esConflictoDeVersion } from '@/services/conflicto-de-version';
 import { Cargando } from '@/components/Cargando';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
@@ -140,6 +146,22 @@ export default function NeedDetailPage() {
   useEffect(() => {
     if (error) avisoRef.current?.focus();
   }, [error]);
+  /*
+   * B-06 (#316). Otra persona guardó esta necesidad después de que ésta se
+   * leyera: el servidor rechazó el guardado y aquí queda en qué punto está la
+   * persona. `aviso` = se le dijo; `cargada` = ya se leyó la versión vigente
+   * (y `need.version` es la nueva), con el formulario intacto. `n` cuenta los
+   * conflictos: uno nuevo vuelve a montar el aviso y a llevarle el foco.
+   */
+  const [conflicto, setConflicto] = useState<{ fase: FaseDelConflicto; n: number } | null>(null);
+  const [cargandoVigente, setCargandoVigente] = useState(false);
+  const [falloDeVigente, setFalloDeVigente] = useState<string | null>(null);
+  const avisarConflicto = useCallback(() => {
+    setError(null);
+    setNotice(null);
+    setFalloDeVigente(null);
+    setConflicto((previo) => ({ fase: 'aviso', n: (previo?.n ?? 0) + 1 }));
+  }, []);
   // `null` = no se pudieron leer, que no es «no hay documentos» (#310).
   const [documents, setDocuments] = useState<NeedDocument[] | null>([]);
   const [uploading, setUploading] = useState(false);
@@ -246,6 +268,7 @@ export default function NeedDetailPage() {
     setObjetivoParaDesafio(null);
     setConversionAbierta(false);
     setHistorialCompleto(false);
+    setConflicto(null);
   }, [claveDeContexto]);
 
   useEffect(() => {
@@ -300,11 +323,24 @@ export default function NeedDetailPage() {
           : valores.territory
             ? { territory: valores.territory }
             : { communeCut: null, territory: null }),
+        // B-06: sobre qué versión se escribe. Si ya no es la vigente, el
+        // servidor no guarda y responde el conflicto de abajo.
+        expectedVersion: need.version,
       });
       await reload();
+      setConflicto(null);
       setNotice(`Borrador guardado. Sigue siendo privado. Nadie fuera de ${orgName} lo ve.`);
       return true;
     } catch (err) {
+      /*
+       * Otra persona guardó antes (#316). No es un error del formulario: no se
+       * marca ningún campo ni se toca lo escrito; se dice qué pasó y se ofrece
+       * leer la versión vigente.
+       */
+      if (esConflictoDeVersion(err)) {
+        avisarConflicto();
+        return false;
+      }
       const detalles = (err as { details?: Array<{ field?: unknown }> }).details;
       const campo = detalles?.[0]?.field;
       setCampoRechazado(typeof campo === 'string' ? campo : null);
@@ -317,7 +353,64 @@ export default function NeedDetailPage() {
     } finally {
       setSaving(false);
     }
-  }, [need, locked, canEdit, valores, reload, orgName]);
+  }, [need, locked, canEdit, valores, reload, orgName, avisarConflicto]);
+
+  /*
+   * Lee la versión vigente SIN tocar el formulario: lo escrito sigue ahí. Lo
+   * que cambia es `need` —y con él `need.version`, que es la que irá en el
+   * próximo guardado— y el aviso, que pasa a enseñar lo que quedó guardado.
+   */
+  const cargarVigente = useCallback(async () => {
+    setCargandoVigente(true);
+    setFalloDeVigente(null);
+    try {
+      const vigente = await getNeed(params.id);
+      setNeed(vigente);
+      setConflicto((previo) => (previo ? { ...previo, fase: 'cargada' } : previo));
+      refrescarHistorial();
+    } catch (err) {
+      setFalloDeVigente(err instanceof Error ? err.message : 'Inténtalo de nuevo.');
+    } finally {
+      setCargandoVigente(false);
+    }
+  }, [params.id, refrescarHistorial]);
+
+  /** La persona elige lo guardado: el formulario pasa a ser la versión vigente. */
+  const usarGuardada = useCallback(() => {
+    if (!need) return;
+    setValores({
+      title: need.title ?? '',
+      description: need.description ?? '',
+      territory: need.territory || null,
+      communeCut: need.communeCut ?? undefined,
+    });
+    setCampoRechazado(null);
+    setConflicto(null);
+    setNotice('Se cargó la versión guardada en el formulario. Tu texto se descartó.');
+    // El botón pulsado desaparece con el aviso: el foco va al primer campo, no a BODY.
+    document.getElementById('need-title')?.focus();
+  }, [need]);
+
+  /** Lo guardado que difiere de lo que hay en el formulario (fase `cargada`). */
+  const diferenciasGuardadas: DiferenciaGuardada[] = need
+    ? [
+        { campo: 'title', rotulo: 'Título', guardado: need.title ?? '', mio: valores.title },
+        {
+          campo: 'description',
+          rotulo: 'Descripción',
+          guardado: need.description ?? '',
+          mio: valores.description,
+        },
+        {
+          campo: 'territory',
+          rotulo: 'Territorio',
+          guardado: need.territory ?? '',
+          mio: valores.territory ?? '',
+        },
+      ]
+        .filter((d) => d.guardado !== d.mio)
+        .map(({ campo, rotulo, guardado }) => ({ campo, rotulo, guardado }))
+    : [];
 
   const hayCambiosSinGuardar =
     need !== null &&
@@ -348,6 +441,9 @@ export default function NeedDetailPage() {
             ...prev,
             status: aplicada?.status ?? prev.status,
             updatedAt: aplicada?.updatedAt ?? prev.updatedAt,
+            // Aplicar sube la versión en el servidor: sin esto el siguiente
+            // «Guardar borrador» mandaría la vieja y chocaría consigo mismo.
+            version: aplicada?.version ?? prev.version,
             [campo]: texto,
           }
         : prev,
@@ -433,6 +529,19 @@ export default function NeedDetailPage() {
           <div className={styles.error} role="alert" tabIndex={-1} ref={avisoRef}>
             {error}
           </div>
+        )}
+        {conflicto && (
+          <ConflictoDeVersion
+            key={conflicto.n}
+            que="necesidad"
+            fase={conflicto.fase}
+            cargando={cargandoVigente}
+            fallo={falloDeVigente}
+            diferencias={diferenciasGuardadas}
+            bloqueada={locked}
+            onCargar={() => void cargarVigente()}
+            onUsarGuardada={usarGuardada}
+          />
         )}
         {adjuntosFallidos && (
           <Alert
@@ -566,6 +675,8 @@ export default function NeedDetailPage() {
           <div className={styles.paso}>
             <NeedAssistant
               needId={need.id}
+              version={need.version}
+              onConflicto={avisarConflicto}
               claveDeContexto={claveDeContexto}
               valoresActuales={{
                 title: valores.title,
@@ -617,13 +728,23 @@ export default function NeedDetailPage() {
                   setConverting(true);
                   setError(null);
                   try {
-                    const creado = await convertNeedToChallenge(need.id, input);
+                    // B-06: se convierte la versión que la persona tiene delante.
+                    const creado = await convertNeedToChallenge(need.id, {
+                      ...input,
+                      expectedVersion: need.version,
+                    });
                     setDesafioCreado({ id: creado.id, title: creado.title });
                     await reload();
+                    setConflicto(null);
                     setNotice(
                       'Desafío creado en borrador. No está publicado. La necesidad quedó convertida.',
                     );
                   } catch (err) {
+                    // Otra persona cambió la necesidad: no se convirtió nada.
+                    if (esConflictoDeVersion(err)) {
+                      avisarConflicto();
+                      return;
+                    }
                     setError(
                       err instanceof Error
                         ? err.message
