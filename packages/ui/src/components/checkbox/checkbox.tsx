@@ -1,6 +1,7 @@
 import React from "react";
 import styles from "./checkbox.module.css";
 import { describedBy } from "../required-mark/described-by";
+import { invalido } from "../required-mark/invalido";
 
 /**
  * Checkbox component — single or multiple selection
@@ -35,6 +36,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
       className,
       size = "comfortable",
       "aria-describedby": ariaDescribedByConsumidor,
+      "aria-invalid": ariaInvalidConsumidor,
       ...props
     },
     ref
@@ -59,7 +61,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             disabled={disabled}
             checked={checked}
             onChange={onChange}
-            aria-invalid={hasError}
+            aria-invalid={invalido(hasError, ariaInvalidConsumidor)}
             {...props}
             // Después de repartir las props, y uniendo: si no, el
             // `aria-describedby` de quien lo usa pisaba el del error (#276).

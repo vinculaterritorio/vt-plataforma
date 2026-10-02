@@ -7,8 +7,8 @@
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { MembresiasDePersona } from './MembresiasDePersona';
@@ -121,8 +121,37 @@ describe('MembresiasDePersona', () => {
       const movil = css.slice(css.indexOf('@media (max-width: 767px)'));
       expect(movil).toMatch(/\.pastillas\s*\{[^}]*flex-direction:\s*column/);
       expect(movil).toMatch(/white-space:\s*normal/);
-      // El nombre ya no cede antes que el rol.
-      expect(bloque('.org')).toMatch(/flex:\s*1 1 auto/);
+    });
+
+    it('#289 · en escritorio cede primero el nombre, hasta un suelo; el rol sólo después', () => {
+      /*
+       * jsdom no maqueta: se fija la decisión de la hoja. Medido en Chromium
+       * (02-10) con «Gestor institucional» en una celda de 300 px: antes el rol
+       * quedaba en 36 de 106 px («Gestor i…»); ahora entero, con el nombre en 93.
+       * La medida en la pantalla real está en e2e/admin-users-ancho.spec.ts.
+       */
+      // `bloque('.rol')` daría el grupo `.org,\n.rol {`: aquí se juntan todas las
+      // reglas de escritorio cuyo selector termina en la clase pedida.
+      const escritorio = css.slice(0, css.indexOf('@media'));
+      const reglas = (sel: string) =>
+        [...escritorio.matchAll(/\n([.\w,\s]+?) \{([^}]*)\}/g)]
+          .filter(([, selector]) => selector!.split(',').some((s) => s.trim() === sel))
+          .map(([, , cuerpo]) => cuerpo)
+          .join('\n');
+      const flex = (sel: string) => /flex:\s*(\d+)\s+(\d+)\s+auto/.exec(reglas(sel));
+      const org = flex('.org');
+      const rol = flex('.rol');
+      expect(org, '.org declara flex').not.toBeNull();
+      expect(rol, '.rol declara flex').not.toBeNull();
+      // El nombre crece para ocupar lo que sobre; el rol no.
+      expect(Number(org![1])).toBeGreaterThan(0);
+      expect(Number(rol![1])).toBe(0);
+      // El nombre encoge MUCHO antes que el rol (con 1 y 1 encogían a la par).
+      expect(Number(org![2])).toBeGreaterThanOrEqual(Number(rol![2]) * 100);
+      // El rol aún puede encoger: si no, desbordaría la pastilla sin puntos suspensivos.
+      expect(Number(rol![2])).toBeGreaterThan(0);
+      // Y el nombre tiene suelo, por token: sin él volvería a quedar en cero.
+      expect(reglas('.org')).toMatch(/min-width:\s*var\(--vt-space-[a-z0-9]+\)/);
     });
 
     it('con una sola membresía recortada aparece «Ver completa» y despliega el nombre entero', async () => {
@@ -152,6 +181,105 @@ describe('MembresiasDePersona', () => {
         if (cw) Object.defineProperty(HTMLElement.prototype, 'clientWidth', cw);
         else delete proto.clientWidth;
       }
+    });
+
+    describe('#289 · el foco no se pierde cuando el recorte desaparece', () => {
+      /*
+       * Con «Ver completa» abierto, pasar de 1024 a 390 px quita el recorte (bajo
+       * 768 el texto parte línea) y el botón y el panel se desmontaban CON EL
+       * FOCO DENTRO: el foco caía en <body> y quien navega con teclado volvía al
+       * principio de la página. jsdom no maqueta, así que el cambio de ancho se
+       * simula con lo que el componente mide (scrollWidth/clientWidth) y el
+       * aviso del ResizeObserver.
+       */
+      let ancho = { scroll: 300, client: 120 };
+      let avisar: () => void = () => {};
+      const sw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth');
+      const cw = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+      const RO = globalThis.ResizeObserver;
+
+      beforeEach(() => {
+        ancho = { scroll: 300, client: 120 };
+        Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+          configurable: true,
+          get: () => ancho.scroll,
+        });
+        Object.defineProperty(HTMLElement.prototype, 'clientWidth', {
+          configurable: true,
+          get: () => ancho.client,
+        });
+        globalThis.ResizeObserver = class {
+          constructor(cb: ResizeObserverCallback) {
+            avisar = () => cb([], this as unknown as ResizeObserver);
+          }
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        } as unknown as typeof ResizeObserver;
+      });
+
+      afterEach(() => {
+        const proto = HTMLElement.prototype as unknown as Record<string, unknown>;
+        if (sw) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', sw);
+        else delete proto.scrollWidth;
+        if (cw) Object.defineProperty(HTMLElement.prototype, 'clientWidth', cw);
+        else delete proto.clientWidth;
+        globalThis.ResizeObserver = RO;
+      });
+
+      /** La ventana se estrecha a 390: el texto parte línea y ya nada se recorta. */
+      const estrechar = () =>
+        act(() => {
+          ancho = { scroll: 120, client: 120 };
+          avisar();
+        });
+
+      it('abierto y con el foco en el botón: el botón y el panel siguen ahí', async () => {
+        const user = userEvent.setup();
+        render(<MembresiasDePersona membresias={[m(1)]} persona="Juan Pérez" />);
+        await user.tab();
+        const boton = screen.getByRole('button', { name: /Ver completa/ });
+        await user.keyboard('{Enter}');
+        expect(boton.getAttribute('aria-expanded')).toBe('true');
+
+        estrechar();
+
+        expect(document.activeElement, 'el foco cayó en <body>').not.toBe(document.body);
+        expect(document.activeElement).toBe(boton);
+        expect(boton.isConnected).toBe(true);
+        expect(document.getElementById(boton.getAttribute('aria-controls')!)!.hidden).toBe(false);
+      });
+
+      it('al plegar ya sin recorte, el botón se queda mientras tenga el foco y se va al salir', async () => {
+        const user = userEvent.setup();
+        render(
+          <>
+            <MembresiasDePersona membresias={[m(1)]} persona="Juan Pérez" />
+            <button type="button">Siguiente</button>
+          </>,
+        );
+        await user.tab();
+        await user.keyboard('{Enter}');
+        estrechar();
+
+        // Plegar: sin recorte y sin ocultas ya no haría falta botón, pero tiene el foco.
+        await user.keyboard('{Enter}');
+        const boton = screen.getByRole('button', { name: /Ver completa/ });
+        expect(boton.getAttribute('aria-expanded')).toBe('false');
+        expect(document.activeElement).toBe(boton);
+
+        // El foco sale por su pie: entonces sí sobra, y se retira.
+        await user.tab();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Siguiente' }));
+        expect(screen.queryByRole('button', { name: /Ver completa|Ver menos/ })).toBeNull();
+      });
+
+      it('plegado y sin foco, quitar el recorte sí retira el botón (no queda un control inútil)', async () => {
+        render(<MembresiasDePersona membresias={[m(1)]} persona="Juan Pérez" />);
+        expect(await screen.findByRole('button', { name: /Ver completa/ })).toBeDefined();
+        estrechar();
+        expect(screen.queryByRole('button')).toBeNull();
+      });
     });
 
     it('sin recorte y con una sola, no hay botón', () => {

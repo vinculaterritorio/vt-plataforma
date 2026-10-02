@@ -137,6 +137,20 @@ export function IndicatorCatalog() {
 
   const alimentables = defs.filter((d) => d.status !== 'retirada' && d.scopeLevel !== 'plataforma');
 
+  /*
+   * #289: EL INDICADOR QUE SE VE ES EL QUE SE ENVÍA.
+   *
+   * El desplegable no tiene opción vacía, así que el navegador enseña la
+   * primera, pero `codigo` arranca en '' y quien no lo tocaba mandaba
+   * `code: ''`: 404 «No existe el indicador ""». Se DERIVA en vez de sembrar el
+   * estado en un efecto: mientras la persona no elija (o si lo elegido dejó de
+   * ser alimentable), vale el primero de la lista, que es justo el que la
+   * pantalla muestra.
+   */
+  const codigoElegido = alimentables.some((d) => d.code === codigo)
+    ? codigo
+    : (alimentables[0]?.code ?? '');
+
   return (
     <>
       {/* Se CUENTA, no se afirma. La página traía esta frase escrita a mano con
@@ -230,13 +244,13 @@ export function IndicatorCatalog() {
             setFallo(null);
             try {
               await registrarMedicion({
-                code: codigo,
+                code: codigoElegido,
                 periodStart: desde,
                 periodEnd: hasta,
                 value: Number(valor),
                 source: fuente,
               });
-              setAviso(`Medición de ${codigo} registrada. La cifra del tablero se recalcula al recargar.`);
+              setAviso(`Medición de ${codigoElegido} registrada. La cifra del tablero se recalcula al recargar.`);
               setValor('');
               setFuente('');
             } catch (err) {
@@ -252,7 +266,7 @@ export function IndicatorCatalog() {
           <Select
             id="med-codigo"
             label="Indicador"
-            value={codigo}
+            value={codigoElegido}
             onChange={(e) => setCodigo(e.target.value)}
             options={alimentables.map((d) => ({ value: d.code, label: `${d.code} · ${d.name}` }))}
           />

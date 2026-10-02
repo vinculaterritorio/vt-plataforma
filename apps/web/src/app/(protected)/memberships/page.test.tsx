@@ -20,6 +20,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import MembershipsPage from './page';
+import { escapeEnDialogo } from '@/__tests__/escape-en-dialogo';
 import {
   listMemberships,
   reactivateMembership,
@@ -236,8 +237,9 @@ describe('/memberships · teclado y axe', () => {
     screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }).focus();
     await user.keyboard('{Enter}');
     expect(confirmacion().open).toBe(true);
-    await user.keyboard('{Escape}');
-    expect(confirmacion().open).toBe(false);
+    // jsdom no emite el `cancel` que sigue al Escape; ver escape-en-dialogo.ts.
+    escapeEnDialogo(confirmacion());
+    await waitFor(() => expect(confirmacion().open).toBe(false));
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }),

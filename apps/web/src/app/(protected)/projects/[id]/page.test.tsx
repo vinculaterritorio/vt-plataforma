@@ -23,6 +23,7 @@ import { esperaObligatorio, esperaOpcional, leyendaEn } from '@/__tests__/obliga
 import { axe } from 'jest-axe';
 import { listOrganizationDirectory } from '@/services/organizations';
 import { getAuditLog } from '@/services/audit';
+import { escapeEnDialogo } from '@/__tests__/escape-en-dialogo';
 import {
   getProject,
   closeProject,
@@ -589,7 +590,8 @@ describe('#229 · el cierre se confirma en un modal', () => {
 
   it('Escape en el modal hace lo mismo que «Cancelar»', async () => {
     const { continuar, dialogo } = await hastaElModal();
-    fireEvent.keyDown(dialogo, { key: 'Escape' });
+    // jsdom no emite el `cancel` que sigue al Escape; ver escape-en-dialogo.ts.
+    escapeEnDialogo(dialogo);
     await waitFor(() => expect(dialogo.open).toBe(false));
     await waitFor(() => expect(document.activeElement).toBe(continuar));
     expect(vi.mocked(closeProject)).not.toHaveBeenCalled();

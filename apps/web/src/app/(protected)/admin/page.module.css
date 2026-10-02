@@ -47,3 +47,11 @@
   color: var(--vt-sem-text-secondary);
   max-width: var(--vt-measure-prose);
 }
+
+/*
+ * Una sección que sigue a otra en /admin. Era `style={{ marginTop: '2rem' }}`
+ * en el JSX: 32 px, que es `--vt-space-2xl`.
+ */
+.seccionSiguiente {
+  margin-top: var(--vt-space-2xl);
+}

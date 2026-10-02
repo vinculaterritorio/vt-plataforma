@@ -44,6 +44,7 @@ import propio from './ChallengeMatching.module.css';
 // El plazo es un DÍA (`AAAA-MM-DD`) desde #285: `new Date` lo correría a la
 // víspera en Chile.
 import { fechaDeCalendario } from '@/lib/fechaDeCalendario';
+import { useAlertaALaVista } from '@/lib/useAlertaALaVista';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
@@ -65,6 +66,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
   const [postulaciones, setPostulaciones] = useState<Record<string, Application[] | null>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const errorRef = useAlertaALaVista(error);
   const [titulo, setTitulo] = useState('');
   const [tipo, setTipo] = useState('practica');
   const [publicando, setPublicando] = useState<string | null>(null);
@@ -131,8 +133,10 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
 
   return (
     <div>
+      {/* #289: enfocable y traída a la vista; el formulario que la provoca
+          vive en una fila, muy por debajo. */}
       {error && (
-        <div className={styles.error} role="alert">
+        <div ref={errorRef} tabIndex={-1} className={styles.error} role="alert">
           {error}
         </div>
       )}

@@ -4,6 +4,7 @@ import React from "react";
 import styles from "./textarea.module.css";
 import { FieldLabel } from "../required-mark/required-mark";
 import { describedBy } from "../required-mark/described-by";
+import { invalido } from "../required-mark/invalido";
 
 type Variant = "primary" | "secondary" | "tertiary";
 type Size = "comfortable" | "compact";
@@ -48,6 +49,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
       onChange,
       className,
       "aria-describedby": ariaDescribedByConsumidor,
+      "aria-invalid": ariaInvalidConsumidor,
       ...props
     },
     ref
@@ -97,7 +99,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
             onChange={onChange}
             rows={rows}
             maxLength={maxLength}
-            aria-invalid={hasError}
+            aria-invalid={invalido(hasError, ariaInvalidConsumidor)}
             aria-describedby={
               /* Mismo defecto que en Select: el `helpText` se pintaba con un id
                  que nadie apuntaba, asi que no llegaba al lector de pantalla. */

@@ -212,6 +212,24 @@
   margin-bottom: var(--vt-space-2xl);
 }
 
+/*
+ * El campo de búsqueda con su botón, y el aviso de la persona elegida. Los dos
+ * iban maquetados con `style` en el JSX; el segundo con `fontSize: '14px'`, que
+ * pasa a la escala (`--vt-type-ui`, 13,5 px: medio píxel menos).
+ */
+.busqueda {
+  display: flex;
+  gap: var(--vt-space-md);
+}
+
+.personaElegida {
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-int-subtle-hover);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
 .searchResults {
   list-style: none;
   margin: 0;

@@ -26,7 +26,7 @@
   display: flex;
   align-items: center;
   gap: var(--vt-space-sm);
-  font-size: 14px;
+  font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
 }
 
@@ -51,7 +51,7 @@
 }
 
 .header h1 {
-  font-size: 28px;
+  font-size: var(--vt-type-h1);
   font-weight: 700;
   line-height: 1.2;
   margin: 0;
@@ -59,7 +59,7 @@
 }
 
 .subtitle {
-  font-size: 14px;
+  font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
   margin: 0;
   font-weight: 400;
@@ -100,7 +100,7 @@
 }
 
 .cardHeader h3 {
-  font-size: 14px;
+  font-size: var(--vt-type-ui);
   font-weight: 600;
   color: var(--vt-sem-text-secondary);
   margin: 0;
@@ -109,7 +109,7 @@
 }
 
 .cardValue {
-  font-size: 36px;
+  font-size: var(--vt-type-h1);
   font-weight: 700;
   color: var(--vt-sem-int-rest);
   line-height: 1;
@@ -117,7 +117,7 @@
 }
 
 .cardCaption {
-  font-size: 13px;
+  font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-tertiary);
   margin: 0;
   font-weight: 400;
@@ -132,7 +132,7 @@
 }
 
 .section h2 {
-  font-size: 20px;
+  font-size: var(--vt-type-h2);
   font-weight: 700;
   color: var(--vt-sem-text-primary);
   margin: 0;
@@ -185,7 +185,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: var(--vt-type-ui);
   line-height: 1.5;
 }
 
@@ -199,7 +199,7 @@
   text-align: left;
   font-weight: 600;
   color: var(--vt-sem-text-secondary);
-  font-size: 12px;
+  font-size: var(--vt-type-caption);
   text-transform: uppercase;
   letter-spacing: 0.5px;
   white-space: nowrap;
@@ -252,7 +252,7 @@
   text-align: center;
   color: var(--vt-sem-text-tertiary);
   padding: var(--vt-space-2xl) var(--vt-space-xl) !important;
-  font-size: 14px;
+  font-size: var(--vt-type-ui);
 }
 
 /* ── Summary ───────────────────────────────────────────────────────── */
@@ -262,7 +262,7 @@
   background: var(--vt-sem-bg-surface);
   border-top: 1px solid var(--vt-sem-border-subtle);
   border-radius: var(--vt-radius-md);
-  font-size: 14px;
+  font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
 }
 
@@ -284,7 +284,7 @@
   }
 
   .header h1 {
-    font-size: 24px;
+    font-size: var(--vt-type-h2);
   }
 
   .metricsGrid {
@@ -297,7 +297,7 @@
   }
 
   .cardValue {
-    font-size: 28px;
+    font-size: var(--vt-type-h1);
   }
 
   .filterBar {
@@ -320,7 +320,7 @@
   }
 
   .header h1 {
-    font-size: 20px;
+    font-size: var(--vt-type-h2);
   }
 
   .metricsGrid {
@@ -333,19 +333,19 @@
   }
 
   .cardHeader h3 {
-    font-size: 12px;
+    font-size: var(--vt-type-caption);
   }
 
   .cardValue {
-    font-size: 24px;
+    font-size: var(--vt-type-h2);
   }
 
   .cardCaption {
-    font-size: 12px;
+    font-size: var(--vt-type-caption);
   }
 
   .table {
-    font-size: 13px;
+    font-size: var(--vt-type-ui);
   }
 
   .table th,
@@ -389,7 +389,7 @@
     left: var(--vt-space-lg);
     top: var(--vt-space-sm);
     font-weight: 600;
-    font-size: 12px;
+    font-size: var(--vt-type-caption);
     color: var(--vt-sem-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -426,7 +426,7 @@
   }
 
   .header h1 {
-    font-size: 18px;
+    font-size: var(--vt-type-lead);
   }
 
   .metricsGrid {
@@ -439,15 +439,15 @@
   }
 
   .cardValue {
-    font-size: 20px;
+    font-size: var(--vt-type-h2);
   }
 
   .breadcrumb {
-    font-size: 12px;
+    font-size: var(--vt-type-caption);
   }
 
   .section h2 {
-    font-size: 16px;
+    font-size: var(--vt-type-lead);
   }
 
   .filterBar {
@@ -455,7 +455,7 @@
   }
 
   .table {
-    font-size: 12px;
+    font-size: var(--vt-type-caption);
   }
 
   .table td {
@@ -465,7 +465,7 @@
 
   .table td::before {
     left: var(--vt-space-md);
-    font-size: 11px;
+    font-size: var(--vt-type-micro);
   }
 
   .filterGroup {
@@ -487,7 +487,7 @@
 }
 
 :global([data-vt-density="compact"]) .cardValue {
-  font-size: 28px;
+  font-size: var(--vt-type-h1);
 }
 
 /* ── Dark Theme ────────────────────────────────────────────────────── */

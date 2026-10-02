@@ -4,6 +4,7 @@ import React from "react";
 import styles from "./input.module.css";
 import { FieldLabel } from "../required-mark/required-mark";
 import { describedBy } from "../required-mark/described-by";
+import { invalido } from "../required-mark/invalido";
 
 type Variant = "primary" | "secondary" | "tertiary";
 type Size = "comfortable" | "compact";
@@ -52,6 +53,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       onChange,
       className,
       "aria-describedby": ariaDescribedByConsumidor,
+      "aria-invalid": ariaInvalidConsumidor,
       ...props
     },
     ref
@@ -121,7 +123,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             value={value}
             onChange={onChange}
             {...props}
-            aria-invalid={hasError}
+            aria-invalid={invalido(hasError, ariaInvalidConsumidor)}
             aria-describedby={describedBy(
               ariaDescribedByConsumidor,
               hasError && `${props.id}-error`,
