@@ -90,6 +90,77 @@ for (const ancho of [1440, 1024]) {
   });
 }
 
+/*
+ * #289 (reparo 3) — el rol plegado se lee. Es el dato que se decide en esta
+ * pantalla y quedaba en «Gestor i…» a 1024 y «Gestor insti…» a 1440, porque
+ * nombre y rol encogían a la par. Ahora cede primero el nombre, hasta un suelo.
+ *
+ * ESCRITO SIN CORRER (02-10-2026): quien lo añadió no podía levantar la suite.
+ * Los umbrales salen de medir la hoja en Chromium con celdas sueltas de 300 y
+ * 450 px, no de esta pantalla; si la primera corrida da otro ancho de columna,
+ * se ajusta el umbral con la medida real, no se borra la prueba.
+ */
+for (const [ancho, minimoVisible] of [
+  [1440, 1],
+  [1024, 0.8],
+] as const) {
+  test(`#289 · a ${ancho} px el rol plegado se lee y el nombre conserva su suelo`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: ancho, height: 900 });
+    await servir(page, baseURL);
+    await page.goto("/admin/users", { waitUntil: "networkidle" });
+    await expect(page.getByRole("table")).toBeVisible();
+
+    const pastillas = await page.evaluate(() =>
+      [...document.querySelectorAll("table [data-recortable]")].map((el) => ({
+        texto: el.textContent ?? "",
+        visible: el.clientWidth,
+        entero: el.scrollWidth,
+      })),
+    );
+    const roles = pastillas.filter((p) => !p.texto.startsWith("Corporación"));
+    const nombres = pastillas.filter((p) => p.texto.startsWith("Corporación"));
+    expect(roles.length).toBeGreaterThan(0);
+    expect(nombres.length).toBe(roles.length);
+    for (const r of roles) {
+      expect(
+        r.visible / r.entero,
+        `«${r.texto}» se ve ${r.visible} de ${r.entero} px a ${ancho}`,
+      ).toBeGreaterThanOrEqual(minimoVisible);
+    }
+    // El suelo del nombre es --vt-space-4xl (64 px): no vuelve a quedar en cero.
+    for (const n of nombres) expect(n.visible, `un nombre quedó en ${n.visible}px`).toBeGreaterThanOrEqual(60);
+  });
+}
+
+/*
+ * #289 (reparo 2) — con «Ver completa» abierto, estrechar de 1024 a 390 quitaba
+ * el recorte (bajo 768 el texto parte línea) y el botón y el panel se
+ * desmontaban con el foco dentro. ESCRITO SIN CORRER, como el de arriba; el
+ * comportamiento sí está probado en MembresiasDePersona.test.tsx.
+ */
+test("#289 · con «Ver completa» abierto, pasar de 1024 a 390 px no manda el foco a body", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await servir(page, baseURL);
+  await page.goto("/admin/users", { waitUntil: "networkidle" });
+
+  // La persona 1 tiene UNA membresía de nombre largo: recortada, sin «+N más».
+  const boton = page.getByTestId("persona-p-1").getByRole("button", { name: /Ver completa/ });
+  await boton.focus();
+  await page.keyboard.press("Enter");
+  await expect(boton).toHaveAttribute("aria-expanded", "true");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Dos cuadros: el ResizeObserver mide y React repinta.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  const foco = await page.evaluate(() => ({
+    etiqueta: document.activeElement?.tagName,
+    expandido: document.activeElement?.getAttribute("aria-expanded"),
+  }));
+  expect(foco.etiqueta, "el foco cayó en <body>").not.toBe("BODY");
+  expect(foco.expandido).toBe("true");
+});
+
 test("#230 · a 390 px el nombre de la organización se lee (ancho > 0) y no hay desborde", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await servir(page, baseURL);

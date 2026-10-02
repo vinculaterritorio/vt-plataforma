@@ -84,11 +84,19 @@
 }
 
 /*
- * El rol es corto y cede primero sólo lo justo; el nombre se lleva el resto.
- * (Antes el nombre cedía antes que el rol y a 390 px quedaba en cero.)
+ * Quién cede en escritorio (#289). El rol es el dato que se decide en
+ * /admin/users, y con los dos encogiendo a la par quedaba en «Gestor i…» a 1024
+ * y «Gestor insti…» a 1440 (medido en Chromium: 36 de 106 px en una celda de
+ * 300). Ahora cede primero el nombre —que es largo, y entero está a un clic en
+ * «+N más» / «Ver completa»— hasta un SUELO; sólo si ni así cabe encoge el rol.
+ *
+ * El suelo importa: sin él el nombre volvería a quedar en cero, que es el
+ * defecto que QA midió el 29-09 a 390 px. Bajo 768 px nada de esto aplica: el
+ * texto parte línea y no se recorta (ver la media query).
  */
 .org {
-  flex: 1 1 auto;
+  flex: 1 1000 auto;
+  min-width: var(--vt-space-4xl);
   color: var(--vt-sem-text-primary);
 }
 

@@ -96,7 +96,16 @@ export function MembresiasDePersona({ membresias, persona, max = 1 }: Membresias
     return () => obs.disconnect();
   }, [membresias, max]);
 
-  const conBoton = ocultas > 0 || recortada;
+  /*
+   * #289: el botón no se desmonta mientras su panel esté abierto ni mientras
+   * tenga el foco. Con «Ver completa» abierto, estrechar la ventana de 1024 a
+   * 390 px quita el recorte (bajo 768 el texto parte línea) y el botón y el
+   * panel desaparecían con el foco dentro: el foco caía en <body>. Lo mismo al
+   * plegar ya sin recorte. Cuando el foco sale por su pie y nada lo justifica,
+   * se retira: un botón que no despliega nada nuevo es un control inútil.
+   */
+  const [conFoco, setConFoco] = useState(false);
+  const conBoton = ocultas > 0 || recortada || abierta || conFoco;
 
   return (
     <div className={styles.celda}>
@@ -128,6 +137,8 @@ export function MembresiasDePersona({ membresias, persona, max = 1 }: Membresias
             aria-expanded={abierta}
             aria-controls={panelId}
             onClick={() => setAbierta((v) => !v)}
+            onFocus={() => setConFoco(true)}
+            onBlur={() => setConFoco(false)}
           >
             {abierta ? 'Ver menos' : ocultas > 0 ? `+${ocultas} más` : 'Ver completa'}
             <span className={styles.soloLectores}>
