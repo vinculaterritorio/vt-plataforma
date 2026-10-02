@@ -1,0 +1,58 @@
+════ Suite de navegador (puertos y base propios) ════
+  web  : http://localhost:3110
+  API  : http://localhost:3111 · OIDC simulado en 9191
+  base : postgresql://vt_app:***@127.0.0.1:55432/vt_e2e_agente289
+  El stack de uso (vt_api, vt_web, 3000/3001) no se detiene ni se toca.
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3110 (web), 3111 (API) y 9191 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e_agente289 en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 9 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 62% (tope 85%)
+entorno (e2e): LISTO
+[WebServer] [env] No hay .env en la raíz del repositorio (F:\Code\VT\.claude\worktrees\agent-a98442d83dac5ebab). La API arranca con valores por defecto: sin base de datos y sin acceso. Copia las variables ahí, o expórtalas en el entorno.
+[WebServer] (node:29744) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
+[WebServer] [build] esta imagen NO declara de qué commit salió. Se construyó sin `--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. Ver scripts/desplegar-api.sh.
+[WebServer] npm notice run @vt/web@0.1.0 npx
+[WebServer] npm notice run next dev -p 3110
+[WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+[WebServer] 
+[WebServer]   To migrate automatically, run:
+[WebServer]   npx @next/codemod@canary middleware-to-proxy .
+[WebServer] 
+[WebServer]   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+Running 28 tests using 1 worker
+  ✓   1 [chromium] › e2e\admin-users-ancho.spec.ts:65:7 › #230 · a 1440 px la tabla cabe: nada desborda y «Acciones» está a la vista (3.7s)
+  ✓   2 [chromium] › e2e\admin-users-ancho.spec.ts:65:7 › #230 · a 1024 px la tabla cabe: nada desborda y «Acciones» está a la vista (1.8s)
+  ✓   3 [chromium] › e2e\admin-users-ancho.spec.ts:111:7 › #289 · a 1440 px el rol plegado se lee y el nombre conserva su suelo (1.9s)
+  ✓   4 [chromium] › e2e\admin-users-ancho.spec.ts:111:7 › #289 · a 1024 px el rol plegado se lee y el nombre conserva su suelo (3.5s)
+  ✓   5 [chromium] › e2e\admin-users-ancho.spec.ts:152:5 › #289 · con «Ver completa» abierto, pasar de 1024 a 390 px no manda el foco a body (3.4s)
+  ✓   6 [chromium] › e2e\admin-users-ancho.spec.ts:177:5 › #230 · a 390 px el nombre de la organización se lee (ancho > 0) y no hay desborde (2.0s)
+  ✓   7 [chromium] › e2e\alerta-a-la-vista.spec.ts:216:9 › #289 · «Terminar» un convenio, escritorio (1440 px): la alerta del envío forzado queda a la vista y con el foco (2.9s)
+  ✓   8 [chromium] › e2e\alerta-a-la-vista.spec.ts:216:9 › #289 · «Descartar» una postulación, escritorio (1440 px): la alerta del envío forzado queda a la vista y con el foco (2.3s)
+  ✓   9 [chromium] › e2e\alerta-a-la-vista.spec.ts:216:9 › #289 · «Proponer» una capacidad como candidata, escritorio (1440 px): la alerta del envío forzado queda a la vista y con el foco (3.1s)
+  ✓  10 [chromium] › e2e\alerta-a-la-vista.spec.ts:216:9 › #289 · «Terminar» un convenio, 390 px: la alerta del envío forzado queda a la vista y con el foco (1.8s)
+  ✓  11 [chromium] › e2e\alerta-a-la-vista.spec.ts:216:9 › #289 · «Descartar» una postulación, 390 px: la alerta del envío forzado queda a la vista y con el foco (2.2s)
+  ✓  12 [chromium] › e2e\alerta-a-la-vista.spec.ts:216:9 › #289 · «Proponer» una capacidad como candidata, 390 px: la alerta del envío forzado queda a la vista y con el foco (2.0s)
+  ✓  13 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /admin/users, 1440 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.9s)
+  ✓  14 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /admin · consumo de IA, 1440 px: mientras carga hay una región de estado visible y axe no encuentra nada (2.1s)
+  ✓  15 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /indicators · catálogo, 1440 px: mientras carga hay una región de estado visible y axe no encuentra nada (2.0s)
+  ✓  16 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /red, 1440 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.7s)
+  ✓  17 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /organizations/[id] · catálogo de comunas, 1440 px: mientras carga hay una región de estado visible y axe no encuentra nada (3.0s)
+  ✓  18 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /agreements · detalle de un convenio, 1440 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.6s)
+  ✓  19 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /admin/seguridad, 1440 px: mientras carga hay una región de estado visible y axe no encuentra nada (2.4s)
+  ✓  20 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /cuenta · cómo entras, 1440 px: mientras carga hay una región de estado visible y axe no encuentra nada (2.1s)
+  ✓  21 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /admin/users, 390 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.4s)
+  ✓  22 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /admin · consumo de IA, 390 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.4s)
+  ✓  23 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /indicators · catálogo, 390 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.5s)
+  ✓  24 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /red, 390 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.5s)
+  ✓  25 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /organizations/[id] · catálogo de comunas, 390 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.6s)
+  ✓  26 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /agreements · detalle de un convenio, 390 px: mientras carga hay una región de estado visible y axe no encuentra nada (2.0s)
+  ✓  27 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /admin/seguridad, 390 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.4s)
+  ✓  28 [chromium] › e2e\cargando-accesible.spec.ts:162:9 › #311 · /cuenta · cómo entras, 390 px: mientras carga hay una región de estado visible y axe no encuentra nada (1.7s)
+  28 passed (1.3m)
+════ e2e: Playwright salió con 0 ════
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
+     La base vt_e2e_agente289 queda en pie para mirarla; la próxima corrida la reconstruye.
+exit=0

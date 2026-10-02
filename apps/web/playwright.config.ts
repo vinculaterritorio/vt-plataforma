@@ -84,6 +84,7 @@ export default defineConfig({
     // #289 y #311: maquetación, foco y axe medidos en navegador, con el API
     // servido desde el propio spec (`page.route`), como `admin-users-ancho`.
     "**/alerta-a-la-vista.spec.ts",
+    "**/cargando-accesible.spec.ts",
     // La matriz rol × flujo de #234. Van con su carpeta en el patrón: la guardia
     // de specs declarados recorre ya las subcarpetas de `e2e/`.
     "**/roles/gestor-institucional.spec.ts",
