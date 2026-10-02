@@ -18,7 +18,7 @@ La respuesta es uno de tres estados, y no son intercambiables:
 | `NO_ENCUENTRO` | No se puede afirmar ausencia: pistas débiles o nodos ilegibles. | Reformula con el vocabulario sugerido; busca en git lo borrado. |
 | `NO_RECUERDO` | Se leyeron **todos** los nodos y ninguno comparte una pista. | Vale sólo para esta memoria: consulta LEDGER, gobernanza/ y el código. |
 
-Nodos: **51** (49 activos) · aristas explícitas: **37**
+Nodos: **54** (52 activos) · aristas explícitas: **43**
 
 ## Por tipo de memoria
 
@@ -71,7 +71,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - **LEARN-049** — GitHub se opera con GITHUB_TOKEN_CLASIC del .env raíz, nunca con la cuenta activa de gh
 - **LEARN-050** — Comprobar la conexión y el entorno antes de lanzar pruebas
 
-### falla (9)
+### falla (12)
 
 - **LEARN-007** — RLS Fail-Open Desde GUC Local a Conexión
 - **LEARN-013** — Test Instability — UserEvent Timing and Input Corruption
@@ -82,6 +82,9 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - **LEARN-041** — Un merge con «keep local» puede cambiar una implementación por stubs
 - **LEARN-051** — Un smoke de IA que no pasa por el adaptador ni usa su reloj da verde con el producto caído
 - **LEARN-053** — El rol que migra no es dueño de toda la base: una migración que borra recibos se ensaya sobre una copia con los propietarios de producción
+- **LEARN-054** — La suite del API corre contra vt_dev y el preflight sólo mide el esquema de vt
+- **LEARN-055** — Clonar la copia de producción con TEMPLATE cambia el dueño de la base y el ensayo deja de ser fiel
+- **LEARN-056** — «Estado distinto de borrador» no equivale a «fue enviado»: una visibilidad atada al estado se abre por las aristas que no se pensaron
 
 ## Por síntoma
 
@@ -96,6 +99,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - «CPU al 99 % con varios agentes corriendo suites a la vez» → LEARN-050
 - «creo un esquema nuevo (analytics, staging…) y la puerta sigue igual» → LEARN-048
 - «docker vt_api y vt_web caídos y nadie lo comprobó» → LEARN-050
+- «dos decisiones integradas el mismo día cambian el mismo campo de una respuesta y las pruebas de una esperan lo que la otra retiró» → LEARN-056
 - «duplicate key vt_session_identity_context_unique al acuñar sesión en la base vt» → LEARN-051
 - «el componente aparece o se esconde en el ancho equivocado» → LEARN-001
 - «el e2e tarda más de una hora y falla por tiempo agotado o elementos que no aparecen» → LEARN-050
@@ -105,23 +109,32 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - «el tablero dice hecho y el defecto sigue ahí» → LEARN-047
 - «el tablero queda NO MEDIDO por falta de acceso» → LEARN-049
 - «en móvil un elemento de la barra superior desaparece tras ensanchar la marca» → LEARN-052
+- «fallan sólo los ficheros que prueban lo que trae la migración nueva (16 pruebas en 2 ficheros de 152)» → LEARN-054
 - «fallos que al repetirlos aislados pasan» → LEARN-050
 - «gh api user devuelve cherrera0001 u otra cuenta que no es vinculaterritorio» → LEARN-049
 - «gh project list sale vacío» → LEARN-049
 - «green suite (250/250) where most tests assert constants, not behavior» → LEARN-008
 - «handler duplicado que deniega siempre» → LEARN-003
+- «has_schema_privilege('vt_migrator','public','CREATE') da false en la copia y true en producción» → LEARN-055
 - «issue cerrada sin comando, salida ni SHA» → LEARN-047
 - «la búsqueda en la memoria vuelve vacía y se concluye que no se sabe nada» → LEARN-046
+- «la migración pasa en la copia original del respaldo y falla en un clon de esa copia» → LEARN-055
+- «la pantalla de la dueña dice «solo tu organización» mientras otra organización lee la fila» → LEARN-056
+- «la pantalla promete «al enviarlo, X podrá leerlo» y existe un camino draft -> closed» → LEARN-056
 - «la puerta dice 1 fallo pero fallan todas las pruebas del archivo» → LEARN-041
 - «la suite pasa en verde pero la funcionalidad está rota» → LEARN-008
+- «las mismas pruebas pasan por fichero contra una base efímera construida desde cero» → LEARN-054
 - «los tamaños saltan cuando cambia el breakpoint del Shell» → LEARN-002
 - «migrar.mjs se detiene a mitad en producción con varias migraciones ya aplicadas» → LEARN-053
 - «new row violates row-level security policy desde un trigger SECURITY DEFINER» → LEARN-040
 - «no se pudo contactar al proveedor: TimeoutError a los 20 s» → LEARN-051
+- «permission denied for schema public al aplicar como vt_migrator una migración que crea una función» → LEARN-055
 - «permission denied for table schema_migration al aplicar una migración como vt_migrator» → LEARN-053
 - «playwright falla en todas las pruebas con Chromium distribution msedge is not found» → LEARN-052
 - «Playwright probó los servidores de otro (reuseExistingServer)» → LEARN-050
 - «pnpm check:learning en rojo y nadie se enteró» → LEARN-044
+- «pnpm preflight dice LISTO y «esquema: vt: N de N migraciones con recibo»» → LEARN-054
+- «pnpm verify se detiene en «tests · api» justo después de integrar una migración nueva» → LEARN-054
 - «producción tiene una tabla vt_schema_migration que ninguna migración crea» → LEARN-053
 - «pruebas que no llaman al sistema bajo prueba y sólo comparan constantes» → LEARN-008
 - «structure-with-ai responde 503 VT_AI_PROVIDER_UNAVAILABLE con el proveedor sano» → LEARN-051
@@ -132,6 +145,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - «un usuario con membresía en la organización A crea la organización B sin autorización» → LEARN-003
 - «una lección citada en un recibo o en el índice dice otra cosa al abrirla» → LEARN-046
 - «una migración pasa en pnpm gate y en local y falla en producción por permisos» → LEARN-053
+- «una política de lectura para otra organización usa status <> 'draft'» → LEARN-056
 - «una tabla con organization_id fuera de public no mueve contar_tablas ni huella_rls» → LEARN-048
 - «withIdentityContext is not a function dentro de vt_api» → LEARN-051
 
@@ -165,6 +179,8 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - LEARN-040 —related_to→ LEARN-007
 - LEARN-040 —related_to→ LEARN-039
 - LEARN-040 —related_to→ LEARN-053
+- LEARN-040 —related_to→ LEARN-055
+- LEARN-040 —related_to→ LEARN-056
 - LEARN-041 —related_to→ LEARN-008
 - LEARN-041 —related_to→ LEARN-044
 - LEARN-042 —related_to→ LEARN-044
@@ -193,6 +209,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - LEARN-047 —related_to→ LEARN-046
 - LEARN-048 —related_to→ LEARN-007
 - LEARN-048 —related_to→ LEARN-014
+- LEARN-048 —related_to→ LEARN-056
 - LEARN-049 —related_to→ LEARN-046
 - LEARN-049 —related_to→ LEARN-006
 - LEARN-050 —related_to→ LEARN-043
@@ -200,6 +217,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - LEARN-050 —related_to→ LEARN-044
 - LEARN-050 —related_to→ LEARN-051
 - LEARN-050 —related_to→ LEARN-052
+- LEARN-050 —related_to→ LEARN-054
 - LEARN-051 —related_to→ LEARN-019
 - LEARN-051 —related_to→ LEARN-042
 - LEARN-051 —related_to→ LEARN-050
@@ -207,6 +225,14 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - LEARN-052 —related_to→ LEARN-050
 - LEARN-053 —related_to→ LEARN-040
 - LEARN-053 —related_to→ LEARN-042
+- LEARN-053 —related_to→ LEARN-054
+- LEARN-053 —related_to→ LEARN-055
+- LEARN-054 —related_to→ LEARN-050
+- LEARN-054 —related_to→ LEARN-053
+- LEARN-055 —related_to→ LEARN-053
+- LEARN-055 —related_to→ LEARN-040
+- LEARN-056 —related_to→ LEARN-048
+- LEARN-056 —related_to→ LEARN-040
 
 ## Por issue
 
@@ -238,7 +264,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - #254 → LEARN-040
 - #256 → LEARN-040
 - #290 → LEARN-051
-- #302 → LEARN-053
+- #302 → LEARN-053, LEARN-055
 
 ## Por tag
 
@@ -249,6 +275,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - `accessibility-real` → LEARN-026
 - `adjuntos` → LEARN-021
 - `admin` → LEARN-003
+- `admisibilidad` → LEARN-056
 - `agent-learning` → LEARN-012, LEARN-038
 - `agent-memory` → LEARN-044, LEARN-046
 - `agent-process` → LEARN-006
@@ -270,6 +297,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - `branch-lifecycle` → LEARN-031
 - `breakpoints` → LEARN-001
 - `ci-cd` → LEARN-004
+- `ciclo-de-estados` → LEARN-056
 - `client-components` → LEARN-028
 - `comprehensive-evaluation` → LEARN-029
 - `configuration` → LEARN-011
@@ -288,9 +316,11 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - `decisions` → LEARN-006
 - `deployment` → LEARN-004, LEARN-009, LEARN-018
 - `despliegue` → LEARN-053
-- `entorno` → LEARN-050, LEARN-051
+- `ensayo` → LEARN-055
+- `entorno` → LEARN-050, LEARN-051, LEARN-054
 - `entorno-local` → LEARN-043
 - `evidencia` → LEARN-047
+- `falso-rojo` → LEARN-054, LEARN-055
 - `falso-verde` → LEARN-042, LEARN-046, LEARN-047, LEARN-050, LEARN-051, LEARN-052, LEARN-053
 - `file-asset` → LEARN-021
 - `gate` → LEARN-016, LEARN-048
@@ -330,7 +360,7 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - `memory-graph` → LEARN-046
 - `merge` → LEARN-041
 - `metrics` → LEARN-016
-- `migraciones` → LEARN-039, LEARN-053
+- `migraciones` → LEARN-039, LEARN-053, LEARN-054, LEARN-055
 - `multi-tenant` → LEARN-007, LEARN-048
 - `multitenant` → LEARN-003
 - `nestjs` → LEARN-035
@@ -344,12 +374,13 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - `P-27` → LEARN-019
 - `params-handling` → LEARN-028
 - `params-routing-error` → LEARN-027
-- `permisos` → LEARN-053
+- `permisos` → LEARN-053, LEARN-055
 - `postgres` → LEARN-007
-- `privacidad` → LEARN-037
+- `preflight` → LEARN-054
+- `privacidad` → LEARN-037, LEARN-056
 - `proceso` → LEARN-043
 - `process-error` → LEARN-024
-- `produccion` → LEARN-042, LEARN-053
+- `produccion` → LEARN-042, LEARN-053, LEARN-055
 - `production` → LEARN-004, LEARN-009, LEARN-011, LEARN-018, LEARN-019, LEARN-020, LEARN-025
 - `production-audit` → LEARN-029, LEARN-030
 - `production-bug` → LEARN-027
@@ -370,8 +401,9 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - `responsive-design` → LEARN-034
 - `responsive-verified` → LEARN-030
 - `retrieval` → LEARN-046
-- `rls` → LEARN-007, LEARN-040, LEARN-048
-- `runbook` → LEARN-053
+- `rls` → LEARN-007, LEARN-040, LEARN-048, LEARN-056
+- `rotulos` → LEARN-056
+- `runbook` → LEARN-053, LEARN-055
 - `schema` → LEARN-012
 - `security` → LEARN-007, LEARN-011, LEARN-022
 - `security-definer` → LEARN-040
@@ -403,10 +435,12 @@ Nodos: **51** (49 activos) · aristas explícitas: **37**
 - `validation` → LEARN-008, LEARN-012, LEARN-022
 - `verification` → LEARN-014, LEARN-044
 - `verification-required` → LEARN-024
-- `verify` → LEARN-004, LEARN-038
+- `verify` → LEARN-004, LEARN-038, LEARN-054
 - `vigilancia` → LEARN-042
+- `visibilidad` → LEARN-056
 - `visual-audit` → LEARN-034
 - `vitest` → LEARN-013
+- `vt_dev` → LEARN-054
 
 ## Recibos de ejecución (memoria episódica)
 
@@ -428,6 +462,6 @@ _Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso:
 
 ## Estado
 
-- **ACTIVE** (49): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049, LEARN-050, LEARN-051, LEARN-052, LEARN-053
+- **ACTIVE** (52): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049, LEARN-050, LEARN-051, LEARN-052, LEARN-053, LEARN-054, LEARN-055, LEARN-056
 - **SUPERSEDED** (2): LEARN-015, LEARN-017
 - **INVALIDATED** (0): —
