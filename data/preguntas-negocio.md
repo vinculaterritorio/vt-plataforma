@@ -9,7 +9,7 @@ Ancla: Estrategia §12.2 — *"Transforme necesidades territoriales en proyectos
 
 | # | Pregunta | Métricas | Respondible |
 |---|---|---|---|
-| Q-G1 | ¿Cuántas necesidades del territorio se registraron y cuántas avanzaron a desafío, por comuna y por rubro? | M-03, M-04, M-05 + dimensión territorio (D4) | Parcial VS-01 (falta dimensión territorio controlada — B-02) |
+| Q-G1 | ¿Cuántas necesidades del territorio se registraron y cuántas avanzaron a desafío, por comuna y por rubro? | M-03, M-04, M-05 + dimensión territorio (D4) | Parcial VS-01. Por comuna: sí para las necesidades con `commune_cut` (#296: `porTerritorio` agrupa por la comuna del catálogo y dice su CUT; las que conservan texto sin código salen aparte, marcadas — B-02 residual, ver `dimensiones.md` §3.3). Por rubro: no |
 | Q-G2 | ¿Cuánto tarda el sistema en mover una necesidad hasta desafío (y luego a proyecto)? | M-06 (VS-01); M-12 (VS-02) | VS-01 parcial |
 | Q-G3 | ¿Qué capacidades están disponibles y cuáles faltan frente a la demanda registrada? | `[VACÍO: requiere M02 Capability — VS-02 | Product | BI-02]` | VS-02+ |
 | Q-G4 | ¿Qué resultados medibles produjo la inversión regional (empresas atendidas, personas, proyectos)? | M-14 [VACÍO], M-15 [VACÍO] | Requiere definición |

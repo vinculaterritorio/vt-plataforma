@@ -8,7 +8,7 @@
 import Link from 'next/link';
 import { useEffect, useId, useState } from 'react';
 import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
-import type { Need } from '@/services/needs';
+import type { Need, TipoDeTerritorio } from '@/services/needs';
 import { needStatusLabel, visibilityLabel } from '@/services/labels';
 import { SegmentedFilter } from '@vt/ui';
 import { Download } from 'lucide-react';
@@ -63,6 +63,21 @@ interface NeedsListProps {
 const ESTADOS_FILTRABLES = ['draft', 'structured', 'converted'] as const;
 
 /**
+ * El filtro de territorio (#296). No es una lista de comunas —son 346 y eso es
+ * un buscador, no un filtro de botones—: son las tres situaciones en que puede
+ * estar el territorio de una necesidad. La que importa es «Texto sin comuna»:
+ * es la bandeja de las necesidades escritas antes de que la comuna se eligiera
+ * de la lista y que la conciliación no pudo casar. A cada una le falta que una
+ * persona abra la ficha y elija la comuna; sin este filtro no había cómo
+ * encontrarlas.
+ */
+const TERRITORIOS_FILTRABLES: { value: TipoDeTerritorio; label: string }[] = [
+  { value: 'comuna', label: 'Con comuna' },
+  { value: 'texto', label: 'Texto sin comuna' },
+  { value: 'ninguno', label: 'Sin territorio' },
+];
+
+/**
  * El estado se ordena por el CICLO DE VIDA, no alfabéticamente: «Borrador,
  * Convertida, Estructurada» —lo que da el abecedario— no es un orden que nadie
  * use. Un estado desconocido no tiene puesto y va al final.
@@ -100,6 +115,8 @@ export function NeedsList({
    * convertirlo en cada sitio.
    */
   const [estado, setEstado] = useState<NeedsListProps['status']>(status);
+  /** La clase de territorio elegida en pantalla; `undefined` es «cualquiera». */
+  const [territorio, setTerritorio] = useState<TipoDeTerritorio | undefined>(undefined);
   const [needs, setNeeds] = useState<Need[]>([]);
   /**
    * Cuántas hay EN TOTAL, no cuántas se ven. `null` significa «no lo sé» —el API
@@ -117,7 +134,10 @@ export function NeedsList({
     (async () => {
       try {
         setLoading(true);
-        const { items, total: cuantas } = await listNeeds(estado);
+        // Los dos filtros los resuelve el SERVIDOR (ver más abajo por qué).
+        const { items, total: cuantas } = territorio
+          ? await listNeeds(estado, { territorio })
+          : await listNeeds(estado);
         setNeeds(items);
         setTotal(cuantas);
         setError(null);
@@ -131,7 +151,13 @@ export function NeedsList({
         setLoading(false);
       }
     })();
-  }, [estado]);
+  }, [estado, territorio]);
+
+  /** Los filtros puestos, como consulta: la descarga se lleva lo que se está mirando. */
+  const consultaDeFiltros = new URLSearchParams({
+    ...(estado ? { status: estado } : {}),
+    ...(territorio ? { territorio } : {}),
+  }).toString();
 
   /*
    * La barra va en una constante y no escrita en su sitio porque hace falta en
@@ -170,6 +196,13 @@ export function NeedsList({
             value={estado ?? null}
             onChange={(v) => setEstado(v ?? undefined)}
           />
+          <SegmentedFilter
+            label="Filtrar por territorio"
+            allLabel="Cualquier territorio"
+            options={TERRITORIOS_FILTRABLES}
+            value={territorio ?? null}
+            onChange={(v) => setTerritorio(v ?? undefined)}
+          />
           {/*
             El recuento sale de `X-Total-Count` cuando el API lo manda, y sólo
             entonces. Si no llegó, se cuenta lo que hay en pantalla y se dice
@@ -196,7 +229,7 @@ export function NeedsList({
           */}
           {canExport ? (
             <EnlaceAccion
-              href={`/api/v1/exports/needs.csv${estado ? `?status=${estado}` : ''}`}
+              href={`/api/v1/exports/needs.csv${consultaDeFiltros ? `?${consultaDeFiltros}` : ''}`}
               descarga
             >
               <Download aria-hidden="true" focusable="false" />
@@ -228,18 +261,33 @@ export function NeedsList({
      * registrado nada y se va. El filtro se pinta también aquí, así que la
      * salida está siempre a un clic.
      */
-    const porFiltro = estado !== undefined;
+    const porFiltro = estado !== undefined || territorio !== undefined;
+    const rotuloDeTerritorio = TERRITORIOS_FILTRABLES.find((t) => t.value === territorio)?.label;
     return (
       <div className={styles.list}>
         {barraDeFiltro}
         <div className={styles.empty}>
           {porFiltro ? (
-            <>
-              <p>{`Ninguna necesidad en estado «${needStatusLabel(estado)}»`}</p>
-              <p className={styles.emptyHint}>
-                Puede haber otras en los demás estados: pulsa «Todas» para verlas.
-              </p>
-            </>
+            territorio === undefined && estado !== undefined ? (
+              <>
+                <p>{`Ninguna necesidad en estado «${needStatusLabel(estado)}»`}</p>
+                <p className={styles.emptyHint}>
+                  Puede haber otras en los demás estados: pulsa «Todas» para verlas.
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  {estado === undefined
+                    ? `Ninguna necesidad con el filtro «${rotuloDeTerritorio}»`
+                    : `Ninguna necesidad en estado «${needStatusLabel(estado)}» con el filtro «${rotuloDeTerritorio}»`}
+                </p>
+                <p className={styles.emptyHint}>
+                  Puede haber otras: pulsa «Cualquier territorio»
+                  {estado === undefined ? '' : ' o «Todas»'} para verlas.
+                </p>
+              </>
+            )
           ) : (
             <>
               <p>No hay necesidades aún</p>
@@ -345,6 +393,14 @@ export function NeedsList({
                     una celda vacía se lee como «no cargó», y esto es «no se
                     indicó». El campo es opcional en `need`. */}
                 {need.territory?.trim() || '—'}
+                {/* #296. Un territorio SIN código es texto escrito antes de que
+                    la comuna se eligiera de la lista: los indicadores no lo
+                    cuentan como comuna. Se dice con palabras —no con color— y
+                    sólo cuando el API afirma que no hay código (`null`); si el
+                    campo no viene, no se afirma nada. */}
+                {need.territory?.trim() && need.communeCut === null ? (
+                  <span className={styles.sinCodigo}>texto sin comuna</span>
+                ) : null}
               </td>
               <td data-label="Actualizado" className={styles.date}>
                 {new Date(need.updatedAt).toLocaleDateString('es-CL', {

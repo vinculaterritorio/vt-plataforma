@@ -328,9 +328,9 @@ AUDIT: INSERT audit_event (performed_by_ai=false, ...)
 - **Bloqueador:** DATA-ARCH + Product
 
 ### B-02: `territory` como lista controlada
-- **Hoy:** `need.territory` es texto libre
-- **Impacta:** UI-05 muestra combobox; no hay constraint en BD
-- **Solución:** `territory` ← enum o FK a tabla `territory` (por ecosistema)
+- **Hoy (02-10-2026, #296):** `need.commune_cut` es FK a `comuna.cut` (migración `0069`; catálogo `region`/`comuna` en `0057`) y el API y el formulario lo escriben; `need.territory` guarda el nombre oficial derivado. Queda abierto sólo el resto: el API aún acepta `territory` sin código (clientes anteriores) y las necesidades antiguas que la conciliación no pudo casar conservan su texto
+- **Impacta:** UI-05 muestra combobox y manda el código; el constraint en BD es la FK de `commune_cut`
+- **Solución aplicada:** FK al catálogo nacional de comunas (no «por ecosistema»). Pendiente de decisión de producto: rechazar `territory` sin `communeCut`
 - **Fase:** VS-01
 - **Bloqueador:** DATA-ARCH + UX
 

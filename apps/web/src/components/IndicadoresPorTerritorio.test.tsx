@@ -65,3 +65,47 @@ describe("IndicadoresPorTerritorio", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 });
+
+/*
+ * #296 — la celda dice si ES una comuna del catálogo. El API manda `communeCut`
+ * por fila; sin él, una comuna oficial y «lo que alguien escribió» se leían
+ * igual, y quien compara territorios no sabía cuál era cuál.
+ */
+describe("IndicadoresPorTerritorio — comuna oficial o texto (#296)", () => {
+  const filas = [
+    { territorio: "Chillán", communeCut: "16101", total: 6 },
+    { territorio: "Valle del Itata", communeCut: null, total: 5 },
+    { territorio: "Otros territorios (agrupados)", communeCut: null, total: 5 },
+  ];
+  const celdas = (territorio: string) =>
+    within(screen.getByText(territorio).closest("tr")!)
+      .getAllByRole("cell")
+      .map((c) => c.textContent);
+
+  it("pinta el código de la comuna en su columna, y «Sin código» donde no lo hay", () => {
+    render(<IndicadoresPorTerritorio filas={filas} umbral={5} />);
+    expect(screen.getByRole("columnheader", { name: "Código de comuna" })).toBeDefined();
+    expect(celdas("Chillán")).toEqual(["Chillán", "16101", "6"]);
+    expect(celdas("Valle del Itata")).toEqual(["Valle del Itata", "Sin código", "5"]);
+  });
+
+  it("explica con palabras qué es una fila sin código", () => {
+    render(<IndicadoresPorTerritorio filas={filas} umbral={5} />);
+    expect(screen.getByText(/se agrupan por ese código, no por\s+cómo se escribió/)).toBeDefined();
+    expect(screen.getByText(/«Sin código» es un grupo, o un territorio escrito como texto/)).toBeDefined();
+  });
+
+  it("si todas son comunas no explica un «Sin código» que no hay", () => {
+    render(<IndicadoresPorTerritorio filas={filas.slice(0, 1)} umbral={5} />);
+    expect(document.body.textContent ?? "").not.toContain("Sin código");
+  });
+
+  it("con un API anterior, que no manda el código, no pinta la columna ni afirma nada", () => {
+    render(
+      <IndicadoresPorTerritorio filas={[{ territorio: "San Carlos", total: 12 }]} umbral={5} />,
+    );
+    expect(screen.queryByRole("columnheader", { name: "Código de comuna" })).toBeNull();
+    expect(document.body.textContent ?? "").not.toContain("Sin código");
+    expect(document.body.textContent ?? "").not.toContain("catálogo oficial");
+  });
+});

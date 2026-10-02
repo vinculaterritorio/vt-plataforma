@@ -11,9 +11,12 @@
  * No lo uses para: el desafío (tiene su propio stepper) ni para mostrar una
  * necesidad a quien no la edita sin pasar `soloLectura`.
  *
- * Lo que se GUARDA como territorio es el nombre de la comuna: el API no acepta
- * todavía el CUT (`need.service.ts`: «`commune_cut` no se escribe»). El CUT se
- * usa aquí sólo como valor del combobox, porque es único.
+ * Lo que se GUARDA como territorio es el CÓDIGO de la comuna (CUT, #296): el
+ * formulario lo entrega en `communeCut` y el servidor deriva el nombre oficial.
+ * Al editar, la comuna se precarga por ese código, no buscando el nombre. Una
+ * necesidad anterior al catálogo trae sólo texto: si ese texto es exactamente
+ * una comuna se propone su código (y se dice), y si no, se conserva tal cual
+ * hasta que la persona elija una comuna. Aquí no se adivina ninguna.
  */
 
 'use client';
@@ -116,6 +119,16 @@ export function NeedForm({
   const [sinComunas, setSinComunas] = useState(false);
   /** El territorio guardado no es el nombre de una comuna (texto libre antiguo). */
   const [fueraDeCatalogo, setFueraDeCatalogo] = useState(false);
+  /**
+   * El territorio guardado era texto sin código y resultó ser exactamente una
+   * comuna: se propone su código y se DICE, porque guardar lo va a registrar.
+   */
+  const [conciliada, setConciliada] = useState(false);
+  /**
+   * No se pudo leer el catálogo para situar lo guardado. No es lo mismo que
+   * «no coincide con ninguna comuna»: eso sólo se afirma si el catálogo respondió.
+   */
+  const [sinPrecarga, setSinPrecarga] = useState(false);
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
@@ -165,41 +178,65 @@ export function NeedForm({
   }, [region]);
 
   /*
-   * Al editar, Región y Comuna se PRECARGAN desde lo guardado.
+   * Al editar, Región y Comuna se PRECARGAN desde lo guardado. Dos casos:
    *
-   * Lo guardado es un nombre («San Carlos»), no un CUT, así que hay que buscarlo
-   * en el catálogo para saber de qué región es. Si el nombre no está —texto
-   * libre de antes del catálogo— o está más de una vez, no se adivina: se dice
-   * cuál es el territorio guardado y se conserva mientras no se elija otro.
+   * 1. La necesidad TIENE código (`communeCut`, #296): se busca ESE código en el
+   *    catálogo. No se busca el nombre: el código es el dato, y es lo único que
+   *    sigue identificando a la comuna si dos se llamaran igual.
+   *
+   * 2. La necesidad sólo tiene texto (anterior al catálogo): se busca el nombre.
+   *    Si es exactamente una comuna, se propone su código —`onCambio` lo sube
+   *    para que «lo que se ve es lo que se guarda»— y se dice. Si no está, o
+   *    está más de una vez, no se adivina: se dice cuál es el territorio
+   *    guardado y se conserva mientras no se elija otra comuna.
    */
   const territorio = valores.territory ?? '';
+  const cutGuardado = valores.communeCut || '';
+  const cutElegido = elegida?.cut ?? '';
   const nombreElegido = elegida?.nombre ?? '';
+  // `onCambio` suele ser una función nueva en cada render de la página: en una
+  // referencia no vuelve a disparar la precarga.
+  const subir = useRef(onCambio);
   useEffect(() => {
-    if (soloLectura || !territorio) {
+    subir.current = onCambio;
+  });
+  useEffect(() => {
+    setSinPrecarga(false);
+    if (soloLectura || (!territorio && !cutGuardado)) {
       setFueraDeCatalogo(false);
       return;
     }
-    if (nombreElegido && igual(nombreElegido, territorio)) return;
+    if (cutGuardado ? cutElegido === cutGuardado : nombreElegido && igual(nombreElegido, territorio)) {
+      return;
+    }
     let vigente = true;
     getComunas()
       .then((todas) => {
         if (!vigente) return;
-        const candidatas = todas.filter((c) => igual(c.nombre, territorio));
+        const candidatas = cutGuardado
+          ? todas.filter((c) => c.cut === cutGuardado)
+          : todas.filter((c) => igual(c.nombre, territorio));
         if (candidatas.length === 1) {
           setRegion(candidatas[0].region);
           setElegida({ cut: candidatas[0].cut, nombre: candidatas[0].nombre });
           setFueraDeCatalogo(false);
+          if (!cutGuardado) {
+            setConciliada(true);
+            // Sólo el código: el texto no se toca aquí (el nombre oficial lo
+            // pone el servidor al guardar), así que esto no cuenta como edición.
+            subir.current({ communeCut: candidatas[0].cut });
+          }
         } else {
           setFueraDeCatalogo(true);
         }
       })
       .catch(() => {
-        if (vigente) setFueraDeCatalogo(true);
+        if (vigente) setSinPrecarga(true);
       });
     return () => {
       vigente = false;
     };
-  }, [territorio, nombreElegido, soloLectura]);
+  }, [territorio, cutGuardado, cutElegido, nombreElegido, soloLectura]);
 
   function alCambiarRegion(codigo: string) {
     if (codigo === region) return;
@@ -207,6 +244,7 @@ export function NeedForm({
     // Una comuna de la región anterior ya no vale: lo que se ve es lo que se guarda.
     if (elegida) {
       setElegida(null);
+      setConciliada(false);
       onCambio({ territory: null, communeCut: null });
     }
   }
@@ -216,6 +254,7 @@ export function NeedForm({
     if (!opcion) return;
     setElegida({ cut, nombre: opcion.label });
     setFueraDeCatalogo(false);
+    setConciliada(false);
     onCambio({ territory: opcion.label, communeCut: cut });
   }
 
@@ -223,6 +262,7 @@ export function NeedForm({
     setElegida(null);
     setRegion('');
     setFueraDeCatalogo(false);
+    setConciliada(false);
     onCambio({ territory: null, communeCut: null });
   }
 
@@ -310,15 +350,25 @@ export function NeedForm({
               onValueChange={alCambiarComuna}
               options={comunas}
               disabled={!region || cargandoComunas || comunas.length === 0}
-              error={campoRechazado === 'territory' ? AVISO_DEL_CAMPO : undefined}
+              // El servidor rechaza la comuna como `communeCut` (código que no
+              // está en el catálogo) o como `territory` (texto con marcas).
+              error={
+                campoRechazado === 'territory' || campoRechazado === 'communeCut'
+                  ? AVISO_DEL_CAMPO
+                  : undefined
+              }
               aria-describedby="need-commune-ayuda"
             />
             <p id="need-commune-ayuda" className={styles.ayuda}>
               {sinComunas
                 ? 'No se pudo cargar el listado de comunas de esa región. Puedes guardar igual y elegir la comuna más tarde, o volver a elegir la región para intentarlo de nuevo.'
-                : fueraDeCatalogo && territorio
-                  ? `Territorio guardado: «${territorio}». No coincide con una comuna del listado; se conserva hasta que elijas otra.`
-                  : 'Se guarda el nombre de la comuna como territorio de la necesidad.'}
+                : sinPrecarga && territorio
+                  ? `Territorio guardado: «${territorio}». No se pudo cargar el listado de comunas para mostrarlo aquí; se conserva tal cual si guardas.`
+                  : fueraDeCatalogo && territorio
+                    ? `Territorio guardado: «${territorio}». No coincide con una comuna del listado; se conserva hasta que elijas otra.`
+                    : conciliada && territorio
+                      ? `«${territorio}» estaba escrito como texto libre y coincide con una comuna del listado: se guarda con su código oficial.`
+                      : 'La comuna se guarda con su código oficial: así la necesidad aparece en el territorio correcto.'}
             </p>
           </div>
           {territorio && (

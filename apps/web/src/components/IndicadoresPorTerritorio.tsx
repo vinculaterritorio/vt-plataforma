@@ -31,6 +31,15 @@ export function IndicadoresPorTerritorio({
   umbral?: number | undefined;
 }) {
   const haySuprimida = filas.some((f) => f.total === null);
+  /*
+   * #296. El API dice, fila por fila, si la celda ES una comuna del catálogo
+   * (`communeCut` con su código) o no (`null`: texto escrito antes de que la
+   * comuna se eligiera de la lista, «Sin territorio» o el grupo). La columna se
+   * pinta sólo si el API manda el campo: uno anterior no lo trae, y «Sin
+   * código» en todas las filas sería afirmar algo que no se sabe.
+   */
+  const conCodigos = filas.some((f) => f.communeCut !== undefined);
+  const haySinCodigo = conCodigos && filas.some((f) => f.communeCut == null);
   const menosDe = typeof umbral === 'number' ? `menos de ${umbral}` : 'bajo el mínimo publicable';
 
   return (
@@ -46,6 +55,15 @@ export function IndicadoresPorTerritorio({
           ? ` «—» significa que el grupo tiene ${menosDe} en total: hay necesidades, y no se dice cuántas. No es cero.`
           : ''}
       </p>
+      {conCodigos && (
+        <p className={styles.nota}>
+          Las filas con código son comunas del catálogo oficial y se agrupan por ese código, no por
+          cómo se escribió el nombre.
+          {haySinCodigo
+            ? ' «Sin código» es un grupo, o un territorio escrito como texto que aún no se ha asociado a una comuna.'
+            : ''}
+        </p>
+      )}
 
       {filas.length === 0 ? (
         <p className={styles.vacio}>Sin necesidades registradas en el mes.</p>
@@ -55,13 +73,21 @@ export function IndicadoresPorTerritorio({
             <thead>
               <tr>
                 <th scope="col">Territorio</th>
+                {conCodigos && <th scope="col">Código de comuna</th>}
                 <th scope="col">Necesidades del mes</th>
               </tr>
             </thead>
             <tbody>
               {filas.map((f) => (
-                <tr key={f.territorio}>
+                // El código entra en la clave: el nombre solo no identifica la
+                // fila si un texto libre se llamara igual que una comuna.
+                <tr key={`${f.communeCut ?? ''}|${f.territorio}`}>
                   <td data-label="Territorio">{f.territorio}</td>
+                  {conCodigos && (
+                    <td data-label="Código de comuna" className={styles.codigo}>
+                      {f.communeCut ?? 'Sin código'}
+                    </td>
+                  )}
                   <td data-label="Necesidades del mes">
                     {f.total === null ? (
                       <>

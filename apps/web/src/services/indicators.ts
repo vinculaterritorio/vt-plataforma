@@ -51,6 +51,12 @@ export interface IndicatorSnapshot {
 
 export interface TerritorioDelSnapshot {
   territorio: string;
+  /**
+   * CUT de la comuna cuando la celda es una comuna del catálogo (#296); `null`
+   * si es texto sin conciliar, «Sin territorio» o el grupo. Ausente en un API
+   * anterior a #296: entonces no se afirma nada sobre el código.
+   */
+  communeCut?: string | null;
   total: number | null;
 }
 

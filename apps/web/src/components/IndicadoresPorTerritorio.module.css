@@ -22,3 +22,10 @@
   padding: var(--vt-space-lg);
   color: var(--vt-sem-text-secondary);
 }
+
+/* El CUT es un código: cifras de ancho fijo, para que se lean en columna. */
+.codigo {
+  font-family: var(--vt-font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--vt-sem-text-secondary);
+}

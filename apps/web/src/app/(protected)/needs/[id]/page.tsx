@@ -236,6 +236,11 @@ export default function NeedDetailPage() {
          * nombre oficial. Si se quitó el territorio se limpian los dos. Y si la
          * necesidad sigue con texto libre de antes del catálogo (código
          * desconocido), se manda el texto como hasta ahora, sin inventar código.
+         *
+         * Cuando ese texto libre ES exactamente una comuna, `NeedForm` ya subió
+         * su código a `valores` y lo dice bajo el campo: lo que se ve elegido
+         * en «Comuna» es lo que se guarda. No cuenta como cambio sin guardar
+         * (`hayCambiosSinGuardar` mira el nombre, que no cambió): nadie editó.
          */
         ...(valores.communeCut
           ? { communeCut: valores.communeCut }
