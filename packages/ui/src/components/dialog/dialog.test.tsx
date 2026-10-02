@@ -108,7 +108,15 @@ describe('Dialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('Escape avisa a onClose; otra tecla no', () => {
+  it('Escape avisa a onClose UNA vez, no dos', () => {
+    /*
+     * En un navegador, Escape sobre un <dialog> abierto con showModal() da DOS
+     * eventos: el `keydown` y, a continuación, `cancel` (la petición de cierre).
+     * El componente escuchaba los dos y llamaba a onClose dos veces: quien
+     * registra, navega o conmuta estado en onClose lo hacía doble. jsdom no
+     * fabrica el `cancel`, así que aquí se despacha la pareja a mano; que el
+     * navegador la emite de verdad lo mide `apps/web/e2e/dialogo.spec.ts`.
+     */
     const alCerrar = vi.fn();
     render(
       <Dialog open={true} onClose={alCerrar}>
@@ -123,7 +131,28 @@ describe('Dialog', () => {
     expect(alCerrar).not.toHaveBeenCalled();
 
     fireEvent.keyDown(dialogo, { key: 'Escape' });
+    dialogo.dispatchEvent(new Event('cancel', { cancelable: true }));
     expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
+
+  it('un Escape que alguien de dentro ya atendió no cierra el diálogo', () => {
+    // Un desplegable abierto dentro del diálogo cierra SU lista con Escape y
+    // anula el evento; el navegador entonces no emite `cancel`. Con la escucha
+    // de `keydown` el diálogo se cerraba igual, llevándose el formulario.
+    const alCerrar = vi.fn();
+    render(
+      <Dialog open={true} onClose={alCerrar}>
+        <DialogTitle>Título</DialogTitle>
+        <input
+          aria-label="Buscar"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') e.preventDefault();
+          }}
+        />
+      </Dialog>,
+    );
+    fireEvent.keyDown(screen.getByLabelText('Buscar'), { key: 'Escape' });
+    expect(alCerrar).not.toHaveBeenCalled();
   });
 
   it('el evento cancel no cierra por su cuenta: se anula y decide onClose', () => {

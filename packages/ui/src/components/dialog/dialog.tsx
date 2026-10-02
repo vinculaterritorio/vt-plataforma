@@ -100,23 +100,29 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
       const dialog = (dialogRef as any)?.current;
       if (!dialog) return;
 
+      /*
+       * UNA sola vía para Escape: `cancel`.
+       *
+       * Hasta el 02-10-2026 se escuchaba además `keydown` con Escape, y en un
+       * navegador un Escape sobre un <dialog> modal entrega LOS DOS eventos
+       * (medido en Chromium: keydown 1, cancel 1): `onClose` se llamaba dos
+       * veces por pulsación. Se queda `cancel` y no `keydown` porque:
+       *   · es la petición de cierre del navegador, venga de Escape o del gesto
+       *     de «atrás» en un teléfono, que no pasa por `keydown`;
+       *   · si algo de dentro atiende Escape y lo anula (un desplegable que
+       *     cierra su lista), el navegador no lo emite y el diálogo no se cierra
+       *     llevándose el formulario.
+       * Se anula para que cerrar lo decida quien controla `open`.
+       */
       const handleCancel = (e: Event) => {
         e.preventDefault();
         onClose();
       };
 
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          onClose();
-        }
-      };
-
       dialog.addEventListener('cancel', handleCancel);
-      dialog.addEventListener('keydown', handleKeyDown);
 
       return () => {
         dialog.removeEventListener('cancel', handleCancel);
-        dialog.removeEventListener('keydown', handleKeyDown);
       };
     }, [onClose, dialogRef]);
 
