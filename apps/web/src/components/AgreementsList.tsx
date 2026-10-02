@@ -60,6 +60,7 @@ import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import detalleStyles from './AgreementsList.module.css';
 import { fechaDeCalendario } from '@/lib/fechaDeCalendario';
+import { useAlertaALaVista } from '@/lib/useAlertaALaVista';
 
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
@@ -100,6 +101,7 @@ export function AgreementsList() {
   const [avisos, setAvisos] = useState<Agreement[] | null>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const errorRef = useAlertaALaVista(error);
   /** La carga de la lista falló: ni lista ni «no hay convenios registrados». */
   const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [titulo, setTitulo] = useState('');
@@ -248,8 +250,10 @@ export function AgreementsList() {
 
   return (
     <div>
+      {/* #289: enfocable y traída a la vista; el formulario que la provoca
+          vive en una fila, muy por debajo. */}
       {error && (
-        <div className={styles.error} role="alert">
+        <div ref={errorRef} tabIndex={-1} className={styles.error} role="alert">
           {error}
         </div>
       )}

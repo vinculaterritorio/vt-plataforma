@@ -43,6 +43,7 @@ import { MIN_FUNDAMENTO_CANDIDATO, MIN_MOTIVO_DESCARTE_CANDIDATO } from '@vt/con
 import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
+import { useAlertaALaVista } from '@/lib/useAlertaALaVista';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
@@ -62,6 +63,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
   const [compatibles, setCompatibles] = useState<CompatibleCapability[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const errorRef = useAlertaALaVista(error);
   const [aviso, setAviso] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [proponiendo, setProponiendo] = useState<string | null>(null);
@@ -150,8 +152,10 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
 
   return (
     <div>
+      {/* #289: enfocable y traída a la vista; el formulario que la provoca
+          vive en una fila, muy por debajo. */}
       {error && (
-        <div className={styles.error} role="alert">
+        <div ref={errorRef} tabIndex={-1} className={styles.error} role="alert">
           {error}
         </div>
       )}
