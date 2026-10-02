@@ -12,6 +12,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { AiUsagePanel } from '@/components/AiUsagePanel';
 import styles from '../needs/page.module.css';
 import formStyles from '../needs/[id]/page.module.css';
+import adminStyles from './page.module.css';
 import { Cargando } from '@/components/Cargando';
 
 export default function PlatformAdminPage() {
@@ -81,8 +82,15 @@ export default function PlatformAdminPage() {
         <AiUsagePanel />
       </section>
 
-      <section id="consumo-ia" aria-labelledby="titulo-consumo-ia" className={formStyles.form} style={{marginTop: '2rem'}}>
-        <h2 id="titulo-consumo-ia" className={styles.title}>
+      {/* Esta sección repetía el `id` y el `aria-labelledby` de la de arriba
+          («consumo-ia»): dos ids iguales en la página, y el ancla «Consumo de
+          IA» con dos destinos. Lleva los suyos. */}
+      <section
+        id="accion-rapida"
+        aria-labelledby="titulo-accion-rapida"
+        className={adminStyles.seccionSiguiente}
+      >
+        <h2 id="titulo-accion-rapida" className={styles.title}>
           Acción rápida
         </h2>
         <p className={formStyles.caption}>

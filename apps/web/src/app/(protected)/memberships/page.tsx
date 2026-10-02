@@ -577,7 +577,7 @@ export default function MembershipsPage() {
               <label htmlFor="person-q" className={styles.label}>
                 Buscar persona
               </label>
-              <form onSubmit={onSearch} style={{ display: 'flex', gap: 'var(--vt-space-md)' }}>
+              <form onSubmit={onSearch} className={styles.busqueda}>
                 <Input
                   id="person-q"
                   placeholder={`Mínimo ${MIN_SEARCH_LENGTH} caracteres del nombre`}
@@ -661,15 +661,7 @@ export default function MembershipsPage() {
             )}
 
             {picked && (
-              <div
-                style={{
-                  padding: 'var(--vt-space-md)',
-                  background: 'var(--vt-sem-int-subtle-hover)',
-                  borderRadius: 'var(--vt-radius-sm)',
-                  fontSize: '14px',
-                  color: 'var(--vt-sem-text-secondary)',
-                }}
-              >
+              <div className={styles.personaElegida}>
                 Persona seleccionada: <strong>{picked.fullName}</strong>
               </div>
             )}

@@ -1,0 +1,10 @@
+/**
+ * Sustitución de una membresía.
+ *
+ * El color del error iba en `style` dentro del JSX. Un `style` en línea no lo
+ * lee `check-tokens-existen` (sólo mira CSS): cuando este mismo aviso citó un
+ * token que no existía, nada lo dijo y se pintó con el literal de reserva.
+ */
+.error {
+  color: var(--vt-sem-fb-danger-text);
+}

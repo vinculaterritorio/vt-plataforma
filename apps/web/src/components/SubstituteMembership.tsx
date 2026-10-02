@@ -40,6 +40,7 @@ import {
 } from '@/services/memberships';
 import { getRoleLabel } from '@/services/roles';
 import { FalloDeCarga } from './FalloDeCarga';
+import styles from './SubstituteMembership.module.css';
 
 const TITULO_ID = 'sustituir-membresia-titulo';
 
@@ -132,9 +133,10 @@ export function SubstituteMembership({
           /* `--vt-sem-text-danger` no existe en `tokens.css`, así que esto caía
              SIEMPRE en el literal de reserva: un rojo escrito a mano en el JSX,
              fuera del sistema y sin comprobar en `check:contrast`. El token de
-             verdad se llama `--vt-sem-fb-danger-text`. */
+             verdad se llama `--vt-sem-fb-danger-text`. Y vive en la hoja, no en
+             un `style`: ahí `check-tokens-existen` sí lo lee. */
 
-          <p role="alert" style={{ color: 'var(--vt-sem-fb-danger-text)' }}>
+          <p role="alert" className={styles.error}>
             {error}
           </p>
         )}
