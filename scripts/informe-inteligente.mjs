@@ -113,7 +113,8 @@ export function leerOpciones(argv) {
 }
 
 const primeraLinea = (err) => String(err?.stderr || err?.message || err).split(/\r?\n/).find((l) => l.trim())?.trim().slice(0, 200) ?? 'error';
-const leerJson = (ruta) => JSON.parse(readFileSync(ruta, 'utf8').replace(/^﻿/, ''));
+/** Lee un JSON aunque traiga la marca de orden de bytes que PowerShell pone al redirigir. */
+const leerJson = (ruta) => { const t = readFileSync(ruta, 'utf8'); return JSON.parse(t.charCodeAt(0) === 0xfeff ? t.slice(1) : t); };
 
 /** El envoltorio de gh: el de este árbol o, si aquí no hay `.env` (un worktree), el del árbol principal. */
 function ghVtPorDefecto(raices) {
