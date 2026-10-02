@@ -23,6 +23,11 @@ export interface Pendiente {
   siguienteAccion: string;
   plazo: string | null;
   urgencia: Urgencia;
+  /**
+   * Quién lo presenta, cuando el pendiente NO es de la organización activa: un
+   * desafío que otra organización envió a su revisión de admisibilidad (0081).
+   */
+  organizacion?: string | null;
 }
 
 export interface Bandeja {

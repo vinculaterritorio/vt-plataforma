@@ -345,3 +345,13 @@
     display: none;
   }
 }
+
+/* Quién presenta un desafío de otra organización (revisión de admisibilidad,
+   0081). Línea propia bajo el título: es texto, no una insignia de estado. */
+.presentadoPor {
+  display: block;
+  margin-top: var(--vt-space-hair);
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+  font-weight: 400;
+}

@@ -14,6 +14,12 @@
  * siguiente, quedaba al fondo tras Información, Documentos e Historial.
  *
  * Guardar no publica. P-05: no se ofrece compartir con Secretaría Técnica.
+ *
+ * Desde la 0081 (decisión interina del 02-10-2026) hay UN caso en que esta ruta
+ * enseña una necesidad de otra organización: es el origen de un desafío que esa
+ * organización envió a la revisión de admisibilidad de la activa. Entonces no
+ * hay flujo ni pasos: se pinta en sólo lectura con `NecesidadEnLectura`, sin
+ * historial —la bitácora ajena no se abre— y sin nada que escribir.
  */
 
 /*
@@ -50,6 +56,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { ConvertStepper } from '@/components/ConvertStepper';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import { NeedAssistant } from '@/components/NeedAssistant';
+import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
 import { Cargando } from '@/components/Cargando';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
@@ -168,8 +175,13 @@ export default function NeedDetailPage() {
       // `undefined` cuando la necesidad aún guarda texto libre sin código.
       communeCut: needData.communeCut ?? undefined,
     });
-    const auditEvents = await getAuditLog('need', params.id);
-    setEvents(auditEvents);
+    // De otra organización (0081): su historial no se abre a quien revisa, y
+    // pedirlo daría un 404 que tumbaría la carga entera de la ficha.
+    if (needData.ownedByActiveOrganization === false) {
+      setEvents([]);
+    } else {
+      setEvents(await getAuditLog('need', params.id));
+    }
     try {
       setDocuments(await listNeedDocuments(params.id));
     } catch {
@@ -321,6 +333,33 @@ export default function NeedDetailPage() {
     return (
       <div className={styles.error} role="alert">
         La necesidad no existe o no está disponible.
+      </div>
+    );
+  }
+
+  // 0081. Necesidad de otra organización, leída por ser el origen de un desafío
+  // enviado a revisión: sólo lectura, sin pasos, sin historial.
+  if (need.ownedByActiveOrganization === false) {
+    const duena = need.organizationName ?? 'otra organización';
+    return (
+      <div className={styles.page}>
+        <PageHeader
+          organizacion={duena}
+          titulo={need.title || 'Sin título'}
+          bajada={
+            <>
+              <strong>Sólo lectura.</strong> La ves porque es el origen de un desafío que{' '}
+              {duena} envió a la revisión de admisibilidad de {orgName}.
+            </>
+          }
+        />
+        <div className={styles.columna}>
+          <NecesidadEnLectura
+            need={need}
+            documentos={documents}
+            onReintentarDocumentos={releerDocumentos}
+          />
+        </div>
       </div>
     );
   }
