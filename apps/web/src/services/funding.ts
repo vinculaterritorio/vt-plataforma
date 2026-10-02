@@ -46,12 +46,21 @@ export const FUNDING_SOURCE_KINDS = [
  */
 export const ROL_QUE_MANTIENE_EL_CATALOGO = "gestor_regional";
 
+/*
+ * La frescura del dato (#316). `diasDesdeVerificacion` y
+ * `pendienteDeVerificacion` los calcula el servidor (`modules/funding/frescura.ts`)
+ * y los sirve en fuentes, instrumentos y convocatorias; el contrato los marca
+ * obligatorios y estos tipos no los declaraban. Días desde `verifiedOn`, o
+ * `null` si nunca se verificó; pendiente = pasó el plazo de reverificación.
+ */
 export interface FundingSource {
   id: string;
   name: string;
   kind: string;
   officialUrl: string;
   verifiedOn: string;
+  diasDesdeVerificacion: number | null;
+  pendienteDeVerificacion: boolean;
   instrumentCount?: number;
 }
 
@@ -64,6 +73,8 @@ export interface FundingInstrument {
   description: string | null;
   officialUrl: string;
   verifiedOn: string;
+  diasDesdeVerificacion: number | null;
+  pendienteDeVerificacion: boolean;
 }
 
 /** RF-013. Quién es qué en una postulación. */
@@ -88,6 +99,8 @@ export interface FundingCall {
   /** RF-003: sin esto sería un rumor. */
   officialUrl: string;
   verifiedOn: string;
+  diasDesdeVerificacion: number | null;
+  pendienteDeVerificacion: boolean;
 }
 
 export interface FundingPrescreen {
