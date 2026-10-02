@@ -28,7 +28,7 @@ const REUTILIZAR = process.env.VT_E2E_REUTILIZAR === "1";
  * Esta lista es la mitad de un par: la otra es NO_CORREN en
  * `src/__tests__/specs-declarados.test.ts`, que se ejecuta en `pnpm test` y exige
  * que TODO `*.spec.ts` bajo `e2e/` —a cualquier profundidad desde #234— esté en
- * una de las dos. Hoy (29-09): 45 archivos = 30 aquí + 15 allí. Un spec nuevo que no
+ * una de las dos. Hoy (02-10): 47 archivos = 32 aquí + 15 allí. Un spec nuevo que no
  * entre en ninguna pone eso en rojo, también dentro de una subcarpeta.
  *
  * Del merge con origin/main (07-09-2026) NO entra ni un patrón nuevo. Los del
@@ -81,6 +81,9 @@ export default defineConfig({
     "**/logout-vs-expiracion.spec.ts",
     "**/logout-metricas.spec.ts",
     "**/admin-users-ancho.spec.ts",
+    // #289 y #311: maquetación, foco y axe medidos en navegador, con el API
+    // servido desde el propio spec (`page.route`), como `admin-users-ancho`.
+    "**/alerta-a-la-vista.spec.ts",
     // La matriz rol × flujo de #234. Van con su carpeta en el patrón: la guardia
     // de specs declarados recorre ya las subcarpetas de `e2e/`.
     "**/roles/gestor-institucional.spec.ts",
