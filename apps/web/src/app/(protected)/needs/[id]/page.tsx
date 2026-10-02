@@ -468,7 +468,13 @@ export default function NeedDetailPage() {
             {notice}
           </p>
         )}
-        {desafioCreado && (
+        {/*
+          Un solo enlace al desafío. En cuanto la ficha se recarga convertida,
+          el paso 1 ya ofrece «Continuar en el desafío»; pintar además éste
+          dejaba dos enlaces al mismo sitio, uno encima del otro (e2e del
+          02-10-2026). Éste queda para el instante en que aún no llegó.
+        */}
+        {desafioCreado && !need.challengeId && (
           <p className={styles.notice}>
             Sigue aquí:{' '}
             <Link href={`/challenges/${desafioCreado.id}`}>
