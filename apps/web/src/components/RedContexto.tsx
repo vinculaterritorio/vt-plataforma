@@ -50,6 +50,7 @@ import { CoropletaRegiones } from './CoropletaRegiones';
 import { crearCanon } from '@/lib/regionesChile';
 import { getRegiones, type RegionDelCatalogo } from '@/services/territorio';
 import styles from './RedContexto.module.css';
+import { Cargando } from './Cargando';
 
 /** Una cifra de cabecera: número grande y etiqueta corta. */
 function Cifra({ valor, etiqueta }: { valor: string; etiqueta: string }) {
@@ -205,7 +206,7 @@ export function RedContexto() {
   }
 
   if (!red || !cifras || !regiones) {
-    return <div className={styles.cargando}>Cargando la red de vínculos…</div>;
+    return <Cargando>Cargando la red de vínculos…</Cargando>;
   }
 
   /*

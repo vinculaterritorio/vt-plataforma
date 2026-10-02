@@ -227,3 +227,92 @@ describe('Personas (administración de plataforma)', () => {
     expect(await screen.findByText(/No se duplicó nada/i)).toBeDefined();
   });
 });
+
+/*
+ * «Todavía no sé» y «falló» no son «no hay» (#310, #311). Esta pantalla quedó
+ * fuera de las tablas de `fallo-no-es-vacio.*`: su carga no llevaba
+ * `role="status"`, un directorio que fallaba dejaba «0 personas» bajo el aviso,
+ * y el catálogo de organizaciones decía «no se pudo cargar» también cuando
+ * respondía vacío.
+ */
+describe('Personas — cargando, fallo y vacío son tres cosas distintas', () => {
+  /** El error tal como lo entrega el cliente HTTP: ya redactado para la persona. */
+  const CAIDO = new Error(
+    'El servidor no pudo atender la solicitud en este momento. Espera un momento e inténtalo de nuevo.',
+  );
+
+  const abrirAsignacion = async () => {
+    const fila = await screen.findByTestId('persona-p-1');
+    fireEvent.click(within(fila).getByRole('button', { name: /Asignar organización/i }));
+    return screen.getByRole('dialog');
+  };
+
+  it('mientras carga lo dice en una región de estado, con texto', async () => {
+    let responder!: (filas: (typeof SIN_ORG)[]) => void;
+    directorio.mockReturnValue(new Promise((r) => (responder = r)) as never);
+    render(<PlatformUsersPage />);
+
+    expect(screen.getByRole('status').textContent).toBe('Cargando personas…');
+    // Cargando no afirma nada: ni recuento ni tabla.
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText(/\d+ personas?$/)).toBeNull();
+
+    responder([SIN_ORG]);
+    expect(await screen.findByTestId('persona-p-1')).toBeDefined();
+    expect(screen.queryByText('Cargando personas…')).toBeNull();
+  });
+
+  it('con el directorio FALLANDO dice que no se pudo cargar: ni «0 personas» ni una tabla vacía', async () => {
+    directorio.mockRejectedValue(CAIDO);
+    const { container } = render(<PlatformUsersPage />);
+
+    expect(await screen.findByText(/No se pudieron cargar las personas/)).toBeDefined();
+    expect(container.textContent ?? '', 'afirma un recuento sobre algo que no se leyó').not.toMatch(
+      /0 personas/,
+    );
+    expect(screen.queryByRole('table')).toBeNull();
+    // Qué pasó y qué hacer, con las palabras del cliente HTTP; nunca un código.
+    expect(container.textContent ?? '').toContain('Espera un momento e inténtalo de nuevo');
+    expect(container.textContent ?? '').not.toMatch(/VT_[A-Z_]+|\b503\b|Error:/);
+
+    directorio.mockResolvedValue([SIN_ORG, CON_ORG]);
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByTestId('persona-p-2')).toBeDefined();
+    expect(screen.queryByText(/No se pudieron cargar las personas/)).toBeNull();
+  });
+
+  it('con el catálogo de organizaciones FALLANDO el diálogo lo dice y no lo pinta como vacío', async () => {
+    orgs.mockRejectedValue(CAIDO);
+    render(<PlatformUsersPage />);
+    const dialogo = await abrirAsignacion();
+
+    expect(
+      within(dialogo).getByText(/No se pudo cargar el catálogo de organizaciones/),
+    ).toBeDefined();
+    expect(dialogo.textContent ?? '', 'afirma «no hay» sobre algo que no se leyó').not.toMatch(
+      /Todavía no hay ninguna organización/,
+    );
+    // Ni un desplegable sin opciones, que se lee igual que «no hay».
+    expect(within(dialogo).queryByLabelText('Organización')).toBeNull();
+    // La pantalla sigue sirviendo: las personas sí se leyeron.
+    expect(screen.getByTestId('persona-p-2')).toBeDefined();
+
+    // El servidor vuelve: «Reintentar» trae el selector sin recargar la página.
+    orgs.mockResolvedValue([{ id: 'org-2', legalName: 'Agrícola Las Vegas Ltda.' }]);
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Reintentar' }));
+    expect(await within(dialogo).findByLabelText('Organización')).toBeDefined();
+    expect(within(dialogo).queryByText(/No se pudo cargar el catálogo/)).toBeNull();
+  });
+
+  it('con el catálogo VACÍO dice que no hay organizaciones, y no habla de fallo', async () => {
+    orgs.mockResolvedValue([]);
+    render(<PlatformUsersPage />);
+    const dialogo = await abrirAsignacion();
+
+    expect(within(dialogo).getByText(/Todavía no hay ninguna organización dada de alta/)).toBeDefined();
+    // Dice qué hacer, y no ofrece reintentar algo que respondió bien.
+    expect(dialogo.textContent ?? '').toMatch(/Da de alta la primera en «Organizaciones»/);
+    expect(dialogo.textContent ?? '').not.toMatch(/No se pudo cargar/);
+    expect(within(dialogo).queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+});

@@ -21,7 +21,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   listDefinitions,
   getAggregate,
@@ -35,6 +35,8 @@ import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import propio from './IndicatorCatalog.module.css';
+import { Cargando } from './Cargando';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
 /** Formatea según la unidad. Una tasa sin su denominador no se puede juzgar. */
 function cifra(a: Aggregate | undefined): { texto: string; apoyo: string | null } {
@@ -60,7 +62,8 @@ export function IndicatorCatalog() {
   const [defs, setDefs] = useState<IndicatorDefinition[]>([]);
   const [agregados, setAgregados] = useState<Record<string, Aggregate>>({});
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  /** La carga del catálogo falló: ni tablero ni «no hay indicadores». */
+  const [error, setError] = useState<{ detalle: string | null } | null>(null);
 
   /*
    * EL FORMULARIO DE MEDICIÓN — M10 RF-002/RF-003.
@@ -79,43 +82,49 @@ export function IndicatorCatalog() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        const lista = await listDefinitions();
-        setDefs(lista);
-        setError(null);
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      const lista = await listDefinitions();
+      setDefs(lista);
+      setError(null);
 
-        // Cada agregado por separado y tolerante: que uno falle no puede dejar
-        // el tablero entero en blanco.
-        const pares = await Promise.all(
-          lista.map(async (d) => {
-            try {
-              return [d.code, await getAggregate(d.code)] as const;
-            } catch {
-              return [d.code, { ok: false, reason: 'No se pudo calcular.' }] as const;
-            }
-          }),
-        );
-        setAgregados(Object.fromEntries(pares));
-      } catch (err) {
-        // Esto SÍ es un error: el catálogo no se pudo leer.
-        setError(err instanceof Error ? err.message : 'No se pudo cargar el catálogo.');
-        setDefs([]);
-      } finally {
-        setLoading(false);
-      }
-    })();
+      // Cada agregado por separado y tolerante: que uno falle no puede dejar
+      // el tablero entero en blanco.
+      const pares = await Promise.all(
+        lista.map(async (d) => {
+          try {
+            return [d.code, await getAggregate(d.code)] as const;
+          } catch {
+            return [d.code, { ok: false, reason: 'No se pudo calcular.' }] as const;
+          }
+        }),
+      );
+      setAgregados(Object.fromEntries(pares));
+    } catch (err) {
+      // Esto SÍ es un error: el catálogo no se pudo leer.
+      setError({ detalle: detalleDelFallo(err) });
+      setDefs([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  if (loading) return <div className={styles.loading}>Cargando indicadores…</div>;
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
 
+  if (loading) return <Cargando>Cargando indicadores…</Cargando>;
+
+  // #310: dice QUÉ no se pudo cargar y deja reintentar sin recargar la página.
+  // Antes pintaba el mensaje a secas, sin salida.
   if (error) {
     return (
-      <div className={styles.error} role="alert">
-        {error}
-      </div>
+      <FalloDeCarga
+        que="No se pudo cargar el catálogo de indicadores."
+        detalle={error.detalle}
+        onReintentar={() => void cargar()}
+      />
     );
   }
 

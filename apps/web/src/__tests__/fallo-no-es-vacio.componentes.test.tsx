@@ -34,6 +34,7 @@ import * as audit from '@/services/audit';
 import * as organizations from '@/services/organizations';
 import * as projects from '@/services/projects';
 import * as bandeja from '@/services/bandeja';
+import * as indicatorCatalog from '@/services/indicator-catalog';
 
 import { ProjectMeetings } from '@/components/ProjectMeetings';
 import { TrainingOffers } from '@/components/TrainingOffers';
@@ -50,6 +51,7 @@ import { InternshipsList } from '@/components/InternshipsList';
 import { KnowledgeRepository } from '@/components/KnowledgeRepository';
 import { WorkQueue } from '@/components/WorkQueue';
 import { NeedForm } from '@/components/NeedForm';
+import { IndicatorCatalog } from '@/components/IndicatorCatalog';
 
 /*
  * Sólo se doblan las LECTURAS. Las etiquetas, las constantes y `formatDay` son
@@ -126,6 +128,10 @@ vi.mock('@/services/projects', async (o) => ({
 vi.mock('@/services/bandeja', async (o) => ({
   ...((await o()) as object),
   getWorkQueue: vi.fn(),
+}));
+vi.mock('@/services/indicator-catalog', async (o) => ({
+  ...((await o()) as object),
+  listDefinitions: vi.fn(),
 }));
 vi.mock('@/services/territorio', () => ({
   getRegiones: vi.fn(async () => [{ codigo: '16', nombre: 'Ñuble', nombreCorto: 'Ñuble' }]),
@@ -281,6 +287,7 @@ beforeEach(() => {
   vi.mocked(organizations.listOrganizationDirectory).mockReset().mockResolvedValue([]);
   vi.mocked(projects.listProjects).mockReset().mockResolvedValue({ proyectos: [], total: 0 });
   vi.mocked(bandeja.getWorkQueue).mockReset();
+  vi.mocked(indicatorCatalog.listDefinitions).mockReset().mockResolvedValue([]);
 });
 
 /* ─────────────────────────────────────────────── 1. LA CARGA PRINCIPAL ── */
@@ -381,6 +388,15 @@ const PRINCIPALES: CasoPrincipal[] = [
     vacio: /No hay activos de conocimiento/,
     fallo: /No se pudieron cargar los activos de conocimiento/,
   },
+  // Residuo de #310 (02-10): pintaba el fallo a secas, sin «Reintentar», y su
+  // carga no era una región de estado (#311).
+  {
+    nombre: 'IndicatorCatalog',
+    monta: () => <IndicatorCatalog />,
+    romper: () => vi.mocked(indicatorCatalog.listDefinitions).mockRejectedValue(CAIDO),
+    vacio: /No hay indicadores en el catálogo/,
+    fallo: /No se pudo cargar el catálogo de indicadores/,
+  },
 ];
 
 /** Espera a que desaparezca el estado de carga propio del componente. */
@@ -444,6 +460,7 @@ describe.each(PRINCIPALES)('$nombre — la carga principal', (caso) => {
     vi.mocked(matching.listCandidates).mockResolvedValue([]);
     vi.mocked(internships.listOpportunities).mockResolvedValue({ oportunidades: [], total: 0 });
     vi.mocked(knowledge.listAssets).mockResolvedValue({ activos: [], total: 0 });
+    vi.mocked(indicatorCatalog.listDefinitions).mockResolvedValue([]);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Reintentar' })[0]!);
     expect(await screen.findByText(caso.vacio)).toBeDefined();

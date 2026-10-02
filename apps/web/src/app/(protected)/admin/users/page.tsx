@@ -66,6 +66,7 @@ import styles from '../../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../../needs/[id]/page.module.css';
 import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 
 /** El catálogo de `data/roles.md`, que es el mismo CHECK que impone la base. */
 const ROLES = [
@@ -78,7 +79,20 @@ export default function PlatformUsersPage() {
   const { session, loading: sessionLoading } = useSession();
   const [rows, setRows] = useState<PlatformPerson[]>([]);
   const [orgs, setOrgs] = useState<OrganizationOption[]>([]);
+  /**
+   * El catálogo de organizaciones no se pudo leer. NO es lo mismo que un
+   * catálogo que respondió vacío (#310): con un solo `orgs.length === 0` el
+   * diálogo decía «no se pudo cargar» también cuando no había ninguna
+   * organización dada de alta, y en ninguno de los dos casos dejaba reintentar.
+   */
+  const [falloCatalogo, setFalloCatalogo] = useState<{ detalle: string | null } | null>(null);
   const [loading, setLoading] = useState(true);
+  /**
+   * La carga del directorio falló. Es una RAMA (#310): antes el aviso iba
+   * encima y debajo seguía «0 personas» con la tabla vacía, que afirma que no
+   * hay nadie sobre algo que no se pudo leer.
+   */
+  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
@@ -93,35 +107,44 @@ export default function PlatformUsersPage() {
     setRows(await listPersonDirectory());
   }, []);
 
+  /**
+   * El catálogo de organizaciones se carga una vez: es lo que se ofrece en el
+   * desplegable, y pedirlo al abrir cada diálogo sería una petición por clic
+   * para la misma lista. Que falle no puede tumbar la pantalla: sin él no se
+   * puede asignar, pero sí ver y habilitar. El fallo se RECUERDA y el diálogo
+   * lo dice, con «Reintentar».
+   */
+  const cargarCatalogo = useCallback(async () => {
+    try {
+      setOrgs(await listOrganizationDirectory());
+      setFalloCatalogo(null);
+    } catch (err) {
+      setOrgs([]);
+      setFalloCatalogo({ detalle: detalleDelFallo(err) });
+    }
+  }, []);
+
+  const cargar = useCallback(async () => {
+    try {
+      setLoading(true);
+      await reload();
+      await cargarCatalogo();
+      setError(null);
+      setFallo(null);
+    } catch (err) {
+      setFallo({ detalle: detalleDelFallo(err) });
+    } finally {
+      setLoading(false);
+    }
+  }, [reload, cargarCatalogo]);
+
   useEffect(() => {
     if (!session?.platformAdmin) {
       setLoading(false);
       return;
     }
-    (async () => {
-      try {
-        setLoading(true);
-        await reload();
-        // El catálogo de organizaciones se carga una vez: es lo que se ofrece
-        // en el desplegable, y pedirlo al abrir cada diálogo sería una petición
-        // por clic para la misma lista.
-        try {
-          setOrgs(await listOrganizationDirectory());
-        } catch {
-          // Que falle el catálogo no puede tumbar la pantalla: sin él no se
-          // puede asignar, pero sí ver y habilitar. El diálogo lo dice.
-          setOrgs([]);
-        }
-        setError(null);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'No se pudieron cargar las personas.',
-        );
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [session?.platformAdmin, reload]);
+    void cargar();
+  }, [session?.platformAdmin, cargar]);
 
   /*
    * La búsqueda filtra sobre lo ya cargado —nombre Y correo— y no monta un
@@ -245,7 +268,13 @@ export default function PlatformUsersPage() {
       </ListFilters>
 
       {loading ? (
-        <div className={listStyles.loading}>Cargando personas…</div>
+        <Cargando>Cargando personas…</Cargando>
+      ) : fallo ? (
+        <FalloDeCarga
+          que="No se pudieron cargar las personas."
+          detalle={fallo.detalle}
+          onReintentar={() => void cargar()}
+        />
       ) : (
         <>
           <p className={listStyles.recuento}>
@@ -346,10 +375,18 @@ export default function PlatformUsersPage() {
                 Esto se suma; no reemplaza ni retira nada.
               </p>
             )}
-            {orgs.length === 0 ? (
-              <p role="alert" className={listStyles.error}>
-                No se pudo cargar el catálogo de organizaciones, así que no hay
-                de dónde elegir. Recarga la pantalla e inténtalo otra vez.
+            {falloCatalogo ? (
+              <FalloDeCarga
+                que="No se pudo cargar el catálogo de organizaciones, así que no hay de dónde elegir."
+                detalle={falloCatalogo.detalle}
+                onReintentar={() => void cargarCatalogo()}
+              />
+            ) : orgs.length === 0 ? (
+              /* Respondió y vino vacío: no es un fallo y reintentar no sirve. */
+              <p className={formStyles.caption} data-testid="catalogo-vacio">
+                Todavía no hay ninguna organización dada de alta, así que no hay
+                a cuál asignar. Da de alta la primera en «Organizaciones» y
+                vuelve a esta pantalla.
               </p>
             ) : (
               <>

@@ -12,8 +12,10 @@
  * trae a la vista— y se pide `scrollIntoView({ block: 'nearest' })` sin animar.
  *
  * jsdom no maqueta, así que aquí se comprueba CÓMO se pide (igual que en
- * `AltaDesplegable.test.tsx`). La medida en navegador (`toBeInViewport()`) NO
- * está escrita: queda pendiente en #289.
+ * `AltaDesplegable.test.tsx`). La medida en navegador (`toBeInViewport()`, foco
+ * y que la barra superior no la tape, a 1440 y a 390 px) está en
+ * `e2e/alerta-a-la-vista.spec.ts`: 6 de 6 el 02-10-2026, y 6 en rojo con el
+ * gancho vaciado.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';

@@ -314,7 +314,7 @@ export default function CuentaPage() {
           {accesoError ? (
             <p className={styles.ausente}>{accesoError}</p>
           ) : !accesoConsultado ? (
-            <p className={styles.dato}>Consultando…</p>
+            <Cargando variante="linea">Consultando cómo entras…</Cargando>
           ) : esPruebas ? (
             <p className={styles.dato}>
               Entorno de pruebas: entras con un proveedor local. No uses una
