@@ -37,9 +37,9 @@ import type { RequestContext } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
-import { RequirePolicy } from "../guards/policy.guard";
+import { RequirePolicy, verNombreDelActor } from "../guards/policy.guard";
 import { tiemposDe } from "../modules/audit/tiempos";
-import { listarExportaciones } from "../modules/audit/audit.service";
+import { listarExportaciones, listarHistorial } from "../modules/audit/audit.service";
 import { withTenantContext } from "@vt/auth";
 import { isUuid } from "../db/membership.repository";
 
@@ -150,15 +150,30 @@ export class AuditController {
     }
 
     // Visible: el historial puede estar legítimamente vacío y eso es un 200.
-    const eventos = await enTransaccion((tx) =>
-      needService.listarAuditoria(tx, ctx, subjectType, subjectId),
+    const eventos = await enTransaccion((tx) => listarHistorial(tx, ctx, subjectType, subjectId));
+
+    const resuelto = await this.resolverTextos(
+      ctx,
+      subjectType,
+      subjectId,
+      eventos as unknown as Array<Record<string, unknown>>,
     );
 
-    const resuelto = await this.resolverTextos(ctx, subjectType, subjectId, eventos);
+    /*
+     * EL NOMBRE DE QUIEN ACTUÓ, SÓLO PARA QUIEN ADMINISTRA — decisión interina
+     * del 02-10-2026, #287 (H-71-01). `person.full_name` es un dato personal y
+     * `audit.view` la tiene cualquier rol con contexto. El nombre sale para
+     * quien administra la organización o la plataforma (`verNombreDelActor`);
+     * para el resto NO viaja la clave —un `null` no distingue «no te lo digo»
+     * de «no hubo persona»—, y el evento dice el tipo de actor y su rol.
+     */
+    const conNombre = verNombreDelActor(ctx);
 
     return eventos.map((evento, i) => ({
       eventType: evento.event_type,
-      actorDisplayName: evento.actor_name ?? null,
+      actorKind: evento.actor_kind,
+      actorRole: evento.actor_role ?? null,
+      ...(conNombre ? { actorDisplayName: evento.actor_name ?? null } : {}),
       performedByAi: evento.performed_by_ai,
       occurredAt: evento.occurred_at,
       detail: { ...(evento.detail as Record<string, unknown>), ...resuelto[i] },

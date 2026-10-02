@@ -7,10 +7,10 @@
  *
  *   · servidas ⊆ declaradas — `DISTANCIA_MAXIMA` es 0 y se compara con
  *     IGUALDAD: una ruta nueva sin su operación en el contrato pone esto rojo.
- *   · declaradas ⊆ servidas — «no aparece una segunda operación prometida y no
- *     servida»: una operación del contrato que el router no sirve pone esto
- *     rojo, salvo la única rotura anotada en `ROTURAS_CONOCIDAS`, que tiene su
- *     propio test para que no sobreviva a su motivo.
+ *   · declaradas ⊆ servidas — «toda operación que el contrato promete se
+ *     sirve»: una operación del contrato que el router no sirve pone esto rojo,
+ *     sin excepciones desde el 02-10-2026 (#287, interina: la única rotura
+ *     anotada, `GET /auth/login/google`, se retiró del contrato).
  *
  * Lo que sigue es la historia de cuando esto era un trinquete sobre un
  * contrato congelado; se conserva porque explica por qué cada número se movió.
@@ -285,31 +285,26 @@ import { AppModule } from "./app.module";
  */
 const DISTANCIA_MAXIMA = 0;
 
-/**
- * Rutas que el contrato promete y la aplicación ya no sirve.
+/*
+ * NO HAY ROTURAS ANOTADAS — 02-10-2026 (#287, decisión interina).
  *
- * `/auth/login/google` es la única, y NO se borra del contrato desde aquí: el
- * contrato está congelado desde el 15-08-2026 y apartarse de una decisión
- * congelada exige un CR-VT —regla 6 del README—. Quitarla es una decisión de
- * producto; lo que sí es trabajo de este test es que no se olvide y que no
- * aparezca una segunda.
+ * Hasta hoy aquí vivía `ROTURAS_CONOCIDAS = ["GET /auth/login/google"]`: la
+ * única operación que el contrato prometía y la aplicación no servía. Estuvo
+ * anotada desde el 07-09 a la espera de una decisión —servirla o retirarla—, y
+ * el 02-10-2026 el supervisor, por orden del dueño, fijó la interina: se RETIRA
+ * del contrato, porque el ingreso es `GET /auth/login` y prometer una ruta que
+ * responde 404 es un contrato que miente. Queda por registrar el CR-VT que la
+ * regla 6 del README pide para apartarse del contrato congelado; lo registra
+ * el supervisor.
  *
- * 14-09-2026 · LA SITUACIÓN SE SIMPLIFICÓ, y la descripción del contrato quedó
- * desfasada a propósito —no se toca el papel congelado—. Decía que la ruta «la
- * tiene `apps/api/src/auth/auth.controller.ts` pero no está en app.module.ts»,
- * de modo que servirla era «reconectar los dos». Ese controlador huérfano SE
- * BORRÓ: eran 206 líneas que nadie importaba y que además declaraban
- * `@Get("dev/login")`, la entrada de desarrollo que concede sesión a la
- * identidad que pidas con sólo `AUTH_DEV_LOGIN=true`. Lo único que la mantenía
- * fuera del router era que nadie hubiera registrado el módulo, que es un
- * accidente de cableado y no un control.
+ * Con la lista vacía no se guarda una lista vacía: se quita, y la prueba de
+ * abajo pasa a ser una igualdad sin excepciones. Una lista de excepciones que
+ * sobrevive a su motivo es un permiso permanente para la siguiente.
  *
- * Así que hoy servir `/auth/login/google` ya no es reconectar nada: es
- * implementarla. La decisión sigue siendo del dueño y esta entrada sigue siendo
- * su recordatorio. Quien la sirva verá ponerse rojo el bloque de abajo.
- * Ver `sin-entrada-de-desarrollo.test.ts`.
+ * Para REVERTIR la interina (servir la ruta en vez de retirarla): se declara
+ * otra vez en el contrato en el mismo commit que la implementa; esta prueba y
+ * `DISTANCIA_MAXIMA` obligan a que las dos cosas vayan juntas.
  */
-const ROTURAS_CONOCIDAS = ["GET /auth/login/google"];
 
 const CONTRATO = resolve(__dirname, "../../../specs/001-vs01/contracts/openapi.yaml");
 const PREFIJO = "/api/v1";
@@ -406,26 +401,14 @@ describe("contrato OpenAPI · la distancia con el código no crece", () => {
     expect(declaradas.size, "no se leyó ninguna operación del contrato").toBeGreaterThan(5);
   });
 
-  it("no aparece una segunda operación prometida y no servida", () => {
-    // Este lado no es un trinquete abierto: que el contrato prometa algo que ya
-    // no se sirve es una rotura, no una deuda, y la única que hay está escrita
-    // arriba con su motivo.
-    const desaparecidas = [...declaradas]
-      .filter((op) => !servidas.has(op) && !ROTURAS_CONOCIDAS.includes(op))
-      .sort();
+  it("toda operación que el contrato promete se sirve: ninguna excepción", () => {
+    // Este lado no es un trinquete abierto: que el contrato prometa algo que no
+    // se sirve es una rotura, no una deuda. Hubo una anotada —`GET
+    // /auth/login/google`— hasta el 02-10-2026 (#287, interina): se retiró del
+    // contrato y con ella la lista de excepciones.
+    const desaparecidas = [...declaradas].filter((op) => !servidas.has(op)).sort();
 
-    expect(desaparecidas, "el contrato declara operaciones que la aplicación ya no sirve").toEqual([]);
-  });
-
-  it("la rotura conocida sigue siendo exactamente la que se anotó", () => {
-    // Si alguien restaura `GET /auth/login/google`, este test se pone rojo y la
-    // excepción se retira. Una lista de excepciones que sobrevive a su motivo se
-    // convierte en permiso permanente.
-    const rotas = ROTURAS_CONOCIDAS.filter((op) => !servidas.has(op));
-    expect(
-      rotas,
-      "una rotura anotada ya no lo es: quita la entrada de ROTURAS_CONOCIDAS",
-    ).toEqual(ROTURAS_CONOCIDAS);
+    expect(desaparecidas, "el contrato declara operaciones que la aplicación no sirve").toEqual([]);
   });
 
   it("la distancia no crece: operaciones servidas que el contrato no declara", () => {

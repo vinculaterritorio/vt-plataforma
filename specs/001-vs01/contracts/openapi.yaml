@@ -169,34 +169,6 @@ paths:
       responses:
         "302": {description: Redirect al endpoint /authorize del proveedor OIDC}
         "429": {$ref: "#/components/responses/RateLimited"}
-  /auth/login/google:
-    get:
-      tags: [session]
-      operationId: startGoogleLogin
-      security: []
-      summary: Inicia el acceso directamente con Google
-      description: >
-        Igual que /auth/login pero con connection=google-oauth2, de modo que la persona
-        ve la pantalla de Google y no la de seleccion de metodo. La conexion no se acepta
-        por query: hay una ruta por mecanismo.
-        RESTAURADA en el merge del 07-09-2026. La rama remota la borro del contrato sin
-        CR-VT y esta congelada desde el 15-08. Hoy no la sirve nadie: el AuthController
-        registrado es modules/auth/auth.controller.ts, que no la declara, y el de
-        apps/api/src/auth/auth.controller.ts si la tiene pero no esta en app.module.ts.
-        Por eso figura en ROTURAS_CONOCIDAS (apps/api/src/contrato-openapi.test.ts:146),
-        que se pone rojo el dia que alguien la sirva, y entonces se retira la excepcion.
-        El /auth/status que si esta registrado anuncia /api/v1/auth/login a secas
-        (modules/auth/auth.controller.ts:85); el que anuncia esta ruta es el controlador
-        muerto, apps/api/src/auth/auth.controller.ts:78. Servirla es reconectar los dos.
-      parameters:
-        - name: redirect_to
-          in: query
-          required: false
-          schema: {type: string}
-      responses:
-        "302": {description: Redireccion a Google a traves del tenant}
-        "429": {$ref: "#/components/responses/RateLimited"}
-        "503": {$ref: "#/components/responses/AuthUnavailable"}
   /auth/callback:
     get:
       tags: [session]
@@ -6696,10 +6668,23 @@ components:
         createdAt: {type: string, format: date-time}
     AuditEvent:
       type: object
-      description: "Vista de negocio del evento. CB2-7/G-T-03: NO transporta identidad del actor en el wire (actorDisplayName retirado; actor_identity queda en la fila PG para peritaje con permisos propios)"
-      required: [eventType, occurredAt, performedByAi]
+      description: "Vista de negocio del evento. Decisión interina del 02-10-2026 (#287, H-71-01): todo evento dice QUÉ CLASE de actor lo firmó y con qué rol, sin identificarlo; el NOMBRE (actorDisplayName, dato personal) sólo viaja cuando quien lee administra la organización (gestor institucional o regional con membresía activa) o la plataforma. Para el resto la clave no existe. actor_identity queda en la fila PG para peritaje con permisos propios. Sustituye a la nota de CB2-7/G-T-03, que declaraba el nombre retirado mientras el API lo servía a todos."
+      required: [eventType, actorKind, actorRole, occurredAt, performedByAi]
       properties:
         eventType: {type: string}
+        actorKind:
+          type: string
+          enum: [persona, asistente, sistema]
+          description: Quién firmó; persona si hay identidad; sin ella, asistente (IA) o sistema. No es dato personal
+        actorRole:
+          type: string
+          nullable: true
+          enum: [gestor_institucional, gestor_regional, representante_empresarial, null]
+          description: Rol de quien actuó en la organización del evento. null si no hay persona, si ya no tiene membresía allí, o si tiene dos roles distintos (el evento guarda la identidad, no la membresía, y no se adivina)
+        actorDisplayName:
+          type: string
+          nullable: true
+          description: "Nombre de la persona que actuó. SÓLO presente para quien administra la organización o la plataforma (#287, interina); ausente —no null— para el resto"
         performedByAi: {type: boolean}
         occurredAt: {type: string, format: date-time}
         detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}

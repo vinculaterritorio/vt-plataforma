@@ -49,8 +49,8 @@ const VALIDADAS = 190;
  * qué no—, y uno que deja de verse también.
  */
 const ESTADOS_NO_DECLARADOS: Readonly<Record<string, string>> = {
-  "GET /auth/login/google → 404":
-    "declarada y no servida (#287, ROTURAS_CONOCIDAS en contrato-openapi.test.ts): declarar el 404 sería contratar la rotura",
+  // «GET /auth/login/google → 404» estuvo aquí hasta el 02-10-2026: la operación
+  // se retiró del contrato (#287, interina) y ya ninguna suite la pide.
   "POST /needs → 500":
     "idempotencia-http rompe la base A PROPÓSITO para probar que una avería no se guarda como respuesta; " +
     "un 500 no se contrata en ninguna operación",
@@ -70,10 +70,9 @@ const FICHA_DE_PERSONA =
   "deshabilitar o habilitar a una persona devuelve su ficha entera del directorio —correo incluido—; " +
   "el contrato promete personId, fullName y deactivated";
 const CAMPOS_DE_MAS: Readonly<Record<string, string>> = {
-  "AuditEvent.actorDisplayName":
-    "el historial trae el NOMBRE de quien actuó (audit.controller.ts: `actorDisplayName: evento.actor_name`) y la web lo pinta, " +
-    "mientras el contrato dice de AuditEvent «NO transporta identidad del actor en el wire (actorDisplayName retirado)», CB2-7/G-T-03. " +
-    "Uno de los dos está mal y es una decisión de privacidad, no de esta prueba",
+  // `AuditEvent.actorDisplayName` estuvo aquí hasta el 02-10-2026. La decisión
+  // de privacidad que faltaba se tomó (#287, interina): el nombre sólo sale
+  // para quien administra, y el contrato lo declara así.
   "«POST /admin/persons/{id}/actions/deactivate».email": FICHA_DE_PERSONA,
   "«POST /admin/persons/{id}/actions/deactivate».memberships": FICHA_DE_PERSONA,
   "«POST /admin/persons/{id}/actions/deactivate».vtIdentityId": FICHA_DE_PERSONA,

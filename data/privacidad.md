@@ -32,6 +32,7 @@
 2. **`audit_event.detail`:** contrato de contenido = `{ids, códigos, contadores}`; prohibido texto libre. **✔️ Implementado** en CODE-05: validaciones en tests (apps/api/src/app.test.ts: S-008) detectan JWT, emails, secrets. Violación de contrato = test rojo + lint warning (L-033).
 3. **IA:** minimización antes del provider (B4 §105-106): no enviar email/RUT/nombres cuando no sean funcionalmente necesarios; CL-3 deny-by-default (VT-DEC-SECARCH-018).
 4. **Export/portabilidad:** VT-PRIV-PORT-001 — scope por cliente, jamás datos de otras organizaciones (B4 §32-33).
+5. **Nombre de quien actuó en el historial (#287, H-71-01) — DECISIÓN INTERINA del 02-10-2026, pendiente de ratificar por el dueño:** `GET /audit/{tipo}/{id}` sirve `actorDisplayName` (`person.full_name`, CL-2) **sólo** a quien administra la organización (gestor institucional o regional con membresía activa) o la plataforma. Para el resto la clave no viaja y el evento dice el tipo de actor (`actorKind`) y su rol (`actorRole`). El nombre nunca se guarda en `audit_event`: se resuelve al leer. Regla en un solo sitio: `verNombreDelActor` (`apps/api/src/guards/policy.guard.ts`). **No tocado por esta interina:** el `detail` de los eventos de desafío sigue llevando, resuelto al leer, el motivo de cierre y la solicitud de antecedentes (texto de una persona) para cualquiera con `audit.view`.
 
 ## 3. Small-N (BI-04) — mecanismo ahora, valores con firma
 

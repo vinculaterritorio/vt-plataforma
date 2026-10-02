@@ -154,6 +154,35 @@ const PLATFORM_POLICIES = ["platform.admin"] as const;
 const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as const;
 
 /**
+ * ¿Recibe esta sesión el NOMBRE de quien actuó, en el historial? — #287.
+ *
+ * DECISIÓN INTERINA del 02-10-2026, #287 (H-71-01), tomada por el supervisor
+ * por orden del dueño; el dueño puede ratificarla o cambiarla. `audit.view` la
+ * tiene cualquier rol con contexto, y el historial entregaba a todos
+ * `person.full_name`, un dato personal (CL-2, `data/privacidad.md` §1). Desde
+ * ahora el nombre es de quien ADMINISTRA:
+ *
+ *   · la organización: los mismos roles que administran sus membresías
+ *     (`MEMBERSHIP_ADMIN_ROLES`), que ya ven quién es quién en esa pantalla, con
+ *     membresía activa de verdad;
+ *   · o la plataforma (`platformAdmin`), que es otro eje que el rol (LEARN-003).
+ *
+ * Para el resto el evento lleva el tipo de actor y su rol, sin nombre.
+ *
+ * Vive aquí, junto a los conjuntos de roles, para que haya UN sitio que tocar
+ * si el dueño decide otra matriz. PARA REVERTIRLA a «todos ven el nombre»: que
+ * devuelva `true`. Para retirarlo del todo (opción A de la issue): `false`.
+ */
+export function verNombreDelActor(ctx: RequestContext): boolean {
+  if (ctx.platformAdmin) return true;
+  return (
+    Boolean(ctx.organizationId) &&
+    Boolean(ctx.membershipId) &&
+    (MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+  );
+}
+
+/**
  * Quién puede EXPORTAR — VT-INT-EXP-001 (P0).
  *
  * Los gestores sí; «representante_empresarial» no. El requisito pide distinguir

@@ -222,19 +222,11 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     }
   });
   /*
-   * La única operación que el contrato declara y el router NO sirve (#287,
-   * `ROTURAS_CONOCIDAS` en `contrato-openapi.test.ts`). Responde el 404 del
-   * router, que su contrato no declara —declararlo sería contratar la rotura—,
-   * así que no pasa por `send`. Se afirma el 404: el día que se sirva o se
-   * retire, esto se pone rojo y la excepción se va con su motivo.
+   * Sin excepciones desde el 02-10-2026 (#287, interina): `GET
+   * /auth/login/google` —declarada y no servida, 404— se retiró del contrato, y
+   * con ella el caso aparte que aquí afirmaba ese 404.
    */
-  const DECLARADA_Y_NO_SERVIDA = "GET /auth/login/google";
   it.each(publicas)("$method $path es pública: no contesta 401 al anónimo", async ({ method, path }) => {
-    if (`${method} ${path}` === DECLARADA_Y_NO_SERVIDA) {
-      const directa = await fetch(`${baseUrl}/api/v1${path}`, { method, redirect: "manual" });
-      expect(directa.status, "declarada y no servida: sigue siendo el 404 del router").toBe(404);
-      return;
-    }
     const response = await send(method, path.replace(/\{[^}]+\}/g, NEED_MIEL_AGRICOLA));
     expect(response.status).not.toBe(401);
   });
@@ -245,7 +237,7 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
    *
    * Hubo dos. `GET /auth/login/google` (404: declarada y no servida) pasó al
    * bucle de las públicas el 29-09, cuando el contrato la declaró
-   * `security: []`. Y `POST /contexts/actions/activate` contestaba 400 «Elige
+   * `security: []`, y salió del contrato el 02-10 (#287, interina). Y `POST /contexts/actions/activate` contestaba 400 «Elige
    * un contexto para continuar» porque validaba el cuerpo ANTES de mirar la
    * sesión: no revelaba datos, pero es el orden equivocado —primero quién
    * eres— y dejaba al contrato prometiendo un 401 que el anónimo no recibía.

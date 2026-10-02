@@ -4,8 +4,9 @@
  * (0003:22); no existe borrado ni "clearEvents" — la evidencia no se limpia.
  *
  * detail = SOLO IDs/códigos/contadores (data/privacidad.md §2.2): jamás texto
- * libre, títulos, emails ni displayName. El wire tampoco lleva actorDisplayName
- * (CB2-7): AuditEvent lo declara nullable y aquí se omite.
+ * libre, títulos, emails ni displayName. El nombre de quien actuó NO se guarda
+ * en la bitácora: `listarHistorial` lo resuelve al leer, y el controlador sólo
+ * lo sirve a quien administra (interina del 02-10-2026, #287).
  */
 import { validarDetalle } from "../../bitacora/detalle";
 import type { RequestContext } from "@vt/contracts";
@@ -214,6 +215,70 @@ export const registrarEventoDeOrganizacion = async (
     },
   );
 };
+
+/** Qué clase de actor firmó un evento. El asistente nunca firma solo: asiste a una persona. */
+export type TipoDeActor = "persona" | "asistente" | "sistema";
+
+export interface EventoDelHistorial {
+  event_type: string;
+  performed_by_ai: boolean;
+  occurred_at: unknown;
+  detail: Record<string, unknown> | null;
+  /** `person.full_name`. Dato personal: el controlador decide si sale (#287). */
+  actor_name: string | null;
+  actor_kind: TipoDeActor;
+  /** El rol de quien actuó en ESTA organización, si es uno solo. */
+  actor_role: string | null;
+}
+
+/**
+ * El historial de negocio de un objeto, con QUÉ CLASE de actor firmó cada
+ * evento y con qué rol — #287, decisión interina del 02-10-2026.
+ *
+ * Hasta hoy el historial sólo sabía decir el nombre de la persona, así que
+ * quitárselo a alguien dejaba el evento sin autor. Ahora cada evento lleva:
+ *
+ *   · `actor_kind`: `persona` si lo firma una identidad; si no la hay,
+ *     `asistente` cuando el evento es del asistente de IA y `sistema` en el
+ *     resto. No es dato personal.
+ *   · `actor_role`: el rol de esa identidad en la organización del evento.
+ *     `audit_event` guarda la identidad, NO la membresía con la que actuó, así
+ *     que cuando la persona tiene dos roles distintos en la organización —pasa:
+ *     el corpus trae a una gestora que además es representante— no se elige
+ *     uno: sale `null`. Un rol adivinado es un dato falso con buena pinta.
+ *   · `actor_name`: se lee siempre y el CONTROLADOR decide si lo sirve. Se
+ *     resuelve aquí y no se guarda en la bitácora (`data/privacidad.md` §2.2).
+ *
+ * `membership` se lee bajo la RLS del contexto (`organization_id =
+ * vt_current_org()`), la misma que acota `audit_event`: no cruza inquilinos.
+ */
+export const listarHistorial = async (
+  tx: Tx,
+  ctx: RequestContext,
+  subjectType: string,
+  subjectId: string,
+): Promise<EventoDelHistorial[]> =>
+  withTenantContext(tx, ctx, async (t) =>
+    rows(
+      await t.query(
+        `SELECT a.event_type, a.performed_by_ai, a.occurred_at, a.detail,
+                p.full_name AS actor_name,
+                CASE WHEN a.actor_identity IS NOT NULL THEN 'persona'
+                     WHEN a.performed_by_ai THEN 'asistente'
+                     ELSE 'sistema' END AS actor_kind,
+                (SELECT CASE WHEN count(DISTINCT m.role) = 1 THEN min(m.role) END
+                   FROM membership m
+                  WHERE m.vt_identity_id = a.actor_identity
+                    AND m.organization_id = a.organization_id) AS actor_role
+           FROM audit_event a
+           LEFT JOIN vt_identity i ON i.id = a.actor_identity
+           LEFT JOIN person p      ON p.id = i.person_id
+          WHERE a.subject_type = $1 AND a.subject_id = $2
+          ORDER BY a.occurred_at ASC`,
+        [subjectType, subjectId],
+      ),
+    ) as unknown as EventoDelHistorial[],
+  );
 
 /**
  * Las exportaciones masivas de la organización activa — VT-SEC-EXP-001.
