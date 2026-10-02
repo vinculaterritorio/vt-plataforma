@@ -1,0 +1,520 @@
+## Q01 dónde estoy (base | sólo lectura | dirección del servidor | versión | hora de Santiago)
+vt|on|socket local|18.6|2026-10-02 11:20
+## Q02 denominadores del esquema public
+tablas|73
+vistas|3
+columnas|675
+claves foráneas|159
+claves foráneas compuestas|11
+CHECK|209
+tablas con RLS|48
+tablas con FORCE RLS|48
+políticas|65
+triggers|11
+esquemas con tablas fuera de public|0
+recibos en schema_migration|67
+## Q03 inventario por tabla (tabla | columnas | PK | RLS | FORCE | políticas | organization_id | FK salientes | FK entrantes | filas exactas)
+agreement|15|id|t|t|1|t|2|2|0
+agreement_organization|4|agreement_id,organization_id|t|t|1|t|2|0|0
+agreement_project|3|agreement_id,project_id|t|t|1|f|2|0|0
+ai_agent|9|code|f|f|0|f|0|1|11
+ai_interaction|16|id|t|t|1|t|3|0|27
+ai_suggestion|8|id|t|t|1|t|1|0|21
+audit_event|10|id|t|t|1|t|2|0|92
+auth_event|8|id|f|f|0|f|2|0|17
+auth_transaction|8|state_hash|f|f|0|f|0|0|1
+authentication_identity|9|id|f|f|0|f|1|0|6
+capability|17|id|t|t|2|t|5|1|0
+capability_taxonomy|5|id|f|f|0|f|1|3|0
+challenge|23|id|t|t|1|t|5|4|1
+challenge_taxonomy|5|challenge_id,taxonomy_id|t|t|1|t|4|0|0
+collaboration_invitation|11|id|t|t|1|t|3|0|0
+comuna|3|cut|f|f|0|f|1|3|346
+deliverable|9|id|t|t|1|t|3|0|0
+field_origin|7|organization_id,subject_type,subject_id,field|t|t|1|t|2|0|19
+file_asset|11|id|t|t|1|t|3|2|1
+funding_application|14|id|t|t|1|t|4|2|0
+funding_application_item|8|id|t|t|1|f|2|0|0
+funding_application_party|4|application_id,organization_id,role|t|t|1|t|2|0|0
+funding_call|11|id|f|f|0|f|2|2|1
+funding_instrument|8|id|f|f|0|f|2|1|1
+funding_prescreen|10|id|t|t|1|t|3|1|0
+funding_prescreen_criterion|5|id|t|t|1|f|1|0|0
+funding_source|7|id|f|f|0|f|1|1|3
+idempotency_record|8|organization_id,endpoint,key|t|t|1|t|1|0|22
+identity_link_request|12|id|f|f|0|f|2|0|0
+indicator_definition|17|id|f|f|0|f|1|1|9
+indicator_measurement|13|id|t|t|3|t|3|0|0
+internship_application|13|id|t|t|1|f|5|1|0
+internship_assignment|10|id|t|t|1|f|2|1|0
+internship_checkpoint|8|id|t|t|1|f|2|0|0
+internship_opportunity|16|id|t|t|2|t|2|2|0
+internship_requirement|4|id|t|t|1|f|1|0|0
+knowledge_asset|20|id|t|t|2|t|3|1|0
+knowledge_lesson|6|id|t|t|1|f|2|0|0
+match_candidate|16|id|t|t|1|t|6|1|0
+meeting|12|id|t|t|1|t|2|3|0
+meeting_agreement|12|id|t|t|1|t|4|0|0
+meeting_minutes|6|id|t|t|1|f|2|0|0
+meeting_participant|7|id|t|t|1|f|2|0|0
+membership|9|id|t|t|7|t|3|8|9
+membership_pendiente|8|id|f|f|0|t|3|0|0
+membership_substitution|9|id|t|t|1|t|4|0|0
+milestone|7|id|t|t|1|t|2|0|0
+need|14|id|t|t|1|t|3|3|10
+organization|13|id|f|f|0|f|1|39|5
+organization_cobertura|4|SIN PK|t|t|3|t|3|0|0
+person|4|id|f|f|0|f|0|4|4
+platform_admin|4|vt_identity_id|f|f|0|f|2|0|1
+platform_admin_pendiente|5|email|f|f|0|f|2|0|0
+privacy_request|11|id|f|f|0|f|1|0|0
+project|14|id|t|t|1|t|3|7|0
+project_member|4|project_id,membership_id|t|t|1|f|2|0|0
+project_organization|4|project_id,organization_id|t|t|1|t|2|0|0
+project_risk|9|id|t|t|1|t|2|0|0
+rate_limit_counter|4|bucket,subject,window_start|f|f|0|f|0|0|3
+region|4|codigo|f|f|0|f|0|2|16
+role_grant|12|id|f|f|0|f|2|0|0
+schema_migration|3|nombre|f|f|0|f|0|0|67
+security_incident|19|id|f|f|0|f|1|0|0
+session|8|sid|f|f|0|t|1|0|0
+training_enrollment|12|id|t|t|1|t|4|0|0
+training_gap|15|id|t|t|2|t|3|2|0
+training_gap_cluster|6|id|t|t|1|t|2|1|0
+training_gap_cluster_member|4|cluster_id,gap_id|t|t|3|f|2|0|0
+training_offer|15|id|t|t|2|t|2|2|0
+training_offer_gap|3|offer_id,gap_id|t|t|1|f|2|0|0
+unit|8|id|t|t|1|t|3|1|0
+vt_identity|3|id|f|f|0|f|1|57|4
+vt_session|12|id|f|f|0|t|4|0|35
+## Q04 vistas (vista | opciones | filas)
+active_membership|security_invoker=true|8
+active_role_grant|sin security_invoker|8
+organization_cobertura_comuna|security_invoker=true|0
+## Q05 políticas RLS (tabla | política | orden | USING | WITH CHECK)
+agreement|agreement_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+agreement_organization|agreement_organization_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE (a.id = agreement_organization.agreement_id)))|(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE (a.id = agreement_organization.agreement_id)))
+agreement_project|agreement_project_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE (a.id = agreement_project.agreement_id)))|(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE (a.id = agreement_project.agreement_id)))
+ai_interaction|ai_interaction_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+ai_suggestion|ai_suggestion_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+audit_event|audit_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+capability|capability_ecosistema_lectura|SELECT|((visibility = 'ecosistema'::text) AND (organization_id <> vt_current_org()))|-
+capability|capability_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+challenge|challenge_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+challenge_taxonomy|challenge_taxonomy_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+collaboration_invitation|collaboration_invitation_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+deliverable|deliverable_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+field_origin|field_origin_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+file_asset|file_asset_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+funding_application|funding_application_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+funding_application_item|funding_application_item_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM funding_application a
+  WHERE (a.id = funding_application_item.application_id)))|(EXISTS ( SELECT 1
+   FROM funding_application a
+  WHERE (a.id = funding_application_item.application_id)))
+funding_application_party|funding_application_party_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM funding_application a
+  WHERE (a.id = funding_application_party.application_id)))|(EXISTS ( SELECT 1
+   FROM funding_application a
+  WHERE (a.id = funding_application_party.application_id)))
+funding_prescreen|funding_prescreen_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+funding_prescreen_criterion|funding_prescreen_criterion_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM funding_prescreen p
+  WHERE (p.id = funding_prescreen_criterion.prescreen_id)))|(EXISTS ( SELECT 1
+   FROM funding_prescreen p
+  WHERE (p.id = funding_prescreen_criterion.prescreen_id)))
+idempotency_record|idempotency_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+indicator_measurement|indicator_measurement_plataforma_escritura|INSERT|-|((scope_level = 'plataforma'::text) AND (vt_current_org() IS NULL))
+indicator_measurement|indicator_measurement_plataforma_lectura|SELECT|(scope_level = 'plataforma'::text)|-
+indicator_measurement|indicator_measurement_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+internship_application|internship_application_partes|ALL|((applicant_organization_id = vt_current_org()) OR (EXISTS ( SELECT 1
+   FROM internship_opportunity o
+  WHERE ((o.id = internship_application.opportunity_id) AND (o.organization_id = vt_current_org())))))|((applicant_organization_id = vt_current_org()) OR (EXISTS ( SELECT 1
+   FROM internship_opportunity o
+  WHERE ((o.id = internship_application.opportunity_id) AND (o.organization_id = vt_current_org())))))
+internship_assignment|internship_assignment_partes|ALL|(EXISTS ( SELECT 1
+   FROM internship_application a
+  WHERE (a.id = internship_assignment.application_id)))|(EXISTS ( SELECT 1
+   FROM internship_application a
+  WHERE (a.id = internship_assignment.application_id)))
+internship_checkpoint|internship_checkpoint_partes|ALL|(EXISTS ( SELECT 1
+   FROM internship_assignment s
+  WHERE (s.id = internship_checkpoint.assignment_id)))|(EXISTS ( SELECT 1
+   FROM internship_assignment s
+  WHERE (s.id = internship_checkpoint.assignment_id)))
+internship_opportunity|internship_opportunity_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+internship_opportunity|internship_opportunity_publicada_lectura|SELECT|((status = 'publicada'::text) AND (organization_id <> vt_current_org()))|-
+internship_requirement|internship_requirement_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM internship_opportunity o
+  WHERE (o.id = internship_requirement.opportunity_id)))|(EXISTS ( SELECT 1
+   FROM internship_opportunity o
+  WHERE ((o.id = internship_requirement.opportunity_id) AND (o.organization_id = vt_current_org()))))
+knowledge_asset|knowledge_asset_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+knowledge_asset|knowledge_asset_publicada_lectura|SELECT|((status = 'publicado'::text) AND (visibility = 'ecosistema'::text) AND (organization_id <> vt_current_org()))|-
+knowledge_lesson|knowledge_lesson_de_su_activo|ALL|(EXISTS ( SELECT 1
+   FROM knowledge_asset a
+  WHERE ((a.id = knowledge_lesson.asset_id) AND (a.organization_id = vt_current_org()))))|(EXISTS ( SELECT 1
+   FROM knowledge_asset a
+  WHERE ((a.id = knowledge_lesson.asset_id) AND (a.organization_id = vt_current_org()))))
+match_candidate|match_candidate_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+meeting|meeting_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+meeting_agreement|meeting_agreement_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+meeting_minutes|meeting_minutes_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM meeting m
+  WHERE (m.id = meeting_minutes.meeting_id)))|(EXISTS ( SELECT 1
+   FROM meeting m
+  WHERE (m.id = meeting_minutes.meeting_id)))
+meeting_participant|meeting_participant_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM meeting m
+  WHERE (m.id = meeting_participant.meeting_id)))|(EXISTS ( SELECT 1
+   FROM meeting m
+  WHERE (m.id = meeting_participant.meeting_id)))
+membership|membership_se_borra_en_su_organizacion|DELETE|(organization_id = vt_current_org())|-
+membership|membership_se_cambia_en_su_organizacion|UPDATE|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+membership|membership_se_crea_en_su_organizacion|INSERT|-|(organization_id = vt_current_org())
+membership|membership_se_lee_en_plataforma|SELECT|vt_alcance_de_plataforma()|-
+membership|membership_se_lee_en_su_organizacion|SELECT|(organization_id = vt_current_org())|-
+membership|membership_se_lee_la_de_coejecutoras|SELECT|vt_coejecuta_con_el_inquilino(organization_id)|-
+membership|membership_se_leen_las_propias|SELECT|(vt_identity_id = vt_current_identity())|-
+membership_substitution|membership_substitution_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+milestone|milestone_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+need|need_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+organization_cobertura|cobertura_la_lee_cualquiera|SELECT|true|-
+organization_cobertura|cobertura_solo_la_propia_se_escribe|INSERT|-|(organization_id = vt_current_org())
+organization_cobertura|cobertura_solo_la_propia_se_retira|DELETE|(organization_id = vt_current_org())|-
+project|project_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+project_member|project_member_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM project p
+  WHERE (p.id = project_member.project_id)))|(EXISTS ( SELECT 1
+   FROM project p
+  WHERE (p.id = project_member.project_id)))
+project_organization|project_organization_tenant_isolation|ALL|(EXISTS ( SELECT 1
+   FROM project p
+  WHERE (p.id = project_organization.project_id)))|(EXISTS ( SELECT 1
+   FROM project p
+  WHERE (p.id = project_organization.project_id)))
+project_risk|project_risk_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+training_enrollment|training_enrollment_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+training_gap|training_gap_compartida_lectura|SELECT|((visibility = 'ecosistema'::text) AND (organization_id <> vt_current_org()))|-
+training_gap|training_gap_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+training_gap_cluster|training_gap_cluster_propio|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+training_gap_cluster_member|training_gap_cluster_member_del_grupo|ALL|(EXISTS ( SELECT 1
+   FROM training_gap_cluster c
+  WHERE ((c.id = training_gap_cluster_member.cluster_id) AND (c.organization_id = vt_current_org()))))|(EXISTS ( SELECT 1
+   FROM training_gap_cluster c
+  WHERE ((c.id = training_gap_cluster_member.cluster_id) AND (c.organization_id = vt_current_org()))))
+training_gap_cluster_member|training_gap_cluster_member_su_brecha_la_retira|DELETE|(EXISTS ( SELECT 1
+   FROM training_gap g
+  WHERE ((g.id = training_gap_cluster_member.gap_id) AND (g.organization_id = vt_current_org()))))|-
+training_gap_cluster_member|training_gap_cluster_member_su_brecha_la_ve|SELECT|(EXISTS ( SELECT 1
+   FROM training_gap g
+  WHERE ((g.id = training_gap_cluster_member.gap_id) AND (g.organization_id = vt_current_org()))))|-
+training_offer|training_offer_propia|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+training_offer|training_offer_vigente_lectura|SELECT|((status = 'vigente'::text) AND (visibility = 'ecosistema'::text) AND (organization_id <> vt_current_org()))|-
+training_offer_gap|training_offer_gap_de_su_oferta|ALL|(EXISTS ( SELECT 1
+   FROM training_offer o
+  WHERE ((o.id = training_offer_gap.offer_id) AND (o.organization_id = vt_current_org()))))|(EXISTS ( SELECT 1
+   FROM training_offer o
+  WHERE ((o.id = training_offer_gap.offer_id) AND (o.organization_id = vt_current_org()))))
+unit|unit_tenant_isolation|ALL|(organization_id = vt_current_org())|(organization_id = vt_current_org())
+## Q06 tablas SIN RLS (tabla | tiene organization_id | privilegios de vt_app_runtime)
+ai_agent|f|SELECT
+auth_event|f|INSERT,SELECT
+auth_transaction|f|DELETE,INSERT,SELECT,UPDATE
+authentication_identity|f|INSERT,SELECT,UPDATE
+capability_taxonomy|f|INSERT,SELECT,UPDATE
+comuna|f|SELECT
+funding_call|f|INSERT,SELECT,UPDATE
+funding_instrument|f|INSERT,SELECT,UPDATE
+funding_source|f|INSERT,SELECT,UPDATE
+identity_link_request|f|INSERT,SELECT,UPDATE
+indicator_definition|f|INSERT,SELECT,UPDATE
+membership_pendiente|t|DELETE,INSERT,SELECT,UPDATE
+organization|f|INSERT,SELECT,UPDATE
+person|f|INSERT,SELECT,UPDATE
+platform_admin|f|DELETE,INSERT,SELECT
+platform_admin_pendiente|f|SELECT
+privacy_request|f|INSERT,SELECT
+rate_limit_counter|f|DELETE,INSERT,SELECT,UPDATE
+region|f|SELECT
+role_grant|f|INSERT,SELECT,UPDATE
+schema_migration|f|ninguno
+security_incident|f|INSERT,SELECT,UPDATE
+session|t|DELETE,INSERT,SELECT,UPDATE
+vt_identity|f|INSERT,SELECT
+vt_session|t|INSERT,SELECT,UPDATE
+## Q07 de la necesidad hacia afuera: distancia en saltos de FK desde need (saltos | tablas | lista)
+0|1|need
+1|6|ai_suggestion, challenge, comuna, file_asset, organization, vt_identity
+2|53|agreement, agreement_organization, ai_interaction, audit_event, auth_event, authentication_identity, capability, challenge_taxonomy, collaboration_invitation, deliverable, field_origin, funding_application, funding_application_item, funding_application_party, funding_call, funding_instrument, funding_prescreen, funding_source, idempotency_record, identity_link_request, indicator_definition, indicator_measurement, internship_application, internship_checkpoint, internship_opportunity, knowledge_asset, knowledge_lesson, match_candidate, meeting, meeting_agreement, meeting_minutes, membership, membership_pendiente, membership_substitution, milestone, organization_cobertura, person, platform_admin, platform_admin_pendiente, privacy_request, project, project_organization, project_risk, region, role_grant, security_incident, session, training_enrollment, training_gap, training_gap_cluster, training_offer, unit, vt_session
+3|10|agreement_project, ai_agent, capability_taxonomy, funding_prescreen_criterion, internship_assignment, internship_requirement, meeting_participant, project_member, training_gap_cluster_member, training_offer_gap
+## Q08 tablas que NO se alcanzan desde need por ninguna cadena de FK
+auth_transaction
+rate_limit_counter
+schema_migration
+## Q09 FK que tocan need (hija | restricción | definición | hija NOT NULL | hija única)
+need|need_commune_cut_fkey|FOREIGN KEY (commune_cut) REFERENCES comuna(cut) ON DELETE SET NULL|f|f
+need|need_created_by_fkey|FOREIGN KEY (created_by) REFERENCES vt_identity(id)|t|f
+need|need_organization_id_fkey|FOREIGN KEY (organization_id) REFERENCES organization(id)|t|f
+challenge|challenge_need_id_fkey|FOREIGN KEY (need_id) REFERENCES need(id)|f|f
+file_asset|file_asset_need_id_fkey|FOREIGN KEY (need_id) REFERENCES need(id)|f|f
+ai_suggestion|ai_suggestion_need_fk|FOREIGN KEY (need_id, organization_id) REFERENCES need(id, organization_id) ON DELETE CASCADE|t|f
+## Q10 need: filas por estado y visibilidad
+converted|private|1
+draft|private|9
+## Q11 need: territorio (total | con CUT | texto sin CUT | sin territorio | CUT cuyo texto no es el nombre oficial)
+10|3|0|7|0
+## Q12 need: valores de territory sin CUT, agrupados como los agruparía un indicador (valor | filas | coincide con una comuna oficial | coincide con una región)
+## Q13 need: valores de territory distintos sin CUT (distintos exactos | distintos sin mayúsculas ni espacios)
+0|0
+## Q14 catálogo territorial (regiones | comunas | comunas sin región válida)
+16|346|0
+## Q15 organization: territorio (total | con comuna_cut | con region en texto | region en texto que no es un nombre del catálogo | con cobertura declarada | con ecosystem_id)
+5|5|0|0|0|0
+## Q16 need -> challenge: cardinalidad real (necesidades con N desafíos)
+1|1
+## Q17 need -> challenge: coherencia que el esquema no obliga (convertidas sin desafío | desafío sobre necesidad no convertida | desafíos sin necesidad | desafío y necesidad de organizaciones distintas)
+0|0|0|0
+## Q18 FK simples entre dos tablas con organization_id: nada en el esquema obliga a que hija y madre sean del mismo inquilino (hija | columna | madre | filas con FK | filas donde difiere la organización)
+challenge|need_id|need|1|0
+vt_session|active_membership_id|membership|30|0
+file_asset|need_id|need|1|0
+project|challenge_id|challenge|0|0
+project_organization|project_id|project|0|0
+milestone|project_id|project|0|0
+deliverable|evidence_file_id|file_asset|0|0
+deliverable|project_id|project|0|0
+project_risk|project_id|project|0|0
+match_candidate|capability_id|capability|0|0
+match_candidate|challenge_id|challenge|0|0
+meeting_agreement|assignee_membership_id|membership|0|0
+meeting_agreement|meeting_id|meeting|0|0
+agreement_organization|agreement_id|agreement|0|0
+funding_application|project_id|project|0|0
+funding_application_party|application_id|funding_application|0|0
+training_enrollment|offer_id|training_offer|0|0
+## Q19 FK compuestas (las que sí atan la hija al inquilino o a un estado de la madre)
+vt_session|vt_session_membresia_de_su_org|FOREIGN KEY (active_membership_id, organization_id) REFERENCES membership(id, organization_id)
+match_candidate|match_candidate_desafio_enviado|FOREIGN KEY (challenge_id, desafio_en_matching) REFERENCES challenge(id, matchable)
+collaboration_invitation|collaboration_invitation_candidato_en_shortlist|FOREIGN KEY (candidate_id, candidate_invitable) REFERENCES match_candidate(id, invitable)
+indicator_measurement|indicator_measurement_nivel_de_su_definicion|FOREIGN KEY (definition_id, scope_level) REFERENCES indicator_definition(id, scope_level)
+internship_assignment|internship_assignment_de_seleccionada|FOREIGN KEY (application_id, application_assignable) REFERENCES internship_application(id, assignable)
+training_gap_cluster_member|training_gap_cluster_member_brecha_compartida|FOREIGN KEY (gap_id, gap_clusterable) REFERENCES training_gap(id, clusterable)
+challenge_taxonomy|challenge_taxonomy_es_de_su_desafio|FOREIGN KEY (challenge_id, organization_id) REFERENCES challenge(id, organization_id) ON DELETE CASCADE
+unit|unit_padre_de_la_misma_organizacion|FOREIGN KEY (parent_id, organization_id) REFERENCES unit(id, organization_id)
+membership_substitution|sustitucion_saliente_es_del_puesto|FOREIGN KEY (outgoing_membership_id, organization_id, role) REFERENCES membership(id, organization_id, role)
+membership_substitution|sustitucion_sucesor_es_del_puesto|FOREIGN KEY (successor_membership_id, organization_id, role) REFERENCES membership(id, organization_id, role)
+ai_suggestion|ai_suggestion_need_fk|FOREIGN KEY (need_id, organization_id) REFERENCES need(id, organization_id) ON DELETE CASCADE
+## Q20 referencias polimórficas: pares *_type/*_id sin FK (tabla | columna de tipo | columna de id | valores que admite el CHECK)
+ai_interaction|subject_type|subject_id|SIN CHECK
+audit_event|subject_type|subject_id|SIN CHECK
+field_origin|subject_type|subject_id|CHECK ((subject_type = ANY (ARRAY['need'::text, 'challenge'::text])))
+file_asset|subject_type|subject_id|CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['meeting'::text, 'project'::text, 'challenge'::text, 'agreement'::text, 'funding_application_item'::text])))) ; CHECK ((((need_id IS NOT NULL) AND (subject_type IS NULL) AND (subject_id IS NULL)) OR ((need_id IS NULL) AND (subject_type IS NOT NULL) AND (subject_id IS NOT NULL))))
+funding_prescreen|subject_type|subject_id|CHECK ((subject_type = ANY (ARRAY['project'::text, 'challenge'::text, 'organization'::text])))
+internship_opportunity|subject_type|subject_id|CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['challenge'::text, 'project'::text])))) ; CHECK (((subject_type IS NULL) = (subject_id IS NULL)))
+knowledge_asset|source_type|source_id|CHECK (((source_type IS NULL) = (source_id IS NULL))) ; CHECK (((source_type IS NULL) OR (source_type = ANY (ARRAY['project'::text, 'challenge'::text, 'need'::text, 'meeting'::text, 'externo'::text]))))
+meeting|subject_type|subject_id|CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['need'::text, 'challenge'::text, 'project'::text])))) ; CHECK (((subject_type IS NULL) = (subject_id IS NULL)))
+role_grant|scope_type|scope_id|CHECK (((scope_type = 'global'::text) = (scope_id IS NULL))) ; CHECK ((scope_type = ANY (ARRAY['global'::text, 'ecosystem'::text, 'organization'::text, 'unit'::text, 'project'::text, 'object'::text])))
+## Q21 referencias polimórficas: filas cuyo sujeto ya no existe (tabla | tipo | filas | huérfanas)
+ai_interaction|need|27|0
+audit_event|need|64|0
+audit_event|membership|23|0
+audit_event|(nulo)|3|0
+audit_event|challenge|1|0
+audit_event|export|1|0
+field_origin|need|19|0
+file_asset|need (need_id)|1|0
+## Q22 columnas uuid o código que parecen referencia y no tienen FK (tabla | columna | tipo)
+ai_interaction|subject_id|uuid
+ai_suggestion|agent_code|text
+audit_event|correlation_id|text
+audit_event|subject_id|uuid
+auth_event|correlation_id|text
+auth_event|outcome_code|text
+field_origin|subject_id|uuid
+file_asset|subject_id|uuid
+funding_prescreen|subject_id|uuid
+idempotency_record|status_code|integer
+internship_opportunity|subject_id|uuid
+knowledge_asset|source_id|uuid
+meeting|subject_id|uuid
+organization|ecosystem_id|uuid
+privacy_request|correlation_id|text
+role_grant|scope_id|uuid
+session|membership_id|uuid
+session|organization_id|uuid
+## Q23 tablas sin clave primaria
+organization_cobertura
+## Q24 FK sin índice que empiece por sus columnas (hija | restricción | columnas)
+membership|membership_last_organization_id_fkey|last_organization_id
+membership|membership_organization_id_fkey|organization_id
+need|need_commune_cut_fkey|commune_cut
+need|need_created_by_fkey|created_by
+challenge|challenge_closed_by_fkey|closed_by
+challenge|challenge_created_by_fkey|created_by
+challenge|challenge_reviewed_by_fkey|reviewed_by
+audit_event|audit_event_actor_identity_fkey|actor_identity
+identity_link_request|identity_link_request_candidate_vt_identity_id_fkey|candidate_vt_identity_id
+identity_link_request|identity_link_request_resolved_by_fkey|resolved_by
+vt_session|vt_session_active_membership_id_fkey|active_membership_id
+vt_session|vt_session_membresia_de_su_org|active_membership_id,organization_id
+vt_session|vt_session_organization_id_fkey|organization_id
+vt_session|vt_session_vt_identity_id_fkey|vt_identity_id
+auth_event|auth_event_actor_identity_fkey|actor_identity
+role_grant|role_grant_granted_by_fkey|granted_by
+file_asset|file_asset_uploaded_by_fkey|uploaded_by
+session|session_vt_identity_id_fkey|vt_identity_id
+platform_admin|platform_admin_granted_by_fkey|granted_by
+project|project_created_by_fkey|created_by
+project_organization|project_organization_organization_id_fkey|organization_id
+project_member|project_member_membership_id_fkey|membership_id
+deliverable|deliverable_evidence_file_id_fkey|evidence_file_id
+capability|capability_created_by_fkey|created_by
+capability|capability_subject_person_id_fkey|subject_person_id
+capability|capability_validated_by_fkey|validated_by
+match_candidate|match_candidate_created_by_fkey|created_by
+match_candidate|match_candidate_desafio_enviado|challenge_id,desafio_en_matching
+match_candidate|match_candidate_shortlisted_by_fkey|shortlisted_by
+collaboration_invitation|collaboration_invitation_candidato_en_shortlist|candidate_id,candidate_invitable
+collaboration_invitation|collaboration_invitation_sent_by_fkey|sent_by
+indicator_definition|indicator_definition_signed_by_fkey|signed_by
+indicator_measurement|indicator_measurement_created_by_fkey|created_by
+indicator_measurement|indicator_measurement_nivel_de_su_definicion|definition_id,scope_level
+indicator_measurement|indicator_measurement_organization_id_fkey|organization_id
+meeting|meeting_created_by_fkey|created_by
+meeting_participant|meeting_participant_membership_id_fkey|membership_id
+meeting_agreement|meeting_agreement_assignee_membership_id_fkey|assignee_membership_id
+meeting_agreement|meeting_agreement_created_by_fkey|created_by
+meeting_minutes|meeting_minutes_author_fkey|author
+agreement|agreement_created_by_fkey|created_by
+agreement_organization|agreement_organization_organization_id_fkey|organization_id
+agreement_project|agreement_project_project_id_fkey|project_id
+funding_source|funding_source_verified_by_fkey|verified_by
+funding_instrument|funding_instrument_verified_by_fkey|verified_by
+funding_call|funding_call_verified_by_fkey|verified_by
+funding_prescreen|funding_prescreen_call_id_fkey|call_id
+funding_prescreen|funding_prescreen_created_by_fkey|created_by
+funding_application|funding_application_call_id_fkey|call_id
+funding_application|funding_application_created_by_fkey|created_by
+funding_application|funding_application_project_id_fkey|project_id
+funding_application_item|funding_application_item_file_id_fkey|file_id
+funding_application_party|funding_application_party_organization_id_fkey|organization_id
+internship_opportunity|internship_opportunity_created_by_fkey|created_by
+internship_requirement|internship_requirement_opportunity_id_fkey|opportunity_id
+internship_application|internship_application_applicant_organization_id_fkey|applicant_organization_id
+internship_application|internship_application_applicant_person_id_fkey|applicant_person_id
+internship_application|internship_application_registered_by_fkey|registered_by
+internship_application|internship_application_selected_by_fkey|selected_by
+internship_assignment|internship_assignment_de_seleccionada|application_id,application_assignable
+internship_assignment|internship_assignment_tutor_membership_id_fkey|tutor_membership_id
+internship_checkpoint|internship_checkpoint_author_fkey|author
+knowledge_asset|knowledge_asset_created_by_fkey|created_by
+knowledge_asset|knowledge_asset_published_by_fkey|published_by
+knowledge_lesson|knowledge_lesson_recorded_by_fkey|recorded_by
+training_gap|training_gap_created_by_fkey|created_by
+training_gap|training_gap_scope_organization_id_fkey|scope_organization_id
+training_gap_cluster|training_gap_cluster_created_by_fkey|created_by
+training_gap_cluster|training_gap_cluster_organization_id_fkey|organization_id
+training_gap_cluster_member|training_gap_cluster_member_brecha_compartida|gap_id,gap_clusterable
+training_offer|training_offer_created_by_fkey|created_by
+training_offer_gap|training_offer_gap_gap_id_fkey|gap_id
+training_enrollment|training_enrollment_created_by_fkey|created_by
+training_enrollment|training_enrollment_organization_id_fkey|organization_id
+training_enrollment|training_enrollment_person_id_fkey|person_id
+ai_interaction|ai_interaction_requested_by_fkey|requested_by
+challenge_taxonomy|challenge_taxonomy_added_by_fkey|added_by
+challenge_taxonomy|challenge_taxonomy_es_de_su_desafio|challenge_id,organization_id
+unit|unit_created_by_fkey|created_by
+unit|unit_padre_de_la_misma_organizacion|parent_id,organization_id
+membership_substitution|membership_substitution_performed_by_fkey|performed_by
+membership_substitution|sustitucion_saliente_es_del_puesto|outgoing_membership_id,organization_id,role
+membership_substitution|sustitucion_sucesor_es_del_puesto|successor_membership_id,organization_id,role
+security_incident|security_incident_reported_by_fkey|reported_by
+field_origin|field_origin_decided_by_fkey|decided_by
+platform_admin_pendiente|platform_admin_pendiente_concedida_a_fkey|concedida_a
+platform_admin_pendiente|platform_admin_pendiente_registrada_por_fkey|registrada_por
+ai_suggestion|ai_suggestion_need_fk|need_id,organization_id
+membership_pendiente|membership_pendiente_concedida_a_fkey|concedida_a
+membership_pendiente|membership_pendiente_invitada_por_fkey|invitada_por
+membership_pendiente|membership_pendiente_organization_id_fkey|organization_id
+organization_cobertura|organization_cobertura_comuna_cut_fkey|comuna_cut
+## Q25 acción al borrar la madre (acción | FK)
+NO ACTION|132
+CASCADE|26
+SET NULL|1
+## Q26 CHECK repetidos sobre la misma columna con la misma lista (tabla | restricciones | definición)
+membership|check_role_canonical, membership_role_check|CHECK ((role = ANY (ARRAY['gestor_institucional'::text, 'gestor_regional'::text, 'representante_empresarial'::text])))
+## Q27 dos CHECK distintos sobre exactamente las mismas columnas (tabla | columna | restricciones)
+membership|role|check_role_canonical, membership_role_check
+## Q28 columnas de estado o tipo en texto SIN CHECK que las acote (tabla | columna)
+ai_interaction|subject_type
+ai_suggestion|kind
+audit_event|event_type
+audit_event|subject_type
+authentication_identity|provider
+identity_link_request|provider
+membership_substitution|role
+role_grant|role
+session|role
+## Q29 tablas con updated_at (tabla | tiene columna version | algún trigger propio)
+agreement|f|f
+capability|f|f
+challenge|t|t
+funding_application|f|f
+funding_application_item|f|f
+indicator_definition|f|t
+internship_application|f|f
+internship_assignment|f|f
+internship_opportunity|f|f
+knowledge_asset|f|f
+match_candidate|f|f
+meeting|f|f
+meeting_agreement|f|f
+need|t|f
+organization|f|f
+project|f|f
+security_incident|f|t
+training_enrollment|f|t
+training_gap|f|t
+training_offer|f|f
+## Q30 sesiones: las dos tablas (tabla | filas)
+session|0
+vt_session|35
+## Q31 auditoría de la necesidad (tipo de evento | filas) para sujetos need
+NeedUpdated|16
+AiAssistanceRequested|16
+AiAssistanceUnavailable|11
+SuggestionApplied|9
+NeedCreated|8
+SuggestionDiscarded|1
+SuggestionAppliedWithEdits|1
+DocumentAttached|1
+NeedConverted|1
+## Q32 organizaciones y necesidades por organización (organizaciones | con necesidades | máximo de necesidades en una)
+5|3|7
+## Q33 migraciones: recibos que no tienen fichero no se pueden ver desde SQL; se listan los recibos (total | primero | último)
+67|0001_identity_core.sql|0076_platform_admin_quien_otorgo.sql
+## Q34 privilegios de vt_app_runtime sobre audit_event (append-only)
+INSERT,SELECT
+## Q35 matching: de qué cuelga un candidato (candidatos | desafíos distintos | capacidades distintas | candidato y capacidad de la misma organización)
+0|0|0|0
+## Q36 necesidades cuyo ciclo no se puede reconstruir desde la bitácora (necesidades | sin evento NeedCreated | convertidas sin evento NeedConverted)
+10|2|0
+## Q37 nombres de comuna repetidos en el catálogo (el snapshot agrupa por nombre, no por CUT)
+0
+## Q38 catálogos de los que depende clasificar y medir (tabla | filas)
+ai_agent|11
+capability_taxonomy|0
+indicator_definition|9
+indicator_measurement|0
+unit|0
+## Q39 tablas vacías en esta base (vacías | total)
+47|73
