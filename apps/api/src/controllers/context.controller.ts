@@ -163,27 +163,31 @@ export class ContextController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
+    const ctx = (req as any).context;
+    const sidActual = (req as any).sid as string | null;
+    const correlacion: string = (req as any).correlationId || "";
+    const hayCredencial = Boolean(ctx && sidActual);
+
+    // Primero quién eres, después qué pides (#316). Hasta el 02-10-2026 el
+    // cuerpo se validaba ANTES: a quien no había entrado se le contestaba 400
+    // «Elige un contexto» en vez del 401 que el contrato declara, y era la
+    // única operación con sesión que no respondía 401 al anónimo.
+    if (!hayCredencial && !loginDeDesarrolloHabilitado()) {
+      throw new UnauthorizedException({
+        error: {
+          code: "VT_AUTH_REQUIRED",
+          message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
     const { membershipId } = body ?? {};
     if (!membershipId) {
       throw new BadRequestException({
         error: {
           code: "VT_VALIDATION_FAILED",
           message: "Elige un contexto para continuar.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    const ctx = (req as any).context;
-    const sidActual = (req as any).sid as string | null;
-    const correlacion: string = (req as any).correlationId || "";
-    const hayCredencial = Boolean(ctx && sidActual);
-
-    if (!hayCredencial && !loginDeDesarrolloHabilitado()) {
-      throw new UnauthorizedException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
           correlationId: (req as any).correlationId || "",
         },
       });
