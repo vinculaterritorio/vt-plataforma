@@ -5956,7 +5956,7 @@ paths:
       tags: [admin]
       operationId: listOrganizationsAudit
       summary: Organizaciones con miembros activos y necesidades — PRIMERA página de 100, fija
-      description: "Envelope {data, meta}: la única forma de paginar distinta de X-Total-Count, y sin parámetros para pedir la página 2. Mismo aviso de RLS que /admin/metrics para totalNeeds y totalMembers (H-71-08)."
+      description: "Envelope {data, meta}: la única forma de paginar distinta de X-Total-Count, y sin parámetros para pedir la página 2. Mismo aviso de RLS que /admin/metrics para totalNeeds y totalMembers (H-71-08). Decisión interina del 02-10-2026 (#282, P-16): es DATO OPERATIVO de la autoridad de plataforma y NO lleva umbral small-N —un recuento menor que k sale tal cual—; por eso no es publicable y `clasificacion` lo dice en la propia respuesta. Ninguna otra ruta ni exportación reutiliza estas cifras."
       x-vt-policy: platform.admin
       responses:
         "200":
@@ -5965,8 +5965,20 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [data, meta]
+                required: [data, meta, clasificacion]
                 properties:
+                  clasificacion:
+                    type: object
+                    description: Qué es esta tabla (#282, interina). No es publicable.
+                    required: [naturaleza, publicable, umbralSmallN, k, audiencia, aviso, decision]
+                    properties:
+                      naturaleza: {type: string, enum: [dato_operativo]}
+                      publicable: {type: boolean, enum: [false]}
+                      umbralSmallN: {type: string, enum: [no_aplicado, aplicado]}
+                      k: {type: integer, minimum: 5}
+                      audiencia: {type: string, enum: [platform.admin]}
+                      aviso: {type: string}
+                      decision: {type: string}
                   data:
                     type: array
                     items:
