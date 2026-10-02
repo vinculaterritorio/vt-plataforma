@@ -262,6 +262,8 @@ const ficheros = readdirSync(SERVICIOS)
   .filter((f) => f.endsWith(".ts") && !f.includes(".test."))
   .sort();
 const tiposPorFichero = new Map(
+  // La ruta sale de `readdirSync` sobre un directorio constante del repositorio.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   ficheros.map((f) => [f, tiposDelFichero(f, readFileSync(resolve(SERVICIOS, f), "utf8"))] as const),
 );
 const totalDeTipos = [...tiposPorFichero.values()].reduce((n, tipos) => n + tipos.size, 0);
