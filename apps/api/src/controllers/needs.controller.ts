@@ -385,7 +385,8 @@ export class NeedsController {
     exigirBaseDeDatos(req);
     // `obtenerNecesidadParaLeer` y no `obtenerNecesidad`: quien revisa la
     // admisibilidad de un desafío que le enviaron lee aquí su necesidad de
-    // origen (0081). Toda ESCRITURA de esta ruta hacia abajo sigue usando
+    // origen (0081), y una universidad la necesidad convertida de una empresa
+    // (0083, decisión del dueño del 02-10-2026). Toda ESCRITURA de esta ruta hacia abajo sigue usando
     // `obtenerNecesidad`, que sólo ve lo de la organización del contexto.
     const { fila, origenes } = await enTransaccion(async (tx) => ({
       fila: await needService.obtenerNecesidadParaLeer(tx, ctx, id),
@@ -401,6 +402,11 @@ export class NeedsController {
       // la muestra en sólo lectura cuando no lo es. El `organizationId` no viaja.
       organizationName: fila.organization_name ?? null,
       ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
+      // El desafío nacido de esta necesidad, si quien lee puede verlo. La
+      // universidad que lee una necesidad convertida (0083) no ve el desafío:
+      // aquí le llega null y la ficha no enlaza.
+      challengeId: fila.challenge_id ?? null,
+      challengeStatus: fila.challenge_status ?? null,
     };
   }
 

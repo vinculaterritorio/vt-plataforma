@@ -6574,7 +6574,9 @@ components:
         updatedAt: {type: string, format: date-time}
         version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
         organizationName: {type: string, nullable: true, readOnly: true, description: "SÓLO en GET /needs/{id}: nombre de la organización dueña de la necesidad (0081)"}
-        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "SÓLO en GET /needs/{id}: false cuando la necesidad es de otra organización y se lee por ser el origen de un desafío enviado a la revisión de admisibilidad de la organización activa; en ese caso es de sólo lectura (0081)"}
+        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "SÓLO en GET /needs/{id}: false cuando la necesidad es de otra organización y se lee por ser el origen de un desafío enviado a la revisión de admisibilidad de la organización activa, o —0083, decisión del dueño del 02-10-2026— por estar converted, ser de una empresa y leerla una universidad; en ese caso es de sólo lectura"}
+        challengeId: {type: string, format: uuid, nullable: true, readOnly: true, description: "SÓLO en GET /needs/{id}: el desafío nacido de esta necesidad, si quien lee puede verlo. Null si no hay o si quien lee no puede verlo (la universidad que lee una necesidad convertida no ve su desafío)."}
+        challengeStatus: {type: string, nullable: true, readOnly: true, enum: [draft, submitted, admissible, published, closed], description: "SÓLO en GET /needs/{id}: estado de ese desafío; null cuando challengeId es null"}
     ChallengeDraftInput:
       type: object
       properties:

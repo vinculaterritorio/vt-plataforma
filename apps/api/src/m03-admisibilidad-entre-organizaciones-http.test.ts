@@ -40,6 +40,7 @@ import {
   CARLA_VT_IDENTITY,
   MEMBERSHIP_CARLA_UBB,
   ORG_UBB,
+  ORG_ANDES_SPA,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
@@ -58,6 +59,8 @@ const SID_UNACH = "c3810000-0000-4000-8000-00000000a004";
  * que impide editar lo ajeno NO es sólo el rol.
  */
 const SID_ST_EDITORA = "c3810000-0000-4000-8000-00000000a005";
+/** OTRA EMPRESA, con el rol que escribe necesidades: la 0083 no le abre nada. */
+const SID_OTRA_EMPRESA = "c3810000-0000-4000-8000-00000000a006";
 
 const MARCA = `adm-${Date.now().toString(36)}`;
 const TITULO = `${MARCA} frío en poscosecha`;
@@ -109,6 +112,7 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
   let persona: string;
   let editora: string;
   let membresiaEditora: string;
+  let membresiaOtraEmpresa: string;
 
   let necesidad: string;
   let documento: string;
@@ -118,6 +122,9 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
   /** Una necesidad de la empresa que NUNCA tuvo un desafío enviado. */
   let necesidadSinDesafio: string;
   let documentoAjeno: string;
+  /** Necesidades de la empresa que NO están convertidas: estructurada y archivada. */
+  let necesidadEstructurada: string;
+  let necesidadArchivada: string;
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -177,6 +184,14 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
         [editora, ORG_ST_NUBLE],
       )
     ).rows[0]!.id;
+    membresiaOtraEmpresa = (
+      await migrador.comoOrg<{ id: string }>(
+        ORG_ANDES_SPA,
+        `INSERT INTO membership (vt_identity_id, organization_id, role)
+         VALUES ($1, $2, 'representante_empresarial') RETURNING id`,
+        [editora, ORG_ANDES_SPA],
+      )
+    ).rows[0]!.id;
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -221,6 +236,13 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
       membershipId: membresiaEditora,
       role: "gestor_institucional",
     });
+    await svc.registerFixture(SID_OTRA_EMPRESA, {
+      identityId: editora,
+      displayName: `${MARCA} Editora`,
+      organizationId: ORG_ANDES_SPA,
+      membershipId: membresiaOtraEmpresa,
+      role: "representante_empresarial",
+    });
   });
 
   afterAll(async () => {
@@ -241,6 +263,7 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
     );
     await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [editora]);
     await migrador.comoOrg(ORG_ST_NUBLE, `DELETE FROM membership WHERE id = $1`, [membresiaEditora]);
+    await migrador.comoOrg(ORG_ANDES_SPA, `DELETE FROM membership WHERE id = $1`, [membresiaOtraEmpresa]);
     await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [editora]);
     await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [persona]);
     await migrador.end();
@@ -288,6 +311,127 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
     // Y no se decide sobre lo que no se ve.
     const res = await enviar(`/challenges/${desafio}/actions/review`, SID_ST, { outcome: "admisible" });
     expect(res.status).toBe(404);
+  });
+
+  // ───────────────────────────────── 0083: la universidad lee lo CONVERTIDO
+  // DECISIÓN DEL DUEÑO del 02-10-2026. El desafío sigue en BORRADOR: es el caso
+  // que se midió en el navegador, donde la universidad recibía 404.
+  it("la universidad LEE la necesidad convertida de la empresa y su documento, con el desafío aún en borrador", async () => {
+    for (const sid of [SID_CARLA, SID_UNACH]) {
+      const res = await pedir(`/needs/${necesidad}`, sid);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const n = await json<Necesidad & { challengeId: string | null; challengeStatus: string | null }>(res);
+      expect(n.status).toBe("converted");
+      expect(n.organizationName).toBe(NOMBRE_AGRICOLA);
+      expect(n.ownedByActiveOrganization).toBe(false);
+      // El desafío NO viaja: ni su id, ni su estado, ni su título.
+      expect(n.challengeId).toBeNull();
+      expect(n.challengeStatus).toBeNull();
+      const crudo = JSON.stringify(n);
+      expect(crudo).not.toContain(desafio);
+      expect(crudo).not.toContain(TITULO);
+
+      const docs = await json<Array<{ id: string }>>(await pedir(`/needs/${necesidad}/documents`, sid));
+      expect(docs.map((d) => d.id)).toEqual([documento]);
+      const bytes = await pedir(`/needs/${necesidad}/documents/${documento}/content`, sid);
+      expect(bytes.status).toBe(200);
+      expect(await bytes.text()).toBe(DOC_TEXTO);
+    }
+    // A la dueña sí le llega su desafío, para seguir el recorrido desde la ficha.
+    const propia = await json<{ challengeId: string | null; challengeStatus: string | null }>(
+      await pedir(`/needs/${necesidad}`, SID_RODRIGO),
+    );
+    expect(propia.challengeId).toBe(desafio);
+    expect(propia.challengeStatus).toBe("draft");
+  });
+
+  it("…y NADA MÁS: ni el desafío en borrador, ni una necesidad sin convertir, ni listados, ni la bitácora", async () => {
+    necesidadEstructurada = await crearNecesidad(`${MARCA} estructurada`);
+    const docEstructurada = await adjuntar(necesidadEstructurada, `${MARCA}-estructurada.txt`);
+    necesidadArchivada = await crearNecesidad(`${MARCA} archivada`);
+    const docArchivada = await adjuntar(necesidadArchivada, `${MARCA}-archivada.txt`);
+    await migrador.query(`UPDATE need SET status = 'structured' WHERE id = $1`, [necesidadEstructurada]);
+    await migrador.query(`UPDATE need SET status = 'archived' WHERE id = $1`, [necesidadArchivada]);
+
+    for (const sid of [SID_CARLA, SID_UNACH]) {
+      // El desafío: ficha, lista, bandeja y decisión.
+      expect((await pedir(`/challenges/${desafio}`, sid)).status).toBe(404);
+      expect(await enLista(sid, desafio)).toBeUndefined();
+      expect(await enBandeja(sid, desafio)).toBeUndefined();
+      expect((await enviar(`/challenges/${desafio}/actions/review`, sid, { outcome: "admisible" })).status).toBe(404);
+
+      // Borrador, estructurada y archivada: el 404 de siempre, y sus documentos también.
+      const noConvertidas: Array<[string, string]> = [
+        [necesidadSinDesafio, documentoAjeno],
+        [necesidadEstructurada, docEstructurada],
+        [necesidadArchivada, docArchivada],
+      ];
+      for (const [n, d] of noConvertidas) {
+        expect((await pedir(`/needs/${n}`, sid)).status, `GET /needs de ${n}`).toBe(404);
+        expect((await pedir(`/needs/${n}/documents`, sid)).status).toBe(404);
+        expect((await pedir(`/needs/${n}/documents/${d}/content`, sid)).status).toBe(404);
+        // Ni pidiéndolo por la ruta de la necesidad que sí se lee.
+        expect((await pedir(`/needs/${necesidad}/documents/${d}/content`, sid)).status).toBe(404);
+      }
+
+      // Lo que no declara el alcance no trae nada ajeno: lista, búsqueda,
+      // exportación, sugerencias de IA y bitácora.
+      const lista = await pedir("/needs?limit=200", sid);
+      expect(lista.status).toBe(200);
+      expect(await lista.text(), "GET /needs no lista necesidades ajenas").not.toContain(MARCA);
+      const busqueda = await pedir(`/search?q=${encodeURIComponent(MARCA)}`, sid);
+      expect(busqueda.status).toBe(200);
+      expect(await busqueda.text(), "la búsqueda no encuentra lo ajeno").not.toContain(necesidad);
+      for (const csv of ["/exports/needs.csv", "/exports/challenges.csv"]) {
+        const r = await pedir(csv, sid);
+        expect([200, 403], csv).toContain(r.status);
+        expect(await r.text(), csv).not.toContain(MARCA);
+      }
+      expect((await pedir(`/needs/${necesidad}/suggestions`, sid)).status).toBe(404);
+      expect((await pedir(`/audit/need/${necesidad}`, sid)).status).toBe(404);
+      expect((await pedir(`/audit/challenge/${desafio}`, sid)).status).toBe(404);
+    }
+  });
+
+  it("la universidad NO ESCRIBE: cada ruta de escritura sobre la necesidad convertida responde 404 y nada cambia", async () => {
+    const rutas: Array<{ nombre: string; llamar: (sid: string) => Promise<Response> }> = [
+      { nombre: "PATCH /needs/:id", llamar: (s) => enviar(`/needs/${necesidad}`, s, { title: "Reescrita" }, "PATCH") },
+      { nombre: "POST /needs/:id/documents", llamar: (s) => enviar(`/needs/${necesidad}/documents`, s, { fileName: `${MARCA}-intruso.txt`, mimeType: "text/plain", contentBase64: "eA==" }) },
+      { nombre: "POST /needs/:id/actions/convert", llamar: (s) => enviar(`/needs/${necesidad}/actions/convert`, s, { title: "x" }) },
+      { nombre: "POST /needs/:id/actions/structure-with-ai", llamar: (s) => enviar(`/needs/${necesidad}/actions/structure-with-ai`, s) },
+      { nombre: "POST /needs/:id/actions/apply-suggestion", llamar: (s) => enviar(`/needs/${necesidad}/actions/apply-suggestion`, s, { suggestionId: "00000000-0000-4000-8000-0000000000aa", text: "x" }) },
+      { nombre: "PATCH /challenges/:id", llamar: (s) => enviar(`/challenges/${desafio}`, s, { title: "Reescrito" }, "PATCH") },
+      { nombre: "POST /challenges/:id/actions/submit", llamar: (s) => enviar(`/challenges/${desafio}/actions/submit`, s) },
+    ];
+    for (const sid of [SID_CARLA, SID_UNACH]) {
+      for (const ruta of rutas) {
+        // `gestor_institucional` pasa el guard de edición: lo que la detiene es la base.
+        expect((await ruta.llamar(sid)).status, `${ruta.nombre}`).toBe(404);
+      }
+    }
+    const n = await json<Necesidad>(await pedir(`/needs/${necesidad}`, SID_RODRIGO));
+    expect(n.title).toBe(`${MARCA} pérdida de fruta`);
+    expect(n.status).toBe("converted");
+    const docs = await json<Array<{ id: string }>>(await pedir(`/needs/${necesidad}/documents`, SID_RODRIGO));
+    expect(docs.map((d) => d.id)).toEqual([documento]);
+    const d = await json<Desafio>(await pedir(`/challenges/${desafio}`, SID_RODRIGO));
+    expect(d.title).toBe(TITULO);
+    expect(d.status).toBe("draft");
+  });
+
+  it("otra EMPRESA no lee nada de eso, y la Secretaría Técnica sigue sin leerlo mientras no haya envío", async () => {
+    for (const sid of [SID_OTRA_EMPRESA, SID_ST]) {
+      expect((await pedir(`/needs/${necesidad}`, sid)).status, sid).toBe(404);
+      expect((await pedir(`/needs/${necesidad}/documents`, sid)).status).toBe(404);
+      expect((await pedir(`/needs/${necesidad}/documents/${documento}/content`, sid)).status).toBe(404);
+      expect((await pedir(`/challenges/${desafio}`, sid)).status).toBe(404);
+    }
+    // El 404 de lo convertido que no se puede leer es el mismo que el de lo que no existe.
+    const ajena = await pedir(`/needs/${necesidad}`, SID_OTRA_EMPRESA);
+    const inexistente = await pedir("/needs/00000000-0000-4000-8000-0000000000ff", SID_OTRA_EMPRESA);
+    const sinCorrelacion = async (r: Response) =>
+      JSON.stringify(await r.json()).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>");
+    expect(await sinCorrelacion(ajena)).toBe(await sinCorrelacion(inexistente));
   });
 
   // ─────────────────────────────────────────────────────────────── el envío
@@ -371,13 +515,14 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
     expect((await pedir(`/audit/need/${necesidad}`, SID_ST)).status).toBe(404);
   });
 
-  it("otra universidad no ve nada, aunque su rol sí revise", async () => {
+  it("con el desafío ya ENVIADO la universidad sigue leyendo la necesidad convertida, y sigue sin ver el desafío", async () => {
     for (const sid of [SID_CARLA, SID_UNACH]) {
       expect((await pedir(`/challenges/${desafio}`, sid)).status).toBe(404);
       expect(await enLista(sid, desafio)).toBeUndefined();
       expect(await enBandeja(sid, desafio)).toBeUndefined();
-      expect((await pedir(`/needs/${necesidad}`, sid)).status).toBe(404);
-      expect((await pedir(`/needs/${necesidad}/documents`, sid)).status).toBe(404);
+      expect((await pedir(`/needs/${necesidad}`, sid)).status).toBe(200);
+      expect((await pedir(`/needs/${necesidad}/documents`, sid)).status).toBe(200);
+      expect((await pedir(`/needs/${necesidadSinDesafio}`, sid)).status).toBe(404);
       const res = await enviar(`/challenges/${desafio}/actions/review`, sid, { outcome: "admisible" });
       expect(res.status).toBe(404);
     }

@@ -167,7 +167,8 @@ export class DocumentsController {
     if (!isUuid(needId)) notFound();
     // Lectura con el alcance de revisión (0081): quien revisa la admisibilidad
     // de un desafío que le enviaron ve los documentos de su necesidad de
-    // origen. ADJUNTAR, arriba, sigue en el alcance propio: 404 para lo ajeno.
+    // origen; y una universidad, los de la necesidad convertida de una empresa
+    // (0083, decisión del dueño del 02-10-2026). ADJUNTAR, arriba, sigue en el alcance propio: 404 para lo ajeno.
     return withTx(async (tx) => {
       if (!(await needVisible(tx, ctx, needId, "revision"))) notFound();
       return listNeedDocuments(tx, ctx, needId, "revision");
