@@ -211,3 +211,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Los adjuntos que no subieron al registrar: uno por línea, con su motivo. */
+.fallidos {
+  margin: var(--vt-space-sm) 0 0;
+  padding-left: var(--vt-space-lg);
+  font-size: var(--vt-type-ui);
+}
+
+.fallidos li + li {
+  margin-top: var(--vt-space-xs);
+}

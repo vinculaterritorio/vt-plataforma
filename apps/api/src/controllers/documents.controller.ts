@@ -46,6 +46,7 @@ import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { analizarArchivo } from "../archivos/analisis";
+import { nombreDeArchivoSubido } from "../archivos/nombre";
 import { validarTextoLibre } from "../common/sanitize";
 import { domainCtx } from "./support";
 import { isUuid } from "../db/membership.repository";
@@ -210,7 +211,7 @@ export class DocumentsController {
     let content: Buffer;
 
     if (file?.buffer) {
-      fileName = String(file.originalname ?? "").trim();
+      fileName = nombreDeArchivoSubido(file.originalname).trim();
       mimeType = normalizeMime(String(file.mimetype ?? ""));
       content = file.buffer;
     } else if (body?.contentBase64) {

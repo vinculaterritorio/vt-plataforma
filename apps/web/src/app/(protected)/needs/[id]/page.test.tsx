@@ -25,7 +25,7 @@ import {
   requestAiSuggestions,
   updateNeed,
 } from '@/services/needs';
-import { listNeedDocuments } from '@/services/documents';
+import { attachNeedDocument, listNeedDocuments } from '@/services/documents';
 
 expect.extend(toHaveNoViolations);
 
@@ -654,6 +654,53 @@ describe('#310 · documentos de la necesidad: un fallo no es «no hay»', () => 
     vi.mocked(getNeed).mockReturnValueOnce(new Promise(() => {}));
     render(<NeedDetailPage />);
     expect(screen.getByRole('status').textContent).toBe('Cargando detalle…');
+  });
+});
+
+describe('adjuntos · la ficha dice CUÁL no subió y POR QUÉ', () => {
+  it('llegando del alta con un adjunto rechazado: nombre y motivo, y el texto sí se guardó', async () => {
+    window.sessionStorage.setItem(
+      'vt:adjuntos-fallidos:need-219',
+      JSON.stringify([
+        { nombre: 'contrato firmado.pdf', motivo: 'Ese PDF lleva acciones automáticas dentro y no se admite.' },
+      ]),
+    );
+    window.history.replaceState(null, '', '/needs/need-219?adjuntos=fallo');
+    render(<NeedDetailPage />);
+    expect(await screen.findByText('El borrador se guardó, pero un documento no se adjuntó')).toBeDefined();
+    expect(screen.getByText('contrato firmado.pdf')).toBeDefined();
+    expect(screen.getByText(/acciones automáticas/)).toBeDefined();
+    expect(screen.getByText(/El texto de la necesidad sí quedó guardado/)).toBeDefined();
+    // Se leyó una vez: recargar no repite el aviso.
+    expect(window.sessionStorage.getItem('vt:adjuntos-fallidos:need-219')).toBeNull();
+  });
+
+  it('sin detalle guardado sigue avisando, con la frase general', async () => {
+    window.sessionStorage.clear();
+    window.history.replaceState(null, '', '/needs/need-219?adjuntos=fallo');
+    render(<NeedDetailPage />);
+    expect(
+      await screen.findByText('El borrador se guardó, pero algún documento no se pudo adjuntar'),
+    ).toBeDefined();
+  });
+
+  it('un rechazo no convive con el «Documento adjunto» del archivo anterior', async () => {
+    // Medido en el navegador el 02-10-2026: tras subir un PDF y luego un archivo
+    // que el servidor rechazaba, la pantalla mostraba el éxito y el fallo juntos.
+    vi.mocked(attachNeedDocument)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(new Error('Ese PDF lleva acciones automáticas dentro y no se admite.'));
+    render(<NeedDetailPage />);
+    const selector = await screen.findByLabelText('Adjuntar archivo');
+    fireEvent.change(selector, {
+      target: { files: [new File(['%PDF-1.4'], 'ficha.pdf', { type: 'application/pdf' })] },
+    });
+    expect(await screen.findByText(/Documento adjunto\./)).toBeDefined();
+    fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
+      target: { files: [new File(['%PDF-1.4'], 'otro.pdf', { type: 'application/pdf' })] },
+    });
+    expect(await screen.findByText(/acciones automáticas/)).toBeDefined();
+    expect(screen.queryByText(/Documento adjunto\./)).toBeNull();
   });
 });
 

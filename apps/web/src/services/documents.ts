@@ -4,6 +4,7 @@
  */
 
 import { apiClient } from './api';
+import { conTipoDeclarado } from '@/lib/adjuntos';
 
 export interface NeedDocument {
   id: string;
@@ -22,7 +23,9 @@ export function attachNeedDocument(
   file: File,
 ): Promise<NeedDocument> {
   const form = new FormData();
-  form.append('file', file);
+  // Con el tipo puesto: Chrome en Windows no lo declara para un `.md` y el
+  // servidor rechazaba el archivo como `application/octet-stream`.
+  form.append('file', conTipoDeclarado(file));
   return apiClient.postForm<NeedDocument>(`/needs/${needId}/documents`, form);
 }
 

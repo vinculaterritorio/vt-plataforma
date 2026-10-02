@@ -6,6 +6,7 @@
  * informe— tiene que poder leer en el propio dato que esto no vincula, sin
  * conocer la tabla de valores permitidos.
  */
+import { nombreDeArchivoSubido } from "../archivos/nombre";
 import {
   Controller,
   Get,
@@ -67,7 +68,7 @@ function extraerArchivo(
   cuerpo: CuerpoJson | undefined,
 ): { fileName: string; mimeType: string; content: Buffer } {
   if (archivo?.buffer) {
-    const fileName = String(archivo.originalname ?? "");
+    const fileName = nombreDeArchivoSubido(archivo.originalname);
     // El nombre multipart no pasa por el pipe global de cuerpos (#219).
     validarTextoLibre("fileName", fileName);
     return {

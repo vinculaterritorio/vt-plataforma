@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { Button } from '@vt/ui';
 import { createNeed } from '@/services/needs';
 import { attachNeedDocument } from '@/services/documents';
+import { recordarAdjuntosFallidos, type AdjuntoFallido } from '@/lib/adjuntos';
 import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
@@ -99,17 +100,28 @@ export default function NewNeedPage() {
        * reintenta aquí —repetir el envío crearía una segunda necesidad—: se va a
        * la ficha, que lo dice y deja adjuntarlo de nuevo.
        */
-      let adjuntosFallidos = false;
+      // Se guarda CUÁL falló y POR QUÉ: el servidor lo dice («ese PDF lleva
+      // acciones automáticas», «supera el máximo») y antes se descartaba aquí.
+      const fallidos: AdjuntoFallido[] = [];
       for (const archivo of archivos) {
         try {
           await attachNeedDocument(need.id, archivo);
-        } catch {
-          adjuntosFallidos = true;
+        } catch (err) {
+          fallidos.push({
+            nombre: archivo.name,
+            motivo:
+              err instanceof Error && err.message
+                ? err.message
+                : 'No se pudo subir. Revisa tu conexión y vuelve a adjuntarlo.',
+          });
         }
       }
       const consulta = new URLSearchParams();
       if (conAsistente) consulta.set('asistente', '1');
-      if (adjuntosFallidos) consulta.set('adjuntos', 'fallo');
+      if (fallidos.length > 0) {
+        recordarAdjuntosFallidos(need.id, fallidos);
+        consulta.set('adjuntos', 'fallo');
+      }
       const sufijo = consulta.toString();
       router.push(`/needs/${need.id}${sufijo ? `?${sufijo}` : ''}`);
     } catch (err) {

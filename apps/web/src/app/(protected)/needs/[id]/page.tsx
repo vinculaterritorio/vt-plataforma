@@ -43,6 +43,7 @@ import {
   listNeedDocuments,
   type NeedDocument,
 } from '@/services/documents';
+import { recogerAdjuntosFallidos, type AdjuntoFallido } from '@/lib/adjuntos';
 import { auditEventLabel, needStatusLabel, visibilityLabel } from '@/services/labels';
 import { Badge } from '@/components/Badge';
 import { PageHeader } from '@/components/PageHeader';
@@ -134,12 +135,15 @@ export default function NeedDetailPage() {
    */
   const [pedirAlLlegar, setPedirAlLlegar] = useState(false);
   const [adjuntosFallidos, setAdjuntosFallidos] = useState(false);
+  /** Cuál no subió y por qué; vacío si el alta no pudo dejarlo dicho. */
+  const [detalleDeFallidos, setDetalleDeFallidos] = useState<AdjuntoFallido[]>([]);
   useEffect(() => {
     const consulta = new URLSearchParams(window.location.search);
     const pide = consulta.get('asistente') === '1';
     const fallo = consulta.get('adjuntos') === 'fallo';
     if (!pide && !fallo) return;
     setAdjuntosFallidos(fallo);
+    if (fallo) setDetalleDeFallidos(recogerAdjuntosFallidos(params.id));
     // Con un adjunto sin subir no se pide sola: el asistente leería menos de lo
     // que la persona cree haberle dado.
     setPedirAlLlegar(pide && !fallo);
@@ -355,9 +359,29 @@ export default function NeedDetailPage() {
             variant="warning"
             role="status"
             headingLevel={2}
-            title="El borrador se guardó, pero algún documento no se pudo adjuntar"
-            description="Revisa la lista de documentos del paso 1 y vuelve a adjuntar el que falte antes de pedir la revisión."
-          />
+            title={
+              detalleDeFallidos.length === 1
+                ? 'El borrador se guardó, pero un documento no se adjuntó'
+                : detalleDeFallidos.length > 1
+                  ? `El borrador se guardó, pero ${detalleDeFallidos.length} documentos no se adjuntaron`
+                  : 'El borrador se guardó, pero algún documento no se pudo adjuntar'
+            }
+            description={
+              detalleDeFallidos.length === 0
+                ? 'Revisa la lista de documentos del paso 1 y vuelve a adjuntar el que falte antes de pedir la revisión.'
+                : 'El texto de la necesidad sí quedó guardado. Corrige el archivo y adjúntalo de nuevo en el paso 1 antes de pedir la revisión.'
+            }
+          >
+            {detalleDeFallidos.length > 0 && (
+              <ul className={styles.fallidos}>
+                {detalleDeFallidos.map((f, i) => (
+                  <li key={`${f.nombre}-${i}`}>
+                    <strong>{f.nombre}</strong>: {f.motivo}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Alert>
         )}
         {notice && (
           <p className={styles.notice} role="status">
@@ -424,11 +448,15 @@ export default function NeedDetailPage() {
             onAdjuntar={async (archivo) => {
               setUploading(true);
               setError(null);
+              // El «Documento adjunto» del archivo anterior no puede quedar al
+              // lado del rechazo de este: se leían un éxito y un fallo a la vez.
+              setNotice(null);
               try {
                 await attachNeedDocument(need.id, archivo);
                 setDocuments(await listNeedDocuments(need.id));
                 refrescarHistorial();
                 setAdjuntosFallidos(false);
+                setDetalleDeFallidos([]);
                 setNotice('Documento adjunto. Solo tu organización lo ve. Guardar no publica.');
               } catch (err) {
                 setError(

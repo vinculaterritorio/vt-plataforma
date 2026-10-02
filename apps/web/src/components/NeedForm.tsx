@@ -22,6 +22,7 @@ import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { Button, Combobox, Input, Textarea } from '@vt/ui';
 import { getComunas, getComunasParaCombobox, getRegiones } from '@/services/territorio';
 import { FalloDeCarga } from './FalloDeCarga';
+import { FORMATOS_ADMITIDOS, TIPOS_DE_ARCHIVO, pesoLegible, revisarAdjunto } from '@/lib/adjuntos';
 import styles from './NeedForm.module.css';
 
 export interface ValoresDeNecesidad {
@@ -78,9 +79,6 @@ type Opcion = { value: string; label: string };
 /** Lo que dice el campo que el servidor rechazó; el detalle va en el aviso de arriba (#219). */
 const AVISO_DEL_CAMPO = 'Este campo no se guardó. Revisa el aviso de arriba.';
 
-const TIPOS_DE_ARCHIVO =
-  'application/pdf,text/plain,text/markdown,image/png,image/jpeg,.pdf,.txt,.md,.png,.jpg,.jpeg';
-
 const igual = (a: string, b: string) =>
   a.trim().localeCompare(b.trim(), 'es', { sensitivity: 'base' }) === 0;
 
@@ -116,6 +114,12 @@ export function NeedForm({
   const [sinComunas, setSinComunas] = useState(false);
   /** El territorio guardado no es el nombre de una comuna (texto libre antiguo). */
   const [fueraDeCatalogo, setFueraDeCatalogo] = useState(false);
+  /**
+   * Por qué el último archivo elegido NO se adjuntó, dicho al elegirlo. Antes un
+   * Word entraba a la lista de pendientes y el rechazo llegaba después de
+   * guardar, sin nombre ni motivo.
+   */
+  const [archivoRechazado, setArchivoRechazado] = useState<string | null>(null);
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
@@ -337,7 +341,8 @@ export function NeedForm({
         </h3>
         <p className={styles.ayuda}>
           Sólo {orgName} los ve; adjuntar no publica. El asistente los lee junto con
-          el texto cuando le pides revisar. PDF, texto, Markdown, PNG o JPEG, hasta 10 MB.
+          el texto cuando le pides revisar. Se adjuntan {FORMATOS_ADMITIDOS}, de hasta
+          10 MB cada uno. Un Word o un Excel se exporta antes a PDF.
         </p>
         {documentos === null ? (
           <FalloDeCarga
@@ -352,7 +357,7 @@ export function NeedForm({
             {documentos.map((doc) => (
               <li key={doc.clave} className={styles.documento}>
                 <span className={styles.documentoNombre}>{doc.nombre}</span>
-                <span className={styles.documentoPeso}>{(doc.bytes / 1024).toFixed(1)} KB</span>
+                <span className={styles.documentoPeso}>{pesoLegible(doc.bytes)}</span>
                 {doc.onDescargar && (
                   <Button
                     type="button"
@@ -380,6 +385,11 @@ export function NeedForm({
           </ul>
         )}
         {notaDeDocumentos && <p className={styles.ayuda}>{notaDeDocumentos}</p>}
+        {archivoRechazado && (
+          <p className={styles.rechazo} role="alert">
+            {archivoRechazado}
+          </p>
+        )}
         {!soloLectura && onAdjuntar && (
           /*
            * El `<input type="file">` nativo se veía tal cual: «Choose File / No
@@ -405,7 +415,10 @@ export function NeedForm({
               onChange={(e) => {
                 const archivo = e.target.files?.[0];
                 e.target.value = '';
-                if (archivo) onAdjuntar(archivo);
+                if (!archivo) return;
+                const motivo = revisarAdjunto(archivo);
+                setArchivoRechazado(motivo);
+                if (!motivo) onAdjuntar(archivo);
               }}
             />
           </label>

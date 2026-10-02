@@ -234,3 +234,14 @@
     transition: none;
   }
 }
+
+/* El archivo recién elegido no se adjuntó: se dice cuál y por qué, junto al botón. */
+.rechazo {
+  margin: 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-danger-text);
+  font-size: var(--vt-type-ui);
+}

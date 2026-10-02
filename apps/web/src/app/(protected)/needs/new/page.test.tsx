@@ -121,6 +121,71 @@ describe('registrar necesidad · paso 1 del flujo', () => {
     expect(createNeed).toHaveBeenCalledTimes(1);
   });
 
+  it('lo que el servidor rechaza llega a la ficha con el NOMBRE del archivo y el MOTIVO', async () => {
+    // Antes el `catch` descartaba el error: la ficha sólo podía decir «algún
+    // documento no se pudo adjuntar».
+    window.sessionStorage.clear();
+    vi.mocked(attachNeedDocument)
+      .mockResolvedValueOnce({} as never)
+      .mockRejectedValueOnce(
+        new Error('Ese PDF lleva acciones automáticas dentro y no se admite.'),
+      );
+    render(<NewNeedPage />);
+    for (const nombre of ['ficha.pdf', 'contrato firmado.pdf']) {
+      fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
+        target: { files: [new File(['%PDF-1.4'], nombre, { type: 'application/pdf' })] },
+      });
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1?adjuntos=fallo'));
+    expect(JSON.parse(window.sessionStorage.getItem('vt:adjuntos-fallidos:need-1') ?? '[]')).toEqual([
+      {
+        nombre: 'contrato firmado.pdf',
+        motivo: 'Ese PDF lleva acciones automáticas dentro y no se admite.',
+      },
+    ]);
+  });
+
+  it('un Word se rechaza AL ELEGIRLO, con su nombre y qué hacer: no entra a la lista ni se intenta subir', async () => {
+    // El recorrido que falló el 02-10-2026: el Word entraba a «pendientes», el
+    // borrador se creaba y el rechazo llegaba después, sin nombre ni motivo.
+    render(<NewNeedPage />);
+    fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
+      target: {
+        files: [
+          new File(['PK'], 'carta de apoyo.docx', {
+            type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          }),
+        ],
+      },
+    });
+    const aviso = screen.getByRole('alert');
+    expect(aviso.textContent).toContain('«carta de apoyo.docx»');
+    expect(aviso.textContent).toContain('Word');
+    expect(aviso.textContent).toContain('PDF');
+    expect(screen.queryByRole('button', { name: 'Quitar carta de apoyo.docx' })).toBeNull();
+
+    // Y elegir después uno válido retira el aviso.
+    fireEvent.change(screen.getByLabelText('Adjuntar archivo'), {
+      target: { files: [new File(['%PDF-1.4'], 'carta de apoyo.pdf', { type: 'application/pdf' })] },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Quitar carta de apoyo.pdf' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    expect(attachNeedDocument).toHaveBeenCalledTimes(1);
+  });
+
+  it('un archivo sobre 10 MB se rechaza al elegirlo y dice cuánto pesa', () => {
+    render(<NewNeedPage />);
+    const grande = new File(['x'], 'plano.pdf', { type: 'application/pdf' });
+    Object.defineProperty(grande, 'size', { value: 12.5 * 1024 * 1024 });
+    fireEvent.change(screen.getByLabelText('Adjuntar archivo'), { target: { files: [grande] } });
+    expect(screen.getByRole('alert').textContent).toContain('12,5 MB');
+    expect(screen.queryByText('Se suben al guardar el borrador.')).toBeNull();
+  });
+
   it('un documento elegido se puede quitar antes de guardar', async () => {
     render(<NewNeedPage />);
     await waitFor(() =>
