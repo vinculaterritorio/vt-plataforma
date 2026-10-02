@@ -122,6 +122,16 @@ según lo que se haga desde el panel de Railway:
   fichero útil y manda `VT_COMMIT` del servicio: tras una vuelta atrás hay que
   fijarla a mano.
 
+### Migrar la base antes de desplegar
+
+`desplegar-api.sh` **no aplica migraciones**, y van antes que el API. Se sigue
+`docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` (#302, LEARN-053): respaldo
+sin `--no-owner`, **ensayo obligatorio sobre una copia con los propietarios de
+producción**, y luego `migrar.mjs` como `vt_migrator`. En producción
+`schema_migration` es del superusuario y el migrador **no puede borrar recibos**:
+una migración que los borre (la 0072) se aplica a mano como superusuario, con su
+recibo. Ni `pnpm gate` ni el ensayo de `migrar.mjs` ven ese fallo.
+
 ### Comprobar que llegó
 
 ```bash

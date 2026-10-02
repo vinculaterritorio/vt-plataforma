@@ -1,0 +1,277 @@
+# Runbook · Migraciones en producción (base `vt`)
+
+> Escrito el 02-10-2026 (#302) a partir de lo que se hizo en el despliegue del
+> 01-10-2026 (L-171) y de lo que hacen `scripts/migrar.mjs` y
+> `scripts/desplegar-api.sh`. Sustituye al paso 3 de
+> `RUNBOOK_DESPLIEGUE_2026-09-29.md`, que no decía lo que aquí se dice.
+
+## Por qué existe
+
+El 01-10-2026 la migración `0072_retira_m10_falso.sql` estuvo a punto de dejar
+producción a medio migrar. La 0072 borra dos recibos de `schema_migration`. En
+producción esa tabla **es del superusuario** y `vt_migrator`, que es el rol con
+el que corre `migrar.mjs`, **no puede borrar en ella**. Con el ejecutor como
+migrador, la corrida se habría detenido en la 0072 con cuatro migraciones ya
+aplicadas.
+
+No lo atrapó la puerta ni el ensayo de `migrar.mjs`. Lo atrapó **aplicar las
+migraciones sobre una copia del respaldo con los propietarios de producción**.
+Por eso ese paso es obligatorio y no se salta por prisa.
+
+Por qué ni la puerta ni el ensayo lo ven:
+
+- `pnpm gate` construye el esquema sobre una base **vacía**, donde todo lo crea
+  y lo posee `vt_migrator`. Ahí la 0072 pasa.
+- `node scripts/migrar.mjs` sin `--aplicar` **no ejecuta SQL**: lista qué falta y
+  comprueba sellos. No puede ver un permiso que falta.
+- En local, `vt_migrator` es dueño de toda la base (`postgres-init/00-vt-roles.sql`).
+  En producción hay tablas creadas a mano por el superusuario.
+
+## Quién lo ejecuta
+
+El dueño. Un agente sólo toca producción **con orden expresa del dueño para ese
+despliegue**, y la orden queda citada en el asiento del LEDGER (así se hizo el
+01-10: L-171 y L-174). Sin esa orden, el agente prepara el ensayo sobre la copia
+y entrega el resultado; no sigue.
+
+Las tres trampas de producción de `CLAUDE.md` valen aquí: la base es **`vt`**, no
+`railway`; `railway logs` necesita `--service vinculaterritorio-api`; mezclar a
+`main` **no** despliega el API.
+
+---
+
+## 1 · Respaldo: el punto de retorno
+
+```bash
+ssh vt-pg 'pg_dump --format=custom "${DATABASE_URL%/*}/vt"' > vt-prod-antes-de-<desde>-<hasta>-<fecha>.dump
+ls -lh vt-prod-antes-de-*.dump          # que no pese 0 bytes
+sha256sum vt-prod-antes-de-*.dump       # se anota en el LEDGER
+pg_restore --list vt-prod-antes-de-*.dump | grep -c ' TABLE '   # cuántas tablas trae
+```
+
+**Sin `--no-owner`.** El runbook del 29-09 lo pedía; con esa opción el respaldo
+pierde quién es dueño de cada tabla, que es justo el dato que hizo fallar la
+0072, y el ensayo del paso 3 deja de parecerse a producción.
+
+El respaldo se guarda **fuera del repositorio**. El del 01-10 quedó en
+`~/.vinculaterritorio/respaldos/vt-prod-antes-de-0065-0075-20261001.dump`
+(sha256 `7073847c…`, 76 tablas, según L-171).
+
+Si el respaldo falla, **no se sigue**.
+
+## 2 · Mirar sin tocar: recibos, dueños y permisos
+
+Todo de sólo lectura. La salida se guarda: es con lo que se compara la copia.
+
+```bash
+ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' <<'SQL'
+BEGIN READ ONLY;
+SELECT current_database(), current_user;                -- debe decir vt
+SELECT count(*) AS recibos FROM schema_migration;
+SELECT nombre, left(sello, 12) FROM schema_migration ORDER BY nombre DESC LIMIT 15;
+
+-- Qué tablas NO son del migrador. Cada una es un sitio donde una migración
+-- que corra como vt_migrator puede quedarse sin permiso.
+SELECT tablename, tableowner FROM pg_tables
+ WHERE schemaname = 'public' AND tableowner <> 'vt_migrator' ORDER BY 1;
+
+-- Qué puede hacer el migrador sobre el registro de recibos.
+SELECT has_table_privilege('vt_migrator', 'public.schema_migration', 'SELECT') AS lee,
+       has_table_privilege('vt_migrator', 'public.schema_migration', 'INSERT') AS apunta,
+       has_table_privilege('vt_migrator', 'public.schema_migration', 'DELETE') AS borra;
+ROLLBACK;
+SQL
+```
+
+Lo medido el 01-10 (L-171): `schema_migration` es del superusuario y el migrador
+no puede borrar en ella; sí apunta recibos (la corrida de `migrar.mjs` dejó 66 de
+66). La salida literal de esta consulta no quedó guardada en el repositorio.
+
+## 3 · Ensayo obligatorio sobre una copia con los propietarios de producción
+
+**No es opcional y no lo sustituye nada de lo que hay en verde.** Se restaura el
+respaldo del paso 1 en una instancia local **desechable**, nunca en la `vt` del
+stack de Docker (se llama igual que la de producción: confirma host y puerto).
+
+1. Una instancia PostgreSQL 18 vacía, con los mismos roles que producción
+   (`vt_migrator`, `vt_app_runtime` y el superusuario) creados **antes** de
+   restaurar, para que `pg_restore` pueda devolver cada tabla a su dueño.
+2. Restaurar como superusuario, **sin `--no-owner`**:
+
+   ```bash
+   pg_restore --dbname=<url de superusuario de la copia> --exit-on-error vt-prod-antes-de-*.dump
+   ```
+
+3. **Comprobar que la copia es fiel antes de creerle:** correr en la copia las
+   dos consultas de dueños y permisos del paso 2. Deben dar **lo mismo** que
+   producción. Si en la copia el migrador es dueño de todo, el ensayo no prueba
+   nada: se rehace la copia.
+4. Leer las migraciones pendientes buscando lo que el migrador puede no poder
+   hacer. Es una búsqueda, no un veredicto: lo que decide es el punto 5.
+
+   ```bash
+   grep -nEi 'DELETE FROM|TRUNCATE|DROP |ALTER TABLE|OWNER TO|schema_migration' db/migrations/<pendientes>.sql
+   ```
+
+5. Aplicar en la copia **exactamente como se piensa aplicar en producción**: el
+   mismo rol, el mismo orden, las mismas órdenes.
+
+   ```bash
+   DATABASE_MIGRATION_URL=<url de vt_migrator hacia la COPIA> node scripts/migrar.mjs            # ensayo: lista
+   DATABASE_MIGRATION_URL=<url de vt_migrator hacia la COPIA> node scripts/migrar.mjs --aplicar
+   ```
+
+6. Si una migración falla con `permission denied` o `must be owner`, **ése es el
+   hallazgo**. Se decide cómo se aplicará en producción (paso 4), se rehace la
+   copia desde el respaldo y se ensaya otra vez con el plan corregido, hasta que
+   el plan entero pase de una sola vez.
+7. El ensayo termina cuando, en la copia: `migrar.mjs` dice «Al día», los recibos
+   son tantos como ficheros hay en `db/migrations`, y los conteos de datos son los
+   de antes (organizaciones, personas, membresías, necesidades).
+
+Qué se guarda como evidencia: la salida del punto 3, la del punto 5 y los
+conteos del punto 7.
+
+## 4 · Aplicar en producción
+
+Sólo con el ensayo del paso 3 limpio, y **con el mismo plan que pasó en la copia**.
+
+### 4.1 · Lo que el migrador puede hacer: `migrar.mjs`, como `vt_migrator`
+
+```bash
+DATABASE_MIGRATION_URL=<url de vt_migrator hacia la base vt> node scripts/migrar.mjs            # ensayo
+DATABASE_MIGRATION_URL=<url de vt_migrator hacia la base vt> node scripts/migrar.mjs --aplicar
+```
+
+El ejecutor se conecta como **`vt_migrator`**, no como el superusuario: las
+tablas nuevas deben quedar a nombre del migrador, como en cualquier otra base.
+La base de producción sólo se alcanza a través de `ssh vt-pg`. `migrar.mjs`
+toma host, puerto, base y usuario de `DATABASE_MIGRATION_URL` y admite cambiar
+el binario con `PSQL_BIN`; la contraseña viaja por `PGPASSWORD`, nunca como
+argumento.
+
+> **NO MEDIDO.** L-171 dice que el 01-10 el ejecutor corrió «con `migrar.mjs`
+> como `vt_migrator`», pero la orden exacta con la que se llegó a la base a
+> través de `ssh vt-pg` (túnel o `PSQL_BIN`) no quedó escrita en el repositorio.
+> Quien ejecute la anota aquí la próxima vez. Mientras tanto, la conexión se
+> prueba con el ensayo sin `--aplicar`, que sólo lee.
+
+Si `migrar.mjs` se detiene, **no se reintenta a mano**: aplica primero y apunta
+después, así que la migración que falló no quedó registrada y las anteriores sí.
+
+### 4.2 · Lo que el migrador no puede hacer: a mano, como superusuario, con su recibo
+
+Es el caso de la 0072 y de cualquier migración futura que borre o modifique
+filas de `schema_migration`, o que toque una tabla que no es del migrador.
+
+```bash
+ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' < db/migrations/<fichero>.sql
+```
+
+Y **en el mismo acto, su recibo**, con el sello de `db/migrations/SELLOS.txt`
+(no se calcula a mano ni se pone `'0'`):
+
+```bash
+grep '<fichero>.sql' db/migrations/SELLOS.txt        # el sello es la primera columna
+ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' <<'SQL'
+INSERT INTO schema_migration (nombre, sello) VALUES ('<fichero>.sql', '<sello>');
+SQL
+```
+
+Sin el recibo, la siguiente corrida de `migrar.mjs` intentaría aplicarla otra
+vez. Con un recibo de sello distinto al de `SELLOS.txt`, se negaría a seguir.
+
+Así se hizo el 01-10 (L-171): **0072 a mano como superusuario con su recibo**, y
+0065, 0069, 0070, 0071, 0073, 0074 y 0075 con `migrar.mjs` como `vt_migrator`.
+
+### 4.3 · Comprobar los recibos
+
+```bash
+ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -tA' <<'SQL'
+SELECT count(*) FROM schema_migration;
+SQL
+git ls-files 'db/migrations/*.sql' | wc -l          # deben coincidir
+DATABASE_MIGRATION_URL=<…> node scripts/migrar.mjs   # debe decir «Al día: no falta ninguna»
+```
+
+El 01-10 dio 66 de 66. Más las comprobaciones propias de lo que se migró (aquel
+día: `membership` con RLS forzada y 7 políticas, sin los triggers de la 0064 ni
+las tablas del M10 falso) y los conteos de datos, que deben ser los de antes.
+
+## 5 · Desplegar el API y comprobar que llegó
+
+**Las migraciones van antes que el API.** Si el API nuevo arranca sobre un
+esquema viejo, las rutas que usan lo nuevo dan 500.
+
+```bash
+git switch main && git pull --ff-only
+bash scripts/desplegar-api.sh          # se niega con el árbol sucio o fuera de main
+```
+
+`desplegar-api.sh` imprime el punto de retorno, fija `VT_COMMIT`, sube la imagen
+y **espera hasta cinco minutos** a que `scripts/vigilar-produccion.mjs` salga en
+verde; si no converge, sale con 1. No aplica migraciones.
+
+```bash
+pnpm vigilar        # api=<sha>  main=<sha>, iguales; 0 = acreditado, 1 = falla, 2 = no medido
+```
+
+El vigía compara el commit de `/health` con el `main` **del remoto**. Si `main`
+local tiene commits sin empujar, «al día» no los incluye.
+
+## 6 · Si algo sale mal
+
+- **Falla una migración en producción:** no debería, si el ensayo fue fiel. Se
+  para, se anota cuál y con qué error, y se decide con el dueño entre terminar el
+  plan o restaurar el respaldo del paso 1. Nada de reintentar a mano.
+- **El API arranca mal:** se vuelve al commit anterior con `desplegar-api.sh`
+  desde ese commit. Para el panel de Railway valen las reglas de `CLAUDE.md`
+  («Limitación escrita, reducida (#237)»).
+
+## 7 · Dejarlo escrito
+
+Un asiento en `gobernanza/LEDGER.md` con: quién dio la orden, el nombre y el
+sha256 del respaldo, qué se aplicó a mano y qué con `migrar.mjs`, los recibos
+(N de N), la salida de `pnpm vigilar` y lo NO MEDIDO.
+
+---
+
+## `vt_schema_migration`: qué es y qué se hace con ella
+
+Producción tiene una tabla `vt_schema_migration(name, sha256, applied_at)` que
+**ninguna migración crea**: se hizo a mano en la reconciliación de L-112/L-113,
+antes de que existiera `schema_migration` (0054). Por eso no aparece en una base
+levantada desde `db/migrations`, y por eso L-171 la anota como «no está en el
+repositorio».
+
+Sí está decidida, desde el 16-09-2026 (#117, B-03,
+`db/migrations/0056_registro_adhoc_obsoleto.sql`):
+
+- **Se conserva.** Es el único rastro de **cuándo** se aplicó en producción cada
+  migración anterior a la 0054; borrarla pierde esa datación y conservarla no
+  cuesta nada.
+- **No se lee ni se escribe.** El registro vivo es `schema_migration`. La 0056 le
+  pone un `COMMENT ON TABLE` que lo dice (`\dt+ vt_schema_migration`).
+- **No se compara** su `sha256` con el `sello` de `schema_migration`: uno es del
+  contenido del fichero y el otro del blob de git, y difieren para la misma
+  migración.
+
+Consecuencias para quien migra: `migrar.mjs` no la mira; un conteo de tablas de
+producción da una más que el de una base desde cero; y el respaldo la incluye.
+**Borrarla sería una decisión nueva del dueño**, con una migración sellada que
+lo haga; hoy no hay ninguna pedida.
+
+## Lo que este runbook no resuelve
+
+- **La causa sigue ahí.** `schema_migration` sigue siendo del superusuario en
+  producción. Cualquier migración futura que borre o corrija recibos volverá a
+  necesitar el paso 4.2. Dar esa tabla a `vt_migrator`, o concederle `DELETE`, es
+  un cambio en producción que decide el dueño; no está hecho ni pedido.
+- **NO MEDIDO hoy (02-10-2026):** el estado actual de dueños, permisos y recibos
+  de producción. Este runbook se escribió sin credenciales de producción, desde
+  L-171, L-174 y el código. La migración `0076` estaba pendiente de aplicar en
+  producción según L-174; no hay asiento posterior que diga que se aplicó.
+- **El ensayo del paso 3 no está automatizado.** No hay guion que restaure la
+  copia y compare dueños; son los pasos de arriba, a mano.
+
+Lección asociada: `docs/agent-memory/lessons/LEARN-053.md`.

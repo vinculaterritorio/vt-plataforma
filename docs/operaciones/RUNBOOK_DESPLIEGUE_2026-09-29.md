@@ -2,6 +2,22 @@
 
 > Escrito el 29-09-2026 (#257, #258, #244/#245), con `main` en las migraciones 0065–0073.
 
+> **Corrección del 02-10-2026 (#302).** Este runbook se ejecutó el 01-10 (L-171) y
+> tres cosas no salieron como aquí se escribe:
+>
+> 1. **El paso 3 no dice que `vt_migrator` no puede borrar recibos.** En producción
+>    `schema_migration` es del superusuario; la 0072 borra dos recibos y, aplicada
+>    por `migrar.mjs` como migrador, detiene la corrida a mitad. La 0072 se aplicó
+>    a mano como superusuario **con su recibo**, y el resto con `migrar.mjs`.
+> 2. **Falta el ensayo sobre una copia del respaldo con los propietarios de
+>    producción**, que es lo que atrapó el fallo. El `--no-owner` del paso 1 lo
+>    impide.
+> 3. **«El agente no toca producción»** fue cierto hasta el 01-10, cuando se hizo
+>    por orden expresa del dueño.
+>
+> Para migrar producción se sigue **`RUNBOOK_MIGRACIONES_PRODUCCION.md`**. Este
+> fichero queda como registro de lo que se planeó el 29-09.
+
 **Quién lo ejecuta:** el dueño. El agente no toca producción.
 **Qué despliega:** el API de `main`. La web ya sale sola con cada mezcla (Vercel).
 **Por qué hace falta:** según L-155, producción corre `e243c6e`. Hasta desplegar sigue sirviendo:
