@@ -445,8 +445,11 @@ export function ChallengeLifecycle({
 
         {puedeObrar && challenge.status === 'admissible' && (
           <p className={styles.explicacion}>
+            {/* Quien lo revisó lo sigue leyendo después de decidir: «sólo lo
+                ve tu organización» dejó de ser verdad al enviarlo. */}
             Enviarlo a matching lo hace visible para el ecosistema. Hasta
-            entonces sólo lo ve tu organización.
+            entonces lo ven tu organización y la Secretaría Técnica, que puede
+            leerlo sin cambiarlo.
           </p>
         )}
 

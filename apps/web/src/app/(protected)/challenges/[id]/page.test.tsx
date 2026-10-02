@@ -209,6 +209,45 @@ describe('Ficha de desafío — los proyectos derivados (#310)', () => {
 });
 
 /**
+ * La ficha de la DUEÑA dice quién lee su desafío en cada estado. Desde que
+ * enviar a revisión lo comparte con la Secretaría Técnica, «Privada · solo tu
+ * organización» sólo es verdad de un borrador: quien revisa lo sigue leyendo
+ * después de decidir.
+ */
+describe('Ficha de desafío — la dueña lee quién puede verlo', () => {
+  const cabecera = async (over: Record<string, unknown>) => {
+    vi.mocked(getChallenge).mockResolvedValue(
+      desafio({ ownedByActiveOrganization: true, ...over }) as never,
+    );
+    const { container } = render(<ChallengeDetailPage />);
+    await screen.findByTestId('ciclo');
+    return (container.textContent ?? '').replace(/\s+/g, ' ');
+  };
+
+  it('borrador: sólo su organización', async () => {
+    expect(await cabecera({ status: 'draft' })).toContain(
+      'Visibilidad: Privada · solo tu organización. Guardar no publica.',
+    );
+  });
+
+  it('enviado: su organización y la Secretaría Técnica, que lo revisa', async () => {
+    const texto = await cabecera({ status: 'submitted' });
+    expect(texto).toContain(
+      'Visibilidad: Tu organización y la Secretaría Técnica, que revisa su admisibilidad. Guardar no publica.',
+    );
+    expect(texto).not.toMatch(/solo tu organización/i);
+  });
+
+  it('ya revisado: la Secretaría Técnica lo sigue leyendo, sin poder cambiarlo', async () => {
+    const texto = await cabecera({ status: 'admissible' });
+    expect(texto).toContain(
+      'Visibilidad: Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo. Guardar no publica.',
+    );
+    expect(texto).not.toMatch(/solo tu organización/i);
+  });
+});
+
+/**
  * 0081 — la ficha de quien REVISA la admisibilidad desde otra organización.
  *
  * Decisión interina del 02-10-2026: enviar a revisión comparte el desafío con

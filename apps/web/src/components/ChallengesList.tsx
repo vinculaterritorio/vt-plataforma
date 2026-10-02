@@ -22,7 +22,7 @@ import {
   TOPE_DEL_LISTADO,
   type Challenge,
 } from '@/services/challenges';
-import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
+import { challengeStatusLabel, quienVeElDesafio, visibilityLabel } from '@/services/labels';
 import { getRoleLabel, ROLES_QUE_CONVIERTEN_NECESIDADES } from '@/services/roles';
 import { Badge } from './Badge';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
@@ -238,9 +238,14 @@ export function ChallengesList({
               <td data-label="Quién puede verlo" className={styles.visibility}>
                 {/* De un desafío ajeno, «Privado» a secas sería falso: lo ve su
                     organización y, porque lo envió a revisión, también ésta. */}
-                {ch.ownedByActiveOrganization === false && ch.visibility === 'private'
-                  ? 'Su organización y quien revisa su admisibilidad'
-                  : visibilityLabel(ch.visibility)}
+                {/* Y de uno propio también, en cuanto deja de ser borrador: la
+                    Secretaría Técnica lo lee desde que se envía y lo sigue
+                    leyendo después de decidir. */}
+                {ch.ownedByActiveOrganization === false
+                  ? ch.visibility === 'private'
+                    ? 'Su organización y quien revisa su admisibilidad'
+                    : visibilityLabel(ch.visibility)
+                  : quienVeElDesafio(ch)}
               </td>
             </tr>
           ))}

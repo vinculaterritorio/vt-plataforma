@@ -321,6 +321,38 @@ describe('lista de desafíos · enviados a la revisión de esta organización (0
     expect(within(ajena).getByRole('link').textContent).toBe('Frío en poscosecha');
   });
 
+  /*
+   * El otro lado de la misma verdad: a la DUEÑA se le decía «Privada · solo tu
+   * organización» de un desafío que la Secretaría Técnica ya estaba leyendo.
+   */
+  it('a la dueña le dice quién más lo lee desde que lo envió; el borrador sigue siendo sólo suyo', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([
+      fila({ id: 'ch-b', title: 'Borrador', status: 'draft', ownedByActiveOrganization: true }),
+      fila({ id: 'ch-e', title: 'Enviado', status: 'submitted', ownedByActiveOrganization: true }),
+      fila({ id: 'ch-a', title: 'Admisible', status: 'admissible', ownedByActiveOrganization: true }),
+      fila({ id: 'ch-c', title: 'Cerrado', status: 'closed', ownedByActiveOrganization: true }),
+    ]);
+    render(<ChallengesList />);
+    await waitFor(() => expect(screen.getByRole('table')).toBeDefined());
+    const celda = (titulo: string) => {
+      const filaDe = screen
+        .getAllByRole('row')
+        .slice(1)
+        .find((r) => within(r).queryByRole('link', { name: titulo }))!;
+      return within(filaDe).getAllByRole('cell').at(-1)!.textContent;
+    };
+    expect(celda('Borrador')).toBe('Privada · solo tu organización');
+    expect(celda('Enviado')).toBe(
+      'Tu organización y la Secretaría Técnica, que revisa su admisibilidad',
+    );
+    expect(celda('Admisible')).toBe(
+      'Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo',
+    );
+    expect(celda('Cerrado')).toBe(
+      'Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo',
+    );
+  });
+
   it('pasa axe con un desafío ajeno en la lista', async () => {
     vi.mocked(listChallenges).mockResolvedValue([
       fila({ status: 'admissible', organizationName: 'Agrícola Las Vegas Ltda.', ownedByActiveOrganization: false }),

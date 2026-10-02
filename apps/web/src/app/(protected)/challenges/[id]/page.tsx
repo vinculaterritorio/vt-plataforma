@@ -39,7 +39,7 @@ import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
-import { challengeStatusLabel, visibilityLabel } from '@/services/labels';
+import { challengeStatusLabel, quienVeElDesafio, visibilityLabel } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canReviewChallenge } from '@/services/roles';
@@ -218,8 +218,10 @@ export default function ChallengeDetailPage() {
         </p>
       ) : (
         <>
+          {/* Quién lo lee DE VERDAD, no el valor guardado: fuera de borrador
+              también lo lee la Secretaría Técnica, antes y después de decidir. */}
           <p className={styles.caption}>
-            Visibilidad: <strong>{visibilityLabel(row.visibility)}</strong>. Guardar no
+            Visibilidad: <strong>{quienVeElDesafio(row)}</strong>. Guardar no
             publica.
           </p>
           {/* RF-007. La prioridad se nombra aquí en frase aparte y NO pegada al

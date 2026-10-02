@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { auditEventLabel, needStatusLabel, visibilityLabel } from "./labels";
+import {
+  auditEventLabel,
+  lecturaDeQuienRevisa,
+  needStatusLabel,
+  quienVeElDesafio,
+  quienVeLaNecesidad,
+  visibilityLabel,
+} from "./labels";
 
 describe("etiquetas de producto", () => {
   it("traduce estados de need sin inventar ids", () => {
@@ -11,6 +18,81 @@ describe("etiquetas de producto", () => {
   it("enuncia quién ve un borrador privado y no menciona ST", () => {
     expect(visibilityLabel("private")).toMatch(/solo tu organización/i);
     expect(visibilityLabel("private")).not.toMatch(/Secretaría Técnica/);
+  });
+
+  /*
+   * Desde que enviar a revisión comparte el desafío con la Secretaría Técnica,
+   * «solo tu organización» sólo es verdad de un borrador. Quien revisa lee todo
+   * desafío que ya no es borrador —enviado, admisible, publicado o cerrado— y
+   * la necesidad de la que nació.
+   */
+  describe("quién ve un desafío propio", () => {
+    const privado = (status: string) => quienVeElDesafio({ status, visibility: "private" });
+
+    it("un borrador es sólo de la organización", () => {
+      expect(privado("draft")).toBe("Privada · solo tu organización");
+    });
+
+    it("enviado: también lo lee la Secretaría Técnica, que lo está revisando", () => {
+      expect(privado("submitted")).toBe(
+        "Tu organización y la Secretaría Técnica, que revisa su admisibilidad",
+      );
+    });
+
+    it("ya revisado o cerrado: lo sigue leyendo, sin poder cambiarlo", () => {
+      for (const estado of ["admissible", "closed"]) {
+        expect(privado(estado), estado).toBe(
+          "Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo",
+        );
+        expect(privado(estado), estado).not.toMatch(/solo tu organización/i);
+      }
+    });
+
+    it("publicado nombra su visibilidad, como antes", () => {
+      expect(quienVeElDesafio({ status: "published", visibility: "ecosystem" })).toBe("Ecosistema");
+    });
+  });
+
+  describe("quién ve una necesidad propia", () => {
+    const need = { id: "n-1", status: "converted" };
+    const hijo = (status: string) => ({ needId: "n-1", status });
+
+    it("sin convertir no tiene desafío: sólo la organización, sin preguntar nada", () => {
+      expect(lecturaDeQuienRevisa({ id: "n-1", status: "draft" }, null, false)).toBe("no");
+      expect(lecturaDeQuienRevisa({ id: "n-1", status: "structured" }, null, false)).toBe("no");
+    });
+
+    it("convertida con su desafío en borrador: sólo la organización", () => {
+      expect(lecturaDeQuienRevisa(need, [hijo("draft")], true)).toBe("no");
+    });
+
+    it("convertida con su desafío enviado, admisible, publicado o cerrado: la lee quien revisa", () => {
+      for (const estado of ["submitted", "admissible", "published", "closed"]) {
+        expect(lecturaDeQuienRevisa(need, [hijo(estado)], true), estado).toBe("si");
+      }
+    });
+
+    it("el desafío de OTRA necesidad no cuenta", () => {
+      expect(lecturaDeQuienRevisa(need, [{ needId: "n-2", status: "submitted" }], true)).toBe("no");
+    });
+
+    it("si no se pudo leer la lista de desafíos, o vino cortada, no se afirma ni lo uno ni lo otro", () => {
+      expect(lecturaDeQuienRevisa(need, null, false)).toBe("sin-saber");
+      expect(lecturaDeQuienRevisa(need, [], false)).toBe("sin-saber");
+      expect(lecturaDeQuienRevisa(need, [hijo("draft")], false)).toBe("sin-saber");
+      // Encontrado y enviado es una respuesta aunque la lista venga cortada.
+      expect(lecturaDeQuienRevisa(need, [hijo("submitted")], false)).toBe("si");
+    });
+
+    it("cada respuesta tiene su texto, y el de la duda no promete privacidad", () => {
+      const ver = (l: "si" | "no" | "sin-saber") => quienVeLaNecesidad({ visibility: "private" }, l);
+      expect(ver("no")).toBe("Privada · solo tu organización");
+      expect(ver("si")).toBe("Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla");
+      expect(ver("sin-saber")).toBe(
+        "Tu organización; también la Secretaría Técnica si su desafío ya no está en borrador",
+      );
+      expect(ver("sin-saber")).not.toMatch(/solo tu organización/i);
+    });
   });
 
   it("mapea eventos de auditoría conocidos", () => {
