@@ -19,7 +19,13 @@
  *  T-5  Lectura: ficha y listado traen `communeCut` y los derivados.
  *  T-6  Aislamiento: la necesidad ajena sigue siendo un 404.
  *  T-7  Indicadores: `porTerritorio` agrupa por CUT; «Chillán» y «Chillan» con
- *       el mismo CUT son UNA celda.
+ *       el mismo CUT son UNA celda, y la celda DICE su CUT.
+ *  T-8  Filtros del listado: por comuna (CUT) y por si el territorio tiene
+ *       código, es texto sin conciliar o no se indicó.
+ *  T-9  Exportación CSV: el código de la comuna y su región salen en columnas
+ *       propias, y la descarga respeta los mismos filtros.
+ *  T-10 El supuesto que hace equivalentes «agrupar por nombre oficial» y
+ *       «agrupar por CUT»: en el catálogo no hay dos comunas con el mismo nombre.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -47,6 +53,9 @@ const MEMBRESIA_SNAPSHOT = "c2960000-0000-4000-8000-000000000012";
 const SID = "c2960000-0000-4000-8000-0000000000a1";
 const SID_SNAPSHOT = "c2960000-0000-4000-8000-0000000000a2";
 const SID_AJENA = "c2960000-0000-4000-8000-0000000000a3";
+/** Quien exporta: `need.export` no lo tiene el representante empresarial. */
+const MEMBRESIA_GESTOR = "c2960000-0000-4000-8000-000000000013";
+const SID_GESTOR = "c2960000-0000-4000-8000-0000000000a4";
 
 const RUN = `t296-${Date.now().toString(36)}`;
 
@@ -168,6 +177,18 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
       organizationId: ORG_SNAPSHOT,
       membershipId: MEMBRESIA_SNAPSHOT,
       role: "representante_empresarial",
+    });
+    await migrador.comoOrg(
+      ORG,
+      `INSERT INTO membership (id, vt_identity_id, organization_id, role)
+       VALUES ($1, $2, $3, 'gestor_institucional') ON CONFLICT (id) DO NOTHING`,
+      [MEMBRESIA_GESTOR, MARIA_VT_IDENTITY, ORG],
+    );
+    await svc.registerFixture(SID_GESTOR, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG,
+      membershipId: MEMBRESIA_GESTOR,
+      role: "gestor_institucional",
     });
     await svc.registerFixture(SID_AJENA, {
       identityId: MARIA_VT_IDENTITY,
@@ -441,14 +462,127 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
       const res = await pedir(`/indicators/snapshot`, SID_SNAPSHOT);
       expect(res.status, await res.clone().text()).toBe(200);
       const { porTerritorio } = (await res.json()) as {
-        porTerritorio: { territorio: string; total: number | null }[];
+        porTerritorio: { territorio: string; communeCut: string | null; total: number | null }[];
       };
 
+      // La celda de comuna lleva su CUT; la de texto libre y el grupo, null:
+      // así la pantalla distingue una comuna oficial de un texto sin conciliar.
       expect(porTerritorio).toEqual([
-        { territorio: chillan.nombre, total: 6 },
-        { territorio: "Valle del Itata", total: 5 },
-        { territorio: OTROS_TERRITORIOS, total: 5 },
+        { territorio: chillan.nombre, communeCut: chillan.cut, total: 6 },
+        { territorio: "Valle del Itata", communeCut: null, total: 5 },
+        { territorio: OTROS_TERRITORIOS, communeCut: null, total: 5 },
       ]);
+    });
+  });
+
+  describe("T-8: el listado se filtra por comuna (CUT) y por el tipo de territorio", () => {
+    let conComuna: Necesidad;
+    let otraComuna: Necesidad;
+    let texto: Necesidad;
+    let sinNada: Necesidad;
+
+    beforeAll(async () => {
+      conComuna = await crearBien({ title: `${RUN} filtro san carlos`, communeCut: sanCarlos.cut });
+      otraComuna = await crearBien({ title: `${RUN} filtro chillan`, communeCut: chillan.cut });
+      texto = await crearBien({ title: `${RUN} filtro texto`, territory: "Valle del Itata" });
+      sinNada = await crearBien({ title: `${RUN} filtro nada` });
+    });
+
+    const listar = async (consulta: string) => {
+      const res = await pedir(`/needs?limit=200&${consulta}`, SID);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const filas = (await res.json()) as Necesidad[];
+      return { ids: filas.map((f) => f.id), filas, total: Number(res.headers.get("x-total-count")) };
+    };
+
+    it("?communeCut= trae sólo las de esa comuna, y el total cuenta lo mismo", async () => {
+      const r = await listar(`communeCut=${sanCarlos.cut}`);
+      expect(r.ids).toContain(conComuna.id);
+      expect(r.ids).not.toContain(otraComuna.id);
+      expect(r.ids).not.toContain(texto.id);
+      expect(r.filas.every((f) => f.communeCut === sanCarlos.cut)).toBe(true);
+      expect(r.total).toBe(r.ids.length);
+    });
+
+    it("?territorio=comuna | texto | ninguno parten el listado sin solaparse", async () => {
+      const comuna = await listar("territorio=comuna");
+      const libre = await listar("territorio=texto");
+      const ninguno = await listar("territorio=ninguno");
+
+      expect(comuna.ids).toEqual(expect.arrayContaining([conComuna.id, otraComuna.id]));
+      expect(comuna.filas.every((f) => f.communeCut !== null)).toBe(true);
+      expect(libre.ids).toContain(texto.id);
+      expect(libre.filas.every((f) => f.communeCut === null && (f.territory ?? "").trim() !== "")).toBe(true);
+      expect(ninguno.ids).toContain(sinNada.id);
+      expect(ninguno.filas.every((f) => f.communeCut === null && !f.territory)).toBe(true);
+
+      const todas = await listar("");
+      expect(comuna.total + libre.total + ninguno.total).toBe(todas.total);
+    });
+
+    it("un CUT mal formado o que no está en el catálogo es 400 con el campo, no una lista vacía", async () => {
+      for (const malo of ["1610", "abcde", cutInexistente]) {
+        const res = await pedir(`/needs?communeCut=${malo}`, SID);
+        expect(res.status, malo).toBe(400);
+        const cuerpo = (await res.json()) as CuerpoDeError;
+        expect(cuerpo.error.code).toBe("VT_VALIDATION_FAILED");
+        expect(cuerpo.error.details?.[0]?.field).toBe("communeCut");
+        // Dice qué hacer y no devuelve el valor rechazado.
+        expect(cuerpo.error.message).toMatch(/lista/);
+        expect(cuerpo.error.message).not.toContain(malo);
+      }
+    });
+
+    it("un tipo de territorio que no existe es 400 con el campo", async () => {
+      const res = await pedir(`/needs?territorio=region`, SID);
+      expect(res.status).toBe(400);
+      const cuerpo = (await res.json()) as CuerpoDeError;
+      expect(cuerpo.error.details?.[0]?.field).toBe("territorio");
+    });
+  });
+
+  describe("T-9: la exportación CSV lleva el código de comuna y su región", () => {
+    const descargar = async (consulta = "") => {
+      const res = await pedir(`/exports/needs.csv${consulta}`, SID_GESTOR);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const lineas = (await res.text()).replace(/^\uFEFF/, "").split("\r\n").filter(Boolean);
+      return { cabecera: lineas[0]!, filas: lineas.slice(1) };
+    };
+
+    it("la cabecera declara comuna_cut, region_codigo y region junto al territorio", async () => {
+      const { cabecera } = await descargar();
+      expect(cabecera.split(",")).toEqual([
+        "id", "titulo", "descripcion", "territorio", "comuna_cut", "region_codigo", "region",
+        "estado", "visibilidad", "creada_en", "actualizada_en",
+      ]);
+    });
+
+    it("la fila con comuna trae su CUT y su región; la de texto libre, las tres vacías", async () => {
+      const conComuna = await crearBien({ title: `${RUN} csv comuna`, communeCut: sanCarlos.cut });
+      const texto = await crearBien({ title: `${RUN} csv texto`, territory: "Valle del Itata" });
+      const { filas } = await descargar();
+
+      const deComuna = filas.find((l) => l.startsWith(conComuna.id))!;
+      expect(deComuna).toContain(
+        `,${sanCarlos.nombre},${sanCarlos.cut},${sanCarlos.region_codigo},${sanCarlos.region_nombre},draft,`,
+      );
+      const deTexto = filas.find((l) => l.startsWith(texto.id))!;
+      expect(deTexto).toContain(",Valle del Itata,,,,draft,");
+    });
+
+    it("la descarga respeta el filtro de comuna: se lleva lo que se está mirando", async () => {
+      const { filas } = await descargar(`?communeCut=${chillan.cut}`);
+      expect(filas.length).toBeGreaterThan(0);
+      expect(filas.every((l) => l.includes(`,${chillan.cut},`))).toBe(true);
+    });
+  });
+
+  describe("T-10: agrupar por nombre oficial ES agrupar por CUT", () => {
+    it("el catálogo no tiene dos comunas con el mismo nombre", async () => {
+      const r = await migrador.sinTenant<{ nombre: string }>(
+        `SELECT nombre FROM comuna GROUP BY nombre HAVING count(*) > 1`,
+      );
+      expect(r.rows, "porTerritorio etiqueta por nombre: dos comunas homónimas se fundirían").toEqual([]);
     });
   });
 });

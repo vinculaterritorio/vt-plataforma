@@ -345,3 +345,13 @@
     display: none;
   }
 }
+
+/*
+ * #296. La marca de un territorio que es texto y no una comuna del catálogo.
+ * Va en su propia línea bajo el nombre y se dice con palabras, no con color.
+ */
+.sinCodigo {
+  display: block;
+  font-size: var(--vt-type-micro);
+  color: var(--vt-sem-text-secondary);
+}

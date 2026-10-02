@@ -214,6 +214,52 @@ describe('paso 1 · el mismo formulario que al registrar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     await waitFor(() => expect(updateNeed).toHaveBeenCalled());
     expect(vi.mocked(updateNeed).mock.calls[0][1].territory).toBe('Valle del Itata');
+    // Y sin código: a un texto que no es una comuna no se le inventa uno (#296).
+    expect(vi.mocked(updateNeed).mock.calls[0][1]).not.toHaveProperty('communeCut');
+  });
+
+  it('#296 · una necesidad con código guarda el CÓDIGO, no el nombre', async () => {
+    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, communeCut: '16301' } as never);
+    render(<NeedDetailPage />);
+    const comuna = await screen.findByRole('combobox', { name: 'Comuna (opcional)' });
+    await waitFor(() => expect((comuna as HTMLInputElement).value).toBe('San Carlos'));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(updateNeed).toHaveBeenCalled());
+    const cuerpo = vi.mocked(updateNeed).mock.calls[0][1];
+    expect(cuerpo.communeCut).toBe('16301');
+    expect(cuerpo).not.toHaveProperty('territory');
+  });
+
+  it('#296 · un texto antiguo que ES una comuna se guarda con su código: lo que se ve es lo que se guarda', async () => {
+    // La necesidad del `beforeEach`: «San Carlos» como texto, sin `communeCut`.
+    render(<NeedDetailPage />);
+    expect(
+      await screen.findByText(/«San Carlos» estaba escrito como texto libre y coincide con una comuna/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(updateNeed).toHaveBeenCalled());
+    const cuerpo = vi.mocked(updateNeed).mock.calls[0][1];
+    expect(cuerpo.communeCut).toBe('16301');
+    expect(cuerpo).not.toHaveProperty('territory');
+  });
+
+  it('#296 · el rechazo del servidor a `communeCut` marca el campo Comuna', async () => {
+    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, communeCut: '16301' } as never);
+    vi.mocked(updateNeed).mockRejectedValue(
+      Object.assign(
+        new Error(
+          'La comuna elegida no está en el catálogo de comunas y no se guardó nada. Vuelve a elegir la comuna de la lista.',
+        ),
+        { code: 'VT_VALIDATION_FAILED', status: 400, details: [{ field: 'communeCut' }] },
+      ),
+    );
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toContain('Vuelve a elegir la comuna de la lista');
+    expect(screen.getByLabelText('Comuna (opcional)').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByLabelText('Título').getAttribute('aria-invalid')).toBe('false');
   });
 
   it('el texto original no se ofrece si es igual a la descripción, y es un desplegable si difiere', async () => {

@@ -265,3 +265,58 @@ export async function conciliarTerritorios(
     .sort((a, b) => b.necesidades - a.necesidades || a.cut.localeCompare(b.cut));
   return informe;
 }
+
+const lineaSinCasar = (e: EjemploSinCasar): string =>
+  `    necesidad ${e.needId} · organización ${e.organizationId}` +
+  (e.cuts ? ` · entre ${e.cuts.join(", ")}` : "") +
+  (e.texto !== undefined ? ` · «${e.texto}»` : "");
+
+/**
+ * El informe, en texto, para quien opera.
+ *
+ * Vive aquí y no en el `.cli.ts` porque tiene una regla que se puede romper:
+ * **las que no se conciliaron se listan TODAS, o se dice cuántas faltan**. La
+ * issue pide «informe de las que no casan», y hasta el 02-10-2026 la salida
+ * decía «(ejemplos)» y cortaba en diez sin avisar: con las 12 que no casan en
+ * producción, dos necesidades no aparecían en ninguna parte y nadie iba a
+ * elegirles comuna. Una lista cortada en silencio se lee como lista completa.
+ *
+ * Y dice qué hacer con ellas: conservan su texto, y la comuna la elige una
+ * persona de su organización en la ficha. No se adivina.
+ */
+export function redactarInforme(informe: InformeDeConciliacion): string {
+  const salida = [
+    `organizaciones recorridas: ${informe.organizaciones}`,
+    `necesidades con territorio en texto y sin comuna: ${informe.candidatas}`,
+    `  casan con exactamente una comuna: ${informe.casan}`,
+    `  ambiguas (no se tocan):           ${informe.ambiguas}`,
+    `  sin coincidencia (no se tocan):   ${informe.sinCoincidencia}`,
+    informe.aplicado ? `escritas: ${informe.escritas}` : "escritas: 0 (ensayo)",
+  ];
+  if (informe.porComuna.length > 0) {
+    salida.push("casan, por comuna:");
+    for (const c of informe.porComuna) {
+      salida.push(
+        `    ${c.cut} ${c.nombre}: ${c.necesidades} — escrito como ${c.grafias.map((g) => `«${g}»`).join(", ")}`,
+      );
+    }
+  }
+  const grupo = (rotulo: string, total: number, listadas: EjemploSinCasar[]) => {
+    if (total === 0) return;
+    salida.push(`${rotulo} (${listadas.length} de ${total}):`, ...listadas.map(lineaSinCasar));
+    if (listadas.length < total) {
+      salida.push(
+        `    … y ${total - listadas.length} más que NO están en esta lista: repite con --ejemplos=${total}`,
+      );
+    }
+  };
+  grupo("ambiguas", informe.ambiguas, informe.ejemplos.ambiguas);
+  grupo("sin coincidencia", informe.sinCoincidencia, informe.ejemplos.sinCoincidencia);
+  if (informe.ambiguas + informe.sinCoincidencia > 0) {
+    salida.push(
+      "Las que no se conciliaron conservan su texto. Alguien de su organización tiene que abrir la",
+      "necesidad y elegir la comuna de la lista; en el listado se filtran con ?territorio=texto.",
+    );
+  }
+  return salida.join("\n");
+}

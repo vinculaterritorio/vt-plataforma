@@ -27,6 +27,7 @@ Se lee por diagramas. Cada diagrama responde una pregunta, tiene ≤ 12 nodos y 
 | Q | cómo evolucionó el esquema | [04 § evolución](04-data-atlas.md) |
 | R | qué no coincide con lo escrito | [DOC-DRIFT](DOC-DRIFT.md) |
 | S | cuánto está cubierto | [00 § inventario](00-status.md) |
+| T | por dónde puede servirse un dato fijo o simulado fuera de las pruebas | [DATOS-SIMULADOS](DATOS-SIMULADOS.md) (tabla generada de `scripts/caminos-simulados.registro.json`; la comprueba `scripts/check-caminos-simulados.mjs`) |
 
 ## Recorrer en las dos direcciones
 

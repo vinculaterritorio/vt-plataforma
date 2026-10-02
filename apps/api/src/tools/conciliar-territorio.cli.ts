@@ -6,6 +6,7 @@
  *     … --mostrar-texto   # incluye el texto de las que no casan (puede traer datos personales)
  *     … --json            # el informe como JSON por stdout, para guardarlo
  *     … --organizacion=<uuid>   # sólo esa organización (se puede repetir)
+ *     … --ejemplos=<n>    # cuántas de las que no casan se listan; sin esto, TODAS
  *
  * Sin `--aplicar` no escribe nada. La base es la de `DATABASE_URL`, y lo
  * primero que imprime es CUÁL: la local y la de producción se llaman igual
@@ -17,10 +18,11 @@
  */
 import "../env";
 import { closePool } from "@vt/auth";
-import { conciliarTerritorios, type EjemploSinCasar } from "./conciliar-territorio";
+import { conciliarTerritorios, redactarInforme } from "./conciliar-territorio";
 
 const OPCIONES = new Set(["--aplicar", "--mostrar-texto", "--json"]);
 const ORGANIZACION = "--organizacion=";
+const EJEMPLOS = "--ejemplos=";
 
 /** Host, puerto y base, sin usuario ni contraseña. */
 function destino(): string {
@@ -34,18 +36,15 @@ function destino(): string {
   }
 }
 
-const linea = (e: EjemploSinCasar): string =>
-  `    necesidad ${e.needId} · organización ${e.organizationId}` +
-  (e.cuts ? ` · entre ${e.cuts.join(", ")}` : "") +
-  (e.texto !== undefined ? ` · «${e.texto}»` : "");
-
 async function principal(): Promise<void> {
   const args = process.argv.slice(2);
-  const desconocida = args.find((a) => !OPCIONES.has(a) && !a.startsWith(ORGANIZACION));
+  const desconocida = args.find(
+    (a) => !OPCIONES.has(a) && !a.startsWith(ORGANIZACION) && !/^--ejemplos=[0-9]+$/.test(a),
+  );
   if (desconocida) {
     console.error(
       `opción desconocida: ${desconocida}\n` +
-        "uso: tsx src/tools/conciliar-territorio.cli.ts [--aplicar] [--mostrar-texto] [--json] [--organizacion=<uuid>]…",
+        "uso: tsx src/tools/conciliar-territorio.cli.ts [--aplicar] [--mostrar-texto] [--json] [--organizacion=<uuid>]… [--ejemplos=<n>]",
     );
     process.exitCode = 2;
     return;
@@ -61,6 +60,11 @@ async function principal(): Promise<void> {
   const informe = await conciliarTerritorios({
     aplicar,
     mostrarTexto: args.includes("--mostrar-texto"),
+    // Sin tope por defecto: el informe ES la lista de lo que queda por
+    // conciliar, y una lista cortada en diez deja necesidades sin dueño.
+    ejemplos: Number(
+      args.find((a) => a.startsWith(EJEMPLOS))?.slice(EJEMPLOS.length) ?? Number.MAX_SAFE_INTEGER,
+    ),
     ...(organizaciones.length > 0 ? { organizaciones } : {}),
   });
 
@@ -69,27 +73,7 @@ async function principal(): Promise<void> {
     return;
   }
 
-  const salida = [
-    `organizaciones recorridas: ${informe.organizaciones}`,
-    `necesidades con territorio en texto y sin comuna: ${informe.candidatas}`,
-    `  casan con exactamente una comuna: ${informe.casan}`,
-    `  ambiguas (no se tocan):           ${informe.ambiguas}`,
-    `  sin coincidencia (no se tocan):   ${informe.sinCoincidencia}`,
-    aplicar ? `escritas: ${informe.escritas}` : "escritas: 0 (ensayo)",
-  ];
-  if (informe.porComuna.length > 0) {
-    salida.push("casan, por comuna:");
-    for (const c of informe.porComuna) {
-      salida.push(`    ${c.cut} ${c.nombre}: ${c.necesidades} — escrito como ${c.grafias.map((g) => `«${g}»`).join(", ")}`);
-    }
-  }
-  if (informe.ejemplos.ambiguas.length > 0) {
-    salida.push("ambiguas (ejemplos):", ...informe.ejemplos.ambiguas.map(linea));
-  }
-  if (informe.ejemplos.sinCoincidencia.length > 0) {
-    salida.push("sin coincidencia (ejemplos):", ...informe.ejemplos.sinCoincidencia.map(linea));
-  }
-  process.stdout.write(`${salida.join("\n")}\n`);
+  process.stdout.write(`${redactarInforme(informe)}\n`);
 }
 
 principal()

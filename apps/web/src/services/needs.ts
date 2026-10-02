@@ -34,6 +34,14 @@ export interface NeedDraftInput {
   expectedVersion?: number; // Optimistic locking (B-06)
 }
 
+/**
+ * Qué clase de territorio tiene una necesidad (#296), como lo filtra el API
+ * (`GET /needs?territorio=`): `comuna` = con código de comuna; `texto` = texto
+ * escrito antes de que la comuna se eligiera de la lista, sin conciliar;
+ * `ninguno` = no se indicó.
+ */
+export type TipoDeTerritorio = 'comuna' | 'texto' | 'ninguno';
+
 /** Los únicos campos de la necesidad donde una sugerencia puede aterrizar. */
 export type CampoDeNecesidad = 'title' | 'description' | 'territory';
 
@@ -120,9 +128,11 @@ export { TOPE_DEL_LISTADO };
  */
 export async function listNeeds(
   status?: NeedStatus,
+  filtros: { territorio?: TipoDeTerritorio } = {},
 ): Promise<{ items: Need[]; total: number | null }> {
   const params = new URLSearchParams();
   if (status) params.append('status', status);
+  if (filtros.territorio) params.append('territorio', filtros.territorio);
   params.append('limit', String(TOPE_DEL_LISTADO));
   const { datos, total } = await apiClient.getConTotal<Need[]>(`/needs?${params.toString()}`);
   return { items: datos, total };
