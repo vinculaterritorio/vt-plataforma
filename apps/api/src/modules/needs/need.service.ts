@@ -514,8 +514,16 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
  * que escriben (estructurar con IA, aplicar una sugerencia, convertir). Así,
  * que una necesidad ajena se pueda LEER no abre ninguna escritura.
  *
+ * Desde la 0083 (DECISIÓN DEL DUEÑO del 02-10-2026) el mismo alcance abre una
+ * segunda lectura, que decide la base y no este archivo: una universidad lee
+ * la necesidad CONVERTIDA de una empresa, aunque su desafío siga en borrador.
+ * En `draft`, `structured` o `archived`, o para otra empresa, sigue el 404.
+ *
  * Devuelve además el nombre de la organización dueña, para que la pantalla
- * diga de quién es lo que se está leyendo.
+ * diga de quién es lo que se está leyendo, y el desafío nacido de la necesidad
+ * SI quien lee puede verlo: la subconsulta pasa por la RLS de `challenge`, que
+ * la 0083 no toca, así que a la universidad le llega nulo (no ve el borrador
+ * ni el enviado) y a quien revisa sólo el que tiene envío vigente.
  */
 export const obtenerNecesidadParaLeer = async (
   tx: Tx,
@@ -526,9 +534,17 @@ export const obtenerNecesidadParaLeer = async (
     if (!ES_UUID.test(id)) noExiste();
     const need = rows(
       await t.query(
-        `SELECT ${CON_COMUNA}, o.legal_name AS organization_name
+        `SELECT ${CON_COMUNA}, o.legal_name AS organization_name,
+                ch.challenge_id, ch.challenge_status
            FROM need n ${UNIR_COMUNA}
            JOIN organization o ON o.id = n.organization_id
+           LEFT JOIN LATERAL (
+             SELECT c.id AS challenge_id, c.status AS challenge_status
+               FROM challenge c
+              WHERE c.need_id = n.id
+              ORDER BY c.created_at DESC
+              LIMIT 1
+           ) ch ON true
           WHERE n.id = $1`,
         [id],
       ),

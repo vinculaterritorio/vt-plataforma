@@ -411,7 +411,7 @@ describe("NeedsList — quién puede ver una necesidad convertida", () => {
     render(<NeedsList />);
     await screen.findByRole("table");
     expect(celda("Convertida")).toBe(
-      "Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla",
+      "Tu organización, la Secretaría Técnica y, si es una empresa, las universidades, que la leen sin poder cambiarla",
     );
     expect(celda("Sin convertir")).toBe("Privada · solo tu organización");
   });
@@ -422,16 +422,21 @@ describe("NeedsList — quién puede ver una necesidad convertida", () => {
     render(<NeedsList />);
     await screen.findByRole("table");
     expect(celda("Convertida")).toBe(
-      "Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla",
+      "Tu organización, la Secretaría Técnica y, si es una empresa, las universidades, que la leen sin poder cambiarla",
     );
   });
 
-  it("con su desafío todavía en borrador sigue siendo sólo de la organización", async () => {
+  // Decisión del dueño del 02-10-2026: la convertida de una empresa la leen las
+  // universidades aunque el desafío siga en borrador. Ya no es «solo tu organización».
+  it("con su desafío todavía en borrador la leen las universidades si es de una empresa; la Secretaría Técnica, no", async () => {
     mock.mockResolvedValue(dos());
     vi.mocked(listChallenges).mockResolvedValue([desafio({ status: "draft" })]);
     render(<NeedsList />);
     await screen.findByRole("table");
-    expect(celda("Convertida")).toBe("Privada · solo tu organización");
+    expect(celda("Convertida")).toBe(
+      "Tu organización y, si es una empresa, las universidades, que la leen sin poder cambiarla",
+    );
+    expect(celda("Sin convertir")).toBe("Privada · solo tu organización");
     expect(listChallenges).toHaveBeenCalledTimes(1);
   });
 
@@ -441,7 +446,7 @@ describe("NeedsList — quién puede ver una necesidad convertida", () => {
     render(<NeedsList />);
     await screen.findByRole("table");
     expect(celda("Convertida")).toBe(
-      "Tu organización; también la Secretaría Técnica si su desafío ya no está en borrador",
+      "Tu organización y, si es una empresa, las universidades; también la Secretaría Técnica si su desafío ya no está en borrador",
     );
     // La que no se convirtió no depende de esa lectura.
     expect(celda("Sin convertir")).toBe("Privada · solo tu organización");

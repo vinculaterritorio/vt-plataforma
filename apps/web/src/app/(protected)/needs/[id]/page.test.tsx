@@ -824,8 +824,8 @@ describe('#311 · el selector de archivo es del producto, no del navegador', () 
  * El recorrido que se midió en el navegador el 02-10-2026: la empresa crea la
  * necesidad y el gestor de la universidad abre esa misma ficha.
  *
- * `data/roles.md` §2 y la 0081: sin un desafío enviado a la revisión de la
- * Secretaría Técnica, la necesidad ajena es 404. La universidad no la
+ * Mientras la empresa NO la convierta, la necesidad ajena es 404: la
+ * universidad sólo lee la convertida (decisión del dueño del 02-10-2026). No la
  * estructura ni la autoriza. La pantalla no puede abrir el flujo.
  */
 describe('la universidad abre una necesidad que acaba de crear la empresa', () => {
@@ -854,9 +854,75 @@ describe('la universidad abre una necesidad que acaba de crear la empresa', () =
 });
 
 /**
- * 0081 — la necesidad de OTRA organización, leída por ser el origen de un
- * desafío enviado a la revisión de admisibilidad de la activa (decisión
- * interina del 02-10-2026). No hay flujo: sólo lectura.
+ * La universidad abre la necesidad que la empresa YA convirtió (decisión del
+ * dueño del 02-10-2026). La lee con sus documentos y nada más: el desafío sigue
+ * siendo de la empresa, así que no hay enlace a él, ni pasos, ni historial.
+ */
+describe('la universidad lee la necesidad convertida de una empresa', () => {
+  const convertidaAjena = {
+    ...necesidad,
+    status: 'converted',
+    organizationName: 'Agrícola del Itata SpA',
+    ownedByActiveOrganization: false,
+    // El servidor no le entrega el desafío a quien no puede verlo.
+    challengeId: null,
+    challengeStatus: null,
+  };
+
+  beforeEach(() => {
+    sesion.role = 'gestor_institucional';
+    vi.mocked(getNeed).mockResolvedValue(convertidaAjena as never);
+    // Espías de módulo: arrastran las llamadas de las pruebas anteriores.
+    vi.mocked(getAuditLog).mockClear();
+    vi.mocked(updateNeed).mockClear();
+    vi.mocked(attachNeedDocument).mockClear();
+    vi.mocked(listNeedDocuments).mockResolvedValue([
+      { id: 'd-1', fileName: 'informe.pdf', mimeType: 'application/pdf', sizeBytes: 2048, createdAt: 'x' },
+    ] as never);
+  });
+
+  it('la ve en sólo lectura, con de quién es y su documento descargable', async () => {
+    const { container } = render(<NeedDetailPage />);
+    expect(await screen.findByRole('button', { name: 'Descargar informe.pdf' })).toBeDefined();
+    const texto = (container.textContent ?? '').replace(/\s+/g, ' ');
+    expect(texto).toContain('Sólo lectura.');
+    expect(texto).toContain('La registró Agrícola del Itata SpA.');
+    expect(texto).toContain('no se puede modificar');
+    expect(texto).toContain('Riego tecnificado');
+    // Nada de lo que se le dice a la dueña: aquí sería falso.
+    expect(texto).not.toMatch(/Guardar no publica|Visibilidad:|solo tu organización/i);
+  });
+
+  it('no puede escribir nada ni llega al desafío: sin campos, sin pasos, sin enlace', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByRole('button', { name: 'Descargar informe.pdf' });
+    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    expect(screen.queryByText(/Paso 1|Paso 2|Paso 3/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /guardar|adjuntar|convert|estructur|revis/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /desafío/i })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Historial' })).toBeNull();
+    expect(updateNeed).not.toHaveBeenCalled();
+    expect(attachNeedDocument).not.toHaveBeenCalled();
+  });
+
+  it('no pide lo que el servidor le negaría: historial, sugerencias ni desafíos', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByRole('button', { name: 'Descargar informe.pdf' });
+    expect(getAuditLog).not.toHaveBeenCalled();
+    expect(getNeedSuggestions).not.toHaveBeenCalled();
+    expect(listChallenges).not.toHaveBeenCalled();
+  });
+
+  it('pasa axe', async () => {
+    const { container } = render(<NeedDetailPage />);
+    await screen.findByRole('button', { name: 'Descargar informe.pdf' });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/**
+ * La necesidad de OTRA organización que lee quien revisa su desafío, en sólo
+ * lectura. No hay flujo.
  */
 describe('necesidad de otra organización, leída por quien revisa su desafío (0081)', () => {
   const ajena = {
@@ -880,9 +946,8 @@ describe('necesidad de otra organización, leída por quien revisa su desafío (
     expect(await screen.findByRole('heading', { name: 'Necesidad de origen' })).toBeDefined();
     const texto = (container.textContent ?? '').replace(/\s+/g, ' ');
     expect(texto).toContain('Sólo lectura.');
-    expect(texto).toContain(
-      'es el origen de un desafío que Agrícola del Itata SpA envió a la revisión de admisibilidad de Agrícola Las Vegas',
-    );
+    expect(texto).toContain('La registró Agrícola del Itata SpA.');
+    expect(texto).toContain('Desde Agrícola Las Vegas se puede leer');
     expect(texto).not.toContain('Guardar no publica');
     expect(await screen.findByRole('button', { name: 'Descargar informe.pdf' })).toBeDefined();
   });
@@ -938,7 +1003,7 @@ describe('la dueña lee quién puede ver su necesidad', () => {
     vi.mocked(listChallenges).mockResolvedValue(desafio('submitted'));
     const texto = await pagina();
     expect(texto).toContain(
-      'Visibilidad: Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla.',
+      'Visibilidad: Tu organización, la Secretaría Técnica y, si es una empresa, las universidades, que la leen sin poder cambiarla.',
     );
     expect(texto).not.toMatch(/solo tu organización/i);
   });
@@ -947,14 +1012,20 @@ describe('la dueña lee quién puede ver su necesidad', () => {
     vi.mocked(getNeed).mockResolvedValue(convertida as never);
     vi.mocked(listChallenges).mockResolvedValue(desafio('admissible'));
     expect(await pagina()).toContain(
-      'Visibilidad: Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla.',
+      'Visibilidad: Tu organización, la Secretaría Técnica y, si es una empresa, las universidades, que la leen sin poder cambiarla.',
     );
   });
 
-  it('convertida, con el desafío todavía en borrador: sólo su organización', async () => {
+  // Decisión del dueño del 02-10-2026: convertida ya no es «solo tu organización».
+  it('convertida, con el desafío todavía en borrador: la leen las universidades si es de una empresa', async () => {
     vi.mocked(getNeed).mockResolvedValue(convertida as never);
     vi.mocked(listChallenges).mockResolvedValue(desafio('draft'));
-    expect(await pagina()).toContain('Visibilidad: Privada · solo tu organización.');
+    const texto = await pagina();
+    expect(texto).toContain(
+      'Visibilidad: Tu organización y, si es una empresa, las universidades, que la leen sin poder cambiarla.',
+    );
+    expect(texto).not.toMatch(/solo tu organización/i);
+    expect(texto).not.toContain('Secretaría Técnica');
     expect(listChallenges).toHaveBeenCalledTimes(1);
   });
 
@@ -963,8 +1034,38 @@ describe('la dueña lee quién puede ver su necesidad', () => {
     vi.mocked(listChallenges).mockRejectedValue(new Error('caído'));
     const texto = await pagina();
     expect(texto).toContain(
-      'Visibilidad: Tu organización; también la Secretaría Técnica si su desafío ya no está en borrador.',
+      'Visibilidad: Tu organización y, si es una empresa, las universidades; también la Secretaría Técnica si su desafío ya no está en borrador.',
     );
     expect(texto).not.toMatch(/solo tu organización/i);
+  });
+
+  it('ANTES de convertir se le dice quién podrá leer la necesidad convertida', async () => {
+    const { container } = render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    const aviso =
+      'Al convertirla, si tu organización es una empresa, las universidades podrán leer la necesidad y sus documentos, sin poder cambiarlos.';
+    // En el paso 3, a la vista sin abrir nada…
+    const paso = screen.getByRole('region', { name: /Paso 3/ });
+    expect((paso.textContent ?? '').replace(/\s+/g, ' ')).toContain(`Quién podrá leerla. ${aviso}`);
+    // …y otra vez en la revisión, que es lo último que se lee antes de confirmar.
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar la conversión' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Paso 4 de 4: Revisión' }));
+    const revision = screen.getByText('Privado · no publicado').closest('dl');
+    expect(revision?.textContent).toContain(aviso);
+    // Sin nombres internos en lo que se lee.
+    expect(container.textContent ?? '').not.toMatch(/008[123]|converted|vt\.alcance|kind/);
+  });
+
+  it('convertida y con su desafío en borrador: la ficha lleva al desafío y dice el siguiente paso', async () => {
+    vi.mocked(getNeed).mockResolvedValue({
+      ...convertida,
+      challengeId: 'ch-1',
+      challengeStatus: 'draft',
+    } as never);
+    vi.mocked(listChallenges).mockResolvedValue(desafio('draft'));
+    await pagina();
+    const enlace = screen.getByRole('link', { name: 'Continuar en el desafío' });
+    expect(enlace.getAttribute('href')).toBe('/challenges/ch-1');
+    expect(enlace.closest('p')?.textContent).toContain('enviarlo a revisión de admisibilidad');
   });
 });

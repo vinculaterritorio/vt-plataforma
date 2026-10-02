@@ -5,6 +5,10 @@
 -- dueño): revisa la organización `kind = 'operador'` (la Secretaría Técnica);
 -- si ambas organizaciones declaran región, deben coincidir.
 --
+-- Desde ADM-15 ataca además la migración 0083 (DECISIÓN DEL DUEÑO del
+-- 02-10-2026): una universidad lee la necesidad CONVERTIDA de una empresa y sus
+-- documentos, y nada más.
+--
 -- Requisitos: VT-M03-RF-004, VT-M03-RF-005, VT-M03-RF-008 (P0), VT-SEC-TEN-001,
 -- VT-SEC-TEN-004, VT-SEC-AUD-001.
 --
@@ -360,3 +364,158 @@ BEGIN;
     THEN 'PASA  ADM-14d (la dueña envía a matching el desafío admitido por la Secretaría Técnica)'
     ELSE 'FALLA ADM-14d (la dueña no pudo seguir el ciclo)' END AS resultado;
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- 0083 — DECISIÓN DEL DUEÑO (02-10-2026): una UNIVERSIDAD lee la necesidad
+-- CONVERTIDA de una EMPRESA y sus documentos, aunque el desafío siga en
+-- borrador. Sólo lectura, sólo con el alcance declarado. Nada más se abre.
+-- ---------------------------------------------------------------------------
+\set UNACH '00000000-0000-4000-8000-000000000001'
+\set N3 'a1000000-0000-4000-8000-000000000003'
+\set N4 'a1000000-0000-4000-8000-000000000004'
+\set N5 'a1000000-0000-4000-8000-000000000005'
+\set N6 'a1000000-0000-4000-8000-000000000006'
+\set C3 'c1000000-0000-4000-8000-000000000003'
+\set D4 'd1000000-0000-4000-8000-000000000004'
+\set D5 'd1000000-0000-4000-8000-000000000005'
+\set D6 'd1000000-0000-4000-8000-000000000006'
+\set D7 'd1000000-0000-4000-8000-000000000007'
+
+\echo '== Partida de la 0083: Agrícola convierte una necesidad (su desafío queda en BORRADOR) y tiene otra estructurada y otra archivada; una universidad tiene una convertida =='
+BEGIN;
+  SELECT set_config('vt.organization_id', :'AGRI', true);
+  INSERT INTO need (id, organization_id, created_by, title, status) VALUES
+    (:'N3', :'AGRI', :'RODRIGO', 'Necesidad convertida',   'converted'),
+    (:'N5', :'AGRI', :'RODRIGO', 'Necesidad estructurada', 'structured'),
+    (:'N6', :'AGRI', :'RODRIGO', 'Necesidad archivada',    'archived');
+  INSERT INTO file_asset (id, organization_id, need_id, uploaded_by, file_name, mime_type, size_bytes, content) VALUES
+    (:'D4', :'AGRI', :'N3', :'RODRIGO', 'convertida.txt',   'text/plain', 3, 'abc'),
+    (:'D5', :'AGRI', :'N5', :'RODRIGO', 'estructurada.txt', 'text/plain', 3, 'abc'),
+    (:'D6', :'AGRI', :'N6', :'RODRIGO', 'archivada.txt',    'text/plain', 3, 'abc');
+  INSERT INTO challenge (id, organization_id, need_id, created_by, title, objective, scope) VALUES
+    (:'C3', :'AGRI', :'N3', :'RODRIGO', 'Desafio en borrador', 'Objetivo escrito', 'Alcance escrito');
+  INSERT INTO file_asset (id, organization_id, uploaded_by, file_name, mime_type, size_bytes, content, subject_type, subject_id) VALUES
+    (:'D7', :'AGRI', :'RODRIGO', 'del-borrador.txt', 'text/plain', 3, 'abc', 'challenge', :'C3');
+  SELECT set_config('vt.organization_id', :'UNACH', true);
+  INSERT INTO need (id, organization_id, created_by, title, status) VALUES
+    (:'N4', :'UNACH', :'MARIA', 'Necesidad convertida de una universidad', 'converted');
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+\echo 'ADM-15 — 0083: la universidad LEE la necesidad convertida de la empresa y su documento, y nada más'
+BEGIN;
+  SELECT set_config('vt.organization_id', :'UBB', true);
+  SELECT set_config('vt.alcance', 'admisibilidad', true);
+  SELECT set_config('vt.identity_id', :'CARLA', true);
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE id = :'N3') = 1
+    THEN 'PASA  ADM-15a (la universidad lee la necesidad convertida de la empresa)'
+    ELSE 'FALLA ADM-15a (la universidad no lee la necesidad convertida de la empresa)' END AS resultado;
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI' AND id <> :'N3') = 0
+    THEN 'PASA  ADM-15b (borrador, estructurada y archivada: 0 necesidades)'
+    ELSE 'FALLA ADM-15b (la universidad leyó una necesidad que no está convertida)' END AS resultado;
+  SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE organization_id = :'AGRI') = 0
+    THEN 'PASA  ADM-15c (ni el desafío en borrador ni ningún otro: 0 desafíos)'
+    ELSE 'FALLA ADM-15c (la universidad leyó un desafío ajeno)' END AS resultado;
+  SELECT CASE WHEN (SELECT count(*) FROM file_asset WHERE id = :'D4') = 1
+    THEN 'PASA  ADM-15d (lee el documento de la necesidad convertida)'
+    ELSE 'FALLA ADM-15d (no lee el documento de la necesidad convertida)' END AS resultado;
+  SELECT CASE WHEN (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI' AND id <> :'D4') = 0
+    THEN 'PASA  ADM-15e (documentos de necesidades no convertidas y de desafíos: 0)'
+    ELSE 'FALLA ADM-15e (la universidad leyó un documento que no es de la necesidad convertida)' END AS resultado;
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE id = :'N4') = 0
+    THEN 'PASA  ADM-15f (la convertida de OTRA UNIVERSIDAD no se lee: la dueña no es empresa)'
+    ELSE 'FALLA ADM-15f (la universidad leyó la necesidad de otra universidad)' END AS resultado;
+  SELECT CASE WHEN (SELECT count(*) FROM audit_event WHERE organization_id = :'AGRI') = 0
+    THEN 'PASA  ADM-15g (la bitácora de la dueña no se abre)'
+    ELSE 'FALLA ADM-15g (la universidad leyó la bitácora de la dueña)' END AS resultado;
+COMMIT;
+
+\echo 'ADM-16 — 0083: la universidad NO ESCRIBE nada de lo que lee'
+BEGIN;
+  SELECT set_config('vt.organization_id', :'UBB', true);
+  SELECT set_config('vt.alcance', 'admisibilidad', true);
+  SELECT set_config('vt.identity_id', :'CARLA', true);
+  SELECT CASE pg_temp.intento($q$UPDATE need SET title = 'reescrita' WHERE id = 'a1000000-0000-4000-8000-000000000003'$q$)
+    WHEN 'cero' THEN 'PASA  ADM-16a (no modifica la necesidad: 0 filas)'
+    ELSE 'FALLA ADM-16a (la universidad modificó la necesidad)' END AS resultado;
+  SELECT CASE pg_temp.intento($q$UPDATE need SET status = 'draft' WHERE id = 'a1000000-0000-4000-8000-000000000003'$q$)
+    WHEN 'cero' THEN 'PASA  ADM-16b (no le cambia el estado: 0 filas)'
+    ELSE 'FALLA ADM-16b (la universidad cambió el estado de la necesidad)' END AS resultado;
+  SELECT CASE pg_temp.intento($q$DELETE FROM need WHERE id = 'a1000000-0000-4000-8000-000000000003'$q$)
+    WHEN 'aceptado' THEN 'FALLA ADM-16c (la universidad borró la necesidad)'
+    ELSE 'PASA  ADM-16c (no borra la necesidad)' END AS resultado;
+  SELECT CASE pg_temp.intento($q$UPDATE file_asset SET file_name = 'otro.txt' WHERE id = 'd1000000-0000-4000-8000-000000000004'$q$)
+    WHEN 'aceptado' THEN 'FALLA ADM-16d (la universidad modificó el documento)'
+    ELSE 'PASA  ADM-16d (no modifica el documento)' END AS resultado;
+  SELECT CASE pg_temp.intento($q$DELETE FROM file_asset WHERE id = 'd1000000-0000-4000-8000-000000000004'$q$)
+    WHEN 'aceptado' THEN 'FALLA ADM-16e (la universidad borró el documento)'
+    ELSE 'PASA  ADM-16e (no borra el documento)' END AS resultado;
+  SELECT CASE pg_temp.intento($q$INSERT INTO file_asset (organization_id, need_id, uploaded_by, file_name, mime_type, size_bytes, content) VALUES ('00000000-0000-4000-8000-000000000004', 'a1000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000033', 'colado.txt', 'text/plain', 3, 'abc')$q$)
+    WHEN 'rechazado' THEN 'PASA  ADM-16f (no adjunta a nombre de la dueña)'
+    ELSE 'FALLA ADM-16f (la universidad adjuntó un documento a nombre de la dueña)' END AS resultado;
+  SELECT CASE pg_temp.intento($q$INSERT INTO need (organization_id, created_by, title) VALUES ('00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000033', 'colada')$q$)
+    WHEN 'rechazado' THEN 'PASA  ADM-16g (no crea una necesidad en la empresa)'
+    ELSE 'FALLA ADM-16g (la universidad creó una necesidad en la empresa)' END AS resultado;
+  SELECT CASE pg_temp.intento($q$UPDATE challenge SET title = 'reescrito' WHERE id = 'c1000000-0000-4000-8000-000000000003'$q$)
+    WHEN 'cero' THEN 'PASA  ADM-16h (no toca el desafío en borrador: 0 filas)'
+    ELSE 'FALLA ADM-16h (la universidad modificó el desafío en borrador)' END AS resultado;
+  SELECT CASE pg_temp.intento($q$INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail) VALUES ('00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000033', 'NeedUpdated', 'need', 'a1000000-0000-4000-8000-000000000003', false, '{}'::jsonb)$q$)
+    WHEN 'rechazado' THEN 'PASA  ADM-16i (no escribe en la bitácora de la dueña)'
+    ELSE 'FALLA ADM-16i (la universidad escribió en la bitácora de la dueña)' END AS resultado;
+ROLLBACK;
+
+\echo 'ADM-17 — 0083: sin alcance declarado, otra EMPRESA, o la Secretaría Técnica sin envío vigente: nada'
+BEGIN;
+  SELECT set_config('vt.organization_id', :'UBB', true);
+  SELECT set_config('vt.identity_id', :'CARLA', true);
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id <> :'UBB')
+                 + (SELECT count(*) FROM file_asset WHERE organization_id <> :'UBB') = 0
+    THEN 'PASA  ADM-17a (universidad sin alcance declarado: 0 filas ajenas)'
+    ELSE 'FALLA ADM-17a (sin alcance declarado la universidad leyó filas ajenas)' END AS resultado;
+  SELECT set_config('vt.organization_id', :'ANDES', true);
+  SELECT set_config('vt.alcance', 'admisibilidad', true);
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id <> :'ANDES')
+                 + (SELECT count(*) FROM file_asset WHERE organization_id <> :'ANDES')
+                 + (SELECT count(*) FROM challenge WHERE organization_id <> :'ANDES') = 0
+    THEN 'PASA  ADM-17b (otra empresa con alcance declarado: 0 filas ajenas)'
+    ELSE 'FALLA ADM-17b (otra empresa leyó filas ajenas)' END AS resultado;
+  -- La 0082 sigue mandando para quien revisa: convertida, pero con el desafío
+  -- en borrador, no hay envío vigente y la Secretaría Técnica no la lee.
+  SELECT set_config('vt.organization_id', :'ST', true);
+  SELECT set_config('vt.identity_id', :'MARIA', true);
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE id IN (:'N3', :'N4', :'N5', :'N6'))
+                 + (SELECT count(*) FROM file_asset WHERE id IN (:'D4', :'D5', :'D6', :'D7'))
+                 + (SELECT count(*) FROM challenge WHERE id = :'C3') = 0
+    THEN 'PASA  ADM-17c (la Secretaría Técnica no lee la convertida sin envío vigente)'
+    ELSE 'FALLA ADM-17c (la Secretaría Técnica leyó una necesidad convertida sin envío vigente)' END AS resultado;
+COMMIT;
+
+\echo 'ADM-18 — 0083: con regiones distintas y no nulas la universidad no lee; con la misma, sí'
+BEGIN;
+  UPDATE organization SET region = 'Biobío' WHERE id = :'UBB';
+  UPDATE organization SET region = 'Ñuble'  WHERE id = :'AGRI';
+  SELECT set_config('vt.organization_id', :'UBB', true);
+  SELECT set_config('vt.alcance', 'admisibilidad', true);
+  SELECT set_config('vt.identity_id', :'CARLA', true);
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI')
+                 + (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 0
+    THEN 'PASA  ADM-18a (regiones distintas: 0 filas)'
+    ELSE 'FALLA ADM-18a (la universidad leyó una necesidad de otra región)' END AS resultado;
+  UPDATE organization SET region = ' biobío ' WHERE id = :'AGRI';
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI') = 1
+                AND (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 1
+    THEN 'PASA  ADM-18b (misma región: lee la convertida y su documento)'
+    ELSE 'FALLA ADM-18b (misma región y no lee la convertida)' END AS resultado;
+ROLLBACK;
+
+\echo 'ADM-19 — 0083: si la necesidad deja de estar convertida, la universidad deja de leerla'
+BEGIN;
+  SELECT set_config('vt.organization_id', :'AGRI', true);
+  UPDATE need SET status = 'archived' WHERE id = :'N3';
+  SELECT set_config('vt.organization_id', :'UBB', true);
+  SELECT set_config('vt.alcance', 'admisibilidad', true);
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE id = :'N3')
+                 + (SELECT count(*) FROM file_asset WHERE id = :'D4') = 0
+    THEN 'PASA  ADM-19a (deja de estar convertida: 0 necesidades y 0 documentos)'
+    ELSE 'FALLA ADM-19a (la universidad sigue leyendo una necesidad que ya no está convertida)' END AS resultado;
+ROLLBACK;

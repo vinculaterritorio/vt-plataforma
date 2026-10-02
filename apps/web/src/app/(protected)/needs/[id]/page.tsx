@@ -15,11 +15,11 @@
  *
  * Guardar no publica. P-05: no se ofrece compartir con Secretaría Técnica.
  *
- * Desde la 0081 (decisión interina del 02-10-2026) hay UN caso en que esta ruta
- * enseña una necesidad de otra organización: es el origen de un desafío que esa
- * organización envió a la revisión de admisibilidad de la activa. Entonces no
- * hay flujo ni pasos: se pinta en sólo lectura con `NecesidadEnLectura`, sin
- * historial —la bitácora ajena no se abre— y sin nada que escribir.
+ * Hay dos casos en que esta ruta enseña una necesidad de otra organización, en
+ * sólo lectura, sin pasos y sin historial: la Secretaría Técnica, cuando el
+ * desafío tiene un envío vigente a su revisión (migraciones 0081 y 0082), y
+ * una universidad, cuando la empresa ya la convirtió (0083, decisión del dueño
+ * del 02-10-2026). Un borrador sigue sin verse.
  */
 
 /*
@@ -53,6 +53,7 @@ import { recogerAdjuntosFallidos, type AdjuntoFallido } from '@/lib/adjuntos';
 import { listChallenges } from '@/services/challenges';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import {
+  AVISO_LECTURA_AL_CONVERTIR,
   auditEventLabel,
   lecturaDeQuienRevisa,
   needStatusLabel,
@@ -378,8 +379,7 @@ export default function NeedDetailPage() {
     );
   }
 
-  // 0081. Necesidad de otra organización, leída por ser el origen de un desafío
-  // enviado a revisión: sólo lectura, sin pasos, sin historial.
+  // Necesidad de otra organización: sólo lectura, sin pasos, sin historial.
   if (need.ownedByActiveOrganization === false) {
     const duena = need.organizationName ?? 'otra organización';
     return (
@@ -389,8 +389,8 @@ export default function NeedDetailPage() {
           titulo={need.title || 'Sin título'}
           bajada={
             <>
-              <strong>Sólo lectura.</strong> La ves porque es el origen de un desafío que{' '}
-              {duena} envió a la revisión de admisibilidad de {orgName}.
+              <strong>Sólo lectura.</strong> La registró {duena}. Desde {orgName} se puede leer;
+              no se puede modificar.
             </>
           }
         />
@@ -489,9 +489,22 @@ export default function NeedDetailPage() {
           </h2>
           {locked && (
             <p className={styles.pasoAyuda}>
-              {need.status === 'converted'
-                ? 'Esta necesidad ya se convirtió en desafío y no admite cambios.'
-                : 'Esta necesidad está archivada y no admite cambios.'}
+              {need.status === 'converted' ? (
+                <>
+                  Esta necesidad ya se convirtió en desafío y no admite cambios.
+                  {need.challengeId && (
+                    <>
+                      {' '}
+                      <Link href={`/challenges/${need.challengeId}`}>Continuar en el desafío</Link>
+                      {need.challengeStatus === 'draft'
+                        ? '. El siguiente paso es enviarlo a revisión de admisibilidad.'
+                        : '.'}
+                    </>
+                  )}
+                </>
+              ) : (
+                'Esta necesidad está archivada y no admite cambios.'
+              )}
             </p>
           )}
           <NeedForm
@@ -577,6 +590,10 @@ export default function NeedDetailPage() {
               Cuando la necesidad esté clara, conviértela en un desafío. Reutiliza lo
               ya escrito; la necesidad se conserva y el desafío nace en borrador,
               privado: sólo {orgName} lo ve.
+            </p>
+            {/* Antes de convertir, no después: quién leerá la necesidad convertida. */}
+            <p className={styles.pasoAyuda}>
+              <strong>Quién podrá leerla.</strong> {AVISO_LECTURA_AL_CONVERTIR}
             </p>
             <div>
               <Button

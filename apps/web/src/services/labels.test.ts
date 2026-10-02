@@ -93,6 +93,44 @@ describe("etiquetas de producto", () => {
       );
       expect(ver("sin-saber")).not.toMatch(/solo tu organización/i);
     });
+
+    /*
+     * Decisión del dueño del 02-10-2026: la necesidad CONVERTIDA de una empresa
+     * la leen además las universidades. La pantalla no sabe el tipo de la
+     * organización activa, así que la condición va escrita.
+     */
+    it("CONVERTIDA nunca es «solo tu organización»: nombra a las universidades en las tres respuestas", () => {
+      const ver = (l: "si" | "no" | "sin-saber") =>
+        quienVeLaNecesidad({ visibility: "private", status: "converted" }, l);
+      expect(ver("no")).toBe(
+        "Tu organización y, si es una empresa, las universidades, que la leen sin poder cambiarla",
+      );
+      expect(ver("si")).toBe(
+        "Tu organización, la Secretaría Técnica y, si es una empresa, las universidades, que la leen sin poder cambiarla",
+      );
+      expect(ver("sin-saber")).toBe(
+        "Tu organización y, si es una empresa, las universidades; también la Secretaría Técnica si su desafío ya no está en borrador",
+      );
+      for (const l of ["si", "no", "sin-saber"] as const) {
+        expect(ver(l), l).not.toMatch(/solo tu organización/i);
+        expect(ver(l), l).toMatch(/universidades/);
+      }
+      // Con el desafío en borrador la Secretaría Técnica no la lee: no se la nombra.
+      expect(ver("no")).not.toMatch(/Secretaría Técnica/);
+    });
+
+    it("en borrador, estructurada o archivada las universidades no la leen: no se las nombra", () => {
+      for (const status of ["draft", "structured", "archived"]) {
+        for (const l of ["si", "no", "sin-saber"] as const) {
+          expect(quienVeLaNecesidad({ visibility: "private", status }, l), `${status}/${l}`).not.toMatch(
+            /universidades/,
+          );
+        }
+      }
+      expect(quienVeLaNecesidad({ visibility: "private", status: "draft" }, "no")).toBe(
+        "Privada · solo tu organización",
+      );
+    });
   });
 
   it("mapea eventos de auditoría conocidos", () => {
