@@ -1,0 +1,12 @@
+[
+  {"number": 1, "title": "[ÉPICA] Frente uno (dato de prueba inventado)", "state": "OPEN", "createdAt": "2026-03-01T12:00:00Z", "closedAt": null, "labels": [{"name": "type:epic"}], "body": "Épica inventada.", "comments": [], "parent": null},
+  {"number": 2, "title": "[ÉPICA] Frente dos (dato de prueba inventado)", "state": "OPEN", "createdAt": "2026-03-01T12:00:00Z", "closedAt": null, "labels": [{"name": "type:epic"}], "body": "Hijos por casilla:\n- [ ] #13 sólo enlazado desde el cuerpo\n- [x] #12 que además es sub-issue", "comments": [], "parent": null},
+  {"number": 10, "title": "Tarea cerrada con evidencia", "state": "CLOSED", "createdAt": "2026-03-02T12:00:00Z", "closedAt": "2026-03-11T16:00:00Z", "labels": [], "body": "Cuerpo inventado.", "comments": [{"body": "## Evidencia\n\nsalida inventada de una orden"}], "parent": {"number": 1}},
+  {"number": 11, "title": "Tarea abierta sin movimiento", "state": "OPEN", "createdAt": "2026-03-02T12:00:00Z", "closedAt": null, "labels": [], "body": "", "comments": [], "parent": {"number": 1}},
+  {"number": 12, "title": "Decisión que espera al dueño", "state": "OPEN", "createdAt": "2026-03-02T12:00:00Z", "closedAt": null, "labels": [{"name": "decision-humana"}], "body": "", "comments": [], "parent": {"number": 2}},
+  {"number": 13, "title": "Tarea enlazada sólo por casilla", "state": "OPEN", "createdAt": "2026-03-02T12:00:00Z", "closedAt": null, "labels": [], "body": "", "comments": [], "parent": null},
+  {"number": 14, "title": "Tarea cerrada sin evidencia", "state": "CLOSED", "createdAt": "2026-03-02T12:00:00Z", "closedAt": "2026-03-11T17:00:00Z", "labels": [], "body": "## Evidencia\n\n## Otra cosa\ntexto", "comments": [], "parent": null},
+  {"number": 15, "title": "Tarea sin épica, comentada en el rango", "state": "OPEN", "createdAt": "2026-03-11T12:00:00Z", "closedAt": null, "labels": [], "body": "", "comments": [], "parent": null},
+  {"number": 16, "title": "Tarea con arreglo sin empujar", "state": "OPEN", "createdAt": "2026-03-02T12:00:00Z", "closedAt": null, "labels": [], "body": "", "comments": [], "parent": null},
+  {"number": 17, "title": "Tarea bloqueada (etiqueta en inglés)", "state": "OPEN", "createdAt": "2026-03-02T12:00:00Z", "closedAt": null, "labels": [{"name": "blocked"}, {"name": "human-decision"}], "body": "", "comments": [], "parent": null}
+]

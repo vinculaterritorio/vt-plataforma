@@ -1,0 +1,17 @@
+{
+  "_nota": "DATO DE PRUEBA INVENTADO. Lista de commits en la forma que acepta --commits.",
+  "rama": "main",
+  "remoto": "origin/main",
+  "sinEmpujar": 1,
+  "commits": [
+    {"sha": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1", "fecha": "2026-03-10T15:01:30Z", "asunto": "feat(api): algo inventado (#10)", "enRama": true, "sinEmpujar": false,
+      "archivos": [{"ruta": "apps/api/src/x.ts", "mas": 100, "menos": 5}, {"ruta": "apps/api/src/x.test.ts", "mas": 20, "menos": 0}]},
+    {"sha": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2", "fecha": "2026-03-10T18:00:00Z", "asunto": "docs: nota inventada (#13)", "enRama": true, "sinEmpujar": false,
+      "archivos": [{"ruta": "docs/operaciones/nota.md", "mas": 10, "menos": 0}, {"ruta": "db/migrations/0001_inventada.sql", "mas": 30, "menos": 0}]},
+    {"sha": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3", "fecha": "2026-03-11T18:00:00Z", "asunto": "fix(web): arreglo inventado (#16)", "enRama": true, "sinEmpujar": true,
+      "archivos": [{"ruta": "apps/web/src/p.tsx", "mas": 5, "menos": 1}]},
+    {"sha": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4", "fecha": "2026-03-11T19:00:00Z", "asunto": "merge: integración inventada", "merge": true, "enRama": true, "sinEmpujar": false, "archivos": []},
+    {"sha": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5", "fecha": "2026-03-12T18:00:00Z", "asunto": "ops: guion inventado", "enRama": true, "sinEmpujar": false,
+      "archivos": [{"ruta": "scripts/inventado.mjs", "mas": 3, "menos": 0}]}
+  ]
+}
