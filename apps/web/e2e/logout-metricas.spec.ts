@@ -11,6 +11,7 @@
  * importa no es que pase una vez: es el porcentaje.
  */
 import { test, expect } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 import { entrarComo } from "./sesion";
 
 type Medida = {
@@ -110,7 +111,7 @@ test.describe("métrica: cuántas veces el cierre voluntario acaba donde debe", 
     console.log(`tiempo hasta /login  p50=${tiempos[Math.floor(total / 2)]}ms  max=${tiempos[total - 1]}ms`);
     for (const m of medidas) {
       const marca = m.urlFinal.includes("reason=cerrada") && !m.vioExpirada ? "ok " : "MAL";
-      console.log(`  ${marca} ${m.caso.padEnd(28)} → ${m.urlFinal.replace("http://localhost:3000", "")}`);
+      console.log(`  ${marca} ${m.caso.padEnd(28)} → ${m.urlFinal.replace(URL_WEB, "")}`);
     }
     console.log("──────────────────────────────────────────────\n");
 

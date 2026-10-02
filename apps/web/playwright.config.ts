@@ -1,5 +1,20 @@
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
+import { PUERTO_API, PUERTO_OIDC, PUERTO_WEB, URL_API, URL_OIDC, URL_WEB } from "./e2e/entorno";
+
+/**
+ * Los servidores los levanta ESTA corrida, en puertos propios (#301).
+ *
+ * Hasta el 02-10-2026 esto era `reuseExistingServer: !CI` sobre el 3000 y el
+ * 3001: si el stack de Docker estaba arriba, Playwright lo «reutilizaba» y la
+ * suite medía la aplicación de uso —otro código, otra base—, así que el
+ * preflight obligaba a detener `vt_api` y `vt_web` antes de cada corrida. Con
+ * puertos propios (`e2e/entorno.ts`) ya no hay nada que detener, y un servidor
+ * encontrado en ellos sólo puede ser el resto de una corrida anterior: se falla
+ * diciéndolo, no se reutiliza. `VT_E2E_REUTILIZAR=1` lo permite, para quien
+ * depura con los servidores levantados a mano y sabe con qué entorno los lanzó.
+ */
+const REUTILIZAR = process.env.VT_E2E_REUTILIZAR === "1";
 
 /**
  * T-QA: aceptación de VS-01 más el recorrido de todas las pantallas (Chromium).
@@ -31,8 +46,8 @@ export default defineConfig({
    *
    * Playwright levanta los `webServer` ANTES de los `globalSetup` —el arranque
    * de los servidores es un plugin, y los plugins van primero—, así que cuando
-   * esto corre el par 3000/3001 ya está en pie, incluido el caso peligroso: el
-   * servidor REUTILIZADO por `reuseExistingServer`, con el entorno de quien lo
+   * esto corre el par web/API ya está en pie, incluido el caso peligroso: el
+   * servidor REUTILIZADO (`VT_E2E_REUTILIZAR=1`), con el entorno de quien lo
    * arrancó y no con el de esta corrida.
    *
    * El motivo entero, con las trazas que lo probaron, está en el archivo.
@@ -85,7 +100,7 @@ export default defineConfig({
   workers: 1,
   reporter: "list",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: URL_WEB,
     trace: "retain-on-failure",
   },
   projects: [
@@ -104,19 +119,28 @@ export default defineConfig({
     {
       command: "pnpm exec tsx src/main.ts",
       cwd: path.join(__dirname, "../api"),
-      port: 3001,
-      // En CI no hay nada que reutilizar, y reutilizar seria peor: un servidor ya
-      // levantado apunta a OTRA base, y la verificacion mediria la equivocada.
-      reuseExistingServer: !process.env.CI,
+      port: PUERTO_API,
+      // No se reutiliza: un servidor ya levantado apunta a OTRA base, y la
+      // verificacion mediria la equivocada. Ver REUTILIZAR, arriba.
+      reuseExistingServer: REUTILIZAR,
       timeout: 120_000,
       env: {
         ...process.env,
-        PORT: "3001",
+        PORT: String(PUERTO_API),
         NODE_ENV: "development",
-        AUTH0_DOMAIN: "http://127.0.0.1:9090",
+        AUTH0_DOMAIN: URL_OIDC,
+        // Antes llegaba del `.env` de la raíz; escrito aquí no depende de él.
+        VT_OIDC_MOCK: "1",
+        // El proveedor simulado también va en puerto propio: el 9090 es el de
+        // quien desarrolla con `VT_OIDC_MOCK=1` fuera de Docker.
+        VT_OIDC_MOCK_PORT: String(PUERTO_OIDC),
+        // El origen público de ESTA corrida: de aquí salen el redirect de OIDC
+        // y el origen que CORS admite. Sin esto mandaría el del `.env`, que es
+        // el del stack de uso (3000).
+        APP_BASE_URL: URL_WEB,
         AUTH0_CLIENT_ID: "vt-local-dev",
         AUTH0_CLIENT_SECRET: "vt-local-dev-secret",
-        OIDC_REDIRECT_URI: "http://localhost:3001/api/v1/auth/callback",
+        OIDC_REDIRECT_URI: `${URL_API}/api/v1/auth/callback`,
         AI_PROVIDER: "mock",
         // El adaptador de pruebas sólo responde si el proceso se declara arnés
         // (#292): fuera de las suites, pedir «mock» es asistencia no disponible.
@@ -138,18 +162,18 @@ export default defineConfig({
       },
     },
     {
-      command: "npx next dev -p 3000",
+      command: `npx next dev -p ${PUERTO_WEB}`,
       cwd: __dirname,
-      port: 3000,
-      reuseExistingServer: !process.env.CI,
+      port: PUERTO_WEB,
+      reuseExistingServer: REUTILIZAR,
       timeout: 120_000,
       /**
        * Sin `API_ORIGIN` no hay reescritura de `/api/v1` y el front pide a su
        * propio origen, donde no hay nadie: cada pantalla sale vacía y parece un
-       * problema de datos. La cookie es `SameSite=Lax`, así que llamar al 3001
-       * desde el 3000 tampoco vale —no viajaría—.
+       * problema de datos. La cookie es `SameSite=Lax`, así que llamar al API
+       * desde el origen de la web tampoco vale —no viajaría—.
        */
-      env: { ...process.env, API_ORIGIN: "http://localhost:3001" },
+      env: { ...process.env, API_ORIGIN: URL_API },
     },
   ],
 });

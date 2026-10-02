@@ -9,7 +9,7 @@
  * es exactamente el síntoma que se lee como «el producto no guardó nada».
  *
  * La base tiene que ser la del par de servidores que levanta
- * `playwright.config.ts` (3000 y 3001), no la de aislamiento de ningún frente:
+ * `playwright.config.ts` (los puertos de `./entorno.ts`), no la de ningún frente:
  * si se mira otra, se mide la equivocada. Por eso ya no se nombra aquí —se
  * deriva de `DATABASE_URL`, que es de donde la saca la aplicación: ver
  * `resolverConexion`—, y `arnes-listo.ts` comprueba antes de la primera prueba

@@ -104,3 +104,6 @@ apps/api/.vt-commit
 # Copias apartadas (T-12 de la épica #4): la historia vive en git, no en el
 # árbol. Lo vigila scripts/pruebas/sin-ficheros-bak.test.mjs.
 *.bak
+
+# Candado de suite pesada (#301): lo crea y lo borra scripts/candado-suite.mjs.
+.vt-suite.lock

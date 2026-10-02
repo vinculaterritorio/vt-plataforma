@@ -111,7 +111,9 @@ async function bootstrap() {
   // igual que `dev-login.ts` (dictamen BE, H-10).
   if (process.env.VT_OIDC_MOCK === "1" && process.env.NODE_ENV !== "production") {
     try {
-      startOIDCMockServer(9090);
+      // El puerto se cede para que la suite de navegador levante el suyo sin
+      // pelear por el 9090 con quien desarrolla fuera de Docker (#301).
+      startOIDCMockServer(Number(process.env.VT_OIDC_MOCK_PORT) || 9090);
     } catch (err) {
       console.warn("Mock OIDC no pudo iniciarse:", (err as Error).message);
     }

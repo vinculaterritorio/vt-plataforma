@@ -38,11 +38,13 @@
  * Playwright ejecuta esto DESPUÉS de levantar los `webServer` y antes de la
  * primera prueba (`createGlobalSetupTasks`: el arranque de los servidores es un
  * plugin, y los plugins van antes que los `globalSetup`). Así que cuando esto
- * corre, el par 3000/3001 ya está en pie —sea el de esta corrida o el reutilizado,
- * que es justo el caso peligroso—.
+ * corre, el par web/API ya está en pie —sea el de esta corrida o, con
+ * `VT_E2E_REUTILIZAR=1`, el reutilizado, que es justo el caso peligroso—. Desde
+ * #301 el par escucha en puertos propios (`./entorno.ts`), no en 3000/3001.
  */
 import type { FullConfig } from "@playwright/test";
 import { acunarSid } from "./sesion";
+import { PUERTO_API, URL_WEB } from "./entorno";
 import { comoSeConecta, consultar } from "./oraculo";
 
 /** La cadena de conexión sin la contraseña, para poder pegarla en un informe. */
@@ -216,9 +218,42 @@ async function comprobarQueElLimiteEsElDeLaSuite(base: string, sid: string): Pro
   }
 }
 
+/**
+ * La suite corre contra SU base, no contra la de uso (#301).
+ *
+ * Hasta el 02-10-2026 corría contra la que dijera el `.env` de la raíz —la que
+ * el dueño usa a mano—, y cada corrida dejaba ahí sesiones, unidades y convenios
+ * de prueba; el 01-10 dos corridas más las pruebas del API de otra sesión se
+ * mezclaron sobre esa misma base y ninguna midió nada.
+ *
+ * `pnpm e2e` construye una base propia desde las migraciones y exporta su
+ * `DATABASE_URL`. Esto sólo comprueba que quien lance Playwright por otro camino
+ * (`pnpm --dir apps/web exec playwright test` a secas) no acabe escribiendo en
+ * la base de uso sin enterarse. `vt_ci` vale: es la que construye la puerta.
+ */
+export function comprobarQueLaBaseEsDeLaSuite(entorno: Record<string, string | undefined>): void {
+  if (entorno.VT_E2E_BASE_AJENA === "1") return;
+  let nombre = "";
+  try {
+    nombre = decodeURIComponent(new URL(entorno.DATABASE_URL ?? "").pathname.replace(/^\//, ""));
+  } catch {
+    // Sin URL, o ilegible: lo dice el error de abajo.
+  }
+  if (/^vt_(e2e|ci)[a-z0-9_]*$/.test(nombre)) return;
+  throw new Error(
+    "LA SUITE DE NAVEGADOR NO CORRE CONTRA LA BASE DE USO.\n\n" +
+      `  DATABASE_URL del proceso : ${sinClave(entorno.DATABASE_URL)}\n\n` +
+      "Las pruebas escriben —sesiones, unidades, convenios— y eso no va en la base\n" +
+      "con la que se usa la aplicación. Lánzala con `pnpm e2e`, que construye una\n" +
+      "base propia (vt_e2e) desde las migraciones y la exporta. Si de verdad quieres\n" +
+      "otra base, VT_E2E_BASE_AJENA=1 lo permite y queda dicho en tu orden.",
+  );
+}
+
 export default async function arnesListo(config: FullConfig): Promise<void> {
+  comprobarQueLaBaseEsDeLaSuite(process.env);
   const base =
-    (config.projects[0]?.use?.baseURL as string | undefined) ?? "http://localhost:3000";
+    (config.projects[0]?.use?.baseURL as string | undefined) ?? URL_WEB;
   const laDelAcunador = sinClave(process.env.DATABASE_URL);
 
   /* Antes de escribir nada: el oráculo tiene que ver subir este número. */
@@ -270,13 +305,13 @@ export default async function arnesListo(config: FullConfig): Promise<void> {
       "enseñando la pantalla de acceso y apuntando al producto —pasó el\n" +
       "09-09-2026, 48 pruebas y una noche—.\n\n" +
       "Qué mirar, en este orden:\n" +
-      "  1. ¿Hay un API tuyo ya escuchando en el 3001? `reuseExistingServer` lo\n" +
+      `  1. ¿Corriste con VT_E2E_REUTILIZAR=1 y hay un API tuyo en el ${PUERTO_API}? Se\n` +
       "     reutiliza con el entorno con el que lo arrancaste, no con éste.\n" +
       "     Mátalo y deja que lo levante Playwright, o arráncalo con la MISMA\n" +
       "     DATABASE_URL que ves arriba.\n" +
       "  2. ¿Coincide esa DATABASE_URL con el contenedor que sembraste?\n" +
       "     `docker ps` y el `app→db` que imprime verificacion-autoritativa.sh.\n" +
-      "  3. Sin DATABASE_URL en el entorno manda `apps/api/.env`, que apunta a\n" +
-      "     127.0.0.1:55432/vt. No falla: se va a otra base.",
+      "  3. Sin DATABASE_URL en el entorno manda el `.env` de la raíz, que apunta\n" +
+      "     a la base de uso. No falla: se va a otra base. `pnpm e2e` la exporta.",
   );
 }

@@ -12,7 +12,7 @@
 > pnpm verify:quick   # mientras se trabaja: lint, tipos, fronteras, contraste, tests sin base
 > pnpm verify         # antes de empujar: lo anterior + OpenAPI, audit, tests de API y builds
 > pnpm gate           # la puerta profunda: base desde cero y suites SQL (necesita Docker)
-> pnpm e2e            # Playwright (necesita Docker)
+> pnpm e2e            # Playwright en puertos y base propios (necesita Docker; no detiene el stack)
 > pnpm vigilar        # produccion responde y esta al dia (era un cron de Actions)
 > ```
 >
@@ -161,7 +161,7 @@ npx -y @apidevtools/swagger-cli@4 validate ./specs/001-vs01/contracts/openapi.ya
 | `pnpm verify:quick` | Lint, tipos, fronteras, contraste y tests que no piden base | Mientras se programa |
 | `pnpm verify` | Lo anterior + contrato OpenAPI, `pnpm audit`, tests de la API y los dos builds. Se detiene en el primer fallo | Antes de commit y push |
 | `pnpm gate` | Base desde cero, suites SQL de `db/tests`, aplicacion. **Necesita Docker** | Antes de dar algo por terminado |
-| `pnpm e2e` | Playwright. **Necesita Docker** | Antes de una entrega |
+| `pnpm e2e` | Playwright en 3100/3101 contra la base `vt_e2e`, reconstruida en cada corrida. **Necesita Docker**; no detiene `vt_api` ni `vt_web` | Antes de una entrega |
 | `pnpm vigilar` | Produccion responde y `main` esta desplegado | Despues de cada merge a `main` |
 | `pnpm hooks:instalar` | Activa el pre-push opcional (corre `verify:quick`) | Una vez |
 | `pnpm test` / `typecheck` / `boundaries` / `check:contrast` | Las piezas sueltas, via turbo | Puntualmente |

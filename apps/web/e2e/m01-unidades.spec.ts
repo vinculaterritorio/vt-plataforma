@@ -16,6 +16,7 @@
  *    llama al API por su cuenta. Esconder un botón no es un control.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { URL_API } from "./entorno";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar, valor, lit } from "./oraculo";
 
@@ -150,7 +151,7 @@ test.describe.serial("M01 · la estructura de la organización", () => {
 
     // Esconder el botón es cortesía. El control es el guard, y se comprueba
     // saltándose la pantalla por completo.
-    const respuesta = await context.request.post("http://localhost:3001/api/v1/units", {
+    const respuesta = await context.request.post(`${URL_API}/api/v1/units`, {
       data: { name: `${MARCA} colada por la ventana` },
       failOnStatusCode: false,
     });

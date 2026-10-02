@@ -278,3 +278,22 @@ GEMINI_ACEPTO_USO_DE_DATOS=false
 # GET /session responde 401 porque la cookie no se envía.
 # =============================================================================
 ```
+
+---
+
+## Variables de las suites — no van en el `.env`
+
+Se pasan en la orden (`VT_E2E_WEB_PORT=4100 pnpm e2e`). Tienen valor por defecto y
+lo normal es no tocarlas. Detalle en `docs/operaciones/CI-LOCAL.md`.
+
+| Variable | Por defecto | Quién la lee | Para qué |
+|---|---|---|---|
+| `VT_E2E_WEB_PORT` | `3100` | `scripts/e2e-entorno.mjs`, `apps/web/e2e/entorno.ts` | Puerto de la web que levanta Playwright. 3000 se rechaza: es el del stack de uso |
+| `VT_E2E_API_PORT` | `3101` | ídem | Puerto del API de la suite. 3001 se rechaza |
+| `VT_E2E_OIDC_PORT` | `9190` | ídem | Puerto del proveedor de identidad simulado de la suite. 9090 se rechaza |
+| `VT_E2E_BASE` | `vt_e2e` | `scripts/e2e-entorno.mjs` | Base propia de la suite; se **borra** y se reconstruye en cada corrida, así que tiene que empezar por `vt_e2e` |
+| `VT_E2E_PG_PORT` | `55432` | ídem | Puerto publicado del PostgreSQL local |
+| `VT_E2E_REUTILIZAR` | (apagada) | `apps/web/playwright.config.ts`, preflight | `1`: reutiliza servidores ya levantados en los puertos de la suite, con el entorno de quien los lanzó |
+| `VT_E2E_BASE_AJENA` | (apagada) | `apps/web/e2e/arnes-listo.ts` | `1`: deja correr Playwright contra una base que no sea `vt_e2e*` ni `vt_ci*` |
+| `VT_OIDC_MOCK_PORT` | `9090` | `apps/api/src/main.ts` | Puerto del OIDC simulado cuando `VT_OIDC_MOCK=1`. La suite lo fija al de `VT_E2E_OIDC_PORT` |
+| `VT_CANDADO_SUITE` | `<raíz>/.vt-suite.lock` | `scripts/candado-suite.mjs` | Ruta del candado de suite pesada; cámbiala para compartirlo entre árboles |

@@ -32,6 +32,7 @@
  * La sesión se acuña por fuera (`sesion.ts`). No se enciende AUTH_DEV_LOGIN.
  */
 import { test, expect, type APIRequestContext, type Locator } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar } from "./oraculo";
 
@@ -109,7 +110,7 @@ const fila = (page: import("@playwright/test").Page, id: string): Locator =>
   page.getByTestId(`ag-${id}`);
 
 test.beforeEach(async ({ context, baseURL }) => {
-  await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+  await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
 });
 
 // ---------------------------------------------------------------- (1) la base

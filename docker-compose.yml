@@ -127,6 +127,21 @@ services:
       - "3001:3001"
     volumes:
       - ./apps/api/src:/app/apps/api/src
+      # LOS PAQUETES DEL WORKSPACE TAMBIÉN SE MONTAN (#290), igual que en `web`.
+      #
+      # Sólo se montaba `apps/api/src`, así que `@vt/auth` y `@vt/contracts`
+      # quedaban horneados en la imagen. Medido el 01-10-2026: imagen del 24-09,
+      # `src` del día, y el API reventaba con «withIdentityContext is not a
+      # function» (#254 lo había añadido a `packages/auth` una semana antes).
+      # El arreglo de entonces —`docker compose up -d --build api`— dura hasta
+      # el siguiente cambio en `packages/`.
+      #
+      # Se monta `src`, no el paquete entero: `node_modules` y el `package.json`
+      # siguen siendo los de la imagen. Una DEPENDENCIA nueva en un paquete sí
+      # pide reconstruir, y `pnpm preflight` (`paquetes-api`) lo dice: compara
+      # el contenido de lo que corre el contenedor con el del árbol.
+      - ./packages/auth/src:/app/packages/auth/src
+      - ./packages/contracts/src:/app/packages/contracts/src
     networks:
       - vt_network
     command: pnpm --dir apps/api dev

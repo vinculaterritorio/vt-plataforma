@@ -24,6 +24,7 @@
  * La sesión se acuña por fuera (`sesion.ts`): no se enciende `AUTH_DEV_LOGIN`.
  */
 import { test, expect, type ConsoleMessage, type Request } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 import { entrarComo } from "./sesion";
 
 interface Pantalla {
@@ -123,7 +124,7 @@ test.describe("las pantallas se abren de verdad", () => {
   for (const pantalla of PANTALLAS) {
     test(`${pantalla.ruta} monta sin errores`, async ({ page, context, baseURL }) => {
       if (!pantalla.sinSesion) {
-        await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+        await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
       }
 
       const erroresConsola: string[] = [];

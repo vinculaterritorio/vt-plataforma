@@ -5,6 +5,7 @@
  * «caducó») de B (401 real → reason=expirada + redirect_to).
  */
 import { test, expect } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 import { entrarComo } from "./sesion";
 
 test.describe("logout voluntario vs expiración", () => {
@@ -74,7 +75,7 @@ test.describe("logout voluntario vs expiración", () => {
       {
         name: "vt_sid",
         value: "a".repeat(64),
-        url: "http://localhost:3000",
+        url: URL_WEB,
       },
     ]);
 
