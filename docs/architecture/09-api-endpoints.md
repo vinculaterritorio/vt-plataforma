@@ -95,16 +95,16 @@ Reparto por política y roles: [08 §C](08-auth-authz.md).
 
 ## CONTRASTE CON EL CONTRATO
 
-Contrato: `specs/001-vs01/contracts/openapi.yaml` (212 operaciones desde #71, 29-09-2026; medido el 01-10-2026).
+Contrato: `specs/001-vs01/contracts/openapi.yaml` (211 operaciones; eran 212 desde #71 hasta que #287 retiró el inicio directo con Google, que nunca tuvo implementación; medido el 02-10-2026).
 
 | Clase | Cantidad | Detalle |
 |---|---|---|
-| IMPLEMENTED_AND_DOCUMENTED | 211 | ninguna diferencia de método/ruta; el cuerpo se compara con el esquema en 24 de 212 (#312) |
+| IMPLEMENTED_AND_DOCUMENTED | 211 | ninguna diferencia de método/ruta. La respuesta 2xx se valida contra el contrato en **207 de 211** (#312, suite completa del API, 02-10-2026): 201 contra su esquema JSON y con al menos una fila en el listado, y 6 sin esquema que comparar (5 descargas y un 204), donde se comprueba el estado y el tipo de contenido |
 | IMPLEMENTED_NOT_DOCUMENTED | **0** | eran 168 el 23-09-2026, antes de que #71 completara el contrato; `POST /test/session` sólo existe en pruebas |
-| DOCUMENTED_NOT_IMPLEMENTED | 1 | la operación GET sobre `/auth/login/google` (detalle en DD-004) |
-| CONTRACT_MISMATCH | UNKNOWN | requiere comparar esquemas; no hecho |
+| DOCUMENTED_NOT_IMPLEMENTED | **0** | era 1 hasta #287 (detalle en DD-004) |
+| CONTRACT_MISMATCH | 0 conocidos en las 207 | el único medido —la fecha de una invitación salía sin formato ISO— se corrigió en el API (#312). Las 4 sin validar no tienen un 2xx que comparar: las tres redirecciones de acceso (302) y `POST /admin/organizations/:id/actions/act-as`, que responde siempre 403 (DD-021) |
 
-Estado: DOC_DRIFT del contrato (DD-004). No se modificó el contrato ni el código. Existe `contrato-openapi.test.ts`; no se corrió.
+La lista nominal de las no validadas, con su motivo, y el trinquete viven en `apps/api/src/contrato-cobertura-de-respuestas.test.ts`; la validación corre sobre el `fetch` de todas las suites HTTP (`apps/api/src/pruebas/contrato-en-fetch.ts`). Sin medir: los campos que una respuesta trae y su esquema no declara sólo se anotan (los esquemas no están cerrados con `additionalProperties: false`), y 51 listas anidadas de 7 operaciones —casi todas de los dos volcados de datos— no llegaron nunca con un ítem.
 
 ## HALLAZGOS
 
