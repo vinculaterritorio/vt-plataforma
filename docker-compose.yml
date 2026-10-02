@@ -78,6 +78,10 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: development
+      # Mismo motivo que en `web`: `tsx watch` no veía los cambios del árbol
+      # montado y el API seguía con el código de cuando arrancó.
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "1000"
       PORT: 3001
       DATABASE_URL: postgresql://vt_app:vt_password_dev@postgres:5432/vt
       # SIN DATABASE_MIGRATION_URL, a proposito (#25). El codigo de la API no la
@@ -156,6 +160,10 @@ services:
       - api
     environment:
       NODE_ENV: development
+      # El código se monta desde Windows y los avisos de cambio de fichero no
+      # cruzan ese montaje: sin sondeo, `next dev` seguía sirviendo la versión
+      # vieja hasta reiniciar el contenedor (medido el 02-10-2026).
+      WATCHPACK_POLLING: "true"
       NEXT_PUBLIC_API_BASE_URL: http://localhost:3001/api/v1
       API_ORIGIN: http://api:3001
     ports:
@@ -186,7 +194,10 @@ services:
     # el cambio de marca el contenedor seguía sirviendo CSS compilado que pedía
     # una fuente y un icono ya borrados (404 en la consola de cada pantalla),
     # porque `.next` vive dentro del contenedor y sobrevive a los reinicios.
-    command: sh -c "rm -rf apps/web/.next && pnpm --dir apps/web dev"
+    # `--webpack`: Turbopack (el empaquetador por defecto de Next 16) no sondea el
+    # disco y sobre un montaje de Windows no recibe avisos de cambio, así que
+    # servía el código de cuando arrancó. Con webpack sí vale WATCHPACK_POLLING.
+    command: sh -c "rm -rf apps/web/.next && pnpm --dir apps/web exec next dev --webpack"
 
 volumes:
   postgres_data:
