@@ -58,6 +58,8 @@ import {
   reemplazarCobertura,
   type EntradaDeCobertura,
 } from "../db/cobertura.repository";
+import { umbralSmallN } from "../common/small-n";
+import { recortePublicable } from "../modules/network/umbral-territorial";
 
 /** El identificador de correlación que el middleware deja en la petición. */
 const cid = (req: Request): string =>
@@ -164,9 +166,10 @@ export class OrganizationsController {
      */
     const alcance = alcanceVigente(process.env);
     const hayFiltroTerritorial = codigoRegion !== null || cutComuna !== null;
+    const k = umbralSmallN(process.env);
 
     const { filas, total } = await enTransaccion((tx) =>
-      withTenantContext(tx, ctx, async (t) => {
+      withTenantContext(tx, ctx, async (t): Promise<{ filas: Fila[]; total: number | null }> => {
         // La búsqueda va por el `tsvector` con índice GIN (`organization.busqueda`,
         // migración 0047), NO por `legal_name ILIKE '%q%'`: aquel hacía scan
         // secuencial —insostenible a escala nacional— y era ciego a la eñe
@@ -193,6 +196,19 @@ export class OrganizationsController {
           if (hay.length === 0) {
             malFormado(`No existe ninguna comuna con el código ${cutComuna}. Consulta /territorio/comunas.`);
           }
+        }
+
+        /*
+         * SMALL-N EN EL FILTRO TERRITORIAL — decisión interina del 02-10-2026,
+         * #281 (P-16). Un recorte por región o comuna cuya celda no es
+         * publicable no entrega filas ni total: `byRegion` calla ese número y
+         * aquí se reconstruía con una petición. La regla, lo que no cierra y
+         * cómo se revierte están en `modules/network/umbral-territorial.ts`.
+         * `total: null` y no 0: la celda puede existir; lo que se calla es
+         * cuántas hay.
+         */
+        if (!(await recortePublicable(t, { region: codigoRegion, comuna: cutComuna }, alcance, k))) {
+          return { filas: [], total: null };
         }
 
         const consulta = filtro ? aConsulta(filtro) : null;
@@ -306,7 +322,19 @@ export class OrganizationsController {
       }),
     );
 
-    res.setHeader("X-Total-Count", String(total));
+    /*
+     * Bajo umbral NO hay `X-Total-Count` (interina del 02-10-2026, #281). Y la
+     * respuesta lo DICE: una lista vacía sin marca se leería como «no hay
+     * ninguna», que es otro dato —y falso cuando hay de una a k-1—. El cuerpo
+     * sigue siendo el arreglo del contrato; quien pinte el directorio lee la
+     * marca y escribe «menos de k», como la coropleta con `byRegion`.
+     */
+    if (total === null) {
+      res.setHeader("X-Small-N-Suprimido", "true");
+      res.setHeader("X-Small-N-Umbral", String(k));
+    } else {
+      res.setHeader("X-Total-Count", String(total));
+    }
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
 

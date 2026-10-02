@@ -5568,7 +5568,7 @@ paths:
       tags: [organizations]
       operationId: listOrganizations
       summary: Directorio de organizaciones, con búsqueda y filtro territorial
-      description: Con filtro territorial, cada fila dice por qué casa (alcance). VT_ALCANCE_TERRITORIAL=solo_domicilio ignora la cobertura declarada.
+      description: "Con filtro territorial, cada fila dice por qué casa (alcance). VT_ALCANCE_TERRITORIAL=solo_domicilio ignora la cobertura declarada. Decisión interina del 02-10-2026 (#281, P-16): el filtro territorial lleva el umbral small-N (k = 5). Si la celda pedida no es publicable —menos de k organizaciones, ninguna, o escondida como complemento— la respuesta es 200 con la lista vacía, SIN X-Total-Count y con X-Small-N-Suprimido: no significa «cero»."
       x-vt-policy: organization.view
       parameters:
         - name: q
@@ -5589,6 +5589,12 @@ paths:
           description: Página del directorio, por nombre
           headers:
             X-Total-Count: {$ref: "#/components/headers/XTotalCount"}
+            X-Small-N-Suprimido:
+              description: "Sólo presente (true) cuando el recorte territorial queda bajo el umbral small-N: no hay filas ni X-Total-Count, y no significa cero (#281, interina)"
+              schema: {type: string, enum: ["true"]}
+            X-Small-N-Umbral:
+              description: El k aplicado; acompaña a X-Small-N-Suprimido
+              schema: {type: integer, minimum: 5}
             X-Limit: {$ref: "#/components/headers/XLimit"}
             X-Offset: {$ref: "#/components/headers/XOffset"}
           content:

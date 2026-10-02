@@ -133,19 +133,20 @@ const NORMALIZA = (x: string) => `regexp_replace(
            '\\m(regiones|region|del|de)\\M', '', 'g'),
          '[^a-z0-9]', '', 'g')`;
 
-const contarPorRegion = async (
-  t: Tx,
-  k: number,
-): Promise<{ region: string | null; total: number | null }[]> =>
+/** Una celda de `byRegion` con el código de catálogo de su región (`null`: sin ubicar). */
+type CeldaDeRegion = { codigo: string | null; region: string | null; total: number | null };
+
+const contarPorRegionConCodigo = async (t: Tx, k: number): Promise<CeldaDeRegion[]> =>
   suprimirConComplemento(
-    filas<{ region: string | null; total: number }>(
+    filas<{ codigo: string | null; region: string | null; total: number }>(
       await t.query(
-        `SELECT COALESCE(rc.nombre_corto, rt.nombre_corto) AS region, count(*)::int AS total
+        `SELECT COALESCE(rc.codigo, rt.codigo) AS codigo,
+                COALESCE(rc.nombre_corto, rt.nombre_corto) AS region, count(*)::int AS total
            FROM organization o
            LEFT JOIN comuna c  ON c.cut = o.comuna_cut
            LEFT JOIN region rc ON rc.codigo = c.region_codigo
            LEFT JOIN LATERAL (
-             SELECT r.nombre_corto
+             SELECT r.codigo, r.nombre_corto
                FROM region r
               WHERE rc.codigo IS NULL
                 AND o.region IS NOT NULL
@@ -155,12 +156,31 @@ const contarPorRegion = async (
               ORDER BY r.codigo
               LIMIT 1
            ) rt ON true
-          GROUP BY 1
+          GROUP BY 1, 2
           ORDER BY COALESCE(rc.nombre_corto, rt.nombre_corto) COLLATE "es-CL-x-icu" NULLS LAST`,
       ),
-    ).map((f) => ({ region: f.region, total: Number(f.total) })),
+    ).map((f) => ({ codigo: f.codigo, region: f.region, total: Number(f.total) })),
     k,
   );
+
+const contarPorRegion = async (
+  t: Tx,
+  k: number,
+): Promise<{ region: string | null; total: number | null }[]> =>
+  (await contarPorRegionConCodigo(t, k)).map(({ region, total }) => ({ region, total }));
+
+/**
+ * ¿`byRegion` PUBLICA el número de esta región? — #281, decisión interina del
+ * 02-10-2026.
+ *
+ * Es la MISMA cuenta y la misma supresión que sale por `/network`, preguntada
+ * por código. La usa el filtro territorial del directorio para no entregar por
+ * otra ruta lo que aquí se calla: una región bajo k, o la que se escondió como
+ * complemento. Una región sin ninguna organización no tiene celda y tampoco se
+ * publica: decir «cero» ya es un conteo.
+ */
+export const regionPublicadaEnLaRed = async (t: Tx, codigo: string, k: number): Promise<boolean> =>
+  (await contarPorRegionConCodigo(t, k)).some((c) => c.codigo === codigo && c.total !== null);
 
 /**
  * El tope de vínculos que /network devuelve, configurable por entorno.

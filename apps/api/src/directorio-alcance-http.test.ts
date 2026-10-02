@@ -29,6 +29,11 @@ import {
   MEMBERSHIP_MARIA_UNACH,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import {
+  NUBLE_Y_BIOBIO_PUBLICABLES,
+  sembrarOrganizaciones,
+  type CeldasSembradas,
+} from "./pruebas/celdas-territoriales";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID = "eeee1111-2222-4333-8444-5555555500e1";
@@ -44,6 +49,7 @@ describe("GET /organizations?comuna= · domicilio y cobertura", () => {
   let baseUrl: string;
   let migrador: Pool;
   let comunaOriginalUnach: string | null;
+  let sembradas: CeldasSembradas;
   const alcanceOriginal = process.env.VT_ALCANCE_TERRITORIAL;
 
 
@@ -121,6 +127,15 @@ describe("GET /organizations?comuna= · domicilio y cobertura", () => {
     await limpiarCobertura(ORG_UNACH);
     await sembrarCobertura(ORG_AGRICOLA_LAS_VEGAS, NUBLE, CHILLAN);
 
+    /*
+     * Desde la decisión interina del 02-10-2026 (#281) el filtro territorial
+     * lleva el umbral small-N: con las dos o tres organizaciones del corpus,
+     * Chillán se calla y aquí no habría alcance que mirar. Se siembran las
+     * suficientes para que la celda sea publicable; lo que se mide sigue siendo
+     * lo mismo, cómo sale marcada cada fila.
+     */
+    sembradas = await sembrarOrganizaciones(migrador, "alcance", NUBLE_Y_BIOBIO_PUBLICABLES);
+
     const svc = app.get(SessionService);
     await svc.registerFixture(SID, {
       identityId: MARIA_VT_IDENTITY,
@@ -134,6 +149,7 @@ describe("GET /organizations?comuna= · domicilio y cobertura", () => {
     try {
       if (alcanceOriginal === undefined) delete process.env.VT_ALCANCE_TERRITORIAL;
       else process.env.VT_ALCANCE_TERRITORIAL = alcanceOriginal;
+      await sembradas?.retirar();
       await limpiarCobertura(ORG_AGRICOLA_LAS_VEGAS);
       await limpiarCobertura(ORG_UNACH);
       await migrador.query(`UPDATE organization SET comuna_cut = $2 WHERE id = $1`, [
