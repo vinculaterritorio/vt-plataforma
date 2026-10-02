@@ -290,3 +290,74 @@ describe('Radio — las dos densidades (H-004)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+/* #276, lo que quedó fuera: Radio repartía las props DESPUÉS de fijar
+   `aria-describedby`, así que el del consumidor pisaba el del error y el de la
+   ayuda (el mismo defecto que tenían Textarea y Select). Con una nota de la
+   pantalla atada al control, el mensaje de error dejaba de anunciarse. */
+describe('Radio · aria-describedby del consumidor (#276)', () => {
+  const nota = <p id="nota-pantalla">Nota de la pantalla.</p>;
+  const campo = (extra: Record<string, unknown> = {}) => (
+    <>
+      {nota}
+      <Radio id="campo" name="grupo" value="a" label="Opción A" aria-describedby="nota-pantalla" {...extra} />
+    </>
+  );
+  const describedBy = (c: HTMLElement) =>
+    (c.querySelector('#campo') as HTMLElement).getAttribute('aria-describedby');
+
+  it('sin error ni ayuda conserva el id del consumidor', () => {
+    const { container } = render(campo());
+    expect(describedBy(container)).toBe('nota-pantalla');
+  });
+
+  it('con error une el del consumidor y el del error, en ese orden', () => {
+    const { container } = render(campo({ error: 'Elige una opción.' }));
+    expect(describedBy(container)).toBe('nota-pantalla campo-error');
+    expect(container.querySelector('#campo-error')).not.toBeNull();
+  });
+
+  it('con ayuda propia une el del consumidor y el de la ayuda', () => {
+    const { container } = render(campo({ helperText: 'Puedes cambiarlo después.' }));
+    expect(describedBy(container)).toBe('nota-pantalla campo-helper');
+    expect(container.querySelector('#campo-helper')).not.toBeNull();
+  });
+
+  it('no duplica un id que el consumidor ya apunta', () => {
+    const { container } = render(
+      campo({
+        error: 'Elige una opción.',
+        'aria-describedby': 'nota-pantalla campo-error nota-pantalla',
+      }),
+    );
+    expect(describedBy(container)).toBe('nota-pantalla campo-error');
+  });
+
+  it('sin nada que describir no pinta el atributo', () => {
+    const { container } = render(<Radio id="campo" name="grupo" value="a" label="Opción A" />);
+    expect(describedBy(container)).toBeNull();
+  });
+
+  for (const size of ['comfortable', 'compact'] as const) {
+    for (const tema of ['light', 'dark'] as const) {
+      it(`axe sin violaciones con nota y error · ${size} · ${tema}`, async () => {
+        const { container } = render(
+          <div data-vt-theme={tema}>
+            {nota}
+            <Radio
+              id="campo"
+              name="grupo"
+              value="a"
+              label="Opción A"
+              size={size}
+              error="Elige una opción."
+              aria-describedby="nota-pantalla"
+            />
+          </div>,
+        );
+        expect(describedBy(container)).toBe('nota-pantalla campo-error');
+        expect(await axe(container)).toHaveNoViolations();
+      });
+    }
+  }
+});

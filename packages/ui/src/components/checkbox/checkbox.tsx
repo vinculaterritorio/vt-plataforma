@@ -1,5 +1,6 @@
 import React from "react";
 import styles from "./checkbox.module.css";
+import { describedBy } from "../required-mark/described-by";
 
 /**
  * Checkbox component — single or multiple selection
@@ -33,6 +34,7 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
       onChange,
       className,
       size = "comfortable",
+      "aria-describedby": ariaDescribedByConsumidor,
       ...props
     },
     ref
@@ -58,14 +60,15 @@ export const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             checked={checked}
             onChange={onChange}
             aria-invalid={hasError}
-            aria-describedby={
+            {...props}
+            // Después de repartir las props, y uniendo: si no, el
+            // `aria-describedby` de quien lo usa pisaba el del error (#276).
+            aria-describedby={describedBy(
+              ariaDescribedByConsumidor,
               hasError
                 ? `${props.id}-error`
-                : helperText
-                  ? `${props.id}-helper`
-                  : undefined
-            }
-            {...props}
+                : helperText && `${props.id}-helper`,
+            )}
           />
           <span className={styles.checkmark} aria-hidden="true" />
           {label && (

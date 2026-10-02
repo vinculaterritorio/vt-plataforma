@@ -1,5 +1,6 @@
 import React from "react";
 import styles from "./radio.module.css";
+import { describedBy } from "../required-mark/described-by";
 
 /**
  * Radio component — mutually exclusive selection within a group
@@ -31,6 +32,7 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
       onChange,
       className,
       size = "comfortable",
+      "aria-describedby": ariaDescribedByConsumidor,
       ...props
     },
     ref
@@ -55,14 +57,15 @@ export const Radio = React.forwardRef<HTMLInputElement, RadioProps>(
             checked={checked}
             onChange={onChange}
             aria-invalid={hasError}
-            aria-describedby={
+            {...props}
+            // Después de repartir las props, y uniendo: si no, el
+            // `aria-describedby` de quien lo usa pisaba el del error (#276).
+            aria-describedby={describedBy(
+              ariaDescribedByConsumidor,
               hasError
                 ? `${props.id}-error`
-                : helperText
-                  ? `${props.id}-helper`
-                  : undefined
-            }
-            {...props}
+                : helperText && `${props.id}-helper`,
+            )}
           />
           <span className={styles.radio_dot} aria-hidden="true" />
           {label && (
