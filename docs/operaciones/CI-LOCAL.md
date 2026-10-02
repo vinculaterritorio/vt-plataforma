@@ -168,6 +168,55 @@ PID, así que un huérfano cuyo número caiga en otro proceso vivo hay que borra
 
 ---
 
+## El stack local y el árbol (#290)
+
+El stack de `docker compose` es lo que se prueba a mano en el navegador. El
+01-10-2026 daba `pnpm preflight` **LISTO** con el API sobre una base con 2 recibos
+de 66 y con un `@vt/auth` horneado una semana antes. Lo que hay ahora:
+
+| Qué se medía mal | Qué hay ahora |
+|---|---|
+| Base a medio migrar | `pnpm preflight` → `esquema`: compara `schema_migration` de la base del API con `db/migrations`. NO LISTO dice cuántas faltan, la primera, y la orden para aplicarlas por el contenedor (en esta máquina no hay `psql` en el host) |
+| `packages/*` horneados y viejos | `docker-compose.yml` monta `packages/auth/src` y `packages/contracts/src` en `api`, como ya hacía `web` con `ui` y `contracts`. Y `pnpm preflight` → `paquetes-api` / `paquetes-web` compara el **contenido** (sha por fichero de `package.json` y `src/`) de lo que corre el contenedor con el árbol |
+| Volumen nuevo sin recibos | `postgres-init/10-migraciones.sh` apunta en `schema_migration` lo que aplica, con el sello de `SELLOS.txt` |
+
+Tres cosas que conviene saber:
+
+1. **El montaje nuevo no surte efecto solo.** Compose lo aplica al recrear el
+   contenedor: `docker compose up -d api`. Hasta entonces `paquetes-api` sigue
+   comparando contra lo horneado, y lo dirá si difiere.
+2. **Se monta `src`, no el paquete.** Una **dependencia** nueva en un
+   `packages/*/package.json` sigue pidiendo `docker compose up -d --build api`
+   (o `web`); `paquetes-*` lo detecta porque compara también el `package.json`.
+3. **`paquetes-*` mide contra el árbol desde el que se lanza.** Desde un worktree,
+   contra un stack levantado desde `F:\Code\VT`, dirá que el contenedor monta
+   `packages/` de otro árbol. Es cierto, y no se arregla reconstruyendo.
+
+Las migraciones **no** se aplican solas al levantar el stack: sólo al crear el
+volumen. Cuando el árbol avanza, `esquema` da NO LISTO y se aplican con la orden
+que imprime (`scripts/migrar.mjs --aplicar`). Es deliberado: migrar la base de uso
+es un acto de quien la usa, no un efecto de `docker compose up`.
+
+### Lo que depende de una decisión del dueño, y no se ha tocado
+
+**¿Una base local (`vt`) o dos (`vt` y `vt_dev`)?** Sigue abierta (#281, #283;
+`CLAUDE.md`, «Sin decidir (dueño)»). Hoy `docker-compose.yml` apunta el API a
+`vt` y el `.env` de la raíz —lo que usan `pnpm dev`, las herramientas de
+`apps/api/src/tools` y la suite del API fuera de la puerta— a `vt_dev`. Ninguno
+de los dos se ha cambiado. Cuando se decida, toca:
+
+- `DATABASE_URL` del servicio `api` en `docker-compose.yml` y la del `.env`: que
+  digan la misma base, o que quede escrito por qué no.
+- Qué pasa con la que sobre (`vt_dev`, y `vt_previa_20261001`): hoy nadie las
+  migra; `esquema` sólo mira la del API de Docker.
+- `POSTGRES_DB` y `postgres-init/` nombran `vt`; si la base de uso cambia de
+  nombre, también ellos.
+
+Lo que **ya no** depende de esa decisión: el e2e (base propia `vt_e2e`) y la
+puerta (`vt_ci*`).
+
+---
+
 ## El gancho de pre-push (opcional)
 
 ```bash

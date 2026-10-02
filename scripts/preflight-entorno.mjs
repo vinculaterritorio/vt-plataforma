@@ -10,7 +10,9 @@
  * sin que nadie lo comprobara.
  *
  * Modos:
- *   (sin modo)  el stack local de Docker responde: base, API /health y web.
+ *   (sin modo)  el stack local de Docker responde: base, API /health y web; y
+ *               corre el esquema (`esquema`) y los paquetes (`paquetes`) de
+ *               ESTE árbol, no los de cuando se construyó la imagen (#290).
  *   --e2e       base sana y los puertos PROPIOS de la suite libres (3100, 3101
  *               y 9190 por defecto; `scripts/e2e-entorno.mjs`). Desde #301 la
  *               suite no usa 3000/3001 ni la base de uso: el stack de Docker
@@ -27,6 +29,7 @@ import { promisify } from 'node:util';
 import { createConnection } from 'node:net';
 import { cpus } from 'node:os';
 import { realpathSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { join, resolve, dirname } from 'node:path';
 import { resolverEntornoE2e, evaluarPuertosE2e } from './e2e-entorno.mjs';
@@ -90,8 +93,10 @@ export function evaluarEsquema({ base, enDisco, aplicadas }) {
     estado: NO_LISTO,
     detalle:
       `${base}: faltan ${faltan.length} de ${enDisco.length} migraciones (la primera, ${faltan[0]}): ` +
-      'el API no corre sobre el esquema de este árbol. Aplica las que faltan con ' +
-      '`node scripts/migrar.mjs --aplicar` (DATABASE_MIGRATION_URL a esa base) o reconstrúyela',
+      'el API no corre sobre el esquema de este árbol. Aplica las que faltan (sin psql en el host, por el contenedor): ' +
+      `PSQL_BIN="docker exec -i -e PGUSER=vt_migrator -e PGDATABASE=${base} vt_postgres psql" ` +
+      `DATABASE_MIGRATION_URL=postgresql://vt_migrator@127.0.0.1:55432/${base} node scripts/migrar.mjs --aplicar ` +
+      '(sin --aplicar es un ensayo y no escribe)',
   };
 }
 
@@ -116,6 +121,133 @@ async function esquemaDelStack() {
     return evaluarEsquema({ base, enDisco: migracionesEnDisco(), aplicadas: stdout.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) });
   } catch {
     return evaluarEsquema({ base: 'la del API', enDisco: [], aplicadas: null });
+  }
+}
+
+/**
+ * ¿El contenedor corre los `packages/*` de este árbol? (#290)
+ *
+ * `docker-compose.yml` montaba en vivo `apps/api/src` y dejaba `packages/auth`
+ * horneado en la imagen. El 01-10-2026 la imagen era del 24-09: el API arrancaba
+ * con el `src` del día sobre un `@vt/auth` de hacía una semana, y reventaba con
+ * «withIdentityContext is not a function». El preflight decía LISTO.
+ *
+ * Se compara CONTENIDO —un sha por fichero—, no fechas ni si hay montaje: un
+ * montaje desde otro árbol (un worktree) tampoco es «los paquetes de este».
+ * `enContenedor` null = no se pudo leer: NO MEDIDO, nunca LISTO.
+ */
+export function evaluarPaquetes({ contenedor, servicio, enArbol, enContenedor, otroArbol = null }) {
+  const nombre = `paquetes-${servicio}`;
+  if (enContenedor === null) {
+    return { nombre, estado: NO_MEDIDO, detalle: `no se pudieron leer los packages/ que corre ${contenedor}` };
+  }
+  const distintos = [];
+  for (const [ruta, sha] of enArbol) if (enContenedor.get(ruta) !== sha) distintos.push(ruta);
+  for (const ruta of enContenedor.keys()) if (!enArbol.has(ruta)) distintos.push(ruta);
+  distintos.sort();
+  if (enArbol.size === 0) {
+    return { nombre, estado: NO_MEDIDO, detalle: `no se encontró ningún fichero de packages/ que comparar para ${contenedor}` };
+  }
+  if (distintos.length === 0) {
+    return { nombre, estado: LISTO, detalle: `${contenedor}: ${enArbol.size} ficheros de packages/ iguales a los del árbol` };
+  }
+  const cuantos = `${distintos.length} fichero(s) (el primero, ${distintos[0]})`;
+  // Montado, pero desde otro árbol: reconstruir la imagen no lo arreglaría.
+  if (otroArbol) {
+    return {
+      nombre,
+      estado: NO_LISTO,
+      detalle:
+        `${contenedor} monta packages/ desde ${otroArbol}, que no es este árbol: ${cuantos}. ` +
+        'El stack corre el código de allí: mide desde ese árbol, o levanta el stack desde éste',
+    };
+  }
+  return {
+    nombre,
+    estado: NO_LISTO,
+    detalle:
+      `${contenedor} corre packages/ distintos de los del árbol: ${cuantos}. ` +
+      `Lo que se pruebe a mano no es este código. Reconstruye y recrea: docker compose up -d --build ${servicio}`,
+  };
+}
+
+/**
+ * De los montajes de un contenedor (`docker inspect`), el origen de un
+ * `packages/*` montado desde FUERA de `raiz`; null si no hay ninguno.
+ */
+export function montajeDeOtroArbol(montajes, raiz = RAIZ_REPO) {
+  const normal = (ruta) => String(ruta).replace(/\\/g, '/').replace(/\/+/g, '/').replace(/\/$/, '').toLowerCase();
+  for (const m of montajes ?? []) {
+    if (m.Type !== 'bind' || !/^\/app\/packages\//.test(m.Destination ?? '')) continue;
+    // Igualdad y no prefijo: un worktree vive DENTRO del árbol principal.
+    const esperado = normal(`${raiz}/${m.Destination.replace(/^\/app\//, '')}`);
+    if (normal(m.Source) !== esperado) return m.Source;
+  }
+  return null;
+}
+
+/** Los paquetes del workspace de los que depende una app, con los de sus paquetes. `raiz` sólo para probarlo. */
+export function paquetesDe(app, raiz = RAIZ_REPO) {
+  const porNombre = new Map();
+  for (const dir of readdirSync(join(raiz, 'packages'))) {
+    const manifiesto = join(raiz, 'packages', dir, 'package.json');
+    if (existsSync(manifiesto)) porNombre.set(JSON.parse(readFileSync(manifiesto, 'utf8')).name, dir);
+  }
+  const vistos = new Set();
+  const cola = [join(raiz, 'apps', app, 'package.json')];
+  while (cola.length) {
+    const { dependencies = {} } = JSON.parse(readFileSync(cola.pop(), 'utf8'));
+    for (const dep of Object.keys(dependencies)) {
+      const dir = porNombre.get(dep);
+      if (!dir || vistos.has(dir)) continue;
+      vistos.add(dir);
+      cola.push(join(raiz, 'packages', dir, 'package.json'));
+    }
+  }
+  return [...vistos].sort();
+}
+
+/** sha1 de `package.json` y de todo `src/` de cada paquete, con rutas relativas a la raíz y `/`. */
+export function huellaDePaquetes(paquetes, raiz = RAIZ_REPO) {
+  const huella = new Map();
+  const sha = (ruta) => createHash('sha1').update(readFileSync(join(raiz, ruta))).digest('hex');
+  const recorrer = (rel) => {
+    for (const e of readdirSync(join(raiz, rel), { withFileTypes: true })) {
+      const hijo = `${rel}/${e.name}`;
+      if (e.isDirectory()) recorrer(hijo);
+      else if (e.isFile()) huella.set(hijo, sha(hijo));
+    }
+  };
+  for (const p of paquetes) {
+    if (existsSync(join(raiz, 'packages', p, 'package.json'))) huella.set(`packages/${p}/package.json`, sha(`packages/${p}/package.json`));
+    if (existsSync(join(raiz, 'packages', p, 'src'))) recorrer(`packages/${p}/src`);
+  }
+  return huella;
+}
+
+/** La salida de `sha1sum` (`<sha>  <ruta>`) como mapa ruta → sha. */
+export function leerSha1sum(texto) {
+  const mapa = new Map();
+  for (const linea of texto.split(/\r?\n/)) {
+    const m = /^([0-9a-f]{40})\s+\*?(?:\.\/)?(.+)$/.exec(linea.trim());
+    if (m) mapa.set(m[2], m[1]);
+  }
+  return mapa;
+}
+
+async function paquetesDelContenedor(contenedor, servicio, app) {
+  let paquetes = [];
+  try {
+    paquetes = paquetesDe(app);
+    if (paquetes.length === 0) return { nombre: `paquetes-${servicio}`, estado: LISTO, detalle: `${app} no depende de ningún paquete del workspace` };
+    const rutas = paquetes.flatMap((p) => [`packages/${p}/package.json`, `packages/${p}/src`]);
+    const { stdout } = await ejecutar('docker', ['exec', '-w', '/app', contenedor, 'find', ...rutas, '-type', 'f', '-exec', 'sha1sum', '{}', '+'], { timeout: 30_000, maxBuffer: 16 * 1024 * 1024 });
+    const montajes = await ejecutar('docker', ['inspect', '-f', '{{json .Mounts}}', contenedor], { timeout: 10_000 })
+      .then((r) => JSON.parse(r.stdout))
+      .catch(() => []);
+    return evaluarPaquetes({ contenedor, servicio, enArbol: huellaDePaquetes(paquetes), enContenedor: leerSha1sum(stdout), otroArbol: montajeDeOtroArbol(montajes) });
+  } catch {
+    return evaluarPaquetes({ contenedor, servicio, enArbol: new Map(), enContenedor: null });
   }
 }
 
@@ -199,6 +331,7 @@ export async function medir(modo) {
       m.push({ nombre: 'api', estado: NO_LISTO, detalle: 'el API no responde en :3001 → docker start vt_api' });
     }
     if (baseOk) m.push(await esquemaDelStack());
+    m.push(await paquetesDelContenedor('vt_api', 'api', 'api'));
     try {
       const w = await pedir('http://localhost:3000/');
       const ok = w.status === 200 || (w.status >= 300 && w.status < 400);
@@ -206,6 +339,7 @@ export async function medir(modo) {
     } catch {
       m.push({ nombre: 'web', estado: NO_LISTO, detalle: 'la web no responde en :3000 → docker start vt_web' });
     }
+    m.push(await paquetesDelContenedor('vt_web', 'web', 'web'));
   }
 
   if (modo === 'e2e') {
