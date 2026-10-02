@@ -6,6 +6,16 @@
  * borrador; el ciclo, la prioridad, la clasificación y el historial viven en
  * ese componente para que se vean como lo que son —cuatro cosas distintas— y
  * no como más campos del mismo formulario.
+ *
+ * ──────────────────────────────── LA FICHA DE QUIEN REVISA DESDE FUERA (0081)
+ *
+ * Decisión interina del 02-10-2026: enviar a revisión comparte el desafío con
+ * la Secretaría Técnica. Cuando la organización activa NO es la dueña
+ * (`ownedByActiveOrganization === false`) esta misma ficha se pinta en sólo
+ * lectura: el desafío, la necesidad de origen con sus documentos y los
+ * controles de la decisión. Ni matching, ni financiamiento, ni proyectos, ni
+ * edición: no son de quien revisa, el servidor se los niega, y lo que no puede
+ * hacer no se muestra.
  */
 
 'use client';
@@ -20,6 +30,9 @@ import {
   updateChallenge,
   type Challenge,
 } from '@/services/challenges';
+import { getNeed, type Need } from '@/services/needs';
+import { listNeedDocuments, type NeedDocument } from '@/services/documents';
+import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
 import { createProject, listProjects, type Project } from '@/services/projects';
 import { ChallengeMatching } from '@/components/ChallengeMatching';
 import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
@@ -58,15 +71,32 @@ export default function ChallengeDetailPage() {
   // proyecto» justo encima del botón de formular uno: así se duplica.
   const [derivados, setDerivados] = useState<Project[] | null | undefined>(undefined);
   const [creando, setCreando] = useState(false);
+  /*
+   * La necesidad de origen, para quien revisa desde otra organización (0081).
+   * `undefined` = todavía no se sabe; `null` = no se pudo leer. Los documentos,
+   * igual: `null` es «no se pudieron leer», no «no hay» (#310).
+   */
+  const [origen, setOrigen] = useState<Need | null | undefined>(undefined);
+  const [documentosDeOrigen, setDocumentosDeOrigen] = useState<NeedDocument[] | null>([]);
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
-  const canEdit = canEditNeedDraft(org?.role);
+  // De otra organización: se lee por haber sido enviado a la revisión de ésta.
+  const ajeno = row !== null && row.ownedByActiveOrganization === false;
+  const presentadoPor = row?.organizationName ?? 'otra organización';
+  // Editar es de la dueña: el rol no basta si el desafío es de otra organización.
+  const canEdit = canEditNeedDraft(org?.role) && !ajeno;
   // `challenge.review` es otra policy del guard, con otro conjunto de roles.
   // Solo el rol: `policy.guard.ts:364` exige CHALLENGE_REVIEW_ROLES.
   const canReview = canReviewChallenge(org?.role);
   const locked = row !== null && row.status !== 'draft';
   const fieldsReadOnly = locked || !canEdit;
+  /*
+   * La necesidad de origen sólo se puede leer desde fuera mientras el desafío
+   * NO es un borrador: devuelto con antecedentes, vuelve a ser sólo de su
+   * organización y pedirla daría un 404.
+   */
+  const needDeOrigen = ajeno && row?.needId && row.status !== 'draft' ? row.needId : null;
 
   const reload = useCallback(async () => {
     const data = await getChallenge(params.id);
@@ -90,6 +120,22 @@ export default function ChallengeDetailPage() {
   useEffect(() => {
     cargarDerivados();
   }, [cargarDerivados]);
+
+  const cargarDocumentosDeOrigen = useCallback(() => {
+    if (!needDeOrigen) return;
+    listNeedDocuments(needDeOrigen)
+      .then(setDocumentosDeOrigen)
+      .catch(() => setDocumentosDeOrigen(null));
+  }, [needDeOrigen]);
+
+  useEffect(() => {
+    if (!needDeOrigen) return;
+    setOrigen(undefined);
+    getNeed(needDeOrigen)
+      .then(setOrigen)
+      .catch(() => setOrigen(null));
+    cargarDocumentosDeOrigen();
+  }, [needDeOrigen, cargarDocumentosDeOrigen]);
 
   useEffect(() => {
     (async () => {
@@ -158,25 +204,38 @@ export default function ChallengeDetailPage() {
   return (
     <div className={styles.page}>
       <p className={styles.breadcrumb}>
-        {orgName} · Desafío {challengeStatusLabel(row.status).toLowerCase()}
+        {ajeno ? `Presentado por ${presentadoPor}` : orgName} · Desafío{' '}
+        {challengeStatusLabel(row.status).toLowerCase()}
       </p>
       <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
-      <p className={styles.caption}>
-        Visibilidad: <strong>{visibilityLabel(row.visibility)}</strong>. Guardar no
-        publica.
-      </p>
-      {/* RF-007. La prioridad se nombra aquí en frase aparte y NO pegada al
-          estado del breadcrumb: juntarlas en una sola línea las lee como una
-          escala única, que es la confusión que el requisito prohíbe. */}
-      <p className={styles.caption}>
-        Prioridad: <strong>{challengePriorityLabel(row.priority)}</strong>. No
-        depende de la admisibilidad.
-      </p>
-      {row.needId && (
+      {ajeno ? (
+        /* Quién lo ve y por qué, dicho en la ficha: lo lees porque te lo
+           enviaron a revisar, y sólo para eso. */
         <p className={styles.caption}>
-          Origen:{' '}
-          <Link href={`/needs/${row.needId}`}>necesidad de origen</Link>
+          <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} lo envió a
+          la revisión de admisibilidad de {orgName}. Puedes leerlo, con su
+          necesidad de origen y sus documentos, y decidir su admisibilidad.
         </p>
+      ) : (
+        <>
+          <p className={styles.caption}>
+            Visibilidad: <strong>{visibilityLabel(row.visibility)}</strong>. Guardar no
+            publica.
+          </p>
+          {/* RF-007. La prioridad se nombra aquí en frase aparte y NO pegada al
+              estado del breadcrumb: juntarlas en una sola línea las lee como una
+              escala única, que es la confusión que el requisito prohíbe. */}
+          <p className={styles.caption}>
+            Prioridad: <strong>{challengePriorityLabel(row.priority)}</strong>. No
+            depende de la admisibilidad.
+          </p>
+          {row.needId && (
+            <p className={styles.caption}>
+              Origen:{' '}
+              <Link href={`/needs/${row.needId}`}>necesidad de origen</Link>
+            </p>
+          )}
+        </>
       )}
 
       {/* M03. El ciclo va ARRIBA del formulario y de M04/M13: es lo que
@@ -187,8 +246,37 @@ export default function ChallengeDetailPage() {
         canAct={canEdit}
         canReview={canReview}
         onChanged={setRow}
+        revisionExterna={ajeno ? { presentadoPor: row.organizationName ?? null } : null}
       />
 
+      {/* 0081. Lo que quien revisa necesita leer para decidir: la necesidad de
+          origen y sus documentos, descargables. */}
+      {needDeOrigen &&
+        (origen === undefined ? (
+          <Cargando variante="linea">Cargando la necesidad de origen…</Cargando>
+        ) : origen === null ? (
+          <FalloDeCarga
+            tono="nota"
+            que="No se pudo leer la necesidad de origen de este desafío."
+            onReintentar={() => {
+              setOrigen(undefined);
+              getNeed(needDeOrigen)
+                .then(setOrigen)
+                .catch(() => setOrigen(null));
+            }}
+          />
+        ) : (
+          <NecesidadEnLectura
+            need={origen}
+            documentos={documentosDeOrigen}
+            onReintentarDocumentos={cargarDocumentosDeOrigen}
+          />
+        ))}
+
+      {/* Matching, financiamiento y proyectos son de la organización dueña: a
+          quien revisa desde otra no se le muestran. */}
+      {!ajeno && (
+      <>
       {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
           sentido: «quien puede ayudarme con esto». */}
       <section className={styles.section}>
@@ -280,6 +368,8 @@ export default function ChallengeDetailPage() {
           </Button>
         </div>
       </section>
+      </>
+      )}
 
       {error && (
         <div className={styles.error} role="alert">
@@ -324,17 +414,23 @@ export default function ChallengeDetailPage() {
             </Button>
           </div>
         )}
-        {!locked && !canEdit && (
+        {!ajeno && !locked && !canEdit && (
           <p className={styles.caption}>
             Puedes consultar este desafío. Editar el borrador corresponde a
             quien registra o estructura en esta organización.
           </p>
         )}
-        {locked && (
+        {!ajeno && locked && (
           <p className={styles.caption}>
             {row.status === 'closed'
               ? 'Este desafío está cerrado: su contenido, su clasificación y su motivo de cierre quedan como estaban.'
               : 'Este desafío ya salió de borrador. Vuelve a ser editable si quien lo revisa pide antecedentes.'}
+          </p>
+        )}
+        {ajeno && (
+          <p className={styles.caption}>
+            El título, el objetivo y el alcance son de {presentadoPor}: se leen,
+            no se editan desde aquí.
           </p>
         )}
       </form>

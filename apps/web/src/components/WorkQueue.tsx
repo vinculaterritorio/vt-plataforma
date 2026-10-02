@@ -52,6 +52,14 @@ function Fila({ p }: { p: Pendiente }) {
         )}
       </div>
       <p className={styles.titulo}>{titulo}</p>
+      {/* 0081: un pendiente que llegó de OTRA organización lo dice. Sin esto, el
+          desafío de una empresa aparece en la bandeja de quien revisa como si
+          fuera suyo. */}
+      {p.organizacion && (
+        <p className={styles.origen}>
+          Presentado por <strong>{p.organizacion}</strong>
+        </p>
+      )}
       {/* VT-UX-NEXT-001: escrita, no deducida de los botones que quedan. */}
       <p className={styles.siguiente}>
         <span className={styles.etiquetaSiguiente}>Siguiente acción:</span> {p.siguienteAccion}

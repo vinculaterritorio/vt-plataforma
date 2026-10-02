@@ -36,6 +36,20 @@
  * todos y el motor rechaza la autorrevisión: el mensaje que devuelve explica
  * qué pasó, en vez de esconder el botón y dejar a la persona sin saber por qué
  * no está.
+ *
+ * ------------------------------- LA REVISIÓN DESDE OTRA ORGANIZACIÓN (0081)
+ *
+ * Decisión interina del 02-10-2026, a ratificar por el dueño: enviar a revisión
+ * comparte el desafío con la Secretaría Técnica, que es quien decide su
+ * admisibilidad. Eso cambia la pantalla por los dos lados:
+ *
+ *   · A quien ENVÍA se le dice, junto al botón y antes de pulsarlo, quién lo va
+ *     a poder leer. Guardar no publica; enviar a revisión sí comparte, y una
+ *     pantalla que comparte algo lo enuncia.
+ *   · A quien REVISA desde fuera (`revisionExterna`) se le enseña el estado y
+ *     los tres resultados de la revisión, y nada más: ni cierre, ni prioridad,
+ *     ni clasificación, ni historial. No son suyos, el servidor se los niega, y
+ *     lo que no puede hacer no se muestra.
  */
 
 'use client';
@@ -95,6 +109,14 @@ interface Props {
    * errores, casi todos en specs ya declarados muertos.
    */
   onChanged: (_actualizado: Challenge) => void;
+  /**
+   * El desafío es de OTRA organización y se está leyendo porque ésta lo envió a
+   * la revisión de admisibilidad de la organización activa. Con esto puesto el
+   * componente es sólo la revisión: no pide la clasificación ni el historial
+   * —el servidor responde 404, no son de quien revisa— ni ofrece controles de
+   * la dueña. `presentadoPor` es el nombre de la organización que lo presenta.
+   */
+  revisionExterna?: { presentadoPor: string | null } | null;
 }
 
 /*
@@ -105,6 +127,7 @@ interface Props {
  */
 const NOTA_REVISION = 'ch-nota-revision-minimo';
 const NOTA_CIERRE = 'ch-motivo-cierre-minimo';
+const NOTA_ENVIO = 'ch-envio-quien-lo-ve';
 
 /**
  * Lo que el historial guarda de cada evento y hay que enseñar en claro. Es la
@@ -113,8 +136,19 @@ const NOTA_CIERRE = 'ch-motivo-cierre-minimo';
  */
 function detalleLegible(evento: AuditEvent): string | null {
   const d = evento.detail ?? {};
-  if (typeof d.reason === 'string') return `Motivo: ${d.reason}`;
-  if (typeof d.request === 'string') return `Se pidió: ${d.request}`;
+  /*
+   * 0081. Quién decidió, cuando lo decidió otra organización. Va DELANTE del
+   * motivo o de la solicitud: «qué se pidió» sin «quién lo pidió» deja a la
+   * empresa sin saber a quién contestarle.
+   */
+  const decidio =
+    typeof d.reviewerOrganizationName === 'string'
+      ? `Lo decidió ${d.reviewerOrganizationName}.`
+      : null;
+  const con = (texto: string | null) => [decidio, texto].filter(Boolean).join(' ') || null;
+  if (typeof d.reason === 'string') return con(`Motivo: ${d.reason}`);
+  if (typeof d.request === 'string') return con(`Se pidió: ${d.request}`);
+  if (decidio) return decidio;
   if (typeof d.label === 'string') return `Categoría: ${d.label}`;
   if ('priority' in d) {
     const valor = challengePriorityLabel((d.priority as string) ?? null);
@@ -128,7 +162,13 @@ function detalleLegible(evento: AuditEvent): string | null {
   return null;
 }
 
-export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: Props) {
+export function ChallengeLifecycle({
+  challenge,
+  canAct,
+  canReview,
+  onChanged,
+  revisionExterna = null,
+}: Props) {
   /**
    * `null` significa «no se pudo leer», y NO es lo mismo que un array vacío,
    * que significa «no hay». En un producto cuyo propósito es la trazabilidad,
@@ -150,13 +190,18 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
   const [error, setError] = useState<string | null>(null);
 
   const cerrado = challenge.status === 'closed';
-  /** Se puede operar el ciclo: ni cerrado, ni sin permiso. */
-  const puedeObrar = canAct && !cerrado;
+  const externa = revisionExterna !== null;
+  const presentadoPor = revisionExterna?.presentadoPor ?? 'la organización que lo presenta';
+  /** Se puede operar el ciclo: ni cerrado, ni sin permiso, ni siendo de otra organización. */
+  const puedeObrar = canAct && !cerrado && !externa;
   /** Revisar es otro permiso, y por eso otra variable. */
   const puedeRevisar = canReview && !cerrado;
   const id = challenge.id;
 
   const recargarApoyo = useCallback(async () => {
+    // Quien revisa desde otra organización no lee ni la clasificación ni el
+    // historial: son de la dueña y el servidor responde 404. No se piden.
+    if (externa) return;
     // Que falle no puede impedir operar el ciclo: son datos de apoyo.
     await Promise.all([
       listChallengeTaxonomies(id).then(setEtiquetas).catch(() => setEtiquetas(null)),
@@ -166,17 +211,18 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
       // bitácora, no una ausencia de datos.
       getAuditLog('challenge', id).then(setEventos).catch(() => setEventos(null)),
     ]);
-  }, [id]);
+  }, [id, externa]);
 
   useEffect(() => {
     void recargarApoyo();
   }, [recargarApoyo, challenge.status, challenge.priority]);
 
   const cargarCatalogo = useCallback(() => {
+    if (externa) return;
     void listTaxonomy()
       .then(setCatalogo)
       .catch(() => setCatalogo(null));
-  }, []);
+  }, [externa]);
 
   useEffect(() => {
     cargarCatalogo();
@@ -220,12 +266,20 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
       {/* -------------------------------------------------- RF-004/005/009/010 */}
       <section className={styles.bloque} aria-labelledby="ciclo-titulo">
         <h3 id="ciclo-titulo" className={styles.encabezado}>
-          Admisibilidad y avance
+          {externa ? 'Revisión de admisibilidad' : 'Admisibilidad y avance'}
         </h3>
-        <p className={styles.explicacion}>
-          Dónde está el desafío en su recorrido. No tiene que ver con su
-          prioridad: un desafío urgente puede estar todavía en borrador.
-        </p>
+        {externa ? (
+          <p className={styles.explicacion}>
+            {presentadoPor} envió este desafío a revisión. Aquí decides su
+            admisibilidad; su contenido, su prioridad y el resto de su recorrido
+            son de esa organización.
+          </p>
+        ) : (
+          <p className={styles.explicacion}>
+            Dónde está el desafío en su recorrido. No tiene que ver con su
+            prioridad: un desafío urgente puede estar todavía en borrador.
+          </p>
+        )}
         <p className={styles.estadoActual}>
           Estado: <strong>{challengeStatusLabel(challenge.status)}</strong>
           {challenge.reviewedAt && (
@@ -240,8 +294,31 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
             resolver antes de volver a enviarlo. */}
         {challenge.infoRequest && challenge.status === 'draft' && (
           <p className={styles.aviso} role="status">
-            <strong className={styles.avisoTitulo}>Se pidieron antecedentes</strong>
+            <strong className={styles.avisoTitulo}>
+              {externa ? 'Pediste antecedentes' : 'Se pidieron antecedentes'}
+            </strong>
             {challenge.infoRequest}
+          </p>
+        )}
+
+        {/* Devuelto: vuelve a ser un borrador, y un borrador es sólo de su
+            organización. Se dice ANTES de que la persona recargue y se encuentre
+            con que ya no lo ve. */}
+        {externa && challenge.status === 'draft' && (
+          <p className={styles.explicacion}>
+            El desafío volvió a {presentadoPor} para que complete lo que falta.
+            Dejarás de verlo hasta que lo envíe otra vez a revisión; entonces
+            volverá a aparecer en tus pendientes.
+          </p>
+        )}
+
+        {/* En revisión, dicho con palabras y con quién la hace. */}
+        {!externa && challenge.status === 'submitted' && (
+          <p className={styles.aviso} role="status">
+            <strong className={styles.avisoTitulo}>En revisión por la Secretaría Técnica</strong>
+            {canReview
+              ? 'La Secretaría Técnica puede leerlo y decidir su admisibilidad. También puede decidirla otra persona de tu organización que gestione; quien registró el desafío no puede admitirlo.'
+              : 'La Secretaría Técnica puede leerlo, con su necesidad de origen y sus documentos, y decidirá si es admisible, si faltan antecedentes o si no lo es. Mientras lo revisa no se puede editar; su decisión aparecerá aquí.'}
           </p>
         )}
 
@@ -258,15 +335,26 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
         )}
 
         {puedeObrar && challenge.status === 'draft' && (
-          <div className={styles.acciones}>
-            <Button
-              variant="secondary"
-              loading={ocupado === 'submit'}
-              onClick={() => ejecutar('submit', () => submitChallenge(id))}
-            >
-              Enviar a revisión de admisibilidad
-            </Button>
-          </div>
+          <>
+            {/* Guardar no publica; ENVIAR A REVISIÓN SÍ COMPARTE. Se enuncia
+                antes de pulsar, y el botón lo lleva como descripción para quien
+                llega a él con lector de pantalla. */}
+            <p id={NOTA_ENVIO} className={styles.explicacion}>
+              Al enviarlo, la Secretaría Técnica podrá leer este desafío, la
+              necesidad de origen y sus documentos para revisar su admisibilidad.
+              Nadie más.
+            </p>
+            <div className={styles.acciones}>
+              <Button
+                variant="secondary"
+                loading={ocupado === 'submit'}
+                aria-describedby={NOTA_ENVIO}
+                onClick={() => ejecutar('submit', () => submitChallenge(id))}
+              >
+                Enviar a revisión de admisibilidad
+              </Button>
+            </div>
+          </>
         )}
 
         {puedeRevisar && challenge.status === 'submitted' && (
@@ -318,7 +406,29 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
                 Declarar inadmisible
               </Button>
             </div>
+            {externa && (
+              <p className={styles.explicacion}>
+                Tu decisión queda en el historial del desafío, a nombre de tu
+                organización, y {presentadoPor} la verá en cuanto la registres.
+              </p>
+            )}
           </>
+        )}
+
+        {/* Quien mira desde fuera y su rol no revisa: se dice de quién es. */}
+        {externa && !canReview && challenge.status === 'submitted' && (
+          <p className={styles.explicacion}>
+            Puedes consultar este desafío. Decidir su admisibilidad corresponde
+            a quien gestiona en tu organización.
+          </p>
+        )}
+
+        {/* Ya decidido, visto desde fuera: no queda nada que hacer aquí. */}
+        {externa && (challenge.status === 'admissible' || challenge.status === 'published') && (
+          <p className={styles.explicacion}>
+            La admisibilidad de este desafío ya se decidió: se declaró admisible.
+            Lo que sigue es de {presentadoPor}.
+          </p>
         )}
 
         {puedeObrar && challenge.status === 'admissible' && (
@@ -378,7 +488,7 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
           * gestor regional —que sí revisa— le decía que hacer avanzar el
           * desafío era de otros, con los botones de revisión escondidos.
           */}
-        {!canAct && !canReview && !cerrado && (
+        {!externa && !canAct && !canReview && !cerrado && (
           <p className={styles.explicacion}>
             Puedes consultar este desafío. Hacerlo avanzar corresponde a quien
             registra o estructura en esta organización.
@@ -389,7 +499,7 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
           * Y el caso al revés: puede revisar pero no operar el resto del ciclo.
           * Sin esto la pantalla se quedaba muda para quien más tiene que hacer.
           */}
-        {!canAct && canReview && !cerrado && challenge.status !== 'submitted' && (
+        {!externa && !canAct && canReview && !cerrado && challenge.status !== 'submitted' && (
           <p className={styles.explicacion}>
             Te toca revisar la admisibilidad, y este desafío no está esperando
             revisión ahora mismo.
@@ -403,6 +513,10 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
         )}
       </section>
 
+      {/* Prioridad, clasificación e historial son de la organización dueña: a
+          quien revisa desde otra no se le muestran (el servidor se los niega). */}
+      {!externa && (
+      <>
       {/* -------------------------------------------------------------- RF-007 */}
       <section className={styles.bloque} aria-labelledby="prioridad-titulo">
         <h3 id="prioridad-titulo" className={styles.encabezado}>
@@ -558,6 +672,8 @@ export function ChallengeLifecycle({ challenge, canAct, canReview, onChanged }: 
           </ul>
         )}
       </section>
+      </>
+      )}
     </>
   );
 }

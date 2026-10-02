@@ -24,6 +24,8 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import ChallengeDetailPage from './page';
 import { getChallenge } from '@/services/challenges';
 import { listProjects } from '@/services/projects';
+import { getNeed } from '@/services/needs';
+import { listNeedDocuments } from '@/services/documents';
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'ch-77' }),
@@ -65,7 +67,34 @@ vi.mock('@/components/ChallengeMatching', () => ({ ChallengeMatching: () => null
 
 // M03 vive en su propio componente y tiene su propia prueba
 // (ChallengeLifecycle.test.tsx). Aquí sólo estorbaría con sus llamadas al API.
-vi.mock('@/components/ChallengeLifecycle', () => ({ ChallengeLifecycle: () => null }));
+// Deja un testigo con las props que deciden qué puede hacer quien mira: lo que
+// esta ficha tiene que probar es CON QUÉ lo monta (0081).
+vi.mock('@/components/ChallengeLifecycle', () => ({
+  ChallengeLifecycle: ({
+    canAct,
+    canReview,
+    revisionExterna,
+  }: {
+    canAct: boolean;
+    canReview: boolean;
+    revisionExterna?: { presentadoPor: string | null } | null;
+  }) => (
+    <div
+      data-testid="ciclo"
+      data-can-act={String(canAct)}
+      data-can-review={String(canReview)}
+      data-presentado-por={revisionExterna ? (revisionExterna.presentadoPor ?? '') : 'PROPIO'}
+    />
+  ),
+}));
+
+// La necesidad de origen y sus documentos sólo se piden para quien revisa
+// desde otra organización (0081).
+vi.mock('@/services/needs', () => ({ getNeed: vi.fn() }));
+vi.mock('@/services/documents', () => ({
+  listNeedDocuments: vi.fn(),
+  downloadNeedDocument: vi.fn(),
+}));
 
 /**
  * La sección de M13 se sustituye por un testigo que escribe las props con las
@@ -101,6 +130,8 @@ const desafio = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.mocked(getChallenge).mockReset().mockResolvedValue(desafio() as never);
   vi.mocked(listProjects).mockReset().mockResolvedValue({ proyectos: [], total: 0 });
+  vi.mocked(getNeed).mockReset();
+  vi.mocked(listNeedDocuments).mockReset();
 });
 
 describe('Ficha de desafío — RF-005 de M13', () => {
@@ -174,5 +205,124 @@ describe('Ficha de desafío — los proyectos derivados (#310)', () => {
     vi.mocked(getChallenge).mockReturnValue(new Promise(() => {}));
     render(<ChallengeDetailPage />);
     expect(screen.getByRole('status').textContent).toBe('Cargando desafío…');
+  });
+});
+
+/**
+ * 0081 — la ficha de quien REVISA la admisibilidad desde otra organización.
+ *
+ * Decisión interina del 02-10-2026: enviar a revisión comparte el desafío con
+ * la Secretaría Técnica. La sesión de este archivo es UnACh con
+ * `gestor_institucional` —un rol que edita Y revisa—, que es el caso exigente:
+ * si la ficha se guiara sólo por el rol, ofrecería editar un desafío ajeno.
+ */
+describe('Ficha de desafío — enviado a la revisión de otra organización (0081)', () => {
+  const EMPRESA = 'Agrícola Las Vegas Ltda.';
+  const ajeno = (over: Record<string, unknown> = {}) =>
+    desafio({
+      status: 'submitted',
+      needId: 'need-9',
+      organizationName: EMPRESA,
+      ownedByActiveOrganization: false,
+      ...over,
+    });
+  const necesidad = {
+    id: 'need-9',
+    title: 'Pérdida de fruta en poscosecha',
+    description: 'Se pierde fruta por falta de frío.',
+    originalText: 'Se pierde fruta por falta de frío.',
+    territory: 'Chillán',
+    status: 'converted',
+    visibility: 'private',
+    createdAt: '2026-10-01T10:00:00.000Z',
+    updatedAt: '2026-10-01T10:00:00.000Z',
+    organizationName: EMPRESA,
+    ownedByActiveOrganization: false,
+  };
+  const documentos = [
+    { id: 'd-1', fileName: 'informe.pdf', mimeType: 'application/pdf', sizeBytes: 2048, createdAt: 'x' },
+  ];
+
+  beforeEach(() => {
+    vi.mocked(getChallenge).mockResolvedValue(ajeno() as never);
+    vi.mocked(getNeed).mockResolvedValue(necesidad as never);
+    vi.mocked(listNeedDocuments).mockResolvedValue(documentos as never);
+  });
+
+  it('dice de quién es y por qué se ve, en vez de «Guardar no publica»', async () => {
+    const { container } = render(<ChallengeDetailPage />);
+    await screen.findByTestId('ciclo');
+    const texto = (container.textContent ?? '').replace(/\s+/g, ' ');
+    expect(texto).toContain(`Presentado por ${EMPRESA} · Desafío enviado`);
+    expect(texto).toContain(
+      `Sólo lectura. Lo ves porque ${EMPRESA} lo envió a la revisión de admisibilidad de UnACh.`,
+    );
+    expect(texto).not.toContain('Guardar no publica');
+    expect(texto).not.toMatch(/Prioridad:/);
+  });
+
+  it('monta el ciclo como revisión externa: sin escritura aunque el rol edite, con la decisión', async () => {
+    render(<ChallengeDetailPage />);
+    const ciclo = await screen.findByTestId('ciclo');
+    expect(ciclo.getAttribute('data-presentado-por')).toBe(EMPRESA);
+    expect(ciclo.getAttribute('data-can-act')).toBe('false');
+    expect(ciclo.getAttribute('data-can-review')).toBe('true');
+  });
+
+  it('enseña la necesidad de origen y sus documentos, descargables', async () => {
+    render(<ChallengeDetailPage />);
+    expect(await screen.findByRole('heading', { name: 'Necesidad de origen' })).toBeDefined();
+    expect(screen.getByText('Pérdida de fruta en poscosecha')).toBeDefined();
+    expect(await screen.findByRole('button', { name: 'Descargar informe.pdf' })).toBeDefined();
+    expect(getNeed).toHaveBeenCalledWith('need-9');
+    expect(listNeedDocuments).toHaveBeenCalledWith('need-9');
+  });
+
+  it('lo que es de la dueña no se muestra: matching, financiamiento, proyectos ni guardar', async () => {
+    render(<ChallengeDetailPage />);
+    await screen.findByRole('heading', { name: 'Necesidad de origen' });
+    expect(screen.queryByTestId('m13-sujeto')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Quién puede ayudar' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Con qué se podría financiar' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Proyectos' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /formular proyecto/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /guardar borrador/i })).toBeNull();
+    // Los campos se leen y no se editan.
+    for (const campo of ['Título', 'Objetivo', 'Alcance']) {
+      expect((screen.getByLabelText(campo) as HTMLInputElement).readOnly, campo).toBe(true);
+    }
+  });
+
+  it('si la necesidad de origen no se puede leer, lo dice y deja reintentar', async () => {
+    vi.mocked(getNeed).mockRejectedValueOnce(new Error('caído'));
+    render(<ChallengeDetailPage />);
+    expect(
+      await screen.findByText('No se pudo leer la necesidad de origen de este desafío.'),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(await screen.findByRole('heading', { name: 'Necesidad de origen' })).toBeDefined();
+  });
+
+  it('devuelto con antecedentes (borrador ajeno): ya no pide la necesidad, que daría 404', async () => {
+    vi.mocked(getChallenge).mockResolvedValue(ajeno({ status: 'draft' }) as never);
+    render(<ChallengeDetailPage />);
+    await screen.findByTestId('ciclo');
+    expect(getNeed).not.toHaveBeenCalled();
+    expect(screen.queryByRole('heading', { name: 'Necesidad de origen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /guardar borrador/i })).toBeNull();
+  });
+
+  it('el otro lado: un desafío PROPIO sigue como estaba, y no pide la necesidad', async () => {
+    vi.mocked(getChallenge).mockResolvedValue(
+      desafio({ needId: 'need-9', ownedByActiveOrganization: true, organizationName: 'UnACh' }) as never,
+    );
+    render(<ChallengeDetailPage />);
+    const ciclo = await screen.findByTestId('ciclo');
+    expect(ciclo.getAttribute('data-presentado-por')).toBe('PROPIO');
+    expect(ciclo.getAttribute('data-can-act')).toBe('true');
+    expect(screen.getByRole('link', { name: 'necesidad de origen' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /guardar borrador/i })).toBeDefined();
+    expect(await screen.findByTestId('m13-sujeto')).toBeDefined();
+    expect(getNeed).not.toHaveBeenCalled();
   });
 });

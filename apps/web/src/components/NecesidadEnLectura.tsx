@@ -1,0 +1,143 @@
+/**
+ * Una necesidad, en SÓLO LECTURA, con sus documentos descargables.
+ *
+ * ─────────────────────────────────────────────────────────────── POR QUÉ EXISTE
+ *
+ * Enviar un desafío a revisión de admisibilidad lo comparte con quien revisa:
+ * desde ese momento la Secretaría Técnica puede leer el desafío, la necesidad
+ * de origen y sus documentos (decisión interina del 02-10-2026, migración
+ * 0081). Para decidir tiene que LEER la necesidad, y hasta hoy la única forma de
+ * pintar una necesidad era `NeedForm`, que es un formulario: habla de guardar,
+ * de adjuntar y de «sólo tu organización lo ve», que aquí sería falso.
+ *
+ * Úsalo cuando la persona mira una necesidad de OTRA organización que le
+ * llegó por un desafío enviado a su revisión.
+ * No lo uses para la necesidad de la propia organización: ésa se trabaja con
+ * `NeedForm`, aunque esté bloqueada.
+ *
+ * No escribe nada y no ofrece ningún control de escritura: lo que quien revisa
+ * no puede hacer, no se muestra. Lo único accionable es descargar.
+ */
+
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@vt/ui';
+import type { Need } from '@/services/needs';
+import { downloadNeedDocument, type NeedDocument } from '@/services/documents';
+import { pesoLegible } from '@/lib/adjuntos';
+import { FalloDeCarga } from './FalloDeCarga';
+import styles from './NecesidadEnLectura.module.css';
+
+interface Props {
+  need: Need;
+  /** `null` = no se pudieron leer, que no es «no hay documentos» (#310). */
+  documentos: NeedDocument[] | null;
+  onReintentarDocumentos: () => void;
+  /** Nivel del encabezado del bloque, según dónde se monte. */
+  nivel?: 2 | 3;
+  /** Identificador del encabezado: tiene que ser único en la pantalla. */
+  idTitulo?: string;
+}
+
+export function NecesidadEnLectura({
+  need,
+  documentos,
+  onReintentarDocumentos,
+  nivel = 2,
+  idTitulo = 'necesidad-origen-titulo',
+}: Props) {
+  const [descargando, setDescargando] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const Titulo = nivel === 2 ? 'h2' : 'h3';
+  const Subtitulo = nivel === 2 ? 'h3' : 'h4';
+  const original = need.originalText?.trim() ?? '';
+  // El texto original sólo se enseña si dice algo distinto de la descripción:
+  // repetido, son dos párrafos iguales que hay que comparar a ojo.
+  const hayOriginalDistinto = original !== '' && original !== (need.description ?? '').trim();
+
+  const descargar = async (doc: NeedDocument) => {
+    setDescargando(doc.id);
+    setError(null);
+    try {
+      await downloadNeedDocument(need.id, doc);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo descargar el documento. Revisa tu conexión e inténtalo de nuevo.',
+      );
+    } finally {
+      setDescargando(null);
+    }
+  };
+
+  return (
+    <section className={styles.bloque} aria-labelledby={idTitulo}>
+      <Titulo id={idTitulo} className={styles.encabezado}>
+        Necesidad de origen
+      </Titulo>
+      <p className={styles.explicacion}>
+        {need.organizationName
+          ? `La registró ${need.organizationName}. `
+          : 'La registró la organización que presenta el desafío. '}
+        Puedes leerla y descargar sus documentos; no se puede modificar desde aquí.
+      </p>
+
+      <dl className={styles.campos}>
+        <dt>Título</dt>
+        <dd>{need.title || 'Sin título'}</dd>
+        <dt>Descripción</dt>
+        <dd>{need.description?.trim() ? need.description : 'Sin descripción.'}</dd>
+        {need.territory && (
+          <>
+            <dt>Territorio</dt>
+            <dd>{need.territory}</dd>
+          </>
+        )}
+        {hayOriginalDistinto && (
+          <>
+            <dt>Texto con el que se registró</dt>
+            <dd>{original}</dd>
+          </>
+        )}
+      </dl>
+
+      <Subtitulo className={styles.subencabezado}>Documentos</Subtitulo>
+      {documentos === null ? (
+        <FalloDeCarga
+          tono="nota"
+          que="No se pudieron leer los documentos de esta necesidad."
+          onReintentar={onReintentarDocumentos}
+        />
+      ) : documentos.length === 0 ? (
+        <p className={styles.vacio}>Esta necesidad no tiene documentos adjuntos.</p>
+      ) : (
+        <ul className={styles.documentos} aria-label="Documentos de la necesidad de origen">
+          {documentos.map((doc) => (
+            <li key={doc.id} className={styles.documento}>
+              <span className={styles.nombre}>
+                {doc.fileName} <span className={styles.peso}>({pesoLegible(doc.sizeBytes)})</span>
+              </span>
+              <Button
+                type="button"
+                variant="tertiary"
+                size="compact"
+                loading={descargando === doc.id}
+                aria-label={`Descargar ${doc.fileName}`}
+                onClick={() => void descargar(doc)}
+              >
+                Descargar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}

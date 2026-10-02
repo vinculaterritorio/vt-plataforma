@@ -23,6 +23,13 @@ export interface Need {
   visibility: NeedVisibility;
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601
+  /**
+   * 0081, sólo en la lectura de UNA necesidad. `false` cuando es de otra
+   * organización y se lee por ser el origen de un desafío enviado a la revisión
+   * de admisibilidad de la organización activa: sólo lectura. Ausente = propia.
+   */
+  organizationName?: string | null;
+  ownedByActiveOrganization?: boolean;
 }
 
 export interface NeedDraftInput {
