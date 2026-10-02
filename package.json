@@ -14,6 +14,7 @@
     "check:contrast": "node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css",
     "check:tokens": "node scripts/check-tokens-existen.mjs",
     "check:env": "node scripts/check-env-unico.mjs",
+    "check:simulados": "node scripts/check-caminos-simulados.mjs",
     "dev": "node scripts/correr-bash.mjs scripts/dev.sh",
     "db": "node scripts/correr-bash.mjs scripts/db-local.sh",
     "verify": "node scripts/correr-bash.mjs scripts/verify.sh",

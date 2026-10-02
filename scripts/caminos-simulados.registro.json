@@ -1,0 +1,192 @@
+{
+  "universo": ["apps/api/src", "apps/web/src", "packages/auth/src", "packages/contracts/src", "packages/ui/src"],
+  "caminos": [
+    {
+      "id": "SIM-01",
+      "que": "Adaptador simulado de IA: devuelve sugerencias de texto fijo con la forma de las de un modelo",
+      "alcanzableEnProduccion": "no",
+      "decision": "restringido",
+      "porQue": "Sólo lo instancia `ai.registry` y sólo si `adaptadorDePruebasPermitido()`: NODE_ENV=test (vitest) o VT_ARNES_DE_PRUEBAS=true (Playwright), y nunca con NODE_ENV=production (#292). Fuera de las suites, pedir el proveedor `mock` —por la variable o por la fila de `ai_agent`— es un error de configuración y la respuesta es 503 «asistencia no disponible», no texto fijo. `pnpm smoke:ia` falla si el catálogo resuelve el simulado. Retirado en #297: `modules/ai/index.ts` ya no lo reexporta. Lo que este control NO ve es la fila `provider = 'mock'` en la base; de eso responde el registro en ejecución.",
+      "ficheros": {
+        "apps/api/src/modules/ai/mock.adapter.ts": {
+          "marcas": { "fichero-simulado": 1, "termino-simulado": 2 }
+        },
+        "apps/api/src/modules/ai/ai.registry.ts": {
+          "marcas": { "importa-simulado": 1, "termino-simulado": 5, "interruptor": 1 },
+          "exige": [
+            "if (env.NODE_ENV === \"production\") return false;",
+            "if (!adaptadorDePruebasPermitido()) {"
+          ]
+        },
+        "apps/api/src/tools/smoke-asistente.cli.ts": {
+          "marcas": { "termino-simulado": 6 },
+          "exige": ["asistente.provider === \"mock\" && !admitirMock"]
+        }
+      }
+    },
+    {
+      "id": "SIM-02",
+      "que": "Cabecera `x-demo-ia-caida`: finge que el proveedor de IA está caído y deja una fila de caída en dos registros que no admiten corrección",
+      "alcanzableEnProduccion": "no",
+      "decision": "restringido",
+      "porQue": "Hasta #297 bastaba con no estar en producción: en la base local o en una de ensayo, cualquiera con sesión podía escribir caídas que no ocurrieron. Ahora sólo se escucha dentro de las suites, con la misma regla que SIM-01 (`adaptadorDePruebasPermitido`). Para enseñar el camino degradado en una demostración se usa el interruptor real (`AI_KILL_SWITCH` o `ai_agent.enabled`).",
+      "ficheros": {
+        "apps/api/src/controllers/needs.controller.ts": {
+          "marcas": { "termino-simulado": 7 },
+          "exige": ["if (!adaptadorDePruebasPermitido()) {"]
+        }
+      }
+    },
+    {
+      "id": "SIM-03",
+      "que": "Arnés de demostración `apps/api/src/demo`: servidor HTTP propio (puerto 8787) con base en memoria y datos sembrados a mano",
+      "alcanzableEnProduccion": "no",
+      "decision": "pendiente del dueño",
+      "porQue": "Es otro proceso: hay que arrancarlo a mano con `tsx src/demo/server.ts`, y ningún fichero del producto lo importa (si alguno lo hiciera, este control lo marca como `importa-simulado`). Pero el `Dockerfile` copia `apps/api` entero, así que viaja en la imagen de producción, y la orden del 01-10 dice «prohibido usar datos hardcodeados». ¿Se borra el arnés, que `CLAUDE.md` y los agentes `backend` y `frontend` citan como referencia, o se conserva y se deja fuera de la imagen? No es retirable sin decidirlo: borrarlo cambia documentos de gobierno y sacarlo de la imagen toca el `Dockerfile` del despliegue.",
+      "directorios": ["apps/api/src/demo/"]
+    },
+    {
+      "id": "SIM-04",
+      "que": "Proveedor de identidad simulado (OIDC local en el puerto 9090) y el «modo mock» que el API y la web informan cuando el emisor es de bucle local",
+      "alcanzableEnProduccion": "no",
+      "decision": "restringido",
+      "porQue": "El servidor sólo arranca con VT_OIDC_MOCK=1 y NODE_ENV distinto de production. En producción `resolveOidcConfig` se niega a arrancar si el emisor es de bucle local o si las credenciales son las de desarrollo, así que `oidcIsLocalMock()` no puede ser cierto allí. El resto de las marcas es el producto DICIENDO en qué modo está («Simulado (entorno de pruebas)» en /admin/seguridad y en /cuenta): informa, no simula.",
+      "ficheros": {
+        "apps/api/src/modules/auth/oidc-mock.server.ts": {
+          "marcas": { "fichero-simulado": 1, "termino-simulado": 23, "host-local": 6 }
+        },
+        "apps/api/src/main.ts": {
+          "marcas": { "importa-simulado": 1, "termino-simulado": 4, "host-local": 1, "interruptor": 1 },
+          "exige": ["if (process.env.VT_OIDC_MOCK === \"1\" && process.env.NODE_ENV !== \"production\") {"]
+        },
+        "apps/api/src/modules/auth/oidc.config.ts": {
+          "marcas": { "termino-simulado": 1, "host-local": 5 },
+          "exige": [
+            "if (!process.env.AUTH0_DOMAIN || isLoopbackHost(config.domain)) faltantes.push(\"AUTH0_DOMAIN\");"
+          ]
+        },
+        "apps/api/src/modules/auth/auth.controller.ts": {
+          "marcas": { "termino-simulado": 9 }
+        },
+        "apps/api/src/controllers/platform-admin.controller.ts": {
+          "marcas": { "termino-simulado": 5, "interruptor": 1 }
+        },
+        "packages/auth/src/index.ts": {
+          "marcas": { "termino-simulado": 1 }
+        },
+        "packages/auth/src/oauth.service.ts": {
+          "marcas": { "termino-simulado": 2, "host-local": 4 }
+        },
+        "apps/web/src/app/(protected)/admin/seguridad/page.tsx": {
+          "marcas": { "termino-simulado": 2 }
+        },
+        "apps/web/src/app/(protected)/cuenta/page.tsx": {
+          "marcas": { "termino-simulado": 1 }
+        },
+        "apps/web/src/services/security.ts": {
+          "marcas": { "termino-simulado": 1 }
+        }
+      }
+    },
+    {
+      "id": "SIM-05",
+      "que": "Entrada de desarrollo sin autenticar (`AUTH_DEV_LOGIN`): abre sesión como una persona ya sembrada, sin comprobar nada",
+      "alcanzableEnProduccion": "no",
+      "decision": "restringido",
+      "porQue": "Exige AUTH_DEV_LOGIN=true Y NODE_ENV distinto de production, en los dos sitios que la leen. No crea personas ni membresías, y cada uso queda en `auth_event` con su propio código. La variable va en \"false\" en `docker-compose.yml`. Sigue siendo un agujero de autenticación fuera de producción, y su propio fichero dice que «desaparece en cuanto el login real funcione». No se retiró aquí: cuatro suites del API la ejercitan y quitarla es decidir que el entorno local sólo se recorre con Google.",
+      "ficheros": {
+        "apps/api/src/auth/dev-login.ts": {
+          "marcas": { "interruptor": 1 },
+          "exige": ["return process.env.AUTH_DEV_LOGIN === \"true\" && process.env.NODE_ENV !== \"production\";"]
+        },
+        "apps/api/src/controllers/context.controller.ts": {
+          "marcas": { "interruptor": 1 },
+          "exige": ["return process.env.AUTH_DEV_LOGIN === \"true\" && process.env.NODE_ENV !== \"production\";"]
+        }
+      }
+    },
+    {
+      "id": "SIM-06",
+      "que": "Sesiones acuñadas para pruebas: `POST /test/session`, `SessionService.registerFixture` y la herramienta `acunar-sesion`",
+      "alcanzableEnProduccion": "no",
+      "decision": "restringido",
+      "porQue": "La ruta sólo se registra si hay VT_TEST_SESSION_SECRET y NODE_ENV no es production: sin secreto responde 404, no 403. `registerFixture` lanza en producción. La herramienta de línea de comandos exige tener la máquina y la base. Las sesiones que crean son filas reales de `vt_session` para identidades que ya existen: no inventan personas ni membresías.",
+      "ficheros": {
+        "apps/api/src/controllers/test-session.controller.ts": {
+          "marcas": { "fichero-simulado": 1, "interruptor": 3 },
+          "exige": ["process.env.NODE_ENV !== \"production\" && Boolean(process.env.VT_TEST_SESSION_SECRET);"]
+        },
+        "apps/api/src/app.module.ts": {
+          "marcas": { "importa-simulado": 1 },
+          "exige": ["...(hayAcunacionDePruebas() ? [TestSessionController] : []),"]
+        },
+        "packages/auth/src/session.service.ts": {
+          "marcas": { "termino-simulado": 2 },
+          "exige": ["throw new Error(\"registerFixture no está disponible en producción.\");"]
+        },
+        "apps/api/src/tools/acunar-sesion.ts": {
+          "marcas": { "termino-simulado": 1 }
+        }
+      }
+    },
+    {
+      "id": "SIM-07",
+      "que": "Corpus de identificadores de las suites que vive fuera de ellas: los UUID de `db/seed-dev.sql` y un catálogo de regiones para jsdom",
+      "alcanzableEnProduccion": "no",
+      "decision": "justificado",
+      "porQue": "Sólo los importan ficheros de prueba; medido: ningún fichero del producto los importa, y si uno lo hiciera este control lo marca como `importa-simulado` sin declarar. No se movieron bajo una carpeta de pruebas porque `mock-corpus.ts` lo importan 78 suites del API que otras ramas están tocando a la vez: es un cambio mecánico que conviene hacer solo. `test-session.controller.ts` lo nombra en un comentario, no lo importa.",
+      "ficheros": {
+        "apps/api/src/mocks/mock-corpus.ts": {
+          "marcas": { "fichero-simulado": 1, "uuid-literal": 16 }
+        },
+        "apps/web/src/mocks/catalogo-territorial.ts": {
+          "marcas": { "fichero-simulado": 1 }
+        }
+      }
+    },
+    {
+      "id": "SIM-08",
+      "que": "Valores de conexión por defecto escritos en el código: la base local, los orígenes de CORS y las redirecciones a localhost",
+      "alcanzableEnProduccion": "no",
+      "decision": "restringido",
+      "porQue": "Los tres se apagan con NODE_ENV=production: sin DATABASE_URL el pool se niega a conectarse a la base local en vez de asumirla, y los orígenes y las redirecciones a localhost sólo se admiten fuera de producción. Sin la variable, fuera de producción el API se conecta a `127.0.0.1:55432/vt`, que es la base local del dueño: es la razón por la que las suites se redirigen a una base desechable.",
+      "ficheros": {
+        "packages/auth/src/db.ts": {
+          "marcas": { "host-local": 1 },
+          "exige": ["if (process.env.NODE_ENV === \"production\" && !process.env.DATABASE_URL?.trim()) {"]
+        },
+        "apps/api/src/cors.ts": {
+          "marcas": { "host-local": 2 },
+          "exige": ["if (env.NODE_ENV !== \"production\") {"]
+        },
+        "apps/api/src/auth/oauth-validation.ts": {
+          "marcas": { "host-local": 2 },
+          "exige": ["if (!isAllowed && process.env.NODE_ENV !== \"production\") {"]
+        }
+      }
+    },
+    {
+      "id": "SIM-09",
+      "que": "`MOCK_MEMBERSHIPS`: tres membresías inventadas («Organización Ejemplo») que `context.controller.ts` servía cuando no había base",
+      "alcanzableEnProduccion": "no",
+      "decision": "retirado",
+      "porQue": "Retiradas en #317 (commit cbdd8f8). Fuera de producción eran alcanzables: sin DATABASE_URL y con AUTH_DEV_LOGIN=true, pedir `membership-1` devolvía una sesión en una organización que no existe. Hoy, sin base, la lista es vacía y la respuesta 403. Queda la fila para que el inventario cuente lo que hubo; el control falla si un identificador así reaparece en ese fichero."
+    },
+    {
+      "id": "SIM-10",
+      "que": "`db/seed-dev.sql`: el corpus de desarrollo (cinco organizaciones, personas e identidades inventadas, dos necesidades)",
+      "alcanzableEnProduccion": "no",
+      "decision": "justificado",
+      "porQue": "Lo cargan `scripts/db-local.sh seed` y la puerta (`verificacion-autoritativa.sh`) sobre bases locales o desechables; ni el `Dockerfile`, ni `desplegar-api.sh`, ni el arranque del API lo aplican. Es un fichero SQL fuera del código que este control lee: que no esté cargado en una base concreta no se puede comprobar desde aquí, se mide en esa base.",
+      "fueraDelUniverso": ["db/seed-dev.sql"]
+    },
+    {
+      "id": "SIM-11",
+      "que": "`db/seed-demo-operadores.sql`: contenido de demostración (organizaciones, necesidades, desafíos, capacidades, convenios y un proyecto) escrito para cargarse EN PRODUCCIÓN junto a tres cuentas reales",
+      "alcanzableEnProduccion": "sí",
+      "decision": "pendiente del dueño",
+      "porQue": "Su cabecera dice que está pensado para correr en producción y `docs/operaciones/DEMO-TRES-CUENTAS.md` describe cómo. Si se aplicó, hay en producción necesidades y organizaciones que nadie registró, mezcladas con las reales en listados e indicadores. No se midió si está cargado: este trabajo no tiene acceso a producción. Existe `db/seed-demo-operadores-revertir.sql`. ¿Se revierte ese contenido en producción ahora que rige «se espera realidad», o se conserva marcado como demostración mientras dure el piloto?",
+      "fueraDelUniverso": ["db/seed-demo-operadores.sql", "db/seed-demo-operadores-revertir.sql"]
+    }
+  ]
+}

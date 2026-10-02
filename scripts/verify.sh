@@ -101,6 +101,13 @@ paso "lint (api·web·ui)"      pnpm run lint
 paso "tipos (api·web)"        pnpm run typecheck
 paso "fronteras (ADR-001)"    node scripts/check-boundaries.mjs
 paso "un solo .env"           node scripts/check-env-unico.mjs
+# Orden del dueño del 01-10-2026 (#297): «no se usa mock, se espera realidad».
+# Un dato fijo o simulado que el producto pueda servir fuera de las pruebas
+# tiene que estar declarado, con su decisión, en caminos-simulados.registro.json;
+# uno nuevo —o una guarda que desaparece— pone esto en rojo. Es lectura estática,
+# sin base y de menos de un segundo: va en la rápida. Inventario y lo que no
+# puede ver: docs/architecture/DATOS-SIMULADOS.md.
+paso "caminos simulados"      node scripts/check-caminos-simulados.mjs
 paso "contraste AA"           node scripts/check-contrast.mjs packages/ui/src/styles/tokens.css
 # Un var() que apunta a un token inexistente es CSS valido: cae a su reserva y
 # solo se nota en el otro tema. `check-contrast` no puede verlo porque mide
