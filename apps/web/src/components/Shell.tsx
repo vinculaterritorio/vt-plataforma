@@ -14,7 +14,8 @@
 
 'use client';
 
-import { ReactNode, useState } from 'react';
+import { Fragment, ReactNode, useState } from 'react';
+import { useSession } from '@/contexts/SessionContext';
 import { TopBar } from './TopBar';
 import { SideNav } from './SideNav';
 import { ContextSwitcher } from './ContextSwitcher';
@@ -27,6 +28,23 @@ interface ShellProps {
 
 export function Shell({ children }: ShellProps) {
   const [showContextSwitcher, setShowContextSwitcher] = useState(false);
+  const { session } = useSession();
+  /*
+   * La pantalla es de UN contexto. Desde #311 cambiar de contexto ya no la
+   * desmonta mientras la sesión se recarga (`loading && !session`), y eso dejó
+   * sin dueño la otra mitad de la regla: «tras conmutar contexto, la vista se
+   * revalida contra el servidor; nunca se asume continuidad de permisos». Las
+   * listas cargan al montarse, así que seguían pintando las filas de la
+   * organización anterior bajo el nombre de la nueva hasta recargar la página
+   * (medido en e2e el 02-10-2026: la Secretaría Técnica veía la necesidad de la
+   * universidad).
+   *
+   * La clave es la membresía activa: mientras la sesión sólo se recarga, no
+   * cambia y nada se desmonta; cuando el contexto cambia DE VERDAD, el
+   * contenido se monta de nuevo y vuelve a pedir sus datos. La barra y la
+   * navegación quedan fuera de la clave: conservan su estado y el foco.
+   */
+  const claveDeContexto = session?.activeContext?.membershipId ?? 'sin-contexto';
 
   return (
     <div className={styles.shell}>
@@ -48,7 +66,7 @@ export function Shell({ children }: ShellProps) {
         <main id="contenido" tabIndex={0} className={styles.main}>
           {/* #253: lo que el ingreso no pudo hacer, antes de la página. */}
           <AvisoDeIngreso />
-          {children}
+          <Fragment key={claveDeContexto}>{children}</Fragment>
         </main>
       </div>
       <SideNav placement="bottom" />
