@@ -20,12 +20,16 @@ import { NeedsList } from "./NeedsList";
 
 expect.extend(toHaveNoViolations);
 import { listNeeds } from "@/services/needs";
+import { listChallenges } from "@/services/challenges";
 
 // La fábrica del mock tiene que declarar TODO lo que el componente importa
 // del módulo: si falta un nombre, Vitest no lo deja `undefined`, revienta el
 // módulo entero y la pantalla no renderiza NADA. Pasó al extraer el aviso a
 // `ListaCortada`, que trajo consigo el import de `TOPE_DEL_LISTADO`.
 vi.mock("@/services/needs", () => ({ listNeeds: vi.fn(), TOPE_DEL_LISTADO: 200 }));
+// La lista pregunta por los desafíos sólo cuando hay una necesidad convertida:
+// es lo que decide si la Secretaría Técnica la lee (ver el último bloque).
+vi.mock("@/services/challenges", () => ({ listChallenges: vi.fn() }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
@@ -49,6 +53,7 @@ const necesidad = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   mock.mockReset();
+  vi.mocked(listChallenges).mockReset().mockResolvedValue([]);
 });
 
 /** El enlace a registrar, mirando el href y no el texto: el texto cambia. */
@@ -373,5 +378,79 @@ describe("NeedsList — ordenar por columna (#225)", () => {
     const { container } = render(<NeedsList conFiltroDeEstado />);
     await screen.findByRole("table");
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/*
+ * «Quién puede verlo» decía «Privada · solo tu organización» de TODA necesidad.
+ * Desde que enviar un desafío a revisión lo comparte con la Secretaría Técnica,
+ * ella lee también la necesidad de la que nació, y la sigue leyendo después de
+ * decidir. La lista lo deduce del estado del desafío, que el API ya entrega.
+ */
+describe("NeedsList — quién puede ver una necesidad convertida", () => {
+  const desafio = (over: Record<string, unknown>) =>
+    ({ id: "ch-1", needId: "n-conv", status: "draft", visibility: "private", ...over }) as never;
+  const dos = () => ({
+    items: [
+      necesidad({ id: "n-borr", title: "Sin convertir" }),
+      necesidad({ id: "n-conv", title: "Convertida", status: "converted" }),
+    ] as never,
+    total: 2,
+  });
+  const celda = (titulo: string) => {
+    const fila = screen
+      .getAllByRole("row")
+      .slice(1)
+      .find((r) => within(r).queryByRole("link", { name: titulo }))!;
+    return within(fila).getAllByRole("cell").at(-1)!.textContent;
+  };
+
+  it("con su desafío enviado, la lee también la Secretaría Técnica; la que no se convirtió, no", async () => {
+    mock.mockResolvedValue(dos());
+    vi.mocked(listChallenges).mockResolvedValue([desafio({ status: "submitted" })]);
+    render(<NeedsList />);
+    await screen.findByRole("table");
+    expect(celda("Convertida")).toBe(
+      "Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla",
+    );
+    expect(celda("Sin convertir")).toBe("Privada · solo tu organización");
+  });
+
+  it("la sigue leyendo cuando el desafío ya se revisó", async () => {
+    mock.mockResolvedValue(dos());
+    vi.mocked(listChallenges).mockResolvedValue([desafio({ status: "admissible" })]);
+    render(<NeedsList />);
+    await screen.findByRole("table");
+    expect(celda("Convertida")).toBe(
+      "Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla",
+    );
+  });
+
+  it("con su desafío todavía en borrador sigue siendo sólo de la organización", async () => {
+    mock.mockResolvedValue(dos());
+    vi.mocked(listChallenges).mockResolvedValue([desafio({ status: "draft" })]);
+    render(<NeedsList />);
+    await screen.findByRole("table");
+    expect(celda("Convertida")).toBe("Privada · solo tu organización");
+    expect(listChallenges).toHaveBeenCalledTimes(1);
+  });
+
+  it("si los desafíos no se pueden leer, no promete privacidad: dice de qué depende", async () => {
+    mock.mockResolvedValue(dos());
+    vi.mocked(listChallenges).mockRejectedValue(new Error("caído"));
+    render(<NeedsList />);
+    await screen.findByRole("table");
+    expect(celda("Convertida")).toBe(
+      "Tu organización; también la Secretaría Técnica si su desafío ya no está en borrador",
+    );
+    // La que no se convirtió no depende de esa lectura.
+    expect(celda("Sin convertir")).toBe("Privada · solo tu organización");
+  });
+
+  it("sin ninguna convertida no pregunta por los desafíos", async () => {
+    mock.mockResolvedValue({ items: [necesidad() as never], total: 1 });
+    render(<NeedsList />);
+    await screen.findByRole("table");
+    expect(listChallenges).not.toHaveBeenCalled();
   });
 });

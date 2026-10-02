@@ -43,6 +43,74 @@ export function visibilityLabel(visibility: string): string {
   return visibility;
 }
 
+/*
+ * ─────────────────────── QUIÉN LEE LO PROPIO DESDE QUE SE ENVÍA A REVISIÓN
+ *
+ * Decisión interina del 02-10-2026, a ratificar por el dueño: enviar un desafío
+ * a revisión de admisibilidad lo comparte con la Secretaría Técnica. La base le
+ * abre la LECTURA de todo desafío que no sea un borrador —enviado, admisible,
+ * publicado o cerrado— y de la necesidad de la que nació, con sus documentos; y
+ * no se la retira al decidir. Sólo puede escribir su decisión, y sólo mientras
+ * el desafío está enviado.
+ *
+ * Por eso «solo tu organización» es verdad de un borrador y de nada más, y la
+ * organización DUEÑA tiene que leerlo así. `visibilityLabel` sigue nombrando el
+ * valor guardado; estas funciones dicen quién lo lee de verdad.
+ */
+
+/** Quién lee un desafío de la organización activa, según su estado. */
+export function quienVeElDesafio(desafio: { status: string; visibility: string }): string {
+  if (desafio.visibility !== "private" || desafio.status === "draft") {
+    return visibilityLabel(desafio.visibility);
+  }
+  if (desafio.status === "submitted") {
+    return "Tu organización y la Secretaría Técnica, que revisa su admisibilidad";
+  }
+  return "Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo";
+}
+
+/**
+ * ¿Lee la Secretaría Técnica esta necesidad? `sin-saber` es una respuesta: no
+ * se pudo leer la lista de desafíos, o vino cortada y el suyo no estaba.
+ */
+export type LecturaDeQuienRevisa = "si" | "no" | "sin-saber";
+
+/**
+ * Lo deduce de lo que el API ya entrega: el estado del desafío que nació de la
+ * necesidad. Una necesidad sin convertir no tiene desafío —convertir es lo que
+ * lo crea y la marca en el mismo acto—, así que no hace falta preguntar nada.
+ *
+ * @param desafios La lista de desafíos de la organización, o `null` si no se
+ *   pudo leer (o no se pidió).
+ * @param listaCompleta `false` si la lista llegó al tope y puede faltar alguno.
+ */
+export function lecturaDeQuienRevisa(
+  necesidad: { id: string; status: string },
+  desafios: ReadonlyArray<{ needId: string | null; status: string }> | null,
+  listaCompleta: boolean,
+): LecturaDeQuienRevisa {
+  const nacidos = (desafios ?? []).filter((d) => d.needId === necesidad.id);
+  if (nacidos.some((d) => d.status !== "draft")) return "si";
+  const pudoConvertirse = necesidad.status === "converted" || necesidad.status === "archived";
+  if (!pudoConvertirse) return "no";
+  return desafios !== null && listaCompleta ? "no" : "sin-saber";
+}
+
+/** Quién lee una necesidad de la organización activa. */
+export function quienVeLaNecesidad(
+  necesidad: { visibility: string },
+  lectura: LecturaDeQuienRevisa,
+): string {
+  if (necesidad.visibility !== "private" || lectura === "no") {
+    return visibilityLabel(necesidad.visibility);
+  }
+  if (lectura === "si") {
+    return "Tu organización y la Secretaría Técnica, que la lee sin poder cambiarla";
+  }
+  // No se promete privacidad sin saberlo, ni se afirma lo contrario.
+  return "Tu organización; también la Secretaría Técnica si su desafío ya no está en borrador";
+}
+
 const AUDIT_LABEL: Record<string, string> = {
   // M03 · el ciclo del desafío (migración 0036). Sin estas entradas el
   // historial enseñaría «ChallengeClosed» al lado de «Necesidad creada», que es

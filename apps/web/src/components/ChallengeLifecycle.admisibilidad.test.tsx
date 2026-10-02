@@ -198,6 +198,17 @@ describe('la empresa · después de enviar', () => {
     expect(screen.getByText('Lo decidió Secretaría Técnica Ñuble.')).toBeDefined();
     expect(screen.getByRole('button', { name: 'Enviar a matching' })).toBeDefined();
   });
+
+  it('admisible: junto a «Enviar a matching» no dice que sólo lo ve su organización', async () => {
+    // Quien lo revisó lo sigue leyendo después de decidir: «sólo lo ve tu
+    // organización» era falso justo al lado del botón que lo publica.
+    const { container } = await comoEmpresa(desafio({ status: 'admissible' }));
+    const pagina = texto(container);
+    expect(pagina).toContain(
+      'Enviarlo a matching lo hace visible para el ecosistema. Hasta entonces lo ven tu organización y la Secretaría Técnica, que puede leerlo sin cambiarlo.',
+    );
+    expect(pagina).not.toMatch(/s[oó]lo lo ve tu organización/i);
+  });
 });
 
 describe('la Secretaría Técnica · decide la admisibilidad y nada más', () => {
