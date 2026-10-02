@@ -60,7 +60,7 @@ export default function NeedsPage() {
       <PageHeader
         organizacion={org.organizationName}
         titulo="Necesidades"
-        bajada={`Todas las de ${org.organizationName}, en cualquier estado. Ninguna se ve fuera de la organización.`}
+        bajada={`Todas las de ${org.organizationName}, en cualquier estado. Se ven sólo dentro de la organización; si una da origen a un desafío que envías a revisión, la Secretaría Técnica la lee, sin poder cambiarla.`}
       />
 
       <NeedsList
