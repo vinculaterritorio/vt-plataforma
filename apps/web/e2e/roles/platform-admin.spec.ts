@@ -35,6 +35,7 @@
  * `modulo-a-gd1a` y `cuenta-y-seguridad` hacen lo mismo y dependen de ello.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { URL_WEB } from "../entorno";
 import { entrarComo, SEMILLA } from "../sesion";
 import { consultar, valor, lit } from "../oraculo";
 
@@ -67,7 +68,7 @@ test.beforeAll(async ({ browser }) => {
         "o cambia la persona de este spec.",
     );
   }
-  const contexto = await browser.newContext({ baseURL: "http://localhost:3000" });
+  const contexto = await browser.newContext({ baseURL: URL_WEB });
   try {
     await entrarComo(contexto, "carla");
     const pagina = await contexto.newPage();

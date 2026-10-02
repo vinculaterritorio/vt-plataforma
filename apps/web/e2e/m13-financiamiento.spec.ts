@@ -41,6 +41,7 @@
  * catálogo está vacío. Ese cambio ES el bloqueante que este ciclo cerró.
  */
 import { test, expect, type APIRequestContext, type Locator } from '@playwright/test';
+import { URL_WEB } from './entorno';
 import { entrarComo } from './sesion';
 
 const PREFIJO = 'AGENTE-M13';
@@ -62,7 +63,7 @@ const VOCABULARIO_ESTIMACION = /probable|improbable|requiere revisi/i;
 let proyectoId = '';
 let proyectoVacioId = '';
 
-const BASE = process.env.VT_E2E_BASE_URL ?? 'http://localhost:3000';
+const BASE = process.env.VT_E2E_BASE_URL ?? URL_WEB;
 /** La verificación de una fuente no puede ser futura: el CHECK de 0023 lo impide. */
 const HOY = new Date().toISOString().slice(0, 10);
 

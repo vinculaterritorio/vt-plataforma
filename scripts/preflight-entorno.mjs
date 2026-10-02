@@ -11,9 +11,11 @@
  *
  * Modos:
  *   (sin modo)  el stack local de Docker responde: base, API /health y web.
- *   --e2e       base sana, vt presente y 3000/3001/9090 LIBRES: con
- *               `reuseExistingServer`, Playwright probaría los servidores que
- *               estén ahí (p. ej. los de Docker) y no el código de esta corrida.
+ *   --e2e       base sana y los puertos PROPIOS de la suite libres (3100, 3101
+ *               y 9190 por defecto; `scripts/e2e-entorno.mjs`). Desde #301 la
+ *               suite no usa 3000/3001 ni la base de uso: el stack de Docker
+ *               sigue arriba mientras corre. Un puerto propio ocupado es el
+ *               resto de otra corrida, y reutilizarlo mediría su código.
  *   --gate      base sana.
  *   Todos miden además la carga: conexiones de otras corridas de prueba a la
  *   base y CPU ocupada. Una puerta sobre una máquina saturada da falsos rojos.
@@ -27,6 +29,7 @@ import { cpus } from 'node:os';
 import { realpathSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, resolve, dirname } from 'node:path';
+import { resolverEntornoE2e, evaluarPuertosE2e } from './e2e-entorno.mjs';
 
 const RAIZ_REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -206,19 +209,18 @@ export async function medir(modo) {
   }
 
   if (modo === 'e2e') {
-    if (baseOk) {
-      const dev = await psql("select count(*) from pg_database where datname='vt'").catch(() => null);
-      m.push({ nombre: 'vt', estado: dev === '1' ? LISTO : NO_LISTO, detalle: dev === '1' ? 'vt presente' : 'falta vt sembrada: el e2e la necesita' });
+    // Ni `vt presente` ni 3000/3001 libres (#301): la suite construye su propia
+    // base en cada corrida y escucha en puertos propios. Aquí sólo se comprueba
+    // que lo pedido no pise el stack de uso y que esos puertos estén libres.
+    try {
+      const e2e = resolverEntornoE2e(process.env);
+      const ocupados = [];
+      for (const p of [e2e.puertos.web, e2e.puertos.api, e2e.puertos.oidc]) if (!(await puertoLibre(p))) ocupados.push(p);
+      m.push(evaluarPuertosE2e({ puertos: e2e.puertos, ocupados, reutilizar: e2e.reutilizar }));
+      m.push({ nombre: 'base-e2e', estado: LISTO, detalle: `${e2e.base} en el puerto ${e2e.puertos.pg}: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca` });
+    } catch (e) {
+      m.push({ nombre: 'entorno-e2e', estado: NO_LISTO, detalle: String(e.message) });
     }
-    const ocupados = [];
-    for (const p of [3000, 3001, 9090]) if (!(await puertoLibre(p))) ocupados.push(p);
-    m.push({
-      nombre: 'puertos-e2e',
-      estado: ocupados.length ? NO_LISTO : LISTO,
-      detalle: ocupados.length
-        ? `ocupados ${ocupados.join(', ')}: Playwright reutilizaría esos servidores (reuseExistingServer) y no probaría el código de esta corrida → docker stop vt_api vt_web (y restáuralos al terminar)`
-        : '3000, 3001 y 9090 libres',
-    });
   }
 
   // Artefactos generados que ya no corresponden al código (29-09): Next genera

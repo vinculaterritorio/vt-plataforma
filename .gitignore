@@ -100,3 +100,6 @@ apps/web/next-env.d.ts
 
 # Commit horneado por el Dockerfile en la imagen (#237); jamas en git.
 apps/api/.vt-commit
+
+# Candado de suite pesada (#301): lo crea y lo borra scripts/candado-suite.mjs.
+.vt-suite.lock

@@ -32,6 +32,7 @@
  * el script dejó de funcionar cumpliría la primera y sería peor que el defecto.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 import { entrarComo } from "./sesion";
 
 const CLAVE_TEMA = "vt-appearance-theme";
@@ -73,7 +74,7 @@ function enElProducto(page: Page, baseURL: string | undefined) {
   const url = page.url();
   // `baseURL` es la fijación que Playwright ya expone; no se lee de ningún
   // campo interno del contexto, que cambia entre versiones sin avisar.
-  const esperado = new URL(baseURL ?? "http://127.0.0.1:3000").origin;
+  const esperado = new URL(baseURL ?? URL_WEB).origin;
   expect(
     new URL(url).origin,
     `la prueba salió del producto y está en ${url}. Con el IdP configurado, ` +

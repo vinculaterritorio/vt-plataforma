@@ -21,6 +21,7 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { BrowserContext } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 
 const APPS_API = path.join(__dirname, "..", "..", "api");
 const CLI = "src/tools/acunar-sesion.cli.ts";
@@ -157,7 +158,7 @@ export async function entrarComo(
     {
       name: "vt_sid",
       value: sid,
-      url: opciones.baseURL ?? "http://localhost:3000",
+      url: opciones.baseURL ?? URL_WEB,
     },
   ]);
   return sid;

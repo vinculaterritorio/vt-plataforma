@@ -14,6 +14,7 @@
  * asiento de plataforma, que ya mide `modulo-a-gd1a.spec.ts` contra el API real.
  */
 import { test, expect, type Page } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 
 const LARGO = "Corporación Regional de Desarrollo Productivo y Fomento Agroalimentario de Ñuble";
 
@@ -35,7 +36,7 @@ const persona = (i: number, membresias: number) => ({
 /** Una, dos y cuatro membresías: con exactamente dos no había «+N más» y a 390 el nombre desaparecía. */
 const DIRECTORIO = [persona(1, 1), persona(2, 2), persona(3, 4)];
 
-async function servir(page: Page, baseURL = "http://localhost:3000") {
+async function servir(page: Page, baseURL = URL_WEB) {
   await page.context().addCookies([{ name: "vt_sid", value: "relleno-de-maquetacion", url: baseURL }]);
   await page.route("**/api/v1/**", async (route) => {
     const ruta = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, "");

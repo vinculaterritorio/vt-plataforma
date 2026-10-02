@@ -99,7 +99,7 @@ Estas ya existían y no han cambiado; sólo dejaron de ejecutarse solas.
 | Comando | Qué hace | Cuánto tarda |
 |---|---|---|
 | `pnpm gate` | `scripts/verificacion-autoritativa.sh`: construye el esquema **desde cero**, comprueba el número exacto de tablas y vistas, corre las diez suites SQL de `db/tests` —incluida la de aislamiento entre inquilinos— y levanta la aplicación | ~8 min |
-| `pnpm e2e` | Playwright: las 37 suites de navegador | ~10 min |
+| `pnpm e2e` | `scripts/e2e.mjs`: reconstruye la base `vt_e2e` desde `db/migrations` y corre Playwright en puertos propios (3100 web, 3101 API, 9190 OIDC simulado). **No hay que detener `vt_api` ni `vt_web`** | ~10 min |
 
 `pnpm gate` necesita un PostgreSQL efímero, igual que el que le daba Actions:
 
@@ -107,6 +107,60 @@ Estas ya existían y no han cambiado; sólo dejaron de ejecutarse solas.
 docker run -d --name vt_ci_pg -e POSTGRES_PASSWORD=vt_password_dev -p 55433:5432 postgres:18-alpine
 PSQL_BIN="docker exec -i vt_ci_pg psql" PGPORT_APP=55433 pnpm gate
 ```
+
+### `pnpm e2e` ya no detiene la aplicación local (#301)
+
+Hasta el 02-10-2026 Playwright levantaba sus servidores en 3000/3001 —los del stack
+de Docker— y contra la base del `.env`: había que detener `vt_api` y `vt_web`, y lo
+que las pruebas escribían quedaba en la base de uso. Ahora:
+
+| Qué | Valor por defecto | Variable |
+|---|---|---|
+| Web de la suite | `http://localhost:3100` | `VT_E2E_WEB_PORT` |
+| API de la suite | `http://localhost:3101` | `VT_E2E_API_PORT` |
+| OIDC simulado | `127.0.0.1:9190` | `VT_E2E_OIDC_PORT` |
+| Base | `vt_e2e` en `127.0.0.1:55432` (tiene que empezar por `vt_e2e`) | `VT_E2E_BASE`, `VT_E2E_PG_PORT` |
+
+```bash
+pnpm e2e                            # la suite entera
+pnpm e2e e2e/m01-unidades.spec.ts   # un spec; los argumentos van a Playwright
+pnpm e2e --solo-base                # sólo reconstruye la base y sale
+pnpm e2e --sin-reconstruir e2e/…    # reutiliza la base tal como quedó
+```
+
+- La base **se borra y se reconstruye en cada corrida** (migraciones del árbol con
+  recibo, `db/seed-dev.sql` e indicadores, como la puerta) y se deja en pie al
+  terminar para poder mirarla tras un rojo.
+- 3000, 3001 y 9090 **se rechazan** como puertos de la suite, y `vt`, `vt_dev` o
+  `vt_ci` como base. Lanzar Playwright a secas (`pnpm --dir apps/web exec playwright
+  test`) sin una `DATABASE_URL` a `vt_e2e*`/`vt_ci*` lo para el arnés
+  (`e2e/arnes-listo.ts`); `VT_E2E_BASE_AJENA=1` lo permite a conciencia.
+- Los servidores **no se reutilizan**: un proceso encontrado en esos puertos es el
+  resto de otra corrida y el preflight da NO LISTO. `VT_E2E_REUTILIZAR=1` lo permite
+  para depurar con servidores levantados a mano.
+- Sigue con `retries: 0` y `workers: 1`.
+
+### Una suite pesada a la vez: el candado (#301)
+
+`pnpm verify`, `pnpm gate` y `pnpm e2e` pasan por `scripts/candado-suite.mjs`, que
+crea `.vt-suite.lock` en la raíz del árbol (ignorado por git) con el PID, el comando
+y la hora. Si otra suite lo tiene, la segunda **no corre**, sale con **75** y dice
+quién:
+
+```
+✗ candado de suite: ya hay una suite pesada corriendo sobre este árbol.
+  la tiene : PID 18244 · pnpm e2e · desde 2026-10-02T14:03:11.412Z · EQUIPO
+```
+
+Se suelta al terminar, también si la suite falla. Si el proceso murió sin soltarlo,
+el candado es **huérfano** —su PID ya no existe— y la siguiente lo limpia sola y lo
+dice. `pnpm verify:quick` no lo toma: es la rápida y la usa el gancho de pre-push.
+
+Límites, sin tapar: el candado es **por árbol** (dos worktrees tienen dos; lo que
+comparten —CPU y servidor de PostgreSQL, incluidas las bases `vt_ci*` de la puerta—
+lo mide el preflight, no el candado; `VT_CANDADO_SUITE=<ruta>` da un candado común);
+quien lance los guiones sin pasar por `pnpm` se lo salta; y el sistema reutiliza los
+PID, así que un huérfano cuyo número caiga en otro proceso vivo hay que borrarlo a mano.
 
 > **`pnpm verify` NO es `pnpm gate`.** La primera no corre las suites SQL ni comprueba
 > que las migraciones apliquen sobre una base vacía. Antes de declarar algo terminado,

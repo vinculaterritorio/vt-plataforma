@@ -44,6 +44,7 @@
  * antes, con un mensaje que parecía una fuga de RLS y no lo era.
  */
 import { test, expect } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { entrarComo, SEMILLA } from "./sesion";
@@ -169,7 +170,7 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     baseURL,
   }) => {
     const necesidad = crearNecesidad("consumo");
-    await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+    await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
 
     expect(filasDeConsumo(necesidad.id), "la necesidad nace sin consumo").toBe(0);
 
@@ -217,7 +218,7 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     baseURL,
   }) => {
     const necesidad = crearNecesidad("hitl");
-    await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+    await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
 
     await page.goto(`/needs/${necesidad.id}`);
     await page.getByRole("button", { name: "Pedir revisión al asistente" }).click();
@@ -261,7 +262,7 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     baseURL,
   }) => {
     const necesidad = crearNecesidad("inmutable");
-    await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+    await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
 
     await page.goto(`/needs/${necesidad.id}`);
     await page.getByRole("button", { name: "Pedir revisión al asistente" }).click();
@@ -364,7 +365,7 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     context,
     baseURL,
   }) => {
-    await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+    await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
 
     const ajena = valor(
       `select id from need where organization_id <> ${lit(UBB)} order by created_at limit 1;`,

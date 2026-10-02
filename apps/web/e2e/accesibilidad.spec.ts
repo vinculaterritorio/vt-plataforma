@@ -27,6 +27,7 @@
  * alguien no puede usar.
  */
 import { test, expect } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 import { entrarComo, type Persona } from "./sesion";
 import { analizar, comoTexto } from "./axe";
 
@@ -162,7 +163,7 @@ test.describe("accesibilidad · WCAG 2.2 AA sobre la página armada", () => {
         new URL(page.url()).origin,
         `la prueba salió del producto y está en ${page.url()}: lo que axe mida ` +
           "ahí es de un tercero.",
-      ).toBe(new URL(baseURL ?? "http://127.0.0.1:3000").origin);
+      ).toBe(new URL(baseURL ?? URL_WEB).origin);
       await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
 
       const infracciones = await analizar(page);

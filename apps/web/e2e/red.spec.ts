@@ -32,6 +32,7 @@
  * siguiente corrida no arrastra basura.
  */
 import { test, expect } from "@playwright/test";
+import { URL_WEB } from "./entorno";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar, valor, lit } from "./oraculo";
 
@@ -108,7 +109,7 @@ test.describe("/red · el mapa y el grafo, en el navegador", () => {
   });
 
   test.beforeEach(async ({ context, baseURL }) => {
-    await entrarComo(context, "carla", { baseURL: baseURL ?? "http://localhost:3000" });
+    await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
   });
 
   test("la pantalla se arma entera y sin ensuciar la consola", async ({ page }) => {
