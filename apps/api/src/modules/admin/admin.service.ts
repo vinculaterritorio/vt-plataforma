@@ -7,6 +7,7 @@
 
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
+import { K_SMALL_N } from "../../common/small-n";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => {
@@ -64,6 +65,39 @@ export interface AdminOrgDto {
   totalNeeds?: number;
 }
 
+/**
+ * Qué ES la tabla de organizaciones de la administración de plataforma, dicho
+ * en la propia respuesta — #282 (P-16).
+ *
+ * DECISIÓN INTERINA del 02-10-2026, #282 (supervisor, por orden del dueño; el
+ * dueño puede ratificarla o cambiarla). La tabla compara organizaciones
+ * —miembros activos y necesidades de cada una— y P-16 fija k = 5 para «toda
+ * vista comparativa interinstitucional». La interina NO le aplica el umbral:
+ * quien administra la plataforma necesita el número real para operar, y la
+ * ruta exige `platform.admin` y pasa por la autoridad de plataforma. A cambio:
+ *
+ *   · la respuesta se ROTULA como dato operativo no publicable (este objeto), y
+ *     la pantalla lo escribe junto a la tabla;
+ *   · ninguna otra ruta ni exportación reutiliza `listOrganizationsAdmin`
+ *     (prueba en `admin-tabla-operativa.test.ts`). Quien necesite estas cifras
+ *     fuera de la administración de plataforma las pasa por
+ *     `common/small-n.ts`; no importa esta función.
+ *
+ * PARA REVERTIRLA hacia la opción A de la issue (suprimir bajo k también aquí):
+ * pasar `totalMembers` y `totalNeeds` por `celdaPublicable` y cambiar
+ * `umbralSmallN` a `"aplicado"`. Para retirarla sin más: revertir el commit.
+ */
+export const CLASIFICACION_TABLA_DE_PLATAFORMA = {
+  naturaleza: "dato_operativo",
+  publicable: false,
+  umbralSmallN: "no_aplicado",
+  k: K_SMALL_N,
+  audiencia: "platform.admin",
+  aviso:
+    "Dato operativo de la administración de plataforma. No es publicable: los recuentos por organización salen sin umbral de privacidad, también cuando son menos de 5, y no deben copiarse a informes, exportaciones ni vistas comparativas.",
+  decision: "interina-2026-10-02-#282",
+} as const;
+
 /** Paginación estándar. */
 export interface PaginatedResponse<T> {
   data: T[];
@@ -113,7 +147,7 @@ export async function listOrganizationsAdmin(
   tx: Tx,
   page: number = 1,
   limit: number = 10,
-): Promise<PaginatedResponse<AdminOrgDto>> {
+): Promise<PaginatedResponse<AdminOrgDto> & { clasificacion: typeof CLASIFICACION_TABLA_DE_PLATAFORMA }> {
   if (page < 1) page = 1;
   if (limit < 1 || limit > 100) limit = 10;
 
@@ -161,6 +195,8 @@ export async function listOrganizationsAdmin(
   return {
     data,
     meta: { total, page, limit },
+    // Interina del 02-10-2026, #282: sin umbral, y la respuesta lo dice.
+    clasificacion: CLASIFICACION_TABLA_DE_PLATAFORMA,
   };
 }
 

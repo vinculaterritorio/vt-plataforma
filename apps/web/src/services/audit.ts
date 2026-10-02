@@ -29,12 +29,58 @@ export function listarExportaciones(): Promise<Exportacion[]> {
   return apiClient.get<Exportacion[]>("/audit/exports");
 }
 
+/** Qué clase de actor firmó el evento. No identifica a nadie. */
+export type AuditActorKind = 'persona' | 'asistente' | 'sistema';
+
+/**
+ * Un evento del historial.
+ *
+ * Decisión interina del 02-10-2026, #287: el servidor manda SIEMPRE el tipo de
+ * actor y su rol, y el NOMBRE de la persona sólo a quien administra la
+ * organización o la plataforma. Para el resto `actorDisplayName` no viene —ni
+ * siquiera como `null`—, y la pantalla pinta el rol. Usa `actorDelEvento`: no
+ * leas `actorDisplayName` a mano.
+ */
 export interface AuditEvent {
   eventType: string;
+  /** Ausente en un API anterior a #287. */
+  actorKind?: AuditActorKind;
+  /** El rol de quien actuó; `null` si no hay persona o no se puede saber cuál de sus roles usó. */
+  actorRole?: string | null;
+  /** Sólo presente para quien administra la organización o la plataforma. */
   actorDisplayName?: string | null;
   performedByAi: boolean;
   occurredAt: string; // ISO 8601
   detail?: Record<string, unknown>; // Only IDs/codes/counters — never free text (D5 §2.2)
+}
+
+/** Los roles del catálogo (`data/roles.md` §1), con su etiqueta de pantalla. */
+const ROL_DEL_ACTOR: Record<string, string> = {
+  gestor_institucional: 'Gestor institucional',
+  gestor_regional: 'Gestor regional',
+  representante_empresarial: 'Representante empresarial',
+};
+
+/**
+ * Cómo se nombra a quien actuó, con lo que el servidor haya mandado (#287).
+ *
+ * El nombre, si vino. Si no, el rol con su etiqueta —nunca el código con guion
+ * bajo—; y si tampoco hay rol, la clase de actor. Devuelve `null` sólo cuando
+ * el evento no trae nada de eso (un API anterior), para no inventar un autor.
+ */
+export function actorDelEvento(ev: AuditEvent): string | null {
+  if (ev.actorDisplayName) return ev.actorDisplayName;
+  if (ev.actorRole && ROL_DEL_ACTOR[ev.actorRole]) return ROL_DEL_ACTOR[ev.actorRole]!;
+  switch (ev.actorKind) {
+    case 'persona':
+      return 'Persona de la organización';
+    case 'asistente':
+      return 'Asistente de IA';
+    case 'sistema':
+      return 'Sistema';
+    default:
+      return null;
+  }
 }
 
 /**

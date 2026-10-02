@@ -22,6 +22,12 @@ import {
   ORG_UNACH,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { Pool } from "pg";
+import {
+  NUBLE_Y_BIOBIO_PUBLICABLES,
+  sembrarOrganizaciones,
+  type CeldasSembradas,
+} from "./pruebas/celdas-territoriales";
 
 const SID = "5f000000-0000-4000-8000-00000000f001";
 const SID_SIN_CONTEXTO = "5f000000-0000-4000-8000-00000000f002";
@@ -187,27 +193,61 @@ describe("GET /organizations", () => {
     expect(ficha.region).toBe("Ñuble");
   });
 
+  /*
+   * EL FILTRO TERRITORIAL LLEVA UMBRAL — decisión interina del 02-10-2026, #281.
+   *
+   * Con el corpus a secas (cinco organizaciones en todo el país) ningún recorte
+   * por región o comuna llega a k = 5 y el directorio lo calla. Estas pruebas
+   * miden que el filtro FILTRA, así que ponen organizaciones suficientes para
+   * que Ñuble y Biobío sean publicables; que lo que no llega a k se calla se
+   * mide en `directorio-small-n-http.test.ts`.
+   */
+  describe("filtro territorial, sobre celdas publicables", () => {
+  let migrador: Pool;
+  let sembradas: CeldasSembradas;
+  const enLaBase = async (donde: string, valores: unknown[]): Promise<number> =>
+    Number(
+      (await migrador.query<{ n: number }>(`SELECT count(*)::int AS n FROM organization WHERE ${donde}`, valores))
+        .rows[0]!.n,
+    );
+
+  beforeAll(async () => {
+    migrador = new Pool({ connectionString: process.env.DATABASE_MIGRATION_URL!, max: 1 });
+    sembradas = await sembrarOrganizaciones(migrador, "directorio", NUBLE_Y_BIOBIO_PUBLICABLES);
+  });
+
+  afterAll(async () => {
+    await sembradas?.retirar();
+    await migrador.end();
+  });
+
   it("filtra por región, y el TOTAL se cuenta con el mismo filtro", async () => {
-    const res = await pedir("/organizations?region=16", SID);
+    const res = await pedir("/organizations?region=16&limit=200", SID);
     expect(res.status).toBe(200);
     const filas = (await res.json()) as { id: string; legalName: string }[];
-    // UnACh y Secretaría Técnica Ñuble, las dos en Chillán.
-    expect(filas.length).toBe(2);
+    // UnACh y Secretaría Técnica Ñuble, del corpus, más las sembradas.
+    const hay = await enLaBase(`left(comuna_cut, 2) = $1`, ["16"]);
+    expect(hay).toBeGreaterThanOrEqual(18);
+    expect(filas.length).toBe(hay);
     expect(filas.map((f) => f.legalName).join(" ")).toMatch(/Adventista/);
+    expect(filas.map((f) => f.legalName).join(" ")).not.toMatch(/Biobío/);
     /*
      * El total con el MISMO filtro. Es el defecto clásico de este sitio: un total
      * calculado sobre otra condición no es un error visible --sale un número y
      * nadie sospecha-- y aquí esa cifra es lo que dice si lo devuelto son todas.
      */
-    expect(res.headers.get("X-Total-Count")).toBe("2");
+    expect(res.headers.get("X-Total-Count")).toBe(String(hay));
   });
 
   it("filtra por comuna, que es la precisión que la región no da", async () => {
-    const res = await pedir("/organizations?comuna=16101", SID);
+    const res = await pedir("/organizations?comuna=16101&limit=200", SID);
     const filas = (await res.json()) as unknown[];
-    expect(filas.length).toBe(2);
-    const otra = await pedir("/organizations?comuna=08101", SID);
-    expect(((await otra.json()) as unknown[]).length).toBe(1);
+    const enChillan = await enLaBase(`comuna_cut = $1`, ["16101"]);
+    // Menos que la región entera: San Carlos también es Ñuble y no entra.
+    expect(enChillan).toBeLessThan(await enLaBase(`left(comuna_cut, 2) = $1`, ["16"]));
+    expect(filas.length).toBe(enChillan);
+    const otra = await pedir("/organizations?comuna=08101&limit=200", SID);
+    expect(((await otra.json()) as unknown[]).length).toBe(await enLaBase(`comuna_cut = $1`, ["08101"]));
   });
 
   it("el texto y el territorio se combinan, no se pisan", async () => {
@@ -221,12 +261,15 @@ describe("GET /organizations", () => {
     expect(conRegion.headers.get("X-Total-Count")).toBe("1");
   });
 
-  it("región y comuna en desacuerdo dan CERO, no gana una en silencio", async () => {
-    // Chillán (Ñuble) pedida dentro de Biobío: la respuesta verdadera es ninguna.
+  it("región y comuna en desacuerdo no dan filas, y no gana una en silencio", async () => {
+    // Chillán (Ñuble) pedida dentro de Biobío: ninguna de las dos se impone.
     const res = await pedir("/organizations?region=08&comuna=16101", SID);
     expect(res.status).toBe(200);
     expect(((await res.json()) as unknown[]).length).toBe(0);
-    expect(res.headers.get("X-Total-Count")).toBe("0");
+    // Desde #281 un recorte vacío se calla igual que uno bajo k: ni «0».
+    expect(res.headers.get("X-Total-Count")).toBeNull();
+    expect(res.headers.get("X-Small-N-Suprimido")).toBe("true");
+  });
   });
 
   it("una región inventada es 400, NO una lista vacía", async () => {

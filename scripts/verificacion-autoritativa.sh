@@ -151,9 +151,12 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # identidad y jamás una IP, ni en claro ni resumida.
 #
 # 64 desde el 06-09-2026: `security_incident` (migración 0043, VT-SEC-IR-001,
-# P0). Sin RLS y a propósito: un incidente de seguridad es de la plataforma, no
-# de un tenant —la fuga de una credencial de servicio no pertenece a una
-# organización—. Es la única tabla con texto libre por diseño, y no contradice
+# P0). Sin RLS POR INQUILINO y a propósito: un incidente de seguridad es de la
+# plataforma, no de un tenant —la fuga de una credencial de servicio no
+# pertenece a una organización—. Desde la 0079 (#300, interina del 02-10-2026)
+# sí lleva RLS forzada, por AUTORIDAD de plataforma, igual que
+# `capability_taxonomy` e `indicator_definition`: la cuenta de tablas no cambia
+# y `db/huella-rls.txt` pasa las tres de 0|0 a 1|1. Es la única tabla con texto libre por diseño, y no contradice
 # la 0040: aquella regla existe para que la bitácora automática no arrastre
 # prosa, y un campo de dominio para texto es justo lo que pedía usar en su lugar.
 #

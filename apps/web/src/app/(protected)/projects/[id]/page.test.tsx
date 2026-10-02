@@ -66,7 +66,11 @@ vi.mock('@/services/projects', () => ({
   listCandidateMembers: vi.fn(),
 }));
 
-vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn(async () => []) }));
+// Sólo se sustituye la lectura: `actorDelEvento` es la de verdad (#287).
+vi.mock('@/services/audit', async (original) => ({
+  ...(await original<typeof import('@/services/audit')>()),
+  getAuditLog: vi.fn(async () => []),
+}));
 vi.mock('@/services/organizations', () => ({
   listOrganizationDirectory: vi.fn(async () => []),
 }));
@@ -689,6 +693,60 @@ describe('#310 · un fallo de carga no se pinta como «no hay nada»', () => {
 
     expect(screen.getByText(/No se pudo leer el historial/)).toBeDefined();
     expect(screen.queryByText(SIN_EVENTOS)).toBeNull();
+  });
+
+  /*
+   * #287, decisión interina del 02-10-2026: el nombre de quien actuó sólo lo
+   * manda el servidor a quien administra la organización o la plataforma. Para
+   * el resto el evento trae el tipo de actor y su rol, y la pantalla pinta eso:
+   * ni un hueco, ni un nombre que no recibió.
+   */
+  it('#287 · con nombre lo pinta; sin nombre pinta el rol de quien actuó, no un hueco', async () => {
+    vi.mocked(getAuditLog).mockResolvedValueOnce([
+      {
+        eventType: 'ProjectCreated',
+        actorKind: 'persona',
+        actorRole: 'gestor_institucional',
+        actorDisplayName: 'Persona De Prueba',
+        performedByAi: false,
+        occurredAt: '2026-09-01T12:00:00.000Z',
+      },
+      {
+        eventType: 'ProjectMilestoneMet',
+        actorKind: 'persona',
+        actorRole: 'representante_empresarial',
+        performedByAi: false,
+        occurredAt: '2026-09-02T12:00:00.000Z',
+      },
+      {
+        eventType: 'ProjectRiskClosed',
+        actorKind: 'persona',
+        actorRole: null,
+        performedByAi: false,
+        occurredAt: '2026-09-03T12:00:00.000Z',
+      },
+      {
+        eventType: 'ProjectClosed',
+        actorKind: 'sistema',
+        actorRole: null,
+        performedByAi: false,
+        occurredAt: '2026-09-04T12:00:00.000Z',
+      },
+    ] as never);
+    render(<ProjectDetailPage />);
+    await waitFor(() => expect(screen.getByText('Riego tecnificado en San Carlos')).toBeTruthy());
+
+    const historial = screen.getByRole('heading', { name: 'Historial' }).parentElement!;
+    const lineas = within(historial)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent ?? '');
+    expect(lineas).toHaveLength(4);
+    expect(lineas[0]).toMatch(/· Persona De Prueba$/);
+    expect(lineas[1]).toMatch(/· Representante empresarial$/);
+    expect(lineas[2]).toMatch(/· Persona de la organización$/);
+    expect(lineas[3]).toMatch(/· Sistema$/);
+    // El rol no sale en crudo, con guion bajo.
+    expect(historial.textContent).not.toMatch(/representante_empresarial|gestor_institucional/);
   });
 
   it('si el historial responde vacío sí lo dice', async () => {

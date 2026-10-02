@@ -27,6 +27,7 @@
 
 import { existsSync } from 'fs';
 import { dirname, resolve } from 'path';
+import { ENTORNO_IMPUESTO } from './pruebas/entorno-impuesto';
 
 /** Sube hasta el directorio con `pnpm-workspace.yaml`: la raíz del repositorio. */
 function raizDelRepositorio(): string {
@@ -50,27 +51,12 @@ if (existsSync(envPath)) {
   process.loadEnvFile(envPath);
 }
 
-/**
- * Los valores que la suite impone. Cada uno responde a un daño concreto:
- *
- *   AI_PROVIDER=mock        · ninguna prueba llama a un proveedor de pago.
- *   GEMINI_API_KEY=''       · y si alguna lo intentara, no lleva credencial (#95).
- *   AUTH0_*=''              · el flujo de acceso se prueba contra el OIDC de
- *                             mentira, nunca contra el tenant real.
- *   AUTH_DEV_LOGIN='false'  · `auth/dev-login.ts` permite fijar contexto sin
- *                             autenticarse; encenderla en la suite enmascararía
- *                             justo lo que hay que probar.
+/*
+ * Los valores que la suite impone, y el daño al que responde cada uno, están en
+ * `pruebas/entorno-impuesto.ts`: la misma lista la lee `vitest.unit.config.ts`,
+ * que no carga este fichero. Van DESPUÉS de cargar el `.env`, para pisarlo.
  */
-const IMPUESTAS: Readonly<Record<string, string>> = {
-  AI_PROVIDER: 'mock',
-  GEMINI_API_KEY: '',
-  AUTH0_DOMAIN: '',
-  AUTH0_CLIENT_ID: '',
-  AUTH0_CLIENT_SECRET: '',
-  AUTH_DEV_LOGIN: 'false',
-};
-
-for (const [clave, valor] of Object.entries(IMPUESTAS)) {
+for (const [clave, valor] of Object.entries(ENTORNO_IMPUESTO)) {
   process.env[clave] = valor;
 }
 

@@ -32,9 +32,13 @@ export interface NodoInput {
 }
 
 /**
- * NO va dentro de `withTenantContext`: la tabla no tiene RLS y esto se llama
- * desde rutas de plataforma, donde puede no haber organización activa. Fijar un
- * tenant inexistente rompería la conexión para lo siguiente que la use.
+ * NO va dentro de `withTenantContext`: la tabla no es de ningún inquilino y esto
+ * se llama desde rutas de plataforma, donde puede no haber organización activa.
+ * Fijar un tenant inexistente rompería la conexión para lo siguiente que la use.
+ *
+ * Desde la 0079 (#300, interina) la tabla lleva RLS forzada, pero su LECTURA
+ * está abierta a cualquier transacción —es catálogo—: listar no necesita
+ * declarar nada. Crear y mover sí exigen el alcance de plataforma.
  */
 export const listarTaxonomia = async (tx: Tx): Promise<Row[]> =>
   rows(

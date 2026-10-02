@@ -29,6 +29,7 @@ import {
   getMetrics,
   listOrganizationsAudit,
   listMembershipsAudit,
+  AVISO_TABLA_DE_PLATAFORMA,
   type PlatformMetrics,
   type AdminOrganization,
   type AdminMembership,
@@ -41,6 +42,13 @@ export default function AdminDashboardPage() {
   const { session, loading } = useSession();
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
   const [organizations, setOrganizations] = useState<AdminOrganization[]>([]);
+  /**
+   * El aviso de la tabla de organizaciones. Decisión interina del 02-10-2026,
+   * #282 (P-16): la tabla muestra recuentos por organización sin umbral small-N
+   * —es operación de plataforma— y por eso se rotula como no publicable. Manda
+   * el texto del servidor; si no lo trae, el mismo texto escrito aquí.
+   */
+  const [avisoOperativo, setAvisoOperativo] = useState<string>(AVISO_TABLA_DE_PLATAFORMA);
   const [memberships, setMemberships] = useState<AdminMembership[]>([]);
   /**
    * La carga falló. Es una RAMA, no un aviso encima (#310): antes se pintaba el
@@ -70,6 +78,7 @@ export default function AdminDashboardPage() {
 
         setMetrics(metricsData);
         setOrganizations(orgsData.data);
+        setAvisoOperativo(orgsData.clasificacion?.aviso ?? AVISO_TABLA_DE_PLATAFORMA);
         setMemberships(membershipsData.data);
         setFallo(null);
       } catch (err) {
@@ -188,11 +197,15 @@ export default function AdminDashboardPage() {
       {/* Organizations Table */}
       <div className={styles.section}>
         <h2>Organizaciones</h2>
+        {/* Interina del 02-10-2026, #282: dato operativo, no publicable. */}
+        <p id="aviso-tabla-operativa" className={styles.subtitle}>
+          {avisoOperativo}
+        </p>
         {dataLoading ? (
           <Cargando>Cargando organizaciones…</Cargando>
         ) : (
           <div className={styles.tableContainer}>
-            <table className={styles.table}>
+            <table className={styles.table} aria-describedby="aviso-tabla-operativa">
               <thead>
                 <tr>
                   <th scope="col">Nombre</th>

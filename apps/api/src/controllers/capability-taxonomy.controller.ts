@@ -14,12 +14,20 @@
  * lo que RF-002 pide.
  *
  * Los dos ejes van separados (LEARN-003; #286, H-71-07). LEER pide contexto
- * (`capability.view` es una policy de dominio). ESCRIBIR pide el puesto y nada
- * más: la tabla no lleva `organization_id` ni RLS, así que crear o trasladar un
- * nodo no depende de en qué organización esté parada quien lo hace. Hasta el
- * 01-10-2026 las dos escrituras llamaban además a `exigirContexto` y devolvían
- * 403 `VT_CONTEXT_INVALID` a quien administra la plataforma sin organización
- * elegida. Lo prueba `plataforma-sin-contexto-http.test.ts`.
+ * (`capability.view` es una policy de dominio) O el puesto de plataforma.
+ * ESCRIBIR pide el puesto y nada más: la tabla no lleva `organization_id`, así
+ * que crear o trasladar un nodo no depende de en qué organización esté parada
+ * quien lo hace. Hasta el 01-10-2026 las dos escrituras llamaban además a
+ * `exigirContexto` y devolvían 403 `VT_CONTEXT_INVALID` a quien administra la
+ * plataforma sin organización elegida.
+ *
+ * Y hasta el 02-10-2026 la LECTURA seguía así: esa misma persona podía crear y
+ * trasladar nodos y no podía listarlos, cuando `parentId` y el `:id` del
+ * traslado sólo salen del listado. No era una regla, era lo que quedó fuera del
+ * inventario de #286 (que sólo miró las rutas `platform.admin`). La política
+ * de la base ya decía lo contrario: desde la 0079 la tabla «la lee cualquiera».
+ * Ahora quien administra la plataforma lee por `enPlataforma`, sin contexto;
+ * el resto, igual que antes. Lo prueba `plataforma-sin-contexto-http.test.ts`.
  */
 import { Controller, Get, Post, Patch, Body, Param, Req, HttpCode } from "@nestjs/common";
 import { Request } from "express";
@@ -27,8 +35,9 @@ import * as taxonomia from "../modules/capabilities/taxonomy.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { enPlataforma } from "./plataforma";
-import { RequirePolicy } from "../guards/policy.guard";
+import { RequirePolicy, TambienLeePlataforma } from "../guards/policy.guard";
 import { IdDeRuta } from "../common/uuid";
+import { requireCtx } from "./support";
 
 type Row = Record<string, unknown>;
 
@@ -43,7 +52,14 @@ const comoNodo = (f: Row) => ({
 export class CapabilityTaxonomyController {
   @Get()
   @RequirePolicy("capability.view")
+  @TambienLeePlataforma()
   async listar(@Req() req: Request) {
+    // La autoridad de plataforma no necesita contexto: el guard la dejó pasar
+    // por la marca de arriba, y lee con el mismo alcance con el que escribe.
+    if (requireCtx(req).platformAdmin) {
+      const nodos = await enPlataforma(req, (tx) => taxonomia.listarTaxonomia(tx));
+      return nodos.map(comoNodo);
+    }
     exigirContexto(req);
     exigirBaseDeDatos(req);
     const filas = await enTransaccion((tx) => taxonomia.listarTaxonomia(tx));

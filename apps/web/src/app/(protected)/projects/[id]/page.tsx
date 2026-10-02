@@ -50,7 +50,7 @@ import {
   type ProjectOrganization,
   type MemberCandidate,
 } from '@/services/projects';
-import { getAuditLog, type AuditEvent } from '@/services/audit';
+import { getAuditLog, actorDelEvento, type AuditEvent } from '@/services/audit';
 import { getRoleLabel } from '@/services/roles';
 import { listOrganizationDirectory, type OrganizationOption } from '@/services/organizations';
 import { getChallenge, type Challenge } from '@/services/challenges';
@@ -902,7 +902,9 @@ export default function ProjectDetailPage() {
                   <span className={styles.timelineDate}>{fecha(ev.occurredAt)}</span>
                   <span className={styles.timelineEvent}>
                     {auditEventLabel(ev.eventType)}
-                    {ev.actorDisplayName ? ` · ${ev.actorDisplayName}` : ''}
+                    {/* #287 (interina del 02-10-2026): el nombre sólo llega a
+                        quien administra; para el resto, el rol de quien actuó. */}
+                    {actorDelEvento(ev) ? ` · ${actorDelEvento(ev)}` : ''}
                   </span>
                 </li>
               ))}

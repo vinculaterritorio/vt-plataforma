@@ -234,12 +234,38 @@ export interface PaginatedResponse<T> {
   };
 }
 
+/**
+ * Qué es la tabla de organizaciones del panel de plataforma (#282, P-16).
+ * Decisión interina del 02-10-2026: dato operativo, sin umbral small-N, no
+ * publicable. El servidor lo dice en `clasificacion`; ausente en un API anterior.
+ */
+export interface ClasificacionTablaDePlataforma {
+  naturaleza: string;
+  publicable: boolean;
+  umbralSmallN: string;
+  k: number;
+  audiencia: string;
+  aviso: string;
+  decision: string;
+}
+
+/**
+ * El aviso que la pantalla escribe junto a la tabla cuando el servidor no manda
+ * el suyo. Mismo texto que `CLASIFICACION_TABLA_DE_PLATAFORMA.aviso` del API.
+ */
+export const AVISO_TABLA_DE_PLATAFORMA =
+  'Dato operativo de la administración de plataforma. No es publicable: los recuentos por organización salen sin umbral de privacidad, también cuando son menos de 5, y no deben copiarse a informes, exportaciones ni vistas comparativas.';
+
 export function getMetrics(): Promise<PlatformMetrics> {
   return apiClient.get<PlatformMetrics>("/admin/metrics");
 }
 
-export function listOrganizationsAudit(): Promise<PaginatedResponse<AdminOrganization>> {
-  return apiClient.get<PaginatedResponse<AdminOrganization>>("/admin/organizations/audit");
+export function listOrganizationsAudit(): Promise<
+  PaginatedResponse<AdminOrganization> & { clasificacion?: ClasificacionTablaDePlataforma }
+> {
+  return apiClient.get<
+    PaginatedResponse<AdminOrganization> & { clasificacion?: ClasificacionTablaDePlataforma }
+  >("/admin/organizations/audit");
 }
 
 export function listMembershipsAudit(): Promise<PaginatedResponse<AdminMembership>> {

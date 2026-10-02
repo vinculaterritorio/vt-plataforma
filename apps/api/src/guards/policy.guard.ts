@@ -40,6 +40,28 @@ export const REQUIRE_POLICY = "vt:policy";
 /** Declara la política exigida por un handler: `@RequirePolicy("need.create")`. */
 export const RequirePolicy = (policy: DomainPolicy) => SetMetadata(REQUIRE_POLICY, policy);
 
+/**
+ * Marca de handler: «esta LECTURA también la hace quien administra la
+ * plataforma, aunque no tenga contexto de organización».
+ *
+ * Es para catálogos COMUNES —tablas sin `organization_id`— cuya escritura ya es
+ * de plataforma (`platform.admin`, que no exige contexto, #286) y cuya lectura
+ * lleva una policy de dominio porque también la usa cualquier membresía. Sin la
+ * marca, quien administra la plataforma sin organización elegida podía crear y
+ * trasladar nodos de la taxonomía y no podía listarlos: 403 VT_CONTEXT_INVALID
+ * en `GET /capability-taxonomy`, medido el 02-10-2026.
+ *
+ * Va en el HANDLER y no en la policy a propósito: `capability.view` también
+ * protege `GET /capabilities`, que sí es de inquilino. Una excepción en la
+ * policy habría abierto las dos.
+ *
+ * Lo que NO hace: no da nada a quien no administra la plataforma (sigue
+ * necesitando contexto), ni fija inquilino. El handler que la lleve tiene que
+ * leer por `enPlataforma` cuando no hay contexto, no por `withTenantContext`.
+ */
+export const LECTURA_DE_PLATAFORMA = "vt:lectura-de-plataforma";
+export const TambienLeePlataforma = () => SetMetadata(LECTURA_DE_PLATAFORMA, true);
+
 /** Políticas de dominio VS-01: exigen contexto de organización activo. */
 const DOMAIN_POLICIES = [
   "need.create",
@@ -152,6 +174,35 @@ const PLATFORM_POLICIES = ["platform.admin"] as const;
  * no. Si el dueño decide otra matriz, este set es el único punto a tocar.
  */
 const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+
+/**
+ * ¿Recibe esta sesión el NOMBRE de quien actuó, en el historial? — #287.
+ *
+ * DECISIÓN INTERINA del 02-10-2026, #287 (H-71-01), tomada por el supervisor
+ * por orden del dueño; el dueño puede ratificarla o cambiarla. `audit.view` la
+ * tiene cualquier rol con contexto, y el historial entregaba a todos
+ * `person.full_name`, un dato personal (CL-2, `data/privacidad.md` §1). Desde
+ * ahora el nombre es de quien ADMINISTRA:
+ *
+ *   · la organización: los mismos roles que administran sus membresías
+ *     (`MEMBERSHIP_ADMIN_ROLES`), que ya ven quién es quién en esa pantalla, con
+ *     membresía activa de verdad;
+ *   · o la plataforma (`platformAdmin`), que es otro eje que el rol (LEARN-003).
+ *
+ * Para el resto el evento lleva el tipo de actor y su rol, sin nombre.
+ *
+ * Vive aquí, junto a los conjuntos de roles, para que haya UN sitio que tocar
+ * si el dueño decide otra matriz. PARA REVERTIRLA a «todos ven el nombre»: que
+ * devuelva `true`. Para retirarlo del todo (opción A de la issue): `false`.
+ */
+export function verNombreDelActor(ctx: RequestContext): boolean {
+  if (ctx.platformAdmin) return true;
+  return (
+    Boolean(ctx.organizationId) &&
+    Boolean(ctx.membershipId) &&
+    (MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+  );
+}
 
 /**
  * Quién puede EXPORTAR — VT-INT-EXP-001 (P0).
@@ -309,6 +360,17 @@ export class PolicyGuard implements CanActivate {
      * pedir sus propios datos, y eso convierte un derecho en un privilegio.
      */
     if ((SELF_POLICIES as readonly string[]).includes(requiredPolicy)) {
+      return true;
+    }
+
+    // Lectura de un catálogo común marcada en el handler: a quien administra la
+    // plataforma le basta el puesto, igual que para escribirlo. Va ANTES del
+    // contexto y del act-as: ninguno de los dos decide nada sobre una tabla que
+    // no es de ninguna organización. Ver `TambienLeePlataforma`.
+    if (
+      ctx.platformAdmin &&
+      this.reflector.get<boolean>(LECTURA_DE_PLATAFORMA, context.getHandler()) === true
+    ) {
       return true;
     }
 

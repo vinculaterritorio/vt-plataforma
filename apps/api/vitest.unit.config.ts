@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import { resolve } from "node:path";
+import { ENTORNO_IMPUESTO } from "./src/pruebas/entorno-impuesto";
 
 /**
  * Subconjunto de UNIDAD: no abre PostgreSQL ni levanta NestJS. Sirve para
@@ -14,6 +15,15 @@ export default defineConfig({
     },
   },
   test: {
+    /*
+     * Los mismos valores que impone `src/test-setup.ts` en la suite completa.
+     * Ese fichero no se carga aquí a propósito: exige `DATABASE_URL`, y esta
+     * configuración existe para correr sin base. Sin esto el subconjunto corría
+     * con lo que trajera el shell: `ai.test.ts` daba 2 fallos de 59 sin
+     * `AI_PROVIDER`. `test.env` PISA lo que venga del entorno (medido con
+     * `AI_PROVIDER=gemini` en el shell), que es lo que hace falta: se imponen.
+     */
+    env: { ...ENTORNO_IMPUESTO },
     include: [
       "src/modules/ai/ai.test.ts",
       "src/modules/ai/structure.adapter.test.ts",

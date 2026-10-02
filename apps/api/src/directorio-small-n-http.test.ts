@@ -1,0 +1,246 @@
+/**
+ * El filtro territorial del directorio lleva el umbral small-N — #281 (P-16).
+ *
+ * DECISIÓN INTERINA del 02-10-2026 (supervisor, por orden del dueño; #281). El
+ * dueño puede ratificarla o cambiarla: la bandera vive en
+ * `modules/network/umbral-territorial.ts`.
+ *
+ * ─────────────────────────────────────────────────────────── QUÉ SE CIERRA
+ *
+ * `/network.byRegion` calla el número de una región con menos de k = 5
+ * organizaciones, y `GET /organizations?region=XX` lo decía igual: en
+ * `X-Total-Count` y en las filas, que se cuentan. Lo mismo a grano de comuna.
+ * La supresión de `byRegion` se reconstruía con una petición.
+ *
+ * ──────────────────────────────────────────── QUÉ SE MIDE, POR LOS DOS LADOS
+ *
+ *   · bajo k: ni filas ni total, y la respuesta DICE que calla (no es un 0);
+ *   · cero y «menos de k» se contestan igual: distinguirlos ya es un conteo;
+ *   · lo que `byRegion` esconde como complemento —una región con k o más—
+ *     tampoco sale por el filtro: si saliera, la resta volvería a funcionar;
+ *   · sobre k el directorio sigue sirviendo filas y total, que es para lo que
+ *     existe.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
+import { SessionService, closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+import { MARIA_VT_IDENTITY, ORG_UNACH, MEMBERSHIP_MARIA_UNACH } from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
+import { sembrarOrganizaciones, type CeldasSembradas } from "./pruebas/celdas-territoriales";
+import { K_SMALL_N } from "./common/small-n";
+
+const SID = "eeee2810-2222-4333-8444-555555550281";
+
+/** Chillán y Chillán Viejo (Ñuble, 16); Puerto Montt (Los Lagos, 10); Punta Arenas (Magallanes, 12). */
+const CHILLAN = "16101";
+const CHILLAN_VIEJO = "16103";
+const SAN_CARLOS = "16301";
+const CONCEPCION = "08101";
+const PUERTO_MONTT = "10101";
+
+type Fila = { id: string; legalName: string; alcance?: string };
+type Red = { byRegion: { region: string | null; total: number | null }[]; umbralSmallN: number };
+
+describe("GET /organizations con filtro territorial · umbral small-N (#281, interina)", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let migrador: Pool;
+  let sembradas: CeldasSembradas;
+
+  const pedir = (query: string) =>
+    fetch(`${baseUrl}/api/v1/organizations?${query}`, { headers: { cookie: `vt_sid=${SID}` } });
+
+  /** Lo que un cliente puede saber de una respuesta: filas, total y si se calló. */
+  const leer = async (query: string) => {
+    const r = await pedir(query);
+    expect(r.status, query).toBe(200);
+    return {
+      filas: (await r.json()) as Fila[],
+      total: r.headers.get("X-Total-Count"),
+      suprimido: r.headers.get("X-Small-N-Suprimido"),
+      umbral: r.headers.get("X-Small-N-Umbral"),
+    };
+  };
+
+  /** La verdad de la base, para saber qué hay DETRÁS de lo que se calla. */
+  const enLaBase = async (sql: string, valores: unknown[]): Promise<number> =>
+    Number((await migrador.query<{ n: number }>(sql, valores)).rows[0]!.n);
+  const enRegion = (codigo: string) =>
+    enLaBase(`SELECT count(*)::int AS n FROM organization WHERE left(comuna_cut, 2) = $1`, [codigo]);
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await escucharEnLoopback(app);
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+
+    migrador = new Pool({ connectionString: process.env.DATABASE_MIGRATION_URL!, max: 1 });
+
+    /*
+     * Ñuble queda con 20 o más (12 en Chillán, 2 en Chillán Viejo, 6 en San
+     * Carlos, más el corpus), Biobío con 6 o más y Los Lagos con 2: una región
+     * holgada, una justo sobre k y una bajo k. Biobío está para que Ñuble no
+     * sea NUNCA la publicada más pequeña: si hace falta un complemento, se
+     * lleva a otra.
+     */
+    sembradas = await sembrarOrganizaciones(migrador, "281", {
+      [CHILLAN]: 12,
+      [CHILLAN_VIEJO]: 2,
+      // El complemento de Chillán Viejo dentro de Ñuble: sin una tercera comuna
+      // publicable, la que se escondería con ella es Chillán.
+      [SAN_CARLOS]: 6,
+      [CONCEPCION]: 5,
+      [PUERTO_MONTT]: 2,
+    });
+
+    await app.get(SessionService).registerFixture(SID, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+      role: "gestor_institucional",
+    });
+  });
+
+  afterAll(async () => {
+    try {
+      await sembradas?.retirar();
+    } finally {
+      await migrador.end();
+      await app.close();
+      await closePool();
+    }
+  });
+
+  it("una región con menos de k no entrega filas ni total, y dice que calla", async () => {
+    expect(await enRegion("10"), "el supuesto: Los Lagos tiene 2").toBe(2);
+
+    const r = await leer("region=10");
+
+    expect(r.filas, "las filas se cuentan: no pueden salir").toEqual([]);
+    expect(r.total, "el total es el número que byRegion calla").toBeNull();
+    expect(r.suprimido, "sin marca, una lista vacía se leería como «ninguna»").toBe("true");
+    expect(r.umbral).toBe(String(K_SMALL_N));
+  });
+
+  it("cero y «menos de k» se contestan IGUAL: distinguirlos ya es contar", async () => {
+    expect(await enRegion("12"), "el supuesto: Magallanes está vacía").toBe(0);
+
+    const vacia = await leer("region=12");
+    const escasa = await leer("region=10");
+
+    expect(vacia).toEqual(escasa);
+    expect(vacia.total, "ni siquiera «0»").toBeNull();
+  });
+
+  it("el texto no abre lo que el territorio cierra", async () => {
+    const r = await leer("region=10&q=celda");
+    expect(r.filas).toEqual([]);
+    expect(r.total).toBeNull();
+    expect(r.suprimido).toBe("true");
+  });
+
+  it("la paginación tampoco: limit y offset no sacan filas de una celda callada", async () => {
+    const r = await leer("region=10&limit=1&offset=0");
+    expect(r.filas).toEqual([]);
+    expect(r.total).toBeNull();
+  });
+
+  it("una región con k o más se sirve entera, con su total", async () => {
+    const hay = await enRegion("16");
+    expect(hay).toBeGreaterThanOrEqual(20);
+
+    const r = await leer("region=16&limit=200");
+
+    expect(r.suprimido, "sobre k no se calla nada").toBeNull();
+    expect(r.total).toBe(String(hay));
+    expect(r.filas.length).toBe(hay);
+    for (const f of r.filas) expect(f.alcance).toBe("domicilio");
+  });
+
+  it("a grano de comuna rige lo mismo: Chillán sale, y Chillán Viejo no se deduce restando", async () => {
+    const chillan = await leer(`comuna=${CHILLAN}&limit=200`);
+    expect(chillan.suprimido).toBeNull();
+    expect(Number(chillan.total)).toBeGreaterThanOrEqual(12);
+
+    // 2 en Chillán Viejo: bajo k.
+    const viejo = await leer(`comuna=${CHILLAN_VIEJO}`);
+    expect(viejo.filas).toEqual([]);
+    expect(viejo.total).toBeNull();
+    expect(viejo.suprimido).toBe("true");
+
+    /*
+     * Y la resta: región (publicada) menos sus comunas publicadas da lo
+     * escondido. Con UNA sola comuna escondida eso la revela exacta, así que
+     * dentro de la región lo escondido reúne dos comunas o más que suman k, o
+     * la región entera deja de servirse por comuna.
+     */
+    const comunas = (
+      await migrador.query<{ cut: string; n: number }>(
+        `SELECT comuna_cut AS cut, count(*)::int AS n FROM organization
+          WHERE left(comuna_cut, 2) = '16' GROUP BY 1`,
+      )
+    ).rows;
+    const escondidas: number[] = [];
+    for (const c of comunas) {
+      const r = await leer(`comuna=${c.cut}`);
+      if (r.suprimido === "true") escondidas.push(Number(c.n));
+    }
+    expect(escondidas.length, "Chillán Viejo sola se deduciría por diferencia").toBeGreaterThanOrEqual(2);
+    expect(escondidas.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(K_SMALL_N);
+  });
+
+  it("región y comuna en desacuerdo: tampoco se dice «cero»", async () => {
+    const r = await leer(`region=08&comuna=${CHILLAN}`);
+    expect(r.filas).toEqual([]);
+    expect(r.total).toBeNull();
+    expect(r.suprimido).toBe("true");
+  });
+
+  it("lo que byRegion esconde, el filtro no lo entrega: ni las celdas bajo k ni su complemento", async () => {
+    const red = (await (
+      await fetch(`${baseUrl}/api/v1/network`, { headers: { cookie: `vt_sid=${SID}` } })
+    ).json()) as Red;
+    const codigos = new Map(
+      (
+        await migrador.query<{ codigo: string; nombre_corto: string }>(
+          `SELECT codigo, nombre_corto FROM region`,
+        )
+      ).rows.map((f) => [f.nombre_corto, f.codigo]),
+    );
+
+    const calladas = red.byRegion.filter((c) => c.total === null && c.region !== null);
+    expect(calladas.length, "el supuesto: byRegion calla alguna región").toBeGreaterThan(0);
+    for (const celda of calladas) {
+      const r = await leer(`region=${codigos.get(celda.region!)}`);
+      expect(r.total, `${celda.region} está callada en byRegion`).toBeNull();
+      expect(r.filas, `${celda.region} está callada en byRegion`).toEqual([]);
+    }
+
+    /*
+     * Con el corpus limpio el caso se conoce entero: bajo k quedan Los Lagos
+     * (2), O'Higgins (1) y la Metropolitana (1), que suman 4 —menos que k—, así
+     * que `byRegion` esconde además la publicada más pequeña, Biobío, que tiene
+     * 6. Ésa es la celda que importa aquí: tiene k o más y el filtro la entregaba.
+     */
+    const corpusLimpio =
+      (await enLaBase(`SELECT count(*)::int AS n FROM organization`, [])) === 5 + sembradas.ids.length;
+    if (corpusLimpio) {
+      expect(await enRegion("08")).toBe(6);
+      expect(calladas.map((c) => c.region)).toContain("Biobío");
+      expect((await leer("region=08")).suprimido).toBe("true");
+    }
+  });
+
+  it("sin filtro territorial el directorio no cambia: filas y total, sin marca", async () => {
+    const r = await leer("limit=3");
+    expect(r.filas.length).toBe(3);
+    expect(Number(r.total)).toBeGreaterThanOrEqual(5);
+    expect(r.suprimido).toBeNull();
+  });
+});

@@ -169,34 +169,6 @@ paths:
       responses:
         "302": {description: Redirect al endpoint /authorize del proveedor OIDC}
         "429": {$ref: "#/components/responses/RateLimited"}
-  /auth/login/google:
-    get:
-      tags: [session]
-      operationId: startGoogleLogin
-      security: []
-      summary: Inicia el acceso directamente con Google
-      description: >
-        Igual que /auth/login pero con connection=google-oauth2, de modo que la persona
-        ve la pantalla de Google y no la de seleccion de metodo. La conexion no se acepta
-        por query: hay una ruta por mecanismo.
-        RESTAURADA en el merge del 07-09-2026. La rama remota la borro del contrato sin
-        CR-VT y esta congelada desde el 15-08. Hoy no la sirve nadie: el AuthController
-        registrado es modules/auth/auth.controller.ts, que no la declara, y el de
-        apps/api/src/auth/auth.controller.ts si la tiene pero no esta en app.module.ts.
-        Por eso figura en ROTURAS_CONOCIDAS (apps/api/src/contrato-openapi.test.ts:146),
-        que se pone rojo el dia que alguien la sirva, y entonces se retira la excepcion.
-        El /auth/status que si esta registrado anuncia /api/v1/auth/login a secas
-        (modules/auth/auth.controller.ts:85); el que anuncia esta ruta es el controlador
-        muerto, apps/api/src/auth/auth.controller.ts:78. Servirla es reconectar los dos.
-      parameters:
-        - name: redirect_to
-          in: query
-          required: false
-          schema: {type: string}
-      responses:
-        "302": {description: Redireccion a Google a traves del tenant}
-        "429": {$ref: "#/components/responses/RateLimited"}
-        "503": {$ref: "#/components/responses/AuthUnavailable"}
   /auth/callback:
     get:
       tags: [session]
@@ -4256,6 +4228,11 @@ paths:
       tags: [capabilities]
       operationId: listCapabilityTaxonomy
       summary: Taxonomía común de capacidades (árbol plano con parentId)
+      description: >-
+        La lee cualquier membresía activa (`capability.view`) y, además, quien
+        administra la plataforma aunque no tenga contexto de organización: es
+        quien crea y traslada los nodos, y sus ids sólo salen de este listado.
+        El 403 es para quien no tiene ni contexto ni ese puesto.
       x-vt-policy: capability.view
       responses:
         "200":
@@ -5573,7 +5550,7 @@ paths:
       tags: [organizations]
       operationId: listOrganizations
       summary: Directorio de organizaciones, con búsqueda y filtro territorial
-      description: Con filtro territorial, cada fila dice por qué casa (alcance). VT_ALCANCE_TERRITORIAL=solo_domicilio ignora la cobertura declarada.
+      description: "Con filtro territorial, cada fila dice por qué casa (alcance). VT_ALCANCE_TERRITORIAL=solo_domicilio ignora la cobertura declarada. Decisión interina del 02-10-2026 (#281, P-16): el filtro territorial lleva el umbral small-N (k = 5). Si la celda pedida no es publicable —menos de k organizaciones, ninguna, o escondida como complemento— la respuesta es 200 con la lista vacía, SIN X-Total-Count y con X-Small-N-Suprimido: no significa «cero»."
       x-vt-policy: organization.view
       parameters:
         - name: q
@@ -5594,6 +5571,12 @@ paths:
           description: Página del directorio, por nombre
           headers:
             X-Total-Count: {$ref: "#/components/headers/XTotalCount"}
+            X-Small-N-Suprimido:
+              description: "Sólo presente (true) cuando el recorte territorial queda bajo el umbral small-N: no hay filas ni X-Total-Count, y no significa cero (#281, interina)"
+              schema: {type: string, enum: ["true"]}
+            X-Small-N-Umbral:
+              description: El k aplicado; acompaña a X-Small-N-Suprimido
+              schema: {type: integer, minimum: 5}
             X-Limit: {$ref: "#/components/headers/XLimit"}
             X-Offset: {$ref: "#/components/headers/XOffset"}
           content:
@@ -5955,7 +5938,7 @@ paths:
       tags: [admin]
       operationId: listOrganizationsAudit
       summary: Organizaciones con miembros activos y necesidades — PRIMERA página de 100, fija
-      description: "Envelope {data, meta}: la única forma de paginar distinta de X-Total-Count, y sin parámetros para pedir la página 2. Mismo aviso de RLS que /admin/metrics para totalNeeds y totalMembers (H-71-08)."
+      description: "Envelope {data, meta}: la única forma de paginar distinta de X-Total-Count, y sin parámetros para pedir la página 2. Mismo aviso de RLS que /admin/metrics para totalNeeds y totalMembers (H-71-08). Decisión interina del 02-10-2026 (#282, P-16): es DATO OPERATIVO de la autoridad de plataforma y NO lleva umbral small-N —un recuento menor que k sale tal cual—; por eso no es publicable y `clasificacion` lo dice en la propia respuesta. Ninguna otra ruta ni exportación reutiliza estas cifras."
       x-vt-policy: platform.admin
       responses:
         "200":
@@ -5964,8 +5947,20 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [data, meta]
+                required: [data, meta, clasificacion]
                 properties:
+                  clasificacion:
+                    type: object
+                    description: Qué es esta tabla (#282, interina). No es publicable.
+                    required: [naturaleza, publicable, umbralSmallN, k, audiencia, aviso, decision]
+                    properties:
+                      naturaleza: {type: string, enum: [dato_operativo]}
+                      publicable: {type: boolean, enum: [false]}
+                      umbralSmallN: {type: string, enum: [no_aplicado, aplicado]}
+                      k: {type: integer, minimum: 5}
+                      audiencia: {type: string, enum: [platform.admin]}
+                      aviso: {type: string}
+                      decision: {type: string}
                   data:
                     type: array
                     items:
@@ -6683,10 +6678,23 @@ components:
         createdAt: {type: string, format: date-time}
     AuditEvent:
       type: object
-      description: "Vista de negocio del evento. CB2-7/G-T-03: NO transporta identidad del actor en el wire (actorDisplayName retirado; actor_identity queda en la fila PG para peritaje con permisos propios)"
-      required: [eventType, occurredAt, performedByAi]
+      description: "Vista de negocio del evento. Decisión interina del 02-10-2026 (#287, H-71-01): todo evento dice QUÉ CLASE de actor lo firmó y con qué rol, sin identificarlo; el NOMBRE (actorDisplayName, dato personal) sólo viaja cuando quien lee administra la organización (gestor institucional o regional con membresía activa) o la plataforma. Para el resto la clave no existe. actor_identity queda en la fila PG para peritaje con permisos propios. Sustituye a la nota de CB2-7/G-T-03, que declaraba el nombre retirado mientras el API lo servía a todos."
+      required: [eventType, actorKind, actorRole, occurredAt, performedByAi]
       properties:
         eventType: {type: string}
+        actorKind:
+          type: string
+          enum: [persona, asistente, sistema]
+          description: Quién firmó; persona si hay identidad; sin ella, asistente (IA) o sistema. No es dato personal
+        actorRole:
+          type: string
+          nullable: true
+          enum: [gestor_institucional, gestor_regional, representante_empresarial, null]
+          description: Rol de quien actuó en la organización del evento. null si no hay persona, si ya no tiene membresía allí, o si tiene dos roles distintos (el evento guarda la identidad, no la membresía, y no se adivina)
+        actorDisplayName:
+          type: string
+          nullable: true
+          description: "Nombre de la persona que actuó. SÓLO presente para quien administra la organización o la plataforma (#287, interina); ausente —no null— para el resto"
         performedByAi: {type: boolean}
         occurredAt: {type: string, format: date-time}
         detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}

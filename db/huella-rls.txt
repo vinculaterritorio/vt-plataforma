@@ -14,8 +14,19 @@
 # alguien lo vea. Se regenera a proposito, como el sello de las migraciones:
 #   docker exec vt_ci_pg psql -U postgres -d vt_ci -tAF"|" -c "SELECT relname, relrowsecurity::int, relforcerowsecurity::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=|public| AND c.relkind=|r| ORDER BY relname"
 #
-# Hoy: 73 tablas, 47 con FORCE RLS, 26 sin (identidad, catalogos y sesiones,
-# que son globales por diseno).
+# Hoy: 73 tablas, 51 con FORCE RLS, 22 sin (identidad, catalogos y sesiones,
+# que son globales por diseno). CONTADO sobre las lineas de abajo, no sumado de
+# cabeza: esta cabecera decia «47 con FORCE, 26 sin» y las lineas ya sumaban 48
+# y 25 antes de la 0079.
+#
+# 02-10-2026 · 48 -> 51 (migracion 0079, #300, decision INTERINA): las tres
+# tablas de plataforma -security_incident, capability_taxonomy e
+# indicator_definition- pasan de 0|0 a 1|1. No tienen organization_id: su
+# politica no es de inquilino sino de AUTORIDAD (alcance de plataforma
+# verificado contra platform_admin). Las tres lineas se cambiaron y la huella
+# entera se contrasto con la consulta de arriba sobre una base efimera migrada
+# desde cero. Si el dueno no ratifica la interina, vuelven a 0|0 con la
+# migracion que la revierta.
 agreement_organization|1|1
 agreement_project|1|1
 agreement|1|1
@@ -26,7 +37,7 @@ audit_event|1|1
 auth_event|0|0
 auth_transaction|0|0
 authentication_identity|0|0
-capability_taxonomy|0|0
+capability_taxonomy|1|1
 capability|1|1
 challenge_taxonomy|1|1
 challenge|1|1
@@ -48,7 +59,7 @@ funding_prescreen|1|1
 funding_source|0|0
 idempotency_record|1|1
 identity_link_request|0|0
-indicator_definition|0|0
+indicator_definition|1|1
 indicator_measurement|1|1
 internship_application|1|1
 internship_assignment|1|1
@@ -109,7 +120,7 @@ rate_limit_counter|0|0
 region|0|0
 role_grant|0|0
 schema_migration|0|0
-security_incident|0|0
+security_incident|1|1
 session|0|0
 training_enrollment|1|1
 training_gap_cluster_member|1|1
