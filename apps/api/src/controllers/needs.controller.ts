@@ -681,6 +681,8 @@ export class NeedsController {
       suggestionId: string;
       finalText: string;
       disposition: "applied" | "applied_edited" | "discarded";
+      /** #316. La versión de la necesidad sobre la que la persona cree aplicar. */
+      expectedVersion?: number;
     },
     @Req() req: Request,
   ) {
@@ -754,9 +756,20 @@ export class NeedsController {
       const campo = propuesta.field;
 
       // Descartar no escribe nada en la necesidad; sólo deja constancia.
+      /*
+       * #316. Aplicar SÍ escribe: reemplaza un campo entero y sube la versión.
+       * Sin precondición era la escritura que se saltaba el bloqueo optimista:
+       * si otra persona había guardado ese campo después de la lectura, la
+       * sugerencia lo pisaba, la respuesta traía la versión nueva y el
+       * siguiente «Guardar borrador» pasaba como si nada. Viaja la misma
+       * `expectedVersion` que en el PATCH, y sigue siendo opcional.
+       */
       const fila = descarta
         ? await needService.obtenerNecesidad(tx, ctx, id)
-        : await needService.guardarBorrador(tx, ctx, id, { [campo!]: textoFinal });
+        : await needService.guardarBorrador(tx, ctx, id, {
+            [campo!]: textoFinal,
+            ...(input?.expectedVersion !== undefined ? { expectedVersion: input.expectedVersion } : {}),
+          });
 
       // performed_by_ai distingue lo propuesto por IA de lo hecho por una persona
       // (HITL, DMR §32). En `detail` sólo van identificadores y códigos.
@@ -788,7 +801,8 @@ export class NeedsController {
   @RequirePolicy("need.convert")
   async convertToChallenge(
     @Param("id") id: string,
-    @Body() input: { title?: string; objective?: string; scope?: string },
+    // `expectedVersion` es aquí la versión de la NECESIDAD que se convierte (#316).
+    @Body() input: { title?: string; objective?: string; scope?: string; expectedVersion?: number },
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);

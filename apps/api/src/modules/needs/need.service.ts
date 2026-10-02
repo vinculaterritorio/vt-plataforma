@@ -13,6 +13,7 @@ import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import { aConsulta } from "../../busqueda/consulta";
 import { validarCampoDeNecesidad, validarCamposDeTexto } from "../../common/sanitize";
 import { validarAccesoATenant, validarActualizacionAhora } from "../../common/tenant-access";
+import { conflictoDeVersion, versionEsperada } from "../../common/version-esperada";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
@@ -577,6 +578,8 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
   // de encontrar la necesidad: sobre una ajena, un «esa comuna no existe» diría
   // que la necesidad sí (B3 §33).
   const pedida = comunaPedida(input);
+  // Lo mismo con la precondición (#316): su forma no depende de la fila.
+  const esperada = versionEsperada(input);
 
   return withTenantContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
@@ -596,11 +599,8 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
      * `0048_bloqueo_optimista_y_ultimo_contexto.sql` —su migración 0012,
      * renumerada al final porque aquí ya hay 41 selladas—.
      */
-    if (input.expectedVersion !== undefined && input.expectedVersion !== need!.version) {
-      throw new DomainError(
-        ErrorCodes.CONFLICT,
-        "La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.",
-      );
+    if (esperada !== undefined && esperada !== need!.version) {
+      throw conflictoDeVersion("necesidad");
     }
 
     /*
@@ -638,14 +638,29 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
       if (need!.commune_cut != null && texto !== need!.territory) poner("commune_cut", null);
     }
 
+    /*
+     * #316. La comparación de arriba y este UPDATE son dos sentencias, y entre
+     * una y otra cabe el guardado de otra persona: las dos peticiones leen la
+     * misma versión, las dos pasan la comparación y la segunda pisa a la
+     * primera. Por eso la precondición se repite DENTRO de la sentencia que
+     * escribe: si la fila cambió desde la lectura, el WHERE ya no la encuentra
+     * y no se pisa nada. Sólo cuando el cliente la mandó; sin ella el guardado
+     * sigue siendo «el último que escribe gana», como hasta ahora.
+     */
+    let siLaVersionSigue = "";
+    if (esperada !== undefined) {
+      params.push(esperada);
+      siLaVersionSigue = ` AND version = $${params.length}`;
+    }
     const res = await t.query(
       `WITH n AS (
-         UPDATE need SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *
+         UPDATE need SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1${siLaVersionSigue} RETURNING *
        )
        SELECT ${CON_COMUNA} FROM n ${UNIR_COMUNA}`,
       params,
     );
     const updated = rows(res)[0];
+    if (!updated && esperada !== undefined) throw conflictoDeVersion("necesidad");
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
     // Validación de tenant en resultado (VT-08: IDOR prevention)
     validarActualizacionAhora(updated, ctx);
@@ -663,6 +678,17 @@ export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: st
     if (!need) noExiste();
     if (need!.status === "converted")
       throw new DomainError(ErrorCodes.NEED_ALREADY_CONVERTED, "Esta necesidad ya fue convertida en desafío.");
+    /*
+     * #316. El cuerpo de esta ruta es `ChallengeDraftInput`, que declara
+     * `expectedVersion`, y aquí no lo miraba nadie: el contrato prometía una
+     * precondición que el API ignoraba. Lo único que existe al convertir es la
+     * NECESIDAD, así que la versión que se compara es la suya: quien convierte
+     * tiene delante un texto, y si otra persona lo cambió después, el desafío
+     * nacería de algo que no leyó. La fila ya está bloqueada (`FOR UPDATE`):
+     * la comparación y la conversión no se separan.
+     */
+    const esperada = versionEsperada(input);
+    if (esperada !== undefined && esperada !== need!.version) throw conflictoDeVersion("necesidad");
     const res = await t.query(
       `INSERT INTO challenge (organization_id, need_id, created_by, title, objective, scope)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,

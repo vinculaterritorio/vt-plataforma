@@ -16,6 +16,7 @@ import { DomainError, ErrorCodes, MIN_MOTIVO_DESAFIO, type ChallengeDraftInput }
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
 import { ES_UUID } from "../needs/need.service";
 import { validarCamposDeTexto } from "../../common/sanitize";
+import { conflictoDeVersion, versionEsperada } from "../../common/version-esperada";
 
 /*
  * VT-AI-02-001 (P0): «el agente de admisibilidad no adopta por sí solo rechazos
@@ -175,6 +176,7 @@ export const obtenerDesafio = async (tx: Tx, ctx: RequestContext, id: string): P
 export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     validarCamposDeTexto(input, ["title", "objective", "scope"]);
+    const esperada = versionEsperada(input);
     if (!ES_UUID.test(id)) noExiste();
     const challenge = rows(await t.query(`SELECT * FROM challenge WHERE id = $1`, [id]))[0];
     if (!challenge) noExiste();
@@ -191,11 +193,8 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
      * que es la `0012` de main renumerada al final: aquí las 41 anteriores ya
      * están selladas y aplicadas, y su número chocaba con `0012_proyectos.sql`.
      */
-    if (input.expectedVersion !== undefined && input.expectedVersion !== challenge!.version) {
-      throw new DomainError(
-        ErrorCodes.CONFLICT,
-        "El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.",
-      );
+    if (esperada !== undefined && esperada !== challenge!.version) {
+      throw conflictoDeVersion("desafío");
     }
 
     /*
@@ -217,11 +216,19 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     if (mandado(input, "objective")) poner("objective", input.objective ?? null);
     if (mandado(input, "scope")) poner("scope", input.scope ?? null);
 
+    // #316: la precondición, repetida dentro de la sentencia que escribe. El
+    // porqué está en `guardarBorrador` de `need.service`.
+    let siLaVersionSigue = "";
+    if (esperada !== undefined) {
+      params.push(esperada);
+      siLaVersionSigue = ` AND version = $${params.length}`;
+    }
     const res = await t.query(
-      `UPDATE challenge SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
+      `UPDATE challenge SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1${siLaVersionSigue} RETURNING *`,
       params,
     );
     const updated = rows(res)[0];
+    if (!updated && esperada !== undefined) throw conflictoDeVersion("desafío");
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
     // El merge del 07-09-2026 traía aquí un INSERT crudo a audit_event: una
     // CUARTA puerta a la bitácora, que se saltaba `validarDetalle` y con ella la
