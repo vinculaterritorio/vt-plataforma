@@ -194,6 +194,60 @@ describe("#223 — obligatorio al registrar una medición", () => {
   });
 });
 
+describe("#289 — el indicador que se ve elegido es el que se envía", () => {
+  /*
+   * El desplegable no tiene opción vacía, así que el navegador enseña la
+   * primera («M-03 · …»), pero el estado arrancaba en '' y quien no lo tocaba
+   * mandaba `code: ''`: 404 «No existe el indicador ""». La pantalla decía una
+   * cosa y enviaba otra.
+   */
+  const rellenar = () => {
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2026-09-01" } });
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2026-09-30" } });
+    fireEvent.change(screen.getByLabelText("Valor"), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText("De dónde sale"), {
+      target: { value: "Planilla de la mesa regional" },
+    });
+  };
+
+  it("sin tocar el desplegable, su valor es el primer indicador ALIMENTABLE y eso viaja", async () => {
+    const registrar = vi.mocked(registrarMedicion);
+    registrar.mockReset();
+    registrar.mockResolvedValue({} as never);
+    definiciones.mockResolvedValue([
+      // Los dos primeros no se pueden alimentar: no pueden ser el valor inicial.
+      def({ code: "M-01", status: "retirada" }) as never,
+      def({ code: "M-02", scopeLevel: "plataforma" }) as never,
+      def({ code: "M-03" }) as never,
+      def({ code: "M-04" }) as never,
+    ]);
+    render(<IndicatorCatalog />);
+    const selector = (await screen.findByLabelText("Indicador")) as HTMLSelectElement;
+    expect(selector.value).toBe("M-03");
+
+    rellenar();
+    fireEvent.submit(selector.closest("form")!);
+    await waitFor(() => expect(registrar).toHaveBeenCalledTimes(1));
+    expect(registrar.mock.calls[0]![0]).toMatchObject({ code: "M-03" });
+    expect((await screen.findByRole("status")).textContent).toContain("Medición de M-03 registrada");
+  });
+
+  it("y si la persona elige otro, viaja el que eligió", async () => {
+    const registrar = vi.mocked(registrarMedicion);
+    registrar.mockReset();
+    registrar.mockResolvedValue({} as never);
+    definiciones.mockResolvedValue([def({ code: "M-03" }) as never, def({ code: "M-04" }) as never]);
+    render(<IndicatorCatalog />);
+    const selector = (await screen.findByLabelText("Indicador")) as HTMLSelectElement;
+    fireEvent.change(selector, { target: { value: "M-04" } });
+    expect(selector.value).toBe("M-04");
+    rellenar();
+    fireEvent.submit(selector.closest("form")!);
+    await waitFor(() => expect(registrar).toHaveBeenCalledTimes(1));
+    expect(registrar.mock.calls[0]![0]).toMatchObject({ code: "M-04" });
+  });
+});
+
 describe("reparo de QA (29-09) — un valor en blanco no viaja como cero", () => {
   it("con el valor vacío avisa y no llama al API; con valor, sí", async () => {
     const registrar = vi.mocked(registrarMedicion);
