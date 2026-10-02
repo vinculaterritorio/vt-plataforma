@@ -70,7 +70,7 @@
     "persistence_traced": 208,
     "persistence_unknown": 4,
     "writes_audit_traced": 93,
-    "referenced_in_tests": 196,
+    "referenced_in_tests": 200,
     "used_by_web": 184,
     "web_calls_without_route": []
   },
@@ -437,7 +437,7 @@
         "withTenantContext@db-context.ts"
       ],
       "ambiguous_calls": [],
-      "referenced_in_tests": false,
+      "referenced_in_tests": true,
       "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
@@ -1520,7 +1520,7 @@
       "controller": "CapabilitiesController",
       "handler": "obtener",
       "source_file": "apps/api/src/controllers/capabilities.controller.ts",
-      "line": 110,
+      "line": 115,
       "registered": "app.module",
       "policy": "capability.view",
       "auth": "sesión + política",
@@ -1561,7 +1561,7 @@
       "controller": "CapabilitiesController",
       "handler": "validar",
       "source_file": "apps/api/src/controllers/capabilities.controller.ts",
-      "line": 119,
+      "line": 124,
       "registered": "app.module",
       "policy": "capability.update",
       "auth": "sesión + política",
@@ -1612,7 +1612,7 @@
       "controller": "CapabilitiesController",
       "handler": "cambiarVisibilidad",
       "source_file": "apps/api/src/controllers/capabilities.controller.ts",
-      "line": 135,
+      "line": 140,
       "registered": "app.module",
       "policy": "capability.update",
       "auth": "sesión + política",
@@ -7333,7 +7333,7 @@
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
-      "referenced_in_tests": false,
+      "referenced_in_tests": true,
       "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
@@ -7377,7 +7377,7 @@
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
-      "referenced_in_tests": false,
+      "referenced_in_tests": true,
       "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"
@@ -7419,7 +7419,7 @@
         "withTx@db.ts"
       ],
       "ambiguous_calls": [],
-      "referenced_in_tests": false,
+      "referenced_in_tests": true,
       "openapi": "IMPLEMENTED_DOCUMENTED",
       "used_by_web": true,
       "persistence": "INFERRED_STATIC"

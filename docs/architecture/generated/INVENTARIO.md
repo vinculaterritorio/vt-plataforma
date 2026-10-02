@@ -1,6 +1,6 @@
 # Inventario generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-01T19:55:33.038Z. Base consultada: `vt` (PostgreSQL 18.6).
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-02T14:19:51.257Z. Base consultada: `vt` (PostgreSQL 18.6).
 
 Todo lo de este archivo sale de código, migraciones o catálogo. La explicación curada vive en `docs/architecture/0*.md`.
 
@@ -8,7 +8,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 
 ```json
 {
-  "generated_at": "2026-10-01T19:55:33.038Z",
+  "generated_at": "2026-10-02T14:19:51.257Z",
   "database": {
     "name": "vt",
     "version": "18.6"
@@ -84,7 +84,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
     "persistence_traced": 208,
     "persistence_unknown": 4,
     "writes_audit_traced": 93,
-    "referenced_in_tests": 196,
+    "referenced_in_tests": 200,
     "used_by_web": 184,
     "web_calls_without_route": []
   },
@@ -277,17 +277,17 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 | POST | `/api/v1/admin/memberships/:id/actions/replace` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, membership_pendiente, membership_substitution, person, project, role_grant, unit, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:253 |
 | POST | `/api/v1/admin/memberships/:id/actions/revoke` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:202 |
 | PATCH | `/api/v1/admin/memberships/:id/role` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:463 |
-| GET | `/api/v1/admin/memberships/audit` | platform.admin | sesión + política | sí | authentication_identity, membership, organization, person, vt_identity | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:853 |
+| GET | `/api/v1/admin/memberships/audit` | platform.admin | sesión + política | sí | authentication_identity, membership, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:853 |
 | GET | `/api/v1/admin/memberships/invitations` | membership.manage | sesión + política | sí | authentication_identity, membership_pendiente, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:398 |
 | POST | `/api/v1/admin/memberships/invitations` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:286 |
 | DELETE | `/api/v1/admin/memberships/invitations/:id` | membership.manage | sesión + política | sí | audit_event, authentication_identity, membership_pendiente, person, vt_identity | sí | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:413 |
-| GET | `/api/v1/admin/memberships/substitutions` | membership.manage | sesión + política | sí | authentication_identity, membership_substitution, person, vt_identity | — | sí | — | apps/api/src/controllers/admin-memberships.controller.ts:441 |
-| GET | `/api/v1/admin/metrics` | platform.admin | sesión + política | sí | authentication_identity, challenge, membership, need, organization, person, vt_identity | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:839 |
+| GET | `/api/v1/admin/memberships/substitutions` | membership.manage | sesión + política | sí | authentication_identity, membership_substitution, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:441 |
+| GET | `/api/v1/admin/metrics` | platform.admin | sesión + política | sí | authentication_identity, challenge, membership, need, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:839 |
 | GET | `/api/v1/admin/organizations` | platform.admin | sesión + política | sí | organization | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:237 |
 | POST | `/api/v1/admin/organizations` | platform.admin | sesión + política | sí | audit_event, authentication_identity, comuna, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:342 |
 | PATCH | `/api/v1/admin/organizations/:id` | platform.admin | sesión + política | sí | audit_event, authentication_identity, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:524 |
 | POST | `/api/v1/admin/organizations/:id/actions/act-as` | platform.admin | sesión + política | sí | organization | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:622 |
-| GET | `/api/v1/admin/organizations/audit` | platform.admin | sesión + política | sí | authentication_identity, membership, need, organization, person, vt_identity | — | sí | — | apps/api/src/controllers/platform-admin.controller.ts:846 |
+| GET | `/api/v1/admin/organizations/audit` | platform.admin | sesión + política | sí | authentication_identity, membership, need, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:846 |
 | POST | `/api/v1/admin/organizations/import` | platform.admin | sesión + política | sí | audit_event, authentication_identity, comuna, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:441 |
 | GET | `/api/v1/admin/persons` | membership.manage | sesión + política | sí | authentication_identity, person, vt_identity | — | sí | sí | apps/api/src/controllers/admin-memberships.controller.ts:571 |
 | POST | `/api/v1/admin/persons/:id/actions/assign-organization` | platform.admin | sesión + política | sí | audit_event, authentication_identity, membership, organization, person, vt_identity | sí | sí | sí | apps/api/src/controllers/platform-admin.controller.ts:708 |
@@ -322,9 +322,9 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 | GET | `/api/v1/auth/status` | — | pública por diseño | sí | authentication_identity, membership, organization, person, platform_admin, vt_identity, vt_session | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:727 |
 | GET | `/api/v1/capabilities` | capability.view | sesión + política | sí | capability, capability_taxonomy, organization, person | — | sí | — | apps/api/src/controllers/capabilities.controller.ts:60 |
 | POST | `/api/v1/capabilities` | capability.create | sesión + política | sí | audit_event, capability, capability_taxonomy, membership, organization, person, vt_identity | sí | sí | — | apps/api/src/controllers/capabilities.controller.ts:35 |
-| GET | `/api/v1/capabilities/:id` | capability.view | sesión + política | sí | capability, capability_taxonomy, organization, person | — | sí | sí | apps/api/src/controllers/capabilities.controller.ts:110 |
-| PATCH | `/api/v1/capabilities/:id/validation` | capability.update | sesión + política | sí | audit_event, capability, capability_taxonomy, organization, person | sí | sí | sí | apps/api/src/controllers/capabilities.controller.ts:119 |
-| PATCH | `/api/v1/capabilities/:id/visibility` | capability.update | sesión + política | sí | audit_event, capability, capability_taxonomy, organization, person | sí | sí | sí | apps/api/src/controllers/capabilities.controller.ts:135 |
+| GET | `/api/v1/capabilities/:id` | capability.view | sesión + política | sí | capability, capability_taxonomy, organization, person | — | sí | sí | apps/api/src/controllers/capabilities.controller.ts:115 |
+| PATCH | `/api/v1/capabilities/:id/validation` | capability.update | sesión + política | sí | audit_event, capability, capability_taxonomy, organization, person | sí | sí | sí | apps/api/src/controllers/capabilities.controller.ts:124 |
+| PATCH | `/api/v1/capabilities/:id/visibility` | capability.update | sesión + política | sí | audit_event, capability, capability_taxonomy, organization, person | sí | sí | sí | apps/api/src/controllers/capabilities.controller.ts:140 |
 | GET | `/api/v1/capability-taxonomy` | capability.view | sesión + política | sí | capability_taxonomy | — | sí | — | apps/api/src/controllers/capability-taxonomy.controller.ts:46 |
 | POST | `/api/v1/capability-taxonomy` | platform.admin | sesión + política | sí | authentication_identity, capability_taxonomy, person, vt_identity | — | — | — | apps/api/src/controllers/capability-taxonomy.controller.ts:56 |
 | PATCH | `/api/v1/capability-taxonomy/:id/parent` | platform.admin | sesión + política | sí | authentication_identity, capability_taxonomy, person, vt_identity | — | — | sí | apps/api/src/controllers/capability-taxonomy.controller.ts:63 |

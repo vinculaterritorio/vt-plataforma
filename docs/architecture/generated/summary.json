@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-01T19:55:33.038Z",
+  "generated_at": "2026-10-02T14:19:51.257Z",
   "database": {
     "name": "vt",
     "version": "18.6"
@@ -75,7 +75,7 @@
     "persistence_traced": 208,
     "persistence_unknown": 4,
     "writes_audit_traced": 93,
-    "referenced_in_tests": 196,
+    "referenced_in_tests": 200,
     "used_by_web": 184,
     "web_calls_without_route": []
   },
