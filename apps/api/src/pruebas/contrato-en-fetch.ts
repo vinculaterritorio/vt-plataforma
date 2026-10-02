@@ -59,6 +59,13 @@ export interface ParteDeCobertura {
   deMas: Record<string, string[]>;
   /** Peticiones a `/api/v1` que no casan con ninguna operación del contrato. */
   fueraDeContrato: string[];
+  /**
+   * `operación camino` de cada lista que llegó DENTRO de un cuerpo conforme con
+   * al menos un ítem (`GET /search items`, `GET /needs data[].tags`).
+   */
+  listasConItems: string[];
+  /** Lo mismo, de las que en esta suite sólo llegaron vacías. */
+  listasSoloVacias: string[];
 }
 
 const conFilas = new Set<string>();
@@ -67,7 +74,42 @@ const conocidosVistos = new Set<string>();
 const noDeclarados = new Set<string>();
 const deMas = new Map<string, Set<string>>();
 const fuera = new Set<string>();
+const listasConItems = new Set<string>();
+const listasVacias = new Set<string>();
 let pendientes: string[] = [];
+
+/**
+ * Anota cada lista de un cuerpo conforme, con ítems o vacía.
+ *
+ * `esListadoVacio` (en `contrato.ts`) sólo mira la raíz y `data`. Una
+ * respuesta que envuelve su listado con otro nombre —`items`, `suggestions`,
+ * `nodes`— cuenta como validada aunque llegue vacía, y el esquema de sus ítems
+ * queda sin ejercitar igual que en un `[]` de raíz. Esto no cambia qué cuenta
+ * como validada: lo MIDE, para que el cierre diga qué listas no se vieron
+ * nunca con un ítem dentro.
+ *
+ * Los índices se aplanan (`data[].tags`) y se baja hasta cuatro niveles y por
+ * los veinte primeros ítems: de sobra para la forma, y acotado para un cuerpo
+ * grande.
+ */
+function anotarListas(operacion: string, valor: unknown, camino = "", nivel = 0): void {
+  if (nivel > 4) return;
+  if (Array.isArray(valor)) {
+    const clave = `${operacion} ${camino || "(raíz)"}`;
+    if (valor.length === 0) {
+      listasVacias.add(clave);
+      return;
+    }
+    listasConItems.add(clave);
+    for (const item of valor.slice(0, 20)) anotarListas(operacion, item, `${camino}[]`, nivel + 1);
+    return;
+  }
+  if (valor && typeof valor === "object") {
+    for (const [campo, hijo] of Object.entries(valor)) {
+      anotarListas(operacion, hijo, camino ? `${camino}.${campo}` : campo, nivel + 1);
+    }
+  }
+}
 let observando = true;
 
 /**
@@ -132,6 +174,7 @@ async function observar(
   }
   if (revision.vacua) vacias.add(revision.operacion);
   else conFilas.add(revision.operacion);
+  if (revision.comparado === "esquema") anotarListas(revision.operacion, cuerpo);
 }
 
 const original = globalThis.fetch;
@@ -171,6 +214,8 @@ afterAll(() => {
     noDeclarados: [...noDeclarados].sort(),
     deMas: Object.fromEntries([...deMas].map(([campo, ops]) => [campo, [...ops].sort()])),
     fueraDeContrato: [...fuera].sort(),
+    listasConItems: [...listasConItems].sort(),
+    listasSoloVacias: [...listasVacias].filter((lista) => !listasConItems.has(lista)).sort(),
   };
   const nombre = `${basename(archivo, ".test.ts")}-${createHash("sha1").update(archivo).digest("hex").slice(0, 8)}.json`;
   mkdirSync(DIRECTORIO_DE_COBERTURA, { recursive: true });

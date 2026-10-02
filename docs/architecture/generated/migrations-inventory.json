@@ -1,6 +1,6 @@
 {
   "summary": {
-    "files": 67,
+    "files": 71,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -16,7 +16,10 @@
       34,
       66,
       67,
-      68
+      68,
+      77,
+      78,
+      80
     ],
     "tables_ever_created": 73,
     "tables_expected_after_replay": 73,
@@ -1693,6 +1696,155 @@
       "rls_enabled": [],
       "rls_forced": [],
       "dynamic_sql": false
+    },
+    {
+      "file": "0079_tablas_de_plataforma_segunda_barrera.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "security_incident_se_lee_en_plataforma",
+        "security_incident_se_declara_en_plataforma",
+        "security_incident_se_actualiza_en_plataforma",
+        "security_incident_lo_opera_el_migrador",
+        "capability_taxonomy_la_lee_cualquiera",
+        "capability_taxonomy_se_crea_en_plataforma",
+        "capability_taxonomy_se_cambia_en_plataforma",
+        "capability_taxonomy_la_opera_el_migrador",
+        "indicator_definition_la_lee_cualquiera",
+        "indicator_definition_se_crea_en_plataforma",
+        "indicator_definition_se_cambia_en_plataforma",
+        "indicator_definition_la_opera_el_migrador"
+      ],
+      "policies_dropped": [
+        "security_incident_se_lee_en_plataforma",
+        "security_incident_se_declara_en_plataforma",
+        "security_incident_se_actualiza_en_plataforma",
+        "security_incident_lo_opera_el_migrador",
+        "capability_taxonomy_la_lee_cualquiera",
+        "capability_taxonomy_se_crea_en_plataforma",
+        "capability_taxonomy_se_cambia_en_plataforma",
+        "capability_taxonomy_la_opera_el_migrador",
+        "indicator_definition_la_lee_cualquiera",
+        "indicator_definition_se_crea_en_plataforma",
+        "indicator_definition_se_cambia_en_plataforma",
+        "indicator_definition_la_opera_el_migrador"
+      ],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [
+        "security_incident",
+        "capability_taxonomy",
+        "indicator_definition"
+      ],
+      "rls_forced": [
+        "security_incident",
+        "capability_taxonomy",
+        "indicator_definition"
+      ],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0081_admisibilidad_la_revisa_la_secretaria_tecnica.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "challenge_lo_lee_quien_revisa_admisibilidad",
+        "challenge_lo_decide_quien_revisa_admisibilidad",
+        "need_la_lee_quien_revisa_su_desafio",
+        "file_asset_lo_lee_quien_revisa_admisibilidad",
+        "audit_event_decision_de_admisibilidad"
+      ],
+      "policies_dropped": [
+        "challenge_lo_lee_quien_revisa_admisibilidad",
+        "challenge_lo_decide_quien_revisa_admisibilidad",
+        "need_la_lee_quien_revisa_su_desafio",
+        "file_asset_lo_lee_quien_revisa_admisibilidad",
+        "audit_event_decision_de_admisibilidad"
+      ],
+      "functions": [
+        "vt_organizaciones_en_revision",
+        "vt_desafio_en_revision",
+        "vt_necesidad_en_revision",
+        "vt_desafio_recien_decidido",
+        "challenge_quien_revisa_solo_decide"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "challenge_quien_revisa_solo_decide"
+      ],
+      "triggers_dropped": [
+        "challenge_quien_revisa_solo_decide"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0082_admisibilidad_solo_lo_enviado.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "challenge_lo_lee_quien_revisa_admisibilidad"
+      ],
+      "policies_dropped": [
+        "challenge_lo_lee_quien_revisa_admisibilidad"
+      ],
+      "functions": [
+        "challenge_sella_el_envio",
+        "vt_desafio_en_revision",
+        "vt_necesidad_en_revision"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "challenge_sella_el_envio"
+      ],
+      "triggers_dropped": [
+        "challenge_sella_el_envio"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
+    },
+    {
+      "file": "0083_la_universidad_lee_la_necesidad_convertida.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "need_convertida_la_lee_la_universidad",
+        "file_asset_de_necesidad_convertida_lo_lee_la_universidad"
+      ],
+      "policies_dropped": [
+        "need_convertida_la_lee_la_universidad",
+        "file_asset_de_necesidad_convertida_lo_lee_la_universidad"
+      ],
+      "functions": [
+        "vt_empresas_que_lee_la_universidad",
+        "vt_necesidad_convertida_que_lee_la_universidad"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
     }
   ],
   "receipts": [
@@ -1963,6 +2115,22 @@
     {
       "name": "0076_platform_admin_quien_otorgo.sql",
       "applied_at": "2026-10-01T18:29:08.037323+00:00"
+    },
+    {
+      "name": "0079_tablas_de_plataforma_segunda_barrera.sql",
+      "applied_at": "2026-10-02T15:42:29.111061+00:00"
+    },
+    {
+      "name": "0081_admisibilidad_la_revisa_la_secretaria_tecnica.sql",
+      "applied_at": "2026-10-02T15:32:16.396403+00:00"
+    },
+    {
+      "name": "0082_admisibilidad_solo_lo_enviado.sql",
+      "applied_at": "2026-10-02T16:34:50.977686+00:00"
+    },
+    {
+      "name": "0083_la_universidad_lee_la_necesidad_convertida.sql",
+      "applied_at": "2026-10-02T16:34:51.176511+00:00"
     }
   ]
 }

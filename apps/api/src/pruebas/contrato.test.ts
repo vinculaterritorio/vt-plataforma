@@ -36,6 +36,7 @@ const DOCUMENTO: DocumentoOpenApi = {
     "/cosas/{id}/informe.csv": {
       get: { responses: { "200": { content: { "text/csv": { schema: { type: "string" } } } } } },
     },
+    "/entrar": { get: { security: [], responses: { "302": { description: "al proveedor" } } } },
   },
   components: {
     responses: { SinSesion: json({ $ref: "#/components/schemas/Error" }) },
@@ -182,6 +183,16 @@ describe("validador de forma contra el contrato (ajv)", () => {
   it("esPublica sale de `security`, no de una lista", () => {
     expect(revisor.esPublica("POST /cosas")).toBe(true);
     expect(revisor.esPublica("GET /cosas")).toBe(false);
+  });
+
+  it("exitoDeclarado distingue un esquema que comparar de un 204, una descarga y una redirección", () => {
+    // Sigue el `$ref` de la respuesta y gana el esquema si algún 2xx lo trae:
+    // `POST /cosas` declara 201 con cuerpo y 204 sin él.
+    expect(revisor.exitoDeclarado("GET /cosas")).toBe("esquema");
+    expect(revisor.exitoDeclarado("POST /cosas")).toBe("esquema");
+    expect(revisor.exitoDeclarado("DELETE /cosas/{id}")).toBe("sin-cuerpo");
+    expect(revisor.exitoDeclarado("GET /cosas/{id}/informe.csv")).toBe("otro-tipo");
+    expect(revisor.exitoDeclarado("GET /entrar")).toBe("sin-2xx");
   });
 });
 

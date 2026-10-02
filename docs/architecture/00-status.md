@@ -7,7 +7,9 @@
 Lo decide la puerta, no este texto: `pnpm docs:check` → 0 fallos duros, 0 avisos. No llega a `VERIFIED_AS_IS` por dos bloqueos que **no son de documentación**, ambos del contrato:
 
 1. ~~168 rutas de producción fuera de `openapi.yaml`~~ — resuelto por #71: 0 fuera del contrato (medido el 01-10-2026; DD-004).
-2. 1 operación del contrato sin implementación (DD-004).
+2. ~~1 operación del contrato sin implementación~~ — resuelto por #287, que la retiró del contrato (DD-004).
+
+Con los dos resueltos, `pnpm docs:check` da `VERIFIED_AS_IS` (medido el 02-10-2026 contra la `vt` local, tras regenerar el inventario). El resto de esta página conserva su fecha.
 
 ## INVENTARIO — denominadores
 
@@ -15,7 +17,7 @@ Cada cifra sale de `generated/summary.json` (`pnpm docs:inventario`). «Explicad
 
 | Área | Descubierto | Inventariado | Explicado a mano | Sin resolver | Drift |
 |---|---|---|---|---|---|
-| API — rutas | 212 (211 en producción) | 212 | 36 (flujos y hallazgos) | 0 sin persistencia resuelta (207 trazadas a tablas, 4 verificadas sin tablas) · 0 abiertas sin justificar | 0 duplicadas (1 retirada en #209); 168 fuera de OpenAPI; 1 en OpenAPI sin implementar |
+| API — rutas | 212 (211 en producción) | 212 | 36 (flujos y hallazgos) | 0 sin persistencia resuelta (207 trazadas a tablas, 4 verificadas sin tablas) · 0 abiertas sin justificar | 0 duplicadas (1 retirada en #209); 0 fuera de OpenAPI (eran 168 el 23-09); 0 en OpenAPI sin implementar (02-10) |
 | API — políticas | 42 en uso (42 en el catálogo del guard) | 42 | 42 (matriz en 08) | 0 | `organization.create` retirada con el alta duplicada de `organizations.controller.ts` (#257); `internship.view` que escribe (NEEDS_DECISION) |
 | BD — tablas | 73 | 73 (fichas en ATLAS) | 73 (MER 05/06, RLS 07) | 1 sin uso HTTP ni lector: `internship_requirement` (UNKNOWN si se usa) | 0 |
 | BD — FK | 155 | 155 (aristas con cardinalidad deducida) | por clúster en MER | 0 | — |
@@ -41,7 +43,7 @@ Funciones y triggers suben de 13/11 a 15/13 respecto del primer inventario: son 
 | Autenticación | `auth.controller.ts`, `packages/auth`, middleware | 12 transiciones | VERIFIED_CODE | runtime con Google real |
 | Dominio | servicios + DDL | 17 entidades | VERIFIED_CODE + VERIFIED_DB | — |
 | Front | `apps/web/src/app`, `services/` | 33 páginas | VERIFIED_CODE; alcance INFERRED_STATIC | qué proxy atiende en producción |
-| Contrato | `specs/001-vs01/contracts/openapi.yaml` | 212 operaciones (211 implementadas; falta el inicio directo con Google, #287) | comparación método+ruta | esquemas no comparados |
+| Contrato | `specs/001-vs01/contracts/openapi.yaml` | 211 operaciones, las 211 implementadas (#287 retiró el inicio directo con Google) | comparación método+ruta; respuesta 2xx validada en 207 de 211 (#312, 02-10) | las 4 sin 2xx que comparar; esquemas sin cerrar |
 | Infraestructura | `docker-compose.yml`, `vercel.json` | 3 contenedores locales | VERIFIED_CODE | producción |
 
 ## DOCUMENTOS

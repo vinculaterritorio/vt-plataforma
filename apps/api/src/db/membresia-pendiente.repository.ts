@@ -41,6 +41,19 @@ export interface InvitacionPendiente {
   creadaEn: string;
 }
 
+/**
+ * Una fecha de la base, como la promete el contrato: ISO 8601 (`date-time`).
+ *
+ * Hasta el 02-10-2026 aquí se hacía `String(f.creada_en)`, y `node-pg` entrega
+ * un `timestamptz` como `Date`: salía «Thu Oct 01 2026 20:13:34 GMT-0300 (hora
+ * de verano de Chile)», un texto que depende de la zona y del idioma del
+ * servidor. La pantalla de membresías hace `new Date(creadaEn)`, y ese formato
+ * sólo se lee por tolerancia del motor de cada navegador; el único que el
+ * lenguaje garantiza es el ISO. Tenía razón el contrato (#312). Es la misma
+ * conversión que ya hace `admin-membership.repository.ts`.
+ */
+const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
+
 const filas = <T>(r: unknown): T[] =>
   Array.isArray(r) ? (r as T[]) : ((r as { rows?: T[] }).rows ?? []);
 
@@ -79,7 +92,7 @@ export async function listarPendientes(
     email: String(f.email),
     role: String(f.role),
     invitadaPor: String(f.invitada_por),
-    creadaEn: String(f.creada_en),
+    creadaEn: iso(f.creada_en),
   }));
 }
 
@@ -102,7 +115,7 @@ export async function invitar(
     email: String(f.email),
     role: String(f.role),
     invitadaPor: String(f.invitada_por),
-    creadaEn: String(f.creada_en),
+    creadaEn: iso(f.creada_en),
   };
 }
 
