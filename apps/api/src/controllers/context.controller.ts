@@ -37,52 +37,19 @@ import type { RequestContext } from "@vt/contracts";
 import { registrarEvento } from "../modules/audit/audit.service";
 import { isPlatformAdmin } from "../db/platform-admin.repository";
 
-/**
- * Mock de datos — membresías activas por identidad.
- * En producción: SELECT sobre la vista active_membership del DDL 0001.
+/*
+ * AQUÍ HUBO UN `MOCK_MEMBERSHIPS` (retirado el 02-10-2026, #317 y #297).
+ *
+ * Tres membresías inventadas —«Organización Ejemplo», roles `member` y `admin`
+ * que ni existen en el catálogo— que se servían cuando `DATABASE_URL` no estaba
+ * puesta. En producción era inalcanzable (sin esa variable `@vt/auth` se niega
+ * a abrir el pool y `main.ts` sale con 1). Fuera de producción NO lo era: sin
+ * la variable el pool de `@vt/auth` cae a la base local por defecto, el API
+ * arranca, y con `AUTH_DEV_LOGIN=true` bastaba pedir `membership-1` para
+ * recibir una sesión de `user-1` en `org-1`, identidades que no son de nadie.
+ *
+ * Sin base no hay membresías que enseñar: la respuesta es vacío, no un ejemplo.
  */
-const MOCK_MEMBERSHIPS = new Map<string, any[]>([
-  [
-    "user-1",
-    [
-      {
-        membershipId: "membership-1",
-        organizationId: "org-1",
-        organizationName: "Organización Ejemplo",
-        role: "member",
-        ecosystemId: null,
-        ecosystemName: null,
-        lastUsed: true,
-        status: "active",
-      },
-    ],
-  ],
-  [
-    "user-2",
-    [
-      {
-        membershipId: "membership-2",
-        organizationId: "org-2",
-        organizationName: "Otra Organización",
-        role: "admin",
-        ecosystemId: null,
-        ecosystemName: null,
-        lastUsed: false,
-        status: "active",
-      },
-      {
-        membershipId: "membership-revoked",
-        organizationId: "org-3",
-        organizationName: "Organización Revocada",
-        role: "member",
-        ecosystemId: null,
-        ecosystemName: null,
-        lastUsed: false,
-        status: "revoked",
-      },
-    ],
-  ],
-]);
 
 /** Sesión de desarrollo sin login: apagada salvo que se pida explícitamente. */
 function loginDeDesarrolloHabilitado(): boolean {
@@ -107,12 +74,10 @@ function exigirSesion(req: Request): { identityId: string; sid: string } {
 /**
  * Membresías utilizables. Con base de datos sale de la vista `active_membership`
  * (S-003), que por definición no devuelve revocadas ni fuera de vigencia: la regla
- * vive en el esquema y no se reimplementa aquí. Sin base, el mock.
+ * vive en el esquema y no se reimplementa aquí. Sin base, ninguna.
  */
 async function membresiasVigentes(identityId: string) {
-  if (!hayBaseDeDatos()) {
-    return (MOCK_MEMBERSHIPS.get(identityId) ?? []).filter((m) => m.status === "active");
-  }
+  if (!hayBaseDeDatos()) return [];
 
   // #263 (0075, ADR-077): sin inquilino, `membership` sólo deja ver las filas
   // de `vt.identity_id`. `identityId` es el de la sesión (o, sólo con
@@ -163,27 +128,31 @@ export class ContextController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
+    const ctx = (req as any).context;
+    const sidActual = (req as any).sid as string | null;
+    const correlacion: string = (req as any).correlationId || "";
+    const hayCredencial = Boolean(ctx && sidActual);
+
+    // Primero quién eres, después qué pides (#316). Hasta el 02-10-2026 el
+    // cuerpo se validaba ANTES: a quien no había entrado se le contestaba 400
+    // «Elige un contexto» en vez del 401 que el contrato declara, y era la
+    // única operación con sesión que no respondía 401 al anónimo.
+    if (!hayCredencial && !loginDeDesarrolloHabilitado()) {
+      throw new UnauthorizedException({
+        error: {
+          code: "VT_AUTH_REQUIRED",
+          message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
+          correlationId: (req as any).correlationId || "",
+        },
+      });
+    }
+
     const { membershipId } = body ?? {};
     if (!membershipId) {
       throw new BadRequestException({
         error: {
           code: "VT_VALIDATION_FAILED",
           message: "Elige un contexto para continuar.",
-          correlationId: (req as any).correlationId || "",
-        },
-      });
-    }
-
-    const ctx = (req as any).context;
-    const sidActual = (req as any).sid as string | null;
-    const correlacion: string = (req as any).correlationId || "";
-    const hayCredencial = Boolean(ctx && sidActual);
-
-    if (!hayCredencial && !loginDeDesarrolloHabilitado()) {
-      throw new UnauthorizedException({
-        error: {
-          code: "VT_AUTH_REQUIRED",
-          message: "Tu sesión no está activa. Vuelve a la pantalla de acceso.",
           correlationId: (req as any).correlationId || "",
         },
       });
@@ -385,12 +354,7 @@ async function rotarYFijar(sid: string, contexto: { membershipId: string; organi
  * la membresía y abre sesión como esa persona.
  */
 async function buscarIdentidadDeDesarrollo(membershipId: string): Promise<string | null> {
-  if (!hayBaseDeDatos()) {
-    for (const [identityId, membresias] of MOCK_MEMBERSHIPS.entries()) {
-      if (membresias.some((m) => m.membershipId === membershipId)) return identityId;
-    }
-    return null;
-  }
+  if (!hayBaseDeDatos()) return null;
 
   // UUID mal formado: no es un error de servidor, es una membresía que no existe.
   if (!/^[0-9a-f-]{36}$/i.test(membershipId)) return null;

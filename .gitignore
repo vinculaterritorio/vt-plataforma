@@ -100,3 +100,7 @@ apps/web/next-env.d.ts
 
 # Commit horneado por el Dockerfile en la imagen (#237); jamas en git.
 apps/api/.vt-commit
+
+# Copias apartadas (T-12 de la épica #4): la historia vive en git, no en el
+# árbol. Lo vigila scripts/pruebas/sin-ficheros-bak.test.mjs.
+*.bak

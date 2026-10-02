@@ -240,43 +240,33 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
   });
 
   /*
-   * Una ruta del contrato que exige sesión no contesta 401 a un anónimo, y es
-   * un hecho medido el 07-09-2026, no una excepción de conveniencia. Se lista
-   * con lo que SÍ devuelve, para que este bucle siga siendo una afirmación y no
-   * un permiso: si cambiara de código, esta prueba se pone roja igual.
+   * TODA operación que el contrato no declara pública contesta 401 al anónimo,
+   * sin excepciones desde el 02-10-2026 (#316).
    *
-   * (Hasta el 29-09-2026 había una segunda, `GET /auth/login/google`, que sale
-   * 404 porque está declarada y no servida. Desde que el contrato la declara
-   * `security: []` va al bucle de las públicas, que sólo exige que no conteste
-   * 401; su rotura la sigue vigilando `ROTURAS_CONOCIDAS`.)
-   *
-   *   · POST /contexts/actions/activate — 400. La validación del cuerpo corre
-   *     ANTES del guardián de sesión, así que a quien no ha entrado se le
-   *     contesta «Elige un contexto para continuar» en vez de «no has iniciado
-   *     sesión». No es una fuga grave —no revela datos, sólo la forma del
-   *     cuerpo— pero es un orden equivocado: primero se comprueba quién eres.
-   *     Queda anotado como deuda; cambiarlo toca el orden de los pipes de Nest
-   *     en ese controlador y merece su propio commit y su propia prueba.
+   * Hubo dos. `GET /auth/login/google` (404: declarada y no servida) pasó al
+   * bucle de las públicas el 29-09, cuando el contrato la declaró
+   * `security: []`. Y `POST /contexts/actions/activate` contestaba 400 «Elige
+   * un contexto para continuar» porque validaba el cuerpo ANTES de mirar la
+   * sesión: no revelaba datos, pero es el orden equivocado —primero quién
+   * eres— y dejaba al contrato prometiendo un 401 que el anónimo no recibía.
+   * El controlador comprueba ahora la sesión primero; el 400 sigue existiendo
+   * para quien SÍ ha entrado, y lo mide la prueba de abajo.
    */
-  const ANONIMO_NO_ES_401: Record<string, { status: number; code?: string }> = {
-    "POST /contexts/actions/activate": { status: 400, code: "VT_VALIDATION_FAILED" },
-  };
-
   it.each(operations.filter(({ method, path }) => !esPublica(path, method)))(
     "$method $path rechaza anónimo con error VT no vacío", async ({ method, path }) => {
       const concrete = path.replace(/\{subjectType\}/g, "need").replace(/\{[^}]+\}/g, NEED_MIEL_AGRICOLA);
       const response = await send(method, concrete);
-      const excepcion = ANONIMO_NO_ES_401[`${method} ${path}`];
-      if (excepcion) {
-        expect(response.status, `${method} ${path}`).toBe(excepcion.status);
-        if (excepcion.code) {
-          expect(await response.json()).toMatchObject({ error: { code: excepcion.code } });
-        }
-        return;
-      }
       expect(response.status).toBe(401);
       expect(await response.json()).toMatchObject({ error: { code: "VT_AUTH_REQUIRED" } });
     });
+  it("activar contexto sin decir cuál: 400 con sesión, y la sesión no se toca", async () => {
+    const response = await send("POST", "/contexts/actions/activate", SID_CARLA, {});
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ error: { code: "VT_VALIDATION_FAILED" } });
+    // Ni rota el sid ni lo revoca: un cuerpo inválido no es un cambio de contexto.
+    expect(response.headers.get("set-cookie")).toBeNull();
+    ok((await send("GET", "/session", SID_CARLA)).status, [200]);
+  });
   it.each([["gestor_institucional", SID_MARIA], ["gestor_regional", SID_REGIONAL]])(
     "%s no origina needs y no accede al tenant empresarial", async (_role, sid) => {
       const denied = await send("POST", "/needs", sid, { title: "Debe rechazarse" });
