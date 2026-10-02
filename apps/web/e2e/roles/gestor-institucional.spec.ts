@@ -281,7 +281,8 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
           where subject_id = ${lit(necesidad.id)} and event_type like 'Suggestion%'
           order by occurred_at desc limit 1`,
       ),
-    ).toBe("SuggestionAppliedWithEdits|true");
+      // Aplicar es un acto de la persona, no de la IA (#299, C-19).
+    ).toBe("SuggestionAppliedWithEdits|false");
     expect(
       valor(
         `select origin from field_origin

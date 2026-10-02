@@ -183,19 +183,23 @@
 }
 
 /*
- * El patrón de recorte de la casa (el de `Marca.module.css`): sigue en el
- * árbol y en el orden de tabulación. `display:none` lo quitaría del teclado.
+ * El input sigue en el árbol y en el orden de tabulación (`display:none` lo
+ * quitaría del teclado), pero no recortado a 1×1: ocupa el rótulo entero y es
+ * transparente. Recortado, el control que recibe el foco medía un píxel y la
+ * medida de destino táctil en teléfono lo contaba, con razón, como un destino
+ * por debajo de 24×24 (WCAG 2.5.8; e2e del 02-10-2026). Así el destino real y
+ * el que se ve son la misma caja.
  */
 .archivo input[type='file'] {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   padding: 0;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
   border: 0;
+  opacity: 0;
+  cursor: inherit;
 }
 
 .pie {

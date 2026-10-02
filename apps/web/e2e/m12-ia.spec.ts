@@ -148,7 +148,17 @@ import(ruta).then((mm) => {
 `;
   // NodeJS.ProcessEnv y no Record<string,string>: el repositorio declara NODE_ENV
   // obligatorio, y sin esto `next build` no compila.
-  const env: NodeJS.ProcessEnv = { ...process.env };
+  /*
+   * El proveedor se declara aquí y no se hereda. Desde #292 no hay asistente
+   * por defecto: sin `AI_PROVIDER` no hay asistencia, y «mock» sólo responde
+   * si el proceso se declara arnés. Esta función mide el INTERRUPTOR; para que
+   * «encendida» signifique algo, el proveedor tiene que estar puesto.
+   */
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    AI_PROVIDER: "mock",
+    VT_ARNES_DE_PRUEBAS: "true",
+  };
   for (const [k, v] of Object.entries(entorno)) {
     if (v === undefined) delete env[k];
     else env[k] = v;
@@ -253,7 +263,9 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
         where subject_id = ${lit(necesidad.id)} and event_type like 'Suggestion%'
         order by occurred_at desc limit 1;`,
     );
-    expect(evento).toBe("SuggestionApplied|true");
+    // `performed_by_ai` dice quién EJECUTÓ el acto (#299, C-19): aplicar es de
+    // la persona. La prueba esperaba `true` desde antes de esa decisión.
+    expect(evento).toBe("SuggestionApplied|false");
   });
 
   test("la fila de consumo no se edita ni se borra por ninguna vía de la aplicación", async ({
@@ -337,8 +349,20 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
   test("el kill switch corta, y sin él la IA responde", async () => {
     // Lado que debe cortar.
     expect(registroConEntorno({ AI_KILL_SWITCH: "true" })).toBe("CORTADA AiNoDisponible");
-    // Lado que debe pasar: sin la variable, el asistente por defecto es el mock.
+    // Lado que debe pasar: sin la variable, responde el proveedor configurado.
     expect(registroConEntorno({ AI_KILL_SWITCH: undefined })).toBe("ENCENDIDA mock/fijo");
+    // Y sin proveedor no hay asistente de repuesto, con interruptor o sin él (#292).
+    expect(registroConEntorno({ AI_KILL_SWITCH: undefined, AI_PROVIDER: undefined })).toBe(
+      "CORTADA AiNoDisponible",
+    );
+    // Ni «mock» fuera de un arnés de pruebas.
+    expect(
+      registroConEntorno({
+        AI_KILL_SWITCH: undefined,
+        VT_ARNES_DE_PRUEBAS: undefined,
+        NODE_ENV: "development",
+      }),
+    ).toBe("CORTADA AiNoDisponible");
     // Y apagarlo explícitamente tampoco corta.
     expect(registroConEntorno({ AI_KILL_SWITCH: "false" })).toBe("ENCENDIDA mock/fijo");
   });
