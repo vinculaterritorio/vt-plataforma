@@ -9,9 +9,9 @@
  *  1. VT-M12-RF-002 — el permiso de rol llega a la herramienta. Un gestor
  *     regional, que en la pantalla no ve el botón, recibe 403 y NO deja fila de
  *     consumo. Los dos roles que sí estructuran reciben 200.
- *  2. La cabecera de demo `x-demo-ia-caida` no existe en producción: con
- *     NODE_ENV=production se ignora y la petición responde 200. Fuera de
- *     producción sigue sirviendo para enseñar el camino degradado.
+ *  2. La cabecera `x-demo-ia-caida` sólo existe dentro de las suites (#297):
+ *     vitest o el arnés de Playwright. En desarrollo, en ensayo y en
+ *     producción se ignora; con NODE_ENV=production la petición responde 200.
  *  3. VT-M12-RF-003 — el kill switch por agente. Con `ai_agent.enabled=false`
  *     la llamada responde 503, deja fila `outcome='no_disponible'` y GUARDAR
  *     SIGUE FUNCIONANDO. Con el agente borrado del catálogo hay error de
@@ -379,20 +379,40 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
   });
 
   // ────────────────────────────────────────── la cabecera de demo, en su sitio
-  describe("La caída simulada no existe en producción", () => {
-    it("el lector de la cabecera, por los dos lados", () => {
+  describe("La caída simulada sólo existe dentro de las suites (#297)", () => {
+    it("el lector de la cabecera: suites sí; desarrollo, ensayo y producción no", () => {
       const conCabecera = { headers: { "x-demo-ia-caida": "1" } } as unknown as Request;
       const sinCabecera = { headers: {} } as unknown as Request;
-      const antes = process.env.NODE_ENV;
+      const antes = { nodo: process.env.NODE_ENV, arnes: process.env.VT_ARNES_DE_PRUEBAS };
+      const poner = (nodo: string, arnes?: string) => {
+        process.env.NODE_ENV = nodo;
+        if (arnes === undefined) delete process.env.VT_ARNES_DE_PRUEBAS;
+        else process.env.VT_ARNES_DE_PRUEBAS = arnes;
+      };
       try {
-        process.env.NODE_ENV = "development";
-        expect(caidaSimuladaPedida(conCabecera), "en demo debe poder enseñarse").toBe(true);
+        // Las dos formas de ser una suite: vitest y el arnés de Playwright.
+        poner("test");
+        expect(caidaSimuladaPedida(conCabecera), "vitest debe poder ejercitar el camino degradado").toBe(true);
         expect(caidaSimuladaPedida(sinCabecera)).toBe(false);
+        poner("development", "true");
+        expect(caidaSimuladaPedida(conCabecera), "el arnés de Playwright también").toBe(true);
 
-        process.env.NODE_ENV = "production";
+        // Fuera de las suites, ningún entorno la escucha. Antes de #297 bastaba
+        // con no ser producción, y una base local o de ensayo aceptaba caídas
+        // inventadas en un registro que no se puede corregir.
+        for (const nodo of ["development", "staging", ""]) {
+          poner(nodo);
+          expect(caidaSimuladaPedida(conCabecera), `NODE_ENV="${nodo}" escuchó la cabecera`).toBe(false);
+        }
+
+        // Y producción nunca, diga lo que diga la otra variable.
+        poner("production");
         expect(caidaSimuladaPedida(conCabecera), "producción escuchó la cabecera").toBe(false);
+        poner("production", "true");
+        expect(caidaSimuladaPedida(conCabecera), "producción con la variable del arnés").toBe(false);
       } finally {
-        process.env.NODE_ENV = antes;
+        poner(antes.nodo ?? "", antes.arnes);
+        if (antes.nodo === undefined) delete process.env.NODE_ENV;
       }
     });
 
@@ -415,7 +435,7 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
       expect(despues.at(-1)!.outcome, "se escribió una caída falsa e imborrable").toBe("ok");
     });
 
-    it("fuera de producción sigue sirviendo para enseñar el camino degradado", async () => {
+    it("dentro de la suite sigue sirviendo para ejercitar el camino degradado", async () => {
       const res = await post(`/needs/${needAgricola}/actions/structure-with-ai`, SID_RODRIGO, {
         "x-demo-ia-caida": "1",
       });

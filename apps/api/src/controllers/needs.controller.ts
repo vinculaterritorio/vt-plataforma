@@ -35,6 +35,7 @@ import {
   AGENTE_ESTRUCTURACION,
   AiNoDisponible,
   AgenteNoConfigurado,
+  adaptadorDePruebasPermitido,
   cacheDeAgentes,
   listarInteracciones,
   obtenerAgente,
@@ -191,15 +192,26 @@ const INLINE_MIMES = new Set(["application/pdf", "image/png", "image/jpeg"]);
  * (0022, VT-SEC-AUD-001). Un registro de incidentes al que un usuario puede
  * añadirle incidentes falsos deja de servir para lo que existe.
  *
- * Se lee `NODE_ENV` en cada petición y no al arrancar: así una prueba puede
+ * SÓLO DENTRO DE LAS SUITES (#297, orden del dueño del 01-10-2026: «no se usa
+ * mock, se espera realidad»). Hasta el 02-10-2026 bastaba con no estar en
+ * producción: en la base local, en una de ensayo o en cualquier despliegue con
+ * otro `NODE_ENV`, cualquiera con sesión seguía pudiendo escribir caídas que no
+ * ocurrieron en dos registros que no se pueden corregir. Ahora la regla es la
+ * misma que la del adaptador de pruebas —`adaptadorDePruebasPermitido`: vitest
+ * o el arnés de Playwright, y nunca producción—, y no hay una segunda lista de
+ * entornos que mantener a la par. Quien quiera enseñar el camino degradado en
+ * una demostración lo hace con el interruptor real (`AI_KILL_SWITCH` o
+ * `ai_agent.enabled`), que deja el registro que le corresponde.
+ *
+ * Se lee el entorno en cada petición y no al arrancar: así una prueba puede
  * comprobar los dos lados sin levantar dos procesos.
  */
 export function caidaSimuladaPedida(req: Request): boolean {
   if (req.headers["x-demo-ia-caida"] !== "1") return false;
-  if (process.env.NODE_ENV === "production") {
+  if (!adaptadorDePruebasPermitido()) {
     console.warn(
-      "[ia] Alguien mandó x-demo-ia-caida en producción. Se ignora: el registro " +
-        "de consumo no admite caídas inventadas.",
+      "[ia] Alguien mandó x-demo-ia-caida fuera de las suites de prueba. Se ignora: " +
+        "el registro de consumo no admite caídas inventadas.",
     );
     return false;
   }
