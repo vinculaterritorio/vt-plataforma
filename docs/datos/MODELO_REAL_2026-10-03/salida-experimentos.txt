@@ -1,0 +1,23 @@
+== E0 control: con el tenant B fijado, la necesidad de A no se ve (la RLS funciona)
+ necesidades_de_a_visibles_desde_b 
+                                 0
+== E1 desafío de B que apunta a la necesidad de A (FK simple, sin tenant)
+ E1 challenge de B con need_id de A → ACEPTA
+== E1c contraste: sugerencia de IA de B sobre la necesidad de A (FK compuesta con el tenant)
+ E1c ai_suggestion de B con need_id de A → RECHAZA (23503: insert or update on table "ai_suggestion" violates foreign key constraint "ai_suggestion_n)
+== E2 dos desafíos para la misma necesidad (sin UNIQUE sobre challenge.need_id)
+ E2a primer desafío de la necesidad → ACEPTA
+ E2b segundo desafío de la misma necesidad → ACEPTA
+== E3 ciclo de estados: el motor sólo conoce la lista, no las transiciones
+ E3a necesidad nueva que nace converted sin desafío → ACEPTA
+ E3b la necesidad con desafíos vuelve a draft → ACEPTA
+ E3c original_text se sobrescribe → ACEPTA
+ E3d visibility pasa a public por UPDATE directo → ACEPTA
+== E4 referencias polimórficas: sujeto que no existe
+ E4a audit_event sobre una necesidad inexistente → ACEPTA
+ E4b field_origin sobre una necesidad inexistente → ACEPTA
+== E5 borrado: el runtime tiene DELETE sobre need
+ E5a borrar una necesidad sin hijas → ACEPTA
+ E5b borrar la necesidad que tiene desafíos → RECHAZA (23503: update or delete on table "need" violates foreign key constraint "challenge_need_id_fkey" )
+== E6 territorio: texto que contradice el código de comuna
+ E6 commune_cut de una comuna y territory con otro nombre → ACEPTA

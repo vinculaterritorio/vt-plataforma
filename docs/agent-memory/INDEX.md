@@ -396,6 +396,7 @@ Nodos: **50** (48 activos) · aristas explícitas: **35**
 
 _Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso: dicen qué se intentó y con qué veredicto._
 
+- `run-2026-10-03-modelo-real-298` — [recibo · KEEP · PARTIAL] Veredicto del modelo de datos real (MER y MR), de la necesidad hacia afuera
 - `run-2026-09-29-memory-graph` — [recibo · KEEP · PARTIAL] Memory Graph: ordenar la memoria de agentes para que «no recuerdo» y «no encuentro» sean respuestas distintas, con recuperación multiruta medida
 - `run-2026-09-28-datos-n2-d0` — [recibo · PARTIAL · BLOCKED] Datos nivel 2 — D0 (diagnóstico de madurez) + skill verificar-datos
 - `run-2026-09-24-check-learning-gate` — [recibo · KEEP · PARTIAL] Reparar la puerta del protocolo L4: check:learning rojo, prueba S-011 sin cargar, CLI de recuperación que salía al importar

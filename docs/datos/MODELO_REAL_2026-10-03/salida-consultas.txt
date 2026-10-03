@@ -1,0 +1,364 @@
+Pager usage is off.
+== Q01 denominadores
+         medida          | valor  
+-------------------------+--------
+ esquemas no del sistema | public
+ tablas                  | 73
+ vistas                  | 3
+ vistas materializadas   | 0
+ columnas (de tablas)    | 675
+ claves foráneas         | 159
+ CHECK                   | 209
+ índices                 | 210
+ triggers                | 11
+ tablas con RLS          | 48
+ tablas con RLS y FORCE  | 48
+ políticas               | 65
+
+== Q02 need: columnas
+ n  |     columna     |           tipo           | nulabilidad |                                                                     por_defecto                                                                     | generada 
+----+-----------------+--------------------------+-------------+-----------------------------------------------------------------------------------------------------------------------------------------------------+----------
+  1 | id              | uuid                     | NOT NULL    | gen_random_uuid()                                                                                                                                   | 
+  2 | organization_id | uuid                     | NOT NULL    |                                                                                                                                                     | 
+  3 | created_by      | uuid                     | NOT NULL    |                                                                                                                                                     | 
+  4 | title           | text                     | NOT NULL    |                                                                                                                                                     | 
+  5 | description     | text                     | NOT NULL    | ''::text                                                                                                                                            | 
+  6 | original_text   | text                     | nulable     |                                                                                                                                                     | 
+  7 | territory       | text                     | nulable     |                                                                                                                                                     | 
+  8 | status          | text                     | NOT NULL    | 'draft'::text                                                                                                                                       | 
+  9 | visibility      | text                     | NOT NULL    | 'private'::text                                                                                                                                     | 
+ 10 | created_at      | timestamp with time zone | NOT NULL    | now()                                                                                                                                               | 
+ 11 | updated_at      | timestamp with time zone | NOT NULL    | now()                                                                                                                                               | 
+ 12 | busqueda        | tsvector                 | nulable     | to_tsvector('spanish'::regconfig, translate(((COALESCE(title, ''::text) || ' '::text) || COALESCE(description, ''::text)), 'ñÑ'::text, 'nN'::text)) | generada
+ 13 | version         | integer                  | NOT NULL    | 0                                                                                                                                                   | 
+ 14 | commune_cut     | text                     | nulable     |                                                                                                                                                     | 
+
+== Q03 need: restricciones
+            conname            | tipo |                                               definicion                                               
+-------------------------------+------+--------------------------------------------------------------------------------------------------------
+ need_status_check             | c    | CHECK ((status = ANY (ARRAY['draft'::text, 'structured'::text, 'converted'::text, 'archived'::text])))
+ need_visibility_check         | c    | CHECK ((visibility = ANY (ARRAY['private'::text, 'ecosystem'::text, 'public'::text])))
+ need_commune_cut_fkey         | f    | FOREIGN KEY (commune_cut) REFERENCES comuna(cut) ON DELETE SET NULL
+ need_created_by_fkey          | f    | FOREIGN KEY (created_by) REFERENCES vt_identity(id)
+ need_organization_id_fkey     | f    | FOREIGN KEY (organization_id) REFERENCES organization(id)
+ need_created_at_not_null      | n    | NOT NULL created_at
+ need_created_by_not_null      | n    | NOT NULL created_by
+ need_description_not_null     | n    | NOT NULL description
+ need_id_not_null              | n    | NOT NULL id
+ need_organization_id_not_null | n    | NOT NULL organization_id
+ need_status_not_null          | n    | NOT NULL status
+ need_title_not_null           | n    | NOT NULL title
+ need_updated_at_not_null      | n    | NOT NULL updated_at
+ need_version_not_null         | n    | NOT NULL version
+ need_visibility_not_null      | n    | NOT NULL visibility
+ need_pkey                     | p    | PRIMARY KEY (id)
+ need_id_org_unica             | u    | UNIQUE (id, organization_id)
+
+== Q04 need: índices
+            indexname            |                                             indexdef                                              
+---------------------------------+---------------------------------------------------------------------------------------------------
+ need_busqueda_idx               | CREATE INDEX need_busqueda_idx ON public.need USING gin (busqueda)
+ need_id_org_unica               | CREATE UNIQUE INDEX need_id_org_unica ON public.need USING btree (id, organization_id)
+ need_organization_id_status_idx | CREATE INDEX need_organization_id_status_idx ON public.need USING btree (organization_id, status)
+ need_pkey                       | CREATE UNIQUE INDEX need_pkey ON public.need USING btree (id)
+
+== Q05 need: triggers, políticas y privilegios del runtime
+   clase    |        nombre         |                                          definicion                                           
+------------+-----------------------+-----------------------------------------------------------------------------------------------
+ política   | need_tenant_isolation | ALL USING ((organization_id = vt_current_org())) CHECK ((organization_id = vt_current_org()))
+ privilegio | vt_app_runtime        | DELETE, INSERT, SELECT, UPDATE
+
+== Q06 aristas: toda clave foránea que sale de need o llega a need
+ sentido |     desde     |    hacia     |          conname          |                                          definicion                                           | nulable 
+---------+---------------+--------------+---------------------------+-----------------------------------------------------------------------------------------------+---------
+ llega   | challenge     | need         | challenge_need_id_fkey    | FOREIGN KEY (need_id) REFERENCES need(id)                                                     | t
+ llega   | file_asset    | need         | file_asset_need_id_fkey   | FOREIGN KEY (need_id) REFERENCES need(id)                                                     | t
+ llega   | ai_suggestion | need         | ai_suggestion_need_fk     | FOREIGN KEY (need_id, organization_id) REFERENCES need(id, organization_id) ON DELETE CASCADE | f
+ sale    | need          | comuna       | need_commune_cut_fkey     | FOREIGN KEY (commune_cut) REFERENCES comuna(cut) ON DELETE SET NULL                           | t
+ sale    | need          | vt_identity  | need_created_by_fkey      | FOREIGN KEY (created_by) REFERENCES vt_identity(id)                                           | f
+ sale    | need          | organization | need_organization_id_fkey | FOREIGN KEY (organization_id) REFERENCES organization(id)                                     | f
+
+== Q07 recorrido: distancia de cada tabla a need por claves foráneas (sin dirección)
+ distancia  | tablas |                                                                                                                                                                                                                                                                                                                                                                                                                                                                              cuales                                                                                                                                                                                                                                                                                                                                                                                                                                                                              
+------------+--------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 0          |      1 | need
+ 1          |      6 | ai_suggestion, challenge, comuna, file_asset, organization, vt_identity
+ 2          |     53 | agreement, agreement_organization, ai_interaction, audit_event, auth_event, authentication_identity, capability, challenge_taxonomy, collaboration_invitation, deliverable, field_origin, funding_application, funding_application_item, funding_application_party, funding_call, funding_instrument, funding_prescreen, funding_source, idempotency_record, identity_link_request, indicator_definition, indicator_measurement, internship_application, internship_checkpoint, internship_opportunity, knowledge_asset, knowledge_lesson, match_candidate, meeting, meeting_agreement, meeting_minutes, membership, membership_pendiente, membership_substitution, milestone, organization_cobertura, person, platform_admin, platform_admin_pendiente, privacy_request, project, project_organization, project_risk, region, role_grant, security_incident, session, training_enrollment, training_gap, training_gap_cluster, training_offer, unit, vt_session
+ 3          |     10 | agreement_project, ai_agent, capability_taxonomy, funding_prescreen_criterion, internship_assignment, internship_requirement, meeting_participant, project_member, training_gap_cluster_member, training_offer_gap
+ sin camino |      3 | auth_transaction, rate_limit_counter, schema_migration
+
+== Q08 recorrido SIN pasar por organization, vt_identity ni person (cadena de negocio, no de tenencia)
+ distancia  | tablas |                                                                                                                                                                                                                                                                                 cuales                                                                                                                                                                                                                                                                                  
+------------+--------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ 0          |      1 | need
+ 1          |      4 | ai_suggestion, challenge, comuna, file_asset
+ 2          |      7 | challenge_taxonomy, deliverable, funding_application_item, match_candidate, organization_cobertura, project, region
+ 3          |      9 | agreement_project, capability, capability_taxonomy, collaboration_invitation, funding_application, milestone, project_member, project_organization, project_risk
+ 4          |      4 | agreement, funding_application_party, funding_call, membership
+ 5          |      8 | agreement_organization, funding_instrument, funding_prescreen, internship_assignment, meeting_agreement, meeting_participant, membership_substitution, vt_session
+ 6          |      5 | funding_prescreen_criterion, funding_source, internship_application, internship_checkpoint, meeting
+ 7          |      2 | internship_opportunity, meeting_minutes
+ 8          |      1 | internship_requirement
+ sin camino |     32 | ai_agent, ai_interaction, audit_event, auth_event, auth_transaction, authentication_identity, field_origin, idempotency_record, identity_link_request, indicator_definition, indicator_measurement, knowledge_asset, knowledge_lesson, membership_pendiente, organization, person, platform_admin, platform_admin_pendiente, privacy_request, rate_limit_counter, role_grant, schema_migration, security_incident, session, training_enrollment, training_gap, training_gap_cluster, training_gap_cluster_member, training_offer, training_offer_gap, unit, vt_identity
+
+== Q09 referencias sin clave foránea: columnas uuid que nombran otra fila y no llevan FK
+         tabla          |     columna     | tipo | nulabilidad 
+------------------------+-----------------+------+-------------
+ ai_interaction         | subject_id      | uuid | nulable
+ audit_event            | subject_id      | uuid | nulable
+ field_origin           | subject_id      | uuid | NOT NULL
+ file_asset             | subject_id      | uuid | nulable
+ funding_prescreen      | subject_id      | uuid | NOT NULL
+ internship_opportunity | subject_id      | uuid | nulable
+ knowledge_asset        | source_id       | uuid | nulable
+ meeting                | subject_id      | uuid | nulable
+ organization           | ecosystem_id    | uuid | nulable
+ role_grant             | scope_id        | uuid | nulable
+ session                | membership_id   | uuid | nulable
+ session                | organization_id | uuid | nulable
+
+== Q10 referencias polimórficas: pares (tipo, id) que apuntan a «cualquier» tabla
+         tabla          |         columnas         |                                                                                                                                                                    check_del_tipo                                                                                                                                                                     
+------------------------+--------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ ai_interaction         | subject_type, subject_id | 
+ audit_event            | subject_type, subject_id | 
+ capability             | subject_type             | CHECK ((subject_type = ANY (ARRAY['organizacion'::text, 'unidad'::text, 'persona'::text]))) | CHECK ((((subject_type = 'persona'::text) = (subject_person_id IS NOT NULL)) AND ((subject_type = 'unidad'::text) = (subject_unit IS NOT NULL))))
+ field_origin           | subject_type, subject_id | CHECK ((subject_type = ANY (ARRAY['need'::text, 'challenge'::text])))
+ file_asset             | subject_type, subject_id | CHECK ((((need_id IS NOT NULL) AND (subject_type IS NULL) AND (subject_id IS NULL)) OR ((need_id IS NULL) AND (subject_type IS NOT NULL) AND (subject_id IS NOT NULL)))) | CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['meeting'::text, 'project'::text, 'challenge'::text, 'agreement'::text, 'funding_application_item'::text]))))
+ funding_prescreen      | subject_type, subject_id | CHECK ((subject_type = ANY (ARRAY['project'::text, 'challenge'::text, 'organization'::text])))
+ internship_opportunity | subject_type, subject_id | CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['challenge'::text, 'project'::text])))) | CHECK (((subject_type IS NULL) = (subject_id IS NULL)))
+ meeting                | subject_type, subject_id | CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['need'::text, 'challenge'::text, 'project'::text])))) | CHECK (((subject_type IS NULL) = (subject_id IS NULL)))
+
+== Q11 tenencia: tablas con organization_id, su RLS y si la FK a organization existe
+           tabla           | rls | force | politicas | fk_a_organization 
+---------------------------+-----+-------+-----------+-------------------
+ membership_pendiente      | f   | f     |         0 | t
+ session                   | f   | f     |         0 | f
+ vt_session                | f   | f     |         0 | t
+ agreement                 | t   | t     |         1 | t
+ agreement_organization    | t   | t     |         1 | t
+ ai_interaction            | t   | t     |         1 | t
+ ai_suggestion             | t   | t     |         1 | f
+ audit_event               | t   | t     |         1 | t
+ capability                | t   | t     |         2 | t
+ challenge                 | t   | t     |         1 | t
+ challenge_taxonomy        | t   | t     |         1 | t
+ collaboration_invitation  | t   | t     |         1 | t
+ deliverable               | t   | t     |         1 | t
+ field_origin              | t   | t     |         1 | t
+ file_asset                | t   | t     |         1 | t
+ funding_application       | t   | t     |         1 | t
+ funding_application_party | t   | t     |         1 | t
+ funding_prescreen         | t   | t     |         1 | t
+ idempotency_record        | t   | t     |         1 | t
+ indicator_measurement     | t   | t     |         3 | t
+ internship_opportunity    | t   | t     |         2 | t
+ knowledge_asset           | t   | t     |         2 | t
+ match_candidate           | t   | t     |         1 | t
+ meeting                   | t   | t     |         1 | t
+ meeting_agreement         | t   | t     |         1 | t
+ membership                | t   | t     |         7 | t
+ membership_substitution   | t   | t     |         1 | t
+ milestone                 | t   | t     |         1 | t
+ need                      | t   | t     |         1 | t
+ organization_cobertura    | t   | t     |         3 | t
+ project                   | t   | t     |         1 | t
+ project_organization      | t   | t     |         1 | t
+ project_risk              | t   | t     |         1 | t
+ training_enrollment       | t   | t     |         1 | t
+ training_gap              | t   | t     |         2 | t
+ training_gap_cluster      | t   | t     |         1 | t
+ training_offer            | t   | t     |         2 | t
+ unit                      | t   | t     |         1 | t
+
+== Q12 tenencia en la FK: hija y madre con organization_id, ¿la clave lleva el tenant?
+           hija            |        madre        |                     conname                     |                 forma                 
+---------------------------+---------------------+-------------------------------------------------+---------------------------------------
+ vt_session                | membership          | vt_session_membresia_de_su_org                  | compuesta (el motor impone el tenant)
+ challenge_taxonomy        | challenge           | challenge_taxonomy_es_de_su_desafio             | compuesta (el motor impone el tenant)
+ unit                      | unit                | unit_padre_de_la_misma_organizacion             | compuesta (el motor impone el tenant)
+ membership_substitution   | membership          | sustitucion_saliente_es_del_puesto              | compuesta (el motor impone el tenant)
+ membership_substitution   | membership          | sustitucion_sucesor_es_del_puesto               | compuesta (el motor impone el tenant)
+ ai_suggestion             | need                | ai_suggestion_need_fk                           | compuesta (el motor impone el tenant)
+ challenge                 | need                | challenge_need_id_fkey                          | simple (lo impone sólo la RLS)
+ vt_session                | membership          | vt_session_active_membership_id_fkey            | simple (lo impone sólo la RLS)
+ file_asset                | need                | file_asset_need_id_fkey                         | simple (lo impone sólo la RLS)
+ project                   | challenge           | project_challenge_id_fkey                       | simple (lo impone sólo la RLS)
+ project_organization      | project             | project_organization_project_id_fkey            | simple (lo impone sólo la RLS)
+ milestone                 | project             | milestone_project_id_fkey                       | simple (lo impone sólo la RLS)
+ deliverable               | file_asset          | deliverable_evidence_file_id_fkey               | simple (lo impone sólo la RLS)
+ deliverable               | project             | deliverable_project_id_fkey                     | simple (lo impone sólo la RLS)
+ project_risk              | project             | project_risk_project_id_fkey                    | simple (lo impone sólo la RLS)
+ match_candidate           | capability          | match_candidate_capability_id_fkey              | simple (lo impone sólo la RLS)
+ match_candidate           | challenge           | match_candidate_challenge_id_fkey               | simple (lo impone sólo la RLS)
+ match_candidate           | challenge           | match_candidate_desafio_enviado                 | simple (lo impone sólo la RLS)
+ collaboration_invitation  | match_candidate     | collaboration_invitation_candidato_en_shortlist | simple (lo impone sólo la RLS)
+ meeting_agreement         | membership          | meeting_agreement_assignee_membership_id_fkey   | simple (lo impone sólo la RLS)
+ meeting_agreement         | meeting             | meeting_agreement_meeting_id_fkey               | simple (lo impone sólo la RLS)
+ agreement_organization    | agreement           | agreement_organization_agreement_id_fkey        | simple (lo impone sólo la RLS)
+ funding_application       | project             | funding_application_project_id_fkey             | simple (lo impone sólo la RLS)
+ funding_application_party | funding_application | funding_application_party_application_id_fkey   | simple (lo impone sólo la RLS)
+ training_enrollment       | training_offer      | training_enrollment_offer_id_fkey               | simple (lo impone sólo la RLS)
+
+== Q13 claves foráneas sin índice que empiece por sus columnas
+            tabla            |                        conname                        |                    columnas                    |         hacia          
+-----------------------------+-------------------------------------------------------+------------------------------------------------+------------------------
+ membership                  | membership_last_organization_id_fkey                  | last_organization_id                           | organization
+ membership                  | membership_organization_id_fkey                       | organization_id                                | organization
+ need                        | need_commune_cut_fkey                                 | commune_cut                                    | comuna
+ need                        | need_created_by_fkey                                  | created_by                                     | vt_identity
+ challenge                   | challenge_closed_by_fkey                              | closed_by                                      | vt_identity
+ challenge                   | challenge_created_by_fkey                             | created_by                                     | vt_identity
+ challenge                   | challenge_reviewed_by_fkey                            | reviewed_by                                    | vt_identity
+ audit_event                 | audit_event_actor_identity_fkey                       | actor_identity                                 | vt_identity
+ identity_link_request       | identity_link_request_candidate_vt_identity_id_fkey   | candidate_vt_identity_id                       | vt_identity
+ identity_link_request       | identity_link_request_resolved_by_fkey                | resolved_by                                    | vt_identity
+ vt_session                  | vt_session_active_membership_id_fkey                  | active_membership_id                           | membership
+ vt_session                  | vt_session_membresia_de_su_org                        | active_membership_id, organization_id          | membership
+ vt_session                  | vt_session_organization_id_fkey                       | organization_id                                | organization
+ vt_session                  | vt_session_vt_identity_id_fkey                        | vt_identity_id                                 | vt_identity
+ auth_event                  | auth_event_actor_identity_fkey                        | actor_identity                                 | vt_identity
+ role_grant                  | role_grant_granted_by_fkey                            | granted_by                                     | vt_identity
+ file_asset                  | file_asset_uploaded_by_fkey                           | uploaded_by                                    | vt_identity
+ session                     | session_vt_identity_id_fkey                           | vt_identity_id                                 | vt_identity
+ platform_admin              | platform_admin_granted_by_fkey                        | granted_by                                     | vt_identity
+ project                     | project_created_by_fkey                               | created_by                                     | vt_identity
+ project_organization        | project_organization_organization_id_fkey             | organization_id                                | organization
+ project_member              | project_member_membership_id_fkey                     | membership_id                                  | membership
+ deliverable                 | deliverable_evidence_file_id_fkey                     | evidence_file_id                               | file_asset
+ capability                  | capability_created_by_fkey                            | created_by                                     | vt_identity
+ capability                  | capability_subject_person_id_fkey                     | subject_person_id                              | person
+ capability                  | capability_validated_by_fkey                          | validated_by                                   | vt_identity
+ match_candidate             | match_candidate_created_by_fkey                       | created_by                                     | vt_identity
+ match_candidate             | match_candidate_desafio_enviado                       | challenge_id, desafio_en_matching              | challenge
+ match_candidate             | match_candidate_shortlisted_by_fkey                   | shortlisted_by                                 | vt_identity
+ collaboration_invitation    | collaboration_invitation_candidato_en_shortlist       | candidate_id, candidate_invitable              | match_candidate
+ collaboration_invitation    | collaboration_invitation_sent_by_fkey                 | sent_by                                        | vt_identity
+ indicator_definition        | indicator_definition_signed_by_fkey                   | signed_by                                      | vt_identity
+ indicator_measurement       | indicator_measurement_created_by_fkey                 | created_by                                     | vt_identity
+ indicator_measurement       | indicator_measurement_nivel_de_su_definicion          | definition_id, scope_level                     | indicator_definition
+ indicator_measurement       | indicator_measurement_organization_id_fkey            | organization_id                                | organization
+ meeting                     | meeting_created_by_fkey                               | created_by                                     | vt_identity
+ meeting_participant         | meeting_participant_membership_id_fkey                | membership_id                                  | membership
+ meeting_agreement           | meeting_agreement_assignee_membership_id_fkey         | assignee_membership_id                         | membership
+ meeting_agreement           | meeting_agreement_created_by_fkey                     | created_by                                     | vt_identity
+ meeting_minutes             | meeting_minutes_author_fkey                           | author                                         | vt_identity
+ agreement                   | agreement_created_by_fkey                             | created_by                                     | vt_identity
+ agreement_organization      | agreement_organization_organization_id_fkey           | organization_id                                | organization
+ agreement_project           | agreement_project_project_id_fkey                     | project_id                                     | project
+ funding_source              | funding_source_verified_by_fkey                       | verified_by                                    | vt_identity
+ funding_instrument          | funding_instrument_verified_by_fkey                   | verified_by                                    | vt_identity
+ funding_call                | funding_call_verified_by_fkey                         | verified_by                                    | vt_identity
+ funding_prescreen           | funding_prescreen_call_id_fkey                        | call_id                                        | funding_call
+ funding_prescreen           | funding_prescreen_created_by_fkey                     | created_by                                     | vt_identity
+ funding_application         | funding_application_call_id_fkey                      | call_id                                        | funding_call
+ funding_application         | funding_application_created_by_fkey                   | created_by                                     | vt_identity
+ funding_application         | funding_application_project_id_fkey                   | project_id                                     | project
+ funding_application_item    | funding_application_item_file_id_fkey                 | file_id                                        | file_asset
+ funding_application_party   | funding_application_party_organization_id_fkey        | organization_id                                | organization
+ internship_opportunity      | internship_opportunity_created_by_fkey                | created_by                                     | vt_identity
+ internship_requirement      | internship_requirement_opportunity_id_fkey            | opportunity_id                                 | internship_opportunity
+ internship_application      | internship_application_applicant_organization_id_fkey | applicant_organization_id                      | organization
+ internship_application      | internship_application_applicant_person_id_fkey       | applicant_person_id                            | person
+ internship_application      | internship_application_registered_by_fkey             | registered_by                                  | vt_identity
+ internship_application      | internship_application_selected_by_fkey               | selected_by                                    | vt_identity
+ internship_assignment       | internship_assignment_de_seleccionada                 | application_id, application_assignable         | internship_application
+ internship_assignment       | internship_assignment_tutor_membership_id_fkey        | tutor_membership_id                            | membership
+ internship_checkpoint       | internship_checkpoint_author_fkey                     | author                                         | vt_identity
+ knowledge_asset             | knowledge_asset_created_by_fkey                       | created_by                                     | vt_identity
+ knowledge_asset             | knowledge_asset_published_by_fkey                     | published_by                                   | vt_identity
+ knowledge_lesson            | knowledge_lesson_recorded_by_fkey                     | recorded_by                                    | vt_identity
+ training_gap                | training_gap_created_by_fkey                          | created_by                                     | vt_identity
+ training_gap                | training_gap_scope_organization_id_fkey               | scope_organization_id                          | organization
+ training_gap_cluster        | training_gap_cluster_created_by_fkey                  | created_by                                     | vt_identity
+ training_gap_cluster        | training_gap_cluster_organization_id_fkey             | organization_id                                | organization
+ training_gap_cluster_member | training_gap_cluster_member_brecha_compartida         | gap_id, gap_clusterable                        | training_gap
+ training_offer              | training_offer_created_by_fkey                        | created_by                                     | vt_identity
+ training_offer_gap          | training_offer_gap_gap_id_fkey                        | gap_id                                         | training_gap
+ training_enrollment         | training_enrollment_created_by_fkey                   | created_by                                     | vt_identity
+ training_enrollment         | training_enrollment_organization_id_fkey              | organization_id                                | organization
+ training_enrollment         | training_enrollment_person_id_fkey                    | person_id                                      | person
+ ai_interaction              | ai_interaction_requested_by_fkey                      | requested_by                                   | vt_identity
+ challenge_taxonomy          | challenge_taxonomy_added_by_fkey                      | added_by                                       | vt_identity
+ challenge_taxonomy          | challenge_taxonomy_es_de_su_desafio                   | challenge_id, organization_id                  | challenge
+ unit                        | unit_created_by_fkey                                  | created_by                                     | vt_identity
+ unit                        | unit_padre_de_la_misma_organizacion                   | parent_id, organization_id                     | unit
+ membership_substitution     | membership_substitution_performed_by_fkey             | performed_by                                   | vt_identity
+ membership_substitution     | sustitucion_saliente_es_del_puesto                    | outgoing_membership_id, organization_id, role  | membership
+ membership_substitution     | sustitucion_sucesor_es_del_puesto                     | successor_membership_id, organization_id, role | membership
+ security_incident           | security_incident_reported_by_fkey                    | reported_by                                    | vt_identity
+ field_origin                | field_origin_decided_by_fkey                          | decided_by                                     | vt_identity
+ platform_admin_pendiente    | platform_admin_pendiente_concedida_a_fkey             | concedida_a                                    | vt_identity
+ platform_admin_pendiente    | platform_admin_pendiente_registrada_por_fkey          | registrada_por                                 | vt_identity
+ ai_suggestion               | ai_suggestion_need_fk                                 | need_id, organization_id                       | need
+ membership_pendiente        | membership_pendiente_concedida_a_fkey                 | concedida_a                                    | vt_identity
+ membership_pendiente        | membership_pendiente_invitada_por_fkey                | invitada_por                                   | vt_identity
+ membership_pendiente        | membership_pendiente_organization_id_fkey             | organization_id                                | organization
+ organization_cobertura      | organization_cobertura_comuna_cut_fkey                | comuna_cut                                     | comuna
+
+== Q14 concurrencia y fechas: version, updated_at y quién lo mantiene
+          tabla           | tiene_version | tiene_updated_at | triggers 
+--------------------------+---------------+------------------+----------
+ agreement                | f             | t                |        0
+ capability               | f             | t                |        0
+ challenge                | t             | t                |        1
+ funding_application      | f             | t                |        0
+ funding_application_item | f             | t                |        0
+ indicator_definition     | f             | t                |        1
+ internship_application   | f             | t                |        0
+ internship_assignment    | f             | t                |        0
+ internship_opportunity   | f             | t                |        0
+ knowledge_asset          | f             | t                |        0
+ match_candidate          | f             | t                |        0
+ meeting                  | f             | t                |        0
+ meeting_agreement        | f             | t                |        0
+ meeting_minutes          | t             | f                |        0
+ need                     | t             | t                |        0
+ organization             | f             | t                |        0
+ project                  | f             | t                |        0
+ security_incident        | f             | t                |        1
+ training_enrollment      | f             | t                |        1
+ training_gap             | f             | t                |        1
+ training_offer           | f             | t                |        0
+
+== Q15 higiene: tablas sin clave primaria, tablas sin ninguna FK, columnas de fecha sin zona
+             hallazgo              |         objeto         
+-----------------------------------+------------------------
+ sin clave primaria                | organization_cobertura
+ sin ninguna FK (ni sale ni llega) | auth_transaction
+ sin ninguna FK (ni sale ni llega) | rate_limit_counter
+ sin ninguna FK (ni sale ni llega) | schema_migration
+
+== Q16 estados: los CHECK que fijan el ciclo de need, challenge y lo que cuelga de la necesidad
+     tabla      |                conname                 |                                                                                                                    definicion                                                                                                                     
+----------------+----------------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ organization   | organization_abbreviation_len          | CHECK (((abbreviation IS NULL) OR ((char_length(abbreviation) >= 1) AND (char_length(abbreviation) <= 32))))
+ organization   | organization_description_len           | CHECK (((description IS NULL) OR ((char_length(description) >= 1) AND (char_length(description) <= 2000))))
+ organization   | organization_email_forma               | CHECK (((email IS NULL) OR (email ~~ '%_@_%'::text)))
+ organization   | organization_email_len                 | CHECK (((email IS NULL) OR ((char_length(email) >= 3) AND (char_length(email) <= 254))))
+ organization   | organization_kind_check                | CHECK ((kind = ANY (ARRAY['universidad'::text, 'empresa'::text, 'estado'::text, 'operador'::text])))
+ organization   | organization_region_len                | CHECK (((region IS NULL) OR ((char_length(region) >= 1) AND (char_length(region) <= 120))))
+ organization   | organization_website_len               | CHECK (((website IS NULL) OR ((char_length(website) >= 3) AND (char_length(website) <= 400))))
+ need           | need_status_check                      | CHECK ((status = ANY (ARRAY['draft'::text, 'structured'::text, 'converted'::text, 'archived'::text])))
+ need           | need_visibility_check                  | CHECK ((visibility = ANY (ARRAY['private'::text, 'ecosystem'::text, 'public'::text])))
+ challenge      | challenge_admisible_lleva_revision     | CHECK (((status <> ALL (ARRAY['admissible'::text, 'published'::text])) OR ((reviewed_by IS NOT NULL) AND (reviewed_at IS NOT NULL))))
+ challenge      | challenge_antecedentes_coherentes      | CHECK ((((info_request IS NULL) = (info_requested_at IS NULL)) AND ((info_request IS NULL) OR (char_length(btrim(info_request)) >= 10))))
+ challenge      | challenge_cierre_coherente             | CHECK ((((status = 'closed'::text) = (closed_at IS NOT NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL)) AND ((closed_at IS NULL) = (closure_reason IS NULL)) AND ((closure_reason IS NULL) OR (char_length(btrim(closure_reason)) >= 10))))
+ challenge      | challenge_matching_sellado             | CHECK ((((status <> 'published'::text) OR (sent_to_matching_at IS NOT NULL)) AND ((sent_to_matching_at IS NULL) OR (status = ANY (ARRAY['published'::text, 'closed'::text])))))
+ challenge      | challenge_priority_check               | CHECK (((priority IS NULL) OR (priority = ANY (ARRAY['alta'::text, 'media'::text, 'baja'::text]))))
+ challenge      | challenge_revision_no_es_autorrevision | CHECK (((reviewed_by IS NULL) OR (reviewed_by <> created_by)))
+ challenge      | challenge_status_check                 | CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text, 'admissible'::text, 'published'::text, 'closed'::text])))
+ challenge      | challenge_visibilidad_sigue_al_estado  | CHECK ((((status <> 'published'::text) OR (visibility <> 'private'::text)) AND ((status = ANY (ARRAY['published'::text, 'closed'::text])) OR (visibility = 'private'::text))))
+ challenge      | challenge_visibility_check             | CHECK ((visibility = ANY (ARRAY['private'::text, 'ecosystem'::text, 'public'::text])))
+ audit_event    | audit_event_detail_sin_texto_libre     | CHECK (audit_detail_sin_texto_libre(detail))
+ file_asset     | file_asset_size_bytes_check            | CHECK (((size_bytes > 0) AND (size_bytes <= 10485760)))
+ file_asset     | file_asset_subject_type_check          | CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['meeting'::text, 'project'::text, 'challenge'::text, 'agreement'::text, 'funding_application_item'::text]))))
+ file_asset     | file_asset_un_solo_dueno               | CHECK ((((need_id IS NOT NULL) AND (subject_type IS NULL) AND (subject_id IS NULL)) OR ((need_id IS NULL) AND (subject_type IS NOT NULL) AND (subject_id IS NOT NULL))))
+ ai_interaction | ai_interaction_consumo_no_negativo     | CHECK ((((prompt_tokens IS NULL) OR (prompt_tokens >= 0)) AND ((output_tokens IS NULL) OR (output_tokens >= 0)) AND ((total_tokens IS NULL) OR (total_tokens >= 0)) AND ((latency_ms IS NULL) OR (latency_ms >= 0))))
+ ai_interaction | ai_interaction_outcome_check           | CHECK ((outcome = ANY (ARRAY['ok'::text, 'no_disponible'::text])))
+ ai_interaction | ai_interaction_proveedor_dicho         | CHECK (((length(btrim(provider)) >= 1) AND (length(btrim(model)) >= 1)))
+ ai_interaction | ai_interaction_purpose_catalogado      | CHECK ((purpose = ANY (ARRAY['AI-01'::text, 'AI-02'::text, 'AI-03'::text, 'AI-04'::text, 'AI-05'::text, 'AI-06'::text, 'AI-07'::text, 'AI-08'::text, 'AI-09'::text, 'AI-10'::text, 'AI-11'::text]))) NOT VALID
+ field_origin   | field_origin_campo_es_identificador    | CHECK ((field ~ '^[a-z_]{2,40}$'::text))
+ field_origin   | field_origin_origen_check              | CHECK ((origin = ANY (ARRAY['manual'::text, 'ia'::text, 'ia_editado'::text])))
+ field_origin   | field_origin_sujeto_check              | CHECK ((subject_type = ANY (ARRAY['need'::text, 'challenge'::text])))
+

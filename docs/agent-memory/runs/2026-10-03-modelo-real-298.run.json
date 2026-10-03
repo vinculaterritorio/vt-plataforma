@@ -1,0 +1,84 @@
+{
+  "id": "run-2026-10-03-modelo-real-298",
+  "timestamp": "2026-10-03T22:30:00Z",
+  "task": "Veredicto del modelo de datos real (MER y MR), de la necesidad hacia afuera",
+  "task_id": "#298",
+  "scope": {
+    "allowed_paths": [
+      "docs/datos/MODELO_REAL_2026-10-03/",
+      "docs/agent-memory/runs/"
+    ],
+    "vt_ids": []
+  },
+  "hypothesis": {
+    "statement": "El modelo real es correcto para la necesidad dentro de su organización y no tiene camino para que salga de ella",
+    "falsified_if": "El catálogo muestra una política, una tabla o una columna leída por alguien que deje ver o trabajar una necesidad desde otra organización"
+  },
+  "phases": {
+    "observe": {
+      "status": "complete",
+      "summary": "Issue #298 abierta, sin comentarios, sólo lectura. main en e0afd12, árbol limpio, preflight LISTO. Tres fuentes a separar: pretendido, declarado y real."
+    },
+    "retrieve": {
+      "status": "complete",
+      "lessons_consulted": [
+        {
+          "id": "LEARN-048",
+          "applied": true,
+          "decision_impact": "Q01 enumera los esquemas que no son del sistema antes de medir nada; todo el resto filtra por public"
+        },
+        {
+          "id": "LEARN-050",
+          "applied": true,
+          "decision_impact": "preflight antes de verify:quick; ninguna suite pesada (ni gate ni e2e)"
+        },
+        {
+          "id": "LEARN-042",
+          "applied": true,
+          "decision_impact": "RECIBO.md separa lo medido de lo NO MEDIDO; producción no se afirma"
+        }
+      ]
+    },
+    "plan": {
+      "status": "complete",
+      "steps": [
+        "base desechable desde db/migrations",
+        "consultas de catálogo repetibles",
+        "experimentos del motor en transacción revertida",
+        "MER y MR generados con cobertura comprobada",
+        "contraste con specs, data y docs/architecture",
+        "veredicto, brechas y recibo"
+      ]
+    },
+    "execute": {
+      "status": "complete",
+      "commits": []
+    },
+    "verify": {
+      "status": "complete",
+      "validation": {
+        "migraciones_sobre_base_vacia": "67 de 67",
+        "cobertura_mr": "73 de 73 tablas; el generador falla si falta una",
+        "consultas": "16 bloques, 0 errores",
+        "experimentos": "11 ACEPTA, 2 RECHAZA, 0 filas tras el ROLLBACK",
+        "catalogo_local_vt": "73 tablas idénticas a la base limpia; mismas cifras de FK, RLS, políticas y CHECK",
+        "verify_quick": "11 de 11",
+        "trazabilidad": "0 sin trazar",
+        "secretos": "sin credenciales en 1821 archivos",
+        "no_medido": "producción; pnpm gate; pnpm e2e; caminos por HTTP"
+      }
+    }
+  },
+  "result": "PARCIAL. La necesidad está bien modelada dentro de su organización y la cadena hacia desafío y proyecto existe por claves foráneas; no hay camino en los datos para que otra organización la vea o la estructure (P-05). Diez brechas con evidencia: una alta, cinco medias, cuatro bajas.",
+  "verdict": "KEEP",
+  "task_state": "PARTIAL",
+  "verdict_reason": "Entregables de la issue completos en el árbol; sin commit ni cierre de la issue hasta que el dueño lo ordene. Producción queda NO MEDIDO.",
+  "new_lessons_created": [],
+  "learning_exclusion_reason": "Auditoría de sólo lectura: lo aprendido son hallazgos del modelo y están en BRECHAS.md, no una regla nueva de trabajo",
+  "links": {
+    "commit": null,
+    "issue": "#298",
+    "pr": null,
+    "ledger_line": "L-176"
+  }
+}
