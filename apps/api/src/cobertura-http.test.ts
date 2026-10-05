@@ -70,10 +70,40 @@ describe("GET/PUT /organizations/mine/cobertura", () => {
       )
     ).rows as { region_codigo: string; comuna_cut: string | null }[];
 
+  /*
+   * La limpieza va con el inquilino PUESTO, organización por organización. La
+   * 0062 lleva FORCE ROW LEVEL SECURITY y la política del DELETE exige
+   * `organization_id = vt_current_org()`: sin inquilino el DELETE no falla,
+   * borra cero filas. Medido el 05-10-2026: esta limpieza era un no-op, la
+   * cobertura «toda Ñuble» de UnACh sobrevivía a la corrida y
+   * `directorio-small-n-http.test.ts` fallaba 2 de 9, dentro de `pnpm verify`
+   * y a solas. Es el mismo defecto que `directorio-alcance-http.test.ts` anotó
+   * el 21-09. Por eso al final se COMPRUEBA que no quedó nada: una limpieza
+   * que no limpia tiene que fallar en voz alta.
+   */
   const limpiar = async () => {
-    await migrador.query(`DELETE FROM organization_cobertura WHERE organization_id = ANY($1)`, [
-      [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS],
-    ]);
+    const orgs = [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS];
+    const c = await migrador.connect();
+    try {
+      for (const orgId of orgs) {
+        await c.query("BEGIN");
+        await c.query("SELECT set_config('vt.organization_id', $1, true)", [orgId]);
+        await c.query("DELETE FROM organization_cobertura WHERE organization_id = $1", [orgId]);
+        await c.query("COMMIT");
+      }
+      const quedan = await c.query(
+        "SELECT count(*)::int AS n FROM organization_cobertura WHERE organization_id = ANY($1::uuid[])",
+        [orgs],
+      );
+      if (quedan.rows[0].n !== 0) {
+        throw new Error(`la limpieza de cobertura dejó ${quedan.rows[0].n} fila(s)`);
+      }
+    } catch (e) {
+      await c.query("ROLLBACK").catch(() => undefined);
+      throw e;
+    } finally {
+      c.release();
+    }
   };
 
   beforeAll(async () => {
