@@ -611,7 +611,15 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # interfaz queda fuera del sistema —el tema oscuro no lo alcanza— con el
   # disfraz de un verde. El día que se escribió había 44.
   paso "tokens consumidos existen"    node scripts/check-tokens.mjs
-  paso "tests, tipos y lint"          npx turbo run test typecheck lint --force
+  # `--concurrency`: turbo lanza por defecto diez tareas a la vez, y las tres
+  # suites (web, ui, api) más tipos y lint se pisan. Medido el 05-10-2026 sobre
+  # bc858eb, con la máquina al 50 % en reposo: dos corridas seguidas en rojo
+  # sin defecto de código —una con `tsc` muerto sin mensaje, otra con dos
+  # pruebas de web agotando sus 15 s y la suite de web en 169 s frente a 40 a
+  # solas— mientras `pnpm verify`, que corre lo mismo en serie, pasaba. Se
+  # mide lo mismo; sólo se deja de medir todo a la vez. `VT_PUERTA_CONCURRENCIA`
+  # lo cede en una máquina con más holgura.
+  paso "tests, tipos y lint"          npx turbo run test typecheck lint --force --concurrency="${VT_PUERTA_CONCURRENCIA:-3}"
   paso "la suite corrió contra ESTA base" dejo_rastro "$ANTES_DE_LA_SUITE"
   paso "build del front"              npx turbo run build --filter=@vt/web --force
 fi
