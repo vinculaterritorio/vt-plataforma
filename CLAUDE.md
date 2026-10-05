@@ -190,12 +190,12 @@ propio, no llama al proveedor.
 
 **Instancia crítica:** El usuario ha insistido múltiples veces. Esta es una regla PERMANENTE.
 
-**GitHub — regla de oro del dueño (LEARN-049):** todo `gh` sobre `vinculaterritorio/vt-plataforma` y su Project va con **`GITHUB_TOKEN_CLASIC` de este `.env`** como `GH_TOKEN`, nunca con la cuenta activa de `gh`: `bash scripts/gh-vt.sh <orden gh>`, que exporta el token sin imprimirlo, exige la identidad `vinculaterritorio` y se detiene si no coincide. «No tengo acceso al tablero» sin haber usado esa credencial es un error de memoria, no un NO MEDIDO.
+**GitHub — regla de oro del dueño (LEARN-049):** todo `gh` sobre `vinculaterritorio/vt-plataforma` y su Project va con **`GITHUB_TOKEN_CLASIC` del único `.env` raíz** como `GH_TOKEN`, nunca con la cuenta activa de `gh`. En Bash usa `bash scripts/gh-vt.sh <orden gh>`; en Windows PowerShell usa `./scripts/gh-vt.ps1 <orden gh>`. Ambos leen el token sin imprimirlo, exigen la identidad `vinculaterritorio` y se detienen si no coincide. «No tengo acceso al tablero» sin haber usado uno de estos wrappers es un error de memoria, no un NO MEDIDO.
 
 ## Operación del backlog — peso, modelo y esfuerzo (05-10-2026)
 
 Regla para repartir el trabajo de construcción. El backlog se mide, no se
-recuerda: `bash scripts/gh-vt.sh issue list --repo vinculaterritorio/vt-plataforma --state open --limit 300`
+recuerda: `./scripts/gh-vt.ps1 issue list --repo vinculaterritorio/vt-plataforma --state open --limit 300` en PowerShell, o `bash scripts/gh-vt.sh issue list --repo vinculaterritorio/vt-plataforma --state open --limit 300` en Bash.
 y, antes de tomar una issue, `git log --oneline --grep="#<n>\b" -E`: el 05-10
 había **51 abiertas y 27 de ellas ya tenían commits en el `main` local**, que iba
 71 commits por delante de `origin/main`. Una issue abierta no es trabajo
@@ -250,10 +250,16 @@ con los cinco pesos:
   del agente (`.claude/agents/*.md`) o de la sesión. Los cinco agentes no lo
   fijan hoy. **Qué esfuerzo corre de verdad un agente convocado es NO MEDIDO**
   (05-10): al tomar una issue se publica el esfuerzo configurado, no el supuesto.
-- **Codex supervisa** (orden del dueño, 05-10). Sus observaciones llegan como
-  comentarios en la issue —las generales, en #242— y se leen y se contestan
-  **antes** de cerrar. Ignorar un aviso de seguridad, relajar una puerta o
-  tocar producción se le consulta antes de hacerlo, no después.
+- **Hay un supervisor independiente** (orden del dueño, 05-10): fue Codex hasta
+  que se quedó sin cuota ese mismo día, y desde entonces es **Agy (Gemini)**.
+  Quien lo sea, sus observaciones llegan como comentarios en la issue —las
+  generales, en #242— o por el dueño, y se leen y se contestan **antes** de
+  cerrar. Ignorar un aviso de seguridad, relajar una puerta o tocar producción
+  se le consulta antes de hacerlo, no después. El supervisor revisa en sólo
+  lectura y dictamina; **no ejecuta suites ni cierra issues**, y su dictamen
+  estático favorable no es un cierre: quién da el visto bueno final lo decide
+  el dueño. Lo que diga se comprueba contra el árbol como lo de cualquier otro
+  agente (LEARN-060).
 - **«Toca producción» no es una autorización.** Empujar `main` (despliega la
   web), desplegar el API y migrar la base son tres actos; cada uno necesita su
   orden.
