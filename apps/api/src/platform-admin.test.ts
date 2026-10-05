@@ -272,12 +272,65 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     }[];
     expect(listed.map((o) => o.organizationId)).toContain(created.organizationId);
 
+    /*
+     * Editar su ficha, con éxito (#312). Hasta el 05-10-2026 ninguna suite
+     * recibía un 200 de `PATCH /admin/organizations/{id}`: sólo se pedía para
+     * verlo negar, así que su respuesta no se había comparado con el contrato.
+     * Va sobre la organización recién creada, que se borra abajo: no se toca
+     * ninguna del corpus.
+     */
+    const patch = (sid: string, cuerpo: unknown) =>
+      fetch(`${baseUrl}/api/v1/admin/organizations/${created.organizationId}`, {
+        method: "PATCH",
+        headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json" },
+        body: JSON.stringify(cuerpo),
+      });
+    expect((await patch(SID_RODRIGO, { abbreviation: "CÑS" })).status).toBe(403);
+    const editada = await patch(SID_MARIA, {
+      abbreviation: "CÑS",
+      website: "https://cooperativa-nuble-sur.invalid",
+      description: null,
+    });
+    expect(editada.status, await editada.clone().text()).toBe(200);
+    expect(await editada.json()).toEqual({
+      organizationId: created.organizationId,
+      organizationName: "Cooperativa Ñuble Sur",
+      kind: "empresa",
+    });
+    const ficha = await migrator.query(
+      `SELECT legal_name, kind, abbreviation, website, description FROM organization WHERE id = $1`,
+      [created.organizationId],
+    );
+    // Lo mandado queda; lo que no se mandó (nombre y tipo) no se toca.
+    expect(ficha.rows[0]).toEqual({
+      legal_name: "Cooperativa Ñuble Sur",
+      kind: "empresa",
+      abbreviation: "CÑS",
+      website: "https://cooperativa-nuble-sur.invalid",
+      description: null,
+    });
+
     await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [
       created.organizationId,
     ]);
+    const editadas = await migrator.query(
+      `SELECT detail FROM audit_event WHERE organization_id = $1 AND event_type = 'OrganizationUpdated'`,
+      [created.organizationId],
+    );
+    expect(editadas.rowCount, "editar la ficha deja su constancia").toBe(1);
+    // Cuántos campos, no sus valores: la bitácora no lleva texto libre.
+    expect(JSON.stringify(editadas.rows[0].detail)).not.toMatch(/CÑS|cooperativa-nuble-sur/);
     await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [
       created.organizationId,
     ]);
     await migrator.query(`DELETE FROM organization WHERE id = $1`, [created.organizationId]);
+    // `audit_event` lleva FORCE RLS: sin el inquilino de arriba el DELETE borra
+    // cero filas sin error. Se cuenta lo que quedó.
+    const resto = await migrator.query(
+      `SELECT (SELECT count(*) FROM audit_event WHERE organization_id = $1)::int
+            + (SELECT count(*) FROM organization WHERE id = $1)::int AS n`,
+      [created.organizationId],
+    );
+    expect(resto.rows[0].n, "la limpieza dejó la organización o su bitácora").toBe(0);
   });
 });

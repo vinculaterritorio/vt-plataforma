@@ -73,7 +73,12 @@ export interface Revision {
   comparado: "esquema" | "sin-cuerpo" | "otro-tipo" | "nada";
   /** `campo: motivo`, uno por incumplimiento. Vacío = conforme. */
   problemas: string[];
-  /** El cuerpo es un listado vacío: el esquema de sus ítems no se ejercitó. */
+  /**
+   * El cuerpo es un listado SIN FILAS: el esquema de sus ítems no se ejercitó.
+   * Lo es un arreglo vacío en la raíz y también una envoltura (`{data: []}`,
+   * `{items: [], hayMas: false}`, `{suggestions: []}`…) cuando TODAS las listas
+   * de objetos que el esquema declara en su primer nivel llegan vacías.
+   */
   vacua: boolean;
   /** Campos que la respuesta trae y el esquema no declara: `Esquema.campo`. */
   deMas: string[];
@@ -86,6 +91,14 @@ export interface Revisor {
   esPublica(operacion: string): boolean;
   /** Los estados que la operación declara (`"200"`, `"404"`, `"default"`…). */
   estadosDeclarados(operacion: string): string[];
+  /**
+   * Qué FORMA declara el contrato para cada 2xx de la operación: `json` (hay
+   * esquema que comparar), `no-json` (CSV, PDF, imagen: sólo hay cabecera) o
+   * `sin-cuerpo` (204…). Vacío = la operación no declara ningún 2xx.
+   * Lo lee el cierre de cobertura para saber, DESDE EL CONTRATO y no desde una
+   * lista, qué operaciones pueden validarse contra un esquema.
+   */
+  exitoDeclarado(operacion: string): ("json" | "no-json" | "sin-cuerpo")[];
   /** Los parámetros de la operación (ruta, query, cabecera): los de la ruta y los suyos. */
   parametros(operacion: string): Parametro[];
   /**
@@ -201,14 +214,64 @@ function legibles(errores: ErrorObject[], cuerpo: unknown): string[] {
   return [...new Set(lineas)];
 }
 
-const esListadoVacio = (cuerpo: unknown): boolean => {
+/**
+ * ¿La respuesta es un listado sin filas?
+ *
+ * Hasta el 05-10-2026 sólo se reconocían `[]` y `{data: []}`. Una envoltura
+ * con otro nombre —`{items: []}`, `{suggestions: []}`, `{cobertura: []}`—
+ * contaba como validada «con filas» sin haber comparado ni un ítem. Ahora lo
+ * dice el ESQUEMA: `listas` son las propiedades de primer nivel que el contrato
+ * declara como lista de objetos; si alguna llega y todas las que llegan están
+ * vacías, no se ejercitó ningún ítem.
+ *
+ * No baja más de un nivel: una lista vacía dentro de un recurso (`{id, …,
+ * hijos: []}` con `hijos` declarado dos niveles abajo) no se mira.
+ */
+const esListadoVacio = (cuerpo: unknown, listas: readonly string[]): boolean => {
   if (Array.isArray(cuerpo)) return cuerpo.length === 0;
-  if (cuerpo && typeof cuerpo === "object") {
-    const data = (cuerpo as Nodo).data;
-    return Array.isArray(data) && data.length === 0;
-  }
-  return false;
+  if (!cuerpo || typeof cuerpo !== "object") return false;
+  const objeto = cuerpo as Nodo;
+  // `data` se mira siempre, lo declare el esquema como lo declare: es la regla
+  // anterior y no se afloja.
+  const nombres = [...new Set([...listas, "data"])];
+  const presentes = nombres.filter((nombre) => Array.isArray(objeto[nombre]));
+  return presentes.length > 0 && presentes.every((nombre) => (objeto[nombre] as unknown[]).length === 0);
 };
+
+/** Qué acredita, para la cuenta de cobertura, UNA respuesta 2xx conforme. */
+export type Cobertura =
+  /** Se comparó con su esquema JSON y traía al menos una fila. La única que cuenta como VALIDADA. */
+  | "con-filas"
+  /** Se comparó con su esquema JSON, pero era un listado sin filas. */
+  | "vacia"
+  /** El contrato no declara cuerpo (204…) y no llegó JSON: no hay forma que comparar. */
+  | "sin-cuerpo"
+  /** Otro tipo de contenido (CSV, PDF, imagen): sólo se comparó la cabecera. */
+  | "no-json";
+
+/**
+ * Cómo cuenta una revisión. `undefined` si no acredita nada: operación fuera
+ * del contrato, estado no declarado, estado no 2xx o respuesta con problemas.
+ *
+ * Existe —y se prueba— porque el contador daba por «validada» cualquier 2xx
+ * sin problemas: una descarga CSV, de la que sólo se miró el `content-type`,
+ * sumaba igual que un listado comparado campo a campo.
+ */
+export function coberturaDe(revision: Revision): Cobertura | undefined {
+  if (!revision.operacion || !revision.declarado) return undefined;
+  if (revision.status < 200 || revision.status >= 300) return undefined;
+  if (revision.problemas.length > 0) return undefined;
+  switch (revision.comparado) {
+    case "esquema":
+      return revision.vacua ? "vacia" : "con-filas";
+    case "sin-cuerpo":
+      return "sin-cuerpo";
+    case "otro-tipo":
+      return "no-json";
+    default:
+      return undefined;
+  }
+}
 
 /**
  * Un revisor sobre UN documento OpenAPI. La suite usa el del contrato de
@@ -324,6 +387,31 @@ export function crearRevisor(documento: DocumentoOpenApi): Revisor {
     return nombre ?? `«${operacion}»${instancePath.replace(/\/\d+(?=\/|$)/g, "[]")}`;
   };
 
+  /** Las propiedades de primer nivel que un esquema declara como lista de OBJETOS. */
+  const listasDeObjetos = (crudo: Nodo | undefined, hondo = 0): string[] => {
+    const esquema = resolver(crudo);
+    if (!esquema || hondo > 4) return [];
+    const deLasPartes = COMBINADORES.flatMap((c) =>
+      Array.isArray(esquema[c]) ? (esquema[c] as Nodo[]).flatMap((parte) => listasDeObjetos(parte, hondo + 1)) : [],
+    );
+    const esObjeto = (nodo: Nodo | undefined): boolean => {
+      const real = resolver(nodo);
+      if (!real) return false;
+      if (real.type === "object" || real.properties) return true;
+      return COMBINADORES.some((c) => Array.isArray(real[c]) && (real[c] as Nodo[]).some(esObjeto));
+    };
+    const esLista = (nodo: Nodo | undefined): boolean => {
+      const real = resolver(nodo);
+      if (!real) return false;
+      if (real.type === "array") return esObjeto(real.items as Nodo | undefined);
+      return COMBINADORES.some((c) => Array.isArray(real[c]) && (real[c] as Nodo[]).some(esLista));
+    };
+    const propias = Object.entries((esquema.properties ?? {}) as Record<string, Nodo>)
+      .filter(([, propiedad]) => esLista(propiedad))
+      .map(([nombre]) => nombre);
+    return [...new Set([...propias, ...deLasPartes])];
+  };
+
   /** Puntero JSON al objeto de respuesta, siguiendo su `$ref` si lo tiene. */
   const punteroDeRespuesta = (verbo: string, plantilla: string, status: number): string | undefined => {
     const respuestas = paths[plantilla]?.[verbo]?.responses;
@@ -395,6 +483,12 @@ export function crearRevisor(documento: DocumentoOpenApi): Revisor {
       }
       return revision;
     }
+    if (mime === JSON_MIME && cuerpo === undefined && contenido[JSON_MIME]?.schema) {
+      // Dice ser JSON y no se pudo leer (vacío o roto): no hay nada que comparar
+      // con el esquema, y eso no es «otro tipo de contenido», es un incumplimiento.
+      revision.problemas.push("(raíz): la cabecera dice application/json y el cuerpo no es JSON legible");
+      return revision;
+    }
     if (mime !== JSON_MIME || cuerpo === undefined) {
       revision.comparado = "otro-tipo";
       if (!(mime in contenido)) {
@@ -413,7 +507,7 @@ export function crearRevisor(documento: DocumentoOpenApi): Revisor {
 
     const punteroDeEsquema = `${puntero}/content/${escapar(JSON_MIME)}/schema`;
     revision.comparado = "esquema";
-    revision.vacua = esListadoVacio(cuerpo);
+    revision.vacua = esListadoVacio(cuerpo, listasDeObjetos(enPuntero(punteroDeEsquema)));
     const validar = compilar(punteroDeEsquema, false);
     if (!validar(cuerpo)) {
       revision.problemas = legibles(validar.errors ?? [], cuerpo);
@@ -455,6 +549,17 @@ export function crearRevisor(documento: DocumentoOpenApi): Revisor {
     estadosDeclarados: (operacion) => {
       const [verbo, plantilla] = partir(operacion);
       return Object.keys(paths[plantilla]?.[verbo]?.responses ?? {});
+    },
+    exitoDeclarado: (operacion) => {
+      const [verbo, plantilla] = partir(operacion);
+      const respuestas = paths[plantilla]?.[verbo]?.responses ?? {};
+      return Object.keys(respuestas)
+        .filter((estado) => /^2\d\d$/.test(estado))
+        .map((estado) => {
+          const contenido = resolver(respuestas[estado])?.content as Record<string, Nodo> | undefined;
+          if (!contenido || Object.keys(contenido).length === 0) return "sin-cuerpo";
+          return contenido[JSON_MIME]?.schema ? "json" : "no-json";
+        });
     },
     parametros: (operacion) => {
       const [verbo, plantilla] = partir(operacion);

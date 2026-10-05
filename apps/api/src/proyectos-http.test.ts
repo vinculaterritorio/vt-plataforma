@@ -396,6 +396,20 @@ describe("M05: proyectos por HTTP", () => {
       body: JSON.stringify({ description: "Riesgo que cuenta", likelihood: "baja", impact: "bajo" }),
     });
     expect(new Date(await leer()).getTime()).toBeGreaterThan(new Date(trasEntregable).getTime());
+
+    /*
+     * Y se LEEN de vuelta, con su fila (#312). Hasta el 05-10-2026 los
+     * listados de hitos y entregables sólo se pedían sobre proyectos sin
+     * ninguno: respondían `[]`, que no compara ni un ítem con el contrato.
+     */
+    const hitos = await pedir(`/projects/${p.id}/milestones`, SID_UNACH);
+    expect(hitos.status).toBe(200);
+    expect(((await hitos.json()) as { title: string }[]).map((h) => h.title)).toEqual(["Hito que cuenta"]);
+    const entregables = await pedir(`/projects/${p.id}/deliverables`, SID_UNACH);
+    expect(entregables.status).toBe(200);
+    expect(((await entregables.json()) as { title: string }[]).map((e) => e.title)).toEqual([
+      "Entregable que cuenta",
+    ]);
   });
 
   it("el hito de otra organizacion no se cumple desde aqui (RLS)", async () => {

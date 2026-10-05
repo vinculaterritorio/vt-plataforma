@@ -22,6 +22,7 @@ import {
   MEMBERSHIP_RODRIGO_AGRICOLA,
   ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
+  ORG_UBB,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
@@ -321,6 +322,34 @@ describe("M06: convenios por HTTP", () => {
     expect(res.status).toBe(201);
     const partes = (await res.json()) as { organizationName: string }[];
     expect(partes[0]!.organizationName, "un uuid no lo lee nadie").toBeTruthy();
+
+    /*
+     * Leerlas de vuelta CON filas, y sacar una dejando otra (#312). Hasta el
+     * 05-10-2026 el `GET` y el `DELETE` de las partes sólo se pedían con el
+     * convenio ya vacío: respondían `[]`, y un arreglo vacío no compara ni un
+     * ítem con el esquema del contrato. La envoltura de `fetch` valida aquí las
+     * dos respuestas con su fila.
+     */
+    expect(
+      (
+        await pedir(`/agreements/${c.id}/organizations`, SID_UNACH, {
+          method: "POST",
+          body: JSON.stringify({ organizationId: ORG_UBB, role: "patrocinador" }),
+        })
+      ).status,
+    ).toBe(201);
+    const leidas = await pedir(`/agreements/${c.id}/organizations`, SID_UNACH);
+    expect(leidas.status).toBe(200);
+    const dos = (await leidas.json()) as { organizationId: string; role: string }[];
+    expect(dos.map((p) => p.organizationId).sort()).toEqual([ORG_AGRICOLA_LAS_VEGAS, ORG_UBB].sort());
+
+    const fuera = await pedir(`/agreements/${c.id}/organizations/${ORG_UBB}`, SID_UNACH, {
+      method: "DELETE",
+    });
+    expect(fuera.status).toBe(200);
+    const queda = (await fuera.json()) as { organizationId: string; role: string }[];
+    expect(queda).toHaveLength(1);
+    expect(queda[0]).toMatchObject({ organizationId: ORG_AGRICOLA_LAS_VEGAS, role: "firmante" });
   });
 
   // ---------------------------------------------------------------- RF-002

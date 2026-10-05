@@ -408,6 +408,56 @@ describe("M07: prácticas por HTTP", () => {
     expect(((await res.json()) as any).error.message).toMatch(/plazo/i);
   });
 
+  /*
+   * Descartar, con éxito (#312). Hasta el 05-10-2026 esta operación sólo se
+   * pedía para verla rechazar un motivo corto: ningún 200 suyo se había
+   * comparado con el contrato. Decide quien publicó la oportunidad; quien
+   * registró la postulación la ve, pero no la descarta.
+   */
+  it("descartar una postulación: sólo quien publicó, con motivo, y queda escrito (RF-006)", async () => {
+    const o = (await (
+      await pedir("/internships/opportunities", SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ kind: "practica", title: "Práctica para descartar" }),
+      })
+    ).json()) as Oportunidad;
+    await migrador.query(
+      `UPDATE internship_opportunity SET status = 'publicada', applications_close_on = $2
+        WHERE id = $1`,
+      [o.id, enDias(30)],
+    );
+    const alta = await pedir(`/internships/opportunities/${o.id}/applications`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ applicantPersonId: persona }),
+    });
+    expect(alta.status, await alta.clone().text()).toBe(201);
+    // El alta devuelve la lista de postulaciones de la oportunidad, no la fila suelta.
+    const [postulacion] = (await alta.json()) as [Postulacion];
+    const motivo = "No cumple el requisito de disponibilidad horaria.";
+    expect(motivo.length).toBeGreaterThanOrEqual(MIN_MOTIVO_DESCARTE_POSTULACION);
+    const descartar = (sid: string) =>
+      pedir(`/internships/applications/${postulacion.id}/actions/discard`, sid, {
+        method: "POST",
+        body: JSON.stringify({ reason: motivo }),
+      });
+
+    expect((await descartar(SID_UNACH)).status, "quien registró no decide por la empresa").toBe(404);
+    const intacta = await migrador.query<{ status: string }>(
+      `SELECT status FROM internship_application WHERE id = $1`,
+      [postulacion.id],
+    );
+    expect(intacta.rows[0]!.status).not.toBe("descartada");
+
+    const res = await descartar(SID_AGRICOLA);
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(((await res.json()) as Postulacion).status).toBe("descartada");
+    const fila = await migrador.query<{ status: string; rejected_reason: string }>(
+      `SELECT status, rejected_reason FROM internship_application WHERE id = $1`,
+      [postulacion.id],
+    );
+    expect(fila.rows[0]).toEqual({ status: "descartada", rejected_reason: motivo });
+  });
+
   it("el listado de oportunidades dice CUANTAS hay, no solo las que caben", async () => {
     /*
      * Este endpoint IGNORABA el `limit` que el frontend ya le mandaba via

@@ -37,7 +37,7 @@ import { afterAll, afterEach, expect } from "vitest";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { mensajeDeRevision, revisarContraContrato } from "./contrato";
+import { coberturaDe, mensajeDeRevision, revisarContraContrato } from "./contrato";
 import { DESAJUSTES_CONOCIDOS } from "./contrato-desajustes";
 
 /** Donde cada suite deja su parte. Dentro de `node_modules`: ya está ignorado. */
@@ -47,10 +47,14 @@ const PREFIJO = "/api/v1";
 /** Lo que una suite observó, tal como se escribe a disco. */
 export interface ParteDeCobertura {
   archivo: string;
-  /** Operaciones con al menos un 2xx conforme que ejercitó el esquema. */
+  /** Operaciones con al menos un 2xx JSON comparado con su esquema y con filas. */
   validadas: string[];
-  /** Operaciones cuyo único 2xx conforme fue un listado vacío. */
+  /** Operaciones cuyo único 2xx conforme fue un listado sin filas. */
   soloVacias: string[];
+  /** Operaciones con un 2xx conforme SIN cuerpo que el contrato declare (204…). */
+  sinCuerpo: string[];
+  /** Operaciones con un 2xx conforme que no es JSON: sólo se comparó el `content-type`. */
+  noJson: string[];
   /** Entradas de `DESAJUSTES_CONOCIDOS` que se vieron incumplir. */
   conocidosVistos: string[];
   /** `operación → estado` que el contrato no declara. */
@@ -63,6 +67,8 @@ export interface ParteDeCobertura {
 
 const conFilas = new Set<string>();
 const vacias = new Set<string>();
+const sinCuerpo = new Set<string>();
+const noJson = new Set<string>();
 const conocidosVistos = new Set<string>();
 const noDeclarados = new Set<string>();
 const deMas = new Map<string, Set<string>>();
@@ -130,8 +136,14 @@ async function observar(
     if (!deMas.has(campo)) deMas.set(campo, new Set());
     deMas.get(campo)!.add(revision.operacion);
   }
-  if (revision.vacua) vacias.add(revision.operacion);
-  else conFilas.add(revision.operacion);
+  /*
+   * Cada respuesta cuenta por lo que de verdad se comparó (`coberturaDe`).
+   * Aquí hubo `if (vacua) … else conFilas.add(…)`: una descarga CSV o un 204,
+   * que no se comparan con ningún esquema, sumaban como «validada».
+   */
+  const destino = { "con-filas": conFilas, vacia: vacias, "sin-cuerpo": sinCuerpo, "no-json": noJson };
+  const cobertura = coberturaDe(revision);
+  if (cobertura) destino[cobertura].add(revision.operacion);
 }
 
 const original = globalThis.fetch;
@@ -167,6 +179,8 @@ afterAll(() => {
     archivo,
     validadas: [...conFilas].sort(),
     soloVacias: [...vacias].filter((op) => !conFilas.has(op)).sort(),
+    sinCuerpo: [...sinCuerpo].sort(),
+    noJson: [...noJson].sort(),
     conocidosVistos: [...conocidosVistos].sort(),
     noDeclarados: [...noDeclarados].sort(),
     deMas: Object.fromEntries([...deMas].map(([campo, ops]) => [campo, [...ops].sort()])),

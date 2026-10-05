@@ -295,6 +295,16 @@ describe("#285: conformidad con el contrato de #71", () => {
     const res = await post(`/units/${creados.unidad}/actions/deactivate`, SID_MARIA);
     expect(res.status).toBe(200);
     expect(((await res.json()) as Fila).status).toBe("inactive");
+
+    /*
+     * Y el listado la trae, también desactivada (#312). Hasta el 05-10-2026
+     * `GET /units` sólo se pedía sin ninguna unidad: respondía `[]`, que no
+     * compara ni un ítem con el contrato.
+     */
+    const lista = await pedir("/units", SID_MARIA);
+    expect(lista.status).toBe(200);
+    const unidades = (await lista.json()) as Fila[];
+    expect(unidades.find((x) => x.id === creados.unidad)?.status).toBe("inactive");
   });
 
   it("H-71-10: GET /challenges manda X-Total-Count, X-Limit y X-Offset como los demás listados", async () => {

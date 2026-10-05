@@ -494,6 +494,58 @@ describe("M13: financiamiento por HTTP", () => {
       expect(conv.instrumentName).toBe("Capital Semilla");
     });
 
+    /*
+     * Editar el catálogo, con éxito (#312). Hasta el 05-10-2026 ninguna suite
+     * recibía un 200 de estos dos PATCH: sólo se pedían para verlos negar, así
+     * que su respuesta nunca se había comparado con el contrato. La envoltura
+     * de `fetch` la compara aquí; lo que se afirma a mano es que lo escrito
+     * queda en la fila y que lo que no se mandó no se toca.
+     */
+    it("gestor_regional corrige una fuente y un instrumento, y sólo cambia lo que mandó", async () => {
+      const rf = await pedir(`/funding/sources/${fuenteAlta}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ officialUrl: "https://www.sercotec.cl/programas", verifiedOn: "2026-09-05" }),
+      });
+      expect(rf.status, await rf.clone().text()).toBe(200);
+      expect(await rf.json()).toMatchObject({
+        id: fuenteAlta,
+        name: "ALTA-TEST SERCOTEC",
+        kind: "estado",
+        officialUrl: "https://www.sercotec.cl/programas",
+        verifiedOn: "2026-09-05",
+      });
+      const fuente = await migrador.sinTenant<{ name: string; official_url: string; dia: string }>(
+        `SELECT name, official_url, verified_on::text AS dia FROM funding_source WHERE id = $1`,
+        [fuenteAlta],
+      );
+      expect(fuente.rows[0]).toEqual({
+        name: "ALTA-TEST SERCOTEC",
+        official_url: "https://www.sercotec.cl/programas",
+        dia: "2026-09-05",
+      });
+
+      const ri = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ description: "Subsidio para iniciar un negocio." }),
+      });
+      expect(ri.status, await ri.clone().text()).toBe(200);
+      expect(await ri.json()).toMatchObject({
+        id: instrumentoAlta,
+        sourceId: fuenteAlta,
+        name: "Capital Semilla",
+        description: "Subsidio para iniciar un negocio.",
+        officialUrl: "https://www.sercotec.cl/capital-semilla",
+      });
+      const instrumento = await migrador.sinTenant<{ name: string; description: string }>(
+        `SELECT name, description FROM funding_instrument WHERE id = $1`,
+        [instrumentoAlta],
+      );
+      expect(instrumento.rows[0]).toEqual({
+        name: "Capital Semilla",
+        description: "Subsidio para iniciar un negocio.",
+      });
+    });
+
     it("y otras dos organizaciones ven EXACTAMENTE ese catálogo, no uno propio", async () => {
       const vistas: string[] = [];
       for (const sid of [SID_UNACH, SID_AGRICOLA]) {
@@ -716,6 +768,31 @@ describe("M13: financiamiento por HTTP", () => {
     expect((await pedir(`/funding/applications/${app1.id}/parties`, SID_AGRICOLA)).status).toBe(
       404,
     );
+
+    /*
+     * Y lo que se escribió como parte se puede QUITAR (#312): hasta el
+     * 05-10-2026 ninguna suite pedía este DELETE con éxito. Responde 204 sin
+     * cuerpo —el contrato no declara ninguno—, así que no hay forma que
+     * comparar: lo que se afirma es el efecto. Desde otra organización es el
+     * mismo 404, y no borra.
+     */
+    const ruta = `/funding/applications/${app1.id}/parties/${ORG_AGRICOLA_LAS_VEGAS}/asesor`;
+    expect((await pedir(ruta, SID_AGRICOLA, { method: "DELETE" })).status).toBe(404);
+    expect(
+      ((await (await pedir(`/funding/applications/${app1.id}/parties`, SID_UNACH)).json()) as unknown[])
+        .length,
+      "el 404 de la organización ajena no puede haber borrado nada",
+    ).toBe(1);
+
+    const quitada = await pedir(ruta, SID_UNACH, { method: "DELETE" });
+    expect(quitada.status).toBe(204);
+    expect(await quitada.text()).toBe("");
+    expect(
+      ((await (await pedir(`/funding/applications/${app1.id}/parties`, SID_UNACH)).json()) as unknown[])
+        .length,
+    ).toBe(0);
+    // Quitar lo que ya no está no es un éxito silencioso.
+    expect((await pedir(ruta, SID_UNACH, { method: "DELETE" })).status).toBe(404);
   });
 
   it("las fechas viajan como día de calendario, no como instante", async () => {

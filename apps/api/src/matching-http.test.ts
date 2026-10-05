@@ -535,6 +535,41 @@ describe("M04: matching por HTTP", () => {
     });
   });
 
+  /*
+   * Descartar, con éxito (#312). Hasta el 05-10-2026 esta operación sólo se
+   * pedía para verla negar —motivo corto, candidato ya invitado—: ningún 200
+   * suyo se había comparado con el contrato. Va con una capacidad que ninguna
+   * otra prueba propone (`match_candidate` es único por desafío y capacidad).
+   */
+  it("descartar un candidato propuesto deja el motivo escrito y lo saca de lo invitable (RF-003)", async () => {
+    const alta = await proponer(capacidadConPorcentaje);
+    expect(alta.status, await alta.clone().text()).toBe(201);
+    const c = (await alta.json()) as Candidato;
+    const motivo = "La capacidad no cubre el territorio del desafío.";
+
+    // Desde otra organización: el mismo 404, y no lo toca.
+    const ajeno = await pedir(`/match-candidates/${c.id}/actions/discard`, SID_AGRICOLA, {
+      method: "POST",
+      body: JSON.stringify({ reason: motivo }),
+    });
+    expect(ajeno.status).toBe(404);
+
+    const res = await pedir(`/match-candidates/${c.id}/actions/discard`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ reason: motivo }),
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(((await res.json()) as Candidato).status).toBe("descartado");
+
+    const fila = (
+      await migrador.query(
+        `SELECT status, invitable, discarded_reason FROM match_candidate WHERE id = $1`,
+        [c.id],
+      )
+    ).rows[0] as { status: string; invitable: boolean; discarded_reason: string };
+    expect(fila).toEqual({ status: "descartado", invitable: false, discarded_reason: motivo });
+  });
+
   it("un fundamento de relleno es 400 (RF-003)", async () => {
     const res = await pedir(`/challenges/${desafio}/candidates`, SID_UNACH, {
       method: "POST",

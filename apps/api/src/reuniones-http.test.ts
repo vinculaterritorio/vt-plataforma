@@ -216,6 +216,19 @@ describe("M09: reuniones por HTTP", () => {
     expect(deAjena.fullName, "de otra organización, no").toBeNull();
     expect(deAjena.organizationName, "pero sí de dónde venía").toBeTruthy();
     expect(JSON.stringify(lista)).not.toMatch(/Rodrigo/i);
+
+    /*
+     * Y la LECTURA dice lo mismo que la escritura (#312). Hasta el 05-10-2026
+     * ninguna suite pedía `GET /meetings/{id}/participants` con éxito: la
+     * pantalla lo usa al abrir la reunión, y su respuesta no se había comparado
+     * nunca con el contrato. El recorte del nombre ajeno tiene que valer también
+     * aquí, que es por donde se vuelve a mirar.
+     */
+    const leida = await pedir(`/meetings/${reunion.id}/participants`, SID_UNACH);
+    expect(leida.status).toBe(200);
+    const deVuelta = (await leida.json()) as Participante[];
+    expect(deVuelta).toEqual(lista);
+    expect(JSON.stringify(deVuelta)).not.toMatch(/Rodrigo/i);
   });
 
   it("una membresía NO alcanzable se rechaza: sería un traductor de uuid a nombre", async () => {

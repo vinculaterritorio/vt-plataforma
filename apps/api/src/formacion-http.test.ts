@@ -499,6 +499,15 @@ describe("M08: formación continua por HTTP", () => {
   it("el grupo se puede mirar y se puede deshacer (RF-003)", async () => {
     // Antes devolvía un número y nada más: agrupar mal no tenía vuelta atrás,
     // aunque 0021 concedió el DELETE por escrito justo para eso.
+    /*
+     * El listado de grupos, con el suyo dentro (#312). Hasta el 05-10-2026
+     * `GET /training/clusters` sólo lo pedía el smoke, sin ningún grupo:
+     * respondía `[]`, que no compara ni un ítem con el contrato.
+     */
+    const grupos = await pedir("/training/clusters", SID_UNACH);
+    expect(grupos.status).toBe(200);
+    expect(((await grupos.json()) as { id: string }[]).map((g) => g.id)).toContain(grupo);
+
     const dentro = await pedir(`/training/clusters/${grupo}/members`, SID_UNACH);
     expect(dentro.status).toBe(200);
     const miembros = (await dentro.json()) as { id: string; title: string }[];

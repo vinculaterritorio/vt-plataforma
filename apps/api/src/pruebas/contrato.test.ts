@@ -9,6 +9,7 @@
 import { describe, it, expect } from "vitest";
 import {
   contrato,
+  coberturaDe,
   crearRevisor,
   validarContraContrato,
   type DocumentoOpenApi,
@@ -27,6 +28,33 @@ const DOCUMENTO: DocumentoOpenApi = {
         },
       },
       post: { security: [], responses: { "201": json({ $ref: "#/components/schemas/Cosa" }), "204": { description: "nada" } } },
+    },
+    "/cosas/paginadas": {
+      get: {
+        responses: {
+          "200": json({
+            type: "object",
+            required: ["items", "hayMas"],
+            properties: {
+              items: { type: "array", items: { $ref: "#/components/schemas/Cosa" } },
+              hayMas: { type: "boolean" },
+              etiquetas: { type: "array", items: { type: "string" } },
+            },
+          }),
+        },
+      },
+    },
+    "/cosas/con-meta": {
+      get: {
+        responses: {
+          "200": json({
+            allOf: [
+              { type: "object", properties: { sugerencias: { type: "array", items: { $ref: "#/components/schemas/Cosa" } } } },
+              { type: "object", properties: { total: { type: "integer" } } },
+            ],
+          }),
+        },
+      },
     },
     "/cosas/mia": { get: { responses: { "200": json({ $ref: "#/components/schemas/Cerrada" }) } } },
     "/cosas/{id}": {
@@ -138,6 +166,62 @@ describe("validador de forma contra el contrato (ajv)", () => {
     expect(revisor.revisar("GET", "/cosas", 200, [cosa]).vacua).toBe(false);
   });
 
+  it("una envoltura con la lista vacía también es vacua, se llame como se llame la lista (#312)", () => {
+    // Antes sólo `[]` y `{data: []}`: `{items: []}` contaba como validada con filas.
+    const vacia = revisor.revisar("GET", "/cosas/paginadas", 200, { items: [], hayMas: false });
+    expect(vacia).toMatchObject({ comparado: "esquema", problemas: [], vacua: true });
+    expect(revisor.revisar("GET", "/cosas/paginadas", 200, { items: [cosa], hayMas: false }).vacua).toBe(false);
+    // La lista sale del ESQUEMA, también a través de un allOf.
+    expect(revisor.revisar("GET", "/cosas/con-meta", 200, { sugerencias: [], total: 0 }).vacua).toBe(true);
+    expect(revisor.revisar("GET", "/cosas/con-meta", 200, { sugerencias: [cosa], total: 1 }).vacua).toBe(false);
+    // `{data: []}` sigue contando aunque el esquema no lo declare.
+    expect(revisor.revisar("GET", `/cosas/${ID}`, 200, { ...cosa, data: [] }).vacua).toBe(true);
+  });
+
+  it("una lista de TEXTOS vacía no hace vacua la respuesta: no hay esquema de ítem que se quede sin ejercitar", () => {
+    const r = revisor.revisar("GET", "/cosas/paginadas", 200, { items: [cosa], hayMas: false, etiquetas: [] });
+    expect(r.vacua).toBe(false);
+    // Y un recurso suelto con una lista de textos vacía, tampoco.
+    expect(revisor.revisar("GET", `/cosas/${ID}`, 200, { ...cosa, etiquetas: [] }).vacua).toBe(false);
+  });
+
+  describe("coberturaDe: qué acredita cada respuesta para el contador (#312)", () => {
+    const csv = `/cosas/${ID}/informe.csv`;
+
+    it("sólo un 2xx JSON comparado con su esquema y con filas cuenta como validado", () => {
+      expect(coberturaDe(revisor.revisar("GET", "/cosas", 200, [cosa]))).toBe("con-filas");
+      expect(coberturaDe(revisor.revisar("GET", `/cosas/${ID}`, 200, cosa))).toBe("con-filas");
+    });
+
+    it("un listado sin filas va aparte, en la raíz o envuelto", () => {
+      expect(coberturaDe(revisor.revisar("GET", "/cosas", 200, []))).toBe("vacia");
+      expect(coberturaDe(revisor.revisar("GET", "/cosas/paginadas", 200, { items: [], hayMas: false }))).toBe("vacia");
+    });
+
+    it("una descarga que no es JSON NO cuenta como validada: sólo se le miró la cabecera", () => {
+      const r = revisor.revisar("GET", csv, 200, undefined, "text/csv; charset=utf-8");
+      expect(r.problemas).toEqual([]);
+      expect(coberturaDe(r)).toBe("no-json");
+    });
+
+    it("un 204 sin cuerpo declarado tampoco: no hay forma que comparar", () => {
+      expect(coberturaDe(revisor.revisar("DELETE", `/cosas/${ID}`, 204, undefined))).toBe("sin-cuerpo");
+    });
+
+    it("nada acredita: con problemas, sin 2xx, sin declarar o fuera del contrato", () => {
+      expect(coberturaDe(revisor.revisar("GET", `/cosas/${ID}`, 200, { id: ID }))).toBeUndefined();
+      expect(coberturaDe(revisor.revisar("GET", "/cosas", 401, { error: { code: "X" } }))).toBeUndefined();
+      expect(coberturaDe(revisor.revisar("GET", "/cosas", 403, { error: { code: "X" } }))).toBeUndefined();
+      expect(coberturaDe(revisor.revisar("GET", "/otras", 200, []))).toBeUndefined();
+    });
+
+    it("rojo: dice ser JSON y el cuerpo no se pudo leer — no pasa por «otro tipo de contenido»", () => {
+      const r = revisor.revisar("GET", "/cosas", 200, undefined, "application/json; charset=utf-8");
+      expect(r.problemas).toEqual(["(raíz): la cabecera dice application/json y el cuerpo no es JSON legible"]);
+      expect(coberturaDe(r)).toBeUndefined();
+    });
+  });
+
   it("gana la plantilla más literal: /cosas/mia no se valida como /cosas/{id}", () => {
     expect(revisor.operacionPara("GET", "/cosas/mia")).toBe("GET /cosas/mia");
     expect(revisor.operacionPara("GET", "/cosas/mia?x=1")).toBe("GET /cosas/mia");
@@ -177,6 +261,17 @@ describe("validador de forma contra el contrato (ajv)", () => {
     });
     expect(revisor.revisar("GET", ruta, 200, { a: 1 }, "application/json").problemas).toHaveLength(1);
     expect(revisor.revisar("GET", "/cosas", 200, undefined, "text/html").problemas).toHaveLength(1);
+  });
+
+  it("exitoDeclarado dice qué forma tiene cada 2xx, y nada si la operación no declara ninguno", () => {
+    expect(revisor.exitoDeclarado("GET /cosas")).toEqual(["json"]);
+    expect(revisor.exitoDeclarado("POST /cosas")).toEqual(["json", "sin-cuerpo"]);
+    expect(revisor.exitoDeclarado("DELETE /cosas/{id}")).toEqual(["sin-cuerpo"]);
+    expect(revisor.exitoDeclarado("GET /cosas/{id}/informe.csv")).toEqual(["no-json"]);
+    const soloRedirige = crearRevisor({
+      paths: { "/entrar": { get: { responses: { "302": { description: "al proveedor" }, "429": { description: "x" } } } } },
+    });
+    expect(soloRedirige.exitoDeclarado("GET /entrar")).toEqual([]);
   });
 
   it("esPublica sale de `security`, no de una lista", () => {
