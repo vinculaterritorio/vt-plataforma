@@ -1,0 +1,75 @@
+{
+  "cuando": "2026-10-05T16:17:58.964Z",
+  "pasos": [
+    {
+      "paso": "next build",
+      "segundos": 15,
+      "distDir": ".next-medicion-321"
+    },
+    {
+      "paso": "API /health",
+      "estado": 200
+    },
+    {
+      "paso": "web /login",
+      "estado": 200
+    },
+    {
+      "paso": "carga inicial de /needs",
+      "GET /needs": 1,
+      "GET /session": 1
+    },
+    {
+      "paso": "ratón: universidad → Secretaría",
+      "foco": {
+        "etiqueta": "BUTTON",
+        "nombre": "Contexto activo: Secretaría Técnica Ñuble, Gestor regional. "
+      },
+      "focoEnElChip": true,
+      "GET /needs tras activar": 1,
+      "filasDeLaUniversidad": 0
+    },
+    {
+      "paso": "teclado: Secretaría → universidad",
+      "foco": {
+        "etiqueta": "BUTTON",
+        "nombre": "Contexto activo: Universidad Adventista de Chile, Gestor ins"
+      },
+      "focoEnElChip": true,
+      "GET /needs tras activar": 1
+    },
+    {
+      "paso": "arranque sin contexto (auto-activación)",
+      "peticiones": [
+        "GET /session",
+        "GET /contexts",
+        "POST /contexts/actions/activate",
+        "GET /needs"
+      ],
+      "GET /needs": 1,
+      "GET /session": 1,
+      "POST activate": 1,
+      "vioEligeUnContexto": false,
+      "estados": [
+        {
+          "t": 14,
+          "principal": ""
+        },
+        {
+          "t": 25,
+          "principal": "Cargando tu sesión…"
+        },
+        {
+          "t": 128,
+          "principal": "Abriendo tu último contexto…"
+        },
+        {
+          "t": 234,
+          "principal": "Universidad Adventista de ChileNecesidadesTodas las de Universidad Adv"
+        }
+      ]
+    }
+  ],
+  "veredicto": "ACREDITADO",
+  "esProduccion": true
+}

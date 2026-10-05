@@ -32,10 +32,15 @@ const M_UNACH_GESTORA = "00000000-0000-4000-8000-000000000011";
 const M_STN_REGIONAL = "00000000-0000-4000-8000-000000000012";
 
 const EVIDENCIA = path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-321");
-const captura = (nombre: string) => {
+/** Playwright crea la carpeta al guardar una captura; para un JSON hay que crearla. */
+const captura = (nombre: string) => path.join(EVIDENCIA, nombre);
+function guardarMedicion(nombre: string, medicion: unknown) {
+  // La ruta se calcula a partir de este fichero, no de nada que venga de fuera.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   mkdirSync(EVIDENCIA, { recursive: true });
-  return path.join(EVIDENCIA, nombre);
-};
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  writeFileSync(captura(nombre), JSON.stringify(medicion, null, 2));
+}
 
 const esListado = (url: string | URL) => new URL(String(url)).pathname === "/api/v1/needs";
 const esActivar = (url: string | URL) =>
@@ -328,8 +333,7 @@ test.describe("#321 · arranque sin contexto: la sesión se auto-activa en el ú
 
     const estados = await estadosDe(page);
     const medicion = { peticiones, estados };
-    mkdirSync(EVIDENCIA, { recursive: true });
-    writeFileSync(captura("arranque-needs-medicion.json"), JSON.stringify(medicion, null, 2));
+    guardarMedicion("arranque-needs-medicion.json", medicion);
     await testInfo.attach("arranque-needs", { body: JSON.stringify(medicion, null, 2), contentType: "application/json" });
     await page.screenshot({ path: captura("arranque-needs-final.png") });
 
@@ -426,7 +430,7 @@ test.describe("#321 · arranque sin contexto: la sesión se auto-activa en el ú
     ).toBe(true);
 
     const estados = await estadosDe(page);
-    writeFileSync(captura("arranque-new-medicion.json"), JSON.stringify({ camposAntes, estados }, null, 2));
+    guardarMedicion("arranque-new-medicion.json", { camposAntes, estados });
     expect(
       estados.filter((e) => /Elige un contexto/.test(e.principal)),
       "mientras se auto-activaba se vio «Elige un contexto…»",

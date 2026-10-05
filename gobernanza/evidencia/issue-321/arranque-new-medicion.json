@@ -2,25 +2,25 @@
   "camposAntes": 0,
   "estados": [
     {
-      "t": 207,
+      "t": 90,
       "barra": "",
       "titulo": "",
       "principal": ""
     },
     {
-      "t": 250,
+      "t": 108,
       "barra": "",
       "titulo": "",
       "principal": "Cargando tu sesión…"
     },
     {
-      "t": 842,
+      "t": 503,
       "barra": "ECElegir contextoSin contexto activo",
       "titulo": "",
       "principal": "Abriendo tu último contexto…"
     },
     {
-      "t": 1711,
+      "t": 1486,
       "barra": "AVAgrícola Las Vegas Ltda.Representante empresarial",
       "titulo": "Registrar necesidad",
       "principal": "Agrícola Las Vegas Ltda.Registrar necesidadSe guarda como borrador privado de Agrícola Las Vegas Ltda.. Guardar no publica.Paso 1 Cuenta la necesidadDespués pod"

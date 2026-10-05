@@ -22,7 +22,6 @@
  *
  * La sesión se acuña por fuera (`sesion.ts`): no se enciende `AUTH_DEV_LOGIN`.
  */
-import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo } from "./sesion";
@@ -425,7 +424,6 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
       return { esMain: a?.id === "contenido" && a.tagName === "MAIN", conectado: Boolean(a?.isConnected) };
     });
     const dir = path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-324");
-    mkdirSync(dir, { recursive: true });
     await page.screenshot({ path: path.join(dir, "admin-users-asignar-con-exito-foco.png") });
     console.log(
       "[foco] /admin/users tras asignar: " + foco.etiqueta + " «" + foco.nombre + "» · recorrido: " + recorrido.join(" → "),

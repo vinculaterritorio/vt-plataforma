@@ -1,57 +1,57 @@
 {
   "peticiones": [
     {
-      "t": 699,
+      "t": 397,
       "que": "GET /session",
       "estado": 200
     },
     {
-      "t": 722,
+      "t": 415,
       "que": "GET /session",
       "estado": 200
     },
     {
-      "t": 784,
+      "t": 466,
       "que": "GET /contexts",
       "estado": 200
     },
     {
-      "t": 857,
+      "t": 512,
       "que": "POST /contexts/actions/activate",
       "estado": 200
     },
     {
-      "t": 962,
+      "t": 575,
       "que": "GET /needs",
       "estado": 200
     },
     {
-      "t": 986,
+      "t": 599,
       "que": "GET /needs",
       "estado": 200
     }
   ],
   "estados": [
     {
-      "t": 102,
+      "t": 45,
       "barra": "",
       "titulo": "",
       "principal": ""
     },
     {
-      "t": 146,
+      "t": 58,
       "barra": "",
       "titulo": "",
       "principal": "Cargando tu sesión…"
     },
     {
-      "t": 726,
+      "t": 423,
       "barra": "ECElegir contextoSin contexto activo",
       "titulo": "",
       "principal": "Abriendo tu último contexto…"
     },
     {
-      "t": 873,
+      "t": 529,
       "barra": "UAUniversidad Adventista de ChileRepresentante empresarial",
       "titulo": "Necesidades",
       "principal": "Universidad Adventista de ChileNecesidadesTodas las de Universidad Adventista de Chile, en cualquier estado. Se ven sólo dentro de la organización; si una da or"

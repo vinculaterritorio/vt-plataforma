@@ -11,7 +11,6 @@
  * La prueba se trae su propio saliente y su propio sucesor. Sustituir a María
  * sería sustituir a la persona con la que la prueba está dentro.
  */
-import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
@@ -207,7 +206,6 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
       .not.toBe("BODY");
     const donde = await foco(page);
     const recorrido = await recorridoDelFoco(page);
-    mkdirSync(EVIDENCIA_324, { recursive: true });
     await page.screenshot({ path: path.join(EVIDENCIA_324, "memberships-sustituir-con-exito-foco.png") });
     console.log(
       "[foco] /memberships tras sustituir: " + donde.etiqueta + " «" + donde.nombre + "» · recorrido: " + recorrido.join(" → "),
