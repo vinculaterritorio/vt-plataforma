@@ -70,58 +70,148 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    */
   const autoActivacionIntentada = useRef(false);
 
-  const refreshSession = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await getSession();
-      setSession(data);
-      setError(null);
-      return data;
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error('Failed to load session'));
-      setSession(null);
-      return null;
-    } finally {
-      setLoading(false);
-    }
+  /*
+   * ────────────── LA SESIÓN ES DEL SERVIDOR: QUIÉN PUEDE ESCRIBIRLA, Y CUÁNDO (#321)
+   *
+   * Este estado vive POR ENCIMA de la `key` con la que el `Shell` remonta el
+   * contenido, así que remontar no lo limpia: una respuesta que llega tarde se
+   * queda. Hasta el 05-10-2026 cada operación hacía `setSession` con lo que le
+   * llegara y cuando le llegara, y eso daba cuatro defectos, los cuatro
+   * reproducidos con promesas controladas en
+   * `__tests__/cambiar-contexto-respuestas-tardias.test.tsx`:
+   *
+   *   1. Un `GET /session` lanzado ANTES de activar y entregado DESPUÉS devolvía
+   *      la barra al contexto anterior con el servidor ya en el nuevo: el
+   *      contenido se remontaba con la clave vieja y pintaba datos del contexto
+   *      nuevo rotulados con el anterior.
+   *   2. Si esa lectura volvía como 401 —voló con el sid que la activación
+   *      rotó—, `setSession(null)` y `SessionGuard` expulsaba a /login a alguien
+   *      que acababa de cambiar de contexto.
+   *   3. Dos activaciones solapadas (A→B→A): ganaba la respuesta que llegara la
+   *      última, que no es necesariamente la última que el servidor aplicó.
+   *   4. `loading` era un booleano: una lectura que terminaba lo ponía en false
+   *      con una activación todavía en vuelo, y el selector volvía a habilitar
+   *      sus opciones para un segundo clic.
+   *
+   * Tres reglas, y ninguna es un temporizador:
+   *
+   *   · LAS ESCRITURAS VAN EN FILA. Activar rota el sid; dos a la vez con el
+   *     mismo sid son la carrera que `context.controller.ts` ya midió. La
+   *     segunda sale cuando la primera volvió, así que el orden en el servidor
+   *     es el orden en que la persona pulsó, y la última respuesta es la verdad.
+   *   · UNA LECTURA QUE SE CRUZÓ CON UNA ESCRITURA NO SE CREE, ni si trae
+   *     sesión ni si trae 401: no se sabe si el servidor la atendió antes o
+   *     después del cambio. Se tira y se vuelve a preguntar cuando la fila de
+   *     escrituras se vació.
+   *   · `loading` ES UN CONTADOR: sólo baja a false cuando no queda nada en
+   *     vuelo.
+   */
+  /** Sube al empezar y al terminar cada escritura: «época» de la sesión. */
+  const epoca = useRef(0);
+  /** La última lectura lanzada: una más vieja no pisa a una más nueva. */
+  const ultimaLectura = useRef(0);
+  /** La fila de escrituras. Nunca rechaza: cada eslabón traga su fallo. */
+  const filaDeEscrituras = useRef<Promise<void>>(Promise.resolve());
+  const enVuelo = useRef(0);
+
+  const empezar = useCallback(() => {
+    enVuelo.current += 1;
+    setLoading(true);
   }, []);
+  const terminar = useCallback(() => {
+    enVuelo.current = Math.max(0, enVuelo.current - 1);
+    if (enVuelo.current === 0) setLoading(false);
+  }, []);
+
+  const refreshSession = useCallback(async (): Promise<Session | null> => {
+    const turno = ++ultimaLectura.current;
+    empezar();
+    try {
+      for (;;) {
+        // Con una escritura en la fila no se pregunta: lo que conteste el
+        // servidor ahora puede ser de antes o de después del cambio.
+        let fila: Promise<void>;
+        do {
+          fila = filaDeEscrituras.current;
+          await fila;
+        } while (fila !== filaDeEscrituras.current);
+
+        const epocaAlSalir = epoca.current;
+        let data: Session | null = null;
+        let fallo: Error | null = null;
+        try {
+          data = await getSession();
+        } catch (err) {
+          fallo = err instanceof Error ? err : new Error('Failed to load session');
+        }
+        // Se cruzó con una escritura: lo que trajo —sesión o 401— no vale. Se
+        // vuelve arriba, a esperar la fila y a preguntar con la cookie definitiva.
+        if (epoca.current !== epocaAlSalir) continue;
+
+        if (turno === ultimaLectura.current) {
+          setSession(data);
+          setError(fallo);
+        }
+        return data;
+      }
+    } finally {
+      terminar();
+    }
+  }, [empezar, terminar]);
+
+  /** Mete una escritura en la fila y deja en la sesión lo que el servidor contestó. */
+  const escribir = useCallback(
+    async (operacion: () => Promise<Session>, mensajeDeFallo: string): Promise<void> => {
+      empezar();
+      const anterior = filaDeEscrituras.current;
+      const esta = (async () => {
+        await anterior;
+        epoca.current += 1;
+        try {
+          const data = await operacion();
+          setSession(data);
+          setError(null);
+        } finally {
+          epoca.current += 1;
+        }
+      })();
+      // El eslabón de la fila no rechaza: el fallo de una no bloquea a la siguiente.
+      filaDeEscrituras.current = esta.then(
+        () => undefined,
+        () => undefined,
+      );
+      try {
+        await esta;
+      } catch (err) {
+        setError(err instanceof Error ? err : new Error(mensajeDeFallo));
+        throw err;
+      } finally {
+        terminar();
+      }
+    },
+    [empezar, terminar],
+  );
 
   const activateContext = useCallback(
     async (membershipId: string) => {
       // Activar rota el sid: las peticiones que ya volaban con la cookie
-      // anterior van a recibir 401, y ese 401 no es una sesion caducada.
+      // anterior van a recibir 401, y ese 401 no es una sesion caducada. La
+      // ventana se abre YA —también mientras espera su turno en la fila— y se
+      // cierra cuando esta activación terminó.
       const cerrarVentana = marcarRotacionDeSesion();
       try {
-        setLoading(true);
-        const data = await activateContextApi(membershipId);
-        setSession(data);
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err : new Error('Failed to activate context'));
-        throw err;
+        await escribir(() => activateContextApi(membershipId), 'Failed to activate context');
       } finally {
-        setLoading(false);
         cerrarVentana();
       }
     },
-    []
+    [escribir],
   );
 
   const actAsOrganization = useCallback(
-    async (organizationId: string) => {
-      try {
-        setLoading(true);
-        const data = await actAsOrganizationApi(organizationId);
-        setSession(data);
-        setError(null);
-      } catch (err) {
-        setError(err instanceof Error ? err : new Error('Failed to act as organization'));
-        throw err;
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
+    (organizationId: string) =>
+      escribir(() => actAsOrganizationApi(organizationId), 'Failed to act as organization'),
+    [escribir],
   );
 
   // Load session on mount

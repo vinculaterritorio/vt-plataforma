@@ -34,6 +34,7 @@ import { etiquetaDeBusqueda } from "@/services/etiqueta-de-busqueda";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { buscar, type ResultadoDeBusqueda } from "@/services/busqueda";
+import { useClaveDeContexto } from "@/contexts/clave-de-contexto";
 import styles from "./BuscadorGlobal.module.css";
 
 /**
@@ -69,7 +70,30 @@ export function BuscadorGlobal() {
    */
   const ultima = useRef(0);
 
+  /*
+   * EL BUSCADOR VIVE EN LA BARRA, Y LA BARRA NO SE REMONTA AL CAMBIAR DE
+   * CONTEXTO (#321). El `Shell` remonta el contenido con la membresía activa
+   * como `key`; esto queda fuera a propósito, así que tiene que soltar por su
+   * cuenta lo que encontró para el contexto anterior. Medido el 05-10-2026: con
+   * «frambuesa» escrita en la universidad, activar la Secretaría Técnica y
+   * volver al campo ofrecía la necesidad de la universidad —título y estado—
+   * bajo el chip de la Secretaría; y una búsqueda lenta de la universidad que
+   * llegaba tras el cambio se pintaba igual.
+   *
+   * Lo ESCRITO se conserva —es de la persona, no de la organización— y se
+   * vuelve a preguntar con el contexto nuevo. Lo ENCONTRADO se tira en el acto.
+   */
+  const claveDeContexto = useClaveDeContexto();
+  const claveVista = useRef(claveDeContexto);
+
   useEffect(() => {
+    if (claveVista.current !== claveDeContexto) {
+      claveVista.current = claveDeContexto;
+      setItems([]);
+      setHuboConsulta(false);
+      setResaltado(-1);
+      setHayMas(false);
+    }
     const limpio = texto.trim();
     // Sin esto, cada montaje de la barra (toda pantalla con Shell) dispara
     // GET /search?q= a los 250 ms. En prod se vio en Network/Burp como lluvia
@@ -107,8 +131,13 @@ export function BuscadorGlobal() {
         if (mio === ultima.current) setBuscando(false);
       }
     }, ESPERA_MS);
-    return () => window.clearTimeout(t);
-  }, [texto, minimo]);
+    return () => {
+      window.clearTimeout(t);
+      // Lo que ya volaba era para otro texto o para otro contexto: su
+      // respuesta no se pinta, llegue cuando llegue.
+      ultima.current += 1;
+    };
+  }, [texto, minimo, claveDeContexto]);
 
   // Cerrar al pulsar fuera. Sin esto, la lista se queda encima del contenido y
   // hay que borrar el texto para quitarla.
