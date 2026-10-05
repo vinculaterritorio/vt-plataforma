@@ -24,6 +24,13 @@ export interface Need {
   createdAt: string; // ISO 8601
   updatedAt: string; // ISO 8601
   /**
+   * B-06. Sube en uno con cada guardado del borrador. Obligatoria en el
+   * contrato (`Need.required`). La ficha la devuelve como `expectedVersion` al
+   * guardar: así el servidor rechaza (409) el guardado de quien leyó una
+   * versión que otra persona ya cambió, en vez de pisarla (#316).
+   */
+  version: number;
+  /**
    * 0081, sólo en la lectura de UNA necesidad. `false` cuando es de otra
    * organización y se lee por ser el origen de un desafío enviado a la revisión
    * de admisibilidad de la organización activa, o por estar convertida y
@@ -43,7 +50,12 @@ export interface NeedDraftInput {
   territory?: string | null;
   /** Con código, el servidor valida contra el catálogo y deriva `territory` (#296). */
   communeCut?: string | null;
-  expectedVersion?: number; // Optimistic locking (B-06)
+  /**
+   * La `version` que la pantalla leyó (B-06, #316). El contrato la deja
+   * opcional, pero sin ella el servidor no tiene precondición y el último que
+   * escribe gana: quien edite una necesidad ya leída la manda SIEMPRE.
+   */
+  expectedVersion?: number;
 }
 
 /**
@@ -234,4 +246,6 @@ export interface Challenge {
   status: 'draft' | 'submitted' | 'admissible' | 'published' | 'closed';
   visibility: NeedVisibility;
   createdAt: string;
+  /** B-06; obligatoria en el contrato (`Challenge.required`). */
+  version: number;
 }

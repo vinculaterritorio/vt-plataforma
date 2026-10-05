@@ -29,6 +29,12 @@ export interface Challenge {
   createdAt: string;
   updatedAt?: string;
   /**
+   * B-06. Sube en uno con cada guardado del borrador. Obligatoria en el
+   * contrato (`Challenge.required`); la ficha la devuelve como
+   * `expectedVersion` al guardar (#316).
+   */
+  version: number;
+  /**
    * 0081. Quién lo presenta, y si es de la organización activa. `false` sólo
    * cuando el desafío es de OTRA organización y se lee porque ésta lo envió a
    * la revisión de admisibilidad de la activa: entonces se puede leer y
@@ -42,6 +48,13 @@ export interface ChallengeDraftInput {
   title?: string;
   objective?: string | null;
   scope?: string | null;
+  /**
+   * La `version` que la pantalla leyó (B-06, #316). Opcional en el contrato;
+   * sin ella no hay precondición y el último que escribe gana. Sólo la acepta
+   * `PATCH /challenges/{id}`: las acciones del ciclo, la prioridad y la
+   * clasificación no la declaran.
+   */
+  expectedVersion?: number;
 }
 
 /** RF-006. La categoría con la que está clasificado un desafío. */

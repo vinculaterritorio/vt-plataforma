@@ -93,6 +93,9 @@ const necesidad = {
   visibility: 'private',
   createdAt: '2026-09-29T00:00:00.000Z',
   updatedAt: '2026-09-29T00:00:00.000Z',
+  // El contrato la declara obligatoria en `Need` (B-06): es lo que la ficha
+  // tiene que devolver como `expectedVersion` al guardar (#316).
+  version: 3,
 };
 
 const REDACCION = 'Los productores de San Carlos pierden agua por riego tendido.';
@@ -1067,5 +1070,171 @@ describe('la dueña lee quién puede ver su necesidad', () => {
     const enlace = screen.getByRole('link', { name: 'Continuar en el desafío' });
     expect(enlace.getAttribute('href')).toBe('/challenges/ch-1');
     expect(enlace.closest('p')?.textContent).toContain('enviarlo a revisión de admisibilidad');
+  });
+});
+
+/**
+ * #316 — bloqueo optimista. Hasta el 05-10-2026 la ficha guardaba sin decir qué
+ * versión había leído: si dos personas abrían la misma necesidad, la segunda en
+ * guardar pisaba a la primera y ninguna se enteraba. El API ya rechaza con 409
+ * cuando recibe `expectedVersion`; faltaba mandarlo y saber qué hacer con el 409.
+ */
+describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pierde nada', () => {
+  const AVISO = 'Otra persona guardó cambios en esta necesidad mientras la editabas.';
+  const VER_ACTUAL = 'Descartar lo que escribí y ver la versión actual';
+  /** El 409 tal como lo deja `services/api.ts`: código y estado, sin detalles. */
+  const conflicto = (mensaje: string) =>
+    Object.assign(new Error(mensaje), { code: 'VT_CONFLICT', status: 409, details: [] });
+  const DE_VERSION = 'La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.';
+
+  const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+  it('envía `expectedVersion` con la versión que la pantalla leyó', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    guardar();
+    await waitFor(() => expect(updateNeed).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(updateNeed).mock.calls[0][1].expectedVersion).toBe(3);
+  });
+
+  it('dos guardados seguidos: el segundo manda la versión NUEVA, no la que leyó al abrir', async () => {
+    // El servidor de verdad: cada guardado sube la versión y la lectura la refleja.
+    let enServidor = 3;
+    vi.mocked(getNeed).mockImplementation(async () => ({ ...necesidad, version: enServidor }) as never);
+    vi.mocked(updateNeed).mockImplementation(async () => {
+      enServidor += 1;
+      return { ...necesidad, version: enServidor } as never;
+    });
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+
+    guardar();
+    await screen.findByText(/Borrador guardado/);
+    guardar();
+    await waitFor(() => expect(updateNeed).toHaveBeenCalledTimes(2));
+
+    const versiones = vi.mocked(updateNeed).mock.calls.map((c) => c[1].expectedVersion);
+    expect(versiones).toEqual([3, 4]);
+    // Y no hay conflicto falso: el segundo también se guardó.
+    expect(screen.queryByText(AVISO)).toBeNull();
+  });
+
+  it('si la relectura tras guardar falla, el siguiente guardado usa la versión que devolvió el PATCH', async () => {
+    vi.mocked(updateNeed).mockResolvedValue({ ...necesidad, version: 4 } as never);
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    // Se guardó, pero la relectura posterior se cae: la versión leída al abrir (3) ya no vale.
+    vi.mocked(getNeed).mockRejectedValueOnce(new Error('No se pudo conectar con el servidor.'));
+    guardar();
+    await screen.findByText('No se pudo conectar con el servidor.');
+    guardar();
+    await waitFor(() => expect(updateNeed).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(updateNeed).mock.calls[1][1].expectedVersion).toBe(4);
+  });
+
+  it('409 de versión: aviso con el foco, lo escrito sigue en los campos y no se ofrece pisar', async () => {
+    render(<NeedDetailPage />);
+    fireEvent.change(await screen.findByLabelText('Descripción'), {
+      target: { value: 'lo que yo escribí y no se guardó' },
+    });
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Mi título' } });
+    // Otra persona guardó: el servidor ya va por la 4 y rechaza la 3.
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
+    vi.mocked(getNeed).mockResolvedValue({
+      ...necesidad,
+      title: 'Título de la otra persona',
+      version: 4,
+    } as never);
+    guardar();
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toContain(AVISO);
+    expect(aviso.textContent).toContain('Tus cambios no se han guardado');
+    await waitFor(() => expect(document.activeElement).toBe(aviso));
+
+    // Lo que la persona escribió sigue ahí; lo del servidor NO se le puso encima.
+    expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toBe(
+      'lo que yo escribí y no se guardó',
+    );
+    expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe('Mi título');
+
+    // Sin códigos ni identificadores, y sin la frase del servidor («otro usuario», «reinicia»).
+    expect(aviso.textContent).not.toMatch(/VT_|409|need-219|expectedVersion/);
+    expect(aviso.textContent).not.toContain(DE_VERSION);
+    // La única salida es ver la versión actual: nada de «guardar de todos modos».
+    expect(within(aviso).getAllByRole('button').map((b) => b.textContent)).toEqual([VER_ACTUAL]);
+    expect(screen.queryByText(/Borrador guardado/)).toBeNull();
+  });
+
+  it('«ver la versión actual» vuelve a pedir, trae lo del servidor y el guardado siguiente usa su versión', async () => {
+    render(<NeedDetailPage />);
+    fireEvent.change(await screen.findByLabelText('Título'), { target: { value: 'Mi título' } });
+    vi.mocked(updateNeed).mockRejectedValueOnce(conflicto(DE_VERSION));
+    vi.mocked(getNeed).mockResolvedValue({
+      ...necesidad,
+      title: 'Título de la otra persona',
+      version: 4,
+    } as never);
+    guardar();
+    const aviso = await screen.findByRole('alert');
+
+    const lecturasAntes = vi.mocked(getNeed).mock.calls.length;
+    fireEvent.click(within(aviso).getByRole('button', { name: VER_ACTUAL }));
+
+    await waitFor(() =>
+      expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe(
+        'Título de la otra persona',
+      ),
+    );
+    expect(vi.mocked(getNeed).mock.calls.length).toBeGreaterThan(lecturasAntes);
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Se dice que lo no guardado se descartó, y el foco no se cae al <body>.
+    const estado = screen.getByText(/Lo que habías escrito sin guardar se descartó/);
+    await waitFor(() => expect(document.activeElement).toBe(estado));
+
+    vi.mocked(updateNeed).mockResolvedValue({ ...necesidad, version: 5 } as never);
+    guardar();
+    await waitFor(() => expect(updateNeed).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(updateNeed).mock.calls[1][1].expectedVersion).toBe(4);
+  });
+
+  it('un 409 que NO es de versión (ya no está en borrador) no dice «otra persona guardó»', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    const DE_ESTADO = 'Esta necesidad ya no está en borrador y no puede editarse.';
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_ESTADO));
+    // El hecho, preguntado al servidor: misma versión, otro estado.
+    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, status: 'converted', version: 3 } as never);
+    guardar();
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toBe(DE_ESTADO);
+    expect(screen.queryByText(AVISO)).toBeNull();
+    expect(screen.queryByRole('button', { name: VER_ACTUAL })).toBeNull();
+  });
+
+  it('un 409 con la versión intacta en el servidor tampoco: no se adivina por el texto', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    // Dice «otro usuario», pero el servidor sigue en la 3: no fue un conflicto de versión.
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
+    guardar();
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toBe(DE_VERSION);
+    expect(screen.queryByText(AVISO)).toBeNull();
+  });
+
+  it('axe sin violaciones con el aviso de conflicto a la vista', async () => {
+    const { container } = render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement).value,
+      ).toBe('San Carlos'),
+    );
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
+    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, version: 4 } as never);
+    guardar();
+    await screen.findByText(AVISO);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

@@ -66,6 +66,9 @@ import { ConvertStepper } from '@/components/ConvertStepper';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import { NeedAssistant } from '@/components/NeedAssistant';
 import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
+import { AvisoDeConflicto } from '@/components/AvisoDeConflicto';
+import { esConflictoDeVersion } from '@/lib/conflicto-de-version';
+import { useAlertaALaVista } from '@/lib/useAlertaALaVista';
 import { Cargando } from '@/components/Cargando';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
@@ -140,6 +143,27 @@ export default function NeedDetailPage() {
   useEffect(() => {
     if (error) avisoRef.current?.focus();
   }, [error]);
+  /*
+   * #316. Otra persona guardó mientras se editaba: el guardado se rechazó y lo
+   * escrito sigue en los campos. No es un `error` más: lleva su propia salida
+   * («ver la versión actual») y no se pinta con la frase del servidor. Es
+   * estado de ESTA montura: al cambiar de contexto la ficha se remonta (#321)
+   * y vuelve a leer, así que no tiene que sobrevivir a nada.
+   */
+  const [conflicto, setConflicto] = useState(false);
+  const [recargando, setRecargando] = useState(false);
+  const conflictoRef = useAlertaALaVista(conflicto ? 'conflicto' : null);
+  /*
+   * Tras «ver la versión actual» el aviso desaparece con el botón que tenía el
+   * foco: sin esto caería a <body>. Va a la frase que dice qué se hizo.
+   */
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const focoAlNotice = useRef(false);
+  useEffect(() => {
+    if (!notice || !focoAlNotice.current) return;
+    focoAlNotice.current = false;
+    noticeRef.current?.focus();
+  }, [notice]);
   // `null` = no se pudieron leer, que no es «no hay documentos» (#310).
   const [documents, setDocuments] = useState<NeedDocument[] | null>([]);
   const [uploading, setUploading] = useState(false);
@@ -280,8 +304,12 @@ export default function NeedDetailPage() {
     setError(null);
     setNotice(null);
     setCampoRechazado(null);
+    setConflicto(false);
+    // La versión que ESTA pantalla leyó: es lo que el servidor compara (#316).
+    const versionLeida = need.version;
     try {
-      await updateNeed(need.id, {
+      const guardada = await updateNeed(need.id, {
+        expectedVersion: versionLeida,
         title: valores.title,
         description: valores.description,
         /*
@@ -301,10 +329,32 @@ export default function NeedDetailPage() {
             ? { territory: valores.territory }
             : { communeCut: null, territory: null }),
       });
+      /*
+       * La versión NUEVA se toma de la respuesta del guardado, antes de releer:
+       * si la relectura falla, la que se leyó al abrir ya no vale y el siguiente
+       * guardado de esta misma persona daría un conflicto falso.
+       */
+      setNeed((prev) => (prev ? { ...prev, version: guardada.version } : prev));
       await reload();
       setNotice(`Borrador guardado. Sigue siendo privado. Nadie fuera de ${orgName} lo ve.`);
       return true;
     } catch (err) {
+      /*
+       * ¿Otra persona guardó? No se deduce de la frase del 409: se relee y se
+       * compara (`lib/conflicto-de-version.ts`). Lo releído NO se pone en los
+       * campos: lo que la persona escribió se queda donde está.
+       */
+      if (
+        await esConflictoDeVersion(
+          err,
+          versionLeida,
+          () => getNeed(need.id),
+          (actual) => actual.status !== 'converted' && actual.status !== 'archived',
+        )
+      ) {
+        setConflicto(true);
+        return false;
+      }
       const detalles = (err as { details?: Array<{ field?: unknown }> }).details;
       const campo = detalles?.[0]?.field;
       setCampoRechazado(typeof campo === 'string' ? campo : null);
@@ -318,6 +368,34 @@ export default function NeedDetailPage() {
       setSaving(false);
     }
   }, [need, locked, canEdit, valores, reload, orgName]);
+
+  /**
+   * «Ver la versión actual»: relee del servidor. Los campos pasan a tener lo
+   * guardado —también lo de la otra persona— y lo que había sin guardar se
+   * pierde; el botón lo dice en su rótulo y la frase de después lo confirma.
+   */
+  const verVersionActual = useCallback(async () => {
+    setRecargando(true);
+    setError(null);
+    setCampoRechazado(null);
+    try {
+      await reload();
+      setConflicto(false);
+      focoAlNotice.current = true;
+      setNotice(
+        'Esta es la versión actual, con los cambios de la otra persona. Lo que habías escrito sin guardar se descartó.',
+      );
+    } catch (err) {
+      setConflicto(false);
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cargar la versión actual. Revisa tu conexión e intenta de nuevo.',
+      );
+    } finally {
+      setRecargando(false);
+    }
+  }, [reload]);
 
   const hayCambiosSinGuardar =
     need !== null &&
@@ -348,6 +426,9 @@ export default function NeedDetailPage() {
             ...prev,
             status: aplicada?.status ?? prev.status,
             updatedAt: aplicada?.updatedAt ?? prev.updatedAt,
+            // Aplicar no manda versión (el contrato no la declara ahí), pero si
+            // el servidor la mueve, el guardado siguiente tiene que usar ésa.
+            version: aplicada?.version ?? prev.version,
             [campo]: texto,
           }
         : prev,
@@ -434,6 +515,15 @@ export default function NeedDetailPage() {
             {error}
           </div>
         )}
+        {conflicto && (
+          <AvisoDeConflicto
+            ref={conflictoRef}
+            recurso="esta necesidad"
+            pronombre="la"
+            recargando={recargando}
+            onVerVersionActual={() => void verVersionActual()}
+          />
+        )}
         {adjuntosFallidos && (
           <Alert
             variant="warning"
@@ -464,7 +554,7 @@ export default function NeedDetailPage() {
           </Alert>
         )}
         {notice && (
-          <p className={styles.notice} role="status">
+          <p className={styles.notice} role="status" tabIndex={-1} ref={noticeRef}>
             {notice}
           </p>
         )}

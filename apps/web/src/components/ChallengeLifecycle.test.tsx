@@ -60,6 +60,7 @@ vi.mock('@/services/challenges', async () => {
 
 const desafio = (over: Partial<Challenge> = {}): Challenge => ({
   id: 'ch-77',
+  version: 1,
   needId: null,
   title: 'Pérdidas de agua en canales de riego',
   objective: 'Reducir la pérdida en un 30%',

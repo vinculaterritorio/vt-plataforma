@@ -20,7 +20,7 @@
 
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Button, Input, Textarea } from '@vt/ui';
@@ -33,6 +33,9 @@ import {
 import { getNeed, type Need } from '@/services/needs';
 import { listNeedDocuments, type NeedDocument } from '@/services/documents';
 import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
+import { AvisoDeConflicto } from '@/components/AvisoDeConflicto';
+import { esConflictoDeVersion } from '@/lib/conflicto-de-version';
+import { useAlertaALaVista } from '@/lib/useAlertaALaVista';
 import { createProject, listProjects, type Project } from '@/services/projects';
 import { ChallengeMatching } from '@/components/ChallengeMatching';
 import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
@@ -61,6 +64,24 @@ export default function ChallengeDetailPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /*
+   * #316. Otra persona guardó mientras se editaba: el guardado se rechazó y lo
+   * escrito sigue en los campos. Lleva su propio aviso, con el foco, y su
+   * salida («ver la versión actual»). Estado de ESTA montura: al cambiar de
+   * contexto la ficha se remonta (#321) y vuelve a leer.
+   */
+  const [conflicto, setConflicto] = useState(false);
+  const [recargando, setRecargando] = useState(false);
+  const conflictoRef = useAlertaALaVista(conflicto ? 'conflicto' : null);
+  // Tras «ver la versión actual» el botón con el foco desaparece: va a la
+  // frase que dice qué se hizo, no a <body>.
+  const noticeRef = useRef<HTMLParagraphElement>(null);
+  const focoAlNotice = useRef(false);
+  useEffect(() => {
+    if (!notice || !focoAlNotice.current) return;
+    focoAlNotice.current = false;
+    noticeRef.current?.focus();
+  }, [notice]);
   // Proyectos que ya nacieron de este desafío. Se consultan para no ofrecer
   // «crear» a ciegas: un desafío puede dar más de un proyecto, pero quien mira
   // tiene que ver los que ya existen antes de decidir.
@@ -160,17 +181,37 @@ export default function ChallengeDetailPage() {
     setSaving(true);
     setError(null);
     setNotice(null);
+    setConflicto(false);
+    // La versión que ESTA pantalla leyó: es lo que el servidor compara (#316).
+    const versionLeida = row.version;
     try {
-      await updateChallenge(row.id, {
+      const guardado = await updateChallenge(row.id, {
+        expectedVersion: versionLeida,
         title,
         objective: objective || null,
         scope: scope || null,
       });
+      // La versión nueva, de la respuesta del guardado y antes de releer: si la
+      // relectura falla, el siguiente guardado no puede ir con la vieja.
+      setRow((prev) => (prev ? { ...prev, version: guardado.version } : prev));
       await reload();
       setNotice(
         `Borrador guardado. Sigue siendo ${visibilityLabel(row.visibility).toLowerCase()}. Nadie fuera de ${orgName} lo ve. Guardar no publica.`,
       );
     } catch (err) {
+      // ¿Otra persona guardó? Se relee y se compara; no se deduce de la frase
+      // del 409 (`lib/conflicto-de-version.ts`). Lo releído no toca los campos.
+      if (
+        await esConflictoDeVersion(
+          err,
+          versionLeida,
+          () => getChallenge(row.id),
+          (actual) => actual.status === 'draft',
+        )
+      ) {
+        setConflicto(true);
+        return;
+      }
       setError(
         err instanceof Error
           ? err.message
@@ -178,6 +219,32 @@ export default function ChallengeDetailPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  /**
+   * «Ver la versión actual»: relee del servidor. Los campos pasan a tener lo
+   * guardado y lo que había sin guardar se pierde; el botón lo dice.
+   */
+  async function verVersionActual() {
+    setRecargando(true);
+    setError(null);
+    try {
+      await reload();
+      setConflicto(false);
+      focoAlNotice.current = true;
+      setNotice(
+        'Esta es la versión actual, con los cambios de la otra persona. Lo que habías escrito sin guardar se descartó.',
+      );
+    } catch (err) {
+      setConflicto(false);
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cargar la versión actual. Revisa tu conexión e intenta de nuevo.',
+      );
+    } finally {
+      setRecargando(false);
     }
   }
 
@@ -378,8 +445,17 @@ export default function ChallengeDetailPage() {
           {error}
         </div>
       )}
+      {conflicto && (
+        <AvisoDeConflicto
+          ref={conflictoRef}
+          recurso="este desafío"
+          pronombre="lo"
+          recargando={recargando}
+          onVerVersionActual={() => void verVersionActual()}
+        />
+      )}
       {notice && (
-        <p className={styles.notice} role="status">
+        <p className={styles.notice} role="status" tabIndex={-1} ref={noticeRef}>
           {notice}
         </p>
       )}

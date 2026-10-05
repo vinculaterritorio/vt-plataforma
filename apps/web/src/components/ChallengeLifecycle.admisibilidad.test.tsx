@@ -56,6 +56,7 @@ const QUIEN_LO_VE =
 
 const desafio = (over: Partial<Challenge> = {}): Challenge => ({
   id: 'ch-81',
+  version: 1,
   needId: 'need-9',
   title: 'Frío en poscosecha',
   objective: 'Reducir la pérdida de fruta',

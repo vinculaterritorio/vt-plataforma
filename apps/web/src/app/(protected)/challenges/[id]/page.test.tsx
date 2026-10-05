@@ -20,12 +20,15 @@
  *     publicara nada.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import ChallengeDetailPage from './page';
-import { getChallenge } from '@/services/challenges';
+import { getChallenge, updateChallenge } from '@/services/challenges';
 import { listProjects } from '@/services/projects';
 import { getNeed } from '@/services/needs';
 import { listNeedDocuments } from '@/services/documents';
+
+expect.extend(toHaveNoViolations);
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'ch-77' }),
@@ -124,11 +127,14 @@ const desafio = (over: Record<string, unknown> = {}) => ({
   needId: null,
   priority: null,
   infoRequest: null,
+  // Obligatoria en `Challenge` según el contrato (B-06, #316).
+  version: 7,
   ...over,
 });
 
 beforeEach(() => {
   vi.mocked(getChallenge).mockReset().mockResolvedValue(desafio() as never);
+  vi.mocked(updateChallenge).mockReset().mockResolvedValue(desafio() as never);
   vi.mocked(listProjects).mockReset().mockResolvedValue({ proyectos: [], total: 0 });
   vi.mocked(getNeed).mockReset();
   vi.mocked(listNeedDocuments).mockReset();
@@ -363,5 +369,146 @@ describe('Ficha de desafío — enviado a la revisión de otra organización (00
     expect(screen.getByRole('button', { name: /guardar borrador/i })).toBeDefined();
     expect(await screen.findByTestId('m13-sujeto')).toBeDefined();
     expect(getNeed).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * #316 — bloqueo optimista en la ficha del desafío. Lo mismo que en la de la
+ * necesidad: se manda la versión leída, se sigue con la nueva, y un 409 de
+ * versión ni pisa lo ajeno ni pierde lo propio.
+ */
+describe('Ficha de desafío — #316: guardar dice qué versión leyó', () => {
+  const AVISO = 'Otra persona guardó cambios en este desafío mientras lo editabas.';
+  const VER_ACTUAL = 'Descartar lo que escribí y ver la versión actual';
+  const conflicto = (mensaje: string) =>
+    Object.assign(new Error(mensaje), { code: 'VT_CONFLICT', status: 409, details: [] });
+  const DE_VERSION = 'El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.';
+
+  const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+  it('envía `expectedVersion` con la versión que la pantalla leyó', async () => {
+    render(<ChallengeDetailPage />);
+    await screen.findByLabelText('Título');
+    guardar();
+    await waitFor(() => expect(updateChallenge).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(updateChallenge).mock.calls[0][1].expectedVersion).toBe(7);
+  });
+
+  it('dos guardados seguidos: el segundo manda la versión NUEVA', async () => {
+    let enServidor = 7;
+    vi.mocked(getChallenge).mockImplementation(async () => desafio({ version: enServidor }) as never);
+    vi.mocked(updateChallenge).mockImplementation(async () => {
+      enServidor += 1;
+      return desafio({ version: enServidor }) as never;
+    });
+    render(<ChallengeDetailPage />);
+    await screen.findByLabelText('Título');
+
+    guardar();
+    await screen.findByText(/Borrador guardado/);
+    guardar();
+    await waitFor(() => expect(updateChallenge).toHaveBeenCalledTimes(2));
+
+    expect(vi.mocked(updateChallenge).mock.calls.map((c) => c[1].expectedVersion)).toEqual([7, 8]);
+    expect(screen.queryByText(AVISO)).toBeNull();
+  });
+
+  it('si la relectura tras guardar falla, el siguiente guardado usa la versión que devolvió el PATCH', async () => {
+    vi.mocked(updateChallenge).mockResolvedValue(desafio({ version: 8 }) as never);
+    render(<ChallengeDetailPage />);
+    await screen.findByLabelText('Título');
+    vi.mocked(getChallenge).mockRejectedValueOnce(new Error('No se pudo conectar con el servidor.'));
+    guardar();
+    await screen.findByText('No se pudo conectar con el servidor.');
+    guardar();
+    await waitFor(() => expect(updateChallenge).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(updateChallenge).mock.calls[1][1].expectedVersion).toBe(8);
+  });
+
+  it('409 de versión: aviso con el foco, lo escrito sigue en los campos y no se ofrece pisar', async () => {
+    render(<ChallengeDetailPage />);
+    fireEvent.change(await screen.findByLabelText('Objetivo'), {
+      target: { value: 'el objetivo que yo escribí' },
+    });
+    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_VERSION));
+    vi.mocked(getChallenge).mockResolvedValue(
+      desafio({ objective: 'El objetivo de la otra persona', version: 8 }) as never,
+    );
+    guardar();
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toContain(AVISO);
+    expect(aviso.textContent).toContain('Tus cambios no se han guardado');
+    await waitFor(() => expect(document.activeElement).toBe(aviso));
+    expect((screen.getByLabelText('Objetivo') as HTMLTextAreaElement).value).toBe(
+      'el objetivo que yo escribí',
+    );
+    expect(aviso.textContent).not.toMatch(/VT_|409|ch-77|expectedVersion|VS-01/);
+    expect(aviso.textContent).not.toContain(DE_VERSION);
+    expect(within(aviso).getAllByRole('button').map((b) => b.textContent)).toEqual([VER_ACTUAL]);
+    expect(screen.queryByText(/Borrador guardado/)).toBeNull();
+  });
+
+  it('«ver la versión actual» vuelve a pedir, trae lo del servidor y el guardado siguiente usa su versión', async () => {
+    render(<ChallengeDetailPage />);
+    fireEvent.change(await screen.findByLabelText('Objetivo'), {
+      target: { value: 'el objetivo que yo escribí' },
+    });
+    vi.mocked(updateChallenge).mockRejectedValueOnce(conflicto(DE_VERSION));
+    vi.mocked(getChallenge).mockResolvedValue(
+      desafio({ objective: 'El objetivo de la otra persona', version: 8 }) as never,
+    );
+    guardar();
+    const aviso = await screen.findByRole('alert');
+
+    const lecturasAntes = vi.mocked(getChallenge).mock.calls.length;
+    fireEvent.click(within(aviso).getByRole('button', { name: VER_ACTUAL }));
+    await waitFor(() =>
+      expect((screen.getByLabelText('Objetivo') as HTMLTextAreaElement).value).toBe(
+        'El objetivo de la otra persona',
+      ),
+    );
+    expect(vi.mocked(getChallenge).mock.calls.length).toBeGreaterThan(lecturasAntes);
+    expect(screen.queryByRole('alert')).toBeNull();
+    const estado = screen.getByText(/Lo que habías escrito sin guardar se descartó/);
+    await waitFor(() => expect(document.activeElement).toBe(estado));
+
+    vi.mocked(updateChallenge).mockResolvedValue(desafio({ version: 9 }) as never);
+    guardar();
+    await waitFor(() => expect(updateChallenge).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(updateChallenge).mock.calls[1][1].expectedVersion).toBe(8);
+  });
+
+  it('un 409 que NO es de versión (ya no es borrador) no dice «otra persona guardó»', async () => {
+    render(<ChallengeDetailPage />);
+    await screen.findByLabelText('Título');
+    const DE_ESTADO = 'Sólo un desafío en borrador puede editarse.';
+    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_ESTADO));
+    vi.mocked(getChallenge).mockResolvedValue(desafio({ status: 'submitted', version: 7 }) as never);
+    guardar();
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toBe(DE_ESTADO);
+    expect(screen.queryByText(AVISO)).toBeNull();
+    expect(screen.queryByRole('button', { name: VER_ACTUAL })).toBeNull();
+  });
+
+  it('un 409 con la versión intacta en el servidor tampoco: no se adivina por el texto', async () => {
+    render(<ChallengeDetailPage />);
+    await screen.findByLabelText('Título');
+    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_VERSION));
+    guardar();
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toBe(DE_VERSION);
+    expect(screen.queryByText(AVISO)).toBeNull();
+  });
+
+  it('axe sin violaciones con el aviso de conflicto a la vista', async () => {
+    const { container } = render(<ChallengeDetailPage />);
+    await screen.findByLabelText('Título');
+    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_VERSION));
+    vi.mocked(getChallenge).mockResolvedValue(desafio({ version: 8 }) as never);
+    guardar();
+    await screen.findByText(AVISO);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

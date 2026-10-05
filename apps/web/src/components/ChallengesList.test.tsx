@@ -27,6 +27,7 @@ vi.mock('@/services/challenges', async () => {
 
 const fila = (over: Partial<Challenge>): Challenge => ({
   id: 'ch-1',
+  version: 1,
   needId: null,
   title: 'Pérdidas post-cosecha',
   objective: null,

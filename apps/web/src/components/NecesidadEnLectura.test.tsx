@@ -25,6 +25,7 @@ vi.mock('@/services/documents', () => ({ downloadNeedDocument: vi.fn() }));
 
 const necesidad = (over: Partial<Need> = {}): Need => ({
   id: 'need-9',
+  version: 1,
   title: 'Pérdida de fruta en poscosecha',
   description: 'Se pierde fruta por falta de frío en el packing.',
   originalText: 'Se pierde fruta por falta de frío en el packing.',
