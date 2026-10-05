@@ -246,3 +246,91 @@ test("y quien SÍ puede desde otro contexto ve el camino, no un callejón", asyn
     "enseñó el identificador crudo de la base a una persona",
   ).toHaveCount(0);
 });
+
+/*
+ * Un diálogo que se DESMONTA abierto (foco al desmontar un Dialog).
+ *
+ * `/memberships` deja su diálogo montado y le cambia `open`: al pasar a
+ * `false` el componente llama a `close()` y el NAVEGADOR devuelve el foco a
+ * quien lo abrió. Pero `/admin/users` (y `SubstituteMembership`) lo montan con
+ * `{condición && <Dialog open …>}`: al cerrar, el `<dialog>` desaparece del
+ * documento todavía abierto, nadie llama a `close()` y el foco, que estaba
+ * dentro, no tiene adónde volver. Medido en Chromium el 05-10-2026: caía a
+ * <body>.
+ *
+ * jsdom no puede medirlo —no hay modal ni inercia—; aquí sí.
+ */
+test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
+  const TITULO = 'dialog[aria-labelledby="titulo-asignar"]';
+
+  async function abrirAsignacion(page: Page) {
+    const abrir = page.getByRole("button", { name: /^(Asignar|Añadir) organización$/ }).first();
+    await expect(abrir).toBeVisible({ timeout: 15_000 });
+    await abrir.focus();
+    await page.keyboard.press("Enter");
+    const dialogo = page.locator(TITULO);
+    await expect(dialogo).toBeVisible();
+    expect((await dondeEstaElFoco(page)).dentro, "al abrir, el foco no entró al diálogo").toBe(true);
+    return { abrir, dialogo };
+  }
+
+  /*
+   * Sólo se mide el FOCO, así que el API se sirve desde aquí, como en
+   * `admin-users-ancho.spec.ts`: una sesión de administración de plataforma y
+   * una persona. La cookie es de relleno —el middleware sólo mira que exista— y
+   * ninguna petición llega al API: no depende del asiento de plataforma, que
+   * otro spec otorga y retira.
+   */
+  test.beforeEach(async ({ page, baseURL }) => {
+    await page.context().addCookies([{ name: "vt_sid", value: "relleno-de-foco", url: baseURL! }]);
+    await page.route("**/api/v1/**", async (route) => {
+      const ruta = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, "");
+      const json = (body: unknown) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      if (ruta === "/session") {
+        return json({
+          identityId: "00000000-0000-4000-8000-000000000999",
+          displayName: "Administración de plataforma",
+          activeContext: null,
+          availableContexts: 0,
+          contextState: "NO_MEMBERSHIPS",
+          platformAdmin: true,
+          actingOrganization: null,
+        });
+      }
+      if (ruta === "/admin/persons/directory") {
+        return json([
+          {
+            personId: "p-1",
+            vtIdentityId: "00000000-0000-4000-8000-000000000901",
+            fullName: "Persona sin organización",
+            email: "persona@ejemplo.cl",
+            deactivated: false,
+            memberships: [],
+          },
+        ]);
+      }
+      if (ruta.startsWith("/organizations")) return json([{ id: "org-1", legalName: "Organización de prueba" }]);
+      return json([]);
+    });
+    await page.goto("/admin/users", { waitUntil: "networkidle" });
+  });
+
+  test("«Cancelar» devuelve el foco al botón que lo abrió, no a <body>", async ({ page }) => {
+    const { abrir, dialogo } = await abrirAsignacion(page);
+    await dialogo.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialogo).toHaveCount(0);
+    const foco = await dondeEstaElFoco(page);
+    expect(foco.etiqueta, `el foco quedó en ${foco.etiqueta} «${foco.nombre}»`).not.toBe("BODY");
+    await expect(abrir).toBeFocused();
+  });
+
+  test("Escape hace lo mismo", async ({ page }) => {
+    const { abrir, dialogo } = await abrirAsignacion(page);
+    await page.keyboard.press("Escape");
+    await expect(dialogo).toHaveCount(0);
+    const foco = await dondeEstaElFoco(page);
+    expect(foco.etiqueta, `el foco quedó en ${foco.etiqueta} «${foco.nombre}»`).not.toBe("BODY");
+    await expect(abrir).toBeFocused();
+  });
+});

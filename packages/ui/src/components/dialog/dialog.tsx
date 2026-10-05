@@ -79,22 +79,87 @@ export interface DialogProps {
  * - Esc cierra; click en ::backdrop cierra
  * - Focus trap automático
  * - aria-labelledby y aria-describedby soportados
+ * - Al cerrar, el foco vuelve a quien lo abrió. Vale para las dos formas de
+ *   usarlo: dejarlo montado y cambiar `open`, o montarlo sólo mientras está
+ *   abierto (`{condición && <Dialog open … />}`).
  */
 export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
   ({ open, onClose, titleId, descriptionId, children, size = 'default' }, ref) => {
     const internalRef = useRef<HTMLDialogElement>(null);
     const dialogRef = ref || internalRef;
 
+    /** Quién tenía el foco al abrir. Sólo sirve si el diálogo se desmonta abierto. */
+    const quienAbrio = useRef<HTMLElement | null>(null);
+
     useEffect(() => {
-      const dialog = (dialogRef as any)?.current;
+      const dialog = (dialogRef as any)?.current as HTMLDialogElement | null;
       if (!dialog) return;
 
       if (open) {
+        // Se apunta ANTES de abrir, y nunca un nodo de dentro del diálogo: si
+        // el efecto se repite con el modal ya abierto (StrictMode), el foco ya
+        // está dentro y eso no es «quien abrió».
+        const activo = document.activeElement;
+        if (activo instanceof HTMLElement && activo !== document.body && !dialog.contains(activo)) {
+          quienAbrio.current = activo;
+        }
         dialog.showModal();
       } else {
         dialog.close();
       }
     }, [open, dialogRef]);
+
+    /*
+     * DESMONTARSE ABIERTO.
+     *
+     * Con `open` pasando a `false` el efecto de arriba llama a `close()` y el
+     * navegador devuelve el foco a quien abrió. Pero hay pantallas que montan
+     * el diálogo con `{condición && <Dialog open …>}`: al cerrar, el `<dialog>`
+     * sale del documento TODAVÍA ABIERTO, nadie llama a `close()` y el foco,
+     * que estaba dentro, se queda sin dueño. Medido en Chromium el 05-10-2026
+     * en `/admin/users` (Cancelar y Escape): caía a <body>, y el siguiente Tab
+     * empezaba desde el principio de la página.
+     *
+     * Así que al desmontarse abierto se cierra —mientras siga abierto, lo de
+     * fuera es inerte y no admite foco— y se devuelve el foco. Mismo criterio
+     * de destino que `Alert`: quien abrió si sigue en el documento; si no,
+     * `main#contenido`; si no, `<main>`. Nunca <body>.
+     *
+     * Sólo si el foco está perdido o dentro del diálogo: si quien cierra ya lo
+     * llevó a otra parte, no se le quita. Y si el diálogo ya estaba cerrado, no
+     * se toca nada.
+     *
+     * Con StrictMode la limpieza corre una vez de más al montar: cierra, y el
+     * efecto de arriba vuelve a abrir en el mismo golpe, sin pintar en medio.
+     */
+    useEffect(() => {
+      const dialog = (dialogRef as any)?.current as HTMLDialogElement | null;
+      if (!dialog) return;
+      return () => {
+        if (!dialog.open) return;
+        // jsdom no trae `close`, y hay pruebas que lo sustituyen y lo retiran
+        // antes de que se desmonte el árbol: en un navegador existe siempre.
+        if (typeof dialog.close === 'function') dialog.close();
+
+        const activo = document.activeElement;
+        const focoPerdido = !activo || activo === document.body || dialog.contains(activo);
+        if (!focoPerdido) return;
+
+        const candidatos: Array<Element | null> = [
+          quienAbrio.current,
+          document.querySelector('main#contenido'),
+          document.querySelector('main'),
+        ];
+        for (const c of candidatos) {
+          if (!(c instanceof HTMLElement) || !c.isConnected) continue;
+          // `<main>` sin tabindex no admite foco por programa: -1 lo hace
+          // enfocable sin meterlo en el orden de tabulación.
+          if (c.tagName === 'MAIN' && !c.hasAttribute('tabindex')) c.setAttribute('tabindex', '-1');
+          c.focus();
+          if (document.activeElement === c) return;
+        }
+      };
+    }, [dialogRef]);
 
     useEffect(() => {
       const dialog = (dialogRef as any)?.current;
