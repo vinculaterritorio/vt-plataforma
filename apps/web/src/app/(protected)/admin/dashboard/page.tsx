@@ -48,8 +48,9 @@ import styles from './page.module.css';
  * Sin ella la tarjeta se leía como M-03 o M-02 y no lo es. `pieCorto` sólo
  * queda para un API anterior a #315, que no la manda.
  *
- * La estructura tarjeta > cabecera > h3 no se toca: el e2e de roles localiza la
- * tarjeta como abuelo del título.
+ * El título es un <h3> porque las tarjetas cuelgan del <h2> «Conteos de la
+ * plataforma». La estructura tarjeta > cabecera > h3 la usa el e2e de roles
+ * para llegar de un título a su cifra.
  */
 function TarjetaDeCifra({
   cifra,
@@ -198,9 +199,23 @@ export default function AdminDashboardPage() {
         <p className={styles.subtitle}>Administración global de la plataforma</p>
       </div>
 
-      {/* Metric Cards */}
+      {/*
+        * Las cuatro cifras, en su propia sección con título (#315).
+        *
+        * Las tarjetas llevan <h3>, y colgaban directamente del <h1>: un salto
+        * de nivel que axe marca (`heading-order`) y que quien navega por
+        * encabezados oye como una sección que falta. Faltaba de verdad: las
+        * tablas de abajo tienen su <h2> y las cifras no tenían ninguno. No se
+        * suben las tarjetas a <h2> porque «Organizaciones» ya es el <h2> de la
+        * tabla, y dos encabezados iguales del mismo nivel no se distinguen.
+        *
+        * La sección entera espera a las cifras: un título sin nada debajo es
+        * peor que no tenerlo.
+        */}
       {!dataLoading && metrics && (
-        <div className={styles.metricsGrid}>
+        <section className={styles.section} aria-labelledby="titulo-conteos">
+          <h2 id="titulo-conteos">Conteos de la plataforma</h2>
+          <div className={styles.metricsGrid}>
           <TarjetaDeCifra
             cifra="totalNeeds"
             titulo="Total Necesidades"
@@ -230,7 +245,8 @@ export default function AdminDashboardPage() {
             // Decía «tenants registrados»: jerga interna en un producto en español.
             pieCorto="organizaciones registradas"
           />
-        </div>
+          </div>
+        </section>
       )}
 
       {/* Organizations Table */}

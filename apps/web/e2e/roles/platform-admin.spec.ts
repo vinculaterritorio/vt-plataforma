@@ -167,9 +167,22 @@ test.describe("Rol · administración de plataforma (Carla, capacidad C-16)", ()
     // #311: la pantalla se llama como el menú que lleva a ella.
     await expect(page.getByRole("heading", { level: 1, name: "Panel de plataforma" })).toBeVisible();
     const [necesidades] = verdad.split("|");
+    // Las cifras tienen su sección, con su <h2>: las tarjetas son <h3> DENTRO
+    // de ella, no colgadas del <h1> (#315; era un salto de nivel que axe marca
+    // y que este selector, al pedir `level: 3` a secas, daba por bueno).
+    const conteos = page.getByRole("region", { name: "Conteos de la plataforma" });
+    await expect(conteos.getByRole("heading", { level: 2, name: "Conteos de la plataforma" })).toBeVisible();
+    await expect(conteos.getByRole("heading", { level: 3 })).toHaveCount(4);
+    // Y en toda la pantalla ningún encabezado se salta un nivel.
+    const niveles = await page
+      .locator("main :is(h1, h2, h3, h4, h5, h6)")
+      .evaluateAll((hs) => hs.map((h) => Number(h.tagName[1])));
+    for (let i = 1; i < niveles.length; i++) {
+      expect(niveles[i]! - niveles[i - 1]!, `salto de h${niveles[i - 1]} a h${niveles[i]}`).toBeLessThanOrEqual(1);
+    }
     // La tarjeta es el abuelo del <h3> (tarjeta > cabecera > h3), y la cifra
     // vive en la tarjeta, no en la cabecera.
-    const tarjeta = page
+    const tarjeta = conteos
       .getByRole("heading", { level: 3, name: "Total Necesidades" })
       .locator("xpath=../..");
     await expect(tarjeta).toBeVisible();

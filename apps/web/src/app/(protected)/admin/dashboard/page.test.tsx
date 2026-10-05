@@ -100,10 +100,33 @@ describe('#315 · /admin/dashboard — cada tarjeta lleva la definición de su c
   it('axe sin violaciones con las definiciones pintadas', async () => {
     const { container } = render(<AdminDashboardPage />);
     await tarjeta('Total Necesidades');
-    // `heading-order` queda fuera y NO es de esta prueba: las tarjetas llevan
-    // <h3> justo bajo el <h1>, y el e2e de roles las localiza por ese nivel
-    // (`platform-admin.spec.ts`). Anotado en el informe de #315, sin tocar.
-    const resultado = await axe(container, { rules: { 'heading-order': { enabled: false } } });
-    expect(resultado.violations).toEqual([]);
+    // Con `heading-order` ENCENDIDA. Estuvo apagada aquí unos días porque las
+    // tarjetas llevaban <h3> justo bajo el <h1> y un e2e las localizaba por ese
+    // nivel: una aserción no justifica conservar un salto de encabezados.
+    expect((await axe(container)).violations).toEqual([]);
+  });
+
+  it('las tarjetas cuelgan de un <h2> propio: del <h1> a los <h3> no se salta nivel', async () => {
+    render(<AdminDashboardPage />);
+    const t = await tarjeta('Total Necesidades');
+    const seccion = t.closest('section');
+    expect(seccion, 'las tarjetas no están en una sección con título').not.toBeNull();
+    const titulo = within(seccion!).getByRole('heading', { level: 2 });
+    expect(titulo.textContent).toBe('Conteos de la plataforma');
+    // La sección se llama como su título, para quien salta por regiones.
+    expect(seccion!.getAttribute('aria-labelledby')).toBe(titulo.id);
+    expect(within(seccion!).getAllByRole('heading', { level: 3 })).toHaveLength(4);
+    // Y en el orden del documento: h1, luego ese h2, luego las tarjetas.
+    const niveles = screen.getAllByRole('heading').map((h) => Number(h.tagName[1]));
+    for (let i = 1; i < niveles.length; i++) {
+      expect(niveles[i]! - niveles[i - 1]!, `salto de h${niveles[i - 1]} a h${niveles[i]}`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('mientras las cifras no llegan no hay un título de sección sin nada debajo', async () => {
+    vi.mocked(platform.getMetrics).mockReturnValue(new Promise(() => {}));
+    render(<AdminDashboardPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Panel de plataforma' });
+    expect(screen.queryByRole('heading', { name: 'Conteos de la plataforma' })).toBeNull();
   });
 });
