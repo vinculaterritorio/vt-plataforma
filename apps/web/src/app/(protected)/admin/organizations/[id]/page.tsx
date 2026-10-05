@@ -94,7 +94,8 @@ export default function AdminOrganizationDetailPage() {
   }, [cargarFicha, cargarComunas]);
 
   async function onSave() {
-    if (!session?.platformAdmin || !ficha) return;
+    // Un guardado a la vez: el envío puede llegar sin pasar por el botón (#338).
+    if (!session?.platformAdmin || !ficha || guardando) return;
     setGuardando(true);
     setError(null);
     try {

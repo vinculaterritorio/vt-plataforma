@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
+import userEvent from '@testing-library/user-event';
 import NewNeedPage from './page';
 import { createNeed } from '@/services/needs';
 import { attachNeedDocument } from '@/services/documents';
@@ -205,5 +206,84 @@ describe('registrar necesidad · paso 1 del flujo', () => {
     render(<NewNeedPage />);
     expect(screen.queryByLabelText('Título')).toBeNull();
     expect(screen.getByText(/las registra un representante empresarial/)).toBeTruthy();
+  });
+});
+
+/**
+ * #338 — una necesidad por guardado, por mucho que se insista.
+ *
+ * El `Button` en `loading` ya no es un `disabled` nativo (conserva el foco), y
+ * el `disabled` nativo era lo único que impedía aquí el segundo envío: ningún
+ * manejador volvía temprano. Dos caminos, los dos escriben (`POST /needs`):
+ * el botón `type="submit"` del formulario y el de `onClick` de al lado.
+ */
+describe('#338 · guardar no crea dos necesidades', () => {
+  function pendiente() {
+    let soltar!: (v: unknown) => void;
+    const promesa = new Promise((r) => (soltar = r));
+    return { promesa, soltar };
+  }
+
+  it('«Guardar borrador» (submit en un <form>): doble clic, Enter y Espacio, Enter repetido desde el campo y envío directo crean UNA', async () => {
+    const { promesa, soltar } = pendiente();
+    vi.mocked(createNeed).mockReturnValue(promesa as never);
+    await rellenar();
+    const user = userEvent.setup();
+    const boton = screen.getByRole('button', { name: 'Guardar borrador' });
+
+    await user.click(boton);
+    expect(createNeed).toHaveBeenCalledTimes(1);
+    // Guardando: ocupado, sin `disabled` nativo y con el foco donde estaba.
+    expect(boton.getAttribute('aria-busy')).toBe('true');
+    expect(boton.getAttribute('aria-disabled')).toBe('true');
+    expect((boton as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(boton);
+
+    await user.click(boton);
+    await user.dblClick(boton);
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    // El envío implícito: Enter desde un campo, repetido.
+    await user.click(screen.getByLabelText('Título'));
+    await user.keyboard('{Enter}{Enter}');
+    // Y un envío que no pasa por el botón: lo para el formulario, no el botón.
+    fireEvent.submit(boton.closest('form')!);
+    fireEvent.submit(boton.closest('form')!);
+    expect(createNeed).toHaveBeenCalledTimes(1);
+
+    soltar({ id: 'need-1' });
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    expect(createNeed).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('«Guardar y revisar con el asistente» (onClick, fuera del envío): pulsar de más crea UNA, y «Guardar borrador» mientras tanto tampoco crea otra', async () => {
+    const { promesa, soltar } = pendiente();
+    vi.mocked(createNeed).mockReturnValue(promesa as never);
+    await rellenar();
+    const user = userEvent.setup();
+    const conAsistente = screen.getByRole('button', { name: 'Guardar y revisar con el asistente' });
+
+    await user.click(conAsistente);
+    expect(createNeed).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(conAsistente);
+    expect((conAsistente as HTMLButtonElement).disabled).toBe(false);
+
+    await user.click(conAsistente);
+    await user.dblClick(conAsistente);
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(createNeed).toHaveBeenCalledTimes(1);
+
+    // El otro botón del mismo guardado, y el Enter desde un campo.
+    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await user.click(screen.getByLabelText('Título'));
+    await user.keyboard('{Enter}');
+    expect(createNeed).toHaveBeenCalledTimes(1);
+
+    soltar({ id: 'need-1' });
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1?asistente=1'));
+    expect(createNeed).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(1);
   });
 });

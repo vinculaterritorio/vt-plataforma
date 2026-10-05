@@ -98,6 +98,8 @@ export function AddMembershipModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Una membresía a la vez: el envío puede llegar sin pasar por el botón (#338).
+    if (submitting) return;
 
     if (!selectedPersonId) {
       setSearchError('Selecciona una persona de la lista');

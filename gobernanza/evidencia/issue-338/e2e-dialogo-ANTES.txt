@@ -1,0 +1,74 @@
+# #338 · ANTES · pnpm e2e e2e/dialogo.spec.ts (05-10-2026, next dev, Chromium)
+# Dos corridas, en el orden en que se midieron.
+
+## 1. Button y Dialog sin tocar; el spec activa «Asignar» con Enter y retiene la respuesta.
+##    PASA, y no debería: el Enter sobre «Asignar» CIERRA el diálogo (su clic llega con posición 0,0 y
+##    Dialog lo tomaba por un clic en el fondo). Los Enter y Espacio siguientes caen en quien abrió y lo reabren.
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 58% (tope 85%)
+entorno (e2e): LISTO
+  ✓   1 [chromium] › e2e\dialogo.spec.ts:66:7 › el diálogo modal › se abre y el foco entra dentro (4.8s)
+  ✓   2 [chromium] › e2e\dialogo.spec.ts:74:7 › el diálogo modal › el fondo queda inerte: tabulando no se cae en nada del fondo (3.2s)
+  ✓   3 [chromium] › e2e\dialogo.spec.ts:95:7 › el diálogo modal › el fondo queda inerte: un enlace de detrás no navega (2.5s)
+  ✓   4 [chromium] › e2e\dialogo.spec.ts:118:7 › el diálogo modal › Escape cierra (2.5s)
+  ✓   5 [chromium] › e2e\dialogo.spec.ts:124:7 › el diálogo modal › el clic en el fondo cierra (2.5s)
+  ✓   6 [chromium] › e2e\dialogo.spec.ts:131:7 › el diálogo modal › el clic DENTRO no cierra (2.8s)
+  ✓   7 [chromium] › e2e\dialogo.spec.ts:140:7 › el diálogo modal › el botón de cerrar se alcanza con el teclado y cierra (2.7s)
+  ✓   8 [chromium] › e2e\dialogo.spec.ts:148:7 › el diálogo modal › tiene nombre accesible y descripción, y los dos apuntan a algo (2.5s)
+  ✓   9 [chromium] › e2e\dialogo.spec.ts:165:7 › el diálogo modal › axe no encuentra ninguna infracción con el diálogo abierto (3.0s)
+  ✓  10 [chromium] › e2e\dialogo.spec.ts:174:7 › el diálogo modal › al cerrar, el foco vuelve al botón que lo abrió (2.7s)
+  ✓  11 [chromium] › e2e\dialogo.spec.ts:187:5 › quien no puede administrar membresías no ve el botón que abre (2.0s)
+  ✓  12 [chromium] › e2e\dialogo.spec.ts:221:5 › y quien SÍ puede desde otro contexto ve el camino, no un callejón (2.1s)
+  ✓  13 [chromium] › e2e\dialogo.spec.ts:354:7 › un diálogo que se desmonta abierto (/admin/users) › «Cancelar» devuelve el foco al botón que lo abrió, no a <body> (2.0s)
+  ✓  14 [chromium] › e2e\dialogo.spec.ts:363:7 › un diálogo que se desmonta abierto (/admin/users) › Escape hace lo mismo (1.7s)
+[foco] /admin/users tras asignar: BUTTON «Añadir organización» · recorrido: SELECT#asignar-org (en el diálogo) → BUTTON «Asignar» (en el diálogo) → BUTTON «Asignar organización» → SELECT#asignar-org (en el diálogo) → BUTTON «Asignar organización» → SELECT#asignar-org (en el diálogo) → BUTTON «Asignar organización» → BUTTON «Añadir organización»
+  ✓  15 [chromium] › e2e\dialogo.spec.ts:383:7 › un diálogo que se desmonta abierto (/admin/users) › «Asignar» con éxito: el foco vuelve a quien abrió (o a main#contenido), nunca a <body> (2.4s)
+  15 passed (56.4s)
+════ e2e: Playwright salió con 0 ════
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
+
+## 2. Dialog arreglado y Button en aria-disabled, pero /admin/users todavía con disabled={guardando} (sin loading)
+##    y los formularios sin guardas. FALLA en lo que se quería ver: BODY (con el diálogo abierto) mientras guarda,
+##    y BODY al final en /admin/organizations (el botón vuelve a disabled nativo al vaciarse el nombre).
+##    En esta misma corrida, sin guardas en el formulario: Enter repetido desde el campo NO envió otra vez
+##    (el envío implícito pasa por el clic del botón por defecto, y el Button lo niega).
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 45% (tope 85%)
+entorno (e2e): LISTO
+  ✓   1 [chromium] › e2e\dialogo.spec.ts:66:7 › el diálogo modal › se abre y el foco entra dentro (4.8s)
+  ✓   2 [chromium] › e2e\dialogo.spec.ts:74:7 › el diálogo modal › el fondo queda inerte: tabulando no se cae en nada del fondo (2.7s)
+  ✓   3 [chromium] › e2e\dialogo.spec.ts:95:7 › el diálogo modal › el fondo queda inerte: un enlace de detrás no navega (2.6s)
+  ✓   4 [chromium] › e2e\dialogo.spec.ts:118:7 › el diálogo modal › Escape cierra (2.5s)
+  ✓   5 [chromium] › e2e\dialogo.spec.ts:124:7 › el diálogo modal › el clic en el fondo cierra (2.5s)
+  ✓   6 [chromium] › e2e\dialogo.spec.ts:131:7 › el diálogo modal › el clic DENTRO no cierra (2.3s)
+  ✓   7 [chromium] › e2e\dialogo.spec.ts:140:7 › el diálogo modal › el botón de cerrar se alcanza con el teclado y cierra (2.4s)
+  ✓   8 [chromium] › e2e\dialogo.spec.ts:148:7 › el diálogo modal › tiene nombre accesible y descripción, y los dos apuntan a algo (2.3s)
+  ✓   9 [chromium] › e2e\dialogo.spec.ts:165:7 › el diálogo modal › axe no encuentra ninguna infracción con el diálogo abierto (2.4s)
+  ✓  10 [chromium] › e2e\dialogo.spec.ts:174:7 › el diálogo modal › al cerrar, el foco vuelve al botón que lo abrió (2.5s)
+  ✓  11 [chromium] › e2e\dialogo.spec.ts:187:5 › quien no puede administrar membresías no ve el botón que abre (2.1s)
+  ✓  12 [chromium] › e2e\dialogo.spec.ts:221:5 › y quien SÍ puede desde otro contexto ve el camino, no un callejón (2.2s)
+  ✓  13 [chromium] › e2e\dialogo.spec.ts:354:7 › un diálogo que se desmonta abierto (/admin/users) › «Cancelar» devuelve el foco al botón que lo abrió, no a <body> (1.9s)
+  ✓  14 [chromium] › e2e\dialogo.spec.ts:363:7 › un diálogo que se desmonta abierto (/admin/users) › Escape hace lo mismo (1.8s)
+[foco] /admin/users tras asignar: BUTTON «Añadir organización» · recorrido: SELECT#asignar-org (en el diálogo) → BUTTON «Asignar» (en el diálogo) → BUTTON «Asignando…» (en el diálogo) → BODY (con el diálogo abierto) → BUTTON «Asignar organización» → BUTTON «Añadir organización»
+  ✘  15 [chromium] › e2e\dialogo.spec.ts:383:7 › un diálogo que se desmonta abierto (/admin/users) › «Asignar» con éxito: el foco vuelve a quien abrió (o a main#contenido), nunca a <body> (2.7s)
+[foco] /admin/organizations al dar de alta · recorrido: INPUT#org-legal-name → SELECT#org-kind → BUTTON «Dar de alta organización» → INPUT#org-legal-name → BUTTON «Ir al formulario de alta» → INPUT#org-legal-name → BUTTON «Dar de alta organización» → SELECT#org-kind → BUTTON «Dar de alta organización» → BODY
+  ✘  16 [chromium] › e2e\dialogo.spec.ts:571:7 › el botón que guarda (/admin/organizations) › guardando conserva el foco, no envía dos veces y se ve como el deshabilitado (5.0s)
+    Error: el foco pasó por <body>: SELECT#asignar-org (en el diálogo) → BUTTON «Asignar» (en el diálogo) → BUTTON «Asignando…» (en el diálogo) → BODY (con el diálogo abierto) → BUTTON «Asignar organización» → BUTTON «Añadir organización»
+    - Expected  - 1
+    + Received  + 3
+    Error: el foco pasó por <body>: INPUT#org-legal-name → SELECT#org-kind → BUTTON «Dar de alta organización» → INPUT#org-legal-name → BUTTON «Ir al formulario de alta» → INPUT#org-legal-name → BUTTON «Dar de alta organización» → SELECT#org-kind → BUTTON «Dar de alta organización» → BODY
+    - Expected  - 1
+    + Received  + 3
+  2 failed
+  14 passed (57.8s)
+════ e2e: Playwright salió con 1 ════
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
+ ELIFECYCLE  Command failed with exit code 1.

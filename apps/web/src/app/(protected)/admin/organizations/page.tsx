@@ -111,6 +111,13 @@ export default function PlatformOrganizationsPage() {
 
   async function onCreateOrganization(e: React.FormEvent) {
     e.preventDefault();
+    /*
+     * Un alta a la vez (#338). El botón en `loading` ya no es un `disabled`
+     * nativo —conserva el foco— y se niega a activarse otra vez, también ante
+     * el Enter desde un campo; pero un envío que no pase por él
+     * (`requestSubmit()`) llegaría hasta aquí, y aquí se escribe.
+     */
+    if (creando) return;
     // El botón está apagado por debajo del mínimo; si el envío llega igual (uno
     // programático), se dice qué falta y no se viaja al API por un 400 seguro (#280).
     if (nombreCorto) {
@@ -130,6 +137,16 @@ export default function PlatformOrganizationsPage() {
           a.organizationName.localeCompare(b.organizationName, 'es'),
         ),
       );
+      /*
+       * Con el nombre vacío el botón vuelve a ser un `disabled` nativo, y si el
+       * foco estaba en él lo suelta: caía a <body> (medido en Chromium, #338).
+       * El formulario queda listo para otra alta, así que el foco pasa a su
+       * primer campo ANTES de vaciarlo; el resultado lo anuncia `role="status"`.
+       */
+      const conFoco = document.activeElement;
+      if (conFoco instanceof HTMLButtonElement && conFoco.type === 'submit') {
+        document.getElementById('org-legal-name')?.focus();
+      }
       setLegalName('');
       setComunaCut('');
       setNotice(

@@ -177,7 +177,8 @@ export default function ChallengeDetailPage() {
 
   async function onSave(e: FormEvent) {
     e.preventDefault();
-    if (!row || locked || !canEdit) return;
+    // Un guardado a la vez: el envío puede llegar sin pasar por el botón (#338).
+    if (!row || locked || !canEdit || saving) return;
     setSaving(true);
     setError(null);
     setNotice(null);

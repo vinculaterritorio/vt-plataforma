@@ -174,6 +174,8 @@ export function AltaDesplegable({
 
   const guardar = async (e: FormEvent) => {
     e.preventDefault();
+    // Un guardado a la vez: el envío puede llegar sin pasar por el botón (#338).
+    if (guardando) return;
     setErrorPropio(null);
     setGuardando(true);
     try {

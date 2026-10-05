@@ -272,7 +272,8 @@ export function NeedForm({
 
   function alEnviar(e: FormEvent) {
     e.preventDefault();
-    if (!soloLectura) onGuardar();
+    // Un guardado a la vez: el envío puede llegar sin pasar por el botón (#338).
+    if (!soloLectura && !guardando) onGuardar();
   }
 
   const original = textoOriginal ?? '';

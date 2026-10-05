@@ -286,10 +286,13 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
   let membresias: Array<Record<string, unknown>> = [];
   /** Las asignaciones que llegaron al API de mentira, con su cuerpo. */
   let asignaciones: Array<{ ruta: string; cuerpo: unknown }> = [];
+  /** Si no es null, la respuesta de asignar espera a que la prueba la suelte. */
+  let retenida: Promise<void> | null = null;
 
   test.beforeEach(async ({ page, baseURL }) => {
     membresias = [];
     asignaciones = [];
+    retenida = null;
     await page.context().addCookies([{ name: "vt_sid", value: "relleno-de-foco", url: baseURL! }]);
     await page.route("**/api/v1/**", async (route) => {
       const ruta = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, "");
@@ -301,7 +304,7 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
         // Guardar tarda lo que tarda una red de verdad: varios fotogramas con
         // el botón en «Asignando…». Con respuesta instantánea, lo que pasa
         // mientras se guarda se ve unas corridas sí y otras no.
-        await new Promise((r) => setTimeout(r, 300));
+        await (retenida ?? new Promise((r) => setTimeout(r, 300)));
         membresias = [
           {
             membershipId: "m-nueva",
@@ -394,7 +397,11 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
           !a || a === document.body
             ? // Con el diálogo todavía abierto no es el desmontaje: es otra cosa.
               "BODY" + (document.querySelector("dialog[open]") ? " (con el diálogo abierto)" : "")
-            : a.tagName + (a.id ? "#" + a.id : "") + (a.closest("dialog") ? " (en el diálogo)" : "");
+            : a.tagName +
+              (a.id ? "#" + a.id : "") +
+              // De un botón, cuál: «Asignar» y quien abrió son los dos BUTTON.
+              (a.tagName === "BUTTON" ? " «" + (a.textContent ?? "").trim().slice(0, 24) + "»" : "") +
+              (a.closest("dialog") ? " (en el diálogo)" : "");
         if (paso[paso.length - 1] !== que) paso.push(que);
       };
       // Dónde llega el foco (`focusin`) y dónde está en cada FOTOGRAMA: lo que
@@ -409,10 +416,26 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
       apuntar();
     });
 
-    await dialogo.getByRole("button", { name: "Asignar", exact: true }).click();
+    /*
+     * Con el TECLADO, y pulsando de más (#338): Enter, y mientras «Asignando…»
+     * sigue en pantalla, otro Enter y un Espacio. El botón conserva el foco
+     * mientras guarda —por eso las pulsaciones le llegan— y se niega a
+     * activarse otra vez: la asignación sale UNA vez.
+     */
+    let soltar = () => {};
+    retenida = new Promise<void>((r) => (soltar = r));
+    await dialogo.getByRole("button", { name: "Asignar", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    // La petición ya salió y su respuesta está retenida: el botón está guardando.
+    await expect.poll(() => asignaciones.length).toBe(1);
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    // Un par de fotogramas con el botón guardando, para que el recorrido los vea.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    soltar();
     await expect(dialogo).toHaveCount(0);
-    // Se guardó de verdad (contra el API de mentira) y la pantalla lo dice.
-    expect(asignaciones).toHaveLength(1);
+    // Se guardó de verdad (contra el API de mentira), una sola vez, y la pantalla lo dice.
+    expect(asignaciones, "pulsar de más mientras guarda no puede asignar dos veces").toHaveLength(1);
     await expect(page.getByRole("status").filter({ hasText: "queda en Organización de prueba" })).toBeVisible();
     // La fila ya se repintó con la membresía nueva.
     await expect(page.getByRole("button", { name: "Añadir organización" }).first()).toBeVisible();
@@ -439,16 +462,213 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
       "el foco no está ni en quien abrió ni en main#contenido: " + foco.etiqueta + " «" + foco.nombre + "»",
     ).toBe(true);
     /*
-     * Al DESMONTARSE el diálogo, ni un fotograma con el foco en <body>.
-     *
-     * NO SE AFIRMA, Y QUEDA MEDIDO: «BODY (con el diálogo abierto)» puede
-     * aparecer. Mientras se guarda, «Asignar» se deshabilita con el foco
-     * puesto y el navegador se lo quita; es del botón, no del desmontaje del
-     * diálogo (#324), y que se vea o no depende de cuánto tarde la respuesta.
+     * Ni un fotograma con el foco en <body>: ni al DESMONTARSE el diálogo
+     * (#324) ni MIENTRAS SE GUARDA (#338). Lo segundo estuvo escrito y sin
+     * afirmar: «Asignar» se deshabilitaba con el foco puesto y el navegador se
+     * lo quitaba («BODY (con el diálogo abierto)»). El `Button` en `loading`
+     * ya no es un `disabled` nativo, así que ahora se afirma.
      */
     expect(
-      recorrido.filter((p) => p === "BODY"),
-      "con el diálogo ya desmontado el foco se pintó en <body>: " + recorrido.join(" → "),
+      recorrido.filter((p) => p.startsWith("BODY")),
+      "el foco pasó por <body>: " + recorrido.join(" → "),
     ).toEqual([]);
+  });
+});
+
+/**
+ * El botón que guarda, medido donde el foco existe de verdad (#338).
+ *
+ * El `Button` de `@vt/ui` en `loading` era un `disabled` nativo, y un control
+ * que se deshabilita con el foco puesto lo suelta: en cada guardado el foco
+ * pasaba por <body>. jsdom no lo reproduce —no le quita el foco a un control
+ * deshabilitado—, así que `button.test.tsx` afirma la causa y aquí se mide el
+ * efecto, en Chromium:
+ *
+ *   · mientras guarda, el foco no pasa por <body>, ni desde el campo ni desde
+ *     el botón;
+ *   · la escritura sale UNA vez por mucho que se insista: Enter repetido desde
+ *     el campo (el envío implícito del formulario), Enter y Espacio sobre el
+ *     botón, y doble clic;
+ *   · el botón que guarda se ve como el deshabilitado —mismos colores y mismo
+ *     cursor, en los dos temas— y conserva su anillo de foco.
+ *
+ * Sobre el alta de `/admin/organizations`: un `<form>` con su botón
+ * `type="submit"`. Sólo se miden el foco y cuántas veces sale la petición, así
+ * que el API se sirve desde aquí, como en el bloque de `/admin/users` de arriba: la cookie es de
+ * relleno y ninguna petición llega al API.
+ *
+ * Vive en este fichero y no en uno propio porque `playwright.config.ts` sólo
+ * colecciona los specs de su lista.
+ */
+const NOMBRE = "Organización de la prueba del botón";
+
+/** Apunta cada sitio por el que pasa el foco a partir de ahora. */
+async function grabarFocoDelBoton(page: Page) {
+  await page.evaluate(() => {
+    const paso: string[] = [];
+    (window as unknown as { __foco: string[] }).__foco = paso;
+    const apuntar = () => {
+      const a = document.activeElement as HTMLElement | null;
+      const que =
+        !a || a === document.body
+          ? "BODY"
+          : a.tagName +
+            (a.id ? "#" + a.id : "") +
+            (a.tagName === "BUTTON" ? " «" + (a.textContent ?? "").trim().slice(0, 28) + "»" : "");
+      if (paso[paso.length - 1] !== que) paso.push(que);
+    };
+    // Dónde llega el foco (`focusin`) y dónde está en cada FOTOGRAMA.
+    document.addEventListener("focusin", apuntar, true);
+    const cadaFotograma = () => {
+      apuntar();
+      requestAnimationFrame(cadaFotograma);
+    };
+    requestAnimationFrame(cadaFotograma);
+    apuntar();
+  });
+}
+const recorridoDelFoco = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __foco: string[] }).__foco);
+
+const dosFotogramas = (page: Page) =>
+  page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+test.describe("el botón que guarda (/admin/organizations)", () => {
+  /** Las altas que llegaron al API de mentira. */
+  let altas: unknown[] = [];
+  /** La respuesta del alta espera a que la prueba la suelte. */
+  let soltar = () => {};
+
+  test.beforeEach(async ({ page, baseURL }) => {
+    altas = [];
+    const retenida = new Promise<void>((r) => (soltar = r));
+    await page.context().addCookies([{ name: "vt_sid", value: "relleno-de-foco", url: baseURL! }]);
+    await page.route("**/api/v1/**", async (route) => {
+      const ruta = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, "");
+      const json = (body: unknown) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      if (route.request().method() === "POST" && ruta === "/admin/organizations") {
+        altas.push(route.request().postDataJSON());
+        await retenida;
+        return json({ organizationId: "org-nueva", organizationName: NOMBRE, kind: "universidad" });
+      }
+      if (ruta === "/session") {
+        return json({
+          identityId: "00000000-0000-4000-8000-000000000999",
+          displayName: "Administración de plataforma",
+          activeContext: null,
+          availableContexts: 0,
+          contextState: "NO_MEMBERSHIPS",
+          platformAdmin: true,
+          actingOrganization: null,
+        });
+      }
+      return json([]);
+    });
+    await page.goto("/admin/organizations", { waitUntil: "networkidle" });
+  });
+
+  test("guardando conserva el foco, no envía dos veces y se ve como el deshabilitado", async ({ page }) => {
+    const boton = page.getByRole("button", { name: "Dar de alta organización" });
+    const nombre = page.getByRole("textbox", { name: /Nombre legal/ });
+    await expect(boton).toBeVisible({ timeout: 15_000 });
+
+    /** Lo que se pinta del botón: colores, cursor y alto. */
+    const aspecto = () =>
+      boton.evaluate((el) => {
+        const e = getComputedStyle(el);
+        return {
+          fondo: e.backgroundColor,
+          texto: e.color,
+          borde: e.borderTopColor,
+          cursor: e.cursor,
+          alto: e.height,
+        };
+      });
+    const ponerTema = async (tema: "light" | "dark") => {
+      await page.evaluate((t) => document.documentElement.setAttribute("data-vt-theme", t), tema);
+      // Los colores del botón transicionan en `--vt-motion-fast`.
+      await page.waitForTimeout(300);
+    };
+
+    // Sin nombre, el botón es un `disabled` NATIVO: el patrón con el que comparar.
+    await expect(boton).toBeDisabled();
+    expect(await boton.getAttribute("aria-disabled")).toBeNull();
+    await ponerTema("dark");
+    const deshabilitadoOscuro = await aspecto();
+    await ponerTema("light");
+    const deshabilitadoClaro = await aspecto();
+    expect(deshabilitadoClaro.cursor).toBe("not-allowed");
+
+    await nombre.fill(NOMBRE);
+    await expect(boton).toBeEnabled();
+    await grabarFocoDelBoton(page);
+
+    // ── Enter desde el CAMPO: el envío implícito del formulario ──
+    await nombre.press("Enter");
+    await expect.poll(() => altas.length, { message: "el alta no salió" }).toBe(1);
+    await expect(boton).toHaveAttribute("aria-busy", "true");
+    // Y otra vez, y otra, con el guardado en curso.
+    await nombre.press("Enter");
+    await nombre.press("Enter");
+    await dosFotogramas(page);
+    expect(altas, "Enter repetido desde el campo envió el formulario otra vez").toHaveLength(1);
+    await expect(nombre, "el campo perdió el foco mientras se guardaba").toBeFocused();
+
+    // ── Sobre el BOTÓN, que sigue admitiendo foco: Enter, Espacio y doble clic ──
+    await page.keyboard.press("Tab");
+    await boton.focus();
+    await expect(boton).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
+    await boton.dblclick({ force: true });
+    await dosFotogramas(page);
+    expect(altas, "el botón se activó otra vez mientras guardaba").toHaveLength(1);
+    await expect(boton, "el botón soltó el foco mientras guardaba").toBeFocused();
+
+    // Lo que anuncia: ocupado y no disponible, sin ser un `disabled` nativo.
+    await expect(boton).toHaveAttribute("aria-disabled", "true");
+    expect(await boton.evaluate((el) => (el as HTMLButtonElement).disabled)).toBe(false);
+    await expect(boton).toHaveAccessibleName("Dar de alta organización");
+
+    // Se ve como el deshabilitado, en los dos temas…
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300);
+    expect(await aspecto(), "guardando no se ve como deshabilitado (claro)").toEqual(deshabilitadoClaro);
+    await ponerTema("dark");
+    expect(await aspecto(), "guardando no se ve como deshabilitado (oscuro)").toEqual(deshabilitadoOscuro);
+    await ponerTema("light");
+    // …y con el foco puesto por teclado conserva su anillo.
+    await nombre.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await boton.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    const anillo = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement;
+      const e = getComputedStyle(a);
+      return { etiqueta: a.tagName, estilo: e.outlineStyle, ancho: parseFloat(e.outlineWidth) };
+    });
+    expect(anillo.estilo, `el control con el foco (${anillo.etiqueta}) no pinta anillo`).not.toBe("none");
+    expect(anillo.ancho).toBeGreaterThan(0);
+    await boton.focus();
+
+    // ── Termina de guardar ──
+    soltar();
+    await expect(page.getByRole("status").filter({ hasText: "quedó dada de alta" })).toBeVisible();
+    expect(altas, "al terminar habían salido más altas de la cuenta").toHaveLength(1);
+
+    const recorrido = await recorridoDelFoco(page);
+    console.log("[foco] /admin/organizations al dar de alta · recorrido: " + recorrido.join(" → "));
+    expect(
+      recorrido.filter((p) => p.startsWith("BODY")),
+      "el foco pasó por <body>: " + recorrido.join(" → "),
+    ).toEqual([]);
+    const final = await page.evaluate(() => {
+      const a = document.activeElement;
+      return !a || a === document.body ? "BODY" : a.tagName;
+    });
+    expect(final, "al terminar el foco quedó en <body>").not.toBe("BODY");
   });
 });

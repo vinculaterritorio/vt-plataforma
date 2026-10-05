@@ -230,6 +230,8 @@ export function IndicatorCatalog() {
           className={propio.medicion}
           onSubmit={async (e) => {
             e.preventDefault();
+            // Una medición a la vez: el envío puede llegar sin pasar por el botón (#338).
+            if (guardando) return;
             setAviso(null);
             if (esCorto(fuente, MIN_FUENTE_MEDICION)) {
               setFallo(avisoDelMinimo('De dónde sale la cifra', MIN_FUENTE_MEDICION));

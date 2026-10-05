@@ -83,6 +83,13 @@ export default function NewNeedPage() {
   }
 
   async function guardar(conAsistente: boolean) {
+    /*
+     * Una necesidad por guardado (#338). Los dos botones crean, y cada uno sólo
+     * sabe si guarda ÉL: mientras «…con el asistente» guardaba, «Guardar
+     * borrador» —y el Enter desde un campo, que es su envío— seguía activo y
+     * creaba una segunda necesidad.
+     */
+    if (guardando) return;
     setGuardando(conAsistente ? 'asistente' : 'borrador');
     setError(null);
     try {

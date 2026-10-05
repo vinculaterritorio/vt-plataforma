@@ -5,7 +5,7 @@
  * No cubre POST/PATCH (eso es de integración con API mock).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import PlatformOrganizationsPage from './page';
 import { esperaObligatorio, esperaOpcional, leyendaEn } from '@/__tests__/obligatorio';
@@ -176,5 +176,49 @@ describe('#280 · el nombre legal pide el mínimo del API', () => {
     expect(form.textContent).toContain(
       `entre ${MIN_NOMBRE_LEGAL_ORGANIZACION} y 200 caracteres`,
     );
+  });
+});
+
+/**
+ * #338 — el alta se protege sola. El botón en `loading` conserva el foco y se
+ * niega a activarse otra vez, pero un envío que no pase por él llega al
+ * manejador, y el manejador escribe (`POST /admin/organizations`).
+ */
+describe('#338 · dar de alta no crea dos organizaciones', () => {
+  beforeEach(() => {
+    sessionContext = { session: { platformAdmin: true }, loading: false };
+    vi.mocked(createOrganization).mockClear();
+  });
+
+  it('el formulario enviado tres veces con el alta en curso crea UNA, y al terminar el foco no se queda en el botón que se apaga', async () => {
+    let soltar!: (v: unknown) => void;
+    vi.mocked(createOrganization).mockReturnValueOnce(new Promise((r) => (soltar = r)) as never);
+    render(<PlatformOrganizationsPage />);
+    await screen.findByRole('table');
+    const nombre = screen.getByLabelText('Nombre legal') as HTMLInputElement;
+    const boton = screen.getByRole('button', { name: 'Dar de alta organización' }) as HTMLButtonElement;
+    fireEvent.change(nombre, { target: { value: 'Universidad de la prueba' } });
+
+    boton.focus();
+    fireEvent.click(boton);
+    await waitFor(() => expect(createOrganization).toHaveBeenCalledTimes(1));
+    expect(boton.getAttribute('aria-busy')).toBe('true');
+    expect(boton.disabled).toBe(false);
+    expect(document.activeElement).toBe(boton);
+
+    // Por el botón y sin pasar por él.
+    fireEvent.click(boton);
+    fireEvent.submit(nombre.closest('form')!);
+    fireEvent.submit(nombre.closest('form')!);
+    expect(createOrganization).toHaveBeenCalledTimes(1);
+
+    soltar({ organizationId: 'org-new', organizationName: 'Universidad de la prueba', kind: 'universidad' });
+    await screen.findByText(/quedó dada de alta/);
+    expect(createOrganization).toHaveBeenCalledTimes(1);
+    // Con el nombre vacío el botón vuelve a ser `disabled` nativo: el foco ya
+    // no está en él, sino en el primer campo del formulario.
+    expect(nombre.value).toBe('');
+    expect(boton.disabled).toBe(true);
+    expect(document.activeElement).toBe(nombre);
   });
 });

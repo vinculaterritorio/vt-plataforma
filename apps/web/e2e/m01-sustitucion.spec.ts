@@ -188,9 +188,19 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
     await page.getByRole("option", { name: SUCESORA }).click();
     await page.getByLabel("Motivo del traspaso").fill(`${MARCA}: se marcha al sector privado`);
     await grabarFoco(page);
+    // Cuántas veces sale el traspaso hacia el API (#338): tiene que ser una.
+    const traspasos: string[] = [];
+    page.on("request", (r) => {
+      const ruta = new URL(r.url()).pathname;
+      if (r.method() === "POST" && ruta.endsWith("/actions/replace")) traspasos.push(ruta);
+    });
     await page.getByRole("button", { name: /^Confirmar:/ }).click();
+    // Pulsar de más mientras guarda: el botón conserva el foco y no se activa otra vez.
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Space");
 
     await expect(page.locator("main").getByText(SUCESORA).first()).toBeVisible();
+    expect(traspasos, "el traspaso salió más de una vez: " + traspasos.join(", ")).toHaveLength(1);
 
     /*
      * EL FOCO TRAS SUSTITUIR CON ÉXITO (#324). Aquí quien abrió DESAPARECE: la
@@ -217,17 +227,15 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
       `el foco terminó en <body> (recorrido: ${recorrido.join(" → ")})`,
     ).not.toBe("BODY");
     /*
-     * Y al DESMONTARSE el diálogo no hubo ni un fotograma con el foco en <body>.
-     *
-     * NO SE AFIRMA, Y QUEDA MEDIDO: «BODY (con el diálogo abierto)» sí aparece
-     * en el recorrido. Mientras se guarda, el botón pulsado pasa a `loading`,
-     * que en el `Button` de `@vt/ui` es un `disabled` nativo, y un control
-     * que se deshabilita con el foco puesto lo suelta. No es el desmontaje del
-     * diálogo (#324) sino el `Button`, y cambiarlo toca todas las pantallas.
+     * Ni un fotograma con el foco en <body>: ni al DESMONTARSE el diálogo
+     * (#324) ni MIENTRAS SE GUARDA (#338). Lo segundo estuvo escrito y sin
+     * afirmar: el botón pulsado pasaba a `loading`, que en el `Button` de
+     * `@vt/ui` era un `disabled` nativo, y un control que se deshabilita con
+     * el foco puesto lo suelta («BODY (con el diálogo abierto)»). Ya no lo es.
      */
     expect(
-      recorrido.filter((p) => p === "BODY"),
-      `con el diálogo ya desmontado el foco se pintó en <body>: ${recorrido.join(" → ")}`,
+      recorrido.filter((p) => p.startsWith("BODY")),
+      `el foco pasó por <body>: ${recorrido.join(" → ")}`,
     ).toEqual([]);
 
     // El oráculo. Criterios 1, 2 y 3 en tres consultas.

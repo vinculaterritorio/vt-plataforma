@@ -1,0 +1,25 @@
+# #338 · ANTES · pnpm e2e e2e/m01-sustitucion.spec.ts (05-10-2026, next dev, Chromium)
+# Árbol: 946b71e + el spec ya AFIRMANDO que el foco no pasa por <body>; Button de @vt/ui sin tocar (loading = disabled nativo).
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 36% (tope 85%)
+entorno (e2e): LISTO
+  ✓  1 [chromium] › e2e\m01-sustitucion.spec.ts:115:7 › M01 · sustituir a quien ocupa un puesto › sin motivo escrito el botón no deja confirmar (2.6s)
+  ✓  2 [chromium] › e2e\m01-sustitucion.spec.ts:139:7 › M01 · sustituir a quien ocupa un puesto › cancelar devuelve el foco al botón «Sustituir» que abrió, no a <body> (2.1s)
+  ✓  3 [chromium] › e2e\m01-sustitucion.spec.ts:161:7 › M01 · sustituir a quien ocupa un puesto › Escape hace lo mismo: el foco vuelve al botón «Sustituir» (1.6s)
+[foco] /memberships tras sustituir: DIV «sust-muvgx1ub Sucesora ocupa el puesto de Gestor regional. s» · recorrido: TEXTAREA (en el diálogo) → BUTTON (en el diálogo) → BODY (con el diálogo abierto) → BUTTON → DIV
+  ✘  4 [chromium] › e2e\m01-sustitucion.spec.ts:182:7 › M01 · sustituir a quien ocupa un puesto › con motivo, el traspaso ocurre y la base lo confirma (2.4s)
+  -  5 [chromium] › e2e\m01-sustitucion.spec.ts:276:7 › M01 · sustituir a quien ocupa un puesto › y la pantalla dice quién se ha llevado el catálogo
+  -  6 [chromium] › e2e\m01-sustitucion.spec.ts:297:7 › M01 · sustituir a quien ocupa un puesto › y el puesto ya traspasado no ofrece sustituir al saliente otra vez
+    Error: el foco pasó por <body>: TEXTAREA (en el diálogo) → BUTTON (en el diálogo) → BODY (con el diálogo abierto) → BUTTON → DIV
+    - Expected  - 1
+    + Received  + 3
+  1 failed
+  2 did not run
+  3 passed (19.6s)
+════ e2e: Playwright salió con 1 ════
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
+ ELIFECYCLE  Command failed with exit code 1.

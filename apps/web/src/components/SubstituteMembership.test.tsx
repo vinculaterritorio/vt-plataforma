@@ -6,9 +6,10 @@
  * persona no existía en la plataforma. «No se pudo buscar» no es «no existe».
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { SubstituteMembership } from './SubstituteMembership';
-import { searchPersons, type AdminMembership } from '@/services/memberships';
+import { replaceMembership, searchPersons, type AdminMembership } from '@/services/memberships';
 
 vi.mock('@/services/memberships', async (real) => ({
   ...(await real<Record<string, unknown>>()),
@@ -72,5 +73,52 @@ describe('SubstituteMembership · buscar a la persona que entra', () => {
     buscar.mockResolvedValue({ personas: [], total: 0 });
     escribir('Ana S');
     expect(screen.queryByText(/No se pudo buscar personas/)).toBeNull();
+  });
+});
+
+/**
+ * #338 — el botón que confirma, dentro de un `Dialog`. En `loading` conserva el
+ * foco (ya no es un `disabled` nativo) y el traspaso sale UNA vez: el
+ * manejador no vuelve temprano, lo para el botón.
+ */
+describe('SubstituteMembership · #338: confirmar no traspasa dos veces', () => {
+  it('doble clic, Enter y Espacio mientras guarda: un solo traspaso, y el foco no se mueve', async () => {
+    buscar.mockResolvedValue({
+      personas: [{ vtIdentityId: 'i-ana', fullName: 'Ana Soto' } as never],
+      total: 1,
+    });
+    let soltar!: (v: unknown) => void;
+    vi.mocked(replaceMembership)
+      .mockReset()
+      .mockReturnValue(new Promise((r) => (soltar = r)) as never);
+    const alTerminar = vi.fn();
+    render(<SubstituteMembership membership={SALIENTE} onDone={alTerminar} onCancel={() => {}} />);
+    const user = userEvent.setup();
+
+    escribir('Ana');
+    fireEvent.click(await screen.findByRole('option', { name: 'Ana Soto' }));
+    fireEvent.change(screen.getByLabelText(/Motivo del traspaso/), {
+      target: { value: 'Se marcha al sector privado' },
+    });
+    const confirmar = screen.getByRole('button', { name: /^Confirmar:/ });
+
+    await user.click(confirmar);
+    expect(replaceMembership).toHaveBeenCalledTimes(1);
+    expect(confirmar.getAttribute('aria-busy')).toBe('true');
+    expect(confirmar.getAttribute('aria-disabled')).toBe('true');
+    // `disabled={… || guardando}` y `loading` a la vez: manda `loading`.
+    expect((confirmar as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(confirmar);
+
+    await user.click(confirmar);
+    await user.dblClick(confirmar);
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(replaceMembership).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(confirmar);
+
+    soltar({});
+    await waitFor(() => expect(alTerminar).toHaveBeenCalledTimes(1));
+    expect(replaceMembership).toHaveBeenCalledTimes(1);
   });
 });

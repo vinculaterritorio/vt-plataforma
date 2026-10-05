@@ -402,7 +402,10 @@ export default function PlatformUsersPage() {
             <Button
               type="button"
               variant="primary"
-              disabled={!orgElegida || !rolElegido || guardando}
+              // `loading` y no `disabled={guardando}`: un `disabled` nativo
+              // suelta el foco mientras se guarda (#338).
+              loading={guardando}
+              disabled={!orgElegida || !rolElegido}
               aria-describedby={faltaElegir ? 'asignar-motivo' : undefined}
               onClick={() => void confirmarAsignacion()}
             >
