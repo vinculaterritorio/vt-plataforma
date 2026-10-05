@@ -126,6 +126,11 @@ describe("M03: necesidades y desafíos por HTTP", () => {
   });
 
   afterAll(async () => {
+    // `field_origin` no cuelga de `need` con clave foránea: sin borrarlo a
+    // mano, cada corrida dejaba 29 filas huérfanas (medido el 05-10-2026).
+    await migrador.query(`DELETE FROM field_origin WHERE subject_id = ANY($1::uuid[])`, [
+      [...creadas, ...desafios],
+    ]);
     for (const id of desafios) {
       await migrador.query(`DELETE FROM audit_event WHERE subject_id = $1`, [id]);
       await migrador.query(`DELETE FROM challenge WHERE id = $1`, [id]);
@@ -142,14 +147,16 @@ describe("M03: necesidades y desafíos por HTTP", () => {
      */
     const quedan = await migrador.leerEnCadaOrganizacion<{ n: number }>(
       `SELECT (SELECT count(*) FROM need WHERE id = ANY($1::uuid[]))::int
-            + (SELECT count(*) FROM challenge WHERE id = ANY($2::uuid[]))::int AS n`,
-      [creadas, desafios],
+            + (SELECT count(*) FROM challenge WHERE id = ANY($2::uuid[]))::int
+            + (SELECT count(*) FROM field_origin WHERE subject_id = ANY($3::uuid[]))::int
+            + (SELECT count(*) FROM audit_event WHERE subject_id = ANY($3::uuid[]))::int AS n`,
+      [creadas, desafios, [...creadas, ...desafios]],
     );
     const resto = quedan.reduce((suma, fila) => suma + fila.n, 0);
     await migrador.end();
     await app.close();
     await closePool();
-    expect(resto, "la limpieza dejó necesidades o desafíos de esta suite").toBe(0);
+    expect(resto, "la limpieza dejó necesidades, desafíos, orígenes de campo o eventos de esta suite").toBe(0);
   });
 
   /**
