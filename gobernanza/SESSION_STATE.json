@@ -4,7 +4,7 @@
   "rama": "main",
   "sha": "87d134cfd049fe6b272c984c0862c5a1efcb8cc5",
   "pr": null,
-  "modulo_en_curso": "Orquestación del backlog (CLAUDE.md, «Operación del backlog»; coordinación en #242 y #306, supervisa Codex). Una tarea técnica activa: el diseño de #335 (sin migración). Con evidencia publicada y sin cerrar: #270, #272, #273, #274, #276, #277, #279, #280, #289, #302, #310, #312, #313, #315, #321, #322, #323, #324, #334, #336, #338 y, por su parte de código, #290, #296, #297, #317. Listas para construir: #335 (diseño), #337. Bloqueadas por decisión: #325 y las que cuelgan de ella.",
+  "modulo_en_curso": "Orquestación del backlog (CLAUDE.md, «Operación del backlog»; coordinación en #242 y #306, supervisa Agy). Tarea técnica activa: #335 Fase 1 aprobada con hallazgos (dictamen de Agy emitido); autorizada Fase 2 (migración Camino B y suites SQL). Con evidencia publicada y sin cerrar: #270, #272, #273, #274, #276, #277, #279, #280, #289, #302, #310, #312, #313, #315, #321, #322, #323, #324, #334, #336, #338 y, por su parte de código, #290, #296, #297, #317. Siguiente en cola: #337. Bloqueadas por decisión: #325 y las que cuelgan de ella.",
   "fase_actual": "Medido en vivo el 05-10-2026 por ./scripts/gh-vt.ps1: 208 issues (71 abiertas y 137 cerradas); readiness-v1 93 (55 abiertas y 38 cerradas); 130 PR (1 abierto: #318, 123 merged, 6 closed); Project n.º 1 con 294 ítems (164 issues, 130 PR). Desglose Status: 222 Done, 9 In progress, 63 Todo. Las cifras A/B/C y el global del acta siguen NO MEDIDO: el acta no define cómo se puntúa cada dimensión.",
   "wip": 1,
   "bounded_loop_max": 3,
