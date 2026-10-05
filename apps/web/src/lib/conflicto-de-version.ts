@@ -1,35 +1,31 @@
 /**
  * ¿Este 409 es porque OTRA PERSONA guardó mientras yo editaba? (#316, B-06)
  *
- * Las fichas de necesidad y de desafío mandan `expectedVersion` al guardar. Si
- * la versión guardada ya es otra, el API responde 409 `VT_CONFLICT`. El
- * problema es que ese mismo PATCH responde **el mismo 409 con el mismo código y
- * sin `details`** cuando el recurso ya no está en borrador (convertido,
- * archivado, enviado a revisión). Lo único que distingue un caso del otro en la
- * respuesta es la frase, y una frase no es un contrato: el día que alguien la
- * corrija, la pantalla diría «otra persona guardó» de algo que no lo es, o al
- * revés.
+ * Las fichas de necesidad y de desafío mandan `expectedVersion` al guardar. El
+ * mismo PATCH responde 409 `VT_CONFLICT` por dos causas distintas, y el API las
+ * marca en `error.details[0].reason` (contrato: esquema `Error` de
+ * `specs/001-vs01/contracts/openapi.yaml`):
  *
- * Así que no se lee el texto: SE PREGUNTA EL HECHO. Tras el 409 se vuelve a
- * leer el recurso y se compara con lo que se mandó:
+ *   · `version_mismatch` → la versión enviada no es la guardada: otra sesión
+ *     guardó antes. Es el aviso de conflicto de versión.
+ *   · `not_draft`        → el recurso ya no está en borrador. No es de versión:
+ *     se muestra el mensaje del servidor, como con cualquier otro error.
  *
- *   · ya no es editable            → conflicto de estado (el API lo mira antes
- *                                    que la versión). No es de versión.
- *   · su versión no es la enviada  → con esa `expectedVersion` el guardado no
- *                                    podía pasar: es de versión.
- *   · misma versión, sigue editable, o no se pudo leer → no se sabe; se deja el
- *     mensaje del servidor, que es lo que la ficha hacía con cualquier error.
+ * SE LEE EL MOTIVO, y nada más. Ni la frase —una frase no es un contrato— ni una
+ * relectura del recurso para compararlo, que es lo que esto hacía mientras el
+ * API no marcaba el motivo: costaba un GET tras cada 409.
  *
- * Cuesta una lectura más, y sólo cuando hubo un 409. Si el API llega a marcar
- * el motivo en la respuesta (un código propio o un `details`), esto se cambia
- * por leerlo de ahí; hoy no lo marca.
+ * SIN `reason` (un API anterior a ese cambio, un 409 de otra causa, un motivo
+ * que este cliente no conoce) NO SE AFIRMA NADA: no es un conflicto de versión
+ * hasta que el servidor lo diga, y la ficha deja el mensaje del servidor. No se
+ * conserva la relectura como respaldo: serían dos formas de decidir lo mismo, y
+ * la segunda sólo correría contra un API que ya no existe.
+ *
+ * `services/api.ts` deja `details` en el `Error` que lanza (`errorDeRespuesta`),
+ * y el proxy de la web reenvía el cuerpo tal cual.
  */
 
-/** Lo mínimo que hace falta saber del recurso releído. */
-interface Releido {
-  version: number;
-  status: string;
-}
+export type MotivoDeConflicto = 'version_mismatch' | 'not_draft';
 
 /** El 409 `VT_CONFLICT` tal como lo deja `services/api.ts` en el `Error`. */
 export function esConflicto(error: unknown): boolean {
@@ -37,19 +33,16 @@ export function esConflicto(error: unknown): boolean {
   return e?.status === 409 && e?.code === 'VT_CONFLICT';
 }
 
-export async function esConflictoDeVersion<T extends Releido>(
-  error: unknown,
-  versionEnviada: number,
-  releer: () => Promise<T>,
-  esEditable: (recurso: T) => boolean,
-): Promise<boolean> {
-  if (!esConflicto(error)) return false;
-  let actual: T;
-  try {
-    actual = await releer();
-  } catch {
-    return false;
-  }
-  if (!esEditable(actual)) return false;
-  return actual.version !== versionEnviada;
+/** El motivo que marcó el servidor, o `null` si no marcó ninguno conocido. */
+export function motivoDelConflicto(error: unknown): MotivoDeConflicto | null {
+  if (!esConflicto(error)) return null;
+  const detalles = (error as { details?: unknown }).details;
+  if (!Array.isArray(detalles)) return null;
+  const primero = detalles[0] as { reason?: unknown } | null | undefined;
+  const motivo = primero?.reason;
+  return motivo === 'version_mismatch' || motivo === 'not_draft' ? motivo : null;
+}
+
+export function esConflictoDeVersion(error: unknown): boolean {
+  return motivoDelConflicto(error) === 'version_mismatch';
 }

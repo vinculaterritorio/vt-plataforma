@@ -1082,10 +1082,18 @@ describe('la dueña lee quién puede ver su necesidad', () => {
 describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pierde nada', () => {
   const AVISO = 'Otra persona guardó cambios en esta necesidad mientras la editabas.';
   const VER_ACTUAL = 'Descartar lo que escribí y ver la versión actual';
-  /** El 409 tal como lo deja `services/api.ts`: código y estado, sin detalles. */
-  const conflicto = (mensaje: string) =>
-    Object.assign(new Error(mensaje), { code: 'VT_CONFLICT', status: 409, details: [] });
+  /**
+   * El 409 tal como lo deja `services/api.ts`. El motivo va en
+   * `details[0].reason` (API f618ee1); sin motivo, `details` llega vacío.
+   */
+  const conflicto = (mensaje: string, reason?: 'version_mismatch' | 'not_draft') =>
+    Object.assign(new Error(mensaje), {
+      code: 'VT_CONFLICT',
+      status: 409,
+      details: reason ? [{ reason }] : [],
+    });
   const DE_VERSION = 'La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.';
+  const lecturas = () => vi.mocked(getNeed).mock.calls.length;
 
   const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
@@ -1138,17 +1146,15 @@ describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pi
       target: { value: 'lo que yo escribí y no se guardó' },
     });
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Mi título' } });
-    // Otra persona guardó: el servidor ya va por la 4 y rechaza la 3.
-    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
-    vi.mocked(getNeed).mockResolvedValue({
-      ...necesidad,
-      title: 'Título de la otra persona',
-      version: 4,
-    } as never);
+    // Otra persona guardó: el servidor rechaza la 3 y dice por qué.
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION, 'version_mismatch'));
+    const lecturasAntes = lecturas();
     guardar();
 
     const aviso = await screen.findByRole('alert');
     expect(aviso.textContent).toContain(AVISO);
+    // El motivo se LEE de la respuesta: no sale ninguna lectura de más.
+    expect(lecturas()).toBe(lecturasAntes);
     expect(aviso.textContent).toContain('Tus cambios no se han guardado');
     await waitFor(() => expect(document.activeElement).toBe(aviso));
 
@@ -1169,7 +1175,7 @@ describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pi
   it('«ver la versión actual» vuelve a pedir, trae lo del servidor y el guardado siguiente usa su versión', async () => {
     render(<NeedDetailPage />);
     fireEvent.change(await screen.findByLabelText('Título'), { target: { value: 'Mi título' } });
-    vi.mocked(updateNeed).mockRejectedValueOnce(conflicto(DE_VERSION));
+    vi.mocked(updateNeed).mockRejectedValueOnce(conflicto(DE_VERSION, 'version_mismatch'));
     vi.mocked(getNeed).mockResolvedValue({
       ...necesidad,
       title: 'Título de la otra persona',
@@ -1198,29 +1204,31 @@ describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pi
     expect(vi.mocked(updateNeed).mock.calls[1][1].expectedVersion).toBe(4);
   });
 
-  it('un 409 que NO es de versión (ya no está en borrador) no dice «otra persona guardó»', async () => {
+  it('409 `not_draft`: el mensaje del servidor, no «otra persona guardó», y sin releer', async () => {
     render(<NeedDetailPage />);
     await screen.findByLabelText('Título');
-    const DE_ESTADO = 'Esta necesidad ya no está en borrador y no puede editarse.';
-    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_ESTADO));
-    // El hecho, preguntado al servidor: misma versión, otro estado.
-    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, status: 'converted', version: 3 } as never);
+    // Decide `reason`, no la frase: a propósito, una que habla de «otro usuario».
+    const FRASE = 'La necesidad fue modificada por otro usuario y ya no está en borrador.';
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(FRASE, 'not_draft'));
+    const lecturasAntes = lecturas();
     guardar();
     const aviso = await screen.findByRole('alert');
-    expect(aviso.textContent).toBe(DE_ESTADO);
+    expect(aviso.textContent).toBe(FRASE);
     expect(screen.queryByText(AVISO)).toBeNull();
     expect(screen.queryByRole('button', { name: VER_ACTUAL })).toBeNull();
+    expect(lecturas()).toBe(lecturasAntes);
   });
 
-  it('un 409 con la versión intacta en el servidor tampoco: no se adivina por el texto', async () => {
+  it('409 sin `reason` (un API anterior): no se afirma un conflicto de versión ni se adivina por el texto', async () => {
     render(<NeedDetailPage />);
     await screen.findByLabelText('Título');
-    // Dice «otro usuario», pero el servidor sigue en la 3: no fue un conflicto de versión.
     vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
+    const lecturasAntes = lecturas();
     guardar();
     const aviso = await screen.findByRole('alert');
     expect(aviso.textContent).toBe(DE_VERSION);
     expect(screen.queryByText(AVISO)).toBeNull();
+    expect(lecturas()).toBe(lecturasAntes);
   });
 
   it('axe sin violaciones con el aviso de conflicto a la vista', async () => {
@@ -1231,8 +1239,7 @@ describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pi
         (screen.getByRole('combobox', { name: 'Comuna (opcional)' }) as HTMLInputElement).value,
       ).toBe('San Carlos'),
     );
-    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
-    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, version: 4 } as never);
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION, 'version_mismatch'));
     guardar();
     await screen.findByText(AVISO);
     expect(await axe(container)).toHaveNoViolations();

@@ -282,10 +282,27 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     });
 
     // La primera sesión no se ha enterado: escribe y guarda con lo que leyó.
-    const respuestas: Array<{ estado: number; cuerpo: string | null }> = [];
+    const respuestas: Array<{ estado: number; cuerpo: string | null; respuesta: Promise<unknown> }> =
+      [];
+    // Las lecturas de la necesidad que salgan DESPUÉS del 409: no tiene que haber
+    // ninguna. El motivo viene en la respuesta y la ficha lo lee de ahí.
+    const relecturas: string[] = [];
+    page.on("request", (r) => {
+      if (
+        respuestas.length > 0 &&
+        r.method() === "GET" &&
+        new URL(r.url()).pathname === `/api/v1/needs/${id}`
+      ) {
+        relecturas.push(r.url());
+      }
+    });
     page.on("response", (r) => {
       if (r.request().method() === "PATCH" && r.url().endsWith(`/api/v1/needs/${id}`)) {
-        respuestas.push({ estado: r.status(), cuerpo: r.request().postData() });
+        respuestas.push({
+          estado: r.status(),
+          cuerpo: r.request().postData(),
+          respuesta: r.json().catch(() => null),
+        });
       }
     });
     await descripcion.fill("Lo que yo escribí mientras la otra sesión guardaba.");
@@ -308,6 +325,15 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     expect(respuestas).toHaveLength(1);
     expect(respuestas[0]!.estado).toBe(409);
     expect(JSON.parse(respuestas[0]!.cuerpo ?? "{}").expectedVersion).toBe(alAbrir);
+    // …y el motivo llega al NAVEGADOR, a través del proxy de la web, en `details`.
+    expect(
+      await respuestas[0]!.respuesta,
+      "el 409 tiene que traer su motivo hasta el navegador",
+    ).toMatchObject({
+      error: { code: "VT_CONFLICT", details: [{ reason: "version_mismatch" }] },
+    });
+    // Con el aviso ya en pantalla y con el foco: la ficha no releyó para decidirlo.
+    expect(relecturas, "tras el 409 no sale ninguna lectura de la necesidad").toEqual([]);
 
     // Lo escrito sigue en los campos, y lo de la otra sesión NO se le puso encima…
     await expect(descripcion).toHaveValue("Lo que yo escribí mientras la otra sesión guardaba.");

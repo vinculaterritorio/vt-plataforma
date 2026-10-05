@@ -380,9 +380,18 @@ describe('Ficha de desafío — enviado a la revisión de otra organización (00
 describe('Ficha de desafío — #316: guardar dice qué versión leyó', () => {
   const AVISO = 'Otra persona guardó cambios en este desafío mientras lo editabas.';
   const VER_ACTUAL = 'Descartar lo que escribí y ver la versión actual';
-  const conflicto = (mensaje: string) =>
-    Object.assign(new Error(mensaje), { code: 'VT_CONFLICT', status: 409, details: [] });
+  /**
+   * El 409 tal como lo deja `services/api.ts`. El motivo va en
+   * `details[0].reason` (API f618ee1); sin motivo, `details` llega vacío.
+   */
+  const conflicto = (mensaje: string, reason?: 'version_mismatch' | 'not_draft') =>
+    Object.assign(new Error(mensaje), {
+      code: 'VT_CONFLICT',
+      status: 409,
+      details: reason ? [{ reason }] : [],
+    });
   const DE_VERSION = 'El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.';
+  const lecturas = () => vi.mocked(getChallenge).mock.calls.length;
 
   const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
@@ -430,14 +439,14 @@ describe('Ficha de desafío — #316: guardar dice qué versión leyó', () => {
     fireEvent.change(await screen.findByLabelText('Objetivo'), {
       target: { value: 'el objetivo que yo escribí' },
     });
-    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_VERSION));
-    vi.mocked(getChallenge).mockResolvedValue(
-      desafio({ objective: 'El objetivo de la otra persona', version: 8 }) as never,
-    );
+    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_VERSION, 'version_mismatch'));
+    const lecturasAntes = lecturas();
     guardar();
 
     const aviso = await screen.findByRole('alert');
     expect(aviso.textContent).toContain(AVISO);
+    // El motivo se LEE de la respuesta: no sale ninguna lectura de más.
+    expect(lecturas()).toBe(lecturasAntes);
     expect(aviso.textContent).toContain('Tus cambios no se han guardado');
     await waitFor(() => expect(document.activeElement).toBe(aviso));
     expect((screen.getByLabelText('Objetivo') as HTMLTextAreaElement).value).toBe(
@@ -454,7 +463,7 @@ describe('Ficha de desafío — #316: guardar dice qué versión leyó', () => {
     fireEvent.change(await screen.findByLabelText('Objetivo'), {
       target: { value: 'el objetivo que yo escribí' },
     });
-    vi.mocked(updateChallenge).mockRejectedValueOnce(conflicto(DE_VERSION));
+    vi.mocked(updateChallenge).mockRejectedValueOnce(conflicto(DE_VERSION, 'version_mismatch'));
     vi.mocked(getChallenge).mockResolvedValue(
       desafio({ objective: 'El objetivo de la otra persona', version: 8 }) as never,
     );
@@ -479,34 +488,37 @@ describe('Ficha de desafío — #316: guardar dice qué versión leyó', () => {
     expect(vi.mocked(updateChallenge).mock.calls[1][1].expectedVersion).toBe(8);
   });
 
-  it('un 409 que NO es de versión (ya no es borrador) no dice «otra persona guardó»', async () => {
+  it('409 `not_draft`: el mensaje del servidor, no «otra persona guardó», y sin releer', async () => {
     render(<ChallengeDetailPage />);
     await screen.findByLabelText('Título');
-    const DE_ESTADO = 'Sólo un desafío en borrador puede editarse.';
-    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_ESTADO));
-    vi.mocked(getChallenge).mockResolvedValue(desafio({ status: 'submitted', version: 7 }) as never);
+    // Decide `reason`, no la frase: a propósito, una que habla de «otro usuario».
+    const FRASE = 'El desafío fue modificado por otro usuario y ya no está en borrador.';
+    vi.mocked(updateChallenge).mockRejectedValue(conflicto(FRASE, 'not_draft'));
+    const lecturasAntes = lecturas();
     guardar();
     const aviso = await screen.findByRole('alert');
-    expect(aviso.textContent).toBe(DE_ESTADO);
+    expect(aviso.textContent).toBe(FRASE);
     expect(screen.queryByText(AVISO)).toBeNull();
     expect(screen.queryByRole('button', { name: VER_ACTUAL })).toBeNull();
+    expect(lecturas()).toBe(lecturasAntes);
   });
 
-  it('un 409 con la versión intacta en el servidor tampoco: no se adivina por el texto', async () => {
+  it('409 sin `reason` (un API anterior): no se afirma un conflicto de versión ni se adivina por el texto', async () => {
     render(<ChallengeDetailPage />);
     await screen.findByLabelText('Título');
     vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_VERSION));
+    const lecturasAntes = lecturas();
     guardar();
     const aviso = await screen.findByRole('alert');
     expect(aviso.textContent).toBe(DE_VERSION);
     expect(screen.queryByText(AVISO)).toBeNull();
+    expect(lecturas()).toBe(lecturasAntes);
   });
 
   it('axe sin violaciones con el aviso de conflicto a la vista', async () => {
     const { container } = render(<ChallengeDetailPage />);
     await screen.findByLabelText('Título');
-    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_VERSION));
-    vi.mocked(getChallenge).mockResolvedValue(desafio({ version: 8 }) as never);
+    vi.mocked(updateChallenge).mockRejectedValue(conflicto(DE_VERSION, 'version_mismatch'));
     guardar();
     await screen.findByText(AVISO);
     expect(await axe(container)).toHaveNoViolations();

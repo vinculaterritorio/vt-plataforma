@@ -340,18 +340,11 @@ export default function NeedDetailPage() {
       return true;
     } catch (err) {
       /*
-       * ¿Otra persona guardó? No se deduce de la frase del 409: se relee y se
-       * compara (`lib/conflicto-de-version.ts`). Lo releído NO se pone en los
-       * campos: lo que la persona escribió se queda donde está.
+       * ¿Otra persona guardó? Lo dice el servidor en `details[0].reason`
+       * (`lib/conflicto-de-version.ts`): ni se deduce de la frase ni se relee.
+       * Lo que la persona escribió se queda donde está.
        */
-      if (
-        await esConflictoDeVersion(
-          err,
-          versionLeida,
-          () => getNeed(need.id),
-          (actual) => actual.status !== 'converted' && actual.status !== 'archived',
-        )
-      ) {
+      if (esConflictoDeVersion(err)) {
         setConflicto(true);
         return false;
       }
