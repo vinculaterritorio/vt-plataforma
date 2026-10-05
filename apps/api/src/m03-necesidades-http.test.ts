@@ -46,6 +46,8 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
 const SID_RODRIGO = "c3000000-0000-4000-8000-00000000a003";
 const SID_MARIA = "c3000000-0000-4000-8000-00000000a004";
+/** Otra sesión de la MISMA membresía de Rodrigo: otra pestaña u otro equipo. */
+const SID_RODRIGO_OTRA = "c3000000-0000-4000-8000-00000000a005";
 
 const RUN = `m03-${Date.now().toString(36)}`;
 
@@ -110,6 +112,13 @@ describe("M03: necesidades y desafíos por HTTP", () => {
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_RODRIGO, {
+      identityId: RODRIGO_VT_IDENTITY,
+      displayName: "Rodrigo Pérez",
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+      role: "representante_empresarial",
+    });
+    await svc.registerFixture(SID_RODRIGO_OTRA, {
       identityId: RODRIGO_VT_IDENTITY,
       displayName: "Rodrigo Pérez",
       organizationId: ORG_AGRICOLA_LAS_VEGAS,
@@ -584,5 +593,89 @@ describe("M03: necesidades y desafíos por HTTP", () => {
         }
       });
     }
+
+    /*
+     * Aplicar una sugerencia de IA TAMBIÉN es un guardado (#316). La ruta
+     * `apply-suggestion` escribe con `guardarBorrador`, sin precondición propia,
+     * y sube la versión. Quien tenía la ficha abierta desde antes no lo sabe: su
+     * PATCH con la versión que leyó tiene que ser 409, o pisaría el texto recién
+     * aplicado con lo que tenía en pantalla.
+     *
+     * La sugerencia se siembra por SQL, como en `origen-del-dato-http.test.ts`:
+     * `apply-suggestion` sólo exige que exista, y pedirla al proveedor colgaría
+     * esta prueba de algo que no mide.
+     */
+    it("necesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora", async () => {
+      const SUGERIDO = `${RUN} texto que propuso el asistente`;
+      const leida = (await crearNecesidad()) as Necesidad & { version: number };
+      expect(typeof leida.version).toBe("number");
+      await migrador.query(
+        `INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text)
+         VALUES ($1, $2, 'sug-316', 'Síntesis del problema', $3)`,
+        [ORG_AGRICOLA_LAS_VEGAS, leida.id, SUGERIDO],
+      );
+
+      // La otra sesión aplica la sugerencia tal cual.
+      const aplicada = await pedir(`/needs/${leida.id}/actions/apply-suggestion`, SID_RODRIGO_OTRA, {
+        method: "POST",
+        body: JSON.stringify({ suggestionId: "sug-316", disposition: "applied", finalText: SUGERIDO }),
+      });
+      expect(aplicada.status, await aplicada.clone().text()).toBe(200);
+      const trasAplicar = (await aplicada.json()) as { version: number; description: string };
+      expect(trasAplicar.description, "el fixture no mide lo que dice: la sugerencia no se escribió").toBe(SUGERIDO);
+      expect(trasAplicar.version, "aplicar una sugerencia tiene que subir la versión").toBe(leida.version + 1);
+
+      const fila = async () =>
+        (
+          await migrador.query(
+            `SELECT title, description, version, updated_at::text AS updated_at FROM need WHERE id = $1`,
+            [leida.id],
+          )
+        ).rows[0] as { title: string; description: string; version: number; updated_at: string };
+      // TODA la bitácora de la necesidad, no sólo NeedUpdated: un 409 no deja rastro de ningún tipo.
+      const bitacora = async () =>
+        (
+          await migrador.query(
+            `SELECT event_type, count(*)::int AS n FROM audit_event WHERE subject_id = $1 GROUP BY 1 ORDER BY 1`,
+            [leida.id],
+          )
+        ).rows as { event_type: string; n: number }[];
+      const origenes = async () =>
+        (
+          await migrador.query(
+            `SELECT field, origin FROM field_origin WHERE subject_id = $1 ORDER BY field`,
+            [leida.id],
+          )
+        ).rows;
+      const [antes, bitacoraAntes, origenAntes] = [await fila(), await bitacora(), await origenes()];
+      expect(antes).toMatchObject({ description: SUGERIDO, version: leida.version + 1 });
+      expect(bitacoraAntes.map((e) => e.event_type), "aplicar deja NeedUpdated y SuggestionApplied").toEqual(
+        expect.arrayContaining(["NeedUpdated", "SuggestionApplied"]),
+      );
+
+      // Quien leyó ANTES guarda lo que tenía en pantalla, con la versión que leyó.
+      const res = await pedir(`/needs/${leida.id}`, SID_RODRIGO, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: `${RUN} pisaría el título`,
+          description: "pisaría lo que aplicó la otra sesión",
+          expectedVersion: leida.version,
+        }),
+      });
+      expect(res.status, "el guardado desfasado pisó la sugerencia aplicada").toBe(409);
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("VT_CONFLICT");
+
+      expect(await fila(), "la fila cambió con un 409").toEqual(antes);
+      expect(await bitacora(), "la bitácora cambió con un 409").toEqual(bitacoraAntes);
+      expect(await origenes(), "el origen del campo cambió con un 409").toEqual(origenAntes);
+
+      // Y con la versión VIGENTE sí guarda: el 409 era por la versión, no un cierre de la ficha.
+      const bien = await pedir(`/needs/${leida.id}`, SID_RODRIGO, {
+        method: "PATCH",
+        body: JSON.stringify({ title: `${RUN} tras recargar`, expectedVersion: leida.version + 1 }),
+      });
+      expect(bien.status).toBe(200);
+      expect(await fila()).toMatchObject({ title: `${RUN} tras recargar`, description: SUGERIDO, version: leida.version + 2 });
+    });
   });
 });
