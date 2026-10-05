@@ -146,7 +146,7 @@ Roles de `membership.role` (CHECK `membership_role_check`): **GI** `gestor_insti
 | `need.create` | RE | 1 (0/1) | necesidad | guard `policy.guard.ts:450` + RLS `need` |
 | `need.update`, `need.convert`, `challenge.create` | RE, GI | 4 + 1 + 8 | necesidad, desafío | guard :464 + RLS |
 | `challenge.review` | GR, GI | 1 | desafío | guard :482 + CHECK `challenge_revision_no_es_autorrevision` (por identidad; no se esquiva cambiando de contexto) |
-| `membership.manage`, `unit.manage`, `organization.manage` | GI, GR | 11 + 2 + 2 | membresías, unidades, ficha propia | guard :368, :421, :437 + RLS donde la tabla la tiene (`membership` **no** tiene RLS, ver 07) |
+| `membership.manage`, `unit.manage`, `organization.manage` | GI, GR | 11 + 2 + 2 | membresías, unidades, ficha propia | guard :368, :421, :437 + RLS donde la tabla la tiene (`membership` tiene RLS FORCE desde `0073`, ver 07) |
 | `need.export`, `challenge.export` | GI, GR | 1 + 1 | catálogo completo | guard :403 |
 | `organization.export` | GI | 1 | copia completa de la organización | guard :388 |
 | `funding.manage` sobre el catálogo común (fuentes, instrumentos, convocatorias) | el guard deja pasar a cualquier rol; **el servicio sólo a GR** | 6 de las 15 rutas `funding.manage` | `funding_source`, `funding_instrument`, `funding_call` (sin `organization_id` ni RLS) | servicio: `modules/funding/funding.service.ts:69-80` `exigirQuienMantieneElCatalogo`; única regla de rol fuera del guard que funciona |

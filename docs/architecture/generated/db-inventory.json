@@ -2,17 +2,17 @@
   "summary": {
     "tables": 73,
     "views": 3,
-    "columns": 675,
+    "columns": 676,
     "foreign_keys": 159,
     "fk_nullable": 69,
     "fk_one_to_one": 2,
     "unique_indexes": 109,
-    "check_constraints": 209,
-    "functions": 16,
+    "check_constraints": 210,
+    "functions": 24,
     "security_definer": [
       "membership_reactivada_cierra_sustitucion"
     ],
-    "triggers": 11,
+    "triggers": 13,
     "indexes": 210,
     "roles": [
       {
@@ -48,7 +48,7 @@
         "member_of": null
       }
     ],
-    "migrations_applied": 67,
+    "migrations_applied": 71,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
@@ -154,8 +154,8 @@
     },
     {
       "name": "capability_taxonomy",
-      "rls": false,
-      "force": false,
+      "rls": true,
+      "force": true,
       "columns": 5,
       "has_org": false,
       "pk": "id",
@@ -165,7 +165,7 @@
       "name": "challenge",
       "rls": true,
       "force": true,
-      "columns": 23,
+      "columns": 24,
       "has_org": true,
       "pk": "id",
       "indexes": 7
@@ -316,8 +316,8 @@
     },
     {
       "name": "indicator_definition",
-      "rls": false,
-      "force": false,
+      "rls": true,
+      "force": true,
       "columns": 17,
       "has_org": false,
       "pk": "id",
@@ -613,8 +613,8 @@
     },
     {
       "name": "security_incident",
-      "rls": false,
-      "force": false,
+      "rls": true,
+      "force": true,
       "columns": 19,
       "has_org": false,
       "pk": "id",
@@ -1656,6 +1656,13 @@
       "type": "integer",
       "nullable": false,
       "default": "0"
+    },
+    {
+      "table": "challenge",
+      "column": "submitted_at",
+      "type": "timestamp with time zone",
+      "nullable": true,
+      "default": null
     },
     {
       "table": "challenge_taxonomy",
@@ -6936,6 +6943,18 @@
       "def": "NOT NULL created_by",
       "cols": [
         "created_by"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "challenge",
+      "name": "challenge_envio_sellado",
+      "type": "c",
+      "def": "CHECK ((((status <> ALL (ARRAY['submitted'::text, 'admissible'::text, 'published'::text])) OR (submitted_at IS NOT NULL)) AND ((status <> 'draft'::text) OR (submitted_at IS NULL))))",
+      "cols": [
+        "status",
+        "submitted_at"
       ],
       "ref_table": null,
       "on_delete": " "
@@ -16578,6 +16597,20 @@
       "lang": "plpgsql"
     },
     {
+      "name": "challenge_quien_revisa_solo_decide",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "challenge_sella_el_envio",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
       "name": "challenge_taxonomy_no_toca_cerrado",
       "args": "",
       "secdef": false,
@@ -16674,6 +16707,48 @@
       "secdef": false,
       "volatility": "v",
       "lang": "sql"
+    },
+    {
+      "name": "vt_desafio_en_revision",
+      "args": "p_challenge_id uuid, p_organization_id uuid",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_desafio_recien_decidido",
+      "args": "p_challenge_id uuid, p_organization_id uuid",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_empresas_que_lee_la_universidad",
+      "args": "",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
+    },
+    {
+      "name": "vt_necesidad_convertida_que_lee_la_universidad",
+      "args": "p_need_id uuid, p_organization_id uuid",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_necesidad_en_revision",
+      "args": "p_need_id uuid, p_organization_id uuid",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_organizaciones_en_revision",
+      "args": "",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
     }
   ],
   "triggers": [
@@ -16681,6 +16756,16 @@
       "table": "challenge",
       "name": "challenge_el_ciclo_lo_manda_el_motor",
       "function": "challenge_ciclo_de_vida"
+    },
+    {
+      "table": "challenge",
+      "name": "challenge_quien_revisa_solo_decide",
+      "function": "challenge_quien_revisa_solo_decide"
+    },
+    {
+      "table": "challenge",
+      "name": "challenge_sella_el_envio",
+      "function": "challenge_sella_el_envio"
     },
     {
       "table": "challenge_taxonomy",
@@ -17349,6 +17434,7 @@
         "PATCH /api/v1/admin/memberships/:id/role",
         "POST /api/v1/admin/memberships/:id/actions/reactivate",
         "GET /api/v1/admin/persons",
+        "GET /api/v1/capability-taxonomy",
         "POST /api/v1/capability-taxonomy",
         "PATCH /api/v1/capability-taxonomy/:id/parent",
         "GET /api/v1/mis-datos-personales",
@@ -17438,6 +17524,7 @@
         "GET /api/v1/challenges/:id/compatible-capabilities",
         "POST /api/v1/challenges/:id/candidates",
         "GET /api/v1/challenges/:id/candidates",
+        "GET /api/v1/needs/:id",
         "POST /api/v1/needs/:id/actions/convert",
         "GET /api/v1/admin/metrics",
         "POST /api/v1/projects"
@@ -17593,7 +17680,8 @@
       "table": "funding_prescreen",
       "endpoints": [
         "POST /api/v1/funding/calls/:id/prescreens",
-        "GET /api/v1/funding/prescreens"
+        "GET /api/v1/funding/prescreens",
+        "GET /api/v1/funding/prescreens/:id/criteria"
       ],
       "referenced_in_code": true
     },
@@ -17672,6 +17760,7 @@
         "POST /api/v1/internships/applications/:id/assignment",
         "GET /api/v1/internships/assignments",
         "POST /api/v1/internships/assignments/:id/checkpoints",
+        "GET /api/v1/internships/assignments/:id/checkpoints",
         "POST /api/v1/internships/assignments/:id/actions/close"
       ],
       "referenced_in_code": true
@@ -17692,6 +17781,7 @@
         "GET /api/v1/internships/opportunities",
         "POST /api/v1/internships/opportunities/:id/actions/publish",
         "POST /api/v1/internships/opportunities/:id/applications",
+        "GET /api/v1/internships/opportunities/:id/applications",
         "POST /api/v1/internships/applications/:id/actions/select",
         "POST /api/v1/internships/applications/:id/actions/discard",
         "POST /api/v1/internships/applications/:id/assignment",
@@ -17714,7 +17804,8 @@
         "PATCH /api/v1/knowledge/assets/:id",
         "POST /api/v1/knowledge/assets/:id/actions/publish",
         "POST /api/v1/knowledge/assets/:id/actions/retire",
-        "POST /api/v1/knowledge/assets/:id/lessons"
+        "POST /api/v1/knowledge/assets/:id/lessons",
+        "GET /api/v1/knowledge/assets/:id/lessons"
       ],
       "referenced_in_code": true
     },
@@ -17793,6 +17884,7 @@
         "POST /api/v1/admin/memberships/:id/actions/replace",
         "PATCH /api/v1/admin/memberships/:id/role",
         "POST /api/v1/admin/memberships/:id/actions/reactivate",
+        "GET /api/v1/audit/:subjectType/:subjectId",
         "POST /api/v1/capabilities",
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
@@ -17876,15 +17968,27 @@
         "POST /api/v1/agreements/:id/organizations",
         "GET /api/v1/agreements/:id/organizations",
         "DELETE /api/v1/agreements/:id/organizations/:organizationId",
+        "GET /api/v1/audit/:subjectType/:subjectId",
+        "GET /api/v1/work-queue",
         "GET /api/v1/search",
         "POST /api/v1/capabilities",
         "GET /api/v1/capabilities",
         "GET /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
+        "POST /api/v1/challenges",
+        "GET /api/v1/challenges",
+        "GET /api/v1/challenges/:id",
+        "PATCH /api/v1/challenges/:id",
+        "POST /api/v1/challenges/:id/actions/submit",
+        "POST /api/v1/challenges/:id/actions/review",
+        "POST /api/v1/challenges/:id/actions/send-to-matching",
+        "POST /api/v1/challenges/:id/actions/close",
+        "PATCH /api/v1/challenges/:id/priority",
         "GET /api/v1/contexts",
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
+        "GET /api/v1/exports/challenges.csv",
         "POST /api/v1/funding/applications/:id/parties",
         "GET /api/v1/funding/applications/:id/parties",
         "GET /api/v1/indicators/definitions/:code/comparison",
@@ -17897,6 +18001,7 @@
         "GET /api/v1/challenges/:id/candidates",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
+        "GET /api/v1/needs/:id",
         "GET /api/v1/network",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
@@ -17957,6 +18062,7 @@
         "GET /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
+        "GET /api/v1/capability-taxonomy",
         "POST /api/v1/capability-taxonomy",
         "PATCH /api/v1/capability-taxonomy/:id/parent",
         "POST /api/v1/contexts/actions/activate",
@@ -18190,7 +18296,8 @@
         "GET /api/v1/training/offers",
         "POST /api/v1/training/offers/:id/actions/publish",
         "POST /api/v1/training/offers/:id/gaps",
-        "POST /api/v1/training/offers/:id/enrollments"
+        "POST /api/v1/training/offers/:id/enrollments",
+        "GET /api/v1/training/offers/:id/enrollments"
       ],
       "referenced_in_code": true
     },
@@ -18228,6 +18335,7 @@
         "GET /api/v1/audit/:subjectType/:subjectId",
         "GET /api/v1/audit/:subjectType/:subjectId/times",
         "POST /api/v1/capabilities",
+        "GET /api/v1/capability-taxonomy",
         "POST /api/v1/capability-taxonomy",
         "PATCH /api/v1/capability-taxonomy/:id/parent",
         "POST /api/v1/contexts/actions/activate",

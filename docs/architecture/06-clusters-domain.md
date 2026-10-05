@@ -76,7 +76,7 @@ erDiagram
 | Entidad | Tabla | Ciclo (CHECK) | Evidencia |
 |---|---|---|---|
 | CAPACIDAD | `capability` | visibilidad: institucional · ecosistema | VERIFIED_DB |
-| CATEGORIA | `capability_taxonomy` | jerarquía por `parent_id` (nulable); catálogo común sin RLS | VERIFIED_DB |
+| CATEGORIA | `capability_taxonomy` | jerarquía por `parent_id` (nulable); catálogo común: RLS FORCE desde `0079`, lectura abierta y escritura sólo con alcance de plataforma | VERIFIED_DB |
 | CANDIDATO | `match_candidate` | propuesto · en_shortlist · descartado; sólo de desafío enviado (0037) | VERIFIED_DB |
 | INVITACION_A_COLABORAR | `collaboration_invitation` | enviada · aceptada · rechazada · expirada | VERIFIED_DB |
 
@@ -273,7 +273,7 @@ erDiagram
 |---|---|---|---|
 | ACTIVO_DE_CONOCIMIENTO | `knowledge_asset` | borrador · publicado · retirado | VERIFIED_DB |
 | LECCION | `knowledge_lesson` | — | VERIFIED_DB |
-| DEFINICION_DE_INDICADOR | `indicator_definition` | propuesta · firmada · retirada; firmada es inmutable (trigger); común, sin RLS | VERIFIED_DB |
+| DEFINICION_DE_INDICADOR | `indicator_definition` | propuesta · firmada · retirada; firmada es inmutable (trigger); común: RLS FORCE desde `0079`, lectura abierta y escritura sólo con alcance de plataforma | VERIFIED_DB |
 | MEDICION | `indicator_measurement` | — | VERIFIED_DB |
 
 **FUENTE:** [`generated/ATLAS.md` § D09](generated/ATLAS.md) · `db/migrations/0015`, `0020`, `0032`
@@ -381,6 +381,6 @@ erDiagram
 | SOLICITUD_DE_PRIVACIDAD | `privacy_request` | recibida · en_curso · atendida · rechazada | VERIFIED_DB |
 | INCIDENTE | `security_incident` | abierto · contenido · cerrado; cerrado no se edita (trigger) | VERIFIED_DB |
 | contador | `rate_limit_counter` | sin FK; lo usa el middleware `guards/limite-de-peticiones.middleware.ts` | VERIFIED_DB + VERIFIED_CODE |
-| recibo | `schema_migration` | sin FK; 58 filas en `vt_dev` desde la reconstrucción del 23-09 (DD-010) | VERIFIED_DB |
+| recibo | `schema_migration` | sin FK; 71 filas en `vt_dev` el 05-10-2026 (58 tras la reconstrucción del 23-09, DD-010) | VERIFIED_DB |
 
 **FUENTE:** [`generated/ATLAS.md` § D12](generated/ATLAS.md) · `db/migrations/0002`, `0007`, `0041`, `0042`, `0043`, `0054`, `0058`, `0059`

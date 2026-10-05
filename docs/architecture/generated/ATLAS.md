@@ -1,6 +1,6 @@
 # Atlas de datos generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-02T14:19:51.257Z desde el catálogo de `vt` y `docs/architecture/clusters.json`.
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-05T16:20:19.781Z desde el catálogo de `vt_dev` y `docs/architecture/clusters.json`.
 Es el **modelo relacional físico**: tablas, PK, FK, nulabilidad, RLS. El modelo conceptual (MER) y el porqué están en `05-clusters-core.md` y `06-clusters-domain.md`.
 
 **Leyenda común.** Clase en la etiqueta y en el color: núcleo · dominio · puente (PK compuesta sólo de FK) · catálogo · plataforma · externo (tabla de otro clúster).
@@ -62,14 +62,14 @@ flowchart BT
 | D02 Sesión y acceso | 5 | 0 | 9 | 0 | 2 | 0004, 0008 |
 | D03 Necesidad y desafío | 3 | 2 | 10 | 3 | 3 | 0002, 0036 |
 | D04 Proyectos | 6 | 5 | 9 | 6 | 5 | 0012 |
-| D05 Capacidades y matching | 4 | 4 | 11 | 3 | 3 | 0013, 0014 |
+| D05 Capacidades y matching | 4 | 4 | 11 | 4 | 3 | 0013, 0014 |
 | D06 Convenios y reuniones | 7 | 5 | 11 | 7 | 4 | 0016, 0017 |
 | D07 Financiamiento | 8 | 7 | 10 | 5 | 3 | 0018 |
 | D08 Formación y prácticas | 11 | 9 | 18 | 11 | 5 | 0019, 0021 |
-| D09 Conocimiento e indicadores | 4 | 2 | 7 | 3 | 2 | 0015, 0020 |
+| D09 Conocimiento e indicadores | 4 | 2 | 7 | 4 | 2 | 0015, 0020 |
 | D10 Territorio | 3 | 3 | 1 | 1 | 1 | 0057, 0062 |
 | D11 IA y origen del dato | 4 | 1 | 5 | 3 | 3 | 0022, 0024, 0044, 0055 |
-| D12 Plataforma | 7 | 0 | 8 | 3 | 3 | 0002, 0007, 0041, 0042, 0043, 0054, 0058 |
+| D12 Plataforma | 7 | 0 | 8 | 4 | 3 | 0002, 0007, 0041, 0042, 0043, 0054, 0058 |
 
 **FUENTE:** `pg_constraint` (contype='f') de la base consultada + `clusters.json`.
 
@@ -142,7 +142,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0001_identity_core.sql, 0060_membresia_pendiente.sql, 0039_sustitucion_de_operador.sql, 0038_unidades_organizacionales.sql, 0005_role_grant_ambitos.sql, 0009_platform_admin.sql, 0052_platform_admin_varios.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0001_identity_core.sql, 0060_membresia_pendiente.sql, 0039_sustitucion_de_operador.sql, 0038_unidades_organizacionales.sql, 0005_role_grant_ambitos.sql, 0009_platform_admin.sql, 0052_platform_admin_varios.sql.
 
 ### Lienzo C — Aristas de D01
 
@@ -185,7 +185,7 @@ PII       full_name (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  3 rutas: POST /api/v1/admin/persons/:id/actions/deactivate; POST /api/v1/admin/persons/:id/actions/reactivate; GET /api/v1/auth/callback
-LEEN      50 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
+LEEN      51 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
 PÁGINAS   /admin/memberships, /admin/seguridad, /agreements, /capabilities, /capabilities/new, /challenges/[id], /indicators, /internships, /memberships, /needs/[id], /needs/new, /projects, /projects/[id], /projects/new
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
@@ -200,7 +200,7 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: INSERT,SELECT
 ESCRIBEN  1 rutas: GET /api/v1/auth/callback
-LEEN      45 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
+LEEN      46 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
 PÁGINAS   /admin/memberships, /admin/seguridad, /agreements, /capabilities, /capabilities/new, /challenges/[id], /indicators, /memberships, /needs/[id], /needs/new, /projects, /projects/[id], /projects/new
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
@@ -215,8 +215,8 @@ PII       email, email_verified (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  1 rutas: GET /api/v1/auth/callback
-LEEN      38 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
-PÁGINAS   /admin/memberships, /admin/seguridad, /indicators, /memberships, /needs/[id], /needs/new
+LEEN      39 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
+PÁGINAS   /admin/memberships, /admin/seguridad, /capabilities, /capabilities/new, /challenges/[id], /indicators, /memberships, /needs/[id], /needs/new
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
 
@@ -230,8 +230,8 @@ PII       email (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  4 rutas: PATCH /api/v1/organizations/mine; POST /api/v1/admin/organizations; POST /api/v1/admin/organizations/import; PATCH /api/v1/admin/organizations/:id
-LEEN      46 rutas: POST /api/v1/agreements/:id/organizations; GET /api/v1/agreements/:id/organizations; DELETE /api/v1/agreements/:id/organizations/:organizationId; GET /api/v1/search; POST /api/v1/capabilities; GET /api/v1/capabilities; …
-PÁGINAS   /admin/organizations/[id], /admin/users, /agreements, /capabilities, /capabilities/new, /challenges/[id], /funding, /indicators, /internships, /knowledge, /organizations, /organizations/[id], /projects, /projects/[id], /projects/new, /red, /training
+LEEN      59 rutas: POST /api/v1/agreements/:id/organizations; GET /api/v1/agreements/:id/organizations; DELETE /api/v1/agreements/:id/organizations/:organizationId; GET /api/v1/audit/:subjectType/:subjectId; GET /api/v1/work-queue; GET /api/v1/search; …
+PÁGINAS   /admin/organizations/[id], /admin/users, /agreements, /capabilities, /capabilities/new, /challenges, /challenges/[id], /funding, /indicators, /internships, /knowledge, /memberships, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects, /projects/[id], /projects/new, /red, /training
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
 
@@ -245,8 +245,8 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · membership_se_borra_en_su_organizacion(DELETE), membership_se_cambia_en_su_organizacion(UPDATE), membership_se_crea_en_su_organizacion(INSERT), membership_se_lee_en_plataforma(SELECT), membership_se_lee_en_su_organizacion(SELECT), membership_se_lee_la_de_coejecutoras(SELECT), membership_se_leen_las_propias(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  8 rutas: POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; PATCH /api/v1/admin/memberships/:id/role; POST /api/v1/admin/memberships/:id/actions/reactivate; POST /api/v1/contexts/actions/activate; …
-LEEN      20 rutas: GET /api/v1/admin/memberships; POST /api/v1/capabilities; GET /api/v1/mis-datos-personales; GET /api/v1/meetings; POST /api/v1/meetings/:id/participants; GET /api/v1/meetings/:id/participants; …
-PÁGINAS   /admin/memberships, /agreements, /capabilities, /capabilities/new, /challenges/[id], /memberships, /projects, /projects/[id], /projects/new
+LEEN      21 rutas: GET /api/v1/admin/memberships; GET /api/v1/audit/:subjectType/:subjectId; POST /api/v1/capabilities; GET /api/v1/mis-datos-personales; GET /api/v1/meetings; POST /api/v1/meetings/:id/participants; …
+PÁGINAS   /admin/memberships, /agreements, /capabilities, /capabilities/new, /challenges/[id], /memberships, /needs/[id], /projects, /projects/[id], /projects/new
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
 
@@ -372,7 +372,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0004_bff_session_google.sql, 0008_session_store.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0004_bff_session_google.sql, 0008_session_store.sql.
 
 ### Lienzo C — Aristas de D02
 
@@ -502,7 +502,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0002_need_challenge_audit.sql, 0036_ciclo_del_desafio.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0002_need_challenge_audit.sql, 0036_ciclo_del_desafio.sql.
 
 ### Lienzo C — Aristas de D03
 
@@ -532,7 +532,7 @@ PK        id · 14 columnas · 4 índices
 TENANT    organization_id
 CICLO     status: draft · structured · converted · archived | visibility: private · ecosystem · public
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · need_tenant_isolation(ALL) → aislada por vt_current_org()
+RLS       FORCE · need_convertida_la_lee_la_universidad(SELECT), need_la_lee_quien_revisa_su_desafio(SELECT), need_tenant_isolation(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT,UPDATE
 ESCRIBEN  4 rutas: POST /api/v1/needs; PATCH /api/v1/needs/:id; POST /api/v1/needs/:id/actions/apply-suggestion; POST /api/v1/needs/:id/actions/convert
 LEEN      13 rutas: GET /api/v1/search; POST /api/v1/needs/:id/documents; GET /api/v1/needs/:id/documents; GET /api/v1/needs/:id/documents/:docId/content; GET /api/v1/exports/needs.csv; GET /api/v1/indicators/snapshot; …
@@ -543,14 +543,14 @@ ORIGEN    db/migrations/0002_need_challenge_audit.sql
 #### `challenge`
 
 ```text
-PK        id · 23 columnas · 7 índices
+PK        id · 24 columnas · 7 índices
 TENANT    organization_id
-CICLO     status: admissible · published | status: published · published · closed | status: draft · submitted · admissible · published · closed | status: published · private · published · closed · private | visibility: private · ecosystem · public
+CICLO     status: admissible · published | status: submitted · admissible · published · draft | status: published · published · closed | status: draft · submitted · admissible · published · closed | status: published · private · published · closed · private | visibility: private · ecosystem · public
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · challenge_tenant_isolation(ALL) → aislada por vt_current_org()
+RLS       FORCE · challenge_lo_decide_quien_revisa_admisibilidad(UPDATE), challenge_lo_lee_quien_revisa_admisibilidad(SELECT), challenge_tenant_isolation(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT,UPDATE
 ESCRIBEN  8 rutas: POST /api/v1/challenges; PATCH /api/v1/challenges/:id; POST /api/v1/challenges/:id/actions/submit; POST /api/v1/challenges/:id/actions/review; POST /api/v1/challenges/:id/actions/send-to-matching; POST /api/v1/challenges/:id/actions/close; …
-LEEN      15 rutas: GET /api/v1/audit/:subjectType/:subjectId; GET /api/v1/work-queue; GET /api/v1/search; GET /api/v1/challenges; GET /api/v1/challenges/:id; GET /api/v1/challenges/:id/taxonomies; …
+LEEN      16 rutas: GET /api/v1/audit/:subjectType/:subjectId; GET /api/v1/work-queue; GET /api/v1/search; GET /api/v1/challenges; GET /api/v1/challenges/:id; GET /api/v1/challenges/:id/taxonomies; …
 PÁGINAS   /agreements, /challenges, /challenges/[id], /indicators, /memberships, /mi-trabajo, /needs, /needs/[id], /needs/new, /projects, /projects/[id], /projects/new
 ORIGEN    db/migrations/0002_need_challenge_audit.sql
 ```
@@ -566,7 +566,7 @@ RLS       FORCE · challenge_taxonomy_tenant_isolation(ALL) → aislada por vt_c
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT
 ESCRIBEN  2 rutas: POST /api/v1/challenges/:id/taxonomies; DELETE /api/v1/challenges/:id/taxonomies/:taxonomyId
 LEEN      2 rutas: GET /api/v1/challenges/:id/taxonomies; GET /api/v1/challenges/:id/compatible-capabilities
-PÁGINAS   /challenges, /challenges/[id], /projects/[id]
+PÁGINAS   /challenges, /challenges/[id], /mi-trabajo, /needs, /needs/[id], /projects/[id]
 ORIGEN    db/migrations/0036_ciclo_del_desafio.sql
 ```
 
@@ -613,7 +613,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0012_proyectos.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0012_proyectos.sql.
 
 ### Lienzo C — Aristas de D04
 
@@ -766,7 +766,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0013_capacidades.sql, 0014_matching.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0013_capacidades.sql, 0014_matching.sql.
 
 ### Lienzo C — Aristas de D05
 
@@ -814,11 +814,11 @@ PK        id · 5 columnas · 3 índices
 TENANT    no aplica: sin organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       sin RLS → sin discriminador ni RLS
+RLS       FORCE · capability_taxonomy_la_lee_cualquiera(SELECT), capability_taxonomy_la_opera_el_migrador(ALL), capability_taxonomy_se_cambia_en_plataforma(UPDATE), capability_taxonomy_se_crea_en_plataforma(INSERT) → RLS con condición distinta de vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/capability-taxonomy; PATCH /api/v1/capability-taxonomy/:id/parent
 LEEN      11 rutas: GET /api/v1/audit/:subjectType/:subjectId; POST /api/v1/capabilities; GET /api/v1/capabilities; GET /api/v1/capabilities/:id; PATCH /api/v1/capabilities/:id/validation; PATCH /api/v1/capabilities/:id/visibility; …
-PÁGINAS   /capabilities, /capabilities/new, /challenges, /challenges/[id], /memberships, /needs/[id], /projects/[id]
+PÁGINAS   /capabilities, /capabilities/new, /challenges, /challenges/[id], /memberships, /mi-trabajo, /needs, /needs/[id], /projects/[id]
 ORIGEN    db/migrations/0013_capacidades.sql
 ```
 
@@ -897,7 +897,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0017_convenios.sql, 0016_reuniones_y_acuerdos.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0017_convenios.sql, 0016_reuniones_y_acuerdos.sql.
 
 ### Lienzo C — Aristas de D06
 
@@ -1076,7 +1076,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0018_financiamiento.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0018_financiamiento.sql.
 
 ### Lienzo C — Aristas de D07
 
@@ -1204,7 +1204,7 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · funding_prescreen_tenant_isolation(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT
 ESCRIBEN  1 rutas: POST /api/v1/funding/calls/:id/prescreens
-LEEN      1 rutas: GET /api/v1/funding/prescreens
+LEEN      2 rutas: GET /api/v1/funding/prescreens; GET /api/v1/funding/prescreens/:id/criteria
 PÁGINAS   /challenges/[id], /funding, /organizations/[id], /projects/[id]
 ORIGEN    db/migrations/0018_financiamiento.sql
 ```
@@ -1271,7 +1271,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0021_formacion_continua.sql, 0019_practicas_y_tesis.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0021_formacion_continua.sql, 0019_practicas_y_tesis.sql.
 
 ### Lienzo C — Aristas de D08
 
@@ -1319,7 +1319,7 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · training_offer_propia(ALL), training_offer_vigente_lectura(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/training/offers; POST /api/v1/training/offers/:id/actions/publish
-LEEN      4 rutas: GET /api/v1/search; GET /api/v1/training/offers; POST /api/v1/training/offers/:id/gaps; POST /api/v1/training/offers/:id/enrollments
+LEEN      5 rutas: GET /api/v1/search; GET /api/v1/training/offers; POST /api/v1/training/offers/:id/gaps; POST /api/v1/training/offers/:id/enrollments; GET /api/v1/training/offers/:id/enrollments
 PÁGINAS   /training
 ORIGEN    db/migrations/0021_formacion_continua.sql
 ```
@@ -1409,7 +1409,7 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · internship_opportunity_propia(ALL), internship_opportunity_publicada_lectura(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/internships/opportunities; POST /api/v1/internships/opportunities/:id/actions/publish
-LEEN      7 rutas: GET /api/v1/search; GET /api/v1/internships/opportunities; POST /api/v1/internships/opportunities/:id/applications; POST /api/v1/internships/applications/:id/actions/select; POST /api/v1/internships/applications/:id/actions/discard; POST /api/v1/internships/applications/:id/assignment; …
+LEEN      8 rutas: GET /api/v1/search; GET /api/v1/internships/opportunities; POST /api/v1/internships/opportunities/:id/applications; GET /api/v1/internships/opportunities/:id/applications; POST /api/v1/internships/applications/:id/actions/select; POST /api/v1/internships/applications/:id/actions/discard; …
 PÁGINAS   /internships
 ORIGEN    db/migrations/0019_practicas_y_tesis.sql
 ```
@@ -1454,7 +1454,7 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · internship_assignment_partes(ALL) → aislada vía padre (internship_application)
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/internships/applications/:id/assignment; POST /api/v1/internships/assignments/:id/actions/close
-LEEN      2 rutas: GET /api/v1/internships/assignments; POST /api/v1/internships/assignments/:id/checkpoints
+LEEN      3 rutas: GET /api/v1/internships/assignments; POST /api/v1/internships/assignments/:id/checkpoints; GET /api/v1/internships/assignments/:id/checkpoints
 PÁGINAS   /internships
 ORIGEN    db/migrations/0019_practicas_y_tesis.sql
 ```
@@ -1506,7 +1506,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0020_repositorio_de_conocimiento.sql, 0015_indicadores.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0020_repositorio_de_conocimiento.sql, 0015_indicadores.sql.
 
 ### Lienzo C — Aristas de D09
 
@@ -1536,7 +1536,7 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · knowledge_asset_propia(ALL), knowledge_asset_publicada_lectura(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT
 ESCRIBEN  4 rutas: POST /api/v1/knowledge/assets; PATCH /api/v1/knowledge/assets/:id; POST /api/v1/knowledge/assets/:id/actions/publish; POST /api/v1/knowledge/assets/:id/actions/retire
-LEEN      4 rutas: GET /api/v1/search; GET /api/v1/knowledge/assets; GET /api/v1/knowledge/assets/:id; POST /api/v1/knowledge/assets/:id/lessons
+LEEN      5 rutas: GET /api/v1/search; GET /api/v1/knowledge/assets; GET /api/v1/knowledge/assets/:id; POST /api/v1/knowledge/assets/:id/lessons; GET /api/v1/knowledge/assets/:id/lessons
 PÁGINAS   /knowledge
 ORIGEN    db/migrations/0020_repositorio_de_conocimiento.sql
 ```
@@ -1563,7 +1563,7 @@ PK        id · 17 columnas · 3 índices
 TENANT    no aplica: sin organization_id
 CICLO     status: propuesta · firmada · retirada
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       sin RLS → sin discriminador ni RLS
+RLS       FORCE · indicator_definition_la_lee_cualquiera(SELECT), indicator_definition_la_opera_el_migrador(ALL), indicator_definition_se_cambia_en_plataforma(UPDATE), indicator_definition_se_crea_en_plataforma(INSERT) → RLS con condición distinta de vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  1 rutas: POST /api/v1/indicators/definitions/:code/actions/sign
 LEEN      5 rutas: GET /api/v1/indicators/definitions; POST /api/v1/indicators/measurements; GET /api/v1/indicators/definitions/:code/series; GET /api/v1/indicators/definitions/:code/aggregate; GET /api/v1/indicators/definitions/:code/comparison
@@ -1612,7 +1612,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0057_territorio_de_chile.sql, 0062_cobertura_territorial.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0057_territorio_de_chile.sql, 0062_cobertura_territorial.sql.
 
 ### Lienzo C — Aristas de D10
 
@@ -1638,7 +1638,7 @@ RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: SELECT
 ESCRIBEN  0 rutas
 LEEN      14 rutas: GET /api/v1/exports/needs.csv; GET /api/v1/needs; POST /api/v1/needs; GET /api/v1/needs/:id; PATCH /api/v1/needs/:id; POST /api/v1/needs/:id/actions/structure-with-ai; …
-PÁGINAS   /admin/organizations, /admin/organizations/[id], /admin/users, /agreements, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects/[id], /red
+PÁGINAS   /admin/organizations, /admin/organizations/[id], /admin/users, /agreements, /challenges/[id], /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects/[id], /red
 ORIGEN    db/migrations/0057_territorio_de_chile.sql
 ```
 
@@ -1653,7 +1653,7 @@ RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: SELECT
 ESCRIBEN  0 rutas
 LEEN      17 rutas: GET /api/v1/exports/needs.csv; GET /api/v1/indicators/snapshot; GET /api/v1/needs; POST /api/v1/needs; GET /api/v1/needs/:id; PATCH /api/v1/needs/:id; …
-PÁGINAS   /admin/organizations, /admin/organizations/[id], /admin/users, /agreements, /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects/[id], /red
+PÁGINAS   /admin/organizations, /admin/organizations/[id], /admin/users, /agreements, /challenges/[id], /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects/[id], /red
 ORIGEN    db/migrations/0057_territorio_de_chile.sql
 ```
 
@@ -1703,7 +1703,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0024_catalogo_de_agentes.sql, 0022_registro_de_ia.sql, 0055_sugerencias_de_ia.sql, 0044_origen_del_dato.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0024_catalogo_de_agentes.sql, 0022_registro_de_ia.sql, 0055_sugerencias_de_ia.sql, 0044_origen_del_dato.sql.
 
 ### Lienzo C — Aristas de D11
 
@@ -1731,7 +1731,7 @@ RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: SELECT
 ESCRIBEN  0 rutas
 LEEN      2 rutas: GET /api/v1/needs/ai/usage; POST /api/v1/needs/:id/actions/structure-with-ai
-PÁGINAS   /mi-trabajo, /needs, /needs/[id], /needs/new
+PÁGINAS   /challenges/[id], /mi-trabajo, /needs, /needs/[id], /needs/new
 ORIGEN    db/migrations/0024_catalogo_de_agentes.sql
 ```
 
@@ -1746,7 +1746,7 @@ RLS       FORCE · ai_interaction_propia(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT
 ESCRIBEN  1 rutas: POST /api/v1/needs/:id/actions/structure-with-ai
 LEEN      1 rutas: GET /api/v1/needs/ai/usage
-PÁGINAS   /mi-trabajo, /needs, /needs/[id], /needs/new
+PÁGINAS   /challenges/[id], /mi-trabajo, /needs, /needs/[id], /needs/new
 ORIGEN    db/migrations/0022_registro_de_ia.sql
 ```
 
@@ -1761,7 +1761,7 @@ RLS       FORCE · ai_suggestion_propia(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT,UPDATE
 ESCRIBEN  1 rutas: POST /api/v1/needs/:id/actions/structure-with-ai
 LEEN      3 rutas: GET /api/v1/indicators/snapshot; GET /api/v1/needs/:id/suggestions; POST /api/v1/needs/:id/actions/apply-suggestion
-PÁGINAS   /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new
+PÁGINAS   /challenges/[id], /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new
 ORIGEN    db/migrations/0055_sugerencias_de_ia.sql
 ```
 
@@ -1776,7 +1776,7 @@ RLS       FORCE · field_origin_tenant_isolation(ALL) → aislada por vt_current
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  3 rutas: POST /api/v1/needs; PATCH /api/v1/needs/:id; POST /api/v1/needs/:id/actions/apply-suggestion
 LEEN      1 rutas: GET /api/v1/needs/:id
-PÁGINAS   /mi-trabajo, /needs, /needs/[id], /needs/new
+PÁGINAS   /challenges/[id], /mi-trabajo, /needs, /needs/[id], /needs/new
 ORIGEN    db/migrations/0044_origen_del_dato.sql
 ```
 
@@ -1816,7 +1816,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt` · tablas creadas en 0002_need_challenge_audit.sql, 0007_file_asset.sql, 0058_registro_de_solicitudes_arcop.sql, 0043_incidentes_de_seguridad.sql, 0041_idempotencia.sql, 0042_limite_de_peticiones.sql, 0054_registro_de_migraciones.sql.
+**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0002_need_challenge_audit.sql, 0007_file_asset.sql, 0058_registro_de_solicitudes_arcop.sql, 0043_incidentes_de_seguridad.sql, 0041_idempotencia.sql, 0042_limite_de_peticiones.sql, 0054_registro_de_migraciones.sql.
 
 ### Lienzo C — Aristas de D12
 
@@ -1842,7 +1842,7 @@ PK        id · 10 columnas · 2 índices
 TENANT    organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · audit_tenant_isolation(ALL) → aislada por vt_current_org()
+RLS       FORCE · audit_event_decision_de_admisibilidad(INSERT), audit_tenant_isolation(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT
 ESCRIBEN  93 rutas: POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; DELETE /api/v1/admin/memberships/invitations/:id; PATCH /api/v1/admin/memberships/:id/role; …
 LEEN      5 rutas: GET /api/v1/audit/:subjectType/:subjectId; GET /api/v1/audit/exports; GET /api/v1/audit/:subjectType/:subjectId/times; GET /api/v1/indicators/snapshot; GET /api/v1/needs/:id/suggestions
@@ -1857,7 +1857,7 @@ PK        id · 11 columnas · 4 índices
 TENANT    organization_id
 CICLO     sin máquina de estados en CHECK
 PII       content (INFERRED por nombre)
-RLS       FORCE · file_asset_tenant_isolation(ALL) → aislada por vt_current_org()
+RLS       FORCE · file_asset_de_necesidad_convertida_lo_lee_la_universidad(SELECT), file_asset_lo_lee_quien_revisa_admisibilidad(SELECT), file_asset_tenant_isolation(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT
 ESCRIBEN  3 rutas: POST /api/v1/agreements/:id/documents; POST /api/v1/needs/:id/documents; POST /api/v1/funding/applications/:id/items/:itemId/document
 LEEN      8 rutas: GET /api/v1/agreements/:id/documents; GET /api/v1/agreements/:id/documents/:docId/content; GET /api/v1/needs/:id/documents; GET /api/v1/needs/:id/documents/:docId/content; GET /api/v1/funding/applications/:id/items; GET /api/v1/funding/applications/:id/items/:itemId/document; …
@@ -1887,7 +1887,7 @@ PK        id · 19 columnas · 3 índices
 TENANT    no aplica: sin organization_id
 CICLO     status: abierto · contenido · cerrado
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       sin RLS → sin discriminador ni RLS
+RLS       FORCE · security_incident_lo_opera_el_migrador(ALL), security_incident_se_actualiza_en_plataforma(UPDATE), security_incident_se_declara_en_plataforma(INSERT), security_incident_se_lee_en_plataforma(SELECT) → RLS con condición distinta de vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  3 rutas: POST /api/v1/admin/incidents; POST /api/v1/admin/incidents/:id/actions/decide-notification; POST /api/v1/admin/incidents/:id/actions/set-status
 LEEN      1 rutas: GET /api/v1/admin/incidents

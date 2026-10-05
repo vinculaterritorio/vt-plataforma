@@ -1,16 +1,17 @@
 {
   "summary": {
     "tables": 73,
-    "rls_enabled": 48,
-    "force_rls": 48,
+    "rls_enabled": 51,
+    "force_rls": 51,
     "with_organization_id": 38,
-    "policies": 65,
+    "policies": 84,
     "isolated_by_vt_current_org": 37,
     "isolated_via_parent": 11,
     "by_classification": {
       "aislada por vt_current_org()": 37,
       "aislada vía padre (agreement)": 2,
-      "sin discriminador ni RLS": 22,
+      "sin discriminador ni RLS": 19,
+      "RLS con condición distinta de vt_current_org()": 3,
       "aislada vía padre (funding_application)": 2,
       "aislada vía padre (funding_prescreen)": 1,
       "aislada vía padre (internship_application)": 1,
@@ -24,7 +25,11 @@
       "session",
       "vt_session"
     ],
-    "rls_other_condition": [],
+    "rls_other_condition": [
+      "capability_taxonomy",
+      "indicator_definition",
+      "security_incident"
+    ],
     "rls_without_policies": []
   },
   "tables": [
@@ -145,6 +150,15 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "audit_event_decision_de_admisibilidad",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "((organization_id = ANY (( SELECT vt_organizaciones_en_revision() AS vt_organizaciones_en_revision)::uuid[])) AND (subject_type = 'challenge'::text) AND (event_type = ANY (ARRAY['ChallengeAdmitted'::text, 'ChallengeInfoRequested'::text, 'ChallengeRejected'::text])) AND (performed_by_ai = false) AND (actor_identity = vt_current_identity()) AND ((detail ->> 'reviewerOrganizationId'::text) = (vt_current_org())::text) AND vt_desafio_recien_decidido(subject_id, organization_id))"
+        },
+        {
           "name": "audit_tenant_isolation",
           "cmd": "ALL",
           "roles": [
@@ -220,12 +234,49 @@
     {
       "table": "capability_taxonomy",
       "has_organization_id": false,
-      "rls_enabled": false,
-      "force_rls": false,
-      "policies": [],
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "capability_taxonomy_la_lee_cualquiera",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": null
+        },
+        {
+          "name": "capability_taxonomy_la_opera_el_migrador",
+          "cmd": "ALL",
+          "roles": [
+            "vt_migrator"
+          ],
+          "using": "true",
+          "with_check": "true"
+        },
+        {
+          "name": "capability_taxonomy_se_cambia_en_plataforma",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_alcance_de_plataforma()",
+          "with_check": "vt_alcance_de_plataforma()"
+        },
+        {
+          "name": "capability_taxonomy_se_crea_en_plataforma",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "vt_alcance_de_plataforma()"
+        }
+      ],
       "tenant_policy": false,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "sin discriminador ni RLS"
+      "classification": "RLS con condición distinta de vt_current_org()"
     },
     {
       "table": "challenge",
@@ -233,6 +284,24 @@
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
+        {
+          "name": "challenge_lo_decide_quien_revisa_admisibilidad",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'submitted'::text) AND (organization_id = ANY (( SELECT vt_organizaciones_en_revision() AS vt_organizaciones_en_revision)::uuid[])))",
+          "with_check": "((organization_id = ANY (( SELECT vt_organizaciones_en_revision() AS vt_organizaciones_en_revision)::uuid[])) AND (status = ANY (ARRAY['admissible'::text, 'draft'::text, 'closed'::text])))"
+        },
+        {
+          "name": "challenge_lo_lee_quien_revisa_admisibilidad",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = ANY (( SELECT vt_organizaciones_en_revision() AS vt_organizaciones_en_revision)::uuid[])) AND (((status <> 'draft'::text) AND (submitted_at IS NOT NULL)) OR ((info_requested_at = now()) AND (reviewed_at = now()) AND (reviewed_by = vt_current_identity()))))",
+          "with_check": null
+        },
         {
           "name": "challenge_tenant_isolation",
           "cmd": "ALL",
@@ -343,6 +412,24 @@
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
+        {
+          "name": "file_asset_de_necesidad_convertida_lo_lee_la_universidad",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((need_id IS NOT NULL) AND (organization_id = ANY (( SELECT vt_empresas_que_lee_la_universidad() AS vt_empresas_que_lee_la_universidad)::uuid[])) AND vt_necesidad_convertida_que_lee_la_universidad(need_id, organization_id))",
+          "with_check": null
+        },
+        {
+          "name": "file_asset_lo_lee_quien_revisa_admisibilidad",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = ANY (( SELECT vt_organizaciones_en_revision() AS vt_organizaciones_en_revision)::uuid[])) AND (((need_id IS NOT NULL) AND vt_necesidad_en_revision(need_id, organization_id)) OR ((subject_type = 'challenge'::text) AND vt_desafio_en_revision(subject_id, organization_id))))",
+          "with_check": null
+        },
         {
           "name": "file_asset_tenant_isolation",
           "cmd": "ALL",
@@ -520,12 +607,49 @@
     {
       "table": "indicator_definition",
       "has_organization_id": false,
-      "rls_enabled": false,
-      "force_rls": false,
-      "policies": [],
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "indicator_definition_la_lee_cualquiera",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": null
+        },
+        {
+          "name": "indicator_definition_la_opera_el_migrador",
+          "cmd": "ALL",
+          "roles": [
+            "vt_migrator"
+          ],
+          "using": "true",
+          "with_check": "true"
+        },
+        {
+          "name": "indicator_definition_se_cambia_en_plataforma",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_alcance_de_plataforma()",
+          "with_check": "vt_alcance_de_plataforma()"
+        },
+        {
+          "name": "indicator_definition_se_crea_en_plataforma",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "vt_alcance_de_plataforma()"
+        }
+      ],
       "tenant_policy": false,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "sin discriminador ni RLS"
+      "classification": "RLS con condición distinta de vt_current_org()"
     },
     {
       "table": "indicator_measurement",
@@ -954,6 +1078,24 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "need_convertida_la_lee_la_universidad",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'converted'::text) AND (organization_id = ANY (( SELECT vt_empresas_que_lee_la_universidad() AS vt_empresas_que_lee_la_universidad)::uuid[])))",
+          "with_check": null
+        },
+        {
+          "name": "need_la_lee_quien_revisa_su_desafio",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = ANY (( SELECT vt_organizaciones_en_revision() AS vt_organizaciones_en_revision)::uuid[])) AND vt_necesidad_en_revision(id, organization_id))",
+          "with_check": null
+        },
+        {
           "name": "need_tenant_isolation",
           "cmd": "ALL",
           "roles": [
@@ -1178,12 +1320,49 @@
     {
       "table": "security_incident",
       "has_organization_id": false,
-      "rls_enabled": false,
-      "force_rls": false,
-      "policies": [],
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "security_incident_lo_opera_el_migrador",
+          "cmd": "ALL",
+          "roles": [
+            "vt_migrator"
+          ],
+          "using": "true",
+          "with_check": "true"
+        },
+        {
+          "name": "security_incident_se_actualiza_en_plataforma",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_alcance_de_plataforma()",
+          "with_check": "vt_alcance_de_plataforma()"
+        },
+        {
+          "name": "security_incident_se_declara_en_plataforma",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "vt_alcance_de_plataforma()"
+        },
+        {
+          "name": "security_incident_se_lee_en_plataforma",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_alcance_de_plataforma()",
+          "with_check": null
+        }
+      ],
       "tenant_policy": false,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "sin discriminador ni RLS"
+      "classification": "RLS con condición distinta de vt_current_org()"
     },
     {
       "table": "session",

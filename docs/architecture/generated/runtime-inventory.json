@@ -1,6 +1,6 @@
 {
   "summary": {
-    "env_vars": 34,
+    "env_vars": 35,
     "external_hosts": [
       "accounts.google.com",
       "generativelanguage.googleapis.com",
@@ -89,7 +89,6 @@
       "apps/api/src/auth/dev-login.ts",
       "apps/api/src/auth/oauth-validation.ts",
       "apps/api/src/controllers/context.controller.ts",
-      "apps/api/src/controllers/needs.controller.ts",
       "apps/api/src/controllers/test-session.controller.ts",
       "apps/api/src/env.ts",
       "apps/api/src/main.ts",
@@ -128,6 +127,9 @@
       "apps/api/src/guards/limite-de-peticiones.middleware.ts"
     ],
     "VT_OIDC_MOCK": [
+      "apps/api/src/main.ts"
+    ],
+    "VT_OIDC_MOCK_PORT": [
       "apps/api/src/main.ts"
     ],
     "VT_RED_MAX_VINCULOS": [

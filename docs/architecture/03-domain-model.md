@@ -76,7 +76,7 @@ W/R = rutas que escriben / leen la tabla principal (grafo estático, `generated/
 | Nivel | Qué contiene | Evidencia |
 |---|---|---|
 | Entidad de dominio | «necesidad de una empresa, con texto original conservado y ciclo draft → converted» | `modules/needs/need.service.ts` |
-| Tabla `need` | 13 columnas, incluidas `organization_id`, `created_by` y `busqueda` (tsvector) | `generated/db-inventory.json` |
+| Tabla `need` | 14 columnas (05-10-2026, `93d44b0`; este documento decía 13: faltaba `commune_cut`, que la auditoría #298 ya contó el 03-10), incluidas `organization_id`, `created_by`, `version`, `commune_cut` y `busqueda` (tsvector) | `generated/db-inventory.json` |
 | DTO `Need` | 10 campos: **no** expone `organization_id`, `created_by` ni `busqueda`; renombra a camelCase | `packages/contracts/src/api-types.ts:11-24` |
 | DTO de entrada `NeedDraftInput` | sólo `title`, `description`, `territory`, `expectedVersion`; la organización nunca viaja del cliente | `api-types.ts:26-32` |
 | Listado (`GET /needs`) | devuelve menos que la ficha: `originalText` sólo al abrir una necesidad | `controllers/needs.controller.ts:224-235` (comentario del handler) |
