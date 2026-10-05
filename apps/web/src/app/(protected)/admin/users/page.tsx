@@ -66,6 +66,7 @@ import styles from '../../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../../needs/[id]/page.module.css';
 import { Cargando } from '@/components/Cargando';
+import { FalloDeCarga } from '@/components/FalloDeCarga';
 
 /** El catálogo de `data/roles.md`, que es el mismo CHECK que impone la base. */
 const ROLES = [
@@ -77,7 +78,9 @@ const ROLES = [
 export default function PlatformUsersPage() {
   const { session, loading: sessionLoading } = useSession();
   const [rows, setRows] = useState<PlatformPerson[]>([]);
-  const [orgs, setOrgs] = useState<OrganizationOption[]>([]);
+  // `null` = no se pudo leer el catálogo. No es un catálogo vacío (#310): con
+  // `[]` el diálogo no distinguía «falló» de «no hay ninguna organización».
+  const [orgs, setOrgs] = useState<OrganizationOption[] | null>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -93,6 +96,21 @@ export default function PlatformUsersPage() {
     setRows(await listPersonDirectory());
   }, []);
 
+  /**
+   * El catálogo de organizaciones se carga una vez: es lo que se ofrece en el
+   * desplegable, y pedirlo al abrir cada diálogo sería una petición por clic
+   * para la misma lista. Que falle no puede tumbar la pantalla: sin él no se
+   * puede asignar, pero sí ver y habilitar. El diálogo lo dice y deja
+   * reintentar esta misma llamada.
+   */
+  const cargarOrgs = useCallback(async () => {
+    try {
+      setOrgs(await listOrganizationDirectory());
+    } catch {
+      setOrgs(null);
+    }
+  }, []);
+
   useEffect(() => {
     if (!session?.platformAdmin) {
       setLoading(false);
@@ -102,16 +120,7 @@ export default function PlatformUsersPage() {
       try {
         setLoading(true);
         await reload();
-        // El catálogo de organizaciones se carga una vez: es lo que se ofrece
-        // en el desplegable, y pedirlo al abrir cada diálogo sería una petición
-        // por clic para la misma lista.
-        try {
-          setOrgs(await listOrganizationDirectory());
-        } catch {
-          // Que falle el catálogo no puede tumbar la pantalla: sin él no se
-          // puede asignar, pero sí ver y habilitar. El diálogo lo dice.
-          setOrgs([]);
-        }
+        await cargarOrgs();
         setError(null);
       } catch (err) {
         setError(
@@ -121,7 +130,7 @@ export default function PlatformUsersPage() {
         setLoading(false);
       }
     })();
-  }, [session?.platformAdmin, reload]);
+  }, [session?.platformAdmin, reload, cargarOrgs]);
 
   /*
    * La búsqueda filtra sobre lo ya cargado —nombre Y correo— y no monta un
@@ -210,6 +219,10 @@ export default function PlatformUsersPage() {
       </div>
     );
   }
+
+  // «Elige organización y rol» sólo cuando hay de dónde elegir: sin catálogo
+  // (falló o vino vacío) el motivo es otro y ya está dicho en el diálogo.
+  const faltaElegir = !!orgs && orgs.length > 0 && (!orgElegida || !rolElegido);
 
   return (
     <div className={styles.page}>
@@ -346,10 +359,16 @@ export default function PlatformUsersPage() {
                 Esto se suma; no reemplaza ni retira nada.
               </p>
             )}
-            {orgs.length === 0 ? (
-              <p role="alert" className={listStyles.error}>
-                No se pudo cargar el catálogo de organizaciones, así que no hay
-                de dónde elegir. Recarga la pantalla e inténtalo otra vez.
+            {orgs === null ? (
+              <FalloDeCarga
+                que="No se pudo cargar el catálogo de organizaciones, así que ahora no hay de dónde elegir."
+                onReintentar={() => void cargarOrgs()}
+              />
+            ) : orgs.length === 0 ? (
+              // Respondió y vino vacío: no es un fallo y no se dice que lo sea.
+              <p className={formStyles.caption}>
+                Todavía no hay ninguna organización registrada. Regístrala primero
+                en «Organizaciones» y vuelve para asignarla.
               </p>
             ) : (
               <>
@@ -384,9 +403,7 @@ export default function PlatformUsersPage() {
               type="button"
               variant="primary"
               disabled={!orgElegida || !rolElegido || guardando}
-              aria-describedby={
-                !orgElegida || !rolElegido ? 'asignar-motivo' : undefined
-              }
+              aria-describedby={faltaElegir ? 'asignar-motivo' : undefined}
               onClick={() => void confirmarAsignacion()}
             >
               {guardando ? 'Asignando…' : 'Asignar'}
@@ -398,7 +415,7 @@ export default function PlatformUsersPage() {
             >
               Cancelar
             </Button>
-            {(!orgElegida || !rolElegido) && (
+            {faltaElegir && (
               <p id="asignar-motivo" className={formStyles.caption}>
                 Elige organización y rol para poder asignar.
               </p>

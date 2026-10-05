@@ -483,6 +483,23 @@ const APOYO: CasoDeApoyo[] = [
     dice: /No se pudo leer los acuerdos ni las actas de esta reunión/,
   },
   {
+    // La tercera lectura del detalle, que la fila de arriba no rompía: sin
+    // participantes la reunión no pinta ningún nombre, y eso —una reunión a la
+    // que no fue nadie— es el vacío que no se puede afirmar sin haber leído.
+    nombre: 'ProjectMeetings — quién participó en una reunión',
+    monta: () => <ProjectMeetings projectId="proj-1" />,
+    preparar: () => {
+      vi.mocked(meetings.listMeetings).mockResolvedValue({
+        reuniones: [reunion as never],
+        total: 1,
+      });
+      vi.mocked(meetings.listParticipants).mockRejectedValue(CAIDO);
+    },
+    // Acuerdos y actas sí se leyeron: no se culpan.
+    noDice: [/Todavía no hay reuniones registradas/, /los acuerdos/, /las actas/],
+    dice: /No se pudo leer quién participó de esta reunión/,
+  },
+  {
     nombre: 'TrainingOffers — inscripciones de una oferta',
     monta: () => <TrainingOffers organizationId={MI_ORG} />,
     preparar: () => {

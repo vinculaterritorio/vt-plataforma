@@ -205,6 +205,47 @@ describe('Personas (administración de plataforma)', () => {
     expect(within(fila).queryByRole('button', { name: /Cambiar organización/i })).toBeNull();
   });
 
+  /*
+   * #310 — el catálogo de organizaciones es un dato de apoyo del diálogo. Caía
+   * a `[]` si fallaba, y el diálogo decidía con `orgs.length === 0`: acertaba
+   * con el fallo («no se pudo cargar») pero sin forma de reintentar, y decía lo
+   * mismo —FALSO— de un catálogo que respondió vacío. Las dos caras, como en
+   * `fallo-no-es-vacio.componentes.test.tsx`.
+   */
+  describe('#310 · el catálogo de organizaciones del diálogo', () => {
+    const abrir = async () => {
+      render(<PlatformUsersPage />);
+      const fila = await screen.findByTestId('persona-p-1');
+      fireEvent.click(within(fila).getByRole('button', { name: /Asignar organización/i }));
+      return screen.getByRole('dialog');
+    };
+
+    it('si FALLA lo dice, no ofrece elegir y deja reintentar sin recargar la pantalla', async () => {
+      orgs.mockRejectedValue(new Error('El servidor no responde.'));
+      const dialogo = await abrir();
+      // La pantalla no se cae: la tabla está y el diálogo abre.
+      expect(within(dialogo).getByText(/No se pudo cargar el catálogo de organizaciones/)).toBeDefined();
+      expect(within(dialogo).queryByLabelText('Organización')).toBeNull();
+      // Sin selectores no se pide «elige organización y rol».
+      expect(within(dialogo).queryByText(/Elige organización y rol/i)).toBeNull();
+      expect((within(dialogo).getByRole('button', { name: 'Asignar' }) as HTMLButtonElement).disabled).toBe(true);
+
+      orgs.mockResolvedValue([{ id: 'org-2', legalName: 'Agrícola Las Vegas Ltda.' }]);
+      fireEvent.click(within(dialogo).getByRole('button', { name: 'Reintentar' }));
+      expect(await within(dialogo).findByLabelText('Organización')).toBeDefined();
+      expect(within(dialogo).queryByText(/No se pudo cargar/)).toBeNull();
+    });
+
+    it('si responde VACÍO no habla de fallo: dice que no hay organizaciones', async () => {
+      orgs.mockResolvedValue([]);
+      const dialogo = await abrir();
+      expect(within(dialogo).getByText(/Todavía no hay ninguna organización registrada/)).toBeDefined();
+      expect(within(dialogo).queryByText(/No se pudo cargar/)).toBeNull();
+      expect(within(dialogo).queryByRole('button', { name: 'Reintentar' })).toBeNull();
+      expect(within(dialogo).queryByLabelText('Organización')).toBeNull();
+    });
+  });
+
   it('cuando la operación no cambió nada, lo dice en vez de fingir que sí', async () => {
     asignar.mockResolvedValue({
       membershipId: 'm-1',
