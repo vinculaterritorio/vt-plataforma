@@ -18,8 +18,9 @@
  * organización anterior desaparece, que la ficha de algo que ya no se puede
  * ver lo dice, y adónde va el foco.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { StrictMode } from 'react';
 
 import { SessionProvider } from '@/contexts/SessionContext';
 import { Shell } from '@/components/Shell';
@@ -135,23 +136,53 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+/*
+ * UN MODAL QUE HACE INERTE LO DE DETRÁS, como el del navegador.
+ *
+ * jsdom no implementa `showModal`, y el apaño habitual (`this.open = true`) deja
+ * enfocable todo lo que queda detrás del diálogo. Con ese apaño esta prueba
+ * afirmaba «el foco vuelve al chip» y pasaba mientras en Chrome caía a <body>
+ * (medido el 05-10-2026 en el e2e, #321): el diálogo, al repetirse su efecto,
+ * intentaba devolver el foco al chip —inerte, no pasa nada— y acto seguido
+ * apuntaba como «quien abrió» a su propio botón «Cerrar».
+ *
+ * Aquí `focus()` sobre algo de fuera de un diálogo modal abierto NO hace nada,
+ * que es lo que hace el navegador, y enfocar un nodo desconectado tampoco. No
+ * emula la capa superior ni el `::backdrop`: sólo la inercia, que es la causa.
+ */
+const focusDeVerdad = HTMLElement.prototype.focus;
+
 beforeEach(() => {
   PEDIDAS.length = 0;
   servidor.activa = 'm-unach-gestora';
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.open = true;
+    this.setAttribute('data-modal', '');
   };
   HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
     this.open = false;
+    this.removeAttribute('data-modal');
+  };
+  HTMLElement.prototype.focus = function (this: HTMLElement, ...args: [FocusOptions?]) {
+    if (!this.isConnected) return;
+    const modal = document.querySelector('dialog[data-modal]');
+    if (modal && !modal.contains(this)) return;
+    focusDeVerdad.apply(this, args);
   };
 });
 
-const monta = (pantalla: React.ReactElement) =>
-  render(
+afterEach(() => {
+  HTMLElement.prototype.focus = focusDeVerdad;
+});
+
+const monta = (pantalla: React.ReactElement, { estricto = false } = {}) => {
+  const arbol = (
     <SessionProvider>
       <Shell>{pantalla}</Shell>
-    </SessionProvider>,
+    </SessionProvider>
   );
+  return render(estricto ? <StrictMode>{arbol}</StrictMode> : arbol);
+};
 
 const chip = () => screen.getByRole('button', { name: /Contexto activo/ });
 const pedidasDe = (prefijo: string) => PEDIDAS.filter((p) => p.startsWith(prefijo));
@@ -199,14 +230,74 @@ describe('#321 · María pasa de la universidad a la Secretaría Técnica por la
     expect(barra.textContent).toContain('Secretaría Técnica de Ñuble');
   });
 
+  /*
+   * SIN StrictMode: es lo que corre en producción. El `Shell` se vuelve a
+   * pintar cuando cambia la sesión (lee la clave de contexto desde #321); si
+   * con eso `onClose` cambia de identidad, el efecto del diálogo se repite con
+   * el modal abierto y pierde a quien lo abrió.
+   */
   it('el foco vuelve al chip de la barra: no cae a <body> ni se queda en la pantalla desmontada', async () => {
     monta(<NeedsPage />);
     await screen.findByText(FRAMBUESA);
 
     await activarPorLaBarra(/Secretaría Técnica de Ñuble/);
 
-    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement, 'el foco cayó a <body>').not.toBe(document.body);
     expect(document.activeElement).toBe(chip());
+  });
+
+  /*
+   * CON StrictMode: es lo que corre en desarrollo y en el e2e. React invoca
+   * cada efecto dos veces al montar; la segunda vez el foco ya está DENTRO del
+   * diálogo, y eso no puede pasar por «quien abrió».
+   */
+  it('con StrictMode (efectos dos veces al montar) el foco también vuelve al chip', async () => {
+    monta(<NeedsPage />, { estricto: true });
+    await screen.findByText(FRAMBUESA);
+
+    await activarPorLaBarra(/Secretaría Técnica de Ñuble/);
+
+    expect(document.activeElement, 'el foco cayó a <body>').not.toBe(document.body);
+    expect(document.activeElement).toBe(chip());
+  });
+
+  it('cerrar el selector sin elegir (botón «Cerrar») también devuelve el foco al chip', async () => {
+    monta(<NeedsPage />, { estricto: true });
+    await screen.findByText(FRAMBUESA);
+    chip().focus();
+    fireEvent.click(chip());
+    const dialogo = await waitFor(() => {
+      const d = document.querySelector('dialog');
+      expect(d?.open).toBe(true);
+      return d as HTMLDialogElement;
+    });
+    // Al abrir, el foco entra al diálogo.
+    expect(dialogo.contains(document.activeElement)).toBe(true);
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+
+    expect(document.activeElement).toBe(chip());
+  });
+
+  it('si quien abrió ya no está, el foco va a <main>: nunca a <body>', async () => {
+    monta(<NeedsPage />);
+    await screen.findByText(FRAMBUESA);
+    const abridor = chip();
+    abridor.focus();
+    fireEvent.click(abridor);
+    const dialogo = await waitFor(() => {
+      const d = document.querySelector('dialog');
+      expect(d?.open).toBe(true);
+      return d as HTMLDialogElement;
+    });
+    // El chip desaparece con el selector abierto (no debería, pero si pasa…).
+    abridor.remove();
+
+    fireEvent.click(await within(dialogo).findByRole('button', { name: /Secretaría Técnica de Ñuble/ }));
+    await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
+
+    expect(document.activeElement).toBe(screen.getByRole('main'));
   });
 
   it('volver a la universidad vuelve a pedir y la necesidad reaparece: no se queda con el vacío de la Secretaría', async () => {

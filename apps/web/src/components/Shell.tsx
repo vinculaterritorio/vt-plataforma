@@ -44,7 +44,7 @@
 
 'use client';
 
-import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
 import { SideNav } from './SideNav';
 import { ContextSwitcher } from './ContextSwitcher';
@@ -58,6 +58,11 @@ interface ShellProps {
 
 export function Shell({ children }: ShellProps) {
   const [showContextSwitcher, setShowContextSwitcher] = useState(false);
+  // Estables: el `Shell` se repinta en cada cambio de sesión (lee la clave de
+  // contexto), y con una función nueva cada vez los efectos del selector de
+  // contexto que dependen de `onClose` se repetían con el modal abierto.
+  const abrirSelector = useCallback(() => setShowContextSwitcher(true), []);
+  const cerrarSelector = useCallback(() => setShowContextSwitcher(false), []);
   const claveDeContexto = useClaveDeContexto();
   const principal = useRef<HTMLElement>(null);
   /** ¿Estaba el foco dentro del contenido? Lo último que se supo. */
@@ -79,12 +84,30 @@ export function Shell({ children }: ShellProps) {
     }
   }, [claveDeContexto]);
 
+  /*
+   * Al cerrarse el selector de contexto el foco vuelve a quien lo abrió —el
+   * chip de la barra—, y de eso se ocupa el propio selector. Esto es la red: si
+   * quien abrió ya no está o no admite foco, va a <main>. Nunca a <body>, que
+   * deja a quien navega con teclado al principio de la página y sin aviso.
+   *
+   * Corre DESPUÉS de la limpieza del selector: React ejecuta las limpiezas de
+   * lo desmontado antes que los efectos de quien sigue montado.
+   */
+  const selectorEstabaAbierto = useRef(false);
+  useEffect(() => {
+    const seCerro = selectorEstabaAbierto.current && !showContextSwitcher;
+    selectorEstabaAbierto.current = showContextSwitcher;
+    if (!seCerro) return;
+    const activo = document.activeElement;
+    if (!activo || activo === document.body) principal.current?.focus({ preventScroll: true });
+  }, [showContextSwitcher]);
+
   return (
     <div className={styles.shell}>
       <a href="#contenido" className={styles.saltarAlContenido}>
         Saltar al contenido
       </a>
-      <TopBar onContextClick={() => setShowContextSwitcher(true)} />
+      <TopBar onContextClick={abrirSelector} />
       <div className={styles.container}>
         <SideNav />
         {/*
@@ -120,7 +143,7 @@ export function Shell({ children }: ShellProps) {
       </div>
       <SideNav placement="bottom" />
       {showContextSwitcher && (
-        <ContextSwitcher onClose={() => setShowContextSwitcher(false)} />
+        <ContextSwitcher onClose={cerrarSelector} />
       )}
     </div>
   );

@@ -226,6 +226,18 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
     // La lista se revalida contra el servidor: la frambuesa se va sin recargar.
     await expect(page.getByText(FRAMBUESA)).toHaveCount(0);
 
+    // #321 · el foco. Elegido el contexto CON RATÓN, vuelve al chip de la
+    // barra, que es quien abrió el selector y no se remonta. En Chrome caía a
+    // <body> (medido el 05-10-2026): jsdom no lo veía porque no hace inerte lo
+    // que queda detrás de un modal.
+    const chipDeContexto = page.getByRole("button", { name: /^Contexto activo:/ });
+    await expect(page.locator("dialog")).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.activeElement?.tagName),
+      "tras elegir contexto el foco cayó a <body>",
+    ).not.toBe("BODY");
+    await expect(chipDeContexto).toBeFocused();
+
     const activo = await contextoDelServidor(page);
     expect(activo).toMatchObject({
       membershipId: M_STN_REGIONAL,
@@ -242,6 +254,36 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
       ),
       "cambiar de contexto no dejó evento de auditoría",
     ).toBeGreaterThan(cambiosAntes);
+
+    // #321 · y CON TECLADO, que es donde perder el foco deja a alguien sin
+    // sitio: Intro sobre el chip abre el selector, se llega a la opción
+    // tabulando y se elige con Intro. Sin `click()` ni `focus()` de por medio.
+    await expect(chipDeContexto).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("dialog")).toBeVisible();
+    const deVuelta = page.getByRole("button", {
+      name: "Universidad Adventista de Chile, Gestor institucional",
+      exact: true,
+    });
+    await expect(deVuelta).toBeVisible();
+    for (let i = 0; i < 12; i++) {
+      if (await deVuelta.evaluate((el) => el === document.activeElement)) break;
+      await page.keyboard.press("Tab");
+    }
+    await expect(deVuelta, "no se llega a la opción tabulando dentro del selector").toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expect(
+      page.getByRole("button", { name: /^Contexto activo: Universidad Adventista de Chile/ }),
+    ).toBeVisible();
+    await expect(page.locator("dialog")).toHaveCount(0);
+    // De vuelta en la universidad la lista se pide otra vez: la frambuesa vuelve.
+    await expect(page.getByText(FRAMBUESA).first()).toBeVisible();
+    expect(
+      await page.evaluate(() => document.activeElement?.tagName),
+      "tras elegir contexto con teclado el foco cayó a <body>",
+    ).not.toBe("BODY");
+    await expect(chipDeContexto).toBeFocused();
   });
 
   test("no origina necesidades: la pantalla no ofrece formulario y el API dice 403", async ({

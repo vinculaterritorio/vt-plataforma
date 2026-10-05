@@ -49,6 +49,13 @@ beforeAll(() => {
       this.setAttribute('open', '');
     };
   }
+  // Desde #321 el selector CIERRA el modal al desmontarse, antes de devolver
+  // el foco: mientras siga abierto, lo de fuera es inerte.
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+      this.removeAttribute('open');
+    };
+  }
 });
 
 beforeEach(() => {

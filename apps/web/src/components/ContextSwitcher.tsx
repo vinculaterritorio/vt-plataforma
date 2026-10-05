@@ -36,23 +36,64 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
 
+  /*
+   * ABRIR Y DEVOLVER EL FOCO — un efecto que no depende de nada (#321).
+   *
+   * Hasta el 05-10-2026 esto iba en el mismo efecto que escucha `cancel`, que
+   * depende de `onClose`. Cada vez que ese efecto se repetía con el modal ya
+   * abierto pasaban dos cosas, medidas en Chrome:
+   *
+   *   1. su limpieza intentaba devolver el foco a quien abrió —el chip de la
+   *      barra—, que tras un modal es INERTE: `focus()` no hace nada;
+   *   2. al volver a correr apuntaba como «quien abrió» a `document.activeElement`,
+   *      que ya era un botón de DENTRO del diálogo.
+   *
+   * Al cerrar, el foco se «devolvía» a un nodo que se acababa de desmontar y
+   * caía a <body>. Se repetía por dos caminos: StrictMode invoca cada efecto dos
+   * veces al montar (desarrollo y e2e), y `onClose` cambiaba de identidad cada
+   * vez que el `Shell` se repintaba, que desde #321 es cada cambio de sesión
+   * (también en producción). jsdom no lo veía: no hace inerte lo de detrás.
+   *
+   * Ahora «quien abrió» se apunta UNA vez —el ref sobrevive a la doble
+   * invocación— y nunca puede ser un nodo de dentro del diálogo. Y la limpieza
+   * cierra el modal ANTES de devolver el foco: mientras siga abierto, lo de
+   * fuera es inerte.
+   */
   useEffect(() => {
-    previouslyFocused.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const activo = document.activeElement;
+    if (
+      previouslyFocused.current === null &&
+      activo instanceof HTMLElement &&
+      activo !== document.body &&
+      !dialog.contains(activo)
+    ) {
+      previouslyFocused.current = activo;
+    }
     if (!dialog.open) dialog.showModal();
     closeBtnRef.current?.focus();
 
+    return () => {
+      if (dialog.open) dialog.close();
+      const quienAbrio = previouslyFocused.current;
+      // Si ya no está en el documento no hay adónde volver: el `Shell` lleva
+      // el foco a <main> (ver su efecto de cierre). Nunca se queda en <body>.
+      if (quienAbrio?.isConnected) quienAbrio.focus();
+    };
+  }, []);
+
+  // Escape: aparte, porque éste sí depende de `onClose` y puede repetirse sin
+  // tocar el foco.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
     const onCancel = (e: Event) => {
       e.preventDefault();
       onClose();
     };
     dialog.addEventListener('cancel', onCancel);
-    return () => {
-      dialog.removeEventListener('cancel', onCancel);
-      previouslyFocused.current?.focus();
-    };
+    return () => dialog.removeEventListener('cancel', onCancel);
   }, [onClose]);
 
   useEffect(() => {
