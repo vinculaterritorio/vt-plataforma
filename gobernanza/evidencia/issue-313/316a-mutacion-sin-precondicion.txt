@@ -1,55 +1,55 @@
-[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mF:/Code/VT/apps/api[39m
-[90mstdout[2m | src/m03-necesidades-http.test.ts
-[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+ RUN  v3.2.7 F:/Code/VT/apps/api
+stdout | src/m03-necesidades-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
   - DATABASE_URL: 127.0.0.1:55432 (host conectado)
   - NODE_ENV: test
 (node:11140) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
 (Use `node --trace-deprecation ...` to show where the warning was created)
-[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
-[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
-[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
- [31m❯[39m src/m03-necesidades-http.test.ts [2m([22m[2m24 tests[22m[2m | [22m[31m1 failed[39m[2m | [22m[33m23 skipped[39m[2m)[22m[33m 567[2mms[22m[39m
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mGET /needs/:id con un id malformado → 404 y sin rastro del driver
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPATCH /needs/:id con un id malformado → 404 y sin rastro del driver
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPOST /needs/:id/actions/convert con un id malformado → 404 y sin rastro del driver
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPOST /needs/:id/actions/structure-with-ai con un id malformado → 404 y sin rastro del driver
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPOST /needs/:id/actions/apply-suggestion con un id malformado → 404 y sin rastro del driver
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mGET /challenges/:id con un id malformado → 404 y sin rastro del driver
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPATCH /challenges/:id con un id malformado → 404 y sin rastro del driver
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-2: escribir sobre una necesidad ajena[2m > [22mPATCH sobre la necesidad de UnACh desde Agrícola → 404, y la fila no cambia
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-2: escribir sobre una necesidad ajena[2m > [22mconvertir la necesidad ajena → 404 y no nace ningún desafío
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-3: borrar el contenido de un campo opcional lo borra de verdad[2m > [22mnecesidad: territorio puesto y luego vaciado queda vacío
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-3: borrar el contenido de un campo opcional lo borra de verdad[2m > [22mdesafío: objetivo puesto y luego vaciado queda vacío
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-5: una necesidad convertida no se sigue editando[2m > [22mPATCH sobre una necesidad ya convertida → 409, y el texto no cambia
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-4: guardar no publica[2m > [22mni el PATCH ni la conversión cambian visibility ni original_text
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: con la versión vigente guarda, y la versión sube en uno
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: con la versión vigente guarda, y la versión sube en uno
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
-   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
-[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora[39m[33m 426[2mms[22m[39m
-[31m     → el guardado desfasado pisó la sugerencia aplicada: expected 200 to be 409 // Object.is equality[39m
-[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
-[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
-[31m[1mAssertionError[22m: el guardado desfasado pisó la sugerencia aplicada: expected 200 to be 409 // Object.is equality[39m
-[32m- Expected[39m
-[31m+ Received[39m
-[32m- 409[39m
-[31m+ 200[39m
-[36m [2m❯[22m src/m03-necesidades-http.test.ts:[2m665:79[22m[39m
-    [90m663| [39m        })[33m,[39m
-    [90m664| [39m      })[33m;[39m
-    [90m665| [39m      expect(res.status, "el guardado desfasado pisó la sugerencia apl…
-    [90m   | [39m                                                                              [31m^[39m
-    [90m666| [39m      expect(((await res.json()) as { error: { code: string } }).error…
-    [90m667| [39m
-[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
-[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
-[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[33m23 skipped[39m[90m (24)[39m
-[2m   Start at [22m 12:53:56
-[2m   Duration [22m 2.73s[2m (transform 707ms, setup 147ms, collect 1.69s, tests 567ms, environment 0ms, prepare 131ms)[22m
+stdout | src/m03-necesidades-http.test.ts > M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
+stdout | src/m03-necesidades-http.test.ts > M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
+stdout | src/m03-necesidades-http.test.ts > M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
+ ❯ src/m03-necesidades-http.test.ts (24 tests | 1 failed | 23 skipped) 567ms
+   ↓ M03: necesidades y desafíos por HTTP > M03-1: un id malformado responde igual que uno inexistente > GET /needs/:id con un id malformado → 404 y sin rastro del driver
+   ↓ M03: necesidades y desafíos por HTTP > M03-1: un id malformado responde igual que uno inexistente > PATCH /needs/:id con un id malformado → 404 y sin rastro del driver
+   ↓ M03: necesidades y desafíos por HTTP > M03-1: un id malformado responde igual que uno inexistente > POST /needs/:id/actions/convert con un id malformado → 404 y sin rastro del driver
+   ↓ M03: necesidades y desafíos por HTTP > M03-1: un id malformado responde igual que uno inexistente > POST /needs/:id/actions/structure-with-ai con un id malformado → 404 y sin rastro del driver
+   ↓ M03: necesidades y desafíos por HTTP > M03-1: un id malformado responde igual que uno inexistente > POST /needs/:id/actions/apply-suggestion con un id malformado → 404 y sin rastro del driver
+   ↓ M03: necesidades y desafíos por HTTP > M03-1: un id malformado responde igual que uno inexistente > GET /challenges/:id con un id malformado → 404 y sin rastro del driver
+   ↓ M03: necesidades y desafíos por HTTP > M03-1: un id malformado responde igual que uno inexistente > PATCH /challenges/:id con un id malformado → 404 y sin rastro del driver
+   ↓ M03: necesidades y desafíos por HTTP > M03-2: escribir sobre una necesidad ajena > PATCH sobre la necesidad de UnACh desde Agrícola → 404, y la fila no cambia
+   ↓ M03: necesidades y desafíos por HTTP > M03-2: escribir sobre una necesidad ajena > convertir la necesidad ajena → 404 y no nace ningún desafío
+   ↓ M03: necesidades y desafíos por HTTP > M03-3: borrar el contenido de un campo opcional lo borra de verdad > necesidad: territorio puesto y luego vaciado queda vacío
+   ↓ M03: necesidades y desafíos por HTTP > M03-3: borrar el contenido de un campo opcional lo borra de verdad > desafío: objetivo puesto y luego vaciado queda vacío
+   ↓ M03: necesidades y desafíos por HTTP > M03-5: una necesidad convertida no se sigue editando > PATCH sobre una necesidad ya convertida → 409, y el texto no cambia
+   ↓ M03: necesidades y desafíos por HTTP > M03-4: guardar no publica > ni el PATCH ni la conversión cambian visibility ni original_text
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: con la versión vigente guarda, y la versión sube en uno
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: con la versión vigente guarda, y la versión sube en uno
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+   ↓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+   × M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora 426ms
+     → el guardado desfasado pisó la sugerencia aplicada: expected 200 to be 409 // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/m03-necesidades-http.test.ts > M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
+AssertionError: el guardado desfasado pisó la sugerencia aplicada: expected 200 to be 409 // Object.is equality
+- Expected
++ Received
+- 409
++ 200
+ ❯ src/m03-necesidades-http.test.ts:665:79
+    663|         }),
+    664|       });
+    665|       expect(res.status, "el guardado desfasado pisó la sugerencia apl…
+       |                                                                               ^
+    666|       expect(((await res.json()) as { error: { code: string } }).error…
+    667| 
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+ Test Files  1 failed (1)
+      Tests  1 failed | 23 skipped (24)
+   Start at  12:53:56
+   Duration  2.73s (transform 707ms, setup 147ms, collect 1.69s, tests 567ms, environment 0ms, prepare 131ms)
