@@ -16,6 +16,7 @@ import { DomainError, ErrorCodes, MIN_MOTIVO_DESAFIO, type ChallengeDraftInput }
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
 import { ES_UUID } from "../needs/need.service";
 import { validarCamposDeTexto } from "../../common/sanitize";
+import { MotivoDeConflicto, motivoDeConflicto } from "../../common/motivo-de-conflicto";
 
 /*
  * VT-AI-02-001 (P0): «el agente de admisibilidad no adopta por sí solo rechazos
@@ -178,8 +179,15 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     if (!ES_UUID.test(id)) noExiste();
     const challenge = rows(await t.query(`SELECT * FROM challenge WHERE id = $1`, [id]))[0];
     if (!challenge) noExiste();
-    if (challenge!.status !== "draft")
-      throw new DomainError(ErrorCodes.CONFLICT, "Sólo un desafío en borrador puede editarse en VS-01.");
+    if (challenge!.status !== "draft") {
+      // Sin «en VS-01»: es el nombre interno de una entrega, y un mensaje de
+      // error no lleva identificadores internos (#316).
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Este desafío ya no está en borrador y no puede editarse.",
+        motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+      );
+    }
 
     /*
      * B-06, bloqueo optimista. Llega de `origin/main` y se conserva entero: si
@@ -195,6 +203,7 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
       throw new DomainError(
         ErrorCodes.CONFLICT,
         "El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.",
+        motivoDeConflicto(MotivoDeConflicto.VERSION_DESFASADA),
       );
     }
 
@@ -239,6 +248,7 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
       throw new DomainError(
         ErrorCodes.CONFLICT,
         "El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.",
+        motivoDeConflicto(MotivoDeConflicto.VERSION_DESFASADA),
       );
     }
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");

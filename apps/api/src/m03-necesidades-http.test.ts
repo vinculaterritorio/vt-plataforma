@@ -41,6 +41,7 @@ import {
   NEED_FRAMBUESA_UNACH,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { validarContraContrato } from "./pruebas/contrato";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -450,6 +451,15 @@ describe("M03: necesidades y desafíos por HTTP", () => {
         ruta: "/needs",
         evento: "NeedUpdated",
         crear: async () => (await crearNecesidad()) as Necesidad & { version: number },
+        // Convertirla la saca de borrador (status = converted).
+        sacarDeBorrador: async (id: string) => {
+          const conv = await pedir(`/needs/${id}/actions/convert`, SID_RODRIGO, {
+            method: "POST",
+            body: JSON.stringify({ title: `${RUN} desafio que cierra la necesidad` }),
+          });
+          expect(conv.status, await conv.clone().text()).toBe(201);
+          desafios.push(((await conv.json()) as Desafio).id);
+        },
       },
       {
         recurso: "desafío",
@@ -457,6 +467,17 @@ describe("M03: necesidades y desafíos por HTTP", () => {
         ruta: "/challenges",
         evento: "ChallengeUpdated",
         crear: crearDesafio,
+        // Enviarlo a revisión lo saca de borrador (status = submitted).
+        sacarDeBorrador: async (id: string) => {
+          // Sin objetivo ni alcance no se envía a revisión.
+          const listo = await pedir(`/challenges/${id}`, SID_RODRIGO, {
+            method: "PATCH",
+            body: JSON.stringify({ objective: `${RUN} objetivo`, scope: `${RUN} alcance` }),
+          });
+          expect(listo.status, await listo.clone().text()).toBe(200);
+          const env = await pedir(`/challenges/${id}/actions/submit`, SID_RODRIGO, { method: "POST" });
+          expect(env.status, await env.clone().text()).toBe(200);
+        },
       },
     ]) {
       const guardar = (id: string, cuerpo: Record<string, unknown>) =>
@@ -490,10 +511,14 @@ describe("M03: necesidades y desafíos por HTTP", () => {
 
         const res = await guardar(creado.id, { title: `${RUN} pisado`, expectedVersion: creado.version });
         expect(res.status).toBe(409);
-        const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+        const cuerpo = (await res.json()) as { error: { code: string; message: string; details?: unknown } };
         expect(cuerpo.error.code).toBe("VT_CONFLICT");
         // El mensaje dice qué pasó y qué hacer, sin la versión ni identificadores.
         expect(cuerpo.error.message).toMatch(/modificad[ao] por otro usuario/);
+        // Y el MOTIVO va aparte, para que la pantalla no tenga que leer la frase (#316).
+        expect(cuerpo.error.details).toEqual([{ reason: "version_mismatch" }]);
+        // El contrato lo promete con ese valor: la envoltura de `fetch` sólo compara los 2xx.
+        validarContraContrato("PATCH", `${caso.ruta}/{id}`, 409, cuerpo);
 
         // Nada se escribió: ni el título, ni la versión, ni la fecha, ni la bitácora.
         expect(await filaDe(caso.tabla, creado.id)).toEqual(antes);
@@ -505,7 +530,45 @@ describe("M03: necesidades y desafíos por HTTP", () => {
         const antes = await filaDe(caso.tabla, creado.id);
         const res = await guardar(creado.id, { title: `${RUN} adelantado`, expectedVersion: creado.version + 7 });
         expect(res.status).toBe(409);
+        expect(((await res.json()) as { error: { details?: unknown } }).error.details).toEqual([
+          { reason: "version_mismatch" },
+        ]);
         expect(await filaDe(caso.tabla, creado.id)).toEqual(antes);
+      });
+
+      /*
+       * El OTRO 409 del mismo PATCH: el recurso ya no está en borrador. Hasta
+       * el 05-10-2026 llegaba igual que el de versión —mismo `VT_CONFLICT`,
+       * `details: []`— y la web los separaba releyendo el recurso. Ahora cada
+       * uno dice su motivo en `error.details[0].reason`.
+       *
+       * El estado se mira ANTES que la versión: con la versión vigente, con una
+       * desfasada y sin ninguna, el motivo es `not_draft`. Decir «otra persona
+       * guardó» de algo que ya no se puede editar mandaría a recargar y
+       * reintentar un guardado que no va a pasar nunca.
+       */
+      it(`${caso.recurso}: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande`, async () => {
+        const creado = await caso.crear();
+        await caso.sacarDeBorrador(creado.id);
+        const antes = await filaDe(caso.tabla, creado.id);
+        const eventosAntes = await eventos(caso.evento, creado.id);
+
+        for (const precondicion of [{ expectedVersion: antes.version }, { expectedVersion: antes.version + 3 }, {}]) {
+          const res = await guardar(creado.id, { title: `${RUN} ya no es borrador`, ...precondicion });
+          expect(res.status, JSON.stringify(precondicion)).toBe(409);
+          const cuerpo = (await res.json()) as { error: { code: string; message: string; details?: unknown } };
+          const { error } = cuerpo;
+          expect(error.code).toBe("VT_CONFLICT");
+          expect(error.details, JSON.stringify(precondicion)).toEqual([{ reason: "not_draft" }]);
+          validarContraContrato("PATCH", `${caso.ruta}/{id}`, 409, cuerpo);
+          // Lo que lee la persona: qué pasó, sin nombres internos de entrega ni de estado.
+          expect(error.message).toMatch(/borrador/);
+          expect(error.message, "un identificador interno en un mensaje de error").not.toMatch(
+            /VS-\d|S-\d{3}|draft|submitted|converted|status|_/,
+          );
+        }
+        expect(await filaDe(caso.tabla, creado.id)).toEqual(antes);
+        expect(await eventos(caso.evento, creado.id)).toBe(eventosAntes);
       });
 
       /*
@@ -581,7 +644,11 @@ describe("M03: necesidades y desafíos por HTTP", () => {
 
           const res = await enVuelo;
           expect(res.status, "el segundo guardado pisó al primero").toBe(409);
-          expect(((await res.json()) as { error: { code: string } }).error.code).toBe("VT_CONFLICT");
+          // El 409 que nace en el UPDATE —no en la lectura— lleva el mismo motivo.
+          expect(((await res.json()) as { error: { code: string; details?: unknown } }).error).toMatchObject({
+            code: "VT_CONFLICT",
+            details: [{ reason: "version_mismatch" }],
+          });
           expect(await filaDe(caso.tabla, creado.id)).toMatchObject({
             title: `${RUN} confirmado primero`,
             version: creado.version + 1,

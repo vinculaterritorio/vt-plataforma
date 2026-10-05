@@ -13,6 +13,7 @@ import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import { aConsulta } from "../../busqueda/consulta";
 import { validarCampoDeNecesidad, validarCamposDeTexto } from "../../common/sanitize";
 import { validarAccesoATenant, validarActualizacionAhora } from "../../common/tenant-access";
+import { MotivoDeConflicto, motivoDeConflicto } from "../../common/motivo-de-conflicto";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
@@ -588,6 +589,7 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
       throw new DomainError(
         ErrorCodes.CONFLICT,
         "Esta necesidad ya no está en borrador y no puede editarse.",
+        motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
       );
     }
 
@@ -600,6 +602,7 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
       throw new DomainError(
         ErrorCodes.CONFLICT,
         "La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.",
+        motivoDeConflicto(MotivoDeConflicto.VERSION_DESFASADA),
       );
     }
 
@@ -663,6 +666,7 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
       throw new DomainError(
         ErrorCodes.CONFLICT,
         "La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.",
+        motivoDeConflicto(MotivoDeConflicto.VERSION_DESFASADA),
       );
     }
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
