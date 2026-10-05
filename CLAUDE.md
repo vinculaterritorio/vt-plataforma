@@ -192,6 +192,70 @@ propio, no llama al proveedor.
 
 **GitHub — regla de oro del dueño (LEARN-049):** todo `gh` sobre `vinculaterritorio/vt-plataforma` y su Project va con **`GITHUB_TOKEN_CLASIC` de este `.env`** como `GH_TOKEN`, nunca con la cuenta activa de `gh`: `bash scripts/gh-vt.sh <orden gh>`, que exporta el token sin imprimirlo, exige la identidad `vinculaterritorio` y se detiene si no coincide. «No tengo acceso al tablero» sin haber usado esa credencial es un error de memoria, no un NO MEDIDO.
 
+## Operación del backlog — peso, modelo y esfuerzo (05-10-2026)
+
+Regla para repartir el trabajo de construcción. El backlog se mide, no se
+recuerda: `bash scripts/gh-vt.sh issue list --repo vinculaterritorio/vt-plataforma --state open --limit 300`
+y, antes de tomar una issue, `git log --oneline --grep="#<n>\b" -E`: el 05-10
+había **51 abiertas y 27 de ellas ya tenían commits en el `main` local**, que iba
+71 commits por delante de `origin/main`. Una issue abierta no es trabajo
+pendiente; puede ser trabajo sin empujar, sin medir o sin cerrar.
+
+**1. Clasificar antes de construir.** Toda issue abierta cae en una de cinco:
+
+| Clase | Qué es | Qué se hace |
+|---|---|---|
+| **Cierre** | El arreglo está en `main` y falta empujar, medir y cerrar | Correr su prueba, pegar `## Evidencia` (orden, salida, SHA) y `gh issue close`. No se reconstruye |
+| **Construcción** | No hay commit que la resuelva | Pareja constructor + `qa` (LEARN-043), según el peso de abajo |
+| **Interina** | Código en `main` bajo decisión interina del dueño | No se cierra: falta la ratificación. Se anota qué se desharía si decide lo contrario |
+| **Decisión** | `decision-humana`, P-*, credenciales | El agente prepara el brief y se detiene. No construye «por si acaso» |
+| **Épica** | Contenedor (#4…#7, #304…#308) | Se cierra sola cuando cierran sus hijas; no lleva modelo |
+
+**2. Peso.** Se suma un punto por cada «sí»; el peso es de **lo que falta**, no
+de la issue entera:
+
+- ¿Toca más de una capa (base, API, contrato, web, `packages/ui`)?
+- ¿Lleva migración, RLS, permisos, sesión o datos personales?
+- ¿Hay que diagnosticar (la causa no está escrita en la issue)?
+- ¿El criterio exige navegador, `pnpm e2e` o `pnpm gate` para acreditarse?
+- ¿Toca producción o una puerta/vigía (algo que puede dar verde de más)?
+
+**El dial es el esfuerzo, no el modelo** (criterio del dueño, 05-10). El modelo
+es el de la sesión (Opus 5.5) y sus cinco niveles de esfuerzo se corresponden
+con los cinco pesos:
+
+| Puntos | Peso | Esfuerzo (constructor) | QA | Ejemplo |
+|---|---|---|---|---|
+| 0 | **XS** | bajo (`low`) | prueba estática, sin agente | un literal a token, un nivel de encabezado |
+| 1 | **S** | medio (`medium`) | medio | un componente de `@vt/ui`, un mínimo desalineado |
+| 2 | **M** | alto (`high`) | alto, en navegador | un patrón repetido en varias pantallas |
+| 3 | **L** | muy alto (`xhigh`) | alto, modo CONTRA | contrato + API + web; migración con RLS |
+| 4–5 | **XL** | máximo (`max`), **con plan antes** y partida en issues L o M | muy alto | un agente de IA nuevo; 24 operaciones sin pantalla |
+
+- **Si el resultado no es el esperado, primero se sube un nivel de esfuerzo y se
+  repite; el modelo se cambia después**, y sólo cuando el nivel máximo tampoco
+  alcanza. Tope de tres vueltas por issue (BoundedLoop): a la tercera se
+  escribe qué falla y se le lleva al dueño, no se sigue subiendo.
+- **Hacia abajo sí se cambia de modelo, por coste:** el trabajo de oficina
+  (etiquetas, campo `Estado` del tablero, listados) va con `haiku`. **Nunca**
+  para redactar `## Evidencia`: eso lo firma quien midió.
+- **Supervisor** (la sesión principal): esfuerzo alto como suelo. Vuelve a
+  medir, mezcla `--no-ff`, corre la puerta y toca producción. Eso no se delega.
+- **Sube un nivel** todo lo que toque RLS, sesión, migraciones de producción o
+  una puerta: ahí un error barato de escribir es caro de encontrar. **No se
+  baja** porque la issue diga P3: la prioridad no es el peso.
+- La herramienta `Agent` sólo recibe `model`; el esfuerzo sale del frontmatter
+  del agente (`.claude/agents/*.md`) o de la sesión. Los cinco agentes no lo
+  fijan hoy: heredan el de la sesión. Con WIP=1 eso basta: el supervisor pone
+  el esfuerzo del peso de la issue antes de convocar a la pareja.
+- El modelo no compra tiempo de máquina: `pnpm verify`, `pnpm gate` y `pnpm e2e`
+  cuestan lo mismo con cualquiera, y siguen siendo una a la vez (LEARN-050).
+
+**3. Orden.** Primero la clase **Cierre** entera (es valor ya pagado), con una
+sola corrida de `pnpm verify` + `pnpm gate` + `pnpm e2e` sobre el HEAD que se
+empuja; después **Construcción** por prioridad; las **Decisiones** se le
+presentan al dueño juntas, no una por sesión.
+
 ## Estado actual (rama `main`, reconciliado el 02-10-2026 — #242, L-176)
 
 > Lo primero que lee cada sesión. El 17-09 se corrigió fichero a fichero (#27,
