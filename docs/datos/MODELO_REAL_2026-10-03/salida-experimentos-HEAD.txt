@@ -1,0 +1,226 @@
+#### 1 de 2 · experimentos.sql (el original del 03-10, sin tocar) sobre vt_reconc_306, HEAD 93d44b0, 71 de 71 migraciones
+Pager usage is off.
+BEGIN
+INSERT 0 1
+INSERT 0 1
+INSERT 0 2
+INSERT 0 1
+SET
+CREATE FUNCTION
+== E0 control: con el tenant B fijado, la necesidad de A no se ve (la RLS funciona)
+ tenant_b_fijado 
+-----------------
+ t
+(1 row)
+
+ necesidades_de_a_visibles_desde_b 
+-----------------------------------
+                                 0
+(1 row)
+
+== E1 desafío de B que apunta a la necesidad de A (FK simple, sin tenant)
+                    caso                     
+---------------------------------------------
+ E1 challenge de B con need_id de A → ACEPTA
+(1 row)
+
+== E1c contraste: sugerencia de IA de B sobre la necesidad de A (FK compuesta con el tenant)
+                                                                         caso                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+ E1c ai_suggestion de B con need_id de A → RECHAZA (23503: insert or update on table "ai_suggestion" violates foreign key constraint "ai_suggestion_n)
+(1 row)
+
+ tenant_a_fijado 
+-----------------
+ t
+(1 row)
+
+== E2 dos desafíos para la misma necesidad (sin UNIQUE sobre challenge.need_id)
+                    caso                     
+---------------------------------------------
+ E2a primer desafío de la necesidad → ACEPTA
+(1 row)
+
+                        caso                        
+----------------------------------------------------
+ E2b segundo desafío de la misma necesidad → ACEPTA
+(1 row)
+
+== E3 ciclo de estados: el motor sólo conoce la lista, no las transiciones
+                            caso                             
+-------------------------------------------------------------
+ E3a necesidad nueva que nace converted sin desafío → ACEPTA
+(1 row)
+
+                         caso                          
+-------------------------------------------------------
+ E3b la necesidad con desafíos vuelve a draft → ACEPTA
+(1 row)
+
+                   caso                    
+-------------------------------------------
+ E3c original_text se sobrescribe → ACEPTA
+(1 row)
+
+                           caso                           
+----------------------------------------------------------
+ E3d visibility pasa a public por UPDATE directo → ACEPTA
+(1 row)
+
+== E4 referencias polimórficas: sujeto que no existe
+                           caso                           
+----------------------------------------------------------
+ E4a audit_event sobre una necesidad inexistente → ACEPTA
+(1 row)
+
+                           caso                            
+-----------------------------------------------------------
+ E4b field_origin sobre una necesidad inexistente → ACEPTA
+(1 row)
+
+== E5 borrado: el runtime tiene DELETE sobre need
+                    caso                     
+---------------------------------------------
+ E5a borrar una necesidad sin hijas → ACEPTA
+(1 row)
+
+                                                                           caso                                                                           
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ E5b borrar la necesidad que tiene desafíos → RECHAZA (23503: update or delete on table "need" violates foreign key constraint "challenge_need_id_fkey" )
+(1 row)
+
+== E6 territorio: texto que contradice el código de comuna
+                               caso                                
+-------------------------------------------------------------------
+ E6 commune_cut de una comuna y territory con otro nombre → ACEPTA
+(1 row)
+
+RESET
+ROLLBACK
+
+#### 2 de 2 · experimentos-HEAD.sql (casos añadidos el 05-10) sobre la misma base
+Pager usage is off.
+Output format is unaligned.
+== H0 (B-01) quién lee una necesidad ajena, y quién no
+-- H0.1 universidad B SIN alcance declarado (listados, búsqueda, exportación, indicadores)
+contexto: organización …b, alcance «»
+H0.1 universidad sin alcance lee las necesidades de la empresa A → 0 filas
+-- H0.2 universidad B CON alcance «admisibilidad» (leer una necesidad por id, listar y descargar sus documentos)
+contexto: organización …b, alcance «admisibilidad»
+H0.2a lee a2 (converted, desafío en borrador) → 1 filas
+H0.2b lee a3 (converted, desafío enviado) → 1 filas
+H0.2c lee a1 (draft) → 0 filas
+H0.2d lee a4 (structured) → 0 filas
+H0.2e lee a5 (archived) → 0 filas
+H0.2f lee f1 (converted, pero de otra UNIVERSIDAD) → 0 filas
+H0.2g lee el documento de a2 (convertida) → 1 filas
+H0.2h lee el documento de a1 (borrador) → 0 filas
+H0.2i lee los desafíos de A (borrador o enviado) → 0 filas
+-- H0.3 la misma universidad, con el mismo alcance, NO escribe
+H0.3a UPDATE de a2 (la que sí lee) → 0 filas
+H0.3b UPDATE de status de a2 a draft → 0 filas
+H0.3c DELETE de a2 → 0 filas
+H0.3d INSERT de una necesidad a nombre de A → RECHAZA (42501: new row violates row-level security policy for table "need")
+H0.3e INSERT en la bitácora de A sobre a2 → RECHAZA (42501: new row violates row-level security policy for table "audit_event")
+H0.3f INSERT de origen de campo de A sobre a2 → RECHAZA (42501: new row violates row-level security policy for table "field_origin")
+H0.3g lee la bitácora de A → 0 filas
+-- H0.4 otra EMPRESA (C), con y sin alcance
+contexto: organización …c, alcance «admisibilidad»
+H0.4a empresa C con alcance lee las necesidades de A → 0 filas
+contexto: organización …c, alcance «»
+H0.4b empresa C sin alcance lee las necesidades de A → 0 filas
+-- H0.5 organismo público (kind = estado), con alcance
+contexto: organización …d, alcance «admisibilidad»
+H0.5 organización kind=estado con alcance lee las necesidades de A → 0 filas
+-- H0.6 operador (kind = operador; hoy, la Secretaría Técnica), con alcance: sólo la de un desafío con envío vigente
+contexto: organización …e, alcance «admisibilidad»
+H0.6a operador lee a3 (desafío enviado) → 1 filas
+H0.6b operador lee a2 (convertida, desafío en borrador) → 0 filas
+H0.6c operador lee a1 (draft) → 0 filas
+H0.6d operador UPDATE de a3 (la que sí lee) → 0 filas
+contexto: organización …e, alcance «»
+H0.6e operador SIN alcance lee las necesidades de A → 0 filas
+-- H0.7 territorio: sólo restringe cuando las DOS organizaciones declaran region
+contexto: organización …a, alcance «»
+H0.7 (preparación) A declara region = Ñuble → 1 filas
+H0.7 (preparación) B declara region = Biobío → 1 filas
+contexto: organización …b, alcance «admisibilidad»
+H0.7a universidad de OTRA región lee a2 → 0 filas
+H0.7 (preparación) B declara region = « ñuble » → 1 filas
+H0.7b universidad de la MISMA región (sin mirar mayúsculas ni espacios) lee a2 → 1 filas
+-- H0.8 control: la dueña sigue leyendo y escribiendo lo suyo
+contexto: organización …a, alcance «»
+H0.8a empresa A lee sus necesidades → 5 filas
+H0.8b a2 conserva su título tras los intentos de B → 1 filas
+== H1 (B-03) documento de B que apunta a una necesidad de A (FK simple, sin tenant)
+contexto: organización …b, alcance «»
+H1a file_asset de B con need_id de A → ACEPTA
+H1b challenge de B con need_id de A (repite E1) → ACEPTA
+== H4 (B-04) referencias a una necesidad que no existe, tabla por tabla
+contexto: organización …a, alcance «»
+H4a audit_event con subject_type need e id inexistente (repite E4a) → ACEPTA
+H4b audit_event con un subject_type que no es ninguna tabla → ACEPTA
+H4c field_origin sobre una necesidad inexistente (repite E4b) → ACEPTA
+H4d field_origin con un subject_type fuera del CHECK → RECHAZA (23514: new row for relation "field_origin" violates check constraint "field_origin_sujeto_check")
+H4e ai_interaction sobre una necesidad inexistente → ACEPTA
+H4f ai_interaction con un subject_type que no es ninguna tabla → ACEPTA
+H4g meeting sobre una necesidad inexistente → ACEPTA
+H4h knowledge_asset con procedencia need e id inexistente → ACEPTA
+H4i file_asset con need_id inexistente (contraste: aquí SÍ hay clave foránea) → RECHAZA (23503: insert or update on table "file_asset" violates foreign key constraint "file_asset_need_id)
+H4j file_asset con subject_type need (el CHECK del tipo no lo admite: la necesidad va por need_id) → RECHAZA (23514: new row for relation "file_asset" violates check constraint "file_asset_subject_type_check)
+== H5 (B-05) qué impone la base sobre commune_cut y territory
+H5a commune_cut con un código que no está en el catálogo → RECHAZA (23503: insert or update on table "need" violates foreign key constraint "need_commune_cut_fkey")
+H5b commune_cut de una comuna y territory con otro nombre (repite E6) → ACEPTA
+H5c territory con texto libre y commune_cut nulo → ACEPTA
+H5d commune_cut con código válido y territory nulo → ACEPTA
+== H8 (B-08) ecosistema: un valor sin entidad
+H8a existe una tabla «ecosystem» → no
+H8b organization.ecosystem_id con un uuid que no nombra nada → ACEPTA
+H8c need.visibility = ecosystem por UPDATE directo → ACEPTA
+contexto: organización …c, alcance «admisibilidad»
+H8d otra empresa lee la necesidad de A con visibility = ecosystem → 0 filas
+contexto: organización …b, alcance «admisibilidad»
+H8e la universidad lee la necesidad draft de A con visibility = ecosystem → 0 filas
+== R1 claves foráneas que llegan a need: ¿llevan el tenant?
+tabla|conname|definicion|forma
+challenge|challenge_need_id_fkey|FOREIGN KEY (need_id) REFERENCES need(id)|simple
+file_asset|file_asset_need_id_fkey|FOREIGN KEY (need_id) REFERENCES need(id)|simple
+ai_suggestion|ai_suggestion_need_fk|FOREIGN KEY (need_id, organization_id) REFERENCES need(id, organization_id) ON DELETE CASCADE|compuesta
+(3 rows)
+== R2 pares (tipo, id) sin clave foránea: ¿el tipo admite «need»?
+tabla|col_tipo|col_id|id_nulable|admite_need|check_del_tipo
+file_asset|subject_type|subject_id|nulable|CHECK que NO admite need|CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['meeting'::text, 'project'::text, 'challenge'::text, 'agreement'::text, 'funding_application_item'::text]))))
+funding_prescreen|subject_type|subject_id|NOT NULL|CHECK que NO admite need|CHECK ((subject_type = ANY (ARRAY['project'::text, 'challenge'::text, 'organization'::text])))
+internship_opportunity|subject_type|subject_id|nulable|CHECK que NO admite need|CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['challenge'::text, 'project'::text]))))
+role_grant|scope_type|scope_id|nulable|CHECK que NO admite need|CHECK (((scope_type = 'global'::text) = (scope_id IS NULL))) | CHECK ((scope_type = ANY (ARRAY['global'::text, 'ecosystem'::text, 'organization'::text, 'unit'::text, 'project'::text, 'object'::text])))
+field_origin|subject_type|subject_id|NOT NULL|CHECK que admite need|CHECK ((subject_type = ANY (ARRAY['need'::text, 'challenge'::text])))
+knowledge_asset|source_type|source_id|nulable|CHECK que admite need|CHECK (((source_type IS NULL) OR (source_type = ANY (ARRAY['project'::text, 'challenge'::text, 'need'::text, 'meeting'::text, 'externo'::text]))))
+meeting|subject_type|subject_id|nulable|CHECK que admite need|CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY['need'::text, 'challenge'::text, 'project'::text]))))
+ai_interaction|subject_type|subject_id|nulable|sin CHECK: cualquier texto|—
+audit_event|subject_type|subject_id|nulable|sin CHECK: cualquier texto|—
+(9 rows)
+== R3 ¿append-only? privilegios de vt_app_runtime sobre las tablas que nombran una necesidad
+tabla|de_tabla|update_solo_por_columna|triggers|politicas
+ai_interaction|INSERT, SELECT|—|0|1
+ai_suggestion|DELETE, INSERT, SELECT, UPDATE|—|0|1
+audit_event|INSERT, SELECT|—|0|2
+challenge|DELETE, INSERT, SELECT, UPDATE|—|3|3
+field_origin|INSERT, SELECT, UPDATE|—|0|1
+file_asset|INSERT, SELECT|—|0|3
+knowledge_asset|INSERT, SELECT|title, summary, visibility, status, topics, published_at, published_by, publication_rationale, retired_at, retired_reason, updated_at|0|2
+meeting|INSERT, SELECT, UPDATE|—|0|1
+meeting_agreement|INSERT, SELECT, UPDATE|—|0|1
+meeting_minutes|INSERT, SELECT|—|0|1
+meeting_participant|INSERT, SELECT, UPDATE|—|0|1
+need|DELETE, INSERT, SELECT, UPDATE|—|0|3
+(12 rows)
+== R4 columnas jsonb (un id de necesidad dentro de un documento no lo ve el catálogo)
+tabla|columna
+audit_event|detail
+idempotency_record|response_body
+privacy_request|detalle
+(3 rows)
+== Z control: tras el ROLLBACK no queda nada de lo sembrado
+need|organization|challenge|audit_event|file_asset
+0|0|0|0|0
+(1 row)
