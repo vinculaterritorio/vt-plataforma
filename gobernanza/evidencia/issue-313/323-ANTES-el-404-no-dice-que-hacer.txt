@@ -1,0 +1,238 @@
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mF:/Code/VT/apps/api[39m
+[90mstdout[2m | src/recurso-inexistente-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+(node:35432) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcriterios de una preevaluación[2m > [22m[2msu dueña lo lee, con su fila: el 404 no es la respuesta a todo
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcriterios de una preevaluación[2m > [22m[2msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcriterios de una preevaluación[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcriterios de una preevaluación[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mpostulaciones de una oportunidad[2m > [22m[2msu dueña lo lee, con su fila: el 404 no es la respuesta a todo
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mpostulaciones de una oportunidad[2m > [22m[2msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mpostulaciones de una oportunidad[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mpostulaciones de una oportunidad[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mseguimiento de una asignación[2m > [22m[2msu dueña lo lee, con su fila: el 404 no es la respuesta a todo
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mseguimiento de una asignación[2m > [22m[2msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mseguimiento de una asignación[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mseguimiento de una asignación[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mparticipaciones de una oferta[2m > [22m[2msu dueña lo lee, con su fila: el 404 no es la respuesta a todo
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mparticipaciones de una oferta[2m > [22m[2msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mparticipaciones de una oferta[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mparticipaciones de una oferta[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2maprendizajes de un activo[2m > [22m[2msu dueña lo lee, con su fila: el 404 no es la respuesta a todo
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2maprendizajes de un activo[2m > [22m[2msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2maprendizajes de un activo[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2maprendizajes de un activo[2m > [22m[2mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mlo que la política vigente deja leer desde otra organización, sigue en 200[2m > [22m[2moportunidad PUBLICADA ajena: se ve, y su listado responde 200 sin las postulaciones de otros
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mlo que la política vigente deja leer desde otra organización, sigue en 200[2m > [22m[2moportunidad CERRADA ajena: quien registró una postulación la sigue viendo, aunque la oportunidad ya no se le muestre
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mlo que la política vigente deja leer desde otra organización, sigue en 200[2m > [22m[2moferta VIGENTE del ecosistema ajena: 200, sin las participaciones de la otra organización
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mlo que la política vigente deja leer desde otra organización, sigue en 200[2m > [22m[2mactivo PUBLICADO al ecosistema ajeno: 200, sin sus aprendizajes
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mdeshabilitar o habilitar a una persona que no existe[2m > [22m[2mdeactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…»
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mdeshabilitar o habilitar a una persona que no existe[2m > [22m[2mdeactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…»
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mdeshabilitar o habilitar a una persona que no existe[2m > [22m[2mreactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…»
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mdeshabilitar o habilitar a una persona que no existe[2m > [22m[2mreactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…»
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mdeshabilitar o habilitar a una persona que no existe[2m > [22m[2mel 409 sigue siendo de quien SÍ existe y ya está en ese estado, y no la toca
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mun código que no existe es 404, como en series y en sign
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mun código que no existe es 404, como en series y en sign
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2msin from ni to es 400 y dice cuál falta; no un 200 al que le faltan periodStart y periodEnd
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2msin from ni to es 400 y dice cuál falta; no un 200 al que le faltan periodStart y periodEnd
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2msin from ni to es 400 y dice cuál falta; no un 200 al que le faltan periodStart y periodEnd
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2muna fecha que no existe o sin forma de día es 400, no un 500 del motor
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2muna fecha que no existe o sin forma de día es 400, no un 500 del motor
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2muna fecha que no existe o sin forma de día es 400, no un 500 del motor
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mseries y aggregate: un from o un to que no es un día es 400, no un 500
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mseries y aggregate: un from o un to que no es un día es 400, no un 500
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mseries y aggregate: un from o un to que no es un día es 400, no un 500
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mseries y aggregate: un from o un to que no es un día es 400, no un 500
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mseries y aggregate: un from o un to que no es un día es 400, no un 500
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mseries y aggregate: un from o un to que no es un día es 400, no un 500
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mseries y aggregate: un from o un to que no es un día es 400, no un 500
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mseries y aggregate: un from o un to que no es un día es 400, no un 500
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mel 400 de los parámetros no delata qué códigos existen: se responde antes de mirar la definición
+[90mstdout[2m | src/recurso-inexistente-http.test.ts[2m > [22m[2m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22m[2mcomparar un indicador entre organizaciones[2m > [22m[2mcon código y periodo, 200 con el periodo que se pidió
+ [31m❯[39m src/recurso-inexistente-http.test.ts [2m([22m[2m28 tests[22m[2m | [22m[31m10 failed[39m[2m)[22m[33m 1831[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcriterios de una preevaluación[2m > [22msu dueña lo lee, con su fila: el 404 no es la respuesta a todo[32m 235[2mms[22m[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcriterios de una preevaluación[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno[39m[32m 50[2mms[22m[39m
+[31m     → el 404 no dice qué hacer: expected 'Esa preevaluación no existe o no está…' to match /Revisa el enlace o vuelve al listado/[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcriterios de una preevaluación[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje[39m[32m 45[2mms[22m[39m
+[31m     → expected 'Esa preevaluación no existe o no está…' to match /Revisa el enlace o vuelve al listado/[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mpostulaciones de una oportunidad[2m > [22msu dueña lo lee, con su fila: el 404 no es la respuesta a todo[32m 42[2mms[22m[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mpostulaciones de una oportunidad[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno[39m[32m 22[2mms[22m[39m
+[31m     → el 404 no dice qué hacer: expected 'Esa oportunidad no existe o no está d…' to match /Revisa el enlace o vuelve al listado/[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mpostulaciones de una oportunidad[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje[39m[32m 64[2mms[22m[39m
+[31m     → expected 'Esa oportunidad no existe o no está d…' to match /Revisa el enlace o vuelve al listado/[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mseguimiento de una asignación[2m > [22msu dueña lo lee, con su fila: el 404 no es la respuesta a todo[32m 37[2mms[22m[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mseguimiento de una asignación[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno[39m[32m 37[2mms[22m[39m
+[31m     → el 404 no dice qué hacer: expected 'Esa asignación no existe o no está di…' to match /Revisa el enlace o vuelve al listado/[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mseguimiento de una asignación[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje[39m[32m 59[2mms[22m[39m
+[31m     → expected 'Esa asignación no existe o no está di…' to match /Revisa el enlace o vuelve al listado/[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mparticipaciones de una oferta[2m > [22msu dueña lo lee, con su fila: el 404 no es la respuesta a todo[32m 35[2mms[22m[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mparticipaciones de una oferta[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno[39m[32m 30[2mms[22m[39m
+[31m     → el 404 no dice qué hacer: expected 'Esa oferta no existe o no está dispon…' to match /Revisa el enlace o vuelve al listado/[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mparticipaciones de una oferta[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje[39m[32m 70[2mms[22m[39m
+[31m     → expected 'Esa oferta no existe o no está dispon…' to match /Revisa el enlace o vuelve al listado/[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22maprendizajes de un activo[2m > [22msu dueña lo lee, con su fila: el 404 no es la respuesta a todo[32m 19[2mms[22m[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22maprendizajes de un activo[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno[39m[32m 34[2mms[22m[39m
+[31m     → el 404 no dice qué hacer: expected 'Ese activo de conocimiento no existe …' to match /Revisa el enlace o vuelve al listado/[39m
+[31m   [31m×[31m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22maprendizajes de un activo[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje[39m[32m 71[2mms[22m[39m
+[31m     → expected 'Ese activo de conocimiento no existe …' to match /Revisa el enlace o vuelve al listado/[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mlo que la política vigente deja leer desde otra organización, sigue en 200[2m > [22moportunidad PUBLICADA ajena: se ve, y su listado responde 200 sin las postulaciones de otros[32m 19[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mlo que la política vigente deja leer desde otra organización, sigue en 200[2m > [22moportunidad CERRADA ajena: quien registró una postulación la sigue viendo, aunque la oportunidad ya no se le muestre[32m 32[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mlo que la política vigente deja leer desde otra organización, sigue en 200[2m > [22moferta VIGENTE del ecosistema ajena: 200, sin las participaciones de la otra organización[32m 41[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mlo que la política vigente deja leer desde otra organización, sigue en 200[2m > [22mactivo PUBLICADO al ecosistema ajeno: 200, sin sus aprendizajes[32m 17[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mdeshabilitar o habilitar a una persona que no existe[2m > [22mdeactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…»[32m 53[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mdeshabilitar o habilitar a una persona que no existe[2m > [22mreactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…»[32m 60[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mdeshabilitar o habilitar a una persona que no existe[2m > [22mel 409 sigue siendo de quien SÍ existe y ya está en ese estado, y no la toca[32m 43[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcomparar un indicador entre organizaciones[2m > [22mun código que no existe es 404, como en series y en sign[32m 34[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcomparar un indicador entre organizaciones[2m > [22msin from ni to es 400 y dice cuál falta; no un 200 al que le faltan periodStart y periodEnd[32m 73[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcomparar un indicador entre organizaciones[2m > [22muna fecha que no existe o sin forma de día es 400, no un 500 del motor[32m 76[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcomparar un indicador entre organizaciones[2m > [22mseries y aggregate: un from o un to que no es un día es 400, no un 500[32m 170[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcomparar un indicador entre organizaciones[2m > [22mel 400 de los parámetros no delata qué códigos existen: se responde antes de mirar la definición[32m 9[2mms[22m[39m
+   [32m✓[39m #323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcomparar un indicador entre organizaciones[2m > [22mcon código y periodo, 200 con el periodo que se pidió[32m 27[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 10 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcriterios de una preevaluación[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[31m[1mAssertionError[22m: el 404 no dice qué hacer: expected 'Esa preevaluación no existe o no está…' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Esa preevaluación no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m332:55[22m[39m
+    [90m330| [39m        [34mexpect[39m(e[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([36m/no existe o no está disponible/[39m)[33m;[39m
+    [90m331| [39m        // «Los errores dicen qué pasó y qué hacer» (CLAUDE.md, reglas…
+    [90m332| [39m        expect(e.message, "el 404 no dice qué hacer").toMatch(QUE_HACE…
+    [90m   | [39m                                                      [31m^[39m
+    [90m333| [39m        expect(e.message).not.toMatch(/uuid|_|[0-9a-f]{8}-|SELECT|rela…
+    [90m334| [39m      })[33m;[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mcriterios de una preevaluación[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[31m[1mAssertionError[22m: expected 'Esa preevaluación no existe o no está…' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Esa preevaluación no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m344:27[22m[39m
+    [90m342| [39m        expect({ code: a.code, message: a.message }).toEqual({ code: b…
+    [90m343| [39m        // El ajeno también dice qué hacer, y con las mismas palabras:…
+    [90m344| [39m        [34mexpect[39m(a[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([33mQUE_HACER[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m345| [39m        // Y es el mismo que recibe la dueña ante uno que no existe: t…
+    [90m346| [39m        const deLaDuenia = await error(await pedir(listado.ruta(random…
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mpostulaciones de una oportunidad[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[31m[1mAssertionError[22m: el 404 no dice qué hacer: expected 'Esa oportunidad no existe o no está d…' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Esa oportunidad no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m332:55[22m[39m
+    [90m330| [39m        [34mexpect[39m(e[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([36m/no existe o no está disponible/[39m)[33m;[39m
+    [90m331| [39m        // «Los errores dicen qué pasó y qué hacer» (CLAUDE.md, reglas…
+    [90m332| [39m        expect(e.message, "el 404 no dice qué hacer").toMatch(QUE_HACE…
+    [90m   | [39m                                                      [31m^[39m
+    [90m333| [39m        expect(e.message).not.toMatch(/uuid|_|[0-9a-f]{8}-|SELECT|rela…
+    [90m334| [39m      })[33m;[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mpostulaciones de una oportunidad[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[31m[1mAssertionError[22m: expected 'Esa oportunidad no existe o no está d…' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Esa oportunidad no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m344:27[22m[39m
+    [90m342| [39m        expect({ code: a.code, message: a.message }).toEqual({ code: b…
+    [90m343| [39m        // El ajeno también dice qué hacer, y con las mismas palabras:…
+    [90m344| [39m        [34mexpect[39m(a[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([33mQUE_HACER[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m345| [39m        // Y es el mismo que recibe la dueña ante uno que no existe: t…
+    [90m346| [39m        const deLaDuenia = await error(await pedir(listado.ruta(random…
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mseguimiento de una asignación[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[31m[1mAssertionError[22m: el 404 no dice qué hacer: expected 'Esa asignación no existe o no está di…' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Esa asignación no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m332:55[22m[39m
+    [90m330| [39m        [34mexpect[39m(e[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([36m/no existe o no está disponible/[39m)[33m;[39m
+    [90m331| [39m        // «Los errores dicen qué pasó y qué hacer» (CLAUDE.md, reglas…
+    [90m332| [39m        expect(e.message, "el 404 no dice qué hacer").toMatch(QUE_HACE…
+    [90m   | [39m                                                      [31m^[39m
+    [90m333| [39m        expect(e.message).not.toMatch(/uuid|_|[0-9a-f]{8}-|SELECT|rela…
+    [90m334| [39m      })[33m;[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mseguimiento de una asignación[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[31m[1mAssertionError[22m: expected 'Esa asignación no existe o no está di…' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Esa asignación no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m344:27[22m[39m
+    [90m342| [39m        expect({ code: a.code, message: a.message }).toEqual({ code: b…
+    [90m343| [39m        // El ajeno también dice qué hacer, y con las mismas palabras:…
+    [90m344| [39m        [34mexpect[39m(a[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([33mQUE_HACER[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m345| [39m        // Y es el mismo que recibe la dueña ante uno que no existe: t…
+    [90m346| [39m        const deLaDuenia = await error(await pedir(listado.ruta(random…
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mparticipaciones de una oferta[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[31m[1mAssertionError[22m: el 404 no dice qué hacer: expected 'Esa oferta no existe o no está dispon…' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Esa oferta no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m332:55[22m[39m
+    [90m330| [39m        [34mexpect[39m(e[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([36m/no existe o no está disponible/[39m)[33m;[39m
+    [90m331| [39m        // «Los errores dicen qué pasó y qué hacer» (CLAUDE.md, reglas…
+    [90m332| [39m        expect(e.message, "el 404 no dice qué hacer").toMatch(QUE_HACE…
+    [90m   | [39m                                                      [31m^[39m
+    [90m333| [39m        expect(e.message).not.toMatch(/uuid|_|[0-9a-f]{8}-|SELECT|rela…
+    [90m334| [39m      })[33m;[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22mparticipaciones de una oferta[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[31m[1mAssertionError[22m: expected 'Esa oferta no existe o no está dispon…' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Esa oferta no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m344:27[22m[39m
+    [90m342| [39m        expect({ code: a.code, message: a.message }).toEqual({ code: b…
+    [90m343| [39m        // El ajeno también dice qué hacer, y con las mismas palabras:…
+    [90m344| [39m        [34mexpect[39m(a[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([33mQUE_HACER[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m345| [39m        // Y es el mismo que recibe la dueña ante uno que no existe: t…
+    [90m346| [39m        const deLaDuenia = await error(await pedir(listado.ruta(random…
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22maprendizajes de un activo[2m > [22msi el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno
+[31m[1mAssertionError[22m: el 404 no dice qué hacer: expected 'Ese activo de conocimiento no existe …' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Ese activo de conocimiento no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m332:55[22m[39m
+    [90m330| [39m        [34mexpect[39m(e[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([36m/no existe o no está disponible/[39m)[33m;[39m
+    [90m331| [39m        // «Los errores dicen qué pasó y qué hacer» (CLAUDE.md, reglas…
+    [90m332| [39m        expect(e.message, "el 404 no dice qué hacer").toMatch(QUE_HACE…
+    [90m   | [39m                                                      [31m^[39m
+    [90m333| [39m        expect(e.message).not.toMatch(/uuid|_|[0-9a-f]{8}-|SELECT|rela…
+    [90m334| [39m      })[33m;[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/recurso-inexistente-http.test.ts[2m > [22m#323: un recurso inexistente es 404, y el ajeno es el mismo 404[2m > [22maprendizajes de un activo[2m > [22mdesde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje
+[31m[1mAssertionError[22m: expected 'Ese activo de conocimiento no existe …' to match /Revisa el enlace o vuelve al listado/[39m
+[32m- Expected:[39m 
+/Revisa el enlace o vuelve al listado/
+[31m+ Received:[39m 
+"Ese activo de conocimiento no existe o no está disponible."
+[36m [2m❯[22m src/recurso-inexistente-http.test.ts:[2m344:27[22m[39m
+    [90m342| [39m        expect({ code: a.code, message: a.message }).toEqual({ code: b…
+    [90m343| [39m        // El ajeno también dice qué hacer, y con las mismas palabras:…
+    [90m344| [39m        [34mexpect[39m(a[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([33mQUE_HACER[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m345| [39m        // Y es el mismo que recibe la dueña ante uno que no existe: t…
+    [90m346| [39m        const deLaDuenia = await error(await pedir(listado.ruta(random…
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m10 failed[39m[22m[2m | [22m[1m[32m18 passed[39m[22m[90m (28)[39m
+[2m   Start at [22m 12:51:51
+[2m   Duration [22m 3.93s[2m (transform 742ms, setup 150ms, collect 1.71s, tests 1.83s, environment 0ms, prepare 97ms)[22m

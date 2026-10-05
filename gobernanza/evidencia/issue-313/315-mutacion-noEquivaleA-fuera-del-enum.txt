@@ -1,0 +1,511 @@
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mF:/Code/VT/apps/api[39m
+[90mstdout[2m | src/openapi-contract-smoke.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+(node:35656) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/auth/providers' es pública: no contesta 401 al anónimo
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/auth/logout' es pública: no contesta 401 al anónimo
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/auth/status' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/session' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/contexts' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/contexts/actions/activate' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/needs' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/needs' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/needs/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/needs/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/needs/{id}/actions/structure-with-ai' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/needs/{id}/suggestions' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/needs/{id}/actions/apply-suggestion' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/needs/{id}/actions/convert' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/needs/{id}/documents' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/needs/{id}/documents' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/needs/{id}/documents/{docId}/content' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/challenges' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/challenges' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/challenges/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/challenges/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/memberships' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/memberships' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/memberships/{id}/actions/revoke' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/memberships/{id}/actions/react…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/persons' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/admin/memberships/{id}/role' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/platform' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/platform/actions/claim' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/organizations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/organizations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/organizations/{id}/actions/act…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/persons/directory' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/persons/{id}/actions/assign-or…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/persons/{id}/actions/deactivate' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/persons/{id}/actions/reactivate' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/security' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/mi-organizacion/datos' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/indicators/snapshot' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/audit/{subjectType}/{subjectId}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/projects' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/projects' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/projects/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/projects/{id}/status' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/projects/{id}/actions/close' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/projects/{id}/members' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/projects/{id}/members' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/projects/{id}/candidate-members' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/projects/{id}/organizations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/projects/{id}/organizations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/projects/{id}/milestones' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/projects/{id}/milestones' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/projects/{id}/deliverables' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/projects/{id}/deliverables' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/projects/{id}/risks' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/projects/{id}/risks' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/milestones/{id}/actions/meet' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/deliverables/{id}/actions/deliver' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/risks/{id}/status' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/agreements' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/agreements' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/agreements/expiring' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/agreements/{id}/actions/activate' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/agreements/{id}/actions/terminate' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/agreements/{id}/organizations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/agreements/{id}/organizations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'DELETE' '/agreements/{id}/organizations/{organ…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/agreements/{id}/projects' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/agreements/{id}/projects' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'DELETE' '/agreements/{id}/projects/{projectId}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/agreements/{id}/documents' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/agreements/{id}/documents' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/agreements/{id}/documents/{docId}/co…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/sources' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/sources' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/funding/sources/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/instruments' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/sources/{id}/instruments' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/funding/instruments/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/instruments/{id}/calls' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/funding/calls/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/calls' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/calls/{id}/prescreens' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/prescreens' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/prescreens/{id}/criteria' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/calls/{id}/applications' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/applications' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/applications/{id}/actions/su…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/applications/{id}/actions/re…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/applications/{id}/items' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/applications/{id}/items' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/funding/applications/{id}/items/{ite…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/applications/{id}/items/{ite…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/applications/{id}/items/{ite…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/funding/applications/{id}/parties' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/funding/applications/{id}/parties' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'DELETE' '/funding/applications/{id}/parties/{o…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/internships/opportunities' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/internships/opportunities' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/internships/opportunities/{id}/actio…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/internships/opportunities/{id}/appli…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/internships/opportunities/{id}/appli…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/internships/applications/{id}/action…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/internships/applications/{id}/action…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/internships/applications/{id}/assign…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/internships/assignments' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/internships/assignments/{id}/checkpo…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/internships/assignments/{id}/checkpo…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/internships/assignments/{id}/actions…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/training/gaps' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/gaps' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/gaps/{id}/actions/share' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/gaps/{id}/actions/withdraw' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/training/clusters' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/clusters' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/training/clusters/{id}/members' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/clusters/{id}/members' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'DELETE' '/training/clusters/{id}/members/{gapI…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/training/offers' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/offers' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/offers/{id}/actions/publish' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/offers/{id}/gaps' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/training/offers/{id}/enrollments' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/offers/{id}/enrollments' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/training/enrollments/{id}/actions/co…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/meetings' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/meetings' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/meetings/{id}/participants' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/meetings/{id}/participants' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/meetings/{id}/agreements' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/meetings/{id}/agreements' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/meetings/{id}/minutes' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/meetings/{id}/minutes' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/meeting-agreements/{id}/actions/close' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/knowledge/assets' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/knowledge/assets' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/knowledge/assets/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/knowledge/assets/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/knowledge/assets/{id}/actions/publish' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/knowledge/assets/{id}/actions/retire' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/knowledge/assets/{id}/lessons' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/knowledge/assets/{id}/lessons' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/capabilities' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/capabilities' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/capabilities/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/capabilities/{id}/validation' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/capabilities/{id}/visibility' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/capability-taxonomy' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/capability-taxonomy' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/capability-taxonomy/{id}/parent' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/challenges/{id}/compatible-capabilit…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/challenges/{id}/candidates' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/challenges/{id}/candidates' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/match-candidates/{id}/actions/shortl…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/match-candidates/{id}/actions/discard' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/match-candidates/{id}/actions/invite' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/collaboration-invitations/{id}/actio…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/collaboration-invitations/actions/ex…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/challenges/{id}/actions/submit' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/challenges/{id}/actions/review' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/challenges/{id}/actions/send-to-matc…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/challenges/{id}/actions/close' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/challenges/{id}/priority' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/challenges/{id}/taxonomies' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/challenges/{id}/taxonomies' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'DELETE' '/challenges/{id}/taxonomies/{taxonomy…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/units' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/units' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/units/{id}/actions/deactivate' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/search' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/network' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/work-queue' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/territorio/regiones' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/territorio/comunas' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/exports/needs.csv' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/exports/challenges.csv' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/indicators/definitions' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/indicators/definitions/{code}/action…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/indicators/measurements' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/indicators/definitions/{code}/series' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/indicators/definitions/{code}/aggreg…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/indicators/definitions/{code}/compar…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/audit/{subjectType}/{subjectId}/times' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/audit/exports' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/needs/ai/usage' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/mis-datos-personales' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/organizations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/organizations/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/organizations/mine' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/organizations/mine/cobertura' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PUT' '/organizations/mine/cobertura' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/memberships/{id}/actions/repla…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/memberships/substitutions' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/memberships/invitations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/memberships/invitations' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'DELETE' '/admin/memberships/invitations/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/metrics' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/organizations/audit' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/memberships/audit' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'PATCH' '/admin/organizations/{id}' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/organizations/import' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'GET' '/admin/incidents' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/incidents' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/incidents/{id}/actions/decide-…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2m'POST' '/admin/incidents/{id}/actions/set-sta…' rechaza anónimo con error VT no vacío
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mactivar contexto sin decir cuál: 400 con sesión, y la sesión no se toca
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mactivar contexto sin decir cuál: 400 con sesión, y la sesión no se toca
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mgestor_institucional no origina needs y no accede al tenant empresarial
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mgestor_institucional no origina needs y no accede al tenant empresarial
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mgestor_regional no origina needs y no accede al tenant empresarial
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mgestor_regional no origina needs y no accede al tenant empresarial
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrepresentante empresarial no administra membresías ni plataforma
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrepresentante empresarial no administra membresías ni plataforma
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrepresentante empresarial no administra membresías ni plataforma
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstderr[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[22m[39m[ia] VT_AI_PROVIDER esta definida y NO se lee. La variable que decide el proveedor es AI_PROVIDER. Renombrala en el entorno y en el despliegue.
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[90mstdout[2m | src/openapi-contract-smoke.test.ts[2m > [22m[2mOpenAPI contract smoke: endpoint por endpoint[2m > [22m[2mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+ [31m❯[39m src/openapi-contract-smoke.test.ts [2m([22m[2m217 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 5544[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22mel contrato declara públicas al menos las cinco de acceso y salud de siempre[32m 1[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/health' es pública: no contesta 401 al anónimo[32m 67[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/auth/providers' es pública: no contesta 401 al anónimo[32m 10[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/auth/login' es pública: no contesta 401 al anónimo[32m 124[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/auth/callback' es pública: no contesta 401 al anónimo[32m 10[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/auth/logout' es pública: no contesta 401 al anónimo[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/auth/logout' es pública: no contesta 401 al anónimo[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/health/live' es pública: no contesta 401 al anónimo[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/health/ready' es pública: no contesta 401 al anónimo[32m 6[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/auth/status' rechaza anónimo con error VT no vacío[32m 7[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/session' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/contexts' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/contexts/actions/activate' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/needs' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/needs' rechaza anónimo con error VT no vacío[32m 12[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/needs/{id}' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/needs/{id}' rechaza anónimo con error VT no vacío[32m 1[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/needs/{id}/actions/structure-with-ai' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/needs/{id}/suggestions' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/needs/{id}/actions/apply-suggestion' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/needs/{id}/actions/convert' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/needs/{id}/documents' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/needs/{id}/documents' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/needs/{id}/documents/{docId}/content' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/challenges' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/challenges' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/challenges/{id}' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/challenges/{id}' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/memberships' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/memberships' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/memberships/{id}/actions/revoke' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/memberships/{id}/actions/react…' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/persons' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/admin/memberships/{id}/role' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/platform' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/platform/actions/claim' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/organizations' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/organizations' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/organizations/{id}/actions/act…' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/persons/directory' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/persons/{id}/actions/assign-or…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/persons/{id}/actions/deactivate' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/persons/{id}/actions/reactivate' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/security' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/mi-organizacion/datos' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/indicators/snapshot' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/audit/{subjectType}/{subjectId}' rechaza anónimo con error VT no vacío[32m 18[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/projects' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/projects' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/projects/{id}' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/projects/{id}/status' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/projects/{id}/actions/close' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/projects/{id}/members' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/projects/{id}/members' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/projects/{id}/candidate-members' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/projects/{id}/organizations' rechaza anónimo con error VT no vacío[32m 19[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/projects/{id}/organizations' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/projects/{id}/milestones' rechaza anónimo con error VT no vacío[32m 3[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/projects/{id}/milestones' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/projects/{id}/deliverables' rechaza anónimo con error VT no vacío[32m 11[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/projects/{id}/deliverables' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/projects/{id}/risks' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/projects/{id}/risks' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/milestones/{id}/actions/meet' rechaza anónimo con error VT no vacío[32m 3[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/deliverables/{id}/actions/deliver' rechaza anónimo con error VT no vacío[32m 12[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/risks/{id}/status' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/agreements' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/agreements' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/agreements/expiring' rechaza anónimo con error VT no vacío[32m 21[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/agreements/{id}/actions/activate' rechaza anónimo con error VT no vacío[32m 10[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/agreements/{id}/actions/terminate' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/agreements/{id}/organizations' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/agreements/{id}/organizations' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'DELETE' '/agreements/{id}/organizations/{organ…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/agreements/{id}/projects' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/agreements/{id}/projects' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'DELETE' '/agreements/{id}/projects/{projectId}' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/agreements/{id}/documents' rechaza anónimo con error VT no vacío[32m 1[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/agreements/{id}/documents' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/agreements/{id}/documents/{docId}/co…' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/sources' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/sources' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/funding/sources/{id}' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/instruments' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/sources/{id}/instruments' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/funding/instruments/{id}' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/instruments/{id}/calls' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/funding/calls/{id}' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/calls' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/calls/{id}/prescreens' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/prescreens' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/prescreens/{id}/criteria' rechaza anónimo con error VT no vacío[32m 18[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/calls/{id}/applications' rechaza anónimo con error VT no vacío[32m 43[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/applications' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/applications/{id}/actions/su…' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/applications/{id}/actions/re…' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/applications/{id}/items' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/applications/{id}/items' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/funding/applications/{id}/items/{ite…' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/applications/{id}/items/{ite…' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/applications/{id}/items/{ite…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/funding/applications/{id}/parties' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/funding/applications/{id}/parties' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'DELETE' '/funding/applications/{id}/parties/{o…' rechaza anónimo con error VT no vacío[32m 21[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/internships/opportunities' rechaza anónimo con error VT no vacío[32m 10[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/internships/opportunities' rechaza anónimo con error VT no vacío[32m 4[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/internships/opportunities/{id}/actio…' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/internships/opportunities/{id}/appli…' rechaza anónimo con error VT no vacío[32m 5[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/internships/opportunities/{id}/appli…' rechaza anónimo con error VT no vacío[32m 11[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/internships/applications/{id}/action…' rechaza anónimo con error VT no vacío[32m 3[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/internships/applications/{id}/action…' rechaza anónimo con error VT no vacío[32m 10[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/internships/applications/{id}/assign…' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/internships/assignments' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/internships/assignments/{id}/checkpo…' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/internships/assignments/{id}/checkpo…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/internships/assignments/{id}/actions…' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/training/gaps' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/gaps' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/gaps/{id}/actions/share' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/gaps/{id}/actions/withdraw' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/training/clusters' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/clusters' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/training/clusters/{id}/members' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/clusters/{id}/members' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'DELETE' '/training/clusters/{id}/members/{gapI…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/training/offers' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/offers' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/offers/{id}/actions/publish' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/offers/{id}/gaps' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/training/offers/{id}/enrollments' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/offers/{id}/enrollments' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/training/enrollments/{id}/actions/co…' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/meetings' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/meetings' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/meetings/{id}/participants' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/meetings/{id}/participants' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/meetings/{id}/agreements' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/meetings/{id}/agreements' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/meetings/{id}/minutes' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/meetings/{id}/minutes' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/meeting-agreements/{id}/actions/close' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/knowledge/assets' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/knowledge/assets' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/knowledge/assets/{id}' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/knowledge/assets/{id}' rechaza anónimo con error VT no vacío[32m 1[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/knowledge/assets/{id}/actions/publish' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/knowledge/assets/{id}/actions/retire' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/knowledge/assets/{id}/lessons' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/knowledge/assets/{id}/lessons' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/capabilities' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/capabilities' rechaza anónimo con error VT no vacío[32m 19[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/capabilities/{id}' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/capabilities/{id}/validation' rechaza anónimo con error VT no vacío[32m 11[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/capabilities/{id}/visibility' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/capability-taxonomy' rechaza anónimo con error VT no vacío[32m 20[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/capability-taxonomy' rechaza anónimo con error VT no vacío[32m 18[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/capability-taxonomy/{id}/parent' rechaza anónimo con error VT no vacío[32m 10[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/challenges/{id}/compatible-capabilit…' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/challenges/{id}/candidates' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/challenges/{id}/candidates' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/match-candidates/{id}/actions/shortl…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/match-candidates/{id}/actions/discard' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/match-candidates/{id}/actions/invite' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/collaboration-invitations/{id}/actio…' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/collaboration-invitations/actions/ex…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/challenges/{id}/actions/submit' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/challenges/{id}/actions/review' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/challenges/{id}/actions/send-to-matc…' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/challenges/{id}/actions/close' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/challenges/{id}/priority' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/challenges/{id}/taxonomies' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/challenges/{id}/taxonomies' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'DELETE' '/challenges/{id}/taxonomies/{taxonomy…' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/units' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/units' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/units/{id}/actions/deactivate' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/search' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/network' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/work-queue' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/territorio/regiones' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/territorio/comunas' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/exports/needs.csv' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/exports/challenges.csv' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/indicators/definitions' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/indicators/definitions/{code}/action…' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/indicators/measurements' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/indicators/definitions/{code}/series' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/indicators/definitions/{code}/aggreg…' rechaza anónimo con error VT no vacío[32m 4[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/indicators/definitions/{code}/compar…' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/audit/{subjectType}/{subjectId}/times' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/audit/exports' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/needs/ai/usage' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/mis-datos-personales' rechaza anónimo con error VT no vacío[32m 1[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/organizations' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/organizations/{id}' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/organizations/mine' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/organizations/mine/cobertura' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PUT' '/organizations/mine/cobertura' rechaza anónimo con error VT no vacío[32m 14[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/memberships/{id}/actions/repla…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/memberships/substitutions' rechaza anónimo con error VT no vacío[32m 1[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/memberships/invitations' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/memberships/invitations' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'DELETE' '/admin/memberships/invitations/{id}' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/metrics' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/organizations/audit' rechaza anónimo con error VT no vacío[32m 2[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/memberships/audit' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'PATCH' '/admin/organizations/{id}' rechaza anónimo con error VT no vacío[32m 17[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/organizations/import' rechaza anónimo con error VT no vacío[32m 13[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'GET' '/admin/incidents' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/incidents' rechaza anónimo con error VT no vacío[32m 15[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/incidents/{id}/actions/decide-…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22m'POST' '/admin/incidents/{id}/actions/set-sta…' rechaza anónimo con error VT no vacío[32m 16[2mms[22m[39m
+   [33m[2m✓[22m[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22mactivar contexto sin decir cuál: 400 con sesión, y la sesión no se toca [33m 311[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22mgestor_institucional no origina needs y no accede al tenant empresarial[32m 172[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22mgestor_regional no origina needs y no accede al tenant empresarial[32m 29[2mms[22m[39m
+   [32m✓[39m OpenAPI contract smoke: endpoint por endpoint[2m > [22mrepresentante empresarial no administra membresías ni plataforma[32m 72[2mms[22m[39m
+[31m   [31m×[31m OpenAPI contract smoke: endpoint por endpoint[2m > [22mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido[39m[33m 1572[2mms[22m[39m
+[31m     → GET /admin/metrics → 200 no cumple su esquema del contrato:
+  · /definicion/noEquivaleA/totalUsers: must be equal to one of the allowed values (["M-02"]); llegó "M-99"[39m
+[31m     → 1 respuesta(s) 2xx no cumplen el contrato OpenAPI (#312). Si el API es lo correcto, corrige specs/001-vs01/contracts/openapi.yaml; si no, es un defecto del API:
+GET /admin/metrics → 200 no cumple su esquema del contrato:
+  · /definicion/noEquivaleA/totalUsers: must be equal to one of the allowed values (["M-02"]); llegó "M-99"[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m src/openapi-contract-smoke.test.ts[2m > [22mOpenAPI contract smoke: endpoint por endpoint[2m > [22mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[31m[1mError[22m: GET /admin/metrics → 200 no cumple su esquema del contrato:
+  · /definicion/noEquivaleA/totalUsers: must be equal to one of the allowed values (["M-02"]); llegó "M-99"[39m
+[36m [2m❯[22m validarContraContrato src/pruebas/contrato.ts:[2m643:22[22m[39m
+    [90m641| [39m  const revision = revisarContraContrato(metodo, rutaDelContrato, stat…
+    [90m642| [39m  const mensaje = mensajeDeRevision(revision, `${metodo.toUpperCase()}…
+    [90m643| [39m  [35mif[39m (mensaje) [35mthrow[39m [35mnew[39m [33mError[39m(mensaje)[33m;[39m
+    [90m   | [39m                     [31m^[39m
+    [90m644| [39m  [35mreturn[39m revision[33m;[39m
+    [90m645| [39m}
+[90m [2m❯[22m validateResponse src/openapi-contract-smoke.test.ts:[2m188:22[22m[39m
+[90m [2m❯[22m send src/openapi-contract-smoke.test.ts:[2m165:5[22m[39m
+[90m [2m❯[22m src/openapi-contract-smoke.test.ts:[2m532:11[22m[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/openapi-contract-smoke.test.ts[2m > [22mOpenAPI contract smoke: endpoint por endpoint[2m > [22mrecorre 44 de las 211 operaciones del contrato con sesión, datos y un único estado admitido
+[31m[1mError[22m: 1 respuesta(s) 2xx no cumplen el contrato OpenAPI (#312). Si el API es lo correcto, corrige specs/001-vs01/contracts/openapi.yaml; si no, es un defecto del API:
+GET /admin/metrics → 200 no cumple su esquema del contrato:
+  · /definicion/noEquivaleA/totalUsers: must be equal to one of the allowed values (["M-02"]); llegó "M-99"[39m
+[36m [2m❯[22m exigirSinPendientes src/pruebas/contrato-en-fetch.ts:[2m167:9[22m[39m
+    [90m165| [39m  [35mconst[39m mensajes [33m=[39m [[33m...[39m[35mnew[39m [33mSet[39m(pendientes)][33m;[39m
+    [90m166| [39m  pendientes [33m=[39m [][33m;[39m
+    [90m167| [39m  [35mthrow[39m [35mnew[39m [33mError[39m(
+    [90m   | [39m        [31m^[39m
+    [90m168| [39m    `${mensajes.length} respuesta(s) 2xx no cumplen el contrato OpenAP…
+    [90m169| [39m      `Si el API es lo correcto, corrige specs/001-vs01/contracts/open…
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m216 passed[39m[22m[90m (217)[39m
+[2m   Start at [22m 12:52:54
+[2m   Duration [22m 7.94s[2m (transform 747ms, setup 168ms, collect 1.97s, tests 5.54s, environment 0ms, prepare 82ms)[22m

@@ -1,0 +1,182 @@
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mF:/Code/VT/apps/api[39m
+[90mstdout[2m | src/m03-necesidades-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+(node:45556) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: con la versión vigente guarda, y la versión sube en uno
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: con la versión vigente guarda, y la versión sube en uno
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: con la versión vigente guarda, y la versión sube en uno
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: con la versión vigente guarda, y la versión sube en uno
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: con la versión vigente guarda, y la versión sube en uno
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mdesafío: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
+[90mstdout[2m | src/m03-necesidades-http.test.ts[2m > [22m[2mM03: necesidades y desafíos por HTTP[2m > [22m[2mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22m[2mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora
+ [31m❯[39m src/m03-necesidades-http.test.ts [2m([22m[2m26 tests[22m[2m | [22m[31m8 failed[39m[2m | [22m[33m13 skipped[39m[2m)[22m[33m 2343[2mms[22m[39m
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mGET /needs/:id con un id malformado → 404 y sin rastro del driver
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPATCH /needs/:id con un id malformado → 404 y sin rastro del driver
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPOST /needs/:id/actions/convert con un id malformado → 404 y sin rastro del driver
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPOST /needs/:id/actions/structure-with-ai con un id malformado → 404 y sin rastro del driver
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPOST /needs/:id/actions/apply-suggestion con un id malformado → 404 y sin rastro del driver
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mGET /challenges/:id con un id malformado → 404 y sin rastro del driver
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-1: un id malformado responde igual que uno inexistente[2m > [22mPATCH /challenges/:id con un id malformado → 404 y sin rastro del driver
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-2: escribir sobre una necesidad ajena[2m > [22mPATCH sobre la necesidad de UnACh desde Agrícola → 404, y la fila no cambia
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-2: escribir sobre una necesidad ajena[2m > [22mconvertir la necesidad ajena → 404 y no nace ningún desafío
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-3: borrar el contenido de un campo opcional lo borra de verdad[2m > [22mnecesidad: territorio puesto y luego vaciado queda vacío
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-3: borrar el contenido de un campo opcional lo borra de verdad[2m > [22mdesafío: objetivo puesto y luego vaciado queda vacío
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-5: una necesidad convertida no se sigue editando[2m > [22mPATCH sobre una necesidad ya convertida → 409, y el texto no cambia
+   [2m[90m↓[39m[22m M03: necesidades y desafíos por HTTP[2m > [22mM03-4: guardar no publica[2m > [22mni el PATCH ni la conversión cambian visibility ni original_text
+   [33m[2m✓[22m[39m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: con la versión vigente guarda, y la versión sube en uno [33m 432[2mms[22m[39m
+[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia[39m[32m 107[2mms[22m[39m
+[31m     → expected [] to deeply equal [ { reason: 'version_mismatch' } ][39m
+[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»[39m[32m 115[2mms[22m[39m
+[31m     → expected [] to deeply equal [ { reason: 'version_mismatch' } ][39m
+[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande[39m[32m 181[2mms[22m[39m
+[31m     → {"expectedVersion":0}: expected [] to deeply equal [ { reason: 'not_draft' } ][39m
+   [32m✓[39m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)[32m 84[2mms[22m[39m
+[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa[39m[32m 141[2mms[22m[39m
+[31m     → expected { code: 'VT_CONFLICT', …(3) } to match object { code: 'VT_CONFLICT', …(1) }
+(2 matching properties omitted from actual)[39m
+   [32m✓[39m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: con la versión vigente guarda, y la versión sube en uno[32m 91[2mms[22m[39m
+[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia[39m[32m 198[2mms[22m[39m
+[31m     → expected [] to deeply equal [ { reason: 'version_mismatch' } ][39m
+[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»[39m[32m 102[2mms[22m[39m
+[31m     → expected [] to deeply equal [ { reason: 'version_mismatch' } ][39m
+[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande[39m[32m 101[2mms[22m[39m
+[31m     → {"error":{"code":"VT_CONFLICT","message":"Un desafío se envía a revisión con objetivo y alcance escritos: sin ellos no hay nada que revisar y la revisión de admisibilidad sería un trámite.","correlationId":"64569b9e-91e8-4a9e-87ae-7723a79ae3ef","details":[]}}: expected 409 to be 200 // Object.is equality[39m
+   [32m✓[39m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)[32m 123[2mms[22m[39m
+[31m   [31m×[31m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa[39m[32m 142[2mms[22m[39m
+[31m     → expected { code: 'VT_CONFLICT', …(3) } to match object { code: 'VT_CONFLICT', …(1) }
+(2 matching properties omitted from actual)[39m
+   [32m✓[39m M03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: OTRA sesión aplica una sugerencia de IA → el PATCH con la versión leída antes es 409 y no toca ni la fila ni la bitácora[32m 182[2mms[22m[39m
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 8 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia
+[31m[1mAssertionError[22m: expected [] to deeply equal [ { reason: 'version_mismatch' } ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[32m- [[39m
+[32m-   {[39m
+[32m-     "reason": "version_mismatch",[39m
+[32m-   },[39m
+[32m- ][39m
+[31m+ [][39m
+[36m [2m❯[22m src/m03-necesidades-http.test.ts:[2m512:38[22m[39m
+    [90m510| [39m        expect(cuerpo.error.message).toMatch(/modificad[ao] por otro u…
+    [90m511| [39m        // Y el MOTIVO va aparte, para que la pantalla no tenga que le…
+    [90m512| [39m        expect(cuerpo.error.details).toEqual([{ reason: "version_misma…
+    [90m   | [39m                                     [31m^[39m
+    [90m513| [39m
+    [90m514| [39m        // Nada se escribió: ni el título, ni la versión, ni la fecha,…
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/8]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»
+[31m[1mAssertionError[22m: expected [] to deeply equal [ { reason: 'version_mismatch' } ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[32m- [[39m
+[32m-   {[39m
+[32m-     "reason": "version_mismatch",[39m
+[32m-   },[39m
+[32m- ][39m
+[31m+ [][39m
+[36m [2m❯[22m src/m03-necesidades-http.test.ts:[2m524:88[22m[39m
+    [90m522| [39m        const res = await guardar(creado.id, { title: `${RUN} adelanta…
+    [90m523| [39m        [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m409[39m)[33m;[39m
+    [90m524| [39m        expect(((await res.json()) as { error: { details?: unknown } }…
+    [90m   | [39m                                                                                       [31m^[39m
+    [90m525| [39m          { reason[33m:[39m [32m"version_mismatch"[39m }[33m,[39m
+    [90m526| [39m        ])[33m;[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/8]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande
+[31m[1mAssertionError[22m: {"expectedVersion":0}: expected [] to deeply equal [ { reason: 'not_draft' } ][39m
+[32m- Expected[39m
+[31m+ Received[39m
+[32m- [[39m
+[32m-   {[39m
+[32m-     "reason": "not_draft",[39m
+[32m-   },[39m
+[32m- ][39m
+[31m+ [][39m
+[36m [2m❯[22m src/m03-necesidades-http.test.ts:[2m552:63[22m[39m
+    [90m550| [39m          const { error } = (await res.json()) as { error: { code: str…
+    [90m551| [39m          [34mexpect[39m(error[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m"VT_CONFLICT"[39m)[33m;[39m
+    [90m552| [39m          expect(error.details, JSON.stringify(precondicion)).toEqual(…
+    [90m   | [39m                                                              [31m^[39m
+    [90m553| [39m          // Lo que lee la persona: qué pasó, sin nombres internos de …
+    [90m554| [39m          [34mexpect[39m(error[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([36m/borrador/[39m)[33m;[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/8]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mnecesidad: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa
+[31m[1mAssertionError[22m: expected { code: 'VT_CONFLICT', …(3) } to match object { code: 'VT_CONFLICT', …(1) }
+(2 matching properties omitted from actual)[39m
+[32m- Expected[39m
+[31m+ Received[39m
+[2m  {[22m
+[2m    "code": "VT_CONFLICT",[22m
+[32m-   "details": [[39m
+[32m-     {[39m
+[32m-       "reason": "version_mismatch",[39m
+[32m-     },[39m
+[32m-   ],[39m
+[31m+   "details": [],[39m
+[2m  }[22m
+[36m [2m❯[22m src/m03-necesidades-http.test.ts:[2m637:96[22m[39m
+    [90m635| [39m          expect(res.status, "el segundo guardado pisó al primero").to…
+    [90m636| [39m          // El 409 que nace en el UPDATE —no en la lectura— lleva el …
+    [90m637| [39m          expect(((await res.json()) as { error: { code: string; detai…
+    [90m   | [39m                                                                                               [31m^[39m
+    [90m638| [39m            code[33m:[39m [32m"VT_CONFLICT"[39m[33m,[39m
+    [90m639| [39m            details[33m:[39m [{ reason[33m:[39m [32m"version_mismatch"[39m }][33m,[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/8]⎯[22m[39m
+[41m[1m FAIL [22m[49m src/m03-necesidades-http.test.ts[2m > [22mM03: necesidades y desafíos por HTTP[2m > [22mM03-6: guardar con una versión desfasada no pisa lo que otro guardó[2m > [22mdesafío: fuera de borrador → 409 con details[0].reason = "not_draft", mande la versión que mande
+[31m[1mAssertionError[22m: {"error":{"code":"VT_CONFLICT","message":"Un desafío se envía a revisión con objetivo y alcance escritos: sin ellos no hay nada que revisar y la revisión de admisibilidad sería un trámite.","correlationId":"64569b9e-91e8-4a9e-87ae-7723a79ae3ef","details":[]}}: expected 409 to be 200 // Object.is equality[39m
+[32m- Expected[39m
+[31m+ Received[39m
+[32m- 200[39m
+[31m+ 409[39m
+[36m [2m❯[22m Object.sacarDeBorrador src/m03-necesidades-http.test.ts:[2m472:56[22m[39m
+    [90m470| [39m        sacarDeBorrador[33m:[39m [35masync[39m (id[33m:[39m string) [33m=>[39m {
+    [90m471| [39m          const env = await pedir(`/challenges/${id}/actions/submit`, …
+    [90m472| [39m          [34mexpect[39m(env[33m.[39mstatus[33m,[39m [35mawait[39m env[33m.[39m[34mclone[39m()[33m.[39m[34mtext[39m())[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                                                       [31m^[39m
+    [90m473| [39m        }[33m,[39m
+    [90m474| [39m      }[33m,[39m
+[90m [2m❯[22m src/m03-necesidades-http.test.ts:[2m543:9[22m[39m
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/8]⎯[22m[39m
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m8 failed[39m[22m[2m | [22m[1m[32m5 passed[39m[22m[2m | [22m[33m13 skipped[39m[90m (26)[39m
+[2m   Start at [22m 12:55:11
+[2m   Duration [22m 4.74s[2m (transform 804ms, setup 176ms, collect 1.96s, tests 2.34s, environment 0ms, prepare 84ms)[22m
