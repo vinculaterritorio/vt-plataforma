@@ -4,6 +4,8 @@
 **Fuentes, en orden:** prototipo C1 (`definicion/03_Ejecucion/C1_Diseno/C1_Prototipo_VS-01/prototipo.html` L547–557) → arnés Ñuble (`vinculaterritorio-repo/apps/api/src/demo/mem-db.ts` L48–62) → comentario DDL (`0001_identity_core.sql:51`) → Paquete/C1 Brief perfiles → DMR §14–16 (cadena IAM, ST ≠ OR).
 **Regla:** cada id cita origen. Lo que ANX-08/M13 nombra y VS-01 no usa queda en §6 (citado, no implementado). Cero roles nuevos.
 
+> **05-10-2026 (#334).** El dueño enunció una regla de permisos por actor (empresa, universidad, gobierno regional). Está en **§8**, con la matriz actor × recurso × acción. Lo que §1 y §2 decían y esa regla contradice queda **marcado en su sitio**, no borrado. La regla deja ocho preguntas abiertas (#325, **P-32**): ninguna está contestada y este documento no las contesta.
+
 Tres capas que no se mezclan:
 
 | Capa | Qué es | Dónde vive |
@@ -31,6 +33,11 @@ Tres capas que no se mezclan:
 
 **Secretaría Técnica** no entra en esta tabla: es la **función** que ejerce la org `kind=operador`. El string de rol de quien opera en esa org es `gestor_regional`. Flag UI `admin:true` del prototipo (C1 L549) **no es columna DDL**. Ver C-12. Visibilidad «Compartible con ST» = **P-05** (abierta).
 
+> **Marcas del 05-10-2026 sobre esta sección (regla del dueño, §8):**
+> - `gestor_institucional`, «**Estructura** la necesidad desde su institución»: **en cuestión, no reemplazado.** La regla dice de la universidad «Las ve; no las crea» y no dice si además estructura la necesidad de una empresa: #325, pregunta 5. Además, la fuente dice más que este destilado: `definicion/03_Ejecucion/C1_Diseno/C1_Brief_WF01-WF10.md:36` es «registra/estructura desde una universidad u otra institución», y aquí se leyó sólo «estructura». Ver C-20.
+> - `gestor_regional`, «Contexto y home inicial; no bandeja de admisibilidad»: **reemplazado por la regla del 05-10-2026 si «gobierno regional» incluye a la organización `operador`** (#325, pregunta 3, sin contestar): la regla le da ver necesidades, capacidades y procesos, y el acceso a la analítica. Ver C-21. Aparte de la regla, la frase ya no describe el código: la bandeja de admisibilidad existe desde la migración `0081` (§2).
+> - La columna «`organization.kind` esperable» es una expectativa, no un control: nada ata el rol al tipo de organización (#333; #325, pregunta 4).
+
 Los tres perfiles de C1 Brief L35–37 ya destilan el acto: industria **registra**; universidad **estructura**; ST **contexto**. No es destil nuevo. La necesidad de ejemplo UnACh en `mem-db.ts:64-65` es placeholder de prototipo, no origen de producto. `data/preguntas-negocio.md` perfil Empresa: la necesidad es de la empresa (Q-E1).
 
 ---
@@ -40,6 +47,12 @@ Los tres perfiles de C1 Brief L35–37 ya destilan el acto: industria **registra
 PolicyGuard lee `ctx.role` para el **ingreso**: `need.create` solo `representante_empresarial`. `need.update` / `need.convert` / `challenge.create` (PATCH del borrador del desafío): industria (edita su borrador) y `gestor_institucional` (estructura). `need.view` / `challenge.view`: cualquier membresía activa del catálogo, en SU org (RLS).
 
 P-05 intacta: no hay visibilidad ST ni bandeja de admisibilidad. Estructurar una necesidad de Agrícola desde UnACh sigue bloqueado por tenant (no se inventa sharing).
+
+> **Marcas del 05-10-2026 sobre esta sección (regla del dueño, §8).** Los dos párrafos de arriba se conservan como estaban; esto es lo que cambia:
+> - «`need.view` […] en SU org (RLS)»: **reemplazado como regla de producto por la del 05-10-2026.** La universidad y el gobierno regional «las ven», y como no las crean, las que ven son de otra organización. Qué necesidades, desde qué estado y hasta dónde: #325, preguntas 1 y 2. El código todavía no lo hace: #327, #328, #329.
+> - «`need.update` / `need.convert` […] `gestor_institucional` (estructura)»: **en cuestión** (#325, pregunta 5). Sigue describiendo el código (`policy.guard.ts:250`).
+> - «P-05 intacta: no hay visibilidad ST ni bandeja de admisibilidad»: **ya no describe el código, y no por la regla del 05-10.** Desde la migración `0081_admisibilidad_la_revisa_la_secretaria_tecnica.sql` (decisión interina del 02-10-2026, `policy.guard.ts:263-268`) la organización `operador` lee el desafío enviado a revisión y su necesidad de origen, y existe la bandeja (`bandeja.controller.ts:65`). La fila P-05 de `gobernanza/PREGUNTAS_ABIERTAS.md` sigue sin respuesta anotada; aquí no se contesta.
+> - «Estructurar una necesidad de Agrícola desde UnACh sigue bloqueado por tenant»: la **escritura** sigue bloqueada. La **lectura** ya no del todo: desde la `0083_la_universidad_lee_la_necesidad_convertida.sql` (decisión del dueño del 02-10-2026) una universidad lee, por id, la necesidad `converted` de una empresa. Si la regla del 05-10 amplía eso a otros estados es la pregunta 1 de #325.
 
 ---
 
@@ -101,4 +114,100 @@ T-00 **no cambia runtime**. Quien implemente T-01 / T-02:
 - **C-13** — Trazabilidad de fondos / gasto ineficiente (dueño) vs Need/Challenge (VS-01) vs financiador M13 (fuera de slice). No se inventan roles de instrumento.
 - **C-14** — *Corregida L-065.* No era destil nuevo. El ingreso por industria ya está en C1 Brief L35 / este archivo T-00. Runtime grosero (cualquier membresía crea) = §2, no producto.
 
-P-05 y P-26 no se contestan aquí.
+- **C-20** — C1 Brief L36 («Gestor institucional — registra/estructura desde una universidad u otra institución») vs regla del dueño del 05-10-2026 («Universidad: las ve; no las crea»). Pendiente (#325, pregunta 5).
+- **C-21** — C1 Brief L37 («Secretaría Técnica — contexto y home inicial») vs regla del 05-10-2026 («Gobierno regional»: ve necesidades, capacidades y procesos; accede a la analítica). `definicion/` no tiene un perfil «gobierno regional». Pendiente (#325, pregunta 3; P-05; P-26).
+
+P-05 y P-26 no se contestan aquí. **P-32** (las ocho preguntas de #325) tampoco.
+
+---
+
+## 8. Regla del dueño del 05-10-2026 y matriz actor × recurso × acción (#334)
+
+### 8.1 La regla, literal
+
+Enunciada por el dueño en sesión el **05-10-2026**; recogida en la issue #325. Se copia tal cual:
+
+| Actor | Necesidades | Capacidades | Procesos (matches) | Analítica |
+|---|---|---|---|---|
+| Empresa | Es la única que las crea | — | — | — |
+| Universidad | Las ve; no las crea | Es la única que las crea | — | — |
+| Gobierno regional | Las ve | Las ve | Los ve | Es quien accede a los resultados, la presentación y la visualización de los datos |
+
+### 8.2 Las ocho preguntas que deja abiertas (#325) — ninguna contestada
+
+| # | Pregunta |
+|---|---|
+| 1 | Qué necesidades se ven y desde qué estado (¿todas, o sólo las que la empresa publique?). |
+| 2 | Hasta dónde: las de su ecosistema o las de toda la plataforma. |
+| 3 | Quién es «gobierno regional»: `organization.kind` `estado`, `operador` o ambos. Toca P-26 y P-05. |
+| 4 | Con qué se decide el permiso: `membership.role`, `organization.kind` o los dos atados. |
+| 5 | La universidad y la necesidad ajena: sólo la lee o también la estructura. |
+| 6 | Capacidades ya creadas por quien no es universidad: se conservan, se congelan o se retiran. Y si la empresa puede ver capacidades. |
+| 7 | Matches: qué ve el gobierno (todos los candidatos, o sólo shortlist o invitación) y si la universidad ve los matches donde su capacidad es candidata. |
+| 8 | Analítica: si empresa y universidad pierden también los indicadores de su propia organización, o lo exclusivo del gobierno es la vista agregada del territorio. |
+
+### 8.3 Cómo se lee la matriz
+
+- **Regla 05-10.** Entre comillas, lo que el dueño dijo. «(se sigue de …)» marca una consecuencia directa de un «única» dicho de otro actor; no es interpretación de alcance. **«No lo dice»** es que la regla calla sobre esa acción: ahí no se supone nada. Qué significa el «—» de la regla (sin acceso, o sin decir) tampoco está dicho.
+- **Código hoy.** Medido el 05-10-2026 sobre `main` `a1ca75d`. `G` = `apps/api/src/guards/policy.guard.ts`; las migraciones se citan por su número (`0003` = `db/migrations/0003_roles_rls.sql`, y así). **El código decide por `membership.role`, no por actor**: `organization.kind` no llega al guard (#333). Por eso cada celda nombra el rol que hoy se *espera* en ese actor (§1): empresa → `representante_empresarial`; universidad → `gestor_institucional`; gobierno regional → `gestor_regional`, que vive en la organización `operador`. Una organización `estado` no tiene rol propio. Esa correspondencia es la pregunta 3 y la 4, no un hecho.
+- **«Sin conjunto de roles»** quiere decir que la política está en el catálogo y el guard sólo exige contexto activo con un rol del catálogo (`G:386-389`, `G:563`): la pasa cualquiera de los tres roles.
+- **Estado.** `cumple` = el código hace lo que la regla dice, **por rol** (por tipo de organización no lo garantiza nada: #333). `brecha #NNN` = la regla lo dice y el código no lo hace. `TBD · #325-n` = lo decide la pregunta n. `TBD · sin pregunta` = la regla calla **y ninguna de las ocho preguntas lo cubre**; la pregunta concreta va en la celda.
+
+Políticas y reglas RLS que cita la matriz:
+
+| Recurso | Política del guard | RLS |
+|---|---|---|
+| Necesidades | `need.create` `G:67`, sólo `representante_empresarial` (`G:248`, 403 en `G:517-529`). `need.view` `G:68`, sin conjunto de roles. `need.update` y `need.convert` `G:69-70`, `representante_empresarial` y `gestor_institucional` (`G:250`, 403 en `G:531-547`) | Propia: `0003_roles_rls.sql:52`. Lectura ajena, sólo por id y con alcance declarado por el API: `0081_admisibilidad_la_revisa_la_secretaria_tecnica.sql:321` (quien revisa la admisibilidad lee la necesidad de origen de un desafío enviado; la `0082` lo acota al envío vigente) y `0083_la_universidad_lee_la_necesidad_convertida.sql:141` (una universidad lee la necesidad `converted` de una empresa). `need.visibility` (`0002_need_challenge_audit.sql:37`) no aparece en ninguna política |
+| Capacidades | `capability.view` `G:121`, `capability.create` `G:122`, `capability.update` `G:123`: las tres sin conjunto de roles | Propia, leer y escribir: `0013_capacidades.sql:151`. Ajena, sólo lectura y sólo con `visibility = 'ecosistema'`: `0013_capacidades.sql:158`, que no mira `organization.ecosystem_id` (#326) |
+| Procesos (matches) | `match.view` `G:119`, `match.manage` `G:120`: sin conjunto de roles | Sólo la organización que busca: `0014_matching.sql:179` y `:183`. El aislamiento es deliberado y está escrito: `0014_matching.sql:174-178` |
+| Analítica | `indicator.view` `G:117`, `indicator.record` `G:118`: sin conjunto de roles. Además `GET /indicators/snapshot` va bajo `need.view` (`apps/api/src/controllers/indicators.controller.ts:15`) | Mediciones propias: `0015_indicadores.sql:195`. Las de alcance `plataforma` las lee cualquiera con contexto: `0015_indicadores.sql:204` |
+
+### 8.4 La matriz (36 celdas: 3 actores × 4 recursos × 3 acciones)
+
+| # | Actor | Recurso | Acción | Regla 05-10 | Código hoy | Estado |
+|---|---|---|---|---|---|---|
+| 1 | Empresa | Necesidades | crear | «Es la única que las crea» | `representante_empresarial` crea (`G:248`; ruta `needs.controller.ts:316`) | cumple |
+| 2 | Empresa | Necesidades | ver | No lo dice | Ve las de su organización (`G:68`; `0003:52`). No ve las de otra empresa | TBD · sin pregunta: ¿la empresa ve sólo las suyas o también las de otras empresas? |
+| 3 | Empresa | Necesidades | editar | No lo dice | Edita y convierte las de su organización (`G:250`) | TBD · sin pregunta: ¿la empresa sigue editando y convirtiendo las suyas? |
+| 4 | Empresa | Capacidades | crear | No las crea (se sigue de «Universidad: es la única que las crea») | Las crea: `capability.create` sin conjunto de roles (`G:122`; ruta `capabilities.controller.ts:34`) | brecha #330 |
+| 5 | Empresa | Capacidades | ver | «—» | Ve las suyas y las ajenas con visibilidad `ecosistema` (`G:121`; `0013:151`, `:158`) | TBD · #325-6 |
+| 6 | Empresa | Capacidades | editar | «—» | Edita las de su organización (`G:123`; `capabilities.controller.ts:123`, `:139`) | TBD · #325-6 (qué pasa con las ya creadas); construcción en #330 |
+| 7 | Empresa | Procesos (matches) | crear | «—» | `match.manage` sin conjunto de roles (`G:120`; `matching.controller.ts:86`) | TBD · sin pregunta: ¿quién inicia y gestiona un match? |
+| 8 | Empresa | Procesos (matches) | ver | «—» | Ve los de su organización (`G:119`; `0014:179`) | TBD · #325-7 (la pregunta nombra al gobierno y a la universidad, no a la empresa) |
+| 9 | Empresa | Procesos (matches) | editar | «—» | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 10 | Empresa | Analítica | crear | «—» | `indicator.record` sin conjunto de roles (`G:118`; `indicators-m10.controller.ts:88`) | TBD · sin pregunta: ¿quién registra mediciones? |
+| 11 | Empresa | Analítica | ver | «—» | Ve los indicadores de su organización y los de plataforma (`G:117`; `0015:195`, `:204`) | TBD · #325-8 |
+| 12 | Empresa | Analítica | editar | «—» | No hay política de edición aparte de `indicator.record` | TBD · sin pregunta: la misma de la celda 10 |
+| 13 | Universidad | Necesidades | crear | «no las crea» | `gestor_institucional` recibe 403 (`G:248`, `G:517-529`) | cumple |
+| 14 | Universidad | Necesidades | ver | «Las ve» | Ve las de su organización; de una empresa, sólo la `converted` y sólo por id (`0083:141`). Los listados y la búsqueda no traen ninguna ajena | brecha #327 (con #328 y #329); alcance TBD · #325-1 y #325-2 |
+| 15 | Universidad | Necesidades | editar | No lo dice | `gestor_institucional` edita y convierte las de su propia organización (`G:250`); sobre la ajena no escribe (`0003:52`) | TBD · #325-5 |
+| 16 | Universidad | Capacidades | crear | «Es la única que las crea» | Las crea, pero no es la única: los otros dos roles también (`G:122`) | brecha #330 (falta la exclusividad) |
+| 17 | Universidad | Capacidades | ver | No lo dice | Ve las suyas y las ajenas con visibilidad `ecosistema` (`G:121`; `0013:151`, `:158`) | TBD · sin pregunta: ¿la universidad ve las capacidades de otras universidades? |
+| 18 | Universidad | Capacidades | editar | No lo dice | Edita las de su organización (`G:123`) | TBD · sin pregunta: ¿quien es la única que crea es también la única que edita? Construcción en #330 |
+| 19 | Universidad | Procesos (matches) | crear | «—» | `match.manage` sin conjunto de roles (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 20 | Universidad | Procesos (matches) | ver | «—» | Ve los que busca su organización; no ve aquéllos donde su capacidad es candidata de otra (`0014:174-179`) | TBD · #325-7 |
+| 21 | Universidad | Procesos (matches) | editar | «—» | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 22 | Universidad | Analítica | crear | «—» | `indicator.record` sin conjunto de roles (`G:118`) | TBD · sin pregunta: la misma de la celda 10 |
+| 23 | Universidad | Analítica | ver | «—» | Ve los indicadores de su organización y los de plataforma (`G:117`; `0015:195`, `:204`) | TBD · #325-8 |
+| 24 | Universidad | Analítica | editar | «—» | No hay política de edición aparte de `indicator.record` | TBD · sin pregunta: la misma de la celda 10 |
+| 25 | Gobierno regional | Necesidades | crear | No las crea (se sigue de «Empresa: es la única que las crea») | `gestor_regional` recibe 403 (`G:248`, `G:517-529`) | cumple |
+| 26 | Gobierno regional | Necesidades | ver | «Las ve» | Ve las de su organización. La organización `operador` lee además, por id, la necesidad de origen de un desafío que le enviaron a revisión (`0081:321`, `0082`). Ninguna otra | brecha #327 (con #328 y #329); alcance TBD · #325-1, #325-2 y #325-3 |
+| 27 | Gobierno regional | Necesidades | editar | No lo dice | `gestor_regional` recibe 403 en `need.update` y `need.convert` (`G:250`, `G:531-547`) | TBD · sin pregunta: ¿el gobierno regional sólo lee? |
+| 28 | Gobierno regional | Capacidades | crear | No las crea (se sigue de «Universidad: es la única que las crea») | `gestor_regional` las crea (`G:122`) | brecha #330 |
+| 29 | Gobierno regional | Capacidades | ver | «Las ve» | Ve las suyas y las ajenas con visibilidad `ecosistema`; las privadas de otra organización, no (`0013:158`). «Ecosistema» hoy es toda la plataforma (#326) | TBD · #325-2 y #325-3: sin el alcance no se puede decir si esto cumple |
+| 30 | Gobierno regional | Capacidades | editar | No lo dice | Edita las de su organización (`G:123`) | TBD · sin pregunta: la misma de la celda 18; construcción en #330 |
+| 31 | Gobierno regional | Procesos (matches) | crear | No lo dice | `match.manage` sin conjunto de roles (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 32 | Gobierno regional | Procesos (matches) | ver | «Los ve» | Sólo los de su propia organización: del proceso entre una empresa y una universidad no ve nada (`G:119`; `0014:179`, `:183`) | brecha #331; alcance TBD · #325-7 y #325-3 |
+| 33 | Gobierno regional | Procesos (matches) | editar | No lo dice | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 34 | Gobierno regional | Analítica | crear | No lo dice | `indicator.record` sin conjunto de roles (`G:118`) | TBD · sin pregunta: la misma de la celda 10 |
+| 35 | Gobierno regional | Analítica | ver | «Es quien accede a los resultados, la presentación y la visualización de los datos» | Accede como cualquier otra membresía, y sólo a lo de su organización y a lo de plataforma (`G:117`; `0015:195`, `:204`): ni vista del territorio ni acceso reservado | brecha #332; alcance TBD · #325-8 y #325-3 |
+| 36 | Gobierno regional | Analítica | editar | No lo dice | No hay política de edición aparte de `indicator.record` | TBD · sin pregunta: la misma de la celda 10 |
+
+**Cuenta (denominador 36):** cumple 3 (celdas 1, 13 y 25) · brecha 7 (4, 14, 16, 26, 28, 32 y 35) · TBD 26, de las que 8 las decide una pregunta de #325 (5, 6, 8, 11, 15, 20, 23 y 29) y 18 no las cubre ninguna (2, 3, 7, 9, 10, 12, 17, 18, 19, 21, 22, 24, 27, 30, 31, 33, 34 y 36). Las 18 se reducen a seis preguntas distintas: las de las celdas 2, 3, 7, 10, 17–18 y 27.
+
+### 8.5 Lo que la matriz no dice
+
+- **Los tres «cumple» valen por rol.** Una universidad con un `representante_empresarial` crearía necesidades: nada ata rol y tipo de organización (#333; #325, pregunta 4).
+- **Transversales que no son una celda:** el ecosistema sin entidad (#326) condiciona todo «las ve» con alcance territorial; la acción de publicar una necesidad no existe (#328); la pantalla trata toda necesidad como propia (#329).
+- **No está en la matriz porque la regla no lo nombra:** desafíos (`challenge.*`), exportaciones (`need.export`, `challenge.export`, `organization.export`), proyectos, convenios, fondos, membresías y el modo soporte de plataforma (C-16). Siguen como estaban.
+- **NO MEDIDO:** qué dice `definicion/` sobre quién crea capacidades, quién ve los matches y quién accede a la analítica. Sólo se buscó en sus ficheros de texto (`.md`, `.csv`); los `.docx` y `.xlsx` no se abrieron. Tampoco el inventario completo de superficies analíticas (lo pide #332).
