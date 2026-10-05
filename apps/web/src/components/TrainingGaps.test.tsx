@@ -308,8 +308,10 @@ describe("TrainingGaps", () => {
     const fila = await screen.findByTestId("gap-g-1");
     fireEvent.click(within(fila).getByRole("button", { name: /retirar del ecosistema/i }));
 
-    const aviso = await screen.findByRole("status");
-    expect(aviso.textContent).toMatch(/2 agrupaciones/i);
+    // Se busca por el texto y no por el rol: mientras la lista recarga hay otro
+    // `role="status"` («Cargando…») y, con la máquina cargada, llegaba antes.
+    const aviso = await screen.findByText(/2 agrupaciones/i);
+    expect(aviso.getAttribute("role")).toBe("status");
     // El lado que no debe pasar: ni un nombre ni un id de las que agruparon.
     expect(aviso.textContent).not.toMatch(/Agrícola|org-|c-1/);
   });
