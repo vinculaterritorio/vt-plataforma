@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-05 (L-178 · segunda tanda: remanentes de Codex, mediciones en navegador, reconciliación de B-01…B-10; gate Todo pasa y e2e 265 de 265 sobre 5e6db9d; nada empujado ni cerrado)",
+  "actualizado": "2026-10-05 (L-179 · verify 17 de 18, gate Todo pasa y e2e 266 de 266 sobre 004ceea; nada empujado ni cerrado)",
   "rama": "main",
-  "sha": "5e6db9dd5246c34b758e3d6426dd6f27e935ac1e",
+  "sha": "004ceea6dcb85bb5664f17150118415a91e0d18f",
   "pr": null,
-  "modulo_en_curso": "Orquestación del backlog (CLAUDE.md, «Operación del backlog»; coordinación en #242 y #306, supervisa Codex). Una tarea técnica activa: #316 (compatibilidad de la web con un API sin motivo de conflicto). Con evidencia publicada y sin cerrar: #270, #272, #273, #274, #276, #277, #279, #280, #289, #302, #310, #312, #313, #315, #321, #322, #323, #324, #334, #336, #338 y, por su parte de código, #290, #296, #297, #317. Listas para construir: #335 (diseño), #337. Bloqueadas por decisión: #325 y las que cuelgan de ella.",
+  "modulo_en_curso": "Orquestación del backlog (CLAUDE.md, «Operación del backlog»; coordinación en #242 y #306, supervisa Codex). Una tarea técnica activa: el diseño de #335 (sin migración). Con evidencia publicada y sin cerrar: #270, #272, #273, #274, #276, #277, #279, #280, #289, #302, #310, #312, #313, #315, #321, #322, #323, #324, #334, #336, #338 y, por su parte de código, #290, #296, #297, #317. Listas para construir: #335 (diseño), #337. Bloqueadas por decisión: #325 y las que cuelgan de ella.",
   "fase_actual": "Medido el 05-10-2026 por scripts/gh-vt.sh: 204 issues, 67 abiertas y 137 cerradas; readiness-v1 89, 51 abiertas y 38 cerradas; tablero con 280 ítems (150 issues, 130 PR). Las cifras A/B/C y el global del acta siguen NO MEDIDO: el acta no define cómo se puntúa cada dimensión.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "main local 5e6db9d, 117 commits por delante de origin/main (1d6bb1c) y 0 por detrás; no empujado. pnpm verify sobre 215ce65: 17 de 18, único rojo la auditoría de dependencias (#319, braces sin versión parcheada), que bloquea el empuje hasta decisión del dueño. pnpm gate sobre 5e6db9d: Todo pasa. pnpm e2e a solas sobre 5e6db9d: 265 de 265. Producción: sin medir el 05-10; nada desplegado. Decisiones del dueño pendientes: quién da el visto bueno final de cierre (Codex revisa en sólo lectura y no ejecuta), #319, #320 (D-1 a D-14) y #325 (permisos por actor).",
+  "estado_fase": "main local 004ceea, 124 commits por delante de origin/main (1d6bb1c) y 0 por detrás; no empujado. pnpm verify sobre 004ceea: 17 de 18, único rojo la auditoría de dependencias (#319, braces sin versión parcheada), que bloquea el empuje hasta decisión del dueño. pnpm gate sobre 004ceea: Todo pasa. pnpm e2e a solas sobre 004ceea: 266 de 266, con el árbol limpio tras la corrida. Producción: sin medir el 05-10; nada desplegado. Decisiones del dueño pendientes: quién da el visto bueno final de cierre (Codex revisa en sólo lectura y no ejecuta), #319, #320 (D-1 a D-14) y #325 (permisos por actor).",
   "fuentes": [
     "gobernanza/LEDGER.md",
     "gobernanza/PLAN_SPRINTS_2026-10.md",
