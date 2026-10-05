@@ -41,6 +41,21 @@ export interface InvitacionPendiente {
   creadaEn: string;
 }
 
+/**
+ * La fecha de la fila, en ISO 8601 y en UTC, como el resto del API.
+ *
+ * Aquí hubo `String(f.creada_en)`: `pg` entrega un `Date`, y `String()` de un
+ * `Date` es «Thu Oct 01 2026 20:13:34 GMT-0300 (hora de verano de Chile)», un
+ * texto que depende de la zona y del idioma del servidor y que el contrato
+ * (`format: date-time`) no admite (#312). Un texto que no es una fecha no se
+ * disfraza de una: se lanza, que es un 500 con su traza y no un dato falso.
+ */
+function fechaIso(valor: unknown): string {
+  const fecha = valor instanceof Date ? valor : new Date(String(valor));
+  if (Number.isNaN(fecha.getTime())) throw new Error("membership_pendiente.creada_en no es una fecha");
+  return fecha.toISOString();
+}
+
 const filas = <T>(r: unknown): T[] =>
   Array.isArray(r) ? (r as T[]) : ((r as { rows?: T[] }).rows ?? []);
 
@@ -79,7 +94,7 @@ export async function listarPendientes(
     email: String(f.email),
     role: String(f.role),
     invitadaPor: String(f.invitada_por),
-    creadaEn: String(f.creada_en),
+    creadaEn: fechaIso(f.creada_en),
   }));
 }
 
@@ -102,7 +117,7 @@ export async function invitar(
     email: String(f.email),
     role: String(f.role),
     invitadaPor: String(f.invitada_por),
-    creadaEn: String(f.creada_en),
+    creadaEn: fechaIso(f.creada_en),
   };
 }
 

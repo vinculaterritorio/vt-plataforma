@@ -199,12 +199,35 @@ describe("invitaciones por correo (HTTP)", () => {
       role: "representante_empresarial",
     });
     expect(r.status).toBe(201);
-    const creada = (await r.json()) as { id: string; email: string; organizationId: string };
+    const creada = (await r.json()) as {
+      id: string;
+      email: string;
+      organizationId: string;
+      creadaEn: string;
+    };
     expect(creada.email).toBe("nueva" + MARCA);
     expect(creada.organizationId).toBe(ORG_UNACH);
 
-    const lista = (await (await listar(SID_MARIA)).json()) as { id: string }[];
+    const lista = (await (await listar(SID_MARIA)).json()) as { id: string; creadaEn: string }[];
     expect(lista.some((i) => i.id === creada.id)).toBe(true);
+
+    /*
+     * La fecha sale en ISO 8601, como todas las del API (#312). Salía como
+     * `Date.toString()` —«Thu Oct 01 2026 20:13:34 GMT-0300 (hora de verano de
+     * Chile)»—, un texto que depende de la zona y del idioma del servidor y que
+     * el contrato (`format: date-time`) no admite. Se afirma aquí con su valor,
+     * y además lo compara con el contrato la envoltura de `fetch`.
+     */
+    const enLaBase = await migrador.query<{ creada_en: Date }>(
+      `SELECT creada_en FROM membership_pendiente WHERE id = $1`,
+      [creada.id],
+    );
+    const iso = enLaBase.rows[0]!.creada_en.toISOString();
+    expect(creada.creadaEn, "POST: creadaEn no es la fecha ISO de la fila").toBe(iso);
+    expect(
+      lista.find((i) => i.id === creada.id)!.creadaEn,
+      "GET: creadaEn no es la fecha ISO de la fila",
+    ).toBe(iso);
 
     // Y dejó constancia: la invitación es una promesa de acceso.
     const c = await migrador.connect();

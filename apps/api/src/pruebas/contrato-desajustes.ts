@@ -21,15 +21,10 @@ export interface DesajusteConocido {
   issue: string;
 }
 
-const FECHA_DE_INVITACION: DesajusteConocido = {
-  motivo:
-    "creadaEn llega como `Date.toString()` («Thu Oct 01 2026 20:13:34 GMT-0300 (hora de verano de Chile)») " +
-    "y el contrato promete `format: date-time`: `db/membresia-pendiente.repository.ts` hace " +
-    "`String(f.creada_en)` en vez de `toISOString()`. El texto depende de la zona y del idioma del servidor",
-  issue: "propuesta en la entrega de #312 (defecto del API: fecha de invitación sin formato ISO)",
-};
-
-export const DESAJUSTES_CONOCIDOS: Readonly<Record<string, DesajusteConocido>> = {
-  "POST /admin/memberships/invitations": FECHA_DE_INVITACION,
-  "GET /admin/memberships/invitations": FECHA_DE_INVITACION,
-};
+/*
+ * Vacía desde el 05-10-2026. Las dos entradas que tuvo —`POST` y
+ * `GET /admin/memberships/invitations`, con `creadaEn` como `Date.toString()`
+ * en vez de ISO 8601— se arreglaron en el producto
+ * (`db/membresia-pendiente.repository.ts`) y se borraron en ese commit.
+ */
+export const DESAJUSTES_CONOCIDOS: Readonly<Record<string, DesajusteConocido>> = {};

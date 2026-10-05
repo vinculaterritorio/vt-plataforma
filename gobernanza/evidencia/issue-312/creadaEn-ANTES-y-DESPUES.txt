@@ -1,0 +1,28 @@
+# #312 · creadaEn de las invitaciones: salida SIN el arreglo (HEAD 38754cd + la prueba, sin las dos entradas de DESAJUSTES_CONOCIDOS), 05-10-2026
+# orden: base vt_issue312 (copia de vt_dev); pnpm --dir apps/api exec vitest run src/invitaciones-http.test.ts
+   × invitaciones por correo (HTTP) > invita, y la invitacion aparece en la lista de SU organizacion 81ms
+     → POST: creadaEn no es la fecha ISO de la fila: expected 'Mon Oct 05 2026 10:44:43 GMT-0300 (ho…' to be '2026-10-05T13:44:43.171Z' // Object.is equality
+  · /creadaEn: must match format "date-time"; llegó "Mon Oct 05 2026 10:44:43 GMT-0300 (hora de verano de Chi…
+  · /0/creadaEn: must match format "date-time"; llegó "Mon Oct 05 2026 10:44:43 GMT-0300 (hora de verano de Chi…
+   × invitaciones por correo (HTTP) > revocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie 106ms
+  · /creadaEn: must match format "date-time"; llegó "Mon Oct 05 2026 10:44:43 GMT-0300 (hora de verano de Chi…
+   × invitaciones por correo (HTTP) > retira la suya, y desaparece de la lista 74ms
+  · /0/creadaEn: must match format "date-time"; llegó "Mon Oct 05 2026 10:44:43 GMT-0300 (hora de verano de Chi…
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: POST: creadaEn no es la fecha ISO de la fila: expected 'Mon Oct 05 2026 10:44:43 GMT-0300 (ho…' to be '2026-10-05T13:44:43.171Z' // Object.is equality
+Error: 2 respuesta(s) 2xx no cumplen el contrato OpenAPI (#312). Si el API es lo correcto, corrige specs/001-vs01/contracts/openapi.yaml; si no, es un defecto del API:
+  · /creadaEn: must match format "date-time"; llegó "Mon Oct 05 2026 10:44:43 GMT-0300 (hora de verano de Chi…
+  · /0/creadaEn: must match format "date-time"; llegó "Mon Oct 05 2026 10:44:43 GMT-0300 (hora de verano de Chi…
+    155|   throw new Error(
+Error: 1 respuesta(s) 2xx no cumplen el contrato OpenAPI (#312). Si el API es lo correcto, corrige specs/001-vs01/contracts/openapi.yaml; si no, es un defecto del API:
+  · /creadaEn: must match format "date-time"; llegó "Mon Oct 05 2026 10:44:43 GMT-0300 (hora de verano de Chi…
+    155|   throw new Error(
+Error: 1 respuesta(s) 2xx no cumplen el contrato OpenAPI (#312). Si el API es lo correcto, corrige specs/001-vs01/contracts/openapi.yaml; si no, es un defecto del API:
+  · /0/creadaEn: must match format "date-time"; llegó "Mon Oct 05 2026 10:44:43 GMT-0300 (hora de verano de Chi…
+    155|   throw new Error(
+ Test Files  1 failed (1)
+      Tests  3 failed | 5 passed (8)
+
+# CON el arreglo
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
