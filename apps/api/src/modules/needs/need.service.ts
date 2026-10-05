@@ -638,14 +638,33 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
       if (need!.commune_cut != null && texto !== need!.territory) poner("commune_cut", null);
     }
 
+    /*
+     * La versión va TAMBIÉN en el WHERE del UPDATE (#316). Compararla sólo al
+     * leer deja una ventana: dos guardados con la misma `expectedVersion` leen
+     * la misma fila, los dos pasan la comparación de arriba y el segundo pisa al
+     * primero con un 200. Con la condición aquí, el que llega segundo espera el
+     * candado de la fila, PostgreSQL vuelve a evaluar el WHERE contra la fila ya
+     * confirmada y no actualiza ninguna: es el mismo conflicto, dicho igual.
+     * Sin `expectedVersion` no hay condición: el último que escribe gana, que
+     * es lo que el contrato promete hoy («opcional en VS-01»).
+     */
+    const conPrecondicion = input.expectedVersion !== undefined;
+    if (conPrecondicion) params.push(input.expectedVersion);
+    const soloSiNoCambio = conPrecondicion ? ` AND version = $${params.length}` : "";
     const res = await t.query(
       `WITH n AS (
-         UPDATE need SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *
+         UPDATE need SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1${soloSiNoCambio} RETURNING *
        )
        SELECT ${CON_COMUNA} FROM n ${UNIR_COMUNA}`,
       params,
     );
     const updated = rows(res)[0];
+    if (!updated && conPrecondicion) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.",
+      );
+    }
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
     // Validación de tenant en resultado (VT-08: IDOR prevention)
     validarActualizacionAhora(updated, ctx);

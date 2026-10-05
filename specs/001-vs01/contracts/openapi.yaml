@@ -339,7 +339,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.update"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: Conflicto de concurrencia (B-06/B3 §50), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "La necesidad ya no está en borrador (convertida o archivada), o expectedVersion no coincide con la versión guardada: otra persona la modificó (B-06/B3 §50) — VT_CONFLICT. Sin expectedVersion no hay precondición y el último guardado gana", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -534,7 +534,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.challenge.create"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: "El desafío ya no está en borrador: sólo un borrador se edita — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "El desafío ya no está en borrador: sólo un borrador se edita. O expectedVersion no coincide con la versión guardada: otra persona lo modificó (B-06) — VT_CONFLICT. Sin expectedVersion no hay precondición y el último guardado gana", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}

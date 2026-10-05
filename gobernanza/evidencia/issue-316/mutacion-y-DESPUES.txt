@@ -1,0 +1,14 @@
+# #316 · mutación de control: la comparación de versión anulada en los dos servicios (expectedVersion > version + 99)
+   × M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia 117ms
+   × M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: una versión FUTURA también es 409: la precondición es igualdad, no «al menos» 60ms
+   × M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia 247ms
+   × M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: una versión FUTURA también es 409: la precondición es igualdad, no «al menos» 134ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 200 to be 409 // Object.is equality
+AssertionError: expected 200 to be 409 // Object.is equality
+ Test Files  1 failed (1)
+      Tests  4 failed | 17 passed (21)
+
+# CON el arreglo
+ Test Files  1 passed (1)
+      Tests  23 passed (23)

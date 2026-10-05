@@ -1,0 +1,12 @@
+# #316 · bloqueo optimista: salida de la prueba SIN el arreglo (HEAD 7b4b4d8 + la prueba), 05-10-2026
+# orden: DATABASE_URL/DATABASE_MIGRATION_URL -> vt_issue312 (copia de vt_dev); pnpm --dir apps/api exec vitest run src/m03-necesidades-http.test.ts
+   ✓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: SIN expectedVersion no hay precondición — el último que escribe gana (hoy) 95ms
+   × M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > necesidad: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa 118ms
+     → el segundo guardado pisó al primero: expected 200 to be 409 // Object.is equality
+   ✓ M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: SIN expectedVersion no hay precondición — el último que escribe gana (hoy) 98ms
+   × M03: necesidades y desafíos por HTTP > M03-6: guardar con una versión desfasada no pisa lo que otro guardó > desafío: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa 148ms
+     → el segundo guardado pisó al primero: expected 200 to be 409 // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: el segundo guardado pisó al primero: expected 200 to be 409 // Object.is equality
+ Test Files  1 failed (1)
+      Tests  2 failed | 21 passed (23)

@@ -27,6 +27,7 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
@@ -133,9 +134,22 @@ describe("M03: necesidades y desafíos por HTTP", () => {
       await migrador.query(`DELETE FROM audit_event WHERE subject_id = $1`, [id]);
       await migrador.query(`DELETE FROM need WHERE id = $1`, [id]);
     }
+    /*
+     * `need` y `challenge` llevan FORCE RLS: un DELETE sin el inquilino
+     * correcto borra cero filas SIN error y el residuo rompe otra suite. Por eso
+     * se cuenta lo que quedó, y se cuenta en cada organización: una limpieza que
+     * no limpia tiene que fallar en voz alta.
+     */
+    const quedan = await migrador.leerEnCadaOrganizacion<{ n: number }>(
+      `SELECT (SELECT count(*) FROM need WHERE id = ANY($1::uuid[]))::int
+            + (SELECT count(*) FROM challenge WHERE id = ANY($2::uuid[]))::int AS n`,
+      [creadas, desafios],
+    );
+    const resto = quedan.reduce((suma, fila) => suma + fila.n, 0);
     await migrador.end();
     await app.close();
     await closePool();
+    expect(resto, "la limpieza dejó necesidades o desafíos de esta suite").toBe(0);
   });
 
   /**
@@ -373,5 +387,195 @@ describe("M03: necesidades y desafíos por HTTP", () => {
       expect(d.visibility).toBe("private");
       expect(d.status).toBe("draft");
     });
+  });
+
+  /**
+   * M03-6 — Bloqueo optimista (B-06, #316).
+   *
+   * `guardarBorrador` y `editarBorrador` comparan `expectedVersion` con la fila
+   * desde el merge del 08-09-2026 y hasta el 05-10-2026 ninguna prueba lo
+   * ejercía: ni el 409, ni que la versión suba, ni qué pasa cuando el cliente
+   * no manda la precondición. Se mira la FILA, no sólo la respuesta: un 409 que
+   * además escribe sería peor que no tener control.
+   */
+  describe("M03-6: guardar con una versión desfasada no pisa lo que otro guardó", () => {
+    const filaDe = async (tabla: "need" | "challenge", id: string) =>
+      (
+        await migrador.query(
+          `SELECT title, version, updated_at::text AS updated_at FROM ${tabla} WHERE id = $1`,
+          [id],
+        )
+      ).rows[0] as { title: string; version: number; updated_at: string };
+
+    const eventos = async (tipo: string, id: string) =>
+      (
+        await migrador.query(
+          `SELECT count(*)::int AS n FROM audit_event WHERE event_type = $1 AND subject_id = $2`,
+          [tipo, id],
+        )
+      ).rows[0].n as number;
+
+    const crearDesafio = async () => {
+      const n = await crearNecesidad();
+      const conv = await pedir(`/needs/${n.id}/actions/convert`, SID_RODRIGO, {
+        method: "POST",
+        body: JSON.stringify({ title: `${RUN} desafio con version` }),
+      });
+      expect(conv.status).toBe(201);
+      const d = (await conv.json()) as Desafio & { version: number };
+      desafios.push(d.id);
+      return d;
+    };
+
+    for (const caso of [
+      {
+        recurso: "necesidad",
+        tabla: "need" as const,
+        ruta: "/needs",
+        evento: "NeedUpdated",
+        crear: async () => (await crearNecesidad()) as Necesidad & { version: number },
+      },
+      {
+        recurso: "desafío",
+        tabla: "challenge" as const,
+        ruta: "/challenges",
+        evento: "ChallengeUpdated",
+        crear: crearDesafio,
+      },
+    ]) {
+      const guardar = (id: string, cuerpo: Record<string, unknown>) =>
+        pedir(`${caso.ruta}/${id}`, SID_RODRIGO, { method: "PATCH", body: JSON.stringify(cuerpo) });
+
+      it(`${caso.recurso}: con la versión vigente guarda, y la versión sube en uno`, async () => {
+        const creado = await caso.crear();
+        expect(typeof creado.version, "la lectura tiene que dar la versión: sin ella no hay precondición").toBe(
+          "number",
+        );
+        expect((await filaDe(caso.tabla, creado.id)).version).toBe(creado.version);
+
+        const res = await guardar(creado.id, { title: `${RUN} primera`, expectedVersion: creado.version });
+        expect(res.status).toBe(200);
+        const guardado = (await res.json()) as { version: number; title: string };
+        expect(guardado.version).toBe(creado.version + 1);
+        expect(guardado.title).toBe(`${RUN} primera`);
+        expect(await filaDe(caso.tabla, creado.id)).toMatchObject({
+          title: `${RUN} primera`,
+          version: creado.version + 1,
+        });
+      });
+
+      it(`${caso.recurso}: con una versión desfasada → 409 VT_CONFLICT y la fila no cambia`, async () => {
+        const creado = await caso.crear();
+        // Otra persona guarda primero: la versión que tenía quien llega después ya no vale.
+        const primera = await guardar(creado.id, { title: `${RUN} de otra persona`, expectedVersion: creado.version });
+        expect(primera.status).toBe(200);
+        const antes = await filaDe(caso.tabla, creado.id);
+        const eventosAntes = await eventos(caso.evento, creado.id);
+
+        const res = await guardar(creado.id, { title: `${RUN} pisado`, expectedVersion: creado.version });
+        expect(res.status).toBe(409);
+        const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+        expect(cuerpo.error.code).toBe("VT_CONFLICT");
+        // El mensaje dice qué pasó y qué hacer, sin la versión ni identificadores.
+        expect(cuerpo.error.message).toMatch(/modificad[ao] por otro usuario/);
+
+        // Nada se escribió: ni el título, ni la versión, ni la fecha, ni la bitácora.
+        expect(await filaDe(caso.tabla, creado.id)).toEqual(antes);
+        expect(await eventos(caso.evento, creado.id)).toBe(eventosAntes);
+      });
+
+      it(`${caso.recurso}: una versión FUTURA también es 409: la precondición es igualdad, no «al menos»`, async () => {
+        const creado = await caso.crear();
+        const antes = await filaDe(caso.tabla, creado.id);
+        const res = await guardar(creado.id, { title: `${RUN} adelantado`, expectedVersion: creado.version + 7 });
+        expect(res.status).toBe(409);
+        expect(await filaDe(caso.tabla, creado.id)).toEqual(antes);
+      });
+
+      /*
+       * LO QUE HOY HACE EL API, afirmado tal cual y no como lo deseable: sin
+       * `expectedVersion` no hay precondición y el último que escribe gana. El
+       * contrato lo dice («opcional en VS-01»). Volverlo obligatorio rompería a
+       * todo cliente que aún no lo manda, y es una decisión del dueño (#316):
+       * si se toma, esta prueba se pone en rojo y hay que cambiarla a propósito.
+       */
+      it(`${caso.recurso}: SIN expectedVersion no hay precondición — el último que escribe gana (hoy)`, async () => {
+        const creado = await caso.crear();
+        const primera = await guardar(creado.id, { title: `${RUN} de otra persona`, expectedVersion: creado.version });
+        expect(primera.status).toBe(200);
+
+        // Quien llega después leyó la versión vieja y no manda ninguna: pisa.
+        const res = await guardar(creado.id, { title: `${RUN} el último gana` });
+        expect(res.status).toBe(200);
+        const guardado = (await res.json()) as { version: number };
+        // La versión sube igual, así que quien SÍ la manda sigue enterándose.
+        expect(guardado.version).toBe(creado.version + 2);
+        expect(await filaDe(caso.tabla, creado.id)).toMatchObject({
+          title: `${RUN} el último gana`,
+          version: creado.version + 2,
+        });
+      });
+
+      /*
+       * La carrera de verdad, hecha determinista. Comparar la versión al LEER y
+       * escribir después sin condición deja una ventana: dos guardados con la
+       * misma `expectedVersion` leen la misma fila, los dos pasan la
+       * comparación y el segundo pisa al primero con un 200. Aquí «el primero»
+       * es una transacción que ya cambió la fila y aún no confirma: el PATCH lee
+       * la versión vieja, pasa, y su UPDATE queda esperando el candado de la
+       * fila. Al confirmar la otra, el UPDATE sigue. Sin la versión en el WHERE
+       * del UPDATE escribía encima (medido el 05-10-2026: 200 y versión + 2).
+       */
+      it(`${caso.recurso}: dos guardados A LA VEZ con la misma versión — el segundo es 409, no pisa`, async () => {
+        const creado = await caso.crear();
+        const otro = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+        const c = await otro.connect();
+        let confirmado = false;
+        try {
+          await c.query("BEGIN");
+          await c.query("SELECT set_config('vt.organization_id', $1, true)", [ORG_AGRICOLA_LAS_VEGAS]);
+          const escrito = await c.query(
+            `UPDATE ${caso.tabla} SET title = $2, version = version + 1 WHERE id = $1`,
+            [creado.id, `${RUN} confirmado primero`],
+          );
+          expect(escrito.rowCount, "la transacción rival tiene que escribir la fila").toBe(1);
+
+          // El número de la transacción rival: el UPDATE del API va a esperarla a ELLA.
+          const xid = (await c.query<{ xid: string }>("SELECT pg_current_xact_id()::text AS xid")).rows[0]!.xid;
+
+          const enVuelo = guardar(creado.id, { title: `${RUN} pisado en carrera`, expectedVersion: creado.version });
+          // Se espera a que el UPDATE del API esté DETENIDO en el candado de la
+          // fila: confirmar antes mediría el caso secuencial, que ya está arriba.
+          // `pg_locks` y no `pg_stat_activity`: el migrador no ve la consulta
+          // de una sesión de otro rol.
+          let esperando = 0;
+          for (let i = 0; i < 100 && esperando === 0; i += 1) {
+            await new Promise((r) => setTimeout(r, 50));
+            esperando = (
+              await migrador.sinTenant<{ n: number }>(
+                `SELECT count(*)::int AS n FROM pg_locks
+                  WHERE NOT granted AND locktype = 'transactionid' AND transactionid::text = $1`,
+                [xid],
+              )
+            ).rows[0]!.n;
+          }
+          expect(esperando, "el PATCH no llegó a esperar el candado: la prueba no midió la carrera").toBe(1);
+          await c.query("COMMIT");
+          confirmado = true;
+
+          const res = await enVuelo;
+          expect(res.status, "el segundo guardado pisó al primero").toBe(409);
+          expect(((await res.json()) as { error: { code: string } }).error.code).toBe("VT_CONFLICT");
+          expect(await filaDe(caso.tabla, creado.id)).toMatchObject({
+            title: `${RUN} confirmado primero`,
+            version: creado.version + 1,
+          });
+        } finally {
+          if (!confirmado) await c.query("ROLLBACK").catch(() => undefined);
+          c.release();
+          await otro.end();
+        }
+      });
+    }
   });
 });

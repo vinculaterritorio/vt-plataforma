@@ -217,11 +217,30 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
     if (mandado(input, "objective")) poner("objective", input.objective ?? null);
     if (mandado(input, "scope")) poner("scope", input.scope ?? null);
 
+    /*
+     * La versión va TAMBIÉN en el WHERE del UPDATE (#316). Compararla sólo al
+     * leer deja una ventana: dos guardados con la misma `expectedVersion` leen
+     * la misma fila, los dos pasan la comparación de arriba y el segundo pisa al
+     * primero con un 200. Con la condición aquí, el que llega segundo espera el
+     * candado de la fila, PostgreSQL vuelve a evaluar el WHERE contra la fila ya
+     * confirmada y no actualiza ninguna: es el mismo conflicto, dicho igual.
+     * Sin `expectedVersion` no hay condición: el último que escribe gana, que
+     * es lo que el contrato promete hoy («opcional en VS-01»).
+     */
+    const conPrecondicion = input.expectedVersion !== undefined;
+    if (conPrecondicion) params.push(input.expectedVersion);
+    const soloSiNoCambio = conPrecondicion ? ` AND version = $${params.length}` : "";
     const res = await t.query(
-      `UPDATE challenge SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1 RETURNING *`,
+      `UPDATE challenge SET ${[...asignaciones, "version = version + 1", "updated_at = now()"].join(", ")} WHERE id = $1${soloSiNoCambio} RETURNING *`,
       params,
     );
     const updated = rows(res)[0];
+    if (!updated && conPrecondicion) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "El desafío fue modificado por otro usuario. Recarga y reinicia el cambio.",
+      );
+    }
     if (!updated) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo guardarse.");
     // El merge del 07-09-2026 traía aquí un INSERT crudo a audit_event: una
     // CUARTA puerta a la bitácora, que se saltaba `validarDetalle` y con ella la
