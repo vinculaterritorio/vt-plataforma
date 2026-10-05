@@ -736,7 +736,8 @@ paths:
         "200": {description: Persona deshabilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
-        "409": {description: Ya deshabilitada o es el actor, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: "La persona no existe, o el id de ruta no es uuid — VT_NOT_FOUND (#323; hasta entonces respondía 409 «ya está…»)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Ya deshabilitada, o es quien hace la petición (nadie se deshabilita a sí mismo) — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/{id}/actions/reactivate:
     post:
@@ -748,7 +749,8 @@ paths:
         "200": {description: Persona habilitada, content: {application/json: {schema: {type: object, required: [personId, fullName, deactivated], properties: {personId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}}}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
-        "409": {description: "Ya habilitada — VT_CONFLICT. Hoy lo responde también una persona que no existe, igual que deactivate (hallazgo de #313): lo que corresponde es 404", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "404": {description: "La persona no existe, o el id de ruta no es uuid — VT_NOT_FOUND (#323; hasta entonces respondía 409 «ya está…»)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Ya habilitada, o es quien hace la petición — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/security:
     get:
@@ -2290,7 +2292,7 @@ paths:
       tags: [funding]
       operationId: listFundingPrescreenCriteria
       summary: Criterios de una pre-evaluación
-      description: Una pre-evaluación inexistente o ajena devuelve lista vacía, no 404.
+      description: "Una pre-evaluación inexistente, o de otra organización, responde 404: las dos igual (#323)."
       x-vt-policy: funding.view
       responses:
         "200":
@@ -2309,7 +2311,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.funding.view"}
         "404":
-          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
+          description: "La pre-evaluación no existe o es de otra organización —el mismo 404, indistinguibles (B3 §33; #323)—, o el id de ruta no es uuid (#284) — VT_NOT_FOUND"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /funding/calls/{id}/applications:
@@ -2824,7 +2826,7 @@ paths:
       tags: [internships]
       operationId: listInternshipApplications
       summary: Postulaciones a una oportunidad
-      description: "No comprueba que la oportunidad exista: una inexistente devuelve lista vacía."
+      description: "La RLS deja ver cada postulación sólo a sus dos partes. Una oportunidad publicada de otra organización responde 200 con las postulaciones que quien pregunta puede ver (ninguna, si no registró alguna). Una oportunidad que no existe, o que quien pregunta no ve y en la que no tiene postulación, responde 404 (#323)."
       x-vt-policy: internship.view
       responses:
         "200":
@@ -2833,7 +2835,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
         "404":
-          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
+          description: "La oportunidad no existe o no es visible para la organización del contexto —el mismo 404, indistinguibles (B3 §33; #323)—, o el id de ruta no es uuid (#284) — VT_NOT_FOUND"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /internships/applications/{id}/actions/select:
@@ -2995,7 +2997,7 @@ paths:
       tags: [internships]
       operationId: listInternshipCheckpoints
       summary: Seguimientos de una asignación, por fecha
-      description: "No comprueba que la asignación exista: una inexistente devuelve lista vacía."
+      description: "Una asignación que no existe, o de una postulación de la que la organización del contexto no es parte, responde 404: las dos igual (#323)."
       x-vt-policy: internship.view
       responses:
         "200":
@@ -3019,7 +3021,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
         "404":
-          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
+          description: "La asignación no existe o la organización del contexto no es parte de su postulación —el mismo 404, indistinguibles (B3 §33; #323)—, o el id de ruta no es uuid (#284) — VT_NOT_FOUND"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /internships/assignments/{id}/actions/close:
@@ -3456,7 +3458,7 @@ paths:
       tags: [training]
       operationId: listTrainingEnrollments
       summary: Participaciones de una oferta, más recientes primero
-      description: "No comprueba que la oferta exista: una inexistente devuelve lista vacía."
+      description: "Cada organización ve sólo sus propias participaciones. Una oferta vigente del ecosistema de otra organización responde 200 con las de quien pregunta (ninguna, si no inscribió a nadie). Una oferta que no existe, o que quien pregunta no ve y en la que no tiene participaciones, responde 404 (#323)."
       x-vt-policy: training.view
       responses:
         "200":
@@ -3465,7 +3467,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.training.view"}
         "404":
-          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
+          description: "La oferta no existe o no es visible para la organización del contexto —el mismo 404, indistinguibles (B3 §33; #323)—, o el id de ruta no es uuid (#284) — VT_NOT_FOUND"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /training/enrollments/{id}/actions/complete:
@@ -4028,7 +4030,7 @@ paths:
       tags: [knowledge]
       operationId: listKnowledgeLessons
       summary: Aprendizajes de un activo, más recientes primero
-      description: "No comprueba que el activo exista: uno inexistente o no visible devuelve lista vacía."
+      description: "Los aprendizajes los ve sólo la organización dueña del activo. Un activo publicado al ecosistema por otra organización responde 200 con lista vacía. Un activo que no existe, o que quien pregunta no ve, responde 404 (#323)."
       x-vt-policy: knowledge.view
       responses:
         "200":
@@ -4049,7 +4051,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.view"}
         "404":
-          description: Id de ruta que no es uuid — VT_NOT_FOUND (el 404 indistinguible de B3 §33; #284)
+          description: "El activo no existe o no es visible para la organización del contexto —el mismo 404, indistinguibles (B3 §33; #323)—, o el id de ruta no es uuid (#284) — VT_NOT_FOUND"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   # ─── M02 capacidades y taxonomía — controllers/capabilities.controller.ts, capability-taxonomy.controller.ts · modules/capabilities/capability.service.ts, taxonomy.service.ts ───
@@ -5284,6 +5286,9 @@ paths:
         "200":
           description: Mediciones
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/IndicatorMeasurement"}}}}
+        "400":
+          description: "from o to no es un día que exista escrito AAAA-MM-DD — VT_VALIDATION_FAILED (#323; hasta entonces era un 500)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.indicator.view"}
         "404":
@@ -5328,6 +5333,9 @@ paths:
                   sampleSize: {type: integer, nullable: true}
                   parts: {type: integer}
                   unit: {type: string, enum: [conteo, tasa, porcentaje, minutos]}
+        "400":
+          description: "from o to no es un día que exista escrito AAAA-MM-DD — VT_VALIDATION_FAILED (#323; hasta entonces era un 500)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.indicator.view"}
         "404":
@@ -5344,7 +5352,7 @@ paths:
       tags: [indicators]
       operationId: compareIndicatorAcrossOrganizations
       summary: Comparación entre organizaciones con supresión small-N (P-16)
-      description: "Mientras VT_SMALL_N_THRESHOLD no esté configurada (P-16 abierta) responde SIEMPRE 400. Nunca ordena como ranking (ranked: false)."
+      description: "El periodo (from y to) es obligatorio. El umbral small-N es k = 5 (P-16, decidida el 28-09-2026); VT_SMALL_N_THRESHOLD sólo puede endurecerlo. Nunca ordena como ranking (ranked: false)."
       x-vt-policy: indicator.view
       parameters:
         - {name: from, in: query, required: true, schema: {type: string, format: date}}
@@ -5375,10 +5383,13 @@ paths:
                   ranked: {type: boolean, enum: [false]}
                   threshold: {type: integer, minimum: 1}
         "400":
-          description: Umbral small-N sin fijar (VT_SMALL_N_THRESHOLD, decisión P-16) — VT_VALIDATION_FAILED
+          description: "Falta from o to, o alguno no es un día que exista escrito AAAA-MM-DD; el mensaje dice cuál — VT_VALIDATION_FAILED (#323). Se responde antes de mirar el código"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.indicator.view"}
+        "404":
+          description: No existe un indicador con ese código — VT_NOT_FOUND (#323; hasta entonces respondía 200 con cero filas)
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   # ─── Auditoría, uso de IA y derechos sobre los propios datos — controllers/audit.controller.ts, needs.controller.ts (aiUsage), datos-personales.controller.ts · modules/audit/tiempos.ts, modules/privacidad/datos-personales.service.ts ───
   /audit/{subjectType}/{subjectId}/times:

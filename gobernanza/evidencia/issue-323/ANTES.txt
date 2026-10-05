@@ -1,0 +1,88 @@
+# #323 · salida SIN los arreglos de producto: HEAD 7dbe633 + las pruebas (tablas de excepciones quitadas, it.fails pasado a it, recurso-inexistente-http.test.ts nuevo), 05-10-2026
+# orden: base vt_issue323 (copia de vt_dev); pnpm --dir apps/api exec vitest run src/entradas-invalidas-http.test.ts src/recurso-inexistente-http.test.ts
+ ❯ src/entradas-invalidas-http.test.ts (27 tests | 3 failed) 11641ms
+   × #284: entradas inválidas responden 4xx que dicen qué hacer, no 500 > H-71-09: las 128 operaciones con parámetro de ruta responden 404 VT_NOT_FOUND a un id malformado, nunca 5xx 4858ms
+     → y es el 404 indistinguible de B3 §33, sin excepciones (#323): expected [ …(3) ] to deeply equal []
+   × #284: entradas inválidas responden 4xx que dicen qué hacer, no 500 > #313: con un uuid VÁLIDO que no existe, las 128 responden su 404 de negocio (o el 400/403 de una validación previa), nunca 5xx 4650ms
+     → ni un 2xx —ni un 409— sobre algo que no existe, sin excepciones (#323): expected [ …(8) ] to deeply equal []
+   × #284: entradas inválidas responden 4xx que dicen qué hacer, no 500 > #323: la comparación de un indicador sin from ni to es 400 y nombra lo que falta 48ms
+     → expected 200 to be 400 // Object.is equality
+     → 1 respuesta(s) 2xx no cumplen el contrato OpenAPI (#312). Si el API es lo correcto, corrige specs/001-vs01/contracts/openapi.yaml; si no, es un defecto del API:
+GET /indicators/definitions/{code}/comparison → 200 no cumple su esquema del contrato:
+ ❯ src/recurso-inexistente-http.test.ts (27 tests | 17 failed) 1790ms
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > criterios de una preevaluación > si el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó y sin nada interno 66ms
+     → expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > criterios de una preevaluación > desde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje 64ms
+     → ya no es un 200 con [] que confirma que el padre existe: expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > postulaciones de una oportunidad > si el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó y sin nada interno 28ms
+     → expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > postulaciones de una oportunidad > desde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje 52ms
+     → ya no es un 200 con [] que confirma que el padre existe: expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > seguimiento de una asignación > si el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó y sin nada interno 26ms
+     → expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > seguimiento de una asignación > desde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje 56ms
+     → ya no es un 200 con [] que confirma que el padre existe: expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > participaciones de una oferta > si el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó y sin nada interno 28ms
+     → expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > participaciones de una oferta > desde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje 55ms
+     → ya no es un 200 con [] que confirma que el padre existe: expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > aprendizajes de un activo > si el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó y sin nada interno 27ms
+     → expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > aprendizajes de un activo > desde OTRA organización es el MISMO 404 que el inexistente: estado, código y mensaje 67ms
+     → ya no es un 200 con [] que confirma que el padre existe: expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > deactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…» 50ms
+     → f656556d-3e2c-421a-8272-29dba0cc2505: expected 409 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > reactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…» 40ms
+     → 929d2f0b-ec4d-4970-9037-346ceeda1d2f: expected 409 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > el 409 sigue siendo de quien SÍ existe y ya está en ese estado, y no la toca 37ms
+     → ya no hace falta cubrirse con «o no existe»: expected 'Esa persona ya está habilitada o no e…' not to match /no existe/
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > comparar un indicador entre organizaciones > un código que no existe es 404, como en series y en sign 38ms
+     → expected 200 to be 404 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > comparar un indicador entre organizaciones > sin from ni to es 400 y dice cuál falta; no un 200 al que le faltan periodStart y periodEnd 38ms
+     → expected 200 to be 400 // Object.is equality
+     → 1 respuesta(s) 2xx no cumplen el contrato OpenAPI (#312). Si el API es lo correcto, corrige specs/001-vs01/contracts/openapi.yaml; si no, es un defecto del API:
+GET /indicators/definitions/{code}/comparison → 200 no cumple su esquema del contrato:
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > comparar un indicador entre organizaciones > una fecha que no existe o sin forma de día es 400, no un 500 del motor 25ms
+     → ?from=2026-02-31&to=2026-03-31: expected 500 to be 400 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > comparar un indicador entre organizaciones > el 400 de los parámetros no delata qué códigos existen: se responde antes de mirar la definición 29ms
+     → expected 200 to be 400 // Object.is equality
+     → 1 respuesta(s) 2xx no cumplen el contrato OpenAPI (#312). Si el API es lo correcto, corrige specs/001-vs01/contracts/openapi.yaml; si no, es un defecto del API:
+GET /indicators/definitions/{code}/comparison → 200 no cumple su esquema del contrato:
+⎯⎯⎯⎯⎯⎯ Failed Tests 20 ⎯⎯⎯⎯⎯⎯⎯
++   "POST /admin/persons/{id}/actions/deactivate → 409",
++   "POST /admin/persons/{id}/actions/reactivate → 409",
++   "GET /indicators/definitions/{code}/comparison → 200",
+ ❯ src/entradas-invalidas-http.test.ts:349:83
++   "POST /admin/persons/{id}/actions/deactivate → 409",
++   "POST /admin/persons/{id}/actions/reactivate → 409",
++   "GET /funding/prescreens/{id}/criteria → 200",
++   "GET /internships/opportunities/{id}/applications → 200",
++   "GET /internships/assignments/{id}/checkpoints → 200",
++   "GET /training/offers/{id}/enrollments → 200",
++   "GET /knowledge/assets/{id}/lessons → 200",
++   "GET /indicators/definitions/{code}/comparison → 200",
+ ❯ src/entradas-invalidas-http.test.ts:373:93
+ ❯ src/entradas-invalidas-http.test.ts:384:24
+GET /indicators/definitions/{code}/comparison → 200 no cumple su esquema del contrato:
+ ❯ src/recurso-inexistente-http.test.ts:324:28
+ ❯ src/recurso-inexistente-http.test.ts:334:89
+ FAIL  src/recurso-inexistente-http.test.ts > #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > deactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…»
+ ❯ src/recurso-inexistente-http.test.ts:390:34
+ FAIL  src/recurso-inexistente-http.test.ts > #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > reactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…»
+ ❯ src/recurso-inexistente-http.test.ts:390:34
+ ❯ src/recurso-inexistente-http.test.ts:405:76
+ ❯ src/recurso-inexistente-http.test.ts:423:26
+ ❯ src/recurso-inexistente-http.test.ts:432:30
+GET /indicators/definitions/{code}/comparison → 200 no cumple su esquema del contrato:
+ ❯ src/recurso-inexistente-http.test.ts:449:38
+ ❯ src/recurso-inexistente-http.test.ts:456:26
+ Test Files  2 failed (2)
+      Tests  20 failed | 34 passed (54)
+
+# Las hermanas series/aggregate con una fecha sin forma, sin su arreglo:
+   ✓ #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > deactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…» 
+   ✓ #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > reactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…» 
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > comparar un indicador entre organizaciones > series y aggregate: un from o un to que no es un día es 400, no un 500 81ms
+     → series?from=ayer: expected 500 to be 400 // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  1 failed | 27 passed (28)

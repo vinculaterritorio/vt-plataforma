@@ -392,6 +392,17 @@ export async function asignarMembresia(
   return { membershipId: String(nuevas[0].id), resultado: "creada" };
 }
 
+/**
+ * ¿Existe esa persona? `person` no lleva RLS: es el plano de identidad, y esta
+ * pregunta sólo la hace quien administra la plataforma. Un id que no es uuid no
+ * puede existir, y se responde aquí en vez de dejar que el motor lo diga (22P02).
+ */
+export async function personaExiste(tx: Tx, personId: string): Promise<boolean> {
+  if (!isUuid(personId)) return false;
+  const res = await tx.query(`SELECT 1 FROM person WHERE id = $1`, [personId]);
+  return (Array.isArray(res) ? res : []).length > 0;
+}
+
 export async function setPersonDeactivated(
   tx: Tx,
   personId: string,

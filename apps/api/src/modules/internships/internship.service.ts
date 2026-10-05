@@ -370,10 +370,10 @@ export const listarPostulaciones = async (
   ctx: RequestContext,
   opportunityId: string,
 ): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) =>
+  withTenantContext(tx, ctx, async (t) => {
     // Sin comprobación de propiedad: RLS ya deja ver sólo a las dos partes, y
     // quien acompaña a la postulante TIENE que poder ver su postulación.
-    rows(
+    const filas = rows(
       await t.query(
         `SELECT a.*, p.full_name, org.legal_name AS applicant_organization_name
            FROM internship_application a
@@ -383,8 +383,24 @@ export const listarPostulaciones = async (
           ORDER BY a.created_at`,
         [opportunityId],
       ),
-    ),
-  );
+    );
+    /*
+     * #323. Sin filas hay dos casos y antes se respondía igual a los dos, 200
+     * con `[]`: la oportunidad existe y no tiene nada, o no existe —o es de otra
+     * organización, que para quien pregunta es lo mismo—. La existencia se
+     * mira AQUÍ, bajo el inquilino: es la RLS quien decide qué «existe», y por
+     * eso lo ajeno y lo inexistente salen con el mismo 404. Se mira sólo cuando
+     * no hay filas: quien ve alguna postulación ya tiene derecho a la lista, y
+     * exigirle además ver el padre le quitaría una lectura que la política le da.
+     */
+    // El caso que lo hace necesario: quien registró una postulación la sigue
+    // viendo cuando la oportunidad se cierra y deja de mostrársele.
+    if (filas.length === 0) {
+      const padre = rows(await t.query(`SELECT 1 FROM internship_opportunity WHERE id = $1`, [opportunityId]));
+      if (padre.length === 0) noEncontrado("Esa oportunidad");
+    }
+    return filas;
+  });
 
 /** RF-007. */
 export const crearAsignacion = async (
@@ -498,14 +514,21 @@ export const listarSeguimiento = async (
   ctx: RequestContext,
   assignmentId: string,
 ): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) =>
-    rows(
+  withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
       await t.query(
         `SELECT * FROM internship_checkpoint WHERE assignment_id = $1 ORDER BY occurred_on`,
         [assignmentId],
       ),
-    ),
-  );
+    );
+    // #323: mismo corte que en `listarPostulaciones`. La asignación «existe»
+    // para las dos partes de su postulación y para nadie más (RLS).
+    if (filas.length === 0) {
+      const padre = rows(await t.query(`SELECT 1 FROM internship_assignment WHERE id = $1`, [assignmentId]));
+      if (padre.length === 0) noEncontrado("Esa asignación");
+    }
+    return filas;
+  });
 
 export const cerrarAsignacion = async (
   tx: Tx,

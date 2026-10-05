@@ -843,11 +843,25 @@ export const listarParticipaciones = async (
   ctx: RequestContext,
   offerId: string,
 ): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) =>
-    rows(
+  withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
       await t.query(
         `SELECT * FROM training_enrollment WHERE offer_id = $1 ORDER BY created_at DESC`,
         [offerId],
       ),
-    ),
-  );
+    );
+    /*
+     * #323. Sin filas hay dos casos y antes se respondía igual a los dos, 200
+     * con `[]`: la oferta existe y no tiene nada, o no existe —o es de otra
+     * organización, que para quien pregunta es lo mismo—. La existencia se
+     * mira AQUÍ, bajo el inquilino: es la RLS quien decide qué «existe», y por
+     * eso lo ajeno y lo inexistente salen con el mismo 404. Se mira sólo cuando
+     * no hay filas: quien ve alguna participación ya tiene derecho a la lista, y
+     * exigirle además ver el padre le quitaría una lectura que la política le da.
+     */
+    if (filas.length === 0) {
+      const padre = rows(await t.query(`SELECT 1 FROM training_offer WHERE id = $1`, [offerId]));
+      if (padre.length === 0) noEncontrado("Esa oferta");
+    }
+    return filas;
+  });

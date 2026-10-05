@@ -350,6 +350,16 @@ export const serie = async (
   hasta?: string,
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
+    // El periodo aquí es opcional, pero si llega tiene que ser un día: sin
+    // mirarlo llegaba al motor y «ayer» era un 500 (22007). Salió al medir #323.
+    for (const [nombre, valor] of [
+      ["from", desde],
+      ["to", hasta],
+    ] as const) {
+      if (valor && !esFecha(String(valor))) {
+        validacion(`«${nombre}» tiene que ser un día que exista, escrito AAAA-MM-DD.`);
+      }
+    }
     const def = await leerDefinicion(t, code);
     const params: unknown[] = [def.id];
     let ventana = "";
@@ -450,10 +460,39 @@ export const compararEntreOrganizaciones = async (
   tx: Tx,
   ctx: RequestContext,
   code: string,
-  periodStart: string,
-  periodEnd: string,
+  desde: string | undefined,
+  hasta: string | undefined,
   opciones: { umbral?: number | undefined } = {},
 ): Promise<Comparacion> => {
+  /*
+   * El periodo es OBLIGATORIO (#323): el contrato lo dice desde el principio
+   * —`from` y `to`, `required: true`— y aquí no se exigía. Sin ellos la
+   * consulta comparaba contra NULL, no casaba ninguna fila y salía un 200 al
+   * que le faltaban `periodStart` y `periodEnd`; con una fecha sin forma, el
+   * motor respondía 22007 y era un 500. Se mira antes de abrir nada, y antes
+   * que la definición: un 400 por los parámetros no dice qué códigos existen.
+   */
+  const faltan = [
+    ["from", desde],
+    ["to", hasta],
+  ].filter(([, valor]) => valor === undefined || valor === "");
+  if (faltan.length > 0) {
+    validacion(
+      `Para comparar hace falta el periodo: indica ${faltan.map(([nombre]) => `«${nombre}»`).join(" y ")} ` +
+        "como día (AAAA-MM-DD).",
+    );
+  }
+  for (const [nombre, valor] of [
+    ["from", desde],
+    ["to", hasta],
+  ] as const) {
+    if (!esFecha(String(valor))) {
+      validacion(`«${nombre}» tiene que ser un día que exista, escrito AAAA-MM-DD.`);
+    }
+  }
+  const periodStart = String(desde);
+  const periodEnd = String(hasta);
+
   // VT-PRIV-AGG-001, «diseñar agregación o anonimización para reducir
   // razonablemente el riesgo de identificación»: la comparación entre
   // organizaciones no sale sin un mínimo de casos por celda.
@@ -470,6 +509,10 @@ export const compararEntreOrganizaciones = async (
   const umbral = Math.max(K_SMALL_N, opciones.umbral ?? K_SMALL_N);
 
   return withTenantContext(tx, ctx, async (t) => {
+    // #323: un código que no existe es 404, como en `serie` y al firmar. Antes
+    // la consulta no casaba nada y respondía 200 con cero filas: lo mismo que
+    // un indicador de verdad sin mediciones en el periodo.
+    await leerDefinicion(t, code);
     const todas = rows(
       await t.query(
         `SELECT m.organization_id, o.legal_name, m.value, m.sample_size

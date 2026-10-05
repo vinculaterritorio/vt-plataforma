@@ -261,8 +261,37 @@ describe("comparaciones (RF-007, RF-008)", () => {
     expect(r.ranked).toBe(false);
   });
 
-  it("la consulta pide el orden a la base por nombre, no por valor", async () => {
+  it("#323: sin periodo, o con un día que no existe, es validación y NO se consulta nada", async () => {
+    for (const [desde, hasta, nombra] of [
+      [undefined, undefined, /«from» y «to»/],
+      ["2026-08-01", undefined, /«to»/],
+      ["", "2026-08-31", /«from»/],
+      ["2026-02-31", "2026-08-31", /«from».*AAAA-MM-DD/],
+      ["2026-08-01", "31-08-2026", /«to».*AAAA-MM-DD/],
+    ] as const) {
+      const tx = fakeTx(() => [{ id: "def-1" }]);
+      await expect(
+        compararEntreOrganizaciones(tx, ctx, "M-03", desde, hasta, { umbral: 5 }),
+        `${String(desde)} · ${String(hasta)}`,
+      ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED", message: expect.stringMatching(nombra) });
+      expect(tx.calls, "se valida antes de abrir nada").toEqual([]);
+    }
+  });
+
+  it("#323: un código que no existe es NOT_FOUND, no una comparación vacía", async () => {
     const tx = fakeTx(() => []);
+    await expect(
+      compararEntreOrganizaciones(tx, ctx, "NO-EXISTE", "2026-08-01", "2026-08-31", { umbral: 5 }),
+    ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+    expect(
+      tx.calls.some((c) => c.sql.includes("FROM indicator_measurement")),
+      "no se comparan mediciones de un indicador que no existe",
+    ).toBe(false);
+  });
+
+  it("la consulta pide el orden a la base por nombre, no por valor", async () => {
+    // La definición existe; mediciones, ninguna.
+    const tx = fakeTx((sql) => (sql.includes("FROM indicator_definition WHERE code") ? [{ id: "def-1" }] : []));
     await compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
       umbral: 5,
     });

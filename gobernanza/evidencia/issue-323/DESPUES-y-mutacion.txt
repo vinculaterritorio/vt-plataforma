@@ -1,0 +1,29 @@
+# #323 · CON los arreglos: mismas dos suites más las de los módulos tocados
+ ✓ src/entradas-invalidas-http.test.ts (27 tests) 11074ms
+ ✓ src/recurso-inexistente-http.test.ts (27 tests) 2504ms
+ ✓ src/financiamiento-http.test.ts (34 tests) 4948ms
+ ✓ src/formacion-http.test.ts (21 tests) 2808ms
+ ✓ src/indicadores-m10-http.test.ts (22 tests | 1 skipped) 2153ms
+ ✓ src/practicas-http.test.ts (9 tests) 1595ms
+ ✓ src/conocimiento-http.test.ts (10 tests) 1357ms
+ ✓ src/platform-admin.test.ts (7 tests) 1284ms
+ ✓ src/modules/funding/funding-document.service.test.ts (4 tests) 38ms
+ ❯ src/modules/indicators/indicator.service.test.ts (28 tests | 1 failed) 31ms
+ ✓ src/modules/internships/internship.service.test.ts (19 tests) 14ms
+ ✓ src/modules/funding/funding.service.test.ts (17 tests) 12ms
+ ✓ src/modules/funding/frescura.test.ts (8 tests) 10ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ ❯ src/modules/indicators/indicator.service.ts:505:5
+ Test Files  1 failed | 12 passed (13)
+      Tests  1 failed | 231 passed | 1 skipped (233)
+# (el único rojo de esa corrida fue una prueba UNITARIA cuyo doble respondía [] a la lectura de la definición; se corrigió el doble y quedó 30 de 30)
+
+# Mutación de control (rojo): 404 a toda oferta sin participaciones propias, y exigir siempre ver la oportunidad
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > lo que la política vigente deja leer desde otra organización, sigue en 200 > oportunidad CERRADA ajena: quien registró una postulación la sigue viendo, au
+     → {"error":{"code":"VT_NOT_FOUND","message":"Esa oportunidad no existe o no está disponible.","correlationId":"e681587b-60bb-46b1-96ce-92e01b906a43","details":[]}}: expected 404 to be 200 // Object.is equality
+   × #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > lo que la política vigente deja leer desde otra organización, sigue en 200 > oferta VIGENTE del ecosistema ajena: 200, sin las participaciones de la otra or
+     → expected 404 to be 200 // Object.is equality
+   ✓ #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > deactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…» 142ms
+   ✓ #323: un recurso inexistente es 404, y el ajeno es el mismo 404 > deshabilitar o habilitar a una persona que no existe > reactivate: inexistente o con un id que no es uuid → 404 VT_NOT_FOUND, no «ya está…» 141ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  2 failed | 26 passed (28)

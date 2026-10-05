@@ -44,6 +44,7 @@ import {
   listPersonsAll,
   organizationExists,
   setPersonDeactivated,
+  personaExiste,
   asignarMembresia,
   identidadDePersona,
   findOrganization,
@@ -870,14 +871,31 @@ export class PlatformAdminController {
       });
     }
     return comoPlataforma(req, async (tx) => {
+      /*
+       * Primero, si existe (#323). El UPDATE de abajo no toca filas en dos casos
+       * distintos —la persona ya está en ese estado, o no hay tal persona— y
+       * los dos salían como 409 «ya está deshabilitada o no existe»: un
+       * conflicto sobre alguien que no existe, y un mensaje que se cubría con
+       * las dos posibilidades porque no sabía cuál era.
+       */
+      if (!(await personaExiste(tx, personId))) {
+        throw new NotFoundException({
+          error: {
+            code: "VT_NOT_FOUND",
+            message:
+              "Esa persona no existe o no está disponible. Vuelve al directorio de personas y elígela de nuevo.",
+            correlationId: cid(req),
+          },
+        });
+      }
       const ok = await setPersonDeactivated(tx, personId, deactivated);
       if (!ok) {
         throw new ConflictException({
           error: {
             code: "VT_CONFLICT",
             message: deactivated
-              ? "Esa persona ya está deshabilitada o no existe."
-              : "Esa persona ya está habilitada o no existe.",
+              ? "Esa persona ya está deshabilitada. Recarga el directorio para ver su estado."
+              : "Esa persona ya está habilitada. Recarga el directorio para ver su estado.",
             correlationId: cid(req),
           },
         });

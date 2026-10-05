@@ -136,8 +136,8 @@ export class IndicatorsM10Controller {
   async comparacion(
     @Param("code") code: string,
     @Req() req: Request,
-    @Query("from") from: string,
-    @Query("to") to: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
