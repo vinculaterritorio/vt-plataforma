@@ -26,8 +26,10 @@ import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_MARIA_ST_NUBLE,
   MEMBERSHIP_RODRIGO_AGRICOLA,
   ORG_UNACH,
+  ORG_ST_NUBLE,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
@@ -36,6 +38,7 @@ import { ARCHIVO_DE_EJEMPLO, contrato } from "./pruebas/contrato";
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_MARIA = "28400000-0000-4000-8000-000000000001"; // UnACh, gestora, y admin de plataforma
 const SID_RODRIGO = "28400000-0000-4000-8000-000000000002"; // Agrícola, representante
+const SID_MARIA_ST = "28400000-0000-4000-8000-000000000003"; // Secretaría Técnica Ñuble, gestora regional
 const NO_UUID = "no-es-un-uuid";
 const CODIGO_INDICADOR = "ZQ-284-CONTEO";
 
@@ -113,20 +116,126 @@ function noServidas(operaciones: readonly string[], servidas: ReadonlySet<string
  * de #313 encontró apartadas del «404 VT_NOT_FOUND indistinguible» de B3 §33:
  * dos 409 de persona inexistente, la comparación de un indicador que no existe
  * y cinco listados que respondían 200 con `[]` sin mirar si su padre existía.
- * Se corrigieron en el producto (#323) y las tablas se fueron con ellas: los dos
- * recorridos de abajo ya no admiten ninguna excepción. Los dos lados de cada
- * una —y que el padre AJENO responda lo mismo que el inexistente— están en
+ * Se corrigieron en el producto (#323). Los dos lados de cada una —y que el
+ * padre AJENO responda lo mismo que el inexistente— están en
  * `recurso-inexistente-http.test.ts`.
  */
 
 /**
+ * Las operaciones que, ante un uuid VÁLIDO que no existe, responden otra cosa
+ * que 404 VT_NOT_FOUND. Lista CERRADA y por operación: su estado, su código y
+ * el MOTIVO contractual.
+ *
+ * Hasta el 05-10-2026 el recorrido daba por buena CUALQUIER respuesta 400 o
+ * 403. Con eso, una operación que respondiera 403 a todas las sesiones sin
+ * llegar a su handler pasaba, y también un 400 por un motivo ajeno al id.
+ * Medido ese día: de 128 operaciones, 121 daban 404 y siete se escondían ahí
+ * —cinco 403 del catálogo de financiamiento, que mantiene la Secretaría
+ * Técnica y ninguna de las dos sesiones lo era, y dos 400 de un cuerpo de
+ * ejemplo que no validaba (una dirección que no era URL y un PDF que no era
+ * PDF)—. Las siete llegan hoy a su 404: las cinco con la sesión que SÍ mantiene
+ * el catálogo (`SID_MARIA_ST`) y las dos con un cuerpo válido (`CUERPO_PROPIO`).
+ *
+ * Por eso la lista está VACÍA, y vacía es su estado normal. Una entrada nueva
+ * se justifica sólo si ninguna sesión del corpus tiene la política o si el
+ * contrato manda validar el cuerpo antes de mirar el recurso, y no basta con
+ * escribirla: `juzgarInexistentes` exige que la operación sea del contrato, que
+ * el estado y el código coincidan con lo que llega, y que el motivo esté
+ * escrito. Una entrada cuya operación ya responde 404 también es un fallo.
+ */
+interface OtraRespuesta {
+  estado: 400 | 403;
+  codigo: string;
+  motivo: string;
+}
+const OTRA_RESPUESTA_AL_INEXISTENTE: Readonly<Record<string, OtraRespuesta>> = {};
+
+/** Un motivo es una frase que alguien pueda discutir, no «rol» ni «n/a». */
+const LARGO_MINIMO_DEL_MOTIVO = 40;
+
+interface Observada {
+  op: string;
+  estado: number;
+  codigo: string;
+}
+
+/**
+ * El juicio del recorrido, separado de las peticiones para poder probarlo con
+ * respuestas inventadas (los controles negativos de abajo). Devuelve un
+ * renglón por incumplimiento; vacío = conforme.
+ */
+function juzgarInexistentes(
+  observadas: readonly Observada[],
+  excepciones: Readonly<Record<string, OtraRespuesta>>,
+): string[] {
+  const problemas: string[] = [];
+  const vistas = new Set(observadas.map((o) => o.op));
+  for (const [op, e] of Object.entries(excepciones)) {
+    if (!vistas.has(op)) {
+      problemas.push(`${op}: está en la lista nominal y no es una operación con parámetro del contrato`);
+    }
+    if (e.estado !== 400 && e.estado !== 403) {
+      problemas.push(`${op}: la lista nominal sólo admite 400 o 403, no ${String(e.estado)}`);
+    }
+    if (e.motivo.trim().length < LARGO_MINIMO_DEL_MOTIVO) {
+      problemas.push(`${op}: está en la lista nominal sin motivo contractual escrito`);
+    }
+  }
+  for (const { op, estado, codigo } of observadas) {
+    const llego = `${estado} ${codigo}`;
+    const e = excepciones[op];
+    if (estado >= 500) problemas.push(`${op} → ${llego}: un recurso inexistente no es un error del servidor`);
+    else if (!e) {
+      if (estado !== 404 || codigo !== "VT_NOT_FOUND") {
+        problemas.push(`${op} → ${llego}: no es 404 VT_NOT_FOUND y no está en la lista nominal`);
+      }
+    } else if (estado === 404) problemas.push(`${op} → ${llego}: ya responde 404; sobra en la lista nominal`);
+    else if (estado !== e.estado || codigo !== e.codigo) {
+      problemas.push(`${op} → ${llego}: la lista nominal dice ${e.estado} ${e.codigo}`);
+    }
+  }
+  return problemas;
+}
+
+/** `%PDF-` y poco más: lo justo para que la firma coincida con el tipo declarado. */
+const PDF_MINIMO = Buffer.from(
+  "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n",
+  "latin1",
+);
+
+/**
  * Cuerpos que el `required` del contrato no alcanza a describir. El resto sale
- * del esquema de la operación (`peticionDeEjemplo`).
+ * del esquema de la operación (`peticionDeEjemplo`), que rellena cada texto con
+ * una frase: sirve para un título y no para una URL ni para un archivo.
  */
 const CUERPO_PROPIO: Readonly<Record<string, unknown>> = {
   // «una membresía o una etiqueta externa, nunca ambas»: una de las dos es
   // obligatoria y el esquema sólo marca `role`.
   "POST /meetings/{id}/participants": { role: "asistente", externalLabel: "ZQ-313 invitada externa" },
+  // El contenido tiene que SER del tipo que declara (`archivos/analisis.ts`), y
+  // eso se mira antes que la necesidad: con la frase de ejemplo era un 400.
+  "POST /needs/{id}/documents": {
+    fileName: "zq-313.pdf",
+    mimeType: "application/pdf",
+    contentBase64: PDF_MINIMO.toString("base64"),
+  },
+  // `sourceUrl` y `officialUrl` son direcciones: la frase de ejemplo era un 400
+  // de formato, anterior a mirar el recurso.
+  "POST /funding/applications/{id}/actions/record-result": {
+    result: "adjudicado",
+    sourceUrl: "https://zq-313.invalid/resultado",
+    verifiedOn: "2026-12-01",
+  },
+  "POST /funding/sources/{id}/instruments": {
+    name: "ZQ-313 instrumento",
+    officialUrl: "https://zq-313.invalid/instrumento",
+    verifiedOn: "2026-12-01",
+  },
+  "POST /funding/instruments/{id}/calls": {
+    name: "ZQ-313 convocatoria",
+    officialUrl: "https://zq-313.invalid/convocatoria",
+    verifiedOn: "2026-12-01",
+  },
 };
 
 interface Envelope {
@@ -185,6 +294,14 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
       organizationId: ORG_AGRICOLA_LAS_VEGAS,
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
+    });
+
+    await svc.registerFixture(SID_MARIA_ST, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+      organizationId: ORG_ST_NUBLE,
+      membershipId: MEMBERSHIP_MARIA_ST_NUBLE,
+      role: "gestor_regional",
     });
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
@@ -295,7 +412,13 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     return ops;
   };
 
-  /** Pide la operación y, si el rol de María no llega al handler (403), con Rodrigo. */
+  /**
+   * Pide la operación con la primera sesión a la que el API no le responda 403:
+   * María en UnACh (gestora, y administra la plataforma), Rodrigo (la industria,
+   * que es quien registra) y María en la Secretaría Técnica (gestora regional:
+   * mantiene el catálogo de financiamiento). Si las tres reciben 403, el 403 es
+   * la respuesta, y el recorrido lo cuenta como tal: no se da por bueno.
+   */
   const pedirOperacion = async (op: string, uuid: string) => {
     const ruta = rutaConcreta(op, uuid);
     const enviar = (sid: string) => {
@@ -304,8 +427,12 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
         ? fetch(`${baseUrl}/api/v1${ruta}`, { ...init, headers: { cookie: `vt_sid=${sid}` } })
         : pedir(ruta, sid, init);
     };
-    const deMaria = await enviar(SID_MARIA);
-    return deMaria.status === 403 ? enviar(SID_RODRIGO) : deMaria;
+    let res = await enviar(SID_MARIA);
+    for (const sid of [SID_RODRIGO, SID_MARIA_ST]) {
+      if (res.status !== 403) break;
+      res = await enviar(sid);
+    }
+    return res;
   };
 
   it("el contrato tiene las operaciones con parámetro que se van a probar", () => {
@@ -351,27 +478,81 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     // de los 20 s por defecto (medido el 29-09). El tope es holgura, no la medida.
   }, 180_000);
 
-  it(`#313: con un uuid VÁLIDO que no existe, las ${CON_PARAMETRO.length} responden su 404 de negocio (o el 400/403 de una validación previa), nunca 5xx`, async () => {
+  it(`#313: con un uuid VÁLIDO que no existe, las ${CON_PARAMETRO.length} responden 404 VT_NOT_FOUND, salvo las de la lista nominal (${Object.keys(OTRA_RESPUESTA_AL_INEXISTENTE).length})`, async () => {
     /*
      * El id malformado lo para un pipe antes del handler. Éste llega al
      * servicio y a la base: mide que «no está» sea un 404 y no un 500 por una
      * fila que se da por supuesta, ni un 2xx que afirma haber hecho algo sobre
-     * un recurso que no existe.
+     * un recurso que no existe, ni un 400 o un 403 que no llegó a mirar.
      */
     const inexistente = randomUUID();
-    const quinientos: string[] = [];
-    const otros: string[] = [];
+    const observadas: Observada[] = [];
     for (const op of CON_PARAMETRO) {
       const res = await pedirOperacion(op, inexistente);
-      if (res.status >= 500) quinientos.push(`${op} → ${res.status}`);
-      else if (res.status === 404) {
-        const { error } = await envelope(res);
-        if (error.code !== "VT_NOT_FOUND") otros.push(`${op} → 404 con ${error.code}`);
-      } else if (res.status !== 400 && res.status !== 403) otros.push(`${op} → ${res.status}`);
+      const codigo = await res
+        .json()
+        .then((cuerpo) => (cuerpo as Partial<Envelope>).error?.code ?? "(sin envelope de error)")
+        .catch(() => "(sin cuerpo JSON)");
+      observadas.push({ op, estado: res.status, codigo });
     }
-    expect(quinientos, "un recurso inexistente no es un error del servidor").toEqual([]);
-    expect(otros, "ni un 2xx —ni un 409— sobre algo que no existe, sin excepciones (#323)").toEqual([]);
+    expect(observadas).toHaveLength(CON_PARAMETRO.length);
+    expect(
+      juzgarInexistentes(observadas, OTRA_RESPUESTA_AL_INEXISTENTE),
+      "cada operación responde 404 VT_NOT_FOUND o lo que su entrada nominal dice, con motivo",
+    ).toEqual([]);
+
+    // El recuento, a la vista en cada corrida: una lista que crece se ve.
+    const por = (estado: number) => observadas.filter((o) => o.estado === estado).length;
+    console.info(
+      `[#313] inexistente: ${observadas.length} operaciones · ${por(404)} con 404 · ` +
+        `${por(403)} nominales por 403 · ${por(400)} nominales por 400`,
+    );
+    expect(por(404) + Object.keys(OTRA_RESPUESTA_AL_INEXISTENTE).length).toBe(CON_PARAMETRO.length);
   }, 180_000);
+
+  it("#313: el juicio del recorrido se pone rojo por cada camino por el que una excepción podía colarse", () => {
+    const NOTA = "El contrato manda validar el cuerpo antes de mirar el recurso (control de la prueba).";
+    const bien: Observada = { op: "GET /a/{id}", estado: 404, codigo: "VT_NOT_FOUND" };
+    const juzgar = (o: Observada[], e: Record<string, OtraRespuesta> = {}) => juzgarInexistentes(o, e);
+
+    // Lo conforme: todo 404, o la excepción tal como está escrita.
+    expect(juzgar([bien])).toEqual([]);
+    const lista = { "POST /b/{id}": { estado: 403 as const, codigo: "VT_AUTH_FORBIDDEN", motivo: NOTA } };
+    expect(juzgar([bien, { op: "POST /b/{id}", estado: 403, codigo: "VT_AUTH_FORBIDDEN" }], lista)).toEqual([]);
+
+    // 1. Lo que antes pasaba: un 403 o un 400 de una operación que no está en la lista.
+    expect(juzgar([{ op: "POST /b/{id}", estado: 403, codigo: "VT_AUTH_FORBIDDEN" }])).toEqual([
+      "POST /b/{id} → 403 VT_AUTH_FORBIDDEN: no es 404 VT_NOT_FOUND y no está en la lista nominal",
+    ]);
+    expect(juzgar([{ op: "POST /b/{id}", estado: 400, codigo: "VT_VALIDATION_FAILED" }])).toHaveLength(1);
+    // 2. Un 404 que no es el del envelope (lo que respondería otra capa).
+    expect(juzgar([{ op: "GET /a/{id}", estado: 404, codigo: "(sin cuerpo JSON)" }])).toHaveLength(1);
+    // 3. Un 2xx o un 409 sobre algo que no existe, esté o no en la lista.
+    expect(juzgar([{ op: "GET /a/{id}", estado: 200, codigo: "(sin envelope de error)" }])).toHaveLength(1);
+    expect(juzgar([{ op: "POST /b/{id}", estado: 409, codigo: "VT_CONFLICT" }], lista)).toEqual([
+      "POST /b/{id} → 409 VT_CONFLICT: la lista nominal dice 403 VT_AUTH_FORBIDDEN",
+    ]);
+    // 4. Una operación de la lista que empieza a dar otra cosa: otro estado, otro código, o su 404.
+    expect(juzgar([{ op: "POST /b/{id}", estado: 400, codigo: "VT_VALIDATION_FAILED" }], lista)).toHaveLength(1);
+    expect(juzgar([{ op: "POST /b/{id}", estado: 403, codigo: "VT_CONTEXT_INVALID" }], lista)).toHaveLength(1);
+    expect(juzgar([{ op: "POST /b/{id}", estado: 404, codigo: "VT_NOT_FOUND" }], lista)).toEqual([
+      "POST /b/{id} → 404 VT_NOT_FOUND: ya responde 404; sobra en la lista nominal",
+    ]);
+    // 5. Un 5xx, también si la operación está en la lista.
+    expect(juzgar([{ op: "POST /b/{id}", estado: 500, codigo: "VT_INTERNAL" }], lista)).toHaveLength(1);
+    // 6. Entrar en la lista sin motivo, con un estado que no es 400 ni 403, o con una operación que no existe.
+    const en = (e: object) => ({ "POST /b/{id}": { ...lista["POST /b/{id}"], ...e } }) as Record<string, OtraRespuesta>;
+    const delB = [{ op: "POST /b/{id}", estado: 403, codigo: "VT_AUTH_FORBIDDEN" }];
+    expect(juzgar(delB, en({ motivo: "rol" }))).toEqual([
+      "POST /b/{id}: está en la lista nominal sin motivo contractual escrito",
+    ]);
+    expect(
+      juzgar([{ op: "POST /b/{id}", estado: 409, codigo: "VT_CONFLICT" }], en({ estado: 409, codigo: "VT_CONFLICT" })),
+    ).toEqual(["POST /b/{id}: la lista nominal sólo admite 400 o 403, no 409"]);
+    expect(juzgar([bien], lista)).toEqual([
+      "POST /b/{id}: está en la lista nominal y no es una operación con parámetro del contrato",
+    ]);
+  });
 
   /*
    * Fue un `it.fails` hasta el 05-10-2026 (#312/#313): el contrato declara
