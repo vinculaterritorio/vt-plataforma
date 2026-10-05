@@ -66,7 +66,9 @@ const { servidor, PEDIDAS } = vi.hoisted(() => {
   const servidor = {
     CONTEXTOS,
     /** La membresía activa EN EL SERVIDOR: de ella sale todo lo que responde. */
-    activa: 'm-unach-gestora',
+    activa: 'm-unach-gestora' as string | null,
+    /** B-04: la organización del último contexto usado, si la sesión llega sin ninguno. */
+    ultimaOrganizacion: null as string | null,
     /** Qué peticiones se retienen, y las que ya están retenidas. */
     retener: null as ((peticion: string) => boolean) | null,
     retenidas: [] as Retenida[],
@@ -77,11 +79,12 @@ const { servidor, PEDIDAS } = vi.hoisted(() => {
         displayName: 'María Fuentes',
         platformAdmin: false,
         availableContexts: CONTEXTOS.length,
-        activeContext: CONTEXTOS.find((c) => c.membershipId === servidor.activa)!,
+        activeContext: CONTEXTOS.find((c) => c.membershipId === servidor.activa) ?? null,
+        ...(servidor.ultimaOrganizacion ? { lastOrganizationId: servidor.ultimaOrganizacion } : {}),
       };
     },
     necesidades() {
-      return servidor.activa.startsWith('m-unach') ? [NECESIDAD] : [];
+      return servidor.activa?.startsWith('m-unach') ? [NECESIDAD] : [];
     },
 
     /** Calcula YA (estado del servidor al llegar) y entrega cuando toque. */
@@ -166,6 +169,7 @@ const focusDeVerdad = HTMLElement.prototype.focus;
 beforeEach(() => {
   PEDIDAS.length = 0;
   servidor.activa = 'm-unach-gestora';
+  servidor.ultimaOrganizacion = null;
   servidor.retener = null;
   servidor.retenidas = [];
   // El mismo modal inerte que en `cambiar-contexto-por-la-barra.test.tsx`.
@@ -458,5 +462,72 @@ describe('#321 · el buscador de la barra vive FUERA de la key del contenido', (
       lista ? within(lista).queryByText(FRAMBUESA) : null,
       'la respuesta tardía de la búsqueda de la universidad se pintó con la Secretaría activa',
     ).toBeNull();
+  });
+});
+
+describe('#321 · arranque sin contexto: la sesión se auto-activa en el último (B-04)', () => {
+  const ELIGE = /Elige un contexto con el botón/;
+
+  it('mientras la auto-activación vuela NO se pinta «Elige un contexto…», y el contenido se monta UNA vez', async () => {
+    servidor.activa = null;
+    servidor.ultimaOrganizacion = 'org-unach';
+    servidor.retener = (p) => p.startsWith('POST /contexts/actions/activate');
+    monta(<NeedsPage />);
+
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+    await asentar();
+    // La aplicación está eligiendo sola: decirle a la persona que elija es falso.
+    expect(
+      screen.queryByText(ELIGE),
+      'con la auto-activación en vuelo la pantalla pide elegir contexto a mano',
+    ).toBeNull();
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toMatch(/último contexto/i);
+    expect(pedidasDe('GET /needs?'), 'se pidió el listado sin contexto').toHaveLength(0);
+
+    await act(async () => {
+      retenida('POST /contexts/actions/activate').soltar();
+    });
+
+    expect(await screen.findByText(FRAMBUESA)).toBeDefined();
+    expect(chip().textContent).toContain(UNACH);
+    // Revalida: el listado se pide con el contexto ya activo, y una sola vez.
+    expect(pedidasDe('GET /needs?')).toHaveLength(1);
+    expect(PEDIDAS.indexOf('POST /contexts/actions/activate m-unach-gestora')).toBeLessThan(
+      PEDIDAS.findIndex((p) => p.startsWith('GET /needs?')),
+    );
+    expect(screen.queryByText(ELIGE)).toBeNull();
+  });
+
+  it('si el último contexto ya no está entre los suyos, ENTONCES sí se le pide elegir', async () => {
+    servidor.activa = null;
+    servidor.ultimaOrganizacion = 'org-que-ya-no-tiene';
+    monta(<NeedsPage />);
+
+    expect(await screen.findByText(ELIGE)).toBeDefined();
+    expect(pedidasDe('POST /contexts/actions/activate')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: /Todavía no has elegido un contexto/ })).toBeDefined();
+  });
+
+  it('si la auto-activación falla, la pantalla no se queda cargando: se le pide elegir', async () => {
+    servidor.activa = null;
+    servidor.ultimaOrganizacion = 'org-unach';
+    servidor.retener = (p) => p.startsWith('POST /contexts/actions/activate');
+    monta(<NeedsPage />);
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+    // El servidor NO llegó a activar: la respuesta es un fallo.
+    servidor.activa = null;
+
+    await act(async () => {
+      retenida('POST /contexts/actions/activate').soltarCon401();
+    });
+
+    expect(await screen.findByText(ELIGE)).toBeDefined();
+  });
+
+  it('sin último contexto recordado no hay nada que esperar: se le pide elegir en el acto', async () => {
+    servidor.activa = null;
+    monta(<NeedsPage />);
+    expect(await screen.findByText(ELIGE)).toBeDefined();
+    expect(pedidasDe('GET /contexts')).toHaveLength(0);
   });
 });

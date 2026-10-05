@@ -1,0 +1,129 @@
+
+> vinculaterritorio@ e2e F:\Code\VT
+> node scripts/candado-suite.mjs e2e -- node scripts/e2e.mjs "contexto-respuestas-tardias.spec.ts"
+
+════ Suite de navegador (puertos y base propios) ════
+  web  : http://localhost:3100
+  API  : http://localhost:3101 · OIDC simulado en 9190
+  base : postgresql://vt_app:***@127.0.0.1:55432/vt_e2e
+  El stack de uso (vt_api, vt_web, 3000/3001) no se detiene ni se toca.
+
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 42% (tope 85%)
+
+entorno (e2e): LISTO
+
+▸ base vt_e2e: se borra y se reconstruye desde db/migrations
+    71 migraciones aplicadas, con recibo
+    sembrada: 73 tablas, 71 recibos
+
+[WebServer] (node:45108) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
+[WebServer] [build] esta imagen NO declara de qué commit salió. Se construyó sin `--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. Ver scripts/desplegar-api.sh.
+[WebServer] npm notice run @vt/web@0.1.0 npx
+[WebServer] npm notice run next dev -p 3100
+[WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+[WebServer] 
+[WebServer]   To migrate automatically, run:
+[WebServer]   npx @next/codemod@canary middleware-to-proxy .
+[WebServer] 
+[WebServer]   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+Running 5 tests using 1 worker
+
+  ✓  1 [chromium] › e2e\contexto-respuestas-tardias.spec.ts:126:7 › #321 · una respuesta lenta del contexto anterior › /needs: el listado de la universidad llega con la Secretaría activa y su fila no aparece NUNCA (4.4s)
+  ✓  2 [chromium] › e2e\contexto-respuestas-tardias.spec.ts:172:7 › #321 · una respuesta lenta del contexto anterior › el buscador de la barra no ofrece lo que encontró para el contexto anterior (2.4s)
+  ✓  3 [chromium] › e2e\contexto-respuestas-tardias.spec.ts:198:7 › #321 · doble cambio rápido A→B→A › universidad → Secretaría → universidad sin esperar: barra, datos y servidor dicen lo mismo (3.8s)
+  ✘  4 [chromium] › e2e\contexto-respuestas-tardias.spec.ts:316:7 › #321 · arranque sin contexto: la sesión se auto-activa en el último (B-04) › /needs: se pide UNA vez, con el contexto ya activo, y no se ve la pantalla de «elige un contexto» (2.0s)
+  ✘  5 [chromium] › e2e\contexto-respuestas-tardias.spec.ts:363:7 › #321 · arranque sin contexto: la sesión se auto-activa en el último (B-04) › lo que la persona escribe mientras la auto-activación está en vuelo no se pierde (2.6s)
+
+
+  1) [chromium] › e2e\contexto-respuestas-tardias.spec.ts:316:7 › #321 · arranque sin contexto: la sesión se auto-activa en el último (B-04) › /needs: se pide UNA vez, con el contexto ya activo, y no se ve la pantalla de «elige un contexto» 
+
+    Error: entre la carga y la lista se vio «Elige un contexto…»: parpadeo con una instrucción falsa
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 8
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "barra": "ECElegir contextoSin contexto activo",
+    +     "principal": "NecesidadesElige un contexto con el botón «Elegir contexto» de la barra superior para ver las necesidades de tu organización.",
+    +     "t": 391,
+    +     "titulo": "Necesidades",
+    +   },
+    + ]
+
+      358 |       estados.filter((e) => /Elige un contexto/.test(e.principal)),
+      359 |       "entre la carga y la lista se vio «Elige un contexto…»: parpadeo con una instrucción falsa",
+    > 360 |     ).toEqual([]);
+          |       ^
+      361 |   });
+      362 |
+      363 |   test("lo que la persona escribe mientras la auto-activación está en vuelo no se pierde", async ({
+        at F:\Code\VT\apps\web\e2e\contexto-respuestas-tardias.spec.ts:360:7
+
+    Error Context: test-results\contexto-respuestas-tardia-fa751-alla-de-«elige-un-contexto»-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\contexto-respuestas-tardia-fa751-alla-de-«elige-un-contexto»-chromium\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\contexto-respuestas-tardia-fa751-alla-de-«elige-un-contexto»-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e\contexto-respuestas-tardias.spec.ts:363:7 › #321 · arranque sin contexto: la sesión se auto-activa en el último (B-04) › lo que la persona escribe mientras la auto-activación está en vuelo no se pierde 
+
+    Error: mientras se auto-activaba se vio «Elige un contexto…»
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 8
+
+    - Array []
+    + Array [
+    +   Object {
+    +     "barra": "ECElegir contextoSin contexto activo",
+    +     "principal": "Registrar necesidadElige un contexto con el botón «Elegir contexto» de la barra superior: la necesidad se registra a nombre de esa organización.",
+    +     "t": 504,
+    +     "titulo": "Registrar necesidad",
+    +   },
+    + ]
+
+      412 |       estados.filter((e) => /Elige un contexto/.test(e.principal)),
+      413 |       "mientras se auto-activaba se vio «Elige un contexto…»",
+    > 414 |     ).toEqual([]);
+          |       ^
+      415 |   });
+      416 | });
+      417 |
+        at F:\Code\VT\apps\web\e2e\contexto-respuestas-tardias.spec.ts:414:7
+
+    Error Context: test-results\contexto-respuestas-tardia-06623--está-en-vuelo-no-se-pierde-chromium\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\contexto-respuestas-tardia-06623--está-en-vuelo-no-se-pierde-chromium\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\contexto-respuestas-tardia-06623--está-en-vuelo-no-se-pierde-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e\contexto-respuestas-tardias.spec.ts:316:7 › #321 · arranque sin contexto: la sesión se auto-activa en el último (B-04) › /needs: se pide UNA vez, con el contexto ya activo, y no se ve la pantalla de «elige un contexto» 
+    [chromium] › e2e\contexto-respuestas-tardias.spec.ts:363:7 › #321 · arranque sin contexto: la sesión se auto-activa en el último (B-04) › lo que la persona escribe mientras la auto-activación está en vuelo no se pierde 
+  3 passed (25.9s)
+
+════ e2e: Playwright salió con 1 ════
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
+     La base vt_e2e queda en pie para mirarla; la próxima corrida la reconstruye.
+ ELIFECYCLE  Command failed with exit code 1.

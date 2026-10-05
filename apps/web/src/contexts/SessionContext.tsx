@@ -28,6 +28,13 @@ import { esRutaPublica } from '@/rutas-publicas';
 interface SessionContextType {
   session: Session | null;
   loading: boolean;
+  /**
+   * La sesión llegó SIN contexto y la aplicación está activando sola el último
+   * que la persona usó (B-04). Mientras sea true no se le pide que elija: se
+   * está eligiendo por ella. Pasa a false cuando ese intento termina, salga
+   * como salga.
+   */
+  eligiendoContexto: boolean;
   error: Error | null;
   /** Devuelve la sesión recargada para poder decidir sin esperar al re-render. */
   refreshSession: () => Promise<Session | null>;
@@ -69,6 +76,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * falta doble clic: la mandaba el front solo.
    */
   const autoActivacionIntentada = useRef(false);
+  /** El intento terminó —activó, no había a cuál volver o falló—. */
+  const [autoActivacionResuelta, setAutoActivacionResuelta] = useState(false);
 
   /*
    * ────────────── LA SESIÓN ES DEL SERVIDOR: QUIÉN PUEDE ESCRIBIRLA, Y CUÁNDO (#321)
@@ -275,12 +284,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     autoActivacionIntentada.current = true;
 
     const autoActivate = async () => {
-      if (!session.lastOrganizationId || !session.availableContexts || session.availableContexts === 0) {
-        // No last context recorded, or no available contexts to switch to
-        return;
-      }
-
       try {
+        if (!session.lastOrganizationId || !session.availableContexts || session.availableContexts === 0) {
+          // No last context recorded, or no available contexts to switch to
+          return;
+        }
+
         // Fetch available contexts and find one matching lastOrganizationId
         const contexts = await getContexts();
         const targetContext = contexts.find(
@@ -296,6 +305,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await activateContext(targetContext.membershipId);
       } catch (_err) {
         // If auto-activation fails, let user manually select context (safe fallback)
+      } finally {
+        setAutoActivacionResuelta(true);
       }
     };
 
@@ -315,11 +326,32 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('visibilitychange', alVolver);
   }, [refreshSession]);
 
+  /*
+   * DERIVADO, no un estado que se enciende en un efecto (#321): tiene que ser
+   * true en el MISMO render en que llega la sesión sin contexto. Con un efecto
+   * habría un render intermedio, y en ese render la pantalla pintaba «Elige un
+   * contexto con el botón…» mientras la aplicación lo elegía sola. Medido en el
+   * navegador el 05-10-2026: 108 ms con esa instrucción falsa en local, y todo
+   * lo que tarde `activate` con la red lenta.
+   *
+   * Las condiciones son las del efecto de auto-activación, una a una: si aquél
+   * no va a intentar nada, esto es false desde el primer render.
+   */
+  const eligiendoContexto = Boolean(
+    session &&
+      !session.activeContext &&
+      session.lastOrganizationId &&
+      session.availableContexts &&
+      !autoActivacionResuelta &&
+      !pathname?.startsWith('/contexto'),
+  );
+
   return (
     <SessionContext.Provider
       value={{
         session,
         loading,
+        eligiendoContexto,
         error,
         refreshSession,
         activateContext,

@@ -88,6 +88,9 @@ export default defineConfig({
     "**/roles/gestor-institucional.spec.ts",
     "**/roles/platform-admin.spec.ts",
     "**/roles/representante-empresarial.spec.ts",
+    // #321: respuestas tardías al cambiar de contexto, ida y vuelta rápida y
+    // el arranque con auto-activación, con la red retenida por `page.route`.
+    "**/contexto-respuestas-tardias.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

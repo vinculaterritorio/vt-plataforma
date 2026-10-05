@@ -40,6 +40,15 @@
  * (`OtroContextoLoPermite`), y entonces el botón pulsado desaparece con la
  * pantalla: el foco caería a `<body>`. En ese caso se lleva a `<main>`, que es
  * enfocable, para que el siguiente Tab empiece en la pantalla nueva.
+ *
+ * EL ARRANQUE SIN CONTEXTO. Cuando la sesión llega sin contexto y la aplicación
+ * activa sola el último (B-04), la clave pasa de «sin contexto» a la membresía.
+ * Montar el contenido en ese intervalo era montarlo DOS veces: la primera, sin
+ * contexto, pintaba «Elige un contexto con el botón…» —falso: se estaba
+ * eligiendo solo— y la segunda tiraba lo que la persona hubiera empezado a
+ * hacer en la primera. Mientras dura ese intento el contenido no se monta: se
+ * dice que se está abriendo el último contexto. No se deja de revalidar nada:
+ * el contenido se monta con el contexto ya activo y pide entonces.
  */
 
 'use client';
@@ -49,6 +58,8 @@ import { TopBar } from './TopBar';
 import { SideNav } from './SideNav';
 import { ContextSwitcher } from './ContextSwitcher';
 import { AvisoDeIngreso } from './AvisoDeIngreso';
+import { Cargando } from './Cargando';
+import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import styles from './Shell.module.css';
 
@@ -64,6 +75,7 @@ export function Shell({ children }: ShellProps) {
   const abrirSelector = useCallback(() => setShowContextSwitcher(true), []);
   const cerrarSelector = useCallback(() => setShowContextSwitcher(false), []);
   const claveDeContexto = useClaveDeContexto();
+  const { eligiendoContexto } = useSession();
   const principal = useRef<HTMLElement>(null);
   /** ¿Estaba el foco dentro del contenido? Lo último que se supo. */
   const focoEnContenido = useRef(false);
@@ -138,7 +150,11 @@ export function Shell({ children }: ShellProps) {
               de la `key`: un aviso del ingreso no es dato de ningún contexto. */}
           <AvisoDeIngreso />
           {/* #321: ver la cabecera. Un Fragment: ni un nodo más en el DOM. */}
-          <Fragment key={claveDeContexto}>{children}</Fragment>
+          {eligiendoContexto ? (
+            <Cargando>Abriendo tu último contexto…</Cargando>
+          ) : (
+            <Fragment key={claveDeContexto}>{children}</Fragment>
+          )}
         </main>
       </div>
       <SideNav placement="bottom" />
