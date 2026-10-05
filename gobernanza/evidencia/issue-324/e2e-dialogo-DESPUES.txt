@@ -1,0 +1,24 @@
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 3100 (web), 3101 (API) y 9190 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 48% (tope 85%)
+  ✓   1 [chromium] › e2e\dialogo.spec.ts:67:7 › el diálogo modal › se abre y el foco entra dentro (2.7s)
+  ✓   2 [chromium] › e2e\dialogo.spec.ts:75:7 › el diálogo modal › el fondo queda inerte: tabulando no se cae en nada del fondo (1.9s)
+  ✓   3 [chromium] › e2e\dialogo.spec.ts:96:7 › el diálogo modal › el fondo queda inerte: un enlace de detrás no navega (2.0s)
+  ✓   4 [chromium] › e2e\dialogo.spec.ts:119:7 › el diálogo modal › Escape cierra (1.9s)
+  ✓   5 [chromium] › e2e\dialogo.spec.ts:125:7 › el diálogo modal › el clic en el fondo cierra (1.8s)
+  ✓   6 [chromium] › e2e\dialogo.spec.ts:132:7 › el diálogo modal › el clic DENTRO no cierra (1.6s)
+  ✓   7 [chromium] › e2e\dialogo.spec.ts:141:7 › el diálogo modal › el botón de cerrar se alcanza con el teclado y cierra (1.5s)
+  ✓   8 [chromium] › e2e\dialogo.spec.ts:149:7 › el diálogo modal › tiene nombre accesible y descripción, y los dos apuntan a algo (1.8s)
+  ✓   9 [chromium] › e2e\dialogo.spec.ts:166:7 › el diálogo modal › axe no encuentra ninguna infracción con el diálogo abierto (2.1s)
+  ✓  10 [chromium] › e2e\dialogo.spec.ts:175:7 › el diálogo modal › al cerrar, el foco vuelve al botón que lo abrió (1.9s)
+  ✓  11 [chromium] › e2e\dialogo.spec.ts:188:5 › quien no puede administrar membresías no ve el botón que abre (1.7s)
+  ✓  12 [chromium] › e2e\dialogo.spec.ts:222:5 › y quien SÍ puede desde otro contexto ve el camino, no un callejón (1.7s)
+  ✓  13 [chromium] › e2e\dialogo.spec.ts:352:7 › un diálogo que se desmonta abierto (/admin/users) › «Cancelar» devuelve el foco al botón que lo abrió, no a <body> (1.4s)
+  ✓  14 [chromium] › e2e\dialogo.spec.ts:361:7 › un diálogo que se desmonta abierto (/admin/users) › Escape hace lo mismo (1.3s)
+[foco] /admin/users tras asignar: BUTTON «Añadir organización» · recorrido: SELECT#asignar-org (en el diálogo) → BUTTON (en el diálogo) → BODY (con el diálogo abierto) → BUTTON
+  ✓  15 [chromium] › e2e\dialogo.spec.ts:381:7 › un diálogo que se desmonta abierto (/admin/users) › «Asignar» con éxito: el foco vuelve a quien abrió (o a main#contenido), nunca a <body> (1.8s)
+  15 passed (36.4s)
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.

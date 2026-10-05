@@ -175,6 +175,53 @@ describe('Dialog · se desmonta abierto', () => {
   });
 });
 
+/*
+ * CUÁNDO se cierra, no sólo adónde va el foco (#324).
+ *
+ * Medido en Chromium el 05-10-2026 con un grabador por fotograma, al sustituir
+ * una membresía con éxito: entre que el <dialog> salía del documento y el foco
+ * llegaba a quien abrió se PINTÓ un fotograma con el foco en <body>. La
+ * limpieza iba en un `useEffect`, que React ejecuta DESPUÉS de retirar el nodo
+ * y, si el cierre no viene de un clic sino de una promesa —guardar y cerrar—,
+ * después de pintar.
+ *
+ * En la limpieza de un efecto de layout el nodo sigue en el documento: se
+ * cierra y se devuelve el foco en el mismo golpe en que React lo retira, sin
+ * fotograma en medio. jsdom no pinta, pero sí ve lo que lo decide: si al
+ * llamar a `close()` el diálogo seguía conectado.
+ */
+describe('Dialog · se desmonta abierto: cierra ANTES de salir del documento', () => {
+  it('close() se llama con el <dialog> todavía conectado, y el foco ya está en quien abrió al retirarse el nodo', async () => {
+    const alCerrar: Array<{ conectado: boolean }> = [];
+    const cerrarDeAntes = proto.close!;
+    proto.close = function (this: HTMLDialogElement) {
+      alCerrar.push({ conectado: this.isConnected });
+      cerrarDeAntes.call(this);
+    };
+    render(<Pantalla />);
+    const { quienAbre, dialogo } = abrir();
+
+    // Dónde está el foco en el instante en que el nodo sale del documento.
+    let focoAlRetirarse: Element | null | undefined;
+    const vigia = new MutationObserver((cambios) => {
+      for (const c of cambios) {
+        if ([...c.removedNodes].includes(dialogo) && focoAlRetirarse === undefined) {
+          focoAlRetirarse = document.activeElement;
+        }
+      }
+    });
+    vigia.observe(document.body, { childList: true, subtree: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    vigia.disconnect();
+
+    expect(alCerrar, 'no se llamó a close() al desmontar').toHaveLength(1);
+    expect(alCerrar[0]!.conectado, 'close() se llamó con el diálogo ya fuera del documento').toBe(true);
+    expect(focoAlRetirarse, 'al retirarse el nodo el foco no estaba aún en quien abrió').toBe(quienAbre);
+  });
+});
+
 describe('Dialog · lo que el arreglo NO cambia', () => {
   it('montado siempre y cerrado con `open=false`: se llama a close() y no se roba el foco a nadie', async () => {
     render(<Pantalla siempreMontado />);

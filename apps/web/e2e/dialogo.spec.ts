@@ -22,6 +22,8 @@
  *
  * La sesión se acuña por fuera (`sesion.ts`): no se enciende `AUTH_DEV_LOGIN`.
  */
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo } from "./sesion";
 import { analizar, comoTexto } from "./axe";
@@ -281,12 +283,43 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
    * ninguna petición llega al API: no depende del asiento de plataforma, que
    * otro spec otorga y retira.
    */
+  /** Las membresías que el API «tiene» de la persona: asignar con éxito añade una. */
+  let membresias: Array<Record<string, unknown>> = [];
+  /** Las asignaciones que llegaron al API de mentira, con su cuerpo. */
+  let asignaciones: Array<{ ruta: string; cuerpo: unknown }> = [];
+
   test.beforeEach(async ({ page, baseURL }) => {
+    membresias = [];
+    asignaciones = [];
     await page.context().addCookies([{ name: "vt_sid", value: "relleno-de-foco", url: baseURL! }]);
     await page.route("**/api/v1/**", async (route) => {
       const ruta = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, "");
       const json = (body: unknown) =>
         route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      if (route.request().method() === "POST" && ruta.endsWith("/actions/assign-organization")) {
+        const cuerpo = route.request().postDataJSON() as { organizationId: string; role: string };
+        asignaciones.push({ ruta, cuerpo });
+        // Guardar tarda lo que tarda una red de verdad: varios fotogramas con
+        // el botón en «Asignando…». Con respuesta instantánea, lo que pasa
+        // mientras se guarda se ve unas corridas sí y otras no.
+        await new Promise((r) => setTimeout(r, 300));
+        membresias = [
+          {
+            membershipId: "m-nueva",
+            organizationId: cuerpo.organizationId,
+            organizationName: "Organización de prueba",
+            role: cuerpo.role,
+            status: "active",
+          },
+        ];
+        return json({
+          resultado: "creada",
+          membershipId: "m-nueva",
+          organizationId: cuerpo.organizationId,
+          organizationName: "Organización de prueba",
+          role: cuerpo.role,
+        });
+      }
       if (ruta === "/session") {
         return json({
           identityId: "00000000-0000-4000-8000-000000000999",
@@ -306,7 +339,7 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
             fullName: "Persona sin organización",
             email: "persona@ejemplo.cl",
             deactivated: false,
-            memberships: [],
+            memberships: membresias,
           },
         ]);
       }
@@ -332,5 +365,92 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
     const foco = await dondeEstaElFoco(page);
     expect(foco.etiqueta, `el foco quedó en ${foco.etiqueta} «${foco.nombre}»`).not.toBe("BODY");
     await expect(abrir).toBeFocused();
+  });
+
+  /*
+   * ASIGNAR CON ÉXITO (#324). Cancelar y Escape cierran sin que la pantalla
+   * cambie; guardar no: el diálogo se desmonta, la lista se vuelve a pedir y la
+   * fila se repinta —el botón que abrió pasa de «Asignar organización» a
+   * «Añadir organización»—. El foco tiene que acabar en quien abrió si sigue en
+   * el documento, o en `main#contenido`; nunca en <body>.
+   *
+   * Se apunta CADA sitio por el que pasa el foco, no sólo el último: un paso
+   * por <body> que luego se corrige solo también deja a un lector de pantalla
+   * anunciando el principio del documento.
+   */
+  test("«Asignar» con éxito: el foco vuelve a quien abrió (o a main#contenido), nunca a <body>", async ({
+    page,
+  }) => {
+    const { abrir, dialogo } = await abrirAsignacion(page);
+    await dialogo.getByLabel("Organización").selectOption({ label: "Organización de prueba" });
+    await dialogo.getByLabel("Rol con el que entra").selectOption({ index: 1 });
+
+    // Desde aquí, cada cambio de foco queda apuntado.
+    await page.evaluate(() => {
+      const paso: string[] = [];
+      (window as unknown as { __foco: string[] }).__foco = paso;
+      const apuntar = () => {
+        const a = document.activeElement as HTMLElement | null;
+        const que =
+          !a || a === document.body
+            ? // Con el diálogo todavía abierto no es el desmontaje: es otra cosa.
+              "BODY" + (document.querySelector("dialog[open]") ? " (con el diálogo abierto)" : "")
+            : a.tagName + (a.id ? "#" + a.id : "") + (a.closest("dialog") ? " (en el diálogo)" : "");
+        if (paso[paso.length - 1] !== que) paso.push(que);
+      };
+      // Dónde llega el foco (`focusin`) y dónde está en cada FOTOGRAMA: lo que
+      // se pinta. Entre un `focusout` y su `focusin` el activo es <body> siempre,
+      // en cualquier navegador: eso no es una caída, y por eso no se mira ahí.
+      document.addEventListener("focusin", apuntar, true);
+      const cadaFotograma = () => {
+        apuntar();
+        requestAnimationFrame(cadaFotograma);
+      };
+      requestAnimationFrame(cadaFotograma);
+      apuntar();
+    });
+
+    await dialogo.getByRole("button", { name: "Asignar", exact: true }).click();
+    await expect(dialogo).toHaveCount(0);
+    // Se guardó de verdad (contra el API de mentira) y la pantalla lo dice.
+    expect(asignaciones).toHaveLength(1);
+    await expect(page.getByRole("status").filter({ hasText: "queda en Organización de prueba" })).toBeVisible();
+    // La fila ya se repintó con la membresía nueva.
+    await expect(page.getByRole("button", { name: "Añadir organización" }).first()).toBeVisible();
+
+    const foco = await dondeEstaElFoco(page);
+    const recorrido = await page.evaluate(() => (window as unknown as { __foco: string[] }).__foco);
+    const destino = await page.evaluate(() => {
+      const a = document.activeElement as HTMLElement | null;
+      return { esMain: a?.id === "contenido" && a.tagName === "MAIN", conectado: Boolean(a?.isConnected) };
+    });
+    const dir = path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-324");
+    mkdirSync(dir, { recursive: true });
+    await page.screenshot({ path: path.join(dir, "admin-users-asignar-con-exito-foco.png") });
+    console.log(
+      "[foco] /admin/users tras asignar: " + foco.etiqueta + " «" + foco.nombre + "» · recorrido: " + recorrido.join(" → "),
+    );
+
+    expect(foco.etiqueta, "el foco quedó en <body> tras guardar (recorrido: " + recorrido.join(" → ") + ")").not.toBe(
+      "BODY",
+    );
+    expect(destino.conectado, "el foco quedó en un nodo que ya no está en el documento").toBe(true);
+    const enQuienAbrio = await abrir.evaluate((el) => el === document.activeElement);
+    expect(
+      enQuienAbrio || destino.esMain,
+      "el foco no está ni en quien abrió ni en main#contenido: " + foco.etiqueta + " «" + foco.nombre + "»",
+    ).toBe(true);
+    /*
+     * Al DESMONTARSE el diálogo, ni un fotograma con el foco en <body>.
+     *
+     * NO SE AFIRMA, Y QUEDA MEDIDO: «BODY (con el diálogo abierto)» puede
+     * aparecer. Mientras se guarda, «Asignar» se deshabilita con el foco
+     * puesto y el navegador se lo quita; es del botón, no del desmontaje del
+     * diálogo (#324), y que se vea o no depende de cuánto tarde la respuesta.
+     */
+    expect(
+      recorrido.filter((p) => p === "BODY"),
+      "con el diálogo ya desmontado el foco se pintó en <body>: " + recorrido.join(" → "),
+    ).toEqual([]);
   });
 });

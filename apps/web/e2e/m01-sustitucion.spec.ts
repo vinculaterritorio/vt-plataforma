@@ -11,7 +11,9 @@
  * La prueba se trae su propio saliente y su propio sucesor. Sustituir a María
  * sería sustituir a la persona con la que la prueba está dentro.
  */
-import { test, expect } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar, valor, lit } from "./oraculo";
 
@@ -36,6 +38,53 @@ function crearPersona(nombre: string, conMembresia: boolean) {
   );
   return { persona, identidad, membresia };
 }
+
+/** Dónde está el foco, dicho de forma que se pueda leer en un fallo (#324). */
+function foco(page: Page) {
+  return page.evaluate(() => {
+    const a = document.activeElement as HTMLElement | null;
+    const main = document.querySelector("main#contenido");
+    return {
+      etiqueta: !a || a === document.body ? "BODY" : a.tagName,
+      nombre: a?.getAttribute("aria-label") ?? a?.textContent?.trim().slice(0, 60) ?? "",
+      enDialogo: Boolean(a?.closest("dialog")),
+      enMain: Boolean(a && main && (a === main || main.contains(a))),
+      conectado: Boolean(a?.isConnected),
+    };
+  });
+}
+
+/** Apunta cada sitio por el que pasa el foco a partir de ahora. */
+async function grabarFoco(page: Page) {
+  await page.evaluate(() => {
+    const paso: string[] = [];
+    (window as unknown as { __foco: string[] }).__foco = paso;
+    const apuntar = () => {
+      const a = document.activeElement as HTMLElement | null;
+      const rol = a?.getAttribute("role");
+      const que =
+        !a || a === document.body
+          ? // Con el diálogo todavía abierto no es el desmontaje: es otra cosa.
+            "BODY" + (document.querySelector("dialog[open]") ? " (con el diálogo abierto)" : "")
+          : a.tagName + (rol ? "[" + rol + "]" : "") + (a.closest("dialog") ? " (en el diálogo)" : "");
+      if (paso[paso.length - 1] !== que) paso.push(que);
+    };
+    // Dónde llega el foco (`focusin`) y dónde está en cada FOTOGRAMA: lo que
+    // se pinta. Entre un `focusout` y su `focusin` el activo es <body> siempre,
+    // en cualquier navegador: eso no es una caída, y por eso no se mira ahí.
+    document.addEventListener("focusin", apuntar, true);
+    const cadaFotograma = () => {
+      apuntar();
+      requestAnimationFrame(cadaFotograma);
+    };
+    requestAnimationFrame(cadaFotograma);
+    apuntar();
+  });
+}
+const recorridoDelFoco = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __foco: string[] }).__foco);
+
+const EVIDENCIA_324 = path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-324");
 
 let saliente: ReturnType<typeof crearPersona>;
 let sucesora: ReturnType<typeof crearPersona>;
@@ -81,6 +130,56 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
     expect(valor(`SELECT status FROM membership WHERE id = '${saliente.membresia}'`)).toBe("active");
   });
 
+  /*
+   * EL FOCO AL CERRAR SIN SUSTITUIR (#324). `SubstituteMembership` se monta
+   * con `{sustituyendo && …}`: al cancelar, el <dialog> sale del documento
+   * TODAVÍA ABIERTO. Antes de b7a12a6 nadie llamaba a `close()` y el foco, que
+   * estaba dentro, caía a <body>. Quien abrió —«Sustituir a …»— sigue en la
+   * tabla, así que el foco tiene que volver a él.
+   */
+  test("cancelar devuelve el foco al botón «Sustituir» que abrió, no a <body>", async ({ page, context }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/memberships", { waitUntil: "networkidle" });
+
+    const abrir = page.getByRole("button", { name: `Sustituir a ${SALIENTE}` });
+    await abrir.focus();
+    await page.keyboard.press("Enter");
+    const dialogo = page.locator("dialog[open]").filter({ hasText: `Sustituir a ${SALIENTE}` });
+    await expect(dialogo).toBeVisible();
+    expect((await foco(page)).enDialogo, "al abrir, el foco no entró al diálogo").toBe(true);
+
+    await grabarFoco(page);
+    await dialogo.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialogo).toHaveCount(0);
+
+    const donde = await foco(page);
+    expect(donde.etiqueta, `el foco quedó en ${donde.etiqueta} «${donde.nombre}»`).not.toBe("BODY");
+    await expect(abrir).toBeFocused();
+    expect((await recorridoDelFoco(page)).filter((p) => p.startsWith("BODY")), "el foco pasó por <body>").toEqual([]);
+    expect(valor(`SELECT status FROM membership WHERE id = '${saliente.membresia}'`)).toBe("active");
+  });
+
+  test("Escape hace lo mismo: el foco vuelve al botón «Sustituir»", async ({ page, context }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/memberships", { waitUntil: "networkidle" });
+
+    const abrir = page.getByRole("button", { name: `Sustituir a ${SALIENTE}` });
+    await abrir.focus();
+    await page.keyboard.press("Enter");
+    const dialogo = page.locator("dialog[open]").filter({ hasText: `Sustituir a ${SALIENTE}` });
+    await expect(dialogo).toBeVisible();
+    expect((await foco(page)).enDialogo, "al abrir, el foco no entró al diálogo").toBe(true);
+
+    await grabarFoco(page);
+    await page.keyboard.press("Escape");
+    await expect(dialogo).toHaveCount(0);
+
+    const donde = await foco(page);
+    expect(donde.etiqueta, `el foco quedó en ${donde.etiqueta} «${donde.nombre}»`).not.toBe("BODY");
+    await expect(abrir).toBeFocused();
+    expect((await recorridoDelFoco(page)).filter((p) => p.startsWith("BODY")), "el foco pasó por <body>").toEqual([]);
+  });
+
   test("con motivo, el traspaso ocurre y la base lo confirma", async ({ page, context }) => {
     await entrarComo(context, "maria");
     await page.goto("/memberships");
@@ -89,9 +188,49 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
     await page.getByLabel("¿Quién sucede?").fill(MARCA);
     await page.getByRole("option", { name: SUCESORA }).click();
     await page.getByLabel("Motivo del traspaso").fill(`${MARCA}: se marcha al sector privado`);
+    await grabarFoco(page);
     await page.getByRole("button", { name: /^Confirmar:/ }).click();
 
     await expect(page.locator("main").getByText(SUCESORA).first()).toBeVisible();
+
+    /*
+     * EL FOCO TRAS SUSTITUIR CON ÉXITO (#324). Aquí quien abrió DESAPARECE: la
+     * fila del saliente pasa a revocada y ya no ofrece «Sustituir». El foco no
+     * tiene botón al que volver, así que tiene que quedar DENTRO de
+     * `main#contenido` —en el aviso de lo que pasó (#289) o en el propio
+     * <main>—, en un nodo que siga en el documento. Nunca en <body>.
+     */
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page.locator("main").getByText(/ocupa el puesto de/)).toBeVisible();
+    await expect
+      .poll(async () => (await foco(page)).etiqueta, { message: "el foco se quedó en <body> tras sustituir" })
+      .not.toBe("BODY");
+    const donde = await foco(page);
+    const recorrido = await recorridoDelFoco(page);
+    mkdirSync(EVIDENCIA_324, { recursive: true });
+    await page.screenshot({ path: path.join(EVIDENCIA_324, "memberships-sustituir-con-exito-foco.png") });
+    console.log(
+      "[foco] /memberships tras sustituir: " + donde.etiqueta + " «" + donde.nombre + "» · recorrido: " + recorrido.join(" → "),
+    );
+    expect(donde.conectado, "el foco quedó en un nodo que ya no está en el documento").toBe(true);
+    expect(donde.enMain, `el foco no quedó en main#contenido: ${donde.etiqueta} «${donde.nombre}»`).toBe(true);
+    expect(
+      recorrido[recorrido.length - 1],
+      `el foco terminó en <body> (recorrido: ${recorrido.join(" → ")})`,
+    ).not.toBe("BODY");
+    /*
+     * Y al DESMONTARSE el diálogo no hubo ni un fotograma con el foco en <body>.
+     *
+     * NO SE AFIRMA, Y QUEDA MEDIDO: «BODY (con el diálogo abierto)» sí aparece
+     * en el recorrido. Mientras se guarda, el botón pulsado pasa a `loading`,
+     * que en el `Button` de `@vt/ui` es un `disabled` nativo, y un control
+     * que se deshabilita con el foco puesto lo suelta. No es el desmontaje del
+     * diálogo (#324) sino el `Button`, y cambiarlo toca todas las pantallas.
+     */
+    expect(
+      recorrido.filter((p) => p === "BODY"),
+      `con el diálogo ya desmontado el foco se pintó en <body>: ${recorrido.join(" → ")}`,
+    ).toEqual([]);
 
     // El oráculo. Criterios 1, 2 y 3 en tres consultas.
     expect(

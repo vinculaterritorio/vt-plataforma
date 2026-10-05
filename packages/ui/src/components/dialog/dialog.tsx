@@ -22,6 +22,7 @@
 import {
   ReactNode,
   useEffect,
+  useLayoutEffect,
   useRef,
   forwardRef,
   ButtonHTMLAttributes,
@@ -131,8 +132,17 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
      *
      * Con StrictMode la limpieza corre una vez de más al montar: cierra, y el
      * efecto de arriba vuelve a abrir en el mismo golpe, sin pintar en medio.
+     *
+     * EFECTO DE LAYOUT, y no es un matiz. La limpieza de un `useEffect` corre
+     * DESPUÉS de que React retire el nodo, y cuando el cierre no nace de un
+     * clic sino de una promesa —guardar y cerrar— corre después de pintar.
+     * Medido en Chromium el 05-10-2026 al sustituir una membresía con éxito:
+     * un fotograma con el <dialog> ya fuera del documento y el foco en <body>.
+     * La limpieza de un efecto de layout corre con el nodo TODAVÍA conectado:
+     * `close()` devuelve el foco como en un cierre normal, y nada se pinta
+     * entre medias.
      */
-    useEffect(() => {
+    useLayoutEffect(() => {
       const dialog = (dialogRef as any)?.current as HTMLDialogElement | null;
       if (!dialog) return;
       return () => {
