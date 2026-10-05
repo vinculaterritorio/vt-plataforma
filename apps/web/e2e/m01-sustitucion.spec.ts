@@ -83,7 +83,11 @@ async function grabarFoco(page: Page) {
 const recorridoDelFoco = (page: Page) =>
   page.evaluate(() => (window as unknown as { __foco: string[] }).__foco);
 
-const EVIDENCIA_324 = path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-324");
+// A test-results salvo con VT_E2E_GUARDAR_EVIDENCIA=1: la suite no debe ensuciar el árbol.
+const EVIDENCIA_324 =
+  process.env.VT_E2E_GUARDAR_EVIDENCIA === "1"
+    ? path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-324")
+    : path.join(__dirname, "..", "test-results", "evidencia-issue-324");
 
 let saliente: ReturnType<typeof crearPersona>;
 let sucesora: ReturnType<typeof crearPersona>;

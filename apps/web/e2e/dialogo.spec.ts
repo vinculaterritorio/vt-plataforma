@@ -446,7 +446,11 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
       const a = document.activeElement as HTMLElement | null;
       return { esMain: a?.id === "contenido" && a.tagName === "MAIN", conectado: Boolean(a?.isConnected) };
     });
-    const dir = path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-324");
+    // A test-results salvo con VT_E2E_GUARDAR_EVIDENCIA=1: la suite no debe ensuciar el árbol.
+    const dir =
+      process.env.VT_E2E_GUARDAR_EVIDENCIA === "1"
+      ? path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-324")
+      : path.join(__dirname, "..", "test-results", "evidencia-issue-324");
     await page.screenshot({ path: path.join(dir, "admin-users-asignar-con-exito-foco.png") });
     console.log(
       "[foco] /admin/users tras asignar: " + foco.etiqueta + " «" + foco.nombre + "» · recorrido: " + recorrido.join(" → "),
