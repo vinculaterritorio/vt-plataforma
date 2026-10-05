@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-02 (L-176 · #242: estado, LEDGER y tablero reconciliados contra lo medido; cifras A/B/C sin regla reproducible, NO MEDIDO)",
+  "actualizado": "2026-10-05 (L-177 · orquestación del backlog: 22 issues verificadas criterio por criterio, construcción de lo que faltaba, e2e 256 de 256; nada empujado ni cerrado)",
   "rama": "main",
-  "sha": "698c4c52bfbe194379e658c81c3ffcc015c162f2",
+  "sha": "00f69b23bfcdafa4f3d11c04e77cf0f0928d476e",
   "pr": null,
-  "modulo_en_curso": "Plan por sprints (gobernanza/PLAN_SPRINTS_2026-10.md). En el tablero, las cinco épicas #304-#308 están En curso; Sprint 1 con 5 cerradas y 3 abiertas; Sprints 2, 3 y 4 sin ninguna cerrada. En curso en este commit: EP-4 (#307), issues #302 y #242.",
-  "fase_actual": "Medido el 02-10-2026 (gobernanza/evidencia/issue-242/RECONCILIACION_2026-10-02.md): 188 issues, 52 abiertas y 136 cerradas; readiness-v1 83, 46 abiertas y 37 cerradas; tablero con 273 ítems (144 issues, 129 PR). Las cifras A/B/C y el global del acta son NO MEDIDO: el acta no define cómo se puntúa cada dimensión.",
+  "modulo_en_curso": "Orquestación del backlog (CLAUDE.md, «Operación del backlog»; coordinación en #242, supervisa Codex). Con evidencia publicada y sin cerrar: #270, #272, #273, #274, #276, #277, #279, #302, #313, y por su parte de código #290, #296, #297, #317. Construidas hoy y pendientes de dictamen: #280, #289, #310, #311, #312, #315, #316, #321, #322, #323, #324. Sin tratar: #325-#334 (permisos por actor, abiertas por otra sesión el 05-10).",
+  "fase_actual": "Medido el 05-10-2026 por scripts/gh-vt.sh: 204 issues, 67 abiertas y 137 cerradas; readiness-v1 89, 51 abiertas y 38 cerradas; tablero con 280 ítems (150 issues, 130 PR). Las cifras A/B/C y el global del acta siguen NO MEDIDO: el acta no define cómo se puntúa cada dimensión.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "main local 698c4c5: pnpm verify exit 0, 16 de 16 (supervisor, 02-10). pnpm gate y pnpm e2e sin medir sobre este commit. main local va por delante de origin/main (8 commits en 698c4c5; 11 en 3c7e17d) y no está empujado. Producción: pnpm vigilar exit 0 el 02-10, API y web en origin/main e0afd12; ese despliegue no tiene asiento en el LEDGER y la migración 0076 en producción está sin comprobar.",
+  "estado_fase": "main local 00f69b2, 97 commits por delante de origin/main (1d6bb1c) y 0 por detrás; no empujado. pnpm verify sobre bc858eb: 17 de 18, el único rojo es la auditoría de dependencias (#319, braces sin versión parcheada), que bloquea el empuje hasta decisión del dueño. pnpm gate sobre 8edcc4d: Todo pasa. pnpm e2e a solas sobre 00f69b2: 256 de 256. Producción: sin medir el 05-10; nada desplegado. Decisiones del dueño pendientes: #319 y #320 (D-1 a D-12), y quién da el visto bueno final de cierre (Codex revisa en sólo lectura y no ejecuta).",
   "fuentes": [
     "gobernanza/LEDGER.md",
     "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -21,18 +21,18 @@
     "propietario": "vinculaterritorio",
     "proyecto_numero": 1,
     "proyecto_id": "PVT_kwHOEwV7jM4Biv8r",
-    "items_observados": 273,
-    "evidencia": "gobernanza/evidencia/issue-242/RECONCILIACION_2026-10-02.md (observación 2026-10-02, por scripts/gh-vt.sh)",
+    "items_observados": 280,
+    "evidencia": "LEDGER L-177 (observación 2026-10-05, por scripts/gh-vt.sh)",
     "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso",
-    "items_detalle": "144 issues y 129 PR. Status: Done 220, In progress 8, Todo 45. Estado: Hecho 67, Listo 17, Backlog 26, En curso 8, Bloqueada 7, vacío 148.",
+    "items_detalle": "150 issues y 130 PR (05-10). El desglose por Status y Estado no se volvió a contar el 05-10.",
     "issues": {
-      "total": 188,
-      "abiertas": 52,
-      "cerradas": 136,
+      "total": 204,
+      "abiertas": 67,
+      "cerradas": 137,
       "readiness_v1": {
-        "total": 83,
-        "abiertas": 46,
-        "cerradas": 37
+        "total": 89,
+        "abiertas": 51,
+        "cerradas": 38
       }
     }
   },
