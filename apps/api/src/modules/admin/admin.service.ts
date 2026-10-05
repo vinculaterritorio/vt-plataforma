@@ -32,19 +32,46 @@ const n = (v: unknown): number => {
  *
  * Convertirlos en métricas —con ventana, exclusiones y firma— es decisión del
  * dueño (P-03). Esto no la toma: sólo impide que el conteo se lea como métrica.
+ *
+ * DOS LECTORES, DOS SITIOS. Los cuatro textos se PINTAN: son el pie de cada
+ * tarjeta del panel de plataforma. Dicen qué cuenta la cifra en español llano
+ * —universo, que no hay límite de fechas y qué entra que se supondría fuera— y
+ * no llevan códigos del diccionario, nombres de tabla ni jerga (lo comprueba
+ * `admin-cifras-plataforma.test.ts`). La distinción con los indicadores va
+ * aparte, en `noEquivaleA`, para quien audita; ninguna pantalla lo pinta:
+ *
+ *   totalNeeds         ≠ M-03 «Necesidades registradas»: M-03 cuenta las creadas
+ *                        en una ventana (mes / acumulado) y deja por decidir si
+ *                        excluye las archivadas.
+ *   totalChallenges    ≠ M-04 «Desafíos creados»: M-04 lleva ventana.
+ *   totalUsers         ≠ M-02 «Usuarios activos (MAU)»: M-02 cuenta quien tuvo
+ *                        sesión en 30 días móviles y excluye cuentas de prueba.
+ *   totalOrganizations ≠ M-01 «Organizaciones activas»: M-01 exige al menos una
+ *                        membresía activa y excluye las organizaciones de prueba.
+ *
+ * `totalUsers` cuenta `vt_identity` distintas, no personas: quien entra con dos
+ * proveedores tiene dos (no se fusiona por correo, S-002). El texto dice
+ * «cuentas de persona» por eso.
  */
 export const DEFINICION_CONTEOS_PLATAFORMA = {
   naturaleza: "conteo_bruto",
   ventana: "ninguna",
   exclusiones: "ninguna",
   totalNeeds:
-    "Necesidades de todas las organizaciones, en cualquier estado (archivadas incluidas), desde el inicio. No es M-03.",
+    "Necesidades de todas las organizaciones desde el inicio, sin límite de fechas y en cualquier estado: también las archivadas y las de organizaciones de prueba.",
   totalChallenges:
-    "Desafíos de todas las organizaciones, en cualquier estado, desde el inicio. No es M-04.",
+    "Desafíos de todas las organizaciones desde el inicio, sin límite de fechas y en cualquier estado: también los borradores, los cerrados y los de organizaciones de prueba.",
   totalUsers:
-    "Identidades con alguna membresía, en cualquier estado (suspendidas, revocadas y vencidas incluidas). No mide actividad: no es M-02.",
+    "Cuentas de persona con alguna membresía, sumando todas las organizaciones desde el inicio; cada cuenta vale por una aunque tenga varias membresías. Entran las membresías suspendidas, revocadas y vencidas, y las cuentas de prueba. No indica cuántas personas han entrado o usado la plataforma.",
   totalOrganizations:
-    "Organizaciones registradas, tengan o no una membresía activa. No es M-01.",
+    "Todas las organizaciones registradas en la plataforma desde el inicio, tengan o no personas con membresía activa. Incluye las de prueba.",
+  /** Indicador de `data/metricas.md` al que cada conteo se parece SIN serlo. Para auditoría; no se pinta. */
+  noEquivaleA: {
+    totalNeeds: "M-03",
+    totalChallenges: "M-04",
+    totalUsers: "M-02",
+    totalOrganizations: "M-01",
+  },
 } as const;
 
 /** Conteos brutos de plataforma (solo PLATFORM_ADMIN). No son métricas M-xx. */

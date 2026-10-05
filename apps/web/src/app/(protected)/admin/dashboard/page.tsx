@@ -44,9 +44,11 @@ import styles from './page.module.css';
  * Una cifra de plataforma con lo que cuenta.
  *
  * El pie es la `definicion` del servidor (#315): qué entra en el número —todas
- * las organizaciones, cualquier estado, desde el inicio— y qué métrica NO es.
- * Sin ella la tarjeta se leía como M-03 o M-02 y no lo es. `pieCorto` sólo
- * queda para un API anterior a #315, que no la manda.
+ * las organizaciones, cualquier estado, desde el inicio—, en español llano.
+ * Sin ella la tarjeta se leía como M-03 o M-02 y no lo es; a qué indicador NO
+ * equivale viaja aparte (`definicion.noEquivaleA`) y aquí no se pinta: un
+ * código del diccionario no le dice nada a quien mira la tarjeta. `pieCorto`
+ * sólo queda para un API anterior a #315, que no la manda.
  *
  * El título es un <h3> porque las tarjetas cuelgan del <h2> «Conteos de la
  * plataforma». La estructura tarjeta > cabecera > h3 la usa el e2e de roles

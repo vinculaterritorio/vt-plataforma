@@ -48,7 +48,13 @@ describe("#286 · cifras de plataforma bajo RLS", () => {
    * lo dice ella misma, y lo que dice se comprueba contra la base: un texto
    * que describe una consulta es tan falso como un rótulo si la consulta hace
    * otra cosa.
+   *
+   * La distinción con el diccionario va en `noEquivaleA`, que es para quien
+   * audita y ninguna pantalla pinta. Los cuatro textos SÍ se pintan, como pie
+   * de cada tarjeta del panel: dicen qué cuenta la cifra y nada más.
    */
+  const CUATRO = ["totalNeeds", "totalChallenges", "totalUsers", "totalOrganizations"] as const;
+
   it("la respuesta dice qué es cada conteo: bruto, sin ventana, sin exclusiones", async () => {
     const metricas = await withTx((tx) => calculatePlatformMetrics(tx));
     expect(metricas.definicion).toBe(DEFINICION_CONTEOS_PLATAFORMA);
@@ -57,15 +63,56 @@ describe("#286 · cifras de plataforma bajo RLS", () => {
       ventana: "ninguna",
       exclusiones: "ninguna",
     });
-    for (const [campo, metrica] of [
-      ["totalNeeds", "M-03"],
-      ["totalChallenges", "M-04"],
-      ["totalUsers", "M-02"],
-      ["totalOrganizations", "M-01"],
-    ] as const) {
-      expect(metricas.definicion[campo].toLowerCase(), campo).toContain(`no es ${metrica.toLowerCase()}`);
+    // A qué indicador del diccionario se parece cada uno sin serlo. Exacto: una
+    // clave de más o de menos es una cifra sin distinguir.
+    expect(metricas.definicion.noEquivaleA).toEqual({
+      totalNeeds: "M-03",
+      totalChallenges: "M-04",
+      totalUsers: "M-02",
+      totalOrganizations: "M-01",
+    });
+  });
+
+  it("el texto de cada conteo se puede leer en pantalla: sin códigos del diccionario ni jerga", () => {
+    const JERGA: [string, RegExp][] = [
+      ["un código de indicador", /\bM-\d+/i],
+      ["otro identificador interno", /\b(?:P|VT|ADR|LEARN|H|L)-\d+|#\d+/],
+      [
+        "inglés o un nombre de tabla",
+        /\b(?:tenants?|snapshots?|memberships?|needs?|challenges?|organizations?|identity|audit\w*|status|rls)\b/i,
+      ],
+      [
+        "jerga de datos",
+        /\b(?:inquilinos?|filas?|tablas?|identidad(?:es)?|bruto|kpi|m[ée]tricas?|indicador(?:es)?|diccionario)\b/i,
+      ],
+      ["un nombre de campo", /\b[a-z]+[A-Z]\w*|\w+_\w+/],
+    ];
+    const hallazgos: string[] = [];
+    for (const campo of CUATRO) {
+      const texto: string = DEFINICION_CONTEOS_PLATAFORMA[campo];
+      for (const [que, patron] of JERGA) {
+        const m = texto.match(patron);
+        if (m) hallazgos.push(`${campo} lleva ${que}: «${m[0]}»`);
+      }
     }
-    expect(metricas.definicion.totalUsers).toMatch(/revocadas/);
+    expect(hallazgos).toEqual([]);
+  });
+
+  it("cada texto dice su universo, que no hay ventana y qué incluye que se supondría excluido", () => {
+    for (const campo of CUATRO) {
+      const texto: string = DEFINICION_CONTEOS_PLATAFORMA[campo];
+      expect(texto, `${campo}: universo`).toMatch(/todas las organizaciones/i);
+      expect(texto, `${campo}: sin ventana`).toMatch(/desde el inicio/i);
+      expect(texto, `${campo}: sin exclusiones`).toMatch(/de prueba/i);
+    }
+    expect(DEFINICION_CONTEOS_PLATAFORMA.totalNeeds).toMatch(/archivadas/);
+    expect(DEFINICION_CONTEOS_PLATAFORMA.totalChallenges).toMatch(/cerrados/);
+    for (const estado of [/suspendidas/, /revocadas/, /vencidas/]) {
+      expect(DEFINICION_CONTEOS_PLATAFORMA.totalUsers).toMatch(estado);
+    }
+    // No mide actividad, y lo dice sin nombrar el indicador de actividad.
+    expect(DEFINICION_CONTEOS_PLATAFORMA.totalUsers).toMatch(/no indica/i);
+    expect(DEFINICION_CONTEOS_PLATAFORMA.totalOrganizations).toMatch(/tengan o no/);
   });
 
   it("totalUsers es lo que su definición dice: identidades con membresía en CUALQUIER estado", async () => {

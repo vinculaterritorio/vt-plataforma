@@ -202,6 +202,12 @@ export interface PlatformMetrics {
     totalChallenges: string;
     totalUsers: string;
     totalOrganizations: string;
+    /**
+     * Indicador del diccionario al que cada conteo se parece sin serlo
+     * (`{ totalNeeds: 'M-03', … }`). Es para quien audita: NO se pinta. Los
+     * cuatro textos de arriba sí, y por eso no llevan códigos.
+     */
+    noEquivaleA?: Record<string, string>;
   };
 }
 

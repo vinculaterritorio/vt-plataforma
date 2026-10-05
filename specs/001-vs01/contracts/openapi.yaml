@@ -5922,15 +5922,24 @@ paths:
                   definicion:
                     type: object
                     description: "Qué es cada conteo, dicho por el servidor para que ninguna pantalla lo rotule como métrica. Ausente en un API anterior a #315."
-                    required: [naturaleza, ventana, exclusiones, totalNeeds, totalChallenges, totalUsers, totalOrganizations]
+                    required: [naturaleza, ventana, exclusiones, totalNeeds, totalChallenges, totalUsers, totalOrganizations, noEquivaleA]
                     properties:
                       naturaleza: {type: string, enum: [conteo_bruto]}
                       ventana: {type: string, enum: [ninguna]}
                       exclusiones: {type: string, enum: [ninguna]}
-                      totalNeeds: {type: string}
-                      totalChallenges: {type: string}
-                      totalUsers: {type: string}
-                      totalOrganizations: {type: string}
+                      totalNeeds: {type: string, description: "Texto para pantalla: qué cuenta, en español llano, sin códigos del diccionario ni nombres de tabla."}
+                      totalChallenges: {type: string, description: "Texto para pantalla, como totalNeeds."}
+                      totalUsers: {type: string, description: "Texto para pantalla, como totalNeeds."}
+                      totalOrganizations: {type: string, description: "Texto para pantalla, como totalNeeds."}
+                      noEquivaleA:
+                        type: object
+                        description: "Indicador de data/metricas.md al que cada conteo se parece SIN serlo. Para auditoría: ninguna pantalla lo pinta."
+                        required: [totalNeeds, totalChallenges, totalUsers, totalOrganizations]
+                        properties:
+                          totalNeeds: {type: string, enum: [M-03]}
+                          totalChallenges: {type: string, enum: [M-04]}
+                          totalUsers: {type: string, enum: [M-02]}
+                          totalOrganizations: {type: string, enum: [M-01]}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "429": {$ref: "#/components/responses/RateLimited"}
