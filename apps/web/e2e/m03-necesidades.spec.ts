@@ -380,4 +380,113 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
       alAbrir + 2,
     ]);
   });
+
+  test("#316: contra un API ANTERIOR, que no marca el motivo del 409, el aviso de conflicto aparece igual", async ({
+    browser,
+    context,
+    page,
+  }) => {
+    /*
+     * La ventana de despliegue: empujar `main` publica la web y no el API. Una
+     * web nueva habla entonces con un API anterior a f618ee1, cuyo 409 no trae
+     * `details`. Se simula aquí con el API de verdad: la petición pasa, el
+     * conflicto es real, y a la respuesta se le quita `details` antes de que
+     * llegue a la página. Sin motivo, la ficha relee y decide con hechos.
+     */
+    const MIO = `${MARCA_CONFLICTO} · API anterior`;
+    await entrarComo(context, "rodrigo");
+    await page.goto("/needs/new");
+    await page.getByRole("textbox", { name: "Título" }).fill(MIO);
+    await page
+      .getByRole("textbox", { name: "Descripción" })
+      .fill("Descripción con la que nace la necesidad.");
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
+    const id = page.url().split("/").pop()!;
+
+    const titulo = page.getByRole("textbox", { name: "Título", exact: true });
+    const descripcion = page.getByRole("textbox", { name: "Descripción", exact: true });
+    await expect(titulo).toHaveValue(MIO);
+
+    const fila = () => {
+      const [t, d, v] = consultar(
+        `SELECT title || '|' || description || '|' || version FROM need WHERE id = '${id}'`,
+      ).ultima.split("|");
+      return { title: t, description: d, version: Number(v) };
+    };
+    const alAbrir = fila().version;
+
+    // La otra sesión guarda entre la lectura y el guardado de la primera.
+    const otro = await browser.newContext();
+    try {
+      await entrarComo(otro, "rodrigo");
+      const guardado = await otro.request.patch(`${URL_WEB}/api/v1/needs/${id}`, {
+        data: { title: `${MIO} · lo de la otra sesión`, expectedVersion: alAbrir },
+      });
+      expect(guardado.status(), "la otra sesión tenía que poder guardar").toBe(200);
+    } finally {
+      await otro.close();
+    }
+
+    // El API «anterior»: el mismo 409, sin `details`. Lo demás pasa intacto.
+    const llegaron: Array<{ estado: number; cuerpo: unknown }> = [];
+    let traiaMotivo: unknown = null;
+    await page.route(`**/api/v1/needs/${id}`, async (ruta) => {
+      if (ruta.request().method() !== "PATCH") return ruta.continue();
+      const real = await ruta.fetch();
+      if (real.status() !== 409) return ruta.fulfill({ response: real });
+      const cuerpo = (await real.json()) as { error: Record<string, unknown> };
+      traiaMotivo = cuerpo.error.details;
+      const { details: _quitado, ...sinDetalles } = cuerpo.error;
+      const anterior = { ...cuerpo, error: sinDetalles };
+      llegaron.push({ estado: real.status(), cuerpo: anterior });
+      return ruta.fulfill({ response: real, json: anterior });
+    });
+    const relecturas: string[] = [];
+    page.on("request", (r) => {
+      if (
+        llegaron.length > 0 &&
+        r.method() === "GET" &&
+        new URL(r.url()).pathname === `/api/v1/needs/${id}`
+      ) {
+        relecturas.push(r.url());
+      }
+    });
+
+    await descripcion.fill("Lo que yo escribí contra el API anterior.");
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+
+    const aviso = page.getByRole("alert").filter({ hasText: "Otra persona guardó cambios" });
+    await expect(aviso).toBeVisible();
+    await expect(aviso).toContainText("Tus cambios no se han guardado");
+    await expect(aviso).toBeFocused();
+
+    // La simulación mordió: el API de verdad SÍ marcaba el motivo y a la página
+    // le llegó un 409 VT_CONFLICT sin él.
+    expect(traiaMotivo, "el API real tenía que marcar el motivo").toMatchObject([
+      { reason: "version_mismatch" },
+    ]);
+    expect(llegaron).toHaveLength(1);
+    expect(llegaron[0]!.cuerpo).toMatchObject({ error: { code: "VT_CONFLICT" } });
+    expect(llegaron[0]!.cuerpo).not.toHaveProperty("error.details");
+    // Sin motivo se decide releyendo: una lectura, y sólo una.
+    expect(relecturas, "sin motivo, la ficha relee una vez para decidir").toHaveLength(1);
+
+    // Lo escrito sigue en los campos, y lo releído NO se le puso encima…
+    await expect(descripcion).toHaveValue("Lo que yo escribí contra el API anterior.");
+    await expect(titulo).toHaveValue(MIO);
+    // …y en la base manda lo de la otra sesión.
+    expect(fila()).toEqual({
+      title: `${MIO} · lo de la otra sesión`,
+      description: "Descripción con la que nace la necesidad.",
+      version: alAbrir + 1,
+    });
+
+    // La salida sigue ahí y funciona.
+    await aviso
+      .getByRole("button", { name: "Descartar lo que escribí y ver la versión actual" })
+      .click();
+    await expect(titulo).toHaveValue(`${MIO} · lo de la otra sesión`);
+    await expect(aviso).toHaveCount(0);
+  });
 });

@@ -200,9 +200,18 @@ export default function ChallengeDetailPage() {
         `Borrador guardado. Sigue siendo ${visibilityLabel(row.visibility).toLowerCase()}. Nadie fuera de ${orgName} lo ve. Guardar no publica.`,
       );
     } catch (err) {
-      // ¿Otra persona guardó? Lo dice el servidor en `details[0].reason`
-      // (`lib/conflicto-de-version.ts`): ni se deduce de la frase ni se relee.
-      if (esConflictoDeVersion(err)) {
+      // ¿Otra persona guardó? Lo dice el servidor en `details[0].reason`, y
+      // entonces no se relee. Sin motivo (un API anterior, mientras la web se
+      // despliega antes que él) se relee y se compara
+      // (`lib/conflicto-de-version.ts`). Lo releído no toca los campos.
+      if (
+        await esConflictoDeVersion(
+          err,
+          versionLeida,
+          () => getChallenge(row.id),
+          (actual) => actual.status === 'draft',
+        )
+      ) {
         setConflicto(true);
         return;
       }

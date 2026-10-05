@@ -11,15 +11,28 @@
  *   · `not_draft`        → el recurso ya no está en borrador. No es de versión:
  *     se muestra el mensaje del servidor, como con cualquier otro error.
  *
- * SE LEE EL MOTIVO, y nada más. Ni la frase —una frase no es un contrato— ni una
- * relectura del recurso para compararlo, que es lo que esto hacía mientras el
- * API no marcaba el motivo: costaba un GET tras cada 409.
+ * SE LEE EL MOTIVO. Ni la frase —una frase no es un contrato— ni, si el
+ * motivo viene, una relectura del recurso: con `reason` no sale ningún GET.
  *
- * SIN `reason` (un API anterior a ese cambio, un 409 de otra causa, un motivo
- * que este cliente no conoce) NO SE AFIRMA NADA: no es un conflicto de versión
- * hasta que el servidor lo diga, y la ficha deja el mensaje del servidor. No se
- * conserva la relectura como respaldo: serían dos formas de decidir lo mismo, y
- * la segunda sólo correría contra un API que ya no existe.
+ * RESPALDO, SÓLO SIN MOTIVO CONOCIDO: se relee el recurso y se decide con
+ * hechos, que es lo que esto hacía antes de que el API marcara el motivo
+ * (75bdba1). Existe por la VENTANA DE DESPLIEGUE: empujar `main` publica la web
+ * (Vercel) y no el API (Railway, a mano), así que una web nueva habla un rato
+ * con un API anterior a f618ee1, que no manda `reason`. Sin esto, un conflicto
+ * real de versión mostraría sólo la frase del servidor, sin el aviso ni la
+ * salida «ver la versión actual».
+ *
+ *   · ya no es editable            → conflicto de estado (el API lo mira antes
+ *                                    que la versión). No es de versión.
+ *   · su versión no es la enviada  → con esa `expectedVersion` el guardado no
+ *                                    podía pasar: es de versión.
+ *   · misma versión, sigue editable, o no se pudo leer → no se afirma nada; la
+ *     ficha deja el mensaje del servidor.
+ *
+ * SE PUEDE RETIRAR cuando producción corra un API con f618ee1 o posterior
+ * (`pnpm vigilar`: el commit que anuncia `/health`) y no quede vuelta atrás
+ * prevista a uno anterior. Al retirarlo se van también `versionEnviada`,
+ * `releer` y `esEditable` de la firma.
  *
  * `services/api.ts` deja `details` en el `Error` que lanza (`errorDeRespuesta`),
  * y el proxy de la web reenvía el cuerpo tal cual.
@@ -43,6 +56,32 @@ export function motivoDelConflicto(error: unknown): MotivoDeConflicto | null {
   return motivo === 'version_mismatch' || motivo === 'not_draft' ? motivo : null;
 }
 
-export function esConflictoDeVersion(error: unknown): boolean {
-  return motivoDelConflicto(error) === 'version_mismatch';
+/** Lo mínimo que hace falta saber del recurso releído. */
+interface Releido {
+  version: number;
+}
+
+/**
+ * `releer` sólo se llama si el 409 no trae un motivo conocido. Lo que devuelve
+ * no se pone en los campos: sirve para decidir, y nada más.
+ */
+export async function esConflictoDeVersion<T extends Releido>(
+  error: unknown,
+  versionEnviada: number,
+  releer: () => Promise<T>,
+  esEditable: (recurso: T) => boolean,
+): Promise<boolean> {
+  if (!esConflicto(error)) return false;
+  const motivo = motivoDelConflicto(error);
+  if (motivo !== null) return motivo === 'version_mismatch';
+
+  // Respaldo para un API que no marca el motivo (ver la cabecera).
+  let actual: T;
+  try {
+    actual = await releer();
+  } catch {
+    return false;
+  }
+  if (!esEditable(actual)) return false;
+  return actual.version !== versionEnviada;
 }

@@ -340,11 +340,20 @@ export default function NeedDetailPage() {
       return true;
     } catch (err) {
       /*
-       * ¿Otra persona guardó? Lo dice el servidor en `details[0].reason`
-       * (`lib/conflicto-de-version.ts`): ni se deduce de la frase ni se relee.
-       * Lo que la persona escribió se queda donde está.
+       * ¿Otra persona guardó? Lo dice el servidor en `details[0].reason`, y
+       * entonces no se relee. Si el 409 llega sin motivo (un API anterior,
+       * mientras la web se despliega antes que él) se relee y se compara
+       * (`lib/conflicto-de-version.ts`). Nunca se deduce de la frase, y lo
+       * releído NO se pone en los campos: lo escrito se queda donde está.
        */
-      if (esConflictoDeVersion(err)) {
+      if (
+        await esConflictoDeVersion(
+          err,
+          versionLeida,
+          () => getNeed(need.id),
+          (actual) => actual.status !== 'converted' && actual.status !== 'archived',
+        )
+      ) {
         setConflicto(true);
         return false;
       }

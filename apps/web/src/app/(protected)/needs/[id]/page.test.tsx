@@ -1084,16 +1084,18 @@ describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pi
   const VER_ACTUAL = 'Descartar lo que escribí y ver la versión actual';
   /**
    * El 409 tal como lo deja `services/api.ts`. El motivo va en
-   * `details[0].reason` (API f618ee1); sin motivo, `details` llega vacío.
+   * `details[0].reason` (API f618ee1); un API anterior no manda `details`.
    */
   const conflicto = (mensaje: string, reason?: 'version_mismatch' | 'not_draft') =>
     Object.assign(new Error(mensaje), {
       code: 'VT_CONFLICT',
       status: 409,
-      details: reason ? [{ reason }] : [],
+      details: reason ? [{ reason }] : undefined,
     });
   const DE_VERSION = 'La necesidad fue modificada por otro usuario. Recarga y reinicia el cambio.';
   const lecturas = () => vi.mocked(getNeed).mock.calls.length;
+  /** La versión con la que carga la ficha, y por tanto la que envía. */
+  const ENVIADA = 3;
 
   const guardar = () => fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
 
@@ -1219,16 +1221,70 @@ describe('#316 · guardar dice qué versión leyó, y un conflicto no pisa ni pi
     expect(lecturas()).toBe(lecturasAntes);
   });
 
-  it('409 sin `reason` (un API anterior): no se afirma un conflicto de versión ni se adivina por el texto', async () => {
+  /*
+   * La ventana de despliegue: empujar `main` publica la web y NO el API. Una web
+   * nueva habla un rato con un API que aún no manda `reason`. Ahí la ficha
+   * relee y decide con hechos, como antes de 946b71e.
+   */
+  it('409 sin `details` (API anterior) y el servidor va por otra versión: aviso de versión, lo escrito sigue en los campos', async () => {
+    render(<NeedDetailPage />);
+    fireEvent.change(await screen.findByLabelText('Descripción'), {
+      target: { value: 'lo que yo escribí y no se guardó' },
+    });
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
+    // Lo que hay en el servidor: lo de la otra persona, en la versión siguiente.
+    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, description: 'Lo de la otra persona', version: ENVIADA + 1 } as never);
+    const lecturasAntes = lecturas();
+    guardar();
+
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toContain(AVISO);
+    expect(aviso.textContent).not.toContain(DE_VERSION);
+    expect(within(aviso).getAllByRole('button').map((b) => b.textContent)).toEqual([VER_ACTUAL]);
+    await waitFor(() => expect(document.activeElement).toBe(aviso));
+    // Una relectura, la que decide; y lo releído NO se puso en los campos.
+    expect(lecturas()).toBe(lecturasAntes + 1);
+    expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toBe(
+      'lo que yo escribí y no se guardó',
+    );
+    expect(screen.queryByText(/Borrador guardado/)).toBeNull();
+  });
+
+  it('409 sin `details` (API anterior) y el recurso ya no es editable: mensaje del servidor, sin aviso de versión', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    const FRASE = 'La necesidad ya no está en borrador.';
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(FRASE));
+    // La versión también difiere: manda el estado, que es lo que el API mira antes.
+    vi.mocked(getNeed).mockResolvedValue({ ...necesidad, status: 'converted', version: ENVIADA + 1 } as never);
+    const lecturasAntes = lecturas();
+    guardar();
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toBe(FRASE);
+    expect(screen.queryByText(AVISO)).toBeNull();
+    expect(screen.queryByRole('button', { name: VER_ACTUAL })).toBeNull();
+    expect(lecturas()).toBe(lecturasAntes + 1);
+  });
+
+  it('409 sin `details` y la misma versión en el servidor: no se afirma nada ni se adivina por el texto', async () => {
     render(<NeedDetailPage />);
     await screen.findByLabelText('Título');
     vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
-    const lecturasAntes = lecturas();
     guardar();
     const aviso = await screen.findByRole('alert');
     expect(aviso.textContent).toBe(DE_VERSION);
     expect(screen.queryByText(AVISO)).toBeNull();
-    expect(lecturas()).toBe(lecturasAntes);
+  });
+
+  it('409 sin `details` y la relectura falla: mensaje del servidor, no se afirma lo que no se midió', async () => {
+    render(<NeedDetailPage />);
+    await screen.findByLabelText('Título');
+    vi.mocked(updateNeed).mockRejectedValue(conflicto(DE_VERSION));
+    vi.mocked(getNeed).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+    guardar();
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toBe(DE_VERSION);
+    expect(screen.queryByText(AVISO)).toBeNull();
   });
 
   it('axe sin violaciones con el aviso de conflicto a la vista', async () => {
