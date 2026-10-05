@@ -1,9 +1,9 @@
 {
-  "cuando": "2026-10-05T16:17:58.964Z",
+  "cuando": "2026-10-05T17:27:08.930Z",
   "pasos": [
     {
       "paso": "next build",
-      "segundos": 15,
+      "segundos": 16,
       "distDir": ".next-medicion-321"
     },
     {
@@ -27,7 +27,9 @@
       },
       "focoEnElChip": true,
       "GET /needs tras activar": 1,
-      "filasDeLaUniversidad": 0
+      "filasDeLaUniversidad": 0,
+      "filasQueTeniaLaUniversidad": 1,
+      "filasALaVista": 0
     },
     {
       "paso": "teclado: Secretaría → universidad",
@@ -36,11 +38,20 @@
         "nombre": "Contexto activo: Universidad Adventista de Chile, Gestor ins"
       },
       "focoEnElChip": true,
-      "GET /needs tras activar": 1
+      "GET /needs tras activar": 1,
+      "filasDeLaSecretaria": 0,
+      "filasQueTeniaLaSecretaria": 0,
+      "filasALaVista": 1
     },
     {
       "paso": "arranque sin contexto (auto-activación)",
       "peticiones": [
+        "GET /session",
+        "GET /contexts",
+        "POST /contexts/actions/activate",
+        "GET /needs"
+      ],
+      "secuencia": [
         "GET /session",
         "GET /contexts",
         "POST /contexts/actions/activate",
@@ -52,7 +63,7 @@
       "vioEligeUnContexto": false,
       "estados": [
         {
-          "t": 14,
+          "t": 15,
           "principal": ""
         },
         {
@@ -60,16 +71,93 @@
           "principal": "Cargando tu sesión…"
         },
         {
-          "t": 128,
+          "t": 133,
           "principal": "Abriendo tu último contexto…"
         },
         {
-          "t": 234,
+          "t": 225,
           "principal": "Universidad Adventista de ChileNecesidadesTodas las de Universidad Adv"
         }
       ]
     }
   ],
+  "condiciones": [
+    {
+      "que": "es producción: sin StrictMode, la carga inicial pide los datos y la sesión una vez cada uno",
+      "cumple": true,
+      "medido": {
+        "esProduccion": true
+      }
+    },
+    {
+      "que": "con ratón, el foco queda en el chip de contexto tras elegir",
+      "cumple": true,
+      "medido": {
+        "etiqueta": "BUTTON",
+        "nombre": "Contexto activo: Secretaría Técnica Ñuble, Gestor regional. "
+      }
+    },
+    {
+      "que": "con teclado, el foco queda en el chip de contexto tras elegir",
+      "cumple": true,
+      "medido": {
+        "etiqueta": "BUTTON",
+        "nombre": "Contexto activo: Universidad Adventista de Chile, Gestor ins"
+      }
+    },
+    {
+      "que": "con ratón, exactamente una petición de datos por el cambio de contexto",
+      "cumple": true,
+      "medido": {
+        "GET /needs": 1,
+        "exigidas": 1
+      }
+    },
+    {
+      "que": "con teclado, exactamente una petición de datos por el cambio de contexto",
+      "cumple": true,
+      "medido": {
+        "GET /needs": 1,
+        "exigidas": 1
+      }
+    },
+    {
+      "que": "tras pasar a la Secretaría, cero filas de la universidad",
+      "cumple": true,
+      "medido": {
+        "filas": 0,
+        "deLasQueTenia": 1
+      }
+    },
+    {
+      "que": "tras volver a la universidad, cero filas de la Secretaría",
+      "cumple": true,
+      "medido": {
+        "filas": 0,
+        "deLasQueTenia": 0
+      }
+    },
+    {
+      "que": "arranque sin contexto: sesión → contextos → activar → datos, en ese orden y una vez cada uno",
+      "cumple": true,
+      "medido": {
+        "secuencia": [
+          "GET /session",
+          "GET /contexts",
+          "POST /contexts/actions/activate",
+          "GET /needs"
+        ]
+      }
+    },
+    {
+      "que": "arranque sin contexto: nunca se pintó «Elige un contexto»",
+      "cumple": true,
+      "medido": {
+        "vioEligeUnContexto": false
+      }
+    }
+  ],
+  "incumplidas": [],
   "veredicto": "ACREDITADO",
   "esProduccion": true
 }

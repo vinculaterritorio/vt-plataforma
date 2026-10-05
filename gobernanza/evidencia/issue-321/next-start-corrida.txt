@@ -1,0 +1,22 @@
+· next build: {"segundos":16,"distDir":".next-medicion-321"}
+· API /health: {"estado":200}
+· web /login: {"estado":200}
+· carga inicial de /needs: {"GET /needs":1,"GET /session":1}
+· ratón: universidad → Secretaría: {"foco":{"etiqueta":"BUTTON","nombre":"Contexto activo: Secretaría Técnica Ñuble, Gestor regional. "},"focoEnElChip":true,"GET /needs tras activar":1,"filasDeLaUniversidad":0,"filasQueTeniaLaUniversidad":1,"filasALaVista":0}
+· teclado: Secretaría → universidad: {"foco":{"etiqueta":"BUTTON","nombre":"Contexto activo: Universidad Adventista de Chile, Gestor ins"},"focoEnElChip":true,"GET /needs tras activar":1,"filasDeLaSecretaria":0,"filasQueTeniaLaSecretaria":0,"filasALaVista":1}
+· arranque sin contexto (auto-activación): {"peticiones":["GET /session","GET /contexts","POST /contexts/actions/activate","GET /needs"],"secuencia":["GET /session","GET /contexts","POST /contexts/actions/activate","GET /needs"],"GET /needs":1,"GET /session":1,"POST activate":1,"vioEligeUnContexto":false,"estados":[{"t":15,"principal":""},{"t":25,"principal":"Cargando tu sesión…"},{"t":133,"principal":"Abriendo tu último contexto…"},{"t":225,"principal":"Universidad Adventista de ChileNecesidadesTodas las de Universidad Adv"}]}
+
+Lo que exige el veredicto:
+  CUMPLE    · es producción: sin StrictMode, la carga inicial pide los datos y la sesión una vez cada uno · {"esProduccion":true}
+  CUMPLE    · con ratón, el foco queda en el chip de contexto tras elegir · {"etiqueta":"BUTTON","nombre":"Contexto activo: Secretaría Técnica Ñuble, Gestor regional. "}
+  CUMPLE    · con teclado, el foco queda en el chip de contexto tras elegir · {"etiqueta":"BUTTON","nombre":"Contexto activo: Universidad Adventista de Chile, Gestor ins"}
+  CUMPLE    · con ratón, exactamente una petición de datos por el cambio de contexto · {"GET /needs":1,"exigidas":1}
+  CUMPLE    · con teclado, exactamente una petición de datos por el cambio de contexto · {"GET /needs":1,"exigidas":1}
+  CUMPLE    · tras pasar a la Secretaría, cero filas de la universidad · {"filas":0,"deLasQueTenia":1}
+  CUMPLE    · tras volver a la universidad, cero filas de la Secretaría · {"filas":0,"deLasQueTenia":0}
+  CUMPLE    · arranque sin contexto: sesión → contextos → activar → datos, en ese orden y una vez cada uno · {"secuencia":["GET /session","GET /contexts","POST /contexts/actions/activate","GET /needs"]}
+  CUMPLE    · arranque sin contexto: nunca se pintó «Elige un contexto» · {"vioEligeUnContexto":false}
+
+ACREDITADO · F:\Code\VT\gobernanza\evidencia\issue-321\next-start-medicion.json
+salida 0
+código de salida del proceso: 0
