@@ -56,7 +56,9 @@ describe("Button", () => {
   it("handles loading state", () => {
     render(<Button loading>Loading</Button>);
     const button = screen.getByRole("button", { name: "Loading" });
-    expect(button).toBeDisabled();
+    // No es un `disabled` nativo: un control deshabilitado suelta el foco (#338).
+    expect(button).not.toHaveAttribute("disabled");
+    expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).toHaveClass("loading");
     expect(button).toHaveAttribute("aria-busy", "true");
   });
@@ -299,5 +301,232 @@ describe("Button — iconos y peligro", () => {
       );
       expect(await axe(container)).toHaveNoViolations();
     });
+  });
+});
+
+/**
+ * #338 — mientras se guarda, el foco no se pierde.
+ *
+ * `loading` era un `disabled` nativo, y un control que se deshabilita con el
+ * foco puesto lo suelta: medido en Chromium, el foco pasaba por <body> en cada
+ * guardado. Ahora `loading` es `aria-disabled`: el botón sigue enfocable y es el
+ * propio botón el que se niega a activarse.
+ *
+ * jsdom no quita el foco a un control que se deshabilita, así que aquí se
+ * afirma la CAUSA (no hay `disabled` nativo, sigue en el orden de tabulación);
+ * el efecto se mide en el navegador (`apps/web/e2e/dialogo.spec.ts`).
+ */
+describe("Button — loading conserva el foco y no se activa dos veces (#338)", () => {
+  function Guardable({ onClick }: { onClick: () => void }) {
+    const [guardando, setGuardando] = React.useState(false);
+    return (
+      <Button
+        loading={guardando}
+        onClick={() => {
+          onClick();
+          setGuardando(true);
+        }}
+      >
+        Guardar
+      </Button>
+    );
+  }
+
+  it("al pasar a loading con el foco puesto, el foco sigue en el botón", async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<Guardable onClick={onClick} />);
+    await user.tab();
+    await user.keyboard("{Enter}");
+    const boton = screen.getByRole("button", { name: "Guardar" });
+    expect(boton).toHaveAttribute("aria-busy", "true");
+    expect(boton).not.toHaveAttribute("disabled");
+    expect(document.activeElement).toBe(boton);
+  });
+
+  it("en loading sigue en el orden de tabulación", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Button loading>Guardando</Button>
+        <button>Después</button>
+      </>,
+    );
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Guardando" })).toHaveFocus();
+  });
+
+  it("clic, Enter y Espacio no llaman a onClick mientras está en loading", async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    render(<Guardable onClick={onClick} />);
+    const boton = screen.getByRole("button", { name: "Guardar" });
+    await user.click(boton);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    // Segunda, tercera y cuarta activación, con el botón ya guardando.
+    await user.click(boton);
+    await user.dblClick(boton);
+    await user.keyboard("{Enter}");
+    await user.keyboard(" ");
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(boton);
+  });
+
+  it("el clic que se niega tampoco llega a quien envuelve al botón", async () => {
+    const user = userEvent.setup();
+    const delContenedor = vi.fn();
+    render(
+      <div role="presentation" onClick={delContenedor}>
+        <Button loading>Guardando</Button>
+      </div>,
+    );
+    await user.click(screen.getByRole("button", { name: "Guardando" }));
+    expect(delContenedor).not.toHaveBeenCalled();
+  });
+
+  it("el nombre accesible se conserva, y `aria-busy`/`aria-disabled` sólo existen en loading", () => {
+    const { rerender } = render(<Button iconStart={Save}>Guardar borrador</Button>);
+    const boton = screen.getByRole("button", { name: "Guardar borrador" });
+    expect(boton).not.toHaveAttribute("aria-busy");
+    expect(boton).not.toHaveAttribute("aria-disabled");
+    rerender(
+      <Button iconStart={Save} loading>
+        Guardar borrador
+      </Button>,
+    );
+    expect(screen.getByRole("button", { name: "Guardar borrador" })).toBe(boton);
+    expect(boton).toHaveAttribute("aria-busy", "true");
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+  });
+
+  describe("type=submit dentro de un <form>", () => {
+    function Formulario({ loading, onSubmit }: { loading: boolean; onSubmit: () => void }) {
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmit();
+          }}
+        >
+          <label htmlFor="nombre">Nombre</label>
+          <input id="nombre" defaultValue="algo" />
+          <Button type="submit" loading={loading}>
+            Guardar
+          </Button>
+        </form>
+      );
+    }
+
+    it("sin loading envía: con clic, con Enter en el botón y con Enter desde el campo", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<Formulario loading={false} onSubmit={onSubmit} />);
+      await user.click(screen.getByRole("button", { name: "Guardar" }));
+      await user.keyboard("{Enter}");
+      await user.click(screen.getByLabelText("Nombre"));
+      await user.keyboard("{Enter}");
+      expect(onSubmit).toHaveBeenCalledTimes(3);
+    });
+
+    it("en loading no envía: ni clic, ni Enter o Espacio en el botón, ni Enter desde el campo", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn();
+      render(<Formulario loading onSubmit={onSubmit} />);
+      const boton = screen.getByRole("button", { name: "Guardar" });
+      await user.click(boton);
+      await user.keyboard("{Enter}");
+      await user.keyboard(" ");
+      // El envío implícito pasa por el botón por defecto del formulario: el
+      // navegador le manda un clic, y ese clic es el que aquí se niega.
+      await user.click(screen.getByLabelText("Nombre"));
+      await user.keyboard("{Enter}");
+      await user.keyboard("{Enter}");
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("disabled sigue siendo el `disabled` nativo", () => {
+    it("sin loading: atributo nativo, sin aria-disabled, fuera del tabulador y sin onClick", async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(
+        <>
+          <Button disabled onClick={onClick}>
+            No disponible
+          </Button>
+          <button>Después</button>
+        </>,
+      );
+      const boton = screen.getByRole("button", { name: "No disponible" });
+      expect(boton).toBeDisabled();
+      expect(boton).toHaveAttribute("disabled");
+      expect(boton).not.toHaveAttribute("aria-disabled");
+      expect(boton).not.toHaveAttribute("aria-busy");
+      await user.click(boton);
+      expect(onClick).not.toHaveBeenCalled();
+      await user.tab();
+      expect(screen.getByRole("button", { name: "Después" })).toHaveFocus();
+    });
+
+    it("`disabled` y `loading` a la vez (el `disabled={!listo || guardando}` de las pantallas): manda loading, y sigue sin activarse", async () => {
+      const user = userEvent.setup();
+      const onClick = vi.fn();
+      render(
+        <Button disabled loading onClick={onClick}>
+          Guardando
+        </Button>,
+      );
+      const boton = screen.getByRole("button", { name: "Guardando" });
+      expect(boton).not.toHaveAttribute("disabled");
+      expect(boton).toHaveAttribute("aria-disabled", "true");
+      await user.click(boton);
+      await user.keyboard("{Enter}");
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it("un `aria-disabled` que ponga el consumidor se respeta cuando no hay loading", () => {
+      render(<Button aria-disabled="true">Sin permiso</Button>);
+      expect(screen.getByRole("button", { name: "Sin permiso" })).toHaveAttribute("aria-disabled", "true");
+    });
+  });
+
+  describe("el aspecto de loading es el de disabled, sin el atributo nativo", () => {
+    const sinComentarios = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const reglas = [...sinComentarios.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((m) => m[1]!.trim());
+
+    it("cada regla de `:disabled` cubre también `[aria-disabled=\"true\"]`", () => {
+      const deDisabled = reglas.filter((r) => /:disabled/.test(r.replace(/:not\(:disabled\)/g, "")));
+      expect(deDisabled.length).toBe(4); // primary, secondary, tertiary, danger
+      for (const r of deDisabled) expect(r).toContain('[aria-disabled="true"]');
+    });
+
+    it("hover y active no se pintan sobre un botón en loading", () => {
+      const interactivas = reglas.filter((r) => /:(hover|active)/.test(r));
+      expect(interactivas.length).toBe(8); // 4 variantes × hover y active
+      for (const r of interactivas) {
+        expect(r).toContain(":not(:disabled)");
+        expect(r).toContain(':not([aria-disabled="true"])');
+      }
+    });
+
+    it("el anillo de foco no se le quita a ningún estado", () => {
+      expect(sinComentarios).toMatch(/\.button:focus-visible\s*\{[^}]*outline:/);
+      expect(sinComentarios).not.toMatch(/outline:\s*(none|0)/);
+    });
+  });
+
+  it("axe sin violaciones en loading: las cuatro variantes y los tres tamaños", async () => {
+    const { container } = render(
+      <>
+        {(["primary", "secondary", "tertiary", "danger"] as const).map((variant) =>
+          (["comfortable", "compact", "lg"] as const).map((size) => (
+            <Button key={variant + size} variant={variant} size={size} loading>
+              Guardando {variant} {size}
+            </Button>
+          )),
+        )}
+      </>,
+    );
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

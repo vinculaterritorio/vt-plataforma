@@ -28,6 +28,31 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant;
   size?: Size;
+  /**
+   * La acción que este botón disparó sigue en curso.
+   *
+   * NO es un `disabled` nativo (issue 338). Un control que se deshabilita con el
+   * foco puesto lo suelta: medido en Chromium, en cada guardado el foco pasaba
+   * por <body>, y con un lector de pantalla eso es volver al principio del
+   * documento. En `loading` el botón lleva `aria-disabled="true"` y
+   * `aria-busy="true"`, CONSERVA el foco y sigue en el orden de tabulación.
+   *
+   * Lo que el `disabled` nativo hacía de paso —impedir la segunda activación—
+   * lo hace el botón mismo: mientras dura, el clic se anula y no llega ni a
+   * `onClick` ni a quien lo envuelve. Eso cubre el ratón, Enter y Espacio
+   * (los dos acaban en un clic) y, con `type="submit"`, también el envío del
+   * formulario: anular el clic de un botón de envío anula el envío, y el Enter
+   * desde un campo pasa por un clic que el navegador manda al botón por
+   * defecto del formulario.
+   *
+   * LO QUE NO CUBRE: un envío que no pase por este botón —`requestSubmit()`,
+   * u otro botón de envío antes que éste en el formulario—. Un `onSubmit` que
+   * escriba debe volver temprano si ya está enviando; no se apoya sólo en esto.
+   *
+   * Con `disabled` y `loading` a la vez manda `loading`: es el
+   * `disabled={!listo || guardando}` de las pantallas, y si el nativo ganara,
+   * el foco se seguiría perdiendo justo al guardar.
+   */
   loading?: boolean;
   /**
    * Icono a la izquierda del rotulo. Es el COMPONENTE, no un elemento ya
@@ -53,10 +78,17 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       iconStart: IconStart,
       iconEnd: IconEnd,
       children,
+      onClick,
       ...props
     },
     ref
   ) => {
+    /** En `loading` el clic se anula aquí: ni `onClick`, ni envío, ni burbuja. */
+    const negarActivacion = (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
     /*
      * Un boton SOLO de icono no dice nada por si mismo: sin rotulo visible, el
      * unico nombre accesible posible es `aria-label`. Aqui se avisa en
@@ -95,8 +127,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         {...props}
         type={type}
         data-vt-density={size === "compact" ? "compact" : undefined}
-        disabled={disabled || loading}
+        disabled={disabled && !loading}
+        aria-disabled={loading ? true : props["aria-disabled"]}
         aria-busy={loading || undefined}
+        onClick={loading ? negarActivacion : onClick}
       >
         {loading && (
           <span className={styles.spinner} aria-hidden="true" />

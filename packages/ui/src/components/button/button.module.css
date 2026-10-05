@@ -73,6 +73,17 @@
 
 /* overflow:hidden: el consumidor añade .vt-focus-inset (tokens.css). No redefinir. */
 
+/*
+ * `:disabled` y `[aria-disabled="true"]` se pintan IGUAL, siempre juntos.
+ *
+ * `loading` no es un `disabled` nativo (issue 338: un control deshabilitado suelta el
+ * foco, y mientras se guarda el foco no se puede perder): lleva `aria-disabled`.
+ * El aspecto y el cursor son los mismos —los tokens `--vt-sem-int-disabled-*`—
+ * y hover y active no se pintan sobre ninguno de los dos. Lo único que los
+ * separa es que el de `aria-disabled` sigue admitiendo foco, y por eso conserva
+ * su anillo de `:focus-visible`.
+ */
+
 /* ── primario ── */
 
 .variant-primary {
@@ -81,17 +92,18 @@
   border-color: var(--vt-sem-int-rest);
 }
 
-.variant-primary:hover:not(:disabled) {
+.variant-primary:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--vt-sem-int-hover);
   border-color: var(--vt-sem-int-hover);
 }
 
-.variant-primary:active:not(:disabled) {
+.variant-primary:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--vt-sem-int-active);
   border-color: var(--vt-sem-int-active);
 }
 
-.variant-primary:disabled {
+.variant-primary:disabled,
+.variant-primary[aria-disabled="true"] {
   background: var(--vt-sem-int-disabled-bg);
   color: var(--vt-sem-int-disabled-text);
   border-color: var(--vt-sem-int-disabled-border);
@@ -106,15 +118,16 @@
   border-color: var(--vt-sem-border-control);
 }
 
-.variant-secondary:hover:not(:disabled) {
+.variant-secondary:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--vt-sem-int-subtle-hover);
 }
 
-.variant-secondary:active:not(:disabled) {
+.variant-secondary:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--vt-sem-int-subtle-active);
 }
 
-.variant-secondary:disabled {
+.variant-secondary:disabled,
+.variant-secondary[aria-disabled="true"] {
   background: var(--vt-sem-int-disabled-bg);
   color: var(--vt-sem-int-disabled-text);
   border-color: var(--vt-sem-int-disabled-border);
@@ -142,16 +155,17 @@
   border-color: transparent;
 }
 
-.variant-tertiary:hover:not(:disabled) {
+.variant-tertiary:hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--vt-sem-int-subtle-hover);
 }
 
-.variant-tertiary:active:not(:disabled) {
+.variant-tertiary:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--vt-sem-int-subtle-active);
   color: var(--vt-sem-int-active);
 }
 
-.variant-tertiary:disabled {
+.variant-tertiary:disabled,
+.variant-tertiary[aria-disabled="true"] {
   background: none;
   color: var(--vt-sem-int-disabled-text);
   /* Sigue transparente. Este `border-color` decía `--vt-sem-int-disabled-border`
@@ -174,18 +188,19 @@
   border-color: var(--vt-sem-fb-danger-border);
 }
 
-.variant-danger:hover:not(:disabled) {
+.variant-danger:hover:not(:disabled):not([aria-disabled="true"]) {
   /* El borde se hace solido: el estado no viaja solo en el relleno. */
   border-color: var(--vt-sem-fb-danger-solid);
 }
 
-.variant-danger:active:not(:disabled) {
+.variant-danger:active:not(:disabled):not([aria-disabled="true"]) {
   border-color: var(--vt-sem-fb-danger-solid);
   background: var(--vt-sem-fb-danger-surface);
   color: var(--vt-sem-fb-danger-solid);
 }
 
-.variant-danger:disabled {
+.variant-danger:disabled,
+.variant-danger[aria-disabled="true"] {
   background: var(--vt-sem-int-disabled-bg);
   color: var(--vt-sem-int-disabled-text);
   border-color: var(--vt-sem-int-disabled-border);

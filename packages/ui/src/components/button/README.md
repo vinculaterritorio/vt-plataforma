@@ -48,7 +48,9 @@ TBD: ¿la escala del README de handoff (label 13 vs 13.5 de la referencia `.dc.h
 - **rest / hover / active** — `--vt-sem-int-*` / `subtle-*`.
 - **focus-visible** — `outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring); outline-offset: var(--vt-ring-offset)`. Nunca se suprime. En `overflow: hidden` el consumidor añade `.vt-focus-inset`.
 - **disabled** — `--vt-sem-int-disabled-*`. Sin opacidad extra (rompería el contraste medido).
-- **loading** — `aria-busy`, deshabilitado, glifo CSS + el texto del children (el color no va solo).
+- **loading** — `aria-busy="true"` y `aria-disabled="true"`, **no** `disabled` nativo (#338): conserva el foco y sigue en el orden de tabulación, con el aspecto y el cursor de `disabled`. Glifo CSS + el texto del children (el color no va solo). Mientras dura, el botón anula su propio clic: ni `onClick`, ni envío del formulario si es `type="submit"`, ni con ratón, ni con Enter o Espacio, ni con Enter desde un campo (el envío implícito pasa por un clic al botón por defecto). Con `disabled` y `loading` a la vez manda `loading`.
+
+Úsalo `loading` cuando la acción que disparó ESTE botón sigue en curso. No lo uses para apagar un botón que no se puede pulsar todavía (eso es `disabled`), ni escribas `disabled={guardando}` en el botón que guarda: es un `disabled` nativo y suelta el foco. Un `onSubmit` que escriba vuelve temprano si ya está enviando: `requestSubmit()` u otro botón de envío no pasan por éste.
 
 TBD: el giro del glifo usa `--vt-motion-slow` (250ms). ¿Un spinner continuo puede superar 250ms? No se inventó 1s.
 
