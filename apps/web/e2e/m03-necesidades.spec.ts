@@ -24,9 +24,20 @@
  */
 import { test, expect } from "@playwright/test";
 import { entrarComo } from "./sesion";
+import { consultar } from "./oraculo";
+import { URL_WEB } from "./entorno";
 
 /** Prefijo reconocible: estos datos se quedan en la base compartida. */
 const MARCA = `VTQA-M03-${Date.now().toString(36)}`;
+
+/** La necesidad del caso de #316: ésta sí se retira al terminar. */
+const MARCA_CONFLICTO = `${MARCA} conflicto de versión`;
+
+test.afterAll(() => {
+  // Sólo la fila del caso de #316. Su rastro en la bitácora se queda: es
+  // append-only por diseño y no admite DELETE.
+  consultar(`DELETE FROM need WHERE title LIKE '${MARCA_CONFLICTO}%'`);
+});
 
 test.describe("M03: necesidades y desafíos en el navegador", () => {
   test("con la lista llena, quien puede registrar tiene por dónde", async ({ context, page }) => {
@@ -213,5 +224,134 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
       page.getByRole("combobox", { name: /Comuna/ }),
       "la necesidad guardaba el CUT de la comuna («16101») en vez de su nombre",
     ).toHaveValue("Chillán");
+  });
+
+  test("#316: si otra sesión guardó mientras se editaba, el guardado no la pisa, lo dice y no pierde lo escrito", async ({
+    browser,
+    context,
+    page,
+  }) => {
+    /*
+     * El defecto: la ficha guardaba sin decir qué versión había leído, y el
+     * último en escribir ganaba sin que nadie se enterase. Aquí se demuestra de
+     * punta a punta contra el API de verdad: una SEGUNDA sesión guarda entre la
+     * lectura y el guardado de la primera, y se mira la FILA —no sólo la
+     * pantalla— para comprobar que lo de la segunda sigue ahí.
+     */
+    await entrarComo(context, "rodrigo");
+    await page.goto("/needs/new");
+    await page.getByRole("textbox", { name: "Título" }).fill(MARCA_CONFLICTO);
+    await page
+      .getByRole("textbox", { name: "Descripción" })
+      .fill("Descripción con la que nace la necesidad.");
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    await page.waitForURL(/\/needs\/[0-9a-f-]{36}$/);
+    const id = page.url().split("/").pop()!;
+
+    const titulo = page.getByRole("textbox", { name: "Título", exact: true });
+    const descripcion = page.getByRole("textbox", { name: "Descripción", exact: true });
+    await expect(titulo).toHaveValue(MARCA_CONFLICTO);
+
+    const fila = () => {
+      const [t, d, v] = consultar(
+        `SELECT title || '|' || description || '|' || version FROM need WHERE id = '${id}'`,
+      ).ultima.split("|");
+      return { title: t, description: d, version: Number(v) };
+    };
+    const alAbrir = fila().version;
+
+    // La otra sesión: su propio contexto de navegador, su propia cookie. Lee,
+    // y guarda con la versión que leyó, como haría su ficha.
+    const otro = await browser.newContext();
+    try {
+      await entrarComo(otro, "rodrigo");
+      const leida = await otro.request.get(`${URL_WEB}/api/v1/needs/${id}`);
+      expect(leida.status()).toBe(200);
+      const { version } = (await leida.json()) as { version: number };
+      expect(version, "la lectura tiene que dar la versión de la fila").toBe(alAbrir);
+      const guardado = await otro.request.patch(`${URL_WEB}/api/v1/needs/${id}`, {
+        data: { title: `${MARCA_CONFLICTO} · lo de la otra sesión`, expectedVersion: version },
+      });
+      expect(guardado.status(), "la otra sesión tenía que poder guardar").toBe(200);
+    } finally {
+      await otro.close();
+    }
+    expect(fila()).toMatchObject({
+      title: `${MARCA_CONFLICTO} · lo de la otra sesión`,
+      version: alAbrir + 1,
+    });
+
+    // La primera sesión no se ha enterado: escribe y guarda con lo que leyó.
+    const respuestas: Array<{ estado: number; cuerpo: string | null }> = [];
+    page.on("response", (r) => {
+      if (r.request().method() === "PATCH" && r.url().endsWith(`/api/v1/needs/${id}`)) {
+        respuestas.push({ estado: r.status(), cuerpo: r.request().postData() });
+      }
+    });
+    await descripcion.fill("Lo que yo escribí mientras la otra sesión guardaba.");
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+
+    const aviso = page.getByRole("alert").filter({ hasText: "Otra persona guardó cambios" });
+    // La frase de estado, no las filas «Borrador guardado» del historial.
+    const guardadoDicho = page.getByRole("status").filter({ hasText: "Borrador guardado." });
+    await expect(aviso).toBeVisible();
+    await expect(aviso).toContainText(
+      "Otra persona guardó cambios en esta necesidad mientras la editabas.",
+    );
+    await expect(aviso).toContainText("Tus cambios no se han guardado");
+    await expect(aviso).toBeFocused();
+    await expect(aviso).toBeInViewport();
+    // Ni códigos ni identificadores en lo que la persona lee.
+    expect(await aviso.innerText()).not.toMatch(/VT_|409|expectedVersion|[0-9a-f]{8}-[0-9a-f]{4}/);
+
+    // El API respondió 409 a un PATCH que SÍ llevaba la versión leída.
+    expect(respuestas).toHaveLength(1);
+    expect(respuestas[0]!.estado).toBe(409);
+    expect(JSON.parse(respuestas[0]!.cuerpo ?? "{}").expectedVersion).toBe(alAbrir);
+
+    // Lo escrito sigue en los campos, y lo de la otra sesión NO se le puso encima…
+    await expect(descripcion).toHaveValue("Lo que yo escribí mientras la otra sesión guardaba.");
+    await expect(titulo).toHaveValue(MARCA_CONFLICTO);
+    await expect(guardadoDicho).toHaveCount(0);
+    // …y en la base manda lo de la otra sesión: nada se pisó, la versión no se movió.
+    expect(fila()).toEqual({
+      title: `${MARCA_CONFLICTO} · lo de la otra sesión`,
+      description: "Descripción con la que nace la necesidad.",
+      version: alAbrir + 1,
+    });
+
+    // La salida: ver la versión actual. Trae lo del servidor y lo dice.
+    await aviso
+      .getByRole("button", { name: "Descartar lo que escribí y ver la versión actual" })
+      .click();
+    await expect(titulo).toHaveValue(`${MARCA_CONFLICTO} · lo de la otra sesión`);
+    await expect(descripcion).toHaveValue("Descripción con la que nace la necesidad.");
+    await expect(aviso).toHaveCount(0);
+    const hecho = page.getByText("Lo que habías escrito sin guardar se descartó");
+    await expect(hecho).toBeVisible();
+    await expect(hecho).toBeFocused();
+
+    // Ahora sí se guarda, sobre la versión actual y sin tocar el título ajeno.
+    await descripcion.fill("Mis cambios, vueltos a escribir sobre la versión actual.");
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    await expect(guardadoDicho).toBeVisible();
+    expect(fila()).toEqual({
+      title: `${MARCA_CONFLICTO} · lo de la otra sesión`,
+      description: "Mis cambios, vueltos a escribir sobre la versión actual.",
+      version: alAbrir + 2,
+    });
+
+    // Y un segundo guardado seguido de la misma persona no es un conflicto falso.
+    await descripcion.fill("Segundo guardado seguido.");
+    await page.getByRole("button", { name: "Guardar borrador" }).click();
+    await expect.poll(() => fila().version).toBe(alAbrir + 3);
+    await expect(guardadoDicho).toBeVisible();
+    await expect(aviso).toHaveCount(0);
+    expect(respuestas.map((r) => r.estado)).toEqual([409, 200, 200]);
+    expect(respuestas.map((r) => JSON.parse(r.cuerpo ?? "{}").expectedVersion)).toEqual([
+      alAbrir,
+      alAbrir + 1,
+      alAbrir + 2,
+    ]);
   });
 });
