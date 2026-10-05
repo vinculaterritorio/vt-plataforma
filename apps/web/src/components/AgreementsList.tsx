@@ -478,6 +478,12 @@ export function AgreementsList() {
                       detalle={falloDetalle.detalle}
                       onReintentar={() => void cargarDetalle(c.id)}
                     />
+                  ) : cargandoDetalle ? (
+                    // #311: partes, proyectos y documentos llegan en UNA carga.
+                    // Antes cada bloque decía su «Cargando…» —tres veces lo
+                    // mismo, mudas— con sus altas ya ofrecidas sobre datos sin
+                    // leer. Se dice una vez, qué se espera, y como estado.
+                    <Cargando variante="linea">Cargando el detalle del convenio…</Cargando>
                   ) : (
                   <>
                   {/* ------------------------------------------------- RF-002 */}
@@ -485,9 +491,7 @@ export function AgreementsList() {
                     <p className={detalleStyles.rotulo}>Partes</p>
                     {detalle.partes.length === 0 ? (
                       <p className={detalleStyles.vacio}>
-                        {cargandoDetalle
-                          ? 'Cargando…'
-                          : 'Sin otras partes. Sólo consta la organización que lo registró.'}
+                        Sin otras partes. Sólo consta la organización que lo registró.
                       </p>
                     ) : (
                       <ul className={detalleStyles.sublista} data-testid={`partes-${c.id}`}>
@@ -572,11 +576,7 @@ export function AgreementsList() {
                   <div className={detalleStyles.bloque}>
                     <p className={detalleStyles.rotulo}>Proyectos amparados</p>
                     {detalle.proyectos.length === 0 ? (
-                      <p className={detalleStyles.vacio}>
-                        {cargandoDetalle
-                          ? 'Cargando…'
-                          : 'Ningún proyecto se ampara todavía en él.'}
-                      </p>
+                      <p className={detalleStyles.vacio}>Ningún proyecto se ampara todavía en él.</p>
                     ) : (
                       <ul className={detalleStyles.sublista} data-testid={`proyectos-${c.id}`}>
                         {detalle.proyectos.map((p) => (
@@ -640,9 +640,7 @@ export function AgreementsList() {
                   <div className={detalleStyles.bloque}>
                     <p className={detalleStyles.rotulo}>Documentos</p>
                     {detalle.documentos.length === 0 ? (
-                      <p className={detalleStyles.vacio}>
-                        {cargandoDetalle ? 'Cargando…' : 'Sin documentos adjuntos.'}
-                      </p>
+                      <p className={detalleStyles.vacio}>Sin documentos adjuntos.</p>
                     ) : (
                       <ul className={detalleStyles.sublista}>
                         {detalle.documentos.map((d, i) => (

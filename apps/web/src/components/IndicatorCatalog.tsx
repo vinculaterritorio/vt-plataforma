@@ -35,6 +35,7 @@ import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import propio from './IndicatorCatalog.module.css';
+import { Cargando } from './Cargando';
 
 /** Formatea según la unidad. Una tasa sin su denominador no se puede juzgar. */
 function cifra(a: Aggregate | undefined): { texto: string; apoyo: string | null } {
@@ -109,7 +110,7 @@ export function IndicatorCatalog() {
     })();
   }, []);
 
-  if (loading) return <div className={styles.loading}>Cargando indicadores…</div>;
+  if (loading) return <Cargando>Cargando indicadores…</Cargando>;
 
   if (error) {
     return (

@@ -258,7 +258,7 @@ export default function PlatformUsersPage() {
       </ListFilters>
 
       {loading ? (
-        <div className={listStyles.loading}>Cargando personas…</div>
+        <Cargando>Cargando personas…</Cargando>
       ) : (
         <>
           <p className={listStyles.recuento}>

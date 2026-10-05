@@ -133,10 +133,7 @@
 }
 
 /* ── Estados ──────────────────────────────────────────────────────────────── */
-.cargando {
-  padding: var(--vt-space-xl);
-  color: var(--vt-sem-text-secondary);
-}
+/* La carga la pinta `Cargando` (#311): aquí sólo queda el fallo. */
 .error {
   padding: var(--vt-space-lg);
   color: var(--vt-sem-fb-danger-text);
