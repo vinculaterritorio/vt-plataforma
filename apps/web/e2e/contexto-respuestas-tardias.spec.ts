@@ -31,7 +31,17 @@ const STN = SEMILLA.mariaRegional.organizationId;
 const M_UNACH_GESTORA = "00000000-0000-4000-8000-000000000011";
 const M_STN_REGIONAL = "00000000-0000-4000-8000-000000000012";
 
-const EVIDENCIA = path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-321");
+/*
+ * Las capturas y mediciones van a `test-results/` (sin versionar). Sólo con
+ * `VT_E2E_GUARDAR_EVIDENCIA=1` se escriben en la carpeta versionada de la
+ * issue: cada corrida de la suite reescribía esos ficheros y dejaba el árbol
+ * sucio (medido el 05-10-2026 tras `pnpm e2e`), y con el árbol sucio
+ * `desplegar-api.sh` se niega.
+ */
+const EVIDENCIA =
+  process.env.VT_E2E_GUARDAR_EVIDENCIA === "1"
+    ? path.join(__dirname, "..", "..", "..", "gobernanza", "evidencia", "issue-321")
+    : path.join(__dirname, "..", "test-results", "evidencia-issue-321");
 /** Playwright crea la carpeta al guardar una captura; para un JSON hay que crearla. */
 const captura = (nombre: string) => path.join(EVIDENCIA, nombre);
 function guardarMedicion(nombre: string, medicion: unknown) {
