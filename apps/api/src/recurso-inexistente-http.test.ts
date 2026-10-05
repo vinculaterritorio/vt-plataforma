@@ -73,6 +73,9 @@ const CODIGO = "ZQ-323-CONTEO";
 const CODIGO_QUE_NO_EXISTE = "ZQ-323-NO-EXISTE";
 const FUNDAMENTO = "Prueba #323: fundamento con largo suficiente.";
 
+/** Lo que el 404 de un listado le dice a la persona que haga. */
+const QUE_HACER = /Revisa el enlace o vuelve al listado/;
+
 interface Envelope {
   error: { code: string; message: string; correlationId?: string };
 }
@@ -319,12 +322,14 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
         expect((await res.json()) as unknown[]).toHaveLength(1);
       });
 
-      it("si el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó y sin nada interno", async () => {
+      it("si el padre no existe es 404 VT_NOT_FOUND, con un mensaje que dice qué pasó Y QUÉ HACER, sin nada interno", async () => {
         const res = await pedir(listado.ruta(randomUUID()), SID_RODRIGO);
         expect(res.status).toBe(404);
         const e = await error(res);
         expect(e.code).toBe("VT_NOT_FOUND");
         expect(e.message).toMatch(/no existe o no está disponible/);
+        // «Los errores dicen qué pasó y qué hacer» (CLAUDE.md, reglas de producto).
+        expect(e.message, "el 404 no dice qué hacer").toMatch(QUE_HACER);
         expect(e.message).not.toMatch(/uuid|_|[0-9a-f]{8}-|SELECT|relation/i);
       });
 
@@ -335,6 +340,8 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
         expect(inexistente.status).toBe(404);
         const [a, b] = [await error(ajeno), await error(inexistente)];
         expect({ code: a.code, message: a.message }).toEqual({ code: b.code, message: b.message });
+        // El ajeno también dice qué hacer, y con las mismas palabras: la salida no delata cuál de los dos es.
+        expect(a.message).toMatch(QUE_HACER);
         // Y es el mismo que recibe la dueña ante uno que no existe: tampoco se distingue por quién pregunta.
         const deLaDuenia = await error(await pedir(listado.ruta(randomUUID()), SID_RODRIGO));
         expect({ code: a.code, message: a.message }).toEqual({ code: deLaDuenia.code, message: deLaDuenia.message });
@@ -391,7 +398,8 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
           const e = await error(res);
           expect(e.code).toBe("VT_NOT_FOUND");
           expect(e.message).toMatch(/no existe o no está disponible/);
-          expect(e.message).not.toMatch(/ya está/);
+          expect(e.message, "el 404 no dice qué hacer").toMatch(/Vuelve al directorio de personas/);
+          expect(e.message).not.toMatch(/ya está|uuid|_|[0-9a-f]{8}-/i);
         }
       });
     }

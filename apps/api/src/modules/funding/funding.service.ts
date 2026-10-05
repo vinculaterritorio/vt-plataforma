@@ -178,8 +178,16 @@ const validacion = (mensaje: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
 };
 
-const noEncontrado = (que: string): never => {
-  throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.`);
+/**
+ * #323 — lo que el 404 de un LISTADO le dice a la persona que haga. «Los
+ * errores dicen qué pasó y qué hacer»: a esos listados se llega por un enlace
+ * o desde su listado padre, y esas son las dos salidas. Es el mismo texto para
+ * el padre ajeno y para el inexistente; no nombra nada interno.
+ */
+const QUE_HACER_CON_UN_LISTADO = " Revisa el enlace o vuelve al listado.";
+
+const noEncontrado = (que: string, queHacer = ""): never => {
+  throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.${queHacer}`);
 };
 
 /** RF-004. El catálogo es común: se busca sin filtro de tenant. */
@@ -420,7 +428,7 @@ export const listarCriterios = async (
      */
     if (filas.length === 0) {
       const padre = rows(await t.query(`SELECT 1 FROM funding_prescreen WHERE id = $1`, [prescreenId]));
-      if (padre.length === 0) noEncontrado("Esa preevaluación");
+      if (padre.length === 0) noEncontrado("Esa preevaluación", QUE_HACER_CON_UN_LISTADO);
     }
     return filas;
   });

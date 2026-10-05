@@ -82,10 +82,18 @@ const validacion = (mensaje: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
 };
 
-const noEncontrado = (): never => {
+/**
+ * #323 — lo que el 404 de un LISTADO le dice a la persona que haga. «Los
+ * errores dicen qué pasó y qué hacer»: a ese listado se llega por un enlace o
+ * desde el de activos, y esas son las dos salidas. Es el mismo texto para el
+ * activo ajeno y para el inexistente; no nombra nada interno.
+ */
+const QUE_HACER_CON_UN_LISTADO = " Revisa el enlace o vuelve al listado.";
+
+const noEncontrado = (queHacer = ""): never => {
   throw new DomainError(
     ErrorCodes.NOT_FOUND,
-    "Ese activo de conocimiento no existe o no está disponible.",
+    `Ese activo de conocimiento no existe o no está disponible.${queHacer}`,
   );
 };
 
@@ -482,7 +490,7 @@ export const listarAprendizajes = async (
      */
     if (filas.length === 0) {
       const padre = rows(await t.query(`SELECT 1 FROM knowledge_asset WHERE id = $1`, [activoId]));
-      if (padre.length === 0) noEncontrado();
+      if (padre.length === 0) noEncontrado(QUE_HACER_CON_UN_LISTADO);
     }
     return filas;
   });

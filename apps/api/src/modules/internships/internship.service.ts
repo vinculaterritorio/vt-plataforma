@@ -70,8 +70,16 @@ const validacion = (mensaje: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
 };
 
-const noEncontrado = (que: string): never => {
-  throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.`);
+/**
+ * #323 — lo que el 404 de un LISTADO le dice a la persona que haga. «Los
+ * errores dicen qué pasó y qué hacer»: a esos listados se llega por un enlace
+ * o desde su listado padre, y esas son las dos salidas. Es el mismo texto para
+ * el padre ajeno y para el inexistente; no nombra nada interno.
+ */
+const QUE_HACER_CON_UN_LISTADO = " Revisa el enlace o vuelve al listado.";
+
+const noEncontrado = (que: string, queHacer = ""): never => {
+  throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.${queHacer}`);
 };
 
 /** Día ISO. `node-pg` devuelve `date` como Date: ver la lección de M06. */
@@ -397,7 +405,7 @@ export const listarPostulaciones = async (
     // viendo cuando la oportunidad se cierra y deja de mostrársele.
     if (filas.length === 0) {
       const padre = rows(await t.query(`SELECT 1 FROM internship_opportunity WHERE id = $1`, [opportunityId]));
-      if (padre.length === 0) noEncontrado("Esa oportunidad");
+      if (padre.length === 0) noEncontrado("Esa oportunidad", QUE_HACER_CON_UN_LISTADO);
     }
     return filas;
   });
@@ -525,7 +533,7 @@ export const listarSeguimiento = async (
     // para las dos partes de su postulación y para nadie más (RLS).
     if (filas.length === 0) {
       const padre = rows(await t.query(`SELECT 1 FROM internship_assignment WHERE id = $1`, [assignmentId]));
-      if (padre.length === 0) noEncontrado("Esa asignación");
+      if (padre.length === 0) noEncontrado("Esa asignación", QUE_HACER_CON_UN_LISTADO);
     }
     return filas;
   });
