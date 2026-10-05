@@ -164,12 +164,24 @@ test.describe("M03: necesidades y desafíos en el navegador", () => {
     await expect(page.getByText("Desafío creado en borrador")).toBeVisible();
 
     // Lo que faltaba: el camino de ida. Un enlace real, no un aviso.
+    // Desde 9b947f2 son DOS —el del aviso y «Continuar en el desafío»—, así que
+    // ya no se cuenta uno: se exige que haya alguno, que TODOS lleven al mismo
+    // desafío (dos destinos distintos sería el defecto) y se pulsa uno por su
+    // nombre, no «el primero que salga».
     const alDesafio = page.locator('main a[href^="/challenges/"]');
     await expect(
-      alDesafio,
+      alDesafio.first(),
       "tras convertir no quedaba ningún enlace al desafío recién creado",
-    ).toHaveCount(1);
-    await alDesafio.click();
+    ).toBeVisible();
+    const destinos = await alDesafio.evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+    expect(
+      new Set(destinos).size,
+      `los enlaces al desafío no llevan al mismo sitio: ${destinos.join(", ")}`,
+    ).toBe(1);
+    expect(destinos[0]).toMatch(/^\/challenges\/[0-9a-f-]{36}$/);
+    const continuar = page.locator("main").getByRole("link", { name: "Continuar en el desafío" });
+    await expect(continuar).toHaveAttribute("href", destinos[0]!);
+    await continuar.click();
 
     // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
     await page.waitForURL(/\/challenges\/[0-9a-f-]{36}$/);

@@ -134,7 +134,34 @@ const necesidadEnBase = (needId: string): [string, string] => [
   valor(`select coalesce(original_text,'') from need where id = ${lit(needId)};`),
 ];
 
-/** Ejecuta el registro de asistentes con el entorno que se le pase. */
+/**
+ * El entorno del subproceso, FIJADO aquí (#322).
+ *
+ * El subproceso hereda el entorno de Playwright, y ése NO lleva `AI_PROVIDER`
+ * ni `VT_ARNES_DE_PRUEBAS`: `playwright.config.ts` se las da al API que levanta,
+ * no a sí mismo. Desde #292 el registro corta sin proveedor y niega el mock
+ * fuera del arnés, así que con el entorno heredado TODO valor del interruptor
+ * daba «CORTADA»: el lado «corta» pasaba sin medir el interruptor y el lado
+ * «responde» fallaba. Con estas puestas, lo ÚNICO que cambia de un caso a otro
+ * es `AI_KILL_SWITCH`.
+ */
+const ENTORNO_CON_ASISTENTE: Record<string, string | undefined> = {
+  AI_PROVIDER: "mock",
+  VT_ARNES_DE_PRUEBAS: "true",
+  // Que no decida un valor que traiga la máquina.
+  NODE_ENV: "development",
+};
+
+/** Por qué se cortó, tal como lo dice el registro. */
+const POR_INTERRUPTOR = "CORTADA AiNoDisponible: asistencia deshabilitada por kill switch";
+const SIN_PROVEEDOR = /^CORTADA AiNoDisponible: AI_PROVIDER no está configurado/;
+
+/**
+ * Ejecuta el registro de asistentes con el entorno que se le pase, sobre
+ * `ENTORNO_CON_ASISTENTE`. La salida lleva el MOTIVO del corte: «cortó el
+ * interruptor» y «no hay proveedor» son dos cosas, y sin el motivo una se
+ * hacía pasar por la otra.
+ */
 function registroConEntorno(entorno: Record<string, string | undefined>): string {
   const guion = `
 const { pathToFileURL } = require('node:url');
@@ -143,13 +170,13 @@ import(ruta).then((mm) => {
   // tsx a veces entrega el espacio de nombres bajo \`default\`.
   const m = mm.killSwitchActivo ? mm : mm.default;
   try { const a = m.obtenerAsistente(); console.log('ENCENDIDA ' + a.provider + '/' + a.model); }
-  catch (e) { console.log('CORTADA ' + e.name); }
+  catch (e) { console.log('CORTADA ' + e.name + ': ' + e.message); }
 }).catch((e) => console.log('FALLO ' + e.message));
 `;
   // NodeJS.ProcessEnv y no Record<string,string>: el repositorio declara NODE_ENV
   // obligatorio, y sin esto `next build` no compila.
   const env: NodeJS.ProcessEnv = { ...process.env };
-  for (const [k, v] of Object.entries(entorno)) {
+  for (const [k, v] of Object.entries({ ...ENTORNO_CON_ASISTENTE, ...entorno })) {
     if (v === undefined) delete env[k];
     else env[k] = v;
   }
@@ -253,7 +280,22 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
         where subject_id = ${lit(necesidad.id)} and event_type like 'Suggestion%'
         order by occurred_at desc limit 1;`,
     );
-    expect(evento).toBe("SuggestionApplied|true");
+    // #299: «aplicar» es una decisión de la PERSONA —ella pulsó—, así que el
+    // evento no se marca como hecho por la IA. Hasta 2db678a decía `true`.
+    expect(evento).toBe("SuggestionApplied|false");
+    // Lo que SÍ hizo la IA sigue marcado como de la IA: la petición de ayuda,
+    // que es donde el modelo produjo el texto. Si esto pasara a `false`, la
+    // bitácora dejaría de distinguir lo que decidió una persona de lo que
+    // propuso un modelo.
+    expect(
+      valor(
+        `select event_type || '|' || performed_by_ai::text
+           from audit_event
+          where subject_id = ${lit(necesidad.id)} and event_type = 'AiAssistanceRequested'
+          order by occurred_at desc limit 1;`,
+      ),
+      "la petición de ayuda al asistente no quedó marcada como hecha por la IA",
+    ).toBe("AiAssistanceRequested|true");
   });
 
   test("la fila de consumo no se edita ni se borra por ninguna vía de la aplicación", async ({
@@ -335,12 +377,29 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
   });
 
   test("el kill switch corta, y sin él la IA responde", async () => {
-    // Lado que debe cortar.
-    expect(registroConEntorno({ AI_KILL_SWITCH: "true" })).toBe("CORTADA AiNoDisponible");
-    // Lado que debe pasar: sin la variable, el asistente por defecto es el mock.
+    // Lado que debe cortar, y por el INTERRUPTOR: el proveedor está puesto.
+    expect(registroConEntorno({ AI_KILL_SWITCH: "true" })).toBe(POR_INTERRUPTOR);
+    // Lado que debe pasar: sin la variable, responde el proveedor configurado.
     expect(registroConEntorno({ AI_KILL_SWITCH: undefined })).toBe("ENCENDIDA mock/fijo");
     // Y apagarlo explícitamente tampoco corta.
     expect(registroConEntorno({ AI_KILL_SWITCH: "false" })).toBe("ENCENDIDA mock/fijo");
+  });
+
+  test("#292 · sin proveedor no hay asistencia, y no es el interruptor quien corta", () => {
+    // Sin interruptor y sin `AI_PROVIDER`: cortada por CONFIGURACIÓN. No se
+    // sustituye por un asistente simulado.
+    const sinProveedor = registroConEntorno({ AI_KILL_SWITCH: undefined, AI_PROVIDER: undefined });
+    expect(sinProveedor).toMatch(SIN_PROVEEDOR);
+    expect(sinProveedor, "el motivo culpa al interruptor, que no está puesto").not.toMatch(/kill switch/);
+    // Declarada sin valor es un olvido, no un proveedor llamado «».
+    expect(registroConEntorno({ AI_KILL_SWITCH: undefined, AI_PROVIDER: "" })).toMatch(SIN_PROVEEDOR);
+    // El adaptador de pruebas sólo existe dentro del arnés: pedido fuera de él,
+    // no se presenta texto fijo como asistencia.
+    expect(
+      registroConEntorno({ AI_KILL_SWITCH: undefined, VT_ARNES_DE_PRUEBAS: undefined }),
+    ).toMatch(/^CORTADA AiNoDisponible: El adaptador de pruebas/);
+    // Y con los dos motivos a la vez manda el interruptor: un incidente apaga todo.
+    expect(registroConEntorno({ AI_KILL_SWITCH: "true", AI_PROVIDER: undefined })).toBe(POR_INTERRUPTOR);
   });
 
   test("el kill switch entiende lo que su dueño escribe, no sólo la palabra 'true'", () => {
@@ -351,14 +410,14 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
       expect(
         registroConEntorno({ AI_KILL_SWITCH: valor }),
         `AI_KILL_SWITCH="${valor}" dejó la IA encendida`,
-      ).toBe("CORTADA AiNoDisponible");
+      ).toBe(POR_INTERRUPTOR);
     }
     // Y el otro lado: lo que significa «no» sigue significando «no».
     for (const valor of ["0", "no", "off", ""]) {
       expect(registroConEntorno({ AI_KILL_SWITCH: valor })).toBe("ENCENDIDA mock/fijo");
     }
     // Un valor que nadie sabe leer falla CERRADO: se corta y se dice por qué.
-    expect(registroConEntorno({ AI_KILL_SWITCH: "quizás" })).toBe("CORTADA AiNoDisponible");
+    expect(registroConEntorno({ AI_KILL_SWITCH: "quizás" })).toBe(POR_INTERRUPTOR);
   });
 
   test("los permisos llegan a la herramienta: necesidad ajena, 404 y sin consumo", async ({

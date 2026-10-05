@@ -319,8 +319,25 @@ test.describe("accesibilidad · en un teléfono", () => {
         const sel = 'a[href], button, input:not([type=hidden]), select, [role="button"]';
         for (const el of Array.from(document.querySelectorAll<HTMLElement>(sel))) {
           if (el.closest("nextjs-portal")) continue;
-          const caja = el.getBoundingClientRect();
+          let caja = el.getBoundingClientRect();
           if (caja.width === 0 && caja.height === 0) continue;
+          /*
+           * El selector de archivo (#311, #322). El `<input type="file">` nativo
+           * no se puede vestir, así que va RECORTADO a 1×1 —sigue en el árbol y
+           * en el teclado— y lo que se ve y se toca es su `<label>`: pulsar el
+           * rótulo abre el diálogo de archivos. El destino táctil es entonces la
+           * caja del rótulo, y ésa es la que se mide.
+           *
+           * No es una exención de los `input[type=file]`: uno recortado SIN
+           * rótulo no tiene dónde tocarse y sigue contando con su 1×1; y un
+           * rótulo pequeño cuenta con SU medida. Sólo cambia qué caja se mide.
+           */
+          const esArchivoRecortado =
+            el instanceof HTMLInputElement &&
+            el.type === "file" &&
+            (caja.width < 24 || caja.height < 24);
+          const rotulo = esArchivoRecortado ? (el.labels?.[0] ?? null) : null;
+          if (rotulo) caja = rotulo.getBoundingClientRect();
           // WCAG 2.5.8 exceptúa el enlace embebido en una frase: ahí el tamaño
           // lo manda la línea de texto y agrandarlo rompería el párrafo.
           const padre = el.parentElement;
@@ -329,9 +346,11 @@ test.describe("accesibilidad · en un teléfono", () => {
             if (!soloEl) continue;
           }
           if (caja.width < 24 || caja.height < 24) {
+            const texto = (rotulo ?? el).textContent ?? "";
             pequenos.push(
-              `${el.tagName} ${Math.round(caja.width)}x${Math.round(caja.height)} ` +
-                `«${(el.textContent ?? "").trim().slice(0, 30)}»`,
+              `${el.tagName}${rotulo ? " (medido su rótulo)" : ""} ` +
+                `${Math.round(caja.width)}x${Math.round(caja.height)} ` +
+                `«${texto.trim().slice(0, 30)}»`,
             );
           }
         }

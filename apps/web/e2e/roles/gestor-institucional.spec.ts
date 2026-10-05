@@ -189,10 +189,36 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
       ),
     );
 
+    // #321: la pantalla tiene que VOLVER A PREGUNTAR. Se escucha desde antes
+    // de pulsar: la activación y, DESPUÉS de su respuesta, un listado nuevo.
+    const activacion = page.waitForResponse(
+      (r) => r.url().endsWith("/api/v1/contexts/actions/activate") && r.request().method() === "POST",
+    );
+    let activado = false;
+    void activacion.then(() => {
+      activado = true;
+    });
+    const listadoNuevo = page
+      .waitForRequest(
+        (r) => activado && r.method() === "GET" && new URL(r.url()).pathname === "/api/v1/needs",
+        { timeout: 15_000 },
+      )
+      .catch(() => null);
+    const recargas: string[] = [];
+    page.on("framenavigated", (f) => {
+      if (f === page.mainFrame()) recargas.push(f.url());
+    });
+
     await page.getByRole("button", { name: /^Contexto activo:/ }).click();
     await page
       .getByRole("button", { name: "Secretaría Técnica Ñuble, Gestor regional", exact: true })
       .click();
+    expect((await activacion).status(), "activar el contexto no respondió bien").toBeLessThan(300);
+    expect(
+      await listadoNuevo,
+      "tras activar el contexto no salió ningún GET /api/v1/needs: la lista no se revalidó",
+    ).not.toBeNull();
+    expect(recargas, "la página se recargó entera: la revalidación es sin recargar").toEqual([]);
     await expect(
       page.getByRole("button", { name: /^Contexto activo: Secretaría Técnica Ñuble/ }),
     ).toBeVisible();
@@ -281,7 +307,17 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
           where subject_id = ${lit(necesidad.id)} and event_type like 'Suggestion%'
           order by occurred_at desc limit 1`,
       ),
-    ).toBe("SuggestionAppliedWithEdits|true");
+      // #299: aplicar es decisión de la persona; no se marca como hecho por la IA.
+    ).toBe("SuggestionAppliedWithEdits|false");
+    // Lo que hizo la IA —producir la propuesta— sí queda marcado como suyo.
+    expect(
+      valor(
+        `select event_type || '|' || performed_by_ai::text from audit_event
+          where subject_id = ${lit(necesidad.id)} and event_type = 'AiAssistanceRequested'
+          order by occurred_at desc limit 1`,
+      ),
+      "la petición de ayuda al asistente no quedó marcada como hecha por la IA",
+    ).toBe("AiAssistanceRequested|true");
     expect(
       valor(
         `select origin from field_origin

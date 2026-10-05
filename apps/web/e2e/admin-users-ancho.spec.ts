@@ -136,8 +136,18 @@ for (const [ancho, minimoVisible] of [
 /*
  * #289 (reparo 2) — con «Ver completa» abierto, estrechar de 1024 a 390 quitaba
  * el recorte (bajo 768 el texto parte línea) y el botón y el panel se
- * desmontaban con el foco dentro. ESCRITO SIN CORRER, como el de arriba; el
- * comportamiento sí está probado en MembresiasDePersona.test.tsx.
+ * desmontaban con el foco dentro.
+ *
+ * Corrido por primera vez el 05-10-2026 (#322), y fallaba por la prueba: el
+ * botón se buscaba por `/Ver completa/`, y al abrirlo pasa a llamarse «Ver
+ * menos …», así que el localizador dejaba de casar justo después de pulsar. Se
+ * localiza por lo que NO cambia: es el disclosure de la celda de membresías
+ * (`aria-controls`), se llame como se llame.
+ *
+ * Y mide el caso de verdad, no uno parecido: comprueba que a 390 el recorte
+ * desapareció —sin eso el botón seguiría justificado por `recortada` y la
+ * prueba pasaría sin tocar el defecto— y que el foco está en ESE botón, con su
+ * panel a la vista.
  */
 test("#289 · con «Ver completa» abierto, pasar de 1024 a 390 px no manda el foco a body", async ({ page, baseURL }) => {
   await page.setViewportSize({ width: 1024, height: 900 });
@@ -145,14 +155,29 @@ test("#289 · con «Ver completa» abierto, pasar de 1024 a 390 px no manda el f
   await page.goto("/admin/users", { waitUntil: "networkidle" });
 
   // La persona 1 tiene UNA membresía de nombre largo: recortada, sin «+N más».
-  const boton = page.getByTestId("persona-p-1").getByRole("button", { name: /Ver completa/ });
+  const fila = page.getByTestId("persona-p-1");
+  const boton = fila.locator('td[data-label="Organizaciones y rol"] button[aria-controls]');
+  await expect(boton, "a 1024 el nombre va recortado: tiene que ofrecerse verlo entero").toHaveCount(1);
+  // Plegado se llama «Ver completa…»: es el botón que se quería, no otro.
+  await expect(boton).toHaveAccessibleName(/^Ver completa/);
+  const recortes = () =>
+    fila.locator("[data-recortable]").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).length);
+  expect(await recortes(), "a 1024 nada va recortado: la prueba no ejercita el caso").toBeGreaterThan(0);
+
   await boton.focus();
   await page.keyboard.press("Enter");
   await expect(boton).toHaveAttribute("aria-expanded", "true");
+  await expect(boton).toHaveAccessibleName(/^Ver menos/);
+  await expect(boton).toBeFocused();
+  const panel = page.locator(`[id="${await boton.getAttribute("aria-controls")}"]`);
+  await expect(panel).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   // Dos cuadros: el ResizeObserver mide y React repinta.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // El caso: a 390 el texto parte línea y YA NO hay recorte que justifique el
+  // botón. Lo único que lo mantiene es que está abierto y tiene el foco.
+  await expect.poll(recortes, { message: "a 390 sigue habiendo recorte: no se mide el desmontaje" }).toBe(0);
 
   const foco = await page.evaluate(() => ({
     etiqueta: document.activeElement?.tagName,
@@ -160,6 +185,9 @@ test("#289 · con «Ver completa» abierto, pasar de 1024 a 390 px no manda el f
   }));
   expect(foco.etiqueta, "el foco cayó en <body>").not.toBe("BODY");
   expect(foco.expandido).toBe("true");
+  // El mismo botón, todavía en el documento, con su panel abierto.
+  await expect(boton).toBeFocused();
+  await expect(panel).toBeVisible();
 });
 
 test("#230 · a 390 px el nombre de la organización se lee (ancho > 0) y no hay desborde", async ({ page, baseURL }) => {
