@@ -24,6 +24,8 @@ import { axe } from 'jest-axe';
 import { listOrganizationDirectory } from '@/services/organizations';
 import { getAuditLog } from '@/services/audit';
 import { escapeEnDialogo } from '@/__tests__/escape-en-dialogo';
+import { comprobarMinimo } from '@/__tests__/minimo';
+import { MIN_NOTA_CIERRE_PROYECTO } from '@vt/contracts';
 import {
   getProject,
   closeProject,
@@ -298,7 +300,9 @@ describe('#223 · la ficha marca lo que el API exige', () => {
     esperaOpcional(screen.getByLabelText('Probabilidad'));
     esperaOpcional(screen.getByLabelText('Impacto'));
     // Y el mínimo se dice antes de fallar, no después.
-    expect(screen.getByText(/al menos 10 caracteres/)).toBeTruthy();
+    expect(document.getElementById('project-closure-minimo')?.textContent).toContain(
+      `al menos ${MIN_NOTA_CIERRE_PROYECTO} caracteres`,
+    );
     expect(leyendaEn(document.body)).not.toBeNull();
   });
 });
@@ -616,16 +620,58 @@ describe('#229 · el cierre se confirma en un modal', () => {
     );
   });
 
+  /*
+   * #280. Hasta el 05-10-2026 sólo frenaba la nota VACÍA: con 1..MIN-1
+   * caracteres se abría la confirmación de algo irreversible, la persona
+   * confirmaba y el API devolvía 400. El mínimo lo decía el API después, no la
+   * pantalla antes. Ahora sigue el patrón de #274 (`minimo.ts`): botón apagado,
+   * nota atada al campo y al botón, y alerta si el envío llega igual.
+   *
+   * La nota es permanente: además del mínimo dice que se pedirá confirmación.
+   */
+  it('con la nota por debajo del mínimo no ofrece el envío, y forzado ni abre el modal ni llama al API (#280)', async () => {
+    await cargada();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cerrar proyecto' }));
+    const campo = () => screen.getByLabelText('Nota de cierre');
+    const boton = () => screen.getByRole('button', { name: 'Continuar al cierre' });
+
+    // Forzado con MIN-1: ni modal ni API. `comprobarMinimo` mira la alerta y
+    // el servicio; el modal se mira aquí.
+    fireEvent.change(campo(), { target: { value: 'x'.repeat(MIN_NOTA_CIERRE_PROYECTO - 1) } });
+    fireEvent.submit(campo().closest('form')!);
+    const alerta = await within(campo().closest('form')!).findByRole('alert');
+    expect(alerta.textContent).toContain(`al menos ${MIN_NOTA_CIERRE_PROYECTO} caracteres`);
+    expect(document.querySelector('dialog')?.open, 'el modal no debe abrirse').toBe(false);
+    expect(vi.mocked(closeProject)).not.toHaveBeenCalled();
+
+    await comprobarMinimo({
+      campo,
+      boton,
+      minimo: MIN_NOTA_CIERRE_PROYECTO,
+      servicio: vi.mocked(closeProject),
+      notaPermanente: true,
+    });
+    expect(document.querySelector('dialog')?.open, 'tampoco tras el recorrido del mínimo').toBe(false);
+
+    // En el mínimo exacto, sí se abre la confirmación.
+    fireEvent.click(boton());
+    await waitFor(() => expect(document.querySelector('dialog')?.open).toBe(true));
+    expect(vi.mocked(closeProject)).not.toHaveBeenCalled();
+  });
+
+  // El mínimo ya no llega aquí (lo frena la pantalla, #280); lo que se fija es
+  // que CUALQUIER rechazo del API —otro lo cerró antes, sin permiso— vuelve al
+  // formulario de la nota y no se pierde con el modal.
   it('si el API rechaza, el modal se cierra y el motivo queda en el formulario con el foco en la nota', async () => {
     vi.mocked(closeProject).mockRejectedValue(
-      new Error('El cierre necesita una nota de al menos 10 caracteres que explique cómo terminó.'),
+      new Error('Este proyecto ya estaba cerrado. Recarga la página para ver cómo quedó.'),
     );
     const { dialogo } = await hastaElModal();
     fireEvent.click(within(dialogo).getByRole('button', { name: 'Sí, cerrar el proyecto' }));
     await waitFor(() => expect(dialogo.open).toBe(false));
     const form = screen.getByLabelText('Nota de cierre').closest('form')!;
     const alerta = await within(form).findByRole('alert');
-    expect(alerta.textContent).toMatch(/al menos 10 caracteres/);
+    expect(alerta.textContent).toMatch(/ya estaba cerrado/);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Nota de cierre')));
   });
 

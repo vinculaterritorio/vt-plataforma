@@ -7,8 +7,8 @@
  * ruta del API y recarga sólo lo suyo.
  *
  * Dos cosas que la pantalla no inventa, porque no le tocan:
- *  - El cierre exige nota; el mínimo lo impone el API y su mensaje se muestra
- *    tal cual. La nota lo anuncia leyendo `MIN_NOTA_CIERRE_PROYECTO` de
+ *  - El cierre exige nota; el mínimo lo impone el API. La pantalla lo anuncia
+ *    y no ofrece el envío por debajo, leyendo `MIN_NOTA_CIERRE_PROYECTO` de
  *    `@vt/contracts` (#280), el mismo que compara el servicio: el «10» escrito
  *    a mano era justo las dos versiones de la regla que esto quería evitar.
  *  - Un proyecto cerrado sólo admite «En evaluación». Se refleja recortando la
@@ -59,6 +59,7 @@ import { ProjectMeetings } from '@/components/ProjectMeetings';
 import { ProjectFunding } from '@/components/ProjectFunding';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
+import { avisoDelMinimo, esCorto } from '@/components/NotaDelMinimo';
 import {
   PROJECT_STATUSES,
   projectStatusLabel,
@@ -370,6 +371,8 @@ export default function ProjectDetailPage() {
   }
 
   const cerrado = row.closedAt !== null;
+  // Medida RECORTADA, igual que el API.
+  const notaCorta = esCorto(nota, MIN_NOTA_CIERRE_PROYECTO);
   // Cerrado sólo admite evaluación (RF-008). Se recorta la lista, no se oculta
   // el control: quien mira tiene que ver que el proyecto ya no se reabre.
   const destinos = cerrado
@@ -449,13 +452,25 @@ export default function ProjectDetailPage() {
               exito="Proyecto cerrado."
               error={errorCierre}
               onCancelar={() => setErrorCierre(null)}
+              // #280: por debajo del mínimo no se ofrece el envío, y la nota
+              // de abajo —la misma que describe el campo— dice por qué.
+              enviarDeshabilitado={notaCorta}
+              enviarDescritoPor={notaCorta ? 'project-closure-minimo' : undefined}
               onEnviar={async () => {
-                // Sin nota no se abre una confirmación que el API rechazaría.
-                // No se repite aquí el mínimo de caracteres: ése lo dice el
-                // API, y su mensaje vuelve a este formulario si no se cumple.
+                // No se abre una confirmación que el API rechazaría: el modal
+                // es para confirmar lo irreversible, no para descubrir después
+                // que faltaban caracteres. Hasta #280 sólo se frenaba la nota
+                // vacía y el mínimo «lo decía el API»: con 1..MIN-1 caracteres
+                // la persona confirmaba un cierre y recibía un 400. El número
+                // es el de `@vt/contracts`, el mismo que compara el servicio;
+                // cualquier otro rechazo del API sigue volviendo a este
+                // formulario (ver `confirmarCierre`).
                 setErrorCierre(null);
                 if (!nota.trim()) {
                   throw new Error('Escribe la nota de cierre: cómo terminó el proyecto.');
+                }
+                if (notaCorta) {
+                  throw new Error(avisoDelMinimo('La nota de cierre', MIN_NOTA_CIERRE_PROYECTO));
                 }
                 origenDelCierre.current = document.activeElement as HTMLElement | null;
                 setConfirmandoCierre(true);
