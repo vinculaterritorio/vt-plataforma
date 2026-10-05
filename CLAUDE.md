@@ -205,7 +205,7 @@ pendiente; puede ser trabajo sin empujar, sin medir o sin cerrar.
 
 | Clase | Qué es | Qué se hace |
 |---|---|---|
-| **Cierre** | El arreglo está en `main` y falta empujar, medir y cerrar | Correr su prueba, pegar `## Evidencia` (orden, salida, SHA) y `gh issue close`. No se reconstruye |
+| **Cierre** | Hay commits en `main` que la nombran: es **candidata a verificación**, no un cierre | Tabla criterio → fichero o prueba → resultado → SHA; `## Evidencia`; revisión de Codex; y sólo entonces `gh issue close`. Un número en `git log` no acredita un criterio, y `verify`/`gate`/`e2e` globales tampoco. Si un criterio no se cumple, pasa a Construcción por lo que falta |
 | **Construcción** | No hay commit que la resuelva | Pareja constructor + `qa` (LEARN-043), según el peso de abajo |
 | **Interina** | Código en `main` bajo decisión interina del dueño | No se cierra: falta la ratificación. Se anota qué se desharía si decide lo contrario |
 | **Decisión** | `decision-humana`, P-*, credenciales | El agente prepara el brief y se detiene. No construye «por si acaso» |
@@ -235,7 +235,9 @@ con los cinco pesos:
 - **Si el resultado no es el esperado, primero se sube un nivel de esfuerzo y se
   repite; el modelo se cambia después**, y sólo cuando el nivel máximo tampoco
   alcanza. Tope de tres vueltas por issue (BoundedLoop): a la tercera se
-  escribe qué falla y se le lleva al dueño, no se sigue subiendo.
+  escribe qué falla y se le lleva al dueño, no se sigue subiendo. Un bloqueo
+  externo (facturación, credencial, decisión) no se reintenta: se documenta una
+  vez y se toma la siguiente desbloqueada.
 - **Hacia abajo sí se cambia de modelo, por coste:** el trabajo de oficina
   (etiquetas, campo `Estado` del tablero, listados) va con `haiku`. **Nunca**
   para redactar `## Evidencia`: eso lo firma quien midió.
@@ -246,8 +248,15 @@ con los cinco pesos:
   baja** porque la issue diga P3: la prioridad no es el peso.
 - La herramienta `Agent` sólo recibe `model`; el esfuerzo sale del frontmatter
   del agente (`.claude/agents/*.md`) o de la sesión. Los cinco agentes no lo
-  fijan hoy: heredan el de la sesión. Con WIP=1 eso basta: el supervisor pone
-  el esfuerzo del peso de la issue antes de convocar a la pareja.
+  fijan hoy. **Qué esfuerzo corre de verdad un agente convocado es NO MEDIDO**
+  (05-10): al tomar una issue se publica el esfuerzo configurado, no el supuesto.
+- **Codex supervisa** (orden del dueño, 05-10). Sus observaciones llegan como
+  comentarios en la issue —las generales, en #242— y se leen y se contestan
+  **antes** de cerrar. Ignorar un aviso de seguridad, relajar una puerta o
+  tocar producción se le consulta antes de hacerlo, no después.
+- **«Toca producción» no es una autorización.** Empujar `main` (despliega la
+  web), desplegar el API y migrar la base son tres actos; cada uno necesita su
+  orden.
 - El modelo no compra tiempo de máquina: `pnpm verify`, `pnpm gate` y `pnpm e2e`
   cuestan lo mismo con cualquiera, y siguen siendo una a la vez (LEARN-050).
 
