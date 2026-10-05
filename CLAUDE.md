@@ -307,10 +307,54 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
-### Retomar aquí (02-10-2026) — reconciliación (#242) y runbook de migraciones (#302)
+### Retomar aquí (05-10-2026) — orquestación del backlog y segunda barrera (#335)
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada: valen
-por lo que explican, no por lo que dan como pendiente.
+por lo que explican, no por lo que dan como pendiente. La tabla «Estado actual»
+de arriba es del 02-10 y **ya no vale** para árbol, issues ni tablero: lo medido
+el 05-10 está aquí y en `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-05.md`
+(LEDGER L-177 a L-180).
+
+- **`main` local va 130 commits por delante de `origin/main` (`1d6bb1c`) y 0 por
+  detrás. Nada empujado, nada desplegado, ninguna issue cerrada el 05-10.**
+  Sobre `004ceea`: `pnpm verify` 17 de 18 (único rojo, la auditoría de
+  dependencias), `pnpm gate` «Todo pasa», `pnpm e2e` 266 de 266. Después sólo
+  entró documentación.
+- **Qué bloquea el empuje: #319.** Aviso alto en `braces` **sin versión
+  parcheada**; un `override` no lo arregla. Aceptar el riesgo es del dueño.
+- **Una sola tarea técnica activa: #335, fase 2.** El diseño
+  (`docs/datos/MODELO_REAL_2026-10-03/DISENO_335_SEGUNDA_BARRERA.md`) tiene
+  veredicto APPROVE_WITH_FINDINGS de Agy y la objeción de QA en su §13. Falta:
+  (2.1) reescribir §4 a §7 con las nueve condiciones de §13.5; (2.2) las
+  migraciones, **sólo en local**. `db/migrations/` sigue en la 0083. El agente
+  se detuvo al cerrar la jornada sin tocar el diseño y dejó lo decidido, sin
+  ensayar, en `DISENO_335_CONSOLIDACION_EN_CURSO.md` (`b1022c2`). No se
+  decide por omisión nada de §8 ni si quien revisa escribe historia ajena.
+- **Antes de escribir una migración que lea o toque filas de una tabla con RLS
+  forzada (#339):** lleva `SET LOCAL row_security = off`. Sin eso
+  `vt_migrator` ve 0 filas: una clave foránea queda «validada» sin mirar nada y
+  un `UPDATE` de limpieza toca 0 filas en silencio. `convalidated` no es
+  evidencia; la migración termina con una postcondición que aborta.
+- **Siguientes, en cola y sin abrir:** #337 (la auto-activación abre la última
+  organización, no la última membresía), #311 (medición en navegador a 1440 y
+  390), #339.
+- **28 issues están en «Evidencia pendiente»**: tienen tabla de criterios y
+  evidencia publicada, y dictamen estático favorable del supervisor. No se
+  cierran hasta que el dueño diga **quién da el visto bueno final**: el
+  supervisor revisa en sólo lectura y no ejecuta.
+- **Del dueño:** #319; #320 (D-1 a D-14); #325 (permisos por actor: ocho
+  preguntas y seis que faltan); las ocho de §8 del diseño de #335; correr
+  `consulta-fk-violadas.sql` en producción (sólo lectura).
+- **Orden de despliegue cuando toque:** migraciones → API → web.
+- **`pnpm e2e` ya tiene corridas limpias** (tres seguidas en verde el 05-10).
+  Las capturas de los specs van a `test-results/`; con
+  `VT_E2E_GUARDAR_EVIDENCIA=1`, a la carpeta versionada. La puerta corre sus
+  suites de tres en tres (`VT_PUERTA_CONCURRENCIA`).
+
+### Retomar aquí (02-10-2026) — reconciliación (#242) y runbook de migraciones (#302)
+
+> **Histórico (05-10).** Los seis puntos de abajo quedaron tratados o
+> reemplazados por el bloque del 05-10. `main` sigue sin empujar, ahora por #319.
 
 1. **Empujar `main`.** Va 11 commits por delante de `origin/main` y producción
    corre `origin/main` (`e0afd12`). Antes: `pnpm verify` sobre `3c7e17d` (sólo

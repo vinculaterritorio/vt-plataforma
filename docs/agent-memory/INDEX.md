@@ -18,7 +18,7 @@ La respuesta es uno de tres estados, y no son intercambiables:
 | `NO_ENCUENTRO` | No se puede afirmar ausencia: pistas débiles o nodos ilegibles. | Reformula con el vocabulario sugerido; busca en git lo borrado. |
 | `NO_RECUERDO` | Se leyeron **todos** los nodos y ninguno comparte una pista. | Vale sólo para esta memoria: consulta LEDGER, gobernanza/ y el código. |
 
-Nodos: **58** (56 activos) · aristas explícitas: **50**
+Nodos: **59** (57 activos) · aristas explícitas: **53**
 
 ## Por tipo de memoria
 
@@ -73,7 +73,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - **LEARN-057** — Un commit que nombra una issue no acredita sus criterios: se verifica criterio por criterio antes de proponer el cierre
 - **LEARN-060** — El hallazgo de un agente no se publica sin leer el código que cita
 
-### falla (14)
+### falla (15)
 
 - **LEARN-007** — RLS Fail-Open Desde GUC Local a Conexión
 - **LEARN-013** — Test Instability — UserEvent Timing and Input Corruption
@@ -89,6 +89,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - **LEARN-056** — «Estado distinto de borrador» no equivale a «fue enviado»: una visibilidad atada al estado se abre por las aristas que no se pensaron
 - **LEARN-058** — No desmontar no es revalidar: al cambiar de contexto la vista conserva datos de la organización anterior si nada vuelve a pedir
 - **LEARN-059** — La puerta lanzaba diez tareas de turbo a la vez y caía sin defecto de código con la máquina cargada
+- **LEARN-061** — Bajo RLS forzada, el migrador valida una clave foránea sin ver las filas: convalidated no es evidencia
 
 ## Por síntoma
 
@@ -96,6 +97,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - «@vt/api#typecheck sale con código 1 dentro de la puerta sin ningún mensaje de tsc» → LEARN-059
 - «500 / duplicate key tras cerrar sesión o al cambiar de contexto» → LEARN-039
 - «a test must fail when the code under test is removed» → LEARN-008
+- «ALTER TABLE … ADD CONSTRAINT … FOREIGN KEY termina sin error en una migración y hay filas que violan la clave» → LEARN-061
 - «ancho de columna inconsistente (240px vs 256px)» → LEARN-002
 - «breakpoint distinto entre componentes» → LEARN-001
 - «check:contrast en verde 56/56 y axe marca color-contrast en una pantalla» → LEARN-052
@@ -140,6 +142,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - «no se pudo contactar al proveedor: TimeoutError a los 20 s» → LEARN-051
 - «permission denied for schema public al aplicar como vt_migrator una migración que crea una función» → LEARN-055
 - «permission denied for table schema_migration al aplicar una migración como vt_migrator» → LEARN-053
+- «pg_constraint.convalidated es true y una consulta como superusuario encuentra filas huérfanas o cruzadas entre organizaciones» → LEARN-061
 - «playwright falla en todas las pruebas con Chromium distribution msedge is not found» → LEARN-052
 - «Playwright probó los servidores de otro (reuseExistingServer)» → LEARN-050
 - «pnpm check:learning en rojo y nadie se enteró» → LEARN-044
@@ -149,6 +152,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - «producción tiene una tabla vt_schema_migration que ninguna migración crea» → LEARN-053
 - «pruebas de web agotan sus 15 s dentro de la puerta y pasan a solas» → LEARN-059
 - «pruebas que no llaman al sistema bajo prueba y sólo comparan constantes» → LEARN-008
+- «REVOKE emite «no privileges could be revoked» y la migración sale con 0» → LEARN-061
 - «se propone cerrar un lote de issues después de una corrida global en verde» → LEARN-057
 - «structure-with-ai responde 503 VT_AI_PROVIDER_UNAVAILABLE con el proveedor sano» → LEARN-051
 - «stubs donde había implementación tras un merge» → LEARN-041
@@ -159,7 +163,9 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - «un agente constructor informa de un defecto fuera de su encargo, sin prueba que lo reproduzca» → LEARN-060
 - «un archivo de pruebas no carga y la puerta lo cuenta como un solo fallo» → LEARN-044
 - «un color de la landing no pasa AA al ponerlo sobre el lienzo de la plataforma» → LEARN-052
+- «un SELECT de comprobación previa dentro de una migración devuelve 0 filas» → LEARN-061
 - «un supervisor desmiente el hallazgo leyendo dos líneas» → LEARN-060
+- «un UPDATE o DELETE de limpieza dentro de una migración dice UPDATE 0 en una base con historia» → LEARN-061
 - «un usuario con membresía en la organización A crea la organización B sin autorización» → LEARN-003
 - «una issue abierta tiene commits en main que la nombran (git log --grep) y parece que sólo falta cerrarla» → LEARN-057
 - «una lección citada en un recibo o en el índice dice otra cosa al abrirla» → LEARN-046
@@ -179,6 +185,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - LEARN-006 —related_to→ LEARN-049
 - LEARN-007 —related_to→ LEARN-040
 - LEARN-007 —related_to→ LEARN-048
+- LEARN-007 —related_to→ LEARN-061
 - LEARN-008 —related_to→ LEARN-038
 - LEARN-008 —related_to→ LEARN-041
 - LEARN-008 —related_to→ LEARN-043
@@ -200,6 +207,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - LEARN-040 —related_to→ LEARN-053
 - LEARN-040 —related_to→ LEARN-055
 - LEARN-040 —related_to→ LEARN-056
+- LEARN-040 —related_to→ LEARN-061
 - LEARN-041 —related_to→ LEARN-008
 - LEARN-041 —related_to→ LEARN-044
 - LEARN-042 —related_to→ LEARN-044
@@ -250,6 +258,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - LEARN-053 —related_to→ LEARN-042
 - LEARN-053 —related_to→ LEARN-054
 - LEARN-053 —related_to→ LEARN-055
+- LEARN-053 —related_to→ LEARN-061
 - LEARN-054 —related_to→ LEARN-050
 - LEARN-054 —related_to→ LEARN-053
 - LEARN-054 —related_to→ LEARN-059
@@ -266,6 +275,9 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - LEARN-059 —related_to→ LEARN-054
 - LEARN-060 —related_to→ LEARN-057
 - LEARN-060 —related_to→ LEARN-043
+- LEARN-061 —related_to→ LEARN-040
+- LEARN-061 —related_to→ LEARN-007
+- LEARN-061 —related_to→ LEARN-053
 
 ## Por issue
 
@@ -300,6 +312,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - #302 → LEARN-053, LEARN-055
 - #316 → LEARN-060
 - #321 → LEARN-058
+- #335 → LEARN-061
 
 ## Por tag
 
@@ -335,6 +348,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - `ci-cd` → LEARN-004
 - `ciclo-de-estados` → LEARN-056
 - `cierre` → LEARN-057
+- `claves-foraneas` → LEARN-061
 - `client-components` → LEARN-028
 - `comprehensive-evaluation` → LEARN-029
 - `concurrencia` → LEARN-059
@@ -362,7 +376,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - `entorno-local` → LEARN-043
 - `evidencia` → LEARN-047, LEARN-057, LEARN-060
 - `falso-rojo` → LEARN-054, LEARN-055, LEARN-059
-- `falso-verde` → LEARN-042, LEARN-046, LEARN-047, LEARN-050, LEARN-051, LEARN-052, LEARN-053, LEARN-057
+- `falso-verde` → LEARN-042, LEARN-046, LEARN-047, LEARN-050, LEARN-051, LEARN-052, LEARN-053, LEARN-057, LEARN-061
 - `file-asset` → LEARN-021
 - `foco` → LEARN-058
 - `gate` → LEARN-016, LEARN-048, LEARN-059
@@ -402,8 +416,8 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - `memory-graph` → LEARN-046
 - `merge` → LEARN-041
 - `metrics` → LEARN-016
-- `migraciones` → LEARN-039, LEARN-053, LEARN-054, LEARN-055
-- `multi-tenant` → LEARN-007, LEARN-048, LEARN-058
+- `migraciones` → LEARN-039, LEARN-053, LEARN-054, LEARN-055, LEARN-061
+- `multi-tenant` → LEARN-007, LEARN-048, LEARN-058, LEARN-061
 - `multitenant` → LEARN-003
 - `nestjs` → LEARN-035
 - `next-13-routing` → LEARN-028
@@ -417,7 +431,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - `params-handling` → LEARN-028
 - `params-routing-error` → LEARN-027
 - `permisos` → LEARN-053, LEARN-055
-- `postgres` → LEARN-007
+- `postgres` → LEARN-007, LEARN-061
 - `preflight` → LEARN-054
 - `privacidad` → LEARN-037, LEARN-056
 - `proceso` → LEARN-043
@@ -446,7 +460,7 @@ Nodos: **58** (56 activos) · aristas explícitas: **50**
 - `retractacion` → LEARN-060
 - `retrieval` → LEARN-046
 - `revalidacion` → LEARN-058
-- `rls` → LEARN-007, LEARN-040, LEARN-048, LEARN-056
+- `rls` → LEARN-007, LEARN-040, LEARN-048, LEARN-056, LEARN-061
 - `rotulos` → LEARN-056
 - `runbook` → LEARN-053, LEARN-055
 - `schema` → LEARN-012
@@ -510,6 +524,6 @@ _Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso:
 
 ## Estado
 
-- **ACTIVE** (56): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049, LEARN-050, LEARN-051, LEARN-052, LEARN-053, LEARN-054, LEARN-055, LEARN-056, LEARN-057, LEARN-058, LEARN-059, LEARN-060
+- **ACTIVE** (57): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049, LEARN-050, LEARN-051, LEARN-052, LEARN-053, LEARN-054, LEARN-055, LEARN-056, LEARN-057, LEARN-058, LEARN-059, LEARN-060, LEARN-061
 - **SUPERSEDED** (2): LEARN-015, LEARN-017
 - **INVALIDATED** (0): —
