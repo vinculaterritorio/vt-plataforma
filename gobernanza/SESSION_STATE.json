@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-05 (L-177 · orquestación del backlog: 22 issues verificadas criterio por criterio, construcción de lo que faltaba, e2e 256 de 256; nada empujado ni cerrado)",
+  "actualizado": "2026-10-05 (L-178 · segunda tanda: remanentes de Codex, mediciones en navegador, reconciliación de B-01…B-10; gate Todo pasa y e2e 265 de 265 sobre 5e6db9d; nada empujado ni cerrado)",
   "rama": "main",
-  "sha": "00f69b23bfcdafa4f3d11c04e77cf0f0928d476e",
+  "sha": "5e6db9dd5246c34b758e3d6426dd6f27e935ac1e",
   "pr": null,
-  "modulo_en_curso": "Orquestación del backlog (CLAUDE.md, «Operación del backlog»; coordinación en #242, supervisa Codex). Con evidencia publicada y sin cerrar: #270, #272, #273, #274, #276, #277, #279, #302, #313, y por su parte de código #290, #296, #297, #317. Construidas hoy y pendientes de dictamen: #280, #289, #310, #311, #312, #315, #316, #321, #322, #323, #324. Sin tratar: #325-#334 (permisos por actor, abiertas por otra sesión el 05-10).",
+  "modulo_en_curso": "Orquestación del backlog (CLAUDE.md, «Operación del backlog»; coordinación en #242 y #306, supervisa Codex). Una tarea técnica activa: #316 (compatibilidad de la web con un API sin motivo de conflicto). Con evidencia publicada y sin cerrar: #270, #272, #273, #274, #276, #277, #279, #280, #289, #302, #310, #312, #313, #315, #321, #322, #323, #324, #334, #336, #338 y, por su parte de código, #290, #296, #297, #317. Listas para construir: #335 (diseño), #337. Bloqueadas por decisión: #325 y las que cuelgan de ella.",
   "fase_actual": "Medido el 05-10-2026 por scripts/gh-vt.sh: 204 issues, 67 abiertas y 137 cerradas; readiness-v1 89, 51 abiertas y 38 cerradas; tablero con 280 ítems (150 issues, 130 PR). Las cifras A/B/C y el global del acta siguen NO MEDIDO: el acta no define cómo se puntúa cada dimensión.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "main local 00f69b2, 97 commits por delante de origin/main (1d6bb1c) y 0 por detrás; no empujado. pnpm verify sobre bc858eb: 17 de 18, el único rojo es la auditoría de dependencias (#319, braces sin versión parcheada), que bloquea el empuje hasta decisión del dueño. pnpm gate sobre 8edcc4d: Todo pasa. pnpm e2e a solas sobre 00f69b2: 256 de 256. Producción: sin medir el 05-10; nada desplegado. Decisiones del dueño pendientes: #319 y #320 (D-1 a D-12), y quién da el visto bueno final de cierre (Codex revisa en sólo lectura y no ejecuta).",
+  "estado_fase": "main local 5e6db9d, 117 commits por delante de origin/main (1d6bb1c) y 0 por detrás; no empujado. pnpm verify sobre 215ce65: 17 de 18, único rojo la auditoría de dependencias (#319, braces sin versión parcheada), que bloquea el empuje hasta decisión del dueño. pnpm gate sobre 5e6db9d: Todo pasa. pnpm e2e a solas sobre 5e6db9d: 265 de 265. Producción: sin medir el 05-10; nada desplegado. Decisiones del dueño pendientes: quién da el visto bueno final de cierre (Codex revisa en sólo lectura y no ejecuta), #319, #320 (D-1 a D-14) y #325 (permisos por actor).",
   "fuentes": [
     "gobernanza/LEDGER.md",
     "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -76,7 +76,7 @@
   "incertidumbres": [
     "Cifras A/B/C y global del acta: NO MEDIDO. Falta que el dueño o quien audite fije la regla de puntuación por dimensión.",
     "Producción: quién desplegó e0afd12 y cuándo; si la migración 0076 está aplicada. Exige credenciales de producción.",
-    "pnpm gate y pnpm e2e sin medir sobre 698c4c5; pnpm verify sin medir sobre 3c7e17d. e2e sin corrida limpia (#301).",
+    "e2e: cuatro corridas completas a solas el 05-10 (237 de 246, 255 de 256, 256 de 256, 265 de 265). La intermitente de la segunda (m07-practicas.spec.ts:85) no tiene causa demostrada. #301 sigue abierta a criterio de Codex.",
     "Producción: falta un ingreso real de una persona tras el despliegue.",
     "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión interina del dueño (L-174); P-27 sin ratificar.",
     "Base local: 02a290c declara vt y el .env seguía en vt_dev (L-168). Decisión del dueño (#290). Sin re-medir el 02-10.",
