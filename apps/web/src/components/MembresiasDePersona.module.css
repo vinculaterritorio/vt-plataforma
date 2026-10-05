@@ -93,9 +93,18 @@
  * El suelo importa: sin él el nombre volvería a quedar en cero, que es el
  * defecto que QA midió el 29-09 a 390 px. Bajo 768 px nada de esto aplica: el
  * texto parte línea y no se recorta (ver la media query).
+ *
+ * El factor de encogimiento del nombre es un millón y no mil (#289, medido el
+ * 05-10-2026 en Chromium a 1440). `flex-shrink` reparte en PROPORCIÓN, no por
+ * turnos: con 1000 a 1, de los 246 px que sobraban el rol cedía 0,05 px —su
+ * caja medía 88,48 y su texto 88,53— y eso basta para que el navegador pinte
+ * los puntos suspensivos: se leía «Gestor region…» con el nombre todavía en
+ * 239 px, muy por encima de su suelo. Con un millón, la parte del rol queda
+ * por debajo de la unidad de maquetación (1/64 px) y no cede nada hasta que
+ * el nombre toca el suelo; entonces sí encoge, que es lo que se quería.
  */
 .org {
-  flex: 1 1000 auto;
+  flex: 1 1000000 auto;
   min-width: var(--vt-space-4xl);
   color: var(--vt-sem-text-primary);
 }
