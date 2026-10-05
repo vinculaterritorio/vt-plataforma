@@ -196,6 +196,42 @@ describe('Dialog', () => {
     expect(alCerrar).toHaveBeenCalledTimes(4);
   });
 
+  /*
+   * Un clic que nace del TECLADO —Enter o Espacio sobre un botón— no trae
+   * posición: `clientX` y `clientY` valen 0. Con sólo la cuenta del rectángulo,
+   * (0, 0) cae «fuera» y el diálogo se cerraba al activar con el teclado
+   * CUALQUIER botón de dentro. Medido en Chromium el 05-10-2026 en
+   * `/admin/users`: Enter sobre «Asignar» cerraba el diálogo con el guardado
+   * todavía en curso. El fondo es el propio <dialog>: sólo cuenta el clic cuyo
+   * destino es él.
+   */
+  it('activar con el teclado un botón de dentro no cierra: su clic llega sin posición', async () => {
+    const user = userEvent.setup();
+    const alCerrar = vi.fn();
+    const alGuardar = vi.fn();
+    render(
+      <Dialog open={true} onClose={alCerrar}>
+        <DialogTitle>Título</DialogTitle>
+        <DialogFooter>
+          <button type="button" onClick={alGuardar}>
+            Guardar
+          </button>
+        </DialogFooter>
+      </Dialog>,
+    );
+    conRectangulo(screen.getByRole('dialog') as HTMLDialogElement);
+    const guardar = screen.getByRole('button', { name: 'Guardar' });
+
+    guardar.focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    // Y el clic sin posición dicho a mano, que es lo que entrega el navegador.
+    fireEvent.click(guardar, { clientX: 0, clientY: 0 });
+
+    expect(alGuardar).toHaveBeenCalledTimes(3);
+    expect(alCerrar).not.toHaveBeenCalled();
+  });
+
   it('titleId y descriptionId dan nombre y descripción que resuelven a texto', () => {
     render(
       <Dialog open={true} onClose={() => {}} titleId="titulo" descriptionId="desc">

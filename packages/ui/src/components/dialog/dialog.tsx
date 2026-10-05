@@ -203,6 +203,15 @@ export const Dialog = forwardRef<HTMLDialogElement, DialogProps>(
 
     const handleBackdropClick = (e: React.MouseEvent<HTMLDialogElement>) => {
       const dialog = e.currentTarget;
+      /*
+       * El fondo (`::backdrop`) ES el propio <dialog>: un clic en él llega con
+       * el diálogo como destino. Un clic que sube desde un hijo no es del fondo,
+       * caiga donde caiga su posición — y el que nace del teclado (Enter o
+       * Espacio sobre un botón) no trae posición: llega con (0, 0), que la
+       * cuenta de abajo tomaba por «fuera». Medido en Chromium el 05-10-2026:
+       * activar con el teclado un botón de dentro cerraba el diálogo.
+       */
+      if (e.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
       if (
         e.clientX < rect.left ||
