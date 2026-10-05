@@ -22,6 +22,11 @@ vi.mock('./SideNav', () => ({
   ),
 }));
 vi.mock('./ContextSwitcher', () => ({ ContextSwitcher: () => null }));
+// Desde #321 el Shell lee la clave del contexto activo (revalida el contenido
+// al cambiarlo). El aviso queda FUERA de esa clave; aquí basta una sesión fija.
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => ({ session: { activeContext: { membershipId: 'm-1' } }, loading: false }),
+}));
 
 const ir = (ruta: string) => window.history.replaceState(null, '', ruta);
 

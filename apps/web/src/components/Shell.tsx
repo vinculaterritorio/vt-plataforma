@@ -10,15 +10,46 @@
  * Va el PRIMERO del árbol para que sea el primer foco, y sólo se ve al
  * enfocarlo: quien usa el ratón no lo necesita y quien usa el teclado lo
  * encuentra en la primera tabulación.
+ *
+ * ───────────────────────── CAMBIAR DE CONTEXTO REVALIDA LA VISTA, Y ES AQUÍ (#321)
+ *
+ * «Tras conmutar contexto, la vista se revalida contra el servidor; nunca se
+ * asume continuidad de permisos» (CLAUDE.md). El contenido de la pantalla
+ * lleva como `key` la clave del contexto activo —la MEMBRESÍA, no la
+ * organización: ver `clave-de-contexto.ts`—, así que al activar otro contexto
+ * React lo desmonta y lo monta de nuevo: el estado de la pantalla anterior se
+ * tira y todos sus efectos de carga vuelven a pedir. Es lo mismo que hace
+ * `template.js` de Next con la ruta, con el contexto en su lugar.
+ *
+ * Por qué en UN punto y no una dependencia en cada efecto de carga: la
+ * dependencia por fichero es la que se olvida. #311 quitó de 22 pantallas el
+ * `if (loading) return …` que las desmontaba al cambiar de contexto, y con él
+ * se fue —sin que nadie lo hubiera escrito— lo único que las hacía volver a
+ * pedir: la lista de necesidades de la universidad seguía en pantalla rotulada
+ * como de la Secretaría Técnica. Aquí lo cubre cualquier pantalla de
+ * `(protected)`, también la que todavía no existe.
+ *
+ * Lo que #311 buscaba se conserva: la clave sólo cambia cuando el contexto YA
+ * es otro, no mientras el cambio está en vuelo (`loading`), y sólo se remonta
+ * lo que hay dentro de `<main>`. La barra, la navegación, el selector de
+ * contexto y los avisos del ingreso quedan fuera de la `key` y no se tocan.
+ * Refrescar la sesión con el mismo contexto no remonta nada.
+ *
+ * El foco: el selector de contexto lo devuelve al chip de la barra, que no se
+ * remonta. Pero el contexto también se cambia DESDE el contenido
+ * (`OtroContextoLoPermite`), y entonces el botón pulsado desaparece con la
+ * pantalla: el foco caería a `<body>`. En ese caso se lleva a `<main>`, que es
+ * enfocable, para que el siguiente Tab empiece en la pantalla nueva.
  */
 
 'use client';
 
-import { ReactNode, useState } from 'react';
+import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
 import { SideNav } from './SideNav';
 import { ContextSwitcher } from './ContextSwitcher';
 import { AvisoDeIngreso } from './AvisoDeIngreso';
+import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import styles from './Shell.module.css';
 
 interface ShellProps {
@@ -27,6 +58,26 @@ interface ShellProps {
 
 export function Shell({ children }: ShellProps) {
   const [showContextSwitcher, setShowContextSwitcher] = useState(false);
+  const claveDeContexto = useClaveDeContexto();
+  const principal = useRef<HTMLElement>(null);
+  /** ¿Estaba el foco dentro del contenido? Lo último que se supo. */
+  const focoEnContenido = useRef(false);
+  const claveAnterior = useRef(claveDeContexto);
+
+  useEffect(() => {
+    if (claveAnterior.current === claveDeContexto) return;
+    claveAnterior.current = claveDeContexto;
+    const region = principal.current;
+    if (!region) return;
+    // Otra pantalla, en la práctica: empieza arriba.
+    region.scrollTop = 0;
+    // Sólo si el foco se quedó sin dueño al desmontarse el contenido. Si está
+    // en la barra o en el selector de contexto, no se le quita a nadie.
+    const activo = document.activeElement;
+    if (focoEnContenido.current && (!activo || activo === document.body)) {
+      region.focus({ preventScroll: true });
+    }
+  }, [claveDeContexto]);
 
   return (
     <div className={styles.shell}>
@@ -45,10 +96,26 @@ export function Shell({ children }: ShellProps) {
           * pantalla no tiene ni un control dentro, así que sin esto no se podía
           * bajar la página sin ratón.
           */}
-        <main id="contenido" tabIndex={0} className={styles.main}>
-          {/* #253: lo que el ingreso no pudo hacer, antes de la página. */}
+        <main
+          id="contenido"
+          ref={principal}
+          tabIndex={0}
+          className={styles.main}
+          onFocus={() => {
+            focoEnContenido.current = true;
+          }}
+          onBlur={(e) => {
+            // Un nodo que se desmonta con el foco puesto no avisa de adónde
+            // va (`relatedTarget` nulo): eso NO es «salió del contenido».
+            const destino = e.relatedTarget as Node | null;
+            if (destino && !e.currentTarget.contains(destino)) focoEnContenido.current = false;
+          }}
+        >
+          {/* #253: lo que el ingreso no pudo hacer, antes de la página. Fuera
+              de la `key`: un aviso del ingreso no es dato de ningún contexto. */}
           <AvisoDeIngreso />
-          {children}
+          {/* #321: ver la cabecera. Un Fragment: ni un nodo más en el DOM. */}
+          <Fragment key={claveDeContexto}>{children}</Fragment>
         </main>
       </div>
       <SideNav placement="bottom" />

@@ -18,6 +18,12 @@ import { join } from 'node:path';
 vi.mock('./TopBar', () => ({ TopBar: () => <header>barra</header> }));
 vi.mock('./SideNav', () => ({ SideNav: () => <nav aria-label="principal">nav</nav> }));
 vi.mock('./ContextSwitcher', () => ({ ContextSwitcher: () => null }));
+// Desde #321 el Shell lee la clave del contexto activo para revalidar el
+// contenido al cambiarlo (`cambiar-contexto-revalida.test.tsx`). Aquí no se
+// mide eso: basta una sesión fija.
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => ({ session: { activeContext: { membershipId: 'm-1' } }, loading: false }),
+}));
 
 import { Shell } from './Shell';
 
