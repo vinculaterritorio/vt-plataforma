@@ -745,4 +745,160 @@ describe("M03: necesidades y desafíos por HTTP", () => {
       expect(await fila()).toMatchObject({ title: `${RUN} tras recargar`, description: SUGERIDO, version: leida.version + 2 });
     });
   });
+
+  /**
+   * M03-7 — Disponer de una sugerencia de IA sobre una necesidad que YA NO es
+   * borrador (#316, reparo del supervisor).
+   *
+   * `apply-suggestion` escribe con `guardarBorrador`, así que hereda su 409
+   * `not_draft`. Hasta el 05-10-2026 eso estaba anotado y sin medir, y el
+   * contrato no declaraba ningún 409 para la operación.
+   *
+   * Se afirma LO QUE EL API HACE, las dos mitades:
+   *
+   *  · APLICAR es un guardado: 409 `VT_CONFLICT` con `not_draft`, y no se
+   *    escribe nada —ni la fila, ni la bitácora, ni el origen del campo—. La
+   *    sugerencia sigue pendiente: el evento de disposición va en la misma
+   *    transacción que el guardado y se deshace con él.
+   *  · DESCARTAR no es un guardado: no toca la necesidad, sólo deja constancia.
+   *    Por eso NO es 409 aunque la necesidad esté convertida: responde 200, la
+   *    fila queda idéntica (versión y fecha incluidas) y la bitácora gana un
+   *    único `SuggestionDiscarded`.
+   *
+   * La necesidad sale de borrador por el camino del producto (convertirla), no
+   * con un UPDATE: un estado puesto a mano mediría el fixture, no el API.
+   */
+  describe("M03-7: disponer de una sugerencia de IA sobre una necesidad convertida", () => {
+    const RUTA = "/needs/{id}/actions/apply-suggestion";
+    const SUGERIDO = `${RUN} texto que propuso el asistente y nadie llegó a aplicar`;
+
+    const convertidaConSugerenciaPendiente = async (ref: string) => {
+      const n = (await crearNecesidad({ description: "el texto que citó el desafío" })) as Necesidad & {
+        version: number;
+      };
+      await migrador.query(
+        `INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text)
+         VALUES ($1, $2, $3, 'Síntesis del problema', $4)`,
+        [ORG_AGRICOLA_LAS_VEGAS, n.id, ref, SUGERIDO],
+      );
+      const conv = await pedir(`/needs/${n.id}/actions/convert`, SID_RODRIGO, {
+        method: "POST",
+        body: JSON.stringify({ title: `${RUN} desafio que cierra la necesidad` }),
+      });
+      expect(conv.status, await conv.clone().text()).toBe(201);
+      desafios.push(((await conv.json()) as Desafio).id);
+      return n;
+    };
+
+    const fila = async (id: string) =>
+      (
+        await migrador.query(
+          `SELECT title, description, territory, status, visibility, version, updated_at::text AS updated_at
+             FROM need WHERE id = $1`,
+          [id],
+        )
+      ).rows[0] as { description: string; status: string; version: number; updated_at: string };
+    const bitacora = async (id: string) =>
+      (
+        await migrador.query(
+          // `COLLATE "C"`: el mismo orden que el `sort` de JavaScript con el que se compara abajo.
+          `SELECT event_type, count(*)::int AS n FROM audit_event WHERE subject_id = $1
+            GROUP BY 1 ORDER BY event_type COLLATE "C"`,
+          [id],
+        )
+      ).rows as { event_type: string; n: number }[];
+    const origenes = async (id: string) =>
+      (await migrador.query(`SELECT field, origin FROM field_origin WHERE subject_id = $1 ORDER BY field`, [id]))
+        .rows;
+    const guardadas = async (id: string) =>
+      (await migrador.query(`SELECT ref, kind, text FROM ai_suggestion WHERE need_id = $1 ORDER BY ref`, [id])).rows;
+    /** La disposición que LEE el producto (`GET /needs/{id}/suggestions`), no una columna. */
+    const vigentes = async (id: string) => {
+      const res = await pedir(`/needs/${id}/suggestions`, SID_RODRIGO);
+      expect(res.status, await res.clone().text()).toBe(200);
+      return ((await res.json()) as { suggestions: { suggestionId: string; disposition: string | null }[] })
+        .suggestions.map((s) => ({ suggestionId: s.suggestionId, disposition: s.disposition }));
+    };
+
+    it("APLICAR → 409 VT_CONFLICT con details[0].reason = \"not_draft\"; ni la fila, ni la bitácora, ni el origen cambian y la sugerencia sigue pendiente", async () => {
+      const n = await convertidaConSugerenciaPendiente("sug-316-aplicar");
+      const [antes, bitacoraAntes, origenAntes, guardadasAntes] = [
+        await fila(n.id),
+        await bitacora(n.id),
+        await origenes(n.id),
+        await guardadas(n.id),
+      ];
+      // El fixture mide lo que dice: convertida, con el texto de la persona y la sugerencia sin disponer.
+      expect(antes).toMatchObject({ status: "converted", description: "el texto que citó el desafío" });
+      expect(guardadasAntes).toHaveLength(1);
+      expect(await vigentes(n.id)).toEqual([{ suggestionId: "sug-316-aplicar", disposition: null }]);
+
+      // Tal cual y con edición: las dos son guardados y las dos se niegan igual.
+      for (const [disposition, finalText] of [
+        ["applied", SUGERIDO],
+        ["applied_edited", `${SUGERIDO}, retocado por la persona`],
+      ] as const) {
+        const res = await pedir(`/needs/${n.id}/actions/apply-suggestion`, SID_RODRIGO_OTRA, {
+          method: "POST",
+          body: JSON.stringify({ suggestionId: "sug-316-aplicar", disposition, finalText }),
+        });
+        expect(res.status, `${disposition}: ${await res.clone().text()}`).toBe(409);
+        const cuerpo = (await res.json()) as { error: { code: string; message: string; details?: unknown } };
+        expect(cuerpo.error.code).toBe("VT_CONFLICT");
+        expect(cuerpo.error.details, disposition).toEqual([{ reason: "not_draft" }]);
+        validarContraContrato("POST", RUTA, 409, cuerpo);
+        // Qué pasó, sin nombres internos de estado ni de entrega.
+        expect(cuerpo.error.message).toMatch(/borrador/);
+        expect(cuerpo.error.message, "un identificador interno en un mensaje de error").not.toMatch(
+          /VS-\d|S-\d{3}|draft|submitted|converted|status|_/,
+        );
+      }
+
+      expect(await fila(n.id), "la fila cambió con un 409").toEqual(antes);
+      expect(await bitacora(n.id), "la bitácora cambió con un 409").toEqual(bitacoraAntes);
+      expect(await origenes(n.id), "el origen del campo cambió con un 409").toEqual(origenAntes);
+      expect(await guardadas(n.id), "la sugerencia guardada cambió con un 409").toEqual(guardadasAntes);
+      expect(await vigentes(n.id), "un 409 no dispone de la sugerencia").toEqual([
+        { suggestionId: "sug-316-aplicar", disposition: null },
+      ]);
+    });
+
+    it("DESCARTAR → 200: no es un guardado; la fila queda idéntica, la bitácora gana un único SuggestionDiscarded y la sugerencia pasa a descartada", async () => {
+      const n = await convertidaConSugerenciaPendiente("sug-316-descartar");
+      const [antes, bitacoraAntes, origenAntes, guardadasAntes] = [
+        await fila(n.id),
+        await bitacora(n.id),
+        await origenes(n.id),
+        await guardadas(n.id),
+      ];
+      expect(antes.status).toBe("converted");
+      expect(await vigentes(n.id)).toEqual([{ suggestionId: "sug-316-descartar", disposition: null }]);
+
+      const res = await pedir(`/needs/${n.id}/actions/apply-suggestion`, SID_RODRIGO_OTRA, {
+        method: "POST",
+        // `finalText` va con texto a propósito: si descartar escribiera, se vería.
+        body: JSON.stringify({ suggestionId: "sug-316-descartar", disposition: "discarded", finalText: SUGERIDO }),
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      const cuerpo = (await res.json()) as { status: string; description: string; version: number };
+      validarContraContrato("POST", RUTA, 200, cuerpo);
+      expect(cuerpo).toMatchObject({
+        status: "converted",
+        description: "el texto que citó el desafío",
+        version: antes.version,
+      });
+
+      // Descartar no escribe en la necesidad: ni texto, ni versión, ni fecha, ni origen.
+      expect(await fila(n.id), "descartar escribió en la necesidad").toEqual(antes);
+      expect(await origenes(n.id), "descartar cambió el origen de un campo").toEqual(origenAntes);
+      expect(await guardadas(n.id)).toEqual(guardadasAntes);
+      // Sólo deja constancia: un evento más, y de un solo tipo.
+      expect(await bitacora(n.id)).toEqual(
+        [...bitacoraAntes, { event_type: "SuggestionDiscarded", n: 1 }].sort((a, b) =>
+          a.event_type < b.event_type ? -1 : 1,
+        ),
+      );
+      expect(await vigentes(n.id)).toEqual([{ suggestionId: "sug-316-descartar", disposition: "discarded" }]);
+    });
+  });
 });
