@@ -123,6 +123,16 @@
   font-weight: 400;
 }
 
+/* La definición de la cifra (#315): una frase entera del servidor, no un
+   rótulo. Por eso va en `text-secondary` —es lo que hay que leer para no
+   confundir el conteo con una métrica— y con el interlineado de lectura. */
+.cardDefinicion {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  line-height: var(--vt-leading-normal);
+  color: var(--vt-sem-text-secondary);
+}
+
 /* ── Sections ──────────────────────────────────────────────────────── */
 
 .section {

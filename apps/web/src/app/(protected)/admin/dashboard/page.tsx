@@ -12,7 +12,9 @@
  *
  * Estructura:
  * - Header con breadcrumb
- * - 4 métrica cards (Total Needs, Challenges, Users, Organizations)
+ * - 4 tarjetas de conteo bruto (Total Necesidades, Total Desafíos, Personas
+ *   con membresía, Organizaciones). No son M-01…M-04: cada una lleva como pie
+ *   la definición que manda el API (`definicion`, #315), no una escrita aquí.
  * - Tabla de organizaciones (nombre, tipo, miembros, necesidades)
  * - Tabla de membresías (org, usuario, rol, estado, acciones)
  * - Filtros: por rol, por organización, rango de fechas
@@ -37,6 +39,45 @@ import {
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from './page.module.css';
+
+/**
+ * Una cifra de plataforma con lo que cuenta.
+ *
+ * El pie es la `definicion` del servidor (#315): qué entra en el número —todas
+ * las organizaciones, cualquier estado, desde el inicio— y qué métrica NO es.
+ * Sin ella la tarjeta se leía como M-03 o M-02 y no lo es. `pieCorto` sólo
+ * queda para un API anterior a #315, que no la manda.
+ *
+ * La estructura tarjeta > cabecera > h3 no se toca: el e2e de roles localiza la
+ * tarjeta como abuelo del título.
+ */
+function TarjetaDeCifra({
+  cifra,
+  titulo,
+  valor,
+  definicion,
+  pieCorto,
+}: {
+  cifra: string;
+  titulo: string;
+  valor: number;
+  definicion?: string;
+  pieCorto: string;
+}) {
+  return (
+    <div className={styles.card} data-cifra={cifra}>
+      <div className={styles.cardHeader}>
+        <h3>{titulo}</h3>
+      </div>
+      <div className={styles.cardValue}>{valor}</div>
+      {definicion ? (
+        <p className={styles.cardDefinicion}>{definicion}</p>
+      ) : (
+        <div className={styles.cardCaption}>{pieCorto}</div>
+      )}
+    </div>
+  );
+}
 
 export default function AdminDashboardPage() {
   const { session, loading } = useSession();
@@ -160,37 +201,35 @@ export default function AdminDashboardPage() {
       {/* Metric Cards */}
       {!dataLoading && metrics && (
         <div className={styles.metricsGrid}>
-          <div className={styles.card}>
-            <div className={styles.cardHeader}>
-              <h3>Total Necesidades</h3>
-            </div>
-            <div className={styles.cardValue}>{metrics.totalNeeds}</div>
-            <div className={styles.cardCaption}>necesidades registradas</div>
-          </div>
-
-          <div className={styles.card}>
-            <div className={styles.cardHeader}>
-              <h3>Total Desafíos</h3>
-            </div>
-            <div className={styles.cardValue}>{metrics.totalChallenges}</div>
-            <div className={styles.cardCaption}>desafíos en plataforma</div>
-          </div>
-
-          <div className={styles.card}>
-            <div className={styles.cardHeader}>
-              <h3>Personas con membresía</h3>
-            </div>
-            <div className={styles.cardValue}>{metrics.totalUsers}</div>
-            <div className={styles.cardCaption}>personas distintas con alguna membresía</div>
-          </div>
-
-          <div className={styles.card}>
-            <div className={styles.cardHeader}>
-              <h3>Organizaciones</h3>
-            </div>
-            <div className={styles.cardValue}>{metrics.totalOrganizations}</div>
-            <div className={styles.cardCaption}>tenants registrados</div>
-          </div>
+          <TarjetaDeCifra
+            cifra="totalNeeds"
+            titulo="Total Necesidades"
+            valor={metrics.totalNeeds}
+            definicion={metrics.definicion?.totalNeeds}
+            pieCorto="necesidades registradas"
+          />
+          <TarjetaDeCifra
+            cifra="totalChallenges"
+            titulo="Total Desafíos"
+            valor={metrics.totalChallenges}
+            definicion={metrics.definicion?.totalChallenges}
+            pieCorto="desafíos en plataforma"
+          />
+          <TarjetaDeCifra
+            cifra="totalUsers"
+            titulo="Personas con membresía"
+            valor={metrics.totalUsers}
+            definicion={metrics.definicion?.totalUsers}
+            pieCorto="personas distintas con alguna membresía"
+          />
+          <TarjetaDeCifra
+            cifra="totalOrganizations"
+            titulo="Organizaciones"
+            valor={metrics.totalOrganizations}
+            definicion={metrics.definicion?.totalOrganizations}
+            // Decía «tenants registrados»: jerga interna en un producto en español.
+            pieCorto="organizaciones registradas"
+          />
         </div>
       )}
 
