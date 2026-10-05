@@ -637,3 +637,182 @@ Lo que **B3** midió, por ser la respuesta directa al punto 2 del dictamen. En H
 | B5 · Borrar el origen de campo huérfano | RECHAZA (42501) |
 
 Es decir: hoy una necesidad sin desafío ni documento **se puede borrar con el rol de la aplicación**, aunque el API no lo ofrezca; se lleva sus sugerencias y deja cinco clases de filas apuntando a nada, que ese mismo rol ya no puede retirar. Y `GET /audit/need/{id}` deja de servir esa historia, porque exige que el sujeto sea visible. La historia existe y el producto ya no la enseña.
+
+---
+
+## 13. Objeción de QA (CONTRA) y respuesta técnica — 05-10-2026
+
+Ataque de un agente `qa` en modo CONTRA sobre este documento en `67aaf2b`, con
+bases desechables `vt_contra_335_*` construidas desde las 71 migraciones
+(PostgreSQL 18.6) y ya borradas. No tocó `vt`, `vt_dev`, `vt_e2e` ni producción.
+Sus guiones y salidas están en `F:/Code/qa-335/`, **fuera del repositorio**.
+
+### 13.1 La objeción, textual
+
+> «El diseño no cae, pero no está listo para que nadie escriba una migración.
+> H-1 es real y más ancho de lo que el diseño dice. El remedio recomendado
+> (camino A) es el más débil de los dos. Hay dos huecos que el diseño manda a un
+> "paso 6 opcional" y que vacían SB-2 y SB-5. El paso 5 puede dar verde sin
+> haber revocado nada.»
+
+### 13.2 Veredicto por propuesta
+
+| Propuesta | Veredicto de CONTRA | Caso que lo sostiene |
+|---|---|---|
+| H-1, validación ciega | se sostiene, con más alcance | reproducido de forma independiente; también miente con una clave **simple** y una necesidad inexistente |
+| Remedio A, preflight por organización | se sostiene con cambios | detecta la fila cruzada y la huérfana, pero bajo RLS no puede probar que recorrió todas las filas: red adicional, no prueba |
+| Remedio B, `NO FORCE` dentro de la transacción | se sostiene, y debería ser el recomendado | con `SET LOCAL row_security = off` como cable trampa: sucio → error 23503 real; si se olvida un `NO FORCE` → error; limpio → validada y forzada |
+| SB-1, clave compuesta en `challenge` | se sostiene con cambios | la clave funciona; falta `need_id` inmutable en el mismo paso (N-1) |
+| SB-2, índice único parcial | **no se sostiene tal como está** | soltar el vínculo e insertar otro desafío sobre la misma necesidad se acepta |
+| SB-3, clave compuesta en `file_asset` | se sostiene | lecturas de 0081 y 0083 intactas; mismo H-1 al validar |
+| SB-4, trigger en `audit_event`, `ai_interaction`, `knowledge_asset` | se sostiene | media barrera declarada; el hueco de borrado, medido |
+| SB-4, trigger en `field_origin` | **no se sostiene** | el trigger es sólo de `INSERT` y el rol tiene `UPDATE`: acepta apuntar a una necesidad inexistente. Una clave real es viable (N-3) |
+| SB-4, trigger en `meeting` | se sostiene con cambios | cubre `UPDATE`; una clave real también es viable: elegir el trigger es una decisión, no una imposibilidad |
+| SB-5, `UPDATE` por columnas | se sostiene con cambios | las siete columnas coinciden con las que actualiza el API; falta control en la puerta (N-6) y postcondición (N-2) |
+| SB-6, `REVOKE DELETE` | se sostiene con cambios | no rompe ninguna obligación legal implementada; la afirmación sobre las pruebas es falsa en un fichero (N-7) |
+| §4.6, carrera de conversión | se sostiene | reproducida con dos conexiones reales |
+| §5, regresiones | se sostiene | 31 de 32 líneas de H0 idénticas; suites 23 de 23 en HEAD y 21 de 23 con las tres etapas, los mismos dos rojos previstos |
+
+### 13.3 H-1, reproducido y con su alcance medido
+
+Con un desafío de una organización apuntando a la necesidad de otra ya dentro
+de la tabla, y `vt_migrator` sin inquilino (ve 0 filas):
+
+- `ADD CONSTRAINT … FOREIGN KEY` → `ALTER TABLE`, y `convalidated = t`.
+- `NOT VALID` seguido de `VALIDATE CONSTRAINT` → `convalidated = t`.
+- La misma clave como superusuario → error 23503, nombrando la fila.
+
+Tres casos que este documento no traía:
+
+- **No es sólo de claves compuestas:** una clave simple hacia `need(id)` con un
+  desafío cuya necesidad no existe queda validada igual.
+- **Fijar «un» inquilino no lo arregla:** con el del desafío, la validación
+  falla; con el de la necesidad, pasa en falso.
+- **`SET LOCAL row_security = off` como `vt_migrator` convierte el falso verde
+  en error** («query would be affected by row-level security policy»).
+
+**Por qué sólo miente la clave foránea.** Índices únicos, `CHECK`, `NOT NULL` y
+`EXCLUDE` los comprueba el motor recorriendo la tabla, sin pasar por políticas:
+con datos ocultos que los violan, fallan con ruido (medido en los cinco). La
+validación de una clave foránea es una consulta SQL y sí pasa por ellas. Lo
+mismo cualquier `SELECT`, `UPDATE` o `DELETE` de datos que escriba una
+migración: sin inquilino, un `UPDATE` de limpieza toca 0 filas en silencio.
+
+**Alcance sobre las claves que ya existen** (aplicando las 71 migraciones una a
+una): de 159 claves foráneas, 13 se añadieron a una tabla que ya existía, y 5
+de ellas sobre tablas con RLS forzada en ese momento. Ninguna de las 5 fijó
+inquilino ni limpió antes.
+
+| Clave | Migración | ¿Pudo quedar validada en falso? |
+|---|---|---|
+| `match_candidate_desafio_enviado` | `0037_candidato_solo_de_desafio_enviado.sql:59-62` | **Sí.** La columna nace `NOT NULL DEFAULT true` sobre filas previas: un candidato anterior a la 0037 sobre un desafío no publicado ni cerrado viola la clave |
+| `ai_interaction_agente_del_catalogo` | `0024…:160` | no: la columna nace nula |
+| `challenge_reviewed_by_fkey`, `challenge_closed_by_fkey` | `0036…:170`, `:180` | no: nacen nulas |
+| `need_commune_cut_fkey` | `0069…:12` | no: nace nula |
+
+**Una sola clave existente con riesgo real: la de la 0037.** En una base
+construida desde cero no hay filas y no hay daño; el daño posible está en bases
+con historia, y **no se midió ninguna** (ni las locales ni producción). De la
+misma familia, leído y no ejecutado: `0046_una_sustitucion_por_vez.sql:128`
+hace un `UPDATE` sobre una tabla forzada sin inquilino, y en una base con
+historia actualizaría 0 filas en silencio.
+
+La consulta de sólo lectura para el dueño, clave por clave, está junto a este
+documento: `consulta-fk-violadas.sql` (escrita por QA; no se corrió contra
+ninguna base con historia). Con un rol sujeto a RLS da error, no ceros.
+Hay que mirar que la columna `ve_todo` salga verdadera: `postgres-init/00-vt-roles.sql:9`
+declara `ALTER ROLE postgres SET role = vt_migrator`, y donde eso esté activo
+el «superusuario» mediría a ciegas.
+
+### 13.4 Hallazgos nuevos de CONTRA, por gravedad
+
+- **N-1 (alta) · SB-2 no impone «una conversión por necesidad», y reapuntar
+  abre un borrador a quien revisa.** Con el borrador de DDL puesto, la dueña
+  puede reapuntar un desafío enviado a otra necesidad suya en borrador, y
+  entonces quien revisa la admisibilidad **lee ese borrador**, porque la
+  lectura de la 0081 sigue a `challenge.need_id`. También puede soltar el
+  vínculo y crear un desafío nuevo sobre la necesidad ya convertida.
+- **N-2 (alta) · El paso de privilegios puede dar verde sin revocar nada.** Si
+  `need` no es del migrador (el runbook dice que en producción hay tablas del
+  superusuario), `REVOKE` emite sólo un aviso («no privileges could be
+  revoked»), el guion sale con 0 y `migrar.mjs` apuntaría el recibo. Después,
+  el rol de la aplicación sigue pudiendo borrar y reescribir el texto original.
+- **N-3 (media) · `field_origin`: el trigger no cubre `UPDATE`, y una clave
+  real es viable** con una columna generada (`need_id` cuando el tipo es
+  `need`) y clave compuesta hacia `need`, sin tocar el API ni la clave
+  primaria. La tabla O2 de este documento sobreestimaba el coste.
+- **N-4 (media) · El hueco del trigger, medido:** la dueña escribe las cinco
+  clases de fila, el propietario borra la necesidad, y quedan las cinco
+  huérfanas.
+- **N-5 (media) · El alta sigue abierta más allá de la visibilidad:** el rol
+  puede insertar una necesidad que nace pública, o que nace convertida con el
+  texto original y el autor de otra persona; y la universidad, con alcance, lee
+  la que nació convertida sin desafío.
+- **N-6 (media) · No existe control en la puerta para privilegios por
+  columna:** una columna futura de `need` que el API actualice sin `GRANT`
+  sería un error en producción que ninguna suite ve.
+- **N-7 (baja) · «Las pruebas borran como `vt_migrator`» es falso en
+  `apps/api/src/stress.test.ts:189`:** borra con el rol de la aplicación,
+  dentro de un `try/catch` que sólo escribe en consola. Con SB-6 la limpieza
+  fallaría en silencio. Leído, no ejecutado.
+- **N-8 (baja) · El trigger decide algo que este documento dice no decidir:**
+  quien revisa y lee la necesidad con alcance no puede guardar registros
+  propios sobre ella (en HEAD sí). Es la pregunta 8 de §8, contestada de hecho.
+- **N-9 (baja) · ADR-043 dice que `vt_app_runtime` tiene `SELECT, INSERT,
+  UPDATE, DELETE` «sobre las tablas».** SB-5 y SB-6 son coherentes con ADR-042
+  y contradicen esa letra. Y ADR-042 dice que FORCE «obliga a que las
+  migraciones corran con un rol distinto» mientras ADR-043 hace propietario al
+  migrador: esa tensión es la raíz de H-1.
+
+### 13.5 Respuesta técnica
+
+Se aceptan las nueve condiciones de CONTRA. Lo que cambia en este diseño antes
+de que nadie escriba una migración:
+
+1. **§7, validación.** El camino recomendado pasa a ser el B: `SET LOCAL
+   row_security = off`, bloqueo, `NO FORCE` en las tablas implicadas, `ADD
+   CONSTRAINT`, `FORCE`, y postcondición sobre `relforcerowsecurity`, todo en
+   una transacción. El preflight por organización (camino A) queda como red
+   adicional. **Regla general que sale de aquí:** toda migración que lea o
+   toque filas de una tabla con RLS forzada lleva ese `SET LOCAL`, para que
+   ver 0 filas sea un error y no un resultado.
+2. **SB-1 y SB-2.** `challenge.need_id` inmutable tras el alta entra en el
+   mismo paso. Sin eso, SB-2 no puede titularse «una conversión por necesidad».
+   Deja de ser el «paso 6 opcional».
+3. **Postcondiciones que abortan en cada paso.** Cada migración termina con una
+   comprobación del dato o del privilegio (`has_table_privilege`,
+   `has_column_privilege`, recuento de violaciones como rol que lo ve todo) y
+   lanza excepción si no se cumple. `convalidated` no es evidencia.
+4. **`field_origin`.** Clave real por columna generada en vez de trigger; como
+   mínimo, trigger también en `UPDATE OF subject_type, subject_id`. Se corrige
+   la tabla O2. Queda por medir su efecto en la exportación de portabilidad y
+   en `check-inventario-personal`.
+5. **Alta de `need`.** `INSERT` por columnas dentro del paso de privilegios, o
+   se declara que las invariantes sólo valen para `UPDATE`. No es opcional.
+6. **Puerta.** Una suite SQL que exija que toda columna de `need` esté en la
+   lista concedida o en la lista cerrada, en el mismo cambio que SB-5.
+7. **Código.** Corregir la afirmación sobre las pruebas (`stress.test.ts:189`)
+   y envolver la conversión en la traducción de restricciones, para que la
+   violación del índice único sea un 409 legible y no un 500.
+8. **Fuera de esta issue.** Issue propia para la clave de la 0037 y el `UPDATE`
+   de la 0046, con la consulta del dueño; nota en ADR-042 y ADR-043.
+9. **Repetibilidad.** Los guiones de los casos entran al repositorio junto a
+   `experimentos-HEAD.sql` antes de la pasada de migración.
+
+**Lo que no se acepta sin decisión:** N-8. Que quien revisa pueda o no escribir
+historia sobre la necesidad ajena es la pregunta 8 de §8 (P-32); el trigger no
+debe contestarla por omisión. Hasta que se decida, el diseño lo declara como
+efecto conocido, no como regla.
+
+### 13.6 Estado de la fase
+
+Fase 1 (diseño) entregada con la objeción incorporada. **Ninguna migración
+está autorizada**: faltan el veredicto del supervisor sobre este documento y la
+revisión del diseño con los nueve cambios de 13.5 aplicados al cuerpo
+(§4 a §7), que este apartado enumera y todavía no reescribe.
+
+**NO MEDIDO por CONTRA:** producción y las bases locales con historia; ninguna
+ruta HTTP; la suite del API contra el borrador; las migraciones 0046 y 0025
+sobre una base con filas; la clave por columna generada frente a portabilidad e
+inventario personal; la reversibilidad de cada paso como `vt_migrator`;
+rendimiento.
