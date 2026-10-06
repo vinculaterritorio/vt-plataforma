@@ -19,3 +19,8 @@ definicion/** -text
 *.yaml          text eol=lf
 Dockerfile      text eol=lf
 Dockerfile.*    text eol=lf
+
+# Ganchos de git: los ejecuta bash (tambien dentro de WSL/Linux). Sin esta
+# regla, autocrlf=true los sacaba en CRLF y `git push` moria con
+# «/usr/bin/env: bash: No such file or directory» (misma clase que los .sh).
+.githooks/**    text eol=lf
