@@ -1,10 +1,10 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-06 (L-183 · 28 issues de evidencia cerradas y main empujado; modelo de actores publicos: suite de aislamiento y migracion 0084; API de produccion sin desplegar)",
+  "actualizado": "2026-10-06 (L-184 · decisiones del dueño registradas; sin GitHub Actions; construcción derivada en #341; cierre de jornada)",
   "rama": "main",
   "sha": "5535884216abef2376ea5c1b99e536c6181fd5da",
   "pr": null,
-  "modulo_en_curso": "Retomar por el bloque «Retomar aquí (06-10-2026)» de CLAUDE.md. Loop de construcción, una pieza por vuelta (WIP = 1), sobre el modelo de actores públicos de #325: siguiente, partir las políticas FOR ALL de agreement_organization, funding_application_item, funding_prescreen_criterion, meeting_participant y meeting_minutes; después #330. Regla de cierre del dueño: criterios cumplidos y evidencia → se cierra en el acto.",
+  "modulo_en_curso": "Retomar por el bloque «Retomar aquí (06-10-2026)» de CLAUDE.md y por gobernanza/DECISIONES_DUENO_2026-10-06.md. Loop de construcción, una pieza por vuelta (WIP = 1). Cola: #341 (siete piezas que abren las decisiones del dueño), la partición de políticas FOR ALL que queda de #325, #330, #340, #311, #337, #339, #329, #335 etapa 2.2.",
   "fase_actual": "Medido el 06-10-2026 por scripts/gh-vt.sh: 210 issues, 27 abiertas y 183 cerradas. Abiertas: épicas #4 #5 #6 #304 a #308; decisiones #314 #319 #320 #325; bloqueadas por #325: #326 #327 #328 #331 #332 #333; construcción: #311 #329 #330 #335 #337 #339 #340; externas: #67 #238.",
   "wip": 1,
   "bounded_loop_max": 3,
@@ -47,6 +47,7 @@
     "LEDGER: numeración no monótona (L-145, L-050…L-054, L-059, L-146) e IDs repetidos (L-156, L-157), ya explicados en L-158. Es de sólo añadir: no se corrige."
   ],
   "siguientes": [
+    341,
     330,
     340,
     311,
@@ -58,9 +59,9 @@
   "bloqueos": [
     "Del dueño: ordenar la migración de producción (0077 a 0084) y el despliegue del API.",
     "#319: aviso alto en braces sin versión parcheada.",
-    "#325: cómo se distingue al observador regional de quien publica financiación, alcance de la observación, desde qué estado se ve un proyecto, de quién es el proyecto, qué es «recursos invertidos» y qué rol llevan las personas de esas organizaciones.",
+    "#325: seis preguntas del modelo de actores públicos.",
     "#320: decisiones D-1 a D-14.",
-    "#303: ratificar la propuesta del catálogo de agentes; proveedor y pago antes de cualquier agente nuevo."
+    "#314: 24 operaciones del API sin pantalla."
   ],
   "invariantes": {
     "definicion_solo_lectura": true,

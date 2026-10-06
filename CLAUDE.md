@@ -324,9 +324,18 @@ Asientos: LEDGER L-181 a L-183. Lección: LEARN-062.
   órdenes, en este orden: migrar (0077 a 0084, con ensayo según el runbook) y
   `bash scripts/desplegar-api.sh`. El arreglo crítico de `proxy-addr` (#340) no
   llega a producción hasta entonces.
+- **Decisiones del dueño del 06-10:** todas en
+  `gobernanza/DECISIONES_DUENO_2026-10-06.md` (LEDGER L-184). Lo que hay que
+  construir a partir de ellas está en **#341**, una pieza por vuelta.
+- **No hay GitHub Actions, y no se vuelve a proponer** (decisión del dueño,
+  #10: «suma gasto adicional. No volver a insistir»). El PR #318 se cerró sin
+  mezclar y #238 como no planificada. Tampoco se contrata GitHub Team (#9):
+  siempre la cuenta `vinculaterritorio` con `GITHUB_TOKEN_CLASIC`.
 - **Leer el tablero es leer también los PR y sus checks** (LEARN-062):
-  `gh pr list --state open --json statusCheckRollup`. El PR #318 (#238) ya pasa
-  el estado de sesión; sigue en rojo sólo por `braces` (#319).
+  `gh pr list --state open --json statusCheckRollup`.
+- **Proveedor de IA:** Gemini ratificado en nivel de pago (#14, #291). Que
+  `GEMINI_TIER=paid` esté ya puesto en producción es NO MEDIDO; cuando lo esté,
+  `pnpm smoke:ia`. Ningún agente fuera de AI-01 se habilita (#303).
 - **`pnpm verify` tiene dos rojos conocidos:** la auditoría (sólo `braces`,
   #319, sin versión parcheada) y `tests · api`, **intermitente en corrida
   completa** (1 de 5 y 1 de 3 pasadas en verde; `territorio-de-necesidad-http`,

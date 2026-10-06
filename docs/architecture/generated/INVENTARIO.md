@@ -1,6 +1,6 @@
 # Inventario generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-06T16:31:13.052Z. Base consultada: `vt` (PostgreSQL 18.6).
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-06T16:52:28.823Z. Base consultada: `vt` (PostgreSQL 18.6).
 
 Todo lo de este archivo sale de código, migraciones o catálogo. La explicación curada vive en `docs/architecture/0*.md`.
 
@@ -8,7 +8,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 
 ```json
 {
-  "generated_at": "2026-10-06T16:31:13.052Z",
+  "generated_at": "2026-10-06T16:52:28.823Z",
   "database": {
     "name": "vt",
     "version": "18.6"

@@ -1,6 +1,6 @@
 # Atlas de datos generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-06T16:31:13.052Z desde el catálogo de `vt` y `docs/architecture/clusters.json`.
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-06T16:52:28.823Z desde el catálogo de `vt` y `docs/architecture/clusters.json`.
 Es el **modelo relacional físico**: tablas, PK, FK, nulabilidad, RLS. El modelo conceptual (MER) y el porqué están en `05-clusters-core.md` y `06-clusters-domain.md`.
 
 **Leyenda común.** Clase en la etiqueta y en el color: núcleo · dominio · puente (PK compuesta sólo de FK) · catálogo · plataforma · externo (tabla de otro clúster).

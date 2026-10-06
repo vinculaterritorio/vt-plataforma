@@ -57,6 +57,11 @@ paso() {
   printf '▸ %-34s ' "$nombre"
   if salida=$("$@" 2>&1); then
     echo "ok"
+    # Cuántas pruebas corrieron, también en verde (#233, #238): un «ok» de una
+    # colección vacía es indistinguible de uno de 1470 pruebas.
+    printf '%s\n' "$salida" | sed 's/\x1b\[[0-9;]*m//g' \
+      | grep -E '(Test Files|Tests)[[:space:]]+[0-9]+ (passed|failed)|ℹ (tests|pass|fail) [0-9]' \
+      | sed 's/^[[:space:]]*/    │ /' || true
   else
     echo "FALLÓ"
     echo "$salida" | tail -15 | sed 's/^/    /'
