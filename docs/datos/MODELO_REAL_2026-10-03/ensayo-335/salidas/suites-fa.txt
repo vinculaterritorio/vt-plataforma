@@ -1,0 +1,27 @@
+  ✓ archivos-append-only.sql: 2 PASA, 0 FALLA
+  ✓ bitacora-sin-texto-libre.sql: 6 de 6 bloques
+  ✓ cobertura-territorial.sql: 3 PASA, 0 FALLA
+  ✗ cross-tenant.sql: 5 PASA, 0 FALLA — 1 problema(s)
+    · error fuera de todo bloque — línea 94: permission denied for table need
+  ✓ idempotencia.sql: 11 de 11 bloques
+  ✓ m01-auditoria-de-membresia.sql: 9 PASA, 0 FALLA
+  ✓ m01-sustitucion-del-puesto.sql: 13 de 13 bloques
+  ✓ m01-unidades-jerarquicas.sql: 14 de 14 bloques · 1 sin expectativa legible
+  ✗ m03-admisibilidad-entre-organizaciones.sql: 50 PASA, 1 FALLA — 2 problema(s)
+    · error fuera de todo bloque — línea 390: permission denied for table need
+    · FALLA ADM-07e (borró la necesidad de origen)
+  ✓ m03-admisibilidad-solo-lo-enviado.sql: 22 PASA, 0 FALLA
+  ✓ m06-vencido-no-se-guarda.sql: 7 de 7 bloques · 4 sin expectativa legible
+  ✓ m07-quien-ve-una-postulacion.sql: 5 de 5 bloques · 7 sin expectativa legible
+  ✓ m08-brecha-compartida-y-resultado.sql: 12 de 12 bloques · 1 sin expectativa legible
+  ✓ m09-archivo-huerfano-y-actas.sql: 18 de 18 bloques
+  ✓ m10-ambito-y-firma.sql: 10 de 10 bloques · 3 sin expectativa legible
+  ✓ m11-publicar-es-un-acto.sql: 11 de 11 bloques · 3 sin expectativa legible
+  ✓ m12-el-gasto-no-se-edita.sql: 10 de 10 bloques · 1 sin expectativa legible
+  ✓ m13-preevaluacion-no-es-decision.sql: 8 de 8 bloques · 6 sin expectativa legible
+  ✓ membership-rls.sql: 31 PASA, 0 FALLA
+  ✓ plataforma-quien-otorgo.sql: 13 de 13 bloques
+  ✓ plataforma-segunda-barrera.sql: 19 de 19 bloques
+  ✓ rf004-no-hay-invitacion-sin-persona.sql: 9 de 9 bloques · 2 sin expectativa legible
+  ✓ vt-session-reingreso-mismo-contexto.sql: 5 de 5 bloques
+== fa-variante-A: 2 fallan | 21 pasan (de 23 suites) · en rojo: cross-tenant.sql m03-admisibilidad-entre-organizaciones.sql

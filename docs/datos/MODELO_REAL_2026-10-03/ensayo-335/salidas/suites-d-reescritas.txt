@@ -1,0 +1,3 @@
+  ✓ cross-tenant.sql: 7 PASA, 0 FALLA
+  ✓ m03-admisibilidad-entre-organizaciones.sql: 73 PASA, 0 FALLA
+== d-reescritas: 0 fallan | 2 pasan (de 2 suites)

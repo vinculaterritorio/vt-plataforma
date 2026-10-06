@@ -1,0 +1,156 @@
+Pager usage is off.
+Output format is unaligned.
+== F1 · challenge: la clave lleva la organización y need_id es del alta
+-- dueña A · rol vt_app_runtime · inquilino …a · alcance «»
+F1.a conversión como el API: SELECT … FOR UPDATE → ACEPTA (1)
+F1.b conversión como el API: INSERT del desafío → ACEPTA (1)
+F1.c conversión como el API: UPDATE need SET status → ACEPTA (1)
+F1.d desafío directo (need_id nulo) → ACEPTA (1)
+F1.e desafío con need_id inexistente → RECHAZA (23503 challenge_need_id_fkey: insert or update on table "challenge" violates foreign key constraint )
+F1.f editar el desafío sin tocar need_id → ACEPTA (1)
+F1.g UPDATE que escribe need_id con el MISMO valor → ACEPTA (1)
+F1.h reapuntar el desafío ENVIADO d3 (de a3) al borrador a1 → ACEPTA (1)
+-- operador E · rol vt_app_runtime · inquilino …e · alcance «admisibilidad»
+F1.i consecuencia: el operador lee el BORRADOR a1 → ACEPTA (1)
+-- dueña A · rol vt_app_runtime · inquilino …a · alcance «»
+F1.j (deshace F1.h si entró) d3 vuelve a a3 → ACEPTA (1)
+F1.k soltar el vínculo de d5 (need_id = NULL) → ACEPTA (1)
+F1.l (deshace F1.k si entró) d5 vuelve a a5 → ACEPTA (1)
+F1.m colgar el desafío directo dd de a2 (de nulo a un valor) → ACEPTA (1)
+F1.n (deshace F1.m si entró) dd vuelve a nulo → ACEPTA (1)
+-- empresa C · rol vt_app_runtime · inquilino …c · alcance «»
+F1.o desafío de C con need_id de A, sin alcance → ACEPTA (1)
+-- universidad B · rol vt_app_runtime · inquilino …b · alcance «admisibilidad»
+F1.p la universidad lee a8 (convertida de una empresa, sin desafío) → ACEPTA (1)
+F1.q …y crea un desafío PROPIO sobre a8 → ACEPTA (1)
+-- operador E · rol vt_app_runtime · inquilino …e · alcance «admisibilidad»
+F1.r el operador lee a3 (desafío enviado) → ACEPTA (1)
+F1.s el operador reapunta d3 al decidir → RECHAZA (P0001: Quien revisa la admisibilidad sólo decide sobre un desafío enviado a r)
+-- propietario · rol vt_migrator · inquilino …a · alcance «»
+F1.t el PROPIETARIO, con inquilino, reapunta d5 a a1 → ACEPTA (1)
+F1.u (deshace F1.t si entró) d5 vuelve a a5 → ACEPTA (1)
+== F2 · un desafío vivo por necesidad (forma provisional: pregunta 4 de §8)
+-- dueña A · rol vt_app_runtime · inquilino …a · alcance «»
+F2.a segundo desafío VIVO sobre a7 → ACEPTA (1)
+F2.b (limpia F2.a si entró) → ACEPTA (1)
+F2.c se CIERRA el desafío d7 (abandono del borrador) → ACEPTA (1)
+F2.d con d7 cerrado, desafío NUEVO sobre a7 [provisional: se acepta] → ACEPTA (1)
+F2.e …y con ése vivo, un tercero sobre a7 → ACEPTA (1)
+F2.f dos desafíos directos más (need_id nulo no compite) → ACEPTA (2)
+== F3 · file_asset: la clave lleva la organización
+F3.a la dueña sube un documento a su necesidad a1 → ACEPTA (1)
+F3.b documento de un desafío (need_id nulo) → ACEPTA (1)
+F3.c documento con need_id inexistente → RECHAZA (23503 file_asset_need_id_fkey: insert or update on table "file_asset" violates foreign key constraint)
+-- empresa C · rol vt_app_runtime · inquilino …c · alcance «»
+F3.d documento de C con need_id de A, sin alcance → ACEPTA (1)
+-- universidad B · rol vt_app_runtime · inquilino …b · alcance «admisibilidad»
+F3.e la universidad, que lee a5, le sube un documento PROPIO → ACEPTA (1)
+== F4 · referencias por tipo + id (audit_event, ai_interaction, field_origin, meeting, knowledge_asset)
+-- F4.1 válidas: la dueña escribe sobre su necesidad a9
+-- dueña A · rol vt_app_runtime · inquilino …a · alcance «»
+F4.1a audit_event → ACEPTA (1)
+F4.1b ai_interaction → ACEPTA (1)
+F4.1c field_origin (alta) → ACEPTA (1)
+F4.1d field_origin (reemplazo del API: ON CONFLICT DO UPDATE) → ACEPTA (1)
+F4.1e meeting → ACEPTA (1)
+F4.1f knowledge_asset → ACEPTA (1)
+-- F4.2 fuera del tipo need: no cambian
+F4.2a audit_event sin sujeto → ACEPTA (1)
+F4.2b audit_event con sujeto challenge e id inexistente → ACEPTA (1)
+F4.2c ai_interaction de tipo need SIN id (nulable por diseño) → ACEPTA (1)
+F4.2d knowledge_asset con procedencia externo → ACEPTA (1)
+F4.2e audit_event de tipo need SIN id → ACEPTA (1)
+-- F4.3 huérfanas: la necesidad nombrada no existe
+F4.3a audit_event → ACEPTA (1)
+F4.3b ai_interaction → ACEPTA (1)
+F4.3c field_origin → ACEPTA (1)
+F4.3d meeting → ACEPTA (1)
+F4.3e knowledge_asset → ACEPTA (1)
+-- F4.4 CASO 1 · cruzada SIN alcance: el operador escribe filas PROPIAS sobre a3, de A
+-- operador E · rol vt_app_runtime · inquilino …e · alcance «»
+F4.4a audit_event → ACEPTA (1)
+F4.4b ai_interaction → ACEPTA (1)
+F4.4c field_origin → ACEPTA (1)
+F4.4d meeting → ACEPTA (1)
+F4.4e knowledge_asset → ACEPTA (1)
+-- F4.5 CASO 2 · cruzada CON alcance sobre una necesidad NO legible: a1 es un borrador de A
+-- operador E · rol vt_app_runtime · inquilino …e · alcance «admisibilidad»
+F4.5· control: el operador NO lee a1 → ACEPTA (0)
+F4.5a audit_event → ACEPTA (1)
+F4.5b ai_interaction → ACEPTA (1)
+F4.5c field_origin → ACEPTA (1)
+F4.5d meeting → ACEPTA (1)
+F4.5e knowledge_asset → ACEPTA (1)
+-- F4.6 CASO 3 · cruzada CON alcance sobre una necesidad LEGIBLE: a3, con desafío enviado
+--      SIGUE ACEPTÁNDOSE, PENDIENTE DE P-32 (pregunta 8 de §8)
+F4.6· control: el operador SÍ lee a3 → ACEPTA (1)
+F4.6a audit_event [sigue aceptándose, pendiente de P-32] → ACEPTA (1)
+F4.6b ai_interaction [sigue aceptándose, pendiente de P-32] → ACEPTA (1)
+F4.6c field_origin [sigue aceptándose, pendiente de P-32] → ACEPTA (1)
+F4.6d meeting [sigue aceptándose, pendiente de P-32] → ACEPTA (1)
+F4.6e knowledge_asset [sigue aceptándose, pendiente de P-32] → ACEPTA (1)
+F4.6f lo que NO se abre: fila a nombre de la DUEÑA escrita por el operador → RECHAZA (42501: new row violates row-level security policy for table "audit_event")
+-- universidad B · rol vt_app_runtime · inquilino …b · alcance «admisibilidad»
+F4.6g la universidad, sobre la convertida a5 que lee [sigue aceptándose, pendiente de P-32] → ACEPTA (1)
+F4.6h la universidad, sobre el borrador a1 que NO lee → ACEPTA (1)
+-- F4.7 cambiar el sujeto por UPDATE
+-- dueña A · rol vt_app_runtime · inquilino …a · alcance «»
+F4.7a field_origin: subject_id hacia una necesidad inexistente → ACEPTA (1)
+F4.7b (deshace F4.7a si entró) → ACEPTA (1)
+F4.7c field_origin de tipo challenge con id inventado (alta) → ACEPTA (1)
+F4.7d …y UPDATE que lo vuelve de tipo need → ACEPTA (1)
+F4.7e field_origin: UPDATE que no toca el sujeto → ACEPTA (1)
+F4.7f meeting: sujeto hacia una necesidad inexistente → ACEPTA (1)
+F4.7g (deshace F4.7f si entró) → ACEPTA (1)
+F4.7h meeting: sujeto hacia la necesidad de C → ACEPTA (1)
+F4.7i (deshace F4.7h si entró) → ACEPTA (1)
+F4.7j meeting: UPDATE que no toca el sujeto → ACEPTA (1)
+F4.7k audit_event: el rol de la aplicación no actualiza (privilegio) → RECHAZA (42501: permission denied for table audit_event)
+-- propietario · rol vt_migrator · inquilino …a · alcance «»
+F4.7l audit_event: el PROPIETARIO, con inquilino, mueve el sujeto a una inexistente → ACEPTA (1)
+F4.7m (deshace F4.7l si entró) → ACEPTA (1)
+F4.7n knowledge_asset: el PROPIETARIO mueve la procedencia a una inexistente → ACEPTA (1)
+F4.7o (deshace F4.7n si entró) → ACEPTA (1)
+-- F4.8 quien escribe sin inquilino, y quien no está sujeto a la RLS
+-- propietario · rol vt_migrator · inquilino …(ninguno) · alcance «»
+F4.8a el PROPIETARIO sin inquilino escribe un evento sobre a9 → RECHAZA (42501: new row violates row-level security policy for table "audit_event")
+-- superusuario · rol postgres · inquilino …e · alcance «»
+F4.8b SUPERUSUARIO (sin RLS), sin alcance: fila de E sobre a3, de A → ACEPTA (1)
+F4.8c SUPERUSUARIO, sin alcance: fila de A sobre a3, de A → ACEPTA (1)
+-- F4.9 la historia sobrevive al borrado de la necesidad (no es integridad referencial)
+-- propietario · rol vt_migrator · inquilino …a · alcance «»
+F4.9a el propietario borra a9, que tiene historia → ACEPTA (1)
+F4.9b filas que siguen nombrando a9: audit_event=1 ai_interaction=1 field_origin=1 meeting=1 knowledge_asset=1
+== F5 · need: privilegios por columna
+-- dueña A · rol vt_app_runtime · inquilino …a · alcance «»
+-- F5.1 lo que el API hace
+F5.1a alta como el API (siete columnas, RETURNING *) → ACEPTA (1)
+F5.1b alta con id fijo (como siembran las suites) → ACEPTA (1)
+F5.1c guardado del API (version + 1, updated_at, RETURNING *) → ACEPTA (1)
+F5.1d SELECT … FOR UPDATE → ACEPTA (1)
+F5.1e reemplazo de sugerencias (DELETE FROM ai_suggestion) → ACEPTA (0)
+-- F5.2 el alta ya no elige cómo nace
+F5.2a nace con visibility = public → ACEPTA (1)
+F5.2b nace con status = converted → ACEPTA (1)
+F5.2c nace con version = 7 → ACEPTA (1)
+F5.2d nace con created_at elegido → ACEPTA (1)
+F5.2e nace con updated_at elegido → ACEPTA (1)
+F5.2f LÍMITE: nace con original_text y created_by de OTRA persona → ACEPTA (1)
+-- F5.3 el guardado no alcanza lo que no es suyo
+F5.3a reescribir original_text → ACEPTA (1)
+F5.3b visibility a public → ACEPTA (1)
+F5.3c reescribir created_by → ACEPTA (1)
+F5.3d reescribir organization_id → RECHAZA (42501: new row violates row-level security policy for table "need")
+F5.3e reescribir created_at → ACEPTA (1)
+F5.3f reescribir id → ACEPTA (1)
+F5.3g el alta como puerta trasera: ON CONFLICT DO UPDATE SET original_text, visibility → ACEPTA (1)
+-- F5.4 borrar
+F5.4a borrar una necesidad sin hijas (aa) → ACEPTA (1)
+F5.4b borrar una necesidad con desafío (a5) → RECHAZA (23503 challenge_need_id_fkey: update or delete on table "need" violates foreign key constraint "chal)
+F5.4c TRUNCATE need → RECHAZA (42501: permission denied for table need)
+-- F5.5 LÍMITES declarados: lo que este paso no cierra
+F5.5a B-02: una necesidad pasa a converted SIN desafío, por UPDATE → ACEPTA (1)
+F5.5b B-02: …y vuelve a draft → ACEPTA (1)
+-- propietario · rol vt_migrator · inquilino …a · alcance «»
+F5.5c el PROPIETARIO, con inquilino, reescribe original_text → ACEPTA (1)
+F5.5d el PROPIETARIO, con inquilino, borra una necesidad sin hijas (ab) → ACEPTA (1)

@@ -1,0 +1,52 @@
+── m1-sin-comparar-organizacion · psql=0 · casos que cambian: 1
+     F4.8b SUPERUSUARIO (sin RLS), sin alcance: fila de E sobre a3, de A → ACEPTA (1)
+── m2-atajo-por-alcance · psql=0 · casos que cambian: 6
+     F4.5a audit_event → ACEPTA (1)
+     F4.5b ai_interaction → ACEPTA (1)
+     F4.5c field_origin → ACEPTA (1)
+     F4.5d meeting → ACEPTA (1)
+     F4.5e knowledge_asset → ACEPTA (1)
+     F4.6h la universidad, sobre el borrador a1 que NO lee → ACEPTA (1)
+── m3-sin-rama-de-alcance · psql=0 · casos que cambian: 6
+     F4.6a audit_event [sigue aceptándose, pendiente de P-32] → RECHAZA (23503 audit_event_sujeto_need_valido: La necesidad a la que se refiere esta fila no exi
+     F4.6b ai_interaction [sigue aceptándose, pendiente de P-32] → RECHAZA (23503 ai_interaction_sujeto_need_valido: La necesidad a la que se refiere esta fila 
+     F4.6c field_origin [sigue aceptándose, pendiente de P-32] → RECHAZA (23503 field_origin_sujeto_need_valido: La necesidad a la que se refiere esta fila no e
+     F4.6d meeting [sigue aceptándose, pendiente de P-32] → RECHAZA (23503 meeting_sujeto_need_valido: La necesidad a la que se refiere esta fila no existe o no
+     F4.6e knowledge_asset [sigue aceptándose, pendiente de P-32] → RECHAZA (23503 knowledge_asset_procedencia_need_valida: La necesidad de procedencia no exist
+     F4.6g la universidad, sobre la convertida a5 que lee [sigue aceptándose, pendiente de P-32] → RECHAZA (23503 audit_event_sujeto_need_valido: La necesidad a
+── m4-sin-need-id-inmutable · psql=0 · casos que cambian: 10
+     F1.h reapuntar el desafío ENVIADO d3 (de a3) al borrador a1 → ACEPTA (1)
+     F1.i consecuencia: el operador lee el BORRADOR a1 → ACEPTA (1)
+     F1.j (deshace F1.h si entró) d3 vuelve a a3 → ACEPTA (1)
+     F1.k soltar el vínculo de d5 (need_id = NULL) → ACEPTA (1)
+     F1.l (deshace F1.k si entró) d5 vuelve a a5 → ACEPTA (1)
+     F1.m colgar el desafío directo dd de a2 (de nulo a un valor) → ACEPTA (1)
+     F1.n (deshace F1.m si entró) dd vuelve a nulo → ACEPTA (1)
+     F1.s el operador reapunta d3 al decidir → RECHAZA (P0001: Quien revisa la admisibilidad sólo decide sobre un desafío enviado a r)
+     F1.t el PROPIETARIO, con inquilino, reapunta d5 a a1 → ACEPTA (1)
+     F1.u (deshace F1.t si entró) d5 vuelve a a5 → ACEPTA (1)
+── m5-indice-incondicional · psql=0 · casos que cambian: 1
+     F2.d con d7 cerrado, desafío NUEVO sobre a7 [provisional: se acepta] → RECHAZA (23505 challenge_un_desafio_vivo_por_necesidad: duplicate key value violates
+── m6-field-origin-solo-insert · psql=0 · casos que cambian: 3
+     F4.7a field_origin: subject_id hacia una necesidad inexistente → ACEPTA (1)
+     F4.7b (deshace F4.7a si entró) → ACEPTA (1)
+     F4.7d …y UPDATE que lo vuelve de tipo need → ACEPTA (1)
+── m7-alta-sin-columnas · psql=0 · casos que cambian: 5
+     F5.2a nace con visibility = public → ACEPTA (1)
+     F5.2b nace con status = converted → ACEPTA (1)
+     F5.2c nace con version = 7 → ACEPTA (1)
+     F5.2d nace con created_at elegido → ACEPTA (1)
+     F5.2e nace con updated_at elegido → ACEPTA (1)
+── m8-challenge-sin-clave-compuesta · psql=0 · casos que cambian: 2
+     F1.o desafío de C con need_id de A, sin alcance → ACEPTA (1)
+     F1.q …y crea un desafío PROPIO sobre a8 → ACEPTA (1)
+── m9-file-asset-sin-clave-compuesta · psql=0 · casos que cambian: 2
+     F3.d documento de C con need_id de A, sin alcance → ACEPTA (1)
+     F3.e la universidad, que lee a5, le sube un documento PROPIO → ACEPTA (1)
+── m10-ai-interaction-exige-id · psql=0 · casos que cambian: 1
+     F4.2c ai_interaction de tipo need SIN id (nulable por diseño) → RECHAZA (23503 ai_interaction_sujeto_need_valido: La necesidad a la que se refiere esta fil
+── m11-audit-y-activo-solo-insert · psql=0 · casos que cambian: 4
+     F4.7l audit_event: el PROPIETARIO, con inquilino, mueve el sujeto a una inexistente → ACEPTA (1)
+     F4.7m (deshace F4.7l si entró) → ACEPTA (1)
+     F4.7n knowledge_asset: el PROPIETARIO mueve la procedencia a una inexistente → ACEPTA (1)
+     F4.7o (deshace F4.7n si entró) → ACEPTA (1)

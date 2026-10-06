@@ -1,0 +1,94 @@
+plantilla vt_335_p0: 5 organizaciones, 102 necesidades, 50 desafíos con necesidad, 5 directos y 50 documentos de necesidad; todos válidos
+════ 0084 · clave compuesta de challenge (H-1) ════
+   base vt_335_p1: 51 desafíos con necesidad, 1 de ellos cruzado (sembrado como superusuario)
+   PASA  control: vt_migrator, sin inquilino, ve 0 desafíos (la RLS forzada lo ciega)
+      │ psql:<stdin>:100: ERROR:  0084: 1 desafío(s) nombran una necesidad que no es de su organización.
+      │ DETAIL:  desafío 00000000-0000-4000-f300-0000000000c1 (organización 00000000-0000-4000-8000-000000000002) → necesidad 00000000-0000-4000-8000-000000000051
+      │ HINT:  No se corrigen aquí: qué hacer con esas filas lo decide el dueño. La migración no aplica nada.
+   PASA  0084 ABORTA con la fila violadora dentro (psql=3)
+   PASA  …y NOMBRA la fila (el id del desafío sembrado)
+   PASA  …el esquema queda como estaba (huella 145343dc6b9a3b2b = 145343dc6b9a3b2b)
+   PASA  …need y challenge siguen con la RLS forzada
+   PASA  …y la fila violadora sigue ahí: la migración no corrige datos
+   ── control: la forma INGENUA (ADD CONSTRAINT a secas, como vt_migrator)
+   PASA  la ingenua ENTRA sin error (psql=0) con la fila violadora dentro: el falso verde de H-1
+   PASA  …y queda convalidated = t (por eso convalidated no es evidencia)
+   ── mutaciones del propio borrador (cada una tiene que seguir abortando, por otra vía)
+   PASA  sin el recuento previo: aborta igual, por la validación REAL de la clave (23503)
+   PASA  …y deja el esquema como estaba
+   PASA  olvidando el NO FORCE de need: ERROR del cable trampa, no cero filas
+   PASA  olvidando el NO FORCE de need y sin recuento: la VALIDACIÓN de la clave da el mismo error
+   PASA  …y deja el esquema como estaba
+   PASA  sin NO FORCE, sin cable trampa y sin recuento: ENTRA con la fila dentro (por eso hacen falta los tres)
+   ── con el dato limpio
+   PASA  olvidando reponer el FORCE de challenge: la postcondición ABORTA (psql=3)
+   PASA  …y challenge sigue forzada tras el ROLLBACK
+   PASA  retirada la fila (como superusuario), la 0084 aplica (psql=0) sobre 50 desafíos con necesidad
+════ 0086 · clave compuesta de file_asset (H-1) ════
+      │ psql:<stdin>:81: ERROR:  0086: 1 documento(s) nombran una necesidad que no es de su organización.
+      │ DETAIL:  documento 00000000-0000-4000-f300-0000000000f1 (organización 00000000-0000-4000-8000-000000000002) → necesidad 00000000-0000-4000-8000-000000000051
+      │ HINT:  file_asset es evidencia de sólo alta: no se corrigen aquí. Lo decide el dueño. La migración no aplica nada.
+   PASA  0086 ABORTA con el documento cruzado dentro (psql=3) y lo nombra
+   PASA  …el esquema queda como estaba y el documento no se toca (evidencia de sólo alta)
+   PASA  control: la ingenua ENTRA (psql=0) con el documento cruzado dentro
+════ 0085 · un desafío vivo por necesidad ════
+      │ psql:<stdin>:85: ERROR:  0085: 1 necesidad(es) tienen más de un desafío sin cerrar.
+      │ DETAIL:  necesidad 0094dfff-5a9b-4d34-8873-9612ada74ea7 → desafíos 5641898d-58bd-428a-abfa-a2f1a000837c, cdda477a-8521-495e-8dfd-22aee1a6dc8f
+      │ HINT:  No se corrigen aquí: cuál se conserva lo decide el dueño. La migración no aplica nada.
+   PASA  0085 ABORTA con dos desafíos vivos de una necesidad (psql=3) y NOMBRA la necesidad
+   PASA  …y el esquema queda como estaba, con challenge forzada
+      │ psql:<stdin>:1: ERROR:  could not create unique index "challenge_un_desafio_vivo_por_necesidad"
+      │ DETAIL:  Duplicate keys exist.
+   PASA  control: el CREATE UNIQUE INDEX a secas TAMBIÉN falla (psql=3): con un índice no hay falso verde
+   PASA  …pero bajo RLS forzada el motor NO dice cuál es la clave («Duplicate keys exist»): por eso el recuento
+   PASA  mutación, sin el recuento: aborta igual por el índice (psql=3), y sin el forzado el motor sí nombra la clave
+   PASA  …y el esquema queda como estaba
+   PASA  cerrado uno de los dos (queda uno vivo y uno cerrado), la 0085 aplica (psql=0) [forma provisional]
+════ N-2 · la tabla es de OTRO propietario ════
+      │ psql:<stdin>:67: ERROR:  0084: vt_migrator no es propietario de: need (de postgres).
+   PASA  0084 con need a nombre de postgres: ABORTA (psql=3) diciendo de quién es
+   PASA  …y no cambia nada (huella igual)
+      │ psql:<stdin>:54: ERROR:  0085: vt_migrator no es propietario de challenge (de postgres).
+   PASA  0085 con challenge a nombre de postgres: ABORTA (psql=3) diciendo de quién es
+   PASA  …y no cambia nada (huella igual)
+      │ psql:<stdin>:51: ERROR:  0086: vt_migrator no es propietario de: file_asset (de postgres).
+   PASA  0086 con file_asset a nombre de postgres: ABORTA (psql=3) diciendo de quién es
+   PASA  …y no cambia nada (huella igual)
+      │ psql:<stdin>:73: ERROR:  0087: vt_migrator no es propietario de: audit_event (de postgres).
+   PASA  0087 con audit_event a nombre de postgres: ABORTA (psql=3) diciendo de quién es
+   PASA  …y no cambia nada (huella igual)
+      │ psql:<stdin>:65: ERROR:  0088: vt_migrator no es propietario de need (de postgres).
+   PASA  0088 con need a nombre de postgres: ABORTA (psql=3) diciendo de quién es
+   PASA  …y no cambia nada (huella igual)
+   ── 0088: el REVOKE de quien no es propietario, sin las defensas
+   PASA  (i) tabla ajena y el migrador SIN privilegios en ella: el REVOKE a secas da ERROR (psql=3), ruidoso
+   PASA  (ii) ajena, migrador con privilegios SIN opción de concesión: REVOKE y GRANT a secas SALEN CON 0 (psql=0), con 36 avisos
+   PASA  …y el rol conserva DELETE, UPDATE(original_text) e INSERT(visibility): el falso verde de N-2 (truetruetrue)
+   PASA  (ii) la 0088 entera ABORTA por la comprobación de propietario (psql=3), sin cambiar nada
+      │ psql:<stdin>:154: ERROR:  0088: postcondición: los privilegios de need no son los declarados: [vt_app conserva DELETE] [vt_app conserva INSERT sobre la tabla entera] [vt_app conserva UPDATE
+   PASA  (ii) mutación, la 0088 SIN su comprobación de propietario: la POSTCONDICIÓN aborta igual (psql=3), sin cambiar nada
+   PASA  (iii) ajena, migrador CON opción de concesión: REVOKE y GRANT a secas salen con 0 (psql=0) y 0 avisos
+   PASA  …y el rol conserva DELETE y UPDATE(original_text): sólo se revoca lo que uno mismo concedió (truetruetrue)
+      │ psql:<stdin>:154: ERROR:  0088: postcondición: los privilegios de need no son los declarados: [vt_app conserva DELETE] [vt_app conserva INSERT sobre la tabla entera] [vt_app conserva UPDATE
+   PASA  (iii) mutación, la 0088 SIN su comprobación de propietario: la POSTCONDICIÓN aborta (psql=3), sin cambiar nada
+   PASA  la 0088 aplicada por el SUPERUSUARIO sobre esa tabla ajena: entra (psql=0) y revoca de verdad (falsefalsefalse)
+   ── 0088: privilegios que llegan por otro camino
+      │ psql:<stdin>:173: ERROR:  0088: postcondición: los privilegios de need no son los declarados: [vt_app conserva DELETE]
+   PASA  con un GRANT directo a un rol miembro (vt_app): la 0088 ABORTA (psql=3) y lo dice
+   PASA  …y no cambia nada (huella igual)
+      │ psql:<stdin>:173: ERROR:  0088: postcondición: los privilegios de need no son los declarados: [vt_app conserva UPDATE sobre la tabla entera] [vt_app UPDATE(id) = t] [vt_app UPDATE(organizat
+   PASA  con un GRANT a PUBLIC: la 0088 ABORTA (psql=3) y lo dice
+   PASA  …y no cambia nada (huella igual)
+      │ psql:<stdin>:173: ERROR:  0088: postcondición: columnas de need sin clasificar: columna_nueva.
+   PASA  con una columna que la migración no conoce: la 0088 ABORTA (psql=3) y lo dice
+   PASA  …y no cambia nada (huella igual)
+════ Camino completo sobre una base CON datos ════
+   PASA  las cinco aplican como vt_migrator sobre una base con datos válidos ya dentro
+   PASA  …y las ocho tablas quedan con la RLS forzada
+   PASA  …sin perder ni una fila (necesidades, desafíos y documentos, igual que la plantilla)
+════ La ventana sin forzar no la ve nadie ════
+   PASA  dentro de la transacción el propietario SÍ ve la tabla (dentro=102): la validación es real
+   PASA  otra sesión, mientras tanto, ve el catálogo con need FORZADA (t)
+   PASA  …y su SELECT queda ESPERANDO el bloqueo: no lee ni una fila (lock timeout)
+   PASA  al terminar, vt_migrator sin inquilino vuelve a ver 0 filas (0)
+════ prueba de las migraciones: 0 fallan | 59 pasan ════

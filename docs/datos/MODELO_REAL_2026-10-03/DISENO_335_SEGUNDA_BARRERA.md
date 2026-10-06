@@ -9,6 +9,7 @@
 | Dónde se midió | Clones desechables `vt_d335_*` de `vt_ci_modulos` y `vt_ci_tenants` (contenedor `vt_postgres`, `127.0.0.1:55432`, PostgreSQL 18.6), **borrados al terminar** (control: 0 bases `vt_d335%`). Datos existentes: `vt` y `vt_dev` locales, en `BEGIN READ ONLY` |
 | Producción | **NO MEDIDO.** Ni esquema, ni datos, ni propietarios. La consulta que el dueño tendría que correr está en §6.3 |
 | No se corrió | `pnpm verify`, `pnpm gate`, `pnpm e2e`, ni la suite del API. Lo que se dice del API sale de leer el código en `87d134c` |
+| Consolidación (06-10-2026) | §4, §5 y §7 reescritos con las nueve condiciones de §13.5, sobre un ensayo del DDL fuera del árbol: bases `vt_335_*` construidas desde las 71 migraciones de `803ab82` y borradas al terminar (control: 0 bases `vt_335%`). Sigue sin haber migración sellada, fichero en `db/` ni cambio en `apps/`. Guiones y salidas: `ensayo-335/` |
 
 Insumos: `BRECHAS.md` (B-03, B-04, B-07), `RECONCILIACION_HEAD_2026-10-05.md`, `experimentos.sql`, `experimentos-HEAD.sql` y sus salidas, de esta misma carpeta. Este documento no los sustituye ni los edita.
 
@@ -19,6 +20,8 @@ Nada de esto contesta P-04, P-05, P-31 ni P-32. Las preguntas que el diseño no 
 ## 0. Lo que el revisor tiene que saber antes de leer el resto
 
 Cinco hallazgos de esta pasada cambian cómo se escribiría la migración. Los cinco están medidos.
+
+> **Consolidación del 06-10-2026.** Esta sección es de la fase 1 y se conserva. Tres cosas suyas ya no valen, y mandan §4 a §7: (a) H-2: el disparador ya no compara la organización siempre; con el alcance de revisión declarado sigue aceptando, pendiente de P-32 (§4.4). (b) El remedio de H-1: el recomendado es validar sin el forzado dentro de la transacción (§4.0), no el preflight por organización. (c) En la tabla resumida: SB-1 lleva además `need_id` inmutable; SB-2 es único sólo entre desafíos no cerrados; SB-4 cubre también `UPDATE`; SB-5 cubre también el alta.
 
 | # | Hallazgo | Evidencia | Consecuencia para el diseño |
 |---|---|---|---|
@@ -112,307 +115,297 @@ Un dato que no es de integridad pero conviene tener a la vista: un activo de con
 
 ## 4. Las propuestas, una a una
 
-Cada bloque trae: la decisión, lo que se descartó, el esbozo del DDL y los casos de prueba por los dos lados. Los esbozos van rotulados **BORRADOR — NO APLICAR**: sirven para que la revisión sea concreta. Son, literalmente, lo que se aplicó a los clones desechables.
+> **Consolidado el 06-10-2026** con las nueve condiciones de §13.5, sobre un ensayo del DDL fuera del árbol. Lo que aquí se dice medido se midió ese día en bases desechables `vt_335_*`, construidas desde las 71 migraciones de `803ab82` y ya borradas. Lo que no se midió va rotulado NO MEDIDO.
 
-### 4.1 SB-1 · `challenge`: la clave lleva la organización (punto 3 del dictamen)
+El DDL ya no se copia en este documento. Son los ficheros de `ensayo-335/ddl/`, rotulados **borrador del ensayo**: literalmente lo que se aplicó. No están sellados ni viven en `db/migrations`.
 
-**Decisión.** Una clave foránea compuesta `(need_id, organization_id)` hacia `need (id, organization_id)`, que ya es única desde `0055_sugerencias_de_ia.sql:73`. Sin `ON DELETE`: una necesidad con desafío sigue sin poder borrarse, como hoy (E5b). Con `need_id` nulo la clave no se evalúa (`MATCH SIMPLE`), así que **el desafío directo no cambia** (K1b, K1c).
+Los casos son los de `ensayo-335/casos-335-fase2.sql` (F1 a F5), corridos sobre la base tal cual y sobre una copia con los cinco borradores (`salidas/casos.antes.txt`, `salidas/casos.despues.txt`):
 
-**Qué refuerza y qué no autoriza.** La clave dice de quién es el desafío: sólo puede nombrar una necesidad de su propia organización. La lectura entre organizaciones de la 0081 y la 0083 es una política `FOR SELECT`; **leer una necesidad ajena no permite colgarle nada propio.** Medido: la universidad, con el alcance declarado y viendo la necesidad convertida de la empresa (K1k: 1 fila), no puede subirle un documento propio (K3a: RECHAZA, 23503) ni crear un desafío propio sobre ella (K1l: RECHAZA).
+| 112 veredictos | ACEPTA | RECHAZA |
+|---|---|---|
+| HEAD | 103 | 9 |
+| Con 0084 a 0088 | 57 | 55 |
 
-**Por qué no rompe las lecturas de la 0081 y la 0083.**
+Cambian 61 líneas: 46 pasan de ACEPTA a RECHAZA, 4 siguen rechazándose por otro motivo y 11 son pasos de deshacer que ya no tienen qué deshacer. **Ninguna pasa de RECHAZA a ACEPTA.**
 
-- Las funciones que autorizan la lectura ya exigen que el desafío y la necesidad sean de la misma organización: `vt_necesidad_en_revision` filtra por `c.need_id = p_need_id AND c.organization_id = p_organization_id` (`0082_admisibilidad_solo_lo_enviado.sql:289-290`). La clave convierte ese supuesto en garantía; no lo cambia.
-- La 0083 no toca `challenge` (`0083_…:34-35`).
-- La decisión de quien revisa es un `UPDATE` de `challenge` que no mueve `need_id` ni `organization_id` (lo impide además `challenge_quien_revisa_solo_decide`, `0081_…:255`, `:283`); la comprobación de la clave no se dispara si sus columnas no cambian.
-- Las comprobaciones de integridad referencial al escribir **no pasan por las políticas de quien escribe**: `vt_app_runtime`, con sólo su inquilino fijado, inserta y la clave se comprueba contra la tabla entera (K1a ACEPTA, E1 RECHAZA).
+Cada línea del diseño tiene una mutación de control que la quita (`ensayo-335/mutaciones/`). Las once cambiaron exactamente los casos que anuncian y ninguno más (`salidas/mutaciones.txt`):
 
-Medido, no sólo razonado: §5.
+| Mutación | Qué quita | Casos que cambian |
+|---|---|---|
+| m1 | La función deja de comparar la organización | 1: F4.8b |
+| m2 | Con el alcance declarado, acepta sin mirar la necesidad | 6: F4.5a a F4.5e, F4.6h |
+| m3 | Compara la organización siempre (la forma de la fase 1) | 6: F4.6a a F4.6e, F4.6g |
+| m4 | `need_id` deja de ser inmutable | 10: F1.h, F1.k, F1.m y F1.t aceptan; F1.i lee el borrador; F1.s cambia de motivo; cuatro pasos de deshacer |
+| m5 | Índice incondicional (fase 1) | 1: F2.d |
+| m6 | Disparador de `field_origin` sólo en `INSERT` (fase 1) | 3: F4.7a, F4.7d y un deshacer |
+| m7 | `INSERT` sobre la tabla `need` entera (fase 1) | 5: F5.2a a F5.2e |
+| m8 | Sin la clave compuesta de `challenge` | 2: F1.o, F1.q |
+| m9 | Sin la clave compuesta de `file_asset` | 2: F3.d, F3.e |
+| m10 | `ai_interaction` exige el id | 1: F4.2c |
+| m11 | Disparadores de `audit_event` y `knowledge_asset` sólo en `INSERT` | 4: F4.7l, F4.7n y dos deshacer |
 
-```sql
--- BORRADOR — NO APLICAR. SB-1 y SB-3 (etapa 1). Ver §7 antes: la validación de estas
--- dos claves, hecha por vt_migrator, NO ve las filas existentes (H-1).
-ALTER TABLE challenge ADD CONSTRAINT challenge_need_misma_organizacion
-  FOREIGN KEY (need_id, organization_id) REFERENCES need (id, organization_id) NOT VALID;
-ALTER TABLE challenge VALIDATE CONSTRAINT challenge_need_misma_organizacion;
-```
+### 4.0 La forma de todo paso (condiciones 1 y 3 de §13.5)
 
-**Casos de prueba, en palabras.**
+Cada migración es una transacción, en este orden:
 
-| Lado | Caso | Esperado | Medido con el borrador |
-|---|---|---|---|
-| Válida | La conversión como la hace el API: lee con `FOR UPDATE`, inserta el desafío, marca la necesidad | Acepta | K1a, K1a2 |
-| Válida | Desafío directo, `need_id` nulo; y un segundo directo | Acepta los dos | K1b, K1c |
-| Huérfana | Desafío con un `need_id` que no existe | Rechaza | K1e (23503) |
-| Cruzada | Desafío de B con `need_id` de A, sin alcance | Rechaza | E1, H1b (23503) |
-| Cruzada, con lectura abierta | Universidad con alcance, que **sí lee** la necesidad, crea desafío propio sobre ella | Rechaza | K1l |
-| Regresión | Lo que la 0081 y la 0083 abren a leer, y lo que no | Igual que en HEAD | §5.1 |
+1. `SET LOCAL row_security = off` y `SET LOCAL lock_timeout = '10s'`. El primero es el cable trampa: una lectura que la RLS filtraría da error en vez de cero filas. El segundo acota la espera del bloqueo; no estaba en el borrador del 05-10.
+2. Comprobación de propietario, con una excepción que dice de quién es la tabla (N-2).
+3. Si el paso valida una clave o tiene que nombrar filas: `LOCK TABLE … IN ACCESS EXCLUSIVE MODE` y `NO FORCE ROW LEVEL SECURITY` en las tablas implicadas.
+4. Recuento de violaciones **con identificadores**. Si hay alguna, excepción que las nombra. No corrige nada.
+5. El cambio, idempotente (`DROP … IF EXISTS` y alta; `CREATE OR REPLACE`).
+6. `FORCE ROW LEVEL SECURITY` otra vez.
+7. Postcondición sobre el catálogo, que aborta. `convalidated` no se usa como evidencia.
 
-**Residuo que este paso no cierra.** La dueña puede reapuntar un desafío directo a otra necesidad suya, o soltar el vínculo poniendo `need_id` a nulo (K1h, K1i: ACEPTA con el borrador). El API no ofrece ninguna de las dos. Hacer inmutable `need_id` tras el alta sería una línea en el disparador del ciclo; **no está en el borrador ni se midió** (§9, duda 5).
+El preflight organización a organización (camino A de la fase 1) queda como red adicional y no se escribió: dentro de esta ventana el recuento ve la tabla entera.
 
-### 4.2 SB-2 · Una conversión por necesidad (punto 4 del dictamen)
+Medido con `ensayo-335/prueba-migraciones.sh`: **0 fallan | 59 pasan** (`salidas/prueba-migraciones.txt`).
 
-**De dónde sale.** La spec lo dice en el criterio de aceptación de S-007: «volver a convertir la misma need → 409 `VT_NEED_ALREADY_CONVERTED`» (`specs/001-vs01/spec.md:53`), y el contrato lo promete (`specs/001-vs01/contracts/openapi.yaml:405`). El origen que S-007 cita es VT-M03-RF-002.
-
-**Lo que la spec no dice.** No dice «una necesidad tiene como máximo un desafío para siempre». Dice que la segunda conversión se rechaza. Las dos frases coinciden mientras la necesidad no salga de `converted`, y hoy no sale: ninguna sentencia del API escribe otro estado después (`need.service.ts:696` es la única que escribe `status`). El índice que se propone es **el espejo exacto del API de hoy**, no una regla nueva.
-
-**Decisión.** Índice único parcial: único sobre `need_id` sólo donde `need_id` no es nulo. Los desafíos directos, todos con `need_id` nulo, quedan fuera del índice y no compiten entre sí (K1b, K1c).
-
-```sql
--- BORRADOR — NO APLICAR. SB-2 (etapa 1).
-CREATE UNIQUE INDEX challenge_una_conversion_por_necesidad
-  ON challenge (need_id) WHERE need_id IS NOT NULL;
-```
-
-**Alternativa que se deja escrita, sin elegirla.** Si una necesidad cuyo desafío se cerró debe poder convertirse otra vez, el índice sería único sólo entre los desafíos **no cerrados** (la condición añadiría `status <> 'closed'`). El resto del modelo ya tolera el plural: `vt_necesidad_en_revision` usa `EXISTS` y la lectura de la ficha toma el más reciente (`need.service.ts:543-547`). Pero el API no tiene camino para reconvertir, y abrirlo es una decisión de producto (§8, pregunta 4). Pasar de una forma a la otra es reemplazar un índice.
-
-**Casos de prueba.**
-
-| Lado | Caso | Esperado | Medido |
-|---|---|---|---|
-| Válida | Primer desafío de la necesidad | Acepta | E2a, K1a |
-| Rechazo | Segundo desafío para la misma necesidad | Rechaza | E2b, K1d (23505) |
-| Rechazo, a propósito | Con el primero **cerrado**, un desafío nuevo para la misma necesidad | Rechaza hoy; cambia si el dueño contesta la pregunta 4 | K1g (23505) |
-| Válida | Dos desafíos directos | Acepta | K1b, K1c |
-| Carrera | Dos conversiones simultáneas | Queda una | §4.6 |
-
-**Datos que lo violarían.** Local: ninguno (§6.1, D2). Si los hubiera, el índice **no se crea** (V3: «could not create unique index»), que es lo correcto: a diferencia de la clave foránea, la construcción de un índice sí ve todas las filas.
-
-**Un índice que sobra después.** `0002_need_challenge_audit.sql:78` crea un índice no único sobre `challenge (need_id)`. Con el parcial quedaría redundante para las búsquedas por una necesidad concreta. No se propone retirarlo en el mismo paso (§7, paso 6).
-
-### 4.3 SB-3 · `file_asset.need_id` (punto 5 del dictamen)
-
-La misma forma y la misma solución que SB-1. El CHECK `file_asset_un_solo_dueno` no cambia: o `need_id` o el par polimórfico. Con `need_id` nulo la clave no se evalúa, así que los documentos de reunión, proyecto, desafío, convenio y postulación siguen igual (K3c).
-
-```sql
--- BORRADOR — NO APLICAR. SB-3 (etapa 1).
-ALTER TABLE file_asset ADD CONSTRAINT file_asset_need_misma_organizacion
-  FOREIGN KEY (need_id, organization_id) REFERENCES need (id, organization_id) NOT VALID;
-ALTER TABLE file_asset VALIDATE CONSTRAINT file_asset_need_misma_organizacion;
-```
-
-| Lado | Caso | Esperado | Medido |
-|---|---|---|---|
-| Válida | La dueña sube un documento a su necesidad | Acepta | K3b |
-| Válida | Documento de un desafío, `need_id` nulo | Acepta | K3c |
-| Huérfana | `need_id` inexistente | Rechaza (ya hoy) | H4i |
-| Cruzada | Documento de B con `need_id` de A | Rechaza | H1a (23503) |
-| Cruzada, con lectura abierta | Universidad con alcance sube documento propio a la necesidad que lee | Rechaza | K3a (23503) |
-| Regresión | La universidad lee el documento de la convertida y no el del borrador | Igual que en HEAD | H0.2g, H0.2h; K3d |
-
-**Lo que la diferencia de `challenge`.** `file_asset` no admite `UPDATE` ni `DELETE` para el rol de la aplicación. Si en producción existiera un documento cruzado, corregirlo es un acto del propietario de la tabla sobre evidencia append-only: no lo decide la migración (§8, pregunta 6).
-
-### 4.4 SB-4 · Las referencias polimórficas (puntos 1 y 2 del dictamen)
-
-Una clave foránea incondicional no cabe: la columna `subject_id` nombra, según `subject_type`, una necesidad, un desafío, un proyecto, una membresía o el propio inquilino (`export`). En `vt_dev` hay 19 tipos distintos en `audit_event` (§6.1, D6).
-
-#### Las opciones reales
-
-| Opción | Qué es | Coste | Qué rompe o qué no cierra |
-|---|---|---|---|
-| **O1 · Trigger de validación en la escritura** | Antes de insertar una fila con tipo `need`, el motor comprueba que la necesidad existe **y es de la misma organización**. No crea dependencia: borrar la necesidad después no lo impide ni toca la fila | Dos funciones y cinco triggers. Una búsqueda por clave primaria por cada escritura de tipo `need`. Ningún cambio en el API | No valida lo ya escrito (H-4). Rechaza a quien escriba sin inquilino (K8c). Rompe datos de prueba que nombran necesidades inventadas. No cubre otros tipos |
-| **O2 · Columna o tabla puente tipada** | Una columna `need_id` de verdad (como ya hace `file_asset`), o una tabla que una el evento con la necesidad, con clave foránea compuesta | Migración de datos, cambio de la clave primaria de `field_origin`, cambios en al menos cuatro servicios y en el inventario de exportación (`apps/api/src/modules/portabilidad/inventario-organizacion.ts`) | **Obliga a elegir una acción al borrar**, y las tres son una decisión de retención: sin acción, una necesidad con historia no se puede borrar nunca; anular la referencia hace que el motor reescriba una tabla append-only; la cascada destruye auditoría. Es exactamente lo que el dictamen pide no decidir por efecto secundario |
-| **O3 · Sólo en el API, con una suite SQL que documente lo que el motor acepta** | No se cambia el esquema. Se escribe la suite de ataque que deja constancia y se añade en el API la comprobación que falta en `knowledge_asset` | Casi nulo | No cierra B-04: sigue habiendo una sola barrera, y para `knowledge_asset` hoy ninguna |
-| O4 · CHECK del vocabulario del tipo (complemento) | Lista cerrada de tipos en `audit_event` y `ai_interaction` | Cada módulo nuevo tendría que ampliar el CHECK | 19 tipos en uso, más el nulo. Es de otro alcance que la necesidad |
-
-**Recomendación: O1 para las cinco tablas, ahora.** O2 queda como opción futura **sólo** para las dos operativas (`field_origin`, `meeting`) y sólo cuando la retención esté decidida. O4 no se propone.
-
-**Por qué O1 y no O2 para la evidencia.** La historia tiene que poder sobrevivir a la necesidad, y si lo hace o no es una pregunta de P-04 (`data/privacidad.md:54`: la matriz de retención está vacía). O1 es la única opción que añade una barrera sin contestar esa pregunta: garantiza que la referencia **era verdadera cuando se escribió**, y no dice nada de después. Esa semántica es deliberada y hay que leerla así: no es integridad referencial permanente.
-
-#### Qué garantiza y qué no
-
-| Garantiza | No garantiza |
+| Qué se probó | Resultado |
 |---|---|
-| Al escribirse, la necesidad existía y era de la organización de la fila | Que siga existiendo |
-| Que una organización no escriba historia sobre la necesidad de otra, ni siquiera cuando la lee por la 0081 o la 0083 (K4n, K4o) | Nada sobre las filas anteriores a la migración |
-| Que el motivo del rechazo no distinga «no existe» de «es de otra organización»: el mensaje es el mismo | Nada sobre tipos distintos de `need` (H4b y H4f siguen aceptándose) |
+| 0084 con un desafío cruzado entre 51 | Aborta, nombra el desafío, y la huella del volcado de esquema es la misma antes y después. Las dos tablas siguen forzadas y la fila sigue ahí |
+| La forma ingenua (`ADD CONSTRAINT` a secas, como `vt_migrator`) | Entra con la fila dentro y queda `convalidated = t`: el falso verde de H-1 |
+| El borrador sin el recuento | Aborta igual, por la validación real de la clave (23503) |
+| El borrador sin el `NO FORCE` de `need` | Error del cable trampa («query would be affected by row-level security policy»), con y sin recuento |
+| Sin `NO FORCE`, sin cable trampa y sin recuento | Entra con la fila dentro: hacen falta los tres |
+| Sin reponer el `FORCE` | La postcondición aborta y la tabla sigue forzada |
+| 0086 con un documento cruzado | Aborta, lo nombra y no lo toca. La ingenua entra |
+| 0085 con dos desafíos vivos de una necesidad | Aborta y nombra la necesidad y sus desafíos. Un `CREATE UNIQUE INDEX` a secas también falla, pero bajo RLS forzada el motor dice sólo «Duplicate keys exist», sin la clave |
+| N-2: la tabla es de otro propietario, en los cinco pasos | Los cinco abortan diciendo de quién es. Esquema idéntico |
+| Las cinco sobre datos válidos (102 necesidades, 50 desafíos con necesidad, 50 documentos) | Aplican como `vt_migrator`, las ocho tablas quedan forzadas y no se pierde ninguna fila |
+| La ventana sin forzar | Dentro, el propietario ve las 102 necesidades. Otra sesión ve el catálogo con `need` forzada y su `SELECT` se queda esperando el bloqueo. Al terminar, `vt_migrator` sin inquilino vuelve a ver 0 filas |
 
-#### Las tres decisiones de diseño dentro del trigger
+El paso mueve la postura de RLS, pero ninguna otra sesión lo ve: el cambio de catálogo no está confirmado y el bloqueo exclusivo dura hasta el final. Es la última fila de la tabla.
 
-1. **Compara la organización de forma explícita.** Es una función de invocador: lee `need` con la RLS de quien escribe. Con el inquilino a secas eso ya acotaría. Pero bajo `vt.alcance = 'admisibilidad'` la RLS abre necesidades ajenas, y entonces «existe» deja de implicar «es mía». **Mutación de control:** la misma función sin `AND n.organization_id = NEW.organization_id` hace que K4n y K4o pasen de RECHAZA a ACEPTA; restaurada, vuelven a RECHAZA. K4m (cruzada sin alcance) se rechaza en los dos casos, y por eso no sirve como prueba de esa línea: la prueba que la sostiene es K4n.
-2. **De invocador, no `SECURITY DEFINER`.** El propietario no es superusuario y las tablas llevan RLS forzada: una función del propietario, sin inquilino, vería cero filas (LEARN-040). Y no hace falta: quien escribe ya puede leer su necesidad.
-3. **Sin bloqueo de la fila de la necesidad.** Una clave foránea tomaría un bloqueo para impedir el borrado concurrente. Aquí no se quiere impedir el borrado, así que no se bloquea nada. Consecuencia aceptada: si alguien borra la necesidad en el mismo instante, el evento puede quedar escrito sobre una necesidad que acaba de desaparecer. Es el mismo estado que el diseño ya declara legítimo.
+Además: las cinco aplicadas dos veces seguidas sobre base vacía salen con 0 las dos veces; la huella RLS coincide con `db/huella-rls.txt` (73 tablas) antes y después; siguen siendo 73 tablas y 3 vistas.
 
-**Nulabilidad dentro del tipo `need`.** Para `audit_event`, tipo `need` sin id se rechaza (K4d): el API siempre lo pasa y en las dos bases locales no hay ninguna fila así (§6.1). Para `ai_interaction` el id nulo **se sigue admitiendo** (K4p), porque la columna es nulable por diseño y la suite `m12-el-gasto-no-se-edita.sql` siembra cinco filas así (líneas 29, 37, 61, 69 y 77). Medido por los dos lados: exigiendo el id también ahí, esa suite cae a 0 de 10 bloques; admitiéndolo, 10 de 10.
+### 4.1 SB-1 · `challenge`: la clave lleva la organización y `need_id` es del alta (0084)
 
-```sql
--- BORRADOR — NO APLICAR. SB-4 (etapa 2).
-CREATE OR REPLACE FUNCTION vt_sujeto_need_valido() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  PERFORM 1 FROM need n
-    WHERE n.id = NEW.subject_id AND n.organization_id = NEW.organization_id;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'La necesidad a la que se refiere esta fila no existe en esta organización.'
-      USING ERRCODE = 'foreign_key_violation',
-            TABLE = TG_TABLE_NAME,
-            CONSTRAINT = TG_TABLE_NAME || '_sujeto_need_valido';
-  END IF;
-  RETURN NEW;
-END
-$$;
+**Decisión.** Clave foránea compuesta `(need_id, organization_id)` hacia `need (id, organization_id)`, sin acción al borrar, **y en el mismo paso `need_id` inmutable** (condición 2; N-1). Con `need_id` nulo la clave no se evalúa: el desafío directo no cambia.
 
-CREATE OR REPLACE FUNCTION vt_procedencia_need_valida() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  PERFORM 1 FROM need n
-    WHERE n.id = NEW.source_id AND n.organization_id = NEW.organization_id;
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'La necesidad de procedencia no existe en esta organización.'
-      USING ERRCODE = 'foreign_key_violation',
-            TABLE = TG_TABLE_NAME,
-            CONSTRAINT = TG_TABLE_NAME || '_procedencia_need_valida';
-  END IF;
-  RETURN NEW;
-END
-$$;
+**Por qué van juntas.** Sin la inmutabilidad, la dueña reapunta un desafío enviado a un borrador suyo y quien revisa lee ese borrador, porque la lectura de la 0081 sigue a `challenge.need_id`. Medido en HEAD: F1.h acepta y F1.i lee 1 fila.
 
-CREATE TRIGGER audit_event_sujeto_need_valido BEFORE INSERT ON audit_event
-  FOR EACH ROW WHEN (NEW.subject_type = 'need') EXECUTE FUNCTION vt_sujeto_need_valido();
-CREATE TRIGGER ai_interaction_sujeto_need_valido BEFORE INSERT ON ai_interaction
-  FOR EACH ROW WHEN (NEW.subject_type = 'need' AND NEW.subject_id IS NOT NULL)
-  EXECUTE FUNCTION vt_sujeto_need_valido();
-CREATE TRIGGER field_origin_sujeto_need_valido BEFORE INSERT ON field_origin
-  FOR EACH ROW WHEN (NEW.subject_type = 'need') EXECUTE FUNCTION vt_sujeto_need_valido();
-CREATE TRIGGER meeting_sujeto_need_valido
-  BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON meeting
-  FOR EACH ROW WHEN (NEW.subject_type = 'need') EXECUTE FUNCTION vt_sujeto_need_valido();
-CREATE TRIGGER knowledge_asset_procedencia_need_valida BEFORE INSERT ON knowledge_asset
-  FOR EACH ROW WHEN (NEW.source_type = 'need') EXECUTE FUNCTION vt_procedencia_need_valida();
-```
+**Por qué no rompe las lecturas de la 0081 y la 0083.** `vt_necesidad_en_revision` ya filtra por la misma organización (`0082_admisibilidad_solo_lo_enviado.sql:289-290`); la 0083 no toca `challenge`; la decisión de quien revisa no mueve `need_id` ni `organization_id`; y la comprobación de la clave al escribir no pasa por las políticas de quien escribe. Medido en §5.
 
-El código de error es el de una clave foránea y lleva nombre de restricción a propósito: así `traducirRestricciones` (`apps/api/src/common/errores-pg.ts:42`) puede darle un mensaje por tabla el día que haga falta. Sin esa traducción un rechazo sale como 500, que hoy sólo ocurriría por un defecto del propio API.
+**El disparador.** `BEFORE UPDATE`, con `WHEN (NEW.need_id IS DISTINCT FROM OLD.need_id)`. Rechaza todo cambio, también de nulo a un valor. Ata a todos los roles, también al propietario: corregir un vínculo exige apagarlo, que es un acto deliberado. Lleva código de `CHECK` y nombre de restricción (`challenge_need_id_inmutable`) para que el API pueda traducirlo; los otros disparadores de `challenge` usan P0001.
 
-**Casos de prueba.** Para cada una de las cinco tablas, los tres lados:
-
-| Lado | Caso | Esperado | Medido |
+| Lado | Caso | HEAD | Con la 0084 |
 |---|---|---|---|
-| Válida | La dueña escribe sobre su necesidad: bitácora, uso de IA, origen (alta y reemplazo), reunión, activo | Acepta | K4a, K4g, K4e, K4f, K4h, K4k |
-| Válida, fuera de alcance | Evento sin sujeto; evento con sujeto `export`; activo con procedencia `externo` | Acepta: no es tipo `need` | K4b, K4c, K4l |
-| Huérfana | Cada tabla con un id que no existe | Rechaza | H4a, H4c, H4e, H4g, H4h |
-| Cruzada | La organización A escribe sobre una necesidad de B | Rechaza | K4m |
-| Cruzada, con lectura abierta | La universidad, que lee la necesidad, escribe historia propia sobre ella | Rechaza | K4n, K4o |
-| Cambio de sujeto | `UPDATE` de la reunión hacia una necesidad ajena; `UPDATE` que no toca el sujeto | Rechaza; acepta | K4i, K4j |
-| Sobrevive | Se borra la necesidad; la historia escrita se queda | La fila sigue | B3 (en HEAD); no se repitió con el borrador (§10) |
-| Sin inquilino | El propietario, sin inquilino fijado, escribe un evento de necesidad | Rechaza | K8c |
+| Válida | La conversión como la hace el API (F1.a a F1.c); desafío directo (F1.d); editar sin tocar `need_id` (F1.f); escribir el mismo valor (F1.g) | Acepta | Acepta |
+| Huérfana | `need_id` inexistente (F1.e) | Rechaza | Rechaza |
+| Cruzada | La empresa C sobre una necesidad de A, sin alcance (F1.o) | Acepta | Rechaza (23503) |
+| Cruzada, con lectura abierta | La universidad lee la convertida (F1.p: 1 fila) y crea un desafío propio sobre ella (F1.q) | Acepta | Rechaza (23503) |
+| Inmutable | Reapuntar el enviado a un borrador (F1.h); soltar el vínculo (F1.k); colgar un directo (F1.m); el propietario con inquilino (F1.t) | Acepta | Rechaza (23514) |
+| Inmutable | Quien revisa reapunta al decidir (F1.s) | Rechaza | Rechaza |
+| Consecuencia | El operador lee el borrador (F1.i) | 1 fila | 0 filas |
 
-**El coste que hay que aceptar: K8c.** Una migración futura que necesite escribir historia de necesidades (un relleno) tendrá que fijar el inquilino organización a organización, como ya hace la 0082 (`0082_…:152-153`). Sin eso el trigger la rechaza, que es un rechazo en falso pero seguro.
+**Residuo.** La clave simple `challenge_need_id_fkey` y el índice no único sobre `challenge (need_id)` de `0002_need_challenge_audit.sql:78` quedan redundantes. Retirarlos es posterior y aparte.
 
-### 4.5 SB-5 y SB-6 · Las tres invariantes de B-07 (punto 6 del dictamen)
+### 4.2 SB-2 · A lo sumo un desafío vivo por necesidad (0085, forma provisional)
 
-`BRECHAS.md` las enumera por lo que el motor acepta: sobrescribir `original_text` (E3c), pasar `visibility` a `public` por `UPDATE` (E3d) y borrar una necesidad sin hijas (E5a). Son exactamente estas tres:
+**De dónde sale.** El criterio de aceptación de S-007: «volver a convertir la misma need → 409 `VT_NEED_ALREADY_CONVERTED`» (`specs/001-vs01/spec.md:53`; `specs/001-vs01/contracts/openapi.yaml:405`; origen VT-M03-RF-002). La spec no dice «una necesidad tiene como máximo un desafío para siempre».
 
-| # | Invariante, como la dice la spec | Cómo la sostiene hoy el API | Restricción de base que la sostendría | Qué decisión futura podría necesitar relajarla |
+**Decisión, provisional por resolución del supervisor (06-10).** Índice único parcial sobre `need_id` **sólo entre los desafíos no cerrados** (`need_id IS NOT NULL AND status <> 'closed'`). No contesta la pregunta 4 de §8: la 0036 dice que «lo que haya que retomar se registra como un desafío nuevo» (`0036_ciclo_del_desafio.sql:262-263`) y el índice no lo cierra. El API sigue respondiendo 409, porque la necesidad queda `converted` y eso lo comprueba el servicio.
+
+**Reversa.** Si el dueño decide que no hay reconversión, se reemplaza por el índice incondicional. Si para entonces hay dos desafíos de una necesidad, la creación falla con ruido.
+
+**El nombre cambia.** `challenge_un_desafio_vivo_por_necesidad`, no `challenge_una_conversion_por_necesidad`: con esta forma el índice no impone una conversión por necesidad, y un nombre que dice más de lo que hace es lo que 13.5 punto 2 pedía evitar. La traducción en el API (§7) usa el nombre nuevo.
+
+**Depende de la 0084.** Cerrado es terminal (`challenge_ciclo_de_vida`) y `need_id` no cambia: con las dos cosas, «a lo sumo un desafío vivo por necesidad» no tiene rodeo.
+
+| Caso | HEAD | Con la 0085 |
+|---|---|---|
+| Segundo desafío vivo sobre la misma necesidad (F2.a) | Acepta | Rechaza (23505) |
+| Con el primero **cerrado**, un desafío nuevo (F2.d) | Acepta | **Acepta**: es la forma provisional |
+| Y con ése vivo, un tercero (F2.e) | Acepta | Rechaza (23505) |
+| Desafíos directos (F2.f) | Acepta | Acepta |
+
+**Por qué este paso también quita el forzado.** El borrador del 05-10 lo proponía «sólo para nombrar los duplicados». Se ensayó primero sin tocar el forzado, suponiendo que el motor nombraría la clave duplicada. Medido que no: bajo RLS forzada dice «Duplicate keys exist» y nada más. Con un índice no hay falso verde; lo que falta es el nombre, y el recuento lo da.
+
+### 4.3 SB-3 · `file_asset.need_id` (0086)
+
+La misma forma que la 0084, sin el disparador. El `CHECK` `file_asset_un_solo_dueno` no cambia.
+
+| Caso | HEAD | Con la 0086 |
+|---|---|---|
+| La dueña sube un documento a su necesidad (F3.a); documento de un desafío, `need_id` nulo (F3.b) | Acepta | Acepta |
+| `need_id` inexistente (F3.c) | Rechaza | Rechaza |
+| Documento de C sobre una necesidad de A (F3.d) | Acepta | Rechaza (23503) |
+| La universidad sube un documento propio a la convertida que lee (F3.e) | Acepta | Rechaza (23503) |
+
+`file_asset` es evidencia de sólo alta. Si en una base existe un documento cruzado, la migración aborta y lo nombra; no lo corrige ni lo borra (§8, pregunta 6).
+
+### 4.4 SB-4 · Las referencias por tipo + id (0087)
+
+Una clave incondicional no cabe: `subject_id` nombra, según `subject_type`, una necesidad, un desafío, un proyecto, una membresía o el propio inquilino.
+
+| Opción | Qué es | Qué cuesta o qué no cierra |
+|---|---|---|
+| **O1 · Disparador de validación al escribir** | El motor comprueba que la necesidad nombrada existe y está al alcance de quien escribe. No crea dependencia | No valida lo ya escrito. Rechaza a quien escriba sin inquilino. No cubre otros tipos |
+| O2 · Columna generada y clave real | Una columna `need_id` generada desde el par, con clave foránea. Medido viable sin tocar el API ni la clave primaria (N-3): la fase 1 sobreestimaba el coste | El coste no es la migración: es que **obliga a elegir una acción al borrar**, y eso es la pregunta 1 de §8 |
+| O3 · Sólo en el API | No se cambia el esquema | No cierra B-04 |
+| O4 · `CHECK` del vocabulario del tipo | Lista cerrada de tipos | 19 tipos en uso; es de otro alcance |
+
+**Decisión.** O1 para las cinco tablas. O2 queda escrita y ensayada para `field_origin` como **propuesta aplazada** (§4.7). `meeting` se queda con el disparador: una clave sin acción haría imborrable una necesidad con reunión y una cascada se llevaría la reunión con sus actas, que son de sólo alta.
+
+**La regla.** La necesidad tiene que ser **visible para quien escribe** (la función es de invocador y lee `need` con su RLS) y, además, o es de la organización de la fila, o la transacción declaró `vt.alcance = 'admisibilidad'`. La fase 1 comparaba la organización siempre, y con eso contestaba por omisión la pregunta 8 de §8 (N-8). Resolución del supervisor (06-10): se sigue aceptando lo que HEAD acepta.
+
+| Caso | Qué | Esperado | Medido | Qué lo sostiene |
 |---|---|---|---|---|
-| I-1 | «`original_text` inmutable desde que existe» (S-005, `specs/001-vs01/spec.md:38`; VT-AI-01-001) | Sólo el alta lo escribe; ningún `UPDATE` lo lista | **SB-5:** `UPDATE` por columnas para el rol de la aplicación; `original_text` no está entre ellas (K7c, E3c) | (a) Que el original se fije en el primer guardado **con texto**: hoy una necesidad creada sin descripción se queda con el original nulo para siempre (30 de 120 en `vt_dev`, 4 de 18 en `vt`). (b) Rectificación o cancelación de un dato personal dentro del texto (P-04) |
-| I-2 | «Guardar jamás cambia `visibility`» (S-005, `spec.md:39`; VT-SEC-VIS-001) | Ninguna sentencia escribe la columna | **SB-5:** `visibility` tampoco está entre las columnas actualizables (E3d, H8c) | La acción explícita de publicar o compartir (#328; P-32, pregunta 1; P-05). Se concede la columna **en la migración que traiga ese acto**, junto con su constancia |
-| I-3 | «La Need no se elimina» (S-007, `spec.md:52`) | No hay ruta ni política | **SB-6:** `REVOKE DELETE` al rol de la aplicación (E5a, E5b: 42501) | Retención y derecho de cancelación (P-04, matriz de retención vacía); un archivado con borrado posterior |
+| 1 | Cruzada **sin** alcance: el operador escribe filas propias sobre una necesidad de A | Rechaza | F4.4a a F4.4e, las cinco tablas (HEAD las aceptaba) | La RLS de `need`: sin alcance no hay necesidad ajena visible. Para quien no está sujeto a la RLS, la comparación de organización: F4.8b, que m1 vuelve ACEPTA |
+| 2 | Cruzada **con** alcance sobre una necesidad **no legible** (un borrador) | Rechaza | F4.5a a F4.5e y F4.6h | Que la función mire aunque haya alcance: m2 las vuelve ACEPTA |
+| 3 | Cruzada **con** alcance sobre una **legible** | Acepta. **Sigue aceptándose, pendiente de P-32** | F4.6a a F4.6e (operador) y F4.6g (universidad) | La rama del alcance: m3 las vuelve RECHAZA |
 
-**«Guardar no publica» no es «la visibilidad jamás puede cambiar».** Por eso SB-5 **no** es un CHECK `visibility = 'private'` ni un trigger que congele la columna. Lo que se retira es el poder del **guardado ordinario**: la sentencia de `guardarBorrador` corre con el privilegio de `UPDATE` del rol de la aplicación, y ese privilegio deja de alcanzar a `visibility`. Una acción futura de publicar llega con su propia migración, que concede la columna y trae la constancia del acto. El repositorio ya tiene ese patrón dos veces: `knowledge_asset_publicar_es_un_acto` (`0020_…:104-109`) y `challenge_visibilidad_sigue_al_estado` (`0036_ciclo_del_desafio.sql:228-234`). Este diseño no lo adelanta para `need`: cómo sería ese acto es P-32.
+Dicho sin adornos: para el rol de la aplicación, hoy, la comparación de organización es redundante con la RLS (m1 sólo cambia F4.8b). Se queda porque ata a quien no está sujeto a la RLS y a cualquier política de lectura futura que no exija el alcance.
 
-**Por qué privilegios y no triggers.** Las tres van por privilegio del rol, que es como el repositorio hace append-only `audit_event`, `file_asset` y la procedencia de `knowledge_asset`.
+**El caso 3 es lo que el motor acepta, no una función del producto.** Leído en el código, no atacado por HTTP: `withAdmissibilityReviewContext` retira el alcance al terminar (`packages/auth/src/db-context.ts:121-122`) y las tres rutas que lo declaran para `need` y `file_asset` sólo leen (`needs.controller.ts:381-392`, `documents.controller.ts:163-192`). Hoy ninguna ruta escribe historia sobre una necesidad ajena. La reversa, si P-32 dice que no: borrar la segunda mitad del `OR` de las dos funciones.
 
-| | Privilegio (propuesto) | Trigger (alternativa) |
-|---|---|---|
-| A quién ata | A `vt_app_runtime`: la aplicación | A todos, también al propietario y a una migración |
-| Rectificación o cancelación por un procedimiento privilegiado | Sigue siendo posible (K8a) | Imposible sin apagar el trigger: la restricción contestaría una pregunta de privacidad |
-| Limpieza de las pruebas del API | No cambia: borran como `vt_migrator` con el inquilino fijado (`apps/api/src/m03-necesidades-http.test.ts:138-151`; 25 ficheros de prueba hacen `DELETE FROM need`) | Las rompe todas |
-| Qué se pierde | El propietario puede saltársela | — |
+Lo que sigue sin abrirse: una fila a nombre de la **dueña** escrita por quien revisa (F4.6f: la rechaza la RLS de la tabla, 42501).
 
-ADR-042 define la segunda barrera contra los errores **de la aplicación**. El rol de la aplicación es el que queda atado. Que el propietario no lo esté es una limitación escrita, no un olvido (§9, duda 3).
+**Cobertura.** `INSERT` y también `UPDATE` del tipo, del id o de la organización, en las cinco (condición 4, mínimo). En `field_origin` y `meeting` el rol de la aplicación puede actualizar esas columnas: F4.7a, F4.7d, F4.7f y F4.7h pasan de ACEPTA a RECHAZA. En las otras tres hoy no puede; el disparador no depende de que siga sin poder (F4.7l, F4.7n, como propietario). El borrador del 05-10 lo pedía sólo para dos tablas.
 
-```sql
--- BORRADOR — NO APLICAR. SB-5 y SB-6 (etapa 3).
-REVOKE UPDATE, DELETE ON need FROM vt_app_runtime;
-GRANT UPDATE (title, description, territory, commune_cut, status, version, updated_at)
-  ON need TO vt_app_runtime;
-```
+**Nulabilidad.** `audit_event` de tipo `need` sin id se rechaza (F4.2e). `ai_interaction` sin id se sigue admitiendo (F4.2c): la columna es nulable por diseño y `m12-el-gasto-no-se-edita.sql` siembra cinco filas así. Lo que no es de tipo `need` no cambia (F4.2a, F4.2b, F4.2d).
 
-Las siete columnas son las que el API actualiza hoy, ni una más: `guardarBorrador` (`need.service.ts:623-659`), la conversión (`:696`) y la herramienta de territorio (`apps/api/src/tools/conciliar-territorio.ts:226`). Quedan fuera `id`, `organization_id`, `created_by`, `original_text`, `visibility` y `created_at`; `busqueda` es generada.
+**Otras decisiones.** De invocador, no `SECURITY DEFINER` (LEARN-040). Sin bloqueo de la fila de la necesidad. El mensaje no distingue «no existe» de «no está a tu alcance». Código de clave foránea y nombre de restricción (`<tabla>_sujeto_need_valido`, `knowledge_asset_procedencia_need_valida`) para `traducirRestricciones` (`apps/api/src/common/errores-pg.ts:42`).
 
-**Casos de prueba.**
+**No es integridad referencial.** Garantiza que la referencia era verdadera cuando se escribió. Medido con los disparadores puestos (F4.9): el propietario borra una necesidad con historia y quedan las cinco filas nombrándola, una por tabla. Qué pasa con ellas es la pregunta 1 de §8.
 
-| Lado | Caso | Esperado | Medido |
+**Coste aceptado.** Quien escriba sin inquilino es rechazado (F4.8a). Una migración de relleno tendrá que fijarlo organización a organización, como la 0082 (`0082_…:152-153`).
+
+### 4.5 SB-5 y SB-6 · Los privilegios de `need` (0088)
+
+| # | Invariante, como la dice la spec | Qué la sostiene en la base | Qué decisión futura podría relajarla |
 |---|---|---|---|
-| Válida | El guardado del API, con `RETURNING *` | Acepta | K7a |
-| Válida | `SELECT … FOR UPDATE` de la conversión | Acepta | K7b |
-| Válida | El reemplazo de sugerencias (`DELETE FROM ai_suggestion`) | Acepta | K7g |
-| Rechazo I-1 | Reescribir `original_text`; fijarlo desde nulo | Rechaza | E3c, K7c (42501) |
-| Rechazo I-2 | `visibility` a `public` o a `ecosystem` por `UPDATE` | Rechaza | E3d, H8c (42501) |
-| Rechazo I-3 | Borrar una necesidad sin hijas; con desafío | Rechaza | E5a, E5b (42501) |
-| Adyacente | Reescribir `created_by` u `organization_id` | Rechaza | K7d, K7e |
-| **Hueco** | **Nacer** con `visibility = 'public'` | Sigue aceptando | K7f |
+| I-1 | «`original_text` inmutable desde que existe» (S-005, `specs/001-vs01/spec.md:38`; VT-AI-01-001) | `UPDATE` por columnas: `original_text` no está | El original de una necesidad que nació sin texto (§8, pregunta 5); rectificación o cancelación (P-04) |
+| I-2 | «Guardar jamás cambia `visibility`» (S-005, `spec.md:39`; VT-SEC-VIS-001) | `visibility` no está ni en el `UPDATE` ni en el `INSERT` | El acto de publicar o compartir (#328; P-32; P-05): se concede en la migración que traiga ese acto |
+| I-3 | «La Need no se elimina» (S-007, `spec.md:52`) | Sin `DELETE` para el rol de la aplicación | Retención y cancelación (P-04) |
 
-**El hueco de K7f.** El privilegio de `UPDATE` no cubre el alta: el rol puede insertar una necesidad que ya nace pública. El API no manda la columna y el valor por defecto es `private`. Cerrarlo exige `INSERT` por columnas, y eso sí tiene radio: la suite `m03-admisibilidad-entre-organizaciones.sql` inserta necesidades con `id` explícito como el rol de la aplicación. **No está en el borrador ni se midió** (§7, paso 6). Hoy además ninguna política lee `need.visibility` (H8d, H8e): el valor no abre nada.
+**Decisión.** `REVOKE INSERT, UPDATE, DELETE` sobre la tabla y `GRANT` por columnas:
 
-**Lo que cuesta SB-6.** Dos suites miden hoy que la RLS deja el `DELETE` ajeno en cero filas. Sin el privilegio, el motor contesta «permission denied» antes de llegar a la RLS:
+- `UPDATE`: `title`, `description`, `territory`, `commune_cut`, `status`, `version`, `updated_at`. Las siete que el API actualiza (`need.service.ts:623-659`, `:696`; `apps/api/src/tools/conciliar-territorio.ts:226`).
+- `INSERT` (condición 5; N-5): `organization_id`, `created_by`, `title`, `description`, `original_text`, `territory`, `commune_cut`, las siete del alta (`need.service.ts:275-284`), más `id`. El API no manda `id`; las suites de `db/tests` siembran con id fijo como el rol de la aplicación.
+- Cerradas en los dos: `visibility`, `created_at`; `busqueda` es generada. `status`, `version` y `updated_at` se actualizan pero no se eligen al nacer.
 
-- `db/tests/cross-tenant.sql:88-94` (el control de borrado sobre la fila de B): pasa a ser un error fuera de bloque.
-- `db/tests/m03-admisibilidad-entre-organizaciones.sql:191`, caso ADM-07e: espera `cero` y recibe `rechazado`. El caso ADM-16c (línea 444) ya tolera las dos respuestas.
+«Guardar no publica» no es «la visibilidad jamás puede cambiar»: no es un `CHECK` ni un disparador que congele la columna. Y son privilegios, no disparadores, porque ADR-042 define la segunda barrera contra los errores de la aplicación: un disparador ataría también a un procedimiento de rectificación y contestaría una pregunta de privacidad.
 
-Las dos hay que reescribirlas en el mismo cambio, y lo que afirman cambia de «la RLS lo impide» a «el rol no puede borrar necesidades». Para el borrado, la RLS deja de ser lo que se mide.
+| Lado | Caso | HEAD | Con la 0088 |
+|---|---|---|---|
+| Válida | El alta del API con `RETURNING *` (F5.1a); con id fijo (F5.1b); el guardado (F5.1c); `SELECT … FOR UPDATE` (F5.1d); el reemplazo de sugerencias (F5.1e) | Acepta | Acepta |
+| Alta | Nacer con `visibility`, `status`, `version`, `created_at` o `updated_at` elegidos (F5.2a a F5.2e) | Acepta | Rechaza (42501) |
+| Guardado | Reescribir `original_text`, `visibility`, `created_by`, `created_at`, `id` (F5.3a a F5.3c, F5.3e, F5.3f) | Acepta | Rechaza (42501) |
+| Puerta trasera | `INSERT … ON CONFLICT DO UPDATE SET original_text, visibility` (F5.3g) | Acepta | Rechaza (42501) |
+| Borrado | Sin hijas (F5.4a) | Acepta | Rechaza (42501) |
 
-**Lo que no entra en «las tres».** `created_by` «no se reescribe nunca» (`0002_…:17-18`, VT-DAT-011) queda cubierta de paso por SB-5. El grafo de estados de la necesidad (E3a, E3b) es B-02 y no es de esta issue: con el borrador el motor sigue aceptando una necesidad que nace `converted` sin desafío.
+**Lo que este paso no cierra.**
 
-### 4.6 La carrera de conversión (punto 7 del dictamen)
+- `UPDATE (status)` sigue concedido porque la conversión lo usa: una necesidad pasa a `converted` sin desafío y vuelve a `draft` (F5.5a, F5.5b). Es B-02, fuera de esta issue.
+- `created_by` tiene que poder escribirse en el alta: una necesidad puede nacer con el autor de otra persona (F5.2f). Que sea la identidad de la sesión lo garantiza sólo el API. Que no se reescriba después (`0002_…:17-18`, VT-DAT-011) sí queda cubierto.
+- No ata al propietario: reescribe `original_text` y borra (F5.5c, F5.5d). Limitación escrita, no olvido.
 
-**Cómo la resuelve hoy el API.** Con un **bloqueo pesimista de la fila**, no con la versión. `convertirEnDesafio` lee la necesidad con `SELECT … FOR UPDATE` dentro de la transacción del inquilino (`need.service.ts:685`). La segunda petición espera ese candado; cuando la primera confirma, PostgreSQL le entrega la fila ya confirmada, con `status = 'converted'`, y el servicio responde 409 (`:687-688`). La conversión **no** usa `expectedVersion` ni incrementa `version` (`:696`); el bloqueo optimista de #316 es del guardado, no de la conversión.
+**N-2, medido con más alcance del que traía.** Sobre una tabla ajena, `REVOKE` y `GRANT` a secas, como `vt_migrator`:
 
-Hay una prueba HTTP que lo ataca, `apps/api/src/stress.test.ts:332` («convert simultáneo de misma need → solo 1 gana»). **No se corrió aquí.**
+| El migrador, sobre la tabla ajena… | Resultado |
+|---|---|
+| no tiene ningún privilegio | Error («permission denied»). Ruidoso |
+| tiene privilegios sin opción de concesión | Sale con 0 y 36 avisos. El rol conserva `DELETE`, `UPDATE (original_text)` e `INSERT (visibility)` |
+| tiene privilegios **con** opción de concesión | Sale con 0 y **cero avisos**. El rol conserva lo mismo: sólo se revoca lo que uno mismo concedió |
 
-**Qué garantiza la restricción.** El candado protege sólo el camino que lo toma. El índice único protege todos. Medido con dos sesiones simultáneas como `vt_app_runtime`, la primera reteniendo la transacción tres segundos:
+En los dos falsos verdes, la 0088 aborta: por la comprobación de propietario, y sin ella, por la postcondición. Ésta mira el privilegio **efectivo**, columna por columna, de `vt_app_runtime` y de todo rol que sea miembro suyo (quedan fuera los superusuarios y quien pueda actuar como propietario). Aborta también con un `GRANT` directo a `vt_app`, con un `GRANT` a `PUBLIC` y con una columna de `need` que la migración no conoce. Aplicada por el superusuario sobre la tabla ajena, entra y revoca.
 
-| | Con el candado del API | Sin el candado (un camino que lo olvide) |
+**La puerta (condición 6; N-6).** La postcondición sólo corre al aplicar. Una columna futura de `need` necesita una suite en `db/tests` con la lista concedida y la cerrada. **No está escrita ni medida:** es de la etapa 2.2.
+
+**Lo que cuesta, medido.** Dos suites cambian (§5.2). Las dos llevan `ON_ERROR_STOP on` y se detienen en el primer error:
+
+- `db/tests/cross-tenant.sql:88-94`: el `DELETE` sobre la fila de B da «permission denied». Lo que se mide para el rol de la aplicación deja de ser la política y pasa a ser el privilegio.
+- `db/tests/m03-admisibilidad-entre-organizaciones.sql`: `:387-390` y `:400-401` insertan con `status`, y la suite se para ahí con 50 de sus 73 veredictos; `:191` (ADM-07e) espera `cero` y recibe `rechazado`.
+
+Reescritas en una copia fuera del árbol (el alta sin `status` más un `UPDATE`; ADM-07e espera el rechazo; el borrado ajeno espera 42501 y la política se sigue midiendo con el propietario, que conserva el `DELETE` y por `FORCE` está sujeto a ella): sobre los borradores, 0 fallan | 2 pasan (7 PASA y 73 PASA); sobre HEAD, 2 fallan | 0 pasan, que es lo que deben.
+
+**N-7, leído y no ejecutado.** `apps/api/src/stress.test.ts:170-200` borra desafíos y necesidades con el rol de la aplicación dentro de un `try/catch` que sólo escribe en consola. Con la 0088 esa limpieza falla en silencio. La frase de la fase 1 («las pruebas borran como `vt_migrator`») era falsa para ese fichero.
+
+### 4.6 La carrera de conversión
+
+Medida en la fase 1 y reproducida por QA con dos conexiones; **no repetida el 06-10**. El API la resuelve con un bloqueo pesimista de la fila: `convertirEnDesafio` lee con `SELECT … FOR UPDATE` (`need.service.ts:685`) y la segunda petición recibe la fila ya `converted` (`:687-688`).
+
+| | Con el candado del API | Sin el candado |
 |---|---|---|
-| HEAD, sin índice | 1 desafío; la segunda lee `converted` | **2 desafíos** |
-| Con SB-2 | 1 desafío; la segunda lee `converted` | 1 desafío; la segunda espera y recibe 23505 |
+| HEAD, sin índice | 1 desafío | **2 desafíos** |
+| Con el índice | 1 desafío | 1 desafío; la segunda espera y recibe 23505 |
 
-Con las dos barreras puestas, la segunda petición nunca llega al índice: el 409 lo sigue dando el servicio y el contrato no cambia. El índice sólo actúa si el servicio falla.
+Esas cifras se midieron con el índice incondicional. Con la forma provisional el resultado es el mismo mientras ninguno de los dos desafíos esté cerrado, que es el caso de la carrera; eso es un razonamiento, no una medición.
 
-**Un cambio de API que la migración debería traer.** Si el índice llega a actuar, hoy el 23505 saldría como 500. Declarar `challenge_una_conversion_por_necesidad` en `traducirRestricciones` con el código `VT_NEED_ALREADY_CONVERTED` deja la misma respuesta por los dos caminos. Es código de `apps/`: va en la pasada de migración, no en ésta.
+Si el índice llega a actuar, hoy el 23505 saldría como 500. La traducción a `VT_NEED_ALREADY_CONVERTED` es código de `apps/` y va en la etapa 2.2 (§7).
+
+### 4.7 Propuesta aplazada · La clave real de `field_origin`
+
+**No entra en la etapa 2.2** (resolución del supervisor, 06-10). Tanto la cascada como «sin acción» contestan la pregunta 1 de §8 por efecto secundario, y §8 nombra los orígenes de campo. Queda **lista para aplicar, pendiente de esa pregunta**: `ensayo-335/ddl/aplazada_field_origin_clave_real_A_cascada.sql` y `…_B_sin_accion.sql`. No tiene número asignado.
+
+**Qué es.** Columna generada almacenada `need_id` (el `subject_id` cuando el tipo es `need`), clave foránea **simple** hacia `need (id)` e índice parcial. La misma forma de §4.0. No lleva la organización: la compuesta rechazaría la fila que el caso 3 de §4.4 sigue aceptando (mutación m12: G2.c y G2.d pasan a RECHAZA). De la organización se sigue ocupando el disparador de la 0087, que va primero; la clave queda detrás (con m6, G2.b la rechaza la clave).
+
+Medido con `ensayo-335/casos-335-field-origin.sql` (`salidas/origen.*.txt`). Las dos variantes aplican como `vt_migrator`, y lo que hace el API no cambia (G1.a a G1.d).
+
+| | A · `ON DELETE CASCADE` | B · sin acción |
+|---|---|---|
+| Borrar una necesidad con orígenes (el propietario, con el inquilino de la dueña) | Se borra y se lleva sus orígenes (G3.b; G3.c: 0) | Rechaza (23503). Hay que borrar antes los orígenes (G3.d, G3.e) |
+| Si otra organización escribió un origen sobre ella (el caso pendiente de P-32) | **La cascada borra también la fila de la otra organización** (G3.i: 0) | El propietario, con el inquilino de la dueña, no ve esa fila: la necesidad no se puede borrar (G3.h rechaza; G3.i: 1) |
+| Qué contesta de la pregunta 1 | «Los orígenes se eliminan con la necesidad» | «La necesidad no se borra mientras tenga orígenes» |
+| Las 23 suites de `db/tests` | 2 fallan \| 21 pasan: los dos de la 0088 | Igual |
+| `check-inventario-organizacion` y `check-inventario-personal` | Salida 0, mismas cifras que en HEAD | Igual |
+| Exportación de portabilidad | `SELECT o.*` trae la columna nueva (G1.g). Por HTTP, **NO MEDIDO** | Igual |
+| `pnpm docs:inventario` (en una copia fuera del árbol) | Columnas 676 → 677, claves 161 → 162, índices 211 → 212; `docs:check` sigue en VERIFIED_AS_IS | **NO MEDIDO** |
+| Las pruebas del API que borran necesidades (25 ficheros) | **NO MEDIDO** | **NO MEDIDO** |
+| Una base con orígenes huérfanos (`vt_dev`: 4.495, §6.1) | El paso lleva el recuento que aborta; **NO MEDIDO** con una huérfana sembrada | Igual |
+
+Sin ninguna de las dos, `field_origin` queda con el disparador de la 0087 en `INSERT` y en `UPDATE`, y la huérfana sobrevive al borrado (G3.c: 1).
 
 ---
 
-## 5. Regresiones que la migración tendría que demostrar
+## 5. Regresiones
 
 ### 5.1 Las lecturas de la 0081 y la 0083
 
-Se repitió `experimentos-HEAD.sql`, sin tocarlo, sobre un clon con las tres etapas del borrador, y se comparó línea a línea con `salida-experimentos-HEAD.txt`.
+`experimentos-HEAD.sql`, sin tocarlo, antes y después de los cinco borradores (`ensayo-335/salidas/exp-HEAD.despues.txt`). La corrida de «antes» es idéntica a la parte 2 de `salida-experimentos-HEAD.txt`.
 
-- 53 líneas con veredicto antes y 53 después. **44 idénticas, 9 distintas.**
-- Las 9 distintas son las que el diseño busca: H0.3c, H1a, H1b, H4a, H4c, H4e, H4g, H4h y H8c.
-- Del bloque H0 (quién lee una necesidad ajena y quién no): 32 líneas, **31 idénticas**. La que cambia es H0.3c, el `DELETE` de la universidad sobre la necesidad que lee: de «0 filas» a «permission denied». Sigue sin borrar; cambia el motivo, por SB-6.
-- Todo lo que se abre a leer sigue abierto (H0.2a, H0.2b, H0.2g, H0.6a, H0.7b) y todo lo que no, cerrado.
+- 53 líneas con veredicto antes y 53 después. **44 idénticas, 9 distintas:** H0.3c, H1a, H1b, H4a, H4c, H4e, H4g, H4h y H8c. Las mismas nueve de la fase 1.
+- Del bloque H0 (quién lee una necesidad ajena): 32 líneas, **31 idénticas**. Cambia H0.3c, el `DELETE` de la universidad: de «0 filas» a «permission denied». Sigue sin borrar.
 
-`experimentos.sql`, también sin tocar: de sus 13 casos, 4 siguen aceptándose (E2a, E3a, E3b, E6) y 9 se rechazan; en HEAD se rechazaban 2 (E1c, E5b).
+`experimentos.sql`, sin tocarlo: antes, 11 ACEPTA y 2 RECHAZA; después, 3 ACEPTA (E2a, E3b, E6) y 10 RECHAZA. Frente a la fase 1 deja de aceptarse E3a, nacer `converted` sin desafío, por el alta por columnas.
 
 ### 5.2 Las suites de `db/tests`
 
-Las 23 suites, cada una sobre un clon propio y con el juez `scripts/juzgar-suite-sql.mjs`, como las corre la puerta:
+Las 23, cada una sobre un clon propio y con el juez, como las corre la puerta (`ensayo-335/suites.sh`):
 
-| Sobre el clon | En verde | En rojo |
+| Sobre | Fallan | Pasan | En rojo |
+|---|---|---|---|
+| HEAD | 0 | 23 | — |
+| 0084 a 0087 | 0 | 23 | — |
+| 0084 a 0088 | 2 | 21 | `cross-tenant.sql` (5 PASA, error en la línea 94) · `m03-admisibilidad-entre-organizaciones.sql` (50 PASA, 1 FALLA, error en la línea 390) |
+| 0084 a 0088 más la variante A | 2 | 21 | Los mismos dos |
+| 0084 a 0088 más la variante B | 2 | 21 | Los mismos dos |
+
+Los dos rojos son los previstos. Lo que la fase 1 no había visto es la parada en la línea 390: entonces eran 72 PASA y 1 FALLA, y con el alta por columnas la suite no llega al final. `m03-admisibilidad-solo-lo-enviado.sql` da 22 PASA en las cinco filas.
+
+Las tres primeras filas se midieron con la 0085 en su primera redacción, que creaba el mismo índice sin quitar el forzado; con la redacción final se midieron las dos últimas y la prueba de migraciones. No se repitieron las tres primeras.
+
+### 5.3 El API
+
+**No se corrió la suite.** Se corrió un subconjunto de 41 de sus 155 ficheros (`ensayo-335/api-ficheros.txt`): los 25 que borran necesidades, los que insertan directo en las cinco tablas y los de documentos, conocimiento, reuniones, conversión e IA.
+
+| Corrida | Ficheros | Tests |
 |---|---|---|
-| HEAD, sin borrador (control) | 23 de 23 | — |
-| Etapas 1 y 2 (claves, índice, triggers) | **23 de 23** | — |
-| Etapas 1, 2 y 3 (más los privilegios de `need`) | 21 de 23 | `cross-tenant.sql` (5 PASA y un error en la línea 94) · `m03-admisibilidad-entre-organizaciones.sql` (72 PASA, 1 FALLA: ADM-07e) |
+| HEAD, un proceso y una base | 0 fallan \| 41 pasan | 0 failed \| 833 passed \| 1 skipped |
+| HEAD, la misma otra vez | 2 fallan \| 39 pasan | 2 failed \| 831 passed \| 1 skipped |
+| 0084 a 0088, un proceso y una base, dos veces | 0 fallan \| 41 pasan, las dos | 0 failed \| 833 passed \| 1 skipped |
+| HEAD, un clon por fichero | 1 falla \| 40 pasan | 1 failed \| 832 passed \| 1 skipped |
+| 0084 a 0088, un clon por fichero | **NO MEDIDO** | |
 
-Con las etapas 1 y 2, `m03-admisibilidad-entre-organizaciones.sql` da 73 PASA y 0 FALLA y `m03-admisibilidad-solo-lo-enviado.sql` 22 y 0: **el flujo de admisibilidad en el motor no cambia.** Los dos rojos de la etapa 3 son los que §4.5 anuncia.
+Cómo se lee. En un proceso y una base el resultado depende del orden: HEAD dio 41 de 41 y 39 de 41 sobre bases idénticas. Así que «41 de 41 con los borradores, dos veces» dice que ninguno de esos ficheros se puso rojo, y no más. La comparación limpia, un clon por fichero, sólo se hizo para HEAD, y deja un rojo que no es de este diseño: `territorio-de-necesidad-http.test.ts` (T-7) falla en HEAD solo y sobre una base recién hecha. **Que el API responda igual con los cinco borradores sigue NO MEDIDO.**
 
-Una variante descartada deja un tercer rojo: exigir el id también en `ai_interaction` tumba `m12-el-gasto-no-se-edita.sql` (0 de 10 bloques).
-
-### 5.3 Lo que la migración tiene que demostrar y aquí no se midió
-
-| Regresión | Por qué importa | Estado |
-|---|---|---|
-| El flujo de conversión por HTTP, con su carrera | Es el camino real | **NO MEDIDO** (`stress.test.ts:332`, `e2e-flujo-principal.test.ts`) |
-| Los desafíos directos por HTTP | VT-M03-RF-003 | **NO MEDIDO**; en el motor, K1b y K1c |
-| La exportación de datos personales (`GET /mis-datos-personales`) | Alcanza las filas por columnas de identidad (`created_by`, `actor_identity`, `uploaded_by`…), no uniendo con `need`. El borrador no añade tablas ni columnas, así que el inventario (`scripts/check-inventario-personal.mjs`) no debería moverse | **NO MEDIDO** |
-| La copia completa de la organización | `inventario-organizacion.ts` lista las tablas por nombre; ninguna cambia de forma | **NO MEDIDO** |
-| Lo que lee la bitácora | `GET /audit/{tipo}/{id}` comprueba antes que el sujeto sea visible (`apps/api/src/controllers/audit.controller.ts:66-80`); M-07 y M-12 cuentan eventos de necesidad (`apps/api/src/modules/analytics/snapshot.service.ts:231-284`). Sólo lectura: los triggers son de escritura | **NO MEDIDO** |
-| Las pruebas del API que siembran historia sobre necesidades inventadas | Los triggers las rechazarían. Hay 31 `INSERT` directos a esas cinco tablas en ficheros de prueba | **NO MEDIDO** cuántos nombran una necesidad inexistente |
-| El asistente con el privilegio por columnas | `apply-suggestion` guarda por `guardarBorrador` (`needs.controller.ts:759`) | **NO MEDIDO** por HTTP; en el motor, K7a |
-
-Todo lo de esta tabla lo mide `pnpm gate` sobre la rama de la migración. Aquí no se corrió.
+| Regresión | Estado |
+|---|---|
+| La conversión por HTTP con su carrera (`stress.test.ts:332`) | Pasó dentro de las corridas de un proceso; sin comparación limpia |
+| La exportación de portabilidad por HTTP con la columna generada | **NO MEDIDO** |
+| El API con cualquiera de las dos variantes de §4.7 | **NO MEDIDO** |
+| La suite completa, `pnpm verify`, `pnpm gate`, `pnpm e2e` | **NO MEDIDO**: son del supervisor |
 
 ---
 
@@ -441,7 +434,7 @@ Medido el 05-10-2026 como superusuario del contenedor, en `BEGIN READ ONLY`, sob
 
 - **Ninguna fila local viola SB-1, SB-2, SB-3 ni SB-5.** Las tres claves y el índice entrarían en las dos bases.
 - **`vt_dev` tiene 5.316 referencias huérfanas** en tres tablas (706 + 115 + 4.495). No son un defecto del producto: las pruebas del API borran sus necesidades al terminar, como `vt_migrator`, y la historia se queda (`m03-necesidades-http.test.ts:139-140` lo dice de `field_origin`). `vt` no tiene ninguna. SB-4 no las toca porque valida al escribir.
-- Las huérfanas de `field_origin` no las puede limpiar el rol de la aplicación: la tabla no le concede `DELETE` (B5).
+- Las huérfanas de `field_origin` no las puede limpiar el rol de la aplicación: la tabla no le concede `DELETE` (B5). Con la propuesta aplazada de §4.7, esas 4.495 hacen abortar el paso en `vt_dev`.
 
 Para repetirlo. Las consultas son de sólo lectura; hay que correrlas con un rol al que la RLS no aplique, o darán cero (V0):
 
@@ -491,7 +484,7 @@ Medido en un clon de `vt_ci_modulos` sembrado, como superusuario, con tres filas
 
 **Lo que no falla.** La comprobación **al escribir** sí es real: las inserciones cruzadas se rechazan (E1, H1a, K3a). El falso verde es sólo sobre las filas que ya estaban.
 
-**Consecuencia.** Una clave «validada» por `vt_migrator` no dice nada de las filas anteriores. Los datos se prueban limpios por otra vía (§7).
+**Consecuencia.** Una clave «validada» por `vt_migrator` no dice nada de las filas anteriores. Los datos se prueban limpios por otra vía: la forma de §4.0, ensayada el 06-10.
 
 ### 6.3 Producción: NO MEDIDO
 
@@ -513,42 +506,47 @@ ROLLBACK;
 SQL
 ```
 
+Además, `consulta-fk-violadas.sql`, clave por clave, mirando que `ve_todo` salga verdadera (§13.3).
+
 Si D1, D2 o D3 devuelven algo distinto de cero, la restricción correspondiente **no se fuerza**: se dice cuál, con los identificadores, y qué hacer con esas filas es del dueño (§8, pregunta 6).
 
 ---
 
 ## 7. Plan de aplicación
 
-Seis pasos pequeños. Cada uno es una migración nueva, idempotente y sellada (`git add` del fichero y después `node scripts/check-migraciones-selladas.mjs --sellar`), con su suite de ataque en `db/tests` y el juez. Ninguno se aplica en producción sin el ensayo del runbook y orden del dueño.
+Cinco migraciones, de la 0084 a la 0088, más una sexta **aplazada**. El siguiente número libre es 0084 (0077, 0078 y 0080 faltan por diseño; la última es la 0083). Un paso, una migración: `migrar.mjs` aplica en orden y se detiene en el primer fallo. Cada una es idempotente y se sella (`git add` del fichero y **después** `node scripts/check-migraciones-selladas.mjs --sellar`), con su suite de ataque en `db/tests` y el juez. Ninguna se aplica en producción sin el ensayo del runbook y orden del dueño.
 
-| Paso | Qué | ¿Puede ir solo? | ¿Limpiar datos antes? | ¿`NOT VALID`? |
-|---|---|---|---|---|
-| 0 | Sin migración: correr §6.3 en producción y decidir sobre lo que salga | — | — | — |
-| 1 | SB-1: clave compuesta en `challenge` | Sí | Si D1 no es cero | Ver abajo |
-| 2 | SB-2: índice único parcial | Sí; no depende del 1 | Si D2 no es cero. El índice no se crea con duplicados: no hay falso verde | No aplica a un índice |
-| 3 | SB-3: clave compuesta en `file_asset` | Sí | Si D3 no es cero; y corregir un documento es tocar evidencia | Ver abajo |
-| 4 | SB-4: triggers en las cinco tablas | Sí | No: no valida lo ya escrito | No aplica |
-| 5 | SB-5 y SB-6: privilegios de `need` | Sí; conviene el último | No | No aplica |
-| 6 | Opcional y posterior: retirar las dos claves simples y el índice no único que quedan redundantes; `INSERT` por columnas; `need_id` inmutable en `challenge` | Cada uno aparte | — | — |
+| Migración | Qué | Quita y repone el forzado en | Postcondición que aborta |
+|---|---|---|---|
+| 0084 | `challenge`: clave compuesta hacia `need`, y `need_id` inmutable | `need`, `challenge` | Las dos forzadas; la clave con su definición exacta; el disparador encendido, `BEFORE UPDATE` por fila |
+| 0085 | `challenge`: índice único parcial entre desafíos no cerrados (provisional, §4.2) | `challenge`, sólo para nombrar los duplicados | El índice existe, es único y válido y tiene el predicado exacto; `challenge` forzada |
+| 0086 | `file_asset`: clave compuesta hacia `need` | `need`, `file_asset` | Como la 0084 |
+| 0087 | Disparadores de validación en las cinco tablas, en `INSERT` y en `UPDATE` del sujeto | Ninguna: no lee filas | Los cinco existen, encendidos, `BEFORE` por fila, en `INSERT` y `UPDATE` de tres columnas, con función de invocador |
+| 0088 | `need`: `INSERT` y `UPDATE` por columnas; sin `DELETE` | Ninguna | El privilegio efectivo, columna por columna, de `vt_app_runtime` y de sus miembros; toda columna clasificada |
+| Aplazada | `field_origin`: clave real, variante A o B (§4.7) | `need`, `field_origin` | **No entra en la etapa 2.2.** Pendiente de la pregunta 1 de §8 |
 
-**Sobre `NOT VALID` en los pasos 1 y 3.** Sirve para una cosa: poner la clave para las filas **nuevas** cuando existen filas viejas que la violan y su limpieza se aplaza. No sirve para lo que suele usarse, validar más tarde sin bloquear: las tablas son pequeñas, y `VALIDATE CONSTRAINT` hecho por `vt_migrator` da verde sin mirar (W1). Con datos limpios no aporta nada.
+**Orden.** La 0084 antes que la 0085: sin `need_id` inmutable el índice no impide nada. La 0088 la última: es la que cambia suites. Hasta que el dueño conteste la pregunta 1, `field_origin` queda con el mínimo de 13.5 punto 4, que es el disparador de la 0087.
 
-**Cómo se prueba que los datos están limpios**, que es lo que la validación no hace. Dos caminos medidos:
+**Paso 0, sin migración.** Correr en producción, en sólo lectura, la consulta de §6.3 y `consulta-fk-violadas.sql`. Si D1, D2 o D3 no dan cero, el paso correspondiente abortará nombrando las filas; qué hacer con ellas es del dueño (§8, pregunta 6).
 
-- **A · Preflight por organización, dentro de la migración (recomendado).** Antes del `ADD CONSTRAINT`, la migración toma el bloqueo de las dos tablas, recorre las organizaciones fijando el inquilino de cada una y cuenta los desafíos cuya necesidad no ve: bajo el inquilino de la organización, una necesidad ajena es invisible. Si el total no es cero, aborta con los identificadores, como el preflight de `0036_ciclo_del_desafio.sql:132-160`. No toca la postura de RLS. Medido como conteo (W2); **la versión que aborta no se escribió ni se midió.**
-- **B · Validar sin el forzado, dentro de la transacción.** Quitar `FORCE` en las dos tablas, añadir la clave y volver a forzar, todo en una transacción (W3, W4). La validación del motor es entonces real. El `ALTER TABLE` retiene un bloqueo exclusivo hasta el final y un fallo lo revierte todo. **Mueve la postura de RLS, aunque sea un instante y bajo bloqueo:** exige revisión de seguridad expresa antes de usarse. No se recomienda como primera opción.
+**`NOT VALID` no se usa.** Con datos limpios no aporta nada, y `VALIDATE CONSTRAINT` hecho por `vt_migrator` da verde sin mirar (W1).
 
-En los dos casos, además: la consulta D1 o D3 como superusuario, en sólo lectura, **antes y después**, en el ensayo y en producción. Es la única comprobación que no depende de ningún supuesto sobre la RLS.
-
-**El ensayo sobre copia** (`docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` §3) responde tres cosas que aquí no se saben: si `vt_migrator` es propietario de las ocho tablas en producción y puede hacer el `ALTER TABLE` (§2 del runbook: allá hay tablas creadas a mano por el superusuario); si el preflight encuentra filas; y si el `REVOKE` y el `GRANT` del paso 5 los puede emitir el migrador. Si un paso sólo lo puede dar el superusuario, va a mano con su recibo (§4.2 del runbook).
-
-**Lo que cada migración arrastra fuera de `db/migrations`:**
+**Lo que cada migración arrastra fuera de `db/migrations`** (etapa 2.2):
 
 | Paso | Además del SQL |
 |---|---|
-| 1, 2, 3 | Suite de ataque nueva con los casos de §4.1 a §4.3 y la carrera; traducción de la restricción del paso 2 a `VT_NEED_ALREADY_CONVERTED`; regenerar el inventario (`pnpm docs:inventario`): las claves foráneas pasan de 159 a 161 |
-| 4 | Suite de ataque con los tres lados por tabla **y la mutación de control K4n**; la comprobación que falta en `crearActivo`; revisar los datos de prueba del API |
-| 5 | Reescribir `cross-tenant.sql:88-94` y ADM-07e; `pnpm gate` completo, que es quien mide el API con el privilegio por columnas |
+| 0084 | Suite con los casos F1 por los dos lados y las mutaciones m4 y m8 |
+| 0085 | Suite con F2 y m5. En `convertirEnDesafio` (`need.service.ts:681-700`), envolver el `INSERT` en `traducirRestricciones` con `challenge_un_desafio_vivo_por_necesidad` hacia `VT_NEED_ALREADY_CONVERTED`. La carrera sin candado, con dos conexiones, va como prueba del API: no cabe en una suite de una sola sesión |
+| 0086 | Suite con F3 y m9 |
+| 0087 | Suite con los tres casos de §4.4 por tabla y m1, m2, m3, m6, m10 y m11. En `crearActivo` (`knowledge.service.ts:143-171`), traducir `knowledge_asset_procedencia_need_valida`: hoy no hay comprobación previa y el rechazo saldría como 500 |
+| 0088 | Reescribir `cross-tenant.sql:88-94` y, en `m03-admisibilidad-entre-organizaciones.sql`, `:191`, `:387-390` y `:400-401` (§4.5). Suite nueva de la puerta con la lista concedida y la cerrada (N-6). En `stress.test.ts:170-200`, limpiar con el propietario y no tragarse el error (N-7) |
+| Todas | `pnpm docs:inventario`. Medido en una copia fuera del árbol: claves foráneas 159 → 161, anulables 69 → 71, índices únicos 109 → 110, funciones 24 → 27, disparadores 13 → 19, índices 210 → 211; `docs:check` sigue en VERIFIED_AS_IS. `db/huella-rls.txt` y el conteo de 73 tablas de la puerta no cambian |
+
+**Bases locales.** Antes de aplicar, `consulta-fk-violadas.sql` sobre `vt` y `vt_dev`, mirando que `ve_todo` salga verdadera: **no se ha corrido**. En la fase 1 ninguna fila violaba las tres claves ni el índice en ninguna de las dos (§6.1). La aplazada abortaría en `vt_dev` por sus 4.495 orígenes huérfanos.
+
+**Producción.** El ensayo sobre copia (`docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` §3) responde lo que aquí no se sabe: quién es propietario de las ocho tablas, si el recuento encuentra filas, y si algún rol miembro de `vt_app_runtime` tiene concesiones propias. Donde la tabla no sea de `vt_migrator`, el paso aborta diciéndolo y va a mano como superusuario, con su recibo (§4.2 del runbook); medido que la 0088 aplicada por el superusuario sobre una tabla ajena entra y revoca.
+
+**Fuera de la etapa 2.2.** La aplazada de §4.7. Retirar las dos claves simples y el índice no único que quedan redundantes. La clave de la 0037 y el `UPDATE` de la 0046 (§13.3; #339). La nota en ADR-042 y ADR-043 (N-9).
 
 ---
 
@@ -581,6 +579,13 @@ Para el revisor en modo CONTRA: por aquí es por donde atacaría.
 8. **`audit_event` con tipo `need` y sin id se rechaza.** Lo decidí con cero filas en dos bases locales. Producción no está medida: si allá hay un escritor que lo hace, sería un 500.
 9. **Elegí el índice incondicional en SB-2** apoyándome en que el API no reconvierte. Si la pregunta 4 se contesta «sí», el índice propuesto es un obstáculo, no una barrera.
 
+**Tras la consolidación del 06-10.** La 1 queda como propuesta aplazada, con sus dos variantes medidas (§4.7). La 2 se cubre con once mutaciones (§4). La 5 se cierra: `need_id` es inmutable (§4.1). La 6 se sustituye: el camino escrito y ensayado es el B (§4.0, 59 comprobaciones). La 9 se resuelve con la forma provisional (§4.2). Siguen en pie la 3, la 4 (#339), la 7 y la 8. Dudas nuevas:
+
+10. **No hay comparación limpia del API contra los borradores** (§5.3). Dos corridas en verde de 41 ficheros no la sustituyen: el mismo método dio dos resultados distintos sobre HEAD.
+11. **Las preguntas 1 y 8 de §8 se tocan.** El caso 3 de §4.4 deja a quien revisa escribir filas propias sobre la necesidad que lee; con la variante A de §4.7, borrar esa necesidad se las llevaría, y con la B la haría imborrable para su dueña.
+12. **Los guiones de `ensayo-335/` no se han vuelto a correr desde el repositorio.** Corrieron fuera del árbol; al entrar sólo se les cambiaron las rutas.
+13. **Parte de lo medido es anterior a la redacción final de la 0085** (§5.2). El índice que crea es el mismo, pero no se repitió.
+
 ---
 
 ## 10. Lo que este diseño NO cubre
@@ -595,6 +600,8 @@ Para el revisor en modo CONTRA: por aquí es por donde atacaría.
 - **Los índices que faltan** en las claves foráneas (B-10, #336). Las dos claves nuevas se apoyan en índices que ya existen para la comprobación al escribir; el coste al borrar una necesidad no se midió.
 - **Ninguna migración, ninguna suite nueva en `db/tests`, ningún cambio en `apps/`.**
 
+**Tras la consolidación del 06-10.** El `INSERT` por columnas en `need` y `need_id` inmutable en `challenge` dejan de estar fuera: son parte de la 0088 y de la 0084 (§4.5, §4.1). La última línea sigue valiendo: no hay migración, ni suite en `db/tests`, ni cambio en `apps/`.
+
 ## 11. NO MEDIDO
 
 - **Producción**, entera: esquema, datos, propietarios, si la 0079, la 0081, la 0082 y la 0083 están aplicadas.
@@ -608,6 +615,22 @@ Para el revisor en modo CONTRA: por aquí es por donde atacaría.
 - **La interacción de la idempotencia** (interceptor global) con una conversión repetida.
 - **Las bases `vt_e2e`, `vt_ci` y las demás locales:** sólo se leyeron `vt` y `vt_dev`.
 - **`definicion/`** no se recorrió; los requisitos se citan por los identificadores que ya llevan las migraciones y la spec.
+
+### 11.1 Tras el ensayo del 06-10-2026
+
+Dejan de ser NO MEDIDO: la migración de cada paso con su recuento que aborta (§4.0); la historia que sobrevive al borrado con los disparadores puestos (F4.9); `check-inventario-organizacion` y `check-inventario-personal` contra el esquema con los borradores y con cada variante (§4.7).
+
+Siguen NO MEDIDO, o lo son ahora:
+
+- **Producción**, entera. Y `consulta-fk-violadas.sql` sobre `vt` y `vt_dev`.
+- **El API contra los borradores, con comparación limpia** (§5.3), y el API con cualquiera de las dos variantes de §4.7. Ninguna ruta HTTP.
+- **`pnpm verify`, `pnpm gate`, `pnpm e2e` y la suite completa del API** con los borradores.
+- **La suite de la puerta para los privilegios por columna** (N-6): no está escrita.
+- **La aplazada sobre una base con orígenes huérfanos:** el recuento que aborta está en el fichero; no se ejercitó.
+- **Cómo se revierte cada paso.** Las sentencias están en la cabecera de cada borrador; ninguna se ejecutó.
+- **Con la redacción final de la 0085:** los 112 casos, las once mutaciones, `experimentos-HEAD.sql` y las suites sobre 0084 a 0087 y 0084 a 0088 (§5.2).
+- **Los guiones de `ensayo-335/` desde su sitio en el repositorio**, y `pnpm docs:inventario` sobre el árbol: se midió en una copia.
+- **La carrera de conversión** con el índice en su forma provisional (§4.6). **Rendimiento.**
 
 ## 12. Cómo se midió
 
@@ -637,6 +660,23 @@ Lo que **B3** midió, por ser la respuesta directa al punto 2 del dictamen. En H
 | B5 · Borrar el origen de campo huérfano | RECHAZA (42501) |
 
 Es decir: hoy una necesidad sin desafío ni documento **se puede borrar con el rol de la aplicación**, aunque el API no lo ofrezca; se lleva sus sugerencias y deja cinco clases de filas apuntando a nada, que ese mismo rol ya no puede retirar. Y `GET /audit/need/{id}` deja de servir esa historia, porque exige que el sujeto sea visible. La historia existe y el producto ya no la enseña.
+
+### 12.1 El ensayo del 06-10-2026
+
+Los guiones que la fase 1 no entregó están ahora en `ensayo-335/`, con una cabecera que dice cómo se corren y contra qué base (`lib.sh`). Corrieron desde una carpeta fuera del árbol, sobre bases `vt_335_*` construidas desde `db/migrations` y sembradas como lo hace la puerta.
+
+| Qué | Con qué | Salida |
+|---|---|---|
+| Los cinco borradores y las dos variantes | `ddl/`, aplicados con `aplicar.sh` como `vt_migrator` | — |
+| F1 a F5 (112 veredictos), antes y después | `casos-335-fase2.sql` | `salidas/casos.antes.txt`, `salidas/casos.despues.txt` |
+| Once mutaciones de control | `mutar.sh`, `mutaciones/m1…m11` | `salidas/mutaciones.txt` |
+| La prueba de las propias migraciones (59) | `prueba-migraciones.sh`, `siembra-valida.sql` | `salidas/prueba-migraciones.txt` |
+| Las 23 suites, en cinco estados del esquema | `suites.sh` | `salidas/suites-*.txt` |
+| `experimentos-HEAD.sql` con los borradores | El fichero de esta carpeta, sin tocar | `salidas/exp-HEAD.despues.txt` |
+| La propuesta aplazada, sin ella y con cada variante | `casos-335-field-origin.sql`, `mutaciones/aplazada-m12…` | `salidas/origen.*.txt`, `salidas/mutaciones-aplazada.txt` |
+| El subconjunto del API | `api.sh`, `api-ficheros.txt` | Sólo las cifras de §5.3 |
+
+No están en el repositorio: las copias reescritas de las dos suites de §4.5, que son trabajo de la etapa 2.2 sobre `db/tests`, y la copia del árbol sobre la que se midió `pnpm docs:inventario`.
 
 ---
 
@@ -806,13 +846,59 @@ efecto conocido, no como regla.
 
 ### 13.6 Estado de la fase
 
-Fase 1 (diseño) entregada con la objeción incorporada. **Ninguna migración
-está autorizada**: faltan el veredicto del supervisor sobre este documento y la
-revisión del diseño con los nueve cambios de 13.5 aplicados al cuerpo
-(§4 a §7), que este apartado enumera y todavía no reescribe.
+Fase 1 (diseño) entregada con la objeción incorporada; dictamen del supervisor
+independiente: APPROVE_WITH_FINDINGS, con tres condiciones. Fase 2, etapa 2.1,
+hecha el 06-10-2026: el cuerpo recoge los nueve cambios de 13.5 y el DDL está
+ensayado fuera del árbol (13.7). **Ninguna migración está sellada ni aplicada.**
+La etapa 2.2 espera la orden del supervisor.
 
 **NO MEDIDO por CONTRA:** producción y las bases locales con historia; ninguna
 ruta HTTP; la suite del API contra el borrador; las migraciones 0046 y 0025
 sobre una base con filas; la clave por columna generada frente a portabilidad e
 inventario personal; la reversibilidad de cada paso como `vt_migrator`;
 rendimiento.
+
+### 13.7 Nota de consolidación — 06-10-2026
+
+Los apartados 13.1 a 13.5 se conservan como acta. Dónde quedó cada una de las
+nueve condiciones de 13.5:
+
+| # | Condición | Dónde está | Estado |
+|---|---|---|---|
+| 1 | Validar sin el forzado, con cable trampa y postcondición | §4.0, §7 | Escrita y medida: 0 fallan \| 59 pasan |
+| 2 | `challenge.need_id` inmutable en el mismo paso que la clave | §4.1 (0084) | Escrita y medida |
+| 3 | Postcondiciones que abortan en cada paso | §4.0; los siete borradores | Escrita y medida |
+| 4 | `field_origin` | §4.4 (disparador también en `UPDATE`); §4.7 | El mínimo, en la 0087. La clave real, aplazada por resolución del supervisor |
+| 5 | Alta de `need` por columnas | §4.5 (0088) | Escrita y medida |
+| 6 | Suite de la puerta para los privilegios por columna | §4.5, §7 | Especificada. **No escrita:** etapa 2.2 |
+| 7 | Código: la conversión traducida; la afirmación sobre las pruebas | §7; §4.5 (N-7) | La afirmación, corregida. El código, etapa 2.2 |
+| 8 | Fuera de esta issue: la 0037, la 0046, ADR-042 y ADR-043 | §7 | #339. La nota en los ADR, pendiente |
+| 9 | Guiones repetibles en el repositorio | `ensayo-335/`, §12.1 | Entregados; no vueltos a correr desde ahí |
+
+Las tres condiciones del supervisor independiente: (a) el texto se consolidó
+antes de sellar nada; (b) N-1 va en el mismo paso que la clave; (c) N-2 tiene
+postcondición que aborta, medida en tres escenarios, uno de ellos sin un solo
+aviso (§4.5).
+
+Tres resoluciones del supervisor (06-10) sobre las decisiones provisionales.
+Ninguna contesta una pregunta de §8: fijan la forma y su reversa.
+
+- **Pregunta 4:** índice único sólo entre desafíos no cerrados (§4.2).
+- **Pregunta 8 (N-8):** se sigue aceptando lo que HEAD acepta, con el caso
+  rotulado «sigue aceptándose, pendiente de P-32» (§4.4, caso 3).
+- **Pregunta 1:** la clave real de `field_origin` no entra en la etapa 2.2.
+  Queda ensayada en dos variantes, con lo que cuesta cada una (§4.7).
+
+En qué se apartó lo ensayado del borrador del 05-10, y por qué:
+
+- La 0085 se probó primero sin quitar el forzado; el motor no nombra la clave
+  duplicada bajo RLS forzada, así que se volvió a lo que el borrador decía.
+- El índice se llama `challenge_un_desafio_vivo_por_necesidad`: la forma
+  provisional no impone una conversión por necesidad.
+- Los cinco disparadores cubren `UPDATE`, no sólo los de dos tablas.
+- Todo paso lleva `lock_timeout` y comprobación de propietario, no sólo los
+  que quitan el forzado.
+- La sexta migración no lleva número: no está en el plan de la etapa 2.2.
+
+El borrador de trabajo `DISENO_335_CONSOLIDACION_EN_CURSO.md` se retira en el
+mismo commit que esta nota: lo que decidía está aquí, medido o rotulado.

@@ -1,0 +1,32 @@
+Pager usage is off.
+Output format is unaligned.
+== G1 · lo que el API hace sigue igual
+-- dueña A · rol vt_app_runtime · inquilino …a · alcance «»
+G1.a alta del origen de un campo de a1 → ACEPTA (1)
+G1.b reemplazo del API (ON CONFLICT ON CONSTRAINT field_origin_pk DO UPDATE) → ACEPTA (1)
+G1.c origen de un campo de un DESAFÍO (fuera de la clave: need_id nulo) → ACEPTA (1)
+G1.d lectura del API (origenesDe) → ACEPTA (1)
+G1.e la columna generada vale el id de la necesidad cuando el tipo es need → ACEPTA (1)
+G1.f …y es nula cuando el tipo es challenge → ACEPTA (1)
+G1.g la exportación de portabilidad (SELECT o.*) trae la columna nueva → ACEPTA (2)
+G1.h nadie escribe la columna generada → RECHAZA (428C9: cannot insert a non-DEFAULT value into column "need_id")
+== G2 · quién rechaza qué: el disparador de la 0087 va primero; la clave, detrás
+G2.a alta sobre una necesidad inexistente → RECHAZA (23503 field_origin_sujeto_need_valido: La necesidad a la que se refiere esta fila no existe o no está al alca)
+G2.b UPDATE del sujeto hacia una necesidad inexistente → RECHAZA (23503 field_origin_sujeto_need_valido: La necesidad a la que se refiere esta fila no existe o no está al alca)
+-- operador E · rol vt_app_runtime · inquilino …e · alcance «admisibilidad»
+G2.c el operador, con alcance, escribe un origen PROPIO sobre a3, que lee [sigue aceptándose, pendiente de P-32] → ACEPTA (1)
+G2.d …y otro sobre a5 → ACEPTA (1)
+== G3 · borrar la necesidad: lo que cada variante contesta de la pregunta 1
+-- propietario · rol vt_migrator · inquilino …a · alcance «»
+G3.a el propietario, con el inquilino de A, borra a4 (sin orígenes) → ACEPTA (1)
+G3.b el propietario, con el inquilino de A, borra a1 (con un origen de A) → RECHAZA (23503 field_origin_need_existe: update or delete on table "need" violates foreign key constraint "fiel)
+G3.c orígenes que siguen nombrando a1 (superusuario): 1
+-- propietario · rol vt_migrator · inquilino …a · alcance «»
+G3.d el propietario, con el inquilino de A, borra los orígenes de A sobre a1 (lo que la variante B exige antes) → ACEPTA (1)
+G3.e …y entonces borra a1 → ACEPTA (1)
+-- a5 tiene un origen escrito por OTRA organización (el operador, G2.d)
+G3.f se retira el desafío de a5 para poder borrarla → ACEPTA (1)
+G3.g el propietario, con el inquilino de A, borra los orígenes sobre a5 que VE → ACEPTA (0)
+G3.h …y borra a5 → RECHAZA (23503 field_origin_need_existe: update or delete on table "need" violates foreign key constraint "fiel)
+G3.i orígenes del OPERADOR que siguen nombrando a5 (superusuario): 1
+G3.j ¿sigue existiendo a5? 1

@@ -1,0 +1,5 @@
+── m6-field-origin-solo-insert · psql=0 · casos que cambian: 1
+     G2.b UPDATE del sujeto hacia una necesidad inexistente → RECHAZA (23503 field_origin_need_existe: insert or update on table "field_origin" violates foreign 
+── aplazada-m12-clave-compuesta · psql=0 · casos que cambian: 2
+     G2.c el operador, con alcance, escribe un origen PROPIO sobre a3, que lee [sigue aceptándose, pendiente de P-32] → RECHAZA (23503 field_origin_need_existe:
+     G2.d …y otro sobre a5 → RECHAZA (23503 field_origin_need_existe: insert or update on table "field_origin" violates foreign key constrai)
