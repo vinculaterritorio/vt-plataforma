@@ -6719,7 +6719,7 @@ components:
         createdAt: {type: string, format: date-time}
     AuditEvent:
       type: object
-      description: "Vista de negocio del evento. Decisión interina del 02-10-2026 (#287, H-71-01): todo evento dice QUÉ CLASE de actor lo firmó y con qué rol, sin identificarlo; el NOMBRE (actorDisplayName, dato personal) sólo viaja cuando quien lee administra la organización (gestor institucional o regional con membresía activa) o la plataforma. Para el resto la clave no existe. actor_identity queda en la fila PG para peritaje con permisos propios. Sustituye a la nota de CB2-7/G-T-03, que declaraba el nombre retirado mientras el API lo servía a todos."
+      description: "Vista de negocio del evento. Ratificado por el propietario el 06-10-2026 (#287, H-71-01): todo evento dice QUÉ CLASE de actor lo firmó y con qué rol, sin identificarlo; el NOMBRE (actorDisplayName, dato personal) sólo viaja cuando quien lee administra la organización (gestor institucional o regional con membresía activa) o la plataforma. Para el resto la clave no existe. actor_identity queda en la fila PG para peritaje con permisos propios. Sustituye a la nota de CB2-7/G-T-03, que declaraba el nombre retirado mientras el API lo servía a todos."
       required: [eventType, actorKind, actorRole, occurredAt, performedByAi]
       properties:
         eventType: {type: string}
@@ -6735,7 +6735,7 @@ components:
         actorDisplayName:
           type: string
           nullable: true
-          description: "Nombre de la persona que actuó. SÓLO presente para quien administra la organización o la plataforma (#287, interina); ausente —no null— para el resto"
+          description: "Nombre de la persona que actuó. SÓLO presente para quien administra la organización o la plataforma (#287, ratificado 06-10-2026); ausente —no null— para el resto"
         performedByAi: {type: boolean}
         occurredAt: {type: string, format: date-time}
         detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}

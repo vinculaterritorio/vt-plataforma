@@ -160,11 +160,12 @@ export class AuditController {
     );
 
     /*
-     * EL NOMBRE DE QUIEN ACTUÓ, SÓLO PARA QUIEN ADMINISTRA — decisión interina
-     * del 02-10-2026, #287 (H-71-01). `person.full_name` es un dato personal y
-     * `audit.view` la tiene cualquier rol con contexto. El nombre sale para
-     * quien administra la organización o la plataforma (`verNombreDelActor`);
-     * para el resto NO viaja la clave —un `null` no distingue «no te lo digo»
+     * EL NOMBRE DE QUIEN ACTUÓ, SÓLO PARA QUIEN ADMINISTRA — ratificado por
+     * el propietario el 06-10-2026, #287 (H-71-01). `person.full_name` es un
+     * dato personal y `audit.view` la tiene cualquier rol con contexto. El nombre
+     * sale para quien administra la organización o la plataforma
+     * (`verNombreDelActor`); para el resto NO viaja la clave —un `null` no
+     * distingue «no te lo digo»
      * de «no hubo persona»—, y el evento dice el tipo de actor y su rol.
      */
     const conNombre = verNombreDelActor(ctx);

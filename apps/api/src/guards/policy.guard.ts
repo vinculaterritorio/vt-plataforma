@@ -178,9 +178,8 @@ const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as co
 /**
  * ¿Recibe esta sesión el NOMBRE de quien actuó, en el historial? — #287.
  *
- * DECISIÓN INTERINA del 02-10-2026, #287 (H-71-01), tomada por el supervisor
- * por orden del dueño; el dueño puede ratificarla o cambiarla. `audit.view` la
- * tiene cualquier rol con contexto, y el historial entregaba a todos
+ * RATIFICADO POR EL PROPIETARIO el 06-10-2026, #287 (H-71-01). `audit.view`
+ * la tiene cualquier rol con contexto, y el historial entregaba a todos
  * `person.full_name`, un dato personal (CL-2, `data/privacidad.md` §1). Desde
  * ahora el nombre es de quien ADMINISTRA:
  *

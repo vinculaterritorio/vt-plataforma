@@ -1,7 +1,7 @@
 /**
  * El historial sirve el NOMBRE de quien actuó sólo a quien administra — #287
- * (H-71-01). DECISIÓN INTERINA del 02-10-2026 (supervisor, por orden del dueño);
- * el dueño puede ratificarla o cambiarla.
+ * (H-71-01). RATIFICADO POR EL PROPIETARIO el 06-10-2026, tras la decisión
+ * interina del 02-10-2026.
  *
  * ─────────────────────────────────────────────────────────── QUÉ SE CIERRA
  *
@@ -61,7 +61,7 @@ interface Evento {
   occurredAt: string;
 }
 
-describe("#287 · el nombre del actor en el historial, sólo para quien administra (interina)", () => {
+describe("#287 · el nombre del actor en el historial, sólo para quien administra (ratificado)", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migradorPlano: Pool;
