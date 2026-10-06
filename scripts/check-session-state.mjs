@@ -5,6 +5,11 @@
  * remote open/merged status. Fetch refs/pull/N/head explicitly before using it.
  * Historical objects must carry historico:true; their evidence is preserved but
  * is not a claim about the current checkout. No network or automatic refresh.
+ * #238: in a GitHub Actions pull_request run the checkout is the PR branch, yet
+ * the state it carries is the trunk's. There rama must name the PR's target
+ * branch (GITHUB_BASE_REF): a state naming the PR branch would pass in the PR
+ * and turn the target red on merge. All three signals are required (Actions, a
+ * pull_request event, a base ref); anywhere else the checked-out branch rules.
  */
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -12,8 +17,9 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 export const MAX_AGE_DAYS = 7;
 const DAY = 86400000;
-export function checkSessionState(repo, now = new Date()) {
+export function checkSessionState(repo, now = new Date(), ciEnv = process.env) {
   const findings = [];
+  const prBase = (ciEnv.GITHUB_ACTIONS === 'true' && ciEnv.GITHUB_EVENT_NAME === 'pull_request' && ciEnv.GITHUB_BASE_REF) || null;
   const fail = (message) => findings.push({status:'FAIL', message});
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
   try { execFileSync('git',['--version'],{cwd:repo,env,stdio:'pipe'}); }
@@ -35,6 +41,7 @@ export function checkSessionState(repo, now = new Date()) {
   if (!head) fail('HEAD no se puede resolver como commit');
   const branch = git('symbolic-ref','--quiet','--short','HEAD');
   if (typeof state.rama !== 'string' || git('check-ref-format','--branch',state.rama) !== state.rama) fail('rama debe ser el nombre exacto de una rama Git');
+  else if (prBase) { if (state.rama !== prBase) fail(`rama ${state.rama} incompatible con la rama destino del pull request (${prBase})`); }
   else if (branch ? state.rama !== branch : git('rev-parse','--verify',`refs/heads/${state.rama}`) !== head) fail(`rama ${state.rama} incompatible con HEAD (${branch || 'detached'})`);
   const commit = (sha,label) => {
     if (typeof sha !== 'string' || !/^[a-f0-9]{40}$/.test(sha)) { fail(`${label} debe ser un SHA completo de commit disponible`); return false; }

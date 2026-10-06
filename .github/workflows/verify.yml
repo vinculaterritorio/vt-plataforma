@@ -21,11 +21,18 @@
 #
 # ─── EL ESTADO DE SESIÓN (#239) ───────────────────────────────────────────────
 #
-# El primer paso de verify exige que `gobernanza/SESSION_STATE.json` declare la
-# rama sobre la que se trabaja y un `sha` antecesor de HEAD. Por eso se hace
-# checkout de la RAMA del PR (no del merge desacoplado que Actions usa por
-# defecto) y con toda la historia. Un PR cuyo estado de sesión no describe su
-# rama sale en rojo: es el control funcionando, no un fallo del workflow.
+# El primer paso de verify exige que `gobernanza/SESSION_STATE.json` declare una
+# rama y un `sha` antecesor de HEAD. Por eso se hace checkout de la RAMA del PR
+# (no del merge desacoplado que Actions usa por defecto) y con toda la historia.
+#
+# En un pull request la rama que el estado debe declarar es la de DESTINO
+# (`GITHUB_BASE_REF`), no la del PR. La primera corrida que arrancó (02-10) salió
+# en rojo por exigir la del PR, y eso no tenía salida: el estado que viaja en la
+# rama es el del tronco, y uno que nombrara la rama del PR pasaría aquí y dejaría
+# `main` en rojo al mezclar. La regla vive en `scripts/check-session-state.mjs`
+# y sólo cambia dentro de un `pull_request` de Actions; frescura, `sha` y `pr`
+# se exigen igual. Un PR cuyo estado no describe su rama destino sale en rojo:
+# es el control funcionando, no un fallo del workflow.
 name: verify
 
 on:

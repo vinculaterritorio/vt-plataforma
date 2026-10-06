@@ -8,6 +8,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkSessionState, MAX_AGE_DAYS } from '../check-session-state.mjs';
 const script = fileURLToPath(new URL('../check-session-state.mjs',import.meta.url));
 const now = new Date('2026-09-29T12:00:00Z');
+// Estas pruebas corren también dentro del pull_request de Actions (#238): sin esto heredarían su rama destino.
+const sinCi = Object.fromEntries(Object.entries(process.env).filter(([k])=>!k.startsWith('GITHUB_')));
+const enPr = (base)=>({GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:base});
 function fixture(t) {
   const repo = mkdtempSync(join(tmpdir(),'vt-session-'));
   t.after(()=>rmSync(repo,{recursive:true,force:true}));
@@ -19,7 +22,7 @@ function fixture(t) {
   mkdirSync(join(repo,'gobernanza'));
   const state = {actualizado:'2026-09-29',rama:'main',sha,pr:null};
   const write = ()=>writeFileSync(join(repo,'gobernanza/SESSION_STATE.json'),JSON.stringify(state));
-  const check = ()=>{write();return checkSessionState(repo,now);};
+  const check = (ciEnv={})=>{write();return checkSessionState(repo,now,ciEnv);};
   return {repo,git,sha,state,write,check};
 }
 test('estado actual pasa y SHA ancestor evita referencia circular',t=>{
@@ -52,13 +55,13 @@ test('historia shallow incompleta es INCONCLUSIVE aunque el commit exista localm
   const git=(...args)=>execFileSync('git',args,{cwd:clone,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
   mkdirSync(join(clone,'gobernanza'));
   writeFileSync(join(clone,'gobernanza/SESSION_STATE.json'),JSON.stringify(f.state));
-  assert.equal(checkSessionState(clone,now).status,'INCONCLUSIVE','commit ausente en clone superficial');
+  assert.equal(checkSessionState(clone,now,{}).status,'INCONCLUSIVE','commit ausente en clone superficial');
   git('fetch','--depth=1','origin',f.sha);
   assert.equal(git('rev-parse','--is-shallow-repository'),'true');
   assert.equal(git('rev-parse','--verify',`${f.sha}^{commit}`),f.sha);
-  assert.equal(checkSessionState(clone,now).status,'INCONCLUSIVE');
+  assert.equal(checkSessionState(clone,now,{}).status,'INCONCLUSIVE');
   git('fetch','--unshallow','origin');
-  assert.equal(checkSessionState(clone,now).status,'PASS');
+  assert.equal(checkSessionState(clone,now,{}).status,'PASS');
 });
 test('PR positivo requiere ref local y SHA compatible; mensaje merge no es evidencia',t=>{
   const f=fixture(t);f.state.pr={numero:185,head_sha:f.sha};assert.equal(f.check().status,'INCONCLUSIVE');
@@ -81,11 +84,35 @@ test('QA: Git no ejecutable es INCONCLUSIVE y no acusa metadatos inválidos',t=>
 });
 test('CLI propaga FAIL para JSON malformado y PASS desde cwd externo',t=>{
   const f=fixture(t);f.state.actualizado=new Date().toISOString().slice(0,10);f.write();
-  const run=()=>spawnSync(process.execPath,[script,f.repo],{cwd:tmpdir(),encoding:'utf8'});
+  const run=()=>spawnSync(process.execPath,[script,f.repo],{cwd:tmpdir(),env:sinCi,encoding:'utf8'});
   assert.equal(run().status,0);writeFileSync(join(f.repo,'gobernanza/SESSION_STATE.json'),'{');assert.equal(run().status,1);
 });
 test('CLI propaga INCONCLUSIVE cuando falta evidencia local de PR',t=>{
-  const f=fixture(t);f.state.actualizado=new Date().toISOString().slice(0,10);f.state.pr={numero:185,head_sha:f.sha};f.write();assert.equal(spawnSync(process.execPath,[script,f.repo]).status,2);
+  const f=fixture(t);f.state.actualizado=new Date().toISOString().slice(0,10);f.state.pr={numero:185,head_sha:f.sha};f.write();assert.equal(spawnSync(process.execPath,[script,f.repo],{env:sinCi}).status,2);
+});
+test('#238: en un pull_request de Actions rama se compara con la rama destino, no con la del PR',t=>{
+  const f=fixture(t);f.git('checkout','-b','ci/arreglo');
+  assert.equal(f.check().status,'FAIL','fuera de un PR manda la rama del checkout');
+  assert.equal(f.check(enPr('main')).status,'PASS');
+  assert.equal(f.check(enPr('dev')).status,'FAIL','el estado no describe la rama destino');
+  f.state.rama='ci/arreglo';assert.equal(f.check(enPr('main')).status,'FAIL','nombrar la rama del PR dejaría main en rojo al mezclar');
+});
+test('#238: sin las tres señales del pull_request vale la regla estricta',t=>{
+  const f=fixture(t);f.git('checkout','-b','ci/arreglo');
+  for(const ciEnv of [{GITHUB_BASE_REF:'main'},{GITHUB_EVENT_NAME:'pull_request',GITHUB_BASE_REF:'main'},{...enPr('main'),GITHUB_ACTIONS:'false'},{...enPr('main'),GITHUB_EVENT_NAME:'push'},{...enPr('main'),GITHUB_EVENT_NAME:'workflow_dispatch'},enPr(''),{GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'pull_request'}]) assert.equal(f.check(ciEnv).status,'FAIL',JSON.stringify(ciEnv));
+});
+test('#238: dentro del pull_request frescura, sha y pr se exigen igual',t=>{
+  const f=fixture(t);f.git('checkout','-b','ci/arreglo');
+  f.state.actualizado='2026-09-21';assert.equal(f.check(enPr('main')).status,'FAIL','frescura');f.state.actualizado='2026-09-29';
+  f.state.sha='a'.repeat(40);assert.equal(f.check(enPr('main')).status,'FAIL','sha');f.state.sha=f.sha;
+  f.state.pr={numero:185,head_sha:f.sha};assert.equal(f.check(enPr('main')).status,'INCONCLUSIVE','pr sin ref local');
+  f.state.pr=null;f.state.rama='--help';assert.equal(f.check(enPr('--help')).status,'FAIL','rama que no es un nombre de rama');
+});
+test('#238: la CLI lee las señales del entorno',t=>{
+  const f=fixture(t);f.git('checkout','-b','ci/arreglo');f.state.actualizado=new Date().toISOString().slice(0,10);f.write();
+  const run=(extra)=>spawnSync(process.execPath,[script,f.repo],{env:{...sinCi,...extra},encoding:'utf8'});
+  assert.equal(run({}).status,1);assert.equal(run(enPr('main')).status,0);
+  const rojo=run(enPr('dev'));assert.equal(rojo.status,1);assert.match(rojo.stdout,/rama destino del pull request \(dev\)/);
 });
 test('verify completo y rápido ejecutan el control antes de bifurcar',()=>{
   const source=readFileSync(new URL('../verify.sh',import.meta.url),'utf8');
