@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-06 (L-181 · primeros cierres por la regla del dueño: 8 issues cerradas; PR #318 con el estado de sesión corregido; #340 abierta por tres avisos críticos y uno alto; #335 etapa 2.1 entregada)",
+  "actualizado": "2026-10-06 (L-183 · 28 issues de evidencia cerradas y main empujado; modelo de actores publicos: suite de aislamiento y migracion 0084; API de produccion sin desplegar)",
   "rama": "main",
-  "sha": "6352c75479bd21a7ce09f0986ec6fce859e6c713",
+  "sha": "5535884216abef2376ea5c1b99e536c6181fd5da",
   "pr": null,
-  "modulo_en_curso": "Loop de cierre, una issue por vuelta (WIP = 1). Regla del dueño del 06-10: una issue con tabla de criterios sin reservas, bloque «## Evidencia» y dictamen favorable se cierra en el acto; no espera otra ronda de supervisión. Orden de construcción: #340 → #311 → #337 → #339 → #330 → #329 → #335 etapa 2.2. En paralelo, consolidar el bloque «## Evidencia» de las issues que siguen en «Evidencia pendiente». Decisiones del dueño: checklist único en el comentario 6019130084 de la issue #7.",
-  "fase_actual": "Medido el 06-10-2026 por scripts/gh-vt.sh: 210 issues, 65 abiertas y 145 cerradas; Project n.º 1 con 296 ítems. Por Estado, de las abiertas: 20 en Evidencia pendiente, 5 en Listo, 19 Bloqueadas, 14 en Backlog, 2 técnicas En curso (#335, #340) y las épicas #304 a #308.",
+  "modulo_en_curso": "Retomar por el bloque «Retomar aquí (06-10-2026)» de CLAUDE.md. Loop de construcción, una pieza por vuelta (WIP = 1), sobre el modelo de actores públicos de #325: siguiente, partir las políticas FOR ALL de agreement_organization, funding_application_item, funding_prescreen_criterion, meeting_participant y meeting_minutes; después #330. Regla de cierre del dueño: criterios cumplidos y evidencia → se cierra en el acto.",
+  "fase_actual": "Medido el 06-10-2026 por scripts/gh-vt.sh: 210 issues, 27 abiertas y 183 cerradas. Abiertas: épicas #4 #5 #6 #304 a #308; decisiones #314 #319 #320 #325; bloqueadas por #325: #326 #327 #328 #331 #332 #333; construcción: #311 #329 #330 #335 #337 #339 #340; externas: #67 #238.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "main local sin empujar (más de 130 commits por delante de origin/main 1d6bb1c). Sobre el árbol con los overrides de #340: pnpm verify --seguir 16 de 18; rojos: auditoría de dependencias (sólo braces, #319) y tests · api, intermitente (1 de 5 pasadas completas en verde con tinypool 2.2.0 y 1 de 3 con 1.1.1; ficheros: territorio-de-necesidad-http, m03-ciclo-del-desafio-http, m12-http; cada uno pasa a solas). gate y e2e: los de L-179 sobre 004ceea. db/migrations sigue en la 0083. Producción: NO MEDIDO.",
+  "estado_fase": "main empujado a origin por orden del dueño; la web desplegó. API de producción en e0afd12 y migraciones de producción sin medir (pnpm vigilar sale con 1). Local: 72 migraciones selladas, la 0084 aplicada en vt y vt_dev. pnpm gate sobre el árbol con la 0084: 72 migraciones sobre base vacía y 25 suites SQL en verde; el paso de pruebas falló por una prueba de web intermitente (pasa 3 de 3 a solas). pnpm verify: dos rojos conocidos, auditoría (braces, #319) y tests · api intermitente.",
   "fuentes": [
     "gobernanza/LEDGER.md",
     "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -47,24 +47,20 @@
     "LEDGER: numeración no monótona (L-145, L-050…L-054, L-059, L-146) e IDs repetidos (L-156, L-157), ya explicados en L-158. Es de sólo añadir: no se corrige."
   ],
   "siguientes": [
+    330,
     340,
     311,
     337,
     339,
-    330,
     329,
     335
   ],
   "bloqueos": [
-    "Épicas #4 (T-TEST) y #5 (GD-DOCS): Estado = Bloqueada en el tablero desde el 02-10.",
-    "Decisiones del dueño con Estado = Bloqueada: #291, #300, #303, #314.",
-    "A6 (#15): Auth0 tenant real",
-    "P-11/P-12 (#9, #10): plan de GitHub y CI; #238 y el PR #262 (verify.yml) sin mezclar; Actions no arranca por facturación",
-    "#16 y #17: rotación de credenciales sin acreditar (#95 está cerrada; la auditoría del 27-09 cuestionó su evidencia)",
-    "P-05 (#8): visibilidad ST",
-    "P-26 (#13): GORE/CORFO/SERCOTEC",
-    "P-27 (#14): Gemini pago / Vertex",
-    "#243: credencial para el smoke autenticado de producción (#67)"
+    "Del dueño: ordenar la migración de producción (0077 a 0084) y el despliegue del API.",
+    "#319: aviso alto en braces sin versión parcheada.",
+    "#325: cómo se distingue al observador regional de quien publica financiación, alcance de la observación, desde qué estado se ve un proyecto, de quién es el proyecto, qué es «recursos invertidos» y qué rol llevan las personas de esas organizaciones.",
+    "#320: decisiones D-1 a D-14.",
+    "#303: ratificar la propuesta del catálogo de agentes; proveedor y pago antes de cualquier agente nuevo."
   ],
   "invariantes": {
     "definicion_solo_lectura": true,

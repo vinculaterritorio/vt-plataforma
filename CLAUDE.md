@@ -307,10 +307,57 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
+### Retomar aquí (06-10-2026) — loop de cierre y modelo de actores públicos (#325)
+
+Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
+Asientos: LEDGER L-181 a L-183. Lección: LEARN-062.
+
+- **Regla de cierre del dueño (06-10):** una issue con tabla de criterios sin
+  reservas, bloque `## Evidencia` y dictamen favorable **se cierra en el acto**;
+  no espera otra ronda de supervisión. Si le queda una parte que es decisión del
+  dueño, se cierra la parte técnica y se nombra dónde vive el resto. Con esa
+  regla se cerraron las 28 de «Evidencia pendiente»; el dueño cerró además sus
+  decisiones. **Abiertas: 27 de 210** (el 05-10 eran 72).
+- **`main` está empujado** por orden del dueño (`6f80d4d` y lo posterior). La
+  web desplegó. **El API de producción sigue en `e0afd12`** y las migraciones de
+  producción están sin medir: `pnpm vigilar` sale con 1 por eso. Faltan dos
+  órdenes, en este orden: migrar (0077 a 0084, con ensayo según el runbook) y
+  `bash scripts/desplegar-api.sh`. El arreglo crítico de `proxy-addr` (#340) no
+  llega a producción hasta entonces.
+- **Leer el tablero es leer también los PR y sus checks** (LEARN-062):
+  `gh pr list --state open --json statusCheckRollup`. El PR #318 (#238) ya pasa
+  el estado de sesión; sigue en rojo sólo por `braces` (#319).
+- **`pnpm verify` tiene dos rojos conocidos:** la auditoría (sólo `braces`,
+  #319, sin versión parcheada) y `tests · api`, **intermitente en corrida
+  completa** (1 de 5 y 1 de 3 pasadas en verde; `territorio-de-necesidad-http`,
+  `m03-ciclo-del-desafio-http`, `m12-http`; cada uno pasa a solas). En la puerta
+  falló una vez `cambiar-contexto-por-la-barra.test.tsx`, que a solas pasa 3 de
+  3. Causa NO MEDIDA: parece carga o estado compartido. Un rojo conocido se
+  relee, no se da por sabido.
+- **Modelo de actores (orden del dueño, 06-10):** GORE, CORFO y SERCOTEC son
+  **organizaciones**, no roles; el gobierno regional sólo observa. Evaluación y
+  partición en diez piezas en #325. Hechas: suite
+  `db/tests/actores-publicos-aislamiento.sql` y migración **0084** (las hijas de
+  proyecto, postulación y convenio las escribe sólo la dueña del padre),
+  aplicada en `vt` y `vt_dev` locales. Siguientes sin decisión: la misma
+  partición en `agreement_organization`, `funding_application_item`,
+  `funding_prescreen_criterion`, `meeting_participant` y `meeting_minutes`; y
+  #330. **No se abre ninguna lectura ajena** hasta que el dueño diga cómo se
+  distingue al observador, con qué alcance y desde qué estado.
+- **#335:** etapa 2.1 hecha (`6352c75`). La 2.2 renumera sus borradores a
+  0085–0089, porque la 0084 ya está tomada.
+- **P-05 resuelta (opción A)** y propuesta de decisión del catálogo de agentes
+  publicada en #303: sólo AI-01 se implementa; ningún agente nuevo antes de
+  decidir proveedor y pago.
+- **Consumo:** el mod `consumo` (`/consumo avance`) mide issues cerradas por
+  semana, la parte de la factura del proyecto y la proyección de cierre.
+- Si hay ficheros modificados que no son tuyos, hay otra sesión escribiendo: no
+  se tocan ni se confirman, y no se abre trabajo sobre esos mismos ficheros.
+
 ### Retomar aquí (05-10-2026) — orquestación del backlog y segunda barrera (#335)
 
-Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada: valen
-por lo que explican, no por lo que dan como pendiente. La tabla «Estado actual»
+> **Histórico (06-10).** Lo de abajo quedó tratado o reemplazado por el bloque
+> del 06-10: `main` se empujó, las 28 se cerraron y #335 pasó la etapa 2.1. La tabla «Estado actual»
 de arriba es del 02-10 y **ya no vale** para árbol, issues ni tablero: lo medido
 el 05-10 está aquí y en `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-05.md`
 (LEDGER L-177 a L-180).

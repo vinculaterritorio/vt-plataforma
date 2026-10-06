@@ -48,7 +48,7 @@
         "member_of": null
       }
     ],
-    "migrations_applied": 71,
+    "migrations_applied": 72,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },

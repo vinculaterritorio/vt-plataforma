@@ -4,21 +4,20 @@
     "rls_enabled": 51,
     "force_rls": 51,
     "with_organization_id": 38,
-    "policies": 84,
-    "isolated_by_vt_current_org": 37,
-    "isolated_via_parent": 11,
+    "policies": 96,
+    "isolated_by_vt_current_org": 41,
+    "isolated_via_parent": 7,
     "by_classification": {
-      "aislada por vt_current_org()": 37,
-      "aislada vía padre (agreement)": 2,
+      "aislada por vt_current_org()": 41,
+      "aislada vía padre (agreement)": 1,
       "sin discriminador ni RLS": 19,
       "RLS con condición distinta de vt_current_org()": 3,
-      "aislada vía padre (funding_application)": 2,
+      "aislada vía padre (funding_application)": 1,
       "aislada vía padre (funding_prescreen)": 1,
       "aislada vía padre (internship_application)": 1,
       "aislada vía padre (internship_assignment)": 1,
       "aislada vía padre (meeting)": 2,
-      "DISCRIMINADOR SIN RLS": 3,
-      "aislada vía padre (project)": 2
+      "DISCRIMINADOR SIN RLS": 3
     },
     "discriminator_without_rls": [
       "membership_pendiente",
@@ -80,18 +79,45 @@
       "force_rls": true,
       "policies": [
         {
-          "name": "agreement_project_tenant_isolation",
-          "cmd": "ALL",
+          "name": "agreement_project_lo_cambia_la_duena",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "agreement_project_lo_desvincula_la_duena",
+          "cmd": "DELETE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))",
+          "with_check": null
+        },
+        {
+          "name": "agreement_project_lo_vincula_la_duena",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "agreement_project_se_lee_con_su_convenio",
+          "cmd": "SELECT",
           "roles": [
             "public"
           ],
           "using": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE (a.id = agreement_project.agreement_id)))",
-          "with_check": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE (a.id = agreement_project.agreement_id)))"
+          "with_check": null
         }
       ],
-      "tenant_policy": false,
+      "tenant_policy": true,
       "runtime_grants": "DELETE,INSERT,SELECT",
-      "classification": "aislada vía padre (agreement)"
+      "classification": "aislada por vt_current_org()"
     },
     {
       "table": "ai_agent",
@@ -491,18 +517,45 @@
       "force_rls": true,
       "policies": [
         {
-          "name": "funding_application_party_tenant_isolation",
-          "cmd": "ALL",
+          "name": "funding_application_party_la_agrega_la_duena",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE ((a.id = funding_application_party.application_id) AND (a.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "funding_application_party_la_cambia_la_duena",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE ((a.id = funding_application_party.application_id) AND (a.organization_id = vt_current_org()))))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE ((a.id = funding_application_party.application_id) AND (a.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "funding_application_party_la_quita_la_duena",
+          "cmd": "DELETE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE ((a.id = funding_application_party.application_id) AND (a.organization_id = vt_current_org()))))",
+          "with_check": null
+        },
+        {
+          "name": "funding_application_party_se_lee_con_su_postulacion",
+          "cmd": "SELECT",
           "roles": [
             "public"
           ],
           "using": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE (a.id = funding_application_party.application_id)))",
-          "with_check": "(EXISTS ( SELECT 1\n   FROM funding_application a\n  WHERE (a.id = funding_application_party.application_id)))"
+          "with_check": null
         }
       ],
-      "tenant_policy": false,
+      "tenant_policy": true,
       "runtime_grants": "DELETE,INSERT,SELECT",
-      "classification": "aislada vía padre (funding_application)"
+      "classification": "aislada por vt_current_org()"
     },
     {
       "table": "funding_call",
@@ -1224,18 +1277,45 @@
       "force_rls": true,
       "policies": [
         {
-          "name": "project_member_tenant_isolation",
-          "cmd": "ALL",
+          "name": "project_member_lo_agrega_la_duena",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = project_member.project_id) AND (p.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "project_member_lo_cambia_la_duena",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = project_member.project_id) AND (p.organization_id = vt_current_org()))))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = project_member.project_id) AND (p.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "project_member_lo_quita_la_duena",
+          "cmd": "DELETE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = project_member.project_id) AND (p.organization_id = vt_current_org()))))",
+          "with_check": null
+        },
+        {
+          "name": "project_member_se_lee_con_su_proyecto",
+          "cmd": "SELECT",
           "roles": [
             "public"
           ],
           "using": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE (p.id = project_member.project_id)))",
-          "with_check": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE (p.id = project_member.project_id)))"
+          "with_check": null
         }
       ],
-      "tenant_policy": false,
+      "tenant_policy": true,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "aislada vía padre (project)"
+      "classification": "aislada por vt_current_org()"
     },
     {
       "table": "project_organization",
@@ -1244,18 +1324,45 @@
       "force_rls": true,
       "policies": [
         {
-          "name": "project_organization_tenant_isolation",
-          "cmd": "ALL",
+          "name": "project_organization_la_agrega_la_duena",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = project_organization.project_id) AND (p.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "project_organization_la_cambia_la_duena",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = project_organization.project_id) AND (p.organization_id = vt_current_org()))))",
+          "with_check": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = project_organization.project_id) AND (p.organization_id = vt_current_org()))))"
+        },
+        {
+          "name": "project_organization_la_quita_la_duena",
+          "cmd": "DELETE",
+          "roles": [
+            "public"
+          ],
+          "using": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = project_organization.project_id) AND (p.organization_id = vt_current_org()))))",
+          "with_check": null
+        },
+        {
+          "name": "project_organization_se_lee_con_su_proyecto",
+          "cmd": "SELECT",
           "roles": [
             "public"
           ],
           "using": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE (p.id = project_organization.project_id)))",
-          "with_check": "(EXISTS ( SELECT 1\n   FROM project p\n  WHERE (p.id = project_organization.project_id)))"
+          "with_check": null
         }
       ],
-      "tenant_policy": false,
+      "tenant_policy": true,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "aislada vía padre (project)"
+      "classification": "aislada por vt_current_org()"
     },
     {
       "table": "project_risk",

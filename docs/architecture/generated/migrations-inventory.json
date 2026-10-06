@@ -1,6 +1,6 @@
 {
   "summary": {
-    "files": 71,
+    "files": 72,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -1845,292 +1845,352 @@
       "rls_enabled": [],
       "rls_forced": [],
       "dynamic_sql": false
+    },
+    {
+      "file": "0084_el_hijo_lo_escribe_la_duena_del_padre.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [
+        "project_organization_se_lee_con_su_proyecto",
+        "project_organization_la_agrega_la_duena",
+        "project_organization_la_cambia_la_duena",
+        "project_organization_la_quita_la_duena",
+        "project_member_se_lee_con_su_proyecto",
+        "project_member_lo_agrega_la_duena",
+        "project_member_lo_cambia_la_duena",
+        "project_member_lo_quita_la_duena",
+        "funding_application_party_se_lee_con_su_postulacion",
+        "funding_application_party_la_agrega_la_duena",
+        "funding_application_party_la_cambia_la_duena",
+        "funding_application_party_la_quita_la_duena",
+        "agreement_project_se_lee_con_su_convenio",
+        "agreement_project_lo_vincula_la_duena",
+        "agreement_project_lo_cambia_la_duena",
+        "agreement_project_lo_desvincula_la_duena"
+      ],
+      "policies_dropped": [
+        "project_organization_tenant_isolation",
+        "project_organization_se_lee_con_su_proyecto",
+        "project_organization_la_agrega_la_duena",
+        "project_organization_la_cambia_la_duena",
+        "project_organization_la_quita_la_duena",
+        "project_member_tenant_isolation",
+        "project_member_se_lee_con_su_proyecto",
+        "project_member_lo_agrega_la_duena",
+        "project_member_lo_cambia_la_duena",
+        "project_member_lo_quita_la_duena",
+        "funding_application_party_tenant_isolation",
+        "funding_application_party_se_lee_con_su_postulacion",
+        "funding_application_party_la_agrega_la_duena",
+        "funding_application_party_la_cambia_la_duena",
+        "funding_application_party_la_quita_la_duena",
+        "agreement_project_tenant_isolation",
+        "agreement_project_se_lee_con_su_convenio",
+        "agreement_project_lo_vincula_la_duena",
+        "agreement_project_lo_cambia_la_duena",
+        "agreement_project_lo_desvincula_la_duena"
+      ],
+      "functions": [],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [],
+      "triggers_dropped": [],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
     }
   ],
   "receipts": [
     {
       "name": "0001_identity_core.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0002_need_challenge_audit.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0003_roles_rls.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0004_bff_session_google.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0004_roles_check_grants.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0005_membership_admin_grants.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0005_role_grant_ambitos.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0007_file_asset.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0008_session_store.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0009_platform_admin.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0010_organization_create.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0011_membresia_de_su_organizacion.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0012_proyectos.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0013_capacidades.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0014_matching.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0015_indicadores.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0016_reuniones_y_acuerdos.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0017_convenios.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0018_financiamiento.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0019_practicas_y_tesis.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0020_repositorio_de_conocimiento.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0021_formacion_continua.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0022_registro_de_ia.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0023_catalogo_de_financiamiento.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0024_catalogo_de_agentes.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0025_formacion_resultados_y_retirada.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0032_indicadores.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0033_financiamiento_documentos.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0035_formacion_retirar_del_ecosistema.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0036_ciclo_del_desafio.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0037_candidato_solo_de_desafio_enviado.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0038_unidades_organizacionales.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0039_sustitucion_de_operador.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0040_bitacora_sin_texto_libre.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0041_idempotencia.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0042_limite_de_peticiones.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0043_incidentes_de_seguridad.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0044_origen_del_dato.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0045_jerarquia_activa_de_verdad.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0046_una_sustitucion_por_vez.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0047_busqueda_global.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0048_bloqueo_optimista_y_ultimo_contexto.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0049_vt_current_org_volatile.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0050_organizacion_ficha.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0051_organizacion_indices.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0052_platform_admin_varios.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0053_indices_de_inquilino.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0054_registro_de_migraciones.sql",
-      "applied_at": "2026-09-23T18:15:14.350339+00:00"
+      "applied_at": "2026-10-01T14:25:43.852813+00:00"
     },
     {
       "name": "0055_sugerencias_de_ia.sql",
-      "applied_at": "2026-09-23T18:15:14.55072+00:00"
+      "applied_at": "2026-10-01T14:25:44.205803+00:00"
     },
     {
       "name": "0056_registro_adhoc_obsoleto.sql",
-      "applied_at": "2026-09-23T18:15:14.728516+00:00"
+      "applied_at": "2026-10-01T14:25:44.519404+00:00"
     },
     {
       "name": "0057_territorio_de_chile.sql",
-      "applied_at": "2026-09-23T18:15:14.939797+00:00"
+      "applied_at": "2026-10-01T14:25:45.157925+00:00"
     },
     {
       "name": "0058_registro_de_solicitudes_arcop.sql",
-      "applied_at": "2026-09-23T18:15:15.139655+00:00"
+      "applied_at": "2026-10-01T14:25:45.49577+00:00"
     },
     {
       "name": "0059_incidente_notificacion_regulatoria.sql",
-      "applied_at": "2026-09-23T18:15:15.335861+00:00"
+      "applied_at": "2026-10-01T14:25:45.816676+00:00"
     },
     {
       "name": "0060_membresia_pendiente.sql",
-      "applied_at": "2026-09-23T18:15:15.536218+00:00"
+      "applied_at": "2026-10-01T14:25:46.211603+00:00"
     },
     {
       "name": "0061_nombres_de_comuna_segun_el_decreto.sql",
-      "applied_at": "2026-09-23T18:15:15.719279+00:00"
+      "applied_at": "2026-10-01T14:25:46.499191+00:00"
     },
     {
       "name": "0062_cobertura_territorial.sql",
-      "applied_at": "2026-09-23T18:15:15.91196+00:00"
+      "applied_at": "2026-10-01T14:25:46.7847+00:00"
     },
     {
       "name": "0063_membership_role_constraint.sql",
-      "applied_at": "2026-09-23T18:15:16.094333+00:00"
+      "applied_at": "2026-10-01T14:25:47.051444+00:00"
     },
     {
       "name": "0064_audit_membership_triggers.sql",
-      "applied_at": "2026-09-23T18:15:16.279451+00:00"
+      "applied_at": "2026-10-01T14:25:47.387972+00:00"
     },
     {
       "name": "0065_vt_session_unique_context.sql",
-      "applied_at": "2026-09-29T19:45:46.662953+00:00"
+      "applied_at": "2026-10-01T14:25:47.721727+00:00"
     },
     {
       "name": "0069_need_territory_structured.sql",
-      "applied_at": "2026-09-29T19:45:47.10309+00:00"
+      "applied_at": "2026-10-01T14:25:48.022492+00:00"
     },
     {
       "name": "0070_vt_session_sin_unicidad_de_contexto.sql",
-      "applied_at": "2026-09-29T19:45:47.425515+00:00"
+      "applied_at": "2026-10-01T14:25:48.336167+00:00"
     },
     {
       "name": "0071_retirar_triggers_de_auditoria_de_membresia.sql",
-      "applied_at": "2026-09-29T19:45:47.738742+00:00"
+      "applied_at": "2026-10-01T14:25:48.639905+00:00"
     },
     {
       "name": "0072_retira_m10_falso.sql",
-      "applied_at": "2026-09-29T19:45:48.356314+00:00"
+      "applied_at": "2026-10-01T14:25:48.948182+00:00"
     },
     {
       "name": "0073_membership_rls_escritura_por_organizacion.sql",
-      "applied_at": "2026-09-29T19:45:48.723964+00:00"
+      "applied_at": "2026-10-01T14:25:49.204993+00:00"
     },
     {
       "name": "0074_auth_event_otorgamiento_no_aplicado.sql",
-      "applied_at": "2026-09-29T19:45:49.062224+00:00"
+      "applied_at": "2026-10-01T14:25:49.458292+00:00"
     },
     {
       "name": "0075_membership_lectura_con_autoridad_explicita.sql",
-      "applied_at": "2026-09-30T21:24:38.496+00:00"
+      "applied_at": "2026-10-01T14:25:49.705299+00:00"
     },
     {
       "name": "0076_platform_admin_quien_otorgo.sql",
-      "applied_at": "2026-10-01T18:29:07.533731+00:00"
+      "applied_at": "2026-10-01T18:29:08.037323+00:00"
     },
     {
       "name": "0079_tablas_de_plataforma_segunda_barrera.sql",
-      "applied_at": "2026-10-02T15:54:00.220938+00:00"
+      "applied_at": "2026-10-02T15:42:29.111061+00:00"
     },
     {
       "name": "0081_admisibilidad_la_revisa_la_secretaria_tecnica.sql",
-      "applied_at": "2026-10-02T15:54:00.488757+00:00"
+      "applied_at": "2026-10-02T15:32:16.396403+00:00"
     },
     {
       "name": "0082_admisibilidad_solo_lo_enviado.sql",
-      "applied_at": "2026-10-02T16:34:51.837721+00:00"
+      "applied_at": "2026-10-02T16:34:50.977686+00:00"
     },
     {
       "name": "0083_la_universidad_lee_la_necesidad_convertida.sql",
-      "applied_at": "2026-10-02T16:34:52.132347+00:00"
+      "applied_at": "2026-10-02T16:34:51.176511+00:00"
+    },
+    {
+      "name": "0084_el_hijo_lo_escribe_la_duena_del_padre.sql",
+      "applied_at": "2026-10-06T16:17:53.947726+00:00"
     }
   ]
 }

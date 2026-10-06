@@ -1,6 +1,6 @@
 # Inventario generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-05T16:20:19.781Z. Base consultada: `vt_dev` (PostgreSQL 18.6).
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-06T16:31:13.052Z. Base consultada: `vt` (PostgreSQL 18.6).
 
 Todo lo de este archivo sale de código, migraciones o catálogo. La explicación curada vive en `docs/architecture/0*.md`.
 
@@ -8,9 +8,9 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 
 ```json
 {
-  "generated_at": "2026-10-05T16:20:19.781Z",
+  "generated_at": "2026-10-06T16:31:13.052Z",
   "database": {
-    "name": "vt_dev",
+    "name": "vt",
     "version": "18.6"
   },
   "api": {
@@ -135,7 +135,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
         "member_of": null
       }
     ],
-    "migrations_applied": 71,
+    "migrations_applied": 72,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
@@ -144,21 +144,20 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
     "rls_enabled": 51,
     "force_rls": 51,
     "with_organization_id": 38,
-    "policies": 84,
-    "isolated_by_vt_current_org": 37,
-    "isolated_via_parent": 11,
+    "policies": 96,
+    "isolated_by_vt_current_org": 41,
+    "isolated_via_parent": 7,
     "by_classification": {
-      "aislada por vt_current_org()": 37,
-      "aislada vía padre (agreement)": 2,
+      "aislada por vt_current_org()": 41,
+      "aislada vía padre (agreement)": 1,
       "sin discriminador ni RLS": 19,
       "RLS con condición distinta de vt_current_org()": 3,
-      "aislada vía padre (funding_application)": 2,
+      "aislada vía padre (funding_application)": 1,
       "aislada vía padre (funding_prescreen)": 1,
       "aislada vía padre (internship_application)": 1,
       "aislada vía padre (internship_assignment)": 1,
       "aislada vía padre (meeting)": 2,
-      "DISCRIMINADOR SIN RLS": 3,
-      "aislada vía padre (project)": 2
+      "DISCRIMINADOR SIN RLS": 3
     },
     "discriminator_without_rls": [
       "membership_pendiente",
@@ -173,7 +172,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
     "rls_without_policies": []
   },
   "migrations": {
-    "files": 71,
+    "files": 72,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -318,8 +317,8 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 | DELETE | `/api/v1/agreements/:id/projects/:projectId` | agreement.manage | sesión + política | sí | agreement, agreement_project | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:298 |
 | GET | `/api/v1/agreements/expiring` | agreement.view | sesión + política | sí | agreement | — | sí | sí | apps/api/src/controllers/agreements.controller.ts:166 |
 | GET | `/api/v1/audit/:subjectType/:subjectId` | audit.view | sesión + política | sí | audit_event, capability_taxonomy, challenge, membership, organization, person, vt_identity | — | sí | sí | apps/api/src/controllers/audit.controller.ts:108 |
-| GET | `/api/v1/audit/:subjectType/:subjectId/times` | audit.view | sesión + política | sí | audit_event, person, vt_identity | — | — | sí | apps/api/src/controllers/audit.controller.ts:240 |
-| GET | `/api/v1/audit/exports` | audit.view | sesión + política | sí | audit_event | — | sí | sí | apps/api/src/controllers/audit.controller.ts:214 |
+| GET | `/api/v1/audit/:subjectType/:subjectId/times` | audit.view | sesión + política | sí | audit_event, person, vt_identity | — | — | sí | apps/api/src/controllers/audit.controller.ts:241 |
+| GET | `/api/v1/audit/exports` | audit.view | sesión + política | sí | audit_event | — | sí | sí | apps/api/src/controllers/audit.controller.ts:215 |
 | GET | `/api/v1/auth/callback` | — | pública por diseño | sí | active_membership, audit_event, auth_event, auth_transaction, authentication_identity, membership, membership_pendiente, person, platform_admin, platform_admin_pendiente, vt_identity, vt_session | sí | — | sí | apps/api/src/modules/auth/auth.controller.ts:392 |
 | GET | `/api/v1/auth/login` | — | pública por diseño | sí | auth_transaction | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:302 |
 | GET | `/api/v1/auth/logout` | — | pública por diseño | sí | vt_session | — | — | sí | apps/api/src/modules/auth/auth.controller.ts:722 |
@@ -549,7 +548,7 @@ Ninguna.
 |---|---|---|---|---|---|---|---|---|---|
 | agreement | id | 15 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 17 |
 | agreement_organization | agreement_id,organization_id | 4 | sí | sí | sí | 1 | aislada vía padre (agreement) | DELETE,INSERT,SELECT,UPDATE | 4 |
-| agreement_project | agreement_id,project_id | 3 | — | sí | sí | 1 | aislada vía padre (agreement) | DELETE,INSERT,SELECT | 3 |
+| agreement_project | agreement_id,project_id | 3 | — | sí | sí | 4 | aislada por vt_current_org() | DELETE,INSERT,SELECT | 3 |
 | ai_agent | code | 9 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 2 |
 | ai_interaction | id | 16 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT | 2 |
 | ai_suggestion | id | 8 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT,UPDATE | 4 |
@@ -568,7 +567,7 @@ Ninguna.
 | file_asset | id | 11 | sí | sí | sí | 3 | aislada por vt_current_org() | INSERT,SELECT | 11 |
 | funding_application | id | 14 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 12 |
 | funding_application_item | id | 8 | — | sí | sí | 1 | aislada vía padre (funding_application) | INSERT,SELECT,UPDATE | 5 |
-| funding_application_party | application_id,organization_id,role | 4 | sí | sí | sí | 1 | aislada vía padre (funding_application) | DELETE,INSERT,SELECT | 3 |
+| funding_application_party | application_id,organization_id,role | 4 | sí | sí | sí | 4 | aislada por vt_current_org() | DELETE,INSERT,SELECT | 3 |
 | funding_call | id | 11 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 7 |
 | funding_instrument | id | 8 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT,UPDATE | 8 |
 | funding_prescreen | id | 10 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT | 3 |
@@ -602,8 +601,8 @@ Ninguna.
 | platform_admin_pendiente | email | 5 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 1 |
 | privacy_request | id | 11 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT | 1 |
 | project | id | 14 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 26 |
-| project_member | project_id,membership_id | 4 | — | sí | sí | 1 | aislada vía padre (project) | INSERT,SELECT,UPDATE | 2 |
-| project_organization | project_id,organization_id | 4 | sí | sí | sí | 1 | aislada vía padre (project) | INSERT,SELECT,UPDATE | 6 |
+| project_member | project_id,membership_id | 4 | — | sí | sí | 4 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 2 |
+| project_organization | project_id,organization_id | 4 | sí | sí | sí | 4 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 6 |
 | project_risk | id | 9 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT,UPDATE | 3 |
 | rate_limit_counter | bucket,subject,window_start | 4 | — | — | — | 0 | sin discriminador ni RLS | DELETE,INSERT,SELECT,UPDATE | 0 |
 | region | codigo | 4 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 14 |
@@ -791,7 +790,10 @@ Ninguna.
 |---|---|---|---|---|---|
 | agreement | agreement_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | agreement_organization | agreement_organization_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM agreement a   WHERE (a.id = agreement_organization.agreement_id))) | (EXISTS ( SELECT 1    FROM agreement a   WHERE (a.id = agreement_organization.agreement_id))) |
-| agreement_project | agreement_project_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM agreement a   WHERE (a.id = agreement_project.agreement_id))) | (EXISTS ( SELECT 1    FROM agreement a   WHERE (a.id = agreement_project.agreement_id))) |
+| agreement_project | agreement_project_lo_cambia_la_duena | UPDATE | public | (EXISTS ( SELECT 1    FROM agreement a   WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) | (EXISTS ( SELECT 1    FROM agreement a   WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) |
+| agreement_project | agreement_project_lo_desvincula_la_duena | DELETE | public | (EXISTS ( SELECT 1    FROM agreement a   WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) |  |
+| agreement_project | agreement_project_lo_vincula_la_duena | INSERT | public |  | (EXISTS ( SELECT 1    FROM agreement a   WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) |
+| agreement_project | agreement_project_se_lee_con_su_convenio | SELECT | public | (EXISTS ( SELECT 1    FROM agreement a   WHERE (a.id = agreement_project.agreement_id))) |  |
 | ai_interaction | ai_interaction_propia | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | ai_suggestion | ai_suggestion_propia | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | audit_event | audit_event_decision_de_admisibilidad | INSERT | public |  | ((organization_id = ANY (( SELECT vt_organizaciones_en_revision() AS vt_organizaciones_en_revision)::uuid[])) AND (subject_type = 'challenge'::text) AND (event_type = ANY (ARRAY['ChallengeAdmitted'::text, 'ChallengeInfoRequested'::text, 'ChallengeRejected'::text])) AND (performed_by_ai = false) AND (actor_identity = vt_current_identity()) AND ((detail ->> 'reviewerOrganizationId'::text) = (vt_current_org())::text) AND vt_desafio_recien_decidido(subject_id, organization_id)) |
@@ -814,7 +816,10 @@ Ninguna.
 | file_asset | file_asset_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | funding_application | funding_application_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | funding_application_item | funding_application_item_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM funding_application a   WHERE (a.id = funding_application_item.application_id))) | (EXISTS ( SELECT 1    FROM funding_application a   WHERE (a.id = funding_application_item.application_id))) |
-| funding_application_party | funding_application_party_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM funding_application a   WHERE (a.id = funding_application_party.application_id))) | (EXISTS ( SELECT 1    FROM funding_application a   WHERE (a.id = funding_application_party.application_id))) |
+| funding_application_party | funding_application_party_la_agrega_la_duena | INSERT | public |  | (EXISTS ( SELECT 1    FROM funding_application a   WHERE ((a.id = funding_application_party.application_id) AND (a.organization_id = vt_current_org())))) |
+| funding_application_party | funding_application_party_la_cambia_la_duena | UPDATE | public | (EXISTS ( SELECT 1    FROM funding_application a   WHERE ((a.id = funding_application_party.application_id) AND (a.organization_id = vt_current_org())))) | (EXISTS ( SELECT 1    FROM funding_application a   WHERE ((a.id = funding_application_party.application_id) AND (a.organization_id = vt_current_org())))) |
+| funding_application_party | funding_application_party_la_quita_la_duena | DELETE | public | (EXISTS ( SELECT 1    FROM funding_application a   WHERE ((a.id = funding_application_party.application_id) AND (a.organization_id = vt_current_org())))) |  |
+| funding_application_party | funding_application_party_se_lee_con_su_postulacion | SELECT | public | (EXISTS ( SELECT 1    FROM funding_application a   WHERE (a.id = funding_application_party.application_id))) |  |
 | funding_prescreen | funding_prescreen_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | funding_prescreen_criterion | funding_prescreen_criterion_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM funding_prescreen p   WHERE (p.id = funding_prescreen_criterion.prescreen_id))) | (EXISTS ( SELECT 1    FROM funding_prescreen p   WHERE (p.id = funding_prescreen_criterion.prescreen_id))) |
 | idempotency_record | idempotency_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
@@ -855,8 +860,14 @@ Ninguna.
 | organization_cobertura | cobertura_solo_la_propia_se_escribe | INSERT | public |  | (organization_id = vt_current_org()) |
 | organization_cobertura | cobertura_solo_la_propia_se_retira | DELETE | public | (organization_id = vt_current_org()) |  |
 | project | project_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
-| project_member | project_member_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM project p   WHERE (p.id = project_member.project_id))) | (EXISTS ( SELECT 1    FROM project p   WHERE (p.id = project_member.project_id))) |
-| project_organization | project_organization_tenant_isolation | ALL | public | (EXISTS ( SELECT 1    FROM project p   WHERE (p.id = project_organization.project_id))) | (EXISTS ( SELECT 1    FROM project p   WHERE (p.id = project_organization.project_id))) |
+| project_member | project_member_lo_agrega_la_duena | INSERT | public |  | (EXISTS ( SELECT 1    FROM project p   WHERE ((p.id = project_member.project_id) AND (p.organization_id = vt_current_org())))) |
+| project_member | project_member_lo_cambia_la_duena | UPDATE | public | (EXISTS ( SELECT 1    FROM project p   WHERE ((p.id = project_member.project_id) AND (p.organization_id = vt_current_org())))) | (EXISTS ( SELECT 1    FROM project p   WHERE ((p.id = project_member.project_id) AND (p.organization_id = vt_current_org())))) |
+| project_member | project_member_lo_quita_la_duena | DELETE | public | (EXISTS ( SELECT 1    FROM project p   WHERE ((p.id = project_member.project_id) AND (p.organization_id = vt_current_org())))) |  |
+| project_member | project_member_se_lee_con_su_proyecto | SELECT | public | (EXISTS ( SELECT 1    FROM project p   WHERE (p.id = project_member.project_id))) |  |
+| project_organization | project_organization_la_agrega_la_duena | INSERT | public |  | (EXISTS ( SELECT 1    FROM project p   WHERE ((p.id = project_organization.project_id) AND (p.organization_id = vt_current_org())))) |
+| project_organization | project_organization_la_cambia_la_duena | UPDATE | public | (EXISTS ( SELECT 1    FROM project p   WHERE ((p.id = project_organization.project_id) AND (p.organization_id = vt_current_org())))) | (EXISTS ( SELECT 1    FROM project p   WHERE ((p.id = project_organization.project_id) AND (p.organization_id = vt_current_org())))) |
+| project_organization | project_organization_la_quita_la_duena | DELETE | public | (EXISTS ( SELECT 1    FROM project p   WHERE ((p.id = project_organization.project_id) AND (p.organization_id = vt_current_org())))) |  |
+| project_organization | project_organization_se_lee_con_su_proyecto | SELECT | public | (EXISTS ( SELECT 1    FROM project p   WHERE (p.id = project_organization.project_id))) |  |
 | project_risk | project_risk_tenant_isolation | ALL | public | (organization_id = vt_current_org()) | (organization_id = vt_current_org()) |
 | security_incident | security_incident_lo_opera_el_migrador | ALL | vt_migrator | true | true |
 | security_incident | security_incident_se_actualiza_en_plataforma | UPDATE | public | vt_alcance_de_plataforma() | vt_alcance_de_plataforma() |
@@ -1013,6 +1024,7 @@ Ninguna.
 | 0081_admisibilidad_la_revisa_la_secretaria_tecnica.sql |  |  |  | 5/5 | vt_organizaciones_en_revision, vt_desafio_en_revision, vt_necesidad_en_revision, vt_desafio_recien_decidido, challenge_quien_revisa_solo_decide | challenge_quien_revisa_solo_decide | 0/0 |  |
 | 0082_admisibilidad_solo_lo_enviado.sql |  |  |  | 1/1 | challenge_sella_el_envio, vt_desafio_en_revision, vt_necesidad_en_revision | challenge_sella_el_envio | 0/0 |  |
 | 0083_la_universidad_lee_la_necesidad_convertida.sql |  |  |  | 2/2 | vt_empresas_que_lee_la_universidad, vt_necesidad_convertida_que_lee_la_universidad |  | 0/0 |  |
+| 0084_el_hijo_lo_escribe_la_duena_del_padre.sql |  |  |  | 16/20 |  |  | 0/0 |  |
 
 ## Front — páginas
 

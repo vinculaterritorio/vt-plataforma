@@ -1,6 +1,6 @@
 # Atlas de datos generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-05T16:20:19.781Z desde el catálogo de `vt_dev` y `docs/architecture/clusters.json`.
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-06T16:31:13.052Z desde el catálogo de `vt` y `docs/architecture/clusters.json`.
 Es el **modelo relacional físico**: tablas, PK, FK, nulabilidad, RLS. El modelo conceptual (MER) y el porqué están en `05-clusters-core.md` y `06-clusters-domain.md`.
 
 **Leyenda común.** Clase en la etiqueta y en el color: núcleo · dominio · puente (PK compuesta sólo de FK) · catálogo · plataforma · externo (tabla de otro clúster).
@@ -142,7 +142,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0001_identity_core.sql, 0060_membresia_pendiente.sql, 0039_sustitucion_de_operador.sql, 0038_unidades_organizacionales.sql, 0005_role_grant_ambitos.sql, 0009_platform_admin.sql, 0052_platform_admin_varios.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0001_identity_core.sql, 0060_membresia_pendiente.sql, 0039_sustitucion_de_operador.sql, 0038_unidades_organizacionales.sql, 0005_role_grant_ambitos.sql, 0009_platform_admin.sql, 0052_platform_admin_varios.sql.
 
 ### Lienzo C — Aristas de D01
 
@@ -372,7 +372,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0004_bff_session_google.sql, 0008_session_store.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0004_bff_session_google.sql, 0008_session_store.sql.
 
 ### Lienzo C — Aristas de D02
 
@@ -502,7 +502,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0002_need_challenge_audit.sql, 0036_ciclo_del_desafio.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0002_need_challenge_audit.sql, 0036_ciclo_del_desafio.sql.
 
 ### Lienzo C — Aristas de D03
 
@@ -613,7 +613,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0012_proyectos.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0012_proyectos.sql.
 
 ### Lienzo C — Aristas de D04
 
@@ -657,10 +657,10 @@ ORIGEN    db/migrations/0012_proyectos.sql
 
 ```text
 PK        project_id,membership_id · 4 columnas · 1 índices
-TENANT    vía padre (project)
+TENANT    no aplica: sin organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · project_member_tenant_isolation(ALL) → aislada vía padre (project)
+RLS       FORCE · project_member_lo_agrega_la_duena(INSERT), project_member_lo_cambia_la_duena(UPDATE), project_member_lo_quita_la_duena(DELETE), project_member_se_lee_con_su_proyecto(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  1 rutas: POST /api/v1/projects/:id/members
 LEEN      1 rutas: GET /api/v1/projects/:id/members
@@ -675,7 +675,7 @@ PK        project_id,organization_id · 4 columnas · 1 índices
 TENANT    organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · project_organization_tenant_isolation(ALL) → aislada vía padre (project)
+RLS       FORCE · project_organization_la_agrega_la_duena(INSERT), project_organization_la_cambia_la_duena(UPDATE), project_organization_la_quita_la_duena(DELETE), project_organization_se_lee_con_su_proyecto(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  1 rutas: POST /api/v1/projects/:id/organizations
 LEEN      5 rutas: POST /api/v1/meetings/:id/participants; GET /api/v1/network; POST /api/v1/projects/:id/members; GET /api/v1/projects/:id/organizations; GET /api/v1/projects/:id/candidate-members
@@ -766,7 +766,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0013_capacidades.sql, 0014_matching.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0013_capacidades.sql, 0014_matching.sql.
 
 ### Lienzo C — Aristas de D05
 
@@ -897,7 +897,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0017_convenios.sql, 0016_reuniones_y_acuerdos.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0017_convenios.sql, 0016_reuniones_y_acuerdos.sql.
 
 ### Lienzo C — Aristas de D06
 
@@ -958,10 +958,10 @@ ORIGEN    db/migrations/0017_convenios.sql
 
 ```text
 PK        agreement_id,project_id · 3 columnas · 1 índices
-TENANT    vía padre (agreement)
+TENANT    no aplica: sin organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · agreement_project_tenant_isolation(ALL) → aislada vía padre (agreement)
+RLS       FORCE · agreement_project_lo_cambia_la_duena(UPDATE), agreement_project_lo_desvincula_la_duena(DELETE), agreement_project_lo_vincula_la_duena(INSERT), agreement_project_se_lee_con_su_convenio(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT
 ESCRIBEN  2 rutas: POST /api/v1/agreements/:id/projects; DELETE /api/v1/agreements/:id/projects/:projectId
 LEEN      1 rutas: GET /api/v1/agreements/:id/projects
@@ -1076,7 +1076,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0018_financiamiento.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0018_financiamiento.sql.
 
 ### Lienzo C — Aristas de D07
 
@@ -1186,7 +1186,7 @@ PK        application_id,organization_id,role · 4 columnas · 1 índices
 TENANT    organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · funding_application_party_tenant_isolation(ALL) → aislada vía padre (funding_application)
+RLS       FORCE · funding_application_party_la_agrega_la_duena(INSERT), funding_application_party_la_cambia_la_duena(UPDATE), funding_application_party_la_quita_la_duena(DELETE), funding_application_party_se_lee_con_su_postulacion(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT
 ESCRIBEN  2 rutas: POST /api/v1/funding/applications/:id/parties; DELETE /api/v1/funding/applications/:id/parties/:organizationId/:role
 LEEN      1 rutas: GET /api/v1/funding/applications/:id/parties
@@ -1271,7 +1271,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0021_formacion_continua.sql, 0019_practicas_y_tesis.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0021_formacion_continua.sql, 0019_practicas_y_tesis.sql.
 
 ### Lienzo C — Aristas de D08
 
@@ -1506,7 +1506,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0020_repositorio_de_conocimiento.sql, 0015_indicadores.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0020_repositorio_de_conocimiento.sql, 0015_indicadores.sql.
 
 ### Lienzo C — Aristas de D09
 
@@ -1612,7 +1612,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0057_territorio_de_chile.sql, 0062_cobertura_territorial.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0057_territorio_de_chile.sql, 0062_cobertura_territorial.sql.
 
 ### Lienzo C — Aristas de D10
 
@@ -1703,7 +1703,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0024_catalogo_de_agentes.sql, 0022_registro_de_ia.sql, 0055_sugerencias_de_ia.sql, 0044_origen_del_dato.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0024_catalogo_de_agentes.sql, 0022_registro_de_ia.sql, 0055_sugerencias_de_ia.sql, 0044_origen_del_dato.sql.
 
 ### Lienzo C — Aristas de D11
 
@@ -1816,7 +1816,7 @@ flowchart BT
   classDef externo fill:#F3F4F6,stroke:#4B5563,color:#374151
 ```
 
-**FUENTE:** catálogo de `vt_dev` · tablas creadas en 0002_need_challenge_audit.sql, 0007_file_asset.sql, 0058_registro_de_solicitudes_arcop.sql, 0043_incidentes_de_seguridad.sql, 0041_idempotencia.sql, 0042_limite_de_peticiones.sql, 0054_registro_de_migraciones.sql.
+**FUENTE:** catálogo de `vt` · tablas creadas en 0002_need_challenge_audit.sql, 0007_file_asset.sql, 0058_registro_de_solicitudes_arcop.sql, 0043_incidentes_de_seguridad.sql, 0041_idempotencia.sql, 0042_limite_de_peticiones.sql, 0054_registro_de_migraciones.sql.
 
 ### Lienzo C — Aristas de D12
 
