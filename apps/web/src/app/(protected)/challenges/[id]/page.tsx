@@ -363,8 +363,8 @@ export default function ChallengeDetailPage() {
       <>
       {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
           sentido: «quien puede ayudarme con esto». */}
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Quién puede ayudar</h2>
+      <section className={styles.section} aria-labelledby="matching-titulo">
+        <h2 id="matching-titulo" className={styles.sectionTitle}>Quién puede ayudar</h2>
         <p className={styles.caption}>
           Capacidades de tu institución y de las que otras han compartido con el
           ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
@@ -382,8 +382,8 @@ export default function ChallengeDetailPage() {
           un desafio publicado es justamente el que mas se va a pre-evaluar.
           Colgarla de `locked` habria cumplido el requisito solo mientras nadie
           publicara nada. */}
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Con qué se podría financiar</h2>
+      <section className={styles.section} aria-labelledby="financiamiento-titulo">
+        <h2 id="financiamiento-titulo" className={styles.sectionTitle}>Con qué se podría financiar</h2>
         {/* Encuadre, no el P0: la sección lo dice dos veces por su cuenta —en
             su cabecera y en cada fila— y decirlo una tercera aquí lo convierte
             en ruido que se salta al leer. El verbo sí es el del requisito: se
@@ -399,8 +399,8 @@ export default function ChallengeDetailPage() {
           servicio aceptaba `challengeId` desde el primer dia y ninguna pantalla
           lo ofrecia, asi que la cadena necesidad -> desafio -> proyecto estaba
           rota para una persona. */}
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Proyectos</h2>
+      <section className={styles.section} aria-labelledby="proyectos-titulo">
+        <h2 id="proyectos-titulo" className={styles.sectionTitle}>Proyectos</h2>
         {derivados === undefined ? (
           <Cargando variante="linea">Cargando los proyectos de este desafío…</Cargando>
         ) : derivados === null ? (

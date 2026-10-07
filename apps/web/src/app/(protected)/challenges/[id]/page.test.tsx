@@ -593,5 +593,17 @@ describe('desafío no encontrado (#345)', () => {
     expect(screen.getByRole('link', { name: 'Desafíos' }).getAttribute('href')).toBe('/challenges');
     expect(screen.getByRole('alert')).toBeDefined();
   });
+
+  it('las secciones de apoyo en la ficha tienen encabezados h2 y regiones unicas con aria-labelledby', async () => {
+    render(<ChallengeDetailPage />);
+    await screen.findByLabelText('Título');
+    const regiones = document.querySelectorAll('section[aria-labelledby]');
+    const labels = Array.from(regiones).map((r) => r.getAttribute('aria-labelledby'));
+    expect(labels).toContain('matching-titulo');
+    expect(labels).toContain('financiamiento-titulo');
+    expect(labels).toContain('proyectos-titulo');
+    expect(new Set(labels).size).toBe(labels.length);
+  });
 });
+
 
