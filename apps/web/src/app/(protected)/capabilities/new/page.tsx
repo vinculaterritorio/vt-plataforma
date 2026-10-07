@@ -19,7 +19,7 @@ import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { createCapability, listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
-import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel } from '@/services/labels';
+import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel, conPunto } from '@/services/labels';
 import styles from '../../needs/new/page.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
@@ -107,7 +107,7 @@ export default function NewCapabilityPage() {
         <h1 className={styles.title}>Registrar capacidad</h1>
         <p className={styles.subtitle}>
           Queda como <strong>declarada</strong> y visible sólo para{' '}
-          {org.organizationName}. Validarla y compartirla con el ecosistema son
+          {conPunto(org.organizationName)} Validarla y compartirla con el ecosistema son
           pasos aparte.
         </p>
       </div>

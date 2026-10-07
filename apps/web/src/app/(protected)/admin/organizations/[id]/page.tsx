@@ -193,7 +193,7 @@ export default function AdminOrganizationDetailPage() {
       >
         <h2 className={styles.sectionTitle}>Información de la organización</h2>
         <p className={formStyles.caption}>
-          Campos editables bajo platform_admin. El nombre legal y tipo se
+          Campos editables bajo administración de plataforma. El nombre legal y tipo se
           modifican solo aquí para verificación contra registros.
         </p>
 

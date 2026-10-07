@@ -15,6 +15,7 @@ import {
   indicatorTitle,
   type IndicatorSnapshot,
 } from '@/services/indicators';
+import { conPunto } from '@/services/labels';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from '../needs/page.module.css';
@@ -96,7 +97,7 @@ export default function IndicatorsPage() {
         />
       ) : filas.length === 0 ? (
         <p className={formStyles.caption}>
-          Todavía no hay cifras de operación para {org.organizationName}.
+          Todavía no hay cifras de operación para {conPunto(org.organizationName)}
         </p>
       ) : (
         <div className={listStyles.list}>

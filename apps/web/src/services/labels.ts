@@ -635,3 +635,13 @@ export const TRAINING_OFFER_STATUS_LABEL: Record<string, string> = {
 export function trainingOfferStatusLabel(status: string): string {
   return TRAINING_OFFER_STATUS_LABEL[status] ?? status;
 }
+
+/**
+ * Concatena un texto garantizando que termina en punto, sin duplicarlo si ya
+ * termina en uno (p. ej. «Agrícola Las Vegas Ltda.» no produce «Ltda..»).
+ */
+export function conPunto(texto: string): string {
+  const limpio = texto.trim();
+  return limpio.endsWith('.') ? limpio : `${limpio}.`;
+}
+

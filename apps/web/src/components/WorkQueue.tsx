@@ -123,7 +123,7 @@ export function WorkQueue() {
       <p className={styles.resumen}>
         {resumen.total === 0
           ? "No hay nada pendiente en esta organización."
-          : `${resumen.total} pendiente(s) · ${resumen.atrasados} atrasado(s) · ${resumen.porVencer} por vencer`}
+          : `${resumen.total} ${resumen.total === 1 ? 'pendiente' : 'pendientes'} · ${resumen.atrasados} ${resumen.atrasados === 1 ? 'atrasado' : 'atrasados'} · ${resumen.porVencer} por vencer`}
       </p>
 
       {items.length > 0 && (

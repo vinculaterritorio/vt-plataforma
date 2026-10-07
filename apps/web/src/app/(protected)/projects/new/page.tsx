@@ -10,6 +10,7 @@ import { Button, Input, RequiredLegend, Textarea } from '@vt/ui';
 import { createProject } from '@/services/projects';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
+import { conPunto } from '@/services/labels';
 import styles from '../../needs/new/page.module.css';
 import { Cargando } from '@/components/Cargando';
 
@@ -74,7 +75,7 @@ export default function NewProjectPage() {
         <p className={styles.breadcrumb}>{`${org.organizationName} · Crear proyecto`}</p>
         <h1 className={styles.title}>Crear proyecto</h1>
         <p className={styles.subtitle}>
-          Queda en revisión, a nombre de {org.organizationName}. El resumen, los
+          Queda en revisión, a nombre de {conPunto(org.organizationName)} El resumen, los
           hitos y el equipo se pueden completar después.
         </p>
       </div>

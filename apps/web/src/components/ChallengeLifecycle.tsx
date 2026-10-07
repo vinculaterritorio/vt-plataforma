@@ -73,7 +73,7 @@ import {
 } from '@/services/challenges';
 import { listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { getAuditLog, type AuditEvent } from '@/services/audit';
-import { auditEventLabel, challengeStatusLabel } from '@/services/labels';
+import { auditEventLabel, challengeStatusLabel, conPunto } from '@/services/labels';
 import { MIN_MOTIVO_DESAFIO } from '@vt/contracts';
 import { FalloDeCarga } from './FalloDeCarga';
 import { NotaDelMinimo, esCorto } from './NotaDelMinimo';
@@ -526,7 +526,7 @@ export function ChallengeLifecycle({
         {externa && (challenge.status === 'admissible' || challenge.status === 'published') && (
           <p className={styles.explicacion}>
             La admisibilidad de este desafío ya se decidió: se declaró admisible.
-            Lo que sigue es de {presentadoPor}.
+            Lo que sigue es de {conPunto(presentadoPor)}
           </p>
         )}
 

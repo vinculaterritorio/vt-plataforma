@@ -42,7 +42,7 @@ import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
-import { challengeStatusLabel, quienVeElDesafio, visibilityLabel } from '@/services/labels';
+import { challengeStatusLabel, quienVeElDesafio, visibilityLabel, conPunto } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canReviewChallenge } from '@/services/roles';
@@ -295,7 +295,7 @@ export default function ChallengeDetailPage() {
            enviaron a revisar, y sólo para eso. */
         <p className={styles.caption}>
           <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} lo envió a
-          la revisión de admisibilidad de {orgName}. Puedes leerlo, con su
+          la revisión de admisibilidad de {conPunto(orgName)} Puedes leerlo, con su
           necesidad de origen y sus documentos, y decidir su admisibilidad.
         </p>
       ) : (

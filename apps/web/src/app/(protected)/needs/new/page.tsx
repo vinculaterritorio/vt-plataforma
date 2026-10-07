@@ -17,6 +17,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import { PageHeader } from '@/components/PageHeader';
+import { conPunto } from '@/services/labels';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import styles from './page.module.css';
 import { Cargando } from '@/components/Cargando';
@@ -146,7 +147,7 @@ export default function NewNeedPage() {
       <PageHeader
         organizacion={ctx.organizationName}
         titulo="Registrar necesidad"
-        bajada={`Se guarda como borrador privado de ${ctx.organizationName}. Guardar no publica.`}
+        bajada={`Se guarda como borrador privado de ${conPunto(ctx.organizationName)} Guardar no publica.`}
       />
 
       {error && (
