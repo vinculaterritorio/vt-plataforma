@@ -617,3 +617,19 @@ describe('#280 · el motivo de revisar y de cerrar pide el mínimo del API', () 
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('foco y anuncios tras acciones del ciclo (#345)', () => {
+  it('declarar admisible anuncia el resultado con role="status" y el foco no cae a body', async () => {
+    vi.mocked(reviewChallenge).mockResolvedValue(desafio({ status: 'admissible' }));
+    await pintar(desafio({ status: 'submitted' }));
+    const boton = screen.getByRole('button', { name: /declarar admisible/i });
+    fireEvent.click(boton);
+    const aviso = await screen.findByText('Desafío declarado admisible.');
+    expect(aviso.getAttribute('role')).toBe('status');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(aviso);
+      expect(document.activeElement).not.toBe(document.body);
+    });
+  });
+});
+

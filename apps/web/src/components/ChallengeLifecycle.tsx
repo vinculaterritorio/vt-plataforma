@@ -54,7 +54,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Select, Textarea } from '@vt/ui';
 import {
   CHALLENGE_PRIORITIES,
@@ -247,6 +247,8 @@ export function ChallengeLifecycle({
   const [motivo, setMotivo] = useState('');
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mensajeAccion, setMensajeAccion] = useState<string | null>(null);
+  const avisoAccionRef = useRef<HTMLParagraphElement>(null);
 
   const cerrado = challenge.status === 'closed';
   const externa = revisionExterna !== null;
@@ -292,12 +294,19 @@ export function ChallengeLifecycle({
    * error anterior y se refresca. Sin esto, el mensaje de un fallo anterior se
    * queda en pantalla al lado de una acción que sí funcionó.
    */
-  const ejecutar = async (nombre: string, fn: () => Promise<Challenge>) => {
+  const ejecutar = async (nombre: string, fn: () => Promise<Challenge>, mensaje?: string) => {
     setOcupado(nombre);
     setError(null);
     try {
-      onChanged(await fn());
+      const nuevo = await fn();
+      if (mensaje) {
+        setMensajeAccion(mensaje);
+      }
+      onChanged(nuevo);
       await recargarApoyo();
+      setTimeout(() => {
+        avisoAccionRef.current?.focus();
+      }, 0);
     } catch (err) {
       setError(
         err instanceof Error
@@ -348,6 +357,17 @@ export function ChallengeLifecycle({
             </>
           )}
         </p>
+
+        {mensajeAccion && (
+          <p
+            ref={avisoAccionRef}
+            tabIndex={-1}
+            className={styles.aviso}
+            role="status"
+          >
+            {mensajeAccion}
+          </p>
+        )}
 
         {/* RF-005: lo que se pidió, arriba y entero, porque es lo que hay que
             resolver antes de volver a enviarlo. */}
@@ -408,7 +428,13 @@ export function ChallengeLifecycle({
                 variant="secondary"
                 loading={ocupado === 'submit'}
                 aria-describedby={NOTA_ENVIO}
-                onClick={() => ejecutar('submit', () => submitChallenge(id))}
+                onClick={() =>
+                  ejecutar(
+                    'submit',
+                    () => submitChallenge(id),
+                    'Desafío enviado a revisión de admisibilidad.',
+                  )
+                }
               >
                 Enviar a revisión de admisibilidad
               </Button>
@@ -438,7 +464,13 @@ export function ChallengeLifecycle({
               <Button
                 variant="secondary"
                 loading={ocupado === 'admisible'}
-                onClick={() => ejecutar('admisible', () => reviewChallenge(id, 'admisible'))}
+                onClick={() =>
+                  ejecutar(
+                    'admisible',
+                    () => reviewChallenge(id, 'admisible'),
+                    'Desafío declarado admisible.',
+                  )
+                }
               >
                 Declarar admisible
               </Button>
@@ -448,7 +480,11 @@ export function ChallengeLifecycle({
                 disabled={notaCorta}
                 aria-describedby={notaCorta ? NOTA_REVISION : undefined}
                 onClick={() =>
-                  ejecutar('antecedentes', () => reviewChallenge(id, 'antecedentes', nota.trim()))
+                  ejecutar(
+                    'antecedentes',
+                    () => reviewChallenge(id, 'antecedentes', nota.trim()),
+                    'Se solicitaron antecedentes adicionales.',
+                  )
                 }
               >
                 Pedir antecedentes
@@ -459,7 +495,11 @@ export function ChallengeLifecycle({
                 disabled={notaCorta}
                 aria-describedby={notaCorta ? NOTA_REVISION : undefined}
                 onClick={() =>
-                  ejecutar('inadmisible', () => reviewChallenge(id, 'inadmisible', nota.trim()))
+                  ejecutar(
+                    'inadmisible',
+                    () => reviewChallenge(id, 'inadmisible', nota.trim()),
+                    'Desafío declarado inadmisible.',
+                  )
                 }
               >
                 Declarar inadmisible
@@ -495,7 +535,9 @@ export function ChallengeLifecycle({
             <Button
               variant="secondary"
               loading={ocupado === 'matching'}
-              onClick={() => ejecutar('matching', () => sendChallengeToMatching(id))}
+              onClick={() =>
+                ejecutar('matching', () => sendChallengeToMatching(id), 'Desafío enviado a matching.')
+              }
             >
               Enviar a matching
             </Button>
@@ -537,7 +579,9 @@ export function ChallengeLifecycle({
                 loading={ocupado === 'close'}
                 disabled={motivoCorto}
                 aria-describedby={motivoCorto ? NOTA_CIERRE : undefined}
-                onClick={() => ejecutar('close', () => closeChallenge(id, motivo.trim()))}
+                onClick={() =>
+                  ejecutar('close', () => closeChallenge(id, motivo.trim()), 'Desafío cerrado.')
+                }
               >
                 Cerrar desafío
               </Button>

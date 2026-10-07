@@ -159,7 +159,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
           {error}
         </div>
       )}
-      {aviso && <p className={propio.aviso}>{aviso}</p>}
+      {aviso && <p className={propio.aviso} role="status">{aviso}</p>}
 
       {fallo ? (
         <FalloDeCarga
