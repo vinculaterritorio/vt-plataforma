@@ -150,11 +150,36 @@ toma host, puerto, base y usuario de `DATABASE_MIGRATION_URL` y admite cambiar
 el binario con `PSQL_BIN`; la contraseña viaja por `PGPASSWORD`, nunca como
 argumento.
 
-> **NO MEDIDO.** L-171 dice que el 01-10 el ejecutor corrió «con `migrar.mjs`
-> como `vt_migrator`», pero la orden exacta con la que se llegó a la base a
-> través de `ssh vt-pg` (túnel o `PSQL_BIN`) no quedó escrita en el repositorio.
-> Quien ejecute la anota aquí la próxima vez. Mientras tanto, la conexión se
-> prueba con el ensayo sin `--aplicar`, que sólo lee.
+> **Medido el 07-10-2026 (L-192).** La base de producción no se alcanza con una
+> URL: se entra por `ssh vt-pg` como superusuario y se fija `role = vt_migrator`
+> para toda la sesión. Lo hace `scripts/psql-como-migrador.mjs`, que se le pasa a
+> `migrar.mjs` como `PSQL_BIN`; la URL sólo sirve para que el ejecutor tenga un
+> nombre que imprimir, y no lleva contraseña:
+>
+> ```bash
+> export PSQL_BIN="node scripts/psql-como-migrador.mjs"
+> # la copia del paso 3 (misma mecánica que producción):
+> VT_DESTINO=copia:<base> DATABASE_MIGRATION_URL=postgresql://vt_migrator@local.invalid/<base> node scripts/migrar.mjs --aplicar
+> # producción:
+> VT_DESTINO=produccion DATABASE_MIGRATION_URL=postgresql://vt_migrator@vt-pg.invalid/vt node scripts/migrar.mjs            # ensayo
+> VT_DESTINO=produccion DATABASE_MIGRATION_URL=postgresql://vt_migrator@vt-pg.invalid/vt node scripts/migrar.mjs --aplicar
+> ```
+>
+> Antes de creerle: `echo 'select current_user, session_user, current_database();' | VT_DESTINO=produccion node scripts/psql-como-migrador.mjs -tA`
+> debe decir `vt_migrator|postgres|vt`.
+>
+> **La copia del paso 3 se crea con `OWNER vt_migrator`.** En producción el dueño
+> de la BASE es el migrador, y de ahí le viene poder crear funciones en `public`.
+> El 07-10 la primera copia se creó a nombre del superusuario y la 0081 falló con
+> `permission denied for schema public`: era la copia la que no era fiel. A las
+> consultas de fidelidad del punto 3 se les suma:
+> `SELECT has_schema_privilege('vt_migrator','public','CREATE'), (SELECT datdba::regrole FROM pg_database WHERE datname = current_database());`
+>
+> **Desplegar con el árbol sucio.** Si hay trabajo sin confirmar en el árbol,
+> `migrar.mjs` leería también sus migraciones a medio escribir. Se migra y se
+> despliega desde un `git worktree add --detach <dir> origin/main` limpio; ahí
+> `railway up` necesita `--project <id> --environment production`, porque el
+> enlace de Railway es del directorio.
 
 Si `migrar.mjs` se detiene, **no se reintenta a mano**: aplica primero y apunta
 después, así que la migración que falló no quedó registrada y las anteriores sí.
