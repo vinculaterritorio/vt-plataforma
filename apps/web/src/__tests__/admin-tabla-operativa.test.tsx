@@ -1,12 +1,11 @@
 /**
- * La tabla de organizaciones del panel de plataforma se rotula como dato
- * operativo no publicable — #282 (P-16), DECISIÓN INTERINA del 02-10-2026.
+ * La tabla de organizaciones del panel de plataforma lleva el umbral small-N —
+ * #282 (P-16), DECISIÓN DEL DUEÑO del 06-10-2026 (opción A).
  *
- * La tabla enseña miembros y necesidades por organización SIN umbral small-N:
- * un «2» sale tal cual, porque quien administra la plataforma lo necesita para
- * operar. Lo que no puede pasar es que esa cifra se lea como publicable y
- * acabe copiada en un informe. La pantalla lo dice junto a la tabla, y la tabla
- * queda asociada al aviso para quien la recorre con lector de pantalla.
+ * El servidor manda `null` en el recuento que el umbral suprime. La pantalla no
+ * puede pintarlo como 0 —diría que no hay ninguno, y hay—: escribe «No se
+ * muestra», y el aviso junto a la tabla explica por qué. La tabla queda
+ * asociada al aviso para quien la recorre con lector de pantalla.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
@@ -45,11 +44,28 @@ beforeEach(() => {
         organizationId: 'org-1',
         organizationName: 'Organización de prueba',
         kind: 'empresa',
-        totalMembers: 2,
-        totalNeeds: 1,
+        totalMembers: null,
+        totalNeeds: 7,
+      },
+      {
+        organizationId: 'org-2',
+        organizationName: 'Otra organización',
+        kind: 'universidad',
+        totalMembers: 9,
+        totalNeeds: null,
       },
     ],
-    meta: { total: 1, page: 1, limit: 100 },
+    meta: { total: 2, page: 1, limit: 100 },
+    clasificacion: {
+      naturaleza: 'dato_operativo',
+      publicable: false,
+      umbralSmallN: 'aplicado',
+      k: 5,
+      audiencia: 'platform.admin',
+      aviso:
+        'Dato operativo de la administración de plataforma. Los recuentos por organización llevan el umbral de privacidad: un valor de menos de 5 no se muestra, y eso no significa cero. No es publicable: no debe copiarse a informes, exportaciones ni vistas comparativas.',
+      decision: 'dueno-2026-10-06-#282',
+    },
   });
   vi.mocked(platform.listMembershipsAudit).mockReset().mockResolvedValue({
     data: [],
@@ -57,8 +73,8 @@ beforeEach(() => {
   });
 });
 
-describe('/admin/dashboard — la tabla de organizaciones es dato operativo (#282, interina)', () => {
-  it('dice junto a la tabla que las cifras no son publicables y no llevan umbral', async () => {
+describe('/admin/dashboard — la tabla de organizaciones lleva umbral small-N (#282)', () => {
+  it('dice junto a la tabla que las cifras no son publicables y llevan umbral', async () => {
     render(<AdminDashboardPage />);
 
     const aviso = await screen.findByText(/Dato operativo de la administración de plataforma/);
@@ -66,7 +82,7 @@ describe('/admin/dashboard — la tabla de organizaciones es dato operativo (#28
     expect(aviso.textContent).toMatch(/menos de 5/);
   });
 
-  it('la tabla queda descrita por el aviso, y sigue mostrando el número real', async () => {
+  it('la tabla queda descrita por el aviso; lo suprimido se dice y no se pinta como 0', async () => {
     render(<AdminDashboardPage />);
 
     const aviso = await screen.findByText(/Dato operativo de la administración de plataforma/);
@@ -76,7 +92,29 @@ describe('/admin/dashboard — la tabla de organizaciones es dato operativo (#28
 
     expect(aviso.id).toBeTruthy();
     expect(tabla.getAttribute('aria-describedby')).toBe(aviso.id);
-    // La autoridad de plataforma ve la cifra: 2 miembros, bajo k, sin suprimir.
-    expect(within(fila).getByText('2')).toBeDefined();
+    // Miembros suprimidos: se dice, no se pinta un 0. Necesidades sobre k: el número.
+    expect(within(fila).getByText('No se muestra')).toBeDefined();
+    expect(within(fila).queryByText('0')).toBeNull();
+    expect(within(fila).getByText('7')).toBeDefined();
+
+    // Y al revés: necesidades suprimidas en la otra fila, tampoco como 0.
+    const otra = (await screen.findByRole('link', { name: 'Otra organización' })).closest('tr')!;
+    expect(within(otra).getByText('No se muestra')).toBeDefined();
+    expect(within(otra).queryByText('0')).toBeNull();
+    expect(within(otra).getByText('9')).toBeDefined();
+  });
+
+  it('sin rótulo del servidor (API anterior a #282) el aviso no afirma el umbral', async () => {
+    vi.mocked(platform.listOrganizationsAudit).mockResolvedValue({
+      data: [
+        { organizationId: 'org-1', organizationName: 'Organización de prueba', kind: 'empresa', totalMembers: 2, totalNeeds: 1 },
+      ],
+      meta: { total: 1, page: 1, limit: 100 },
+    });
+    render(<AdminDashboardPage />);
+
+    const aviso = await screen.findByText(/Dato operativo de la administración de plataforma/);
+    expect(aviso.textContent).toMatch(/no (es|son) publicable/i);
+    expect(aviso.textContent).not.toMatch(/menos de 5|umbral/);
   });
 });

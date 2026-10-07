@@ -128,7 +128,7 @@ describe("GET /organizations?comuna= · domicilio y cobertura", () => {
     await sembrarCobertura(ORG_AGRICOLA_LAS_VEGAS, NUBLE, CHILLAN);
 
     /*
-     * Desde la decisión interina del 02-10-2026 (#281) el filtro territorial
+     * Desde el 02-10-2026 (#281, decisión del dueño del 06-10) el filtro territorial
      * lleva el umbral small-N: con las dos o tres organizaciones del corpus,
      * Chillán se calla y aquí no habría alcance que mirar. Se siembran las
      * suficientes para que la celda sea publicable; lo que se mide sigue siendo

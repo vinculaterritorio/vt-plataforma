@@ -2,12 +2,13 @@
  * El umbral small-N del FILTRO TERRITORIAL del directorio — #281 (P-16).
  *
  * ══════════════════════════════════════════════════════════════════════════
- * DECISIÓN INTERINA del 02-10-2026, #281. La tomó el supervisor por orden del
- * dueño («decisiones en favor de la construcción de la plataforma»), eligiendo
- * la opción más protectora y reversible (la A de la issue). El dueño puede
- * ratificarla o cambiarla. PARA REVERTIRLA: `FILTRO_TERRITORIAL_CON_UMBRAL`
- * a `false` —el directorio vuelve a servir cualquier recorte, con su total—, o
- * revertir el commit que introdujo este fichero.
+ * DECISIÓN DEL DUEÑO del 06-10-2026, #281 (opción A; consta en la issue y en
+ * `gobernanza/DECISIONES_DUENO_2026-10-06.md`): «k = 5 también en el directorio
+ * filtrado por región; no se devuelve la lista ni `X-Total-Count` cuando el
+ * filtro deja menos de 5». Nació como interina del supervisor el 02-10-2026 y
+ * el dueño la ratificó sin cambios. Ya no es reversible por omisión: apagar
+ * `FILTRO_TERRITORIAL_CON_UMBRAL` es deshacer una decisión del dueño y
+ * necesita otra suya.
  * ══════════════════════════════════════════════════════════════════════════
  *
  * ───────────────────────────────────────────────────────────── QUÉ CIERRA
@@ -38,8 +39,8 @@
  * `GET /organizations` sin filtro sigue listando todas, y `GET
  * /organizations/:id` entrega la región y la comuna de cada una: quien recorra
  * el directorio entero y pida ficha por ficha reconstruye cualquier conteo. Eso
- * es la opción C de #281 (¿es la ubicación de una organización un dato del
- * directorio?) y no la decide este fichero.
+ * era la opción C de #281 (¿es la ubicación de una organización un dato del
+ * directorio?): el dueño eligió la A y la C no se construye.
  */
 import type { Tx } from "@vt/auth";
 import { suprimirConComplemento } from "../../common/small-n";
@@ -47,10 +48,11 @@ import type { AlcanceTerritorial } from "../../territorio/alcance";
 import { regionPublicadaEnLaRed } from "./network.service";
 
 /**
- * Decisión interina del 02-10-2026, #281: el filtro territorial del directorio
- * aplica el umbral small-N. `false` lo apaga entero (vuelve el comportamiento
- * anterior); no es configuración de entorno a propósito, para que apagar una
- * protección de datos pase por revisión y no por una variable.
+ * Decisión del dueño del 06-10-2026, #281 (interina desde el 02-10): el filtro
+ * territorial del directorio aplica el umbral small-N. `false` lo apagaría
+ * entero, y eso es deshacer una decisión del dueño: necesita otra suya. No es
+ * configuración de entorno a propósito, para que apagar una protección de
+ * datos pase por revisión y no por una variable.
  */
 export const FILTRO_TERRITORIAL_CON_UMBRAL = true;
 

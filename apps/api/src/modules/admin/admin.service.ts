@@ -7,7 +7,7 @@
 
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
-import { K_SMALL_N } from "../../common/small-n";
+import { K_SMALL_N, celdaPublicable, umbralSmallN } from "../../common/small-n";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => {
@@ -83,46 +83,68 @@ export interface PlatformMetrics {
   definicion: typeof DEFINICION_CONTEOS_PLATAFORMA;
 }
 
-/** Fila de organización para admin. */
+/**
+ * Fila de organización para admin. Los dos recuentos llevan umbral small-N
+ * (#282): `null` es «no se muestra», nunca cero.
+ */
 export interface AdminOrgDto {
   organizationId: string;
   organizationName: string;
   kind: string;
-  totalMembers?: number;
-  totalNeeds?: number;
+  totalMembers: number | null;
+  totalNeeds: number | null;
 }
 
 /**
  * Qué ES la tabla de organizaciones de la administración de plataforma, dicho
  * en la propia respuesta — #282 (P-16).
  *
- * DECISIÓN INTERINA del 02-10-2026, #282 (supervisor, por orden del dueño; el
- * dueño puede ratificarla o cambiarla). La tabla compara organizaciones
- * —miembros activos y necesidades de cada una— y P-16 fija k = 5 para «toda
- * vista comparativa interinstitucional». La interina NO le aplica el umbral:
- * quien administra la plataforma necesita el número real para operar, y la
- * ruta exige `platform.admin` y pasa por la autoridad de plataforma. A cambio:
+ * DECISIÓN DEL DUEÑO del 06-10-2026, #282 (opción A; consta en la issue y en
+ * `gobernanza/DECISIONES_DUENO_2026-10-06.md`): «sí entra: suprimir celdas por
+ * debajo de 5 también ahí. Coste: la administración no ve recuentos pequeños
+ * reales». La tabla compara organizaciones —miembros activos y necesidades de
+ * cada una— y P-16 fija k = 5 para «toda vista comparativa interinstitucional».
  *
- *   · la respuesta se ROTULA como dato operativo no publicable (este objeto), y
- *     la pantalla lo escribe junto a la tabla;
- *   · ninguna otra ruta ni exportación reutiliza `listOrganizationsAdmin`
- *     (prueba en `admin-tabla-operativa.test.ts`). Quien necesite estas cifras
- *     fuera de la administración de plataforma las pasa por
- *     `common/small-n.ts`; no importa esta función.
+ * Del 02-10 al 06-10 rigió una interina del supervisor que NO aplicaba el
+ * umbral y rotulaba la tabla como dato operativo. El dueño decidió lo
+ * contrario; el rótulo se conserva, ahora diciendo que el umbral SÍ se aplica:
  *
- * PARA REVERTIRLA hacia la opción A de la issue (suprimir bajo k también aquí):
- * pasar `totalMembers` y `totalNeeds` por `celdaPublicable` y cambiar
- * `umbralSmallN` a `"aplicado"`. Para retirarla sin más: revertir el commit.
+ *   · `totalMembers` y `totalNeeds` pasan por `celdaPublicable`: bajo k, null;
+ *   · `null` es «no se muestra», nunca 0: cero y «menos de k» se contestan
+ *     igual, porque distinguirlos ya es un conteo;
+ *   · la respuesta sigue rotulada como dato operativo no publicable, y ninguna
+ *     otra ruta ni exportación reutiliza `listOrganizationsAdmin` (prueba en
+ *     `admin-tabla-operativa.test.ts`).
+ *
+ * LO QUE ESTO NO CIERRA (ESCRITO). No lleva supresión COMPLEMENTARIA, y el
+ * total de necesidades de la plataforma se conoce por `/admin/metrics`, que ve
+ * la misma audiencia: restando las publicadas se obtiene la SUMA de las
+ * escondidas, y con una sola escondida, su valor exacto. No se añadió porque
+ * la decisión dice «suprimir celdas por debajo de 5» y porque, medido el
+ * 07-10-2026 sobre las bases locales `vt` y `vt_dev`, el complemento escondía
+ * la columna ENTERA (una sola organización sobre k y las demás sumando menos
+ * de k): la tabla dejaba de servir para operar. Poner el complemento, o quitar
+ * el total de `/admin/metrics`, es otra decisión del dueño (anotado en #341).
+ *
+ * Y un segundo canal, más directo (QA, 07-10-2026): `auditMemberships`, más
+ * abajo, entrega una fila por membresía con su organización y su estado, a la
+ * misma audiencia y en la misma pantalla. Contar las activas de una
+ * organización da el `totalMembers` que esta tabla calla, sin restar nada.
+ * Qué se hace con esa lista —quitarle la organización, agruparla, dejarla—
+ * tampoco lo decide este fichero: anotado en #341.
+ *
+ * `k` es aquí el decidido (5) y el aviso lo nombra; si `VT_SMALL_N_THRESHOLD`
+ * endurece el umbral, se suprime más de lo que el rótulo dice, nunca menos.
  */
 export const CLASIFICACION_TABLA_DE_PLATAFORMA = {
   naturaleza: "dato_operativo",
   publicable: false,
-  umbralSmallN: "no_aplicado",
+  umbralSmallN: "aplicado",
   k: K_SMALL_N,
   audiencia: "platform.admin",
   aviso:
-    "Dato operativo de la administración de plataforma. No es publicable: los recuentos por organización salen sin umbral de privacidad, también cuando son menos de 5, y no deben copiarse a informes, exportaciones ni vistas comparativas.",
-  decision: "interina-2026-10-02-#282",
+    "Dato operativo de la administración de plataforma. Los recuentos por organización llevan el umbral de privacidad: un valor de menos de 5 no se muestra, y eso no significa cero. No es publicable: no debe copiarse a informes, exportaciones ni vistas comparativas.",
+  decision: "dueno-2026-10-06-#282",
 } as const;
 
 /** Paginación estándar. */
@@ -202,27 +224,37 @@ export async function listOrganizationsAdmin(
   // 01-10-2026: suma 0 con 55 en la base). Mismo arreglo que
   // `calculatePlatformMetrics`: se cuenta organización por organización con el
   // inquilino fijado sólo en esta transacción, sin saltarse la RLS.
-  const data: AdminOrgDto[] = [];
+  const crudas: { organizationId: string; organizationName: string; kind: string; miembros: number; necesidades: number }[] = [];
   for (const r of rows(orgsRes)) {
     const orgId = String(r.id);
     await tx.query(`SELECT set_config('vt.organization_id', $1, true)`, [orgId]);
     const needs = rows(
       await tx.query(`SELECT COUNT(*)::int AS n FROM need WHERE organization_id = $1`, [orgId]),
     )[0];
-    data.push({
+    crudas.push({
       organizationId: orgId,
       organizationName: String(r.legal_name),
       kind: String(r.kind),
-      totalMembers: n(r.total_members),
-      totalNeeds: n(needs?.n),
+      miembros: n(r.total_members),
+      necesidades: n(needs?.n),
     });
   }
   await tx.query(`SELECT set_config('vt.organization_id', '', true)`);
 
+  // #282 (dueño, 06-10-2026): bajo k, null. Sin complemento; ver la cabecera
+  // de `CLASIFICACION_TABLA_DE_PLATAFORMA`.
+  const k = umbralSmallN(process.env);
+  const data: AdminOrgDto[] = crudas.map((c) => ({
+    organizationId: c.organizationId,
+    organizationName: c.organizationName,
+    kind: c.kind,
+    totalMembers: celdaPublicable(c.miembros, k),
+    totalNeeds: celdaPublicable(c.necesidades, k),
+  }));
+
   return {
     data,
     meta: { total, page, limit },
-    // Interina del 02-10-2026, #282: sin umbral, y la respuesta lo dice.
     clasificacion: CLASIFICACION_TABLA_DE_PLATAFORMA,
   };
 }

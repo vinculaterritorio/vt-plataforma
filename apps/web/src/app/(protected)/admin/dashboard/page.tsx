@@ -87,10 +87,10 @@ export default function AdminDashboardPage() {
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
   const [organizations, setOrganizations] = useState<AdminOrganization[]>([]);
   /**
-   * El aviso de la tabla de organizaciones. Decisión interina del 02-10-2026,
-   * #282 (P-16): la tabla muestra recuentos por organización sin umbral small-N
-   * —es operación de plataforma— y por eso se rotula como no publicable. Manda
-   * el texto del servidor; si no lo trae, el mismo texto escrito aquí.
+   * El aviso de la tabla de organizaciones. Decisión del dueño del 06-10-2026,
+   * #282 (P-16): los recuentos por organización llevan el umbral small-N y los
+   * suprimidos se escriben «No se muestra», nunca 0. Manda el texto del
+   * servidor, que es quien aplica el umbral; si no lo trae, uno que no lo afirma.
    */
   const [avisoOperativo, setAvisoOperativo] = useState<string>(AVISO_TABLA_DE_PLATAFORMA);
   const [memberships, setMemberships] = useState<AdminMembership[]>([]);
@@ -254,7 +254,7 @@ export default function AdminDashboardPage() {
       {/* Organizations Table */}
       <div className={styles.section}>
         <h2>Organizaciones</h2>
-        {/* Interina del 02-10-2026, #282: dato operativo, no publicable. */}
+        {/* #282 (dueño, 06-10-2026): con umbral small-N; dato operativo, no publicable. */}
         <p id="aviso-tabla-operativa" className={styles.subtitle}>
           {avisoOperativo}
         </p>
@@ -290,10 +290,10 @@ export default function AdminDashboardPage() {
                       </td>
                       <td data-label="Tipo">{org.kind}</td>
                       <td data-label="Miembros" className={styles.number}>
-                        {org.totalMembers || 0}
+                        {org.totalMembers ?? 'No se muestra'}
                       </td>
                       <td data-label="Necesidades" className={styles.number}>
-                        {org.totalNeeds || 0}
+                        {org.totalNeeds ?? 'No se muestra'}
                       </td>
                     </tr>
                   ))

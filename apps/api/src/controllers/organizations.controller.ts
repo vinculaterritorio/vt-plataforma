@@ -199,7 +199,7 @@ export class OrganizationsController {
         }
 
         /*
-         * SMALL-N EN EL FILTRO TERRITORIAL — decisión interina del 02-10-2026,
+         * SMALL-N EN EL FILTRO TERRITORIAL — decisión del dueño del 06-10-2026,
          * #281 (P-16). Un recorte por región o comuna cuya celda no es
          * publicable no entrega filas ni total: `byRegion` calla ese número y
          * aquí se reconstruía con una petición. La regla, lo que no cierra y
@@ -323,7 +323,7 @@ export class OrganizationsController {
     );
 
     /*
-     * Bajo umbral NO hay `X-Total-Count` (interina del 02-10-2026, #281). Y la
+     * Bajo umbral NO hay `X-Total-Count` (decisión del dueño del 06-10-2026, #281). Y la
      * respuesta lo DICE: una lista vacía sin marca se leería como «no hay
      * ninguna», que es otro dato —y falso cuando hay de una a k-1—. El cuerpo
      * sigue siendo el arreglo del contrato; quien pinte el directorio lee la

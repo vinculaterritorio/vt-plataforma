@@ -215,8 +215,9 @@ export interface AdminOrganization {
   organizationId: string;
   organizationName: string;
   kind: string;
-  totalMembers?: number;
-  totalNeeds?: number;
+  /** `null`: el umbral small-N lo suprime (#282). No es cero. */
+  totalMembers: number | null;
+  totalNeeds: number | null;
 }
 
 export interface AdminMembership {
@@ -242,8 +243,9 @@ export interface PaginatedResponse<T> {
 
 /**
  * Qué es la tabla de organizaciones del panel de plataforma (#282, P-16).
- * Decisión interina del 02-10-2026: dato operativo, sin umbral small-N, no
- * publicable. El servidor lo dice en `clasificacion`; ausente en un API anterior.
+ * Decisión del dueño del 06-10-2026 (opción A): dato operativo, CON umbral
+ * small-N, no publicable. El servidor lo dice en `clasificacion`; ausente en un
+ * API anterior.
  */
 export interface ClasificacionTablaDePlataforma {
   naturaleza: string;
@@ -257,10 +259,13 @@ export interface ClasificacionTablaDePlataforma {
 
 /**
  * El aviso que la pantalla escribe junto a la tabla cuando el servidor no manda
- * el suyo. Mismo texto que `CLASIFICACION_TABLA_DE_PLATAFORMA.aviso` del API.
+ * el suyo. NO afirma el umbral: un API sin `clasificacion` es uno anterior a
+ * #282, que sirve los números reales, y decir «menos de 5 no se muestra» junto
+ * a un «2» visible sería falso (QA, 07-10-2026). El umbral lo dice el servidor
+ * que lo aplica, en `clasificacion.aviso`.
  */
 export const AVISO_TABLA_DE_PLATAFORMA =
-  'Dato operativo de la administración de plataforma. No es publicable: los recuentos por organización salen sin umbral de privacidad, también cuando son menos de 5, y no deben copiarse a informes, exportaciones ni vistas comparativas.';
+  'Dato operativo de la administración de plataforma. No es publicable: no debe copiarse a informes, exportaciones ni vistas comparativas.';
 
 export function getMetrics(): Promise<PlatformMetrics> {
   return apiClient.get<PlatformMetrics>("/admin/metrics");

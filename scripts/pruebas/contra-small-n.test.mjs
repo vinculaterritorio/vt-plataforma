@@ -86,9 +86,9 @@ http('byRegion: la respuesta no lleva otro campo con el conteo de organizaciones
 });
 
 // ── Canal lateral: el mismo conteo por región sale por /organizations ─────
-// Decisión del dueño en #281: X-Total-Count de GET /organizations?region=XX sigue
-// dando el número exacto. No se cambia en #265; queda escrito y sin medir aquí.
-test.todo('GET /organizations?region=XX no publica un conteo exacto bajo k (decisión del dueño, #281)');
+// Cerrado en #281 (decisión del dueño del 06-10-2026, opción A): bajo k no hay filas
+// ni X-Total-Count. Se mide por HTTP en `apps/api/src/directorio-small-n-http.test.ts`;
+// aquí no se repite.
 
 // ── Diferencia: total del país − publicadas ───────────────────────────────
 http('total del país − celdas publicadas no aísla UNA sola celda suprimida', async () => {

@@ -1,7 +1,7 @@
 /**
  * Organizaciones de prueba para que una celda territorial sea PUBLICABLE (#281).
  *
- * Desde la decisión interina del 02-10-2026 el filtro territorial del directorio
+ * Desde el 02-10-2026 (#281, decisión del dueño del 06-10) el filtro territorial del directorio
  * lleva el umbral small-N (k = 5): con el corpus de desarrollo —cinco
  * organizaciones en todo el país— ningún recorte por región o comuna llega a k,
  * así que una prueba que quiera ver filas tiene que poner las suyas.

@@ -265,8 +265,9 @@ export async function smallN(ctx: Contexto): Promise<Resultado> {
         (k === null ? `${malas} con k nulo` : `${malas} con n < ${k}`),
     );
   }
-  // El canal que reconstruye lo suprimido sigue abierto por decisión pendiente.
-  detalle.push("ℹ GET /organizations?region=… con X-Total-Count no se evalúa: decisión del dueño, #281");
+  // El canal lateral del directorio se cerró en #281 (dueño, 06-10-2026); lo mide
+  // `apps/api/src/directorio-small-n-http.test.ts`, no este control.
+  detalle.push("ℹ GET /organizations?region=… lleva umbral desde #281; lo mide directorio-small-n-http.test.ts, no este control");
 
   const valor = `${violaciones} celda(s) indebidas · k = ${k ?? "nulo"}`;
   if (violaciones > 0) return base(ctx, id, "ROJO", valor, detalle);

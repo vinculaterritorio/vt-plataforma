@@ -170,7 +170,7 @@ const contarPorRegion = async (
   (await contarPorRegionConCodigo(t, k)).map(({ region, total }) => ({ region, total }));
 
 /**
- * ¿`byRegion` PUBLICA el número de esta región? — #281, decisión interina del
+ * ¿`byRegion` PUBLICA el número de esta región? — #281, decisión del dueño del 06-10-2026, interina desde el
  * 02-10-2026.
  *
  * Es la MISMA cuenta y la misma supresión que sale por `/network`, preguntada

@@ -18,6 +18,7 @@ import {
   DEFINICION_CONTEOS_PLATAFORMA,
 } from "./modules/admin/admin.service";
 import { MARIA_VT_IDENTITY, ORG_UNACH } from "./mocks/mock-corpus";
+import { celdaPublicable, umbralSmallN } from "./common/small-n";
 
 describe("#286 · cifras de plataforma bajo RLS", () => {
   afterAll(async () => {
@@ -33,14 +34,35 @@ describe("#286 · cifras de plataforma bajo RLS", () => {
     // La semilla tiene necesidades: si esto es 0, la prueba no mide nada.
     expect(metricas.totalNeeds).toBeGreaterThan(0);
 
-    const unach = lista.data.find((o) => o.organizationId === ORG_UNACH);
-    expect(unach?.totalNeeds).toBeGreaterThan(0);
-
-    // Las dos vistas cuentan lo mismo cuando todas las organizaciones caben en
-    // la página: la suma por organización es el total de plataforma.
+    // Lo que hay de verdad, contado aparte: organización por organización con
+    // el inquilino fijado, que es la única forma de leer `need` bajo FORCE RLS.
     expect(lista.meta.total).toBeLessThanOrEqual(100);
-    const suma = lista.data.reduce((a, o) => a + (o.totalNeeds ?? 0), 0);
-    expect(suma).toBe(metricas.totalNeeds);
+    const reales = await withTx(async (tx) => {
+      const salida: number[] = [];
+      for (const o of lista.data) {
+        await tx.query(`SELECT set_config('vt.organization_id', $1, true)`, [o.organizationId]);
+        const r = (await tx.query(`SELECT COUNT(*)::int AS n FROM need WHERE organization_id = $1`, [
+          o.organizationId,
+        ])) as unknown as { n: number }[];
+        salida.push(Number(r[0]?.n ?? 0));
+      }
+      return salida;
+    });
+    // Las dos vistas cuentan lo mismo: la suma real por organización es el
+    // total de plataforma.
+    expect(reales.reduce((a, b) => a + b, 0)).toBe(metricas.totalNeeds);
+    expect(reales[lista.data.findIndex((o) => o.organizationId === ORG_UNACH)]).toBeGreaterThan(0);
+
+    // Desde #282 (dueño, 06-10-2026) la tabla lleva umbral small-N: lo que sale
+    // es EXACTAMENTE la cuenta real pasada por el umbral, ni más ni menos.
+    // Un conteo en cero por RLS daría todo null y no casaría con esto.
+    const k = umbralSmallN(process.env);
+    const esperado = reales.map((total) => celdaPublicable(total, k));
+    expect(lista.data.map((o) => o.totalNeeds)).toEqual(esperado);
+    expect(
+      esperado.some((c) => c !== null),
+      "el supuesto: la semilla deja al menos una celda publicable; si no, esta prueba no distingue el cero",
+    ).toBe(true);
   });
 
   /*

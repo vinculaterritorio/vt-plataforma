@@ -1,9 +1,8 @@
 /**
  * El filtro territorial del directorio lleva el umbral small-N — #281 (P-16).
  *
- * DECISIÓN INTERINA del 02-10-2026 (supervisor, por orden del dueño; #281). El
- * dueño puede ratificarla o cambiarla: la bandera vive en
- * `modules/network/umbral-territorial.ts`.
+ * DECISIÓN DEL DUEÑO del 06-10-2026 (#281, opción A; interina desde el
+ * 02-10-2026). La bandera vive en `modules/network/umbral-territorial.ts`.
  *
  * ─────────────────────────────────────────────────────────── QUÉ SE CIERRA
  *
@@ -45,7 +44,7 @@ const PUERTO_MONTT = "10101";
 type Fila = { id: string; legalName: string; alcance?: string };
 type Red = { byRegion: { region: string | null; total: number | null }[]; umbralSmallN: number };
 
-describe("GET /organizations con filtro territorial · umbral small-N (#281, interina)", () => {
+describe("GET /organizations con filtro territorial · umbral small-N (#281)", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: Pool;

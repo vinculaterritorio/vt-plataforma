@@ -5563,7 +5563,7 @@ paths:
       tags: [organizations]
       operationId: listOrganizations
       summary: Directorio de organizaciones, con búsqueda y filtro territorial
-      description: "Con filtro territorial, cada fila dice por qué casa (alcance). VT_ALCANCE_TERRITORIAL=solo_domicilio ignora la cobertura declarada. Decisión interina del 02-10-2026 (#281, P-16): el filtro territorial lleva el umbral small-N (k = 5). Si la celda pedida no es publicable —menos de k organizaciones, ninguna, o escondida como complemento— la respuesta es 200 con la lista vacía, SIN X-Total-Count y con X-Small-N-Suprimido: no significa «cero»."
+      description: "Con filtro territorial, cada fila dice por qué casa (alcance). VT_ALCANCE_TERRITORIAL=solo_domicilio ignora la cobertura declarada. Decisión del dueño del 06-10-2026 (#281, P-16): el filtro territorial lleva el umbral small-N (k = 5). Si la celda pedida no es publicable —menos de k organizaciones, ninguna, o escondida como complemento— la respuesta es 200 con la lista vacía, SIN X-Total-Count y con X-Small-N-Suprimido: no significa «cero»."
       x-vt-policy: organization.view
       parameters:
         - name: q
@@ -5585,7 +5585,7 @@ paths:
           headers:
             X-Total-Count: {$ref: "#/components/headers/XTotalCount"}
             X-Small-N-Suprimido:
-              description: "Sólo presente (true) cuando el recorte territorial queda bajo el umbral small-N: no hay filas ni X-Total-Count, y no significa cero (#281, interina)"
+              description: "Sólo presente (true) cuando el recorte territorial queda bajo el umbral small-N: no hay filas ni X-Total-Count, y no significa cero (#281)"
               schema: {type: string, enum: ["true"]}
             X-Small-N-Umbral:
               description: El k aplicado; acompaña a X-Small-N-Suprimido
@@ -5960,7 +5960,7 @@ paths:
       tags: [admin]
       operationId: listOrganizationsAudit
       summary: Organizaciones con miembros activos y necesidades — PRIMERA página de 100, fija
-      description: "Envelope {data, meta}: la única forma de paginar distinta de X-Total-Count, y sin parámetros para pedir la página 2. Mismo aviso de RLS que /admin/metrics para totalNeeds y totalMembers (H-71-08). Decisión interina del 02-10-2026 (#282, P-16): es DATO OPERATIVO de la autoridad de plataforma y NO lleva umbral small-N —un recuento menor que k sale tal cual—; por eso no es publicable y `clasificacion` lo dice en la propia respuesta. Ninguna otra ruta ni exportación reutiliza estas cifras."
+      description: "Envelope {data, meta}: la única forma de paginar distinta de X-Total-Count, y sin parámetros para pedir la página 2. Mismo aviso de RLS que /admin/metrics para totalNeeds y totalMembers (H-71-08). Decisión del dueño del 06-10-2026 (#282, P-16, opción A): la tabla LLEVA el umbral small-N (k = 5): un recuento menor que k sale null, que no significa cero. Sin supresión complementaria (el total de necesidades se conoce por /admin/metrics; anotado en #341). Sigue siendo dato operativo no publicable y `clasificacion` lo dice en la propia respuesta. Ninguna otra ruta ni exportación reutiliza estas cifras."
       x-vt-policy: platform.admin
       responses:
         "200":
@@ -5973,12 +5973,12 @@ paths:
                 properties:
                   clasificacion:
                     type: object
-                    description: Qué es esta tabla (#282, interina). No es publicable.
+                    description: Qué es esta tabla (#282). Lleva umbral small-N y no es publicable.
                     required: [naturaleza, publicable, umbralSmallN, k, audiencia, aviso, decision]
                     properties:
                       naturaleza: {type: string, enum: [dato_operativo]}
                       publicable: {type: boolean, enum: [false]}
-                      umbralSmallN: {type: string, enum: [no_aplicado, aplicado]}
+                      umbralSmallN: {type: string, enum: [aplicado]}
                       k: {type: integer, minimum: 5}
                       audiencia: {type: string, enum: [platform.admin]}
                       aviso: {type: string}
@@ -5992,8 +5992,8 @@ paths:
                         organizationId: {type: string, format: uuid}
                         organizationName: {type: string}
                         kind: {type: string, enum: [universidad, empresa, estado, operador]}
-                        totalMembers: {type: integer}
-                        totalNeeds: {type: integer}
+                        totalMembers: {type: integer, nullable: true, minimum: 5, description: "Miembros activos, o null si el umbral small-N lo suprime (#282). null no es cero"}
+                        totalNeeds: {type: integer, nullable: true, minimum: 5, description: "Necesidades, o null si el umbral small-N lo suprime (#282). null no es cero"}
                   meta: {$ref: "#/components/schemas/PageMeta"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}

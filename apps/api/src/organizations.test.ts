@@ -194,7 +194,7 @@ describe("GET /organizations", () => {
   });
 
   /*
-   * EL FILTRO TERRITORIAL LLEVA UMBRAL — decisión interina del 02-10-2026, #281.
+   * EL FILTRO TERRITORIAL LLEVA UMBRAL — decisión del dueño del 06-10-2026, #281.
    *
    * Con el corpus a secas (cinco organizaciones en todo el país) ningún recorte
    * por región o comuna llega a k = 5 y el directorio lo calla. Estas pruebas
