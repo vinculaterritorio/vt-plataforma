@@ -1032,6 +1032,16 @@ describe('la dueña lee quién puede ver su necesidad', () => {
     expect(listChallenges).toHaveBeenCalledTimes(1);
   });
 
+  it('convertida: los documentos explican que las universidades pueden leerlos y no dice «Sólo <empresa> los ve» (#345)', async () => {
+    vi.mocked(getNeed).mockResolvedValue(convertida as never);
+    vi.mocked(listChallenges).mockResolvedValue(desafio('draft'));
+    const texto = await pagina();
+    expect(texto).toContain(
+      'Al estar convertida, si Agrícola Las Vegas es una empresa, las universidades pueden leer estos documentos (sólo lectura).',
+    );
+    expect(texto).not.toContain('Sólo Agrícola Las Vegas los ve');
+  });
+
   it('si los desafíos no se pueden leer, la ficha carga igual y no promete privacidad', async () => {
     vi.mocked(getNeed).mockResolvedValue(convertida as never);
     vi.mocked(listChallenges).mockRejectedValue(new Error('caído'));

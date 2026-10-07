@@ -605,6 +605,7 @@ export default function NeedDetailPage() {
             onGuardar={() => void guardar()}
             orgName={orgName}
             soloLectura={soloLectura}
+            convertida={need.status === 'converted'}
             guardando={saving}
             campoRechazado={campoRechazado}
             textoOriginal={need.originalText}
