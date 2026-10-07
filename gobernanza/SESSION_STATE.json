@@ -1,11 +1,11 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-07 (L-195 · producción migrada y desplegada hasta la 0084; #333 confirmada en el main local y SIN empujar a propósito; orquestación con Agy y Codex)",
+  "actualizado": "2026-10-07 (L-197 · cierre de jornada: #345 cerrada, 17 abiertas; #333 en el main local sin empujar a propósito; mañana se continúa con #333)",
   "rama": "main",
   "sha": "c1bbb5cd9cbac42ef9287b9ec9c69d9c2955853a",
   "pr": null,
   "modulo_en_curso": "Retomar por el bloque «Retomar aquí (07-10-2026)» de CLAUDE.md. Bucle de orquestación del cierre. En curso: #333 (confirmada en el main local, un commit por delante de origin, SIN empujar; la 0085 aplicada en vt y vt_dev locales; correcciones de QA aplicadas; faltan pnpm verify completo, navegador y despliegue en orden migración → API → push). Cola: #346, #342, #343, #330, #327, #329, #331, #332, #337, #335 etapa 2.2, #314, #311, puntos 1 y 2 de #344.",
-  "fase_actual": "Medido el 07-10-2026 por scripts/gh-vt.sh: 18 issues abiertas (eran 27 al empezar el día). Abiertas: #346 #342 (P0), #343, #333, #330, #327, #329, #331, #332, #337, #335, #314, #311, #344, #345; épicas #307 y #5; externa #67. Agy trabaja #345 en F:/Code/VT-agy; Codex fuera por cuota (.claude/orquestacion.json).",
+  "fase_actual": "Medido el 07-10-2026 al cierre por scripts/gh-vt.sh: 17 issues abiertas. #346 #342 (P0), #343, #333, #330, #327, #329, #331, #332, #337, #335, #314, #311, #344 (puntos 1 y 2); épicas #307 y #5; externa #67. Agy libre tras cerrar #345; Codex fuera por cuota (.claude/orquestacion.json).",
   "wip": 1,
   "bounded_loop_max": 3,
   "estado_fase": "Producción: 72 de 72 migraciones (hasta la 0084), API en 6a6586c, pnpm vigilar exit 0 al desplegar (L-192). Local: 73 migraciones con la 0085 de #333 aplicada en vt y vt_dev confirmada en el main local y sin empujar. pnpm verify: 18 de 18 sobre 6a6586c menos correcciones finales (L-191); sobre el árbol con #333, 17 de 19 con dos rojos atribuibles a #333 (L-194). pnpm gate y pnpm e2e: NO MEDIDO el 07-10.",

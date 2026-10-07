@@ -327,8 +327,16 @@ y `gobernanza/DECISIONES_INTERINAS_2026-10-07.md`.
   `RUNBOOK_MIGRACIONES_PRODUCCION.md` (`scripts/psql-como-migrador.mjs`; la copia
   del ensayo se crea con `OWNER vt_migrator`). El dueño dio la orden de migrar y
   desplegar para el 07-10 y dijo «despliega cuando pase la puerta» para #333.
+- **Cierre real del 07-10 (L-197), manda sobre lo de abajo donde difiera:**
+  17 issues abiertas. `origin/main` en `67e85e9`, desplegado en la web. **#345
+  cerrada**: los diez puntos de Agy están integrados; Agy quedó libre y puede
+  tomar #311 en `agy/311`. `main` local va **6 commits por delante**: #333, la
+  decisión del dueño L-196, LEARN-063 con `scripts/integrar-rama.sh` y el skill
+  `integrar-rama`. **Integrar cualquier rama: sólo con ese guion** (un `git
+  merge` detrás de un `;` corrió ese día en el árbol principal). El dueño cerró
+  la jornada con «mañana continúa con #333».
 - **OJO: #333 ESTÁ CONFIRMADA EN EL `main` LOCAL Y NO EMPUJADA, A PROPÓSITO.**
-  `main` local va UN commit por delante de `origin/main`: la pieza #333 entera
+  `main` local lleva, sin empujar, la pieza #333 entera
   (migración `0085_rol_y_tipo_de_organizacion_van_atados.sql`, ya aplicada en
   `vt` y `vt_dev` locales). **No hagas `git push` todavía:** empujar despliega
   la web, y con la web nueva y el API viejo las empresas reales no pueden
