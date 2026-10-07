@@ -99,7 +99,12 @@ export function MembershipsTable({
   }
 
   return (
-    <div className={styles.container}>
+    <div
+      className={styles.container}
+      tabIndex={0}
+      role="region"
+      aria-label="Membresías"
+    >
       <table className={styles.table}>
         <thead>
           <tr>
