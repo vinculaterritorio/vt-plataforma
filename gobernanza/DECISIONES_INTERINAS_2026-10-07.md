@@ -1,0 +1,77 @@
+# Decisiones interinas del supervisor — 07-10-2026
+
+**Por orden del dueño (07-10-2026, en sesión):** «ya conoces el requerimiento, la
+definición, sólo son lentitudes o detenciones inútiles. Hay que resolver todos
+los issues pendientes y comenzar a probar flujos reales, desde cada rol
+existente.»
+
+Mismo método que el 02-10 (0081, 0082, #281, #282): ante cada duda se toma **la
+opción más protectora y reversible que no rompe lo que hoy funciona**, se
+escribe y se construye. El dueño ratifica o cambia cada una cuando quiera; hasta
+entonces rigen. Asiento: LEDGER L-188.
+
+## #325 · Permisos por actor (P-32)
+
+| # | Decisión interina | Por qué ésta | Qué destraba |
+|---|---|---|---|
+| I-1 | **El guión «—» significa «esta regla no lo regula».** Cada actor conserva lo que hoy tiene sobre lo de **su propia** organización; la regla sólo añade o restringe lo que nombra | Leerlo como «no entra» quitaría a empresa y universidad sus propios procesos y cifras, que el producto ya les da y `definicion/` no les niega. Es la lectura que no destruye nada | #332 no retira tableros: añade la vista territorial |
+| I-2 | **«Gobierno regional» en la tabla es GORE**: organización `kind = estado` con relación de **observación**. La Secretaría Técnica (`operador`) no entra en esa fila y conserva su bandeja de admisibilidad (ratificada hoy). CORFO y SERCOTEC son `estado` que **publican financiación** y no observan | El dueño ya separó el 06-10 a quien observa de quien publica (#13). Se distinguen **por relación**, sin rol nuevo ni valor nuevo de `kind` | #327, #331, #332 |
+| I-3 | **Las personas de una organización `estado` llevan el rol `gestor_regional`.** El catálogo sigue en tres roles | «Tres ids de membresía, ni uno más» (`PROMPT_NUBLE.md`) | #333 |
+| I-4 | **El permiso se decide con rol y tipo de organización atados:** `empresa` → `representante_empresarial`; `universidad` → `gestor_institucional`; `operador` y `estado` → `gestor_regional`. La base lo impone para las membresías nuevas; las existentes que no encajen se listan, no se corrigen solas | La regla del dueño está escrita por tipo de organización; cumplirla sólo por rol no la garantiza (#333) | #330, #333 |
+| I-5 | **Una necesidad ajena se ve desde que está `converted`**, no antes, y sólo dentro de la **misma región** (la regla territorial de 0081 y 0083: si ambas organizaciones declaran región, tienen que coincidir). La ven la universidad y GORE, en listado y en ficha, sólo lectura. El borrador nunca sale de la empresa | «Convertir ya es un acto explícito» (dueño, 02-10, 0083). No rompe «guardar ≠ publicar» y no exige un botón nuevo | #327, #329 |
+| I-6 | **El alcance es la región, no un «ecosistema».** No se crea la entidad ecosistema; `organization.ecosystem_id` queda sin uso. Donde hoy dice «visible para el ecosistema», el alcance pasa a ser la región | El catálogo de regiones y comunas existe y ya gobierna 0081 y 0083; el ecosistema no tiene tabla ni datos y habría que inventar a quién pertenece cada organización | #326 se cierra como no planificada; #331, #332 |
+| I-7 | **No se construye la acción de publicar una necesidad.** `need.visibility` sigue sin gobernar nada | Con I-5 el acto de compartir es convertir. Un segundo acto sería una decisión de producto nueva | #328 se cierra como no planificada |
+| I-8 | **La universidad sólo lee la necesidad de la empresa; no la estructura.** Estructura las de su propia organización | La regla del 05-10 dice «las ve»; estructurar sería escribir en la fila de otra organización | #329 |
+| I-9 | **Capacidades creadas por quien no es universidad: se conservan y quedan congeladas** (se leen, no se editan ni se crean nuevas). No se borra ni se reasigna nada. La empresa ve las capacidades compartidas de su región | Es lo único que no pierde datos | #330 |
+| I-10 | **Procesos: GORE ve sólo los que llegaron a invitación** (el desafío, la invitación y su estado), nunca los candidatos que una institución evaluó y descartó. La universidad ve el proceso en el que fue **invitada**, no aquél en que su capacidad fue candidata sin invitación | `0014_matching.sql:172` dejó escrito que las alternativas que evalúa una institución son información suya | #331 |
+| I-11 | **Analítica: cada organización sigue viendo las cifras de la suya. La vista agregada del territorio es de GORE** (y de la administración de plataforma), siempre con k = 5 | Se sigue de I-1; lo exclusivo del gobierno es el agregado | #332 |
+| I-12 | **El gobierno regional no escribe:** no crea ni edita necesidades, capacidades ni procesos | El dueño: «el gobierno regional sólo observa» (#13) | celdas 27 a 36 de `data/roles.md` §8 |
+
+Fuera de estas decisiones, a propósito: de quién es la fila del proyecto, qué es
+«recursos invertidos» y si quien financia ve los proyectos que financia. Es el
+modelo de actores públicos y no bloquea ninguna issue abierta hoy.
+
+## #320 · D-1 a D-14
+
+| # | Decisión interina |
+|---|---|
+| D-1 | `/red` **no nombra** a la organización más conectada: es un ranking entre organizaciones (P-16) |
+| D-2 | Sí: un solo criterio. Los totales entre organizaciones se callan salvo que pasen por `common/small-n.ts` |
+| D-3 | Dos bases locales, y `pnpm preflight` mide el esquema de las dos |
+| D-4 | **Sigue siendo del dueño:** qué comuna es cada una de las 12 necesidades de producción sólo lo sabe una persona. No se adivina |
+| D-5 | El API rechazará `territory` en texto sin código de comuna **después** de D-4. Hasta entonces, igual que hoy |
+| D-6 | El arnés `apps/api/src/demo` se queda fuera de producción (ya lo está). `seed-demo-operadores.sql`: se mide en producción, sólo lectura, cuando el dueño ordene tocar producción; si está cargado, se retira en esa misma ventana |
+| D-7 | El CHECK duplicado de `membership.role` se quita en la próxima migración que toque esa tabla (la de #333) |
+| D-8 | `GET /admin/platform` deja de dar el número de administradores a quien no administra |
+| D-9 | Los tipos de la web se **comparan** con el contrato en una prueba; no se generan |
+| D-13a | **La necesidad no lleva rubro en esta versión.** La pregunta de negocio «por comuna y por rubro» queda sin su segunda mitad y así se dice donde se sirva. Falta un catálogo decidido y no se inventa uno |
+| D-13b | **La necesidad no lleva contacto.** Es un dato personal sin finalidad escrita (`data/privacidad.md`) |
+| D-14 | El estado «estructurada» **se conserva** en el modelo y no se cuenta como activo mientras ningún flujo lo produzca. Retirarlo es una migración que hoy no arregla nada |
+
+## #314 · 24 operaciones del API sin pantalla
+
+**Todas reciben pantalla; ninguna se retira del contrato.** Orden: (1) incidentes
+de seguridad —registrar, decidir la notificación, cambiar el estado—, por la Ley
+21.719; (2) postular a prácticas y tesis, que hoy deja listas sin filas posibles;
+(3) lecciones; (4) taxonomía de capacidades, firma de indicador y edición de
+instrumento. Cada grupo es una issue de construcción.
+
+## #319 · `braces`, sin versión parcheada
+
+**Opción A:** `pnpm.auditConfig.ignoreGhsas` con este único aviso, motivo y fecha
+de revisión (**19-10-2026**) escritos. Es la opción que el supervisor
+independiente no aprobó «como corrección»; se toma como **aceptación temporal de
+riesgo por orden del dueño**, no como arreglo:
+
+- `braces` sólo entra por herramientas de desarrollo; ningún camino recibe
+  patrones de un cliente (inventario del 05-10 en la issue).
+- Mantener el paso en rojo ya escondió avisos nuevos dos veces (#340 el 06-10 y
+  `sharp` el 07-10): hoy protege menos en rojo que en verde con un aviso
+  nombrado.
+- Se revierte con una línea.
+
+## Lo que sigue siendo del dueño
+
+No se puede derivar ni deshacer: la cuenta de prueba de producción (#67); D-4;
+`GEMINI_TIER=paid` en producción; correr `consulta-fk-violadas.sql` en producción
+(#339); migrar la base y desplegar el API.

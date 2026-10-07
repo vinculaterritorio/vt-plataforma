@@ -141,7 +141,7 @@ paso "contrato OpenAPI"       pnpm dlx @apidevtools/swagger-cli validate specs/0
 
 # Heredado de sast.yml. Se queda en `high` como allí: bajarlo a `moderate`
 # convierte la puerta en ruido y enseña a saltársela.
-paso "auditoría dependencias" pnpm audit --audit-level=high
+paso "auditoría dependencias" node scripts/auditoria-dependencias.mjs
 
 if hay_base; then
   paso "tests · api"          pnpm --dir apps/api test

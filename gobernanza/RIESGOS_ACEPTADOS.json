@@ -1,0 +1,14 @@
+{
+  "_nota": "Avisos de dependencias que pnpm audit ignora. Cada uno es un riesgo ACEPTADO, no un arreglo. Lo lee scripts/auditoria-dependencias.mjs, que falla si la fecha de revisión pasó o si esta lista no coincide con pnpm.auditConfig.ignoreGhsas de package.json.",
+  "avisos": [
+    {
+      "ghsa": "GHSA-vfj7-8cjw-p6xm",
+      "paquete": "braces <= 3.0.3",
+      "issue": 319,
+      "aceptado": "2026-10-07",
+      "revisar": "2026-10-19",
+      "decision": "interina del supervisor por orden del dueño (gobernanza/DECISIONES_INTERINAS_2026-10-07.md); a ratificar",
+      "motivo": "sin versión parcheada; sólo entra por herramientas de desarrollo (nest cli, tsc-alias, eslint, jest-axe) y ningún camino recibe patrones de un cliente; en rojo tapó avisos nuevos dos veces"
+    }
+  ]
+}
