@@ -674,17 +674,20 @@ export function ChallengeLifecycle({
                 label="Añadir categoría"
                 value={nodoElegido}
                 placeholder={
-                  opcionesDeCatalogo.length === 0
-                    ? 'No queda ninguna por añadir'
-                    : 'Elige una categoría'
+                  catalogo.length === 0
+                    ? 'No hay categorías en el catálogo'
+                    : opcionesDeCatalogo.length === 0
+                      ? 'No queda ninguna por añadir'
+                      : 'Elige una categoría'
                 }
                 options={opcionesDeCatalogo}
+                disabled={catalogo.length === 0 || opcionesDeCatalogo.length === 0}
                 onChange={(e) => setNodoElegido(e.target.value)}
               />
             </div>
             <Button
               variant="secondary"
-              disabled={!nodoElegido}
+              disabled={!nodoElegido || catalogo.length === 0}
               loading={ocupado === 'clasificar'}
               onClick={() =>
                 ejecutar('clasificar', async () => {
