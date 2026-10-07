@@ -1,0 +1,10 @@
+{
+  "_nota": "Estado declarado de la orquestación entre agentes. Lo lee el mod `consumo` (sección Orquestación, «/consumo agentes»). `fuera`: agente → motivo. `reasignado`: issue → quién la tomó. La actividad se deduce de git (ramas <agente>/<issue>); aquí sólo va lo que git no puede saber.",
+  "fuera": {
+    "codex": "sin cuota de tokens desde el 07-10-2026"
+  },
+  "reasignado": {
+    "344": "claude (puntos 1 y 2; los puntos 3 a 7 de codex ya están integrados)",
+    "314": "claude (codex dejó trabajo sin confirmar en F:/Code/VT-codex)"
+  }
+}
