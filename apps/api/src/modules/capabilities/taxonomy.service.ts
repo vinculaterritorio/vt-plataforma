@@ -36,7 +36,7 @@ export interface NodoInput {
  * se llama desde rutas de plataforma, donde puede no haber organización activa.
  * Fijar un tenant inexistente rompería la conexión para lo siguiente que la use.
  *
- * Desde la 0079 (#300, interina) la tabla lleva RLS forzada, pero su LECTURA
+ * Desde la 0079 (#300, decisión del dueño del 06-10-2026) la tabla lleva RLS forzada, pero su LECTURA
  * está abierta a cualquier transacción —es catálogo—: listar no necesita
  * declarar nada. Crear y mover sí exigen el alcance de plataforma.
  */

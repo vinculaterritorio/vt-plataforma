@@ -6,7 +6,7 @@
 \set AGRICOLA '00000000-0000-4000-8000-000000000004'
 \set IDENT    '00000000-0000-4000-8000-000000000031'
 BEGIN;
--- Desde la 0079 (#300, interina del 02-10-2026) `indicator_definition` lleva RLS
+-- Desde la 0079 (#300, decisión del dueño del 06-10-2026) `indicator_definition` lleva RLS
 -- forzada: firmar una definición exige el alcance de plataforma verificado
 -- contra `platform_admin`. Quién administra se fija aquí, como superusuario,
 -- antes de bajar al rol de la aplicación; los bloques de firma (h, i, j)

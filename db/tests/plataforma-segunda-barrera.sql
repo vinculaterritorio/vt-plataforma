@@ -1,5 +1,5 @@
 -- #300, H-286-A — segunda barrera en la base para las tablas de plataforma
--- (migración 0079). DECISIÓN INTERINA del 02-10-2026: se construye la barrera
+-- (migración 0079). DECISIÓN DEL DUEÑO del 06-10-2026 (interina desde el 02-10): se construye la barrera
 -- (opción A de la issue); el dueño puede ratificarla o cambiarla.
 --
 -- El hallazgo (QA de #286, 01-10-2026): `security_incident`,

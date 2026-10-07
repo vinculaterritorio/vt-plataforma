@@ -13,7 +13,7 @@
  * `indicator_definition`) no llevan `organization_id`. El inquilino no
  * decidía nada; sólo cerraba la puerta.
  *
- * Desde la migración 0079 (#300, decisión interina del 02-10-2026) esas tres
+ * Desde la migración 0079 (#300, decisión del dueño del 06-10-2026; interina desde el 02-10) esas tres
  * tablas SÍ llevan RLS, forzada, y su política es de AUTORIDAD, no de
  * inquilino: sólo se escriben —y los incidentes sólo se leen— si la
  * transacción declara el alcance de plataforma y la identidad figura en

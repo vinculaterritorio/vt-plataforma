@@ -1,7 +1,7 @@
 /**
  * #300 (H-286-A) — las tablas de plataforma tienen SEGUNDA barrera, en la base.
- * DECISIÓN INTERINA del 02-10-2026 (migración 0079); el dueño puede ratificarla
- * o cambiarla.
+ * DECISIÓN DEL DUEÑO del 06-10-2026 (opción A; migración 0079, interina desde
+ * el 02-10-2026).
  *
  * ─────────────────────────────────────────────────────────── QUÉ SE MIDE
  *
@@ -70,7 +70,7 @@ const MARIA = contexto(MARIA_VT_IDENTITY, {
 /** Carla: administra la plataforma (lo fija `aislarPlatformAdmin`). */
 const CARLA = contexto(CARLA_VT_IDENTITY, { platformAdmin: true });
 
-describe("#300 · H-286-A: segunda barrera de las tablas de plataforma (interina)", () => {
+describe("#300 · H-286-A: segunda barrera de las tablas de plataforma ", () => {
   let migrador: Pool;
   let restaurarAdmins: (() => Promise<void>) | undefined;
 
