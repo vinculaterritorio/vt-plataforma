@@ -4,8 +4,12 @@
  * Definiciones del dueño del 28-09-2026 (P-03, #244; `data/metricas.md`):
  *
  *   · M-08 = «Nº de sugerencias por disposición / total de sugerencias
- *     emitidas», con las emitidas en `ai_suggestion` (0055). Denominador cero →
- *     SIN VALOR, no 0 %.
+ *     emitidas». Denominador cero → SIN VALOR, no 0 %. Las emitidas se contaron
+ *     en `ai_suggestion` (0055) hasta #283; desde entonces salen del registro de
+ *     emisiones (`SuggestionEmitted` en `audit_event`), y lo que sólo está en
+ *     `ai_suggestion` —lo emitido ANTES de que existiera el registro— no cuenta.
+ *     El camino real, con emisiones registradas, está en
+ *     `indicadores-m08-emisiones-http.test.ts`.
  *   · M-12 = mediana de días entre `ChallengeSubmitted` y `challenge.reviewed_at`
  *     con decisión admisible. NO es `reviewed_at − created_at`. Sin desafíos
  *     admitidos → sin valor.
@@ -14,6 +18,11 @@
  * en curso del contexto, y cualquier otra suite que admita un desafío o aplique
  * una sugerencia en UnACh movería la mediana y el porcentaje. Con una
  * organización propia, el número esperado se puede escribir a mano.
+ *
+ * EN ESTA ORGANIZACIÓN NO SE EMITE NUNCA por la ruta de asistencia, y de eso
+ * depende que la primera prueba se pueda repetir sobre una base que no nace de
+ * cero: el registro de emisiones es bitácora y no se borra, así que una sola
+ * emisión aquí dejaría «sin emitidas» en falso para siempre.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -37,6 +46,7 @@ interface Indicador {
   valor?: number | null;
   desglose?: { disposicion: string; numerador: number; valor: number | null }[];
   nCelda: number;
+  exclusiones: string;
 }
 
 /**
@@ -113,6 +123,8 @@ describe("#264: M-08 porcentaje y M-12 por HTTP", () => {
     expect(m08.denominador, "el denominador son las emitidas, y hay cero").toBe(0);
     expect(m08.valor, "sin emitidas no hay porcentaje: null, no 0").toBeNull();
     expect(m08.desglose!.map((d) => d.valor)).toEqual([null, null, null]);
+    // #283: y dice POR QUÉ no hay: en esta organización no consta ninguna emisión.
+    expect(m08.exclusiones).toContain("todavía no tiene ninguna emisión registrada");
 
     const m12 = ind["M-12"];
     expect(m12, "M-12 se sirve").toBeDefined();
@@ -120,7 +132,17 @@ describe("#264: M-08 porcentaje y M-12 por HTTP", () => {
     expect(m12!.valor, "sin desafíos admitidos no hay mediana: null, no 0").toBeNull();
   });
 
-  it("M-08 = sugerencias por disposición / emitidas, contando SUGERENCIAS, no eventos", async () => {
+  /*
+   * #283, criterio 3. Hasta #283 esta prueba afirmaba 3 de 4 (75 %) con las
+   * emitidas contadas en `ai_suggestion`. Los MISMOS datos son hoy el retrato de
+   * lo emitido ANTES de que existiera el registro: un juego vigente en
+   * `ai_suggestion` con sus disposiciones en la bitácora, y ningún evento de
+   * emisión. De ahí no se puede saber cuántas sugerencias se emitieron de
+   * verdad —los juegos reemplazados ya no están—, así que no se cuentan ni se
+   * rellenan: M-08 sigue sin valor, y sus disposiciones tampoco entran, porque
+   * contarlas contra un denominador que no las incluye pasaría del 100 %.
+   */
+  it("lo emitido ANTES del registro no se reconstruye: un juego en ai_suggestion sin evento de emisión no cuenta", async () => {
     needId = (
       await migrador.query<{ id: string }>(
         `INSERT INTO need (organization_id, created_by, title) VALUES ($1, $2, 'Necesidad #264')
@@ -129,7 +151,7 @@ describe("#264: M-08 porcentaje y M-12 por HTTP", () => {
       )
     ).rows[0]!.id;
 
-    // Cuatro emitidas en el mes.
+    // Cuatro sugerencias vigentes en el mes, sin evento de emisión.
     await migrador.query(
       `INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text, created_at)
        SELECT $1, $2, r, 'Descripción', 'texto propuesto', ${T0}
@@ -151,20 +173,31 @@ describe("#264: M-08 porcentaje y M-12 por HTTP", () => {
     await evento("SuggestionApplied", "sug-1", "applied", `${T0} + interval '20 seconds'`);
     await evento("SuggestionAppliedWithEdits", "sug-2", "applied_edited", `${T0} + interval '10 seconds'`);
     await evento("SuggestionDiscarded", "sug-3", "discarded", `${T0} + interval '10 seconds'`);
-    // Una disposición ANTERIOR a la emisión es de un juego viejo con el mismo
-    // `ref`: no se atribuye a la sug-4 vigente.
+    // Y una disposición de una hora antes, de un juego todavía más viejo.
     await evento("SuggestionDiscarded", "sug-4", "discarded", `${T0} - interval '1 hour'`);
 
+    // La premisa: el juego y sus disposiciones ESTÁN en la base.
+    const sembrado = await migrador.query<{ vigentes: number; disposiciones: number; emisiones: number }>(
+      `SELECT (SELECT count(*)::int FROM ai_suggestion WHERE need_id = $1) AS vigentes,
+              (SELECT count(*)::int FROM audit_event
+                WHERE subject_id = $1 AND event_type LIKE 'Suggestion%' AND event_type <> 'SuggestionEmitted') AS disposiciones,
+              (SELECT count(*)::int FROM audit_event WHERE event_type = 'SuggestionEmitted') AS emisiones`,
+      [needId],
+    );
+    expect(sembrado.rows[0]).toEqual({ vigentes: 4, disposiciones: 5, emisiones: 0 });
+
     const m08 = (await snapshot())["M-08"]!;
-    expect(m08.denominador, "emitidas").toBe(4);
-    expect(m08.nCelda).toBe(4);
-    expect(m08.numerador, "sugerencias con disposición, no eventos (serían 5)").toBe(3);
-    expect(m08.valor, "3 de 4").toBe(75);
+    expect(m08.denominador, "sin emisión registrada no hay emitidas: no se cuentan las de ai_suggestion").toBe(0);
+    expect(m08.nCelda).toBe(0);
+    expect(m08.numerador, "lo dispuesto sobre un juego sin registrar tampoco entra").toBe(0);
+    expect(m08.valor, "sin valor, no 0 % ni un 75 % reconstruido").toBeNull();
     expect(m08.desglose).toEqual([
-      { disposicion: "applied", numerador: 1, valor: 25 },
-      { disposicion: "applied_edited", numerador: 1, valor: 25 },
-      { disposicion: "discarded", numerador: 1, valor: 25 },
+      { disposicion: "applied", numerador: 0, valor: null },
+      { disposicion: "applied_edited", numerador: 0, valor: null },
+      { disposicion: "discarded", numerador: 0, valor: null },
     ]);
+    expect(m08.exclusiones).toContain("no se reconstruye hacia atrás");
+    expect(m08.exclusiones).toContain("todavía no tiene ninguna emisión registrada");
   });
 
   it("M-12 = mediana de ÚLTIMO envío → admisión; no cuenta la redacción ni los no admitidos", async () => {

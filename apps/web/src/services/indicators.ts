@@ -109,7 +109,9 @@ export function formatIndicatorValue(row: Indicator): string {
   }
   if (row.id === "M-08") {
     if (row.valor === undefined) return String(row.numerador);
-    if (row.valor === null) return "Sin sugerencias emitidas en el mes";
+    // «registradas» y no «emitidas»: el registro de emisiones existe desde #283; una
+    // organización con sugerencias anteriores no tiene valor y sí tuvo sugerencias.
+    if (row.valor === null) return "Sin emisiones registradas en el mes";
     const partes = (row.desglose ?? []).map(
       (d) =>
         `${NOMBRE_DISPOSICION[d.disposicion] ?? d.disposicion} ${

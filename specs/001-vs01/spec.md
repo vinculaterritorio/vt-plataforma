@@ -42,7 +42,7 @@
 
 ## S-006 — Asistencia IA de estructuración (AI-01)
 **Estado:** Definida · **Origen:** VT-AI-01-001/003, VT-AI-IAM-001 (P0), VT-SEC-AI-001 (P0), VT-AI-PRIV-001 (P0), VT-UX-AI-001 (P0); VT-US-0007; WF-06; ANX-09 AI-01; VT-ES-0021 (provider mock/adapter).
-**Comportamiento:** panel contextual; sugerencias diferenciadas del original; aplicar/editar/descartar con registro en auditoría como acto de la persona (`performed_by_ai=false`; sólo la generación de sugerencias, `AiAssistanceRequested`, va con `true` — conciliación C-19, 01-10-2026); **aplicar tras editar envía el texto editado** (corrección UI-06); IA indisponible no impide guardar (ruta manual VT-AI-ARCH-003).
+**Comportamiento:** panel contextual; sugerencias diferenciadas del original; aplicar/editar/descartar con registro en auditoría como acto de la persona (`performed_by_ai=false`; sólo la generación de sugerencias va con `true`: `AiAssistanceRequested` y, desde #283 (07-10-2026), `SuggestionEmitted`, el registro de cuántas se emitieron — conciliación C-19, 01-10-2026); **aplicar tras editar envía el texto editado** (corrección UI-06); IA indisponible no impide guardar (ruta manual VT-AI-ARCH-003).
 **Criterio:** aplicar una sugerencia editada persiste el texto del textarea y el evento "aplicada con edición"; `original_text` byte-idéntico antes/después de cualquier acción IA (VT-TST-VS01-007); con provider caído el guardado funciona y la UI muestra el estado degradado (VT-TST-VS01-008); la IA solo recibe contexto del tenant activo (VT-TST-SEC-TEN-005).
 **Fuera de alcance:** matching, proveedor real (adapter mock en VS-01 — la decisión de proveedor/modelo es ADR-063).
 **Verificado por:** VT-TST-VS01-007/008.

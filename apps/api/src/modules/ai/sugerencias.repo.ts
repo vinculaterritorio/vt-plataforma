@@ -47,6 +47,7 @@
 
 import { withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
+import { validarDetalle } from "../../bitacora/detalle";
 import { ES_UUID } from "../../common/uuid";
 import { esSeguro } from "../../common/sanitize";
 import {
@@ -105,7 +106,45 @@ export interface SugerenciaGuardada {
 }
 
 /**
- * Reemplaza el juego de sugerencias de una necesidad.
+ * El evento que deja constancia de CADA emisión de sugerencias — #283.
+ *
+ * ────────────────────────────────────────────────────────── QUÉ FALTABA
+ *
+ * M-08 es «sugerencias por disposición / total de sugerencias EMITIDAS», y las
+ * emitidas se contaban en `ai_suggestion`, que es un borrador de trabajo: guarda
+ * sólo el juego vigente de cada necesidad. `guardarSugerencias` borra el
+ * anterior al volver a pedir asistencia y la clave foránea lo arrastra al
+ * borrar la necesidad (0055). El denominador perdía todo lo reemplazado.
+ *
+ * El dueño decidió el 06-10-2026 (P-03, opción A): «registro duradero de
+ * emisiones (tabla o evento de auditoría `SuggestionEmitted` sólo con ids y
+ * contadores)». Va en la bitácora y no en una tabla nueva porque `audit_event`
+ * ya cumple lo que se pide, medido el 07-10-2026:
+ *
+ *   · el rol de la aplicación sólo tiene INSERT y SELECT (0003): no se edita ni
+ *     se borra;
+ *   · `subject_id` no lleva clave foránea a `need`: borrar la necesidad no se
+ *     lleva el evento;
+ *   · lleva RLS forzada por organización (0003) y el CHECK de la 0040, que
+ *     rechaza cualquier valor con espacios;
+ *   · `event_type` no tiene catálogo ni CHECK: no hace falta migración.
+ *
+ * ──────────────────────────────────────── UN EVENTO POR PETICIÓN, CON CONTADOR
+ *
+ * `detail` lleva la necesidad, el código del agente y `rowCount`: CUÁNTAS
+ * sugerencias se emitieron, que son las filas que quedan en `ai_suggestion`.
+ * No lleva ni el texto ni la clase de ninguna —la clase la escribe el modelo y
+ * tiene espacios— ni nada de la necesidad (`data/privacidad.md` §2.2).
+ *
+ * `analytics/snapshot.service.ts` lee este nombre y esa clave para M-08. No lo
+ * importa de aquí —la frontera entre módulos (ADR-001) lo impide—: quien los
+ * ata es `indicadores-m08-emisiones-http.test.ts`, que recorre la ruta entera.
+ */
+export const EVENTO_DE_EMISION = "SuggestionEmitted";
+
+/**
+ * Reemplaza el juego de sugerencias de una necesidad Y deja constancia de la
+ * emisión.
  *
  * Reemplaza y no acumula: pedir asistencia otra vez deja obsoletas las
  * anteriores, y conservarlas permitiría aplicar una sugerencia de hace tres
@@ -113,6 +152,21 @@ export interface SugerenciaGuardada {
  *
  * `organization_id` sale de `vt_current_org()`, la misma función que usa la
  * política de RLS. No se interpola desde ninguna parte.
+ *
+ * El evento de emisión se escribe AQUÍ, y no en quien llama, por dos motivos:
+ *
+ *  1. Marca el instante en que un juego sustituye a otro. M-08 atribuye cada
+ *     disposición a la última emisión anterior a ella; si se pudiera reemplazar
+ *     el juego sin dejar el evento, lo dispuesto sobre el juego nuevo se le
+ *     cargaría al viejo. Las dos cosas ocurren juntas o no ocurre ninguna.
+ *  2. El contador es lo que de verdad se guardó: este mismo filtro, no una
+ *     cuenta hecha fuera que puede diferir.
+ *
+ * Se escribe también cuando no quedó ninguna sugerencia (`rowCount: 0`): no
+ * suma emitidas, y sí dice que el juego anterior dejó de estar vigente.
+ *
+ * El módulo escribe la bitácora con su propio INSERT, como `needs` y
+ * `challenges`, y pasa por `validarDetalle`, que es la puerta común.
  */
 export async function guardarSugerencias(
   tx: Tx,
@@ -124,6 +178,14 @@ export async function guardarSugerencias(
   // Defensa en profundidad: el controlador ya filtra con la misma función antes
   // de responder; aquí se repite para que ningún otro llamador guarde marcas.
   const { conservadas } = sugerenciasSinMarcas(sugerencias);
+  const detalle = {
+    subjectId: needId,
+    ...(agentCode ? { agentCode } : {}),
+    rowCount: conservadas.length,
+  };
+  // Antes de tocar nada: un detalle que no cumple el contrato no deja ni juego
+  // ni evento a medias.
+  validarDetalle(detalle);
   await withTenantContext(tx, ctx, async () => {
     await tx.query(`DELETE FROM ai_suggestion WHERE need_id = $1`, [needId]);
     for (const s of conservadas) {
@@ -133,6 +195,14 @@ export async function guardarSugerencias(
         [needId, s.suggestionId, s.kind, s.text, agentCode],
       );
     }
+    // `performed_by_ai = true`: emitir lo hace el asistente (C-19, #299). Quién
+    // lo pidió queda en `actor_identity`, como en `AiAssistanceRequested`.
+    await tx.query(
+      `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type,
+                                subject_id, performed_by_ai, detail, correlation_id)
+       VALUES (vt_current_org(), $1, $2, 'need', $3, true, $4::jsonb, $5)`,
+      [ctx.identityId, EVENTO_DE_EMISION, needId, JSON.stringify(detalle), ctx.correlationId],
+    );
   });
 }
 

@@ -15,9 +15,11 @@
  * `audit_event` cada vez que la asistencia responde (needs.controller.ts).
  *
  * M-08 y M-12 según las definiciones que el dueño fijó el 28-09-2026 (P-03,
- * #244; aplicadas en #264): M-08 es PORCENTAJE sobre las sugerencias emitidas
- * (`ai_suggestion`), y M-12 es la mediana de espera de revisión
- * `ChallengeSubmitted → reviewed_at` con decisión admisible.
+ * #244; aplicadas en #264): M-08 es PORCENTAJE sobre las sugerencias emitidas,
+ * y M-12 es la mediana de espera de revisión `ChallengeSubmitted → reviewed_at`
+ * con decisión admisible. Desde #283 (decisión del 06-10-2026) las emitidas de
+ * M-08 salen del registro duradero de emisiones —`SuggestionEmitted` en
+ * `audit_event`—, no de `ai_suggestion`, que sólo guarda el juego vigente.
  */
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
@@ -112,6 +114,42 @@ export const porcentaje = (parte: number, total: number): number | null =>
 
 const aviso =
   "Lectura de operación del contexto activo. No es warehouse M10 ni resultado atribuible. Fórmulas PROPUESTA (P-03).";
+
+/**
+ * Un instante de la base como texto ISO al segundo (UTC), o `null` si no hay.
+ * `node-pg` entrega `timestamptz` como `Date`; se admite también texto.
+ */
+const instanteIso = (v: unknown): string | null => {
+  if (v == null) return null;
+  const d = v instanceof Date ? v : new Date(String(v));
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().replace(/\.\d{3}Z$/, "Z");
+};
+
+/**
+ * Lo que M-08 declara sobre su fuente (#283).
+ *
+ * El registro de emisiones no existía antes de #283 y NO se rellenó hacia
+ * atrás: de lo emitido antes sólo queda el juego vigente de cada necesidad, y
+ * reconstruir con eso las emisiones sería inventar las reemplazadas. Así que lo
+ * anterior no cuenta, y se dice.
+ *
+ * La fecha no es una constante del código a propósito. El registro empieza
+ * cuando se despliega el API que lo escribe, y eso es distinto en cada entorno
+ * —una fecha fija sería falsa en producción desde el primer día—. Lo que sí se
+ * puede medir, y es exacto para quien lee la cifra, es la primera emisión
+ * REGISTRADA de su organización: antes de ese instante no hay nada suyo en el
+ * registro.
+ */
+export const exclusionesM08 = (primeraEmision: string | null): string =>
+  "Cohorte por emisión: sugerencias emitidas en el mes, cada una con su última disposición. " +
+  "Sin emitidas no hay porcentaje (valor nulo, no 0 %). Las emitidas salen del registro de " +
+  "emisiones (un evento SuggestionEmitted por cada respuesta del asistente, con su número de " +
+  "sugerencias): volver a pedir asistencia o borrar la necesidad no las quita. Ese registro se " +
+  "escribe desde #283 (decisión del 06-10-2026) y no se reconstruye hacia atrás: lo emitido " +
+  "antes no consta y no cuenta, ni tampoco sus disposiciones. " +
+  (primeraEmision
+    ? `Primera emisión registrada en esta organización: ${primeraEmision}.`
+    : "Esta organización todavía no tiene ninguna emisión registrada.");
 
 export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<SnapshotWire> {
   return withTenantContext(tx, ctx, async (t) => {
@@ -250,45 +288,101 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
      * M-08 — P-03 del 28-09-2026: «Nº de sugerencias por disposición / total de
      * sugerencias emitidas». Hasta el 29-09 se servía el CONTEO de eventos de
      * disposición del mes, sin denominador, porque no había registro de lo
-     * emitido; desde la 0055 lo hay en `ai_suggestion`.
+     * emitido. Desde #264 las emitidas se contaron en `ai_suggestion` (0055),
+     * que guarda sólo el juego VIGENTE de cada necesidad: volver a pedir
+     * asistencia borra el anterior y borrar la necesidad lo arrastra, así que el
+     * denominador perdía lo reemplazado.
      *
-     * La población es una COHORTE por emisión, como M-05: las sugerencias
-     * emitidas en la ventana, y cada una clasificada por su ÚLTIMA disposición.
-     * No se cuentan eventos de disposición del mes contra emitidas del mes, y
-     * no por gusto: la misma sugerencia se puede aplicar dos veces (dos eventos)
-     * y una disposición del mes puede ser de una sugerencia de otro mes, así que
-     * aquel cociente pasa del 100 %. Contando SUGERENCIAS, cada una cae en una
-     * sola disposición o en ninguna, y el porcentaje no puede superar 100.
+     * Desde #283 (decisión del dueño del 06-10-2026) las emitidas salen del
+     * REGISTRO DE EMISIONES: un evento `SuggestionEmitted` por cada respuesta
+     * del asistente, con `rowCount` = cuántas sugerencias emitió. Lo escribe
+     * `modules/ai/sugerencias.repo.ts` en la misma transacción que reemplaza el
+     * juego, y es bitácora: ni se edita ni se borra, y no cuelga de la necesidad.
      *
-     * El cruce es por (necesidad, `ref`) y exige que el evento sea POSTERIOR a
-     * la emisión: `ref` se repite en cada petición («sug-1», «sug-2»…), y sin
-     * esa condición la disposición de un juego anterior se atribuiría al vigente.
+     * La población sigue siendo una COHORTE por emisión, como M-05: las
+     * sugerencias emitidas en la ventana, y cada una clasificada por su ÚLTIMA
+     * disposición. No se cuentan eventos de disposición del mes contra emitidas
+     * del mes, y no por gusto: la misma sugerencia se puede aplicar dos veces
+     * (dos eventos) y una disposición del mes puede ser de una sugerencia de
+     * otro mes, así que aquel cociente pasa del 100 %.
      *
-     * Límite de la fuente, dicho: `ai_suggestion` guarda sólo el juego VIGENTE de
-     * cada necesidad —pedir asistencia otra vez borra el anterior (0055)— y se
-     * borra en cascada con la necesidad. Un juego reemplazado sale del
-     * denominador y, por el cruce, también del numerador: el cociente sigue
-     * siendo coherente, pero no cubre lo reemplazado. Va en `exclusiones`.
+     * CÓMO SE CUENTAN SUGERENCIAS Y NO EVENTOS, A PARTIR DE UN CONTADOR:
+     *
+     *  · `emision`: cada emisión registrada, cuántas sugerencias trajo y cuándo
+     *    la reemplazó la siguiente emisión de la MISMA necesidad. Un `rowCount`
+     *    que no sea un número cuenta 0 en vez de reventar la consulta: la
+     *    bitácora no se corrige, y un 500 ahí sería para siempre.
+     *  · `dispuesta`: una fila por (emisión, `suggestionId`) con su última
+     *    disposición. Una disposición es de la emisión bajo la que ocurrió:
+     *    posterior a ella y anterior a la siguiente. `ref` se repite en cada
+     *    petición («sug-1», «sug-2»…); sin esa ventana, lo descartado en el
+     *    juego de ayer marcaría la «sug-1» de hoy, y al revés.
+     *  · `contada`: de cada emisión entran como mucho tantas dispuestas como
+     *    sugerencias emitió. Por la API no puede haber más —`apply-suggestion`
+     *    sólo acepta un `ref` del juego vigente—, pero el contador no dice
+     *    CUÁLES eran, así que la cota la pone la consulta y no una suposición.
+     *    Es lo que hace que el cociente no pueda pasar del 100 %.
+     *
+     * `emision` se acota por `occurred_at >= $1`: la emisión que reemplaza a una
+     * de la ventana es posterior a ella, así que también está dentro. Las
+     * disposiciones llevan la misma cota, que no cambia el resultado —son
+     * posteriores a su emisión— y deja usar el índice por (organización, fecha)
+     * en vez de recorrer la bitácora entera de la organización.
+     *
+     * Lo emitido ANTES de que existiera el registro no está y no se rellena:
+     * ver `exclusionesM08`. `primera_emision` es la primera emisión registrada
+     * de la organización, de cualquier mes.
      */
     const m08 = rows(
       await t.query(
-        `SELECT count(*)::int AS emitidas,
-                count(*) FILTER (WHERE d.event_type = 'SuggestionApplied')::int          AS applied,
-                count(*) FILTER (WHERE d.event_type = 'SuggestionAppliedWithEdits')::int AS applied_edited,
-                count(*) FILTER (WHERE d.event_type = 'SuggestionDiscarded')::int        AS discarded
-           FROM ai_suggestion s
-           LEFT JOIN LATERAL (
-             SELECT e.event_type
-               FROM audit_event e
-              WHERE e.subject_type = 'need'
-                AND e.subject_id = s.need_id
-                AND e.event_type IN ('SuggestionApplied', 'SuggestionAppliedWithEdits', 'SuggestionDiscarded')
-                AND e.detail->>'suggestionId' = s.ref
-                AND e.occurred_at >= s.created_at
-              ORDER BY e.occurred_at DESC, e.id DESC
-              LIMIT 1
-           ) d ON true
-          WHERE s.created_at >= $1 AND s.created_at <= $2`,
+        `WITH emision AS (
+           SELECT e.id,
+                  e.subject_id  AS need_id,
+                  e.occurred_at AS emitida_en,
+                  CASE WHEN jsonb_typeof(e.detail->'rowCount') = 'number'
+                       THEN GREATEST(trunc((e.detail->>'rowCount')::numeric), 0)
+                       ELSE 0 END AS emitidas,
+                  lead(e.occurred_at) OVER (
+                    PARTITION BY e.subject_id ORDER BY e.occurred_at, e.id
+                  ) AS reemplazada_en
+             FROM audit_event e
+            WHERE e.event_type = 'SuggestionEmitted'
+              AND e.subject_type = 'need'
+              AND e.subject_id IS NOT NULL
+              AND e.occurred_at >= $1
+         ),
+         dispuesta AS (
+           SELECT DISTINCT ON (em.id, d.detail->>'suggestionId')
+                  em.id AS emision_id,
+                  em.emitidas,
+                  d.detail->>'suggestionId' AS ref,
+                  d.event_type
+             FROM emision em
+             JOIN audit_event d
+               ON d.subject_type = 'need'
+              AND d.subject_id = em.need_id
+              AND d.event_type IN ('SuggestionApplied', 'SuggestionAppliedWithEdits', 'SuggestionDiscarded')
+              AND d.detail->>'suggestionId' IS NOT NULL
+              AND d.occurred_at >= $1
+              AND d.occurred_at >= em.emitida_en
+              AND (em.reemplazada_en IS NULL OR d.occurred_at < em.reemplazada_en)
+            WHERE em.emitida_en <= $2
+            ORDER BY em.id, d.detail->>'suggestionId', d.occurred_at DESC, d.id DESC
+         ),
+         contada AS (
+           SELECT event_type,
+                  emitidas,
+                  row_number() OVER (PARTITION BY emision_id ORDER BY ref) AS orden
+             FROM dispuesta
+         )
+         SELECT (SELECT COALESCE(sum(em.emitidas), 0) FROM emision em WHERE em.emitida_en <= $2) AS emitidas,
+                count(*) FILTER (WHERE c.event_type = 'SuggestionApplied')::int          AS applied,
+                count(*) FILTER (WHERE c.event_type = 'SuggestionAppliedWithEdits')::int AS applied_edited,
+                count(*) FILTER (WHERE c.event_type = 'SuggestionDiscarded')::int        AS discarded,
+                (SELECT min(p.occurred_at) FROM audit_event p
+                  WHERE p.event_type = 'SuggestionEmitted' AND p.subject_type = 'need') AS primera_emision
+           FROM contada c
+          WHERE c.orden <= c.emitidas`,
         [desde, hasta],
       ),
     )[0];
@@ -297,6 +391,7 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
     const edited = n(m08?.applied_edited);
     const discarded = n(m08?.discarded);
     const dispuestas = applied + edited + discarded;
+    const primeraEmision = instanteIso(m08?.primera_emision);
 
     /*
      * M-12 — P-03 del 28-09-2026: mediana de días entre ENVIAR a revisión y
@@ -484,15 +579,19 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
           { disposicion: "applied_edited", numerador: edited, valor: porcentaje(edited, emitidas) },
           { disposicion: "discarded", numerador: discarded, valor: porcentaje(discarded, emitidas) },
         ],
-        exclusiones:
-          "Cohorte por emisión: sugerencias emitidas en el mes, cada una con su última disposición. " +
-          "Sin emitidas no hay porcentaje (valor nulo, no 0 %). ai_suggestion guarda sólo el juego " +
-          "vigente de cada necesidad: un juego reemplazado al volver a pedir asistencia no cuenta.",
+        exclusiones: exclusionesM08(primeraEmision),
         fuente:
-          "ai_suggestion (emitidas) + audit_event SuggestionApplied|SuggestionAppliedWithEdits|SuggestionDiscarded (última por sugerencia)",
+          "audit_event SuggestionEmitted (emitidas: suma de rowCount) + audit_event " +
+          "SuggestionApplied|SuggestionAppliedWithEdits|SuggestionDiscarded (última por sugerencia, dentro de su emisión)",
         nCelda: emitidas,
         bajoUmbral: emitidas < k,
-        predicado: "sugerencias por disposición / sugerencias emitidas en el mes (P-03, 28-09-2026)",
+        // Es lo ÚNICO de esta ficha que pinta la pantalla («Qué se contó»): el
+        // límite del registro va también aquí, no sólo en `exclusiones`, para
+        // que «sin emitidas» no se lea como «el asistente no propuso nada»
+        // en una organización que sí tiene sugerencias de antes del registro.
+        predicado:
+          "sugerencias por disposición / sugerencias emitidas en el mes según el registro de emisiones; " +
+          "lo emitido antes de existir ese registro no cuenta (P-03, 28-09-2026; #283)",
       },
       {
         ...base,

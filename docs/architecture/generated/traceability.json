@@ -113,13 +113,11 @@
         "POST /api/v1/needs/:id/actions/structure-with-ai"
       ],
       "readers": [
-        "GET /api/v1/indicators/snapshot",
         "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion"
       ],
       "pages": [
         "/challenges/[id]",
-        "/indicators",
         "/mi-trabajo",
         "/needs",
         "/needs/[id]",

@@ -210,6 +210,11 @@ const AUDIT_LABEL: Record<string, string> = {
   // PIDE, la máquina propone y la persona decide (HITL, ADR-006). Un historial
   // que dijera «la IA hizo» contaría otra cosa de la que pasó.
   AiAssistanceRequested: "Se pidió asistencia de estructuración",
+  // #283. Cada respuesta del asistente deja este evento con cuántas sugerencias
+  // propuso: es el registro del que M-08 saca las emitidas, y sale en el
+  // historial de la necesidad junto a la petición. «Propuso» y no «emitió» ni
+  // «aplicó»: la máquina propone y la persona decide.
+  SuggestionEmitted: "El asistente propuso sugerencias",
   ChallengeUpdated: "Desafío actualizado",
 };
 

@@ -538,6 +538,12 @@ export class NeedsController {
          * nunca escribio. Va en la MISMA transaccion que el evento: o consta que
          * se pidio asistencia y queda lo propuesto, o no consta ninguna de las
          * dos cosas.
+         *
+         * Y deja ademas el evento `SuggestionEmitted` con cuantas se emitieron
+         * (#283): el juego se reemplaza en cada peticion, asi que sin ese
+         * registro M-08 perdia del denominador todo lo reemplazado. Lo escribe
+         * `guardarSugerencias`, no esta ruta, para que no se pueda guardar un
+         * juego sin dejar constancia de su emision.
          */
         await guardarSugerencias(tx, ctx, id, resultado.suggestions, elAgente.code);
       });

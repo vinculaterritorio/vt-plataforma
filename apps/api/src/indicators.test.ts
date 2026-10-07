@@ -105,6 +105,11 @@ describe("C-17: GET /indicators/snapshot", () => {
     expect(m08?.nCelda).toBe(m08?.denominador);
     if (m08!.denominador === 0) expect(m08?.valor).toBeNull();
     else expect(m08?.valor).toBeCloseTo((100 * m08!.numerador) / m08!.denominador!, 0);
+    // #283: sobre una organización que comparten otras suites —con emisiones,
+    // reemplazos y disposiciones de toda la corrida— el cociente no pasa de 100.
+    expect(m08!.numerador).toBeLessThanOrEqual(m08!.denominador!);
+    // Y declara su fuente y su límite: el registro de emisiones, no reconstruido.
+    expect(m08!.exclusiones).toContain("no se reconstruye hacia atrás");
     expect(JSON.stringify(body)).not.toMatch(/María|Fuentes|@/);
   });
 

@@ -1,6 +1,6 @@
 # Inventario generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-06T16:52:28.823Z. Base consultada: `vt` (PostgreSQL 18.6).
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-07T13:48:18.862Z. Base consultada: `vt` (PostgreSQL 18.6).
 
 Todo lo de este archivo sale de código, migraciones o catálogo. La explicación curada vive en `docs/architecture/0*.md`.
 
@@ -8,7 +8,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 
 ```json
 {
-  "generated_at": "2026-10-06T16:52:28.823Z",
+  "generated_at": "2026-10-07T13:48:18.862Z",
   "database": {
     "name": "vt",
     "version": "18.6"
@@ -388,7 +388,7 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 | GET | `/api/v1/indicators/definitions/:code/comparison` | indicator.view | sesión + política | sí | indicator_definition, indicator_measurement, organization | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:136 |
 | GET | `/api/v1/indicators/definitions/:code/series` | indicator.view | sesión + política | sí | indicator_definition, indicator_measurement | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:99 |
 | POST | `/api/v1/indicators/measurements` | indicator.record | sesión + política | sí | indicator_definition, indicator_measurement | — | sí | sí | apps/api/src/controllers/indicators-m10.controller.ts:89 |
-| GET | `/api/v1/indicators/snapshot` | need.view | sesión + política | sí | ai_suggestion, audit_event, authentication_identity, challenge, comuna, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/indicators.controller.ts:16 |
+| GET | `/api/v1/indicators/snapshot` | need.view | sesión + política | sí | audit_event, authentication_identity, challenge, comuna, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/indicators.controller.ts:16 |
 | POST | `/api/v1/internships/applications/:id/actions/discard` | internship.manage | sesión + política | sí | internship_application, internship_opportunity | — | sí | sí | apps/api/src/controllers/internships.controller.ts:172 |
 | POST | `/api/v1/internships/applications/:id/actions/select` | internship.manage | sesión + política | sí | audit_event, internship_application, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:161 |
 | POST | `/api/v1/internships/applications/:id/assignment` | internship.manage | sesión + política | sí | audit_event, internship_application, internship_assignment, internship_opportunity | sí | sí | sí | apps/api/src/controllers/internships.controller.ts:190 |
@@ -428,13 +428,13 @@ Todo lo de este archivo sale de código, migraciones o catálogo. La explicació
 | POST | `/api/v1/needs` | need.create | sesión + política | sí | audit_event, comuna, field_origin, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:319 |
 | GET | `/api/v1/needs/:id` | need.view | sesión + política | sí | challenge, comuna, field_origin, need, organization, region | — | sí | sí | apps/api/src/controllers/needs.controller.ts:383 |
 | PATCH | `/api/v1/needs/:id` | need.update | sesión + política | sí | audit_event, comuna, field_origin, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:415 |
-| POST | `/api/v1/needs/:id/actions/apply-suggestion` | need.update | sesión + política | sí | ai_suggestion, audit_event, comuna, field_origin, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:677 |
-| POST | `/api/v1/needs/:id/actions/convert` | need.convert | sesión + política | sí | audit_event, challenge, need | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:789 |
+| POST | `/api/v1/needs/:id/actions/apply-suggestion` | need.update | sesión + política | sí | ai_suggestion, audit_event, comuna, field_origin, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:683 |
+| POST | `/api/v1/needs/:id/actions/convert` | need.convert | sesión + política | sí | audit_event, challenge, need | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:795 |
 | POST | `/api/v1/needs/:id/actions/structure-with-ai` | need.update | sesión + política | sí | ai_agent, ai_interaction, ai_suggestion, audit_event, comuna, file_asset, need, region | sí | sí | sí | apps/api/src/controllers/needs.controller.ts:457 |
 | GET | `/api/v1/needs/:id/documents` | need.view | sesión + política | sí | authentication_identity, file_asset, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/documents.controller.ts:165 |
 | POST | `/api/v1/needs/:id/documents` | need.update | sesión + política | sí | audit_event, authentication_identity, file_asset, need, person, vt_identity | sí | — | sí | apps/api/src/controllers/documents.controller.ts:131 |
 | GET | `/api/v1/needs/:id/documents/:docId/content` | need.view | sesión + política | sí | authentication_identity, file_asset, need, person, vt_identity | — | sí | sí | apps/api/src/controllers/documents.controller.ts:181 |
-| GET | `/api/v1/needs/:id/suggestions` | need.update | sesión + política | sí | ai_suggestion, audit_event, comuna, need, region | — | sí | sí | apps/api/src/controllers/needs.controller.ts:653 |
+| GET | `/api/v1/needs/:id/suggestions` | need.update | sesión + política | sí | ai_suggestion, audit_event, comuna, need, region | — | sí | sí | apps/api/src/controllers/needs.controller.ts:659 |
 | GET | `/api/v1/needs/ai/usage` | audit.view | sesión + política | sí | ai_agent, ai_interaction | — | — | sí | apps/api/src/controllers/needs.controller.ts:351 |
 | GET | `/api/v1/network` | organization.view | sesión + política | sí | agreement, agreement_organization, comuna, organization, organization_cobertura, project, project_organization, region | — | sí | sí | apps/api/src/controllers/network.controller.ts:21 |
 | GET | `/api/v1/organizations` | organization.view | sesión + política | sí | comuna, organization, organization_cobertura_comuna, region | — | sí | sí | apps/api/src/controllers/organizations.controller.ts:119 |
@@ -551,7 +551,7 @@ Ninguna.
 | agreement_project | agreement_id,project_id | 3 | — | sí | sí | 4 | aislada por vt_current_org() | DELETE,INSERT,SELECT | 3 |
 | ai_agent | code | 9 | — | — | — | 0 | sin discriminador ni RLS | SELECT | 2 |
 | ai_interaction | id | 16 | sí | sí | sí | 1 | aislada por vt_current_org() | INSERT,SELECT | 2 |
-| ai_suggestion | id | 8 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT,UPDATE | 4 |
+| ai_suggestion | id | 8 | sí | sí | sí | 1 | aislada por vt_current_org() | DELETE,INSERT,SELECT,UPDATE | 3 |
 | audit_event | id | 10 | sí | sí | sí | 2 | aislada por vt_current_org() | INSERT,SELECT | 98 |
 | auth_event | id | 8 | — | — | — | 0 | sin discriminador ni RLS | INSERT,SELECT | 4 |
 | auth_transaction | state_hash | 8 | — | — | — | 0 | sin discriminador ni RLS | DELETE,INSERT,SELECT,UPDATE | 2 |

@@ -274,7 +274,7 @@ export const listarHistorial = async (
            LEFT JOIN vt_identity i ON i.id = a.actor_identity
            LEFT JOIN person p      ON p.id = i.person_id
           WHERE a.subject_type = $1 AND a.subject_id = $2
-          ORDER BY a.occurred_at ASC`,
+          ORDER BY a.occurred_at ASC, a.id ASC`,
         [subjectType, subjectId],
       ),
     ) as unknown as EventoDelHistorial[],

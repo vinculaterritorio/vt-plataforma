@@ -90,6 +90,11 @@ export const CLAVES_DE_DETALLE = new Set([
   // sin ella quien audite no puede distinguir «se llevó la organización
   // entera» de «se llevó un catálogo»: las dos dejan un `rowCount` y un
   // `format`.
+  // `rowCount` en `SuggestionEmitted` (#283) es cuántas sugerencias emitió el
+  // asistente, y M-08 SUMA esos valores para su denominador
+  // (`analytics/snapshot.service.ts`). Se reutiliza la clave —son las filas que
+  // quedan en `ai_suggestion`— en vez de añadir otra; renombrarla o cambiarle el
+  // tipo deja ese indicador a cero sin que nada falle aquí.
   "rowCount", "sizeBytes", "grantsTransferred", "groupingsUndone", "version", "subsumidas",
   "tablas",
   // Linaje de IA (B2 §54, RF-005): qué produjo una sugerencia y telemetría de consumo.

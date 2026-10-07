@@ -17291,7 +17291,6 @@
     {
       "table": "ai_suggestion",
       "endpoints": [
-        "GET /api/v1/indicators/snapshot",
         "POST /api/v1/needs/:id/actions/structure-with-ai",
         "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion"

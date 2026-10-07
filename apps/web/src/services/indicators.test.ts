@@ -26,7 +26,7 @@ describe("formatIndicatorValue — M-08 y M-12 (P-03, #264)", () => {
     const t = formatIndicatorValue(
       fila({ id: "M-08", numerador: 0, denominador: 0, valor: null, desglose: [] }),
     );
-    expect(t).toBe("Sin sugerencias emitidas en el mes");
+    expect(t).toBe("Sin emisiones registradas en el mes");
     expect(t).not.toMatch(/0\s*%/);
   });
 

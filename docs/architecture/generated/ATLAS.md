@@ -1,6 +1,6 @@
 # Atlas de datos generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-06T16:52:28.823Z desde el catálogo de `vt` y `docs/architecture/clusters.json`.
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-07T13:48:18.862Z desde el catálogo de `vt` y `docs/architecture/clusters.json`.
 Es el **modelo relacional físico**: tablas, PK, FK, nulabilidad, RLS. El modelo conceptual (MER) y el porqué están en `05-clusters-core.md` y `06-clusters-domain.md`.
 
 **Leyenda común.** Clase en la etiqueta y en el color: núcleo · dominio · puente (PK compuesta sólo de FK) · catálogo · plataforma · externo (tabla de otro clúster).
@@ -1760,8 +1760,8 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · ai_suggestion_propia(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT,UPDATE
 ESCRIBEN  1 rutas: POST /api/v1/needs/:id/actions/structure-with-ai
-LEEN      3 rutas: GET /api/v1/indicators/snapshot; GET /api/v1/needs/:id/suggestions; POST /api/v1/needs/:id/actions/apply-suggestion
-PÁGINAS   /challenges/[id], /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new
+LEEN      2 rutas: GET /api/v1/needs/:id/suggestions; POST /api/v1/needs/:id/actions/apply-suggestion
+PÁGINAS   /challenges/[id], /mi-trabajo, /needs, /needs/[id], /needs/new
 ORIGEN    db/migrations/0055_sugerencias_de_ia.sql
 ```
 

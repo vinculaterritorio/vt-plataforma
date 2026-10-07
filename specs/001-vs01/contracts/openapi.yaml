@@ -80,7 +80,7 @@ tags:
   - {name: challenges, description: S-007}
   - {name: audit, description: S-008}
   - {name: admin, description: "R-2 membresías de la org del contexto (membership.manage) y C-16 capacidad de plataforma (platform.admin). NO es un 4º membership.role."}
-  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-porcentaje/M-12; P-03 del 28-09-2026, #264). PROPUESTA. No es warehouse M10."}
+  - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-porcentaje/M-12; P-03 del 28-09-2026, #264; emitidas de M-08 desde el registro de emisiones, #283). PROPUESTA. No es warehouse M10."}
   - {name: projects, description: "M05 proyectos: VT-M05-RF-001..RF-010. Hitos, entregables y riesgos cuelgan del proyecto; sus acciones van sobre el propio recurso"}
   - {name: agreements, description: "M06 convenios: VT-M06-RF-001..RF-005. El estado efectivo (por_comenzar, vencido) se calcula con el día de Chile"}
   - {name: funding, description: "M13 financiamiento: catálogo común (fuentes → instrumentos → convocatorias, sin RLS de tenant) y lo propio de cada organización (pre-evaluaciones no vinculantes, postulaciones con checklist y partes)"}
@@ -350,7 +350,7 @@ paths:
       summary: Solicitar sugerencias de estructuración (AI-01; HITL — no persiste nada por sí sola)
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
-        "200": {description: Sugerencias diferenciadas del original, content: {application/json: {schema: {$ref: "#/components/schemas/AiSuggestions"}}}}
+        "200": {description: "Sugerencias diferenciadas del original. La necesidad no cambia. Reemplaza el juego vigente de la necesidad y deja en la bitácora AiAssistanceRequested y SuggestionEmitted (#283): este último lleva sólo ids, el código del agente y cuántas sugerencias se emitieron (rowCount), y es el registro del que M-08 toma su denominador", content: {application/json: {schema: {$ref: "#/components/schemas/AiSuggestions"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.update"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -916,10 +916,10 @@ paths:
                         valor:
                           type: number
                           nullable: true
-                          description: "M-06 mediana en días challenge.created_at − need.created_at de los pares del mes; M-07 porcentaje de necesidades creadas en el mes con al menos un AiAssistanceRequested en el mes (PROPUESTA sin firma, lectura conservadora: cuenta necesidades, no eventos; AiAssistanceUnavailable no es uso; #315); M-08 porcentaje sobre sugerencias emitidas (ai_suggestion); M-12 mediana en días ChallengeSubmitted→reviewed_at admisible. null = sin valor (cero pares / cero necesidades creadas / cero emitidas / cero admitidos), nunca 0. P-03, #264."
+                          description: "M-06 mediana en días challenge.created_at − need.created_at de los pares del mes; M-07 porcentaje de necesidades creadas en el mes con al menos un AiAssistanceRequested en el mes (PROPUESTA sin firma, lectura conservadora: cuenta necesidades, no eventos; AiAssistanceUnavailable no es uso; #315); M-08 porcentaje sobre sugerencias emitidas, contadas en el registro de emisiones (suma de rowCount de los audit_event SuggestionEmitted del mes, #283; hasta entonces se contaban en ai_suggestion, que sólo guarda el juego vigente): volver a pedir asistencia o borrar la necesidad no las reduce, y nunca supera 100; M-12 mediana en días ChallengeSubmitted→reviewed_at admisible. null = sin valor (cero pares / cero necesidades creadas / cero emitidas / cero admitidos), nunca 0. P-03, #264."
                         desglose:
                           type: array
-                          description: "Sólo M-08: una entrada por disposición, sobre las emitidas."
+                          description: "Sólo M-08: una entrada por disposición, sobre las emitidas. Cada sugerencia emitida cae en su última disposición o en ninguna, y una disposición es de la emisión bajo la que ocurrió (#283): la suma de las tres no supera las emitidas."
                           items:
                             type: object
                             required: [disposicion, numerador, valor]
@@ -946,7 +946,7 @@ paths:
                           properties:
                             corte: {type: string, format: date-time}
                             modo: {type: string, enum: [live]}
-                        exclusiones: {type: string, description: Qué queda fuera del numerador o del denominador}
+                        exclusiones: {type: string, description: "Qué queda fuera del numerador o del denominador. En M-08 (#283) declara además que lo emitido antes de existir el registro de emisiones no consta ni se reconstruye, y el instante (ISO 8601, UTC) de la primera emisión registrada de la organización del contexto, o que todavía no tiene ninguna: el texto cambia con ese dato"}
                         fuente: {type: string, description: Tablas de las que sale}
                         ambito:
                           type: object

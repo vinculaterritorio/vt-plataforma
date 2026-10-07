@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RequestContext } from "@vt/contracts";
-import { OTROS_TERRITORIOS, porcentaje, snapshotOperacional } from "./snapshot.service";
+import { exclusionesM08, OTROS_TERRITORIOS, porcentaje, snapshotOperacional } from "./snapshot.service";
 
 describe("C-17 M-06: población de la mediana", () => {
   it("cuenta los pares del mes aunque sus necesidades sean de meses anteriores", async () => {
@@ -118,12 +118,19 @@ describe("C-17 porTerritorio: agrupar hacia arriba sin reabrir la resta (P-16, #
 
 describe("C-17 M-08: porcentaje sobre emitidas (P-03, #264)", () => {
   const ctx = { organizationId: "org-test" } as RequestContext;
-  const conM08 = (fila: Record<string, unknown>) => ({
-    async query(sql: string) {
-      if (sql.includes("FROM ai_suggestion")) return [fila];
-      return [];
-    },
-  });
+  /** La consulta de M-08 es la única que lee el registro de emisiones (#283). */
+  const esLaDeM08 = (sql: string) => sql.includes("'SuggestionEmitted'");
+  const conM08 = (fila: Record<string, unknown>) => {
+    const consultas: string[] = [];
+    return {
+      consultas,
+      async query(sql: string) {
+        consultas.push(sql);
+        if (esLaDeM08(sql)) return [fila];
+        return [];
+      },
+    };
+  };
 
   it("cero emitidas: denominador 0 y SIN valor, no 0 %", async () => {
     const r = await snapshotOperacional(
@@ -150,6 +157,58 @@ describe("C-17 M-08: porcentaje sobre emitidas (P-03, #264)", () => {
     expect(porcentaje(0, 0)).toBeNull();
     expect(porcentaje(1, 3)).toBe(33.3);
     expect(porcentaje(3, 3)).toBe(100);
+  });
+
+  // ─────────────────────────────────────────────── #283: el registro de emisiones
+  it("las emitidas salen del registro de emisiones, no de ai_suggestion", async () => {
+    const tx = conM08({ emitidas: "8", applied: 1, applied_edited: 0, discarded: 0, primera_emision: null });
+    const r = await snapshotOperacional(tx, ctx);
+    const sql = tx.consultas.filter(esLaDeM08);
+    expect(sql, "una sola consulta lee el registro").toHaveLength(1);
+    // `ai_suggestion` guarda sólo el juego vigente: leerla aquí devolvería el
+    // defecto que #283 cierra.
+    expect(sql[0]).not.toContain("ai_suggestion");
+    // El contador es `rowCount`, y viaja como numeric: llega como texto.
+    expect(sql[0]).toContain("rowCount");
+    const m08 = r.indicators.find((i) => i.id === "M-08")!;
+    expect(m08.denominador, "«8» de la base es 8, no la cadena").toBe(8);
+    expect(m08.fuente).toContain("SuggestionEmitted");
+    expect(m08.fuente).not.toContain("ai_suggestion");
+  });
+
+  it("declara que lo anterior al registro no cuenta, y desde cuándo hay registro", async () => {
+    const con = await snapshotOperacional(
+      conM08({
+        emitidas: 4,
+        applied: 0,
+        applied_edited: 0,
+        discarded: 0,
+        primera_emision: new Date("2026-10-07T15:02:11.456Z"),
+      }),
+      ctx,
+    );
+    const m08 = con.indicators.find((i) => i.id === "M-08")!;
+    expect(m08.exclusiones).toContain("no se reconstruye hacia atrás");
+    expect(m08.exclusiones).toContain("lo emitido antes no consta y no cuenta");
+    expect(m08.exclusiones).toContain("Primera emisión registrada en esta organización: 2026-10-07T15:02:11Z.");
+
+    const sin = await snapshotOperacional(
+      conM08({ emitidas: 0, applied: 0, applied_edited: 0, discarded: 0, primera_emision: null }),
+      ctx,
+    );
+    const vacio = sin.indicators.find((i) => i.id === "M-08")!;
+    expect(vacio.valor, "sin emitidas no hay valor").toBeNull();
+    expect(vacio.exclusiones).toContain("todavía no tiene ninguna emisión registrada");
+    expect(vacio.exclusiones).not.toContain("Primera emisión registrada");
+  });
+
+  it("exclusionesM08: sin fecha dice que no hay registro; con fecha la cita, y no lleva una fija", () => {
+    expect(exclusionesM08(null)).toContain("todavía no tiene ninguna emisión registrada");
+    expect(exclusionesM08("2026-11-20T08:00:00Z")).toContain("2026-11-20T08:00:00Z");
+    // La única fecha fija del texto es la de la DECISIÓN. El inicio del registro
+    // depende de cuándo se desplegó el API en cada entorno: no se escribe aquí.
+    const fechas = exclusionesM08(null).match(/\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2}/g) ?? [];
+    expect(fechas).toEqual(["06-10-2026"]);
   });
 });
 

@@ -138,4 +138,33 @@ describe("etiquetas de producto", () => {
       "Sugerencia aplicada con edición",
     );
   });
+
+  it("traduce TODOS los eventos de sugerencias que el API deja en el historial de una necesidad (#283)", async () => {
+    // Igual que en proyectos: no es una lista escrita a mano. Se leen del
+    // repositorio de sugerencias del API el evento de emisión y los de
+    // disposición, y se exige etiqueta para cada uno. `SuggestionEmitted` nació
+    // en #283 y sale en el historial de la necesidad: sin etiqueta la pantalla
+    // enseñaría el código en crudo. Desde process.cwd(), como allí: vitest corre
+    // con apps/web como directorio de trabajo.
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const fuente = readFileSync(
+      resolve(process.cwd(), "../api/src/modules/ai/sugerencias.repo.ts"),
+      "utf8",
+    );
+    const eventos = [...fuente.matchAll(/"(Suggestion[A-Za-z]+)"/g)].map((m) => m[1]!);
+
+    expect(new Set(eventos), "no se leyeron los cuatro: revisa la ruta").toEqual(
+      new Set([
+        "SuggestionEmitted",
+        "SuggestionApplied",
+        "SuggestionAppliedWithEdits",
+        "SuggestionDiscarded",
+      ]),
+    );
+    for (const evento of new Set(eventos)) {
+      expect(auditEventLabel(evento), evento).not.toBe(evento);
+    }
+    expect(auditEventLabel("SuggestionEmitted")).toBe("El asistente propuso sugerencias");
+  });
 });
