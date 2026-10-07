@@ -458,4 +458,13 @@ describe("NeedsList — quién puede ver una necesidad convertida", () => {
     await screen.findByRole("table");
     expect(listChallenges).not.toHaveBeenCalled();
   });
+
+  it("#345 · bajo 768px el enlace de título y el CTA miden al menos 44px de alto", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const css = readFileSync(resolve(import.meta.dirname, "NeedsList.module.css"), "utf8");
+    const movil = css.slice(css.indexOf("@media (max-width: 767px)"));
+    expect(movil).toMatch(/\.titleLink\s*\{[^}]*min-height:\s*44px/);
+    expect(movil).toMatch(/\.cta\s*\{[^}]*min-height:\s*44px/);
+  });
 });

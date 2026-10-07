@@ -181,6 +181,14 @@ describe("Combobox", () => {
     expect(css).toMatch(/--vt-density-control/);
   });
 
+  it("size=compact re-declara el token en el envoltorio y el envoltorio tiene box-sizing (#345)", () => {
+    const { container } = render(<Combobox size="compact" options={mockOptions} id="test" />);
+    const env = container.querySelector("[data-vt-density]");
+    expect(env).not.toBeNull();
+    expect(env?.getAttribute("data-vt-density")).toBe("compact");
+    expect(css).toMatch(/box-sizing:\s*border-box/);
+  });
+
   it("has no accessibility violations", async () => {
     const { container } = render(
       <Combobox

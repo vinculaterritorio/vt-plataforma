@@ -49,3 +49,13 @@ td > a:only-child {
   min-height: 24px;
   line-height: 24px;
 }
+
+@media (max-width: 767px) {
+  li > a:only-child,
+  p > a:only-child,
+  td > a:only-child {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
