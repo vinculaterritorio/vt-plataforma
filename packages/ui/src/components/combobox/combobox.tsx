@@ -207,7 +207,14 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(
     const showClearButton = clearable && value && !disabled;
 
     return (
-      <div className={styles.container} ref={containerRef}>
+      <div className={styles.container} ref={containerRef}
+        onBlur={(event) => {
+          // El clic en una opción puede mover el foco dentro antes de onClick.
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setIsOpen(false);
+            setActiveIndex(null);
+          }
+        }}>
         {label && (
           <FieldLabel htmlFor={inputId} className={styles.label} required={props.required}>
             {label}
