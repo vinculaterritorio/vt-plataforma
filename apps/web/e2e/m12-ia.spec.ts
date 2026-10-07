@@ -48,7 +48,7 @@ import { URL_WEB } from "./entorno";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { entrarComo, SEMILLA } from "./sesion";
-import { consultar } from "./oraculo";
+import { consultar, plantarNecesidadAnteriorALaRegla } from "./oraculo";
 
 const UBB = SEMILLA.carla.organizationId;
 const CARLA = SEMILLA.carla.identityId;
@@ -113,13 +113,12 @@ function crearNecesidad(sufijo: string): NecesidadDePrueba {
   const original = `Texto original de ${marca}. Inmutable.`;
   // El INSERT va dentro de un CTE porque psql imprime el rótulo «INSERT 0 1»
   // DESPUÉS de la fila devuelta, y la última línea sería el rótulo, no el id.
-  const id = valor(
-    `with nueva as (
-       insert into need (organization_id, created_by, title, description, original_text, territory)
-       values (${lit(UBB)}, ${lit(CARLA)}, ${lit(marca)}, ${lit(descripcion)}, ${lit(original)}, 'Ninhue')
-       returning id)
-     select id from nueva;`,
-    { org: UBB },
+  // #333 (0085): la necesidad es de la UBB, una universidad. Una NUEVA ya no
+  // entra ahí; se planta como una anterior a la regla (ver `oraculo.ts`).
+  const id = plantarNecesidadAnteriorALaRegla(
+    `insert into need (organization_id, created_by, title, description, original_text, territory)
+       values (${lit(UBB)}, ${lit(CARLA)}, ${lit(marca)}, ${lit(descripcion)}, ${lit(original)}, 'Ninhue')`,
+    UBB,
   );
   expect(id, "la necesidad de prueba no se creó").toMatch(/^[0-9a-f-]{36}$/);
   return { id, descripcion, original };

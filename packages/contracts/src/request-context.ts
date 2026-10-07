@@ -13,6 +13,14 @@ export interface RequestContext {
   readonly membershipId: string;
   /** Discriminador de tenant. Derivado del servidor, jamás del cliente. */
   readonly organizationId: string;
+  /**
+   * Tipo de la organización del contexto (`organization.kind`): universidad,
+   * empresa, estado u operador. Lo lee el servidor de la base en cada petición,
+   * junto con el contexto; jamás viene del cliente (ADR-026). Ausente cuando no
+   * hay organización en la sesión o cuando no se pudo resolver, y la ausencia
+   * no autoriza nada: `need.create` exige que sea `empresa` (#333, I-4).
+   */
+  readonly organizationKind?: string;
   readonly ecosystemId?: string;
   readonly role: string;
   readonly scope: readonly string[];

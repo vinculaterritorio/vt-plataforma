@@ -70,3 +70,39 @@ describe('AddMembershipModal · la búsqueda dice cuántas hay', () => {
     await waitFor(() => expect(screen.getByText(/se muestran las primeras 10/i)).toBeDefined());
   });
 });
+
+/*
+ * #333 (decisión interina I-4): el diálogo ofrecía los tres roles del catálogo.
+ * Ahora ofrece el del tipo de la organización, que le dice la pantalla que lo
+ * abre con lo que manda el servidor en el contexto activo.
+ */
+describe('AddMembershipModal · el rol que se ofrece es el del tipo de la organización (#333)', () => {
+  const opciones = () =>
+    [...(screen.getByLabelText(/^Rol/) as HTMLSelectElement).options].map((o) => o.textContent);
+
+  it.each([
+    ['empresa', 'Representante empresarial'],
+    ['universidad', 'Gestor institucional'],
+    ['operador', 'Gestor regional'],
+    ['estado', 'Gestor regional'],
+  ])('en una organización de tipo %s: sólo %s', (tipo, rol) => {
+    render(
+      <AddMembershipModal
+        open
+        organizationKind={tipo}
+        onClose={() => {}}
+        onSuccess={() => {}}
+        onError={() => {}}
+      />,
+    );
+    expect(opciones()).toEqual([rol]);
+  });
+
+  it('si el API no manda el tipo (uno anterior a #333) no ofrece ninguno, y lo dice', () => {
+    render(<AddMembershipModal open onClose={() => {}} onSuccess={() => {}} onError={() => {}} />);
+    expect(opciones()).toEqual([]);
+    // Por texto y no por rol: el <dialog> de la prueba no está abierto de verdad
+    // (`showModal` es un doble), así que su contenido no entra en el árbol accesible.
+    expect(screen.getByText(/No se pudo comprobar el tipo de organización\. Recarga la página\./)).toBeTruthy();
+  });
+});

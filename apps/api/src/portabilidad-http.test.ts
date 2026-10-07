@@ -46,6 +46,7 @@ import {
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { plantarAnteriorALaRegla } from "./pruebas/anterior-a-la-regla";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -114,9 +115,14 @@ describe("Portabilidad de la organización por HTTP", () => {
     }
   };
 
+  // #333 (0085): las dos necesidades de esta prueba son de una universidad y de
+  // la Secretaría Técnica, así que se plantan como ANTERIORES a la regla (una
+  // necesidad nueva sólo la registra una empresa). La portabilidad se tiene que
+  // llevar también esas. Ver pruebas/anterior-a-la-regla.ts.
   const sembrar = (org: string, id: string, titulo: string) =>
-    conTenant(org, async (c) => {
-      await c.query(
+    plantarAnteriorALaRegla(migrador, async (f) => {
+      await f.enOrganizacion(org);
+      await f.query(
         `INSERT INTO need (id, organization_id, created_by, title, description)
          VALUES ($1, $2, $3, $4, 'sembrada por portabilidad-http.test.ts')`,
         [id, org, MARIA_VT_IDENTITY, titulo],

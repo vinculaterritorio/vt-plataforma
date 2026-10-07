@@ -54,6 +54,13 @@ import { loadOidcConfig, OidcConfigError, type OidcConfig } from "../auth/oidc.c
 import { oidcIsLocalMock } from "../modules/auth/oidc.config";
 import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
 import { importarOrganizaciones } from "../modules/organizaciones/ingesta.service";
+import {
+  conLaReglaDeLaBase,
+  exigirRolDelTipo,
+  historiaQueAtaElTipo,
+  mensajeTipoNoCambia,
+  tipoDeLaOrganizacion,
+} from "../common/rol-y-tipo";
 
 /** Catalogo canonico (data/roles.md §1 = CHECK fisico de la migracion 0001). */
 const ROLE_CATALOG = [
@@ -582,7 +589,41 @@ export class PlatformAdminController {
     }
 
     const ctx = await domainCtx(req);
-    return withTx(async (tx) => {
+    // `conLaReglaDeLaBase`: si el cambio de tipo llegara a la base sin la
+    // pregunta de abajo, el rechazo del disparador de la 0085 sale como 409.
+    return conLaReglaDeLaBase(() => withTx(async (tx) => {
+      /*
+       * #333 (I-4, hallazgo de QA): el TIPO no cambia mientras la organización
+       * tenga membresías sin revocar o necesidades. Pasar una universidad a
+       * empresa devolvía el alta de necesidades a su membresía antigua de
+       * representante empresarial, y pasar una empresa a universidad dejaba a
+       * todos sus miembros fuera de regla. Sólo se pregunta si el tipo CAMBIA:
+       * editar el resto de la ficha, o mandar el mismo tipo, sigue igual.
+       *
+       * Se cuenta con el inquilino de ESA organización: `membership` y `need`
+       * llevan RLS forzada y sin él darían 0 y 0. La organización es la de la
+       * ruta, bajo `platform.admin`, igual que la auditoría de más abajo.
+       */
+      if (ficha.kind !== undefined) {
+        const tipoActual = await tipoDeLaOrganizacion(tx, id);
+        if (tipoActual !== null && tipoActual !== ficha.kind) {
+          const { membresias, necesidades } = await withTenantContext(
+            tx,
+            { ...ctx, organizationId: id },
+            (t) => historiaQueAtaElTipo(t, id),
+          );
+          if (membresias > 0 || necesidades > 0) {
+            throw new ConflictException({
+              error: {
+                code: "VT_CONFLICT",
+                message: mensajeTipoNoCambia(membresias, necesidades),
+                correlationId: cid(req),
+              },
+            });
+          }
+        }
+      }
+
       const org = await updateOrganization(tx, id, ficha);
       if (!org) {
         throw new NotFoundException({
@@ -612,7 +653,7 @@ export class PlatformAdminController {
         organizationName: org.legalName,
         kind: org.kind,
       };
-    });
+    }));
   }
 
   /**
@@ -727,7 +768,9 @@ export class PlatformAdminController {
       });
     }
 
-    return withTx(async (tx) => {
+    // #333: `conLaReglaDeLaBase` traduce el rechazo del disparador de la 0085
+    // por si la escritura llegara a la base sin pasar por `exigirRolDelTipo`.
+    return conLaReglaDeLaBase(() => withTx(async (tx) => {
       // La identidad se resuelve DESDE el id de persona de la ruta. El cliente
       // no manda `vtIdentityId`: si lo mandara, seria autoridad del navegador
       // sobre a quien se esta tocando (ADR-026).
@@ -752,6 +795,12 @@ export class PlatformAdminController {
           },
         });
       }
+
+      // #333 (I-4): rol y tipo van atados. Quien administra la plataforma elige
+      // la organización Y el rol; el rol tiene que ser el del tipo de ESA
+      // organización. Ser de plataforma no exime: ésta es justo la ruta por la
+      // que una persona acabó de representante empresarial en una universidad.
+      await exigirRolDelTipo(tx, organizationId, role);
 
       // #254 (0073, ADR-076): `membership` se escribe sólo en la organización
       // de `vt.organization_id`. La de plataforma escribe en la AFECTADA —la
@@ -804,7 +853,7 @@ export class PlatformAdminController {
         organizationKind: org?.kind ?? null,
         role,
       };
-    });
+    }));
   }
 
   @Post("persons/:id/actions/deactivate")

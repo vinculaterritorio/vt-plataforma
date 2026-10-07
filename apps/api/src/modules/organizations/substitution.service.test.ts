@@ -31,7 +31,9 @@ const PERSONA_AJENA = P("06");
 const IDENT_AJENA = P("07");
 const MEMB_OTRO_ROL = P("08");
 
-const ROL = "gestor_regional";
+// #333 (0085): el puesto que se traspasa es el de la UnACh, una universidad:
+// gestor_institucional. Antes era gestor_regional, que ahí ya no se da.
+const ROL = "gestor_institucional";
 const ctx = {
   identityId: IDENT_AJENA,
   organizationId: ORG_UNACH,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed } from "./roles";
+import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed, rolesQueSePuedenDar, seConoceElTipo, TIPO_SIN_COMPROBAR, SIN_ROLES_QUE_DAR } from "./roles";
 
 describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   it("mapea los tres ids del catálogo", () => {
@@ -18,9 +18,10 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   });
 
   it("solo la industria registra; la universidad estructura", () => {
-    expect(canRegisterNeed("representante_empresarial")).toBe(true);
-    expect(canRegisterNeed("gestor_institucional")).toBe(false);
-    expect(canRegisterNeed("gestor_regional")).toBe(false);
+    // #333: registrar es rol Y tipo de organización. Aquí, en una empresa.
+    expect(canRegisterNeed("representante_empresarial", "empresa")).toBe(true);
+    expect(canRegisterNeed("gestor_institucional", "empresa")).toBe(false);
+    expect(canRegisterNeed("gestor_regional", "empresa")).toBe(false);
     expect(canStructureNeed("gestor_institucional")).toBe(true);
     // Coincide con `NEED_UPDATE_ROLES` del servidor: quien escribe la necesidad
     // también puede pedir asistencia (rediseño del 01-10-2026).
@@ -150,9 +151,92 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
      * 11-09-2026 esta función no recibe `platformAdmin`, y eso lo garantiza el
      * compilador, que es más fuerte que una aserción que alguien puede borrar.
      */
-    expect(canRegisterNeed(undefined)).toBe(false);
-    expect(canRegisterNeed("gestor_institucional")).toBe(false);
+    expect(canRegisterNeed(undefined, "empresa")).toBe(false);
+    expect(canRegisterNeed("gestor_institucional", "empresa")).toBe(false);
     expect(canStructureNeed(undefined)).toBe(false);
+  });
+
+  /*
+   * #333 — decisión interina I-4 del 07-10-2026. El dueño vio «Registrar
+   * necesidad» dentro de una universidad: la membresía tenía el rol de quien
+   * registra y la organización no era una empresa. `canRegisterNeed` miraba
+   * sólo el rol.
+   */
+  describe("canRegisterNeed mira rol Y tipo de organización (#333)", () => {
+    it("representante empresarial en una empresa: sí", () => {
+      expect(canRegisterNeed("representante_empresarial", "empresa")).toBe(true);
+    });
+
+    it.each(["universidad", "operador", "estado"])(
+      "el MISMO rol en una organización de tipo %s: no",
+      (tipo) => {
+        expect(canRegisterNeed("representante_empresarial", tipo)).toBe(false);
+      },
+    );
+
+    it("ningún otro rol registra, tampoco en una empresa", () => {
+      expect(canRegisterNeed("gestor_institucional", "empresa")).toBe(false);
+      expect(canRegisterNeed("gestor_regional", "empresa")).toBe(false);
+      expect(canRegisterNeed(undefined, "empresa")).toBe(false);
+    });
+
+    /*
+     * EL CASO «API SIN EL CAMPO». Un API anterior a #333 no manda
+     * `organizationKind`. La web no puede saber si la organización es una
+     * empresa, y lo que hace entonces es NO ofrecer el alta: es lo más
+     * protector. Con `undefined`, con `null` y con un valor que no es del
+     * catálogo.
+     */
+    it.each([undefined, null, "", "Empresa", "empresa "])(
+      "sin tipo fiable (%j) no se ofrece el alta, aunque el rol sea el de quien registra",
+      (tipo) => {
+        expect(canRegisterNeed("representante_empresarial", tipo)).toBe(false);
+      },
+    );
+
+    it("el tipo no cambia quién EDITA: una necesidad anterior de una universidad se sigue editando", () => {
+      // `need.update` lo decide el servidor sólo por rol; el tipo gobierna el alta.
+      expect(canEditNeedDraft("representante_empresarial")).toBe(true);
+      expect(canEditNeedDraft("gestor_institucional")).toBe(true);
+      expect(canEditNeedDraft("gestor_regional")).toBe(false);
+    });
+  });
+
+  describe("rolesQueSePuedenDar: en cada tipo de organización, SU rol (#333)", () => {
+    it.each([
+      ["empresa", "representante_empresarial", "Representante empresarial"],
+      ["universidad", "gestor_institucional", "Gestor institucional"],
+      ["operador", "gestor_regional", "Gestor regional"],
+      ["estado", "gestor_regional", "Gestor regional"],
+    ])("en %s se ofrece sólo %s", (tipo, rol, etiqueta) => {
+      expect(rolesQueSePuedenDar(tipo)).toEqual([{ value: rol, label: etiqueta }]);
+    });
+
+    it("sin tipo conocido no se ofrece ninguno: no se cae a «los tres»", () => {
+      for (const tipo of [undefined, null, "", "fundacion"]) {
+        expect(rolesQueSePuedenDar(tipo)).toEqual([]);
+      }
+    });
+
+    it("«tipo ausente» no es «tipo distinto»: se distingue para no afirmar lo que no se sabe", () => {
+      for (const tipo of ["empresa", "universidad", "operador", "estado"]) {
+        expect(seConoceElTipo(tipo)).toBe(true);
+      }
+      for (const tipo of [undefined, null, "", "fundacion", "Empresa"]) {
+        expect(seConoceElTipo(tipo)).toBe(false);
+      }
+      // El mensaje neutro no afirma de qué tipo es ni deja de ser nada.
+      expect(TIPO_SIN_COMPROBAR).toBe("No se pudo comprobar el tipo de organización. Recarga la página.");
+      expect(SIN_ROLES_QUE_DAR.startsWith(TIPO_SIN_COMPROBAR)).toBe(true);
+    });
+
+    it("lo que se ofrece sale del catálogo: ningún rol inventado", () => {
+      for (const tipo of ["empresa", "universidad", "operador", "estado"]) {
+        for (const { value } of rolesQueSePuedenDar(tipo)) {
+          expect(Object.keys(ROLE_LABELS)).toContain(value);
+        }
+      }
+    });
   });
 });
 

@@ -14,7 +14,12 @@
  * consume código público sería mudar de sitio decisiones de autorización.
  */
 export { ROLE_LABELS } from '@vt/contracts';
-import { ROLE_LABELS } from '@vt/contracts';
+import {
+  ROLE_LABELS,
+  TIPO_QUE_REGISTRA_NECESIDADES,
+  esTipoDeOrganizacion,
+  rolesValidosParaTipo,
+} from '@vt/contracts';
 
 /**
  * Etiqueta UI del rol. Si el id no está en el catálogo,
@@ -35,10 +40,85 @@ export function isPlatformActing(
   return Boolean(platformAdmin) && !role;
 }
 
-/** C1 Brief L35: la industria registra. Act-as no finge representante (CB-H1). */
-export function canRegisterNeed(role: string | undefined): boolean {
-  return role === 'representante_empresarial';
+/**
+ * Policy `need.create`: quién registra una necesidad.
+ *
+ * C1 Brief L35: la industria registra. Act-as no finge representante (CB-H1).
+ *
+ * ──────────────────────────────── ROL **Y** TIPO DE ORGANIZACIÓN (#333, I-4)
+ *
+ * Hasta el 07-10-2026 esto miraba sólo el rol. El dueño lo vio en producción:
+ * «Registrar necesidad» dentro de una universidad, porque había una membresía
+ * de representante empresarial en una organización que no es una empresa. El
+ * servidor decide ahora con las dos cosas atadas (`policy.guard.ts`,
+ * `NEED_CREATE_ORGANIZATION_KIND`, y el disparador de la migración 0085), y
+ * esta función dice lo mismo: el rol es representante empresarial Y la
+ * organización del contexto es una empresa.
+ *
+ * `organizationKind` es el que manda el servidor en el contexto activo
+ * (`session.activeContext.organizationKind`). SI NO VIENE —un API anterior a
+ * #333, o un contexto a medio cargar— LA RESPUESTA ES NO: no saber de qué tipo
+ * es la organización no autoriza a ofrecer el alta. Es lo más protector, y el
+ * coste de equivocarse hacia ese lado es un botón que falta hasta que el API
+ * se despliega; hacia el otro, la pantalla que promete lo que el servidor niega.
+ *
+ * El segundo parámetro es obligatorio en la firma a propósito: quien llame
+ * tiene que decidir qué tipo pasa, y si no lo tiene, pasar `undefined` a la vista.
+ */
+export function canRegisterNeed(
+  role: string | undefined,
+  organizationKind: string | undefined | null,
+): boolean {
+  return role === 'representante_empresarial' && organizationKind === TIPO_QUE_REGISTRA_NECESIDADES;
 }
+
+/**
+ * Los roles que se pueden DAR en una organización de ese tipo, con su etiqueta,
+ * listos para un selector (#333, I-4): en una empresa, representante
+ * empresarial; en una universidad, gestor institucional; en una secretaría
+ * técnica o un organismo del Estado, gestor regional.
+ *
+ * Hoy es uno por tipo. Se devuelve una lista y no un valor para que la pantalla
+ * siga pintando un selector —con una sola opción— y no haya que rehacerla si
+ * la regla cambia.
+ *
+ * Sin tipo conocido la lista viene VACÍA: el selector no ofrece nada y la
+ * pantalla lo dice (`sinRolesQueDar`). Ofrecer los tres «por si acaso» sería
+ * volver al defecto: el servidor rechazaría dos.
+ */
+export function rolesQueSePuedenDar(
+  organizationKind: string | undefined | null,
+): { value: string; label: string }[] {
+  return rolesValidosParaTipo(organizationKind).map((rol) => ({
+    value: rol,
+    label: getRoleLabel(rol),
+  }));
+}
+
+/**
+ * ¿Se SABE de qué tipo es la organización? — «tipo ausente» no es «tipo distinto».
+ *
+ * `canRegisterNeed` y `rolesQueSePuedenDar` responden «no» en los dos casos, y
+ * está bien: sin saberlo no se ofrece. Pero lo que la pantalla DICE no puede ser
+ * lo mismo. Con un API anterior a #333 —que no manda `organizationKind`— la
+ * primera versión le decía a una empresa «Agrícola Las Vegas no lo es», y
+ * rotulaba todas las membresías «no corresponde a este tipo de organización»
+ * (hallazgo de QA del 07-10-2026). Eran afirmaciones falsas sobre algo que la
+ * pantalla no había podido comprobar.
+ *
+ * Con esto las pantallas eligen: si el tipo se conoce, dicen lo que es; si no,
+ * dicen `TIPO_SIN_COMPROBAR` y nada más.
+ */
+export function seConoceElTipo(organizationKind: string | undefined | null): boolean {
+  return esTipoDeOrganizacion(organizationKind);
+}
+
+/** Lo único que se afirma cuando el servidor no dijo de qué tipo es la organización. */
+export const TIPO_SIN_COMPROBAR =
+  'No se pudo comprobar el tipo de organización. Recarga la página.';
+
+/** Lo que se le dice a quien administra cuando, por eso mismo, no hay rol que ofrecer. */
+export const SIN_ROLES_QUE_DAR = `${TIPO_SIN_COMPROBAR} Hasta entonces no se puede elegir un rol.`;
 
 /**
  * Quién puede pedir asistencia y aplicar sugerencias sobre una necesidad.
@@ -60,7 +140,13 @@ export function canStructureNeed(role: string | undefined): boolean {
 }
 
 export function canEditNeedDraft(role: string | undefined): boolean {
-  return canRegisterNeed(role) || canStructureNeed(role);
+  // Editar el borrador es `need.update`, que el servidor decide SÓLO por rol
+  // (representante empresarial o gestor institucional, en su organización): una
+  // necesidad anterior a #333 que es de una universidad se sigue pudiendo
+  // editar. Por eso aquí no entra el tipo de organización, que sólo gobierna
+  // el alta. Antes esto era `canRegisterNeed(role) || canStructureNeed(role)`;
+  // los dos conjuntos de rol son el mismo, así que el resultado no cambia.
+  return canStructureNeed(role);
 }
 
 /**

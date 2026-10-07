@@ -154,7 +154,8 @@ describe("GET /needs/:id/suggestions — las sugerencias sobreviven a recargar",
     need = await crearNecesidad("Trazabilidad de la miel");
     needSinAsistencia = await crearNecesidad("Riego de arándanos");
 
-    const { rows } = await migrador.comoOrg<{ id: string }>(
+    // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+    const { rows } = await migrador.anteriorALaRegla<{ id: string }>(
       ORG_ST_NUBLE,
       `INSERT INTO need (organization_id, created_by, title, description, territory)
        VALUES ($1, $2, $3, $4, 'Ñuble') RETURNING id`,

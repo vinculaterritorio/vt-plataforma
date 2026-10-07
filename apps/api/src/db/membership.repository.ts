@@ -13,6 +13,13 @@ export interface ContextOptionDto {
   membershipId: string;
   organizationId: string;
   organizationName: string;
+  /**
+   * `organization.kind` (#333). Lo resuelve el servidor por JOIN; la web lo usa
+   * para no ofrecer «Registrar necesidad» fuera de una empresa ni un rol que no
+   * corresponde al tipo. Es información para la interfaz: quien decide es el
+   * guard, con el tipo que lee él mismo de la sesión.
+   */
+  organizationKind: string;
   role: string;
   ecosystemId: string | null;
   ecosystemName: string | null;
@@ -22,6 +29,7 @@ export interface ActiveMembership {
   membershipId: string;
   organizationId: string;
   organizationName: string;
+  organizationKind: string;
   role: string;
   ecosystemId: string | null;
 }
@@ -30,6 +38,7 @@ interface MembershipRow {
   id: string;
   organization_id: string;
   legal_name: string;
+  kind: string;
   role: string;
   ecosystem_id: string | null;
 }
@@ -38,6 +47,7 @@ const toMembership = (r: MembershipRow): ActiveMembership => ({
   membershipId: String(r.id),
   organizationId: String(r.organization_id),
   organizationName: String(r.legal_name),
+  organizationKind: String(r.kind),
   role: String(r.role),
   ecosystemId: r.ecosystem_id ? String(r.ecosystem_id) : null,
 });
@@ -52,6 +62,7 @@ export function toContextOption(m: ActiveMembership): ContextOptionDto {
     membershipId: m.membershipId,
     organizationId: m.organizationId,
     organizationName: m.organizationName,
+    organizationKind: m.organizationKind,
     role: m.role,
     ecosystemId: m.ecosystemId,
     ecosystemName: null,
@@ -80,7 +91,7 @@ export async function listActiveMemberships(vtIdentityId: string): Promise<Activ
   if (!isUuid(vtIdentityId)) return [];
   const filas = await comoLaIdentidad<MembershipRow>(
     vtIdentityId,
-    `SELECT m.id, m.organization_id, m.role, o.legal_name, o.ecosystem_id
+    `SELECT m.id, m.organization_id, m.role, o.legal_name, o.kind, o.ecosystem_id
        FROM membership m
        JOIN organization o ON o.id = m.organization_id
       WHERE m.vt_identity_id = $1
@@ -104,7 +115,7 @@ export async function findActiveMembership(
   if (!isUuid(membershipId) || !isUuid(vtIdentityId)) return null; // evita error de cast en PG
   const filas = await comoLaIdentidad<MembershipRow>(
     vtIdentityId,
-    `SELECT m.id, m.organization_id, m.role, o.legal_name, o.ecosystem_id
+    `SELECT m.id, m.organization_id, m.role, o.legal_name, o.kind, o.ecosystem_id
        FROM membership m
        JOIN organization o ON o.id = m.organization_id
       WHERE m.vt_identity_id = $1

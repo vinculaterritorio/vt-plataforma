@@ -345,6 +345,13 @@ test.describe("un diálogo que se desmonta abierto (/admin/users)", () => {
           },
         ]);
       }
+      // #333: el catálogo del diálogo sale de la lista de PLATAFORMA, que trae
+      // el tipo de cada organización; de él depende qué rol se ofrece.
+      if (ruta === "/admin/organizations") {
+        return json([
+          { organizationId: "org-1", organizationName: "Organización de prueba", kind: "universidad" },
+        ]);
+      }
       if (ruta.startsWith("/organizations")) return json([{ id: "org-1", legalName: "Organización de prueba" }]);
       return json([]);
     });

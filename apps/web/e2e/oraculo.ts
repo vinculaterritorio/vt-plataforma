@@ -255,5 +255,38 @@ export function valor(sql: string, opciones?: { rol?: string; org?: string }): s
   return r.ultima;
 }
 
+/**
+ * Planta una NECESIDAD anterior a la regla de #333 y devuelve su id.
+ *
+ * Desde la migración 0085 (decisión interina I-4 del 07-10-2026) una necesidad
+ * NUEVA sólo se inserta en una organización de tipo empresa. Las que ya
+ * existían en universidades y organismos del Estado siguen ahí —la copia de
+ * producción del 01-10-2026 tiene 8— y el producto tiene que seguir
+ * funcionando con ellas: una gestora institucional estructura la de su
+ * universidad, la IA la asiste, se exporta. Los specs que miden eso necesitan
+ * una necesidad así, y la base ya no deja insertarla.
+ *
+ * `insertar` es el INSERT SIN `returning`. Se ejecuta con el disparador de la
+ * 0085 apagado y se vuelve a encender antes de devolver el id. Las cuatro
+ * sentencias viajan en UN `psql -c`, que el servidor ejecuta como una sola
+ * transacción: fuera de ella el disparador no se ve apagado en ningún momento,
+ * y si algo falla se deshace todo, apagado incluido. Sólo puede hacerlo quien
+ * es dueño de la tabla o superusuario, que es lo que es este oráculo; el rol
+ * de la aplicación no puede (db/tests/rol-y-tipo-de-organizacion.sql, 333-18).
+ *
+ * NO es para una necesidad que pueda cumplir la regla: la de una empresa se
+ * inserta con `valor`, o mejor, se registra por la pantalla.
+ */
+export function plantarNecesidadAnteriorALaRegla(insertar: string, org: string): string {
+  return valor(
+    `alter table need disable trigger need_la_registra_una_empresa;
+     create temp table _necesidad_anterior on commit drop as
+       with nueva as (${insertar} returning id) select id from nueva;
+     alter table need enable trigger need_la_registra_una_empresa;
+     select id from _necesidad_anterior;`,
+    { org },
+  );
+}
+
 /** Escapa una comilla simple para un literal SQL. */
 export const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;

@@ -28,6 +28,7 @@ import {
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { plantarAnteriorALaRegla } from "./pruebas/anterior-a-la-regla";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -80,19 +81,21 @@ describe("Exportación masiva por HTTP", () => {
     }
   };
 
-  const sembrar = async (org: string, id: string, titulo: string) => {
-    const c = await migrador.connect();
-    try {
-      await c.query(`SELECT set_config('vt.organization_id', $1, false)`, [org]);
-      await c.query(
+  // #333 (0085): las dos necesidades de esta prueba son de una universidad y de
+  // la Secretaría Técnica, así que se plantan como ANTERIORES a la regla (una
+  // necesidad nueva sólo la registra una empresa). Es el caso real de quien hoy
+  // exporta: en una empresa nadie tiene `need.export`, y lo que un gestor se
+  // lleva de su universidad son las necesidades que ya tenía. Ver
+  // pruebas/anterior-a-la-regla.ts.
+  const sembrar = (org: string, id: string, titulo: string) =>
+    plantarAnteriorALaRegla(migrador, async (f) => {
+      await f.enOrganizacion(org);
+      await f.query(
         `INSERT INTO need (id, organization_id, created_by, title, description)
          VALUES ($1, $2, $3, $4, 'sembrada por exportaciones-http.test.ts')`,
         [id, org, MARIA_VT_IDENTITY, titulo],
       );
-    } finally {
-      c.release();
-    }
-  };
+    });
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

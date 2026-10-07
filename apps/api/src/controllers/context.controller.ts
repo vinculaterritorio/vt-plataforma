@@ -86,7 +86,8 @@ async function membresiasVigentes(identityId: string) {
   const filas = (await withTx((tx) =>
     withIdentityContext(tx, identityId, (t) =>
       t.query(
-        `SELECT m.id AS membership_id, m.organization_id, o.legal_name AS organization_name, m.role
+        `SELECT m.id AS membership_id, m.organization_id, o.legal_name AS organization_name,
+                o.kind AS organization_kind, m.role
            FROM active_membership m
            JOIN organization o ON o.id = m.organization_id
           WHERE m.vt_identity_id = $1
@@ -98,6 +99,7 @@ async function membresiasVigentes(identityId: string) {
     membership_id: string;
     organization_id: string;
     organization_name: string;
+    organization_kind: string;
     role: string;
   }[];
 
@@ -105,6 +107,9 @@ async function membresiasVigentes(identityId: string) {
     membershipId: fila.membership_id,
     organizationId: fila.organization_id,
     organizationName: fila.organization_name,
+    // #333: el tipo de CADA opción, para que la interfaz sepa antes de cambiar
+    // de contexto qué se podrá hacer en él. Sale del JOIN, nunca del cliente.
+    organizationKind: fila.organization_kind,
     role: fila.role,
     ecosystemId: null,
     ecosystemName: null,
@@ -182,6 +187,7 @@ export class ContextController {
       membershipId,
       organizationId: membership.organizationId,
       organizationName: membership.organizationName,
+      organizationKind: membership.organizationKind,
       role: membership.role,
     };
 
@@ -336,13 +342,27 @@ export class ContextController {
         membershipId: sesion.membershipId,
         organizationId: sesion.organizationId,
         organizationName: membership.organizationName,
+        // #333. De la membresía que se acaba de validar contra la base, no de
+        // `sesion`: la web reemplaza su sesión entera con esta respuesta, y sin
+        // el tipo dejaría de ofrecer «Registrar necesidad» a una empresa hasta
+        // la siguiente lectura de /session.
+        organizationKind: membership.organizationKind,
         role: sesion.role,
       },
     });
   }
 }
 
-async function rotarYFijar(sid: string, contexto: { membershipId: string; organizationId: string; role: string }) {
+async function rotarYFijar(
+  sid: string,
+  contexto: {
+    membershipId: string;
+    organizationId: string;
+    organizationName?: string | null;
+    organizationKind?: string | null;
+    role: string;
+  },
+) {
   const rotada = await sessionStore.rotar(sid, { idleSeconds: 60 * 60, absoluteSeconds: 12 * 60 * 60 });
   if (!rotada) return null;
   return sessionStore.fijarContexto(rotada.sid, contexto);

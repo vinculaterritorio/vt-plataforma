@@ -123,9 +123,26 @@ describe("#287 · el nombre del actor en el historial, sólo para quien administ
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
 
-    // Cada necesidad nace con su evento de creación, firmado por quien la crea.
-    needUnach = await crearNecesidad(SID_REPRESENTANTE);
+    // La de la empresa nace con su evento de creación, firmado por quien la crea.
     needAgricola = await crearNecesidad(SID_RODRIGO);
+
+    // #333 (0085): la de la UnACh ya no se puede CREAR por HTTP —una universidad
+    // no registra necesidades, tampoco con la membresía de representante
+    // empresarial que María tiene ahí—. Se planta como una necesidad ANTERIOR a
+    // la regla (pruebas/anterior-a-la-regla.ts) y su evento lo deja el camino
+    // real que sí sigue abierto: la gestora la edita, y eso queda firmado por ella.
+    needUnach = (
+      await migradorUnach.anteriorALaRegla<{ id: string }>(
+        ORG_UNACH,
+        `INSERT INTO need (organization_id, created_by, title) VALUES ($1, $2, $3) RETURNING id`,
+        [ORG_UNACH, MARIA_VT_IDENTITY, `Historial 287 ${Date.now().toString(36)} de la UnACh`],
+      )
+    ).rows[0]!.id;
+    const edicion = await pedir(`/needs/${needUnach}`, SID_GESTORA, {
+      method: "PATCH",
+      body: JSON.stringify({ description: "Editada por la gestora para dejar su evento." }),
+    });
+    expect(edicion.status, "la gestora edita la necesidad de su universidad").toBe(200);
   });
 
   afterAll(async () => {

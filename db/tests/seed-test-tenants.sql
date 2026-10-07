@@ -1,14 +1,22 @@
 -- seed-test-tenants.sql — Fixtures Org A / Org B para la suite cross-tenant
 -- Datos sintéticos. Nunca datos productivos en pruebas (VT-SEC-SDLC-001).
+--
+-- #333 (0085, I-4): las DOS son `empresa` y sus personas llevan el rol que
+-- corresponde a ese tipo. Hasta el 07-10-2026 Org A era `universidad` y las dos
+-- membresías `gestor_institucional`: Org A tenía una necesidad sin ser empresa
+-- y Org B un rol que no es el de una empresa. La 0085 ya no deja sembrar eso.
+-- A la suite le da igual el tipo: lo que mide es que una organización no lee ni
+-- escribe lo de la otra, y para tener una necesidad cada una tiene que ser
+-- empresa.
 BEGIN;
 
-INSERT INTO organization (legal_name, kind) VALUES ('Org A', 'universidad'), ('Org B', 'empresa');
+INSERT INTO organization (legal_name, kind) VALUES ('Org A', 'empresa'), ('Org B', 'empresa');
 
 INSERT INTO person (full_name) VALUES ('Persona A'), ('Persona B');
 INSERT INTO vt_identity (person_id) SELECT id FROM person;
 
 INSERT INTO membership (vt_identity_id, organization_id, role)
-SELECT i.id, o.id, 'gestor_institucional'
+SELECT i.id, o.id, 'representante_empresarial'
 FROM vt_identity i
 JOIN person p ON p.id = i.person_id
 JOIN organization o ON (p.full_name='Persona A' AND o.legal_name='Org A')

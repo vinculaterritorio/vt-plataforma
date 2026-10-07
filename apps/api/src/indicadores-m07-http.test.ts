@@ -101,7 +101,7 @@ describe("#315: M-07 por HTTP", () => {
     );
     await migrador.query(
       `INSERT INTO membership (id, vt_identity_id, organization_id, role)
-       VALUES ($1, $2, $3, 'gestor_institucional') ON CONFLICT (id) DO NOTHING`,
+       VALUES ($1, $2, $3, 'representante_empresarial') ON CONFLICT (id) DO NOTHING`,
       [MEMBRESIA, CARLA_VT_IDENTITY, ORG],
     );
 
@@ -114,7 +114,9 @@ describe("#315: M-07 por HTTP", () => {
       identityId: CARLA_VT_IDENTITY,
       organizationId: ORG,
       membershipId: MEMBRESIA,
-      role: "gestor_institucional",
+      // #333 (0085): la organización de esta prueba es una empresa, y en una
+      // empresa el rol es representante_empresarial. Ver indicadores no depende del rol.
+      role: "representante_empresarial",
     });
   });
 

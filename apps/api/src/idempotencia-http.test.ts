@@ -21,9 +21,9 @@ import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-co
 import { AppModule } from "./app.module";
 import { PURGA_POR_RESERVA } from "./interceptors/idempotencia.interceptor";
 import {
-  MARIA_VT_IDENTITY,
-  MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
-  ORG_UNACH,
+  RODRIGO_VT_IDENTITY,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
@@ -70,15 +70,16 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
     await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
-    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
 
     const svc = app.get(SessionService);
-    // `need.create` es de la industria: la membresía de María como
-    // representante en UnACh es la que puede registrar.
+    // #333 (0085): la sesión de esta prueba es la de Rodrigo en Agrícola Las Vegas,
+    // una EMPRESA. Hasta el 07-10-2026 era la membresía de María como representante
+    // empresarial en la UnACh —una universidad—, que ya no registra necesidades.
     await svc.registerFixture(SID, {
-      identityId: MARIA_VT_IDENTITY,
-      organizationId: ORG_UNACH,
-      membershipId: MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
+      identityId: RODRIGO_VT_IDENTITY,
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
     });
   });
@@ -89,7 +90,7 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
     await migrador.query(
       `DELETE FROM audit_event WHERE organization_id = $1 AND subject_type = 'need'
           AND subject_id NOT IN (SELECT id FROM need)`,
-      [ORG_UNACH],
+      [ORG_AGRICOLA_LAS_VEGAS],
     );
     await migrador.end();
     await app.close();
@@ -181,7 +182,7 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
         `INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text)
          VALUES ($1, $2, 'sug-1', 'Síntesis del problema', 'texto aplicado')
          ON CONFLICT (need_id, ref) DO NOTHING`,
-        [ORG_UNACH, n.id],
+        [ORG_AGRICOLA_LAS_VEGAS, n.id],
       );
     }
 
@@ -344,7 +345,7 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
             status_code, response_body)
          VALUES ($1, $2, 'POST /purga', 'da39a3ee', now() - interval '48 hours',
                  now() + ($3 || ' seconds')::interval, 201, '{}'::jsonb)`,
-        [ORG_UNACH, clave, String(segundosDeCaducidad)],
+        [ORG_AGRICOLA_LAS_VEGAS, clave, String(segundosDeCaducidad)],
       );
 
     const existe = async (clave: string) =>
@@ -388,7 +389,7 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
        *
        * La purga se lleva las `PURGA_POR_RESERVA` más antiguas de la
        * organización, no las de esta prueba. Si otro archivo dejó caducadas de
-       * UnACh —o si la corrida anterior dejó las suyas, porque `MARCA` cambia
+       * la organización —o si la corrida anterior dejó las suyas, porque `MARCA` cambia
        * en cada arranque y las sobrantes se quedan—, esas van primero y aquí
        * sobrevivirían más de `sobrantes`. Verde en aislado, roja en conjunto,
        * y roja según en qué orden se hubieran ejecutado los otros archivos: el
@@ -408,7 +409,7 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
          SELECT $1, $2 || lpad(i::text, 4, '0'), 'POST /purga', 'da39a3ee',
                 now() - interval '48 hours', now() - interval '1 hour', 201, '{}'::jsonb
            FROM generate_series(1, $3) AS i`,
-        [ORG_UNACH, `${MARCA}-lote-`, PURGA_POR_RESERVA + sobrantes],
+        [ORG_AGRICOLA_LAS_VEGAS, `${MARCA}-lote-`, PURGA_POR_RESERVA + sobrantes],
       );
 
       const quedan = async () =>

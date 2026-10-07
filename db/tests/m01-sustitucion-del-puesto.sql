@@ -6,44 +6,62 @@
 -- a que las dos membresías estén en la misma organización y con el mismo rol,
 -- que es la definición de «el mismo puesto».
 \set ON_ERROR_STOP off
-\set UNACH    '00000000-0000-4000-8000-000000000001'
+-- #333 (0085): el puesto que se traspasa es `gestor_regional`, así que la
+-- organización de esta suite es la SECRETARÍA TÉCNICA (tipo operador), que es
+-- donde ese rol se da. Hasta el 07-10-2026 era la UnACh, una universidad, donde
+-- ya no se puede crear un gestor regional. Las reglas que se miden —mismo
+-- puesto, misma organización, con motivo, una vez por vez— son las mismas.
+\set ST       '00000000-0000-4000-8000-000000000002'
 \set AGRICOLA '00000000-0000-4000-8000-000000000004'
 \set MARIA    '00000000-0000-4000-8000-000000000031'
 \set RODRIGO  '00000000-0000-4000-8000-000000000032'
 \set CARLA    '00000000-0000-4000-8000-000000000033'
 
 BEGIN;
-SET LOCAL ROLE vt_app_runtime;
-SELECT set_config('vt.organization_id', :'UNACH', true);
-
--- Tres membresías del mismo puesto en UnACh para tener con qué jugar, más una
--- de otro rol y otra de otra organizacion.
+-- La membresía «de OTRO rol en la MISMA organización» que pide el bloque (a)
+-- sólo puede existir como una ANTERIOR a la regla: en una organización hay hoy
+-- un único rol válido. Se planta con el disparador apagado sólo para esta
+-- sentencia y antes de tomar el rol de la aplicación, que no puede apagarlo.
+ALTER TABLE membership DISABLE TRIGGER membership_rol_corresponde_al_tipo;
 INSERT INTO membership (vt_identity_id, organization_id, role, status)
-VALUES (:'RODRIGO', :'UNACH', 'gestor_regional', 'active')
+VALUES (:'CARLA', :'ST', 'gestor_institucional', 'active');
+ALTER TABLE membership ENABLE TRIGGER membership_rol_corresponde_al_tipo;
+
+-- La membresía «de OTRA organización» del bloque (c) también se busca aquí,
+-- antes de tomar el rol de la aplicación. Desde la 0075 un inquilino no lee las
+-- membresías de otro, así que este SELECT hecho más abajo no devolvía filas:
+-- la variable quedaba sin valor y el bloque (c) «fallaba» por un error de
+-- sintaxis, no por la clave que dice medir. Medido el 07-10-2026 sobre HEAD,
+-- antes de tocar este archivo: `no rows returned for \gset` y, en (c),
+-- `syntax error at or near ":"`. El juez sólo exige que haya un ERROR.
+SELECT id AS m_otra_org FROM membership
+ WHERE organization_id = :'AGRICOLA' ORDER BY id LIMIT 1 \gset
+
+SET LOCAL ROLE vt_app_runtime;
+SELECT set_config('vt.organization_id', :'ST', true);
+
+-- Dos membresías del mismo puesto en la Secretaría Técnica para tener con qué
+-- jugar, más la de otro rol (plantada arriba) y otra de otra organizacion.
+INSERT INTO membership (vt_identity_id, organization_id, role, status)
+VALUES (:'RODRIGO', :'ST', 'gestor_regional', 'active')
 ON CONFLICT (vt_identity_id, organization_id, role) DO UPDATE SET status = 'active';
 SELECT id AS m_saliente FROM membership
- WHERE vt_identity_id = :'RODRIGO' AND organization_id = :'UNACH' AND role = 'gestor_regional' \gset
+ WHERE vt_identity_id = :'RODRIGO' AND organization_id = :'ST' AND role = 'gestor_regional' \gset
 
 INSERT INTO membership (vt_identity_id, organization_id, role, status)
-VALUES (:'CARLA', :'UNACH', 'gestor_regional', 'active')
+VALUES (:'CARLA', :'ST', 'gestor_regional', 'active')
 ON CONFLICT (vt_identity_id, organization_id, role) DO UPDATE SET status = 'active';
 SELECT id AS m_sucesora FROM membership
- WHERE vt_identity_id = :'CARLA' AND organization_id = :'UNACH' AND role = 'gestor_regional' \gset
+ WHERE vt_identity_id = :'CARLA' AND organization_id = :'ST' AND role = 'gestor_regional' \gset
 
-INSERT INTO membership (vt_identity_id, organization_id, role, status)
-VALUES (:'CARLA', :'UNACH', 'gestor_institucional', 'active')
-ON CONFLICT (vt_identity_id, organization_id, role) DO UPDATE SET status = 'active';
 SELECT id AS m_otro_rol FROM membership
- WHERE vt_identity_id = :'CARLA' AND organization_id = :'UNACH' AND role = 'gestor_institucional' \gset
-
-SELECT id AS m_otra_org FROM membership
- WHERE organization_id = :'AGRICOLA' LIMIT 1 \gset
+ WHERE vt_identity_id = :'CARLA' AND organization_id = :'ST' AND role = 'gestor_institucional' \gset
 
 \echo '=== (a) sucesor con OTRO rol: no es el mismo puesto ==='
 SAVEPOINT a;
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_otro_rol', 'gestor_regional', 'se marcha', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_otro_rol', 'gestor_regional', 'se marcha', :'MARIA');
 \echo '     ^ debe fallar por sustitucion_sucesor_es_del_puesto: el rol no coincide'
 ROLLBACK TO a;
 
@@ -52,7 +70,7 @@ ROLLBACK TO a;
 SAVEPOINT b;
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_sucesora', 'gestor_institucional', 'se marcha', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_sucesora', 'gestor_institucional', 'se marcha', :'MARIA');
 \echo '     ^ debe fallar: la fila miente sobre que puesto se traspasa'
 ROLLBACK TO b;
 
@@ -61,7 +79,7 @@ ROLLBACK TO b;
 SAVEPOINT c;
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_otra_org', 'gestor_regional', 'se marcha', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_otra_org', 'gestor_regional', 'se marcha', :'MARIA');
 \echo '     ^ debe fallar: el sucesor no es de esta organizacion'
 ROLLBACK TO c;
 
@@ -70,7 +88,7 @@ ROLLBACK TO c;
 SAVEPOINT d;
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_sucesora', 'gestor_regional', '   ', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_sucesora', 'gestor_regional', '   ', :'MARIA');
 \echo '     ^ debe fallar por sustitucion_motivo_no_vacio: sin motivo es una revocacion disfrazada'
 ROLLBACK TO d;
 
@@ -79,7 +97,7 @@ ROLLBACK TO d;
 SAVEPOINT e;
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_saliente', 'gestor_regional', 'se marcha', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_saliente', 'gestor_regional', 'se marcha', :'MARIA');
 \echo '     ^ debe fallar por sustitucion_no_es_a_si_misma'
 ROLLBACK TO e;
 
@@ -87,7 +105,7 @@ ROLLBACK TO e;
 \echo '=== (f) EL LADO QUE DEBE PASAR: mismo puesto, misma organizacion, con motivo ==='
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_sucesora', 'gestor_regional', 'se marcha al sector privado', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_sucesora', 'gestor_regional', 'se marcha al sector privado', :'MARIA');
 SELECT role, reason FROM membership_substitution WHERE outgoing_membership_id = :'m_saliente';
 
 \echo ''
@@ -95,7 +113,7 @@ SELECT role, reason FROM membership_substitution WHERE outgoing_membership_id = 
 SAVEPOINT g;
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_sucesora', 'gestor_regional', 'otra vez', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_sucesora', 'gestor_regional', 'otra vez', :'MARIA');
 \echo '     ^ debe fallar por sustitucion_una_por_saliente: un puesto se traspasa una vez'
 ROLLBACK TO g;
 
@@ -139,7 +157,7 @@ UPDATE membership SET status = 'revoked' WHERE id = :'m_saliente';
 UPDATE membership SET status = 'active' WHERE id = :'m_saliente';
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_sucesora', 'gestor_regional', 'segunda salida', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_sucesora', 'gestor_regional', 'segunda salida', :'MARIA');
 \echo '     ^ debe pasar: el traspaso anterior quedo cerrado al volver'
 SELECT count(*) AS vivas FROM membership_substitution
  WHERE outgoing_membership_id = :'m_saliente' AND vigente;
@@ -151,13 +169,13 @@ ROLLBACK TO l;
 SAVEPOINT m;
 INSERT INTO membership_substitution
   (organization_id, outgoing_membership_id, successor_membership_id, role, reason, performed_by)
-VALUES (:'UNACH', :'m_saliente', :'m_sucesora', 'gestor_regional', 'dos a la vez', :'MARIA');
+VALUES (:'ST', :'m_saliente', :'m_sucesora', 'gestor_regional', 'dos a la vez', :'MARIA');
 \echo '     ^ debe fallar: es lo que la 0039 queria impedir, y lo sigue impidiendo'
 ROLLBACK TO m;
 
 \echo ''
 \echo '=== (k) EL LADO QUE DEBE PASAR: la otra organizacion no ve la nuestra ==='
-SELECT count(*) AS ve_unach FROM membership_substitution;
+SELECT count(*) AS ve_la_secretaria FROM membership_substitution;
 SELECT set_config('vt.organization_id', :'AGRICOLA', true);
 SELECT count(*) AS ve_agricola FROM membership_substitution;
 

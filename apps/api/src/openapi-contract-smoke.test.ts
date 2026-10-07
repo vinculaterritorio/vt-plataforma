@@ -7,6 +7,7 @@ import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import { enOrganizacion } from "./pruebas/en-organizacion";
+import { plantarAnteriorALaRegla } from "./pruebas/anterior-a-la-regla";
 import {
   CARLA_VT_IDENTITY,
   MARIA_VT_IDENTITY,
@@ -54,6 +55,14 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
   let createdChallengeId = "";
   let createdDocId = "";
   let managedMembershipId = "";
+  /**
+   * #333 (0085): la membresía sobre la que se mide el 200 de «cambiar el rol».
+   * Rodrigo como representante empresarial en la UnACh, una universidad: una
+   * fila ANTERIOR a la regla, plantada en `beforeAll`. Desde la regla, cambiar
+   * el rol sólo tiene un 200 posible —poner en regla una membresía así—; pedir
+   * otro rol a una que ya encaja es 400, y el mismo, 409.
+   */
+  const MEMBRESIA_ANTERIOR = "33300000-0000-4000-8000-0000000000e1";
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -119,10 +128,27 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
       [CARLA_VT_IDENTITY, ORG_UNACH],
     );
     await migrator.query("UPDATE person SET deactivated_at = NULL WHERE id = $1", [PERSON_CARLA]);
+    await enOrganizacion(
+      migrator,
+      ORG_UNACH,
+      "DELETE FROM membership WHERE vt_identity_id = $1 AND organization_id = $2",
+      [RODRIGO_VT_IDENTITY, ORG_UNACH],
+    );
+    await plantarAnteriorALaRegla(migrator, async (f) => {
+      await f.enOrganizacion(ORG_UNACH);
+      await f.query(
+        `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
+         VALUES ($1, $2, $3, 'representante_empresarial', 'active')`,
+        [MEMBRESIA_ANTERIOR, RODRIGO_VT_IDENTITY, ORG_UNACH],
+      );
+    });
   });
 
   afterAll(async () => {
     try {
+      await enOrganizacion(migrator, ORG_UNACH, "DELETE FROM membership WHERE id = $1", [
+        MEMBRESIA_ANTERIOR,
+      ]);
       if (createdChallengeId) {
         await migrator.query("SELECT set_config('vt.organization_id', $1, false)", [ORG_AGRICOLA_LAS_VEGAS]);
         await migrator.query("DELETE FROM challenge WHERE id = $1", [createdChallengeId]);
@@ -460,16 +486,19 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
      * llega sin membresía en UnACh y habilitada, y nadie administra la
      * plataforma hasta que María la reclama.
      */
+    // #333 (0085): el alta va con el rol de una universidad, que es lo que es la
+    // UnACh. Con representante_empresarial sería 400.
     const createMembership = await send("POST", "/admin/memberships", SID_MARIA, {
       vtIdentityId: CARLA_VT_IDENTITY,
-      role: "representante_empresarial",
+      role: "gestor_institucional",
     });
     ok(createMembership.status, [201]);
     managedMembershipId = ((await createMembership.json()) as { membershipId: string }).membershipId;
 
     ok((await send("POST", `/admin/memberships/${managedMembershipId}/actions/revoke`, SID_MARIA)).status, [200]);
     ok((await send("POST", `/admin/memberships/${managedMembershipId}/actions/reactivate`, SID_MARIA)).status, [200]);
-    ok((await send("PATCH", `/admin/memberships/${managedMembershipId}/role`, SID_MARIA, { role: "gestor_institucional" })).status, [200]);
+    // El cambio de rol, sobre la membresía anterior a la regla: se pone en regla.
+    ok((await send("PATCH", `/admin/memberships/${MEMBRESIA_ANTERIOR}/role`, SID_MARIA, { role: "gestor_institucional" })).status, [200]);
 
     const personas = await send("GET", "/admin/persons?q=ca", SID_MARIA);
     ok(personas.status, [200]);

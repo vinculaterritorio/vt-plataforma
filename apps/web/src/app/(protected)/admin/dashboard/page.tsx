@@ -39,6 +39,7 @@ import {
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import styles from './page.module.css';
+import { ROLE_LABELS, rolesQueSePuedenDar } from '@/services/roles';
 
 /**
  * Una cifra de plataforma con lo que cuenta.
@@ -134,6 +135,22 @@ export default function AdminDashboardPage() {
 
     loadData();
   }, [session?.platformAdmin, intento]);
+
+  /*
+   * Los roles del filtro (#333, I-4). Con una organización elegida, sólo el rol
+   * que corresponde a su tipo: es el único que ahí se puede dar. Sin
+   * organización, los tres del catálogo, porque la tabla mezcla tipos.
+   *
+   * Una membresía anterior a la regla —con un rol que no es el de su tipo—
+   * sigue saliendo en la tabla con «Todos»; no se esconde, sólo no tiene opción
+   * propia en este selector.
+   */
+  const tipoDeLaOrganizacionFiltrada = organizations.find(
+    (o) => o.organizationId === orgFilter,
+  )?.kind;
+  const rolesDelFiltro = orgFilter
+    ? rolesQueSePuedenDar(tipoDeLaOrganizacionFiltrada)
+    : Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
 
   // Filtrar membresías
   const filteredMemberships = memberships.filter((m) => {
@@ -332,12 +349,7 @@ export default function AdminDashboardPage() {
               label="Rol"
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value)}
-              options={[
-                { value: '', label: 'Todos' },
-                { value: 'gestor_institucional', label: 'Gestor institucional' },
-                { value: 'gestor_regional', label: 'Gestor regional' },
-                { value: 'representante_empresarial', label: 'Representante empresarial' },
-              ]}
+              options={[{ value: '', label: 'Todos' }, ...rolesDelFiltro]}
             />
           </div>
 
@@ -346,7 +358,20 @@ export default function AdminDashboardPage() {
               id="filter-org"
               label="Organización"
               value={orgFilter}
-              onChange={(e) => setOrgFilter(e.target.value)}
+              onChange={(e) => {
+                const elegida = e.target.value;
+                setOrgFilter(elegida);
+                // Si el rol filtrado no es uno de los de esa organización, el
+                // filtro quedaría puesto sin poder verse en el selector.
+                const tipo = organizations.find((o) => o.organizationId === elegida)?.kind;
+                if (
+                  elegida &&
+                  roleFilter &&
+                  !rolesQueSePuedenDar(tipo).some((r) => r.value === roleFilter)
+                ) {
+                  setRoleFilter('');
+                }
+              }}
               options={[
                 { value: '', label: 'Todas' },
                 ...organizations.map((org) => ({

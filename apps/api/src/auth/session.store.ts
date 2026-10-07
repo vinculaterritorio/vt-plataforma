@@ -33,6 +33,13 @@ export interface VtSession {
   membershipId: string | null;
   organizationId: string | null;
   organizationName: string | null;
+  /**
+   * `organization.kind` de la organización del contexto: universidad, empresa,
+   * estado u operador (#333). Sale del MISMO JOIN que el nombre, en cada
+   * petición: no se copia en `vt_session` ni lo manda el cliente (ADR-026).
+   * `null` sin contexto, y también si la membresía dejó de estar viva.
+   */
+  organizationKind: string | null;
   displayName: string;
   role: string | null;
   connection: string | null;
@@ -56,6 +63,8 @@ export interface NuevaSesion {
   identityId: string;
   displayName: string;
   organizationName?: string | null;
+  /** Sólo lo usa el almacén en memoria; con base sale del JOIN con organization. */
+  organizationKind?: string | null;
   connection?: string | null;
   membershipId?: string | null;
   organizationId?: string | null;
@@ -68,6 +77,8 @@ export interface ContextoActivo {
   role: string;
   /** Sólo lo usa el almacén en memoria; con base sale del JOIN con organization. */
   organizationName?: string | null;
+  /** Igual que el nombre: sólo para el almacén en memoria. */
+  organizationKind?: string | null;
 }
 
 export type MotivoRevocacion = "logout" | "rotacion" | "membresia_revocada" | "expiracion" | "admin";
@@ -130,6 +141,7 @@ export class InMemorySessionStore implements SessionStore {
       membershipId: entrada.membershipId ?? null,
       organizationId: entrada.organizationId ?? null,
       organizationName: entrada.organizationName ?? null,
+      organizationKind: entrada.organizationKind ?? null,
       role: entrada.role ?? null,
       createdAt: ahora,
       lastSeenAt: ahora,
@@ -165,6 +177,10 @@ export class InMemorySessionStore implements SessionStore {
     fila.membershipId = contexto.membershipId;
     fila.organizationId = contexto.organizationId;
     fila.organizationName = contexto.organizationName ?? fila.organizationName;
+    // El tipo NO se hereda del contexto anterior: es de ESTA organización o no
+    // se sabe. Arrastrar el de la anterior daría a una universidad el tipo de
+    // la empresa de la que se viene.
+    fila.organizationKind = contexto.organizationKind ?? null;
     fila.role = contexto.role;
     // B-04: se recuerda por IDENTIDAD, igual que el UPDATE sobre membership.
     this.ultimaOrganizacion.set(fila.identityId, contexto.organizationId);
@@ -187,6 +203,7 @@ export class InMemorySessionStore implements SessionStore {
         membershipId: anterior.membershipId,
         organizationId: anterior.organizationId,
         organizationName: anterior.organizationName,
+        organizationKind: anterior.organizationKind,
         role: anterior.role,
       },
       ttl,
@@ -210,6 +227,7 @@ export class InMemorySessionStore implements SessionStore {
       membershipId: entrada.membershipId ?? null,
       organizationId: entrada.organizationId ?? null,
       organizationName: entrada.organizationName ?? null,
+      organizationKind: entrada.organizationKind ?? null,
       role: entrada.role ?? null,
       createdAt: ahora,
       lastSeenAt: ahora,
@@ -236,6 +254,7 @@ interface FilaSql {
   connection: string | null;
   full_name: string | null;
   organization_name: string | null;
+  organization_kind: string | null;
   role: string | null;
   created_at: string;
   last_seen_at: string;
@@ -291,6 +310,10 @@ const PROYECCION = `
   s.created_at, s.last_seen_at, s.idle_expires_at, s.absolute_expires_at,
   p.full_name, m.role,
   CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE o.legal_name END AS organization_name,
+  -- #333: el tipo de la organización del contexto, con la misma regla que el
+  -- nombre. De aquí lo toma el guard para \`need.create\`: una organización que
+  -- no es empresa no registra necesidades, tenga el rol que tenga la membresía.
+  CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE o.kind END AS organization_kind,
   /*
    * B-04. Se busca por IDENTIDAD y no por la membresía de esta sesión, porque la
    * pregunta que responde es «¿dónde estaba trabajando esta persona?», y la
@@ -547,6 +570,7 @@ export class PostgresSessionStore implements SessionStore {
         membershipId: actual.membershipId,
         organizationId: actual.organizationId,
         organizationName: actual.organizationName,
+        organizationKind: actual.organizationKind,
         role: actual.role,
       },
       ttl,
@@ -563,6 +587,7 @@ export class PostgresSessionStore implements SessionStore {
       organizationId: fila.organization_id,
       displayName: fila.full_name ?? "Usuario",
       organizationName: fila.organization_name,
+      organizationKind: fila.organization_kind ?? null,
       role: fila.role,
       connection: fila.connection,
       createdAt: new Date(fila.created_at),

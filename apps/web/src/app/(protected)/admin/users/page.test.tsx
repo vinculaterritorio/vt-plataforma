@@ -14,19 +14,20 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import PlatformUsersPage from './page';
 import {
   assignPersonToOrganization,
+  listOrganizations,
   listPersonDirectory,
 } from '@/services/platform';
-import { listOrganizationDirectory } from '@/services/organizations';
 import { esperaObligatorio, leyendaEn } from '@/__tests__/obligatorio';
 
+// #333: el catálogo de organizaciones del diálogo sale de la lista de
+// PLATAFORMA (`GET /admin/organizations`), que trae el tipo de cada una; de él
+// depende qué rol se ofrece. Antes salía del directorio general, sin tipo.
 vi.mock('@/services/platform', () => ({
   listPersonDirectory: vi.fn(),
+  listOrganizations: vi.fn(),
   assignPersonToOrganization: vi.fn(),
   deactivatePerson: vi.fn(),
   reactivatePerson: vi.fn(),
-}));
-vi.mock('@/services/organizations', () => ({
-  listOrganizationDirectory: vi.fn(),
 }));
 vi.mock('@/contexts/SessionContext', () => ({
   useSession: () => ({ session: { platformAdmin: true }, loading: false }),
@@ -34,7 +35,7 @@ vi.mock('@/contexts/SessionContext', () => ({
 
 const directorio = vi.mocked(listPersonDirectory);
 const asignar = vi.mocked(assignPersonToOrganization);
-const orgs = vi.mocked(listOrganizationDirectory);
+const orgs = vi.mocked(listOrganizations);
 
 const SIN_ORG = {
   personId: 'p-1',
@@ -76,8 +77,9 @@ beforeEach(() => {
   };
   directorio.mockReset().mockResolvedValue([SIN_ORG, CON_ORG]);
   orgs.mockReset().mockResolvedValue([
-    { id: 'org-1', legalName: 'Universidad del Biobío' },
-    { id: 'org-2', legalName: 'Agrícola Las Vegas Ltda.' },
+    { organizationId: 'org-1', organizationName: 'Universidad del Biobío', kind: 'universidad' },
+    { organizationId: 'org-2', organizationName: 'Agrícola Las Vegas Ltda.', kind: 'empresa' },
+    { organizationId: 'org-3', organizationName: 'Secretaría Técnica Ñuble', kind: 'operador' },
   ]);
   asignar.mockReset().mockResolvedValue({
     membershipId: 'm-9',
@@ -230,7 +232,9 @@ describe('Personas (administración de plataforma)', () => {
       expect(within(dialogo).queryByText(/Elige organización y rol/i)).toBeNull();
       expect((within(dialogo).getByRole('button', { name: 'Asignar' }) as HTMLButtonElement).disabled).toBe(true);
 
-      orgs.mockResolvedValue([{ id: 'org-2', legalName: 'Agrícola Las Vegas Ltda.' }]);
+      orgs.mockResolvedValue([
+        { organizationId: 'org-2', organizationName: 'Agrícola Las Vegas Ltda.', kind: 'empresa' },
+      ]);
       fireEvent.click(within(dialogo).getByRole('button', { name: 'Reintentar' }));
       expect(await within(dialogo).findByLabelText('Organización')).toBeDefined();
       expect(within(dialogo).queryByText(/No se pudo cargar/)).toBeNull();
@@ -266,5 +270,51 @@ describe('Personas (administración de plataforma)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Asignar' }));
 
     expect(await screen.findByText(/No se duplicó nada/i)).toBeDefined();
+  });
+});
+
+/*
+ * #333 (decisión interina I-4): el rol va atado al tipo de la organización. El
+ * selector «Rol con el que entra» ofrecía los tres del catálogo fuera cual
+ * fuera la organización elegida; por esta ruta acabó una persona de
+ * representante empresarial en una universidad.
+ */
+describe('#333 · el rol que se ofrece es el del tipo de la organización elegida', () => {
+  const opcionesDeRol = () =>
+    [...(screen.getByLabelText(/Rol con el que entra/i) as HTMLSelectElement).options].map((o) => o.textContent);
+
+  const abrirAsignacion = async () => {
+    render(<PlatformUsersPage />);
+    const fila = await screen.findByTestId('persona-p-1');
+    fireEvent.click(within(fila).getByRole('button', { name: /Asignar organización/i }));
+  };
+
+  it('sin organización elegida no se ofrece ningún rol', async () => {
+    await abrirAsignacion();
+    expect(opcionesDeRol()).toEqual(['Elige primero la organización']);
+  });
+
+  it.each([
+    ['org-1', 'Gestor institucional'],
+    ['org-2', 'Representante empresarial'],
+    ['org-3', 'Gestor regional'],
+  ])('con %s elegida se ofrece sólo %s', async (org, rol) => {
+    await abrirAsignacion();
+    fireEvent.change(screen.getByLabelText('Organización'), { target: { value: org } });
+    expect(opcionesDeRol()).toEqual(['Elige un rol', rol]);
+  });
+
+  it('al cambiar de organización, el rol elegido deja de valer y hay que volver a elegir', async () => {
+    await abrirAsignacion();
+    fireEvent.change(screen.getByLabelText('Organización'), { target: { value: 'org-2' } });
+    fireEvent.change(screen.getByLabelText(/Rol con el que entra/i), {
+      target: { value: 'representante_empresarial' },
+    });
+    expect((screen.getByRole('button', { name: 'Asignar' }) as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.change(screen.getByLabelText('Organización'), { target: { value: 'org-1' } });
+    expect((screen.getByLabelText(/Rol con el que entra/i) as HTMLSelectElement).value).toBe('');
+    expect((screen.getByRole('button', { name: 'Asignar' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(asignar).not.toHaveBeenCalled();
   });
 });

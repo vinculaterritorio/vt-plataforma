@@ -31,6 +31,7 @@
  * está probando.
  */
 import { Pool, type QueryResult, type QueryResultRow } from "pg";
+import { plantarAnteriorALaRegla } from "./anterior-a-la-regla";
 
 export interface MigradorConTenant {
   /** Consulta con el tenant por defecto de este migrador. */
@@ -89,6 +90,26 @@ export interface MigradorConTenant {
    */
   comoIdentidad<T extends QueryResultRow = QueryResultRow>(
     identityId: string,
+    sql: string,
+    params?: unknown[],
+  ): Promise<QueryResult<T>>;
+  /**
+   * Planta UNA fila ANTERIOR a la regla de #333 (migración 0085): una
+   * necesidad en una organización que no es empresa, o una membresía con un
+   * rol que no es el del tipo de su organización. La base ya no deja crearlas,
+   * pero existen en producción y no se corrigen solas, así que el producto
+   * tiene que seguir funcionando con ellas.
+   *
+   * Va con el inquilino de `organizationId` y con los dos disparadores de la
+   * 0085 apagados sólo dentro de esa transacción (ver
+   * `pruebas/anterior-a-la-regla.ts`, que explica por qué es seguro y por qué
+   * la aplicación no puede hacer lo mismo).
+   *
+   * NO es para datos nuevos de una prueba: si el fixture puede cumplir la
+   * regla, que use `query` o `comoOrg`.
+   */
+  anteriorALaRegla<T extends QueryResultRow = QueryResultRow>(
+    organizationId: string,
     sql: string,
     params?: unknown[],
   ): Promise<QueryResult<T>>;
@@ -163,6 +184,11 @@ export function migradorConTenant(
       return filas;
     },
     comoIdentidad: (identityId, sql, params) => enTransaccion(null, sql, params, identityId),
+    anteriorALaRegla: <T extends QueryResultRow>(organizationId: string, sql: string, params?: unknown[]) =>
+      plantarAnteriorALaRegla(pool, async (f) => {
+        await f.enOrganizacion(organizationId);
+        return (await f.query(sql, params as unknown[])) as unknown as QueryResult<T>;
+      }),
     end: () => pool.end(),
   };
 }

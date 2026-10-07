@@ -13,7 +13,8 @@
  *   2. Policy de dominio sin contexto activo válido → 403 VT_CONTEXT_INVALID.
  *
  * Destil C1 Brief L35–37 / data/roles.md §1 (R-1b):
- *   need.create  → solo `representante_empresarial` (la industria registra).
+ *   need.create  → solo `representante_empresarial` (la industria registra)
+ *                  Y en una organización `kind = 'empresa'` (#333, I-4).
  *   need.update  → industria (edita su borrador) y `gestor_institucional` (estructura).
  *   need.convert → mismos que update (en SU org; RLS).
  *   need.view    → cualquier membresía activa del catálogo.
@@ -33,7 +34,7 @@ import {
   SetMetadata,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import type { RequestContext } from "@vt/contracts";
+import { TIPO_QUE_REGISTRA_NECESIDADES, type RequestContext } from "@vt/contracts";
 
 export const REQUIRE_POLICY = "vt:policy";
 
@@ -245,6 +246,47 @@ const ORGANIZATION_EXPORT_ROLES = ["gestor_institucional"] as const;
  * es el siguiente incremento, no una policy inventada aquí.
  */
 const NEED_CREATE_ROLES = ["representante_empresarial"] as const;
+/**
+ * `need.create` mira además el TIPO de la organización del contexto — #333,
+ * decisión interina I-4 del 07-10-2026 («el permiso se decide con rol y tipo
+ * de organización atados»).
+ *
+ * El rol solo no bastaba. Medido el 07-10-2026: había membresías activas
+ * `representante_empresarial` en una organización `universidad` (una en la
+ * base local y una en la copia de producción), y con ellas una universidad veía
+ * «Registrar necesidad» y este guard le aceptaba el alta. La 0085 impide crear
+ * membresías así, pero NO corrige las que ya existen: por eso la pregunta se
+ * hace aquí a la organización y no sólo a la membresía.
+ *
+ * `ctx.organizationKind` lo lee el servidor de `organization.kind` al resolver
+ * la sesión (session.store.ts); jamás viene del cliente (ADR-026). Si falta,
+ * no es una empresa: se deniega.
+ *
+ * Segunda barrera, independiente (ADR-042): el disparador
+ * `need_la_registra_una_empresa` de la 0085 rechaza el INSERT aunque este
+ * guard fallara. PARA REVERTIR la decisión: quitar la comprobación de
+ * `canActivate` y ese disparador.
+ */
+const NEED_CREATE_ORGANIZATION_KIND = TIPO_QUE_REGISTRA_NECESIDADES;
+
+/**
+ * ¿El contexto es el de una EMPRESA? — para decir la verdad en el 403.
+ *
+ * Desde #333 (I-4) en una empresa el único rol es `representante_empresarial`,
+ * que no está en `MEMBERSHIP_ADMIN_ROLES`, `EXPORT_ROLES`,
+ * `ORGANIZATION_EXPORT_ROLES` ni `CHALLENGE_REVIEW_ROLES`. O sea que en una
+ * empresa NADIE administra membresías, edita la ficha, ordena la estructura,
+ * exporta ni revisa admisibilidad desde su cuenta. Eso NO se arregla aquí
+ * ampliando roles: quién lo hace en una empresa es una decisión del dueño
+ * (queda anotada en la entrega de #333), y lo más protector es dejarlo cerrado.
+ *
+ * Lo que sí se arregla es el mensaje. «Pídesela a un gestor institucional de tu
+ * institución» manda a alguien que en una empresa no existe (hallazgo de QA del
+ * 07-10-2026). Se dice lo que es verdad hoy: desde la cuenta de una empresa no
+ * se hace, y se le pide a quien administra la plataforma.
+ */
+const enUnaEmpresa = (ctx: RequestContext): boolean => ctx.organizationKind === "empresa";
+const PIDESELO_A_PLATAFORMA = "pídeselo a quien administra la plataforma.";
 /** Industria edita su borrador; universidad estructura (C1 Brief L36). */
 const NEED_UPDATE_ROLES = ["representante_empresarial", "gestor_institucional"] as const;
 
@@ -438,7 +480,9 @@ export class PolicyGuard implements CanActivate {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: "Tu rol no permite administrar membresías.",
+          message: enUnaEmpresa(ctx)
+            ? `En una empresa las membresías no se administran desde tu cuenta: ${PIDESELO_A_PLATAFORMA}`
+            : "Tu rol no permite administrar membresías.",
           correlationId,
         },
       });
@@ -458,9 +502,10 @@ export class PolicyGuard implements CanActivate {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message:
-            "Llevarse la copia completa de la organización corresponde a quien la " +
-            "gestiona. Pídesela a un gestor institucional de tu institución.",
+          message: enUnaEmpresa(ctx)
+            ? `En una empresa la copia completa de la organización no se descarga desde tu cuenta: ${PIDESELO_A_PLATAFORMA}`
+            : "Llevarse la copia completa de la organización corresponde a quien la " +
+              "gestiona. Pídesela a un gestor institucional de tu institución.",
           correlationId,
         },
       });
@@ -473,7 +518,9 @@ export class PolicyGuard implements CanActivate {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: "Tu rol permite consultar el catálogo, no exportarlo completo.",
+          message: enUnaEmpresa(ctx)
+            ? `Tu rol permite consultar el catálogo, no exportarlo completo. En una empresa la exportación no se hace desde tu cuenta: ${PIDESELO_A_PLATAFORMA}`
+            : "Tu rol permite consultar el catálogo, no exportarlo completo.",
           correlationId,
         },
       });
@@ -491,7 +538,9 @@ export class PolicyGuard implements CanActivate {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: "Tu rol no permite administrar la estructura de la organización.",
+          message: enUnaEmpresa(ctx)
+            ? `En una empresa la estructura de la organización no se administra desde tu cuenta: ${PIDESELO_A_PLATAFORMA}`
+            : "Tu rol no permite administrar la estructura de la organización.",
           correlationId,
         },
       });
@@ -507,7 +556,9 @@ export class PolicyGuard implements CanActivate {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: "Tu rol no permite editar la ficha de la organización.",
+          message: enUnaEmpresa(ctx)
+            ? `En una empresa la ficha de la organización no se edita desde tu cuenta: ${PIDESELO_A_PLATAFORMA}`
+            : "Tu rol no permite editar la ficha de la organización.",
           correlationId,
         },
       });
@@ -522,6 +573,25 @@ export class PolicyGuard implements CanActivate {
           code: "VT_AUTH_FORBIDDEN",
           message:
             "El ingreso de necesidades corresponde a la industria (representante empresarial de la empresa). Tu rol estructura las necesidades ya ingresadas.",
+          correlationId,
+        },
+      });
+    }
+
+    // #333: el rol encaja, pero la organización del contexto no es una empresa.
+    // Es el caso de una membresía anterior a la regla (I-4). El mensaje dice qué
+    // pasó y qué hacer, sin nombrar tipos internos ni códigos.
+    if (
+      requiredPolicy === "need.create" &&
+      ctx.organizationKind !== NEED_CREATE_ORGANIZATION_KIND
+    ) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "Las necesidades las registra una empresa, y la organización con la que estás trabajando no lo es. " +
+            "Si representas a una empresa, cambia a ese contexto desde la barra superior; " +
+            "si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.",
           correlationId,
         },
       });
@@ -552,8 +622,9 @@ export class PolicyGuard implements CanActivate {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message:
-            "La revisión de admisibilidad corresponde a quien gestiona, no a quien registra el desafío.",
+          message: enUnaEmpresa(ctx)
+            ? "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. Envíalo a revisión y espera su respuesta."
+            : "La revisión de admisibilidad corresponde a quien gestiona, no a quien registra el desafío.",
           correlationId,
         },
       });

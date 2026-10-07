@@ -55,11 +55,29 @@ const CON_CONTEXTO_QUE_REGISTRA = {
       // cualquiera: con otro, `canRegisterNeed` es falso y el CTA no se dibuja
       // — que es justo lo que debe pasar.
       role: 'representante_empresarial',
-      organizationType: 'industria',
+      // #333: registrar es rol Y tipo de organización. El campo es el que
+      // manda el servidor, `organizationKind`. Aquí había un
+      // `organizationType: 'industria'` que ninguna respuesta del API trae ni
+      // ningún componente lee.
+      organizationKind: 'empresa',
     },
   },
   refreshSession: vi.fn(),
 };
+
+/** El mismo rol, en una organización que no es una empresa, o sin tipo. */
+const conElRolDeQuienRegistraEn = (organizationKind: string | undefined) => ({
+  session: {
+    platformAdmin: false,
+    activeContext: {
+      organizationId: 'org-1',
+      organizationName: 'Universidad Adventista de Chile',
+      role: 'representante_empresarial',
+      ...(organizationKind === undefined ? {} : { organizationKind }),
+    },
+  },
+  refreshSession: vi.fn(),
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -108,6 +126,36 @@ describe('Mi trabajo — con contexto que registra necesidades', () => {
     // La acción vive en la cabecera, no suelta debajo de la bajada: metida en
     // mitad del párrafo, con teclado se alcanza tras leer la explicación entera.
     expect(cta.closest('header')).not.toBeNull();
+  });
+});
+
+/*
+ * #333. El dueño vio «Registrar necesidad» dentro de una universidad: la
+ * membresía tenía el rol de quien registra y la organización no era una
+ * empresa. En «Mi trabajo» el botón era la acción de la cabecera.
+ */
+describe('Mi trabajo — con el rol de quien registra, FUERA de una empresa', () => {
+  it.each(['universidad', 'operador', 'estado'])(
+    'en una organización de tipo %s no hay «Registrar necesidad»',
+    async (tipo) => {
+      sesion.mockReturnValue(conElRolDeQuienRegistraEn(tipo) as never);
+      render(<HomePage />);
+      // La pantalla sí se pinta: se espera a su título antes de afirmar la ausencia.
+      await screen.findByRole('heading', { level: 1, name: 'Mi trabajo' });
+      expect(screen.queryByRole('link', { name: 'Registrar necesidad' })).toBeNull();
+      // Y no le dice que registre: su contexto estructura.
+      expect(screen.queryByText(/Registra la necesidad de/)).toBeNull();
+    },
+  );
+
+  it('si el API no manda el tipo de la organización (uno anterior a #333), tampoco', async () => {
+    sesion.mockReturnValue(conElRolDeQuienRegistraEn(undefined) as never);
+    render(<HomePage />);
+    await screen.findByRole('heading', { level: 1, name: 'Mi trabajo' });
+    expect(screen.queryByRole('link', { name: 'Registrar necesidad' })).toBeNull();
+    // Y no afirma nada sobre quién registra: dice que no se pudo comprobar (QA).
+    expect(screen.getByText(/No se pudo comprobar el tipo de organización/)).toBeTruthy();
+    expect(screen.queryByText(/las registra la industria/)).toBeNull();
   });
 });
 

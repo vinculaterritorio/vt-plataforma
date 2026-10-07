@@ -32,7 +32,7 @@ function crearPersona(nombre: string, conMembresia: boolean) {
   const membresia = valor(
     `WITH nueva AS (
        INSERT INTO membership (vt_identity_id, organization_id, role, status)
-       VALUES ('${identidad}', '${ORG_UNACH}', 'gestor_regional', 'active') RETURNING id
+       VALUES ('${identidad}', '${ORG_UNACH}', 'gestor_institucional', 'active') RETURNING id
      ) SELECT id FROM nueva`,
   );
   return { persona, identidad, membresia };
@@ -251,7 +251,7 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
       valor(
         `SELECT status FROM membership
           WHERE vt_identity_id = '${sucesora.identidad}' AND organization_id = '${ORG_UNACH}'
-            AND role = 'gestor_regional'`,
+            AND role = 'gestor_institucional'`,
       ),
       "la sucesora no quedó puesta",
     ).toBe("active");

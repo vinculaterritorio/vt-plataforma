@@ -35,7 +35,7 @@ import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal'
 import styles from '../page.module.css';
 import pageStyles from './page.module.css';
 import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
-import { getRoleLabel } from '@/services/roles';
+import { getRoleLabel, rolesQueSePuedenDar } from '@/services/roles';
 import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
 import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAvisoConFoco';
 import { Cargando } from '@/components/Cargando';
@@ -243,9 +243,13 @@ export default function AdminMembershipsPage() {
         <p className={styles.breadcrumb}>{org.organizationName} · Membresías</p>
         <h1 className={styles.title}>Administración de membresías</h1>
         <p className={pageStyles.subtitle}>
-          {`Asigna roles (${['gestor_institucional', 'gestor_regional', 'representante_empresarial']
-            .map(getRoleLabel)
-            .join(', ')}) y revoca o reactiva membresías de ${org.organizationName}. La tabla lista las activas y las revocadas; cada fila dice su estado. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. No puedes revocar la membresía con la que estás trabajando ahora.`}
+          {`${
+            rolesQueSePuedenDar(org.organizationKind).length > 0
+              ? `Da el rol que corresponde a ${org.organizationName} (${rolesQueSePuedenDar(org.organizationKind)
+                  .map((r) => r.label)
+                  .join(', ')})`
+              : 'Da membresías'
+          } y revoca o reactiva membresías de ${org.organizationName}. La tabla lista las activas y las revocadas; cada fila dice su estado. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. No puedes revocar la membresía con la que estás trabajando ahora.`}
         </p>
       </div>
 
@@ -314,6 +318,8 @@ export default function AdminMembershipsPage() {
 
       <AddMembershipModal
         open={addModalOpen}
+        // #333: el rol que se ofrece es el del tipo de ESTA organización.
+        organizationKind={org.organizationKind}
         onClose={() => setAddModalOpen(false)}
         onSuccess={() => {
           setError(null);

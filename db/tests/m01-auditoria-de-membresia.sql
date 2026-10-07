@@ -24,23 +24,36 @@
 \set UNACH    '00000000-0000-4000-8000-000000000001'
 \set AGRICOLA '00000000-0000-4000-8000-000000000004'
 \set MARIA    '00000000-0000-4000-8000-000000000031'
+\set RODRIGO  '00000000-0000-4000-8000-000000000032'
 \set CARLA    '00000000-0000-4000-8000-000000000033'
 
 SET ROLE vt_app_runtime;
 
--- Una membresía propia de esta suite: Carla, gestora regional en UnACh.
+-- #333 (0085): las tres membresías de esta suite son de TRES personas con el
+-- mismo rol, gestor_institucional, que es el de una universidad. Hasta el
+-- 07-10-2026 eran de una sola persona (Carla) con los tres roles del catálogo
+-- en la UnACh, y dos de esos roles ya no se pueden dar ahí. Lo que se mide —una
+-- fila de bitácora por cambio, con actor y en su organización— no depende de
+-- cuál sea el rol.
+--
+-- La tercera persona no está en el corpus: se crea aquí, como la crearía el
+-- ingreso (el rol de la aplicación puede insertar person y vt_identity).
 BEGIN;
+INSERT INTO person (full_name) VALUES ('Persona de prueba 252') RETURNING id AS p3 \gset
+INSERT INTO vt_identity (person_id) VALUES (:'p3') RETURNING id AS tercera \gset
 SELECT set_config('vt.organization_id', :'UNACH', true) \g /dev/null
+-- Una activa, que es la que se revoca: Carla.
 INSERT INTO membership (vt_identity_id, organization_id, role, status)
-VALUES (:'CARLA', :'UNACH', 'gestor_regional', 'active')
+VALUES (:'CARLA', :'UNACH', 'gestor_institucional', 'active')
 RETURNING id AS m \gset
 -- Y dos revocadas, para que cada cambio se mida por separado: si uno cae, los
--- demás siguen partiendo del estado que dicen.
+-- demás siguen partiendo del estado que dicen. m2 es de Rodrigo; m3, de la
+-- tercera persona.
 INSERT INTO membership (vt_identity_id, organization_id, role, status, valid_until)
-VALUES (:'CARLA', :'UNACH', 'representante_empresarial', 'revoked', now())
+VALUES (:'RODRIGO', :'UNACH', 'gestor_institucional', 'revoked', now())
 RETURNING id AS m2 \gset
 INSERT INTO membership (vt_identity_id, organization_id, role, status, valid_until)
-VALUES (:'CARLA', :'UNACH', 'gestor_institucional', 'revoked', now())
+VALUES (:'tercera', :'UNACH', 'gestor_institucional', 'revoked', now())
 RETURNING id AS m3 \gset
 COMMIT;
 
@@ -80,7 +93,7 @@ UPDATE membership SET status = 'active', valid_until = NULL
 INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, detail, correlation_id)
 VALUES (:'UNACH', :'MARIA', 'MembershipReactivated', 'membership', :'m2',
         jsonb_build_object('subjectId', :'m2', 'membershipId', :'m2',
-                           'organizationId', :'UNACH', 'targetIdentityId', :'CARLA'),
+                           'organizationId', :'UNACH', 'targetIdentityId', :'RODRIGO'),
         't252-reactivar');
 COMMIT;
 

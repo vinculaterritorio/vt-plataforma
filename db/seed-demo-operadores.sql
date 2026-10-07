@@ -1,4 +1,34 @@
 -- =============================================================================
+-- RETIRADA el 07-10-2026 (#333). ESTE ARCHIVO YA NO SE EJECUTA.
+--
+-- Por qué. Su bloque de contenido inserta necesidades en la Universidad
+-- Adventista de Chile (más abajo, `INSERT INTO need … 'de300000-…-01'`), y desde
+-- la migración 0085 (decisión interina I-4) una necesidad sólo la registra una
+-- EMPRESA: con la 0085 aplicada el guion aborta a mitad. Y no se «ajusta»
+-- moviendo esas necesidades a otra organización: es contenido de demostración
+-- pensado para cargarse EN PRODUCCIÓN junto a cuentas reales, decidir de quién
+-- serían es inventar datos, y la decisión interina D-6 del 07-10-2026 ya dice
+-- que, si está cargado en producción, se retira (SIM-11, pendiente del dueño).
+--
+-- Qué hace ahora: se detiene AQUÍ, antes de escribir nada, con un error que lo
+-- dice (salida distinta de cero). Lo que sigue se conserva sólo como historia
+-- de lo que se cargó el 14-09-2026 y para que `seed-demo-operadores-revertir.sql`
+-- tenga contra qué leerse.
+--
+-- Para dar acceso a una cuenta real: docs/operaciones/APROVISIONAR-CUENTAS.md,
+-- que otorga por las funciones del producto, exige el rol del tipo de la
+-- organización y deja evento en la bitácora.
+-- =============================================================================
+\set ON_ERROR_STOP on
+\echo 'db/seed-demo-operadores.sql está RETIRADA (#333, 07-10-2026): inserta necesidades en una universidad y la migración 0085 ya no lo permite. No se escribió nada. Usa docs/operaciones/APROVISIONAR-CUENTAS.md.'
+DO $retirada$
+BEGIN
+  RAISE EXCEPTION 'db/seed-demo-operadores.sql está RETIRADA (#333): no se ejecuta. No se escribió nada.';
+END
+$retirada$;
+\quit
+
+-- =============================================================================
 -- Semilla de OPERACIÓN para el periodo de demostración — tres cuentas Google.
 --
 -- No es `seed-dev.sql`. Aquel es el corpus de desarrollo con personas

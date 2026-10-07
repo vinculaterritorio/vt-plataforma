@@ -178,8 +178,13 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
         [persona],
       )
     ).rows[0]!.id;
+    // #333 (0085): una gestora institucional en la Secretaría Técnica (tipo
+    // operador) es una membresía ANTERIOR a la regla: ahí el rol es
+    // gestor_regional, que no pasa `challenge.create`. La prueba necesita justo a
+    // alguien de la organización que revisa cuyo ROL sí deje editar, para medir
+    // que quien lo impide es la base. Ver pruebas/anterior-a-la-regla.ts.
     membresiaEditora = (
-      await migrador.comoOrg<{ id: string }>(
+      await migrador.anteriorALaRegla<{ id: string }>(
         ORG_ST_NUBLE,
         `INSERT INTO membership (vt_identity_id, organization_id, role)
          VALUES ($1, $2, 'gestor_institucional') RETURNING id`,

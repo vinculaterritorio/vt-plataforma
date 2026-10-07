@@ -13,7 +13,7 @@
  * la prueba usa frases que la pantalla no podría adivinar.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { axe } from 'jest-axe';
 
 import * as platform from '@/services/platform';
@@ -128,5 +128,56 @@ describe('#315 · /admin/dashboard — cada tarjeta lleva la definición de su c
     render(<AdminDashboardPage />);
     await screen.findByRole('heading', { level: 1, name: 'Panel de plataforma' });
     expect(screen.queryByRole('heading', { name: 'Conteos de la plataforma' })).toBeNull();
+  });
+});
+
+/*
+ * #333 (decisión interina I-4): con una organización elegida, el filtro de rol
+ * ofrece el rol que corresponde a su tipo, no los tres del catálogo.
+ */
+describe('#333 · /admin/dashboard — el filtro de rol sigue al tipo de la organización', () => {
+  const opcionesDe = (id: string) =>
+    [...(document.getElementById(id) as HTMLSelectElement).options].map((o) => o.textContent);
+
+  const conDosOrganizaciones = () => {
+    vi.mocked(platform.listOrganizationsAudit).mockResolvedValue({
+      data: [
+        { organizationId: 'org-u', organizationName: 'Universidad del Biobío', kind: 'universidad', totalMembers: null, totalNeeds: null },
+        { organizationId: 'org-e', organizationName: 'Agrícola Las Vegas Ltda.', kind: 'empresa', totalMembers: null, totalNeeds: null },
+      ],
+      meta: { total: 2, page: 1, limit: 100 },
+    } as never);
+  };
+
+  it('sin organización elegida, los tres roles del catálogo', async () => {
+    conDosOrganizaciones();
+    render(<AdminDashboardPage />);
+    await screen.findByRole('option', { name: 'Universidad del Biobío' });
+    expect(opcionesDe('filter-role')).toEqual([
+      'Todos',
+      'Gestor institucional',
+      'Gestor regional',
+      'Representante empresarial',
+    ]);
+  });
+
+  it.each([
+    ['org-u', 'Gestor institucional'],
+    ['org-e', 'Representante empresarial'],
+  ])('con %s elegida: sólo %s', async (org, rol) => {
+    conDosOrganizaciones();
+    render(<AdminDashboardPage />);
+    await screen.findByRole('option', { name: 'Universidad del Biobío' });
+    fireEvent.change(document.getElementById('filter-org')!, { target: { value: org } });
+    expect(opcionesDe('filter-role')).toEqual(['Todos', rol]);
+  });
+
+  it('si el rol filtrado no es de la organización que se elige, el filtro de rol se suelta', async () => {
+    conDosOrganizaciones();
+    render(<AdminDashboardPage />);
+    await screen.findByRole('option', { name: 'Universidad del Biobío' });
+    fireEvent.change(document.getElementById('filter-role')!, { target: { value: 'representante_empresarial' } });
+    fireEvent.change(document.getElementById('filter-org')!, { target: { value: 'org-u' } });
+    expect((document.getElementById('filter-role') as HTMLSelectElement).value).toBe('');
   });
 });

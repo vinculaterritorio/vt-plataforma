@@ -38,6 +38,7 @@ import {
   registrarSesionIniciada,
   registrarMembresiasPorInvitacion,
   registrarInvitacionesNoAplicadas,
+  registrarInvitacionesFueraDeRegla,
   registrarPlataformaNoAplicada,
   codigoDeError,
   AVISO_INVITACION_NO_APLICADA,
@@ -573,6 +574,18 @@ export class AuthController {
           claims.email,
           claims.emailVerified === true,
         );
+        // #333 (I-4): la concesión se salta las invitaciones cuyo rol no es el
+        // del tipo de la organización que invita, para no perder las demás. No
+        // se calla: queda en la bitácora de esa organización y la persona
+        // recibe el mismo aviso que cuando una invitación no se pudo aplicar.
+        // UNA vez por invitación: en los ingresos siguientes ya consta, la
+        // función devuelve 0 y no se vuelve a avisar.
+        const saltadas = await registrarInvitacionesFueraDeRegla(
+          identity.vtIdentityId,
+          claims.email,
+          claims.emailVerified === true,
+        );
+        if (saltadas !== null && saltadas > 0) avisos.push(AVISO_INVITACION_NO_APLICADA);
       } catch (err) {
         const codigo = codigoDeError(err);
         console.error("[auth] No se pudieron aplicar las invitaciones pendientes:", codigo);

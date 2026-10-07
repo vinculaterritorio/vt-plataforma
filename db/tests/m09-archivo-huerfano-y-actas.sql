@@ -7,11 +7,18 @@
 \set MEMB  '00000000-0000-4000-8000-000000000011'
 \set AGMEM '00000000-0000-4000-8000-000000000014'
 BEGIN;
-SET LOCAL ROLE vt_app_runtime;
-SELECT set_config('vt.organization_id', :'UNACH', true);
-
+-- #333 (0085): la necesidad de la que cuelga el archivo es de la UnACh, una
+-- universidad, y una necesidad NUEVA sólo la registra una empresa. Se planta
+-- como una ANTERIOR a la regla —las hay: 6 de universidad en la copia de
+-- producción del 01-10-2026—, con el disparador apagado sólo para esta
+-- sentencia y antes de tomar el rol de la aplicación, que no puede apagarlo.
+ALTER TABLE need DISABLE TRIGGER need_la_registra_una_empresa;
 INSERT INTO need (id, organization_id, created_by, title, original_text)
 VALUES ('a9990000-0000-4000-8000-000000000001', :'UNACH', :'IDENT', 'n', 't');
+ALTER TABLE need ENABLE TRIGGER need_la_registra_una_empresa;
+
+SET LOCAL ROLE vt_app_runtime;
+SELECT set_config('vt.organization_id', :'UNACH', true);
 
 \echo '=== (1) EL LADO QUE DEBE PASAR: un archivo colgado de una necesidad sigue valiendo ==='
 INSERT INTO file_asset (organization_id, need_id, uploaded_by, file_name, mime_type, size_bytes, content)

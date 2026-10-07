@@ -70,7 +70,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
-import { ROLE_LABELS, type RequestContext } from "@vt/contracts";
+import { ROLE_LABELS, rolCorrespondeAlTipo, type RequestContext } from "@vt/contracts";
 import { getPool, withIdentityContext, withTenantContext, withTx, type Tx } from "@vt/auth";
 import {
   asignarMembresia,
@@ -80,6 +80,7 @@ import {
 import { findByIdentityOrgRole, setMembershipStatus } from "../db/admin-membership.repository";
 import { invitar, listarPendientes } from "../db/membresia-pendiente.repository";
 import { isUuid } from "../db/membership.repository";
+import { tipoDeLaOrganizacion } from "../common/rol-y-tipo";
 import { registrarEvento } from "../modules/audit/audit.service";
 
 /** Cómo se reconoce en la bitácora un acto hecho con esta herramienta. */
@@ -522,8 +523,9 @@ async function eventosDeMembresia(tx: Tx, organizationId: string, membershipId: 
 
 /**
  * Todo lo que puede estar mal en la petición, ANTES de escribir nada. Un rol
- * fuera del catálogo o una organización que no existe paran la corrida entera,
- * también para las demás cuentas: media petición aplicada es peor que ninguna.
+ * fuera del catálogo, una organización que no existe o un rol que no es el del
+ * tipo de su organización (#333, I-4) paran la corrida entera, también para las
+ * demás cuentas: media petición aplicada es peor que ninguna.
  */
 async function validar(peticion: Peticion): Promise<Peticion> {
   if (peticion.cuentas.length === 0) rechaza(`Falta a quién aprovisionar.\n${USO}`);
@@ -553,6 +555,24 @@ async function validar(peticion: Peticion): Promise<Peticion> {
     for (const id of organizaciones) {
       if (!(await organizationExists(tx, id))) {
         rechaza(`La organización ${id} no existe en esta base. No se escribió nada.`);
+      }
+    }
+    /*
+     * #333 (I-4): rol y tipo de organización van atados. La base rechazaría la
+     * membresía (disparador de la 0085) y el ingreso se saltaría la invitación,
+     * pero para entonces otras cuentas de la misma petición ya estarían
+     * escritas. Se dice aquí, antes de escribir nada, y con el rol que sí vale.
+     */
+    for (const c of cuentas) {
+      for (const m of c.membresias) {
+        const tipo = await tipoDeLaOrganizacion(tx, m.organizationId);
+        if (!rolCorrespondeAlTipo(m.role, tipo)) {
+          rechaza(
+            `El rol «${m.role}» no corresponde a la organización ${m.organizationId}, que es de tipo ` +
+              `«${tipo ?? "desconocido"}»: empresa → representante_empresarial; universidad → ` +
+              `gestor_institucional; operador y estado → gestor_regional. No se escribió nada.`,
+          );
+        }
       }
     }
   });

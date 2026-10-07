@@ -14,7 +14,12 @@ import { attachNeedDocument } from '@/services/documents';
 expect.extend(toHaveNoViolations);
 
 const push = vi.hoisted(() => vi.fn());
-const sesion = vi.hoisted(() => ({ role: 'representante_empresarial' }));
+// `organizationKind` es el tipo de la organización que manda el servidor desde
+// #333; `undefined` es un API anterior, que no lo manda.
+const sesion = vi.hoisted(() => ({
+  role: 'representante_empresarial',
+  organizationKind: 'empresa' as string | undefined,
+}));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/services/needs', () => ({ createNeed: vi.fn() }));
@@ -37,6 +42,9 @@ vi.mock('@/contexts/SessionContext', () => ({
         organizationId: 'org-1',
         organizationName: 'Agrícola Las Vegas',
         role: sesion.role,
+        ...(sesion.organizationKind === undefined
+          ? {}
+          : { organizationKind: sesion.organizationKind }),
       },
       platformAdmin: false,
     },
@@ -45,6 +53,7 @@ vi.mock('@/contexts/SessionContext', () => ({
 
 beforeEach(() => {
   sesion.role = 'representante_empresarial';
+  sesion.organizationKind = 'empresa';
   push.mockReset();
   vi.mocked(createNeed).mockReset().mockResolvedValue({ id: 'need-1' } as never);
   vi.mocked(attachNeedDocument).mockReset().mockResolvedValue({} as never);
@@ -217,6 +226,58 @@ describe('registrar necesidad · paso 1 del flujo', () => {
  * manejador volvía temprano. Dos caminos, los dos escriben (`POST /needs`):
  * el botón `type="submit"` del formulario y el de `onClick` de al lado.
  */
+/*
+ * #333. Con el rol de quien registra pero fuera de una empresa, esta ruta ya no
+ * ofrece el formulario: el servidor respondería 403 al guardar. Dice qué pasó y
+ * qué hacer, que es otra cosa que lo que se le dice a un gestor.
+ */
+describe('#333 · fuera de una empresa no se registra, tampoco con el rol de quien registra', () => {
+  it.each(['universidad', 'operador', 'estado'])(
+    'en una organización de tipo %s: sin formulario, con la explicación y la salida',
+    (tipo) => {
+      sesion.organizationKind = tipo;
+      render(<NewNeedPage />);
+      expect(screen.queryByLabelText('Título')).toBeNull();
+      expect(screen.queryByRole('button', { name: /Guardar/ })).toBeNull();
+      expect(screen.getByText(/Las necesidades las registra una empresa, y Agrícola Las Vegas no lo es/)).toBeTruthy();
+      expect(screen.getByText(/cambia a ese contexto desde la barra superior/)).toBeTruthy();
+      expect(createNeed).not.toHaveBeenCalled();
+    },
+  );
+
+  it('si el API no manda el tipo de la organización (uno anterior a #333), tampoco se ofrece', () => {
+    sesion.organizationKind = undefined;
+    render(<NewNeedPage />);
+    expect(screen.queryByLabelText('Título')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Guardar/ })).toBeNull();
+    expect(createNeed).not.toHaveBeenCalled();
+  });
+
+  /*
+   * «Tipo ausente» no es «tipo distinto» (QA, 07-10-2026). Sin el campo la
+   * pantalla no sabe si la organización es una empresa —aquí lo ES—, así que no
+   * puede afirmar «no lo es». Dice que no se pudo comprobar, y qué hacer.
+   */
+  it.each([undefined, '', 'fundacion'])(
+    'con el tipo sin comprobar (%j) NO afirma que la organización no es una empresa',
+    (tipo) => {
+      sesion.organizationKind = tipo;
+      render(<NewNeedPage />);
+      expect(screen.getByText(/No se pudo comprobar el tipo de organización\. Recarga la página\./)).toBeTruthy();
+      expect(screen.queryByText(/no lo es/)).toBeNull();
+      expect(screen.queryByLabelText('Título')).toBeNull();
+    },
+  );
+
+  it('a un gestor institucional se le sigue diciendo lo suyo, no lo de la empresa', () => {
+    sesion.role = 'gestor_institucional';
+    sesion.organizationKind = 'universidad';
+    render(<NewNeedPage />);
+    expect(screen.getByText(/las registra un representante empresarial/)).toBeTruthy();
+    expect(screen.queryByText(/no lo es/)).toBeNull();
+  });
+});
+
 describe('#338 · guardar no crea dos necesidades', () => {
   function pendiente() {
     let soltar!: (v: unknown) => void;

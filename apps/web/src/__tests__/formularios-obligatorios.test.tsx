@@ -18,6 +18,9 @@ const sesion = vi.hoisted(() => ({
       activeContext: {
         organizationId: 'org-1',
         organizationName: 'Agrícola Las Vegas Ltda.',
+        // #333: registrar es rol Y tipo de organización. Sin el tipo —que manda
+        // el servidor— `/needs/new` ya no pinta el formulario.
+        organizationKind: 'empresa',
         role: 'representante_empresarial',
       },
     },

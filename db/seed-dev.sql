@@ -71,18 +71,17 @@ ON CONFLICT (id) DO NOTHING;
 -- Desde 0073 (#254) `membership` tiene FORCE RLS y se ESCRIBE sólo en la
 -- organización del contexto, también para su dueño: un INSERT por organización,
 -- con su set_config delante. Las filas y sus ids no cambian.
+--
+-- Aquí van las que cumplen la regla de la 0085 (#333, I-4): el rol es el del
+-- tipo de su organización. Las dos que no la cumplen, …013 y …016, están más
+-- abajo, en «Filas anteriores a la regla», con su porqué.
 SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000001', true);
 INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
-  ('00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000001', 'gestor_institucional',      'active'),
-  ('00000000-0000-4000-8000-000000000016', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000001', 'representante_empresarial', 'active')
+  ('00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000001', 'gestor_institucional',      'active')
 ON CONFLICT (id) DO NOTHING;
 SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000002', true);
 INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
   ('00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000002', 'gestor_regional',           'active')
-ON CONFLICT (id) DO NOTHING;
-SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000003', true);
-INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
-  ('00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000003', 'gestor_institucional',      'revoked')
 ON CONFLICT (id) DO NOTHING;
 SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
 INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
@@ -93,9 +92,51 @@ INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUE
   ('00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000005', 'gestor_institucional',      'active')
 ON CONFLICT (id) DO NOTHING;
 
--- ── Needs LITERALES del arnés (mem-db.ts:65-67) ──────────────────────────────
+-- ── FILAS ANTERIORES A LA REGLA DE #333 (I-4) ────────────────────────────────
+--
+-- Tres filas del corpus NO cumplen «rol y tipo de organización van atados» ni
+-- «una necesidad la registra una empresa»:
+--
+--   · …016  María, representante_empresarial ACTIVA en la UnACh (universidad);
+--   · …013  María, gestor_institucional REVOCADA en Consultora Andes (empresa).
+--           Es el fixture de membresía revocada de C1 (data/roles.md §3);
+--   · …051  la necesidad de la frambuesa, que es de la UnACh.
+--
+-- La migración 0085 impide CREAR filas así y NO corrige las que ya hay: se
+-- listan y decide una persona. Eso es lo que tiene producción (medido el
+-- 07-10-2026 sobre la copia del 01-10: una membresía activa
+-- universidad/representante_empresarial, otra estado/gestor_institucional y 8
+-- necesidades de organizaciones que no son empresa) y lo que ya tenía toda base
+-- local sembrada antes de la 0085.
+--
+-- Se siembran para que un entorno nuevo tenga ESE MISMO legado: lo que hay que
+-- poder comprobar aquí es qué pasa con él (la membresía …016 ya no ofrece ni
+-- consigue registrar una necesidad; no se reactiva ni se traspasa; sigue
+-- pudiendo revocarse), y eso no se mide sin una fila que no encaje.
+--
+-- CÓMO. Los dos disparadores de la 0085 se apagan SÓLO alrededor de estas tres
+-- sentencias y se vuelven a encender en la misma transacción; el bloque del
+-- final del archivo aborta si alguno quedó apagado. DISABLE TRIGGER exige ser
+-- dueño de la tabla: el rol de la aplicación no puede hacerlo.
+--
+-- NO ES UN PATRÓN PARA COPIAR. Una fila NUEVA del corpus cumple la regla y va
+-- arriba, con los disparadores encendidos. Si el dueño decide qué hacer con el
+-- legado (corregirlo o retirarlo), este bloque se borra entero.
+ALTER TABLE membership DISABLE TRIGGER membership_rol_corresponde_al_tipo;
+ALTER TABLE need       DISABLE TRIGGER need_la_registra_una_empresa;
+
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000001', true);
+INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
+  ('00000000-0000-4000-8000-000000000016', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000001', 'representante_empresarial', 'active')
+ON CONFLICT (id) DO NOTHING;
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000003', true);
+INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
+  ('00000000-0000-4000-8000-000000000013', '00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000003', 'gestor_institucional',      'revoked')
+ON CONFLICT (id) DO NOTHING;
+
+-- La necesidad LITERAL del arnés (mem-db.ts:65-67) que pertenece a la UnACh.
 -- FORCE RLS aplica también al owner (0003): se fija vt.organization_id antes
--- de cada INSERT para satisfacer WITH CHECK dentro de esta transacción.
+-- del INSERT para satisfacer WITH CHECK dentro de esta transacción.
 SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000001', true);
 INSERT INTO need (id, organization_id, created_by, title, description, original_text, territory, status, visibility) VALUES
   ('00000000-0000-4000-8000-000000000051',
@@ -107,6 +148,11 @@ INSERT INTO need (id, organization_id, created_by, title, description, original_
    'San Carlos', 'draft', 'private')
 ON CONFLICT (id) DO NOTHING;
 
+ALTER TABLE membership ENABLE TRIGGER membership_rol_corresponde_al_tipo;
+ALTER TABLE need       ENABLE TRIGGER need_la_registra_una_empresa;
+
+-- ── La otra need LITERAL del arnés (mem-db.ts:65-67): de una empresa ─────────
+-- Ésta cumple la regla y entra con el disparador encendido.
 SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
 INSERT INTO need (id, organization_id, created_by, title, description, original_text, territory, status, visibility) VALUES
   ('00000000-0000-4000-8000-000000000052',
@@ -179,6 +225,30 @@ INSERT INTO funding_call (id, instrument_id, name, opens_on, closes_on, amount_m
    NULL, NULL, NULL, 'CLP',
    'https://www.sercotec.cl/convocatoria/capital-semilla-economia-circular-fndr/', DATE '2026-09-05')
 ON CONFLICT (id) DO NOTHING;
+
+-- ── Postcondición del legado de #333 ─────────────────────────────────────────
+-- El bloque «Filas anteriores a la regla» apagó dos disparadores. Si alguno
+-- sigue apagado al llegar aquí, la semilla ABORTA y no deja nada: una base de
+-- desarrollo con la segunda barrera de la 0085 apagada daría por buenas las
+-- pruebas que la miden.
+DO $$
+DECLARE
+  apagados text;
+BEGIN
+  SELECT string_agg(c.relname || '.' || t.tgname, ', ') INTO apagados
+    FROM pg_trigger t
+    JOIN pg_class c ON c.oid = t.tgrelid
+   WHERE t.tgname IN ('membership_rol_corresponde_al_tipo', 'need_la_registra_una_empresa')
+     AND t.tgenabled <> 'O';
+  IF apagados IS NOT NULL THEN
+    RAISE EXCEPTION 'seed-dev: quedó apagado % (disparadores de la 0085)', apagados;
+  END IF;
+  IF (SELECT count(*) FROM pg_trigger
+       WHERE tgname IN ('membership_rol_corresponde_al_tipo', 'need_la_registra_una_empresa')) <> 2 THEN
+    RAISE EXCEPTION 'seed-dev: faltan los disparadores de la 0085; aplica las migraciones antes de sembrar';
+  END IF;
+END
+$$;
 
 COMMIT;
 

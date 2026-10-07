@@ -18,9 +18,9 @@ import { SessionService, closePool } from "@vt/auth";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
 import {
-  MARIA_VT_IDENTITY,
-  MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
-  ORG_UNACH,
+  RODRIGO_VT_IDENTITY,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
@@ -79,7 +79,7 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
       `INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text)
        VALUES ($1, $2, 'sug-1', 'Síntesis del problema', $3)
        ON CONFLICT (need_id, ref) DO UPDATE SET text = EXCLUDED.text`,
-      [ORG_UNACH, needId, texto],
+      [ORG_AGRICOLA_LAS_VEGAS, needId, texto],
     );
   };
 
@@ -102,13 +102,16 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
     await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
-    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
 
     const svc = app.get(SessionService);
+    // #333 (0085): la sesión de esta prueba es la de Rodrigo en Agrícola Las Vegas,
+    // una EMPRESA. Hasta el 07-10-2026 era la membresía de María como representante
+    // empresarial en la UnACh —una universidad—, que ya no registra necesidades.
     await svc.registerFixture(SID, {
-      identityId: MARIA_VT_IDENTITY,
-      organizationId: ORG_UNACH,
-      membershipId: MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
+      identityId: RODRIGO_VT_IDENTITY,
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
     });
   });
@@ -122,7 +125,7 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
     await migrador.query(
       `DELETE FROM audit_event WHERE organization_id = $1 AND subject_type = 'need'
           AND subject_id NOT IN (SELECT id FROM need)`,
-      [ORG_UNACH],
+      [ORG_AGRICOLA_LAS_VEGAS],
     );
     await migrador.end();
     await app.close();
@@ -233,7 +236,7 @@ describe("VT-M12-RF-010 · sugerencia de IA frente a dato validado", () => {
     const insertar = migrador.query(
       `INSERT INTO challenge (organization_id, created_by, title, objective, scope, status, matchable)
        VALUES ($1, $2, $3, 'objetivo', 'alcance', 'draft', true)`,
-      [ORG_UNACH, MARIA_VT_IDENTITY, `${MARCA} calculado`],
+      [ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY, `${MARCA} calculado`],
     );
     await expect(insertar).rejects.toThrow(/generated column|non-DEFAULT/i);
 

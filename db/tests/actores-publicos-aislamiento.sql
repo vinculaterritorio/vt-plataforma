@@ -109,13 +109,26 @@ INSERT INTO organization (id, legal_name, kind) VALUES
   (pg_temp.fila(0, 4), 'Empresa de Prueba',      'empresa'),
   (pg_temp.fila(0, 5), 'Universidad de Prueba',  'universidad');
 
+-- #333 (0085): cada membresía lleva el rol de SU tipo de organización. Antes
+-- las cinco eran gestor_institucional, que en un organismo del Estado y en una
+-- empresa ya no se puede dar. El rol no es lo que mide esta suite.
 INSERT INTO membership (id, vt_identity_id, organization_id, role)
-SELECT pg_temp.fila(8, n), :'IDENT', pg_temp.fila(0, n), 'gestor_institucional' FROM generate_series(1, 5) n;
+SELECT pg_temp.fila(8, n), :'IDENT', o.id, vt_rol_que_corresponde_al_tipo(o.kind)
+  FROM generate_series(1, 5) n JOIN organization o ON o.id = pg_temp.fila(0, n);
 
 -- La necesidad nace CONVERTIDA y el desafío PUBLICADO: son los estados que más
 -- abren hoy (0081 a 0083), así que son los que tienen que seguir cerrados aquí.
+--
+-- #333 (0085): cuatro de las cinco son de un organismo del Estado o de una
+-- universidad, y una necesidad NUEVA sólo la registra una empresa. Se plantan
+-- como lo que son en producción —necesidades ANTERIORES a la regla: la copia
+-- del 01-10-2026 tiene 2 de estado y 6 de universidad—, con el disparador
+-- apagado sólo para esta sentencia. El aislamiento tiene que valer también
+-- para ellas, que es lo que esta suite mide.
+ALTER TABLE need DISABLE TRIGGER need_la_registra_una_empresa;
 INSERT INTO need (id, organization_id, created_by, title, status)
 SELECT pg_temp.fila(1, n), pg_temp.fila(0, n), :'IDENT', 'Necesidad de la organización ' || n, 'converted' FROM generate_series(1, 5) n;
+ALTER TABLE need ENABLE TRIGGER need_la_registra_una_empresa;
 
 -- Quien revisa no es quien crea (0036), y publicar sube la visibilidad.
 INSERT INTO challenge (id, organization_id, created_by, need_id, title, status, visibility,

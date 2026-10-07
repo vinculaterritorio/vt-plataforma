@@ -194,9 +194,11 @@ describe("invitaciones por correo (HTTP)", () => {
   });
 
   it("invita, y la invitacion aparece en la lista de SU organizacion", async () => {
+    // #333 (0085): en la UnACh, una universidad, se invita con el rol de una
+    // universidad. Con representante_empresarial el API responde 400.
     const r = await invitar(SID_MARIA, {
       email: "nueva" + MARCA,
-      role: "representante_empresarial",
+      role: "gestor_institucional",
     });
     expect(r.status).toBe(201);
     const creada = (await r.json()) as {
@@ -249,7 +251,7 @@ describe("invitaciones por correo (HTTP)", () => {
   it("la misma invitacion viva dos veces: 409", async () => {
     const r = await invitar(SID_MARIA, {
       email: "NUEVA" + MARCA.toUpperCase(),
-      role: "representante_empresarial",
+      role: "gestor_institucional",
     });
     expect(r.status).toBe(409);
   });
@@ -316,12 +318,12 @@ describe("invitaciones por correo (HTTP)", () => {
     );
     await enUnach(
       `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
-       VALUES ($1, $2, $3, 'representante_empresarial', 'active')`,
+       VALUES ($1, $2, $3, 'gestor_institucional', 'active')`,
       [MEMB_F1, IDENT_F1, ORG_UNACH],
     );
 
     // El alta por correo acepta a quien ya es miembro: es la primera mitad.
-    const inv = await invitar(SID_MARIA, { email: CORREO_F1, role: "representante_empresarial" });
+    const inv = await invitar(SID_MARIA, { email: CORREO_F1, role: "gestor_institucional" });
     expect(inv.status).toBe(201);
     const { id: invitacionId } = (await inv.json()) as { id: string };
 

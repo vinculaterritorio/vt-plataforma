@@ -458,8 +458,12 @@ export function SideNav({
    *
    * El diseño se escribió mirando a la persona de VS-01, que sí puede. Con tres
    * roles en producción, «siempre» deja de significar lo mismo.
+   *
+   * #333 (I-4): y con el rol no basta. Registra una EMPRESA: el tipo de la
+   * organización del contexto lo manda el servidor en la sesión, y si no viene
+   * (un API anterior) el botón no se pinta.
    */
-  const puedeRegistrar = canRegisterNeed(role);
+  const puedeRegistrar = canRegisterNeed(role, session?.activeContext?.organizationKind);
 
   return (
     <nav className={styles.nav} aria-label="Principal">
