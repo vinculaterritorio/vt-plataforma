@@ -76,9 +76,9 @@ describe('#223 — indicador de obligatorio, formulario por formulario', () => {
     expect(leyendaEn(document.querySelector('form')!)).not.toBeNull();
   });
 
-  it('/capabilities/new: capacidad y, si es de una unidad, su nombre; descripción no', async () => {
+  it('/capabilities/new: título y, si es de una unidad, su nombre; descripción no', async () => {
     render(<NewCapabilityPage />);
-    esperaObligatorio(screen.getByLabelText('Capacidad'));
+    esperaObligatorio(screen.getByLabelText('Título'));
     esperaOpcional(screen.getByLabelText('Descripción'));
     expect(leyendaEn(document.querySelector('form')!)).not.toBeNull();
     fireEvent.change(screen.getByLabelText(/De quién es la capacidad/), {
@@ -86,6 +86,34 @@ describe('#223 — indicador de obligatorio, formulario por formulario', () => {
     });
     // capability.service: «Una capacidad de unidad necesita el nombre de la unidad».
     esperaObligatorio(await screen.findByLabelText('Nombre de la unidad'));
+  });
+
+  it('/projects/new: al fallar validación marca aria-invalid y enfoca el título (#345)', async () => {
+    const { createProject } = await import('@/services/projects');
+    vi.mocked(createProject).mockRejectedValueOnce(new Error('El proyecto necesita un título.'));
+    render(<NewProjectPage />);
+    const input = screen.getByLabelText('Título');
+    expect(input.getAttribute('aria-invalid')).not.toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Crear proyecto' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('El proyecto necesita un título.');
+    });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('/capabilities/new: al fallar validación marca aria-invalid y enfoca el primer campo con error (#345)', async () => {
+    const { createCapability } = await import('@/services/capabilities');
+    vi.mocked(createCapability).mockRejectedValueOnce(new Error('La capacidad necesita un título.'));
+    render(<NewCapabilityPage />);
+    const input = screen.getByLabelText('Título');
+    expect(input.getAttribute('aria-invalid')).not.toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar capacidad' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('La capacidad necesita un título.');
+    });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input);
   });
 
   it('/units: el nombre sí, «cuelga de» no (vacío = raíz)', async () => {
