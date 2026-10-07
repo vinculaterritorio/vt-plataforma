@@ -364,9 +364,14 @@ y `gobernanza/DECISIONES_INTERINAS_2026-10-07.md`.
 - **Esperan al dueño y no se pueden derivar:** la cuenta de prueba de
   producción (#67, que retiene la épica #307), `GEMINI_TIER=paid` (#5), y D-4 de
   #320 (qué comuna es cada necesidad de producción).
-- **Consecuencia abierta de I-4, a decidir por el dueño:** en una empresa nadie
-  administra (ni invitar a un colega ni editar la ficha); hoy sólo la
-  administración de plataforma. Se dejó lo más protector.
+- **Decidido por el dueño al cierre del 07-10 (L-196):** «nadie puede
+  administrar o auto administrar su organización; ese rol y acción sólo queda
+  disponible para la administración». Ningún rol de organización da, cambia ni
+  revoca membresías, ni invita, ni edita la ficha de su organización: sólo la
+  administración de la plataforma. Hoy `gestor_institucional` y
+  `gestor_regional` sí pueden; **hay que retirárselo** (API, contrato y
+  pantallas `/memberships` y `/admin/memberships`). Se construye en **#342**,
+  que con esto sube al primer lugar de la cola junto con #346.
 - **Puerta:** `pnpm verify` dio **18 de 18 por primera vez** (L-189, L-191). El
   aviso de `braces` es un riesgo aceptado con fecha: **el 19-10-2026 el paso se
   pone rojo solo** y obliga a volver a decidir (`gobernanza/RIESGOS_ACEPTADOS.json`).
