@@ -78,6 +78,20 @@ export function indicatorTitle(id: string): string {
   return TITLES[id] ?? id;
 }
 
+/** Presentación del snapshot, no del catálogo de fórmulas firmables. */
+export function indicatorExplanation(id: string): string {
+  const textos: Record<string, string> = {
+    'M-03': 'Necesidades creadas en el mes, incluidas las archivadas.',
+    'M-04': 'Desafíos creados en el mes, tengan o no una necesidad vinculada.',
+    'M-05': 'De las necesidades creadas este mes, cuántas tienen un desafío creado también este mes.',
+    'M-06': 'Mediana del tiempo entre crear una necesidad y crear su desafío. Se consideran los desafíos creados este mes con una necesidad vinculada, aunque la necesidad sea anterior.',
+    'M-07': 'Porcentaje de necesidades creadas este mes que recibieron asistencia de IA este mismo mes. Cada necesidad cuenta una vez; los intentos sin respuesta no cuentan.',
+    'M-08': 'Porcentaje de sugerencias emitidas este mes con una decisión registrada: aplicada, aplicada con cambios o descartada. Cada sugerencia cuenta según su última decisión. Las emisiones anteriores al inicio del registro no se incluyen.',
+    'M-12': 'Mediana de la espera desde el último envío a revisión hasta la admisión, para los desafíos admitidos este mes. Se excluyen los casos sin un envío registrado.',
+  };
+  return textos[id] ?? 'No hay una descripción de este cálculo. Consulta su definición antes de interpretar la cifra.';
+}
+
 const decimal = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 1 });
 
 const NOMBRE_DISPOSICION: Record<DesgloseDisposicion["disposicion"], string> = {
@@ -97,7 +111,9 @@ export function formatIndicatorValue(row: Indicator): string {
   if (row.id === "M-06") {
     // `valor: null` es «sin pares»; `nCelda` cubre a un API anterior a ese campo.
     if (row.valor === null || row.nCelda === 0) return "Sin pares en el mes";
-    return `${row.valor ?? row.numerador} días`;
+    const dias = row.valor ?? row.numerador;
+    if (dias > 0 && dias < 0.05) return 'Menos de 0,1 días';
+    return `${decimal.format(dias)} días`;
   }
   if (row.id === "M-07") {
     // Sin necesidades creadas no hay tasa. «0 %» diría que se crearon y nadie

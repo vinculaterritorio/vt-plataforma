@@ -13,6 +13,7 @@ import {
   formatIndicatorValue,
   getIndicatorSnapshot,
   indicatorTitle,
+  indicatorExplanation,
   type IndicatorSnapshot,
 } from '@/services/indicators';
 import { Cargando } from '@/components/Cargando';
@@ -80,8 +81,9 @@ export default function IndicatorsPage() {
         <p className={styles.breadcrumb}>{`${org.organizationName} · Cifras de operación`}</p>
         <h1 className={styles.title}>Cifras de operación</h1>
         <p className={formStyles.caption}>
-          {data?.aviso ??
-            'Lectura de operación. No es warehouse ni resultado atribuible.'}
+          Cifras de la organización seleccionada, actualizadas al consultarlas.
+          {data?.propuesta ? ' Las fórmulas son propuestas pendientes de aprobación.' : ''}
+          {' '}Describen actividad; no permiten atribuir resultados a la plataforma.
         </p>
       </div>
 
@@ -105,7 +107,7 @@ export default function IndicatorsPage() {
               <tr>
                 <th scope="col">Indicador</th>
                 <th scope="col">Valor</th>
-                <th scope="col">n de celda</th>
+                <th scope="col">Casos considerados</th>
                 <th scope="col">Qué se contó</th>
               </tr>
             </thead>
@@ -126,8 +128,8 @@ export default function IndicatorsPage() {
                     {row.propuesta ? ' · Propuesta' : ''}
                   </td>
                   <td data-label="Valor">{formatIndicatorValue(row)}</td>
-                  <td data-label="n de celda">{row.nCelda}</td>
-                  <td data-label="Qué se contó">{row.predicado}</td>
+                  <td data-label="Casos considerados">{row.nCelda}</td>
+                  <td data-label="Qué se contó">{indicatorExplanation(row.id)}</td>
                 </tr>
               ))}
             </tbody>

@@ -200,16 +200,22 @@ export function IndicatorCatalog() {
                 que el resto: es una explicación, no un fallo. */}
             {a && !a.ok && <p className={propio.motivo}>{a.reason}</p>}
 
-            {d.formulaNumerator && (
+            {d.description && <p className={propio.formula}>{d.description}</p>}
+            {(d.formulaNumerator || d.sourceRef) && (
+              <details className={propio.detalle}>
+                <summary>Detalle del cálculo y fuente</summary>
+                {d.formulaNumerator && (
               <p className={propio.formula}>
                 {d.formulaNumerator}
                 {d.formulaDenominator ? ` ÷ ${d.formulaDenominator}` : ''}
               </p>
+                )}
+                {d.sourceRef && <p className={propio.pie}>{d.sourceRef}</p>}
+              </details>
             )}
 
             <p className={propio.pie}>
               {d.windowLabel}
-              {d.sourceRef ? ` · ${d.sourceRef}` : ''}
             </p>
           </li>
         );

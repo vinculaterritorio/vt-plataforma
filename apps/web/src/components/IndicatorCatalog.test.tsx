@@ -48,6 +48,17 @@ beforeEach(() => {
 });
 
 describe("IndicatorCatalog", () => {
+  it('reserva fórmulas y referencias internas para el detalle del cálculo (#344)', async () => {
+    definiciones.mockResolvedValue([def({ formulaNumerator: 'COUNT(need.created_at)', sourceRef: 'data/metricas.md #283' }) as never]);
+    render(<IndicatorCatalog />);
+    const fila = await screen.findByTestId('ind-M-03');
+    const detalle = fila.querySelector('details');
+    expect(detalle).not.toBeNull();
+    expect(detalle?.open).toBe(false);
+    expect(detalle?.textContent).toContain('COUNT(need.created_at)');
+    expect(detalle?.textContent).toContain('data/metricas.md #283');
+    expect(within(fila).getByText('Necesidades creadas en la ventana.')).toBeDefined();
+  });
   it("avisa de que una fórmula propuesta NO está acordada", async () => {
     definiciones.mockResolvedValue([def() as never]);
     render(<IndicatorCatalog />);
