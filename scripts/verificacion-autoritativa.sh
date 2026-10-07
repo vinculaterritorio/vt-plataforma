@@ -568,6 +568,10 @@ if [ "${SALTAR_APP:-0}" != "1" ]; then
   # impide el siguiente.
   paso "sin credenciales dentro"      node scripts/check-secretos.mjs
   paso "migraciones selladas"         node scripts/check-migraciones-selladas.mjs
+  # #339: una migracion nueva que anade una clave foranea o hace DML lleva
+  # `SET LOCAL row_security = off`; sin eso el migrador ve 0 filas bajo RLS
+  # forzada y la clave queda «validada» sin mirar nada.
+  paso "migraciones no validan a ciegas" node scripts/check-migraciones-rls.mjs
   paso "trazabilidad de la linea base" node scripts/check-trazabilidad.mjs
   # No decide la forma de paginacion —eso es del dueno y esta parqueado en
   # gobernanza/DECISIONES_PARA_CERRAR_2026-09-08.md—. Impide que mientras se

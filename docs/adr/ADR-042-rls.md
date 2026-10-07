@@ -39,3 +39,27 @@ El rol de ejecución de la aplicación **no** tiene `BYPASSRLS` (ver ADR-043).
 ## Verificación
 
 `db/tests/cross-tenant.sql`, ejecutado en CI contra una base efímera con datos de dos organizaciones. Comprueba: lectura directa por identificador conocido, denegación sin contexto, imposibilidad de actualizar o borrar filas ajenas, e imposibilidad de insertar filas atribuidas a otra organización.
+
+## Nota del 07-10-2026 — FORCE y las migraciones (#339, LEARN-061)
+
+Este ADR dice que `FORCE` «obliga a que las migraciones corran con un rol
+distinto», y ADR-043 hace a `vt_migrator` propietario de las tablas. Juntas, las
+dos decisiones tienen una consecuencia que no estaba escrita: **el migrador
+también queda sujeto a las políticas, y sin inquilino fijado ve 0 filas.** La
+validación de una clave foránea es una consulta y pasa por ellas, así que
+`ADD CONSTRAINT … FOREIGN KEY` y `VALIDATE CONSTRAINT` terminan con
+`convalidated = true` aunque existan filas que la violan; y un `UPDATE` o un
+`DELETE` de limpieza tocan 0 filas en silencio. Sólo miente la clave foránea:
+índices únicos, `CHECK`, `NOT NULL` y `EXCLUDE` recorren la tabla y fallan con
+ruido.
+
+**Regla, desde la migración 0085:** toda migración que añada o valide una clave
+foránea, o haga `UPDATE`, `DELETE` o `INSERT … SELECT`, lleva
+`SET LOCAL row_security = off`, para que ver 0 filas sea un error y no un
+silencio, y termina con una postcondición que aborta. `convalidated` no es
+evidencia. La impone `scripts/check-migraciones-rls.mjs`, dentro de `pnpm gate`;
+la excepción se escribe en la propia migración (`-- rls-no-aplica: <motivo>`).
+
+Alcance medido sobre las migraciones anteriores: en #339 (5 de 159 claves se
+añadieron sobre tablas ya forzadas; `0037` y `0046` señaladas; cero violaciones
+en las bases locales `vt` y `vt_dev`; producción sin medir).

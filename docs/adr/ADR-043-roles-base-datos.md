@@ -34,3 +34,11 @@ Las credenciales viven en Secret Manager y jamás en el repositorio (VT-SEC-SECR
 ## Verificación
 
 `db/tests/cross-tenant.sql` comprueba que `vt_app_runtime` no puede ejecutar DDL ni evadir RLS. En CI se verifica además que la cadena de conexión de la aplicación no corresponde a `vt_migrator`.
+
+## Nota del 07-10-2026 — el propietario bajo RLS forzada (#339)
+
+Que `vt_migrator` sea propietario de las tablas no lo exime de las políticas
+cuando la tabla lleva `FORCE ROW LEVEL SECURITY` (ADR-042): sin inquilino
+fijado ve 0 filas, y una clave foránea que añada queda «validada» sin haber
+mirado ninguna. La regla que se sigue de ahí, y el control que la impone, están
+en la nota del mismo día de ADR-042.
