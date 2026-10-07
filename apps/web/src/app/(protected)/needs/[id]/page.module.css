@@ -7,6 +7,31 @@
   width: 100%;
 }
 
+.breadcrumb {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: var(--vt-type-micro);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.breadcrumb a {
+  color: var(--vt-sem-text-secondary);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.title {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: var(--vt-type-h1);
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+}
+
 /*
  * UNA columna de lectura. Dos medidas de formulario de ancho: caben Región y
  * Comuna lado a lado, y lo actual junto a lo propuesto en el paso 2, sin que un

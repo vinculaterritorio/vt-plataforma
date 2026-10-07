@@ -257,16 +257,28 @@ export default function ChallengeDetailPage() {
 
   if (error && !row) {
     return (
-      <div className={styles.error} role="alert">
-        {error}
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/challenges">Desafíos</Link>
+        </p>
+        <h1 className={styles.title}>Desafío no disponible</h1>
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
       </div>
     );
   }
 
   if (!row) {
     return (
-      <div className={styles.error} role="alert">
-        El desafío no existe o no está disponible.
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/challenges">Desafíos</Link>
+        </p>
+        <h1 className={styles.title}>Desafío no encontrado</h1>
+        <div className={styles.error} role="alert">
+          El desafío no existe o no está disponible.
+        </div>
       </div>
     );
   }

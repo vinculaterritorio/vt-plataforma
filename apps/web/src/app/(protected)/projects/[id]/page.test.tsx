@@ -838,3 +838,16 @@ describe('#310 · un fallo de carga no se pinta como «no hay nada»', () => {
     expect(screen.getByRole('status').textContent).toBe('Cargando proyecto…');
   });
 });
+
+describe('proyecto no encontrado (#345)', () => {
+  it('el 404 tiene h1 y enlace de vuelta a proyectos', async () => {
+    vi.mocked(getProject).mockResolvedValueOnce(null as never);
+    render(<ProjectDetailPage />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Proyecto no encontrado' }),
+    ).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Proyectos' }).getAttribute('href')).toBe('/projects');
+    expect(screen.getByRole('alert')).toBeDefined();
+  });
+});
+

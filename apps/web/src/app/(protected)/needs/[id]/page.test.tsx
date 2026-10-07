@@ -848,6 +848,8 @@ describe('la universidad abre una necesidad que acaba de crear la empresa', () =
     expect((await screen.findByRole('alert')).textContent).toBe(
       'La necesidad no existe o no está disponible.',
     );
+    expect(screen.getByRole('heading', { level: 1, name: 'Necesidad no disponible' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Necesidades' }).getAttribute('href')).toBe('/needs');
     expect(screen.queryByLabelText('Título')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull();
     expect(screen.queryByRole('region', { name: /Paso 2/ })).toBeNull();
