@@ -506,10 +506,13 @@
 
 /* ── Focus Management ──────────────────────────────────────────────── */
 
-:focus-visible {
-  outline: 2px solid var(--vt-sem-focus-ring);
-  outline-offset: 2px;
-}
+/*
+ * El anillo de foco es el global de `tokens.css` (`*:focus-visible`). Aquí había
+ * una copia suelta, `:focus-visible { … 2px … }`: un selector sin clase local no
+ * es válido en un módulo CSS y `next dev --webpack` —el del stack de Docker—
+ * rechazaba la hoja entera, así que `/admin/dashboard` respondía 500 en local
+ * (medido en navegador el 07-10-2026). El build de producción lo toleraba.
+ */
 
 /* ── Print Styles ──────────────────────────────────────────────────── */
 
