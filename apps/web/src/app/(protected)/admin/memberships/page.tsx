@@ -36,6 +36,7 @@ import styles from '../page.module.css';
 import pageStyles from './page.module.css';
 import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
 import { getRoleLabel, rolesQueSePuedenDar } from '@/services/roles';
+import { conPunto } from '@/services/labels';
 import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
 import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAvisoConFoco';
 import { Cargando } from '@/components/Cargando';
@@ -249,7 +250,7 @@ export default function AdminMembershipsPage() {
                   .map((r) => r.label)
                   .join(', ')})`
               : 'Da membresías'
-          } y revoca o reactiva membresías de ${org.organizationName}. La tabla lista las activas y las revocadas; cada fila dice su estado. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. No puedes revocar la membresía con la que estás trabajando ahora.`}
+          } y revoca o reactiva membresías de ${conPunto(org.organizationName)} La tabla lista las activas y las revocadas; cada fila dice su estado. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. No puedes revocar la membresía con la que estás trabajando ahora.`}
         </p>
       </div>
 
@@ -298,7 +299,7 @@ export default function AdminMembershipsPage() {
 
       {fallo ? (
         <FalloDeCarga
-          que={`No se pudieron cargar las membresías de ${orgName}.`}
+          que={`No se pudieron cargar las membresías de ${conPunto(orgName)}`}
           detalle={fallo.detalle}
           onReintentar={() => void loadMemberships(true)}
         />

@@ -76,4 +76,29 @@ describe('bandeja · desafíos por revisar de otra organización (0081)', () => 
     await screen.findByRole('link', { name: 'Frío en poscosecha' });
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('pluraliza correctamente el resumen y no usa «(s)» (#345)', async () => {
+    vi.mocked(getWorkQueue).mockResolvedValue({
+      items: [
+        pendiente({ id: 'ch-1' }),
+        pendiente({ id: 'ch-2', titulo: 'Segundo desafío' }),
+      ],
+      resumen: { total: 2, atrasados: 1, porVencer: 0 },
+    });
+    const { container } = render(<WorkQueue />);
+    await screen.findByRole('link', { name: 'Segundo desafío' });
+    expect(container.textContent).toContain('2 pendientes · 1 atrasado · 0 por vencer');
+    expect(container.textContent).not.toContain('pendiente(s)');
+    expect(container.textContent).not.toContain('atrasado(s)');
+  });
+
+  it('singulariza correctamente cuando hay 1 pendiente y 0 atrasados', async () => {
+    vi.mocked(getWorkQueue).mockResolvedValue({
+      items: [pendiente({ id: 'ch-1' })],
+      resumen: { total: 1, atrasados: 0, porVencer: 0 },
+    });
+    const { container } = render(<WorkQueue />);
+    await screen.findByRole('link', { name: 'Frío en poscosecha' });
+    expect(container.textContent).toContain('1 pendiente · 0 atrasados · 0 por vencer');
+  });
 });

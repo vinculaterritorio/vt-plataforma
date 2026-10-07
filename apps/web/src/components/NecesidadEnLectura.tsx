@@ -26,6 +26,7 @@ import { useState } from 'react';
 import { Button } from '@vt/ui';
 import type { Need } from '@/services/needs';
 import { downloadNeedDocument, type NeedDocument } from '@/services/documents';
+import { conPunto } from '@/services/labels';
 import { pesoLegible } from '@/lib/adjuntos';
 import { FalloDeCarga } from './FalloDeCarga';
 import styles from './NecesidadEnLectura.module.css';
@@ -80,7 +81,7 @@ export function NecesidadEnLectura({
       </Titulo>
       <p className={styles.explicacion}>
         {need.organizationName
-          ? `La registró ${need.organizationName}. `
+          ? `La registró ${conPunto(need.organizationName)} `
           : 'La registró la organización que presenta el desafío. '}
         Puedes leerla y descargar sus documentos; no se puede modificar desde aquí.
       </p>

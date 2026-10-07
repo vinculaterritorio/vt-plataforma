@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   auditEventLabel,
+  conPunto,
   lecturaDeQuienRevisa,
   needStatusLabel,
   quienVeElDesafio,
@@ -166,5 +167,17 @@ describe("etiquetas de producto", () => {
       expect(auditEventLabel(evento), evento).not.toBe(evento);
     }
     expect(auditEventLabel("SuggestionEmitted")).toBe("El asistente propuso sugerencias");
+  });
+
+  describe("conPunto · evita doble punto en nombres que terminan en punto", () => {
+    it("no agrega punto a nombres que ya terminan en punto", () => {
+      expect(conPunto("Agrícola Las Vegas Ltda.")).toBe("Agrícola Las Vegas Ltda.");
+      expect(conPunto("Empresa S.A.")).toBe("Empresa S.A.");
+    });
+
+    it("agrega punto a nombres que no terminan en punto", () => {
+      expect(conPunto("Universidad de Concepción")).toBe("Universidad de Concepción.");
+      expect(conPunto("UdeC")).toBe("UdeC.");
+    });
   });
 });

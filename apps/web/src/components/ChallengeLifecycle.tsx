@@ -73,7 +73,7 @@ import {
 } from '@/services/challenges';
 import { listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { getAuditLog, type AuditEvent } from '@/services/audit';
-import { auditEventLabel, challengeStatusLabel } from '@/services/labels';
+import { auditEventLabel, challengeStatusLabel, conPunto } from '@/services/labels';
 import { MIN_MOTIVO_DESAFIO } from '@vt/contracts';
 import { FalloDeCarga } from './FalloDeCarga';
 import { NotaDelMinimo, esCorto } from './NotaDelMinimo';
@@ -333,9 +333,9 @@ export function ChallengeLifecycle({
     <>
       {/* -------------------------------------------------- RF-004/005/009/010 */}
       <section className={styles.bloque} aria-labelledby="ciclo-titulo">
-        <h3 id="ciclo-titulo" className={styles.encabezado}>
+        <h2 id="ciclo-titulo" className={styles.encabezado}>
           {externa ? 'Revisión de admisibilidad' : 'Admisibilidad y avance'}
-        </h3>
+        </h2>
         {externa ? (
           <p className={styles.explicacion}>
             {presentadoPor} envió este desafío a revisión. Aquí decides su
@@ -526,7 +526,7 @@ export function ChallengeLifecycle({
         {externa && (challenge.status === 'admissible' || challenge.status === 'published') && (
           <p className={styles.explicacion}>
             La admisibilidad de este desafío ya se decidió: se declaró admisible.
-            Lo que sigue es de {presentadoPor}.
+            Lo que sigue es de {conPunto(presentadoPor)}
           </p>
         )}
 
@@ -625,9 +625,9 @@ export function ChallengeLifecycle({
       <>
       {/* -------------------------------------------------------------- RF-007 */}
       <section className={styles.bloque} aria-labelledby="prioridad-titulo">
-        <h3 id="prioridad-titulo" className={styles.encabezado}>
+        <h2 id="prioridad-titulo" className={styles.encabezado}>
           Prioridad
-        </h3>
+        </h2>
         <p className={styles.explicacion}>
           Cuánto corre. Es independiente de la admisibilidad: se puede priorizar
           un desafío que todavía no se ha revisado, y uno admisible puede quedar
@@ -655,9 +655,9 @@ export function ChallengeLifecycle({
 
       {/* -------------------------------------------------------------- RF-006 */}
       <section className={styles.bloque} aria-labelledby="taxonomia-titulo">
-        <h3 id="taxonomia-titulo" className={styles.encabezado}>
+        <h2 id="taxonomia-titulo" className={styles.encabezado}>
           Clasificación
-        </h3>
+        </h2>
         <p className={styles.explicacion}>
           Con el mismo vocabulario que clasifica las capacidades, para que el
           problema y quien sabe resolverlo se puedan comparar. Clasificar no
@@ -749,9 +749,9 @@ export function ChallengeLifecycle({
 
       {/* -------------------------------------------- RF-010, la mitad «historial» */}
       <section className={styles.bloque} aria-labelledby="historial-titulo">
-        <h3 id="historial-titulo" className={styles.encabezado}>
+        <h2 id="historial-titulo" className={styles.encabezado}>
           Historial
-        </h3>
+        </h2>
         {eventos === null ? (
           <div data-testid="historial-sin-leer">
             <FalloDeCarga

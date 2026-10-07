@@ -52,6 +52,12 @@ vi.mock('@/contexts/SessionContext', () => ({
 }));
 
 beforeEach(() => {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+  };
   sesion.role = 'representante_empresarial';
   sesion.organizationKind = 'empresa';
   push.mockReset();
@@ -346,5 +352,64 @@ describe('#338 · guardar no crea dos necesidades', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1?asistente=1'));
     expect(createNeed).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('#345 · guardar borrador con todo vacío avisa antes de crear «Sin título»', () => {
+  it('al pulsar «Guardar borrador» con el formulario vacío, no crea y muestra el diálogo de confirmación', async () => {
+    const { container } = render(<NewNeedPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    expect(createNeed).not.toHaveBeenCalled();
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo).toBeDefined();
+    expect(screen.getByText('¿Guardar borrador sin contenido?')).toBeDefined();
+    expect(screen.getByText(/El formulario está completamente vacío/)).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Guardar como «Sin título»' })).toBeDefined();
+
+    expect(await axe(container)).toHaveNoViolations();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a editar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(createNeed).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByLabelText('Título'));
+  });
+
+  it('al confirmar en el diálogo, crea el borrador «Sin título» y navega a la ficha', async () => {
+    render(<NewNeedPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    const confirmar = await screen.findByRole('button', { name: 'Guardar como «Sin título»' });
+    fireEvent.click(confirmar);
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    expect(createNeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('al pulsar «Guardar y revisar con el asistente» con todo vacío, pide confirmación y al confirmar navega con asistente=1', async () => {
+    render(<NewNeedPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar y revisar con el asistente' }));
+
+    expect(createNeed).not.toHaveBeenCalled();
+    expect(await screen.findByRole('dialog')).toBeDefined();
+
+    const confirmar = screen.getByRole('button', { name: 'Guardar como «Sin título»' });
+    fireEvent.click(confirmar);
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1?asistente=1'));
+    expect(createNeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('si el título tiene texto, guarda directamente sin diálogo', async () => {
+    render(<NewNeedPage />);
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Nueva necesidad' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    expect(createNeed).toHaveBeenCalledWith({
+      title: 'Nueva necesidad',
+    });
   });
 });

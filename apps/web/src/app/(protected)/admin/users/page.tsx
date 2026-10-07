@@ -50,6 +50,7 @@ import {
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
 import { getRoleLabel, rolesQueSePuedenDar } from '@/services/roles';
+import { conPunto } from '@/services/labels';
 import { COLUMNA_MEMBRESIAS, MembresiasDePersona } from '@/components/MembresiasDePersona';
 import {
   assignPersonToOrganization,
@@ -365,7 +366,7 @@ export default function PlatformUsersPage() {
             {asignando.memberships.length > 0 && (
               <p className={formStyles.caption}>
                 Ya pertenece a{' '}
-                {asignando.memberships.map((m) => m.organizationName).join(', ')}.
+                {conPunto(asignando.memberships.map((m) => m.organizationName).join(', '))}{' '}
                 Esto se suma; no reemplaza ni retira nada.
               </p>
             )}
