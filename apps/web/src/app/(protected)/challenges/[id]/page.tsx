@@ -358,7 +358,11 @@ export default function ChallengeDetailPage() {
           ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
           y ahí queda registrado quién lo decidió.
         </p>
-        <ChallengeMatching challengeId={params.id} />
+        {row.status === 'published' || row.status === 'closed' ? (
+          <ChallengeMatching challengeId={params.id} />
+        ) : (
+          <p className={styles.caption}>Envía el desafío a matching desde su ciclo de revisión para proponer capacidades candidatas.</p>
+        )}
       </section>
 
       {/* VT-M13-RF-005 «matching con empresas, proyectos o desafios». El API

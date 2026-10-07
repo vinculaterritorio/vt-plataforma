@@ -66,7 +66,7 @@ vi.mock('@/contexts/SessionContext', () => ({
 
 // M04 vive en esta ficha y es de otro módulo: aquí sólo estorbaría con sus
 // propias llamadas al API.
-vi.mock('@/components/ChallengeMatching', () => ({ ChallengeMatching: () => null }));
+vi.mock('@/components/ChallengeMatching', () => ({ ChallengeMatching: () => <div data-testid="matching">Proponer como candidata</div> }));
 
 // M03 vive en su propio componente y tiene su propia prueba
 // (ChallengeLifecycle.test.tsx). Aquí sólo estorbaría con sus llamadas al API.
@@ -141,6 +141,17 @@ beforeEach(() => {
 });
 
 describe('Ficha de desafío — RF-005 de M13', () => {
+  it.each(['draft', 'submitted', 'admissible', 'rejected'])('no ofrece candidatas en %s (#344)', async (status) => {
+    vi.mocked(getChallenge).mockResolvedValue(desafio({ status }) as never);
+    render(<ChallengeDetailPage />);
+    await screen.findByTestId('m13-sujeto');
+    expect(screen.queryByTestId('matching')).toBeNull();
+  });
+  it.each(['published', 'closed'])('conserva matching en %s, como la columna matchable del API', async (status) => {
+    vi.mocked(getChallenge).mockResolvedValue(desafio({ status }) as never);
+    render(<ChallengeDetailPage />);
+    expect(await screen.findByTestId('matching')).toBeDefined();
+  });
   it('monta la pre-evaluación con ESTE desafío como sujeto', async () => {
     render(<ChallengeDetailPage />);
     const seccion = await screen.findByTestId('m13-sujeto');
