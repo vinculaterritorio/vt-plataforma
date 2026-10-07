@@ -180,8 +180,7 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
         {cargados && contexts.length === 0 && !session?.platformAdmin && !error && (
           <p className={styles.emptyHint}>
             No tienes organizaciones asignadas. Un gestor institucional debe
-            darte una membresía en el mantenedor de su organización. Si
-            administras la plataforma, reclama el puesto en Inicio.
+            darte una membresía en el mantenedor de su organización.
           </p>
         )}
         {contexts.map((ctx) => (

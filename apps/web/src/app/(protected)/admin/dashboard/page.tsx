@@ -163,8 +163,8 @@ export default function AdminDashboardPage() {
         </div>
         {/* El mismo texto que `/admin`: dice de quién es y qué se puede hacer. */}
         <p>
-          Esta pantalla es de quien administra la plataforma. Si el puesto está
-          libre, reclámalo desde Inicio.
+          Esta pantalla es de quien administra la plataforma. Si necesitas ese
+          acceso, pídeselo a quien la administra.
         </p>
       </div>
     );

@@ -30,8 +30,8 @@ export default function PlatformAdminPage() {
       <div className={styles.page}>
         <h1 className={styles.title}>Plataforma</h1>
         <p className={styles.subtitle}>
-          Esta pantalla es de quien administra la plataforma. Si el puesto está
-          libre, reclámalo desde Inicio.
+          Esta pantalla es de quien administra la plataforma. Si necesitas ese
+          acceso, pídeselo a quien la administra.
         </p>
       </div>
     );

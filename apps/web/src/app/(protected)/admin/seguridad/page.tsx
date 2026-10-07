@@ -242,8 +242,8 @@ export default function SeguridadPage() {
           Esta pantalla es de quien administra la plataforma: informa de cómo se
           autentica el despliegue entero, no de tu organización. Si buscabas tu
           propia sesión, está en{' '}
-          <Link href="/cuenta">Cuenta y sesión</Link>. Si el puesto de
-          administración está libre, se reclama desde Inicio.
+          <Link href="/cuenta">Cuenta y sesión</Link>. Si necesitas este
+          acceso, pídeselo a quien administra la plataforma.
         </p>
       </div>
     );
