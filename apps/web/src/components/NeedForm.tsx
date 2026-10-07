@@ -56,6 +56,8 @@ export interface NeedFormProps {
   orgName: string;
   soloLectura?: boolean;
   guardando?: boolean;
+  /** Si la necesidad ya se convirtió en desafío (#345). */
+  convertida?: boolean;
   /** Campo que el servidor rechazó (`error.details[0].field`), si lo hubo (#219). */
   campoRechazado?: string | null;
   /** Texto con que se creó la necesidad. Sólo se ofrece si difiere de la descripción. */
@@ -92,6 +94,7 @@ export function NeedForm({
   orgName,
   soloLectura = false,
   guardando = false,
+  convertida = false,
   campoRechazado = null,
   textoOriginal = null,
   documentos,
@@ -391,9 +394,18 @@ export function NeedForm({
           Documentos adjuntos
         </h3>
         <p className={styles.ayuda}>
-          Sólo {orgName} los ve; adjuntar no publica. El asistente los lee junto con
-          el texto cuando le pides revisar. Se adjuntan {FORMATOS_ADMITIDOS}, de hasta
-          10 MB cada uno. Un Word o un Excel se exporta antes a PDF.
+          {convertida ? (
+            <>
+              Al estar convertida, si {orgName} es una empresa, las universidades pueden leer
+              estos documentos (sólo lectura).
+            </>
+          ) : (
+            <>
+              Sólo {orgName} los ve; adjuntar no publica. El asistente los lee junto con
+              el texto cuando le pides revisar. Se adjuntan {FORMATOS_ADMITIDOS}, de hasta
+              10 MB cada uno. Un Word o un Excel se exporta antes a PDF.
+            </>
+          )}
         </p>
         {documentos === null ? (
           <FalloDeCarga

@@ -848,6 +848,8 @@ describe('la universidad abre una necesidad que acaba de crear la empresa', () =
     expect((await screen.findByRole('alert')).textContent).toBe(
       'La necesidad no existe o no está disponible.',
     );
+    expect(screen.getByRole('heading', { level: 1, name: 'Necesidad no disponible' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Necesidades' }).getAttribute('href')).toBe('/needs');
     expect(screen.queryByLabelText('Título')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull();
     expect(screen.queryByRole('region', { name: /Paso 2/ })).toBeNull();
@@ -1030,6 +1032,16 @@ describe('la dueña lee quién puede ver su necesidad', () => {
     expect(texto).not.toMatch(/solo tu organización/i);
     expect(texto).not.toContain('Secretaría Técnica');
     expect(listChallenges).toHaveBeenCalledTimes(1);
+  });
+
+  it('convertida: los documentos explican que las universidades pueden leerlos y no dice «Sólo <empresa> los ve» (#345)', async () => {
+    vi.mocked(getNeed).mockResolvedValue(convertida as never);
+    vi.mocked(listChallenges).mockResolvedValue(desafio('draft'));
+    const texto = await pagina();
+    expect(texto).toContain(
+      'Al estar convertida, si Agrícola Las Vegas es una empresa, las universidades pueden leer estos documentos (sólo lectura).',
+    );
+    expect(texto).not.toContain('Sólo Agrícola Las Vegas los ve');
   });
 
   it('si los desafíos no se pueden leer, la ficha carga igual y no promete privacidad', async () => {

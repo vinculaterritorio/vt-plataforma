@@ -232,6 +232,10 @@ describe('/admin/memberships · teclado y axe', () => {
 
     await user.tab();
     expect(document.activeElement).toBe(
+      screen.getByRole('region', { name: 'Membresías' }),
+    );
+    await user.tab();
+    expect(document.activeElement).toBe(
       screen.getByRole('button', { name: 'Revocar membresía de Juan Pérez' }),
     );
     await user.tab();
@@ -306,5 +310,13 @@ describe('/admin/memberships · un fallo de carga no es «no hay membresías» (
     const { container } = render(<AdminMembershipsPage />);
     await screen.findByText(FALLO);
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('#345 · la tabla desborda en un contenedor con scroll con tabIndex=0 y role=region', async () => {
+    listar.mockResolvedValue([CARLA, JUAN]);
+    render(<AdminMembershipsPage />);
+    const region = await screen.findByRole('region', { name: 'Membresías' });
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(within(region).getByRole('table')).toBeDefined();
   });
 });

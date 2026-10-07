@@ -4,7 +4,7 @@
 
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, RequiredLegend, Textarea } from '@vt/ui';
 import { createProject } from '@/services/projects';
@@ -16,6 +16,7 @@ import { Cargando } from '@/components/Cargando';
 export default function NewProjectPage() {
   const router = useRouter();
   const { session, loading } = useSession();
+  const titleRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [saving, setSaving] = useState(false);
@@ -63,6 +64,7 @@ export default function NewProjectPage() {
           : 'No se pudo crear el proyecto. Revisa tu conexión e intenta nuevamente.',
       );
       setSaving(false);
+      titleRef.current?.focus();
     }
   }
 
@@ -87,10 +89,12 @@ export default function NewProjectPage() {
         <RequiredLegend />
         <Input
           id="project-title"
+          ref={titleRef}
           required
           label="Título"
           value={title}
           maxLength={300}
+          aria-invalid={error ? true : undefined}
           onChange={(e) => setTitle(e.target.value)}
         />
 

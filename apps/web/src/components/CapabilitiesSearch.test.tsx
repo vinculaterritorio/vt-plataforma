@@ -6,11 +6,18 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { CapabilitiesSearch } from "./CapabilitiesSearch";
-import { searchCapabilities, listTaxonomy } from "@/services/capabilities";
+import {
+  searchCapabilities,
+  listTaxonomy,
+  setValidationStatus,
+  setVisibility,
+} from "@/services/capabilities";
 
 vi.mock("@/services/capabilities", () => ({
   searchCapabilities: vi.fn(),
   listTaxonomy: vi.fn(),
+  setValidationStatus: vi.fn(),
+  setVisibility: vi.fn(),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -138,4 +145,22 @@ describe("CapabilitiesSearch", () => {
     expect(within(fila).getByText("En revisión")).toBeDefined();
     expect(within(fila).queryByText("en_revision")).toBeNull();
   });
+
+  it('validar y compartir anuncian el cambio con role="status" (#345)', async () => {
+    buscar.mockResolvedValue({
+      capacidades: [
+        cap({ id: 'c-1', validationStatus: 'declarada', visibility: 'institucional' }) as never,
+      ],
+      total: 1,
+    });
+    vi.mocked(setValidationStatus).mockResolvedValue(
+      cap({ id: 'c-1', validationStatus: 'validada', visibility: 'institucional' }) as never,
+    );
+    render(<CapabilitiesSearch />);
+    const fila = await screen.findByTestId('cap-c-1');
+    fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+    const aviso = await screen.findByRole('status');
+    expect(aviso.textContent).toContain('Capacidad validada.');
+  });
 });
+

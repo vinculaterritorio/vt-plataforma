@@ -364,8 +364,14 @@ export default function ProjectDetailPage() {
 
   if (!row) {
     return (
-      <div className={styles.error} role="alert">
-        {error ?? 'No encontramos ese proyecto en tu organización activa.'}
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/projects">Proyectos</Link>
+        </p>
+        <h1 className={styles.title}>Proyecto no encontrado</h1>
+        <div className={styles.error} role="alert">
+          {error ?? 'No encontramos ese proyecto en tu organización activa.'}
+        </div>
       </div>
     );
   }

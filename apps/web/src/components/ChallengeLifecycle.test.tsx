@@ -370,6 +370,32 @@ describe('RF-006 · la clasificación', () => {
     await waitFor(() => expect(alta()).toBeDefined());
     expect(alta().disabled).toBe(false);
   });
+
+  it('sin categorías en el catálogo dice «No hay categorías en el catálogo» y no «No queda ninguna por añadir» (#345)', async () => {
+    vi.mocked(listTaxonomy).mockResolvedValue([]);
+    await pintar(desafio({ status: 'draft' }));
+    const alta = () =>
+      screen.getByRole('combobox', { name: /añadir categoría/i }) as HTMLSelectElement;
+    await waitFor(() => expect(alta()).toBeDefined());
+    expect(alta().disabled).toBe(true);
+    expect(screen.getByText('No hay categorías en el catálogo')).toBeDefined();
+    expect(screen.queryByText('No queda ninguna por añadir')).toBeNull();
+  });
+
+  it('cuando se añadieron todas las del catálogo dice «No queda ninguna por añadir»', async () => {
+    vi.mocked(listTaxonomy).mockResolvedValue([
+      { id: 't1', code: 'AGRO', label: 'Agroindustria', parentId: null },
+    ]);
+    vi.mocked(listChallengeTaxonomies).mockResolvedValue([
+      { taxonomyId: 't1', code: 'AGRO', label: 'Agroindustria', addedAt: '2026-09-01T10:00:00.000Z' },
+    ]);
+    await pintar(desafio({ status: 'draft' }));
+    const alta = () =>
+      screen.getByRole('combobox', { name: /añadir categoría/i }) as HTMLSelectElement;
+    await waitFor(() => expect(alta()).toBeDefined());
+    expect(alta().disabled).toBe(true);
+    expect(screen.getByText('No queda ninguna por añadir')).toBeDefined();
+  });
 });
 
 describe('quien sólo consulta ve el estado pero no lo mueve', () => {
@@ -591,3 +617,19 @@ describe('#280 · el motivo de revisar y de cerrar pide el mínimo del API', () 
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('foco y anuncios tras acciones del ciclo (#345)', () => {
+  it('declarar admisible anuncia el resultado con role="status" y el foco no cae a body', async () => {
+    vi.mocked(reviewChallenge).mockResolvedValue(desafio({ status: 'admissible' }));
+    await pintar(desafio({ status: 'submitted' }));
+    const boton = screen.getByRole('button', { name: /declarar admisible/i });
+    fireEvent.click(boton);
+    const aviso = await screen.findByText('Desafío declarado admisible.');
+    expect(aviso.getAttribute('role')).toBe('status');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(aviso);
+      expect(document.activeElement).not.toBe(document.body);
+    });
+  });
+});
+

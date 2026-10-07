@@ -215,3 +215,38 @@ describe('NeedForm · errores y accesibilidad de la comuna', () => {
     expect(propias).toEqual([]);
   });
 });
+
+describe('NeedForm · visibilidad de documentos adjuntos (#345)', () => {
+  it('una necesidad convertida explica que las universidades pueden leer los documentos', () => {
+    render(
+      <NeedForm
+        valores={{ title: 'Riego', description: '', territory: null }}
+        onCambio={() => {}}
+        onGuardar={() => {}}
+        orgName="Agrícola Las Vegas"
+        documentos={[]}
+        convertida={true}
+      />,
+    );
+    expect(
+      screen.getByText(
+        /Al estar convertida, si Agrícola Las Vegas es una empresa, las universidades pueden leer estos documentos \(sólo lectura\)\./,
+      ),
+    ).toBeDefined();
+    expect(screen.queryByText(/Sólo Agrícola Las Vegas los ve/)).toBeNull();
+  });
+
+  it('un borrador normal dice que sólo la organización ve los documentos', () => {
+    render(
+      <NeedForm
+        valores={{ title: 'Riego', description: '', territory: null }}
+        onCambio={() => {}}
+        onGuardar={() => {}}
+        orgName="Agrícola Las Vegas"
+        documentos={[]}
+      />,
+    );
+    expect(screen.getByText(/Sólo Agrícola Las Vegas los ve; adjuntar no publica\./)).toBeDefined();
+  });
+});
+
