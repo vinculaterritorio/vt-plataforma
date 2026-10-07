@@ -81,18 +81,23 @@ export function CapabilitiesSearch() {
   /** Qué fila está esperando respuesta, para no dejar pulsar dos veces. */
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
 
   /**
    * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
    * respuesta trae el estado real —el sello de validación entre otras cosas— y
    * pintar lo pedido haría que un cambio a medias se viera completo.
    */
-  const aplicar = async (id: string, accion: () => Promise<Capability>) => {
+  const aplicar = async (id: string, accion: () => Promise<Capability>, mensaje?: string) => {
     setOcupada(id);
     setErrorAccion(null);
+    setAvisoAccion(null);
     try {
       const actualizada = await accion();
       setRows((previas) => previas.map((c) => (c.id === id ? actualizada : c)));
+      if (mensaje) {
+        setAvisoAccion(mensaje);
+      }
     } catch (err) {
       setErrorAccion(
         err instanceof Error ? err.message : 'No se pudo aplicar el cambio. Intenta de nuevo.',
@@ -239,11 +244,16 @@ export function CapabilitiesSearch() {
                       size="compact"
                       disabled={ocupada === c.id}
                       onClick={() =>
-                        aplicar(c.id, () =>
-                          setValidationStatus(
-                            c.id,
-                            c.validationStatus === 'validada' ? 'declarada' : 'validada',
-                          ),
+                        aplicar(
+                          c.id,
+                          () =>
+                            setValidationStatus(
+                              c.id,
+                              c.validationStatus === 'validada' ? 'declarada' : 'validada',
+                            ),
+                          c.validationStatus === 'validada'
+                            ? 'Validación quitada.'
+                            : 'Capacidad validada.',
                         )
                       }
                     >
@@ -254,11 +264,16 @@ export function CapabilitiesSearch() {
                       size="compact"
                       disabled={ocupada === c.id}
                       onClick={() =>
-                        aplicar(c.id, () =>
-                          setVisibility(
-                            c.id,
-                            c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
-                          ),
+                        aplicar(
+                          c.id,
+                          () =>
+                            setVisibility(
+                              c.id,
+                              c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
+                            ),
+                          c.visibility === 'ecosistema'
+                            ? 'Capacidad reservada a tu institución.'
+                            : 'Capacidad compartida con el ecosistema.',
                         )
                       }
                     >
@@ -352,6 +367,11 @@ export function CapabilitiesSearch() {
         <div className={styles.error} role="alert">
           {errorAccion}
         </div>
+      )}
+      {avisoAccion && (
+        <p className={styles.aviso} role="status">
+          {avisoAccion}
+        </p>
       )}
       {cuerpo}
     </div>

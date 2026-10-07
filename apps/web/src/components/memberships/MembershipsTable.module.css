@@ -22,6 +22,12 @@
   overflow-x: auto;
 }
 
+.container:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+  border-radius: var(--vt-radius-md);
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;

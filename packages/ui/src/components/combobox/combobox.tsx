@@ -220,7 +220,10 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(
             {label}
           </FieldLabel>
         )}
-        <div className={`${styles.wrapper} ${styles[`size-${size}`]}`}>
+        <div
+          className={`${styles.wrapper} ${styles[`size-${size}`]}`}
+          data-vt-density={size === "compact" ? "compact" : undefined}
+        >
           <input
             ref={inputRef}
             {...props}

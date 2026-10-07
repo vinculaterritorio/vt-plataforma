@@ -591,3 +591,18 @@ describe('Ficha de desafío — #316: guardar dice qué versión leyó', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('desafío no encontrado (#345)', () => {
+  it('el 404 tiene h1 y enlace de vuelta a desafíos', async () => {
+    vi.mocked(getChallenge).mockRejectedValueOnce(
+      new Error('El desafío no existe o no está disponible.'),
+    );
+    render(<ChallengeDetailPage />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Desafío no disponible' }),
+    ).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Desafíos' }).getAttribute('href')).toBe('/challenges');
+    expect(screen.getByRole('alert')).toBeDefined();
+  });
+});
+

@@ -254,6 +254,22 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).queryByRole("button", { name: /aceptó/i })).toBeNull();
   });
+
+  it('«Invitación enviada» lleva role="status" (#345)', async () => {
+    candidatos.mockResolvedValue([
+      cand({
+        status: "en_shortlist",
+        shortlistedAt: "2026-09-05T01:00:00.000Z",
+        invitationStatus: null,
+      }) as never,
+    ]);
+    invitar.mockResolvedValue({ id: "inv-1", status: "enviada" } as never);
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /invitar/i }));
+    const aviso = await screen.findByRole("status");
+    expect(aviso.textContent).toContain("Invitación enviada.");
+  });
 });
 
 describe("ChallengeMatching — la lista de compatibles no corta en silencio", () => {
