@@ -129,4 +129,26 @@ describe('#315 · /admin/dashboard — cada tarjeta lleva la definición de su c
     await screen.findByRole('heading', { level: 1, name: 'Panel de plataforma' });
     expect(screen.queryByRole('heading', { name: 'Conteos de la plataforma' })).toBeNull();
   });
+
+  it('muestra roles legibles en la tabla de auditoría en vez de códigos crudos (#345)', async () => {
+    vi.mocked(platform.listMembershipsAudit).mockResolvedValue({
+      data: [
+        {
+          membershipId: 'mem-1',
+          vtIdentityId: 'id-1',
+          organizationId: 'org-1',
+          role: 'representante_empresarial',
+          status: 'active',
+          fullName: 'Ana Pérez',
+          organizationName: 'Agrícola Las Vegas Ltda.',
+          validFrom: '2026-01-01T00:00:00Z',
+          validUntil: null,
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 100 },
+    });
+    render(<AdminDashboardPage />);
+    expect(await screen.findByText('Representante empresarial')).toBeDefined();
+    expect(screen.queryByText('representante_empresarial')).toBeNull();
+  });
 });

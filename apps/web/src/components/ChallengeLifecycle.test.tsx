@@ -633,3 +633,24 @@ describe('foco y anuncios tras acciones del ciclo (#345)', () => {
   });
 });
 
+describe('jerarquía de encabezados y regiones únicas (#345)', () => {
+  it('los bloques del ciclo se encabezan con h2 y sus regiones están rotuladas sin duplicados', async () => {
+    await pintar(desafio({ status: 'draft' }));
+    const encabezados = screen.getAllByRole('heading', { level: 2 });
+    const textos = encabezados.map((h) => h.textContent);
+    expect(textos).toContain('Admisibilidad y avance');
+    expect(textos).toContain('Prioridad');
+    expect(textos).toContain('Clasificación');
+    expect(textos).toContain('Historial');
+
+    // No hay saltos a h3 en las secciones principales
+    expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
+
+    // Cada sección tiene un aria-labelledby único que apunta a su encabezado
+    const regiones = document.querySelectorAll('section[aria-labelledby]');
+    const labels = Array.from(regiones).map((r) => r.getAttribute('aria-labelledby'));
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+});
+
+

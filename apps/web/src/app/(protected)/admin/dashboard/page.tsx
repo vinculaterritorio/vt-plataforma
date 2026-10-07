@@ -26,6 +26,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button, Badge, Select } from '@vt/ui';
+import { getRoleLabel } from '@/services/roles';
 import { useSession } from '@/contexts/SessionContext';
 import {
   getMetrics,
@@ -400,7 +401,7 @@ export default function AdminDashboardPage() {
                     <tr key={m.membershipId}>
                       <td data-label="Usuario">{m.fullName}</td>
                       <td data-label="Organización">{m.organizationName}</td>
-                      <td data-label="Rol">{m.role}</td>
+                      <td data-label="Rol">{getRoleLabel(m.role)}</td>
                       <td data-label="Estado">
                         <Badge tone={m.status === 'active' ? 'success' : 'danger'}>
                           {m.status === 'active' ? 'Activo' : 'Revocado'}

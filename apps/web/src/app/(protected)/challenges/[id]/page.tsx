@@ -42,7 +42,7 @@ import { ChallengeLifecycle } from '@/components/ChallengeLifecycle';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
 import { SubjectFundingPrescreens } from '@/components/SubjectFundingPrescreens';
-import { challengeStatusLabel, quienVeElDesafio, visibilityLabel } from '@/services/labels';
+import { challengeStatusLabel, quienVeElDesafio, visibilityLabel, conPunto } from '@/services/labels';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canReviewChallenge } from '@/services/roles';
@@ -295,7 +295,7 @@ export default function ChallengeDetailPage() {
            enviaron a revisar, y sólo para eso. */
         <p className={styles.caption}>
           <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} lo envió a
-          la revisión de admisibilidad de {orgName}. Puedes leerlo, con su
+          la revisión de admisibilidad de {conPunto(orgName)} Puedes leerlo, con su
           necesidad de origen y sus documentos, y decidir su admisibilidad.
         </p>
       ) : (
@@ -363,8 +363,8 @@ export default function ChallengeDetailPage() {
       <>
       {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
           sentido: «quien puede ayudarme con esto». */}
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Quién puede ayudar</h2>
+      <section className={styles.section} aria-labelledby="matching-titulo">
+        <h2 id="matching-titulo" className={styles.sectionTitle}>Quién puede ayudar</h2>
         <p className={styles.caption}>
           Capacidades de tu institución y de las que otras han compartido con el
           ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
@@ -386,8 +386,8 @@ export default function ChallengeDetailPage() {
           un desafio publicado es justamente el que mas se va a pre-evaluar.
           Colgarla de `locked` habria cumplido el requisito solo mientras nadie
           publicara nada. */}
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Con qué se podría financiar</h2>
+      <section className={styles.section} aria-labelledby="financiamiento-titulo">
+        <h2 id="financiamiento-titulo" className={styles.sectionTitle}>Con qué se podría financiar</h2>
         {/* Encuadre, no el P0: la sección lo dice dos veces por su cuenta —en
             su cabecera y en cada fila— y decirlo una tercera aquí lo convierte
             en ruido que se salta al leer. El verbo sí es el del requisito: se
@@ -403,8 +403,8 @@ export default function ChallengeDetailPage() {
           servicio aceptaba `challengeId` desde el primer dia y ninguna pantalla
           lo ofrecia, asi que la cadena necesidad -> desafio -> proyecto estaba
           rota para una persona. */}
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Proyectos</h2>
+      <section className={styles.section} aria-labelledby="proyectos-titulo">
+        <h2 id="proyectos-titulo" className={styles.sectionTitle}>Proyectos</h2>
         {derivados === undefined ? (
           <Cargando variante="linea">Cargando los proyectos de este desafío…</Cargando>
         ) : derivados === null ? (

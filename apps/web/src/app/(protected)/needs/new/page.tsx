@@ -9,7 +9,14 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@vt/ui';
+import {
+  Button,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogContent,
+  DialogFooter,
+} from '@vt/ui';
 import { createNeed } from '@/services/needs';
 import { attachNeedDocument } from '@/services/documents';
 import { recordarAdjuntosFallidos, type AdjuntoFallido } from '@/lib/adjuntos';
@@ -17,6 +24,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { canRegisterNeed, canStructureNeed } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import { PageHeader } from '@/components/PageHeader';
+import { conPunto } from '@/services/labels';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import styles from './page.module.css';
 import { Cargando } from '@/components/Cargando';
@@ -37,6 +45,7 @@ export default function NewNeedPage() {
    */
   const [archivos, setArchivos] = useState<File[]>([]);
   const [guardando, setGuardando] = useState<'borrador' | 'asistente' | null>(null);
+  const [confirmandoVacio, setConfirmandoVacio] = useState<'borrador' | 'asistente' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
@@ -82,7 +91,7 @@ export default function NewNeedPage() {
     );
   }
 
-  async function guardar(conAsistente: boolean) {
+  async function ejecutarGuardado(conAsistente: boolean) {
     /*
      * Una necesidad por guardado (#338). Los dos botones crean, y cada uno sólo
      * sabe si guarda ÉL: mientras «…con el asistente» guardaba, «Guardar
@@ -94,8 +103,8 @@ export default function NewNeedPage() {
     setError(null);
     try {
       const need = await createNeed({
-        title: valores.title || undefined,
-        description: valores.description || undefined,
+        title: valores.title.trim() || undefined,
+        description: valores.description.trim() || undefined,
         // Con comuna elegida viaja su código y el servidor deriva el nombre
         // oficial (#296); sin ella no se manda territorio.
         ...(valores.communeCut
@@ -141,12 +150,47 @@ export default function NewNeedPage() {
     }
   }
 
+  function guardar(conAsistente: boolean) {
+    if (guardando) return;
+    /*
+     * #345 — «Guardar borrador» con todo vacío crea una necesidad «Sin título»
+     * sin avisar. Si nada se ha completado, se pide confirmación antes de
+     * crear un borrador «Sin título» vacío en el sistema.
+     */
+    const estaVacio =
+      !valores.title.trim() &&
+      !valores.description.trim() &&
+      !valores.territory &&
+      !valores.communeCut &&
+      archivos.length === 0;
+
+    if (estaVacio) {
+      setConfirmandoVacio(conAsistente ? 'asistente' : 'borrador');
+      return;
+    }
+
+    void ejecutarGuardado(conAsistente);
+  }
+
+  function alCancelarVacio() {
+    setConfirmandoVacio(null);
+    document.getElementById('need-title')?.focus();
+  }
+
+  function alConfirmarVacio() {
+    const modo = confirmandoVacio;
+    setConfirmandoVacio(null);
+    if (modo) {
+      void ejecutarGuardado(modo === 'asistente');
+    }
+  }
+
   return (
     <div className={styles.page}>
       <PageHeader
         organizacion={ctx.organizationName}
         titulo="Registrar necesidad"
-        bajada={`Se guarda como borrador privado de ${ctx.organizationName}. Guardar no publica.`}
+        bajada={`Se guarda como borrador privado de ${conPunto(ctx.organizationName)} Guardar no publica.`}
       />
 
       {error && (
@@ -194,6 +238,35 @@ export default function NewNeedPage() {
           }
         />
       </section>
+
+      {confirmandoVacio !== null && (
+        <Dialog
+          open
+          onClose={alCancelarVacio}
+          titleId="dialogo-vacio-titulo"
+        >
+          <DialogHeader>
+            <DialogTitle id="dialogo-vacio-titulo">
+              ¿Guardar borrador sin contenido?
+            </DialogTitle>
+          </DialogHeader>
+          <DialogContent>
+            <p className={styles.modalTexto}>
+              El formulario está completamente vacío. Si guardas ahora, se creará
+              una necesidad con el nombre <strong>«Sin título»</strong>. Puedes
+              completar los datos más tarde desde la ficha.
+            </p>
+          </DialogContent>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={alCancelarVacio}>
+              Volver a editar
+            </Button>
+            <Button type="button" variant="primary" onClick={alConfirmarVacio}>
+              Guardar como «Sin título»
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      )}
     </div>
   );
 }

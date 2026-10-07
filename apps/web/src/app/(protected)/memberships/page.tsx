@@ -60,7 +60,7 @@ import {
   type InvitacionPendiente,
 } from '@/services/memberships';
 import { listarExportaciones, type Exportacion } from '@/services/audit';
-import { membershipStatusLabel } from '@/services/labels';
+import { membershipStatusLabel, conPunto } from '@/services/labels';
 import { SubstituteMembership } from '@/components/SubstituteMembership';
 import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal';
 import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAvisoConFoco';
@@ -261,7 +261,7 @@ export default function MembershipsPage() {
       await reload();
 
       setNotice(
-        `Membresía de ${getRoleLabel(newRole)} otorgada a ${picked.fullName} en ${orgName}. La persona debe elegir ese contexto; no se publican datos.`,
+        `Membresía de ${getRoleLabel(newRole)} otorgada a ${picked.fullName} en ${conPunto(orgName)} La persona debe elegir ese contexto; no se publican datos.`,
       );
 
       // Limpiar modal
@@ -476,7 +476,7 @@ export default function MembershipsPage() {
           * trabajas ahora (`admin-memberships.controller.ts`). Se dice eso.
           */}
         <p className={styles.caption}>
-          Solo de {orgName}. No puedes otorgarte membresías, ni revocar o cambiar
+          Solo de {conPunto(orgName)} No puedes otorgarte membresías, ni revocar o cambiar
           el rol de la membresía con la que estás trabajando ahora: eso lo hace
           otra persona gestora. Estos cambios los ven quienes administran
           membresías aquí y la persona afectada; no se publica nada. GORE, CORFO y
@@ -706,7 +706,7 @@ export default function MembershipsPage() {
           <Cargando>Cargando membresías…</Cargando>
         ) : fallo ? (
           <FalloDeCarga
-            que={`No se pudieron cargar las membresías de ${orgName}.`}
+            que={`No se pudieron cargar las membresías de ${conPunto(orgName)}`}
             detalle={fallo.detalle}
             onReintentar={() => void cargar()}
           />
