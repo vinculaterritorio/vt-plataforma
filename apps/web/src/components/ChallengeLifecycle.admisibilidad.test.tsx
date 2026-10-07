@@ -1,6 +1,6 @@
 /**
  * El ciclo del desafío cuando la admisibilidad la revisa OTRA organización —
- * migración 0081, decisión interina del 02-10-2026 (a ratificar por el dueño):
+ * migración 0081, decisión del dueño, ratificada el 07-10-2026:
  * enviar a revisión comparte el desafío con la Secretaría Técnica.
  *
  * El defecto que esto cierra, medido ese día: una empresa enviaba su desafío y
@@ -166,12 +166,9 @@ describe('la empresa · después de enviar', () => {
         performedByAi: false,
         actorDisplayName: null,
         occurredAt: '2026-10-02T12:00:00.000Z',
-        detail: {
-          from: 'submitted',
-          to: 'draft',
-          request: 'Falta el volumen anual de fruta.',
-          reviewerOrganizationName: 'Secretaría Técnica Ñuble',
-        },
+        // #287: el historial trae ids y códigos; la solicitud viene del desafío.
+        detail: { from: 'submitted', to: 'draft' },
+        reviewerOrganizationName: 'Secretaría Técnica Ñuble',
       },
     ]);
     await comoEmpresa(desafio({ status: 'draft', infoRequest: 'Falta el volumen anual de fruta.' }));
@@ -191,7 +188,8 @@ describe('la empresa · después de enviar', () => {
         performedByAi: false,
         actorDisplayName: null,
         occurredAt: '2026-10-02T13:00:00.000Z',
-        detail: { from: 'submitted', to: 'admissible', reviewerOrganizationName: 'Secretaría Técnica Ñuble' },
+        detail: { from: 'submitted', to: 'admissible' },
+        reviewerOrganizationName: 'Secretaría Técnica Ñuble',
       },
     ]);
     await comoEmpresa(desafio({ status: 'admissible', reviewedAt: '2026-10-02T13:00:00.000Z' }));

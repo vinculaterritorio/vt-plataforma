@@ -8,8 +8,8 @@
  * tenía una sola política de RLS) y una empresa no tiene gestor institucional.
  * La operación base del producto no se podía completar.
  *
- * DECISIÓN INTERINA del supervisor por orden del dueño del 02-10-2026, a
- * ratificar: enviar a revisión es un acto explícito de compartir con la
+ * DECISIÓN DEL DUEÑO, ratificada el 07-10-2026 (interina
+ * desde el 02-10-2026): enviar a revisión es un acto explícito de compartir con la
  * organización `kind = 'operador'` (la Secretaría Técnica Ñuble). Desde ese
  * momento, y sólo desde ese momento, ella lee el desafío, la necesidad de
  * origen y sus documentos, y registra su decisión.
@@ -99,6 +99,8 @@ interface Pendiente {
 interface Evento {
   eventType: string;
   actorDisplayName: string | null;
+  /** Nombre de directorio de quien decidió; FUERA de `detail` (#287). */
+  reviewerOrganizationName?: string;
   detail: Record<string, unknown>;
 }
 interface Envelope {
@@ -597,9 +599,15 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
     const eventos = await historial(desafio, SID_RODRIGO);
     const pedido = eventos.find((e) => e.eventType === "ChallengeInfoRequested");
     expect(pedido, "el evento de la Secretaría Técnica está en el historial de la empresa").toBeDefined();
-    expect(pedido!.detail.reviewerOrganizationName).toBe(NOMBRE_ST);
-    expect(pedido!.detail.reviewerOrganizationId).toBe(ORG_ST_NUBLE);
-    expect(pedido!.detail.request).toBe(ANTECEDENTES);
+    expect(pedido!.reviewerOrganizationName).toBe(NOMBRE_ST);
+    // #287: `detail` lleva lo escrito —de dónde a dónde y qué organización
+    // decidió, por su id— y nada más. La solicitud la leyó arriba, del desafío.
+    expect(pedido!.detail).toEqual({
+      from: "submitted",
+      to: "draft",
+      reviewerOrganizationId: ORG_ST_NUBLE,
+    });
+    expect(JSON.stringify(eventos)).not.toContain(ANTECEDENTES);
     // Dice la organización; el nombre de la persona de otra organización no viaja.
     // Para quien no administra (#287, interina) la clave ni siquiera va: Rodrigo es
     // representante_empresarial. A quien administra le llegaría en null (0081).
@@ -636,7 +644,8 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
     const eventos = await historial(desafio, SID_RODRIGO);
     const admitido = eventos.find((e) => e.eventType === "ChallengeAdmitted");
     expect(admitido, "la decisión está en el historial que ve la empresa").toBeDefined();
-    expect(admitido!.detail.reviewerOrganizationName).toBe(NOMBRE_ST);
+    expect(admitido!.reviewerOrganizationName).toBe(NOMBRE_ST);
+    expect(admitido!.detail).not.toHaveProperty("reviewerOrganizationName");
     expect(admitido!.detail.from).toBe("submitted");
     expect(admitido!.detail.to).toBe("admissible");
     expect(admitido!.actorDisplayName ?? null).toBeNull();
@@ -719,10 +728,17 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
     expect(suyo.status).toBe("closed");
     expect(suyo.closureReason).toBe(MOTIVO);
 
-    const rechazo = (await historial(segundo, SID_RODRIGO)).find((e) => e.eventType === "ChallengeRejected");
+    const delSegundo = await historial(segundo, SID_RODRIGO);
+    const rechazo = delSegundo.find((e) => e.eventType === "ChallengeRejected");
     expect(rechazo).toBeDefined();
-    expect(rechazo!.detail.reviewerOrganizationName).toBe(NOMBRE_ST);
-    expect(rechazo!.detail.reason).toBe(MOTIVO);
+    expect(rechazo!.reviewerOrganizationName).toBe(NOMBRE_ST);
+    // #287: el motivo lo leyó arriba, de `closureReason`. Por el historial no viaja.
+    expect(rechazo!.detail).toEqual({
+      from: "submitted",
+      to: "closed",
+      reviewerOrganizationId: ORG_ST_NUBLE,
+    });
+    expect(JSON.stringify(delSegundo)).not.toContain(MOTIVO);
     expect(rechazo!.actorDisplayName ?? null).toBeNull();
   });
 });

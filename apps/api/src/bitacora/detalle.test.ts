@@ -12,7 +12,13 @@
  */
 import { describe, it, expect, vi } from "vitest";
 import type { RequestContext } from "@vt/contracts";
-import { validarDetalle, CLAVES_DE_DETALLE, VALOR_SEGURO } from "./detalle";
+import {
+  validarDetalle,
+  detalleParaLeer,
+  CLAVES_DE_DETALLE,
+  DETALLE_CERRADO,
+  VALOR_SEGURO,
+} from "./detalle";
 import { registrarEvento } from "../modules/audit/audit.service";
 import { anotar } from "../modules/challenges/challenge.service";
 import { auditar } from "../modules/needs/need.service";
@@ -82,6 +88,101 @@ describe("el contrato del detalle", () => {
     // Una lista que lo admite todo se lee igual que no tenerla.
     expect(CLAVES_DE_DETALLE.size).toBeGreaterThan(20);
     expect(CLAVES_DE_DETALLE.has("contacto")).toBe(false);
+  });
+});
+
+/**
+ * #287, segunda parte. Los tres actos en los que una persona escribe un motivo
+ * —pedir antecedentes, declarar inadmisible, cerrar— y el resto de las
+ * transiciones del desafío: su detalle es una lista cerrada con vocabulario.
+ */
+describe("#287 · el detalle cerrado de las transiciones del desafío", () => {
+  const ORG = "00000000-0000-4000-8000-000000000001";
+  const CON_TEXTO = ["ChallengeInfoRequested", "ChallengeRejected", "ChallengeClosed"];
+
+  it("EL LADO QUE DEBE PASAR: de dónde a dónde, y qué organización decidió", () => {
+    for (const evento of Object.keys(DETALLE_CERRADO)) {
+      expect(() => validarDetalle({ from: "submitted", to: "closed" }, evento), evento).not.toThrow();
+      expect(
+        () => validarDetalle({ from: "submitted", to: "draft", reviewerOrganizationId: ORG }, evento),
+        evento,
+      ).not.toThrow();
+      expect(() => validarDetalle({}, evento), evento).not.toThrow();
+    }
+    // Los tres con texto de dominio están en la lista: si alguien los saca, esto cae.
+    for (const evento of CON_TEXTO) expect(DETALLE_CERRADO[evento], evento).toBeDefined();
+  });
+
+  it("EL LADO QUE DEBE CAER: una palabra suelta en una clave que la lista general admite", () => {
+    // El hueco medido: `reason` está en CLAVES_DE_DETALLE y «Confidencial» no
+    // lleva espacios, así que sin el evento esto PASA. Con el evento, no.
+    expect(() => validarDetalle({ reason: "Confidencial" })).not.toThrow();
+    for (const evento of CON_TEXTO) {
+      for (const malo of [
+        { reason: "Confidencial" },
+        { code: "NoCumpleRequisitos" },
+        { status: "JuanPerez" },
+        { from: "submitted", to: "closed", reason: "duplicado" },
+        // Clave buena, valor fuera del vocabulario.
+        { from: "JuanPerez", to: "closed" },
+        { from: "submitted", to: "closed", reviewerOrganizationId: "SecretariaTecnica" },
+      ]) {
+        expect(() => validarDetalle(malo, evento), `${evento} ${JSON.stringify(malo)}`).toThrow();
+      }
+    }
+  });
+
+  it("un evento sin detalle cerrado sigue con la regla general, ni más ni menos", () => {
+    expect(() => validarDetalle({ priority: "alta", previous: null, status: "draft" }, "ChallengePrioritized")).not.toThrow();
+    expect(() => validarDetalle({ code: "agroindustria.poscosecha" }, "ChallengeClassified")).not.toThrow();
+    expect(() => validarDetalle({ contacto: "ana" }, "ChallengePrioritized")).toThrow();
+  });
+
+  it("anotar, la puerta del módulo, lo aplica: rechaza y no escribe", () => {
+    for (const evento of CON_TEXTO) {
+      const { tx, llamadas } = txEspia();
+      expect(() => anotar(tx, ctx, evento, SUJETO, { from: "submitted", to: "closed", reason: "Confidencial" })).toThrow();
+      expect(llamadas).toHaveLength(0);
+    }
+    const { tx, llamadas } = txEspia();
+    void anotar(tx, ctx, "ChallengeClosed", SUJETO, { from: "submitted", to: "closed" });
+    expect(llamadas.filter((s) => s.includes("INSERT INTO audit_event"))).toHaveLength(1);
+  });
+
+  it("registrarEvento y auditar también: el tipo de evento llega al validador", async () => {
+    const a = txEspia();
+    await expect(
+      registrarEvento(a.tx, ctx, {
+        eventType: "ChallengeRejected",
+        subjectType: "challenge",
+        subjectId: SUJETO,
+        detail: { reason: "Confidencial" },
+      }),
+    ).rejects.toThrow();
+    expect(a.llamadas.some((s) => s.includes("INSERT INTO audit_event"))).toBe(false);
+
+    const b = txEspia();
+    await expect(
+      auditar(b.tx, ctx, "ChallengeInfoRequested", "challenge", SUJETO, false, { reason: "Confidencial" }),
+    ).rejects.toThrow();
+    expect(b.llamadas).toHaveLength(0);
+  });
+
+  it("detalleParaLeer: de una fila vieja sale lo que cumple, clave a clave", () => {
+    expect(
+      detalleParaLeer("ChallengeClosed", {
+        from: "published",
+        to: "closed",
+        reason: "Confidencial",
+        title: "TituloViejo",
+        note: "con espacios dentro",
+      }),
+    ).toEqual({ from: "published", to: "closed" });
+    // Un evento sin detalle cerrado: la regla general.
+    expect(
+      detalleParaLeer("NeedsExported", { rowCount: 3, format: "csv", contacto: "ana", outcomeCode: "Ana Rojas" }),
+    ).toEqual({ rowCount: 3, format: "csv" });
+    expect(detalleParaLeer("ChallengeClosed", null)).toEqual({});
   });
 });
 

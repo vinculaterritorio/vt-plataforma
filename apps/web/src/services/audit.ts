@@ -51,7 +51,17 @@ export interface AuditEvent {
   actorDisplayName?: string | null;
   performedByAi: boolean;
   occurredAt: string; // ISO 8601
-  detail?: Record<string, unknown>; // Only IDs/codes/counters — never free text (D5 §2.2)
+  /**
+   * Sólo ids, códigos y contadores (D5 §2.2). Desde #287 (segunda parte) lo
+   * cumple también la respuesta: el motivo de un cierre y la solicitud de
+   * antecedentes NO vienen aquí; son del desafío (`closureReason`,
+   * `infoRequest`).
+   */
+  detail?: Record<string, unknown>;
+  /** Qué organización decidió la admisibilidad, cuando fue otra (0081). Nombre de directorio. */
+  reviewerOrganizationName?: string;
+  /** La etiqueta de la categoría de `detail.code`, en los eventos de clasificación. */
+  taxonomyLabel?: string;
 }
 
 /** Los roles del catálogo (`data/roles.md` §1), con su etiqueta de pantalla. */

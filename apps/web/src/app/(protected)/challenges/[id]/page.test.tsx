@@ -256,7 +256,7 @@ describe('Ficha de desafío — la dueña lee quién puede verlo', () => {
 /**
  * 0081 — la ficha de quien REVISA la admisibilidad desde otra organización.
  *
- * Decisión interina del 02-10-2026: enviar a revisión comparte el desafío con
+ * Decisión del dueño, ratificada el 07-10-2026: enviar a revisión comparte el desafío con
  * la Secretaría Técnica. La sesión de este archivo es UnACh con
  * `gestor_institucional` —un rol que edita Y revisa—, que es el caso exigente:
  * si la ficha se guiara sólo por el rol, ofrecería editar un desafío ajeno.

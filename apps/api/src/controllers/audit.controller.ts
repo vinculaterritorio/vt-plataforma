@@ -20,11 +20,26 @@
  * en claro y la clasificación por su nombre y no por su uuid.
  *
  * Las dos cosas son ciertas a la vez, y la salida no es duplicar el texto en la
- * bitácora: es que quien LEE resuelva. El motivo vive en
- * `challenge.closure_reason`, la solicitud de antecedentes en
- * `challenge.info_request` y la etiqueta en `capability_taxonomy`, y aquí se
- * juntan para la respuesta. Así el texto de una persona está en UN solo sitio
- * —su columna—, y el historial sigue leyéndose sin ir a buscar nada.
+ * bitácora. El motivo vive en `challenge.closure_reason` y la solicitud de
+ * antecedentes en `challenge.info_request`: el texto de una persona está en UN
+ * solo sitio —su columna— y se lee de UN solo recurso, el desafío
+ * (`GET /challenges/{id}`: `closureReason`, `infoRequest`), bajo sus permisos.
+ *
+ * ─── #287, SEGUNDA PARTE: `detail` SALE COMO ESTÁ ESCRITO ───────────────────
+ *
+ * Decisión del dueño del 06-10-2026: «la razón o la solicitud pasan al recurso
+ * de dominio y `detail` queda con ids, códigos y contadores». Hasta el
+ * 07-10-2026 este lector volvía a meter el motivo (`detail.reason`) y la
+ * solicitud (`detail.request`) en el `detail` de la RESPUESTA: la base cumplía
+ * el contrato y el endpoint no, con un esquema que declara «nunca texto libre».
+ * Ya no viajan por aquí. Lo que este lector sí resuelve son dos NOMBRES DE
+ * CATÁLOGO, que no son texto de una persona, y los sirve FUERA de `detail`,
+ * en campos propios y declarados: `reviewerOrganizationName` (el directorio de
+ * organizaciones) y `taxonomyLabel` (la taxonomía).
+ *
+ * Y `detail` pasa por `detalleParaLeer`: una fila anterior a la regla no se
+ * reescribe ni se borra —la bitácora es append-only—, pero lo que no cumple el
+ * contrato de hoy no se sirve.
  *
  * Hasta el 06-09-2026 se hacía al revés: el servicio copiaba el título del
  * desafío, la nota de antecedentes y los dos motivos dentro de `detail`, en el
@@ -42,6 +57,7 @@ import { tiemposDe } from "../modules/audit/tiempos";
 import { listarExportaciones, listarHistorial } from "../modules/audit/audit.service";
 import { withTenantContext } from "@vt/auth";
 import { isUuid } from "../db/membership.repository";
+import { detalleParaLeer } from "../bitacora/detalle";
 
 const TIPOS = ["need", "challenge", "project"] as const;
 
@@ -155,7 +171,6 @@ export class AuditController {
     const resuelto = await this.resolverTextos(
       ctx,
       subjectType,
-      subjectId,
       eventos as unknown as Array<Record<string, unknown>>,
     );
 
@@ -176,8 +191,8 @@ export class AuditController {
       actorRole: evento.actor_role ?? null,
       /*
        * 0081. Cuando la decisión la tomó OTRA organización, lo que el historial
-       * de la dueña dice es QUÉ ORGANIZACIÓN decidió (`detail.
-       * reviewerOrganizationName`), no el nombre de la persona: quien revisa no
+       * de la dueña dice es QUÉ ORGANIZACIÓN decidió
+       * (`reviewerOrganizationName`), no el nombre de la persona: quien revisa no
        * es de esta organización y su nombre no hace falta para leer el
        * historial (minimización, data/privacidad.md §2). La identidad queda en
        * la fila, `actor_identity`, para quien tenga que peritarla.
@@ -195,7 +210,11 @@ export class AuditController {
         : {}),
       performedByAi: evento.performed_by_ai,
       occurredAt: evento.occurred_at,
-      detail: { ...(evento.detail as Record<string, unknown>), ...resuelto[i] },
+      // Lo ESCRITO, y sólo lo que cumple el contrato: ids, códigos y contadores.
+      // Ni el motivo ni la solicitud: están en el desafío (#287).
+      detail: detalleParaLeer(String(evento.event_type), evento.detail),
+      // Nombres de catálogo, fuera de `detail`. Sólo viajan cuando los hay.
+      ...resuelto[i],
     }));
   }
 
@@ -220,7 +239,7 @@ export class AuditController {
     return filas.map((f) => ({
       eventType: f.event_type,
       occurredAt: f.occurred_at,
-      detail: f.detail,
+      detail: detalleParaLeer(String(f.event_type), f.detail as Record<string, unknown> | null),
     }));
   }
 
@@ -279,16 +298,18 @@ export class AuditController {
   }
 
   /**
-   * Lo que el texto de cada evento necesita, traído de su columna de dominio.
+   * Los dos nombres de CATÁLOGO que el historial de un desafío necesita para
+   * leerse: qué organización decidió y cómo se llama la categoría.
    *
-   * Una sola consulta por objeto y otra por el vocabulario, no una por evento:
-   * el historial de un desafío largo tiene decenas de filas y no puede costar
-   * decenas de viajes.
+   * NO trae el motivo ni la solicitud de antecedentes (#287): son texto de una
+   * persona y se leen del desafío. Tampoco lee ya la fila de `challenge`.
+   *
+   * Una consulta por vocabulario, no una por evento: el historial de un desafío
+   * largo tiene decenas de filas y no puede costar decenas de viajes.
    */
   private async resolverTextos(
     ctx: RequestContext,
     subjectType: string,
-    subjectId: string,
     eventos: Array<Record<string, unknown>>,
   ): Promise<Array<Record<string, unknown>>> {
     if (subjectType !== "challenge") return eventos.map(() => ({}));
@@ -310,12 +331,10 @@ export class AuditController {
       ),
     ];
 
-    const { desafio, etiquetas, organizaciones } = await enTransaccion((tx) =>
+    if (codigos.length === 0 && revisoras.length === 0) return eventos.map(() => ({}));
+
+    const { etiquetas, organizaciones } = await enTransaccion((tx) =>
       withTenantContext(tx, ctx, async (t) => {
-        const filas = (await t.query(
-          `SELECT closure_reason, info_request FROM challenge WHERE id = $1`,
-          [subjectId],
-        )) as Array<Record<string, unknown>>;
         const nodos =
           codigos.length === 0
             ? []
@@ -332,9 +351,8 @@ export class AuditController {
                 [revisoras],
               )) as Array<Record<string, unknown>>);
         return {
-          desafio: (Array.isArray(filas) ? filas[0] : undefined) ?? {},
           etiquetas: new Map(
-            (Array.isArray(nodos) ? nodos : []).map((n) => [String(n.code), n.label]),
+            (Array.isArray(nodos) ? nodos : []).map((n) => [String(n.code), String(n.label)]),
           ),
           organizaciones: new Map(
             (Array.isArray(orgs) ? orgs : []).map((o) => [String(o.id), String(o.legal_name)]),
@@ -352,23 +370,13 @@ export class AuditController {
         : {};
       switch (e.event_type) {
         case "ChallengeAdmitted":
-          return quienDecidio;
-        case "ChallengeClosed":
-          return desafio.closure_reason ? { reason: desafio.closure_reason } : {};
         case "ChallengeRejected":
-          return {
-            ...quienDecidio,
-            ...(desafio.closure_reason ? { reason: desafio.closure_reason } : {}),
-          };
         case "ChallengeInfoRequested":
-          return {
-            ...quienDecidio,
-            ...(desafio.info_request ? { request: desafio.info_request } : {}),
-          };
+          return quienDecidio;
         case "ChallengeClassified":
         case "ChallengeUnclassified": {
-          const label = etiquetas.get(String(detail.code));
-          return label ? { label } : {};
+          const taxonomyLabel = etiquetas.get(String(detail.code));
+          return taxonomyLabel ? { taxonomyLabel } : {};
         }
         default:
           return {};

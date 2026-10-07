@@ -46,7 +46,7 @@ export function visibilityLabel(visibility: string): string {
 /*
  * ─────────────────────── QUIÉN LEE LO PROPIO DESDE QUE SE ENVÍA A REVISIÓN
  *
- * Decisión interina del 02-10-2026, a ratificar por el dueño: enviar un desafío
+ * Decisión del dueño, ratificada el 07-10-2026 (interina desde el 02-10): enviar un desafío
  * a revisión de admisibilidad lo comparte con la Secretaría Técnica. La base le
  * abre la LECTURA de todo desafío que no sea un borrador —enviado, admisible,
  * publicado o cerrado— y de la necesidad de la que nació, con sus documentos; y

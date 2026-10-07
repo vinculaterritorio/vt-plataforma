@@ -5,7 +5,7 @@
  *
  * Enviar un desafío a revisión de admisibilidad lo comparte con quien revisa:
  * desde ese momento la Secretaría Técnica puede leer el desafío, la necesidad
- * de origen y sus documentos (decisión interina del 02-10-2026, migración
+ * de origen y sus documentos (decisión del dueño ratificada el 07-10-2026, migración
  * 0081). Para decidir tiene que LEER la necesidad, y hasta hoy la única forma de
  * pintar una necesidad era `NeedForm`, que es un formulario: habla de guardar,
  * de adjuntar y de «sólo tu organización lo ve», que aquí sería falso.

@@ -585,9 +585,94 @@ describe("M03: el ciclo del desafío por HTTP", () => {
       );
 
       const cierre = eventos.find((e) => e.eventType === "ChallengeClosed");
-      // El motivo, entero y en claro. La lección de M13: un historial que
-      // guarda un identificador crudo obliga a quien lo lee a ir a buscarlo.
-      expect(cierre?.detail?.reason).toBe(MOTIVO);
+      // #287, segunda parte: el evento dice de dónde a dónde, y NADA MÁS. El
+      // motivo es texto de una persona y no viaja en `detail` —ni en la base
+      // ni en la respuesta—: se lee, entero y en claro, del desafío.
+      expect(cierre?.detail).toEqual({ from: "published", to: "closed" });
+      const leido = await json<Desafio>(await pedir(`/challenges/${d.id}`, SID_MARIA));
+      expect(leido.closureReason).toBe(MOTIVO);
+    });
+
+    it("#287: ningún `detail` del historial lleva texto; el motivo y la solicitud están en el desafío", async () => {
+      const d = await crear();
+      await accion(d.id, "submit");
+      await accion(d.id, "review", { outcome: "antecedentes", note: ANTECEDENTES }, SID_REVISOR);
+      // La solicitud, por el recurso y bajo sus permisos.
+      const devuelto = await json<Desafio>(await pedir(`/challenges/${d.id}`, SID_MARIA));
+      expect(devuelto.infoRequest).toBe(ANTECEDENTES);
+
+      await accion(d.id, "submit");
+      await accion(d.id, "review", { outcome: "inadmisible", note: MOTIVO }, SID_REVISOR);
+      const cerrado = await json<Desafio>(await pedir(`/challenges/${d.id}`, SID_MARIA));
+      expect(cerrado.closureReason).toBe(MOTIVO);
+
+      const res = await pedir(`/audit/challenge/${d.id}`, SID_MARIA);
+      expect(res.status).toBe(200);
+      const crudo = await res.text();
+      // Por el cuerpo entero, no clave a clave: da igual con qué nombre saliera.
+      expect(crudo).not.toContain(MOTIVO);
+      expect(crudo).not.toContain(ANTECEDENTES);
+
+      const eventos = JSON.parse(crudo) as Array<{ eventType: string; detail: Record<string, unknown> }>;
+      expect(eventos.map((e) => e.eventType)).toEqual(
+        expect.arrayContaining(["ChallengeInfoRequested", "ChallengeRejected"]),
+      );
+      // El mismo contrato que al escribir: id, código, contador; sin espacios.
+      const SEGURO = /^[A-Za-z0-9_.:/+=-]{1,64}$/;
+      for (const e of eventos) {
+        for (const [clave, valor] of Object.entries(e.detail)) {
+          if (valor === null || typeof valor === "number" || typeof valor === "boolean") continue;
+          expect(typeof valor, `${e.eventType}.${clave}`).toBe("string");
+          expect(valor === "" || SEGURO.test(valor as string), `${e.eventType}.${clave}=${String(valor)}`).toBe(true);
+        }
+      }
+      expect(eventos.find((e) => e.eventType === "ChallengeInfoRequested")!.detail).toEqual({
+        from: "submitted",
+        to: "draft",
+      });
+      expect(eventos.find((e) => e.eventType === "ChallengeRejected")!.detail).toEqual({
+        from: "submitted",
+        to: "closed",
+      });
+    });
+
+    it("#287: una fila ANTERIOR a la regla no se borra, pero su texto no sale por el API", async () => {
+      /*
+       * La bitácora es append-only: lo escrito antes de la regla se queda. Lo
+       * que se mide es que el lector no lo sirva. Se escribe como lo escribía
+       * el servicio antiguo —por fuera de `validarDetalle`— una palabra suelta,
+       * que es justo lo que el CHECK de la 0040 (sólo mira espacios) deja pasar.
+       */
+      const d = await crear();
+      await accion(d.id, "close", { reason: MOTIVO });
+      await migrador.query(
+        `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type,
+                                  subject_id, performed_by_ai, detail)
+         VALUES ($1, $2, 'ChallengeClosed', 'challenge', $3, false, $4::jsonb)`,
+        [
+          ORG_UNACH,
+          MARIA_VT_IDENTITY,
+          d.id,
+          JSON.stringify({ from: "draft", to: "closed", reason: "Confidencial-287", title: "TituloViejo" }),
+        ],
+      );
+
+      const eventos = await json<Array<{ eventType: string; detail: Record<string, unknown> }>>(
+        await pedir(`/audit/challenge/${d.id}`, SID_MARIA),
+      );
+      const cierres = eventos.filter((e) => e.eventType === "ChallengeClosed");
+      expect(cierres).toHaveLength(2);
+      for (const c of cierres) {
+        // Lo que cuenta el recorrido sigue saliendo; lo demás, no.
+        expect(c.detail).toEqual({ from: "draft", to: "closed" });
+      }
+      // Y la fila sigue ahí, entera: no se reescribió.
+      const fila = await migrador.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM audit_event
+          WHERE subject_id = $1 AND detail->>'reason' = 'Confidencial-287'`,
+        [d.id],
+      );
+      expect(fila.rows[0]!.n).toBe(1);
     });
 
     it("VT-BPM-002: cada transición dice DESDE dónde, no sólo hacia dónde", async () => {
@@ -701,11 +786,15 @@ describe("M03: el ciclo del desafío por HTTP", () => {
         method: "POST",
         body: JSON.stringify({ taxonomyId: nodo }),
       });
-      const eventos = await json<Array<{ eventType: string; detail: Record<string, unknown> }>>(
-        await pedir(`/audit/challenge/${d.id}`, SID_MARIA),
-      );
+      const eventos = await json<
+        Array<{ eventType: string; taxonomyLabel?: string; detail: Record<string, unknown> }>
+      >(await pedir(`/audit/challenge/${d.id}`, SID_MARIA));
       const clasificado = eventos.find((e) => e.eventType === "ChallengeClassified");
-      expect(clasificado?.detail?.label).toBe("Agroindustria");
+      // El nombre es de catálogo y va en su campo, FUERA de `detail` (#287):
+      // `detail` lleva el código, que es lo que está escrito.
+      expect(clasificado?.taxonomyLabel).toBe("Agroindustria");
+      expect(clasificado?.detail).not.toHaveProperty("label");
+      expect(typeof clasificado?.detail?.code).toBe("string");
     });
   });
 

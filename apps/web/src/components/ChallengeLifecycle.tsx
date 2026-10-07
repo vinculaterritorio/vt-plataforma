@@ -39,7 +39,7 @@
  *
  * ------------------------------- LA REVISIÓN DESDE OTRA ORGANIZACIÓN (0081)
  *
- * Decisión interina del 02-10-2026, a ratificar por el dueño: enviar a revisión
+ * Decisión del dueño, ratificada el 07-10-2026 (interina desde el 02-10): enviar a revisión
  * comparte el desafío con la Secretaría Técnica, que es quien decide su
  * admisibilidad. Eso cambia la pantalla por los dos lados:
  *
@@ -129,27 +129,86 @@ const NOTA_REVISION = 'ch-nota-revision-minimo';
 const NOTA_CIERRE = 'ch-motivo-cierre-minimo';
 const NOTA_ENVIO = 'ch-envio-quien-lo-ve';
 
+/** Los eventos que cierran un desafío: el cierre y la inadmisibilidad. */
+const EVENTOS_DE_CIERRE = ['ChallengeClosed', 'ChallengeRejected'];
+const EVENTOS_DE_SOLICITUD = ['ChallengeInfoRequested'];
+
+/**
+ * El texto que una persona escribió y que corresponde a un evento del
+ * historial: el motivo del cierre o la solicitud de antecedentes.
+ *
+ * #287, segunda parte (decisión del dueño, 06-10-2026). El historial ya NO lo
+ * trae: `detail` lleva ids, códigos y contadores, y nada más. El motivo y la
+ * solicitud son del DESAFÍO (`closureReason`, `infoRequest`) y de ahí se leen,
+ * con los permisos del desafío.
+ *
+ * El desafío guarda UNA solicitud —la vigente— y UN motivo. Por eso el texto se
+ * pone sólo en el ÚLTIMO evento de su clase, que es al que pertenece: una
+ * solicitud anterior, ya respondida, no se reescribe con las palabras de la
+ * siguiente. (Antes el servidor repetía el texto vigente en todos.)
+ */
+function textoDelDominio(
+  eventos: AuditEvent[],
+  i: number,
+  challenge: Challenge,
+): { reason?: string; request?: string; solicitudAnterior?: boolean } {
+  const tipo = eventos[i]?.eventType ?? '';
+  const esElUltimo = (tipos: string[]) =>
+    !eventos.slice(i + 1).some((e) => tipos.includes(e.eventType));
+  /*
+   * El texto es de ESTE evento sólo si el evento no es anterior a la marca que
+   * el desafío guarda junto al texto. Tras una acción la ficha recibe el desafío
+   * nuevo antes de releer el historial: durante ese instante el «último» evento
+   * de la lista vieja es el anterior, y sin esta comparación se le pondrían las
+   * palabras de la solicitud nueva (QA, 07-10-2026). Un segundo de margen: la
+   * marca y el evento se escriben en la misma transacción.
+   */
+  const noEsAnteriorA = (marca: string | null) =>
+    !marca || Date.parse(eventos[i]?.occurredAt ?? '') >= Date.parse(marca) - 1000;
+  // El cierre no necesita la comparación: `closed` es terminal (0036), así que
+  // hay como mucho un evento de cierre y no existe uno «anterior».
+  if (EVENTOS_DE_CIERRE.includes(tipo) && challenge.closureReason && esElUltimo(EVENTOS_DE_CIERRE)) {
+    return { reason: challenge.closureReason };
+  }
+  if (EVENTOS_DE_SOLICITUD.includes(tipo)) {
+    if (challenge.infoRequest && esElUltimo(EVENTOS_DE_SOLICITUD) && noEsAnteriorA(challenge.infoRequestedAt)) {
+      return { request: challenge.infoRequest };
+    }
+    // Una solicitud ya respondida: el desafío sólo guarda la vigente. Se dice,
+    // para que la línea no quede muda donde antes había un texto (y era falso).
+    if (!esElUltimo(EVENTOS_DE_SOLICITUD)) return { solicitudAnterior: true };
+  }
+  return {};
+}
+
 /**
  * Lo que el historial guarda de cada evento y hay que enseñar en claro. Es la
  * lección de M13: el detalle existe para que se lea, y un `detail` que sólo se
  * pinta como JSON no lo lee nadie.
+ *
+ * `delDominio` es el motivo o la solicitud, leídos del desafío. Los dos nombres
+ * de catálogo —quién decidió, qué categoría— vienen en el evento, fuera de
+ * `detail`.
  */
-function detalleLegible(evento: AuditEvent): string | null {
+function detalleLegible(
+  evento: AuditEvent,
+  delDominio: { reason?: string; request?: string; solicitudAnterior?: boolean },
+): string | null {
   const d = evento.detail ?? {};
   /*
    * 0081. Quién decidió, cuando lo decidió otra organización. Va DELANTE del
    * motivo o de la solicitud: «qué se pidió» sin «quién lo pidió» deja a la
    * empresa sin saber a quién contestarle.
    */
-  const decidio =
-    typeof d.reviewerOrganizationName === 'string'
-      ? `Lo decidió ${d.reviewerOrganizationName}.`
-      : null;
+  const decidio = evento.reviewerOrganizationName
+    ? `Lo decidió ${evento.reviewerOrganizationName}.`
+    : null;
   const con = (texto: string | null) => [decidio, texto].filter(Boolean).join(' ') || null;
-  if (typeof d.reason === 'string') return con(`Motivo: ${d.reason}`);
-  if (typeof d.request === 'string') return con(`Se pidió: ${d.request}`);
+  if (delDominio.reason) return con(`Motivo: ${delDominio.reason}`);
+  if (delDominio.request) return con(`Se pidió: ${delDominio.request}`);
+  if (delDominio.solicitudAnterior) return con('Solicitud anterior; su texto no se conserva.');
   if (decidio) return decidio;
-  if (typeof d.label === 'string') return `Categoría: ${d.label}`;
+  if (evento.taxonomyLabel) return `Categoría: ${evento.taxonomyLabel}`;
   if ('priority' in d) {
     const valor = challengePriorityLabel((d.priority as string) ?? null);
     // Se dice el estado porque el evento lo guarda: deja por escrito que
@@ -659,7 +718,7 @@ export function ChallengeLifecycle({
         ) : (
           <ul className={styles.linea}>
             {eventos.map((evento, i) => {
-              const detalle = detalleLegible(evento);
+              const detalle = detalleLegible(evento, textoDelDominio(eventos, i, challenge));
               return (
                 <li key={`${evento.occurredAt}-${i}`} className={styles.evento}>
                   <span className={styles.eventoNombre}>

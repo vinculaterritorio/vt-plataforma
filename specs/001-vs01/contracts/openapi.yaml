@@ -4605,7 +4605,7 @@ paths:
       tags: [challenges]
       operationId: reviewChallenge
       summary: "Registrar el resultado de la revisión (P-05: la hace otra identidad)"
-      description: "admisible → 'admissible'; antecedentes → vuelve a 'draft' con infoRequest; inadmisible → 'closed' con closureReason. Quien creó el desafío no puede revisarlo (CHECK challenge_revision_no_es_autorrevision, por identidad). Desde 0081 (decisión interina del 02-10-2026) también decide la organización que revisa la admisibilidad de lo que otra le envió (kind = operador; misma región si ambas la declaran): sólo sobre un desafío 'submitted' (si ya se decidió, 409), y el evento queda en el historial de la organización dueña con detail.reviewerOrganizationId."
+      description: "admisible → 'admissible'; antecedentes → vuelve a 'draft' con infoRequest; inadmisible → 'closed' con closureReason. Quien creó el desafío no puede revisarlo (CHECK challenge_revision_no_es_autorrevision, por identidad). Desde 0081 (decisión del dueño ratificada el 07-10-2026) también decide la organización que revisa la admisibilidad de lo que otra le envió (kind = operador; misma región si ambas la declaran): sólo sobre un desafío 'submitted' (si ya se decidió, 409), y el evento queda en el historial de la organización dueña con detail.reviewerOrganizationId."
       x-vt-policy: challenge.review
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -6639,7 +6639,7 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
-        # 0081 (02-10-2026, decisión interina): enviar a revisión comparte el
+        # 0081 (02-10-2026; ratificada por el dueño el 07-10-2026): enviar a revisión comparte el
         # desafío con la organización que revisa su admisibilidad, así que un
         # desafío leído puede ser de otra organización.
         organizationName: {type: string, nullable: true, readOnly: true, description: "Nombre de la organización que presenta el desafío"}
@@ -6738,7 +6738,13 @@ components:
           description: "Nombre de la persona que actuó. SÓLO presente para quien administra la organización o la plataforma (#287, ratificado 06-10-2026); ausente —no null— para el resto"
         performedByAi: {type: boolean}
         occurredAt: {type: string, format: date-time}
-        detail: {type: object, description: Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2)}
+        detail: {type: object, description: "Solo IDs/códigos/contadores — nunca texto libre (D5 §2.2). Desde el 07-10-2026 (#287, segunda parte) lo cumple también la RESPUESTA: el motivo de un cierre o de una inadmisibilidad y la solicitud de antecedentes NO viajan aquí (antes salían como detail.reason y detail.request); se leen del recurso, GET /challenges/{id} (closureReason, infoRequest), bajo sus permisos. Las claves resueltas detail.label y detail.reviewerOrganizationName pasan a taxonomyLabel y reviewerOrganizationName. Una clave o un valor que no cumpla el contrato no se sirve, aunque esté en una fila antigua"}
+        reviewerOrganizationName:
+          type: string
+          description: "Sólo en eventos de admisibilidad decididos por OTRA organización (detail.reviewerOrganizationId, 0081): su nombre en el directorio. Nombre de catálogo, no dato de una persona. Ausente en el resto"
+        taxonomyLabel:
+          type: string
+          description: "Sólo en ChallengeClassified y ChallengeUnclassified: la etiqueta de la categoría cuyo código va en detail.code. Ausente si el código ya no está en la taxonomía"
     ProjectInput:
       type: object
       required: [title]

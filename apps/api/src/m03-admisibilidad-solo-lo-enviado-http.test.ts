@@ -9,7 +9,7 @@
  * origen y sus documentos, sin haber pulsado nunca «Enviar a revisión». Lo
  * mismo el desafío devuelto con antecedentes, reescrito y abandonado.
  *
- * DECISIÓN INTERINA del supervisor (02-10-2026), a ratificar por el dueño: la
+ * DECISIÓN DEL DUEÑO, ratificada el 07-10-2026 (interina desde el 02-10): la
  * revisora lee un desafío sólo si tiene un envío VIGENTE (`submitted_at`, que
  * pone y quita el motor). La base se ataca aparte, bajo `vt_app_runtime`, en
  * `db/tests/m03-admisibilidad-solo-lo-enviado.sql`.

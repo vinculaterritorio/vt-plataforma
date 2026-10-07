@@ -1,6 +1,6 @@
 /**
  * La bandeja de quien revisa la admisibilidad — migración 0081, decisión
- * interina del 02-10-2026: enviar a revisión comparte el desafío con la
+ * del dueño, ratificada el 07-10-2026: enviar a revisión comparte el desafío con la
  * Secretaría Técnica.
  *
  * Lo que se mide: un pendiente que llegó de OTRA organización lo dice. Sin eso,

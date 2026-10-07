@@ -54,8 +54,8 @@ const mandado = (input: object, clave: string): boolean =>
  * compartir con quien revisa: desde ese momento, y sólo desde ese momento, la
  * organización revisora puede leer el desafío y registrar su decisión.
  *
- * DECISIÓN INTERINA del supervisor por orden del dueño del 02-10-2026, a
- * ratificar o cambiar por el dueño: revisa la organización `kind = 'operador'`
+ * DECISIÓN DEL DUEÑO, ratificada el 07-10-2026 (interina
+ * desde el 02-10-2026): revisa la organización `kind = 'operador'`
  * (hoy una, la Secretaría Técnica Ñuble); si las dos organizaciones declaran
  * región, deben coincidir. La regla NO está en este archivo: vive en la
  * función `vt_organizaciones_en_revision()` de la base. Aquí sólo se decide
@@ -275,7 +275,7 @@ export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, in
 // Lo que sí hace este archivo:
 //   · comprobar que el desafío existe y es visible (404 indistinguible),
 //   · poner el actor y la hora, que salen de la sesión y no del cliente,
-//   · escribir el evento de auditoría con texto legible, y
+//   · escribir el evento de auditoría, sólo con ids y códigos (#287), y
 //   · traducir el error del motor a un envelope sin SQL dentro (B3 §32).
 // ===========================================================================
 
@@ -393,7 +393,7 @@ export const anotar = (
 ) => {
   // La tercera puerta a la bitácora. Hasta el 07-09-2026 era un INSERT crudo sin
   // comprobar nada, y por aquí entró todo el ciclo de vida del desafío.
-  validarDetalle(detail);
+  validarDetalle(detail, eventType);
   return t.query(
     `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type,
                               subject_id, performed_by_ai, detail, correlation_id)
@@ -593,7 +593,10 @@ export const enviarAMatching = async (tx: Tx, ctx: RequestContext, id: string): 
     }),
   );
 
-/** RF-010. Sin motivo no hay cierre, y el motivo va al historial en claro. */
+/**
+ * RF-010. Sin motivo no hay cierre. El motivo queda en `closure_reason`, que es
+ * de donde lo lee la pantalla del historial; el evento sólo dice de dónde a dónde.
+ */
 export const cerrarDesafio = async (
   tx: Tx,
   ctx: RequestContext,

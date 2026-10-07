@@ -98,7 +98,7 @@ export async function auditar(
   performedByAi = false,
   detalle: Record<string, unknown> = {},
 ): Promise<void> {
-  validarDetalle(detalle);
+  validarDetalle(detalle, eventType);
   // audit_event está bajo RLS con FORCE: su política exige
   // organization_id = vt_current_org(). Cuando auditar se llama desde una
   // transacción propia -el controlador lo hace al registrar la asistencia de
@@ -505,8 +505,8 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
  * Leer UNA necesidad para MOSTRARLA — y sólo para eso.
  *
  * Es la única lectura de necesidades que declara el alcance de revisión de
- * admisibilidad (migración 0081; DECISIÓN INTERINA del 02-10-2026, a ratificar
- * por el dueño): quien revisa un desafío que otra organización le envió puede
+ * admisibilidad (migración 0081; decisión del dueño, ratificada el 07-10-2026;
+ * interina desde el 02-10): quien revisa un desafío que otra organización le envió puede
  * leer la necesidad DE ORIGEN de ese desafío. Sin desafío enviado, la
  * necesidad ajena sigue siendo el 404 de siempre.
  *

@@ -9,7 +9,7 @@
  *
  * ──────────────────────────────── LA FICHA DE QUIEN REVISA DESDE FUERA (0081)
  *
- * Decisión interina del 02-10-2026: enviar a revisión comparte el desafío con
+ * Decisión del dueño, ratificada el 07-10-2026: enviar a revisión comparte el desafío con
  * la Secretaría Técnica. Cuando la organización activa NO es la dueña
  * (`ownedByActiveOrganization === false`) esta misma ficha se pinta en sólo
  * lectura: el desafío, la necesidad de origen con sus documentos y los

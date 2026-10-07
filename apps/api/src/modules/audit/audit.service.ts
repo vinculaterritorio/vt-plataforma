@@ -48,7 +48,7 @@ export const registrarEvento = async (
     // El contrato de `detail`, comprobado ANTES de llegar al motor. Hasta el
     // 07-09-2026 esta puerta no comprobaba nada: era un INSERT crudo, y por aquí
     // pasa la inmensa mayoría de lo que se escribe.
-    validarDetalle({ subjectId: ev.subjectId, ...(ev.detail ?? {}) });
+    validarDetalle({ subjectId: ev.subjectId, ...(ev.detail ?? {}) }, ev.eventType);
     await t.query(
       `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
@@ -106,7 +106,7 @@ export const registrarEventoSesion = async (
   eventType: string,
   detail?: Record<string, unknown>,
 ): Promise<void> => {
-  validarDetalle(detail ?? {});
+  validarDetalle(detail ?? {}, eventType);
 
   // #263 (0075, ADR-077): sin inquilino, sólo se ven las membresías de la
   // identidad fijada. `identityId` es la que acaba de autenticarse en el login
@@ -185,7 +185,7 @@ export const registrarEventoDeOrganizacion = async (
   subjectId: string | null,
   detail?: Record<string, unknown>,
 ): Promise<void> => {
-  validarDetalle({ ...(subjectId ? { subjectId } : {}), ...(detail ?? {}) });
+  validarDetalle({ ...(subjectId ? { subjectId } : {}), ...(detail ?? {}) }, eventType);
   await withTenantContext(
     tx,
     // Igual que arriba: sólo se lee `organizationId`; el resto va vacío a

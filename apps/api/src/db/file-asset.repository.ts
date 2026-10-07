@@ -19,7 +19,7 @@ import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/
 /**
  * Con qué alcance se LEE. `propio` es el de siempre: sólo lo de la
  * organización del contexto. `revision` declara además el alcance de revisión
- * de admisibilidad (migración 0081; DECISIÓN INTERINA del 02-10-2026): quien
+ * de admisibilidad (migración 0081; decisión del dueño, ratificada el 07-10-2026): quien
  * revisa un desafío que le enviaron lee los documentos de su necesidad de
  * origen. Las escrituras de este archivo no lo aceptan: van siempre en `propio`.
  */

@@ -259,8 +259,8 @@ const NEED_UPDATE_ROLES = ["representante_empresarial", "gestor_institucional"] 
 // siempre. La migración 0081 lo cierra: enviar a revisión comparte el desafío
 // con la organización que revisa.
 //
-// DECISIÓN INTERINA del supervisor por orden del dueño del 02-10-2026, a
-// ratificar o cambiar por el dueño: revisa la organización `kind = 'operador'`
+// DECISIÓN DEL DUEÑO, ratificada el 07-10-2026 (interina
+// desde el 02-10-2026): revisa la organización `kind = 'operador'`
 // (la Secretaría Técnica), con la misma región si ambas la declaran. Esa regla
 // vive en la base (`vt_organizaciones_en_revision()`), no en este set: aquí
 // sólo se dice qué ROL puede pulsar el botón. La revisión por otro

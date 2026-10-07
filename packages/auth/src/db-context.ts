@@ -85,8 +85,8 @@ export async function withPlatformContext<T>(
  * alcance por el hecho de que exista la revisión.
  *
  * No es un interruptor: la base comprueba además que el inquilino sea la
- * organización que revisa (DECISIÓN INTERINA del 02-10-2026, a ratificar por
- * el dueño: `kind = 'operador'`, misma región si ambas la declaran). Declararlo
+ * organización que revisa (decisión del dueño, ratificada el 07-10-2026; interina
+ * desde el 02-10: `kind = 'operador'`, misma región si ambas la declaran). Declararlo
  * desde una universidad o una empresa sigue dando cero filas ajenas.
  *
  * Fija también la identidad de la sesión: la decisión queda a nombre de quien

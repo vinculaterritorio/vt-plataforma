@@ -208,7 +208,8 @@ describe('el historial se lee en palabras', () => {
         eventType: 'ChallengeClosed',
         performedByAi: false,
         occurredAt: '2026-09-02T10:00:00.000Z',
-        detail: { reason: 'la empresa retiró el encargo' },
+        // #287: el evento NO trae el motivo. Sale de `challenge.closureReason`.
+        detail: { from: 'published', to: 'closed' },
       },
     ]);
     await pintar(
@@ -220,6 +221,89 @@ describe('el historial se lee en palabras', () => {
     // Y no el identificador crudo: el defecto que M13 pagó una vez.
     expect(screen.queryByText('ChallengeClosed')).toBeNull();
     expect(screen.getByText(/Motivo: la empresa retiró el encargo/)).toBeDefined();
+  });
+
+  it('#287: un texto que llegue dentro de detail NO se pinta; manda el desafío', async () => {
+    // El otro lado. Un API viejo —o una fila anterior a la regla— podría traer
+    // `detail.reason`: la pantalla no lo usa. El motivo es el del recurso.
+    vi.mocked(getAuditLog).mockResolvedValue([
+      {
+        eventType: 'ChallengeClosed',
+        performedByAi: false,
+        occurredAt: '2026-09-02T10:00:00.000Z',
+        detail: { from: 'published', to: 'closed', reason: 'texto colado en la bitácora' },
+      },
+    ]);
+    await pintar(
+      desafio({ status: 'closed', closedAt: 'x', closureReason: 'la empresa retiró el encargo' }),
+    );
+    expect(await screen.findByText('Motivo: la empresa retiró el encargo')).toBeDefined();
+    expect(screen.queryByText(/texto colado en la bitácora/)).toBeNull();
+  });
+
+  it('#287: dos solicitudes de antecedentes; la vigente va sólo en la última', async () => {
+    // El desafío guarda UNA solicitud, la vigente. La primera, ya respondida,
+    // no se reescribe con las palabras de la segunda.
+    vi.mocked(getAuditLog).mockResolvedValue([
+      {
+        eventType: 'ChallengeInfoRequested',
+        performedByAi: false,
+        occurredAt: '2026-09-02T10:00:00.000Z',
+        detail: { from: 'submitted', to: 'draft' },
+      },
+      {
+        eventType: 'ChallengeSubmitted',
+        performedByAi: false,
+        occurredAt: '2026-09-03T10:00:00.000Z',
+        detail: { from: 'draft', to: 'submitted' },
+      },
+      {
+        eventType: 'ChallengeInfoRequested',
+        performedByAi: false,
+        occurredAt: '2026-09-04T10:00:00.000Z',
+        detail: { from: 'submitted', to: 'draft' },
+      },
+    ]);
+    await pintar(
+      desafio({
+        status: 'draft',
+        infoRequest: 'Falta la contraparte técnica.',
+        infoRequestedAt: '2026-09-04T10:00:00.000Z',
+      }),
+    );
+    const vigente = await screen.findByText(/Se pidió: Falta la contraparte técnica\./);
+    expect(screen.getAllByText(/Se pidió: Falta la contraparte técnica\./)).toHaveLength(1);
+    // En CUÁL: la vigente es la del 04-09, la última. La del 02-09 dice que su
+    // texto no se conserva; no toma prestadas las palabras de la siguiente.
+    const anterior = screen.getByText(/Solicitud anterior; su texto no se conserva\./);
+    expect(
+      anterior.compareDocumentPosition(vigente) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'la solicitud anterior va antes que la vigente en el historial',
+    ).toBeTruthy();
+  });
+
+  it('#287: el texto nuevo no se pinta en un evento anterior a su marca', async () => {
+    // Tras pedir antecedentes por segunda vez la ficha recibe el desafío nuevo
+    // antes de releer el historial: la lista aún termina en la solicitud vieja.
+    vi.mocked(getAuditLog).mockResolvedValue([
+      {
+        eventType: 'ChallengeInfoRequested',
+        performedByAi: false,
+        occurredAt: '2026-09-02T10:00:00.000Z',
+        detail: { from: 'submitted', to: 'draft' },
+      },
+    ]);
+    await pintar(
+      desafio({
+        status: 'draft',
+        infoRequest: 'Texto de la SEGUNDA solicitud.',
+        infoRequestedAt: '2026-09-04T10:00:00.000Z',
+      }),
+    );
+    await screen.findAllByText(/Solicitó antecedentes|antecedentes/i);
+    // El texto vigente puede salir en el aviso del desafío; lo que no puede es
+    // colgarse del evento del 02-09 con el rótulo del historial.
+    expect(screen.queryByText(/Se pidió: Texto de la SEGUNDA solicitud\./)).toBeNull();
   });
 
   it('un evento de otro módulo no se queda sin traducir', async () => {
@@ -305,7 +389,7 @@ describe('quien sólo consulta ve el estado pero no lo mueve', () => {
         eventType: 'ChallengeClosed',
         performedByAi: false,
         occurredAt: '2026-09-02T10:00:00.000Z',
-        detail: { reason: 'la empresa retiró el encargo' },
+        detail: { from: 'published', to: 'closed' },
       },
     ]);
     await pintar(

@@ -27,7 +27,7 @@
  *
  * ------------------------------------ QUIÉN REVISA, Y QUÉ PUEDE (0081, 02-10-2026)
  *
- * DECISIÓN INTERINA del supervisor por orden del dueño, a ratificar: enviar a
+ * DECISIÓN DEL DUEÑO, ratificada el 07-10-2026 (interina desde el 02-10-2026): enviar a
  * revisión comparte el desafío con la organización `kind = 'operador'` (la
  * Secretaría Técnica). Ruta por ruta, para una persona de la organización
  * revisora sobre un desafío AJENO que le enviaron:
@@ -212,8 +212,8 @@ export class ChallengesController {
    * borrador con la lista de lo que falta) o 'inadmisible' (cierra con motivo).
    *
    * Quien decide puede ser de OTRA organización: la que revisa la
-   * admisibilidad de lo que le enviaron (0081, decisión interina del
-   * 02-10-2026). El servicio declara ese alcance; la base comprueba que le
+   * admisibilidad de lo que le enviaron (0081, decisión del dueño ratificada el
+   * 07-10-2026). El servicio declara ese alcance; la base comprueba que le
    * corresponde y que sólo toca lo que una decisión toca.
    */
   @Post(":id/actions/review")

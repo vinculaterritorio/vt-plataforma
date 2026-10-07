@@ -103,6 +103,51 @@ export const CLAVES_DE_DETALLE = new Set([
   "mimeType",
 ]);
 
+/**
+ * EL DETALLE CERRADO de los eventos cuyo acto lleva texto de una persona (#287,
+ * segunda parte; decisión del dueño del 06-10-2026).
+ *
+ * La forma del valor y la lista de claves no bastan para estos eventos, y el
+ * hueco no es teórico: `reason` está en la lista —es un código en otros
+ * módulos— y `VALOR_SEGURO` admite cualquier palabra suelta, así que
+ * `{ reason: "Confidencial" }` pasaba las dos mitades y el CHECK de la 0040
+ * (que sólo mira espacios). Pedir antecedentes, declarar inadmisible y cerrar
+ * son justo los tres actos en los que una persona escribe un motivo, y el
+ * motivo vive en su columna: `challenge.info_request` y
+ * `challenge.closure_reason`.
+ *
+ * Para las transiciones del desafío el detalle es, entonces, una lista CERRADA
+ * con su vocabulario: de qué estado a qué estado, y qué organización decidió
+ * cuando decidió otra (0081). Ninguna otra clave entra, y los valores no son
+ * «algo sin espacios» sino un estado del ciclo o un uuid.
+ *
+ * Sirve en los dos sentidos: al ESCRIBIR (`validarDetalle`) y al LEER
+ * (`detalleParaLeer`), que es lo que impide que una fila anterior a esta regla
+ * salga por el API con algo que hoy no se dejaría escribir.
+ */
+const ESTADOS_DE_DESAFIO = new Set(["draft", "submitted", "admissible", "published", "closed"]);
+const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Regla = (valor: unknown) => boolean;
+const esEstadoDeDesafio: Regla = (v) => typeof v === "string" && ESTADOS_DE_DESAFIO.has(v);
+const esUuid: Regla = (v) => typeof v === "string" && ES_UUID.test(v);
+
+const TRANSICION_DE_DESAFIO: Readonly<Record<string, Regla>> = {
+  subjectId: esUuid,
+  from: esEstadoDeDesafio,
+  to: esEstadoDeDesafio,
+  reviewerOrganizationId: esUuid,
+};
+
+export const DETALLE_CERRADO: Readonly<Record<string, Readonly<Record<string, Regla>>>> = {
+  ChallengeSubmitted: TRANSICION_DE_DESAFIO,
+  ChallengeAdmitted: TRANSICION_DE_DESAFIO,
+  ChallengeInfoRequested: TRANSICION_DE_DESAFIO,
+  ChallengeRejected: TRANSICION_DE_DESAFIO,
+  ChallengeSentToMatching: TRANSICION_DE_DESAFIO,
+  ChallengeClosed: TRANSICION_DE_DESAFIO,
+};
+
 const rechaza = (mensaje: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
 };
@@ -110,11 +155,33 @@ const rechaza = (mensaje: string): never => {
 /**
  * Lanza si el detalle no cumple el contrato. No devuelve nada: o pasa, o no se
  * escribe.
+ *
+ * `eventType` es opcional sólo para no romper a quien valida un detalle suelto;
+ * las puertas a la bitácora lo pasan SIEMPRE, y con él se aplica además el
+ * detalle cerrado del evento, si lo tiene (`DETALLE_CERRADO`).
  */
-export const validarDetalle = (detalle: Record<string, unknown> | undefined | null): void => {
+export const validarDetalle = (
+  detalle: Record<string, unknown> | undefined | null,
+  eventType?: string,
+): void => {
   if (!detalle) return;
 
+  const cerrado = eventType ? DETALLE_CERRADO[eventType] : undefined;
+
   for (const [clave, valor] of Object.entries(detalle)) {
+    if (cerrado) {
+      const regla = Object.prototype.hasOwnProperty.call(cerrado, clave) ? cerrado[clave] : undefined;
+      if (!regla) {
+        rechaza(
+          `El evento ${eventType} no admite el campo "${clave}" en la auditoría. El motivo o la solicitud que escribe una persona vive en su columna del dominio, no en la bitácora (data/privacidad.md §2.2).`,
+        );
+      }
+      if (valor !== null && valor !== undefined && !regla!(valor)) {
+        rechaza(
+          `El valor de "${clave}" en ${eventType} no es de su vocabulario: se espera un estado del ciclo o un identificador, no texto.`,
+        );
+      }
+    }
     if (!CLAVES_DE_DETALLE.has(clave)) {
       rechaza(
         `La auditoría no admite el campo "${clave}". Si hace falta, se añade a CLAVES_DE_DETALLE con su motivo; lo que no se puede es colar un campo que nadie previó.`,
@@ -141,4 +208,34 @@ export const validarDetalle = (detalle: Record<string, unknown> | undefined | nu
       );
     }
   }
+};
+
+/**
+ * El detalle tal como puede SALIR por el API: sólo lo que hoy se dejaría
+ * escribir (#287).
+ *
+ * La bitácora es append-only: una fila escrita antes de una regla no se
+ * reescribe ni se borra. Lo que sí se decide es qué se sirve, y se sirve lo que
+ * cumple el contrato —clave prevista, valor con forma de id, código o contador,
+ * y el detalle cerrado del evento si lo tiene—. Lo demás se queda en la fila,
+ * para quien tenga que peritarla con permisos propios, y no viaja.
+ *
+ * Clave a clave y no «todo o nada»: una fila vieja con un campo de más no
+ * pierde por eso su `from` y su `to`, que son los que cuentan el recorrido.
+ */
+export const detalleParaLeer = (
+  eventType: string,
+  detalle: Record<string, unknown> | undefined | null,
+): Record<string, unknown> => {
+  const limpio: Record<string, unknown> = {};
+  if (!detalle || typeof detalle !== "object" || Array.isArray(detalle)) return limpio;
+  for (const [clave, valor] of Object.entries(detalle)) {
+    try {
+      validarDetalle({ [clave]: valor }, eventType);
+      limpio[clave] = valor;
+    } catch {
+      // No cumple el contrato de hoy: no sale.
+    }
+  }
+  return limpio;
 };
