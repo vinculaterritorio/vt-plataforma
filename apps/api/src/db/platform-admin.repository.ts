@@ -3,6 +3,7 @@
  */
 import { getPool } from "@vt/auth";
 import type { Tx } from "@vt/auth";
+import { DomainError, ErrorCodes } from "@vt/contracts";
 import { isUuid } from "./membership.repository";
 
 export async function isPlatformAdmin(vtIdentityId: string): Promise<boolean> {
@@ -494,11 +495,29 @@ export async function createOrganization(
   tx: Tx,
   input: { legalName: string; kind: OrgKind; comunaCut?: string | null },
 ): Promise<OrgOption> {
+  const legalName = input.legalName.trim();
+  // Todas las altas usan el mismo bloqueo transaccional: también los archivos
+  // con varias filas, sin invertir el orden de adquisición entre importaciones.
+  // La comprobación posterior ve el alta concurrente ya confirmada.
+  await tx.query(
+    `SELECT pg_advisory_xact_lock(hashtextextended('vt.organization.create', 0))`,
+    [],
+  );
+  const existing = await tx.query(
+    `SELECT id FROM organization WHERE legal_name = $1 AND kind = $2`,
+    [legalName, input.kind],
+  );
+  if (Array.isArray(existing) && existing.length > 0) {
+    throw new DomainError(
+      ErrorCodes.CONFLICT,
+      "Ya existe una organización con ese nombre y tipo. Consulta su ficha antes de crear otra.",
+    );
+  }
   const res = await tx.query(
     `INSERT INTO organization (legal_name, kind, comuna_cut)
      VALUES ($1, $2, $3)
      RETURNING id, legal_name, kind, comuna_cut`,
-    [input.legalName, input.kind, input.comunaCut ?? null],
+    [legalName, input.kind, input.comunaCut ?? null],
   );
   const r = (Array.isArray(res) ? res : [])[0] as
     | { id: string; legal_name: string; kind: string; comuna_cut: string | null }

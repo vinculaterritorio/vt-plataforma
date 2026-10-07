@@ -1,9 +1,8 @@
 /**
  * Tarjetas de indicador.
  *
- * La cifra grande y la fórmula pequeña debajo, pero la fórmula SIEMPRE visible:
- * esconderla tras un despliegue haría que nadie la leyera, y una cifra sin
- * fórmula a la vista es una cifra que no se puede discutir.
+ * La descripción explica la cifra; el detalle desplegable conserva la fórmula
+ * y su fuente para quien necesite revisar el cálculo.
  */
 
 /* Cuántas fórmulas están acordadas y cuántas no. Va ANTES de la rejilla y no
@@ -111,4 +110,15 @@
   border: var(--vt-border-hair) solid var(--vt-sem-border-default);
   border-radius: var(--vt-radius-md);
   max-width: 40rem;
+}
+.detalle summary {
+  cursor: pointer;
+  min-height: var(--vt-density-control);
+  padding-block: var(--vt-space-sm);
+  color: var(--vt-sem-text-secondary);
+}
+
+.detalle summary:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
 }

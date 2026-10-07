@@ -22,6 +22,19 @@ const mockOptions: ComboboxOption[] = [
 ];
 
 describe("Combobox", () => {
+  it.each([false, true])("cierra al salir con Tab (inverso: %s), sin cambiar selección", async (inverso) => {
+    const user = userEvent.setup();
+    const cambiar = vi.fn();
+    render(<><button>Anterior</button><Combobox label="Categoría" options={mockOptions} value="opt2" onValueChange={cambiar} /><button>Guardar</button></>);
+    await user.click(screen.getByRole("combobox"));
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+    await user.tab({ shift: inverso });
+    expect(screen.getByRole("button", { name: inverso ? "Anterior" : "Guardar" })).toHaveFocus();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("combobox")).toHaveValue("Opción 2");
+    expect(cambiar).not.toHaveBeenCalled();
+  });
   it("renders with label and placeholder", () => {
     render(
       <Combobox

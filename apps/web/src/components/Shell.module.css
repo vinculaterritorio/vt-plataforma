@@ -12,14 +12,14 @@
  *
  * Ahora son filas y columnas declaradas:
  *
- *   56px                        la barra, fija, como el mockup
+ *   auto                        la barra crece con sus controles, sin recortarlos
  *   256px  en >= 1280           navegacion completa
  *    64px  en 1024-1279         riel de iconos
  *   sin columna en < 768        tira inferior fija
  */
 .shell {
   display: grid;
-  grid-template-rows: 56px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: 256px minmax(0, 1fr);
   height: 100vh;
   background: var(--vt-sem-bg-canvas);

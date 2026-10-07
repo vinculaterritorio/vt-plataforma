@@ -1,0 +1,236 @@
+[
+  {
+    "width": 1440,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": true,
+        "ancho": 265.875,
+        "alto": 42.5,
+        "barraAlto": 56,
+        "top": 6.25,
+        "bottom": 48.75,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": true,
+        "ancho": 136.265625,
+        "alto": 40,
+        "barraAlto": 56,
+        "top": 7.5,
+        "bottom": 47.5,
+        "enfocable": true
+      }
+    ],
+    "pasa": true
+  },
+  {
+    "width": 1024,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": true,
+        "ancho": 184.3125,
+        "alto": 41.25,
+        "barraAlto": 56,
+        "top": 6.875,
+        "bottom": 48.125,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": true,
+        "ancho": 136.265625,
+        "alto": 40,
+        "barraAlto": 56,
+        "top": 7.5,
+        "bottom": 47.5,
+        "enfocable": true
+      }
+    ],
+    "pasa": true
+  },
+  {
+    "width": 859,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": false,
+        "ancho": 161.265625,
+        "alto": 56.875,
+        "barraAlto": 56,
+        "top": -0.9375,
+        "bottom": 55.9375,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": true,
+        "ancho": 136.265625,
+        "alto": 40,
+        "barraAlto": 56,
+        "top": 7.5,
+        "bottom": 47.5,
+        "enfocable": true
+      }
+    ],
+    "pasa": false
+  },
+  {
+    "width": 820,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": false,
+        "ancho": 161.265625,
+        "alto": 56.875,
+        "barraAlto": 56,
+        "top": -0.9375,
+        "bottom": 55.9375,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": false,
+        "ancho": 136.265625,
+        "alto": 40,
+        "barraAlto": 56,
+        "top": 7.5,
+        "bottom": 47.5,
+        "enfocable": true
+      }
+    ],
+    "pasa": false
+  },
+  {
+    "width": 768,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": false,
+        "ancho": 161.265625,
+        "alto": 56.875,
+        "barraAlto": 56,
+        "top": -0.9375,
+        "bottom": 55.9375,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": false,
+        "ancho": 136.265625,
+        "alto": 40,
+        "barraAlto": 56,
+        "top": 7.5,
+        "bottom": 47.5,
+        "enfocable": true
+      }
+    ],
+    "pasa": false
+  },
+  {
+    "width": 767,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": false,
+        "ancho": 735,
+        "alto": 48,
+        "barraAlto": 56,
+        "top": 64,
+        "bottom": 112,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": false,
+        "ancho": 136.265625,
+        "alto": 44,
+        "barraAlto": 56,
+        "top": -49,
+        "bottom": -5,
+        "enfocable": true
+      }
+    ],
+    "pasa": false
+  },
+  {
+    "width": 414,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": false,
+        "ancho": 382,
+        "alto": 48,
+        "barraAlto": 56,
+        "top": 107,
+        "bottom": 155,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": false,
+        "ancho": 136.265625,
+        "alto": 44,
+        "barraAlto": 56,
+        "top": -49,
+        "bottom": -5,
+        "enfocable": true
+      }
+    ],
+    "pasa": false
+  },
+  {
+    "width": 390,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": false,
+        "ancho": 358,
+        "alto": 48,
+        "barraAlto": 56,
+        "top": 57,
+        "bottom": 105,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": false,
+        "ancho": 136.265625,
+        "alto": 44,
+        "barraAlto": 56,
+        "top": -49,
+        "bottom": -5,
+        "enfocable": true
+      }
+    ],
+    "pasa": false
+  },
+  {
+    "width": 320,
+    "controls": [
+      {
+        "nombre": "contexto",
+        "completo": false,
+        "ancho": 288,
+        "alto": 48,
+        "barraAlto": 56,
+        "top": 57,
+        "bottom": 105,
+        "enfocable": true
+      },
+      {
+        "nombre": "salir",
+        "completo": false,
+        "ancho": 136.265625,
+        "alto": 44,
+        "barraAlto": 56,
+        "top": -49,
+        "bottom": -5,
+        "enfocable": true
+      }
+    ],
+    "pasa": false
+  }
+]
