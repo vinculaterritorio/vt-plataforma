@@ -116,22 +116,22 @@ export interface AdminOrgDto {
  *     otra ruta ni exportación reutiliza `listOrganizationsAdmin` (prueba en
  *     `admin-tabla-operativa.test.ts`).
  *
- * LO QUE ESTO NO CIERRA (ESCRITO). No lleva supresión COMPLEMENTARIA, y el
+ * LO QUE ESTO NO CIERRA, ACEPTADO POR EL DUEÑO el 07-10-2026 (en sesión;
+ * consta en #341 y en L-186). No lleva supresión COMPLEMENTARIA, y el
  * total de necesidades de la plataforma se conoce por `/admin/metrics`, que ve
  * la misma audiencia: restando las publicadas se obtiene la SUMA de las
  * escondidas, y con una sola escondida, su valor exacto. No se añadió porque
  * la decisión dice «suprimir celdas por debajo de 5» y porque, medido el
  * 07-10-2026 sobre las bases locales `vt` y `vt_dev`, el complemento escondía
  * la columna ENTERA (una sola organización sobre k y las demás sumando menos
- * de k): la tabla dejaba de servir para operar. Poner el complemento, o quitar
- * el total de `/admin/metrics`, es otra decisión del dueño (anotado en #341).
+ * de k): la tabla dejaba de servir para operar. El dueño aceptó este hueco.
  *
  * Y un segundo canal, más directo (QA, 07-10-2026): `auditMemberships`, más
  * abajo, entrega una fila por membresía con su organización y su estado, a la
  * misma audiencia y en la misma pantalla. Contar las activas de una
  * organización da el `totalMembers` que esta tabla calla, sin restar nada.
- * Qué se hace con esa lista —quitarle la organización, agruparla, dejarla—
- * tampoco lo decide este fichero: anotado en #341.
+ * El dueño aceptó también este canal: la lista se queda como está. Ambos
+ * quedan dentro de `platform.admin`; ninguno sale a otra audiencia.
  *
  * `k` es aquí el decidido (5) y el aviso lo nombra; si `VT_SMALL_N_THRESHOLD`
  * endurece el umbral, se suprime más de lo que el rótulo dice, nunca menos.
