@@ -307,54 +307,54 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
-### Retomar aquí (08-10-2026) — #333 en producción y SIN cerrar; falta un token de GitHub
+### Retomar aquí (08-10-2026, tarde) — #333 cerrada; #311 y #314 g1 en main; #346 y #342 en ramas
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
-Asiento: LEDGER L-198. Evidencia: `gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md`.
+Asientos: LEDGER L-198 y L-199.
 
-- **Ninguna issue quedó cerrada el 08-10.** #333 está hecha, medida y en
-  producción, pero **sigue abierta en GitHub**: `GITHUB_TOKEN_CLASIC` y
-  `GITHUB_TOKEN` del `.env` responden `401 Bad credentials`. Poner un token
-  vigente es del dueño. Con él: contrastar la tabla del fichero de evidencia con
-  los criterios escritos de la issue (no se pudieron leer), publicar el
-  comentario y `gh issue close 333`. **No se usa la cuenta activa de `gh`.**
-- **Sigue #346, y sólo cuando #333 esté cerrada.** Después #342 (rige L-196),
-  #343, #330, #327, #329, #331, #332, #337, #335 etapa 2.2 (migraciones desde la
-  **0086**), #314, #311 y los puntos 1 y 2 de #344. No se empieza #335, #325 ni
-  la épica #5.
-- **Se empujó y se desplegó, en este orden:** migración 0085 en producción (73
-  de 73; respaldo `vt-prod-antes-de-0085-20261008.dump`), API en `ae7a364` desde
-  un worktree limpio, y `git push` (`origin/main` = `ae7a364`). La web la
-  despliega Vercel desde ese empuje.
-- **`main` local va por delante de `origin/main`** sólo con gobernanza (este
-  bloque, L-198, la evidencia). **No se empuja suelto:** empujar mueve `main` y
-  el vigía compara el commit del API contra `main`; saldría rojo sin que nada
-  esté mal. Va con el siguiente despliegue.
-- **Medido:** `pnpm verify` 17 de 17 sobre `2e1f3fd`; navegador (Chrome
-  instalado, sin marca de automatización) en empresa, universidad y el caso del
-  dueño; ensayo sobre copia fiel; md5 de producción idénticos antes y después.
-  **NO MEDIDO:** `pnpm gate`, `pnpm e2e`, un ingreso real en producción, y
-  `pnpm vigilar` desde el árbol principal (exit 2 por el 401; el vigía de dentro
-  del guion de despliegue dio exit 0 leyendo GitHub con la cuenta activa de
-  `gh`, porque en el worktree no hay `.env`).
-- **En producción quedan, listadas y sin tocar:** 4 membresías fuera de regla y
-  8 necesidades en organizaciones que no son empresa. Qué se hace con ellas es
-  del dueño (D-6).
-- **El lint de `origin/main` estuvo rojo desde #345** (un import sin usar) y la
-  integración no lo vio: `scripts/integrar-rama.sh` debería correr el lint.
-  Arreglado en `2e1f3fd`; el guion no se tocó.
-- **Orquestación:** `.claude/orquestacion.json` es lo que se le declara al control
-  del mod `consumo` 2.0 (mide, gestiona y controla; repositorio público
-  `cherrera0001/claude-code-mod-consumo`). El dueño o la sesión escriben `cola`,
-  `fuera`, `declarado` y `no_tocar`; el control escribe `asignaciones`,
-  `clasificacion` y `router`. **Confirma ese fichero antes de desplegar:** el
-  guion se niega con el árbol sucio. Sin GitHub el control no pesa a ciegas ni
-  delega. No hay mod `orquesta`.
-- **Trampas del día:** (1) tras un reinicio de la máquina Docker no arranca
-  solo: `pnpm preflight` antes de nada; (2) `desplegar-api.sh` desde un worktree
-  suelto pide `--forzar` y `railway link --project … --environment production
-  --service vinculaterritorio-api` en esa carpeta; (3) un vigía en verde desde
-  un worktree no acredita la regla del token.
+- **Cerrada: #333.** Con sus cuatro criterios; el tercero, cumplido en parte
+  (la migración se aplicó con 4 membresías fuera de regla sin resolver, por la
+  interina I-4). Qué se hace con esas 4 y con 8 necesidades en organizaciones
+  que no son empresa es del dueño (D-6).
+- **En `main` y sin cerrar: #311.** Evidencia redactada contra sus criterios en
+  `gobernanza/evidencia/issue-311/`. **Falta comprobar que Vercel desplegó la
+  web**: para `56b88dc` no publicó estado y el vigía dio NO MEDIDO en `sha-web`.
+  Con la web desplegada: publicar ese comentario y `gh issue close 311`.
+- **#314:** su grupo 1 (incidentes de seguridad, de Codex) está en `main`. La
+  issue sigue abierta: quedan los grupos 2 a 4.
+- **#346:** construida y revisada en la rama `claude/346` (`8f7ab3d`). No se
+  integra aún: su criterio «la base no admite un otorgamiento con origen de
+  reclamo nuevo» lo cierra la migración de #342. Después: navegador y e2e.
+- **#342:** partida en A (API y contrato), C (migración **0087**) y B (web). La
+  0087 lleva además el endurecimiento de `platform_admin` (decisión del dueño)
+  y el criterio de #346. Va sobre `claude/346`. Pasos y criterio en
+  `.claude/orquestacion.json`.
+- **Cola después:** #343, #330, #327, #329, #331, #332, #337, #335 etapa 2.2,
+  y los puntos 1 y 2 de #344. Ahora las issues se pueden leer: clasificar con
+  sus criterios, no de memoria.
+- **Hay otra sesión empujando y desplegando** con la identidad
+  `vinculaterritorio`: el 08-10 metió `04eac4e` (AI-01, prompt v2, migración
+  0086) entre una verificación y su empuje. Antes de empujar: `git fetch` y
+  comprobar que el remoto no se movió; antes de numerar una migración, mirar
+  `origin/main`.
+- **Trabajadores:** Codex **fuera** (sin tokens); su trabajo, en
+  `rescate/codex-314-20261008`. Agy entregó la revisión de #333 y #311. **A un
+  agente externo no se le da por parado midiendo sólo commits**: mirar `git
+  stash list` y preguntar al dueño. Su encargo va en `ENCARGO.md`, en la raíz de
+  su árbol; el dueño les avisa.
+- **Orquestación:** `.claude/orquestacion.json` es lo que se le declara al
+  control del mod `consumo` (cola, fuera, declarado, pasos); la decisión del
+  control va a `.claude/orquestacion.local.json`, sin versionar.
+- **Trampas del día:** (1) correr una suite en un árbol de agente exportando el
+  `.env` entero fija `NODE_ENV=development` y rompe vitest y el build de Next:
+  se exporta todo menos `NODE_ENV`; (2) nunca dos actividades en un mismo árbol
+  de agente; (3) `scripts/integrar-rama.sh` no corre el lint: correrlo antes de
+  empujar; (4) un `index.lock` huérfano en `.git` se retira sólo tras comprobar
+  que no hay ningún `git.exe` vivo; (5) un `GITHUB_TOKEN_CLASIC` caducado para
+  el cierre de issues y el guion de integración: se le pide al dueño ese mismo
+  día, con la prueba del 401.
+- **NO MEDIDO:** `pnpm gate`, `pnpm e2e`, un ingreso real en producción, y la
+  web de producción con #311.
 
 ### Retomar aquí (07-10-2026) — orquestación del cierre, producción desplegada y #333 a medias
 

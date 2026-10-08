@@ -1,102 +1,55 @@
-# #311 · carga y fallo de carga accesibles — medición en navegador (08-10-2026)
+# #311 · carga y fallo de carga accesibles — evidencia (08-10-2026)
 
-> **Sin publicar.** Es el bloque de evidencia de #311. No se pudo dejar en
-> GitHub: `GITHUB_TOKEN_CLASIC` responde 401. La issue **sigue abierta**.
-> Tampoco se pudo leer su cuerpo: los criterios de la tabla salen del LEDGER
-> («le falta la medición en navegador a 1440 y 390 con axe») y de los commits
-> `8ce19e9` y `d3b3f33`. Antes de cerrar, contrastar con los criterios escritos.
+> Comentario de cierre de #311, contra los cuatro criterios escritos en la issue.
+> Se publica cuando Vercel haya desplegado la web con el arreglo.
 
 ## Criterios
 
-| Criterio | Cómo se midió | Resultado | SHA |
+Los cuatro de la issue, contrastados el 08-10-2026.
+
+| Criterio de la issue | Fichero o prueba | Resultado | SHA |
 |---|---|---|---|
-| El estado de carga se anuncia (`role="status"`) | 29 pantallas con las peticiones retenidas, a 1440 y a 390 | 25 de 25 que cargan algo al entrar lo anuncian, tras el arreglo de `/admin/seguridad`. Las otras 4 son formularios que no cargan nada al entrar | este commit |
-| El fallo dice qué pasó y qué hacer (`role="alert"`) | Las mismas 29 con respuesta 500, a 1440 y a 390 | 25 de 25 avisan, con el qué («No se pudieron cargar…») y el qué hacer («Espera un momento e inténtalo de nuevo», «Vuelve a cargar la página») | `9f937d6` |
-| axe sin violaciones en esos estados | axe-core 4.13.0, reglas WCAG 2.0/2.1/2.2 A y AA, sobre `<main>` | 0 violaciones en las 116 mediciones (29 × 2 anchos × 2 estados) | `9f937d6` |
-| Nada desborda a 390 en esos estados | `scrollWidth` frente al ancho de la ventana | 0 de 58 | `9f937d6` |
+| Un componente `Cargando` con `role="status"`, reutilizado; `SessionGuard` pinta el marco del shell en vez de texto suelto | `apps/web/src/components/Cargando.tsx`; `SessionGuard.tsx` y `SessionGuard.test.tsx`; navegador con la sesión retenida | **Cumple.** 52 ficheros usan `<Cargando>`. Con `/api/v1/session` retenida, a 1440 y a 390: `role="status"` «Cargando tu sesión…», encabezado accesible, axe 0 sobre toda la página | `00d48d9` |
+| `loading && !session` en barra y pantallas: cambiar de contexto no desmonta nada | El patrón en las páginas (`if (loading && !session) return <Cargando />`); `cambiar-contexto-por-la-barra.test.tsx` | **Cumple por pruebas.** Suite de la web 1549 de 1549. **NO MEDIDO en navegador** | 56b88dc |
+| Selector de archivo con rótulo propio y «Subiendo…» mientras sube | `apps/web/src/components/NeedForm.tsx` («Subiendo…» / «Adjuntar archivo»), de `cade036` | **Cumple por código y pruebas. NO MEDIDO en navegador:** se intentó en `/needs/new` y ahí no hay selector; no se repitió en la pantalla que lo tiene | `cade036` |
+| `axe` sin violaciones y medición en navegador a 1440 y 390 | Chrome 154 instalado, sin marca de automatización; axe-core 4.13.0, reglas WCAG 2.0/2.1/2.2 A y AA | **Cumple.** 29 pantallas × 2 anchos × 2 estados (carga y fallo) = 116 mediciones, más `/mi-trabajo`, `/contexto` y la carga de sesión: **0 violaciones**, nada desborda | `a242268` |
 
 ## Evidencia
 
-Medido por la sesión principal con Chrome 154 instalado, sin marca de
-automatización (`.cursor/playwright-mcp.json`), contra el stack local, que sirve
-`F:/Code/VT`. Sesión de la administración de la plataforma en el contexto de la
-Secretaría Técnica. La sesión y los contextos se dejaron pasar (sin ellos no hay
-Shell); el resto de las lecturas del API se retuvo (carga) o respondió 500
-(fallo). El guion es `.playwright-mcp/medir-311-*.js` (carpeta sin versionar).
-
-**Pantallas (29):** `/admin`, `/admin/dashboard`, `/admin/memberships`,
-`/admin/organizations`, `/admin/organizations/[id]`, `/admin/seguridad`,
-`/admin/users`, `/agreements`, `/capabilities`, `/capabilities/new`,
-`/challenges`, `/challenges/[id]`, `/cuenta`, `/funding`, `/indicators`,
-`/internships`, `/knowledge`, `/memberships`, `/needs`, `/needs/[id]`,
-`/needs/new`, `/organizations`, `/organizations/[id]`, `/projects`,
-`/projects/[id]`, `/projects/new`, `/red`, `/training`, `/units`.
+Medido por la sesión principal contra el stack local. La sesión y los contextos se dejaron pasar; el resto de las lecturas del API se retuvo (carga) o respondió 500 (fallo).
 
 | Ancho | Estado | Anuncian | No anuncian | axe | Desbordan |
 |---|---|---|---|---|---|
-| 1440 | carga | 24 de 29 | `/admin/seguridad` (**defecto**) y 4 formularios | 0 | 0 |
-| 1440 | fallo | 24 de 29, y `/admin/dashboard` al repetirla | 4 formularios | 0 | 0 |
-| 390 | carga | 24 de 29 | `/admin/seguridad` (**defecto**) y 4 formularios | 0 | 0 |
+| 1440 | carga | 24 de 29 | `/admin/seguridad` (**defecto, arreglado**) y 4 formularios | 0 | 0 |
+| 1440 | fallo | 25 de 29 | 4 formularios | 0 | 0 |
+| 390 | carga | 24 de 29 | `/admin/seguridad` (**defecto, arreglado**) y 4 formularios | 0 | 0 |
 | 390 | fallo | 25 de 29 | 4 formularios | 0 | 0 |
 
-- **Los 4 formularios** (`/capabilities/new`, `/cuenta`, `/needs/new`,
-  `/projects/new`) sólo usan `<Cargando>` mientras llega la sesión; al entrar
-  pintan el formulario y no hay carga ni fallo de carga que anunciar. No es un
-  defecto. Su carga de sesión no se midió (la sesión se dejó pasar): **NO MEDIDO**.
-- **`/admin/dashboard` a 1440 en fallo** salió sin aviso en la pasada general
-  porque a los 2,6 s aún decía «Cargando tu sesión…». Repetida con 6 s de
-  espera: avisa («No se pudieron cargar los datos del panel…»), axe 0.
+- **Los 4 formularios** (`/capabilities/new`, `/cuenta`, `/needs/new`, `/projects/new`) no cargan nada al entrar: no hay estado que anunciar. No es un defecto.
+- **El defecto que encontró la medición:** `/admin/seguridad` pintaba «Consultando la postura de seguridad…» en un párrafo sin rol; se le había escapado a `d3b3f33`. Pasa a `<Cargando variante="linea">` (`a242268`). Prueba `postura-cargando.test.tsx`: 2 fallan de 2 con el código anterior, 2 pasan de 2 con el arreglo. En navegador, a los dos anchos: `role="status"` con ese texto, axe 0.
+- **Los avisos de fallo dicen qué pasó y qué hacer** en las 25 pantallas que cargan algo: «No se pudieron cargar…», «Espera un momento e inténtalo de nuevo», «Vuelve a cargar la página».
+- **Trabajo de Agy, incorporado** (`00d48d9`): `SessionGuard` con encabezado accesible mientras carga la sesión, y alto mínimo en `BuscadorGlobal` y `Shell`. Su prueba falla 1 de 3 sin el arreglo y pasa 3 de 3 con él.
+- **`pnpm verify`** sobre `56b88dc`: exit 0, 17 de 17. Web 1549 de 1549; ui 523; API 2288 pasan y 1 omitida; guiones 404.
 
-### El defecto que encontró la medición, y su arreglo
+### Revisión independiente (Agy, 08-10): APPROVE_WITH_FINDINGS
 
-`/admin/seguridad` pintaba «Consultando la postura de seguridad…» en un `<p>`
-sin `role`: cargaba en silencio. Se le escapó a `d3b3f33`. Arreglo en este
-commit: pasa a `<Cargando variante="linea">`.
+`gobernanza/evidencia/issue-333/REVISION_AGY_2026-10-08.md`. Sus hallazgos sobre esta issue, contestados:
 
-- Prueba `apps/web/src/app/(protected)/admin/seguridad/postura-cargando.test.tsx`:
-  con el código anterior, **2 fallan de 2**; con el arreglo, **2 pasan de 2**.
-- En navegador, tras reiniciar `vt_web`: a 1440 y a 390 hay un
-  `role="status"` con ese texto, axe 0, sin desborde.
-- Tipos de la web: exit 0. Lint de la web: 0 errores, 5 avisos (el tope).
+| Hallazgo | Respuesta |
+|---|---|
+| `/mi-trabajo` y `/contexto` quedaron fuera de las 29 | **Medidas** a 1440 y 390. `/mi-trabajo`: en carga anuncia «Cargando tus pendientes…» y «Cargando necesidades…»; en fallo avisa con el qué y el qué hacer; axe 0. `/contexto`: axe 0 y sin desborde; su propia carga (la lista de contextos) no se retuvo: **NO MEDIDO** |
+| La carga de sesión no se midió en navegador | **Medida** con la sesión retenida, a los dos anchos: estado anunciado, encabezado accesible, axe 0 |
+| `postura-cargando.test.tsx` no corre axe ni cubre el fallo | **Cierto y sin hacer.** La prueba mide el rol; axe se midió en navegador. Queda como mejora de la prueba, no del producto |
+| Objetivos táctiles por debajo de 44 px | De acuerdo con dejarlos fuera: ver abajo |
 
-## Hallazgos fuera del alcance de #311 (no arreglados)
+## Lo que no cierra esta issue
 
-Aparecieron al medir los objetivos táctiles a 390. Son de la pantalla ya
-cargada, no del estado de carga ni del de fallo:
+Aparecieron al medir a 390 y son de la pantalla ya cargada, no de sus estados de carga o fallo. **No se arreglaron** y no tienen issue:
 
-| Pantalla | Elemento | Medido | Regla |
-|---|---|---|---|
-| `/capabilities` | Casilla «Sólo las de mi organización» (`@vt/ui` Checkbox) | Casilla 24×24 y etiqueta de 24 de alto; el contenedor mide 44 pero no responde al toque | 44 px bajo 768 |
-| `/admin/organizations` | «Elige el archivo…» (importar) | 134×40 | 44 px bajo 768 |
-| `/admin/dashboard` | Enlace «Inicio» de la miga | 33×22 | 44 px bajo 768 |
+| Pantalla | Elemento | Medido |
+|---|---|---|
+| `/capabilities` | Casilla «Sólo las de mi organización» (`@vt/ui` Checkbox) | Casilla y etiqueta de 24 de alto; el contenedor mide 44 pero no responde al toque |
+| `/admin/organizations` | «Elige el archivo…» | 134×40 |
+| `/admin/dashboard` | Enlace «Inicio» de la miga | 33×22 |
 
-Además, con datos cargados a 390, en `/admin/dashboard` y `/admin/organizations`
-se midieron cajas de 436 y 448 px de ancho. Si eso desborda la ventana con datos
-es **NO MEDIDO**: el desborde sólo se midió en carga y en fallo.
-
-## El trabajo de Agy, rescatado
-
-Agy trabajaba en #311 cuando la sesión principal le retiró el encargo: no había
-confirmado nada y se la dio por parada midiendo sólo commits. A las 10:51 guardó
-su trabajo en un stash (`issue-311-hallazgos-y-arreglos-previos`), que queda
-intacto y además en la referencia `rescate/agy-311-20261008`. Se incorpora aquí:
-
-- `SessionGuard`: mientras carga la sesión hay un `<h1>` accesible, además del
-  `role="status"`. Es el estado que la medición de arriba dejó como NO MEDIDO.
-- `BuscadorGlobal` y `Shell`: alto mínimo por el token `--vt-density-control`.
-- Prueba `SessionGuard.test.tsx` (con jest-axe): sin el arreglo de
-  `SessionGuard.tsx`, **1 falla de 3**; con él, **3 pasan de 3**. Con las de
-  `Shell` y `BuscadorGlobal`: 19 de 19. Tipos exit 0; lint 0 errores.
-- **NO MEDIDO en navegador** por la sesión principal: lo de Agy se midió con
-  pruebas, no con el Chrome del proyecto.
-
-## NO MEDIDO
-
-- `pnpm verify`, `pnpm gate` y `pnpm e2e` sobre este commit.
-- Las pantallas que usan `<Cargando>` desde un componente y no desde su
-  `page.tsx` (52 ficheros lo usan; se midieron las 29 páginas que lo importan).
-- Teclado y lector de pantalla real: se midió que el rol existe, no cómo lo lee
-  un lector.
-- Tema oscuro y densidad compacta.
-- Choque posible al integrar: `codex/314-incidentes` toca el mismo
-  `admin/seguridad/page.tsx` (otras líneas).
+**NO MEDIDO:** `pnpm gate` y `pnpm e2e`; teclado y lector de pantalla real (se midió que el rol existe, no cómo lo lee un lector); tema oscuro y densidad compacta; los criterios 2 y 3 en navegador.
