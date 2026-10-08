@@ -46,6 +46,8 @@ import {
   rolesQueSePuedenDar,
   seConoceElTipo,
   SIN_ROLES_QUE_DAR,
+  canViewMemberships,
+  ROLES_QUE_VEN_MEMBRESIAS,
 } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import {
@@ -75,9 +77,6 @@ import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 
-/** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
-const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
-
 /*
  * Quién ve el botón de llevarse la organización entera. Es EXACTAMENTE el mismo
  * rol que exige el API (`ORGANIZATION_EXPORT_ROLES` en policy.guard.ts), y no el
@@ -106,12 +105,14 @@ export default function MembershipsPage() {
   const org = workingOrganization(session);
   const role = org?.role;
   const orgName = org?.organizationName ?? 'tu organización';
-  // Misma compuerta que el guard (`membership.manage` exige gestor en el contexto
-  // activo; act-as de plataforma sin rol responde 403 VT_CONTEXT_INVALID): sin
-  // ella se pedía /admin/memberships para enseñar un aviso, y el 403 quedaba en
-  // la consola como «Failed to load resource».
+  /*
+   * Desde #342 (decisión del dueño L-196):
+   * La administración de membresías (mutaciones) queda reservada a platformAdmin.
+   * Quienes tienen roles gestores ven las membresías en sólo lectura (membership.view).
+   */
+  const canManage = Boolean(session?.platformAdmin);
   const allowed =
-    Boolean(org) && (ROLES_QUE_ADMINISTRAN as readonly string[]).includes(role ?? '');
+    Boolean(org) && canViewMemberships(role, session?.platformAdmin);
   /**
    * Los roles que se pueden DAR aquí: el del tipo de esta organización (#333).
    * Vacío si el API no dijo de qué tipo es; entonces no se ofrece ninguno.
@@ -234,18 +235,28 @@ export default function MembershipsPage() {
      * sustituciones no puede dejar sin membresías la pantalla entera. Son dos
      * preguntas distintas y fallan por separado.
      */
-    void listSubstitutions()
-      .then(setSustituciones)
-      .catch(() => setSustituciones(null));
     void listarExportaciones()
       .then(setExportaciones)
       .catch(() => setExportaciones(null));
-    void listInvitations()
-      .then(setInvitaciones)
-      .catch(() => setInvitaciones(null));
+    /*
+     * Las invitaciones pendientes y el historial de sustituciones los sirve el
+     * API sólo a quien administra (`membership.manage`, #342). A una gestora,
+     * que ve la lista en sólo lectura, NO se le piden: respondían 403 en cada
+     * visita y la pantalla lo pintaba como «no se pudo consultar… que no se vea
+     * no significa que no haya», que es el texto de un fallo de red y aquí era
+     * mentira —no falló nada: no le corresponde verlo—.
+     */
+    if (canManage) {
+      void listSubstitutions()
+        .then(setSustituciones)
+        .catch(() => setSustituciones(null));
+      void listInvitations()
+        .then(setInvitaciones)
+        .catch(() => setInvitaciones(null));
+    }
 
     void cargar();
-  }, [allowed, cargar]);
+  }, [allowed, canManage, cargar]);
 
   async function onSearch(e: FormEvent) {
     e.preventDefault();
@@ -470,7 +481,7 @@ export default function MembershipsPage() {
         <div className={styles.header}>
           <h1 className={styles.title}>Membresías</h1>
           <p className={styles.caption}>
-            Elige un contexto para administrar las membresías de esa organización.
+            Elige un contexto para ver las membresías de esa organización.
           </p>
         </div>
       </div>
@@ -484,20 +495,12 @@ export default function MembershipsPage() {
           <h1 className={styles.title}>Membresías</h1>
           <p className={styles.caption}>
             {role
-              ? `Tu rol en ${orgName} es ${getRoleLabel(role)}, y no permite administrar membresías.`
-              : `Estás en ${orgName} como administración de la plataforma, sin un rol en esa organización. Administrar membresías es de gestor institucional o gestor regional: elige un contexto con uno de esos roles.`}
+              ? `Tu rol en ${orgName} es ${getRoleLabel(role)}, y no permite ver las membresías de la organización.`
+              : `Estás en ${orgName} sin un rol que permita ver membresías. Ver membresías es de gestor institucional o gestor regional: elige un contexto con uno de esos roles.`}
           </p>
-          {/*
-           * Aquí decía «Pídeselo a un gestor de {orgName}», y con la sesión de
-           * prueba del 09-09-2026 eso era literalmente mandar a la persona a
-           * pedirse permiso a sí misma: María es gestora institucional de esa
-           * misma universidad, en otra de sus membresías. El aviso averigua si
-           * alguno de sus contextos sirve y, si no, entonces sí dice que no hay
-           * salida — que es cuando esa frase es verdad.
-           */}
           <OtroContextoLoPermite
-            rolesQuePermiten={ROLES_QUE_ADMINISTRAN}
-            accion="administrar membresías"
+            rolesQuePermiten={ROLES_QUE_VEN_MEMBRESIAS}
+            accion="ver membresías"
           />
         </div>
       </div>
@@ -509,18 +512,10 @@ export default function MembershipsPage() {
       <div className={styles.header}>
         <p className={styles.breadcrumb}>{`${orgName} · Membresías`}</p>
         <h1 className={styles.title}>Membresías</h1>
-        {/*
-          * «No puedes otorgarte ni revocarte a ti mismo» decía más de lo que el
-          * API hace: rechaza otorgarte cualquier membresía, pero revocar y
-          * cambiar el rol sólo los rechaza sobre la membresía con la que
-          * trabajas ahora (`admin-memberships.controller.ts`). Se dice eso.
-          */}
         <p className={styles.caption}>
-          Solo de {conPunto(orgName)} No puedes otorgarte membresías, ni revocar o cambiar
-          el rol de la membresía con la que estás trabajando ahora: eso lo hace
-          otra persona gestora. Estos cambios los ven quienes administran
-          membresías aquí y la persona afectada; no se publica nada. GORE, CORFO y
-          SERCOTEC no se dan de alta aquí (P-26).
+          {canManage
+            ? `Solo de ${conPunto(orgName)} Administras las membresías como administración de la plataforma. No puedes otorgarte membresías, ni revocar o cambiar el rol de la membresía con la que estás trabajando ahora. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. GORE, CORFO y SERCOTEC no se dan de alta aquí (P-26).`
+            : `Solo de ${conPunto(orgName)} Las membresías las administra la plataforma. Para dar, cambiar o revocar una membresía, pídeselo a la administración de VinculaTerritorio.`}
         </p>
       </div>
 
@@ -576,158 +571,162 @@ export default function MembershipsPage() {
         </section>
       )}
 
-      <Button
-        ref={otorgarRef}
-        variant="primary"
-        onClick={openModal}
-        aria-label="Abrir diálogo para otorgar membresía"
-      >
-        Otorgar membresía
-      </Button>
+      {canManage && (
+        <Button
+          ref={otorgarRef}
+          variant="primary"
+          onClick={openModal}
+          aria-label="Abrir diálogo para otorgar membresía"
+        >
+          Otorgar membresía
+        </Button>
+      )}
 
       {/* Modal para otorgar membresía */}
-      <Dialog
-        ref={dialogRef}
-        open={modalOpen}
-        onClose={closeModal}
-        titleId={titleId}
-        descriptionId={descriptionId}
-        size="tall"
-      >
-        <DialogHeader>
-          <DialogTitle id={titleId}>Otorgar membresía en {orgName}</DialogTitle>
-          <DialogClose onClick={closeModal} />
-        </DialogHeader>
+      {canManage && (
+        <Dialog
+          ref={dialogRef}
+          open={modalOpen}
+          onClose={closeModal}
+          titleId={titleId}
+          descriptionId={descriptionId}
+          size="tall"
+        >
+          <DialogHeader>
+            <DialogTitle id={titleId}>Otorgar membresía en {orgName}</DialogTitle>
+            <DialogClose onClick={closeModal} />
+          </DialogHeader>
 
-        <DialogContent>
-          <div className={styles.dialogContent}>
-            {/*
-              El diálogo declara `aria-describedby={descriptionId}`. Hasta el
-              06-09-2026 ningún elemento llevaba ese id: el atributo estaba
-              puesto, se veía correcto en el código y un lector de pantalla
-              anunciaba el diálogo sin descripción. axe no lo detecta; lo caza
-              `e2e/dialogo.spec.ts` resolviendo el id contra el documento.
-            */}
-            <p id={descriptionId} className={styles.dialogDescription}>
-              Busca a la persona, elige su rol y confirma. Con la membresía podrá
-              elegir {orgName} como contexto de trabajo y verá lo que ese rol permita.
-            </p>
-            {/* Búsqueda */}
-            <div className={styles.formGroup}>
-              <label htmlFor="person-q" className={styles.label}>
-                Buscar persona
-              </label>
-              <form onSubmit={onSearch} className={styles.busqueda}>
-                <Input
-                  id="person-q"
-                  placeholder={`Mínimo ${MIN_SEARCH_LENGTH} caracteres del nombre`}
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  aria-label="Buscar persona por nombre"
-                />
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  disabled={q.trim().length === 0}
-                >
-                  Buscar
-                </Button>
-              </form>
-              {searchError && (
-                <div className={styles.errorMessage} role="alert">
-                  {searchError}
-                </div>
-              )}
-              {errorOtorgar && (
-                <div className={styles.errorMessage} role="alert">
-                  {errorOtorgar}
-                </div>
-              )}
-              <p className={styles.helpText}>
-                Escribe el nombre completo o parte de él para encontrar la persona.
+          <DialogContent>
+            <div className={styles.dialogContent}>
+              {/*
+                El diálogo declara `aria-describedby={descriptionId}`. Hasta el
+                06-09-2026 ningún elemento llevaba ese id: el atributo estaba
+                puesto, se veía correcto en el código y un lector de pantalla
+                anunciaba el diálogo sin descripción. axe no lo detecta; lo caza
+                `e2e/dialogo.spec.ts` resolviendo el id contra el documento.
+              */}
+              <p id={descriptionId} className={styles.dialogDescription}>
+                Busca a la persona, elige su rol y confirma. Con la membresía podrá
+                elegir {orgName} como contexto de trabajo y verá lo que ese rol permita.
               </p>
-            </div>
-
-            {/* Resultados de búsqueda */}
-            {hits.length > 0 && (
+              {/* Búsqueda */}
               <div className={styles.formGroup}>
-                <label htmlFor="results">Selecciona una persona:</label>
-                <ul
-                  className={styles.searchResults}
-                  id="results"
-                  role="listbox"
-                  aria-label="Resultados de búsqueda"
-                >
-                  {hits.map((p) => (
-                    <li key={p.vtIdentityId} className={styles.searchResultsItem}>
-                      <button
-                        type="button"
-                        className={styles.searchResultsButton}
-                        onClick={() => setPicked(p)}
-                        aria-pressed={picked?.vtIdentityId === p.vtIdentityId}
-                        role="option"
-                        aria-selected={picked?.vtIdentityId === p.vtIdentityId}
-                      >
-                        {p.fullName}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <ListaCortada
-                  mostradas={hits.length}
-                  total={totalPersonas}
-                  tope={TOPE_DE_PERSONAS}
-                  sugerencia="Escribe más letras del nombre para acotar."
-                />
-              </div>
-            )}
-
-            {/* Selección de rol */}
-            {picked && (
-              <div className={styles.formGroup}>
-                <Select
-                  id="grant-role"
-                  label="Rol a otorgar"
-                  value={rolAOtorgar}
-                  options={rolesParaDar}
-                  onChange={(e) => setNewRole(e.target.value)}
-                  aria-label="Selecciona el rol"
-                  aria-describedby="role-help"
-                />
-                <p id="role-help" className={styles.helpText}>
-                  {rolesParaDar.length > 0
-                    ? `En ${orgName} el rol es ${getRoleLabel(elQueCorresponde)}: es el que corresponde a su tipo de organización. Los permisos se recalculan al cambiar de contexto.`
-                    : SIN_ROLES_QUE_DAR}
+                <label htmlFor="person-q" className={styles.label}>
+                  Buscar persona
+                </label>
+                <form onSubmit={onSearch} className={styles.busqueda}>
+                  <Input
+                    id="person-q"
+                    placeholder={`Mínimo ${MIN_SEARCH_LENGTH} caracteres del nombre`}
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    aria-label="Buscar persona por nombre"
+                  />
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    disabled={q.trim().length === 0}
+                  >
+                    Buscar
+                  </Button>
+                </form>
+                {searchError && (
+                  <div className={styles.errorMessage} role="alert">
+                    {searchError}
+                  </div>
+                )}
+                {errorOtorgar && (
+                  <div className={styles.errorMessage} role="alert">
+                    {errorOtorgar}
+                  </div>
+                )}
+                <p className={styles.helpText}>
+                  Escribe el nombre completo o parte de él para encontrar la persona.
                 </p>
               </div>
-            )}
 
-            {picked && (
-              <div className={styles.personaElegida}>
-                Persona seleccionada: <strong>{picked.fullName}</strong>
-              </div>
-            )}
-          </div>
-        </DialogContent>
+              {/* Resultados de búsqueda */}
+              {hits.length > 0 && (
+                <div className={styles.formGroup}>
+                  <label htmlFor="results">Selecciona una persona:</label>
+                  <ul
+                    className={styles.searchResults}
+                    id="results"
+                    role="listbox"
+                    aria-label="Resultados de búsqueda"
+                  >
+                    {hits.map((p) => (
+                      <li key={p.vtIdentityId} className={styles.searchResultsItem}>
+                        <button
+                          type="button"
+                          className={styles.searchResultsButton}
+                          onClick={() => setPicked(p)}
+                          aria-pressed={picked?.vtIdentityId === p.vtIdentityId}
+                          role="option"
+                          aria-selected={picked?.vtIdentityId === p.vtIdentityId}
+                        >
+                          {p.fullName}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <ListaCortada
+                    mostradas={hits.length}
+                    total={totalPersonas}
+                    tope={TOPE_DE_PERSONAS}
+                    sugerencia="Escribe más letras del nombre para acotar."
+                  />
+                </div>
+              )}
 
-        <DialogFooter className={styles.dialogFooter}>
-          <Button variant="tertiary" onClick={closeModal}>
-            Cancelar
-          </Button>
-          <Button
-            variant="primary"
-            type="submit"
-            onClick={onGrant}
-            loading={saving}
-            disabled={!picked || saving}
-            aria-label={
-              picked ? `Otorgar rol de ${getRoleLabel(rolAOtorgar)} a ${picked.fullName}` : 'Selecciona una persona'
-            }
-          >
-            {saving ? 'Otorgando…' : 'Otorgar membresía'}
-          </Button>
-        </DialogFooter>
-      </Dialog>
+              {/* Selección de rol */}
+              {picked && (
+                <div className={styles.formGroup}>
+                  <Select
+                    id="grant-role"
+                    label="Rol a otorgar"
+                    value={rolAOtorgar}
+                    options={rolesParaDar}
+                    onChange={(e) => setNewRole(e.target.value)}
+                    aria-label="Selecciona el rol"
+                    aria-describedby="role-help"
+                  />
+                  <p id="role-help" className={styles.helpText}>
+                    {rolesParaDar.length > 0
+                      ? `En ${orgName} el rol es ${getRoleLabel(elQueCorresponde)}: es el que corresponde a su tipo de organización. Los permisos se recalculan al cambiar de contexto.`
+                      : SIN_ROLES_QUE_DAR}
+                  </p>
+                </div>
+              )}
+
+              {picked && (
+                <div className={styles.personaElegida}>
+                  Persona seleccionada: <strong>{picked.fullName}</strong>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+
+          <DialogFooter className={styles.dialogFooter}>
+            <Button variant="tertiary" onClick={closeModal}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              type="submit"
+              onClick={onGrant}
+              loading={saving}
+              disabled={!picked || saving}
+              aria-label={
+                picked ? `Otorgar rol de ${getRoleLabel(rolAOtorgar)} a ${picked.fullName}` : 'Selecciona una persona'
+              }
+            >
+              {saving ? 'Otorgando…' : 'Otorgar membresía'}
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      )}
 
       {/* Tabla de membresías */}
       <div className={styles.tableContainer}>
@@ -755,11 +754,13 @@ export default function MembershipsPage() {
         ) : rows.length === 0 ? (
           <div className={styles.empty}>
             <p>No hay membresías en {orgName} aún.</p>
-            <p className={styles.vacioAccion}>
-              <Button variant="secondary" onClick={openModal}>
-                Otorgar la primera
-              </Button>
-            </p>
+            {canManage && (
+              <p className={styles.vacioAccion}>
+                <Button variant="secondary" onClick={openModal}>
+                  Otorgar la primera
+                </Button>
+              </p>
+            )}
           </div>
         ) : (
           <table className={styles.table} aria-labelledby="membresias-titulo">
@@ -768,7 +769,7 @@ export default function MembershipsPage() {
                 <th scope="col">Persona</th>
                 <th scope="col">Rol</th>
                 <th scope="col">Estado</th>
-                <th scope="col">Acciones</th>
+                {canManage && <th scope="col">Acciones</th>}
               </tr>
             </thead>
             <tbody>
@@ -778,69 +779,75 @@ export default function MembershipsPage() {
                     {m.fullName}
                   </td>
                   <td data-label="Rol">
-                    <Select
-                      id={`role-${m.membershipId}`}
-                      label="Rol"
-                      size="compact"
-                      value={m.role}
-                      options={opcionesDeRolPara(m.role)}
-                      disabled={m.membershipId === propia}
-                      onChange={(e) => onChangeRole(m.membershipId, e.target.value)}
-                      aria-label={
-                        m.membershipId === propia
-                          ? `Rol de ${m.fullName}: es tu membresía en este contexto y no se puede cambiar desde aquí`
-                          : `Cambiar rol de ${m.fullName}`
-                      }
-                    />
+                    {canManage ? (
+                      <Select
+                        id={`role-${m.membershipId}`}
+                        label="Rol"
+                        size="compact"
+                        value={m.role}
+                        options={opcionesDeRolPara(m.role)}
+                        disabled={m.membershipId === propia}
+                        onChange={(e) => onChangeRole(m.membershipId, e.target.value)}
+                        aria-label={
+                          m.membershipId === propia
+                            ? `Rol de ${m.fullName}: es tu membresía en este contexto y no se puede cambiar desde aquí`
+                            : `Cambiar rol de ${m.fullName}`
+                        }
+                      />
+                    ) : (
+                      <span>{getRoleLabel(m.role)}</span>
+                    )}
                   </td>
                   <td data-label="Estado" className={styles.status}>
                     {membershipStatusLabel(m.status)}
                   </td>
-                  <td data-label="Acciones" className={styles.actions}>
-                    {m.status === 'revoked' ? (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="compact"
-                        onClick={() => onReactivate(m.membershipId, m.fullName)}
-                        aria-label={`Reactivar membresía de ${m.fullName}`}
-                      >
-                        Reactivar
-                      </Button>
-                    ) : (
-                      <>
-                        {/*
-                          Sustituir va ANTES que revocar, y no es cosmético: si
-                          hay a quien pasarle el puesto, dejarlo vacío casi nunca
-                          es lo que se quiere. VT-M01-RF-009.
-                        */}
+                  {canManage && (
+                    <td data-label="Acciones" className={styles.actions}>
+                      {m.status === 'revoked' ? (
                         <Button
                           type="button"
                           variant="secondary"
                           size="compact"
-                          onClick={() => setSustituyendo(m)}
-                          aria-label={`Sustituir a ${m.fullName}`}
+                          onClick={() => onReactivate(m.membershipId, m.fullName)}
+                          aria-label={`Reactivar membresía de ${m.fullName}`}
                         >
-                          Sustituir
+                          Reactivar
                         </Button>
-                        {m.membershipId === propia ? (
-                          <span className={styles.caption}>
-                            Tu membresía en este contexto
-                          </span>
-                        ) : (
+                      ) : (
+                        <>
+                          {/*
+                            Sustituir va ANTES que revocar, y no es cosmético: si
+                            hay a quien pasarle el puesto, dejarlo vacío casi nunca
+                            es lo que se quiere. VT-M01-RF-009.
+                          */}
                           <Button
                             type="button"
-                            variant="danger"
+                            variant="secondary"
                             size="compact"
-                            onClick={(e) => pedirRevocar(m, e.currentTarget)}
-                            aria-label={`Revocar membresía de ${m.fullName}`}
+                            onClick={() => setSustituyendo(m)}
+                            aria-label={`Sustituir a ${m.fullName}`}
                           >
-                            Revocar
+                            Sustituir
                           </Button>
-                        )}
-                      </>
-                    )}
-                  </td>
+                          {m.membershipId === propia ? (
+                            <span className={styles.caption}>
+                              Tu membresía en este contexto
+                            </span>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="danger"
+                              size="compact"
+                              onClick={(e) => pedirRevocar(m, e.currentTarget)}
+                              aria-label={`Revocar membresía de ${m.fullName}`}
+                            >
+                              Revocar
+                            </Button>
+                          )}
+                        </>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -885,6 +892,7 @@ export default function MembershipsPage() {
         esa dirección--, y eso se dice en la pantalla para que nadie lo descubra el
         día que su invitada no entra.
       */}
+      {canManage && (
       <div className={styles.historial}>
         <h2 className={styles.historialTitulo}>Invitaciones por correo</h2>
         <p className={styles.caption}>
@@ -898,43 +906,47 @@ export default function MembershipsPage() {
           esta línea, quien invita se queda esperando a que el sistema avise, la
           persona invitada nunca se entera, y los dos creen que le toca al otro.
         */}
-        <p className={styles.caption}>
-          <strong>Avísale tú.</strong> El sistema no envía ningún correo: la
-          invitación queda esperando aquí hasta que esa persona entre por su cuenta.
-        </p>
-        <form onSubmit={onInvitar} className={styles.formGroup}>
-          <Input
-            id="correo-invitado"
-            label="Correo de la persona"
-            type="email"
-            required
-            value={correoInvitado}
-            onChange={(e) => setCorreoInvitado(e.target.value)}
-            placeholder="persona@institucion.cl"
-          />
-          <Select
-            id="rol-invitado"
-            label="Rol"
-            value={rolAInvitar}
-            options={rolesParaDar}
-            onChange={(e) => setRolInvitado(e.target.value)}
-            aria-describedby={rolesParaDar.length === 0 ? 'rol-invitado-sin-tipo' : undefined}
-          />
-          {rolesParaDar.length === 0 && (
-            // El selector vacío, solo, no dice por qué: se dice.
-            <p id="rol-invitado-sin-tipo" className={styles.helpText}>
-              {SIN_ROLES_QUE_DAR}
-            </p>
-          )}
-          <Button
-            type="submit"
-            variant="secondary"
-            disabled={invitando || correoInvitado.trim().length === 0}
-          >
-            {invitando ? 'Invitando…' : 'Invitar'}
-          </Button>
-        </form>
-        {errorInvitacion && (
+        {canManage && (
+          <p className={styles.caption}>
+            <strong>Avísale tú.</strong> El sistema no envía ningún correo: la
+            invitación queda esperando aquí hasta que esa persona entre por su cuenta.
+          </p>
+        )}
+        {canManage && (
+          <form onSubmit={onInvitar} className={styles.formGroup}>
+            <Input
+              id="correo-invitado"
+              label="Correo de la persona"
+              type="email"
+              required
+              value={correoInvitado}
+              onChange={(e) => setCorreoInvitado(e.target.value)}
+              placeholder="persona@institucion.cl"
+            />
+            <Select
+              id="rol-invitado"
+              label="Rol"
+              value={rolAInvitar}
+              options={rolesParaDar}
+              onChange={(e) => setRolInvitado(e.target.value)}
+              aria-describedby={rolesParaDar.length === 0 ? 'rol-invitado-sin-tipo' : undefined}
+            />
+            {rolesParaDar.length === 0 && (
+              // El selector vacío, solo, no dice por qué: se dice.
+              <p id="rol-invitado-sin-tipo" className={styles.helpText}>
+                {SIN_ROLES_QUE_DAR}
+              </p>
+            )}
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={invitando || correoInvitado.trim().length === 0}
+            >
+              {invitando ? 'Invitando…' : 'Invitar'}
+            </Button>
+          </form>
+        )}
+        {canManage && errorInvitacion && (
           <p className={styles.errorMessage} role="alert">
             {errorInvitacion}
           </p>
@@ -953,20 +965,23 @@ export default function MembershipsPage() {
                 {`${i.email} · ${getRoleLabel(i.role)} · ${new Date(
                   i.creadaEn,
                 ).toLocaleDateString('es-CL')}`}{' '}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="compact"
-                  onClick={() => onRetirar(i.id)}
-                  aria-label={`Retirar la invitación de ${i.email}`}
-                >
-                  Retirar
-                </Button>
+                {canManage && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="compact"
+                    onClick={() => onRetirar(i.id)}
+                    aria-label={`Retirar la invitación de ${i.email}`}
+                  >
+                    Retirar
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         )}
       </div>
+      )}
       <div className={styles.historial}>
         <h2 className={styles.historialTitulo}>Descargas del catálogo</h2>
         {exportaciones === null ? (
@@ -988,6 +1003,7 @@ export default function MembershipsPage() {
         )}
       </div>
 
+      {canManage && (
       <div className={styles.historial}>
         <h2 className={styles.historialTitulo}>Sustituciones</h2>
         {sustituciones === null ? (
@@ -1008,22 +1024,25 @@ export default function MembershipsPage() {
           </ul>
         )}
       </div>
+      )}
 
-      <RevokeConfirmModal
-        open={porRevocar !== null}
-        personName={porRevocar?.fullName ?? ''}
-        organizationName={orgName}
-        loading={revocando}
-        ofreceSustituir
-        onConfirm={confirmarRevocar}
-        onCancel={() =>
-          cerrarRevocar(() =>
-            devolverFoco(disparadorRevocarRef.current, otorgarRef.current),
-          )
-        }
-      />
+      {canManage && (
+        <RevokeConfirmModal
+          open={porRevocar !== null}
+          personName={porRevocar?.fullName ?? ''}
+          organizationName={orgName}
+          loading={revocando}
+          ofreceSustituir
+          onConfirm={confirmarRevocar}
+          onCancel={() =>
+            cerrarRevocar(() =>
+              devolverFoco(disparadorRevocarRef.current, otorgarRef.current),
+            )
+          }
+        />
+      )}
 
-      {sustituyendo && (
+      {canManage && sustituyendo && (
         <SubstituteMembership
           membership={sustituyendo}
           onDone={alSustituir}

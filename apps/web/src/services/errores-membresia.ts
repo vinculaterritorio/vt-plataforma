@@ -82,7 +82,10 @@ export function mensajeDeErrorDeMembresia(
   }
 
   if (status === 403) {
-    return `${que}: tu rol en el contexto activo ya no permite administrar membresías. Si cambiaste de contexto en otra pestaña, elige uno donde tengas rol de gestor institucional o gestor regional.`;
+    // #342 (L-196): administrar membresías no es de ningún rol de organización.
+    // Es de la administración de la plataforma, con una membresía en ESTA
+    // organización como contexto; sin contexto el API responde 403 también.
+    return `${que}: en el contexto activo ya no puedes administrar membresías. Las administra la administración de la plataforma, desde un contexto con membresía en esta organización. Si la administras y cambiaste de contexto en otra pestaña, vuelve a elegir el contexto de esta organización y recarga la página; si no, pídeselo a la administración de VinculaTerritorio.`;
   }
 
   if (status === 404) {

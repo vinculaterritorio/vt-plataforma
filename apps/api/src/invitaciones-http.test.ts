@@ -16,6 +16,13 @@
  *  3. **Que invite quien no administra.** 403, con el mismo guardia que el resto.
  *
  * Y los dos lados de cada uno: el que debe pasar y el que debe fallar.
+ *
+ * QUIÉN INVITA — #342 (L-196, decisión del dueño del 07-10-2026). Hasta #342
+ * invitaba la gestora de la organización. Ningún rol de organización invita
+ * ya: María invita aquí porque administra la PLATAFORMA —se la sienta en
+ * `platform_admin` en `beforeAll`— y tiene la UnACh como contexto. El corte 3
+ * mide ahora los dos que no pueden: el representante y una gestora
+ * institucional sin esa capacidad.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -26,12 +33,16 @@ import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { enOrganizacion } from "./pruebas/en-organizacion";
 import { concederMembresiasPendientes } from "./db/membresia-pendiente.repository";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
   ORG_UNACH,
+  ORG_UBB,
   ORG_AGRICOLA_LAS_VEGAS,
   MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_CARLA_UBB,
   MEMBERSHIP_RODRIGO_AGRICOLA,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
@@ -40,6 +51,8 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
 const SID_MARIA = "dddd1111-2222-4333-8444-5555555500b1";
 const SID_RODRIGO = "dddd1111-2222-4333-8444-5555555500b2";
+/** Gestora institucional de la UBB, sin capacidad de plataforma: el rol que invitaba hasta #342. */
+const SID_CARLA = "dddd1111-2222-4333-8444-5555555500b3";
 
 /** Un sufijo propio: se limpia por él y no se toca nada del corpus. */
 const MARCA = "@invitacion-prueba.invalid";
@@ -59,6 +72,7 @@ describe("invitaciones por correo (HTTP)", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: Pool;
+  let restaurarAdmins: (() => Promise<void>) | undefined;
 
   const invitar = (sid: string, body: unknown) =>
     fetch(`${baseUrl}/api/v1/admin/memberships/invitations`, {
@@ -136,6 +150,9 @@ describe("invitaciones por correo (HTTP)", () => {
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    // #342: administra la plataforma María, y sólo ella. El candado queda tomado
+    // hasta `afterAll` (#149).
+    restaurarAdmins = await aislarPlatformAdmin(migrador, [MARIA_VT_IDENTITY]);
 
     /*
      * María no trae correo en el corpus, y sin correo el corte de auto-invitación
@@ -161,6 +178,12 @@ describe("invitaciones por correo (HTTP)", () => {
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
     });
+    await svc.registerFixture(SID_CARLA, {
+      identityId: CARLA_VT_IDENTITY,
+      organizationId: ORG_UBB,
+      membershipId: MEMBERSHIP_CARLA_UBB,
+      role: "gestor_institucional",
+    });
     await limpiar();
   });
 
@@ -179,18 +202,45 @@ describe("invitaciones por correo (HTTP)", () => {
       );
       expect(resto.rows[0]!.n).toBe("0");
     } finally {
-      await migrador.end();
-      await app.close();
-      await closePool();
+      try {
+        await restaurarAdmins?.();
+      } finally {
+        await migrador.end();
+        await app.close();
+        await closePool();
+      }
     }
   });
 
-  it("quien no administra no invita: 403", async () => {
-    const r = await invitar(SID_RODRIGO, {
-      email: "quien-sea" + MARCA,
-      role: "representante_empresarial",
-    });
-    expect(r.status).toBe(403);
+  /*
+   * #342 (L-196): invitar es de la administración de la plataforma. No invita
+   * el representante —como antes— ni la gestora institucional, que hasta #342
+   * sí invitaba. Las dos peticiones son válidas: con permiso, crearían la
+   * invitación. Y ninguna la crea.
+   */
+  it("quien no administra la plataforma no invita: 403, tampoco una gestora, y no queda invitación", async () => {
+    for (const [sid, rol] of [
+      [SID_RODRIGO, "representante_empresarial"],
+      [SID_CARLA, "gestor_institucional"],
+    ] as const) {
+      const r = await invitar(sid, { email: "quien-sea" + MARCA, role: rol });
+      expect(r.status).toBe(403);
+      expect(((await r.json()) as { error: { code: string; message: string } }).error).toMatchObject({
+        code: "VT_AUTH_FORBIDDEN",
+        message:
+          "Las membresías de una organización las administra la administración de la plataforma, " +
+          "no la propia organización. Si hay que dar, cambiar o retirar un acceso, " +
+          "pídeselo a quien administra la plataforma.",
+      });
+      // Tampoco ve las invitaciones pendientes de su organización, ni las retira.
+      expect((await listar(sid)).status).toBe(403);
+      expect((await retirar(sid, "00000000-0000-4000-8000-0000000000ff")).status).toBe(403);
+    }
+    const hay = await migrador.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM membership_pendiente WHERE email = $1`,
+      ["quien-sea" + MARCA],
+    );
+    expect(hay.rows[0]!.n).toBe("0");
   });
 
   it("invita, y la invitacion aparece en la lista de SU organizacion", async () => {

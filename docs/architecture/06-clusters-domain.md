@@ -156,7 +156,7 @@ erDiagram
 
 | Entidad | Tabla | Ciclo (CHECK) | Evidencia |
 |---|---|---|---|
-| FUENTE | `funding_source` | tipo: estado · regional · internacional · privado · universidad; catálogo común, sin RLS; escribe sólo `gestor_regional` | VERIFIED_DB + `funding.service.ts:69-80` |
+| FUENTE | `funding_source` | tipo: estado · regional · internacional · privado · universidad; catálogo común, que lee cualquiera; escribe sólo `gestor_regional` de una organización `operador` (servicio, y RLS forzada desde la `0088`, #342) | VERIFIED_DB + `funding.service.ts` |
 | INSTRUMENTO | `funding_instrument` | catálogo común | VERIFIED_DB |
 | CONVOCATORIA | `funding_call` | catálogo común | VERIFIED_DB |
 | POSTULACION | `funding_application` | preparacion · presentada · cerrada | VERIFIED_DB |

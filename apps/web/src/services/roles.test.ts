@@ -28,9 +28,13 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canStructureNeed("representante_empresarial")).toBe(true);
     expect(canStructureNeed("gestor_regional")).toBe(false);
     expect(canEditNeedDraft("gestor_regional")).toBe(false);
-    expect(canManageMemberships("gestor_institucional")).toBe(true);
-    expect(canManageMemberships("gestor_regional")).toBe(true);
+    // #342 (L-196): ningún rol de catálogo administra membresías; sólo platformAdmin.
+    expect(canManageMemberships("gestor_institucional")).toBe(false);
+    expect(canManageMemberships("gestor_regional")).toBe(false);
     expect(canManageMemberships("representante_empresarial")).toBe(false);
+    // Plataforma sin membresía en la organización: el API responde 403 (opción A del 08-10).
+    expect(canManageMemberships(undefined, true)).toBe(false);
+    expect(canManageMemberships("gestor_regional", true)).toBe(true);
     /*
      * PLATAFORMA SIN NINGUN ROL DE CATALOGO: TAMPOCO.
      *
@@ -51,22 +55,15 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canManageUnits(undefined)).toBe(false);
 
     /*
-     * LA COMBINACIÓN QUE FALTABA, Y QUE COSTÓ UNA PANTALLA MENTIROSA.
-     *
-     * Se fijaban «gestor», «representante» y «plataforma sin rol» por
-     * separado; nunca las dos cosas a la vez. Con `platformAdmin` en true y un
-     * rol de catálogo que NO administra, esto devolvía true —el `||` decidía
-     * antes de mirar el rol— y /memberships pintaba la pantalla entera de
-     * gestión mientras el API respondía 403 a cada carga. Medido en vivo el
-     * 09-09-2026 con María Fuentes.
-     *
-     * El servidor no mira `platformAdmin` para esta policy: `policy.guard.ts`
-     * exige que `ctx.role` esté en `MEMBERSHIP_ADMIN_ROLES`. Aquí se fija esa
-     * misma regla por los dos lados.
+     * #342 (L-196): Solo la administración de plataforma administra membresías.
      */
     expect(canManageMemberships("representante_empresarial")).toBe(false);
-    expect(canManageMemberships("gestor_institucional")).toBe(true);
-    expect(canManageMemberships("gestor_regional")).toBe(true);
+    expect(canManageMemberships("gestor_institucional")).toBe(false);
+    expect(canManageMemberships("gestor_regional")).toBe(false);
+    // Plataforma sin membresía en la organización: el API responde 403 (opción A del 08-10).
+    expect(canManageMemberships(undefined, true)).toBe(false);
+    expect(canManageMemberships("gestor_regional", true)).toBe(true);
+    expect(canManageMemberships("gestor_institucional", true)).toBe(true);
 
     // Y `canManageUnits` delega en ésta, así que hereda la corrección: se
     // comprueba, porque «delega» es una afirmación sobre el código de hoy.

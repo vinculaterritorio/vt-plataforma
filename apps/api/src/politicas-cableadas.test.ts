@@ -44,16 +44,16 @@ const SIN_POLITICA = new Map<string, string>([
       "busca la membresía dentro de la identidad de la sesión (`membresiasVigentes`), " +
       "así que pedir un contexto ajeno es indistinguible de pedir uno inexistente",
   ],
-  [
-    "/api/v1/admin/platform",
-    "dice si la plataforma ya tiene dueño; hay que poder preguntarlo antes de serlo",
-  ],
-  [
-    "/api/v1/admin/platform/actions/claim",
-    "exigir platform.admin para reclamar platform.admin es circular. Verificado el " +
-      "05-09-2026: el reclamo es `INSERT ... WHERE NOT EXISTS` bajo advisory lock, " +
-      "y el segundo intento devuelve 409",
-  ],
+  /*
+   * Aquí hubo dos exenciones más, hasta #346: `/api/v1/admin/platform` («dice
+   * si la plataforma ya tiene dueño; hay que poder preguntarlo antes de serlo»)
+   * y `/api/v1/admin/platform/actions/claim` («exigir platform.admin para
+   * reclamar platform.admin es circular»). Las dos rutas se retiraron por orden
+   * del dueño —la administración de la plataforma no se reclama, se otorga—, y
+   * con ellas sus exenciones. NO SE REPONEN: una ruta sin política que dé la
+   * capacidad de plataforma es justo lo que
+   * `plataforma-sin-reclamo-http.test.ts` pone en rojo.
+   */
   ["/api/v1/auth/providers", "la pantalla de acceso necesita saber cómo se entra"],
   ["/api/v1/auth/login", "es la puerta"],
   ["/api/v1/auth/callback", "es la puerta"],

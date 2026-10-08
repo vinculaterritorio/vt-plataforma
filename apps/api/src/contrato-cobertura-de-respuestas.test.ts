@@ -54,8 +54,17 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         4 excluidas por nombre. Ninguna «sólo vacía», ninguna sin validar,
  *         ningún desajuste conocido. MEDIDO: es la cifra que imprime esta
  *         prueba, no una suma hecha de cabeza.
+ *   199 · 08-10-2026 (#346): BAJA, y es la única forma en que puede bajar: el
+ *         contrato perdió dos operaciones. `GET /admin/platform` y `POST
+ *         /admin/platform/actions/claim` se retiraron del API por orden del
+ *         dueño (la administración de la plataforma no se reclama) y las dos
+ *         estaban validadas. De 209: 199 + 6 + 4; sigue sin quedar ninguna
+ *         fuera. DERIVADO, no medido: 201 − 2, con el informe de la última
+ *         corrida completa (08-10, 211 operaciones, las dos entre las
+ *         validadas). Este trinquete sólo se exige con la suite entera, que
+ *         corre la puerta: si imprime otra cifra, manda la que imprima.
  */
-const VALIDADAS = 201;
+const VALIDADAS = 199;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

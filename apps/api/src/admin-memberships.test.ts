@@ -2,6 +2,15 @@
  * R-2 — mantenedor de membresías: tests HTTP reales (Nest efímera + fetch,
  * patrón app.test.ts; cero expect(true)). Corpus C1 Ñuble/Biobío (roles.md §3).
  *
+ * QUIÉN ADMINISTRA AQUÍ — #342 (L-196, decisión del dueño del 07-10-2026).
+ * Hasta #342 María administraba las membresías de la UnACh por ser su gestora
+ * institucional (PROPUESTA R-2). Ningún rol de organización lo hace ya: María
+ * las administra en este fichero porque administra la PLATAFORMA —se la sienta
+ * en `platform_admin` en `beforeAll`— y tiene la UnACh como contexto. Lo que
+ * este fichero mide es el mantenedor (alta, revocar, reactivar, auditoría,
+ * aislamiento). Que un rol de organización NO puede, operación por operación,
+ * lo mide `administrar-es-de-plataforma-http.test.ts`; aquí queda el caso (2b).
+ *
  * LIMPIEZA: la membresía creada por el test (Carla ×
  * gestor_institucional × UnACh) se ELIMINA en afterAll como vt_migrator
  * (membership NO tiene RLS ni FK entrante desde audit_event) para que la suite
@@ -17,10 +26,13 @@ import { Pool } from "pg";
 import { SessionService, closePool, withTx, withTenantContext } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { enOrganizacion } from "./pruebas/en-organizacion";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   ORG_UNACH,
+  ORG_UBB,
   ORG_AGRICOLA_LAS_VEGAS,
   MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_CARLA_UBB,
   MEMBERSHIP_RODRIGO_AGRICOLA,
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -48,10 +60,15 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
   let sessionService: SessionService;
   /** id de la membresía creada por el test — se limpia en afterAll. */
   let createdMembershipId: string | undefined;
+  /** Una sola conexión: el candado de `platform_admin` es de sesión (#149). */
+  let migrador: Pool;
+  let restaurarAdmins: (() => Promise<void>) | undefined;
 
   const SID_MARIA = "aaaa1111-2222-4333-8444-555555550001";
   const SID_RODRIGO = "aaaa1111-2222-4333-8444-555555550002";
   const SID_CARLA = "aaaa1111-2222-4333-8444-555555550003";
+  /** Carla con SU contexto: gestora institucional de la UBB, sin capacidad de plataforma. */
+  const SID_CARLA_UBB = "aaaa1111-2222-4333-8444-555555550004";
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -63,7 +80,12 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     baseUrl = `http://127.0.0.1:${address.port}`;
     sessionService = app.get(SessionService);
 
-    // María con contexto UnACh (gestor_institucional → administra, PROPUESTA R-2).
+    // #342: administra la plataforma María, y sólo ella. Carla y Rodrigo no.
+    migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    restaurarAdmins = await aislarPlatformAdmin(migrador, [MARIA_VT_IDENTITY]);
+
+    // María con contexto UnACh. Su rol ahí es gestor_institucional, pero lo que
+    // la deja administrar es la capacidad de plataforma (L-196), no el rol.
     await sessionService.registerFixture(SID_MARIA, {
       identityId: MARIA_VT_IDENTITY,
       displayName: "María Fuentes",
@@ -84,28 +106,38 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
       identityId: CARLA_VT_IDENTITY,
       displayName: "Carla Muñoz",
     });
+    // Y Carla con el suyo: gestora institucional de la UBB. Es el rol que
+    // administraba hasta #342; no administra la plataforma.
+    await sessionService.registerFixture(SID_CARLA_UBB, {
+      identityId: CARLA_VT_IDENTITY,
+      displayName: "Carla Muñoz",
+      organizationId: ORG_UBB,
+      membershipId: MEMBERSHIP_CARLA_UBB,
+      role: "gestor_institucional",
+    });
   });
 
   afterAll(async () => {
-    // Limpieza declarada: DELETE como vt_migrator (fuera del runtime; los
-    // audit_event permanecen — append-only). Hace la suite re-ejecutable.
-    if (createdMembershipId) {
-      const migrator = new Pool({
-        connectionString: URL_MIGRADOR,
-        max: 1,
-      });
+    try {
+      // Limpieza declarada: DELETE como vt_migrator (fuera del runtime; los
+      // audit_event permanecen — append-only). Hace la suite re-ejecutable.
       // Con el inquilino de UnACh (0073, #254): sin él este DELETE borraba CERO
       // filas en silencio y la siguiente corrida chocaba con un 409.
+      await enOrganizacion(
+        migrador,
+        ORG_UNACH,
+        `DELETE FROM membership WHERE vt_identity_id = $1 AND organization_id = $2`,
+        [CARLA_VT_IDENTITY, ORG_UNACH],
+      );
+    } finally {
       try {
-        await enOrganizacion(migrator, ORG_UNACH, `DELETE FROM membership WHERE id = $1`, [
-          createdMembershipId,
-        ]);
+        await restaurarAdmins?.();
       } finally {
-        await migrator.end();
+        await migrador?.end();
+        await app.close();
+        await closePool();
       }
     }
-    await app.close();
-    await closePool();
   });
 
   const post = (path: string, sid: string, body?: unknown) =>
@@ -122,16 +154,52 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     expect(res.status).toBe(403);
     const body = (await res.json()) as any;
     expect(body.error.code).toBe("VT_AUTH_FORBIDDEN");
-    // Rodrigo está en una EMPRESA, donde nadie administra membresías desde su
-    // cuenta (#333): el mensaje no lo manda a un gestor que ahí no existe.
+    // Leer la lista es `membership.view` desde #342, y el representante sigue
+    // sin tenerla. El mensaje no lo manda a un gestor —en su empresa no lo hay
+    // (#333), y un gestor tampoco administra ya—: lo manda a la plataforma.
     expect(body.error.message).toBe(
-      "En una empresa las membresías no se administran desde tu cuenta: pídeselo a quien administra la plataforma.",
+      "Tu rol no permite consultar quiénes integran la organización: pídeselo a quien administra la plataforma.",
     );
     // Sin PII ni internals en el error.
     expect(JSON.stringify(body)).not.toMatch(/Rodrigo|Pérez|@|membership_id|SELECT/i);
   });
 
-  it("(2) María contexto UnACh → GET 200 con su propia fila (shape del contrato)", async () => {
+  /*
+   * #342 (L-196). El rol que este fichero ejercitaba como «el que administra»
+   * ya no administra. Carla es gestora institucional de la UBB y no administra
+   * la plataforma: lee la lista de su organización, y no puede dar, revocar ni
+   * reactivar en ella.
+   */
+  it("(2b) gestora institucional sin capacidad de plataforma: lee su lista, y administrar es 403", async () => {
+    const lista = await get("/admin/memberships", SID_CARLA_UBB);
+    expect(lista.status).toBe(200);
+    const filas = (await lista.json()) as any[];
+    expect(filas.map((m) => m.membershipId)).toContain(MEMBERSHIP_CARLA_UBB);
+
+    const mensaje =
+      "Las membresías de una organización las administra la administración de la plataforma, " +
+      "no la propia organización. Si hay que dar, cambiar o retirar un acceso, " +
+      "pídeselo a quien administra la plataforma.";
+    for (const res of [
+      await post("/admin/memberships", SID_CARLA_UBB, {
+        vtIdentityId: RODRIGO_VT_IDENTITY,
+        role: "gestor_institucional",
+      }),
+      await post(`/admin/memberships/${MEMBERSHIP_CARLA_UBB}/actions/revoke`, SID_CARLA_UBB),
+      await post(`/admin/memberships/${MEMBERSHIP_CARLA_UBB}/actions/reactivate`, SID_CARLA_UBB),
+      await get("/admin/persons?q=car", SID_CARLA_UBB),
+    ]) {
+      expect(res.status).toBe(403);
+      const body = (await res.json()) as any;
+      expect(body.error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(body.error.message).toBe(mensaje);
+    }
+    // Y la lista de la UBB sigue igual: nadie entró ni salió.
+    const despues = (await (await get("/admin/memberships", SID_CARLA_UBB)).json()) as any[];
+    expect(despues).toEqual(filas);
+  });
+
+  it("(2) María, que administra la plataforma, con contexto UnACh → GET 200 con su propia fila (shape del contrato)", async () => {
     const res = await get("/admin/memberships", SID_MARIA);
     expect(res.status).toBe(200);
     const body = (await res.json()) as any[];
