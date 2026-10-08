@@ -43,6 +43,32 @@
         "apps/web/src/app/(protected)/capabilities/",
         "apps/web/src/services/roles.ts"
       ]
+    },
+    "343": {
+      "criterio": "la universidad invitada a un desafío lo ve y puede responder; quien no fue invitada sigue sin verlo (404 indistinguible)",
+      "pasos": [
+        {
+          "paso": "Base, API y contrato, con la migración 0089 (agente backend, en su árbol)",
+          "hecho": false
+        },
+        {
+          "paso": "Re-medir: suite del API sobre la rama y ensayo de la 0089 sobre copia fiel de producción",
+          "hecho": false
+        },
+        {
+          "paso": "Web: la pantalla de la invitada (agente frontend)",
+          "hecho": false
+        },
+        {
+          "paso": "CONTRA en sólo lectura y recorrido en navegador",
+          "hecho": false
+        },
+        {
+          "paso": "Producción en orden (migración, API, web), vigía y cierre con evidencia",
+          "hecho": false
+        }
+      ],
+      "falta": "en construcción: paso 1"
     }
   },
   "no_tocar": [
