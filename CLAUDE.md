@@ -307,9 +307,59 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
-### Retomar aquí (07-10-2026) — orquestación del cierre, producción desplegada y #333 a medias
+### Retomar aquí (08-10-2026) — #333 en producción y SIN cerrar; falta un token de GitHub
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
+Asiento: LEDGER L-198. Evidencia: `gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md`.
+
+- **Ninguna issue quedó cerrada el 08-10.** #333 está hecha, medida y en
+  producción, pero **sigue abierta en GitHub**: `GITHUB_TOKEN_CLASIC` y
+  `GITHUB_TOKEN` del `.env` responden `401 Bad credentials`. Poner un token
+  vigente es del dueño. Con él: contrastar la tabla del fichero de evidencia con
+  los criterios escritos de la issue (no se pudieron leer), publicar el
+  comentario y `gh issue close 333`. **No se usa la cuenta activa de `gh`.**
+- **Sigue #346, y sólo cuando #333 esté cerrada.** Después #342 (rige L-196),
+  #343, #330, #327, #329, #331, #332, #337, #335 etapa 2.2 (migraciones desde la
+  **0086**), #314, #311 y los puntos 1 y 2 de #344. No se empieza #335, #325 ni
+  la épica #5.
+- **Se empujó y se desplegó, en este orden:** migración 0085 en producción (73
+  de 73; respaldo `vt-prod-antes-de-0085-20261008.dump`), API en `ae7a364` desde
+  un worktree limpio, y `git push` (`origin/main` = `ae7a364`). La web la
+  despliega Vercel desde ese empuje.
+- **`main` local va por delante de `origin/main`** sólo con gobernanza (este
+  bloque, L-198, la evidencia). **No se empuja suelto:** empujar mueve `main` y
+  el vigía compara el commit del API contra `main`; saldría rojo sin que nada
+  esté mal. Va con el siguiente despliegue.
+- **Medido:** `pnpm verify` 17 de 17 sobre `2e1f3fd`; navegador (Chrome
+  instalado, sin marca de automatización) en empresa, universidad y el caso del
+  dueño; ensayo sobre copia fiel; md5 de producción idénticos antes y después.
+  **NO MEDIDO:** `pnpm gate`, `pnpm e2e`, un ingreso real en producción, y
+  `pnpm vigilar` desde el árbol principal (exit 2 por el 401; el vigía de dentro
+  del guion de despliegue dio exit 0 leyendo GitHub con la cuenta activa de
+  `gh`, porque en el worktree no hay `.env`).
+- **En producción quedan, listadas y sin tocar:** 4 membresías fuera de regla y
+  8 necesidades en organizaciones que no son empresa. Qué se hace con ellas es
+  del dueño (D-6).
+- **El lint de `origin/main` estuvo rojo desde #345** (un import sin usar) y la
+  integración no lo vio: `scripts/integrar-rama.sh` debería correr el lint.
+  Arreglado en `2e1f3fd`; el guion no se tocó.
+- **Orquestación:** `.claude/orquestacion.json` es ahora el fichero del control
+  del mod `consumo` 2.0 (mide, gestiona y controla; repositorio público
+  `cherrera0001/claude-code-mod-consumo`). El dueño o la sesión escriben `cola`,
+  `fuera`, `declarado` y `no_tocar`; el control escribe `asignaciones`,
+  `clasificacion` y `router`. **Confirma ese fichero antes de desplegar:** el
+  guion se niega con el árbol sucio. Sin GitHub el control no pesa a ciegas ni
+  delega. No hay mod `orquesta`.
+- **Trampas del día:** (1) tras un reinicio de la máquina Docker no arranca
+  solo: `pnpm preflight` antes de nada; (2) `desplegar-api.sh` desde un worktree
+  suelto pide `--forzar` y `railway link --project … --environment production
+  --service vinculaterritorio-api` en esa carpeta; (3) un vigía en verde desde
+  un worktree no acredita la regla del token.
+
+### Retomar aquí (07-10-2026) — orquestación del cierre, producción desplegada y #333 a medias
+
+> **Histórico (08-10).** #333 ya está migrada, desplegada y empujada; lo que
+> sigue vigente de aquí son las decisiones, la cola y las trampas.
 Asientos: LEDGER L-185 a L-194. Decisiones: `gobernanza/DECISIONES_DUENO_2026-10-07.md`
 y `gobernanza/DECISIONES_INTERINAS_2026-10-07.md`.
 

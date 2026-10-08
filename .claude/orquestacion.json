@@ -28,12 +28,12 @@
     "333": {
       "clase": "Cierre",
       "solo_sesion": true,
-      "falta": "navegador por rol, ensayo y migración de la 0085 en producción, desplegar el API desde un worktree, git push, pnpm vigilar y cierre con evidencia (pnpm verify ya pasó sobre 2e1f3fd el 08-10)",
+      "falta": "publicar el comentario de cierre y cerrar la issue: espera un GITHUB_TOKEN_CLASIC vigente (evidencia en gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md)",
       "capas": false,
-      "sensible": true,
+      "sensible": false,
       "diagnostico": false,
-      "navegador": true,
-      "produccion": true
+      "navegador": false,
+      "produccion": false
     },
     "342": {
       "falta": "retirar de gestor_institucional y gestor_regional la administración de membresías y la edición de la ficha: API, contrato, /memberships y /admin/memberships (L-196)",
