@@ -111,6 +111,14 @@ export type DestinoDeSugerencia =
  *    ahí sería repetir el defecto con otro campo. Se queda sin destino hasta que
  *    exista uno de verdad, que probablemente sea M02 (capacidades) y no S-007.
  *
+ * ───────────────────────── «SÍNTESIS DEL PROBLEMA» YA NO ES UNA SÍNTESIS
+ *
+ * Desde el prompt v2 (08-10-2026) esta clase trae una redacción mejorada de la
+ * descripción —misma información, mejor escrita—, no un resumen. La clave se
+ * conserva porque es la que está guardada en `ai_suggestion.kind` y este mapa
+ * se consulta al LEER: con otra clave, las sugerencias ya guardadas perderían
+ * su destino y dejarían de poder aplicarse.
+ *
  * ──────────────────────────────────────── POR QUÉ LO DESCONOCIDO VA A `null`
  *
  * Si mañana el modelo devuelve una clase que no está aquí, no aterriza en ningún

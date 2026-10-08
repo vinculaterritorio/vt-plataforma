@@ -58,7 +58,7 @@ describe("S-006 · adaptador de Gemini", () => {
     let cuerpoEnviado = "";
     vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
       cuerpoEnviado = String(opciones.body);
-      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] });
+      return respuestaDeGemini({ suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] });
     });
 
     await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
@@ -74,7 +74,7 @@ describe("S-006 · adaptador de Gemini", () => {
     const enviados: Array<{ thinkingConfig?: { thinkingBudget: number } }> = [];
     vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
       enviados.push(JSON.parse(String(opciones.body)).generationConfig);
-      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] });
+      return respuestaDeGemini({ suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] });
     });
 
     await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
@@ -92,7 +92,7 @@ describe("S-006 · adaptador de Gemini", () => {
     let cuerpoEnviado = "";
     vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
       cuerpoEnviado = String(opciones.body);
-      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] });
+      return respuestaDeGemini({ suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] });
     });
 
     await new AsistenteGemini(OPCIONES).estructurar({
@@ -118,7 +118,7 @@ describe("S-006 · adaptador de Gemini", () => {
     vi.stubGlobal("fetch", async (url: string, opciones: RequestInit) => {
       urlLlamada = url;
       cabeceras = opciones.headers as Record<string, string>;
-      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] });
+      return respuestaDeGemini({ suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] });
     });
 
     await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
@@ -135,7 +135,7 @@ describe("S-006 · adaptador de Gemini", () => {
     // el único sitio que debe conocerlos.
     vi.stubGlobal("fetch", async () =>
       respuestaDeGemini(
-        { suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] },
+        { suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] },
         { promptTokenCount: 812, candidatesTokenCount: 143, totalTokenCount: 955 },
       ),
     );
@@ -147,7 +147,7 @@ describe("S-006 · adaptador de Gemini", () => {
   it("y si el proveedor no lo dice, no se inventa un número", async () => {
     // Un cero pasaría por «no consumió», que es distinto de «no lo sabemos».
     vi.stubGlobal("fetch", async () =>
-      respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] }),
+      respuestaDeGemini({ suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] }),
     );
 
     const { usage } = await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
@@ -158,7 +158,7 @@ describe("S-006 · adaptador de Gemini", () => {
     vi.stubGlobal("fetch", async () =>
       respuestaDeGemini({
         suggestions: [
-          { kind: "Síntesis del problema", text: "Primera" },
+          { kind: "Síntesis del problema", text: "Los productores pierden fruta por falta de frío después de la cosecha." },
           { kind: "Objetivo esperado", text: "Segunda" },
         ],
       }),
@@ -221,7 +221,7 @@ describe("S-006 · adaptador de Gemini", () => {
     vi.stubGlobal("fetch", async () =>
       respuestaDeGemini({
         suggestions: [
-          { kind: "Síntesis del problema", text: "Problema real estructurado" },
+          { kind: "Síntesis del problema", text: "Los productores pierden fruta por falta de frío después de la cosecha." },
           { kind: "Objetivo esperado", text: "Objetivo medible" },
           { kind: "Antecedente faltante", text: "Falta antecedente" },
           { kind: "Capacidad potencialmente necesaria", text: "Capacidad requerida" },
@@ -238,9 +238,84 @@ describe("S-006 · adaptador de Gemini", () => {
     expect(resultado.suggestions[0]).toMatchObject({
       suggestionId: "sug-1",
       kind: "Síntesis del problema",
-      text: "Problema real estructurado",
+      text: "Los productores pierden fruta por falta de frío después de la cosecha.",
       field: "description",
       destino: { entidad: "need", campo: "description" },
+    });
+  });
+
+  /*
+   * Prompt v2 (08-10-2026). «Síntesis del problema» ya no es un resumen: es la
+   * descripción de la persona mejor redactada, con el mismo contenido. Que el
+   * modelo obedezca no se puede probar aquí; lo que sí, es lo que la plataforma
+   * le pide y lo que deja pasar de vuelta.
+   */
+  describe("la clase de la descripción es una redacción mejorada, no un resumen", () => {
+    const MAL_ESCRITA = {
+      ...ENTRADA,
+      description:
+        "los productores pierden fruta xq no ay frio, esto pasa en la cosecha y despues tambien   se pierde plata",
+    };
+    const responder = (text: string) =>
+      vi.stubGlobal("fetch", async () =>
+        respuestaDeGemini({
+          suggestions: [
+            { kind: "Síntesis del problema", text },
+            { kind: "Antecedente faltante", text: "Falta la comuna." },
+          ],
+        }),
+      );
+    const clases = async (entrada = MAL_ESCRITA) =>
+      (await new AsistenteGemini(OPCIONES).estructurar(entrada)).suggestions.map((s) => s.kind);
+
+    it("la instrucción pide redactar mejor sin resumir, sin quitar y sin agregar", async () => {
+      let instruccion = "";
+      vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
+        instruccion = JSON.parse(String(opciones.body)).systemInstruction.parts[0].text;
+        return respuestaDeGemini({ suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] });
+      });
+      await new AsistenteGemini(OPCIONES).estructurar(ENTRADA);
+
+      const linea = instruccion.slice(instruccion.indexOf("1) 'Síntesis del problema'"), instruccion.indexOf("2) '"));
+      expect(linea).toMatch(/NO es un resumen/);
+      expect(linea).toMatch(/ortografía, puntuación y gramática/);
+      expect(linea).toMatch(/no acortas, no resumes y no quitas/);
+      expect(linea).toMatch(/No agregas nada que no esté/);
+      expect(linea).toMatch(/ya está bien escrita y NO devuelves ninguna/);
+      expect(linea).toMatch(/sinónimos.*no es una mejora/);
+      // La definición anterior no puede seguir en ninguna parte de la instrucción.
+      expect(instruccion).not.toMatch(/resumen técnico|sintético/);
+    });
+
+    it("una redacción con el mismo contenido pasa, y va a la descripción", async () => {
+      responder(
+        "Los productores pierden fruta porque no hay frío. Esto pasa en la cosecha y después también; se pierde plata.",
+      );
+      const { suggestions } = await new AsistenteGemini(OPCIONES).estructurar(MAL_ESCRITA);
+      expect(suggestions[0]).toMatchObject({ kind: "Síntesis del problema", field: "description" });
+      expect(suggestions).toHaveLength(2);
+    });
+
+    it("un resumen (más corto que el original) no se muestra; el resto sí", async () => {
+      responder("Pérdida de fruta por falta de frío.");
+      expect(await clases()).toEqual(["Antecedente faltante"]);
+    });
+
+    it("una reescritura gratuita (el mismo texto) no se muestra", async () => {
+      responder("  Los productores pierden   fruta por falta de frío. ");
+      expect(await clases(ENTRADA)).toEqual(["Antecedente faltante"]);
+    });
+
+    it("sin descripción no hay redacción que proponer", async () => {
+      responder("Los productores de frambuesa de Ñuble pierden fruta en la cosecha.");
+      expect(await clases({ ...ENTRADA, description: "" })).toEqual(["Antecedente faltante"]);
+    });
+
+    it("la guarda es sólo de esa clase: un objetivo corto no se descarta", async () => {
+      vi.stubGlobal("fetch", async () =>
+        respuestaDeGemini({ suggestions: [{ kind: "Objetivo esperado", text: "Bajar la pérdida." }] }),
+      );
+      expect(await clases()).toEqual(["Objetivo esperado"]);
     });
   });
 
@@ -389,7 +464,7 @@ describe("VT-AI-SEC-003 · el texto del tenant es dato, no instrucción", () => 
     let cuerpo = "";
     vi.stubGlobal("fetch", async (_url: string, opciones: RequestInit) => {
       cuerpo = String(opciones.body);
-      return respuestaDeGemini({ suggestions: [{ kind: "Síntesis del problema", text: "x" }] });
+      return respuestaDeGemini({ suggestions: [{ kind: "Objetivo esperado", text: "x" }] });
     });
     // P-27: Inyectar rateLimiter mock para tests
     const mockRateLimiter = {
@@ -499,7 +574,7 @@ describe("S-006 · cadena de modelos de Gemini", () => {
     reiniciarAsistente();
   });
 
-  const BUENA = { suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] };
+  const BUENA = { suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] };
   const fallo = (status: number) => ({ ok: false, status, json: async () => ({}) }) as unknown as Response;
   const modeloDe = (url: string) => decodeURIComponent(url.split("/models/")[1]!.split(":")[0]!);
   const CON_CADENA = { ...OPCIONES, model: "gemini-a", modelosDeRespaldo: ["gemini-b", "gemini-c"] };
@@ -703,7 +778,7 @@ describe("S-006 · el adaptador no repite lo que acaba de fallar", () => {
     reiniciarAsistente();
   });
 
-  const BUENA = { suggestions: [{ kind: "Síntesis del problema", text: "Algo" }] };
+  const BUENA = { suggestions: [{ kind: "Objetivo esperado", text: "Algo" }] };
   const fallo = (status: number) => ({ ok: false, status, json: async () => ({}) }) as unknown as Response;
   const modeloDe = (url: string) => decodeURIComponent(url.split("/models/")[1]!.split(":")[0]!);
   const CADENA = { ...OPCIONES, model: "gemini-a", modelosDeRespaldo: ["gemini-b", "gemini-c"] };

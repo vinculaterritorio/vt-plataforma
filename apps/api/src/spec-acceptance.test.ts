@@ -679,7 +679,7 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
       // respuesta en una tabla que además no admite UPDATE.
       expect(ok!.purpose).toBe("AI-01");
       expect(ok!.agent_code).toBe("AI-01");
-      expect(ok!.prompt_version).toBe("v1");
+      expect(ok!.prompt_version).toBe("v2");
 
       expect(caida, "la caida tambien es una interaccion").toBeDefined();
       // NULL, no 0: el mock no consume y el proveedor caído no lo dijo.
