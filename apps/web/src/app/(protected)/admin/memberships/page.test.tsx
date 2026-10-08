@@ -348,4 +348,19 @@ describe('/admin/memberships · sólo lectura sin platformAdmin (L-196)', () => 
     expect(await screen.findByRole('heading', { level: 1, name: 'Acceso denegado' })).toBeDefined();
     expect(screen.queryByRole('table')).toBeNull();
   });
+
+  it('y ese aviso separa VER de ADMINISTRAR: no dice que un gestor administra (#342)', async () => {
+    /*
+     * Decía «Ver o administrar membresías es de Gestor institucional o Gestor
+     * regional o administración de la plataforma»: leído de corrido, que un
+     * gestor administra. Desde L-196 las gestoras sólo las ven.
+     */
+    SESION.session.activeContext.role = 'representante_empresarial';
+    render(<AdminMembershipsPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Acceso denegado' });
+    const texto = document.body.textContent ?? '';
+    expect(texto).toMatch(/Ver las membresías es de Gestor institucional o Gestor regional/);
+    expect(texto).toMatch(/administrarlas, sólo de la administración de la plataforma/);
+    expect(texto).not.toMatch(/Ver o administrar membresías es de/);
+  });
 });

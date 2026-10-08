@@ -235,18 +235,28 @@ export default function MembershipsPage() {
      * sustituciones no puede dejar sin membresías la pantalla entera. Son dos
      * preguntas distintas y fallan por separado.
      */
-    void listSubstitutions()
-      .then(setSustituciones)
-      .catch(() => setSustituciones(null));
     void listarExportaciones()
       .then(setExportaciones)
       .catch(() => setExportaciones(null));
-    void listInvitations()
-      .then(setInvitaciones)
-      .catch(() => setInvitaciones(null));
+    /*
+     * Las invitaciones pendientes y el historial de sustituciones los sirve el
+     * API sólo a quien administra (`membership.manage`, #342). A una gestora,
+     * que ve la lista en sólo lectura, NO se le piden: respondían 403 en cada
+     * visita y la pantalla lo pintaba como «no se pudo consultar… que no se vea
+     * no significa que no haya», que es el texto de un fallo de red y aquí era
+     * mentira —no falló nada: no le corresponde verlo—.
+     */
+    if (canManage) {
+      void listSubstitutions()
+        .then(setSustituciones)
+        .catch(() => setSustituciones(null));
+      void listInvitations()
+        .then(setInvitaciones)
+        .catch(() => setInvitaciones(null));
+    }
 
     void cargar();
-  }, [allowed, cargar]);
+  }, [allowed, canManage, cargar]);
 
   async function onSearch(e: FormEvent) {
     e.preventDefault();
@@ -471,7 +481,7 @@ export default function MembershipsPage() {
         <div className={styles.header}>
           <h1 className={styles.title}>Membresías</h1>
           <p className={styles.caption}>
-            Elige un contexto para administrar las membresías de esa organización.
+            Elige un contexto para ver las membresías de esa organización.
           </p>
         </div>
       </div>
@@ -882,6 +892,7 @@ export default function MembershipsPage() {
         esa dirección--, y eso se dice en la pantalla para que nadie lo descubra el
         día que su invitada no entra.
       */}
+      {canManage && (
       <div className={styles.historial}>
         <h2 className={styles.historialTitulo}>Invitaciones por correo</h2>
         <p className={styles.caption}>
@@ -970,6 +981,7 @@ export default function MembershipsPage() {
           </ul>
         )}
       </div>
+      )}
       <div className={styles.historial}>
         <h2 className={styles.historialTitulo}>Descargas del catálogo</h2>
         {exportaciones === null ? (
@@ -991,6 +1003,7 @@ export default function MembershipsPage() {
         )}
       </div>
 
+      {canManage && (
       <div className={styles.historial}>
         <h2 className={styles.historialTitulo}>Sustituciones</h2>
         {sustituciones === null ? (
@@ -1011,6 +1024,7 @@ export default function MembershipsPage() {
           </ul>
         )}
       </div>
+      )}
 
       {canManage && (
         <RevokeConfirmModal

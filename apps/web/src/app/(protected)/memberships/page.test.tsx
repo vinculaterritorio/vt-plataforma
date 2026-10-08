@@ -22,7 +22,9 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 import MembershipsPage from './page';
 import { escapeEnDialogo } from '@/__tests__/escape-en-dialogo';
 import {
+  listInvitations,
   listMemberships,
+  listSubstitutions,
   reactivateMembership,
   revokeMembership,
   type AdminMembership,
@@ -334,6 +336,52 @@ describe('/memberships · sólo lectura sin platformAdmin (L-196)', () => {
     expect(screen.queryByRole('button', { name: /Sustituir/ })).toBeNull();
     expect(screen.queryByLabelText(/Cambiar rol/)).toBeNull();
     expect(screen.getByText(/Las membresías las administra la plataforma/)).toBeDefined();
+  });
+
+  it('no le pide al API lo que el API sólo sirve a quien administra, ni lo pinta como un fallo (#342)', async () => {
+    /*
+     * Las invitaciones pendientes y el historial de sustituciones exigen
+     * `membership.manage`. A la gestora se le pedían igual: dos 403 por visita,
+     * y la pantalla decía «No se pudieron consultar las invitaciones. Que no se
+     * vean no significa que no haya ninguna», que es el texto de un fallo de
+     * red. No falló nada: no le corresponde verlo.
+     */
+    const invitaciones = vi.mocked(listInvitations);
+    const sustituciones = vi.mocked(listSubstitutions);
+    invitaciones.mockClear().mockRejectedValue(Object.assign(new Error('No autorizado.'), { status: 403 }));
+    sustituciones.mockClear().mockRejectedValue(Object.assign(new Error('No autorizado.'), { status: 403 }));
+    try {
+      listar.mockResolvedValue([CARLA, JUAN, ANA]);
+      render(<MembershipsPage />);
+      await screen.findByText('Juan Pérez');
+
+      expect(invitaciones).not.toHaveBeenCalled();
+      expect(sustituciones).not.toHaveBeenCalled();
+      expect(screen.queryByText(/No se pudieron consultar las invitaciones/)).toBeNull();
+      expect(screen.queryByText(/No se pudo consultar el historial de sustituciones/)).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Invitaciones por correo' })).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Sustituciones' })).toBeNull();
+      // Lo que sí es suyo sigue: la lista y quién se llevó el catálogo.
+      expect(screen.getByRole('heading', { name: 'Descargas del catálogo' })).toBeDefined();
+    } finally {
+      invitaciones.mockReset().mockResolvedValue([]);
+      sustituciones.mockReset().mockResolvedValue([]);
+    }
+  });
+
+  it('y quien administra SÍ los pide y los ve', async () => {
+    SESION.session.platformAdmin = true;
+    const invitaciones = vi.mocked(listInvitations);
+    const sustituciones = vi.mocked(listSubstitutions);
+    invitaciones.mockClear();
+    sustituciones.mockClear();
+    listar.mockResolvedValue([CARLA, JUAN, ANA]);
+    render(<MembershipsPage />);
+    await screen.findByText('Juan Pérez');
+    expect(invitaciones).toHaveBeenCalled();
+    expect(sustituciones).toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Invitaciones por correo' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Sustituciones' })).toBeDefined();
   });
 
   it('acceso denegado si no es platformAdmin y su rol no permite ver membresías', async () => {

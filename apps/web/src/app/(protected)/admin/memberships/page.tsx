@@ -1,7 +1,9 @@
 /**
  * Admin Memberships Page — R-2
- * Administración de membresías de la organización del contexto activo
- * Solo accesible para gestor_institucional | gestor_regional
+ * Membresías de la organización del contexto activo.
+ * Desde #342 (decisión del dueño L-196) las ADMINISTRA sólo la administración
+ * de la plataforma con una membresía ahí que es su contexto; gestor_institucional
+ * y gestor_regional las VEN, en sólo lectura.
  *
  * #255 — lo que QA midió aquí y cómo queda:
  *  · El éxito se anunciaba como `alert` (interrumpe): ahora `status`.
@@ -203,7 +205,7 @@ export default function AdminMembershipsPage() {
         <h1 className={styles.title}>Administración de membresías</h1>
         <p className={styles.subtitle}>
           Elige un contexto con el botón «Elegir contexto» de la barra superior
-          para administrar membresías.
+          para ver las membresías de esa organización.
         </p>
       </div>
     );
@@ -220,10 +222,15 @@ export default function AdminMembershipsPage() {
         {/*
          * Los roles se nombran en castellano con `getRoleLabel`, que es el único
          * mapa permitido (T-02).
+         *
+         * Ver y administrar van en dos frases (#342). Juntas —«ver o administrar
+         * membresías es de gestor institucional o gestor regional o…»— se leía
+         * que un gestor administra, y desde L-196 no lo hace ninguno.
          */}
         <p className={styles.subtitle}>
-          Ver o administrar membresías es de{' '}
-          {ROLES_QUE_VEN_MEMBRESIAS.map(getRoleLabel).join(' o ')} o administración de la plataforma, y tu rol en{' '}
+          Ver las membresías es de{' '}
+          {ROLES_QUE_VEN_MEMBRESIAS.map(getRoleLabel).join(' o ')}; administrarlas,
+          sólo de la administración de la plataforma. Tu rol en{' '}
           {org.organizationName} es {getRoleLabel(org.role || '')}.
         </p>
         <OtroContextoLoPermite
