@@ -58,7 +58,8 @@
 
 .campo {
   width: 100%;
-  height: 40px;
+  height: var(--vt-density-control, 40px);
+  min-height: var(--vt-density-control, 40px);
   padding: var(--vt-space-xs) var(--vt-space-md) var(--vt-space-xs)
     calc(var(--vt-space-md) + 16px + var(--vt-space-sm));
   font-family: var(--vt-font-ui);
