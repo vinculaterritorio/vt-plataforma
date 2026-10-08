@@ -86,11 +86,46 @@
       "espera": "un GITHUB_TOKEN_CLASIC vigente en el .env raíz (el actual responde 401)"
     },
     "342": {
-      "falta": "retirar de gestor_institucional y gestor_regional la administración de membresías y la edición de la ficha: API, contrato, /memberships y /admin/memberships (L-196)",
+      "clase": "Construcción",
+      "solo_sesion": true,
+      "falta": "todo: partida en tres pasos de peso L o M (decisión del dueño L-196 y, desde el 08-10, el endurecimiento de platform_admin en la base)",
       "capas": true,
       "sensible": true,
+      "diagnostico": false,
       "navegador": true,
-      "clase": "Construcción"
+      "produccion": false,
+      "pasos": [
+        {
+          "paso": "A (L) · API y contrato: ningún rol de organización da, cambia, revoca ni reactiva membresías, ni invita, ni edita la ficha de su organización; sólo la administración de la plataforma",
+          "hecho": false
+        },
+        {
+          "paso": "C (L) · migración 0086: el rol de la aplicación deja de poder insertar y borrar en platform_admin; la concesión pasa por una función de la base (opción B de la revisión de #346)",
+          "hecho": false
+        },
+        {
+          "paso": "B (M) · web: /memberships y /admin/memberships dejan de ofrecer lo que el servidor ya niega, y dicen quién administra",
+          "hecho": false
+        },
+        {
+          "paso": "CONTRA en sólo lectura y navegador por rol",
+          "hecho": false
+        },
+        {
+          "paso": "pnpm verify completo y ensayo de la 0086 sobre copia fiel de producción",
+          "hecho": false
+        }
+      ],
+      "criterio": "una sesión de gestor_institucional o gestor_regional recibe 403 al dar, cambiar, revocar o reactivar una membresía, al invitar y al editar la ficha de su organización; la administración de la plataforma sigue pudiendo; y vt_app_runtime no puede insertar ni borrar en platform_admin",
+      "archivos": [
+        "apps/api/src/guards/policy.guard.ts",
+        "apps/api/src/controllers/",
+        "specs/001-vs01/contracts/openapi.yaml",
+        "packages/contracts/",
+        "db/migrations/0086_*.sql",
+        "apps/web/src/app/(protected)/memberships/",
+        "apps/web/src/app/(protected)/admin/memberships/"
+      ]
     },
     "344": {
       "clase": "Construcción",
@@ -99,7 +134,7 @@
     "346": {
       "clase": "Construcción",
       "solo_sesion": true,
-      "falta": "construida en la rama claude/346 (5 commits, 6aa1105; prueba nueva 17 de 17 con dos mutaciones en rojo, re-medida 24 de 24 con la de administración). Falta: CONTRA de Codex, navegador, pnpm verify completo, e2e, e integrar (espera el token). Decisión del dueño abierta: H-346-01.",
+      "falta": "construida y revisada en claude/346 (8f7ab3d). Falta: suite del API sobre ese commit (corriendo), navegador, e2e e integrar (espera el token)",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -119,8 +154,8 @@
           "hecho": true
         },
         {
-          "paso": "CONTRA en sólo lectura del agente qa sobre la rama claude/346 (Codex quedó sin tokens) y navegador: con la tabla de administradores vacía, ninguna pantalla ni ruta ofrece el puesto",
-          "hecho": false
+          "paso": "CONTRA en sólo lectura del agente qa: APPROVE_WITH_FINDINGS; retoques aplicados (8f7ab3d). El endurecimiento de la base va con #342 por decisión del dueño (08-10). Falta el navegador",
+          "hecho": true
         },
         {
           "paso": "pnpm verify completo",
