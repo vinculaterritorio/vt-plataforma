@@ -1,11 +1,315 @@
 {
-  "_nota": "Estado declarado de la orquestación entre agentes. Lo lee el mod `consumo` (sección Orquestación, «/consumo agentes»). `fuera`: agente → motivo. `reasignado`: issue → quién la tomó. La actividad se deduce de git (ramas <agente>/<issue>); aquí sólo va lo que git no puede saber.",
+  "_nota": "Fichero del control de consumo 2.0 (mide, gestiona y controla). El dueño o la sesión escriben cola, fuera, declarado y no_tocar; el control escribe asignaciones, clasificacion y router, y sólo cuando la decisión cambia. `reasignado` se conserva como historia.",
   "fuera": {
     "codex": "sin cuota de tokens desde el 07-10-2026"
   },
   "reasignado": {
-    "344": "claude (puntos 1 y 2; los puntos 3 a 7 de codex ya están integrados)",
     "314": "claude (codex dejó trabajo sin confirmar en F:/Code/VT-codex)",
+    "344": "claude (puntos 1 y 2; los puntos 3 a 7 de codex ya están integrados)",
     "345": "cerrada el 07-10: los diez puntos de agy integrados (672f7d6 y 67e85e9)"
+  },
+  "cola": [
+    333,
+    346,
+    342,
+    343,
+    330,
+    327,
+    329,
+    331,
+    332,
+    337,
+    335,
+    314,
+    311,
+    344
+  ],
+  "declarado": {
+    "333": {
+      "clase": "Cierre",
+      "solo_sesion": true,
+      "falta": "navegador por rol, ensayo y migración de la 0085 en producción, desplegar el API desde un worktree, git push, pnpm vigilar y cierre con evidencia (pnpm verify ya pasó sobre 2e1f3fd el 08-10)",
+      "capas": false,
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": true,
+      "produccion": true
+    },
+    "342": {
+      "falta": "retirar de gestor_institucional y gestor_regional la administración de membresías y la edición de la ficha: API, contrato, /memberships y /admin/memberships (L-196)",
+      "capas": true,
+      "sensible": true,
+      "navegador": true,
+      "clase": "Construcción"
+    },
+    "344": {
+      "clase": "Construcción",
+      "falta": "puntos 1 y 2"
+    },
+    "346": {
+      "falta": "retirar la ruta y el botón de reclamar la administración de la plataforma",
+      "capas": true,
+      "sensible": true
+    }
+  },
+  "no_tocar": [
+    "definicion/",
+    ".env",
+    "db/migrations/ (las selladas: sólo migraciones nuevas, y sólo si el encargo las pide)",
+    "CLAUDE.md",
+    "gobernanza/LEDGER.md",
+    "gobernanza/SESSION_STATE.json",
+    ".claude/orquestacion.json"
+  ],
+  "asignaciones": {
+    "333": {
+      "trabajador": "claude",
+      "clase": "Cierre",
+      "puntos": 3,
+      "peso": "L",
+      "esfuerzo": "muy alto",
+      "modelo": "opus-5-5",
+      "estado": "vigente",
+      "desde": "2026-10-08T12:34:08.724Z",
+      "motivo": "primera de la cola sin dueño; peso L"
+    }
+  },
+  "clasificacion": [
+    {
+      "numero": 333,
+      "titulo": "",
+      "clase": "Cierre",
+      "puntos": 3,
+      "peso": "L",
+      "esfuerzo": "muy alto",
+      "modelo": "opus-5-5",
+      "origen": {
+        "capas": "declarado",
+        "sensible": "declarado",
+        "diagnostico": "declarado",
+        "navegador": "declarado",
+        "produccion": "declarado"
+      },
+      "criterios": {
+        "capas": false,
+        "sensible": true,
+        "diagnostico": false,
+        "navegador": true,
+        "produccion": true
+      },
+      "trabajador": "claude",
+      "situacion": "asignada",
+      "nota": "vigente: primera de la cola sin dueño; peso L Falta: navegador por rol, ensayo y migración de la 0085 en producción, desplegar el API desde un worktree, git push, pnpm vigilar y cierre con evidencia (pnpm verify ya pasó sobre 2e1f3fd el 08-10)"
+    },
+    {
+      "numero": 346,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": 2,
+      "peso": "M",
+      "esfuerzo": "alto",
+      "modelo": "opus-5-5",
+      "origen": {
+        "capas": "declarado",
+        "sensible": "declarado",
+        "diagnostico": "deducido",
+        "navegador": "deducido",
+        "produccion": "deducido"
+      },
+      "criterios": {
+        "capas": true,
+        "sensible": true,
+        "diagnostico": false,
+        "navegador": false,
+        "produccion": false
+      },
+      "trabajador": null,
+      "situacion": "en cola",
+      "nota": "en cola tras #333; iría a agy, pero GitHub no respondió y sin leer la issue no hay criterio de aceptación que encargarle. Falta: retirar la ruta y el botón de reclamar la administración de la plataforma"
+    },
+    {
+      "numero": 342,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": 3,
+      "peso": "L",
+      "esfuerzo": "muy alto",
+      "modelo": "opus-5-5",
+      "origen": {
+        "capas": "declarado",
+        "sensible": "declarado",
+        "diagnostico": "deducido",
+        "navegador": "declarado",
+        "produccion": "deducido"
+      },
+      "criterios": {
+        "capas": true,
+        "sensible": true,
+        "diagnostico": false,
+        "navegador": true,
+        "produccion": false
+      },
+      "trabajador": null,
+      "situacion": "en cola",
+      "nota": "en cola tras #333. Falta: retirar de gestor_institucional y gestor_regional la administración de membresías y la edición de la ficha: API, contrato, /memberships y /admin/memberships (L-196)"
+    },
+    {
+      "numero": 343,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 330,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 327,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 329,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 331,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 332,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 337,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 335,
+      "titulo": "",
+      "clase": "Cierre",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 314,
+      "titulo": "",
+      "clase": "Cierre",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 311,
+      "titulo": "",
+      "clase": "Cierre",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    },
+    {
+      "numero": 344,
+      "titulo": "",
+      "clase": "Construcción",
+      "puntos": null,
+      "peso": null,
+      "esfuerzo": null,
+      "modelo": null,
+      "trabajador": null,
+      "origen": null,
+      "criterios": null,
+      "situacion": "en cola",
+      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+    }
+  ],
+  "router": {
+    "github": "NO MEDIDO: gh: Bad credentials (HTTP 401)",
+    "issues_abiertas": null
   }
 }
