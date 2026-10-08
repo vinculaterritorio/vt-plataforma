@@ -22,3 +22,11 @@
 .facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .panel { font-family: var(--vt-font-ui); line-height: var(--vt-leading-normal); }
+
+@media (max-width: 767px) {
+  .organizations label, .form label[for$="-confirm"] {
+    display: flex;
+    align-items: center;
+    min-height: var(--vt-density-control);
+  }
+}
