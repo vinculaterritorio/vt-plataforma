@@ -55,6 +55,7 @@ export function SessionGuard({ children }: SessionGuardProps) {
       <div className={styles.marco}>
         <TopBar />
         <main className={styles.frame}>
+          <h1 className={styles.oculto}>VinculaTerritorio</h1>
           <Cargando>Cargando tu sesión…</Cargando>
         </main>
       </div>

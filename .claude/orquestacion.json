@@ -1,6 +1,8 @@
 {
   "_nota": "Lo que declara una persona para el control del mod consumo: cola, fuera, declarado, no_tocar y produccion. El control NO escribe aquí (salvo «/consumo fuera»): su decisión va a .claude/orquestacion.local.json, sin versionar.",
-  "fuera": {},
+  "fuera": {
+    "codex": "sin tokens desde el 08-10-2026 (lo dijo el dueño); su trabajo de #314 grupo 1 está confirmado en codex/314-incidentes y en rescate/codex-314-20261008"
+  },
   "cola": [
     333,
     346,
@@ -117,7 +119,7 @@
           "hecho": true
         },
         {
-          "paso": "CONTRA en sólo lectura de Codex sobre la rama claude/346 y navegador: con la tabla de administradores vacía, ninguna pantalla ni ruta ofrece el puesto",
+          "paso": "CONTRA en sólo lectura del agente qa sobre la rama claude/346 (Codex quedó sin tokens) y navegador: con la tabla de administradores vacía, ninguna pantalla ni ruta ofrece el puesto",
           "hecho": false
         },
         {

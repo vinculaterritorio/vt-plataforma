@@ -74,6 +74,22 @@ Además, con datos cargados a 390, en `/admin/dashboard` y `/admin/organizations
 se midieron cajas de 436 y 448 px de ancho. Si eso desborda la ventana con datos
 es **NO MEDIDO**: el desborde sólo se midió en carga y en fallo.
 
+## El trabajo de Agy, rescatado
+
+Agy trabajaba en #311 cuando la sesión principal le retiró el encargo: no había
+confirmado nada y se la dio por parada midiendo sólo commits. A las 10:51 guardó
+su trabajo en un stash (`issue-311-hallazgos-y-arreglos-previos`), que queda
+intacto y además en la referencia `rescate/agy-311-20261008`. Se incorpora aquí:
+
+- `SessionGuard`: mientras carga la sesión hay un `<h1>` accesible, además del
+  `role="status"`. Es el estado que la medición de arriba dejó como NO MEDIDO.
+- `BuscadorGlobal` y `Shell`: alto mínimo por el token `--vt-density-control`.
+- Prueba `SessionGuard.test.tsx` (con jest-axe): sin el arreglo de
+  `SessionGuard.tsx`, **1 falla de 3**; con él, **3 pasan de 3**. Con las de
+  `Shell` y `BuscadorGlobal`: 19 de 19. Tipos exit 0; lint 0 errores.
+- **NO MEDIDO en navegador** por la sesión principal: lo de Agy se midió con
+  pruebas, no con el Chrome del proyecto.
+
 ## NO MEDIDO
 
 - `pnpm verify`, `pnpm gate` y `pnpm e2e` sobre este commit.
