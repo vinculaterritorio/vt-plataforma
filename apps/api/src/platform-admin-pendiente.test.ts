@@ -4,17 +4,14 @@
  * devuelve `platform_admin` a como estaba.
  *
  * Los dos lados de cada control: se otorga con correo verificado y pendiente,
- * y NO se otorga sin verificación, sin fila pendiente o por segunda vez. Y el
- * reclamo de primer ingreso no se abre por haber quitado el singleton.
+ * y NO se otorga sin verificación, sin fila pendiente o por segunda vez. Y con
+ * la tabla VACÍA tampoco: el reclamo de primer ingreso, que era la excepción,
+ * se retiró en #346.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Pool } from "pg";
 import { closePool } from "@vt/auth";
-import {
-  claimPlatformAdmin,
-  concederPlataformaPendiente,
-  isPlatformAdmin,
-} from "./db/platform-admin.repository";
+import { concederPlataformaPendiente, isPlatformAdmin } from "./db/platform-admin.repository";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -93,14 +90,23 @@ describe("0052: varias personas con capacidad de plataforma", () => {
     ]);
   });
 
-  it("el reclamo de primer ingreso sigue cerrado si ya hay alguien con la capacidad", async () => {
-    await migrador.query(
-      `INSERT INTO platform_admin (vt_identity_id) VALUES ($1) ON CONFLICT DO NOTHING`,
-      [IDENTIDAD_A],
-    );
-    expect(await claimPlatformAdmin(IDENTIDAD_B)).toBe(false);
+  /*
+   * Este caso medía que el reclamo de primer ingreso (`claimPlatformAdmin`)
+   * seguía cerrado con alguien ya dentro, tras quitar el singleton. El reclamo
+   * se retiró entero en #346 —orden del dueño del 07-10-2026: la capacidad no
+   * se reclama, se otorga—. Que sin pendiente no se otorga CON alguien dentro
+   * lo miden los casos de más abajo; lo que faltaba es el estado en el que el
+   * reclamo valía: la tabla VACÍA. Ahí tampoco: la única función que da la
+   * capacidad sigue pidiendo su fila pendiente.
+   */
+  it("con la tabla vacía y sin otorgamiento pendiente, nadie recibe la capacidad", async () => {
+    // La tabla es de este fichero hasta `afterAll` (candado 909001), que
+    // repone lo que había.
+    await migrador.query(`DELETE FROM platform_admin`);
+    expect(await concederPlataformaPendiente(IDENTIDAD_B, "nadie-0052@vt.invalid", true)).toBe(false);
     expect(await isPlatformAdmin(IDENTIDAD_B)).toBe(false);
-    await migrador.query(`DELETE FROM platform_admin WHERE vt_identity_id = $1`, [IDENTIDAD_A]);
+    const quedan = await migrador.query(`SELECT count(*)::int AS n FROM platform_admin`);
+    expect(quedan.rows[0].n).toBe(0);
   });
 
   it("con correo verificado y pendiente, otorga y marca el consumo", async () => {

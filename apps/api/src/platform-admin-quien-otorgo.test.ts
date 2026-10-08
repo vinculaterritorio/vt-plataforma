@@ -4,13 +4,16 @@
  *
  * Hasta la 0076 quedaba cuándo y a quién, no quién: `platform_admin_pendiente`
  * no tenía actor, `platform_admin` sólo `granted_at`, y ni el consumo en el
- * ingreso ni el reclamo emitían nada. Aquí se mide, por las MISMAS funciones
- * que llaman `auth.controller` y `platform-admin.controller`:
+ * ingreso ni el reclamo emitían nada. Aquí se mide, por la MISMA función que
+ * llama `auth.controller` al entrar:
  *
  *   · pendiente con actor      → `granted_by` = ese actor, y evento con él;
  *   · pendiente sin actor      → `granted_by` NULL, y el evento IGUAL (la fila
  *     histórica no deja de ser un otorgamiento por no saberse de quién);
- *   · reclamo del primero      → origen `reclamo`, actor la propia identidad;
+ *   · el primer administrador  → con la tabla vacía nace igual que los demás,
+ *     por un pendiente (sin actor: no tiene a nadie antes), y sin pendiente
+ *     no nace. Hasta #346 nacía por un RECLAMO propio (`claimPlatformAdmin`,
+ *     origen `reclamo`), que se retiró por orden del dueño;
  *   · el runtime no crea pendientes, ni reescribe quién los registró, ni
  *     reescribe quién otorgó;
  *   · el evento lleva identificadores y un código: ningún correo.
@@ -21,11 +24,9 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Pool } from "pg";
 import { closePool, getPool } from "@vt/auth";
 import {
-  claimPlatformAdmin,
   concederPlataformaPendiente,
   isPlatformAdmin,
   ORIGEN_PENDIENTE,
-  ORIGEN_RECLAMO,
 } from "./db/platform-admin.repository";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 
@@ -44,7 +45,9 @@ const CORREO_CON_ACTOR = "prueba-0076-con-actor@vt.invalid";
 const CORREO_HISTORICO = "prueba-0076-historico@vt.invalid";
 const CORREO_DEL_RUNTIME = "prueba-0076-runtime@vt.invalid";
 const CORREO_SIN_CONSTANCIA = "prueba-0076-sin-constancia@vt.invalid";
-const CORREOS = [CORREO_CON_ACTOR, CORREO_HISTORICO, CORREO_DEL_RUNTIME, CORREO_SIN_CONSTANCIA];
+/** El del primer administrador: registrado sin actor, porque no hay nadie antes. */
+const CORREO_PRIMERA = "prueba-0076-primera@vt.invalid";
+const CORREOS = [CORREO_CON_ACTOR, CORREO_HISTORICO, CORREO_DEL_RUNTIME, CORREO_SIN_CONSTANCIA, CORREO_PRIMERA];
 
 interface Evento {
   event_type: string;
@@ -98,7 +101,8 @@ describe("0076: quién otorgó la capacidad de plataforma", () => {
 
   beforeAll(async () => {
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
-    // Tabla vacía y candado tomado: el reclamo sólo vale sin nadie antes.
+    // Tabla vacía y candado tomado: el primer caso mide cómo nace el PRIMER
+    // administrador, y eso sólo se ve sin nadie antes.
     restaurar = await aislarPlatformAdmin(migrador, []);
     await limpiar();
     for (const g of GENTE) {
@@ -120,28 +124,45 @@ describe("0076: quién otorgó la capacidad de plataforma", () => {
     }
   });
 
-  it("el reclamo del primer administrador deja origen, actor (ella misma) y evento", async () => {
-    expect(await claimPlatformAdmin(PRIMERA.identidad)).toBe(true);
+  /*
+   * Este caso medía el RECLAMO del primer administrador (`claimPlatformAdmin`):
+   * origen `reclamo`, de actor ella misma, y su evento. El reclamo se retiró en
+   * #346 (orden del dueño del 07-10-2026). Sigue midiendo lo mismo —que el
+   * primer administrador, con la tabla vacía, nace con su vía, con lo que se
+   * sabe de quién lo otorgó y con su evento— por la única vía que queda: un
+   * pendiente que registra operación. Va sin actor porque no tiene a nadie
+   * antes (`tools/aprovisionar-cuenta`: «SIN ACTOR válido»).
+   */
+  it("el primer administrador nace por un pendiente, con la tabla vacía: deja origen y evento", async () => {
+    const habia = await migrador.query(`SELECT count(*)::int AS n FROM platform_admin`);
+    expect(habia.rows[0].n, "la tabla no estaba vacía: esto no mediría al primero").toBe(0);
+
+    await migrador.query(`INSERT INTO platform_admin_pendiente (email) VALUES ($1)`, [CORREO_PRIMERA]);
+    expect(await concederPlataformaPendiente(PRIMERA.identidad, CORREO_PRIMERA, true)).toBe(true);
     expect(await isPlatformAdmin(PRIMERA.identidad)).toBe(true);
 
-    expect(await capacidadDe(PRIMERA.identidad)).toEqual({
-      granted_by: PRIMERA.identidad,
-      origen: ORIGEN_RECLAMO,
-    });
+    expect(await capacidadDe(PRIMERA.identidad)).toEqual({ granted_by: null, origen: ORIGEN_PENDIENTE });
     expect(await eventosDe(PRIMERA.identidad)).toEqual([
       {
         event_type: "PlatformAdminGranted",
         vt_identity_id: PRIMERA.identidad,
-        actor_identity: PRIMERA.identidad,
+        actor_identity: null,
         connection: null,
-        outcome_code: "VT_PLATFORM_GRANT_RECLAMO",
+        outcome_code: "VT_PLATFORM_GRANT_PENDIENTE",
         correlation_id: null,
       },
     ]);
   });
 
-  it("un reclamo denegado (ya hay alguien) no deja ni fila ni evento", async () => {
-    expect(await claimPlatformAdmin(OTORGA.identidad)).toBe(false);
+  /*
+   * Medía que un reclamo DENEGADO —ya había alguien— no dejaba ni fila ni
+   * evento. Sin reclamo, el intento que no prospera es entrar sin otorgamiento
+   * pendiente: tampoco deja nada.
+   */
+  it("quien entra sin otorgamiento pendiente no recibe nada: ni fila ni evento", async () => {
+    expect(
+      await concederPlataformaPendiente(OTORGA.identidad, "prueba-0076-nadie@vt.invalid", true),
+    ).toBe(false);
     expect(await capacidadDe(OTORGA.identidad)).toBeUndefined();
     expect(await eventosDe(OTORGA.identidad)).toEqual([]);
   });
@@ -303,6 +324,8 @@ describe("0076: quién otorgó la capacidad de plataforma", () => {
     ).rejects.toMatchObject({ code: "42501" });
   });
 
+  // `reclamo` sigue en el catálogo de la BASE (CHECK de la 0076): es historia,
+  // por las filas reclamadas antes de #346. El código ya no lo escribe.
   it("la base no admite un origen fuera del catálogo ni un reclamo a nombre de otro", async () => {
     await expect(
       migrador.query(`INSERT INTO platform_admin (vt_identity_id, origen) VALUES ($1, 'a-mano')`, [OTORGA.identidad]),

@@ -19,8 +19,9 @@
  *     `POST /admin/memberships/invitations` (admin-memberships.controller.ts);
  *     se materializa sola en su primer ingreso con correo verificado (0060);
  *   · capacidad de plataforma     → fila en `platform_admin_pendiente` (0052),
- *     que el ingreso consume con correo verificado. Es el único mecanismo del
- *     producto para una segunda persona; el reclamo sólo vale con la tabla vacía.
+ *     que el ingreso consume con correo verificado. Es el ÚNICO mecanismo del
+ *     producto, también para la primera persona: el reclamo que valía con la
+ *     tabla vacía se retiró en #346.
  *
  * ──────────────────────────────────────────────────────── NADA FIJO EN EL CÓDIGO
  *
@@ -884,7 +885,8 @@ const VERBO: Record<Resultado, [ensayo: string, hecho: string]> = {
  * identificador de identidad, nunca un correo.
  *
  *   · sin vía ni actor → anterior a la 0076: no hay nada que mostrar, y se dice;
- *   · reclamo          → la propia persona (primer administrador);
+ *   · reclamo          → la propia persona. Sólo en filas anteriores a #346:
+ *                        la vía se retiró y ya nada la escribe;
  *   · pendiente        → quien lo registró, o que no quedó registro de quién.
  */
 function redactarOtorgamiento(o: EstadoDeCuenta["plataformaOtorgadaPor"]): string {

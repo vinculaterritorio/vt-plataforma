@@ -233,11 +233,30 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     expect(res.status).toBe(409);
   });
 
-  it("(6) claim: 409 si ya hay admin; 200 solo si la tabla queda vacía", async () => {
-    const status = await (await get("/admin/platform", SID_CARLA)).json();
-    expect(status.claimed).toBe(true);
-    const denied = await post("/admin/platform/actions/claim", SID_CARLA);
-    expect(denied.status).toBe(409);
+  /*
+   * Este caso se llamaba «claim: 409 si ya hay admin; 200 solo si la tabla
+   * queda vacía» y medía que, con María ya sentada, Carla no podía quedarse el
+   * puesto. Sigue midiendo eso, y ya no por un 409: desde #346 las dos rutas
+   * no existen (orden del dueño del 07-10-2026). El otro lado —la tabla VACÍA,
+   * que era donde el reclamo valía— lo mide `plataforma-sin-reclamo-http.test.ts`.
+   */
+  it("(6) con alguien ya sentado, otra identidad no puede tomar el puesto ni preguntar por él", async () => {
+    const antes = await migrator.query(`SELECT vt_identity_id::text AS id FROM platform_admin ORDER BY 1`);
+    expect(antes.rows).toEqual([{ id: MARIA_VT_IDENTITY }]);
+
+    const estado = await get("/admin/platform", SID_CARLA);
+    expect(estado.status).toBe(404);
+    const reclamo = await post("/admin/platform/actions/claim", SID_CARLA);
+    expect(reclamo.status).toBe(404);
+    expect(((await reclamo.json()) as { error: { code: string } }).error.code).toBe("VT_NOT_FOUND");
+
+    // Ni se lo quedó ni se lo quitó a María.
+    const despues = await migrator.query(`SELECT vt_identity_id::text AS id FROM platform_admin ORDER BY 1`);
+    expect(despues.rows).toEqual([{ id: MARIA_VT_IDENTITY }]);
+    expect(((await (await get("/session", SID_CARLA)).json()) as { platformAdmin: boolean }).platformAdmin).toBe(false);
+    expect((await get("/admin/organizations", SID_CARLA)).status).toBe(403);
+    // Y quien sí administra tampoco tiene esas rutas: no es cuestión de permiso.
+    expect((await get("/admin/platform", SID_MARIA)).status).toBe(404);
   });
 
   it("(7) alta de organización: 201, aparece en lista, sin membresía inventada", async () => {

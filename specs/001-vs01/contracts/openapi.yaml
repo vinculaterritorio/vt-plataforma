@@ -625,25 +625,6 @@ paths:
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
-  /admin/platform:
-    get:
-      tags: [admin]
-      operationId: getPlatformStatus
-      summary: Estado del puesto de plataforma (claimed / youAreAdmin). Sesión requerida; sin PII
-      responses:
-        "200": {description: Estado, content: {application/json: {schema: {type: object, required: [claimed, youAreAdmin, count], properties: {claimed: {type: boolean}, youAreAdmin: {type: boolean}, count: {type: integer}}}}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "429": {$ref: "#/components/responses/RateLimited"}
-  /admin/platform/actions/claim:
-    post:
-      tags: [admin]
-      operationId: claimPlatformAdmin
-      summary: Si la tabla está vacía, esta identidad reclama el puesto (C-16). No merge por email
-      responses:
-        "200": {description: Sesión con platformAdmin true, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "409": {description: Ya hay administrador — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations:
     get:
       tags: [admin]
@@ -6566,7 +6547,7 @@ components:
             organizationId: {type: string, format: uuid}
             organizationName: {type: string}
             kind: {type: string}
-        expiresAt: {type: string, format: date-time, description: "Caducidad por inactividad de la sesión. SÓLO la trae GET /session; las operaciones que devuelven Session tras activar contexto, reclamar plataforma o act-as no la incluyen (#312: el API la servía y el contrato no la declaraba)"}
+        expiresAt: {type: string, format: date-time, description: "Caducidad por inactividad de la sesión. SÓLO la trae GET /session; las operaciones que devuelven Session tras activar contexto o act-as no la incluyen (#312: el API la servía y el contrato no la declaraba)"}
         absoluteExpiresAt: {type: string, format: date-time, description: "Caducidad absoluta de la sesión, haya o no actividad. Sólo en GET /session, como expiresAt"}
     ContextOption:
       type: object
