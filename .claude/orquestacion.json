@@ -31,7 +31,7 @@
     "342": {
       "clase": "Construcción",
       "solo_sesion": true,
-      "falta": "A y C en construcción por el agente backend (sin entregar ni verificar al escribir esto); B en curso por Agy",
+      "falta": "A y C: agente backend, 15 commits, sin entregar ni verificar. B: construido por Agy, sin re-medir. Falta: re-medir las tres, CONTRA, pnpm verify, ensayo de las migraciones 0087 y 0088, navegador",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -47,7 +47,7 @@
           "hecho": false
         },
         {
-          "paso": "B (M) · web: /memberships, /admin/memberships y /funding. En curso por Agy en agy/342, por orden directa del dueño (08-10), sobre una fusión de la rama aún sin terminar del agente de A y C: su base cambia cuando ese agente entregue",
+          "paso": "B (M) · web: /memberships, /admin/memberships, organizaciones y /funding. Construido por Agy en agy/342 (a25fb73; según Agy, 66 pruebas de la web en verde). SIN RE-MEDIR por quien integra; su rama fusiona un estado intermedio de la rama de A y C, no el final",
           "hecho": false
         },
         {
@@ -122,7 +122,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "todo. Sigue en la cola: el dueño puso a Agy en el paso B de #342",
+      "falta": "todo. En construcción por Agy en agy/330 desde el 08-10, con el encargo .claude/encargos/agy-330.md",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
