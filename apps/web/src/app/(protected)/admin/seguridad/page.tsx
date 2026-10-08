@@ -3,7 +3,7 @@
  *
  * ────────────────────────────────────────────────────── QUÉ ES Y QUÉ NO ES
  *
- * Es una pantalla de LECTURA. No configura el proveedor de identidad, no cambia
+ * La postura es de LECTURA; los incidentes admiten acciones. No configura el proveedor de identidad, no cambia
  * la duración de una sesión y no enciende ni apaga nada. Todo eso vive en
  * variables de entorno del despliegue, y un interruptor aquí sería un mando
  * desconectado: se movería y no pasaría nada.
@@ -52,6 +52,7 @@ import {
 } from '@/services/security';
 import styles from './page.module.css';
 import { Cargando } from '@/components/Cargando';
+import { IncidentsPanel } from '@/components/IncidentsPanel';
 
 type Tono = 'info' | 'aviso' | 'peligro' | 'neutro';
 
@@ -186,6 +187,7 @@ export default function SeguridadPage() {
    * lista vacía cuando la consulta falló afirma que no ha pasado nada.
    */
   const [incidentes, setIncidentes] = useState<Incidente[] | null>(null);
+  const [incidentesLoading, setIncidentesLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [consultando, setConsultando] = useState(true);
 
@@ -196,9 +198,11 @@ export default function SeguridadPage() {
     }
     let vigente = true;
     setConsultando(true);
+    setIncidentesLoading(true);
     void listarIncidentes()
-      .then(setIncidentes)
-      .catch(() => setIncidentes(null));
+      .then(rows => { if (vigente) setIncidentes(rows); })
+      .catch(() => { if (vigente) setIncidentes(null); })
+      .finally(() => { if (vigente) setIncidentesLoading(false); });
     getPosturaDeSeguridad()
       .then((datos) => {
         if (!vigente) return;
@@ -482,80 +486,14 @@ export default function SeguridadPage() {
             </ul>
           </Bloque>
 
-          {/*
-            EL REGISTRO DE INCIDENTES — VT-SEC-IR-001, y la obligación de
-            notificación de la Ley 21.719.
 
-            Las tres rutas de `/admin/incidents` existían desde la migración 0043 y
-            NINGUNA pantalla las alcanzaba: medido el 19-09-2026, cero archivos del
-            front mencionaban `incidents`. Un registro que sólo se opera con `curl`
-            no es un registro: es una tabla.
-
-            Va aquí y no en pantalla propia porque es la página de seguridad de la
-            plataforma, que es donde alguien mira cuando algo pasó.
-          */}
-          <Bloque
-            id="seg-incidentes"
-            tono={
-              incidentes === null
-                ? 'neutro'
-                : incidentes.some(
-                      (i) => i.status !== 'cerrado' && i.notificationDecision === 'pendiente',
-                    )
-                  ? 'aviso'
-                  : 'neutro'
-            }
-            icono={ShieldAlert}
-            titulo="Incidentes de seguridad"
-          >
-            {incidentes === null ? (
-              <p className={styles.nota}>
-                No se pudo consultar el registro de incidentes. Que no se vea no
-                significa que no haya: vuelve a cargar antes de darlo por vacío.
-              </p>
-            ) : incidentes.length === 0 ? (
-              <p className={styles.nota}>
-                Ninguno registrado. Se registran desde el API; esta pantalla los lee.
-              </p>
-            ) : (
-              <ul className={styles.destinos}>
-                {incidentes.slice(0, 10).map((i) => (
-                  <li key={i.id}>
-                    <span className={styles.destinoTitulo}>{i.title}</span>
-                    <span className={styles.que}>
-                      {`${i.severity} · ${i.status}`}
-                      {/*
-                        LO QUE ESTA PANTALLA EXISTE PARA DECIR.
-
-                        Un incidente abierto sin decidir si hay que notificarlo es
-                        exactamente el hueco que `data/privacidad.md` §4 señalaba.
-                        Decirlo aquí es la diferencia entre tener el dato y que
-                        alguien lo mire.
-                      */}
-                      {i.notificationDecision === 'pendiente'
-                        ? ' · sin decidir si hay que notificar a la Agencia'
-                        : i.notificationDecision === 'notificada'
-                          ? ' · notificada a la Agencia'
-                          : ' · se decidió que no corresponde notificar'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {/*
-              El plazo legal NO se pinta calculado. Está sin decidir (P-04) y
-              enseñar una fecha inventada sería afirmar cuándo vence algo que nadie
-              ha fijado.
-            */}
-            <p className={styles.nota}>
-              El plazo para notificar a la Agencia no está fijado en este producto:
-              es una cifra de la norma y su validación es legal. Lo que sí impide el
-              sistema es cerrar un incidente sin haber decidido.
-            </p>
-          </Bloque>
         </div>
       ) : null}
+      {incidentesLoading ? <Cargando /> : <IncidentsPanel incidentes={incidentes} onChange={saved => {
+        // Una escritura no acredita la integridad de una consulta fallida.
+        setIncidentes(rows => rows === null ? null : rows.some(row => row.id === saved.id)
+          ? rows.map(row => row.id === saved.id ? saved : row) : [saved, ...rows]);
+      }} />}
     </div>
   );
 }
