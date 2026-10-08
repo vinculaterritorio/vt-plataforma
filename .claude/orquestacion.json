@@ -20,18 +20,17 @@
   "declarado": {
     "314": {
       "clase": "Construcción",
-      "falta": "grupo 1 entregado por Codex y medido (27 de 27 suyas; 1540 de 1540 de la web al integrar; lint 0 errores). Falta: empujar la integración (espera el token) y medir en navegador. Quedan los grupos 2 a 4.",
+      "falta": "grupo 1 en main y en producción (f1558dc). Faltan los grupos 2 (postular a prácticas y tesis), 3 (lecciones) y 4 (taxonomía, firma de indicador y edición de instrumento)",
       "capas": false,
       "sensible": true,
       "diagnostico": false,
       "navegador": false,
-      "produccion": false,
-      "espera": "un GITHUB_TOKEN_CLASIC vigente: scripts/integrar-rama.sh empuja con él"
+      "produccion": false
     },
     "342": {
       "clase": "Construcción",
       "solo_sesion": true,
-      "falta": "A y C: agente backend, 15 commits, sin entregar ni verificar. B: construido por Agy, sin re-medir. Falta: re-medir las tres, CONTRA, pnpm verify, ensayo de las migraciones 0087 y 0088, navegador",
+      "falta": "rama candidata claude/342 (A, C y B fusionados). Migraciones 0087 y 0088 ensayadas sobre copia fiel de producción. La verificación del conjunto falla: lint y tipos (dos errores del paso B) y 79 pruebas de la web en 6 ficheros. Falta arreglarlo, CONTRA, navegador y desplegar",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -68,7 +67,8 @@
         "db/migrations/0086_*.sql",
         "apps/web/src/app/(protected)/memberships/",
         "apps/web/src/app/(protected)/admin/memberships/"
-      ]
+      ],
+      "decisiones": "Dueño, 08-10: opción A — la plataforma administra una organización sólo con membresía en ella y se asigna donde haga falta; rutas de plataforma por organización, como pieza siguiente"
     },
     "344": {
       "clase": "Construcción",
@@ -118,7 +118,7 @@
         "packages/contracts/",
         "apps/web/e2e/"
       ],
-      "espera": "un GITHUB_TOKEN_CLASIC vigente: scripts/integrar-rama.sh empuja con él"
+      "espera": "se integra junto con #342: su criterio «la base no admite un otorgamiento con origen de reclamo nuevo» lo cierra la migración 0087, que va en la rama claude/342"
     },
     "330": {
       "clase": "Construcción",
