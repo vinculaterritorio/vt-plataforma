@@ -1,5 +1,13 @@
 # Periodo de demostración — tres cuentas operando en producción
 
+> **RETIRADO el 07-10-2026 (#333).** `db/seed-demo-operadores.sql` ya no se
+> ejecuta: se detiene en su primera línea con un error. Insertaba necesidades en
+> una universidad, y desde la migración `0085` una necesidad sólo la registra una
+> empresa. Las órdenes de más abajo que lo aplican quedan como historia del
+> 14-09; no las corras. Si el contenido está cargado en producción, retirarlo
+> sigue siendo decisión del dueño (D-6, SIM-11) y se hace con
+> `db/seed-demo-operadores-revertir.sql`.
+
 Procedimiento para que tres personas entren con su cuenta de Google y muestren
 flujos reales del producto, sobre datos de producción y no sobre localhost.
 

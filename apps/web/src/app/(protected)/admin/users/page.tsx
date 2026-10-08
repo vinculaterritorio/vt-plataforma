@@ -49,38 +49,43 @@ import {
 } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
-import { getRoleLabel } from '@/services/roles';
+import { getRoleLabel, rolesQueSePuedenDar } from '@/services/roles';
+import { conPunto } from '@/services/labels';
 import { COLUMNA_MEMBRESIAS, MembresiasDePersona } from '@/components/MembresiasDePersona';
 import {
   assignPersonToOrganization,
   deactivatePerson,
+  listOrganizations,
   listPersonDirectory,
   reactivatePerson,
   type PlatformPerson,
 } from '@/services/platform';
-import {
-  listOrganizationDirectory,
-  type OrganizationOption,
-} from '@/services/organizations';
 import styles from '../../needs/page.module.css';
 import listStyles from '@/components/NeedsList.module.css';
 import formStyles from '../../needs/[id]/page.module.css';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
 
-/** El catálogo de `data/roles.md`, que es el mismo CHECK que impone la base. */
-const ROLES = [
-  'gestor_institucional',
-  'gestor_regional',
-  'representante_empresarial',
-] as const;
+/**
+ * Una organización del desplegable, CON SU TIPO.
+ *
+ * #333 (I-4): el rol va atado al tipo de la organización, así que el selector
+ * de rol depende de cuál se elija. Por eso el catálogo sale de la lista de
+ * plataforma (`GET /admin/organizations`, la misma autoridad que esta
+ * pantalla), que trae el tipo; el directorio general no lo trae.
+ */
+interface OrganizacionConTipo {
+  id: string;
+  legalName: string;
+  kind: string;
+}
 
 export default function PlatformUsersPage() {
   const { session, loading: sessionLoading } = useSession();
   const [rows, setRows] = useState<PlatformPerson[]>([]);
   // `null` = no se pudo leer el catálogo. No es un catálogo vacío (#310): con
   // `[]` el diálogo no distinguía «falló» de «no hay ninguna organización».
-  const [orgs, setOrgs] = useState<OrganizationOption[] | null>([]);
+  const [orgs, setOrgs] = useState<OrganizacionConTipo[] | null>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -105,7 +110,13 @@ export default function PlatformUsersPage() {
    */
   const cargarOrgs = useCallback(async () => {
     try {
-      setOrgs(await listOrganizationDirectory());
+      setOrgs(
+        (await listOrganizations()).map((o) => ({
+          id: o.organizationId,
+          legalName: o.organizationName,
+          kind: o.kind,
+        })),
+      );
     } catch {
       setOrgs(null);
     }
@@ -355,7 +366,7 @@ export default function PlatformUsersPage() {
             {asignando.memberships.length > 0 && (
               <p className={formStyles.caption}>
                 Ya pertenece a{' '}
-                {asignando.memberships.map((m) => m.organizationName).join(', ')}.
+                {conPunto(asignando.memberships.map((m) => m.organizationName).join(', '))}{' '}
                 Esto se suma; no reemplaza ni retira nada.
               </p>
             )}
@@ -378,7 +389,12 @@ export default function PlatformUsersPage() {
                   required
                   label="Organización"
                   value={orgElegida}
-                  onChange={(e) => setOrgElegida(e.target.value)}
+                  onChange={(e) => {
+                    setOrgElegida(e.target.value);
+                    // El rol depende de la organización: al cambiarla, lo
+                    // elegido deja de valer y hay que volver a elegir.
+                    setRolElegido('');
+                  }}
                   options={[
                     { value: '', label: 'Elige una organización' },
                     ...orgs.map((o) => ({ value: o.id, label: o.legalName })),
@@ -391,8 +407,12 @@ export default function PlatformUsersPage() {
                   value={rolElegido}
                   onChange={(e) => setRolElegido(e.target.value)}
                   options={[
-                    { value: '', label: 'Elige un rol' },
-                    ...ROLES.map((r) => ({ value: r, label: getRoleLabel(r) })),
+                    {
+                      value: '',
+                      label: orgElegida ? 'Elige un rol' : 'Elige primero la organización',
+                    },
+                    // #333: sólo el rol del tipo de la organización elegida.
+                    ...rolesQueSePuedenDar(orgs.find((o) => o.id === orgElegida)?.kind),
                   ]}
                 />
               </>

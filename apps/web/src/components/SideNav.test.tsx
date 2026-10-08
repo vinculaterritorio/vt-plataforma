@@ -45,6 +45,8 @@ interface SesionDePrueba {
   activeContext: {
     organizationId: string;
     organizationName: string;
+    /** Como lo manda el servidor desde #333; un API anterior no lo trae. */
+    organizationKind?: string;
     role: string;
   } | null;
   platformAdmin: boolean;
@@ -55,6 +57,7 @@ const GESTORA: SesionDePrueba = {
   activeContext: {
     organizationId: 'org-1',
     organizationName: 'Universidad del Biobío',
+    organizationKind: 'universidad',
     role: 'gestor_institucional',
   },
   platformAdmin: false,
@@ -65,6 +68,7 @@ const REPRESENTANTE: SesionDePrueba = {
   activeContext: {
     organizationId: 'org-4',
     organizationName: 'Agrícola Las Vegas',
+    organizationKind: 'empresa',
     role: 'representante_empresarial',
   },
   platformAdmin: false,
@@ -195,6 +199,38 @@ describe('la dirección 40 · acción primaria y tarjeta de contexto', () => {
     expect(
       within(nav()).queryByRole('link', { name: /Registrar necesidad/ }),
     ).toBeNull();
+  });
+
+  /*
+   * #333. Lo que el dueño vio en producción: el botón dentro de una
+   * universidad. La membresía tenía el rol de quien registra —representante
+   * empresarial— y la organización no era una empresa. El rol solo no basta.
+   */
+  it.each(['universidad', 'operador', 'estado'])(
+    'con el rol de quien registra pero en una organización de tipo %s, NO lo ve',
+    (tipo) => {
+      sesion = {
+        ...REPRESENTANTE,
+        activeContext: { ...REPRESENTANTE.activeContext!, organizationKind: tipo },
+      };
+      render(<SideNav />);
+      expect(
+        within(nav()).queryByRole('link', { name: /Registrar necesidad/ }),
+      ).toBeNull();
+    },
+  );
+
+  it('si el API no manda el tipo de la organización (uno anterior a #333), NO se ofrece', () => {
+    // Sin el campo no se sabe si es una empresa. No saberlo no autoriza a
+    // pintar el botón: el servidor nuevo lo negaría y el viejo no debería darlo.
+    const { organizationKind: _sinTipo, ...contextoSinTipo } = REPRESENTANTE.activeContext!;
+    sesion = { ...REPRESENTANTE, activeContext: contextoSinTipo };
+    render(<SideNav />);
+    expect(
+      within(nav()).queryByRole('link', { name: /Registrar necesidad/ }),
+    ).toBeNull();
+    // Y el resto del menú sigue ahí: lo que se quita es el alta, no la navegación.
+    expect(within(nav()).getAllByRole('link').length).toBeGreaterThan(0);
   });
 
   it('la tarjeta del pie nombra la organización y enuncia la regla del contexto', () => {

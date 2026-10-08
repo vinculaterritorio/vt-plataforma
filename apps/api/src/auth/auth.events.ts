@@ -278,10 +278,11 @@ export async function registrarInvitacionesNoAplicadas(
   email: string | null | undefined,
   emailVerified: boolean,
   codigo: string,
+  opciones: { soloFueraDeRegla?: boolean } = {},
 ): Promise<number | null> {
   let vivas: InvitacionSinAplicar[];
   try {
-    vivas = await invitacionesVivasDe(email, emailVerified);
+    vivas = await invitacionesVivasDe(email, emailVerified, opciones);
   } catch (error) {
     console.error(
       "[auth] No se pudieron leer las invitaciones sin aplicar:",
@@ -289,9 +290,41 @@ export async function registrarInvitacionesNoAplicadas(
     );
     return null;
   }
+  let registradas = 0;
   for (const v of vivas) {
     try {
-      await withTx(async (tx) => {
+      const escrita = await withTx(async (tx) => {
+        if (opciones.soloFueraDeRegla) {
+          /*
+           * UNA VEZ POR INVITACIÓN. Una invitación fuera de regla no se concede
+           * nunca, así que sin este corte cada ingreso de la persona dejaba otra
+           * fila idéntica en una bitácora que no se puede borrar, y otro aviso
+           * (hallazgo de QA del 07-10-2026). El fallo de un ingreso —el otro
+           * camino de esta función— sí se anota cada vez: que se repita es lo
+           * que hay que ver. Aquí no se repite nada: es el mismo hecho.
+           *
+           * Con el inquilino de la organización (la bitácora lleva RLS) y un
+           * candado por invitación, para que dos ingresos a la vez no escriban
+           * los dos.
+           */
+          await tx.query("SELECT set_config('vt.organization_id', $1::text, true)", [
+            v.organizationId,
+          ]);
+          await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 333))", [
+            v.invitacionId,
+          ]);
+          const ya = await tx.query(
+            `SELECT 1 FROM audit_event
+              WHERE organization_id = $1
+                AND event_type = 'MembershipInvitationNotApplied'
+                AND subject_type = 'membership_pendiente'
+                AND subject_id = $2
+                AND detail->>'code' = $3
+              LIMIT 1`,
+            [v.organizationId, v.invitacionId, codigo],
+          );
+          if (Array.isArray(ya) && ya.length > 0) return false;
+        }
         await registrarEventoDeOrganizacion(
           tx,
           v.organizationId,
@@ -307,7 +340,9 @@ export async function registrarInvitacionesNoAplicadas(
             outcomeCode: AVISO_INVITACION_NO_APLICADA,
           },
         );
+        return true;
       });
+      if (escrita) registradas += 1;
     } catch (error) {
       console.error(
         "[auth] No se pudo registrar MembershipInvitationNotApplied:",
@@ -315,7 +350,47 @@ export async function registrarInvitacionesNoAplicadas(
       );
     }
   }
-  return vivas.length;
+  // Fuera de regla: cuántas se anotaron AHORA (0 si ya constaban todas), que es
+  // con lo que el ingreso decide si avisa. En el otro camino, cuántas había.
+  return opciones.soloFueraDeRegla ? registradas : vivas.length;
+}
+
+/**
+ * Código que queda en la bitácora cuando una invitación no se concede porque su
+ * rol no es el del tipo de la organización (#333, I-4). No es un SQLSTATE: la
+ * base no llegó a rechazar nada, el ingreso se la saltó antes.
+ */
+export const CODIGO_ROL_NO_CORRESPONDE_AL_TIPO = "VT_ROLE_KIND_MISMATCH";
+
+/**
+ * Las invitaciones que el ingreso se SALTÓ porque su rol no corresponde al tipo
+ * de la organización que invita — #333.
+ *
+ * `concederMembresiasPendientes` no las concede ni las consume, para que no
+ * arrastren a las demás. Callarlo sería el fallo mudo que #253 quitó: la
+ * persona entra sin esa organización y nadie sabe por qué. Aquí queda una fila
+ * por invitación en la bitácora de SU organización —donde mira quien invitó, que
+ * es quien puede retirarla y volver a invitar con el rol que corresponde— y el
+ * ingreso recibe cuántas eran para avisar a la persona.
+ *
+ * Mismo evento y mismas claves que `registrarInvitacionesNoAplicadas`; cambia
+ * el código. Nunca rechaza.
+ *
+ * Devuelve cuántas se anotaron EN ESTA LLAMADA: cada invitación consta una sola
+ * vez, así que el segundo ingreso devuelve 0 y no vuelve a avisar.
+ */
+export function registrarInvitacionesFueraDeRegla(
+  vtIdentityId: string,
+  email: string | null | undefined,
+  emailVerified: boolean,
+): Promise<number | null> {
+  return registrarInvitacionesNoAplicadas(
+    vtIdentityId,
+    email,
+    emailVerified,
+    CODIGO_ROL_NO_CORRESPONDE_AL_TIPO,
+    { soloFueraDeRegla: true },
+  );
 }
 
 /**

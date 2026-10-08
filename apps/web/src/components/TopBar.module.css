@@ -14,13 +14,10 @@
 .topBar {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: var(--vt-space-md);
   padding: var(--vt-space-md) var(--vt-space-lg);
-  height: 56px;
-  min-height: 56px;
-  max-height: 56px;
-  overflow: hidden;
+  min-height: calc(var(--vt-density-control) + var(--vt-space-lg));
   background: var(--vt-sem-bg-surface);
   border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
   box-shadow: var(--vt-sem-elev-raised);
@@ -168,11 +165,12 @@
   }
 
   .chip {
-    order: 3;
-    width: 100%;
+    /* Mantiene el orden DOM: marca, contexto, búsqueda y salida. */
+    flex: 1 1 calc(100% - var(--vt-space-xl) - var(--vt-space-sm));
     justify-content: space-between;
     font-size: var(--vt-type-caption);
     padding: var(--vt-space-xs) var(--vt-space-sm);
+    min-width: 0;
   }
 
   .org {
@@ -186,6 +184,18 @@
 
   .spacer {
     display: none;
+  }
+}
+
+/* El buscador cede una fila antes de que contexto o salida queden fuera. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .persona, .spacer {
+    display: none;
+  }
+
+  .chip {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 }
 

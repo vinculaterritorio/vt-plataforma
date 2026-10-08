@@ -159,7 +159,8 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
     // representante empresarial, así que la pantalla no ofrece crearla. Sirve
     // para aislar el ROL del tenant — el gestor regional mira SU organización y
     // aun así no debe poder disparar la IA.
-    const { rows } = await migrador.comoOrg<{ id: string }>(
+    // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+    const { rows } = await migrador.anteriorALaRegla<{ id: string }>(
       ORG_ST_NUBLE,
       `INSERT INTO need (organization_id, created_by, title, description, territory)
        VALUES ($1, $2, $3, $4, 'Ñuble') RETURNING id`,

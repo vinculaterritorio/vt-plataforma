@@ -17,7 +17,12 @@ import {
   listOrganizationsAdmin,
   DEFINICION_CONTEOS_PLATAFORMA,
 } from "./modules/admin/admin.service";
-import { MARIA_VT_IDENTITY, ORG_UNACH } from "./mocks/mock-corpus";
+import {
+  MARIA_VT_IDENTITY,
+  ORG_AGRICOLA_LAS_VEGAS,
+  ORG_UNACH,
+  RODRIGO_VT_IDENTITY,
+} from "./mocks/mock-corpus";
 import { celdaPublicable, umbralSmallN } from "./common/small-n";
 
 describe("#286 · cifras de plataforma bajo RLS", () => {
@@ -26,6 +31,26 @@ describe("#286 · cifras de plataforma bajo RLS", () => {
   });
 
   it("la lista de organizaciones cuenta las necesidades de cada una, no cero", async () => {
+    /*
+     * La prueba pone lo que su último supuesto necesita: una organización con
+     * al menos k necesidades. La semilla NO lo da (una por organización), y
+     * hasta el 07-10-2026 esto pasaba sólo si otro fichero había dejado antes
+     * necesidades sin limpiar —en la UnACh, con la membresía de representante
+     * empresarial que desde #333 ya no registra—. Sobre una base recién
+     * construida, a solas, fallaba. Las necesidades van en una empresa, que es
+     * donde se registran, y se retiran al final.
+     */
+    const umbral = umbralSmallN(process.env);
+    const marca = `cifras-286-${Date.now().toString(36)}`;
+    await withTx(async (tx) => {
+      await tx.query(`SELECT set_config('vt.organization_id', $1, true)`, [ORG_AGRICOLA_LAS_VEGAS]);
+      await tx.query(
+        `INSERT INTO need (organization_id, created_by, title)
+         SELECT $1, $2, $3 || ' ' || g FROM generate_series(1, $4::int) g`,
+        [ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY, marca, umbral],
+      );
+    });
+    try {
     const { lista, metricas } = await withTx(async (tx) => ({
       lista: await listOrganizationsAdmin(tx, 1, 100),
       metricas: await calculatePlatformMetrics(tx),
@@ -61,8 +86,17 @@ describe("#286 · cifras de plataforma bajo RLS", () => {
     expect(lista.data.map((o) => o.totalNeeds)).toEqual(esperado);
     expect(
       esperado.some((c) => c !== null),
-      "el supuesto: la semilla deja al menos una celda publicable; si no, esta prueba no distingue el cero",
+      "el supuesto: hay al menos una celda publicable; si no, esta prueba no distingue el cero",
     ).toBe(true);
+    } finally {
+      await withTx(async (tx) => {
+        await tx.query(`SELECT set_config('vt.organization_id', $1, true)`, [ORG_AGRICOLA_LAS_VEGAS]);
+        await tx.query(`DELETE FROM need WHERE organization_id = $1 AND title LIKE $2`, [
+          ORG_AGRICOLA_LAS_VEGAS,
+          `${marca}%`,
+        ]);
+      });
+    }
   });
 
   /*

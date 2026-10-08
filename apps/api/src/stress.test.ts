@@ -17,24 +17,35 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-// `getPool` lo trae origin/main y el automerge lo perdio: se quedo con ESTA linea
-// de import, que es la de HEAD, y con el cuerpo del remoto, que si lo llama -- dos
-// veces, en el beforeAll, para buscar la membresia de representante de Maria en vez
-// de fijarla por un ID del seed. Sin `getPool` el archivo NO COMPILA: «Cannot find
-// name getPool» en `turbo run typecheck`. Ni HEAD ni el remoto estaban rotos; el
-// merge automatico si, y en un archivo que nadie marco como conflicto.
-import { SessionService, closePool, getPool, withTx, withTenantContext, type Tx } from "@vt/auth";
+// (Aquí se importaba también `getPool`, para buscar en el `beforeAll` la
+// membresía de representante de María en la UnACh. Desde #333 esa membresía no
+// registra necesidades y la prueba crea la suya en una segunda empresa, con la
+// conexión de fixtures: ya nadie lo llama.)
+import { SessionService, closePool, withTx, withTenantContext, type Tx } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
 import { enOrganizacion } from "./pruebas/en-organizacion";
 import {
   ORG_AGRICOLA_LAS_VEGAS,
-  ORG_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
   RODRIGO_VT_IDENTITY,
   MARIA_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { Pool } from "pg";
+
+/**
+ * La SEGUNDA empresa de la prueba de aislamiento, y la membresía de María en
+ * ella. Son de esta prueba: se crean en `beforeAll` y se borran en `afterAll`.
+ *
+ * #333 (0085): hasta el 07-10-2026 el segundo lado era la UnACh, con la
+ * membresía de María como representante empresarial de una universidad (…016
+ * del seed). Una universidad ya no registra necesidades, así que el aislamiento
+ * se mide entre dos empresas. No se usa una del corpus: Consultora Andes tiene
+ * la membresía REVOCADA de María que otras pruebas necesitan revocada.
+ */
+const ORG_SEGUNDA_EMPRESA = "57e55000-0000-4000-8000-0000000000e2";
+const MEMBRESIA_SEGUNDA_EMPRESA = "57e55000-0000-4000-8000-0000000000a2";
 
 const RUN = `stress-${Date.now().toString(36)}`;
 type Row = Record<string, unknown>;
@@ -99,6 +110,23 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
   // Tracking para limpieza
   const createdNeeds: { id: string; orgId: string }[] = [];
 
+  /** Conexión de fixtures (dueño de las tablas): crea y retira la segunda empresa. */
+  let migradorDeFixtures: Pool;
+
+  const retirarSegundaEmpresa = async () => {
+    const enLaSegunda = (sql: string, params: unknown[] = []) =>
+      enOrganizacion(migradorDeFixtures, ORG_SEGUNDA_EMPRESA, sql, params);
+    await enLaSegunda(`DELETE FROM field_origin WHERE organization_id = $1`, [ORG_SEGUNDA_EMPRESA]);
+    await enLaSegunda(`DELETE FROM challenge WHERE organization_id = $1`, [ORG_SEGUNDA_EMPRESA]);
+    await enLaSegunda(`DELETE FROM need WHERE organization_id = $1`, [ORG_SEGUNDA_EMPRESA]);
+    await enLaSegunda(`DELETE FROM audit_event WHERE organization_id = $1`, [ORG_SEGUNDA_EMPRESA]);
+    await migradorDeFixtures.query(`DELETE FROM vt_session WHERE organization_id = $1`, [
+      ORG_SEGUNDA_EMPRESA,
+    ]);
+    await enLaSegunda(`DELETE FROM membership WHERE organization_id = $1`, [ORG_SEGUNDA_EMPRESA]);
+    await migradorDeFixtures.query(`DELETE FROM organization WHERE id = $1`, [ORG_SEGUNDA_EMPRESA]);
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -114,36 +142,25 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
 
     sessionService = app.get(SessionService);
 
-    // Evita depender de un ID fijo del seed: requiere membresía ACTIVA con
-    // permiso de ingreso para need.create.
-    // Con el inquilino de UnACh (0075, #263): sin autoridad, cero filas.
-    const membershipRow = await enOrganizacion<{ id: string }>(
-      getPool(),
-      ORG_UNACH,
-      `SELECT id
-         FROM active_membership
-        WHERE vt_identity_id = $1
-          AND organization_id = $2
-          AND role = 'representante_empresarial'
-        LIMIT 1`,
-      [MARIA_VT_IDENTITY, ORG_UNACH],
+    // La segunda empresa y la membresía de María en ella: una empresa con su
+    // representante, que es quien puede registrar (need.create). Se retira
+    // primero lo que una corrida cortada a la mitad haya dejado.
+    migradorDeFixtures = new Pool({ connectionString: process.env.DATABASE_MIGRATION_URL!, max: 1 });
+    await retirarSegundaEmpresa();
+    await migradorDeFixtures.query(
+      `INSERT INTO organization (id, legal_name, kind) VALUES ($1, 'Prueba de estrés · segunda empresa', 'empresa')`,
+      [ORG_SEGUNDA_EMPRESA],
     );
-
-    if (membershipRow.rows[0]?.id) {
-      mariaRepresentativeMembershipId = membershipRow.rows[0].id;
-    } else {
-      // Con el inquilino de UnACh (0073, #254): membership se escribe sólo en la
-      // organización del contexto.
-      const inserted = await enOrganizacion<{ id: string }>(
-        getPool(),
-        ORG_UNACH,
-        `INSERT INTO membership (vt_identity_id, organization_id, role, status)
-         VALUES ($1, $2, 'representante_empresarial', 'active')
-         RETURNING id`,
-        [MARIA_VT_IDENTITY, ORG_UNACH],
-      );
-      mariaRepresentativeMembershipId = inserted.rows[0]!.id;
-    }
+    // Con el inquilino de la organización (0073, #254): membership se escribe
+    // sólo en la organización del contexto.
+    await enOrganizacion(
+      migradorDeFixtures,
+      ORG_SEGUNDA_EMPRESA,
+      `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
+       VALUES ($1, $2, $3, 'representante_empresarial', 'active')`,
+      [MEMBRESIA_SEGUNDA_EMPRESA, MARIA_VT_IDENTITY, ORG_SEGUNDA_EMPRESA],
+    );
+    mariaRepresentativeMembershipId = MEMBRESIA_SEGUNDA_EMPRESA;
 
     // Sesión para Rodrigo (Agrícola) — puede crear needs
     await sessionService.registerFixture("11111111-1111-4111-8111-111111111111", {
@@ -154,12 +171,11 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
       role: "representante_empresarial",
     });
 
-    // Sesión para María (UnACh) — usa membresía representante_empresarial existente del seed
-    // (membresía 000...0016 existe en seed-dev.sql)
+    // Sesión para María en la SEGUNDA empresa de la prueba (ver arriba).
     await sessionService.registerFixture("22222222-2222-4222-8222-222222222222", {
       identityId: MARIA_VT_IDENTITY,
       displayName: "María Stress",
-      organizationId: ORG_UNACH,
+      organizationId: ORG_SEGUNDA_EMPRESA,
       membershipId: mariaRepresentativeMembershipId,
       role: "representante_empresarial",
     });
@@ -198,6 +214,12 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
           console.error(`Cleanup error for org ${orgId}:`, err);
         }
       }
+    }
+
+    try {
+      await retirarSegundaEmpresa();
+    } finally {
+      await migradorDeFixtures.end();
     }
 
     await app.close();
@@ -404,7 +426,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
 
   // ────────────────────────────────────────────────────────── RLS
   describe("RLS — 2 orgs en paralelo, zero cross-tenant leaks", () => {
-    it("T-STRESS-RLS1: Rodrigo (Agrícola) y María (UnACh) crean needs en paralelo → aislamiento total", async () => {
+    it("T-STRESS-RLS1: Rodrigo (Agrícola) y María (la segunda empresa) crean needs en paralelo → aislamiento total", async () => {
       dbg("Starting T-STRESS-RLS1: RLS isolation test (Rodrigo + María)");
 
       // 1. Crear 3 needs en Agrícola (Rodrigo)
@@ -486,8 +508,8 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
       }
       expect(seeAgricola, `Rodrigo sees ${seeAgricola} of his needs, expected 3`).toBe(3);
 
-      // 3. María (UnACh) crea 2 needs (para verificar RLS aislamiento)
-      dbg("Phase 3: María creates 2 needs in UnACh");
+      // 3. María (la segunda empresa) crea 2 needs (para verificar RLS aislamiento)
+      dbg("Phase 3: María creates 2 needs in the second company");
       const unachPromises = Array.from({ length: 2 }, (_, i) =>
         fetchWithTimeout(
           `${baseUrl}/api/v1/needs`,
@@ -499,7 +521,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
             },
             body: JSON.stringify({
               title: `[${RUN}-UNACH] RLS test ${i}`,
-              description: "UnACh RLS test",
+              description: "Andes RLS test",
             }),
           },
           2,
@@ -518,7 +540,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
           const body = (await r.json()) as any;
           if (body.id) {
             unachIds.push(body.id);
-            createdNeeds.push({ id: body.id, orgId: ORG_UNACH });
+            createdNeeds.push({ id: body.id, orgId: ORG_SEGUNDA_EMPRESA });
             dbg(`María created need ${idx}: ${body.id}`);
           }
         } else {
@@ -531,7 +553,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
       expect(unachIds.length, `Collected ${unachIds.length} UnACh IDs, expected 2`).toBe(2);
       dbg(`María's needs: [${unachIds.join(", ")}]`);
 
-      // 4. María (UnACh) lista needs
+      // 4. María (la segunda empresa) lista needs
       dbg("Phase 4: María lists her needs");
       const mariaListRes = await fetchWithTimeout(
         `${baseUrl}/api/v1/needs`,

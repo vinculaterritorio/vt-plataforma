@@ -3,7 +3,7 @@
  * patrón app.test.ts; cero expect(true)). Corpus C1 Ñuble/Biobío (roles.md §3).
  *
  * LIMPIEZA: la membresía creada por el test (Carla ×
- * representante_empresarial × UnACh) se ELIMINA en afterAll como vt_migrator
+ * gestor_institucional × UnACh) se ELIMINA en afterAll como vt_migrator
  * (membership NO tiene RLS ni FK entrante desde audit_event) para que la suite
  * sea re-ejecutable — el runtime jamás borra membresías (0005: sin DELETE).
  * Los audit_event Membership* que el test genera se QUEDAN: la auditoría es
@@ -122,7 +122,11 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     expect(res.status).toBe(403);
     const body = (await res.json()) as any;
     expect(body.error.code).toBe("VT_AUTH_FORBIDDEN");
-    expect(body.error.message).toBe("Tu rol no permite administrar membresías.");
+    // Rodrigo está en una EMPRESA, donde nadie administra membresías desde su
+    // cuenta (#333): el mensaje no lo manda a un gestor que ahí no existe.
+    expect(body.error.message).toBe(
+      "En una empresa las membresías no se administran desde tu cuenta: pídeselo a quien administra la plataforma.",
+    );
     // Sin PII ni internals en el error.
     expect(JSON.stringify(body)).not.toMatch(/Rodrigo|Pérez|@|membership_id|SELECT/i);
   });
@@ -143,16 +147,19 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
     expect(body.map((m) => m.membershipId)).not.toContain(MEMBERSHIP_RODRIGO_AGRICOLA);
   });
 
-  it("(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG", async () => {
+  // #333 (0085): en la UnACh, una universidad, el rol es gestor_institucional.
+  // Hasta el 07-10-2026 este alta era de representante_empresarial, que ahí
+  // el API ya rechaza con 400 (rol-y-tipo-de-organizacion-http.test.ts, C1).
+  it("(3) POST alta de Carla como gestor_institucional en UnACh → 201 + MembershipCreated en PG", async () => {
     const res = await post("/admin/memberships", SID_MARIA, {
       vtIdentityId: CARLA_VT_IDENTITY,
-      role: "representante_empresarial",
+      role: "gestor_institucional",
     });
     expect(res.status).toBe(201);
     const body = (await res.json()) as any;
     createdMembershipId = body.membershipId;
     expect(body.fullName).toBe("Carla Muñoz");
-    expect(body.role).toBe("representante_empresarial");
+    expect(body.role).toBe("gestor_institucional");
     expect(body.status).toBe("active");
 
     // Evidencia en PG (SELECT bajo tenant UnACh — audit_event tiene RLS).
@@ -187,7 +194,7 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
   it("(3b) POST repetido con la activa existente → 409 VT_CONFLICT", async () => {
     const res = await post("/admin/memberships", SID_MARIA, {
       vtIdentityId: CARLA_VT_IDENTITY,
-      role: "representante_empresarial",
+      role: "gestor_institucional",
     });
     expect(res.status).toBe(409);
     const body = (await res.json()) as any;
@@ -273,7 +280,7 @@ describe("R-2: /admin/memberships (HTTP real, PG real)", () => {
 
     const res = await post("/admin/memberships", SID_MARIA, {
       vtIdentityId: CARLA_VT_IDENTITY,
-      role: "representante_empresarial",
+      role: "gestor_institucional",
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;

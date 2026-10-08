@@ -103,7 +103,9 @@ describe("M04: matching por HTTP", () => {
 
     // Un desafío de UnACh, del que colgarán los candidatos.
     const need = (
-      await migrador.query(
+      // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+      await migrador.anteriorALaRegla(
+        ORG_UNACH,
         `INSERT INTO need (organization_id, created_by, title, original_text)
          VALUES ($1, $2, 'Perdidas post-cosecha', 'texto') RETURNING id`,
         [ORG_UNACH, MARIA_VT_IDENTITY],

@@ -6,6 +6,8 @@
 
 > **05-10-2026 (#334).** El dueño enunció una regla de permisos por actor (empresa, universidad, gobierno regional). Está en **§8**, con la matriz actor × recurso × acción. Lo que §1 y §2 decían y esa regla contradice queda **marcado en su sitio**, no borrado. La regla deja ocho preguntas abiertas (#325, **P-32**): ninguna está contestada y este documento no las contesta.
 
+> **07-10-2026 (#333, decisión interina I-4 e I-3).** Rol y tipo de organización **van atados**: `empresa` → `representante_empresarial`; `universidad` → `gestor_institucional`; `operador` y `estado` → `gestor_regional`. El catálogo sigue en tres roles. Lo impone la base para lo nuevo (migración `0085_rol_y_tipo_de_organizacion_van_atados.sql`: dar una membresía, cambiarle el rol, reactivarla; insertar una necesidad sólo en una empresa) y `need.create` mira además el tipo de la organización del contexto. Las filas anteriores que no encajan **no se corrigen solas**: se listan con `docs/operaciones/consulta-membresias-fuera-de-regla.sql`. El **tipo** de una organización tampoco se cambia mientras tenga membresías sin revocar o necesidades (misma migración; `PATCH /admin/organizations/{id}` responde 409): si no, la regla se rodeaba cambiando el tipo. Consecuencia que queda **para el dueño**: en una `empresa` el único rol es `representante_empresarial`, que no administra membresías, ni la ficha, ni la estructura, ni exporta; hoy eso se le pide a quien administra la plataforma. Lo que §1, §3 y §8 decían de «nada ata el rol al tipo» queda marcado en su sitio.
+
 Tres capas que no se mezclan:
 
 | Capa | Qué es | Dónde vive |
@@ -37,6 +39,8 @@ Tres capas que no se mezclan:
 > - `gestor_institucional`, «**Estructura** la necesidad desde su institución»: **en cuestión, no reemplazado.** La regla dice de la universidad «Las ve; no las crea» y no dice si además estructura la necesidad de una empresa: #325, pregunta 5. Además, la fuente dice más que este destilado: `definicion/03_Ejecucion/C1_Diseno/C1_Brief_WF01-WF10.md:36` es «registra/estructura desde una universidad u otra institución», y aquí se leyó sólo «estructura». Ver C-20.
 > - `gestor_regional`, «Contexto y home inicial; no bandeja de admisibilidad»: **reemplazado por la regla del 05-10-2026 si «gobierno regional» incluye a la organización `operador`** (#325, pregunta 3, sin contestar): la regla le da ver necesidades, capacidades y procesos, y el acceso a la analítica. Ver C-21. Aparte de la regla, la frase ya no describe el código: la bandeja de admisibilidad existe desde la migración `0081` (§2).
 > - La columna «`organization.kind` esperable» es una expectativa, no un control: nada ata el rol al tipo de organización (#333; #325, pregunta 4).
+>
+> **Marca del 07-10-2026 (#333).** Lo anterior **ya no describe la base ni el código**: desde la `0085` la columna es un control para toda membresía nueva (I-4), y para una organización `estado` el rol es `gestor_regional` (I-3). «También aparece en org `empresa` del fixture revocado C1» sigue siendo cierto de ESA fila del corpus (§3), que ahora es una membresía anterior a la regla: existe, no se reactiva.
 
 Los tres perfiles de C1 Brief L35–37 ya destilan el acto: industria **registra**; universidad **estructura**; ST **contexto**. No es destil nuevo. La necesidad de ejemplo UnACh en `mem-db.ts:64-65` es placeholder de prototipo, no origen de producto. `data/preguntas-negocio.md` perfil Empresa: la necesidad es de la empresa (Q-E1).
 
@@ -67,6 +71,8 @@ Origen: C1 `CONTEXTOS` + `NOMBRES` (`prototipo.html:547-559`) y `mem-db.ts:48-56
 | Consultora Andes SpA | empresa | — | María Fuentes · `gestor_institucional` **revoked** (fixture VT-IAM-RF-010; no es «Universidad de los Andes») |
 | Agrícola Las Vegas Ltda. | empresa | Ñuble | Rodrigo Pérez · `representante_empresarial` |
 | Universidad del Biobío | universidad | Biobío | Carla Muñoz · `gestor_institucional` |
+
+> **Marca del 07-10-2026 (#333).** Dos filas del seed no cumplen la regla de la `0085` y se siembran a propósito como **anteriores a ella** (`db/seed-dev.sql`, bloque «Filas anteriores a la regla»): la membresía revocada de María en Consultora Andes de esta tabla (`gestor_institucional` en una `empresa`) y una que esta tabla nunca listó, María como `representante_empresarial` **activa** en la UnACh (`…016`). También la necesidad `…051`, que es de la UnACh. Son el mismo legado que tiene producción; un fixture nuevo cumple la regla.
 
 **Prohibidos** en mocks, seeds y tests (GAPS §1 S-004; `context.controller.ts` actual): Zipaquirá, Cundinamarca, Universidad de los Andes, Ministerio de Salud, `org-andes`, `org-health`, roles `admin` / `member`.
 
@@ -208,6 +214,7 @@ Políticas y reglas RLS que cita la matriz:
 ### 8.5 Lo que la matriz no dice
 
 - **Los tres «cumple» valen por rol.** Una universidad con un `representante_empresarial` crearía necesidades: nada ata rol y tipo de organización (#333; #325, pregunta 4).
+  - **Marca del 07-10-2026 (#333).** Ya no: `need.create` exige rol **y** `organization.kind = 'empresa'` (guard) y la base rechaza el INSERT de una necesidad en una organización que no es empresa (`0085`). Las celdas 1, 13 y 25 valen ahora por rol y por tipo. Las demás celdas no cambian con #333.
 - **Transversales que no son una celda:** el ecosistema sin entidad (#326) condiciona todo «las ve» con alcance territorial; la acción de publicar una necesidad no existe (#328); la pantalla trata toda necesidad como propia (#329).
 - **No está en la matriz porque la regla no lo nombra:** desafíos (`challenge.*`), exportaciones (`need.export`, `challenge.export`, `organization.export`), proyectos, convenios, fondos, membresías y el modo soporte de plataforma (C-16). Siguen como estaban.
 - **NO MEDIDO:** qué dice `definicion/` sobre quién crea capacidades, quién ve los matches y quién accede a la analítica. Sólo se buscó en sus ficheros de texto (`.md`, `.csv`); los `.docx` y `.xlsx` no se abrieron. Tampoco el inventario completo de superficies analíticas (lo pide #332).

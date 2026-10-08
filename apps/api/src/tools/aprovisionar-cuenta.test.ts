@@ -30,6 +30,9 @@ import {
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
 const ORG_A = "00000000-0000-4000-8000-0000002950a1";
+// #333 (0085): B es una organización de tipo operador, y por eso sus membresías
+// y sus invitaciones llevan gestor_regional. Hasta el 07-10-2026 era una empresa
+// con ese mismo rol, que en una empresa ya no se da.
 const ORG_B = "00000000-0000-4000-8000-0000002950a2";
 const ORG_QUE_NO_EXISTE = "00000000-0000-4000-8000-0000002950ff";
 const ORGS = [ORG_A, ORG_B];
@@ -122,7 +125,7 @@ describe("aprovisionar una cuenta real, con rastro (#295)", () => {
     await limpiar();
     await migrador.query(
       `INSERT INTO organization (id, legal_name, kind) VALUES
-         ($1, 'Prueba 295 A', 'universidad'), ($2, 'Prueba 295 B', 'empresa')`,
+         ($1, 'Prueba 295 A', 'universidad'), ($2, 'Prueba 295 B', 'operador')`,
       ORGS,
     );
     for (const g of GENTE) {
@@ -181,6 +184,11 @@ describe("aprovisionar una cuenta real, con rastro (#295)", () => {
     await expect(
       aprovisionar(pedido({ aplicar: true, cuentas: [{ correo: DESTINO.correo, plataforma: true, membresias: [valida, { organizationId: ORG_QUE_NO_EXISTE, role: "gestor_regional" }] }] })),
     ).rejects.toThrow(/no existe en esta base/);
+    // #333 (I-4): un rol del catálogo que no es el del tipo de la organización
+    // (A es una universidad) tampoco entra, y tampoco deja pasar lo válido.
+    await expect(
+      aprovisionar(pedido({ aplicar: true, cuentas: [{ correo: DESTINO.correo, plataforma: true, membresias: [valida, { organizationId: ORG_A, role: "representante_empresarial" }] }] })),
+    ).rejects.toThrow(/no corresponde a la organización/);
     expect(await foto(), "una petición rechazada escribió algo").toEqual(antes);
   });
 
@@ -331,10 +339,10 @@ describe("aprovisionar una cuenta real, con rastro (#295)", () => {
     // EL ANTES: lo que se hizo el 01-10. La fila entra y la bitácora no se entera.
     const [fila] = await enOrg<{ id: string }>(
       ORG_B,
-      "INSERT INTO membership (vt_identity_id, organization_id, role, status) VALUES ($1, $2, 'representante_empresarial', 'active') RETURNING id",
+      "INSERT INTO membership (vt_identity_id, organization_id, role, status) VALUES ($1, $2, 'gestor_regional', 'active') RETURNING id",
       [A_MANO.identidad, ORG_B],
     );
-    const aMano = [{ correo: A_MANO.correo, plataforma: false, membresias: [{ organizationId: ORG_B, role: "representante_empresarial" }] }];
+    const aMano = [{ correo: A_MANO.correo, plataforma: false, membresias: [{ organizationId: ORG_B, role: "gestor_regional" }] }];
 
     const verificado = await correr({ ...base, verificar: true, cuentas: [{ correo: A_MANO.correo, plataforma: false, membresias: [] }, { correo: DESTINO.correo, plataforma: false, membresias: [] }] });
     expect(verificado.cuentas[0]!.estado.membresias).toMatchObject([{ membershipId: fila!.id, status: "active", eventos: [], sinRastroDeAlta: true }]);

@@ -203,7 +203,7 @@ describe("0060: invitar por correo a quien todavia no ha entrado", () => {
     await enOrg(
       ORG_VIEJA,
       `INSERT INTO membership (vt_identity_id, organization_id, role, status, valid_from)
-       VALUES ($1, $2, 'gestor_regional', 'active', '2020-01-01T00:00:00Z')`,
+       VALUES ($1, $2, 'representante_empresarial', 'active', '2020-01-01T00:00:00Z')`,
       [IDENTIDAD, ORG_VIEJA],
     );
 

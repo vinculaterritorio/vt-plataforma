@@ -29,7 +29,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "../sesion";
-import { consultar, valor, lit } from "../oraculo";
+import { consultar, valor, lit, plantarNecesidadAnteriorALaRegla } from "../oraculo";
 
 const UNACH = SEMILLA.maria.organizationId;
 const STN = SEMILLA.mariaRegional.organizationId;
@@ -66,13 +66,13 @@ test.afterAll(() => {
 function necesidadDeLaUnach(sufijo: string): { id: string; titulo: string; original: string } {
   const titulo = `${PREFIJO} ${sufijo} ${Date.now().toString(36)}`;
   const original = `Texto original de ${titulo}. Los productores pierden fruta en la cosecha.`;
-  const id = valor(
-    `with nueva as (
-       insert into need (organization_id, created_by, title, description, original_text, territory)
-       values (${lit(UNACH)}, ${lit(MARIA)}, ${lit(titulo)}, ${lit(original)}, ${lit(original)}, 'San Carlos')
-       returning id)
-     select id from nueva;`,
-    { org: UNACH },
+  // #333 (0085): una necesidad NUEVA ya no entra en una universidad; se planta
+  // como una anterior a la regla (ver `oraculo.ts`). Es justo el caso de este
+  // rol: la gestora estructura las que su universidad ya tenía.
+  const id = plantarNecesidadAnteriorALaRegla(
+    `insert into need (organization_id, created_by, title, description, original_text, territory)
+       values (${lit(UNACH)}, ${lit(MARIA)}, ${lit(titulo)}, ${lit(original)}, ${lit(original)}, 'San Carlos')`,
+    UNACH,
   );
   expect(id, "la necesidad de prueba no se creó").toMatch(/^[0-9a-f-]{36}$/);
   return { id, titulo, original };

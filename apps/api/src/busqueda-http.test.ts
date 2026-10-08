@@ -71,7 +71,9 @@ describe("VT-CORE-RF-002 · búsqueda global transversal", () => {
 
     // Cinco tipos distintos con la misma palabra dentro: eso es lo que hace que
     // «transversal» signifique algo y no «busca en necesidades».
-    await migrador.query(
+    // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+    await migrador.anteriorALaRegla(
+      ORG_UNACH,
       `INSERT INTO need (organization_id, created_by, title, description)
        VALUES ($1, $2, $3, 'Reducir el consumo de agua en la temporada')`,
       [ORG_UNACH, MARIA_VT_IDENTITY, `${MARCA} riego tecnificado para arándanos`],
@@ -102,7 +104,8 @@ describe("VT-CORE-RF-002 · búsqueda global transversal", () => {
      * una necesidad suya (privada por RLS), una capacidad suya `ecosistema` —que
      * SÍ debe verse— y otra `institucional` —que no—.
      */
-    await migrador.comoOrg(
+    // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+    await migrador.anteriorALaRegla(
       ORG_ST_NUBLE,
       `INSERT INTO need (organization_id, created_by, title, description)
        VALUES ($1, $2, $3, 'lo de la Secretaría Técnica')`,
@@ -217,7 +220,9 @@ describe("VT-CORE-RF-002 · búsqueda global transversal", () => {
 
   it("ningún tipo tapa a los demás: hay tope POR tipo", async () => {
     const extra = POR_TIPO + 5;
-    await migrador.query(
+    // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+    await migrador.anteriorALaRegla(
+      ORG_UNACH,
       `INSERT INTO need (organization_id, created_by, title, description)
        SELECT $1, $2, $3 || ' ruidosa ' || i, 'sembrada para el tope por tipo'
          FROM generate_series(1, $4) AS i`,

@@ -206,6 +206,20 @@
     color: var(--vt-sem-text-tertiary);
     margin-bottom: var(--vt-space-xs);
   }
+
+  .titleLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
 }
 
 /* Filtros de lista. Compactos y en linea: son un accesorio de la tabla, no una

@@ -33,6 +33,7 @@ import { withTenantContext } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { retirarInvitacionesDelPuesto } from "../../db/membresia-pendiente.repository";
 import { ES_UUID } from "../../common/uuid";
+import { exigirMembresiaEnRegla } from "../../common/rol-y-tipo";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -101,6 +102,16 @@ export const sustituirOperador = async (
     if (saliente!.vt_identity_id === successorIdentityId) {
       conflicto("El sucesor no puede ser la misma persona a la que sustituye.");
     }
+    // #333 (I-4): el sucesor hereda el ROL del saliente. Si ese rol no es el del
+    // tipo de la organización —una membresía anterior a la regla—, traspasarlo
+    // sería crear hoy otra membresía fuera de regla, y la base lo rechaza
+    // (disparador de la 0085). Se dice antes de tocar nada, con qué hacer.
+    await exigirMembresiaEnRegla(
+      t,
+      String(saliente!.organization_id),
+      String(saliente!.role),
+      "traspasar",
+    );
 
     // 2 · La identidad del sucesor tiene que existir de verdad. Una que no es un
     // uuid no puede existir: el mismo 404, y no el 500 del 22P02 (H-71-09, #284).

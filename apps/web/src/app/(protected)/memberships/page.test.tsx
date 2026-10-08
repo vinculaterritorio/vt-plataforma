@@ -57,6 +57,9 @@ const { SESION } = vi.hoisted(() => ({
         membershipId: 'm-carla',
         organizationId: 'org-1',
         organizationName: 'Universidad del Biobío',
+        // #333: el tipo de la organización, como lo manda el servidor. `undefined`
+        // en la prueba que simula un API anterior, que no lo manda.
+        organizationKind: 'universidad' as string | undefined,
         // Regional y no institucional: así no se pinta el bloque de
         // exportación, que no es de esta issue y alarga el recorrido.
         role: 'gestor_regional',
@@ -108,6 +111,7 @@ beforeEach(() => {
   listar.mockReset().mockResolvedValue([CARLA, JUAN, ANA]);
   revocar.mockReset();
   reactivar.mockReset();
+  SESION.session.activeContext.organizationKind = 'universidad';
 });
 
 const avisos = () => screen.getByTestId('avisos-membresias');
@@ -260,5 +264,49 @@ describe('/memberships · teclado y axe', () => {
     await user.click(within(confirmacion()).getByRole('button', { name: 'Revocar membresía' }));
     await within(avisos()).findByRole('alert');
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/*
+ * #333 (decisión interina I-4): los selectores de rol de esta pantalla ofrecían
+ * los tres del catálogo en cualquier organización. El contexto de estas pruebas
+ * es una universidad, donde el rol es gestor institucional; Juan y Ana tienen
+ * `representante_empresarial`, o sea que son membresías anteriores a la regla.
+ */
+describe('/memberships · el rol que se ofrece es el del tipo de la organización (#333)', () => {
+  const opcionesDe = (select: HTMLElement) =>
+    [...(select as HTMLSelectElement).options].map((o) => o.textContent);
+
+  it('invitar por correo: sólo el rol que corresponde', async () => {
+    await montar();
+    expect(opcionesDe(document.getElementById('rol-invitado')!)).toEqual(['Gestor institucional']);
+  });
+
+  it('cambiar el rol de una membresía anterior a la regla: se ve cuál tiene, dicho, y se ofrece el que corresponde', async () => {
+    await montar();
+    expect(opcionesDe(screen.getByLabelText('Cambiar rol de Juan Pérez'))).toEqual([
+      'Representante empresarial (no corresponde a este tipo de organización)',
+      'Gestor institucional',
+    ]);
+    // Y el valor mostrado es el que tiene: no se «corrige» sola en la pantalla.
+    expect((screen.getByLabelText('Cambiar rol de Juan Pérez') as HTMLSelectElement).value).toBe(
+      'representante_empresarial',
+    );
+  });
+
+  it('si el API no manda el tipo (uno anterior a #333), no se ofrece ningún rol que dar', async () => {
+    SESION.session.activeContext.organizationKind = undefined;
+    await montar();
+    expect(opcionesDe(document.getElementById('rol-invitado')!)).toEqual([]);
+    // El selector vacío dice por qué, con el mensaje neutro (QA, 07-10-2026).
+    expect(document.getElementById('rol-invitado-sin-tipo')?.textContent).toMatch(
+      /No se pudo comprobar el tipo de organización\. Recarga la página\./,
+    );
+    // Las filas siguen mostrando el rol que tienen, SIN rotularlo: sin tipo no se
+    // puede saber si corresponde, y decir que no era afirmar algo falso.
+    expect(opcionesDe(screen.getByLabelText('Cambiar rol de Juan Pérez'))).toEqual([
+      'Representante empresarial',
+    ]);
+    expect(document.body.textContent).not.toMatch(/no corresponde a este tipo de organización/);
   });
 });

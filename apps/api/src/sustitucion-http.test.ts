@@ -42,7 +42,9 @@ const IDENT_SUCESORA = P("05");
 const IDENTIDADES = [IDENT_SALIENTE, IDENT_SUCESORA];
 const PERSONAS = [PERSONA_SALIENTE, PERSONA_SUCESORA];
 
-const ROL = "representante_empresarial";
+// #333 (0085): el puesto que se traspasa es el de la UnACh, una universidad:
+// gestor_institucional. Antes era representante_empresarial, que ahí ya no se da.
+const ROL = "gestor_institucional";
 const MOTIVO = "Prueba HTTP 312: relevo del puesto por término de contrato.";
 
 interface Sustitucion {

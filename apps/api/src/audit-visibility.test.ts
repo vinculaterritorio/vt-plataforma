@@ -84,7 +84,9 @@ describe("historial: el 404 mira la visibilidad, no el número de eventos", () =
     // ingreso corresponde a la industria»—. La fila entra por la conexión de
     // fixtures CON el tenant puesto, que es lo que exige FORCE ROW LEVEL
     // SECURITY (ADR-043).
-    const { rows } = await migrador.query<{ id: string }>(
+    // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+    const { rows } = await migrador.anteriorALaRegla<{ id: string }>(
+      ORG_UNACH,
       `INSERT INTO need (organization_id, created_by, title, description)
        VALUES ($1, $2, $3, $4) RETURNING id`,
       [

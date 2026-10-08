@@ -448,16 +448,28 @@ export default function NeedDetailPage() {
 
   if (error && !need) {
     return (
-      <div className={styles.error} role="alert">
-        {error}
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/needs">Necesidades</Link>
+        </p>
+        <h1 className={styles.title}>Necesidad no disponible</h1>
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
       </div>
     );
   }
 
   if (!need) {
     return (
-      <div className={styles.error} role="alert">
-        La necesidad no existe o no está disponible.
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/needs">Necesidades</Link>
+        </p>
+        <h1 className={styles.title}>Necesidad no encontrada</h1>
+        <div className={styles.error} role="alert">
+          La necesidad no existe o no está disponible.
+        </div>
       </div>
     );
   }
@@ -605,6 +617,7 @@ export default function NeedDetailPage() {
             onGuardar={() => void guardar()}
             orgName={orgName}
             soloLectura={soloLectura}
+            convertida={need.status === 'converted'}
             guardando={saving}
             campoRechazado={campoRechazado}
             textoOriginal={need.originalText}

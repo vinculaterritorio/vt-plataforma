@@ -30,6 +30,8 @@ export interface ContextOptionDto {
   membershipId: string;
   organizationId: string;
   organizationName: string;
+  /** `organization.kind` (#333): universidad | empresa | estado | operador. */
+  organizationKind?: string;
   role: string;
   /** Brecha B-01: aún no hay entidad ecosystem → siempre null. */
   ecosystemId: string | null;
@@ -45,14 +47,28 @@ export const ORG_UBB = "00000000-0000-4000-8000-000000000005"; // Universidad de
 
 // Membresías (roles.md §3, db/seed-dev.sql). María multi-membresía (WF-02);
 // la de Consultora Andes está REVOKED (fixture 403 VT_CONTEXT_INVALID).
+//
+// #333 (migración 0085, decisión interina I-4: rol y tipo de organización van
+// atados). CUMPLEN la regla: …011 (gestor_institucional en una universidad),
+// …012 (gestor_regional en un operador), …014 (representante_empresarial en
+// una empresa) y …015 (gestor_institucional en una universidad).
+//
+// NO la cumplen, y el seed las planta a propósito como filas ANTERIORES a la
+// regla (ver el bloque «Filas anteriores a la regla» de db/seed-dev.sql):
+//   · …013  gestor_institucional REVOCADA en Consultora Andes, una empresa;
+//   · …016  representante_empresarial ACTIVA en la UnACh, una universidad.
+// Sirven para probar qué pasa con ese legado. Con …016 ya NO se registra una
+// necesidad: quien necesite a alguien que registre usa a Rodrigo (…014).
 export const MEMBERSHIP_MARIA_UNACH = "00000000-0000-4000-8000-000000000011";
 export const MEMBERSHIP_MARIA_ST_NUBLE = "00000000-0000-4000-8000-000000000012";
 export const MEMBERSHIP_MARIA_ANDES_REVOKED = "00000000-0000-4000-8000-000000000013";
 export const MEMBERSHIP_RODRIGO_AGRICOLA = "00000000-0000-4000-8000-000000000014";
 export const MEMBERSHIP_CARLA_UBB = "00000000-0000-4000-8000-000000000015";
+/** ANTERIOR a la regla de #333: no registra necesidades, no se reactiva ni se traspasa. */
 export const MEMBERSHIP_MARIA_UNACH_REPRESENTANTE = "00000000-0000-4000-8000-000000000016";
 
 // Needs literales del arnés (mem-db.ts:65-67 → db/seed-dev.sql)
+/** ANTERIOR a la regla de #333: es de una universidad. Se lee y se edita; no se puede crear otra así. */
 export const NEED_FRAMBUESA_UNACH = "00000000-0000-4000-8000-000000000051";
 export const NEED_MIEL_AGRICOLA = "00000000-0000-4000-8000-000000000052";
 

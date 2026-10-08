@@ -64,7 +64,8 @@ export default function NeedsPage() {
       />
 
       <NeedsList
-        canRegister={canRegisterNeed(org.role)}
+        // #333 (I-4): rol Y tipo de organización; el tipo lo manda el servidor.
+        canRegister={canRegisterNeed(org.role, org.organizationKind)}
         canExport={canExportCatalogue(org.role)}
         conFiltroDeEstado
       />

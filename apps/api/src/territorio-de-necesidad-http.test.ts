@@ -178,7 +178,11 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
       membershipId: MEMBRESIA_SNAPSHOT,
       role: "representante_empresarial",
     });
-    await migrador.comoOrg(
+    // #333 (0085): una gestora institucional en una EMPRESA es una membresía
+    // ANTERIOR a la regla (ahí el rol es representante_empresarial). La prueba
+    // la necesita para medir qué puede y qué no puede el gestor sobre la
+    // necesidad de esa organización. Ver pruebas/anterior-a-la-regla.ts.
+    await migrador.anteriorALaRegla(
       ORG,
       `INSERT INTO membership (id, vt_identity_id, organization_id, role)
        VALUES ($1, $2, $3, 'gestor_institucional') ON CONFLICT (id) DO NOTHING`,

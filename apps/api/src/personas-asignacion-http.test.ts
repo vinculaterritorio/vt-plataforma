@@ -240,9 +240,11 @@ describe("Personas: correo visible y asignación de organización (HTTP real, PG
   });
 
   it("(10) asignar otra organización SUMA: la anterior sigue ahí", async () => {
+    // #333 (0085): a la UnACh, una universidad, se entra como gestor
+    // institucional. Con representante_empresarial la asignación es 400.
     const res = await post(`/admin/persons/${PERSON_NUEVA}/actions/assign-organization`, SID_MARIA, {
       organizationId: ORG_UNACH,
-      role: "representante_empresarial",
+      role: "gestor_institucional",
     });
     expect(res.status).toBe(200);
 

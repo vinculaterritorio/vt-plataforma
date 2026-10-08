@@ -13,13 +13,13 @@
 
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { createCapability, listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
-import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel } from '@/services/labels';
+import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel, conPunto } from '@/services/labels';
 import styles from '../../needs/new/page.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
@@ -28,6 +28,8 @@ import { FalloDeCarga } from '@/components/FalloDeCarga';
 export default function NewCapabilityPage() {
   const router = useRouter();
   const { session, loading } = useSession();
+  const titleRef = useRef<HTMLInputElement>(null);
+  const unitRef = useRef<HTMLInputElement>(null);
   const [subjectType, setSubjectType] = useState('organizacion');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -90,6 +92,11 @@ export default function NewCapabilityPage() {
           : 'No se pudo registrar la capacidad. Intenta nuevamente.',
       );
       setSaving(false);
+      if (subjectType === 'unidad' && !subjectUnit.trim()) {
+        unitRef.current?.focus();
+      } else {
+        titleRef.current?.focus();
+      }
     }
   }
 
@@ -100,7 +107,7 @@ export default function NewCapabilityPage() {
         <h1 className={styles.title}>Registrar capacidad</h1>
         <p className={styles.subtitle}>
           Queda como <strong>declarada</strong> y visible sólo para{' '}
-          {org.organizationName}. Validarla y compartirla con el ecosistema son
+          {conPunto(org.organizationName)} Validarla y compartirla con el ecosistema son
           pasos aparte.
         </p>
       </div>
@@ -132,19 +139,27 @@ export default function NewCapabilityPage() {
         {subjectType === 'unidad' && (
           <Input
             id="cap-unidad"
+            ref={unitRef}
             required
             label="Nombre de la unidad"
             value={subjectUnit}
+            aria-invalid={error && !subjectUnit.trim() ? true : undefined}
             onChange={(e) => setSubjectUnit(e.target.value)}
           />
         )}
 
         <Input
           id="cap-titulo"
+          ref={titleRef}
           required
-          label="Capacidad"
+          label="Título"
           value={title}
           maxLength={300}
+          aria-invalid={
+            error && (subjectType !== 'unidad' || Boolean(subjectUnit.trim()) || !title.trim())
+              ? true
+              : undefined
+          }
           onChange={(e) => setTitle(e.target.value)}
         />
 

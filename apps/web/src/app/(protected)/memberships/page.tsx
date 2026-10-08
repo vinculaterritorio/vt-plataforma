@@ -41,7 +41,12 @@ import {
   DialogFooter,
 } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
-import { getRoleLabel } from '@/services/roles';
+import {
+  getRoleLabel,
+  rolesQueSePuedenDar,
+  seConoceElTipo,
+  SIN_ROLES_QUE_DAR,
+} from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import {
   changeMembershipRole,
@@ -60,7 +65,7 @@ import {
   type InvitacionPendiente,
 } from '@/services/memberships';
 import { listarExportaciones, type Exportacion } from '@/services/audit';
-import { membershipStatusLabel } from '@/services/labels';
+import { membershipStatusLabel, conPunto } from '@/services/labels';
 import { SubstituteMembership } from '@/components/SubstituteMembership';
 import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal';
 import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAvisoConFoco';
@@ -85,11 +90,14 @@ const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as con
  */
 const ROLES_QUE_SE_LA_LLEVAN = ['gestor_institucional'] as const;
 
-const ROLE_OPTIONS = [
-  { value: 'gestor_institucional', label: getRoleLabel('gestor_institucional') },
-  { value: 'gestor_regional', label: getRoleLabel('gestor_regional') },
-  { value: 'representante_empresarial', label: getRoleLabel('representante_empresarial') },
-];
+/*
+ * AQUÍ HABÍA UN `ROLE_OPTIONS` con los tres roles del catálogo, y los tres
+ * selectores de esta pantalla —otorgar, cambiar e invitar— los ofrecían en
+ * cualquier organización. Desde #333 (decisión interina I-4) el rol va atado al
+ * tipo de la organización, y el servidor rechaza los otros dos: se ofrece sólo
+ * el que corresponde (`rolesQueSePuedenDar`, con el tipo que manda el servidor
+ * en el contexto activo).
+ */
 
 const MIN_SEARCH_LENGTH = 2;
 
@@ -104,6 +112,28 @@ export default function MembershipsPage() {
   // la consola como «Failed to load resource».
   const allowed =
     Boolean(org) && (ROLES_QUE_ADMINISTRAN as readonly string[]).includes(role ?? '');
+  /**
+   * Los roles que se pueden DAR aquí: el del tipo de esta organización (#333).
+   * Vacío si el API no dijo de qué tipo es; entonces no se ofrece ninguno.
+   */
+  const rolesParaDar = rolesQueSePuedenDar(org?.organizationKind);
+  const elQueCorresponde = rolesParaDar[0]?.value ?? '';
+  /**
+   * Para CAMBIAR el rol de una fila hay que poder mostrar el que ya tiene, que
+   * puede ser anterior a la regla y no estar entre los que se dan. Se pinta,
+   * dicho con palabras, junto al que sí corresponde: así quien administra puede
+   * ponerla en regla desde aquí.
+   */
+  const opcionesDeRolPara = (actual: string) => {
+    if (rolesParaDar.some((r) => r.value === actual)) return rolesParaDar;
+    // «No corresponde» sólo se dice cuando se SABE de qué tipo es la
+    // organización. Sin tipo (un API anterior a #333) no se puede saber si el
+    // rol encaja: se muestra tal cual, sin rotularlo de nada (QA, 07-10-2026).
+    const etiqueta = seConoceElTipo(org?.organizationKind)
+      ? `${getRoleLabel(actual)} (no corresponde a este tipo de organización)`
+      : getRoleLabel(actual);
+    return [{ value: actual, label: etiqueta }, ...rolesParaDar];
+  };
 
   // Estado de tabla
   const [rows, setRows] = useState<AdminMembership[]>([]);
@@ -117,7 +147,7 @@ export default function MembershipsPage() {
   /** Cuántas casan en total. `null` es «no lo sé», y no es cero. */
   const [totalPersonas, setTotalPersonas] = useState<number | null>(null);
   const [picked, setPicked] = useState<PersonOption | null>(null);
-  const [newRole, setNewRole] = useState('representante_empresarial');
+  const [newRole, setNewRole] = useState('');
   const [saving, setSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   /** La membresía que se está sustituyendo, si hay alguna. VT-M01-RF-009. */
@@ -183,7 +213,13 @@ export default function MembershipsPage() {
    */
   const [invitaciones, setInvitaciones] = useState<InvitacionPendiente[] | null>(null);
   const [correoInvitado, setCorreoInvitado] = useState('');
-  const [rolInvitado, setRolInvitado] = useState('representante_empresarial');
+  const [rolInvitado, setRolInvitado] = useState('');
+  // Lo elegido vale sólo si sigue siendo un rol que se puede dar aquí; si no
+  // —al abrir, o tras cambiar de contexto—, es el que corresponde al tipo.
+  const rolAOtorgar = rolesParaDar.some((r) => r.value === newRole) ? newRole : elQueCorresponde;
+  const rolAInvitar = rolesParaDar.some((r) => r.value === rolInvitado)
+    ? rolInvitado
+    : elQueCorresponde;
   const [invitando, setInvitando] = useState(false);
   /* Aparte del error de la tabla: que falle invitar no borra lo que ya se sabía. */
   const [errorInvitacion, setErrorInvitacion] = useState<string | null>(null);
@@ -246,8 +282,8 @@ export default function MembershipsPage() {
       return;
     }
 
-    if (!newRole) {
-      setErrorOtorgar('Selecciona un rol para otorgar.');
+    if (!rolAOtorgar) {
+      setErrorOtorgar(SIN_ROLES_QUE_DAR);
       return;
     }
 
@@ -257,18 +293,18 @@ export default function MembershipsPage() {
     setNotice(null);
 
     try {
-      await createMembership(picked.vtIdentityId, newRole);
+      await createMembership(picked.vtIdentityId, rolAOtorgar);
       await reload();
 
       setNotice(
-        `Membresía de ${getRoleLabel(newRole)} otorgada a ${picked.fullName} en ${orgName}. La persona debe elegir ese contexto; no se publican datos.`,
+        `Membresía de ${getRoleLabel(rolAOtorgar)} otorgada a ${picked.fullName} en ${conPunto(orgName)} La persona debe elegir ese contexto; no se publican datos.`,
       );
 
       // Limpiar modal
       setPicked(null);
       setHits([]);
       setQ('');
-      setNewRole('representante_empresarial');
+      setNewRole('');
       setSearchError(null);
       setModalOpen(false);
       enfocarAviso();
@@ -392,7 +428,11 @@ export default function MembershipsPage() {
     setNotice(null);
     setInvitando(true);
     try {
-      await inviteByEmail(correoInvitado.trim().toLowerCase(), rolInvitado);
+      if (!rolAInvitar) {
+        setErrorInvitacion(SIN_ROLES_QUE_DAR);
+        return;
+      }
+      await inviteByEmail(correoInvitado.trim().toLowerCase(), rolAInvitar);
       setCorreoInvitado('');
       setInvitaciones(await listInvitations());
       setNotice(
@@ -476,7 +516,7 @@ export default function MembershipsPage() {
           * trabajas ahora (`admin-memberships.controller.ts`). Se dice eso.
           */}
         <p className={styles.caption}>
-          Solo de {orgName}. No puedes otorgarte membresías, ni revocar o cambiar
+          Solo de {conPunto(orgName)} No puedes otorgarte membresías, ni revocar o cambiar
           el rol de la membresía con la que estás trabajando ahora: eso lo hace
           otra persona gestora. Estos cambios los ven quienes administran
           membresías aquí y la persona afectada; no se publica nada. GORE, CORFO y
@@ -648,14 +688,16 @@ export default function MembershipsPage() {
                 <Select
                   id="grant-role"
                   label="Rol a otorgar"
-                  value={newRole}
-                  options={ROLE_OPTIONS}
+                  value={rolAOtorgar}
+                  options={rolesParaDar}
                   onChange={(e) => setNewRole(e.target.value)}
                   aria-label="Selecciona el rol"
                   aria-describedby="role-help"
                 />
                 <p id="role-help" className={styles.helpText}>
-                  Solo tres roles disponibles. Los permisos se recalculan al cambiar de contexto.
+                  {rolesParaDar.length > 0
+                    ? `En ${orgName} el rol es ${getRoleLabel(elQueCorresponde)}: es el que corresponde a su tipo de organización. Los permisos se recalculan al cambiar de contexto.`
+                    : SIN_ROLES_QUE_DAR}
                 </p>
               </div>
             )}
@@ -679,7 +721,7 @@ export default function MembershipsPage() {
             loading={saving}
             disabled={!picked || saving}
             aria-label={
-              picked ? `Otorgar rol de ${getRoleLabel(newRole)} a ${picked.fullName}` : 'Selecciona una persona'
+              picked ? `Otorgar rol de ${getRoleLabel(rolAOtorgar)} a ${picked.fullName}` : 'Selecciona una persona'
             }
           >
             {saving ? 'Otorgando…' : 'Otorgar membresía'}
@@ -706,7 +748,7 @@ export default function MembershipsPage() {
           <Cargando>Cargando membresías…</Cargando>
         ) : fallo ? (
           <FalloDeCarga
-            que={`No se pudieron cargar las membresías de ${orgName}.`}
+            que={`No se pudieron cargar las membresías de ${conPunto(orgName)}`}
             detalle={fallo.detalle}
             onReintentar={() => void cargar()}
           />
@@ -741,7 +783,7 @@ export default function MembershipsPage() {
                       label="Rol"
                       size="compact"
                       value={m.role}
-                      options={ROLE_OPTIONS}
+                      options={opcionesDeRolPara(m.role)}
                       disabled={m.membershipId === propia}
                       onChange={(e) => onChangeRole(m.membershipId, e.target.value)}
                       aria-label={
@@ -873,10 +915,17 @@ export default function MembershipsPage() {
           <Select
             id="rol-invitado"
             label="Rol"
-            value={rolInvitado}
-            options={ROLE_OPTIONS}
+            value={rolAInvitar}
+            options={rolesParaDar}
             onChange={(e) => setRolInvitado(e.target.value)}
+            aria-describedby={rolesParaDar.length === 0 ? 'rol-invitado-sin-tipo' : undefined}
           />
+          {rolesParaDar.length === 0 && (
+            // El selector vacío, solo, no dice por qué: se dice.
+            <p id="rol-invitado-sin-tipo" className={styles.helpText}>
+              {SIN_ROLES_QUE_DAR}
+            </p>
+          )}
           <Button
             type="submit"
             variant="secondary"

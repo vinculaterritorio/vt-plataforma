@@ -16,17 +16,24 @@
  *
  * ------------------------------------------------------------ LOS CONTEXTOS
  *
- * Hacen falta tres, y no uno, porque el flujo real no lo recorre una sola
+ * Hacen falta dos, y no uno, porque el flujo real no lo recorre una sola
  * persona:
  *
- *   · la EMPRESA registra la necesidad (data/roles.md §1: la necesidad es de la
- *     empresa, y `need.create` sólo lo tiene `representante_empresarial`);
- *   · la UNIVERSIDAD la estructura, la convierte y la lleva a matching;
- *   · una SEGUNDA persona de la universidad revisa la admisibilidad, porque la
- *     regla de no autorrevisión va por identidad y la impone el motor.
+ *   · la EMPRESA registra la necesidad, la convierte y la lleva a matching y a
+ *     proyecto (data/roles.md §1: la necesidad es de la empresa, y
+ *     `need.create` sólo lo tiene `representante_empresarial` EN una empresa);
+ *   · la SECRETARÍA TÉCNICA revisa la admisibilidad del desafío que la empresa
+ *     le envía (0081, ratificada el 07-10-2026). Es otra identidad: la regla de
+ *     no autorrevisión va por identidad y la impone el motor.
  *
- * María tiene dos membresías activas en UnACh con roles distintos, así que sirve
- * para las dos primeras sin inventar nada.
+ * #333 (0085, decisión interina I-4). Hasta el 07-10-2026 este recorrido
+ * ocurría ENTERO dentro de la UnACh: María registraba con una membresía de
+ * representante empresarial de la universidad, y con la de gestora
+ * institucional convertía, mientras una segunda gestora admitía. Esa primera
+ * membresía es justo el defecto de #333 —una universidad registrando
+ * necesidades—, y con la regla nueva el paso 1 responde 403. El recorrido pasa
+ * a ser el del producto: empieza en una empresa (Rodrigo, Agrícola Las Vegas)
+ * y la admisibilidad la da la Secretaría Técnica.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -36,17 +43,16 @@ import { SessionService, closePool } from "@vt/auth";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
 import {
-  MARIA_VT_IDENTITY,
-  MEMBERSHIP_MARIA_UNACH,
-  MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
-  ORG_UNACH,
+  RODRIGO_VT_IDENTITY,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  ORG_AGRICOLA_LAS_VEGAS,
+  ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
 const SID_EMPRESA = "e2e00000-0000-4000-8000-00000000e001";
-const SID_GESTORA = "e2e00000-0000-4000-8000-00000000e002";
 const SID_REVISORA = "e2e00000-0000-4000-8000-00000000e003";
 
 const MARCA = `e2e-${Date.now().toString(36)}`;
@@ -83,7 +89,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
   };
 
   beforeAll(async () => {
-    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
 
     // Lo único que el flujo no puede crearse a sí mismo. `person`,
     // `vt_identity` y `membership` no llevan RLS: son identidad, no tenant.
@@ -101,12 +107,14 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     ).rows[0]!.id;
     // comoOrg y no sinTenant: desde 0073 (#254) membership se escribe con el
     // inquilino de su organización, también para vt_migrator.
+    // Quien revisa es de la Secretaría Técnica (tipo operador), y ahí el rol es
+    // gestor_regional.
     membresiaRevisora = (
       await migrador.comoOrg<{ id: string }>(
-        ORG_UNACH,
+        ORG_ST_NUBLE,
         `INSERT INTO membership (vt_identity_id, organization_id, role)
-         VALUES ($1, $2, 'gestor_institucional') RETURNING id`,
-        [revisora, ORG_UNACH],
+         VALUES ($1, $2, 'gestor_regional') RETURNING id`,
+        [revisora, ORG_ST_NUBLE],
       )
     ).rows[0]!.id;
     nodo = (
@@ -125,22 +133,16 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_EMPRESA, {
-      identityId: MARIA_VT_IDENTITY,
-      organizationId: ORG_UNACH,
-      membershipId: MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
+      identityId: RODRIGO_VT_IDENTITY,
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
-    });
-    await svc.registerFixture(SID_GESTORA, {
-      identityId: MARIA_VT_IDENTITY,
-      organizationId: ORG_UNACH,
-      membershipId: MEMBERSHIP_MARIA_UNACH,
-      role: "gestor_institucional",
     });
     await svc.registerFixture(SID_REVISORA, {
       identityId: revisora,
-      organizationId: ORG_UNACH,
+      organizationId: ORG_ST_NUBLE,
       membershipId: membresiaRevisora,
-      role: "gestor_institucional",
+      role: "gestor_regional",
     });
   });
 
@@ -162,19 +164,24 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     await migrador.query(`DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
     await migrador.query(`DELETE FROM challenge WHERE title LIKE $1`, [`${MARCA}%`]);
     await migrador.query(`DELETE FROM need WHERE title LIKE $1`, [`${MARCA}%`]);
-    await migrador.query(
-      `DELETE FROM audit_event WHERE organization_id = $1 AND actor_identity = $2`,
-      [ORG_UNACH, revisora],
-    );
+    // Lo que firmó la revisora, esté en la bitácora de la empresa o en la de la
+    // Secretaría Técnica: sin borrarlo, su identidad no se puede retirar.
+    for (const org of [ORG_AGRICOLA_LAS_VEGAS, ORG_ST_NUBLE]) {
+      await migrador.comoOrg(
+        org,
+        `DELETE FROM audit_event WHERE organization_id = $1 AND actor_identity = $2`,
+        [org, revisora],
+      );
+    }
     await migrador.query(
       `DELETE FROM audit_event WHERE organization_id = $1
           AND subject_type IN ('need','challenge','project','knowledge_asset','capability')
           AND subject_id NOT IN (SELECT id FROM need)
           AND subject_id NOT IN (SELECT id FROM challenge)`,
-      [ORG_UNACH],
+      [ORG_AGRICOLA_LAS_VEGAS],
     );
     await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [revisora]);
-    await migrador.comoOrg(ORG_UNACH, `DELETE FROM membership WHERE id = $1`, [membresiaRevisora]);
+    await migrador.comoOrg(ORG_ST_NUBLE, `DELETE FROM membership WHERE id = $1`, [membresiaRevisora]);
     await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [revisora]);
     await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [persona]);
     await migrador.sinTenant(`DELETE FROM capability_taxonomy WHERE code LIKE $1`, [`${MARCA}%`]);
@@ -200,11 +207,11 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     expect(necesidad.status).toBe("draft");
     expect(necesidad.visibility).toBe("private");
 
-    // ── 2. DESAFÍO. Lo convierte la universidad, y el vínculo con el origen
+    // ── 2. DESAFÍO. Lo convierte la misma empresa, y el vínculo con el origen
     //      queda escrito: es la primera junta de la cadena.
     const desafio = await paso<{ id: string; needId: string | null; status: string }>(
       "2 · convertir en desafío",
-      await pedir(`/needs/${necesidad.id}/actions/convert`, SID_GESTORA, {
+      await pedir(`/needs/${necesidad.id}/actions/convert`, SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({
           title: `${MARCA} frío en poscosecha`,
@@ -223,32 +230,32 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     // que el desafío apunta bien y la necesidad sigue como si nada.
     const necesidadTrasConvertir = await paso<{ status: string }>(
       "2b · la necesidad quedó convertida",
-      await pedir(`/needs/${necesidad.id}`, SID_GESTORA),
+      await pedir(`/needs/${necesidad.id}`, SID_EMPRESA),
       200,
     );
     expect(necesidadTrasConvertir.status).toBe("converted");
 
     // ── 3. MATCHING. Antes hay que sacarlo del borrador: enviar a revisión,
-    //      admitir con OTRA identidad, y publicar.
-    await paso("3a · enviar a revisión", await accion(desafio.id, "submit", SID_GESTORA), 200);
+    //      que lo admita la Secretaría Técnica (OTRA identidad), y publicar.
+    await paso("3a · enviar a revisión", await accion(desafio.id, "submit", SID_EMPRESA), 200);
     await paso(
-      "3b · admitir (segunda identidad: cuatro ojos)",
+      "3b · admitir (la Secretaría Técnica: cuatro ojos)",
       await accion(desafio.id, "review", SID_REVISORA, { outcome: "admisible" }),
       200,
     );
     const publicado = await paso<{ status: string; visibility: string }>(
       "3c · enviar a matching",
-      await accion(desafio.id, "send-to-matching", SID_GESTORA),
+      await accion(desafio.id, "send-to-matching", SID_EMPRESA),
       200,
     );
     expect(publicado.status).toBe("published");
     expect(publicado.visibility).toBe("ecosystem");
 
-    // Una capacidad de la universidad, y el candidato que la enlaza con ESTE
+    // Una capacidad de la misma organización, y el candidato que la enlaza con ESTE
     // desafío. El identificador del desafío viene del paso 2.
     const capacidad = await paso<{ id: string }>(
       "3d · registrar la capacidad",
-      await pedir("/capabilities", SID_GESTORA, {
+      await pedir("/capabilities", SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({
           subjectType: "unidad",
@@ -261,7 +268,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     );
     const candidato = await paso<{ id: string; status: string }>(
       "3e · proponer el candidato",
-      await pedir(`/challenges/${desafio.id}/candidates`, SID_GESTORA, {
+      await pedir(`/challenges/${desafio.id}/candidates`, SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({
           capabilityId: capacidad.id,
@@ -277,7 +284,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     );
     await paso(
       "3f · shortlist",
-      await pedir(`/match-candidates/${candidato.id}/actions/shortlist`, SID_GESTORA, {
+      await pedir(`/match-candidates/${candidato.id}/actions/shortlist`, SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({}),
       }),
@@ -287,7 +294,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     // ── 4. PROYECTO, formulado DESDE el desafío.
     const proyecto = await paso<{ id: string; status: string }>(
       "4 · formular el proyecto",
-      await pedir("/projects", SID_GESTORA, {
+      await pedir("/projects", SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({
           title: `${MARCA} piloto de frío`,
@@ -300,7 +307,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
 
     const proyectoLeido = await paso<{ challengeId: string | null }>(
       "4b · el proyecto recuerda su desafío",
-      await pedir(`/projects/${proyecto.id}`, SID_GESTORA),
+      await pedir(`/projects/${proyecto.id}`, SID_EMPRESA),
       200,
     );
     expect(proyectoLeido.challengeId).toBe(desafio.id);
@@ -308,7 +315,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     // ── 5. RESULTADO: un entregable y el cierre con su nota.
     const entregable = await paso<{ id: string; title: string }>(
       "5a · registrar el entregable",
-      await pedir(`/projects/${proyecto.id}/deliverables`, SID_GESTORA, {
+      await pedir(`/projects/${proyecto.id}/deliverables`, SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({
           title: `${MARCA} informe de temperatura`,
@@ -321,7 +328,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
 
     const cerrado = await paso<{ status: string }>(
       "5b · cerrar el proyecto",
-      await pedir(`/projects/${proyecto.id}/actions/close`, SID_GESTORA, {
+      await pedir(`/projects/${proyecto.id}/actions/close`, SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({
           closureNote:
@@ -339,7 +346,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     //      que el requisito describe.
     const activo = await paso<{ id: string; sourceType: string | null; sourceId: string | null }>(
       "6 · publicar el aprendizaje",
-      await pedir("/knowledge/assets", SID_GESTORA, {
+      await pedir("/knowledge/assets", SID_EMPRESA, {
         method: "POST",
         body: JSON.stringify({
           kind: "leccion",

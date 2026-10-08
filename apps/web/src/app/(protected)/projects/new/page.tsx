@@ -4,18 +4,20 @@
 
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, RequiredLegend, Textarea } from '@vt/ui';
 import { createProject } from '@/services/projects';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
+import { conPunto } from '@/services/labels';
 import styles from '../../needs/new/page.module.css';
 import { Cargando } from '@/components/Cargando';
 
 export default function NewProjectPage() {
   const router = useRouter();
   const { session, loading } = useSession();
+  const titleRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [saving, setSaving] = useState(false);
@@ -63,6 +65,7 @@ export default function NewProjectPage() {
           : 'No se pudo crear el proyecto. Revisa tu conexión e intenta nuevamente.',
       );
       setSaving(false);
+      titleRef.current?.focus();
     }
   }
 
@@ -72,7 +75,7 @@ export default function NewProjectPage() {
         <p className={styles.breadcrumb}>{`${org.organizationName} · Crear proyecto`}</p>
         <h1 className={styles.title}>Crear proyecto</h1>
         <p className={styles.subtitle}>
-          Queda en revisión, a nombre de {org.organizationName}. El resumen, los
+          Queda en revisión, a nombre de {conPunto(org.organizationName)} El resumen, los
           hitos y el equipo se pueden completar después.
         </p>
       </div>
@@ -87,10 +90,12 @@ export default function NewProjectPage() {
         <RequiredLegend />
         <Input
           id="project-title"
+          ref={titleRef}
           required
           label="Título"
           value={title}
           maxLength={300}
+          aria-invalid={error ? true : undefined}
           onChange={(e) => setTitle(e.target.value)}
         />
 

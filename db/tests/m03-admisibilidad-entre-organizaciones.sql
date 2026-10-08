@@ -396,10 +396,22 @@ BEGIN;
     (:'C3', :'AGRI', :'N3', :'RODRIGO', 'Desafio en borrador', 'Objetivo escrito', 'Alcance escrito');
   INSERT INTO file_asset (id, organization_id, uploaded_by, file_name, mime_type, size_bytes, content, subject_type, subject_id) VALUES
     (:'D7', :'AGRI', :'RODRIGO', 'del-borrador.txt', 'text/plain', 3, 'abc', 'challenge', :'C3');
-  SELECT set_config('vt.organization_id', :'UNACH', true);
+COMMIT;
+
+-- N4 es la necesidad convertida de una UNIVERSIDAD: existe para medir que la
+-- 0083 abre sólo las de una empresa (ADM-15c). #333 (0085): una necesidad nueva
+-- ya no entra en una universidad, así que se planta como una ANTERIOR a la
+-- regla —en la copia de producción del 01-10-2026 hay 2 convertidas de
+-- universidad—, sin el rol de la aplicación (que no puede apagar el disparador)
+-- y con él apagado sólo para esta sentencia.
+RESET ROLE;
+BEGIN;
+  ALTER TABLE need DISABLE TRIGGER need_la_registra_una_empresa;
   INSERT INTO need (id, organization_id, created_by, title, status) VALUES
     (:'N4', :'UNACH', :'MARIA', 'Necesidad convertida de una universidad', 'converted');
+  ALTER TABLE need ENABLE TRIGGER need_la_registra_una_empresa;
 COMMIT;
+SET ROLE vt_app_runtime;
 
 -- ---------------------------------------------------------------------------
 \echo 'ADM-15 — 0083: la universidad LEE la necesidad convertida de la empresa y su documento, y nada más'

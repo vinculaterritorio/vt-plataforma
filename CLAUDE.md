@@ -307,9 +307,96 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
-### Retomar aquí (06-10-2026) — loop de cierre y modelo de actores públicos (#325)
+### Retomar aquí (07-10-2026) — orquestación del cierre, producción desplegada y #333 a medias
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
+Asientos: LEDGER L-185 a L-194. Decisiones: `gobernanza/DECISIONES_DUENO_2026-10-07.md`
+y `gobernanza/DECISIONES_INTERINAS_2026-10-07.md`.
+
+- **Modo de trabajo que ordenó el dueño (07-10):** las dudas de producto no
+  detienen: se deciden de forma **interina** (la opción más protectora y
+  reversible), se escriben y se construye. Cada pieza se empuja al pasar la
+  puerta. Al terminar las issues, se prueba la plataforma completa (`pnpm e2e` y
+  recorrido en navegador por rol). Lo retomas con
+  `/loop Orquesta el cierre de todas las issues abiertas…` (el texto completo
+  está en L-194).
+- **Producción (L-192):** base migrada hasta la **0084** (72 de 72) y API en
+  `6a6586c`, con respaldo en
+  `~/.vinculaterritorio/respaldos/vt-prod-antes-de-0077-0084-20261007.dump`. La
+  web corre el HEAD que se empuje. Cómo se llega a la base está, por fin, en
+  `RUNBOOK_MIGRACIONES_PRODUCCION.md` (`scripts/psql-como-migrador.mjs`; la copia
+  del ensayo se crea con `OWNER vt_migrator`). El dueño dio la orden de migrar y
+  desplegar para el 07-10 y dijo «despliega cuando pase la puerta» para #333.
+- **Cierre real del 07-10 (L-197), manda sobre lo de abajo donde difiera:**
+  17 issues abiertas. `origin/main` en `67e85e9`, desplegado en la web. **#345
+  cerrada**: los diez puntos de Agy están integrados; Agy quedó libre y puede
+  tomar #311 en `agy/311`. `main` local va **6 commits por delante**: #333, la
+  decisión del dueño L-196, LEARN-063 con `scripts/integrar-rama.sh` y el skill
+  `integrar-rama`. **Integrar cualquier rama: sólo con ese guion** (un `git
+  merge` detrás de un `;` corrió ese día en el árbol principal). El dueño cerró
+  la jornada con «mañana continúa con #333».
+- **OJO: #333 ESTÁ CONFIRMADA EN EL `main` LOCAL Y NO EMPUJADA, A PROPÓSITO.**
+  `main` local lleva, sin empujar, la pieza #333 entera
+  (migración `0085_rol_y_tipo_de_organizacion_van_atados.sql`, ya aplicada en
+  `vt` y `vt_dev` locales). **No hagas `git push` todavía:** empujar despliega
+  la web, y con la web nueva y el API viejo las empresas reales no pueden
+  registrar necesidades. Tampoco hagas `reset`: es el trabajo. La construyó el
+  agente `backend`; el QA en modo CONTRA la dio por buena con arreglos; la
+  puerta dio dos rojos y el agente aplicó las trece correcciones (L-195): web
+  1488 de 1488; API 2286 de 2288 en su única corrida completa, con los dos rojos
+  arreglados después y medidos a solas; SQL 27 de 27; ensayo de la 0085 sobre
+  copia fiel de producción con los mismos md5 antes y después. **Falta, en este
+  orden:** (1) reiniciar `vt_api` (`docker restart vt_api`); (2) `pnpm verify`
+  completo; (3) validar en navegador los cuatro sitios de «Registrar necesidad»
+  y los selectores de rol; (4) **migrar la 0085 en producción con ensayo sobre
+  copia fiel → desplegar el API desde un `git worktree` del commit local → y
+  sólo entonces `git push`**; (5) `pnpm vigilar`; (6) cerrar #333 con evidencia.
+- **Qué arregla #333:** el dueño vio «Registrar necesidad» dentro de una
+  universidad. El permiso miraba sólo el rol; en producción hay una membresía
+  `representante_empresarial` en una universidad y un `gestor_institucional` en
+  una organización `estado`. Interina I-4: rol y tipo van atados.
+- **Orquestación entre agentes.** Estado declarado en
+  `.claude/orquestacion.json`; lo muestra el mod `consumo` 0.4.2 (`/consumo
+  agentes`). **Codex está fuera por cuota**; sus cinco puntos de #344 están
+  integrados y dejó #314 grupo 1 a medias, sin confirmar, en `F:/Code/VT-codex`
+  (rama `codex/314-incidentes`: `IncidentsPanel` y `services/security.ts`).
+  **Agy** trabaja #345 en `F:/Code/VT-agy` (rama `agy/345`): al cierre, 5 de 10
+  puntos confirmados y el sexto en curso, sin empujar ni PR. Cuando entregue:
+  revisar contra el árbol, re-medir sus pruebas, integrar con `merge --no-ff`.
+- **Cola, en orden:** #333 → **#346** (P0: retirar la ruta y el botón de
+  reclamar la administración de la plataforma; los textos ya salieron) →
+  **#342** (P0: un gestor otorga «Gestor regional» a ajenos y ese rol escribe
+  el catálogo de financiamiento) → **#343** (la universidad invitada no ve el
+  desafío) → #330, #327, #329, #331, #332 (desbloqueadas por las interinas) →
+  #337, #335 etapa 2.2, #314, #311, puntos 1 y 2 de #344.
+- **Esperan al dueño y no se pueden derivar:** la cuenta de prueba de
+  producción (#67, que retiene la épica #307), `GEMINI_TIER=paid` (#5), y D-4 de
+  #320 (qué comuna es cada necesidad de producción).
+- **Decidido por el dueño al cierre del 07-10 (L-196):** «nadie puede
+  administrar o auto administrar su organización; ese rol y acción sólo queda
+  disponible para la administración». Ningún rol de organización da, cambia ni
+  revoca membresías, ni invita, ni edita la ficha de su organización: sólo la
+  administración de la plataforma. Hoy `gestor_institucional` y
+  `gestor_regional` sí pueden; **hay que retirárselo** (API, contrato y
+  pantallas `/memberships` y `/admin/memberships`). Se construye en **#342**,
+  que con esto sube al primer lugar de la cola junto con #346.
+- **Puerta:** `pnpm verify` dio **18 de 18 por primera vez** (L-189, L-191). El
+  aviso de `braces` es un riesgo aceptado con fecha: **el 19-10-2026 el paso se
+  pone rojo solo** y obliga a volver a decidir (`gobernanza/RIESGOS_ACEPTADOS.json`).
+  `pnpm gate` trae un paso nuevo, «migraciones no validan a ciegas» (#339).
+  **`pnpm gate` y `pnpm e2e` no se corrieron el 07-10.**
+- **Trampas del día:** (1) una prueba que llama a un servicio de plataforma sin
+  `withPlatformContext` y una identidad que figure en `platform_admin` pasa sin
+  medir nada; (2) `/admin/dashboard` daba 500 sólo en el stack de Docker (`next
+  dev --webpack` rechaza un selector sin clase en un módulo CSS; el build de
+  producción lo tolera); (3) para acuñar una sesión contra el stack hay que
+  apuntar `DATABASE_URL` a `vt`, porque el `.env` apunta a `vt_dev`; (4) `bash`
+  lanzado desde Python en Windows puede ser el de WSL y ejecutar lo que va entre
+  acentos graves: los cuerpos largos para `gh` van por fichero.
+
+### Retomar aquí (06-10-2026) — loop de cierre y modelo de actores públicos (#325)
+
+> **Histórico (07-10).** Lo de abajo quedó tratado o reemplazado por el bloque del 07-10: producción se migró y desplegó, #341 y #339 se cerraron, #325 y #320 tienen decisiones interinas.
 Asientos: LEDGER L-181 a L-183. Lección: LEARN-062.
 
 - **Regla de cierre del dueño (06-10):** una issue con tabla de criterios sin

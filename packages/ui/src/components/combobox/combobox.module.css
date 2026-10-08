@@ -22,6 +22,7 @@
   position: relative;
   display: flex;
   align-items: center;
+  box-sizing: border-box;
   min-height: var(--vt-density-control);
   padding-inline: var(--vt-density-cell-x);
   background: var(--vt-sem-bg-surface);
@@ -33,8 +34,15 @@
   gap: var(--vt-space-xs);
 }
 
+.wrapper.size-comfortable,
 .wrapper.size-compact {
-  min-height: calc(var(--vt-density-control) - 8px);
+  min-height: var(--vt-density-control);
+}
+
+@media (max-width: 767px) {
+  .wrapper {
+    min-height: 44px;
+  }
 }
 
 .input {

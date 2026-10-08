@@ -16,6 +16,10 @@
  * - Toda mutación audita (MembershipCreated/Revoked/Reactivated) en la MISMA
  *   transacción — si la evidencia no entra, el cambio no se comitea (CB3-1).
  * - Membresía de otra organización → 404 indistinguible (B3 §33).
+ * - Rol y tipo de organización van atados (#333, I-4): dar, invitar, cambiar o
+ *   reactivar con un rol que no es el del tipo de ESTA organización se rechaza
+ *   con una frase que dice cuál corresponde (`common/rol-y-tipo.ts`). La base
+ *   lo impone por su cuenta (disparador de la 0085).
  *
  * Semántica de alta (POST): el UNIQUE (vt_identity, org, role) del DDL
  * 0001:56 hace que "crear" una membresía revocada del mismo rol sea una
@@ -75,6 +79,11 @@ import {
 } from "../db/admin-membership.repository";
 import { updateMembershipRole } from "../db/platform-admin.repository";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
+import {
+  conLaReglaDeLaBase,
+  exigirMembresiaEnRegla,
+  exigirRolDelTipo,
+} from "../common/rol-y-tipo";
 
 /** Catálogo canónico (data/roles.md §1 = CHECK físico 0004). */
 const ROLE_CATALOG = [
@@ -97,7 +106,10 @@ const cid = (req: Request): string =>
  * cliente.
  */
 const enSuOrganizacion = <T>(ctx: RequestContext, fn: (tx: Tx) => Promise<T>): Promise<T> =>
-  withTx((tx) => withTenantContext(tx, ctx, fn));
+  // #333: si alguna escritura llegara a la base con un rol que no corresponde
+  // al tipo de la organización, el rechazo del disparador sale como 409 con su
+  // frase y no como 500. Cada ruta pregunta antes; esto es la red de debajo.
+  conLaReglaDeLaBase(() => withTx((tx) => withTenantContext(tx, ctx, fn)));
 
 @Controller("admin")
 export class AdminMembershipsController {
@@ -153,6 +165,11 @@ export class AdminMembershipsController {
     }
 
     return enSuOrganizacion(ctx, async (tx) => {
+      // #333: el rol tiene que ser el del tipo de esta organización. Va antes
+      // de mirar a la persona: es un defecto de lo que se pide, y cubre también
+      // la reactivación de una revocada del mismo rol que hay más abajo.
+      await exigirRolDelTipo(tx, ctx.organizationId, role);
+
       if (!(await identityExists(tx, vtIdentityId))) {
         throw new NotFoundException({
           error: {
@@ -359,6 +376,10 @@ export class AdminMembershipsController {
     }
 
     return enSuOrganizacion(ctx, async (tx) => {
+      // #333: una invitación es una membresía prometida. Si su rol no es el del
+      // tipo de esta organización, el ingreso no podría concederla; se dice
+      // ahora, a quien invita, y no después a quien entra.
+      await exigirRolDelTipo(tx, ctx.organizationId, role);
       try {
         const creada = await invitar(tx, {
           organizationId: ctx.organizationId,
@@ -498,6 +519,10 @@ export class AdminMembershipsController {
           },
         });
       }
+      // #333: el rol NUEVO tiene que ser el del tipo de esta organización.
+      // Cambiar una membresía anterior a la regla al rol que corresponde sí se
+      // puede: es una de las dos formas de ponerla en regla (la otra, revocarla).
+      await exigirRolDelTipo(tx, ctx.organizationId, role);
       try {
         const ok = await updateMembershipRole(tx, ctx.organizationId, m.id, role);
         if (!ok) {
@@ -512,10 +537,15 @@ export class AdminMembershipsController {
       } catch (err) {
         const code = err && typeof err === "object" && "code" in err ? String((err as { code: string }).code) : "";
         if (code === "23505") {
+          // Es lo que pasa al querer «poner en regla» una membresía anterior a
+          // #333 cuando la persona YA tiene, en esta organización, otra con el
+          // rol que corresponde: sobra una, y lo que hay que hacer es revocarla.
           throw new ConflictException({
             error: {
               code: "VT_CONFLICT",
-              message: "Esa persona ya tiene una membresía con ese rol en esta organización.",
+              message:
+                "Esa persona ya tiene una membresía con ese rol en esta organización. " +
+                "No hace falta cambiarle el rol a ésta: revoca la que sobra.",
               correlationId: cid(req),
             },
           });
@@ -544,6 +574,9 @@ export class AdminMembershipsController {
           },
         });
       }
+      // #333: una membresía cuyo rol no corresponde al tipo de la organización
+      // no vuelve a la vida. Se queda como está —revocada— y se dice qué hacer.
+      await exigirMembresiaEnRegla(tx, ctx.organizationId, m.role, "reactivar");
       await setMembershipStatus(tx, ctx.organizationId, m.id, "active");
       await this.audit(tx, ctx, "MembershipReactivated", m.id, m.vtIdentityId);
       return this.membershipDto(tx, ctx, m.id);

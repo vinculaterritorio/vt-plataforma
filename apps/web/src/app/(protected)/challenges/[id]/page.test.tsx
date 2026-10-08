@@ -66,7 +66,7 @@ vi.mock('@/contexts/SessionContext', () => ({
 
 // M04 vive en esta ficha y es de otro módulo: aquí sólo estorbaría con sus
 // propias llamadas al API.
-vi.mock('@/components/ChallengeMatching', () => ({ ChallengeMatching: () => null }));
+vi.mock('@/components/ChallengeMatching', () => ({ ChallengeMatching: () => <div data-testid="matching">Proponer como candidata</div> }));
 
 // M03 vive en su propio componente y tiene su propia prueba
 // (ChallengeLifecycle.test.tsx). Aquí sólo estorbaría con sus llamadas al API.
@@ -141,6 +141,17 @@ beforeEach(() => {
 });
 
 describe('Ficha de desafío — RF-005 de M13', () => {
+  it.each(['draft', 'submitted', 'admissible', 'rejected'])('no ofrece candidatas en %s (#344)', async (status) => {
+    vi.mocked(getChallenge).mockResolvedValue(desafio({ status }) as never);
+    render(<ChallengeDetailPage />);
+    await screen.findByTestId('m13-sujeto');
+    expect(screen.queryByTestId('matching')).toBeNull();
+  });
+  it.each(['published', 'closed'])('conserva matching en %s, como la columna matchable del API', async (status) => {
+    vi.mocked(getChallenge).mockResolvedValue(desafio({ status }) as never);
+    render(<ChallengeDetailPage />);
+    expect(await screen.findByTestId('matching')).toBeDefined();
+  });
   it('monta la pre-evaluación con ESTE desafío como sujeto', async () => {
     render(<ChallengeDetailPage />);
     const seccion = await screen.findByTestId('m13-sujeto');
@@ -580,3 +591,30 @@ describe('Ficha de desafío — #316: guardar dice qué versión leyó', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('desafío no encontrado (#345)', () => {
+  it('el 404 tiene h1 y enlace de vuelta a desafíos', async () => {
+    vi.mocked(getChallenge).mockRejectedValueOnce(
+      new Error('El desafío no existe o no está disponible.'),
+    );
+    render(<ChallengeDetailPage />);
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Desafío no disponible' }),
+    ).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Desafíos' }).getAttribute('href')).toBe('/challenges');
+    expect(screen.getByRole('alert')).toBeDefined();
+  });
+
+  it('las secciones de apoyo en la ficha tienen encabezados h2 y regiones unicas con aria-labelledby', async () => {
+    render(<ChallengeDetailPage />);
+    await screen.findByLabelText('Título');
+    const regiones = document.querySelectorAll('section[aria-labelledby]');
+    const labels = Array.from(regiones).map((r) => r.getAttribute('aria-labelledby'));
+    expect(labels).toContain('matching-titulo');
+    expect(labels).toContain('financiamiento-titulo');
+    expect(labels).toContain('proyectos-titulo');
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+});
+
+

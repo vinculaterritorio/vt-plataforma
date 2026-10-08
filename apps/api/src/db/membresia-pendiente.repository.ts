@@ -23,6 +23,7 @@
  */
 import { getPool } from "@vt/auth";
 import type { Tx } from "@vt/auth";
+import { rolCorrespondeAlTipo } from "@vt/contracts";
 import { isUuid } from "./membership.repository";
 
 /** Lo que UNA llamada concedió. Vacío es «no había nada», no un fallo. */
@@ -231,16 +232,39 @@ export async function concederMembresiasPendientes(
      * --dos pestañas, o un reintento-- no pueden consumir la misma invitación
      * dos veces. El que llega segundo no espera: se la salta y no crea nada.
      */
+    /*
+     * `o.kind` viaja con cada invitación (#333, I-4). `FOR UPDATE OF p`: sólo se
+     * bloquea la invitación, no la organización.
+     */
     const pendientes = await client.query(
-      `SELECT id, organization_id, role
-         FROM membership_pendiente
-        WHERE lower(email) = $1 AND concedida_a IS NULL
-        FOR UPDATE SKIP LOCKED`,
+      `SELECT p.id, p.organization_id, p.role, o.kind
+         FROM membership_pendiente p
+         JOIN organization o ON o.id = p.organization_id
+        WHERE lower(p.email) = $1 AND p.concedida_a IS NULL
+        FOR UPDATE OF p SKIP LOCKED`,
       [correo],
     );
 
     const concedidas: MembresiaConcedida[] = [];
-    for (const p of pendientes.rows as { id: string; organization_id: string; role: string }[]) {
+    for (const p of pendientes.rows as {
+      id: string;
+      organization_id: string;
+      role: string;
+      kind: string;
+    }[]) {
+      /*
+       * #333: una invitación cuyo rol no es el del tipo de su organización NO se
+       * concede, y tampoco se consume. Se salta AQUÍ y no se deja que la rechace
+       * la base: el disparador de la 0085 abortaría la transacción entera, y con
+       * ella las OTRAS invitaciones de la persona, que sí son válidas —un ingreso
+       * tras otro, para siempre—. Queda viva y a la vista de quien invitó, que
+       * puede retirarla; el ingreso deja constancia en la bitácora de esa
+       * organización (`registrarInvitacionesFueraDeRegla`).
+       *
+       * Hoy sólo puede haberlas anteriores a la regla: el alta por correo ya la
+       * exige (`exigirRolDelTipo`).
+       */
+      if (!rolCorrespondeAlTipo(p.role, p.kind)) continue;
       /*
        * `DO UPDATE` Y NO `DO NOTHING`, y la diferencia es un agujero entero.
        *
@@ -316,20 +340,31 @@ export interface InvitacionSinAplicar {
 export async function invitacionesVivasDe(
   email: string | null | undefined,
   emailVerified: boolean,
+  opciones: { soloFueraDeRegla?: boolean } = {},
 ): Promise<InvitacionSinAplicar[]> {
   if (!emailVerified) return [];
   const correo = email?.trim().toLowerCase();
   if (!correo) return [];
   const res = await getPool().query(
-    `SELECT id, organization_id, role
-       FROM membership_pendiente
-      WHERE lower(email) = $1 AND concedida_a IS NULL
-      ORDER BY creada_en`,
+    `SELECT p.id, p.organization_id, p.role, o.kind
+       FROM membership_pendiente p
+       JOIN organization o ON o.id = p.organization_id
+      WHERE lower(p.email) = $1 AND p.concedida_a IS NULL
+      ORDER BY p.creada_en`,
     [correo],
   );
-  return filas<Record<string, unknown>>(res).map((f) => ({
-    invitacionId: String(f.id),
-    organizationId: String(f.organization_id),
-    role: String(f.role),
-  }));
+  return filas<Record<string, unknown>>(res)
+    // #333: con `soloFueraDeRegla`, las que el ingreso se saltó porque su rol no
+    // corresponde al tipo de la organización. El filtro es el MISMO predicado
+    // que usa `concederMembresiasPendientes`, para que no puedan discrepar.
+    .filter(
+      (f) =>
+        !opciones.soloFueraDeRegla ||
+        !rolCorrespondeAlTipo(String(f.role), f.kind == null ? null : String(f.kind)),
+    )
+    .map((f) => ({
+      invitacionId: String(f.id),
+      organizationId: String(f.organization_id),
+      role: String(f.role),
+    }));
 }

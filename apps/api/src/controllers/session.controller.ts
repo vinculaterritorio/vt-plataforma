@@ -74,6 +74,9 @@ export class SessionController {
             membershipId: sesion.membershipId,
             organizationId: sesion.organizationId,
             organizationName: sesion.organizationName ?? "Organización",
+            // #333: el tipo de la organización, de la misma fila de sesión. La
+            // web no ofrece «Registrar necesidad» si no dice `empresa`.
+            ...(sesion.organizationKind ? { organizationKind: sesion.organizationKind } : {}),
             role: sesion.role,
           }
         : null,

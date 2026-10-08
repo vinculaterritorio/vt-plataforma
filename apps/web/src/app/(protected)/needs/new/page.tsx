@@ -9,14 +9,27 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button } from '@vt/ui';
+import {
+  Button,
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogContent,
+  DialogFooter,
+} from '@vt/ui';
 import { createNeed } from '@/services/needs';
 import { attachNeedDocument } from '@/services/documents';
 import { recordarAdjuntosFallidos, type AdjuntoFallido } from '@/lib/adjuntos';
 import { useSession } from '@/contexts/SessionContext';
-import { canRegisterNeed, canStructureNeed } from '@/services/roles';
+import {
+  canRegisterNeed,
+  canStructureNeed,
+  seConoceElTipo,
+  TIPO_SIN_COMPROBAR,
+} from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import { PageHeader } from '@/components/PageHeader';
+import { conPunto } from '@/services/labels';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import styles from './page.module.css';
 import { Cargando } from '@/components/Cargando';
@@ -37,6 +50,7 @@ export default function NewNeedPage() {
    */
   const [archivos, setArchivos] = useState<File[]>([]);
   const [guardando, setGuardando] = useState<'borrador' | 'asistente' | null>(null);
+  const [confirmandoVacio, setConfirmandoVacio] = useState<'borrador' | 'asistente' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Sólo la PRIMERA carga de sesión tapa (#311). Cambiar de contexto vuelve a
@@ -62,7 +76,25 @@ export default function NewNeedPage() {
   }
 
   const ctx = org;
-  const puedeRegistrar = canRegisterNeed(ctx.role);
+  // #333 (I-4): registra un representante empresarial EN una empresa. El tipo
+  // de la organización lo manda el servidor en el contexto activo; si no viene
+  // (un API anterior a #333) no se ofrece el formulario: el servidor lo negaría.
+  const puedeRegistrar = canRegisterNeed(ctx.role, ctx.organizationKind);
+  /*
+   * El caso que el dueño vio en producción: el rol es el de quien registra,
+   * pero la organización del contexto no es una empresa. Es otra explicación
+   * que la de un gestor —no es «tu rol estructura»— y lleva su salida: cambiar
+   * de contexto, o pedir acceso a la empresa. Mismo mensaje que da el servidor.
+   */
+  const rolDeQuienRegistra = !puedeRegistrar && ctx.role === 'representante_empresarial';
+  /*
+   * Y dentro de ese caso, DOS distintos (QA, 07-10-2026): que la organización
+   * sea de otro tipo, o que no se sepa de qué tipo es porque el servidor no lo
+   * dijo (un API anterior a #333). En el segundo NO se afirma «no lo es»: puede
+   * ser una empresa. Se dice que no se pudo comprobar, y tampoco se ofrece.
+   */
+  const rolDeEmpresaFueraDeUna = rolDeQuienRegistra && seConoceElTipo(ctx.organizationKind);
+  const tipoSinComprobar = rolDeQuienRegistra && !seConoceElTipo(ctx.organizationKind);
 
   if (!puedeRegistrar) {
     return (
@@ -76,13 +108,19 @@ export default function NewNeedPage() {
         <PageHeader
           organizacion={ctx.organizationName}
           titulo="Registrar necesidad"
-          bajada="Las necesidades territoriales las registra un representante empresarial de su empresa. Desde este contexto puedes estructurar lo ya ingresado, no originar el ingreso."
+          bajada={
+            tipoSinComprobar
+              ? `${TIPO_SIN_COMPROBAR} Las necesidades las registra una empresa, y hasta saber si ${ctx.organizationName} lo es no se puede registrar desde aquí.`
+              : rolDeEmpresaFueraDeUna
+              ? `Las necesidades las registra una empresa, y ${ctx.organizationName} no lo es. Si representas a una empresa, cambia a ese contexto desde la barra superior; si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.`
+              : 'Las necesidades territoriales las registra un representante empresarial de su empresa. Desde este contexto puedes estructurar lo ya ingresado, no originar el ingreso.'
+          }
         />
       </div>
     );
   }
 
-  async function guardar(conAsistente: boolean) {
+  async function ejecutarGuardado(conAsistente: boolean) {
     /*
      * Una necesidad por guardado (#338). Los dos botones crean, y cada uno sólo
      * sabe si guarda ÉL: mientras «…con el asistente» guardaba, «Guardar
@@ -94,8 +132,8 @@ export default function NewNeedPage() {
     setError(null);
     try {
       const need = await createNeed({
-        title: valores.title || undefined,
-        description: valores.description || undefined,
+        title: valores.title.trim() || undefined,
+        description: valores.description.trim() || undefined,
         // Con comuna elegida viaja su código y el servidor deriva el nombre
         // oficial (#296); sin ella no se manda territorio.
         ...(valores.communeCut
@@ -141,12 +179,47 @@ export default function NewNeedPage() {
     }
   }
 
+  function guardar(conAsistente: boolean) {
+    if (guardando) return;
+    /*
+     * #345 — «Guardar borrador» con todo vacío crea una necesidad «Sin título»
+     * sin avisar. Si nada se ha completado, se pide confirmación antes de
+     * crear un borrador «Sin título» vacío en el sistema.
+     */
+    const estaVacio =
+      !valores.title.trim() &&
+      !valores.description.trim() &&
+      !valores.territory &&
+      !valores.communeCut &&
+      archivos.length === 0;
+
+    if (estaVacio) {
+      setConfirmandoVacio(conAsistente ? 'asistente' : 'borrador');
+      return;
+    }
+
+    void ejecutarGuardado(conAsistente);
+  }
+
+  function alCancelarVacio() {
+    setConfirmandoVacio(null);
+    document.getElementById('need-title')?.focus();
+  }
+
+  function alConfirmarVacio() {
+    const modo = confirmandoVacio;
+    setConfirmandoVacio(null);
+    if (modo) {
+      void ejecutarGuardado(modo === 'asistente');
+    }
+  }
+
   return (
     <div className={styles.page}>
       <PageHeader
         organizacion={ctx.organizationName}
         titulo="Registrar necesidad"
-        bajada={`Se guarda como borrador privado de ${ctx.organizationName}. Guardar no publica.`}
+        bajada={`Se guarda como borrador privado de ${conPunto(ctx.organizationName)} Guardar no publica.`}
       />
 
       {error && (
@@ -194,6 +267,35 @@ export default function NewNeedPage() {
           }
         />
       </section>
+
+      {confirmandoVacio !== null && (
+        <Dialog
+          open
+          onClose={alCancelarVacio}
+          titleId="dialogo-vacio-titulo"
+        >
+          <DialogHeader>
+            <DialogTitle id="dialogo-vacio-titulo">
+              ¿Guardar borrador sin contenido?
+            </DialogTitle>
+          </DialogHeader>
+          <DialogContent>
+            <p className={styles.modalTexto}>
+              El formulario está completamente vacío. Si guardas ahora, se creará
+              una necesidad con el nombre <strong>«Sin título»</strong>. Puedes
+              completar los datos más tarde desde la ficha.
+            </p>
+          </DialogContent>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={alCancelarVacio}>
+              Volver a editar
+            </Button>
+            <Button type="button" variant="primary" onClick={alConfirmarVacio}>
+              Guardar como «Sin título»
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -310,7 +310,7 @@ paths:
         "201": {description: "Creada (status=draft, visibility=private)", content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "400": {description: "Texto con etiquetas HTML o código (<img, <script, javascript:, onerror=) (#219), o communeCut mal formado o que no está en el catálogo de comunas (#296; details[0].field = communeCut) — VT_VALIDATION_FAILED; no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {description: Sin permiso need.create, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {description: "Sin permiso need.create — VT_AUTH_FORBIDDEN. Lo tiene el representante_empresarial y sólo en una organización de tipo empresa (#333, I-4): con ese rol en una universidad, una secretaría técnica o un organismo del Estado, la respuesta es este 403 y no se guarda nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: "Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -559,7 +559,7 @@ paths:
       responses:
         "201": {description: Creada (audita MembershipCreated), content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
         "200": {description: Reactivada en su lugar (audita MembershipReactivated), content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
-        "400": {description: Rol fuera del catálogo — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400": {description: "Rol fuera del catálogo, o que no es el del tipo de la organización del contexto (#333, I-4: empresa → representante_empresarial; universidad → gestor_institucional; operador y estado → gestor_regional; details[0].field = role) — VT_VALIDATION_FAILED. Vale también para reactivar por esta ruta una revocada con un rol que ya no corresponde", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
         "404": {description: Identidad inexistente, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
@@ -591,7 +591,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
         "404": {description: Inexistente o de otra organización, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "409": {description: Ya activa — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Ya activa, o su rol no corresponde al tipo de la organización (membresía anterior a la regla de #333): no se reactiva; se da de alta con el rol que corresponde — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons:
     get:
@@ -617,6 +617,7 @@ paths:
         content: {application/json: {schema: {type: object, required: [role], properties: {role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
       responses:
         "200": {description: Rol actualizado, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
+        "400": {description: "Rol fuera del catálogo, o que no es el del tipo de la organización del contexto (#333, I-4: empresa → representante_empresarial; universidad → gestor_institucional; operador y estado → gestor_regional; details[0].field = role) — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.membership.manage"}
         "404": {description: "Inexistente o de OTRA organización — indistinguibles (B3 §33)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
@@ -683,6 +684,7 @@ paths:
         "400": {description: Nombre o tipo inválido — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: Sin capacidad de plataforma, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "Ya existe una organización con ese nombre y ese tipo (#344): no se crea otra — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -720,7 +722,7 @@ paths:
         content: {application/json: {schema: {type: object, required: [organizationId, role], properties: {organizationId: {type: string, format: uuid}, role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
       responses:
         "200": {description: "Asignada. resultado dice que paso de verdad", content: {application/json: {schema: {type: object, required: [membershipId, resultado, personId, organizationId, role], properties: {membershipId: {type: string, format: uuid}, resultado: {type: string, enum: [creada, reactivada, ya_existia]}, personId: {type: string, format: uuid}, organizationId: {type: string, format: uuid}, organizationName: {type: string, nullable: true}, organizationKind: {type: string, nullable: true}, role: {type: string}}}}}}
-        "400": {description: "Rol fuera del catalogo — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "400": {description: "Rol fuera del catalogo, o que no es el del tipo de la organizacion elegida (#333, I-4: empresa → representante_empresarial; universidad → gestor_institucional; operador y estado → gestor_regional; details[0].field = role) — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "404": {description: "La persona o la organizacion no existen — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
@@ -5785,7 +5787,7 @@ paths:
           description: Membresía de otra organización o inexistente, o sucesor inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "La membresía no está activa, el sucesor es la misma persona, o hay permisos sobre objetos concretos sin revisar — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "La membresía no está activa, el sucesor es la misma persona, hay permisos sobre objetos concretos sin revisar, o el rol del puesto no corresponde al tipo de la organización (membresía anterior a la regla de #333: no se traspasa) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -5855,7 +5857,7 @@ paths:
                   invitadaPor: {type: string, format: uuid, description: vt_identity de quien invitó}
                   creadaEn: {type: string, format: date-time}
         "400":
-          description: "Rol fuera del catálogo o correo sin forma — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Rol fuera del catálogo, rol que no es el del tipo de la organización del contexto (#333, I-4: empresa → representante_empresarial; universidad → gestor_institucional; operador y estado → gestor_regional; details[0].field = role) o correo sin forma — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -6078,6 +6080,9 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "404":
           description: No está en el directorio o el id no es uuid — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "Se pidió cambiar kind y la organización tiene membresías sin revocar o necesidades — VT_CONFLICT. Del tipo dependen el rol de cada persona y quién registra necesidades (#333, I-4), así que no se cambia con eso dentro; el resto de la ficha, o mandar el mismo tipo, no da este 409. Lo impone también la base (migración 0085)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -6565,11 +6570,22 @@ components:
         absoluteExpiresAt: {type: string, format: date-time, description: "Caducidad absoluta de la sesión, haya o no actividad. Sólo en GET /session, como expiresAt"}
     ContextOption:
       type: object
-      required: [membershipId, organizationId, organizationName, role]
+      required: [membershipId, organizationId, organizationName, organizationKind, role]
       properties:
         membershipId: {type: string, format: uuid}
         organizationId: {type: string, format: uuid}
         organizationName: {type: string}
+        organizationKind:
+          type: string
+          enum: [universidad, empresa, estado, operador]
+          description: >-
+            Tipo de la organización (organization.kind), resuelto por el
+            servidor en cada respuesta; nunca lo manda el cliente (ADR-026).
+            Viene en el contexto activo y en cada opción de GET /contexts
+            (#333). La interfaz lo usa para no ofrecer lo que el servidor va a
+            negar: «Registrar necesidad» sólo en una empresa, y en los
+            selectores de rol sólo el que corresponde a ese tipo. No es
+            autoridad: quien decide es el servidor con el tipo que lee él.
         role: {type: string}
         ecosystemId: {type: string, format: uuid, nullable: true, description: Brecha B-01 — opcional hasta que exista la entidad}
         ecosystemName: {type: string, nullable: true}

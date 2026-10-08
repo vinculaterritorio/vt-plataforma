@@ -83,7 +83,9 @@ describe("El listado tiene tope, y el permiso de exportar vuelve a significar al
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
     // De una sola sentencia: doscientas diez peticiones a la base tardan más que
     // toda la suite junta, y lo que se quiere medir no es la velocidad de insertar.
-    await migrador.query(
+    // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+    await migrador.anteriorALaRegla(
+      ORG_UNACH,
       `INSERT INTO need (organization_id, created_by, title, description, original_text)
        SELECT $1, $2, $3 || ' necesidad ' || lpad(i::text, 3, '0'),
               'sembrada por listado-con-tope',

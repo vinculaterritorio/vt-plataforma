@@ -16,6 +16,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
 import { getContexts, type ContextOption } from '@/services/session';
+import { conPunto } from '@/services/labels';
 import styles from './page.module.css';
 
 // El respaldo es /mi-trabajo, no '/': con la OPCION 1 del merge '/' es la landing
@@ -129,7 +130,7 @@ function Contexto() {
 
         {autoseleccionando ? (
           <p className={styles.estado} role="status">
-            Entrando a {contextos[0]?.organizationName}.
+            Entrando a {conPunto(contextos[0]?.organizationName ?? '')}
           </p>
         ) : (
           <ul className={styles.lista}>

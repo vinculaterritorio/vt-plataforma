@@ -54,7 +54,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Select, Textarea } from '@vt/ui';
 import {
   CHALLENGE_PRIORITIES,
@@ -73,7 +73,7 @@ import {
 } from '@/services/challenges';
 import { listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { getAuditLog, type AuditEvent } from '@/services/audit';
-import { auditEventLabel, challengeStatusLabel } from '@/services/labels';
+import { auditEventLabel, challengeStatusLabel, conPunto } from '@/services/labels';
 import { MIN_MOTIVO_DESAFIO } from '@vt/contracts';
 import { FalloDeCarga } from './FalloDeCarga';
 import { NotaDelMinimo, esCorto } from './NotaDelMinimo';
@@ -247,6 +247,8 @@ export function ChallengeLifecycle({
   const [motivo, setMotivo] = useState('');
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mensajeAccion, setMensajeAccion] = useState<string | null>(null);
+  const avisoAccionRef = useRef<HTMLParagraphElement>(null);
 
   const cerrado = challenge.status === 'closed';
   const externa = revisionExterna !== null;
@@ -292,12 +294,19 @@ export function ChallengeLifecycle({
    * error anterior y se refresca. Sin esto, el mensaje de un fallo anterior se
    * queda en pantalla al lado de una acción que sí funcionó.
    */
-  const ejecutar = async (nombre: string, fn: () => Promise<Challenge>) => {
+  const ejecutar = async (nombre: string, fn: () => Promise<Challenge>, mensaje?: string) => {
     setOcupado(nombre);
     setError(null);
     try {
-      onChanged(await fn());
+      const nuevo = await fn();
+      if (mensaje) {
+        setMensajeAccion(mensaje);
+      }
+      onChanged(nuevo);
       await recargarApoyo();
+      setTimeout(() => {
+        avisoAccionRef.current?.focus();
+      }, 0);
     } catch (err) {
       setError(
         err instanceof Error
@@ -324,9 +333,9 @@ export function ChallengeLifecycle({
     <>
       {/* -------------------------------------------------- RF-004/005/009/010 */}
       <section className={styles.bloque} aria-labelledby="ciclo-titulo">
-        <h3 id="ciclo-titulo" className={styles.encabezado}>
+        <h2 id="ciclo-titulo" className={styles.encabezado}>
           {externa ? 'Revisión de admisibilidad' : 'Admisibilidad y avance'}
-        </h3>
+        </h2>
         {externa ? (
           <p className={styles.explicacion}>
             {presentadoPor} envió este desafío a revisión. Aquí decides su
@@ -348,6 +357,17 @@ export function ChallengeLifecycle({
             </>
           )}
         </p>
+
+        {mensajeAccion && (
+          <p
+            ref={avisoAccionRef}
+            tabIndex={-1}
+            className={styles.aviso}
+            role="status"
+          >
+            {mensajeAccion}
+          </p>
+        )}
 
         {/* RF-005: lo que se pidió, arriba y entero, porque es lo que hay que
             resolver antes de volver a enviarlo. */}
@@ -408,7 +428,13 @@ export function ChallengeLifecycle({
                 variant="secondary"
                 loading={ocupado === 'submit'}
                 aria-describedby={NOTA_ENVIO}
-                onClick={() => ejecutar('submit', () => submitChallenge(id))}
+                onClick={() =>
+                  ejecutar(
+                    'submit',
+                    () => submitChallenge(id),
+                    'Desafío enviado a revisión de admisibilidad.',
+                  )
+                }
               >
                 Enviar a revisión de admisibilidad
               </Button>
@@ -438,7 +464,13 @@ export function ChallengeLifecycle({
               <Button
                 variant="secondary"
                 loading={ocupado === 'admisible'}
-                onClick={() => ejecutar('admisible', () => reviewChallenge(id, 'admisible'))}
+                onClick={() =>
+                  ejecutar(
+                    'admisible',
+                    () => reviewChallenge(id, 'admisible'),
+                    'Desafío declarado admisible.',
+                  )
+                }
               >
                 Declarar admisible
               </Button>
@@ -448,7 +480,11 @@ export function ChallengeLifecycle({
                 disabled={notaCorta}
                 aria-describedby={notaCorta ? NOTA_REVISION : undefined}
                 onClick={() =>
-                  ejecutar('antecedentes', () => reviewChallenge(id, 'antecedentes', nota.trim()))
+                  ejecutar(
+                    'antecedentes',
+                    () => reviewChallenge(id, 'antecedentes', nota.trim()),
+                    'Se solicitaron antecedentes adicionales.',
+                  )
                 }
               >
                 Pedir antecedentes
@@ -459,7 +495,11 @@ export function ChallengeLifecycle({
                 disabled={notaCorta}
                 aria-describedby={notaCorta ? NOTA_REVISION : undefined}
                 onClick={() =>
-                  ejecutar('inadmisible', () => reviewChallenge(id, 'inadmisible', nota.trim()))
+                  ejecutar(
+                    'inadmisible',
+                    () => reviewChallenge(id, 'inadmisible', nota.trim()),
+                    'Desafío declarado inadmisible.',
+                  )
                 }
               >
                 Declarar inadmisible
@@ -486,7 +526,7 @@ export function ChallengeLifecycle({
         {externa && (challenge.status === 'admissible' || challenge.status === 'published') && (
           <p className={styles.explicacion}>
             La admisibilidad de este desafío ya se decidió: se declaró admisible.
-            Lo que sigue es de {presentadoPor}.
+            Lo que sigue es de {conPunto(presentadoPor)}
           </p>
         )}
 
@@ -495,7 +535,9 @@ export function ChallengeLifecycle({
             <Button
               variant="secondary"
               loading={ocupado === 'matching'}
-              onClick={() => ejecutar('matching', () => sendChallengeToMatching(id))}
+              onClick={() =>
+                ejecutar('matching', () => sendChallengeToMatching(id), 'Desafío enviado a matching.')
+              }
             >
               Enviar a matching
             </Button>
@@ -537,7 +579,9 @@ export function ChallengeLifecycle({
                 loading={ocupado === 'close'}
                 disabled={motivoCorto}
                 aria-describedby={motivoCorto ? NOTA_CIERRE : undefined}
-                onClick={() => ejecutar('close', () => closeChallenge(id, motivo.trim()))}
+                onClick={() =>
+                  ejecutar('close', () => closeChallenge(id, motivo.trim()), 'Desafío cerrado.')
+                }
               >
                 Cerrar desafío
               </Button>
@@ -581,9 +625,9 @@ export function ChallengeLifecycle({
       <>
       {/* -------------------------------------------------------------- RF-007 */}
       <section className={styles.bloque} aria-labelledby="prioridad-titulo">
-        <h3 id="prioridad-titulo" className={styles.encabezado}>
+        <h2 id="prioridad-titulo" className={styles.encabezado}>
           Prioridad
-        </h3>
+        </h2>
         <p className={styles.explicacion}>
           Cuánto corre. Es independiente de la admisibilidad: se puede priorizar
           un desafío que todavía no se ha revisado, y uno admisible puede quedar
@@ -611,9 +655,9 @@ export function ChallengeLifecycle({
 
       {/* -------------------------------------------------------------- RF-006 */}
       <section className={styles.bloque} aria-labelledby="taxonomia-titulo">
-        <h3 id="taxonomia-titulo" className={styles.encabezado}>
+        <h2 id="taxonomia-titulo" className={styles.encabezado}>
           Clasificación
-        </h3>
+        </h2>
         <p className={styles.explicacion}>
           Con el mismo vocabulario que clasifica las capacidades, para que el
           problema y quien sabe resolverlo se puedan comparar. Clasificar no
@@ -674,17 +718,20 @@ export function ChallengeLifecycle({
                 label="Añadir categoría"
                 value={nodoElegido}
                 placeholder={
-                  opcionesDeCatalogo.length === 0
-                    ? 'No queda ninguna por añadir'
-                    : 'Elige una categoría'
+                  catalogo.length === 0
+                    ? 'No hay categorías en el catálogo'
+                    : opcionesDeCatalogo.length === 0
+                      ? 'No queda ninguna por añadir'
+                      : 'Elige una categoría'
                 }
                 options={opcionesDeCatalogo}
+                disabled={catalogo.length === 0 || opcionesDeCatalogo.length === 0}
                 onChange={(e) => setNodoElegido(e.target.value)}
               />
             </div>
             <Button
               variant="secondary"
-              disabled={!nodoElegido}
+              disabled={!nodoElegido || catalogo.length === 0}
               loading={ocupado === 'clasificar'}
               onClick={() =>
                 ejecutar('clasificar', async () => {
@@ -702,9 +749,9 @@ export function ChallengeLifecycle({
 
       {/* -------------------------------------------- RF-010, la mitad «historial» */}
       <section className={styles.bloque} aria-labelledby="historial-titulo">
-        <h3 id="historial-titulo" className={styles.encabezado}>
+        <h2 id="historial-titulo" className={styles.encabezado}>
           Historial
-        </h3>
+        </h2>
         {eventos === null ? (
           <div data-testid="historial-sin-leer">
             <FalloDeCarga

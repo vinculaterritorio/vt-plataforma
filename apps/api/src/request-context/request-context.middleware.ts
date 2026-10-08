@@ -61,6 +61,8 @@ type SesionDeDesarrollo = {
   identityId: string;
   membershipId: string;
   organizationId: string;
+  /** `organization.kind`. Sin él, la sesión sembrada no registra necesidades (#333). */
+  organizationKind?: string;
   displayName: string;
   role: string;
 };
@@ -231,6 +233,10 @@ export class RequestContextMiddleware implements NestMiddleware {
           // que es lo que los guards tratan como "sin contexto".
           membershipId: sesion.membershipId ?? "",
           organizationId: sesion.organizationId ?? "",
+          // #333: el tipo de la organización del contexto, leído de la base al
+          // resolver la sesión (session.store.ts, PROYECCION). Sin valor no se
+          // pone la clave: para el guard, ausente es «no es una empresa».
+          ...(sesion.organizationKind ? { organizationKind: sesion.organizationKind } : {}),
           role: sesion.role ?? "",
           scope: [],
           platformAdmin,
@@ -266,6 +272,7 @@ export class RequestContextMiddleware implements NestMiddleware {
       displayName: session.displayName,
       membershipId: session.membershipId,
       organizationId: session.organizationId,
+      organizationKind: session.organizationKind ?? null,
       role: session.role,
       connection: null,
     };

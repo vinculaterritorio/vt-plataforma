@@ -10,7 +10,7 @@ import { ListaCortada } from '../ListaCortada';
 import { Dialog, Input, Select, Button } from '@vt/ui';
 import { createMembership, searchPersons, TOPE_DE_PERSONAS, type PersonOption } from '@/services/memberships';
 import styles from './AddMembershipModal.module.css';
-import { ROLE_LABELS } from '@/services/roles';
+import { rolesQueSePuedenDar, SIN_ROLES_QUE_DAR } from '@/services/roles';
 import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
 
 interface AddMembershipModalProps {
@@ -18,6 +18,12 @@ interface AddMembershipModalProps {
   onClose: () => void;
   onSuccess: () => void;
   onError: (error: string) => void;
+  /**
+   * Tipo de la organización en la que se da la membresía, tal como lo manda el
+   * servidor en el contexto activo (#333). De él sale el rol que se ofrece. Sin
+   * él —un API anterior— no se ofrece ninguno y el diálogo lo dice.
+   */
+  organizationKind?: string | null | undefined;
 }
 
 /*
@@ -34,19 +40,27 @@ interface AddMembershipModalProps {
  * identificadores. El cliente sólo traduce id → etiqueta para enseñarlos; el
  * valor que viaja es siempre el `snake_case`.
  */
-const ROLES = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
+// (Desde #333 las opciones no son «todo el catálogo»: son los roles que se
+// pueden DAR en el tipo de esta organización —`rolesQueSePuedenDar`—, que salen
+// del mismo mapa. Ofrecer los tres era ofrecer dos que el servidor rechaza.)
 
 export function AddMembershipModal({
   open,
   onClose,
   onSuccess,
   onError,
+  organizationKind,
 }: AddMembershipModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [searchInput, setSearchInput] = useState('');
   const [selectedPersonId, setSelectedPersonId] = useState('');
   const [selectedPersonName, setSelectedPersonName] = useState('');
-  const [selectedRole, setSelectedRole] = useState('gestor_institucional');
+  const [selectedRole, setSelectedRole] = useState('');
+  const rolesParaDar = rolesQueSePuedenDar(organizationKind);
+  // Lo elegido vale sólo si se puede dar aquí; si no, el que corresponde al tipo.
+  const rolElegido = rolesParaDar.some((r) => r.value === selectedRole)
+    ? selectedRole
+    : (rolesParaDar[0]?.value ?? '');
   const [persons, setPersons] = useState<PersonOption[]>([]);
   /** Cuántas casan en total. `null` es «no lo sé», y no es cero. */
   const [totalPersonas, setTotalPersonas] = useState<number | null>(null);
@@ -106,8 +120,8 @@ export function AddMembershipModal({
       return;
     }
 
-    if (!selectedRole) {
-      onError('Selecciona un rol');
+    if (!rolElegido) {
+      setSearchError(SIN_ROLES_QUE_DAR);
       return;
     }
 
@@ -115,11 +129,11 @@ export function AddMembershipModal({
     setSearchError(null);
 
     try {
-      await createMembership(selectedPersonId, selectedRole);
+      await createMembership(selectedPersonId, rolElegido);
       setSearchInput('');
       setSelectedPersonId('');
       setSelectedPersonName('');
-      setSelectedRole('gestor_institucional');
+      setSelectedRole('');
       setPersons([]);
       onSuccess();
       onClose();
@@ -232,12 +246,17 @@ export function AddMembershipModal({
           <Select
             id="role-select"
             label="Rol"
-            value={selectedRole}
+            value={rolElegido}
             onChange={(e) => setSelectedRole(e.target.value)}
-            options={ROLES}
+            options={rolesParaDar}
             disabled={submitting}
             required
           />
+          {rolesParaDar.length === 0 && (
+            <p role="alert" className={styles.error}>
+              {SIN_ROLES_QUE_DAR}
+            </p>
+          )}
         </div>
 
         <div className={styles.actions}>

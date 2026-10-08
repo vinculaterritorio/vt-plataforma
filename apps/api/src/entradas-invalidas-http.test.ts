@@ -313,7 +313,9 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     // Un desafío de UnACh que NO se envió a matching (borrador) y una capacidad
     // de la misma casa: el caso de H-71-05 de matching.
     const need = (
-      await migrador.query(
+      // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+      await migrador.anteriorALaRegla(
+        ORG_UNACH,
         `INSERT INTO need (organization_id, created_by, title, original_text)
          VALUES ($1, $2, 'ZQ-284 necesidad', 'texto') RETURNING id`,
         [ORG_UNACH, MARIA_VT_IDENTITY],

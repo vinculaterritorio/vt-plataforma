@@ -82,3 +82,11 @@
     padding: var(--vt-space-lg);
   }
 }
+
+.modalTexto {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: 1.55;
+  color: var(--vt-sem-text-primary);
+}
+

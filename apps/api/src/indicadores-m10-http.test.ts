@@ -525,7 +525,8 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
       // Una necesidad del MES PASADO, convertida ESTE mes. Es el caso corriente:
       // registrar en agosto y convertir en septiembre.
       const need = (
-        await migrador.comoOrg(
+        // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+        await migrador.anteriorALaRegla(
           ORG_ST_NUBLE,
           `INSERT INTO need (organization_id, created_by, title, original_text, created_at)
            VALUES ($1, $2, 'ZQ-M10 necesidad del mes pasado', 'texto',

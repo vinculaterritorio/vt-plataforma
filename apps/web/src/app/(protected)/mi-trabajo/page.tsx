@@ -21,7 +21,12 @@ import { Alert, Button, EmptyState, buttonLinkProps } from '@vt/ui';
 import { NeedsList } from '@/components/NeedsList';
 import { WorkQueue } from '@/components/WorkQueue';
 import { useSession } from '@/contexts/SessionContext';
-import { canRegisterNeed, canStructureNeed } from '@/services/roles';
+import {
+  canRegisterNeed,
+  canStructureNeed,
+  seConoceElTipo,
+  TIPO_SIN_COMPROBAR,
+} from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import { PageHeader } from '@/components/PageHeader';
 import { claimPlatform, getPlatformStatus } from '@/services/platform';
@@ -141,9 +146,19 @@ export default function HomePage() {
   }
 
   const role = ctx.role;
-  const registra = canRegisterNeed(role);
+  // #333 (I-4): registrar es de una empresa. El tipo viene del servidor en el
+  // contexto activo; sin él no se ofrece el alta.
+  const registra = canRegisterNeed(role, ctx.organizationKind);
   const estructura = canStructureNeed(role);
-  const subtitle = registra
+  // Con el rol de quien registra y SIN tipo (un API anterior a #333) no se sabe
+  // si esta organización es una empresa: no se le dice ni que registre ni que
+  // «las necesidades las registra la industria», que sería hablarle de sí misma
+  // como de otra. Se dice que no se pudo comprobar.
+  const tipoSinComprobar =
+    role === 'representante_empresarial' && !seConoceElTipo(ctx.organizationKind);
+  const subtitle = tipoSinComprobar
+    ? `Contexto de ${ctx.organizationName}. ${TIPO_SIN_COMPROBAR} Guardar no publica.`
+    : registra
     ? `Registra la necesidad de ${ctx.organizationName}. Solo tu empresa ve el borrador. Guardar no publica.`
     : estructura
       ? `Estructura el trabajo de ${ctx.organizationName}. Las necesidades territoriales las registra la industria. Guardar no publica.`

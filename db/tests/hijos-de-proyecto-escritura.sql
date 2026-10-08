@@ -87,8 +87,11 @@ INSERT INTO organization (id, legal_name, kind) VALUES
   (pg_temp.fila(0, 3), 'Organismo Público Tres',       'estado'),
   (pg_temp.fila(0, 4), 'Empresa de Prueba',            'empresa'),
   (pg_temp.fila(0, 5), 'Universidad de Prueba',        'universidad');
+-- #333 (0085): cada membresía lleva el rol de SU tipo de organización (antes
+-- las cinco eran gestor_institucional). El rol no es lo que mide esta suite.
 INSERT INTO membership (id, vt_identity_id, organization_id, role)
-SELECT pg_temp.fila(8, n), :'IDENT', pg_temp.fila(0, n), 'gestor_institucional' FROM generate_series(1, 5) n;
+SELECT pg_temp.fila(8, n), :'IDENT', o.id, vt_rol_que_corresponde_al_tipo(o.kind)
+  FROM generate_series(1, 5) n JOIN organization o ON o.id = pg_temp.fila(0, n);
 INSERT INTO project (id, organization_id, created_by, title)
 SELECT pg_temp.fila(5, n), pg_temp.fila(0, n), :'IDENT', 'Proyecto de la organización ' || n FROM generate_series(1, 5) n;
 INSERT INTO funding_application (id, organization_id, call_id, project_id, title)

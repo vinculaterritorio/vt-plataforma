@@ -77,9 +77,12 @@ BEGIN;
   SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000001', true);
   DO $$
   BEGIN
+    -- #333 (0085): el rol es el que corresponde a …004, una empresa. Con
+    -- gestor_institucional la rechazaba antes el disparador de rol y tipo, y
+    -- este bloque dejaba de medir la RLS, que es lo suyo.
     INSERT INTO membership (vt_identity_id, organization_id, role, status)
     VALUES ('00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000004',
-            'gestor_institucional', 'active');
+            'representante_empresarial', 'active');
     PERFORM set_config('vt_prueba.r5', 'aceptada', true);
   EXCEPTION WHEN insufficient_privilege THEN
     PERFORM set_config('vt_prueba.r5', 'rechazada', true);
@@ -381,18 +384,25 @@ BEGIN;
 ROLLBACK;
 
 \echo '== (14) R11: el ingreso con invitación crea y reactiva la membresía de la invitación =='
+-- #333 (0085): la revocada del seed en …003 (…013) es gestor_institucional en
+-- una empresa, una fila anterior a la regla que ya no se reactiva. El camino
+-- se mide con una que encaja: se revoca la de Rodrigo en …004 y la invitación
+-- la devuelve, con el inquilino de la invitación.
 BEGIN;
-  SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000003', true);
+  SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
+  UPDATE membership SET status = 'revoked', valid_until = now()
+   WHERE id = '00000000-0000-4000-8000-000000000014';
   WITH concedida AS (
     INSERT INTO membership (vt_identity_id, organization_id, role, status)
-    VALUES ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000003',
-            'gestor_institucional', 'active')
+    VALUES ('00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000004',
+            'representante_empresarial', 'active')
     ON CONFLICT (vt_identity_id, organization_id, role) DO UPDATE
        SET status = 'active', valid_until = NULL
     RETURNING id, status
   )
   SELECT CASE WHEN count(*) = 1 AND bool_and(status = 'active')
-    THEN 'PASA  254-14 (R11: INSERT … ON CONFLICT DO UPDATE reactiva la revocada de …003)'
+               AND bool_and(id = '00000000-0000-4000-8000-000000000014')
+    THEN 'PASA  254-14 (R11: INSERT … ON CONFLICT DO UPDATE reactiva la revocada de …004)'
     ELSE 'FALLA 254-14 (R11: la invitación no concede la membresía)'
   END AS resultado FROM concedida;
 ROLLBACK;

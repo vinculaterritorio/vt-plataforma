@@ -14,6 +14,8 @@ import { aConsulta } from "../../busqueda/consulta";
 import { validarCampoDeNecesidad, validarCamposDeTexto } from "../../common/sanitize";
 import { validarAccesoATenant, validarActualizacionAhora } from "../../common/tenant-access";
 import { MotivoDeConflicto, motivoDeConflicto } from "../../common/motivo-de-conflicto";
+import { traducirRestricciones } from "../../common/errores-pg";
+import { RESTRICCION_NECESIDAD_DE_EMPRESA } from "../../common/rol-y-tipo";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
@@ -268,7 +270,15 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
   validarTextosDeNecesidad(input);
   const pedida = comunaPedida(input);
 
-  return withTenantContext(tx, ctx, async (t) => {
+  /*
+   * #333 (I-4): una necesidad la registra una empresa. Quien lo decide primero
+   * es el guard (`need.create` mira `ctx.organizationKind`); la base lo impone
+   * por su cuenta con el disparador `need_la_registra_una_empresa` (0085), que
+   * mira a la organización dueña y no a la membresía. Si alguien llega aquí sin
+   * pasar por el guard, ese rechazo sale como 403 con la misma frase, no como
+   * un 500 con el texto del motor.
+   */
+  return traducirRestricciones(() => withTenantContext(tx, ctx, async (t) => {
     const comuna = typeof pedida === "string" ? await comunaDelCatalogo(t, pedida) : null;
     const res = await t.query(
       `WITH n AS (
@@ -291,6 +301,14 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
     if (!need) throw new DomainError(ErrorCodes.CONFLICT, "La necesidad no pudo crearse.");
     await audit(t, ctx, "NeedCreated", "need", need.id);
     return need;
+  }), {
+    [RESTRICCION_NECESIDAD_DE_EMPRESA]: {
+      codigo: ErrorCodes.AUTH_FORBIDDEN,
+      mensaje:
+        "Las necesidades las registra una empresa, y la organización con la que estás trabajando no lo es. " +
+        "Si representas a una empresa, cambia a ese contexto desde la barra superior; " +
+        "si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.",
+    },
   });
 };
 

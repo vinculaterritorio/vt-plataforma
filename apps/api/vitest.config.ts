@@ -100,7 +100,13 @@ export default defineConfig({
     hookTimeout: 20_000,
     // Carga .env antes de cualquier test; después envuelve `fetch` para comparar
     // con el contrato toda respuesta 2xx del API (#312).
-    setupFiles: ["src/test-setup.ts", "src/pruebas/contrato-en-fetch.ts"],
+    // Y, al terminar cada fichero, se comprueba que no dejó apagado ningún
+    // disparador de la 0085 (#333): `src/pruebas/disparadores-encendidos.ts`.
+    setupFiles: [
+      "src/test-setup.ts",
+      "src/pruebas/contrato-en-fetch.ts",
+      "src/pruebas/disparadores-encendidos.ts",
+    ],
     sequence: { sequencer: ConCoberturaAlFinal },
   },
 });

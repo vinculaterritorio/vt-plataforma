@@ -25,24 +25,29 @@
 -- permiso que no está **rechaza**: «permission denied for table». Por eso los
 -- dos ataques de abajo son «DEBE FALLAR» y no «DEBE FALLAR EN SILENCIO».
 \set ON_ERROR_STOP off
-\set UNACH '00000000-0000-4000-8000-000000000001'
-\set IDENT '00000000-0000-4000-8000-000000000031'
+-- #333 (0085): la organización de esta suite es una EMPRESA (Agrícola Las
+-- Vegas) y quien sube es su representante. Hasta el 07-10-2026 era la UnACh,
+-- pero el archivo cuelga de una necesidad y una necesidad nueva sólo la
+-- registra una empresa. A lo que se mide —que el historial de archivos no se
+-- reescribe— le da igual de quién sea.
+\set EMPRESA '00000000-0000-4000-8000-000000000004'
+\set IDENT '00000000-0000-4000-8000-000000000032'
 BEGIN;
 SET LOCAL ROLE vt_app_runtime;
-SELECT set_config('vt.organization_id', :'UNACH', true);
+SELECT set_config('vt.organization_id', :'EMPRESA', true);
 
 INSERT INTO need (id, organization_id, created_by, title, original_text)
-VALUES ('a9991111-0000-4000-8000-000000000001', :'UNACH', :'IDENT', 'n', 't');
+VALUES ('a9991111-0000-4000-8000-000000000001', :'EMPRESA', :'IDENT', 'n', 't');
 
 \echo '=== (1) EL LADO QUE DEBE PASAR: se sube una primera versión ==='
 INSERT INTO file_asset (id, organization_id, need_id, uploaded_by, file_name, mime_type, size_bytes, content)
-VALUES ('f0001111-0000-4000-8000-000000000001', :'UNACH', 'a9991111-0000-4000-8000-000000000001',
+VALUES ('f0001111-0000-4000-8000-000000000001', :'EMPRESA', 'a9991111-0000-4000-8000-000000000001',
         :'IDENT', 'convenio.md', 'text/markdown', 3, '\x616263');
 
 \echo ''
 \echo '=== (2) EL LADO QUE DEBE PASAR: la segunda carga NO reemplaza a la primera ==='
 INSERT INTO file_asset (id, organization_id, need_id, uploaded_by, file_name, mime_type, size_bytes, content)
-VALUES ('f0001111-0000-4000-8000-000000000002', :'UNACH', 'a9991111-0000-4000-8000-000000000001',
+VALUES ('f0001111-0000-4000-8000-000000000002', :'EMPRESA', 'a9991111-0000-4000-8000-000000000001',
         :'IDENT', 'convenio.md', 'text/markdown', 3, '\x646566');
 SELECT CASE WHEN count(*) = 2 THEN 'PASA STO-001-el-historial-se-acumula'
             ELSE 'FALLA STO-001-el-historial-se-acumula: quedan ' || count(*)::text || ' de 2' END AS veredicto

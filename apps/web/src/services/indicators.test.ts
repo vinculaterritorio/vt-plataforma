@@ -85,6 +85,12 @@ describe("formatIndicatorValue — M-07 (PROPUESTA, #315)", () => {
 });
 
 describe("formatIndicatorValue — M-06 sin pares", () => {
+  it('redondea en español sin presentar una duración positiva como cero (#344)', () => {
+    expect(formatIndicatorValue(fila({ id: 'M-06', valor: 3.141592, nCelda: 2 }))).toBe('3,1 días');
+    expect(formatIndicatorValue(fila({ id: 'M-06', valor: 0.005784132899305556, nCelda: 2 }))).toBe('Menos de 0,1 días');
+    expect(formatIndicatorValue(fila({ id: 'M-06', valor: 0, nCelda: 2 }))).toBe('0 días');
+    expect(formatIndicatorValue(fila({ id: 'M-06', numerador: 2.71828, nCelda: 2 }))).toBe('2,7 días');
+  });
   it("valor null dice que no hubo pares, no «0 días»", () => {
     const t = formatIndicatorValue(fila({ id: "M-06", numerador: 0, valor: null, nCelda: 0 }));
     expect(t).toBe("Sin pares en el mes");

@@ -9,6 +9,17 @@ export interface ContextOption {
   membershipId: string;
   organizationId: string;
   organizationName: string;
+  /**
+   * Tipo de la organización (`organization.kind`): universidad, empresa, estado
+   * u operador. Lo resuelve el SERVIDOR y viene en el contexto activo y en cada
+   * opción de `/contexts` (#333). Aquí sólo sirve para no ofrecer lo que el
+   * servidor va a negar; quien decide es él, con el tipo que lee por su cuenta.
+   *
+   * OPCIONAL A PROPÓSITO: un API anterior a #333 no lo manda. Y ausente no es
+   * «cualquiera»: `canRegisterNeed` y los selectores de rol lo tratan como «no
+   * se sabe», que es no ofrecer.
+   */
+  organizationKind?: string;
   role: string;
   ecosystemId?: string | null;
   ecosystemName?: string | null;

@@ -17,11 +17,13 @@
  *      controlador de plataforma.
  */
 import "reflect-metadata";
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Pool } from "pg";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { closePool, withPlatformContext, withTx } from "@vt/auth";
 import { migradorConTenant } from "./pruebas/migrador-con-tenant";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import { CLASIFICACION_TABLA_DE_PLATAFORMA, listOrganizationsAdmin } from "./modules/admin/admin.service";
 import { K_SMALL_N } from "./common/small-n";
 import { CARLA_VT_IDENTITY } from "./mocks/mock-corpus";
@@ -50,8 +52,28 @@ const fuentes = (dir: string): string[] =>
   });
 
 describe("#282 · la tabla de plataforma lleva el umbral small-N y no es publicable", () => {
+  /*
+   * La autoridad de plataforma la pone la prueba: en una base recién construida
+   * nadie figura en `platform_admin`, y sin ella todo recuento de miembros sale
+   * null y el caso de «k miembros» falla por la razón equivocada (hallazgo del
+   * constructor de #333, 07-10-2026: pasaba sólo donde Carla ya administraba).
+   */
+  let admins: Pool | undefined;
+  let restaurarAdmins: (() => Promise<void>) | undefined;
+  beforeAll(async () => {
+    admins = new Pool({ connectionString: process.env.DATABASE_MIGRATION_URL!, max: 1 });
+    restaurarAdmins = await aislarPlatformAdmin(admins, [CARLA_VT_IDENTITY]);
+  });
+
   afterAll(async () => {
-    await closePool();
+    // Si `beforeAll` falló, ninguna de las dos existe: sin los `?.` esto lanzaba
+    // TypeError y los pools quedaban abiertos. Reponer va primero; cerrar, siempre.
+    try {
+      await restaurarAdmins?.();
+    } finally {
+      await admins?.end();
+      await closePool();
+    }
   });
 
   it("la respuesta se rotula: operativa, no publicable, con umbral, sólo para platform.admin", async () => {

@@ -101,7 +101,9 @@ describe("#285: conformidad con el contrato de #71", () => {
 
     // Un desafío propio, para que el total de /challenges no sea cero.
     const need = (
-      await migrador.query(
+      // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
+      await migrador.anteriorALaRegla(
+        ORG_UNACH,
         `INSERT INTO need (organization_id, created_by, title, original_text)
          VALUES ($1, $2, 'ZQ-285 necesidad', 'texto') RETURNING id`,
         [ORG_UNACH, MARIA_VT_IDENTITY],
