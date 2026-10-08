@@ -47,7 +47,7 @@
           "hecho": false
         },
         {
-          "paso": "B (M) · web: /memberships, /admin/memberships y /funding. En curso por Agy en agy/342, que la tomó por su cuenta el 08-10 sobre una fusión de la rama aún sin terminar del agente de A y C (bde307f, f402138): su base va a cambiar cuando ese agente entregue",
+          "paso": "B (M) · web: /memberships, /admin/memberships y /funding. En curso por Agy en agy/342, por orden directa del dueño (08-10), sobre una fusión de la rama aún sin terminar del agente de A y C: su base cambia cuando ese agente entregue",
           "hecho": false
         },
         {
@@ -122,7 +122,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "todo. Se le encargó a Agy el 08-10 y no la tomó: sigue en la cola",
+      "falta": "todo. Sigue en la cola: el dueño puso a Agy en el paso B de #342",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
