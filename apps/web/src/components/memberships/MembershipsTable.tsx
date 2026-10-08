@@ -25,13 +25,14 @@ import { Cargando } from '../Cargando';
 interface MembershipsTableProps {
   memberships: AdminMembership[];
   loading?: boolean;
+  canManage?: boolean;
   /**
    * El botón que se pulsó va con la llamada: la página lo necesita para
    * devolverle el foco al cancelar la confirmación (#255). Sin él, cerrar el
    * modal dejaba el foco en `BODY`.
    */
-  onRevoke: (id: string, name: string, disparador: HTMLElement) => void;
-  onReactivate: (id: string, name: string, disparador: HTMLElement) => void;
+  onRevoke?: (id: string, name: string, disparador: HTMLElement) => void;
+  onReactivate?: (id: string, name: string, disparador: HTMLElement) => void;
   /**
    * La membresía con la que trabaja quien mira: la del contexto activo. El API
    * rechaza revocarla con 409 (`revokeMembership`, «te quedarías sin acceso»),
@@ -82,6 +83,7 @@ const formatDate = (isoString: string): string => {
 export function MembershipsTable({
   memberships,
   loading = false,
+  canManage = true,
   onRevoke,
   onReactivate,
   ownMembershipId = null,
@@ -112,7 +114,7 @@ export function MembershipsTable({
             <th scope="col">Rol</th>
             <th scope="col">Estado</th>
             <th scope="col">Desde</th>
-            <th scope="col">Acciones</th>
+            {canManage && <th scope="col">Acciones</th>}
           </tr>
         </thead>
         <tbody>
@@ -132,51 +134,53 @@ export function MembershipsTable({
               <td data-label="Desde" className={styles.date}>
                 {formatDate(m.validFrom)}
               </td>
-              <td data-label="Acciones" className={styles.actions}>
-                {/*
-                  * Las dos acciones eran el MISMO `.actionBtn`, y esa copia
-                  * local tenía un defecto que el sistema no tiene: al pasar el
-                  * ratón se ponía roja de peligro en los dos casos. Revocar lo
-                  * es; reactivar a alguien no destruye nada. Aquí cada una toma
-                  * su variante y el color vuelve a significar algo.
-                  */}
-                {m.status === 'active' && m.membershipId === ownMembershipId && (
-                  <span className={styles.noAction}>Tu membresía en este contexto</span>
-                )}
-                {/*
-                  * Aquí había un `revoking`/`reactivating` local que se ponía y
-                  * se quitaba en el mismo clic, antes de que React pintara: el
-                  * «Revocando…» no se veía nunca. La espera real la enseña el
-                  * modal de confirmación.
-                  */}
-                {m.status === 'active' && m.membershipId !== ownMembershipId && (
-                  <Button
-                    variant="danger"
-                    size="compact"
-                    onClick={(e: MouseEvent<HTMLButtonElement>) =>
-                      onRevoke(m.membershipId, m.fullName, e.currentTarget)
-                    }
-                    aria-label={`Revocar membresía de ${m.fullName}`}
-                  >
-                    Revocar
-                  </Button>
-                )}
-                {m.status === 'revoked' && (
-                  <Button
-                    variant="secondary"
-                    size="compact"
-                    onClick={(e: MouseEvent<HTMLButtonElement>) =>
-                      onReactivate(m.membershipId, m.fullName, e.currentTarget)
-                    }
-                    aria-label={`Reactivar membresía de ${m.fullName}`}
-                  >
-                    Reactivar
-                  </Button>
-                )}
-                {m.status === 'suspended' && (
-                  <span className={styles.noAction}>—</span>
-                )}
-              </td>
+              {canManage && (
+                <td data-label="Acciones" className={styles.actions}>
+                  {/*
+                    * Las dos acciones eran el MISMO `.actionBtn`, y esa copia
+                    * local tenía un defecto que el sistema no tiene: al pasar el
+                    * ratón se ponía roja de peligro en los dos casos. Revocar lo
+                    * es; reactivar a alguien no destruye nada. Aquí cada una toma
+                    * su variante y el color vuelve a significar algo.
+                    */}
+                  {m.status === 'active' && m.membershipId === ownMembershipId && (
+                    <span className={styles.noAction}>Tu membresía en este contexto</span>
+                  )}
+                  {/*
+                    * Aquí había un `revoking`/`reactivating` local que se ponía y
+                    * se quitaba en el mismo clic, antes de que React pintara: el
+                    * «Revocando…» no se veía nunca. La espera real la enseña el
+                    * modal de confirmación.
+                    */}
+                  {m.status === 'active' && m.membershipId !== ownMembershipId && (
+                    <Button
+                      variant="danger"
+                      size="compact"
+                      onClick={(e: MouseEvent<HTMLButtonElement>) =>
+                        onRevoke?.(m.membershipId, m.fullName, e.currentTarget)
+                      }
+                      aria-label={`Revocar membresía de ${m.fullName}`}
+                    >
+                      Revocar
+                    </Button>
+                  )}
+                  {m.status === 'revoked' && (
+                    <Button
+                      variant="secondary"
+                      size="compact"
+                      onClick={(e: MouseEvent<HTMLButtonElement>) =>
+                        onReactivate?.(m.membershipId, m.fullName, e.currentTarget)
+                      }
+                      aria-label={`Reactivar membresía de ${m.fullName}`}
+                    >
+                      Reactivar
+                    </Button>
+                  )}
+                  {m.status === 'suspended' && (
+                    <span className={styles.noAction}>—</span>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

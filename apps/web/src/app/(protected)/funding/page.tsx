@@ -32,7 +32,10 @@ import { ListaCortada } from '@/components/ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import Link from 'next/link';
 import { Button, EmptyState, Input, RequiredLegend, Select } from '@vt/ui';
-import { MIN_NOMBRE_FINANCIAMIENTO } from '@vt/contracts';
+import {
+  MIN_NOMBRE_FINANCIAMIENTO,
+  TIPO_QUE_MANTIENE_EL_CATALOGO_DE_FINANCIAMIENTO,
+} from '@vt/contracts';
 import { Megaphone } from 'lucide-react';
 import { useSession } from '@/contexts/SessionContext';
 import {
@@ -70,7 +73,13 @@ const TIPOS = FUNDING_SOURCE_KINDS.map((k) => ({ value: k, label: k }));
 export default function FundingPage() {
   const { session, loading: sessionLoading } = useSession();
   const rol = session?.activeContext?.role;
-  const mantieneElCatalogo = rol === ROL_QUE_MANTIENE_EL_CATALOGO;
+  const tipoOrg = session?.activeContext?.organizationKind;
+  // #342: mantener el catálogo exige gestor_regional Y que la organización sea
+  // la Secretaría Técnica (`operador`). Un organismo del Estado (I-3) o una
+  // universidad no lo mantiene aunque tenga gestor regional.
+  const mantieneElCatalogo =
+    rol === ROL_QUE_MANTIENE_EL_CATALOGO &&
+    tipoOrg === TIPO_QUE_MANTIENE_EL_CATALOGO_DE_FINANCIAMIENTO;
 
   const [convocatorias, setConvocatorias] = useState<FundingCall[]>([]);
 

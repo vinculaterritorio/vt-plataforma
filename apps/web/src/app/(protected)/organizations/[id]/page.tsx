@@ -82,14 +82,14 @@ export default function OrganizationDetailPage() {
   const { session } = useSession();
   const contexto = workingOrganization(session);
   /*
-   * La MISMA compuerta que el guard del servidor: esta organización es la del
-   * contexto activo Y el rol la gestiona. Sin ella se pintaría el formulario a
-   * quien va a recibir un 403, y el fallo aparecería después de escribirlo todo.
+   * Desde #342 (decisión del dueño L-196): ningún rol de organización administra
+   * su propia organización (`organization.manage`). Editar la ficha y cobertura
+   * queda reservado a la administración de la plataforma (`platformAdmin`).
    */
   const puedeMantener =
     Boolean(contexto) &&
     contexto?.organizationId === params.id &&
-    ROLES_QUE_MANTIENEN.includes(contexto?.role ?? '');
+    Boolean(session?.platformAdmin);
 
   useEffect(() => {
     // Se pide ESTA organización, no el listado entero. Antes se llamaba al

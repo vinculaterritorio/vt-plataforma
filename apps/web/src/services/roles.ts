@@ -211,65 +211,53 @@ export function canReviewChallenge(role: string | undefined): boolean {
   return (ROLES_QUE_REVISAN_ADMISIBILIDAD as readonly string[]).includes(role ?? '');
 }
 
+export const ROLES_QUE_ADMINISTRAN_UNIDADES = [
+  "gestor_institucional",
+  "gestor_regional",
+] as const;
+
 export function canManageUnits(role: string | undefined): boolean {
-  return canManageMemberships(role);
+  return (ROLES_QUE_ADMINISTRAN_UNIDADES as readonly string[]).includes(role ?? '');
 }
 
-/** Los del catálogo que administran membresías. Mismo conjunto que
- * `MEMBERSHIP_ADMIN_ROLES` en el guard del API: si se separan, la interfaz
- * vuelve a prometer lo que el servidor niega. */
-export const ROLES_QUE_ADMINISTRAN_MEMBRESIAS = [
+/**
+ * ROLES_QUE_ADMINISTRAN_MEMBRESIAS — vacía por la decisión del dueño del
+ * 07-10-2026 (L-196): «nadie puede administrar o auto administrar su
+ * organización; ese rol y acción sólo queda disponible para la administración».
+ *
+ * Mismo conjunto que `MEMBERSHIP_ADMIN_ROLES` en el guard del API (`bde307f`).
+ */
+export const ROLES_QUE_ADMINISTRAN_MEMBRESIAS: readonly string[] = [];
+
+/**
+ * Roles autorizados para VER quiénes integran su organización (`membership.view`),
+ * sin poder mutar membresías (L-196).
+ */
+export const ROLES_QUE_VEN_MEMBRESIAS = [
   "gestor_institucional",
   "gestor_regional",
 ] as const;
 
 /**
- * Policy membership.manage (G-R-2) o capacidad de plataforma (C-16).
- *
- * ─────────────────────────────────── EL ROL REAL MANDA SOBRE EL DE PLATAFORMA
- *
- * Corregido el 09-09-2026, medido en vivo. Esto decía
- * `Boolean(platformAdmin) || role === …`, y ese `||` primero se lo cargaba
- * todo: con `platformAdmin` en true daba permiso SIN MIRAR EL ROL.
- *
- * Lo que se veía: María Fuentes, administradora de plataforma y representante
- * empresarial en la Universidad Adventista, abría /memberships y le salía la
- * pantalla ENTERA de gestión —«Otorgar membresía», «Otorgar la primera», la
- * tabla de miembros— mientras cada carga recibía 403 del API. La interfaz
- * ofrecía acciones que no podían funcionar.
- *
- * El servidor no tiene ninguna duda: `policy.guard.ts` exige que `ctx.role`
- * esté en `MEMBERSHIP_ADMIN_ROLES` y no mira `platformAdmin` para nada. Y este
- * mismo archivo ya lo tenía escrito tres funciones más arriba, en
- * `isPlatformActing`: «no eleva una membresía real: si hay rol de catálogo,
- * manda ese rol (C1 Brief L35)». `canRegisterNeed` y `canStructureNeed` ya lo
- * respetaban. Ésta era la que se lo saltaba.
- *
- * La combinación rota —rol de catálogo QUE NO ADMINISTRA más `platformAdmin`—
- * no estaba en ninguna prueba: se fijaban «gestor», «representante» y
- * «plataforma sin rol» por separado, nunca las dos a la vez.
- *
- * Y EL RESTO, CERRADO EL 11-09-2026.
- *
- * Hasta esa fecha, con `platformAdmin` y NINGÚN rol esto devolvía true. La nota
- * del 09-09 lo dejó a propósito argumentando que el servidor respondía «Activa
- * un contexto para continuar» y que ahí la pantalla sí guiaba.
- *
- * Esa nota miraba UNA de las dos puertas. Con una organización en sesión —modo
- * soporte— el guard responde ANTES, por la rama act-as de `policy.guard.ts:243`,
- * que excluye `membership.manage` a propósito, y su mensaje habla de registrar
- * necesidades y de representante empresarial… en la pantalla de membresías. Eso
- * no guía a ningún sitio.
- *
- * Ahora decide el rol y solo el rol, que es lo que hace el guard. La pregunta
- * «¿le enseño la entrada del menú?» es OTRA, y `SideNav` la responde por su
- * cuenta: sigue enseñándola a quien administra la plataforma sin rol, porque esa
- * pantalla ya explica el caso y esconderla haría el mensaje inalcanzable.
- *
- * Si esta decisión estuvo mal: un administrador de plataforma no administra
- * membresías sin una membresía real. Es exactamente lo que el API ya imponía, o
- * sea que no empeora nada; lo que cambia es que la interfaz deja de prometerlo.
+ * Policy membership.manage (G-R-2) — solo administración de plataforma (L-196).
  */
+export function canManageMemberships(
+  role?: string,
+  platformAdmin?: boolean,
+): boolean {
+  return Boolean(platformAdmin);
+}
+
+/**
+ * Policy membership.view — roles de organización gestores o administración de plataforma.
+ */
+export function canViewMemberships(
+  role: string | undefined,
+  platformAdmin?: boolean,
+): boolean {
+  return Boolean(platformAdmin) || (ROLES_QUE_VEN_MEMBRESIAS as readonly string[]).includes(role ?? '');
+}
+
 /**
  * Los que pueden LLEVARSE el catálogo entero. Mismo conjunto que `EXPORT_ROLES`
  * en el guard del API: si se separan, la interfaz vuelve a prometer lo que el
@@ -294,32 +282,9 @@ export function canExportCatalogue(role: string | undefined): boolean {
   return (ROLES_QUE_EXPORTAN as readonly string[]).includes(role ?? '');
 }
 
-export function canManageMemberships(role: string | undefined): boolean {
-  return (ROLES_QUE_ADMINISTRAN_MEMBRESIAS as readonly string[]).includes(role ?? '');
-}
-
-/**
- * ¿Se le ENSEÑA la entrada de membresías en el menú? Es OTRA pregunta.
- *
- * `canManageMemberships` responde si PUEDE, y responde lo mismo que el guard.
- * Ésta responde si se le ofrece el camino, y a propósito dice que sí en un caso
- * en el que no puede: quien administra la plataforma y no tiene rol en la
- * organización activa.
- *
- * El motivo es que desde el PR #65 esa pantalla explica justo ese caso y le dice
- * cómo salir. Esconder la entrada dejaría el mensaje inalcanzable, que es el
- * mismo defecto que `OtroContextoLoPermite` existe para no repetir: la ausencia
- * de información se lee como información.
- *
- * A un rol de catálogo que no administra NO se le enseña: ya tiene rol, y no hay
- * salida que explicarle.
- *
- * Las dos preguntas vivieron meses en una sola función, y de ahí salió la
- * pantalla que ofrecía botones que el API rechazaba.
- */
 export function canSeeMembershipsNav(
   role: string | undefined,
   platformAdmin: boolean,
 ): boolean {
-  return canManageMemberships(role) || (platformAdmin && !role);
+  return (ROLES_QUE_VEN_MEMBRESIAS as readonly string[]).includes(role ?? '') || (platformAdmin && !role);
 }

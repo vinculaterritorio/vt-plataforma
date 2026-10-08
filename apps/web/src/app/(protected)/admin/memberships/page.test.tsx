@@ -50,6 +50,7 @@ const { SESION } = vi.hoisted(() => ({
     session: {
       identityId: 'id-carla',
       displayName: 'Carla Muñoz',
+      platformAdmin: true,
       activeContext: {
         membershipId: 'm-carla',
         organizationId: 'org-1',
@@ -104,6 +105,8 @@ beforeEach(() => {
   listar.mockReset().mockResolvedValue([CARLA, JUAN, ANA]);
   revocar.mockReset();
   reactivar.mockReset();
+  SESION.session.platformAdmin = true;
+  SESION.session.activeContext.role = 'gestor_institucional';
 });
 
 const avisos = () => screen.getByTestId('avisos-membresias');
@@ -318,5 +321,31 @@ describe('/admin/memberships · un fallo de carga no es «no hay membresías» (
     const region = await screen.findByRole('region', { name: 'Membresías' });
     expect(region.getAttribute('tabindex')).toBe('0');
     expect(within(region).getByRole('table')).toBeDefined();
+  });
+});
+
+describe('/admin/memberships · sólo lectura sin platformAdmin (L-196)', () => {
+  beforeEach(() => {
+    SESION.session.platformAdmin = false;
+    SESION.session.activeContext.role = 'gestor_institucional';
+  });
+
+  it('no ofrece agregar membresía ni acciones de mutación, y explica que la plataforma administra', async () => {
+    listar.mockResolvedValue([CARLA, JUAN, ANA]);
+    render(<AdminMembershipsPage />);
+    await screen.findByText('Juan Pérez');
+
+    expect(screen.queryByRole('button', { name: 'Agregar membresía' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Acciones' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Revocar/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reactivar/ })).toBeNull();
+    expect(screen.getByText(/las administra la plataforma/i)).toBeDefined();
+  });
+
+  it('acceso denegado si no es platformAdmin y su rol no permite ver membresías', async () => {
+    SESION.session.activeContext.role = 'representante_empresarial';
+    render(<AdminMembershipsPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Acceso denegado' })).toBeDefined();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 });
