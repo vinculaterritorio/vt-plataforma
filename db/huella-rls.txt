@@ -14,10 +14,21 @@
 # alguien lo vea. Se regenera a proposito, como el sello de las migraciones:
 #   docker exec vt_ci_pg psql -U postgres -d vt_ci -tAF"|" -c "SELECT relname, relrowsecurity::int, relforcerowsecurity::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=|public| AND c.relkind=|r| ORDER BY relname"
 #
-# Hoy: 73 tablas, 51 con FORCE RLS, 22 sin (identidad, catalogos y sesiones,
+# Hoy: 73 tablas, 54 con FORCE RLS, 19 sin (identidad, catalogos y sesiones,
 # que son globales por diseno). CONTADO sobre las lineas de abajo, no sumado de
 # cabeza: esta cabecera decia «47 con FORCE, 26 sin» y las lineas ya sumaban 48
 # y 25 antes de la 0079.
+#
+# 08-10-2026 · 51 -> 54 (migracion 0088, #342): el catalogo comun de
+# financiamiento -funding_source, funding_instrument y funding_call- pasa de
+# 0|0 a 1|1. No tienen organization_id y se siguen LEYENDO desde cualquier
+# contexto (SELECT con USING (true), como capability_taxonomy): lo que cambia
+# es que solo se crean o cambian con el inquilino de una organizacion
+# `operador`, la Secretaria Tecnica. Hasta aqui el control vivia solo en el
+# servicio y miraba solo el rol: con `gestor_regional` en otra organizacion se
+# escribia el catalogo de todos (medido en navegador el 07-10-2026). Las tres
+# lineas se cambiaron y la huella entera se contrasto con la consulta de arriba
+# sobre una base efimera migrada desde cero.
 #
 # 02-10-2026 · 48 -> 51 (migracion 0079, #300, decision INTERINA): las tres
 # tablas de plataforma -security_incident, capability_taxonomy e
@@ -52,11 +63,11 @@ file_asset|1|1
 funding_application_item|1|1
 funding_application_party|1|1
 funding_application|1|1
-funding_call|0|0
-funding_instrument|0|0
+funding_call|1|1
+funding_instrument|1|1
 funding_prescreen_criterion|1|1
 funding_prescreen|1|1
-funding_source|0|0
+funding_source|1|1
 idempotency_record|1|1
 identity_link_request|0|0
 indicator_definition|1|1

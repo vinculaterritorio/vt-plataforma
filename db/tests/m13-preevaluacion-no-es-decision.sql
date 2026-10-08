@@ -92,14 +92,26 @@ ROLLBACK TO s9;
 -- servicio, no en el motor: el rol no llega hasta aqui. Lo comprueban por los dos
 -- lados las pruebas HTTP de financiamiento con las tres personas del seed.
 --
--- Lo que el motor SI sigue imponiendo, y es lo que se mide aqui, son las tres
--- cosas que ningun rol puede saltarse.
+-- Desde la 0088 (#342) el motor SI impone la otra mitad: el TIPO de la
+-- organizacion. El catalogo solo se escribe con el inquilino de la Secretaria
+-- Tecnica (operador), y eso lo mide por los dos lados
+-- `m13-el-catalogo-lo-escribe-la-secretaria-tecnica.sql`.
+--
+-- Lo que el motor ya imponia, y es lo que se mide aqui, son las tres cosas que
+-- ningun rol puede saltarse.
 \echo '=== (10) DEBE FALLAR: la aplicacion BORRA del catalogo comun ==='
 SAVEPOINT s10;
 DELETE FROM funding_source WHERE name = 'CORFO';
 \echo '     ^ 0023 concede INSERT y UPDATE, nunca DELETE: de una convocatoria'
 \echo '       cuelgan postulaciones, y borrarla se lleva por delante su historia'
 ROLLBACK TO s10;
+
+-- Los dos bloques siguientes escriben el catalogo, y desde la 0088 (#342) eso
+-- solo pasa con el inquilino de la Secretaria Tecnica de Nuble (…002, operador).
+-- Con el de UnACh, que es el del resto de esta suite, el (10b) seguiria
+-- «fallando» pero por la politica de RLS y no por la fecha —mediria otra cosa—
+-- y el (10c), el lado que debe pasar, dejaria de pasar.
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000002', true);
 
 \echo ''
 \echo '=== (10b) DEBE FALLAR: verificado manana ==='

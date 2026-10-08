@@ -8,10 +8,10 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { MIN_FUNDAMENTO_PREEVALUACION } from "@vt/contracts";
+import { MIN_FUNDAMENTO_PREEVALUACION, type RequestContext } from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
-import { SessionService, closePool } from "@vt/auth";
+import { SessionService, closePool, withTenantContext, withTx } from "@vt/auth";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
 import { MIN_ETIQUETA_ITEM_POSTULACION, MIN_NOMBRE_FINANCIAMIENTO } from "@vt/contracts";
@@ -738,6 +738,63 @@ describe("M13: financiamiento por HTTP", () => {
       expect(despues).toEqual(antes);
       // Y leerlo sigue pudiendo, como cualquier organización.
       expect((await pedir("/funding/sources", SID_ESTADO)).status).toBe(200);
+    });
+
+    /*
+     * LA SEGUNDA BARRERA (ADR-042, migración 0088). Lo de arriba lo decide el
+     * servicio; esto es lo que pasa si el servicio fallara. Se escribe con la
+     * MISMA conexión que usa el API —el pool del runtime— y con el inquilino
+     * que `withTenantContext` fijaría para cada organización, sin pasar por
+     * `exigirQuienMantieneElCatalogo`.
+     *
+     * Un INSERT rechazado por la política es un error; un UPDATE no: no
+     * encuentra la fila y afecta a cero. Por eso se afirman las dos formas.
+     */
+    it("#342: y la BASE lo rechaza igual aunque el servicio fallara: el catálogo sólo se escribe con el inquilino de la Secretaría Técnica", async () => {
+      const escribir = (organizationId: string, sql: string, valores: unknown[]) =>
+        withTx((tx) =>
+          withTenantContext(tx, { organizationId } as RequestContext, (t) => t.query(sql, valores)),
+        ).then(
+          (filas) => ({ filas: (filas as unknown[]).length, rechazo: null as string | null }),
+          (e: unknown) => ({ filas: 0, rechazo: `${(e as { code?: string }).code}: ${(e as Error).message}` }),
+        );
+      const ALTA = `INSERT INTO funding_source (name, kind, official_url, verified_on)
+                    VALUES ($1, 'estado', 'https://x.cl', CURRENT_DATE) RETURNING id`;
+      const CAMBIO = `UPDATE funding_source SET official_url = 'https://cambiada.cl' WHERE id = $1 RETURNING id`;
+
+      for (const [organizacion, quien] of [
+        [ORG_ESTADO, "un organismo del Estado"],
+        [ORG_UNACH, "una universidad"],
+        [ORG_AGRICOLA_LAS_VEGAS, "una empresa"],
+      ] as const) {
+        const alta = await escribir(organizacion, ALTA, [`ALTA-TEST BASE ${quien}`]);
+        // Sin la 0088 no hay rechazo (null) y la fila entra: se dice con todas las letras.
+        expect(alta.rechazo ?? `la base ACEPTÓ el alta con el inquilino de ${quien}`).toMatch(
+          /^42501: new row violates row-level security policy for table "funding_source"/,
+        );
+        const cambio = await escribir(organizacion, CAMBIO, [fuenteAlta]);
+        expect(cambio, `con el inquilino de ${quien}`).toEqual({ filas: 0, rechazo: null });
+      }
+
+      // El lado que debe pasar, por la misma vía: sin él, un rechazo por
+      // cualquier otra causa (permisos, una errata) pasaría por la barrera.
+      const alta = await escribir(ORG_ST_NUBLE, ALTA, ["ALTA-TEST BASE Secretaría Técnica"]);
+      expect(alta).toEqual({ filas: 1, rechazo: null });
+      const cambio = await escribir(
+        ORG_ST_NUBLE,
+        `UPDATE funding_source SET verified_on = CURRENT_DATE WHERE id = $1 RETURNING id`,
+        [fuenteAlta],
+      );
+      expect(cambio).toEqual({ filas: 1, rechazo: null });
+
+      const quedaron = await migrador.sinTenant<{ name: string; official_url: string }>(
+        `SELECT name, official_url FROM funding_source WHERE name LIKE 'ALTA-TEST BASE %' OR id = $1 ORDER BY name`,
+        [fuenteAlta],
+      );
+      expect(quedaron.rows.map((f) => f.name).filter((n) => n.startsWith("ALTA-TEST BASE"))).toEqual([
+        "ALTA-TEST BASE Secretaría Técnica",
+      ]);
+      expect(quedaron.rows.every((f) => f.official_url !== "https://cambiada.cl")).toBe(true);
     });
 
     it("gestor_regional corrige el cierre y la fecha en que volvió a mirarlo", async () => {
