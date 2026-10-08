@@ -14,7 +14,7 @@
 | Issue | Veredicto | Resumen |
 |---|---|---|
 | **#333** | **APPROVE_WITH_FINDINGS** | La integridad del dato en base (migración 0085: 3 disparadores), el guard del API (`policy.guard.ts`) y los selectores web cumplen la regla técnica (empresa → `representante_empresarial`, universidad → `gestor_institucional`, operador/estado → `gestor_regional`). Se constata que la migración se aplicó con 4 membresías y 8 necesidades fuera de regla en producción (Decisión interina I-4 frente a la literalidad original de la issue), y que la acreditación del despliegue web en el vigía depende de la API de estados de GitHub leída con credencial de usuario, no de una sonda directa del front servido. |
-| **#311** | **APPROVE_WITH_FINDINGS** | Los estados de carga y error cumplen con `role="status"` y `role="alert"`, axe sin violaciones y retención de desbordes en las 29 pantallas medidas. El marco de sesión en `SessionGuard` quedó accesible con `<h1>` tras incorporar el trabajo rescatado de Agy. Se constata que la pantalla `/mi-trabajo` (que incrusta `NeedsList` y `WorkQueue`) y `/contexto` quedaron fuera de la muestra de las 29 páginas, y que la prueba `postura-cargando.test.tsx` valida el rol ARIA pero no ejecuta auditoría de `axe`. Los objetivos táctiles sub-44 px detectados en vistas ya cargadas corresponden legítimamente a issues de interfaz y no a los estados de carga. |
+| **#311** | **APPROVE_WITH_FINDINGS** | Los estados de carga y error cumplen con `role="status"` y `role="alert"`, axe sin violaciones y retención de desbordes en las 29 pantallas originales. Las pantallas omitidas (`/mi-trabajo`, `SessionGuard` y `/contexto`) fueron medidas empíricamente por Agy en Chrome local (1440 y 390 px): `SessionGuard` y `/mi-trabajo` cumplen íntegramente (axe 0, roles ARIA y sin desborde), pero la medición descubrió un **defecto nuevo de producto en `/contexto` (H-311-05)**: cuando la llamada a contextos falla (500), la pantalla queda congelada indefinidamente en `role="status"` («Cargando tus contextos.») sin emitir `role="alert"` debido a un retorno temprano en `contexto/page.tsx:86`. Los objetivos táctiles sub-44 px detectados en vistas ya cargadas corresponden legítimamente a issues de interfaz y no a los estados de carga. |
 
 ---
 
@@ -110,16 +110,29 @@ Se auditaron 29 archivos `page.tsx` correspondientes a rutas bajo `(protected)`.
    - **`/mi-trabajo`** (`apps/web/src/app/(protected)/mi-trabajo/page.tsx`): Es la página de inicio tras iniciar sesión. No fue incluida en la lista de las 29 páginas medidas. Incrusta dos componentes de carga asíncrona: `<NeedsList />` y `<WorkQueue />`.
    - **`/contexto`** (`apps/web/src/app/contexto/page.tsx`): Pantalla de selección de organización tras autenticarse. No importa `<Cargando>` pero contiene estado de carga accesible nativo (`<p role="status">Cargando tus contextos.</p>`). No estuvo en la muestra de las 29.
 2. **Carga inicial de sesión (`SessionGuard`):**
-   - El método de medición forzó dejar pasar las respuestas de `/api/v1/session` y `/api/v1/contexts` para permitir que el `Shell` montara. En consecuencia, el estado de carga de sesión en `SessionGuard` («Cargando tu sesión…») **no se midió en navegador en esa pasada general**. Fue validado posteriormente de manera aislada en `SessionGuard.test.tsx` (vitest + jest-axe), pero consta como **NO MEDIDO en Chrome local**.
+   - El método de medición forzó dejar pasar las respuestas de `/api/v1/session` y `/api/v1/contexts` para permitir que el `Shell` montara. En consecuencia, el estado de carga de sesión en `SessionGuard` («Cargando tu sesión…») no se midió en la pasada inicial de las 29 páginas.
 3. **Componentes con carga diferida o condicional dentro de pantallas:**
-   - De los 23 componentes restantes que usan `<Cargando>`, varios representan sub-pantallas o paneles que se activan bajo interacción o pestañas específicas:
-     - `AiUsagePanel.tsx`: Panel de consumo de IA dentro de `/admin` (sección `#consumo-ia`).
-     - `ChallengeMatching.tsx`: Coincidencias en `/challenges/[id]` y `/funding`.
-     - `ProjectFunding.tsx` y `ProjectMeetings.tsx`: Pestañas de financiamiento y reuniones en `/projects/[id]`.
-     - `TrainingGaps.tsx` y `TrainingOffers.tsx`: Secciones de brechas y ofertas en `/training`.
-     - `SubjectFundingPrescreens.tsx`: Evaluaciones en `/challenges/[id]` y `/organizations/[id]`.
-     - `FichaDeMiOrganizacion.tsx` y `CoberturaTerritorial.tsx`: Subvistas en `/organizations/[id]`.
-     - `ContextSwitcher.tsx`: Menú desplegable de cambio de contexto en el TopBar.
+   - De los 23 componentes restantes que usan `<Cargando>`, varios representan sub-pantallas o paneles que se activan bajo interacción o pestañas específicas (`AiUsagePanel.tsx`, `ChallengeMatching.tsx`, `ProjectFunding.tsx`, `ProjectMeetings.tsx`, `TrainingGaps.tsx`, `TrainingOffers.tsx`, `SubjectFundingPrescreens.tsx`, `FichaDeMiOrganizacion.tsx`, `CoberturaTerritorial.tsx`, `ContextSwitcher.tsx`).
+
+#### Medición empírica independiente ejecutada por Agy (08-10-2026)
+
+Para despejar las omisiones de la pasada general, el supervisor ejecutó una medición en Chrome local (versión 154, sin `--enable-automation`, contra `http://localhost:3000` con `axe-core 4.13.0`):
+
+| Escenario | Ancho | `<h1>` accesible | Anuncio de estado / alerta | axe (WCAG 2.x AA) | Desborda | Controles < 44 px |
+|---|---|---|---|---|---|---|
+| `SessionGuard` (Carga) | 1440 | «VinculaTerritorio» | `role="status"`: «Cargando tu sesión…» | 0 violaciones | No | 0 |
+| `SessionGuard` (Carga) | 390 | «VinculaTerritorio» | `role="status"`: «Cargando tu sesión…» | 0 violaciones | No | 0 |
+| `SessionGuard` (Fallo 500) | 1440 / 390 | «Entrar» (redirige `/login`) | `role="status"`: «Tu sesión caducó...» | 0 violaciones | No | 0 |
+| `/mi-trabajo` (Carga) | 1440 | «Mi trabajo» | 2 × `role="status"`: «Cargando tus pendientes…» y «Cargando necesidades…» | 0 violaciones | No | 0 |
+| `/mi-trabajo` (Carga) | 390 | «Mi trabajo» | 2 × `role="status"`: «Cargando tus pendientes…» y «Cargando necesidades…» | 0 violaciones | No | 0 |
+| `/mi-trabajo` (Fallo 500) | 1440 | «Mi trabajo» | 2 × `role="alert"`: «No se pudieron cargar los pendientes…» y «El servidor no pudo atender…» | 0 violaciones | No | 0 |
+| `/mi-trabajo` (Fallo 500) | 390 | «Mi trabajo» | 2 × `role="alert"`: «No se pudieron cargar los pendientes…» y «El servidor no pudo atender…» | 0 violaciones | No | 0 |
+| `/contexto` (Carga) | 1440 / 390 | (no tiene) | `role="status"`: «Cargando tus contextos.» | 0 violaciones | No | 0 |
+| `/contexto` (Fallo 500) | 1440 / 390 | (no tiene) | **NINGUNO (`role="alert"` ausente)** · permanece en «Cargando tus contextos.» (**DEFECTO H-311-05**) | 0 violaciones | No | 0 |
+
+**Resultado:**
+- `SessionGuard` y `/mi-trabajo` cumplen todos los criterios de #311 (anuncio accesible, axe 0, sin desborde móvil y sin objetivos táctiles degradados en carga).
+- Se detectó un defecto real no visto antes en `/contexto`: ante error 500 en `/api/v1/contexts`, la aplicación permanece en estado de carga infinito y nunca informa el error al usuario ni por pantalla ni por tecnología asistiva (`H-311-05`).
 
 ---
 
@@ -167,16 +180,17 @@ Ninguno de los tres elementos forma parte del estado `<Cargando>` ni de `<FalloD
 | **H-333-01** | #333 | `db/migrations/0085_rol_y_tipo_de_organizacion_van_atados.sql:41` | Discrepancia con el criterio original de GitHub: la issue pedía «la migración no se aplica si hay alguna sin resolver». Se aplicó con 4 membresías y 8 necesidades fuera de regla en producción en virtud de la Decisión interina I-4 y la orden del dueño del 08-10. | Ratificar formalmente en gobernanza la Decisión D-6 sobre el destino final de las 4 membresías y 8 necesidades registradas en `docs/operaciones/consulta-membresias-fuera-de-regla.sql`. |
 | **H-333-02** | #333 | `scripts/vigilar-produccion.mjs:267-271` | El vigía en el script de despliegue pasó con exit 0 porque el worktree carecía de `.env` y usó el keyring personal del usuario (`cherrera0001`), eludiendo LEARN-049. En el árbol principal da `exit 2 (NO MEDIDO)` por `GITHUB_TOKEN_CLASIC` vencido (401). Además, no sondea el bundle web servido en vivo. | Actualizar `GITHUB_TOKEN_CLASIC` en el `.env` raíz y añadir al vigía una verificación del SHA o artefacto web servido directamente en producción si Vercel lo expone. |
 | **H-333-03** | #333 | `apps/web/src/app/(protected)/admin/memberships/page.tsx:88` | Textos residuales de rol administrativo: `/memberships` y `/admin/memberships` aún mencionan a «Gestor institucional o Gestor regional» como quienes administran en pantalla sin distinguir el tipo de empresa. | Queda absorbido y en curso bajo la issue #342 (paso B en interfaz). |
-| **H-311-01** | #311 | `apps/web/src/app/(protected)/mi-trabajo/page.tsx:21` | `/mi-trabajo` (pantalla de inicio del usuario autenticado) y `/contexto` no formaron parte de las 29 páginas medidas en navegador, a pesar de contener componentes con estados de carga (`NeedsList`, `WorkQueue`). | Medir `/mi-trabajo` y `/contexto` en navegador a 1440 y 390 en carga y fallo. |
-| **H-311-02** | #311 | `apps/web/src/components/SessionGuard.tsx:55` | El estado inicial de carga de sesión («Cargando tu sesión…») fue omitido en la pasada general del navegador porque las peticiones de sesión se dejaron pasar deliberadamente para montar el Shell. | Completar la medición en navegador Chrome real con la petición `/api/v1/session` retenida. |
+| **H-311-01** | #311 | `apps/web/src/app/(protected)/mi-trabajo/page.tsx:21` | `/mi-trabajo` (pantalla de inicio del usuario autenticado) y `/contexto` no formaron parte de las 29 páginas medidas en navegador. **Medido por Agy el 08-10-2026:** `/mi-trabajo` cumple íntegramente en carga y fallo (axe 0, sin desborde). La medición de `/contexto` destapó el defecto H-311-05. | Resuelto para `/mi-trabajo`. Atender H-311-05 en `/contexto`. |
+| **H-311-02** | #311 | `apps/web/src/components/SessionGuard.tsx:55` | El estado inicial de carga de sesión («Cargando tu sesión…») fue omitido en la pasada general de 29 pantallas. **Medido por Agy el 08-10-2026:** en Chrome local cumple con `<h1>VinculaTerritorio</h1>`, `role="status"`, axe 0 violaciones y sin desborde a 1440 y 390 px. | Resuelto por medición empírica independiente. |
 | **H-311-03** | #311 | `apps/web/src/app/(protected)/admin/seguridad/postura-cargando.test.tsx:32` | La prueba unitaria de la postura de seguridad solo comprueba la presencia de `role="status"` y la ausencia de párrafo mudo; no corre `axe` ni valida el estado de fallo (`500`). | Añadir assertions con `jest-axe` a `postura-cargando.test.tsx` similares a `SessionGuard.test.tsx`. |
 | **H-311-04** | #311 | `packages/ui/src/components/Checkbox/` | La casilla de verificación de `@vt/ui` en `/capabilities` y el enlace de inicio en migas de `/admin/dashboard` miden menos de 44 px de área táctil efectiva a 390 px. | Abrir o asignar a la deuda de accesibilidad de formularios (Épica #308 / #345) para asegurar área de toque efectiva de 44×44 px en móviles. |
+| **H-311-05** | #311 | `apps/web/src/app/contexto/page.tsx:86-96` | **Defecto en fallo de carga:** Si `/api/v1/contexts` responde 500 o falla la red, la variable de estado `contextos` permanece en `null`. La cláusula `if (contextos === null)` hace un retorno temprano devolviendo `<p role="status">Cargando tus contextos.</p>`, ocultando el bloque `{error && <p role="alert">...}` de la línea 125. El usuario queda atrapado en carga perpetua sin saber qué ocurrió ni qué hacer. | Modificar `contexto/page.tsx` para que si `contextos === null` pero existe `error`, pinte `<p className={styles.error} role="alert">{error}</p>`. |
 
 ---
 
 ## 4. NO MEDIDO
 
 1. **Pruebas en navegador con lector de pantalla asistivo real (NVDA / VoiceOver):** Se constató la presencia técnica de los atributos `role="status"` y `role="alert"` en el DOM, pero no la experiencia de pronunciación y timing de live regions con lectores de pantalla físicos.
-2. **Carga de sesión (`SessionGuard`) en navegador Chrome en vivo:** La evidencia de la sesión principal documenta que la sesión se dejó pasar para montar el Shell; la validación accesible de `SessionGuard` descansa en la suite de pruebas unitarias (`SessionGuard.test.tsx`), no en la pasada de Chrome.
-3. **Despliegue web en caliente:** No se midió el SHA del código JavaScript servido por Vercel en `plataforma.vinculaterritorio.cl` por falta de endpoint o metadato de commit expuesto en el frontend.
-4. **Ejecución de suites pesadas locales:** En cumplimiento estricto del encargo de supervisión, no se ejecutaron `pnpm verify`, `pnpm gate` ni `pnpm e2e`.
+2. **Despliegue web en caliente:** No se midió el SHA del código JavaScript servido por Vercel en `plataforma.vinculaterritorio.cl` por falta de endpoint o metadato de commit expuesto en el frontend.
+3. **Ejecución de suites pesadas locales:** En cumplimiento estricto del encargo de supervisión, no se ejecutaron `pnpm verify`, `pnpm gate` ni `pnpm e2e`.
+*(Nota: la carga inicial de sesión en `SessionGuard`, `/mi-trabajo` y `/contexto` fueron despejadas y medidas empíricamente por Agy en Chrome local el 08-10-2026).*
