@@ -71,3 +71,87 @@ No se ejecutaron verify/gate/e2e, ni se abrieron issues, ni se publicó comentar
 de cierre. Sin push, despliegue, migración ni modificaciones directas a los
 archivos prohibidos. Los cambios heredados de main provienen del merge exigido
 por el encargo.
+
+## Continuación solicitada por el dueño · 08-10-2026
+
+El bloque anterior conserva el corte inicial. Esta continuación acredita
+pruebas adicionales y navegador sobre código final
+`0d07216f81df1ed8642fa1c7e53077a1ae6ac1fa`.
+
+Se corrigieron dos anuncios de accesibilidad: carga del directorio con
+`role="status"` (7c327e2) y fallo con `role="alert"` (9efa4b3). La primera
+corrección tiene prueba roja antes del arreglo. Se añadieron casos de cierre
+con rerender, foco y retirada de acciones; errores de decisión y cierre con
+datos conservados; fallo del directorio distinguible de lista vacía.
+Pruebas focalizadas: 31/31, panel 23, servicio 5 e integración 3. Tipos: exit 0.
+
+El preflight normal desde este árbol detectó correctamente diferencias con
+los paquetes montados desde el árbol principal. No se midió la rama usando
+ese stack. `pnpm preflight --e2e` dio LISTO antes de la corroboración:
+CPU 44 %, cero conexiones ajenas, puertos propios libres. Ese modo se usó
+como precondición, sin lanzar `pnpm e2e`.
+
+QA preparó una API y web de esta rama en puertos dinámicos y una base clonada
+desechable. El supervisor volvió a ejecutar el guion focalizado contra el
+clon. Chrome instalado, visible, sin `--enable-automation`; ingreso por sesión
+acuñada en memoria, sin Google y con AUTH_DEV_LOGIN=false sólo por proceso.
+Los nombres del clon usados en capturas fueron ficticios. Los datos de prueba
+nunca se escribieron en las bases compartidas ni en producción.
+
+Corroboración del supervisor en el SHA final:
+
+- Registro desde UI: POST 201. Decisión `no_corresponde`: POST 200.
+  Contención y cierre con confirmación: POST 200 en ambas acciones.
+  Persistencia SQL: `cerrado|no_corresponde|1` para el registro de esa corrida.
+- Cierre con decisión pendiente bloqueado con explicación. Tras cierre,
+  formularios ausentes y registro sólo lectura.
+- API de incidentes: 401 sin sesión; 403 con sesión sin administración.
+- Texto de visibilidad presente. Tab desde título alcanza el selector con
+  outline visible. Esto es una comprobación focalizada de teclado, no un
+  recorrido exhaustivo de todos los controles.
+- Fallo de red **SIMULADO** por aborto de POST: formulario conservado,
+  instrucciones sin detalles técnicos, alert enfocado.
+- Documento a 390 sin desborde horizontal en esa corrida. La navegación
+  inferior del shell tiene desplazamiento horizontal propio; no se declara
+  eliminada esa característica ni se modifica el shell en este encargo.
+
+La medición encontró etiquetas de organizaciones con área pulsable de
+24 px. 0d07216 las amplía localmente usando el token móvil. Nueva medición:
+etiquetas 44 px en los cuatro escenarios a 390; campos y botones también
+44 px. La misma regla CSS cubre la confirmación, cuya altura no fue medida
+separadamente en navegador.
+
+Axe del panel en light/dark × comfortable/compact × 1440/390: ocho escenarios
+con cero violaciones. Tres escenarios desktop devolvieron inicialmente tres
+comprobaciones incompletas de contraste por elementos fuera de vista; las
+nueve comprobaciones se volvieron a ejecutar con cada elemento centrado y
+resolvieron cero violaciones y cero incompletas. Se esperó el término de las
+transiciones antes de medir. No se deshabilitaron reglas de contraste.
+Temas/densidades se fijaron mediante los atributos de configuración del DOM
+en el arnés; no se acredita el flujo de preferencias del usuario.
+
+Recibos versionados: `NAVEGADOR_2026-10-08.json`, `AXE_2026-10-08.json`.
+Capturas de viewport: `registro-390.png`, `registro-1440-oscuro.png`,
+`incidente-cerrado-1440.png`, `incidente-cerrado-390.png`. Los recibos no
+incluyen cookies, cabeceras, cuerpos de red ni URLs de conexión con secretos.
+Preparación y guion externo: `F:/Code/qa-314/`; no se añade un arnés de prueba
+al producto ni se toca `apps/web/e2e/`.
+
+UI/UX revalidó el SHA final con alcance limitado: anuncio de error y objetivos
+táctiles corregidos, tokens existentes, ocho escenarios axe y comprobaciones
+visibles resueltas. CONTRA conserva los límites: los campos libres admiten
+lo que escriba el operador; la advertencia no es un filtro de datos personales.
+
+NO MEDIDO: navegador sobre la versión anterior al panel, recorrido exhaustivo
+de teclado, axe de toda la página, carga de red demorada y fallo de directorio
+en navegador (cubiertos en DOM), notificación realizada a la Agencia desde UI
+real (fecha ISO cubierta en prueba), altura de confirmación en navegador.
+No se declara cerrado un gate completo ni se cierra la issue en GitHub.
+
+Limpieza del supervisor: Chrome y procesos propios detenidos; cuatro puertos
+de las últimas dos corridas comprobados libres. Base desechable eliminada
+después de verificar cero conexiones; consulta posterior confirmó ausencia.
+Sólo los dos includes generados por Next fueron retirados de tsconfig.json,
+sin cambios de configuración persistentes. El primer intento de limpieza
+desde el worktree no encontró el servicio y no escribió; se ejecutó
+correctamente desde el hogar de compose. Stack compartido intacto.
