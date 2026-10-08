@@ -30,7 +30,7 @@
  * `tools/aprovisionar-cuenta` (fila en `platform_admin_pendiente`, rol
  * migrador) y la persona entra con ese correo verificado. Eso lo miden
  * `platform-admin-quien-otorgo.test.ts`, `tools/aprovisionar-cuenta.test.ts` e
- * `ingreso-plataforma-no-aplicada.test.ts`.
+ * `modules/auth/ingreso-plataforma-no-aplicada.test.ts`.
  *
  * LO QUE NO MIDE: el punto 4 recorre las rutas sin política con una identidad
  * SIN contexto y cuerpo vacío. Una ruta con política de dominio que insertara
@@ -321,7 +321,9 @@ describe("#346: la administración de la plataforma no se reclama (HTTP real, PG
 
   it("un solo INSERT INTO platform_admin en el código que corre en producción: el del otorgamiento pendiente", () => {
     const raiz = resolve(__dirname, "../../..");
-    const inserta = /insert\s+into\s+platform_admin\b/gi;
+    // Con o sin esquema y con o sin comillas: `public.platform_admin` y `"platform_admin"` son la misma
+    // tabla. La forma escrita a secas dejaba pasar las otras dos (revisión de QA del 08-10).
+    const inserta = /insert\s+into\s+(?:public\s*\.\s*)?"?platform_admin"?(?![a-z0-9_])/gi;
     const dondeSeInserta: Record<string, number> = {};
     const fuentes = [
       ...fuentesDe(__dirname),
@@ -340,7 +342,7 @@ describe("#346: la administración de la plataforma no se reclama (HTTP real, PG
   it("la base no inserta por su cuenta, y el runtime no puede fabricarse un otorgamiento", async () => {
     const funciones = await migrador.query(
       `SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname = 'public' AND p.prosrc ~* 'insert\\s+into\\s+platform_admin'`,
+        WHERE n.nspname = 'public' AND p.prosrc ~* 'insert\\s+into\\s+(public\\s*\\.\\s*)?"?platform_admin'`,
     );
     expect(funciones.rows).toEqual([]);
     const permisos = (
