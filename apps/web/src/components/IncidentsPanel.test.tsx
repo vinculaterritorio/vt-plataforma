@@ -55,7 +55,7 @@ describe('incidentes #314 grupo 1', () => {
     expect(screen.getByLabelText('Título')).toHaveProperty('value', 'Incidente nuevo');
   });
   it('bloquea envíos repetidos mientras espera respuesta', async () => {
-    abrir([]); completarRegistro()
+    abrir([]); completarRegistro();
     let resolve!: (i: Incidente) => void;
     vi.mocked(registrarIncidente).mockImplementation(() => new Promise(r => { resolve = r; }));
     const form = screen.getByRole('form', { name: 'Registrar incidente' });
@@ -64,5 +64,69 @@ describe('incidentes #314 grupo 1', () => {
     expect(screen.getByLabelText('Título')).toHaveProperty('disabled', true);
     await act(async () => resolve(fila()));
     expect(screen.getByLabelText('Título')).toHaveProperty('disabled', false);
+  });
+  it('el cierre recibido del servidor retira las acciones y enfoca la confirmación', async () => {
+    const original = fila({ notificationDecision: 'no_corresponde' });
+    const { rerender, container } = abrir([original]);
+    const onChange = vi.fn(i => rerender(<IncidentsPanel incidentes={[i]} onChange={onChange} />));
+    rerender(<IncidentsPanel incidentes={[original]} onChange={onChange} />);
+    const closed = fila({ status: 'cerrado', notificationDecision: 'no_corresponde', closureNote: 'Se verificó la solución definitiva', closedAt: '2026-10-08T12:00:00Z' });
+    vi.mocked(cambiarEstadoIncidente).mockResolvedValue(closed);
+    const form = screen.getByRole('form', { name: /Cambiar estado/ });
+    fireEvent.change(within(form).getByLabelText('Nuevo estado'), { target: { value: 'cerrado' } });
+    fireEvent.change(within(form).getByLabelText('Nota de cierre'), { target: { value: closed.closureNote } });
+    fireEvent.click(within(form).getByLabelText(/Confirmo/));
+    fireEvent.submit(form);
+    const confirmation = await screen.findByText('Incidente cerrado. El registro ya no admite cambios.');
+    expect(confirmation.getAttribute('role')).toBe('status');
+    expect(confirmation.textContent).toMatch(/Incidente cerrado/);
+    expect(document.activeElement).toBe(confirmation);
+    expect(screen.queryByRole('form', { name: /Cambiar estado/ })).toBeNull();
+    expect(screen.queryByRole('form', { name: /Decidir notificación/ })).toBeNull();
+    expect(screen.getByText(closed.closureNote!)).toBeDefined();
+    expect(screen.getByText(/Registro cerrado: sólo lectura/)).toBeDefined();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+  it('conserva motivo y decisión cuando falla su guardado', async () => {
+    const { container } = abrir();
+    const form = screen.getByRole('form', { name: /Decidir notificación/ });
+    fireEvent.change(within(form).getByLabelText('Decisión de notificación'), { target: { value: 'no_corresponde' } });
+    fireEvent.change(within(form).getByLabelText('Motivo de la decisión'), { target: { value: 'No se afectaron datos personales' } });
+    vi.mocked(decidirNotificacion).mockRejectedValue(new Error('SQL secreto id-interno'));
+    fireEvent.submit(form);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/No se pudo registrar la decisión/);
+    expect(alert.textContent).not.toMatch(/SQL|secreto|id-interno/);
+    expect(document.activeElement).toBe(alert);
+    expect(within(form).getByLabelText('Motivo de la decisión')).toHaveProperty('value', 'No se afectaron datos personales');
+    expect(within(form).getByLabelText('Decisión de notificación')).toHaveProperty('value', 'no_corresponde');
+    expect(cambiarEstadoIncidente).not.toHaveBeenCalled();
+    expect((await axe(container)).violations).toEqual([]);
+  });
+  it('conserva la nota y la confirmación ante un conflicto de cierre', async () => {
+    abrir([fila({ notificationDecision: 'no_corresponde' })]);
+    const form = screen.getByRole('form', { name: /Cambiar estado/ });
+    fireEvent.change(within(form).getByLabelText('Nuevo estado'), { target: { value: 'cerrado' } });
+    fireEvent.change(within(form).getByLabelText('Nota de cierre'), { target: { value: 'Se verificó la solución definitiva' } });
+    fireEvent.click(within(form).getByLabelText(/Confirmo/));
+    vi.mocked(cambiarEstadoIncidente).mockRejectedValue(Object.assign(new Error('SQL secreto'), { status: 409 }));
+    fireEvent.submit(form);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toMatch(/vuelve a cargar la página/);
+    expect(alert.textContent).not.toMatch(/SQL|secreto/);
+    expect(document.activeElement).toBe(alert);
+    expect(within(form).getByLabelText('Nota de cierre')).toHaveProperty('value', 'Se verificó la solución definitiva');
+    expect(within(form).getByLabelText(/Confirmo/)).toHaveProperty('checked', true);
+    expect(screen.queryByText(/Registro cerrado: sólo lectura/)).toBeNull();
+  });
+  it('anuncia la carga del directorio y distingue su fallo de un directorio vacío', async () => {
+    let reject!: (error: Error) => void;
+    vi.mocked(listOrganizations).mockImplementation(() => new Promise((_, r) => { reject = r; }));
+    const { container } = abrir([]);
+    expect(screen.getByRole('status').textContent).toMatch(/Cargando organizaciones/);
+    await act(async () => reject(new Error('directorio interno')));
+    expect(screen.getByText(/No se pudo cargar el directorio/)).toBeDefined();
+    expect(screen.queryByText(/No hay organizaciones disponibles/)).toBeNull();
+    expect((await axe(container)).violations).toEqual([]);
   });
 });
