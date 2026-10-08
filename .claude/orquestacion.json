@@ -1,12 +1,11 @@
 {
   "_nota": "Fichero del control de consumo 2.0 (mide, gestiona y controla). El dueño o la sesión escriben cola, fuera, declarado y no_tocar; el control escribe asignaciones, clasificacion y router, y sólo cuando la decisión cambia. `reasignado` se conserva como historia.",
-  "fuera": {
-    "codex": "sin cuota de tokens desde el 07-10-2026"
-  },
+  "fuera": {},
   "reasignado": {
-    "314": "claude (codex dejó trabajo sin confirmar en F:/Code/VT-codex)",
+    "314": "codex (grupo 1, a mano, 2026-10-08; vuelve de claude)",
     "344": "claude (puntos 1 y 2; los puntos 3 a 7 de codex ya están integrados)",
-    "345": "cerrada el 07-10: los diez puntos de agy integrados (672f7d6 y 67e85e9)"
+    "345": "cerrada el 07-10: los diez puntos de agy integrados (672f7d6 y 67e85e9)",
+    "311": "agy (a mano, 2026-10-08)"
   },
   "cola": [
     333,
@@ -82,9 +81,63 @@
       "falta": "puntos 1 y 2"
     },
     "346": {
-      "falta": "retirar la ruta y el botón de reclamar la administración de la plataforma",
+      "clase": "Construcción",
+      "solo_sesion": true,
+      "falta": "retirar POST /admin/platform/actions/claim, claimPlatform() y el botón de mi-trabajo; decidir cómo nace el primer administrador en las pruebas que hoy usan esa ruta",
       "capas": true,
-      "sensible": true
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": true,
+      "produccion": false,
+      "pasos": [
+        {
+          "paso": "inventario: quién llama a la ruta de reclamar (API, web, pruebas, e2e, contrato) y cómo nace hoy el primer administrador sin ella",
+          "hecho": false
+        },
+        {
+          "paso": "retirar la ruta del API y del contrato, con una prueba que afirme que ya no existe y que nadie obtiene el puesto por ese camino",
+          "hecho": false
+        },
+        {
+          "paso": "retirar el botón y el servicio de la web; las pruebas y los e2e que dependían de reclamar pasan a aprovisionar el puesto por la herramienta",
+          "hecho": false
+        },
+        {
+          "paso": "QA en modo CONTRA y navegador: con la tabla de administradores vacía, ninguna pantalla ni ruta ofrece el puesto",
+          "hecho": false
+        },
+        {
+          "paso": "pnpm verify completo",
+          "hecho": false
+        }
+      ],
+      "criterio": "con platform_admin vacía, ninguna ruta ni pantalla permite obtener la administración de la plataforma; el primer administrador sólo nace por la herramienta de aprovisionamiento",
+      "archivos": [
+        "apps/api/src/controllers/platform-admin.controller.ts",
+        "apps/api/src/db/platform-admin.repository.ts",
+        "apps/web/src/services/platform.ts",
+        "apps/web/src/app/(protected)/mi-trabajo/page.tsx",
+        "packages/contracts/",
+        "apps/web/e2e/"
+      ]
+    },
+    "311": {
+      "clase": "Cierre",
+      "falta": "medición en navegador a 1440 y 390 con axe; el arreglo ya está en main (8ce19e9, d3b3f33)",
+      "capas": false,
+      "sensible": false,
+      "diagnostico": false,
+      "navegador": true,
+      "produccion": false
+    },
+    "314": {
+      "clase": "Construcción",
+      "falta": "grupo 1 de 4: pantalla de incidentes de seguridad (registrar, decidir la notificación, cambiar el estado); el API ya existe",
+      "capas": false,
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": false,
+      "produccion": false
     }
   },
   "no_tocar": [
@@ -106,6 +159,43 @@
       "estado": "vigente",
       "desde": "2026-10-08T12:34:08.724Z",
       "motivo": "primera de la cola sin dueño; peso L"
+    },
+    "346": {
+      "estado": "vigente",
+      "desde": "2026-10-08T00:00:00.000Z",
+      "trabajador": "claude",
+      "clase": "Construcción",
+      "puntos": 3,
+      "peso": "L",
+      "esfuerzo": "muy alto",
+      "motivo": "reparto a mano del 08-10: toca el puesto de administrador de la plataforma, no se delega",
+      "sin_contra": "agy y codex ocupados con #311 y #314; el CONTRA lo hace el agente qa"
+    },
+    "311": {
+      "estado": "vigente",
+      "desde": "2026-10-08T00:00:00.000Z",
+      "trabajador": "agy",
+      "clase": "Cierre",
+      "puntos": 1,
+      "peso": "S",
+      "esfuerzo": "medio",
+      "motivo": "reparto a mano del 08-10 por orden del dueño: Agy activa y en espera; #311 era su siguiente desde el 07-10",
+      "arbol": "F:/Code/VT-agy",
+      "rama": "agy/311",
+      "encargo": ".claude/encargos/agy-311.md"
+    },
+    "314": {
+      "estado": "vigente",
+      "desde": "2026-10-08T00:00:00.000Z",
+      "trabajador": "codex",
+      "clase": "Construcción",
+      "puntos": 1,
+      "peso": "S",
+      "esfuerzo": "medio",
+      "motivo": "reparto a mano del 08-10 por orden del dueño: Codex activo y en espera; retoma su trabajo sin confirmar del grupo 1",
+      "arbol": "F:/Code/VT-codex",
+      "rama": "codex/314-incidentes",
+      "encargo": ".claude/encargos/codex-314.md"
     }
   },
   "clasificacion": [
@@ -330,6 +420,7 @@
   ],
   "router": {
     "github": "NO MEDIDO: gh: Bad credentials (HTTP 401)",
-    "issues_abiertas": null
+    "issues_abiertas": null,
+    "reparto_a_mano": "El 08-10 el dueño pidió seguir la orquestación con #333 aún abierta (espera un token) y con Agy y Codex activos. Sin GitHub el control no delega solo: este reparto lo escribió la sesión, con los criterios que hay en el repositorio."
   }
 }
