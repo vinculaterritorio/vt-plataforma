@@ -18,31 +18,36 @@
  * sesión real sin encender `AUTH_DEV_LOGIN` —que es una escalada anónima—.
  *
  * ─── Estado compartido, y por qué este archivo limpia detrás de sí ──────────
- * `claim()` es TOFU: la PRIMERA sesión autenticada se queda el puesto de
- * administrador de plataforma y sólo puede existir UNO —no hay endpoint para
- * soltarlo—. Estas pruebas corren contra los servidores compartidos (3000/3001
- * sobre `vt`), así que reclamar de verdad deja la base tocada para todos.
+ * `platform_admin` es estado GLOBAL —sin organización— y estas pruebas corren
+ * contra una base que comparten con los demás specs, así que sentar a alguien
+ * ahí deja la base tocada para todos.
  *
  * El trato es explícito:
- *  - `beforeAll` exige el puesto LIBRE. Si estaba ocupado no borra a nadie:
- *    falla diciendo qué pasa y qué hacer. Una prueba que borra al administrador
- *    de otro para poder pasar es peor que una prueba roja.
+ *  - `beforeAll` deja el puesto VACÍO y comprueba que quedó vacío: el primer
+ *    caso mide justo ese estado.
  *  - `afterAll` deshace SÓLO lo que este archivo hizo, y sólo si lo hizo: el
  *    puesto de Carla, la organización dada de alta y el documento adjuntado.
  *  - Rodrigo se deshabilita y se vuelve a habilitar dentro del mismo test, y
  *    `afterAll` lo rehabilita otra vez por si el test murió en medio.
  *
- * Por eso el archivo es `serial`: los tests comparten el puesto que reclama el
- * primero. Si el primero falla, los demás no pueden medir nada y se saltan, que
- * es más honesto que fallar cinco veces por la misma causa.
+ * Por eso el archivo es `serial`: los tests comparten el puesto que el primero
+ * deja sembrado. Si el primero falla, los demás no pueden medir nada y se
+ * saltan, que es más honesto que fallar cinco veces por la misma causa.
  *
- * ─── Un recorrido que se mide sin su botón ──────────────────────────────────
- * «Reclamar la administración de la plataforma» no tiene botón que pulsar hoy:
- * dos archivos resuelven a «/» —`app/page.tsx`, heredado, y
- * `app/(protected)/page.tsx`, que es donde vive el botón— y gana el heredado.
- * El detalle y el arreglo están en el comentario del primer test y en el
- * informe del frente; aquí se reclama por el mismo endpoint que pulsaría el
- * botón, desde una sesión de navegador real.
+ * ─── El puesto ya no se reclama (#346) ──────────────────────────────────────
+ * Hasta el 08-10-2026 los dos primeros casos medían el RECLAMO: con la tabla
+ * vacía, la primera sesión que llamaba a `POST /admin/platform/actions/claim`
+ * se quedaba la administración de la plataforma (TOFU), y la segunda chocaba
+ * con un 409. Orden del dueño del 07-10: «esto jamás debe y puede ser un
+ * ofrecimiento real». Se retiraron el botón de «Mi trabajo», la ruta y
+ * `GET /admin/platform`, que decía si el puesto estaba libre.
+ *
+ * Los dos casos siguen midiendo lo que importaba, del lado contrario: que quien
+ * entra NO puede quedarse el puesto —ni con la tabla vacía, que es donde el
+ * reclamo valía, ni ocupada— y que cuando la capacidad se le otorga por fuera,
+ * el menú y las pantallas se le abren. Aquí la otorga el oráculo
+ * (`sentarEnPlataforma`); en una base real, operación, con un otorgamiento
+ * pendiente que el ingreso aplica con correo verificado.
  *
  * ─── El act-as NO se abre ───────────────────────────────────────────────────
  * VT-US-0017 pide cinco condiciones para el acceso de soporte y dos no se
@@ -57,9 +62,9 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { entrarComo, SEMILLA } from "./sesion";
 import { analizar, comoTexto } from "./axe";
-import { consultar, valor, lit } from "./oraculo";
+import { consultar, valor, lit, sentarEnPlataforma, soltarDePlataforma } from "./oraculo";
 
-/** Los tests comparten el puesto que reclama el primero. */
+/** Los tests comparten el puesto que el primero deja sembrado. */
 test.describe.configure({ mode: "serial" });
 
 /** «Trazabilidad de origen en miel», la necesidad de Agrícola en el seed. */
@@ -69,7 +74,7 @@ const AGRICOLA = SEMILLA.rodrigo.organizationId;
 const ORG_FANTASMA = "00000000-0000-4000-8000-0000000000ff";
 
 /** Lo que este archivo tocó y tiene que deshacer. Se rellena al hacerlo. */
-let reclamoDeCarla = false;
+let puestoDeCarla = false;
 /*
  * UNA LISTA y no una variable. Era `let organizacionCreada: string | null`, y el
  * `afterAll` limpiaba UNA: en cuanto un segundo test daba de alta otra organización,
@@ -127,7 +132,7 @@ test.beforeAll(() => {
    * Aquí había una aserción que paraba el archivo entero si el puesto estaba
    * ocupado y mandaba soltarlo A MANO. Sobre base compartida eso convertía un
    * problema de aislamiento en un rojo permanente: `cuenta-y-seguridad.spec.ts`
-   * reclama el puesto cuando está libre, así que el resultado dependía del
+   * toma el puesto cuando está libre, así que el resultado dependía del
    * ORDEN de los archivos --en solitario y sobre base limpia, 14/14; en la
    * suite completa, rojo--. Y un rojo que no es del producto enseña a ignorar
    * los rojos, que es peor que el rojo.
@@ -137,9 +142,9 @@ test.beforeAll(() => {
    * del orden. Con las dos cosas, este archivo pasa lo ejecute quien lo ejecute.
    *
    * Se borra la tabla ENTERA, y es la única vez en este archivo: lo que hace
-   * falta no es «que Carla no lo tenga», es que NADIE lo tenga, que es lo que el
-   * caso afirma en `claimed: false, count: 0`. La limpieza del final sigue
-   * tocando sólo la fila de Carla.
+   * falta no es «que Carla no lo tenga», es que NADIE lo tenga, que es el estado
+   * que mide el primer caso —la tabla vacía, donde hasta #346 valía el
+   * reclamo—. La limpieza del final sigue tocando sólo la fila de Carla.
    */
   consultar("delete from platform_admin");
 
@@ -183,32 +188,26 @@ test.afterAll(() => {
     consultar(`delete from organization where id = ${lit(orgId)}`);
   }
 
-  if (reclamoDeCarla) {
+  if (puestoDeCarla) {
     // Sólo la fila de Carla, nunca `delete from platform_admin` a secas.
-    consultar(
-      `delete from platform_admin where vt_identity_id = ${lit(SEMILLA.carla.identityId)}`,
-    );
+    soltarDePlataforma(SEMILLA.carla.identityId);
   }
 });
 
 test.describe("Módulo A · el puesto de administración de plataforma", () => {
   /**
-   * El BOTÓN de reclamar no se pulsa aquí, y no es una comodidad: hoy no existe
-   * en el producto. `apps/web/src/app/page.tsx` —la versión vieja de «Mi
-   * trabajo», anterior al grupo de rutas— y `apps/web/src/app/(protected)/page.tsx`
-   * resuelven las dos a la URL «/», el manifiesto de Next las compila las dos
-   * (`/page` y `/(protected)/page` en .next/server/app-paths-manifest.json) y la
-   * que gana es la vieja. Con ella gana, «Reclamar administración de la
-   * plataforma» —que sólo vive en la nueva— no se pinta nunca, y `/admin` sigue
-   * diciendo «reclámalo desde Inicio», que es una pantalla donde no está.
+   * Este caso se llamaba «nadie lo administra: la primera sesión se queda el
+   * puesto y el menú se abre», y reclamaba por `POST …/platform/actions/claim`.
+   * Medía dos cosas: que el puesto vacío se podía tomar, y que al tenerlo el
+   * menú y las pantallas de plataforma se abrían para la MISMA sesión.
    *
-   * Borrar el archivo heredado es un cambio en pantalla compartida y va en el
-   * informe, no aquí. Mientras tanto esto reclama por el mismo endpoint que
-   * pulsa el botón, desde la misma sesión de navegador: se ejercita el TOFU, el
-   * guard, la escritura y el recálculo de la sesión —todo menos el clic—, y la
-   * consecuencia sí se mide en la pantalla.
+   * La primera se retiró del producto (#346) y aquí se afirma lo contrario, en
+   * el mismo estado —la tabla vacía—: «Mi trabajo» no lo ofrece, las dos rutas
+   * no existen y la base sigue sin nadie. La segunda se mide igual que antes,
+   * con la capacidad puesta por fuera: se resuelve contra la tabla en cada
+   * petición, así que la sesión que ya estaba abierta la ve al recargar.
    */
-  test("nadie lo administra: la primera sesión se queda el puesto y el menú se abre", async ({
+  test("nadie lo administra: quien entra no puede quedarse el puesto, y cuando se le otorga el menú se abre", async ({
     page,
     context,
   }) => {
@@ -231,28 +230,28 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
       "vio Plataforma sin ser administradora",
     ).toHaveCount(0);
 
-    // El mismo estado que consulta la pantalla para decidir si ofrece el botón.
+    // La pantalla no lo ofrece: aquí estaba el botón, con la tabla así de vacía.
+    await expect(
+      page.getByRole("button", { name: /reclamar/i }),
+      "«Mi trabajo» ofrece reclamar la administración de la plataforma",
+    ).toHaveCount(0);
+    await expect(page.getByText(/Nadie administra la plataforma/i)).toHaveCount(0);
+
+    // Y el API tampoco: ni dice si el puesto está libre, ni lo entrega.
     const estado = await page.request.get("/api/v1/admin/platform");
-    expect(estado.status()).toBe(200);
-    expect(await estado.json()).toMatchObject({
-      claimed: false,
-      youAreAdmin: false,
-      count: 0,
-    });
-
-    // La marca se pone ANTES del POST: si entra y la aserción de después falla,
-    // la limpieza tiene que correr igual.
-    reclamoDeCarla = true;
+    expect(estado.status(), "GET /admin/platform sigue respondiendo").toBe(404);
     const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
-    // Idempotente: 200 OK (reclamado ahora) o 409 (ya era admin en corrida anterior)
-    expect(
-      [200, 409].includes(reclamo.status()),
-      `POST claim → ${reclamo.status()}: esperaba 200 (reclamado) o 409 (ya admin)`,
-    ).toBe(true);
-    // En ambos casos, debe ser admin después del POST
-    expect((await reclamo.json())?.platformAdmin).toBe(true);
+    expect(reclamo.status(), "la ruta de reclamar sigue respondiendo").toBe(404);
+    expect((await reclamo.json())?.error?.code).toBe("VT_NOT_FOUND");
+    expect(admins(), "la tabla estaba vacía y alguien se quedó el puesto").toBe("0");
+    expect((await (await page.request.get("/api/v1/session")).json())?.platformAdmin).toBe(false);
 
-    expect(admins(), "respondió que sí y la base no tiene la fila").toBe("1");
+    // Ahora se le OTORGA, por fuera. La marca se pone ANTES: si entra y una
+    // aserción de después falla, la limpieza tiene que correr igual.
+    puestoDeCarla = true;
+    sentarEnPlataforma(SEMILLA.carla.identityId);
+
+    expect(admins(), "se sembró el puesto y la base no tiene la fila").toBe("1");
     expect(valor("select vt_identity_id::text from platform_admin")).toBe(
       SEMILLA.carla.identityId,
     );
@@ -261,7 +260,7 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     await page.reload({ waitUntil: "networkidle" });
     await expect(
       menu.getByRole("link", { name: "Personas" }),
-      "reclamó el puesto y el menú no se abrió",
+      "tiene el puesto y el menú no se abrió",
     ).toBeVisible();
     /*
      * `exact: true`, y hace falta desde el merge del 07-09-2026: el menú tiene
@@ -279,7 +278,7 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     // Y las dos pantallas dejan de rechazarla.
     //
     // Aquí, y no en `accesibilidad.spec.ts`, es donde se les puede pasar axe:
-    // pobladas sólo se ven con el asiento de plataforma reclamado, y el barrido
+    // pobladas sólo se ven con el asiento de plataforma ocupado, y el barrido
     // corre como Carla, que recibe 403. Hasta el 06-09-2026 eran las dos únicas
     // pantallas del producto que nadie había medido con contenido dentro.
     // El alta de organizaciones salió de /admin a /admin/organizations en 0fe228a (S-010).
@@ -297,28 +296,36 @@ test.describe("Módulo A · el puesto de administración de plataforma", () => {
     }
   });
 
-  test("el puesto es de una sola persona: el segundo reclamo choca y no lo mueve", async ({
+  /*
+   * Se llamaba «el puesto es de una sola persona: el segundo reclamo choca y
+   * no lo mueve» y esperaba un 409. Lo que importaba —que quien entra después
+   * no se queda la plataforma ni se la quita a quien la tiene— se sigue
+   * midiendo; ya no por un conflicto, sino porque no hay ruta que pedir (#346).
+   */
+  test("con el puesto ocupado, otra sesión tampoco puede tomarlo ni moverlo", async ({
     page,
     context,
   }) => {
-    // El otro lado del TOFU, y el que importa: si el segundo reclamo pasara,
-    // cualquiera que entrase después se quedaría la plataforma.
     await entrarComo(context, "rodrigo");
     // «Mi trabajo» es "/mi-trabajo" desde el 07-09-2026; "/" es la landing pública.
     await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
 
-    const estado = await page.request.get("/api/v1/admin/platform");
-    expect(await estado.json()).toMatchObject({ claimed: true, youAreAdmin: false, count: 1 });
+    await expect(page.getByRole("button", { name: /reclamar/i })).toHaveCount(0);
 
-    const segundo = await page.request.post("/api/v1/admin/platform/actions/claim");
-    expect(segundo.status(), "un segundo reclamo se quedó el puesto").toBe(409);
-    expect((await segundo.json())?.error?.code).toBe("VT_CONFLICT");
+    // Ni siquiera puede preguntar si hay alguien (D-8 de #320: tampoco cuántos).
+    const estado = await page.request.get("/api/v1/admin/platform");
+    expect(estado.status()).toBe(404);
+
+    const intento = await page.request.post("/api/v1/admin/platform/actions/claim");
+    expect(intento.status(), "la ruta de reclamar sigue respondiendo").toBe(404);
+    expect((await intento.json())?.error?.code).toBe("VT_NOT_FOUND");
 
     expect(admins()).toBe("1");
     expect(
       valor("select vt_identity_id::text from platform_admin"),
-      "el puesto cambió de dueño con el segundo reclamo",
+      "el puesto cambió de dueño",
     ).toBe(SEMILLA.carla.identityId);
+    expect((await (await page.request.get("/api/v1/session")).json())?.platformAdmin).toBe(false);
   });
 
   test("quien no lo administra no ve Personas ni Plataforma, ni entrando por la dirección", async ({
@@ -422,9 +429,10 @@ test.describe("Módulo A · habilitar y deshabilitar una cuenta", () => {
 
   test("quien administra no puede deshabilitarse a sí misma", async ({ page, context }) => {
     // No es un detalle de cortesía: `isPlatformAdmin` exige que la persona no
-    // esté deshabilitada, y `claim()` sólo deja existir UN administrador y no
-    // hay forma de soltar el puesto. Una administradora que se deshabilita a sí
-    // misma deja la plataforma sin administración posible.
+    // esté deshabilitada, y si es la única que administra no queda nadie que la
+    // rehabilite desde el producto. Una administradora que se deshabilita a sí
+    // misma puede dejar la plataforma sin administración hasta que operación
+    // otorgue la capacidad a otra persona.
     await entrarComo(context, "carla");
     await page.goto("/admin/users", { waitUntil: "networkidle" });
 

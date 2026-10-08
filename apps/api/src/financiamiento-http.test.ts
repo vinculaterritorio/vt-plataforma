@@ -37,6 +37,18 @@ const SID_AGRICOLA = "5f000000-0000-4000-8000-00000000e002";
  * rol, estas dos sesiones darían lo mismo.
  */
 const SID_ST_NUBLE = "5f000000-0000-4000-8000-00000000e003";
+/**
+ * #342. Un `gestor_regional` de una organización que NO es la Secretaría
+ * Técnica: un organismo del Estado, donde ese rol es el que corresponde (I-3).
+ * Mismo rol que SID_ST_NUBLE, otro tipo de organización: si el control mirara
+ * sólo el rol —como hasta #342—, estas dos sesiones darían lo mismo. Todo
+ * propio de esta prueba, con ids fijos, y se borra al terminar.
+ */
+const SID_ESTADO = "5f000000-0000-4000-8000-00000000e004";
+const ORG_ESTADO = "00000000-0000-4000-8000-000000342101";
+const PERSONA_ESTADO = "00000000-0000-4000-8000-000000342102";
+const IDENT_ESTADO = "00000000-0000-4000-8000-000000342103";
+const MEMB_ESTADO = "00000000-0000-4000-8000-000000342104";
 const FUNDAMENTO = "Tiene inicio de actividades y experiencia previa en el instrumento.";
 
 interface PreEvaluacion {
@@ -75,6 +87,29 @@ describe("M13: financiamiento por HTTP", () => {
       },
     });
 
+  /*
+   * #342. El organismo del Estado de esta prueba, entero. Si el control se
+   * rompiera, su gestor habría escrito en el catálogo y dejado bitácora en SU
+   * organización: se borra también eso, con su inquilino, o la organización no
+   * se podría borrar y la corrida siguiente fallaría por otro motivo.
+   */
+  const limpiarElEstado = async () => {
+    await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [IDENT_ESTADO]);
+    await migrador.sinTenant(`DELETE FROM rate_limit_counter WHERE subject = $1`, [IDENT_ESTADO]);
+    await migrador.comoOrg(ORG_ESTADO, `DELETE FROM audit_event WHERE organization_id = $1`, [ORG_ESTADO]);
+    await migrador.sinTenant(
+      `DELETE FROM funding_call WHERE verified_by = $1
+          OR instrument_id IN (SELECT id FROM funding_instrument WHERE verified_by = $1)`,
+      [IDENT_ESTADO],
+    );
+    await migrador.sinTenant(`DELETE FROM funding_instrument WHERE verified_by = $1`, [IDENT_ESTADO]);
+    await migrador.sinTenant(`DELETE FROM funding_source WHERE verified_by = $1`, [IDENT_ESTADO]);
+    await migrador.comoOrg(ORG_ESTADO, `DELETE FROM membership WHERE organization_id = $1`, [ORG_ESTADO]);
+    await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [IDENT_ESTADO]);
+    await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [PERSONA_ESTADO]);
+    await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [ORG_ESTADO]);
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -101,6 +136,32 @@ describe("M13: financiamiento por HTTP", () => {
     });
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+
+    // #342: el organismo del Estado y su gestor regional. Lo que una corrida
+    // cortada a la mitad haya dejado, primero.
+    await limpiarElEstado();
+    await migrador.sinTenant(
+      `INSERT INTO organization (id, legal_name, kind) VALUES ($1, 'Prueba 342 Organismo del Estado', 'estado')`,
+      [ORG_ESTADO],
+    );
+    await migrador.sinTenant(`INSERT INTO person (id, full_name) VALUES ($1, 'Prueba 342 Gestor del Estado')`, [
+      PERSONA_ESTADO,
+    ]);
+    await migrador.sinTenant(`INSERT INTO vt_identity (id, person_id) VALUES ($1, $2)`, [
+      IDENT_ESTADO,
+      PERSONA_ESTADO,
+    ]);
+    await migrador.comoOrg(
+      ORG_ESTADO,
+      `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
+       VALUES ($1, $2, $3, 'gestor_regional', 'active')`,
+      [MEMB_ESTADO, IDENT_ESTADO, ORG_ESTADO],
+    );
+    await svc.registerFixture(SID_ESTADO, {
+      identityId: IDENT_ESTADO,
+      organizationId: ORG_ESTADO,
+      membershipId: MEMB_ESTADO,
+    });
 
     // El catálogo lo mantiene plataforma: se siembra como migrador. Estas tres
     // tablas no tienen organization_id ni RLS, así que van sin tenant.
@@ -175,6 +236,7 @@ describe("M13: financiamiento por HTTP", () => {
     );
     await migrador.sinTenant(`DELETE FROM funding_source WHERE name LIKE 'ALTA-TEST%'`);
     await migrador.query(`DELETE FROM project WHERE id = $1`, [proyecto]);
+    await limpiarElEstado();
     await migrador.end();
     await app.close();
     await closePool();
@@ -608,6 +670,74 @@ describe("M13: financiamiento por HTTP", () => {
         ])
       ).rows[0] as { n: number };
       expect(cuenta.n, "el 403 respondió pero la fila entró igual").toBe(0);
+    });
+
+    /*
+     * #342 — EL ROL SOLO NO BASTA. Medido en navegador el 07-10-2026: con
+     * `gestor_regional` en una organización que no es la Secretaría Técnica,
+     * `POST /funding/sources` respondía 201 y la fuente la leían todas las
+     * demás. `gestor_regional` es también el rol de un organismo del Estado
+     * (I-3); mantener el catálogo exige además que la organización del contexto
+     * sea `operador`.
+     *
+     * Es el MISMO rol que SID_ST_NUBLE, que arriba recibe 201 en estas mismas
+     * rutas: lo único que cambia es el tipo de la organización. Se recorren las
+     * SEIS escrituras, no sólo el alta de fuentes.
+     */
+    it("#342: gestor_regional de una organización que NO es la Secretaría Técnica recibe 403 en las seis escrituras", async () => {
+      // La premisa: la sesión vale, el rol es el mismo que mantiene el catálogo,
+      // y lo que difiere es el tipo. Sin esto, un 403 por otra causa pasaría.
+      const sesion = (await (await pedir("/session", SID_ESTADO)).json()) as {
+        activeContext: { role: string; organizationKind: string } | null;
+      };
+      expect(sesion.activeContext).toMatchObject({ role: "gestor_regional", organizationKind: "estado" });
+      const enLaSecretaria = (await (await pedir("/session", SID_ST_NUBLE)).json()) as {
+        activeContext: { role: string; organizationKind: string } | null;
+      };
+      expect(enLaSecretaria.activeContext).toMatchObject({ role: "gestor_regional", organizationKind: "operador" });
+
+      const antes = (
+        await migrador.sinTenant(
+          `SELECT (SELECT count(*) FROM funding_source)::int AS fuentes,
+                  (SELECT count(*) FROM funding_instrument)::int AS instrumentos,
+                  (SELECT count(*) FROM funding_call)::int AS convocatorias,
+                  (SELECT md5(string_agg(c.id::text || coalesce(c.closes_on::text, '') || c.verified_on::text, ','
+                                         ORDER BY c.id)) FROM funding_call c) AS huella`,
+        )
+      ).rows[0];
+
+      const escrituras: [string, string, unknown][] = [
+        ["POST", "/funding/sources", { name: "ALTA-TEST DEL ESTADO", kind: "estado", officialUrl: "https://x.cl", verifiedOn: "2026-09-04" }],
+        ["POST", `/funding/sources/${fuenteAlta}/instruments`, { name: "Instrumento del Estado", officialUrl: "https://x.cl", verifiedOn: "2026-09-04" }],
+        ["POST", `/funding/instruments/${instrumentoAlta}/calls`, { name: "Convocatoria del Estado", officialUrl: "https://x.cl", verifiedOn: "2026-09-04" }],
+        ["PATCH", `/funding/sources/${fuenteAlta}`, { officialUrl: "https://cambiada.cl" }],
+        ["PATCH", `/funding/instruments/${instrumentoAlta}`, { officialUrl: "https://cambiada.cl" }],
+        ["PATCH", `/funding/calls/${convocatoriaAlta}`, { closesOn: "2027-01-01" }],
+      ];
+      for (const [metodo, ruta, cuerpo] of escrituras) {
+        const res = await pedir(ruta, SID_ESTADO, { method: metodo, body: JSON.stringify(cuerpo) });
+        expect(res.status, `${metodo} ${ruta}`).toBe(403);
+        const e = (await res.json()) as { error: { code: string; message: string } };
+        expect(e.error.code).toBe("VT_AUTH_FORBIDDEN");
+        // Qué pasó y de quién es: sin ids de rol ni de tipo.
+        expect(e.error.message).toMatch(/lo mantiene la Secretaría Técnica regional/);
+        expect(e.error.message).toMatch(/Tu organización lo consulta y postula, no lo edita/);
+        expect(e.error.message).not.toMatch(/[a-z]_[a-z]/);
+      }
+
+      // Nada de lo rechazado llegó a la base, ni como alta ni como edición.
+      const despues = (
+        await migrador.sinTenant(
+          `SELECT (SELECT count(*) FROM funding_source)::int AS fuentes,
+                  (SELECT count(*) FROM funding_instrument)::int AS instrumentos,
+                  (SELECT count(*) FROM funding_call)::int AS convocatorias,
+                  (SELECT md5(string_agg(c.id::text || coalesce(c.closes_on::text, '') || c.verified_on::text, ','
+                                         ORDER BY c.id)) FROM funding_call c) AS huella`,
+        )
+      ).rows[0];
+      expect(despues).toEqual(antes);
+      // Y leerlo sigue pudiendo, como cualquier organización.
+      expect((await pedir("/funding/sources", SID_ESTADO)).status).toBe(200);
     });
 
     it("gestor_regional corrige el cierre y la fecha en que volvió a mirarlo", async () => {

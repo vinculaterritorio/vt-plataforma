@@ -1,30 +1,11 @@
 /**
  * Home page — Mi trabajo (S-004)
+ *
+ * Aqui estaban `.subtitle` y `.actions`, las dos hojas del bloque de «reclamar
+ * la plataforma». El bloque se retiro en #346 y con el sus estilos: no los
+ * usaba nada mas en esta pantalla.
  */
 
 .page {
   width: 100%;
-}
-
-.subtitle {
-  margin: 0;
-  font-size: var(--vt-type-ui);
-  color: var(--vt-sem-text-tertiary);
-}
-
-/*
- * El bloque de «reclamar la plataforma»: explicacion, avisos y el boton.
- *
- * Era `flex` en FILA con `flex-wrap`, lo que funcionaba mientras los avisos eran
- * `<p>` sueltos. Ahora son `Alert`, que son cajas con borde y ancho propio: en
- * fila se apretaban contra el parrafo y contra el boton. Es una pila, que es lo
- * que siempre fue —un texto, sus avisos y su accion, en ese orden— y asi deja de
- * cambiar de forma entre 767px y 768px.
- */
-.actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--vt-space-md);
-  margin-bottom: var(--vt-space-2xl);
 }

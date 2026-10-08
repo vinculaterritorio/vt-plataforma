@@ -11,9 +11,8 @@ export async function isPlatformAdmin(vtIdentityId: string): Promise<boolean> {
   // La persona deshabilitada NO conserva la capacidad. Deshabilitar es la unica
   // palanca de revocacion que ofrece el panel, y sin este JOIN no hacia nada:
   // medido, un administrador de plataforma deshabilitado seguia listando
-  // organizaciones y el directorio completo de personas. claim() ya comprobaba
-  // identity.deactivated (platform-admin.controller.ts:77-85); los dos caminos
-  // por fin dicen lo mismo.
+  // organizaciones y el directorio completo de personas. (El reclamo, que si
+  // comprobaba identity.deactivated, se retiro en #346.)
   const res = await getPool().query(
     `SELECT 1 FROM platform_admin pa
        JOIN vt_identity vi ON vi.id = pa.vt_identity_id
@@ -24,22 +23,26 @@ export async function isPlatformAdmin(vtIdentityId: string): Promise<boolean> {
   return (res.rowCount ?? 0) > 0;
 }
 
-export async function countPlatformAdmins(): Promise<number> {
-  const res = await getPool().query(`SELECT count(*)::int AS n FROM platform_admin`);
-  return Number(res.rows[0]?.n ?? 0);
-}
-
 /**
- * Por qué vía se obtuvo la capacidad (`platform_admin.origen`, 0076). Catálogo
- * cerrado y el mismo que el CHECK de la base: una vía nueva es una migración.
+ * Por qué vía se obtiene la capacidad (`platform_admin.origen`, 0076). El
+ * código escribe UNA: el otorgamiento pendiente.
+ *
+ * Hubo otra, `reclamo`: con la tabla vacía, la primera identidad que llamara a
+ * `POST /admin/platform/actions/claim` se quedaba el puesto. Se retiró entera
+ * en #346 (orden del dueño del 07-10-2026: «esto jamás debe y puede ser un
+ * ofrecimiento real»): ni la ruta, ni la función, ni el contador que decía si
+ * el puesto estaba libre. El CHECK de la base sigue admitiendo `reclamo` y el
+ * código `VT_PLATFORM_GRANT_RECLAMO` puede seguir en `auth_event`: son historia
+ * —una fila reclamada antes de #346 no deja de ser válida— y la lee
+ * `tools/aprovisionar-cuenta --verificar`. Nada la escribe ya, y que siga así
+ * lo vigila `plataforma-sin-reclamo-http.test.ts`: cuenta las sentencias que
+ * insertan en esa tabla en el código que corre en producción, y tiene que
+ * haber una sola —la de `concederPlataformaPendiente`, más abajo—.
  */
 export const ORIGEN_PENDIENTE = "pendiente";
-export const ORIGEN_RECLAMO = "reclamo";
-export type OrigenDePlataforma = typeof ORIGEN_PENDIENTE | typeof ORIGEN_RECLAMO;
 
-/** El código que lleva el evento por cada vía (`auth_event.outcome_code`). */
+/** El código que lleva el evento del otorgamiento (`auth_event.outcome_code`). */
 export const CODIGO_OTORGADA_POR_PENDIENTE = "VT_PLATFORM_GRANT_PENDIENTE";
-export const CODIGO_OTORGADA_POR_RECLAMO = "VT_PLATFORM_GRANT_RECLAMO";
 
 /** Lo mínimo de un cliente de pg con una transacción abierta. */
 interface ClienteEnTransaccion {
@@ -67,66 +70,18 @@ async function registrarOtorgamiento(
   client: ClienteEnTransaccion,
   vtIdentityId: string,
   actor: string | null,
-  origen: OrigenDePlataforma,
 ): Promise<void> {
   await client.query(
     `INSERT INTO auth_event (event_type, vt_identity_id, actor_identity, outcome_code)
      VALUES ('PlatformAdminGranted', $1, $2, $3)`,
-    [
-      vtIdentityId,
-      actor,
-      origen === ORIGEN_RECLAMO ? CODIGO_OTORGADA_POR_RECLAMO : CODIGO_OTORGADA_POR_PENDIENTE,
-    ],
+    [vtIdentityId, actor, CODIGO_OTORGADA_POR_PENDIENTE],
   );
 }
 
-/** Candado de sesión para el claim (evita carrera entre dos identidades). */
-const CLAIM_LOCK_KEY = 160916;
-
 /**
- * El reclamo del primer administrador: sólo con la tabla vacía.
- *
- * Desde la 0076 deja `origen = 'reclamo'`, `granted_by` = la propia identidad y
- * el evento, en una transacción. El actor es ella misma y no NULL porque el
- * reclamo ES un acto suyo —nadie se lo otorga—, y así NULL en `granted_by`
- * significa una sola cosa: «no hay registro de quién». La base lo exige
- * (`platform_admin_reclamo_es_propio`).
- */
-export async function claimPlatformAdmin(vtIdentityId: string): Promise<boolean> {
-  if (!isUuid(vtIdentityId)) return false;
-  const client = await getPool().connect();
-  try {
-    await client.query("SELECT pg_advisory_lock($1)", [CLAIM_LOCK_KEY]);
-    try {
-      await client.query("BEGIN");
-      const res = await client.query(
-        `INSERT INTO platform_admin (vt_identity_id, granted_by, origen)
-         SELECT $1::uuid, $1::uuid, $2
-          WHERE NOT EXISTS (SELECT 1 FROM platform_admin)
-         RETURNING vt_identity_id`,
-        [vtIdentityId, ORIGEN_RECLAMO],
-      );
-      const reclamado = (res.rowCount ?? 0) > 0;
-      if (reclamado) {
-        await registrarOtorgamiento(client, vtIdentityId, vtIdentityId, ORIGEN_RECLAMO);
-      }
-      await client.query("COMMIT");
-      return reclamado;
-    } catch (err) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw err;
-    }
-  } finally {
-    try {
-      await client.query("SELECT pg_advisory_unlock($1)", [CLAIM_LOCK_KEY]);
-    } finally {
-      client.release();
-    }
-  }
-}
-
-/**
- * Otorgamiento pendiente de capacidad de plataforma (0052).
+ * Otorgamiento pendiente de capacidad de plataforma (0052). Desde #346 es la
+ * ÚNICA vía por la que alguien recibe la capacidad, el primer administrador
+ * incluido: con la tabla vacía tampoco hay otra.
  *
  * Operación registra un correo en `platform_admin_pendiente` (rol migrador; los
  * correos no viven en el código). En el login, si el IdP afirma ese correo
@@ -175,7 +130,7 @@ export async function concederPlataformaPendiente(
       [vtIdentityId, otorgadaPor, ORIGEN_PENDIENTE],
     );
     if ((concedida.rowCount ?? 0) > 0) {
-      await registrarOtorgamiento(client, vtIdentityId, otorgadaPor, ORIGEN_PENDIENTE);
+      await registrarOtorgamiento(client, vtIdentityId, otorgadaPor);
     }
     await client.query(
       `UPDATE platform_admin_pendiente

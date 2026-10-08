@@ -109,7 +109,7 @@ rombo = decisión · rectángulo = resultado · la RLS actúa después, dentro d
 flowchart TB
   R["Petición con req.context"]
   P{"¿el handler declara política?"}
-  O["Pasa sin sesión<br/>(15 rutas: 14 públicas + 1 de pruebas)"]
+  O["Pasa sin sesión<br/>(13 rutas: 12 públicas + 1 de pruebas)"]
   I{"¿hay identidad?"}
   E401["401 VT_AUTH_REQUIRED"]
   PA{"¿platform.admin?"}
@@ -155,7 +155,7 @@ Roles de `membership.role` (CHECK `membership_role_check`): **GI** `gestor_insti
 | `platform.admin` | identidad con fila en `platform_admin` | 20 (7 lectura/13 escritura) | organizaciones, personas, plataforma | guard :293 + comprobaciones en `platform-admin.controller.ts` |
 | act-as (plataforma observando una organización) | **nadie, hoy**: el guard lo contempla (:327-355, sólo `need.view`, `challenge.view`, `audit.view`), pero `POST /admin/organizations/:id/actions/act-as` responde siempre 403 (`platform-admin.controller.ts:603`) y el CHECK `vt_session_contexto_coherente` impide una sesión con organización y sin membresía | 0 | — | rama inalcanzable (VERIFIED_CODE + VERIFIED_DB) |
 | `self.data.view` | cualquier identidad autenticada, con o sin contexto | 1 | datos propios (ARCOP) | guard :313; la identidad sale de la sesión, nunca de un parámetro |
-| sin política | cualquiera, sin sesión | 14 públicas + 1 de pruebas | salud, login, contexto, reclamo de plataforma | lista con motivo en `politicas-cableadas.test.ts:35-84` |
+| sin política | cualquiera, sin sesión | 12 públicas + 1 de pruebas (eran 14 hasta #346: salieron el estado y el reclamo de plataforma) | salud, login, contexto | lista con motivo en `politicas-cableadas.test.ts` (`SIN_POLITICA`) |
 
 Modelo: **mixto**. RBAC por política en el guard + atributo de contexto (organización activa) + ABAC en la base (RLS por `vt_current_org()`, CHECK por identidad). Conteos por política: `generated/INVENTARIO.md` → «API — rutas por política».
 

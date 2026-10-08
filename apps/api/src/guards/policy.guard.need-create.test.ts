@@ -125,18 +125,23 @@ describe("PolicyGuard · en una empresa el 403 dice a quién pedírselo de verda
     expect(mensajeDe(r as ForbiddenException)).toMatch(/la revisa la Secretaría Técnica/);
   });
 
-  it("fuera de una empresa los mensajes son los de siempre", () => {
-    // El mismo rol en una universidad (una membresía anterior a la regla): ahí sí
-    // hay gestores a quienes pedírselo.
-    expect(mensajeDe(evaluar("membership.manage", enUniversidad) as ForbiddenException)).toBe(
-      "Tu rol no permite administrar membresías.",
-    );
+  it("fuera de una empresa: la copia completa sigue mandando al gestor; las membresías, a la plataforma", () => {
+    // El mismo rol en una universidad (una membresía anterior a la regla): para
+    // la copia completa ahí sí hay un gestor a quien pedírsela.
     expect(mensajeDe(evaluar("organization.export", enUniversidad) as ForbiddenException)).toMatch(
       /gestor institucional de tu institución/,
     );
-    // Y sin tipo conocido tampoco se afirma que sea una empresa.
-    expect(mensajeDe(evaluar("membership.manage", ctxBase) as ForbiddenException)).toBe(
-      "Tu rol no permite administrar membresías.",
-    );
+    // Las membresías dejaron de ser un caso de empresa en #342 (L-196): no las
+    // administra ningún rol en ningún tipo de organización, así que el 403 dice
+    // lo mismo en una universidad, en una empresa y sin tipo conocido. Hasta
+    // #342 aquí decía «Tu rol no permite administrar membresías.», que dejaba
+    // creer que otro rol sí.
+    const enPlataforma =
+      "Las membresías de una organización las administra la administración de la plataforma, " +
+      "no la propia organización. Si hay que dar, cambiar o retirar un acceso, " +
+      "pídeselo a quien administra la plataforma.";
+    for (const ctx of [enUniversidad, enEmpresa, ctxBase]) {
+      expect(mensajeDe(evaluar("membership.manage", ctx) as ForbiddenException)).toBe(enPlataforma);
+    }
   });
 });

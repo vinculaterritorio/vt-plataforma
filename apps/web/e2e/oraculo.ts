@@ -288,5 +288,44 @@ export function plantarNecesidadAnteriorALaRegla(insertar: string, org: string):
   );
 }
 
+/**
+ * Sienta a una identidad en `platform_admin`, por fuera de la aplicación.
+ *
+ * Hasta #346 los specs que necesitaban a alguien administrando la plataforma
+ * lo conseguían por `POST /admin/platform/actions/claim`: con la tabla vacía, la
+ * primera sesión que lo pedía se quedaba el puesto. Esa ruta se retiró por orden
+ * del dueño (07-10-2026: «esto jamás debe y puede ser un ofrecimiento real») y
+ * el producto ya no tiene ninguna por la que una sesión se dé la capacidad a sí
+ * misma. En una base real la da operación —un otorgamiento pendiente que el
+ * ingreso aplica con correo verificado—; aquí, donde las sesiones se acuñan sin
+ * ingreso, la escribe el oráculo, que es superusuario. Es una siembra explícita
+ * de la prueba, y por eso vive junto a la otra que hay en este archivo.
+ *
+ * Devuelve `true` sólo si ESTA llamada la sentó: quien llama guarda ese valor y
+ * suelta en su `afterAll` lo que tomó, y nada más (`soltarDePlataforma`).
+ * No borra a nadie: `platform_admin` admite varias identidades desde la 0052.
+ */
+export function sentarEnPlataforma(identityId: string): boolean {
+  const estaba = valor(
+    `select count(*)::text from platform_admin where vt_identity_id = ${lit(identityId)}`,
+  );
+  if (estaba !== "0") return false;
+  const r = consultar(`insert into platform_admin (vt_identity_id) values (${lit(identityId)})`);
+  if (!r.ok) throw new Error(`no se pudo sentar a ${identityId} en platform_admin:\n${r.ultima}`);
+  // Un INSERT que no alcanza no siempre falla: se cuenta lo que quedó.
+  const quedo = valor(
+    `select count(*)::text from platform_admin where vt_identity_id = ${lit(identityId)}`,
+  );
+  if (quedo !== "1") {
+    throw new Error(`se insertó a ${identityId} en platform_admin y la tabla dice ${quedo}`);
+  }
+  return true;
+}
+
+/** Suelta SÓLO la fila de esa identidad; nunca `delete from platform_admin` a secas. */
+export function soltarDePlataforma(identityId: string): void {
+  consultar(`delete from platform_admin where vt_identity_id = ${lit(identityId)}`);
+}
+
 /** Escapa una comilla simple para un literal SQL. */
 export const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;

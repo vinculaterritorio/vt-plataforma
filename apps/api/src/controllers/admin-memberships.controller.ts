@@ -1,9 +1,23 @@
 /**
  * AdminMembershipsController — R-2 (gobernanza/OBJETIVO_SAAS.md): mantenedor
  * de membresías de LA ORGANIZACIÓN DEL CONTEXTO ACTIVO. Contrato: openapi.yaml
- * /admin/*. Toda ruta exige @RequirePolicy("membership.manage") — el
- * PolicyGuard además exige rol gestor_institucional | gestor_regional
- * (PROPUESTA R-2 ratificable por el dueño; NO es P-05).
+ * /admin/*.
+ *
+ * QUIÉN PUEDE — #342, decisión del dueño del 07-10-2026 (L-196): «nadie puede
+ * administrar o auto administrar su organización; ese rol y acción sólo queda
+ * disponible para la administración».
+ *
+ *   · Todo lo que ESCRIBE (dar, cambiar el rol, revocar, reactivar, sustituir,
+ *     invitar, retirar una invitación), más las invitaciones pendientes, el
+ *     historial de sustituciones y el buscador de personas: `membership.manage`,
+ *     que el PolicyGuard concede sólo a quien administra la plataforma
+ *     (`ctx.platformAdmin`) y tiene esta organización como contexto. Ningún rol
+ *     de organización, tampoco los gestores que lo hacían hasta #342.
+ *   · La lista de quienes integran la organización: `membership.view`
+ *     (interina). La siguen leyendo gestor institucional y gestor regional, y
+ *     la plataforma.
+ *
+ * Las rutas son las mismas de antes; cambió quién las puede usar.
  *
  * Invariantes:
  * - La organización administrada SIEMPRE es ctx.organizationId (ADR-026);
@@ -27,8 +41,9 @@
  * fila nueva: la historia de la membresía es una sola. Activa/suspendida del
  * mismo rol → 409 VT_CONFLICT.
  *
- * PII: la lista expone person.full_name SOLO a administradores de la propia
- * organización (PROPUESTA de producto R-2, pendiente de ratificación).
+ * PII: la lista expone person.full_name SOLO a quien tiene `membership.view`
+ * —gestores de la propia organización y la plataforma— (PROPUESTA de producto
+ * R-2, pendiente de ratificación; desde #342 leerla ya no implica administrar).
  */
 import {
   Controller,
@@ -113,9 +128,15 @@ const enSuOrganizacion = <T>(ctx: RequestContext, fn: (tx: Tx) => Promise<T>): P
 
 @Controller("admin")
 export class AdminMembershipsController {
-  /** Todas las membresías (activas Y revocadas) de la org del contexto. */
+  /**
+   * Todas las membresías (activas Y revocadas) de la org del contexto.
+   *
+   * Es la ÚNICA ruta de este controlador que no pide `membership.manage` (#342,
+   * interina): leer con quién se comparte la organización no es administrarla.
+   * Quién la lee, en `MEMBERSHIP_VIEW_ROLES` del guard.
+   */
   @Get("memberships")
-  @RequirePolicy("membership.manage")
+  @RequirePolicy("membership.view")
   async listMemberships(@Req() req: Request) {
     const ctx = await domainCtx(req);
     return enSuOrganizacion(ctx, (tx) => listMembershipsOfOrg(tx, ctx.organizationId));

@@ -3,8 +3,9 @@
  *
  * Existe para poder ABRIR las pantallas en un navegador contra PostgreSQL real
  * sin encender `AUTH_DEV_LOGIN`, que es una escalada anónima: con esa variable
- * en `true` cualquiera entra sin credencial, y en esta aplicación eso encadena
- * hasta reclamar la administración de plataforma.
+ * en `true` cualquiera entra sin credencial, y en esta aplicación eso encadenaba
+ * hasta reclamar la administración de plataforma (el reclamo se retiró en #346;
+ * la entrada sin credencial sigue siendo una escalada por sí sola).
  *
  * La diferencia entre esto y aquello es dónde vive la puerta. `AUTH_DEV_LOGIN`
  * abre una ruta HTTP en el proceso que atiende Internet. Esto no añade

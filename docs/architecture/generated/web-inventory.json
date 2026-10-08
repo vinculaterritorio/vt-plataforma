@@ -3,10 +3,11 @@
     "pages": 33,
     "layouts": 2,
     "protected_pages": 30,
-    "distinct_api_calls": 183,
+    "distinct_api_calls": 181,
     "pages_without_api_calls": [
       "/admin/dashboard",
       "/admin",
+      "/admin/users",
       "/cuenta",
       "/auth/callback",
       "/contexto",
@@ -19,7 +20,7 @@
       "file": "apps/web/src/app/(protected)/admin/dashboard/page.tsx",
       "group": "(protected)",
       "api_calls": [],
-      "api_calls_including_shell": 19,
+      "api_calls_including_shell": 17,
       "policies": [],
       "unmatched_calls": []
     },
@@ -40,7 +41,7 @@
         "POST /api/v1/admin/memberships/:p/actions/revoke",
         "POST /api/v1/admin/memberships/invitations"
       ],
-      "api_calls_including_shell": 30,
+      "api_calls_including_shell": 28,
       "policies": [
         "membership.manage"
       ],
@@ -54,7 +55,7 @@
         "GET /api/v1/territorio/comunas",
         "GET /api/v1/territorio/regiones"
       ],
-      "api_calls_including_shell": 21,
+      "api_calls_including_shell": 19,
       "policies": [
         "organization.view"
       ],
@@ -73,7 +74,7 @@
         "PATCH /api/v1/organizations/mine",
         "PUT /api/v1/organizations/mine/cobertura"
       ],
-      "api_calls_including_shell": 26,
+      "api_calls_including_shell": 24,
       "policies": [
         "organization.manage",
         "organization.view"
@@ -85,7 +86,7 @@
       "file": "apps/web/src/app/(protected)/admin/page.tsx",
       "group": "(protected)",
       "api_calls": [],
-      "api_calls_including_shell": 19,
+      "api_calls_including_shell": 17,
       "policies": [],
       "unmatched_calls": []
     },
@@ -97,7 +98,7 @@
         "GET /api/v1/admin/incidents",
         "GET /api/v1/admin/security"
       ],
-      "api_calls_including_shell": 21,
+      "api_calls_including_shell": 19,
       "policies": [
         "platform.admin"
       ],
@@ -107,18 +108,9 @@
       "route": "/admin/users",
       "file": "apps/web/src/app/(protected)/admin/users/page.tsx",
       "group": "(protected)",
-      "api_calls": [
-        "GET /api/v1/organizations",
-        "GET /api/v1/organizations/:p",
-        "GET /api/v1/organizations/mine/cobertura",
-        "PATCH /api/v1/organizations/mine",
-        "PUT /api/v1/organizations/mine/cobertura"
-      ],
-      "api_calls_including_shell": 24,
-      "policies": [
-        "organization.manage",
-        "organization.view"
-      ],
+      "api_calls": [],
+      "api_calls_including_shell": 17,
+      "policies": [],
       "unmatched_calls": []
     },
     {
@@ -164,7 +156,7 @@
         "POST /api/v1/projects/:p/risks",
         "PUT /api/v1/organizations/mine/cobertura"
       ],
-      "api_calls_including_shell": 56,
+      "api_calls_including_shell": 54,
       "policies": [
         "agreement.manage",
         "agreement.view",
@@ -188,7 +180,7 @@
         "PATCH /api/v1/capabilities/:p/visibility",
         "POST /api/v1/capabilities"
       ],
-      "api_calls_including_shell": 25,
+      "api_calls_including_shell": 23,
       "policies": [
         "capability.create",
         "capability.update",
@@ -208,7 +200,7 @@
         "PATCH /api/v1/capabilities/:p/visibility",
         "POST /api/v1/capabilities"
       ],
-      "api_calls_including_shell": 25,
+      "api_calls_including_shell": 23,
       "policies": [
         "capability.create",
         "capability.update",
@@ -234,7 +226,7 @@
         "POST /api/v1/challenges/:p/actions/submit",
         "POST /api/v1/challenges/:p/taxonomies"
       ],
-      "api_calls_including_shell": 31,
+      "api_calls_including_shell": 29,
       "policies": [
         "challenge.create",
         "challenge.review",
@@ -327,7 +319,7 @@
         "POST /api/v1/projects/:p/organizations",
         "POST /api/v1/projects/:p/risks"
       ],
-      "api_calls_including_shell": 98,
+      "api_calls_including_shell": 96,
       "policies": [
         "audit.view",
         "capability.create",
@@ -355,7 +347,7 @@
       "file": "apps/web/src/app/(protected)/cuenta/page.tsx",
       "group": "(protected)",
       "api_calls": [],
-      "api_calls_including_shell": 19,
+      "api_calls_including_shell": 17,
       "policies": [],
       "unmatched_calls": []
     },
@@ -387,7 +379,7 @@
         "POST /api/v1/funding/sources",
         "POST /api/v1/funding/sources/:p/instruments"
       ],
-      "api_calls_including_shell": 41,
+      "api_calls_including_shell": 39,
       "policies": [
         "funding.manage",
         "funding.view"
@@ -406,7 +398,7 @@
         "GET /api/v1/indicators/snapshot",
         "POST /api/v1/indicators/measurements"
       ],
-      "api_calls_including_shell": 25,
+      "api_calls_including_shell": 23,
       "policies": [
         "indicator.record",
         "indicator.view",
@@ -429,7 +421,7 @@
         "POST /api/v1/internships/opportunities/:p/actions/publish",
         "POST /api/v1/internships/opportunities/:p/applications"
       ],
-      "api_calls_including_shell": 28,
+      "api_calls_including_shell": 26,
       "policies": [
         "internship.apply",
         "internship.manage",
@@ -449,7 +441,7 @@
         "POST /api/v1/knowledge/assets/:p/actions/retire",
         "POST /api/v1/knowledge/assets/:p/lessons"
       ],
-      "api_calls_including_shell": 25,
+      "api_calls_including_shell": 23,
       "policies": [
         "knowledge.manage",
         "knowledge.publish",
@@ -476,7 +468,7 @@
         "POST /api/v1/admin/memberships/:p/actions/revoke",
         "POST /api/v1/admin/memberships/invitations"
       ],
-      "api_calls_including_shell": 32,
+      "api_calls_including_shell": 30,
       "policies": [
         "audit.view",
         "membership.manage"
@@ -510,7 +502,7 @@
         "POST /api/v1/needs/:p/actions/convert",
         "POST /api/v1/needs/:p/actions/structure-with-ai"
       ],
-      "api_calls_including_shell": 40,
+      "api_calls_including_shell": 38,
       "policies": [
         "challenge.create",
         "challenge.review",
@@ -540,7 +532,7 @@
         "POST /api/v1/needs/:p/actions/convert",
         "POST /api/v1/needs/:p/actions/structure-with-ai"
       ],
-      "api_calls_including_shell": 31,
+      "api_calls_including_shell": 29,
       "policies": [
         "need.convert",
         "need.create",
@@ -576,7 +568,7 @@
         "POST /api/v1/needs/:p/actions/convert",
         "POST /api/v1/needs/:p/actions/structure-with-ai"
       ],
-      "api_calls_including_shell": 39,
+      "api_calls_including_shell": 37,
       "policies": [
         "challenge.create",
         "challenge.review",
@@ -620,7 +612,7 @@
         "POST /api/v1/needs/:p/actions/convert",
         "POST /api/v1/needs/:p/actions/structure-with-ai"
       ],
-      "api_calls_including_shell": 45,
+      "api_calls_including_shell": 43,
       "policies": [
         "audit.view",
         "challenge.create",
@@ -687,7 +679,7 @@
         "POST /api/v1/funding/sources/:p/instruments",
         "PUT /api/v1/organizations/mine/cobertura"
       ],
-      "api_calls_including_shell": 48,
+      "api_calls_including_shell": 46,
       "policies": [
         "funding.manage",
         "funding.view",
@@ -721,7 +713,7 @@
         "POST /api/v1/projects/:p/organizations",
         "POST /api/v1/projects/:p/risks"
       ],
-      "api_calls_including_shell": 38,
+      "api_calls_including_shell": 36,
       "policies": [
         "project.create",
         "project.update",
@@ -754,7 +746,7 @@
         "POST /api/v1/projects/:p/organizations",
         "POST /api/v1/projects/:p/risks"
       ],
-      "api_calls_including_shell": 38,
+      "api_calls_including_shell": 36,
       "policies": [
         "project.create",
         "project.update",
@@ -837,7 +829,7 @@
         "POST /api/v1/projects/:p/risks",
         "PUT /api/v1/organizations/mine/cobertura"
       ],
-      "api_calls_including_shell": 88,
+      "api_calls_including_shell": 86,
       "policies": [
         "audit.view",
         "challenge.create",
@@ -864,7 +856,7 @@
         "GET /api/v1/territorio/comunas",
         "GET /api/v1/territorio/regiones"
       ],
-      "api_calls_including_shell": 22,
+      "api_calls_including_shell": 20,
       "policies": [
         "organization.view"
       ],
@@ -892,7 +884,7 @@
         "POST /api/v1/training/offers/:p/enrollments",
         "POST /api/v1/training/offers/:p/gaps"
       ],
-      "api_calls_including_shell": 35,
+      "api_calls_including_shell": 33,
       "policies": [
         "training.manage",
         "training.view"
@@ -908,7 +900,7 @@
         "POST /api/v1/units",
         "POST /api/v1/units/:p/actions/deactivate"
       ],
-      "api_calls_including_shell": 22,
+      "api_calls_including_shell": 20,
       "policies": [
         "unit.manage",
         "unit.view"
@@ -920,7 +912,7 @@
       "file": "apps/web/src/app/auth/callback/page.tsx",
       "group": "(ninguno)",
       "api_calls": [],
-      "api_calls_including_shell": 19,
+      "api_calls_including_shell": 17,
       "policies": [],
       "unmatched_calls": []
     },
@@ -929,7 +921,7 @@
       "file": "apps/web/src/app/contexto/page.tsx",
       "group": "(ninguno)",
       "api_calls": [],
-      "api_calls_including_shell": 19,
+      "api_calls_including_shell": 17,
       "policies": [],
       "unmatched_calls": []
     },
@@ -953,7 +945,6 @@
     "GET /api/v1/admin/organizations",
     "GET /api/v1/admin/organizations/audit",
     "GET /api/v1/admin/persons/directory",
-    "GET /api/v1/admin/platform",
     "GET /api/v1/auth/providers",
     "GET /api/v1/contexts",
     "GET /api/v1/search",
@@ -965,7 +956,6 @@
     "POST /api/v1/admin/persons/:p/actions/assign-organization",
     "POST /api/v1/admin/persons/:p/actions/deactivate",
     "POST /api/v1/admin/persons/:p/actions/reactivate",
-    "POST /api/v1/admin/platform/actions/claim",
     "POST /api/v1/auth/logout",
     "POST /api/v1/contexts/actions/activate"
   ],
@@ -1028,9 +1018,6 @@
       "apps/web/src/services/memberships.ts"
     ],
     "GET /api/v1/admin/persons/directory": [
-      "apps/web/src/services/platform.ts"
-    ],
-    "GET /api/v1/admin/platform": [
       "apps/web/src/services/platform.ts"
     ],
     "GET /api/v1/admin/security": [
@@ -1306,9 +1293,6 @@
       "apps/web/src/services/platform.ts"
     ],
     "POST /api/v1/admin/persons/:p/actions/reactivate": [
-      "apps/web/src/services/platform.ts"
-    ],
-    "POST /api/v1/admin/platform/actions/claim": [
       "apps/web/src/services/platform.ts"
     ],
     "POST /api/v1/agreements": [

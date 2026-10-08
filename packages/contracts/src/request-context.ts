@@ -37,7 +37,14 @@ export type Actor =
   | { kind: "person"; identityId: string }
   | { kind: "ai"; agentId: string; onBehalfOf: string };
 
+/*
+ * `membership.view` y `membership.manage` van por separado desde #342: leer
+ * quiénes integran la organización no es administrarla. Administrar —también
+ * `organization.manage`— es de quien administra la plataforma (L-196), no de
+ * ningún rol de organización. Quién tiene cada una lo decide `PolicyGuard`.
+ */
 export type PolicyAction =
   | "need.create" | "need.view" | "need.update"
   | "challenge.create" | "challenge.view"
-  | "membership.manage" | "platform.admin";
+  | "membership.view" | "membership.manage" | "organization.manage"
+  | "platform.admin";
