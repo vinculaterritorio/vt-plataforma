@@ -4,7 +4,6 @@
     "codex": "sin tokens desde el 08-10-2026 (lo dijo el dueño); su trabajo de #314 grupo 1 está confirmado en codex/314-incidentes y en rescate/codex-314-20261008"
   },
   "cola": [
-    333,
     346,
     342,
     343,
@@ -16,20 +15,9 @@
     337,
     335,
     314,
-    311,
     344
   ],
   "declarado": {
-    "311": {
-      "clase": "Cierre",
-      "falta": "medida y arreglada en el main local (evidencia en gobernanza/evidencia/issue-311/MEDICION_NAVEGADOR_2026-10-08.md). Falta: pnpm verify, empujar y cerrar",
-      "capas": false,
-      "sensible": false,
-      "diagnostico": false,
-      "navegador": false,
-      "produccion": false,
-      "espera": "un GITHUB_TOKEN_CLASIC vigente para empujar y cerrar"
-    },
     "314": {
       "clase": "Construcción",
       "falta": "grupo 1 entregado por Codex y medido (27 de 27 suyas; 1540 de 1540 de la web al integrar; lint 0 errores). Falta: empujar la integración (espera el token) y medir en navegador. Quedan los grupos 2 a 4.",
@@ -39,51 +27,6 @@
       "navegador": false,
       "produccion": false,
       "espera": "un GITHUB_TOKEN_CLASIC vigente: scripts/integrar-rama.sh empuja con él"
-    },
-    "333": {
-      "clase": "Cierre",
-      "solo_sesion": true,
-      "falta": "publicar el comentario de cierre y cerrar la issue: espera un GITHUB_TOKEN_CLASIC vigente (evidencia en gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md)",
-      "capas": false,
-      "sensible": false,
-      "diagnostico": false,
-      "navegador": false,
-      "produccion": false,
-      "pasos": [
-        {
-          "paso": "pnpm verify completo",
-          "hecho": true
-        },
-        {
-          "paso": "navegador: empresa, universidad y selectores de rol",
-          "hecho": true
-        },
-        {
-          "paso": "ensayo sobre copia fiel y migración 0085 en producción",
-          "hecho": true
-        },
-        {
-          "paso": "desplegar el API desde un worktree",
-          "hecho": true
-        },
-        {
-          "paso": "git push de main",
-          "hecho": true
-        },
-        {
-          "paso": "vigía de producción",
-          "hecho": true
-        },
-        {
-          "paso": "publicar el comentario de cierre de gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md y cerrar la issue",
-          "hecho": false
-        }
-      ],
-      "criterio": "la issue queda cerrada en GitHub con la tabla de criterios y el bloque «## Evidencia»",
-      "archivos": [
-        "gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md"
-      ],
-      "espera": "un GITHUB_TOKEN_CLASIC vigente en el .env raíz (el actual responde 401)"
     },
     "342": {
       "clase": "Construcción",
@@ -176,6 +119,21 @@
         "apps/web/e2e/"
       ],
       "espera": "un GITHUB_TOKEN_CLASIC vigente: scripts/integrar-rama.sh empuja con él"
+    },
+    "330": {
+      "clase": "Construcción",
+      "falta": "todo: capability.create y capability.update exigen gestor_institucional en una universidad (interina I-4); web; consulta de sólo lectura para producción",
+      "capas": true,
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": false,
+      "produccion": false,
+      "criterio": "los cuatro de la issue #330",
+      "archivos": [
+        "apps/api/src/guards/policy.guard.ts (sólo capacidades)",
+        "apps/web/src/app/(protected)/capabilities/",
+        "apps/web/src/services/roles.ts"
+      ]
     }
   },
   "no_tocar": [
