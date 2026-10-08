@@ -89,6 +89,9 @@
   left: var(--vt-space-md);
   top: -100%;
   z-index: 100;
+  min-height: var(--vt-density-control, 44px);
+  display: inline-flex;
+  align-items: center;
   padding: var(--vt-space-sm) var(--vt-space-md);
   border-radius: var(--vt-radius-sm);
   background: var(--vt-sem-bg-surface);

@@ -307,9 +307,59 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
-### Retomar aquí (07-10-2026) — orquestación del cierre, producción desplegada y #333 a medias
+### Retomar aquí (08-10-2026, tarde) — #333 cerrada; #311 y #314 g1 en main; #346 y #342 en ramas
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
+Asientos: LEDGER L-198 y L-199.
+
+- **Cerrada: #333.** Con sus cuatro criterios; el tercero, cumplido en parte
+  (la migración se aplicó con 4 membresías fuera de regla sin resolver, por la
+  interina I-4). Qué se hace con esas 4 y con 8 necesidades en organizaciones
+  que no son empresa es del dueño (D-6).
+- **En `main` y sin cerrar: #311.** Evidencia redactada contra sus criterios en
+  `gobernanza/evidencia/issue-311/`. **Falta comprobar que Vercel desplegó la
+  web**: para `56b88dc` no publicó estado y el vigía dio NO MEDIDO en `sha-web`.
+  Con la web desplegada: publicar ese comentario y `gh issue close 311`.
+- **#314:** su grupo 1 (incidentes de seguridad, de Codex) está en `main`. La
+  issue sigue abierta: quedan los grupos 2 a 4.
+- **#346:** construida y revisada en la rama `claude/346` (`8f7ab3d`). No se
+  integra aún: su criterio «la base no admite un otorgamiento con origen de
+  reclamo nuevo» lo cierra la migración de #342. Después: navegador y e2e.
+- **#342:** partida en A (API y contrato), C (migración **0087**) y B (web). La
+  0087 lleva además el endurecimiento de `platform_admin` (decisión del dueño)
+  y el criterio de #346. Va sobre `claude/346`. Pasos y criterio en
+  `.claude/orquestacion.json`.
+- **Cola después:** #343, #330, #327, #329, #331, #332, #337, #335 etapa 2.2,
+  y los puntos 1 y 2 de #344. Ahora las issues se pueden leer: clasificar con
+  sus criterios, no de memoria.
+- **Hay otra sesión empujando y desplegando** con la identidad
+  `vinculaterritorio`: el 08-10 metió `04eac4e` (AI-01, prompt v2, migración
+  0086) entre una verificación y su empuje. Antes de empujar: `git fetch` y
+  comprobar que el remoto no se movió; antes de numerar una migración, mirar
+  `origin/main`.
+- **Trabajadores:** Codex **fuera** (sin tokens); su trabajo, en
+  `rescate/codex-314-20261008`. Agy entregó la revisión de #333 y #311. **A un
+  agente externo no se le da por parado midiendo sólo commits**: mirar `git
+  stash list` y preguntar al dueño. Su encargo va en `ENCARGO.md`, en la raíz de
+  su árbol; el dueño les avisa.
+- **Orquestación:** `.claude/orquestacion.json` es lo que se le declara al
+  control del mod `consumo` (cola, fuera, declarado, pasos); la decisión del
+  control va a `.claude/orquestacion.local.json`, sin versionar.
+- **Trampas del día:** (1) correr una suite en un árbol de agente exportando el
+  `.env` entero fija `NODE_ENV=development` y rompe vitest y el build de Next:
+  se exporta todo menos `NODE_ENV`; (2) nunca dos actividades en un mismo árbol
+  de agente; (3) `scripts/integrar-rama.sh` no corre el lint: correrlo antes de
+  empujar; (4) un `index.lock` huérfano en `.git` se retira sólo tras comprobar
+  que no hay ningún `git.exe` vivo; (5) un `GITHUB_TOKEN_CLASIC` caducado para
+  el cierre de issues y el guion de integración: se le pide al dueño ese mismo
+  día, con la prueba del 401.
+- **NO MEDIDO:** `pnpm gate`, `pnpm e2e`, un ingreso real en producción, y la
+  web de producción con #311.
+
+### Retomar aquí (07-10-2026) — orquestación del cierre, producción desplegada y #333 a medias
+
+> **Histórico (08-10).** #333 ya está migrada, desplegada y empujada; lo que
+> sigue vigente de aquí son las decisiones, la cola y las trampas.
 Asientos: LEDGER L-185 a L-194. Decisiones: `gobernanza/DECISIONES_DUENO_2026-10-07.md`
 y `gobernanza/DECISIONES_INTERINAS_2026-10-07.md`.
 

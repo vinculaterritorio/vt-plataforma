@@ -107,3 +107,6 @@ apps/api/.vt-commit
 
 # Candado de suite pesada (#301): lo crea y lo borra scripts/candado-suite.mjs.
 .vt-suite.lock
+
+# Decisión del control del mod consumo: cambia en cada despertar y no es historia del repositorio.
+.claude/orquestacion.local.json
