@@ -58,7 +58,10 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, Res, HttpCode } from "@nestjs/common";
 import { Request, Response } from "express";
 import type { ChallengeDraftInput, RequestContext } from "@vt/contracts";
+import { DomainError, ErrorCodes } from "@vt/contracts";
+import type { Tx } from "@vt/auth";
 import * as challengeService from "../modules/challenges/challenge.service";
+import * as matching from "../modules/matching/match.service";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
@@ -66,8 +69,58 @@ import { RequirePolicy } from "../guards/policy.guard";
 
 type Fila = Record<string, unknown>;
 
-/** Fila de `challenge` → forma del contrato (OpenAPI §Challenge + 0036 + 0081). */
-function comoDesafio(fila: Fila, ctx: RequestContext) {
+/**
+ * Lo que una fila de `challenge` no trae y la respuesta necesita (0089, #343).
+ * Lo pone quien compone la lectura, que es este controlador.
+ */
+interface Lectores {
+  /**
+   * A cuántas organizaciones les abre el desafío una invitación vigente. Sólo
+   * tiene sentido para un desafío PROPIO: quien lo lee desde fuera no sabe a
+   * quién más se invitó, y no se le dice.
+   */
+  invitadas?: number;
+  /**
+   * Las invitaciones que la organización del contexto recibió a este desafío.
+   * Presente —aunque sea vacía— sólo cuando el desafío se leyó POR INVITACIÓN:
+   * es lo que marca ese camino.
+   */
+  invitaciones?: Fila[];
+}
+
+/** Lo que la invitada ve de SU invitación. Ni el candidato ni quién la envió. */
+const comoInvitacionRecibida = (f: Fila) => ({
+  id: f.id,
+  status: f.status,
+  message: f.message ?? null,
+  sentAt: f.sent_at,
+  expiresAt: f.expires_at,
+  respondedAt: f.responded_at ?? null,
+  responseNote: f.response_note ?? null,
+  // Por cuál de sus capacidades la invitan: es dato de la propia invitada.
+  capabilityId: f.capability_id,
+  capabilityTitle: f.capability_title ?? null,
+});
+
+/** Fila de `challenge` → forma del contrato (OpenAPI §Challenge + 0036 + 0081 + 0089). */
+function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
+  const propio = String(fila.organization_id) === String(ctx.organizationId);
+  /*
+   * 0089. POR QUÉ lee este desafío la organización del contexto. Tres caminos,
+   * y la pantalla necesita saber cuál para no ofrecer lo que no toca:
+   *   owner                 es suyo;
+   *   admissibility_review  se lo enviaron a revisar (0081): lee y decide;
+   *   invitation            la invitaron a colaborar (0089): lee y responde.
+   */
+  const porInvitacion = !propio && lectores.invitaciones !== undefined;
+  const access = propio ? "owner" : porInvitacion ? "invitation" : "admissibility_review";
+  /*
+   * RLS decide qué FILAS lee la invitada; aquí se decide qué CAMPOS. Del desafío
+   * recibe lo que hace falta para responder —título, objetivo, alcance, estado y
+   * quién lo presenta—. La prioridad, lo que pidió la revisión de admisibilidad,
+   * cuándo se revisó y el cierre son gestión interna de la dueña: van en `null`.
+   */
+  const soloParaLaDuenaYQuienRevisa = <T>(valor: T): T | null => (porInvitacion ? null : valor);
   return {
     id: fila.id,
     /*
@@ -78,27 +131,54 @@ function comoDesafio(fila: Fila, ctx: RequestContext) {
      * (persona jurídica) y un booleano: el `organizationId` no viaja.
      */
     organizationName: fila.organization_name ?? null,
-    ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
+    ownedByActiveOrganization: propio,
+    access,
     needId: fila.need_id ?? null,
     title: fila.title,
     objective: fila.objective ?? null,
     scope: fila.scope ?? null,
     status: fila.status,
+    /*
+     * El valor guardado, y NO dice quién lo lee: `enviarAMatching` lo pone en
+     * `ecosystem` y ninguna política de la base consulta esta columna (0013 lo
+     * dejó escrito: «hoy son decoración»). Quién lo lee de verdad va en
+     * `visibleTo`, que es lo que la pantalla tiene que pintar (#343).
+     */
     visibility: fila.visibility,
+    /*
+     * 0089, #343. QUIÉN PUEDE LEERLO AHORA, calculado de lo que la base deja
+     * pasar y no de una etiqueta:
+     *   · su organización, siempre;
+     *   · quien revisa la admisibilidad, si tiene un envío vigente —la regla de
+     *     la 0082: no es borrador y lleva el sello `submitted_at`—;
+     *   · las organizaciones con una invitación vigente, mientras está
+     *     publicado (0089). CUÁNTAS sólo se le dice a la dueña: para quien lo
+     *     lee desde fuera va `null`, que es «no se informa», no «ninguna».
+     * Las dos condiciones repiten reglas que viven en las políticas de la base:
+     * si el dueño cambia una, se cambia también aquí.
+     */
+    visibleTo: {
+      owner: true,
+      admissibilityReviewer:
+        fila.status !== "draft" && fila.submitted_at !== null && fila.submitted_at !== undefined,
+      invitedOrganizations: propio ? (lectores.invitadas ?? 0) : null,
+    },
+    // Vacía salvo cuando se lee por invitación: ahí lleva las propias y vigentes.
+    receivedInvitations: porInvitacion ? lectores.invitaciones!.map(comoInvitacionRecibida) : [],
     // RF-007. Viaja al lado del estado y sin mezclarse con él: son dos
     // dimensiones y la pantalla las tiene que poder pintar por separado.
-    priority: fila.priority ?? null,
+    priority: soloParaLaDuenaYQuienRevisa(fila.priority ?? null),
     // RF-005. Lo último que se pidió, para que quien abre su borrador devuelto
     // vea qué falta sin ir al historial.
-    infoRequest: fila.info_request ?? null,
-    infoRequestedAt: fila.info_requested_at ?? null,
+    infoRequest: soloParaLaDuenaYQuienRevisa(fila.info_request ?? null),
+    infoRequestedAt: soloParaLaDuenaYQuienRevisa(fila.info_requested_at ?? null),
     // RF-004. Cuándo se revisó. QUIÉN no viaja: el nombre de la persona no hace
     // falta para decidir nada en la pantalla y el historial ya lo lleva.
-    reviewedAt: fila.reviewed_at ?? null,
+    reviewedAt: soloParaLaDuenaYQuienRevisa(fila.reviewed_at ?? null),
     // RF-009 y RF-010.
     sentToMatchingAt: fila.sent_to_matching_at ?? null,
-    closedAt: fila.closed_at ?? null,
-    closureReason: fila.closure_reason ?? null,
+    closedAt: soloParaLaDuenaYQuienRevisa(fila.closed_at ?? null),
+    closureReason: soloParaLaDuenaYQuienRevisa(fila.closure_reason ?? null),
     createdAt: fila.created_at,
     updatedAt: fila.updated_at,
     /*
@@ -110,6 +190,24 @@ function comoDesafio(fila: Fila, ctx: RequestContext) {
     version: fila.version,
   };
 }
+
+/**
+ * Ejecuta una operación del módulo de desafíos y arma su respuesta, con el dato
+ * que ese módulo no tiene: a cuántas organizaciones invitadas les abre hoy el
+ * desafío (lo sabe el de matching). Las dos lecturas van en la misma
+ * transacción, así que la respuesta describe un solo instante. Todo handler que
+ * devuelve UN desafío pasa por aquí: la forma es la misma venga de una lectura
+ * o de una acción.
+ */
+const responder = (ctx: RequestContext, operacion: (tx: Tx) => Promise<Fila>) =>
+  enTransaccion(async (tx) => {
+    const fila = await operacion(tx);
+    const invitadas = await matching.contarOrganizacionesInvitadas(tx, ctx, [String(fila.id)]);
+    return comoDesafio(fila, ctx, { invitadas: invitadas.get(String(fila.id)) ?? 0 });
+  });
+
+/** Los valores que admite `?scope=` en el listado. Sin él, lo de siempre. */
+const ALCANCES_DEL_LISTADO = ["invited"] as const;
 
 /** Fila de `challenge_taxonomy` unida a la taxonomía → forma del contrato. */
 const comoClasificacion = (fila: Fila) => ({
@@ -142,11 +240,18 @@ export class ChallengesController {
   async createChallenge(@Body() input: ChallengeDraftInput, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const fila = await enTransaccion((tx) => challengeService.crearDesafio(tx, ctx, input ?? {}));
-    return comoDesafio(fila, ctx);
+    return responder(ctx, (tx) => challengeService.crearDesafio(tx, ctx, input ?? {}));
   }
 
-  /** Con tope y paginado, por lo mismo que `/needs`. Ver `listado/tope.ts`. */
+  /**
+   * Con tope y paginado, por lo mismo que `/needs`. Ver `listado/tope.ts`.
+   *
+   * Sin `scope`: los desafíos de la organización y los que otra envió a su
+   * revisión de admisibilidad (0081). Con `scope=invited` (0089, #343): los de
+   * OTRA organización a los que ésta tiene una invitación vigente, cada uno con
+   * sus `receivedInvitations`. Son dos listas y no una: cada alcance se declara
+   * por separado, y mezclarlas obligaría a paginar sobre lecturas distintas.
+   */
   @Get()
   @RequirePolicy("challenge.view")
   async listChallenges(
@@ -154,32 +259,79 @@ export class ChallengesController {
     @Res({ passthrough: true }) res: Response,
     @Query("limit") limit?: string,
     @Query("offset") offset?: string,
+    @Query("scope") scope?: string,
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
+    // Un valor que no se conoce no se ignora: se dice. Ignorarlo devolvería la
+    // lista de siempre a quien pidió otra, y eso no se distingue de «no hay».
+    if (scope !== undefined && !(ALCANCES_DEL_LISTADO as readonly string[]).includes(scope)) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        `El filtro «scope» sólo admite ${ALCANCES_DEL_LISTADO.join(", ")}. Quítalo para ver los desafíos de tu organización.`,
+      );
+    }
     const limite = acotarLimite(limit);
     const desplazamiento = acotarDesplazamiento(offset);
+
+    if (scope === "invited") {
+      const { desafios, total } = await enTransaccion(async (tx) => ({
+        desafios: await matching.listarDesafiosComoInvitada(tx, ctx, { limite, desplazamiento }),
+        total: await matching.contarDesafiosComoInvitada(tx, ctx),
+      }));
+      res.setHeader("X-Total-Count", String(total));
+      res.setHeader("X-Limit", String(limite));
+      res.setHeader("X-Offset", String(desplazamiento));
+      return desafios.map(({ desafio, invitaciones }) => comoDesafio(desafio, ctx, { invitaciones }));
+    }
+
     // La misma forma que /needs y /projects (H-71-10, #285): el total va en la
     // cabecera, contado con el mismo alcance que la página.
     // `conRevision` (0081): quien revisa la admisibilidad ve también los
     // desafíos que otra organización le envió. Página y total, mismo alcance.
-    const { filas, total } = await enTransaccion(async (tx) => ({
-      filas: await challengeService.listarDesafios(tx, ctx, { limite, desplazamiento, conRevision: true }),
-      total: await challengeService.contarDesafios(tx, ctx, { conRevision: true }),
-    }));
+    const { filas, total, invitadas } = await enTransaccion(async (tx) => {
+      const pagina = await challengeService.listarDesafios(tx, ctx, { limite, desplazamiento, conRevision: true });
+      return {
+        filas: pagina,
+        total: await challengeService.contarDesafios(tx, ctx, { conRevision: true }),
+        // Una sola consulta para toda la página, no una por fila.
+        invitadas: await matching.contarOrganizacionesInvitadas(
+          tx,
+          ctx,
+          pagina.map((fila) => String(fila.id)),
+        ),
+      };
+    });
     res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
-    return filas.map((fila) => comoDesafio(fila, ctx));
+    return filas.map((fila) => comoDesafio(fila, ctx, { invitadas: invitadas.get(String(fila.id)) ?? 0 }));
   }
 
+  /**
+   * La ficha tiene TRES lectores, y se prueban en este orden:
+   *   1. la organización dueña, y quien revisa su admisibilidad (0081): los dos
+   *      con el alcance de revisión, en una lectura;
+   *   2. la organización INVITADA (0089, #343): con el alcance de invitación.
+   * Sólo si ninguna de las dos lecturas trae fila sale el 404, el mismo de
+   * siempre: quien no es dueña, ni revisa, ni fue invitada con una invitación
+   * vigente a un desafío publicado no distingue «no existe» de «no es para ti».
+   */
   @Get(":id")
   @RequirePolicy("challenge.view")
   async getChallenge(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const fila = await enTransaccion((tx) => challengeService.obtenerDesafio(tx, ctx, id));
-    return comoDesafio(fila, ctx);
+    return enTransaccion(async (tx) => {
+      const fila = await challengeService.buscarDesafio(tx, ctx, id);
+      if (fila) {
+        const invitadas = await matching.contarOrganizacionesInvitadas(tx, ctx, [String(fila.id)]);
+        return comoDesafio(fila, ctx, { invitadas: invitadas.get(String(fila.id)) ?? 0 });
+      }
+      const porInvitacion = await matching.leerDesafioComoInvitada(tx, ctx, id);
+      if (!porInvitacion) return challengeService.desafioNoEncontrado();
+      return comoDesafio(porInvitacion.desafio, ctx, { invitaciones: porInvitacion.invitaciones });
+    });
   }
 
   @Patch(":id")
@@ -191,10 +343,7 @@ export class ChallengesController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    const fila = await enTransaccion((tx) =>
-      challengeService.editarBorrador(tx, ctx, id, input ?? {}),
-    );
-    return comoDesafio(fila, ctx);
+    return responder(ctx, (tx) => challengeService.editarBorrador(tx, ctx, id, input ?? {}));
   }
 
   /** draft → submitted. Lo que pone el desafío en manos de quien revisa. */
@@ -204,7 +353,7 @@ export class ChallengesController {
   async submitChallenge(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    return comoDesafio(await enTransaccion((tx) => challengeService.enviarARevision(tx, ctx, id)), ctx);
+    return responder(ctx, (tx) => challengeService.enviarARevision(tx, ctx, id));
   }
 
   /**
@@ -226,10 +375,7 @@ export class ChallengesController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    return comoDesafio(
-      await enTransaccion((tx) => challengeService.registrarRevision(tx, ctx, id, input ?? {})),
-      ctx,
-    );
+    return responder(ctx, (tx) => challengeService.registrarRevision(tx, ctx, id, input ?? {}));
   }
 
   /**
@@ -244,7 +390,7 @@ export class ChallengesController {
   async sendToMatching(@Param("id") id: string, @Req() req: Request) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    return comoDesafio(await enTransaccion((tx) => challengeService.enviarAMatching(tx, ctx, id)), ctx);
+    return responder(ctx, (tx) => challengeService.enviarAMatching(tx, ctx, id));
   }
 
   /** RF-010. Cerrar exige motivo; el motor no acepta uno de dos letras. */
@@ -258,10 +404,7 @@ export class ChallengesController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    return comoDesafio(
-      await enTransaccion((tx) => challengeService.cerrarDesafio(tx, ctx, id, input?.reason)),
-      ctx,
-    );
+    return responder(ctx, (tx) => challengeService.cerrarDesafio(tx, ctx, id, input?.reason));
   }
 
   /**
@@ -277,10 +420,7 @@ export class ChallengesController {
   ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
-    return comoDesafio(
-      await enTransaccion((tx) => challengeService.fijarPrioridad(tx, ctx, id, input?.priority)),
-      ctx,
-    );
+    return responder(ctx, (tx) => challengeService.fijarPrioridad(tx, ctx, id, input?.priority));
   }
 
   // ------------------------------------------------------------------ RF-006

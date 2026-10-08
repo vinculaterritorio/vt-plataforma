@@ -40,7 +40,10 @@ export const URGENCIAS = ["atrasado", "por_vencer", "sin_plazo"] as const;
 export type Urgencia = (typeof URGENCIAS)[number];
 
 export interface Pendiente {
-  /** Qué es: 'challenge' | 'project' | 'meeting_agreement' | 'agreement'. */
+  /**
+   * Qué es: 'challenge' | 'project' | 'meeting_agreement' | 'agreement' |
+   * 'collaboration_invitation' (0089: una invitación recibida y sin responder).
+   */
   tipo: string;
   id: string;
   titulo: string;
@@ -63,10 +66,18 @@ export interface Pendiente {
 
   /**
    * Quién lo presenta, cuando el pendiente NO es de la organización del
-   * contexto: hoy, sólo un desafío que otra organización envió a la revisión
-   * de admisibilidad de ésta (0081). `null` o ausente: es de la propia.
+   * contexto: un desafío que otra organización envió a la revisión de
+   * admisibilidad de ésta (0081), o una invitación a colaborar que otra
+   * organización le envió (0089). `null` o ausente: es de la propia.
    */
   organizacion?: string | null;
+
+  /**
+   * Sólo en una invitación recibida (0089): el desafío al que invitan. El
+   * pendiente es la invitación —`id` es el suyo, y con él se responde—, pero la
+   * ficha a la que lleva es la del desafío. Ausente en los demás tipos.
+   */
+  desafioId?: string;
 
   urgencia: Urgencia;
 }

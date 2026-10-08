@@ -139,6 +139,23 @@ const TRANSICION_DE_DESAFIO: Readonly<Record<string, Regla>> = {
   reviewerOrganizationId: esUuid,
 };
 
+/*
+ * La RESPUESTA a una invitación de colaboración (0089, #343) es el cuarto acto
+ * de esta familia: quien responde puede escribir una nota, y la nota vive en su
+ * columna (`collaboration_invitation.response_note`). Desde la 0089 la escribe
+ * además OTRA organización —la invitada—, así que con más razón el detalle es
+ * cerrado: qué se respondió y por qué capacidad se invitó, y nada más. El
+ * desafío va en `subject_id`.
+ */
+const RESPUESTAS_A_UNA_INVITACION = new Set(["aceptada", "rechazada"]);
+const esRespuestaAUnaInvitacion: Regla = (v) => typeof v === "string" && RESPUESTAS_A_UNA_INVITACION.has(v);
+
+const RESPUESTA_A_UNA_INVITACION: Readonly<Record<string, Regla>> = {
+  subjectId: esUuid,
+  disposition: esRespuestaAUnaInvitacion,
+  capabilityId: esUuid,
+};
+
 export const DETALLE_CERRADO: Readonly<Record<string, Readonly<Record<string, Regla>>>> = {
   ChallengeSubmitted: TRANSICION_DE_DESAFIO,
   ChallengeAdmitted: TRANSICION_DE_DESAFIO,
@@ -146,6 +163,7 @@ export const DETALLE_CERRADO: Readonly<Record<string, Readonly<Record<string, Re
   ChallengeRejected: TRANSICION_DE_DESAFIO,
   ChallengeSentToMatching: TRANSICION_DE_DESAFIO,
   ChallengeClosed: TRANSICION_DE_DESAFIO,
+  CollaborationInvitationAnswered: RESPUESTA_A_UNA_INVITACION,
 };
 
 const rechaza = (mensaje: string): never => {

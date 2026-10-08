@@ -22,12 +22,56 @@ import {
   MIN_FUNDAMENTO_CANDIDATO,
   MIN_MOTIVO_DESCARTE_CANDIDATO,
 } from "@vt/contracts";
-import { withTenantContext, type Tx } from "@vt/auth";
+import { withInvitationContext, withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
-import { traducirRestricciones } from "../../common/errores-pg";
+import { traducirRestricciones, type Traduccion } from "../../common/errores-pg";
+import { validarCampoDeTexto } from "../../common/sanitize";
+import { ES_UUID } from "../../common/uuid";
+import { comoDia } from "../../bandeja/pendiente";
+import { TOPE_DEL_LISTADO } from "../../listado/tope";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
+
+/*
+ * ─────────────────────────────────────── LA ORGANIZACIÓN INVITADA (0089, #343)
+ *
+ * Hasta el 08-10-2026 este módulo sólo tenía un lado: el de la organización
+ * que busca. La invitada no veía ni el desafío ni su invitación, y quien
+ * «respondía» era la propia organización que invita. La 0089 sella en cada
+ * invitación a quién se invitó (`invited_organization_id`), a qué desafío y por
+ * qué capacidad, y con eso abre el otro lado.
+ *
+ * DECISIONES INTERINAS (08-10-2026, I-10; a ratificar por el dueño). Las reglas
+ * NO están en este archivo: viven en la base (`vt_invitacion_vigente()` y las
+ * políticas de la 0089). Aquí sólo se decide QUÉ operaciones declaran el
+ * alcance de invitación, y son cinco:
+ *
+ *   · leer UN desafío al que se fue invitada (`leerDesafioComoInvitada`),
+ *   · listarlos y contarlos (`listarDesafiosComoInvitada`, `contar…`),
+ *   · la bandeja (`pendientes`), y
+ *   · responder la invitación recibida (`responderInvitacion`, segundo camino).
+ *
+ * Todo lo demás corre SIN el alcance, así que para la invitada el desafío ajeno
+ * no existe en esas rutas: buscar compatibles, proponer, listar candidatos,
+ * poner en lista corta, descartar, invitar y caducar siguen siendo de la dueña.
+ * La invitada NO lee `match_candidate` por ninguna ruta: qué alternativas
+ * evaluó una organización antes de invitar es información suya (0014, I-10).
+ *
+ * Lo que la invitada recibe del desafío lo recorta el controlador
+ * (`comoDesafio`): RLS decide qué FILAS, el API decide qué CAMPOS.
+ */
+
+/** Lo que una invitada lee de SU invitación. Ni el candidato ni quién la envió. */
+const INVITACION_RECIBIDA = `SELECT i.id, i.challenge_id, i.status, i.message, i.sent_at, i.expires_at,
+            i.responded_at, i.response_note, i.capability_id, k.title AS capability_title
+       FROM collaboration_invitation i
+       LEFT JOIN capability k ON k.id = i.capability_id`;
+
+/** El desafío con el nombre de quien lo presenta, igual que en el módulo de desafíos. */
+const DESAFIO_CON_ORGANIZACION = `SELECT c.*, o.legal_name AS organization_name
+       FROM challenge c
+       JOIN organization o ON o.id = c.organization_id`;
 
 export const ORIGENES = ["manual", "ia"] as const;
 /**
@@ -91,6 +135,43 @@ const noEncontrado = (que: string): never => {
 /** 0037: sólo se recomienda sobre un desafío que alguien envió a matching. */
 const NO_ENVIADO =
   "Ese desafío todavía no se envió a matching. Envíalo desde su ficha y vuelve a proponer la capacidad.";
+
+/** 0089: no se invita por una capacidad que su dueña dejó de compartir. */
+const CAPACIDAD_RETIRADA =
+  "La capacidad de ese candidato ya no está compartida con tu organización: quien la ofrecía " +
+  "dejó de publicarla. No se puede invitar por ella; busca otra capacidad compatible.";
+
+const YA_NO_ESTA_PENDIENTE = "Esa invitación ya no está pendiente.";
+
+/** 0089, decisión interina B: se responde mientras el desafío sigue publicado. */
+const DESAFIO_YA_NO_ABIERTO =
+  "El desafío de esa invitación ya no está abierto: su organización lo cerró y no hay nada que responder.";
+
+const INVITACION_VENCIDA_RECIBIDA =
+  "Esa invitación venció y ya no se puede responder. Si sigue interesando, pide a la organización " +
+  "que la envió que te invite de nuevo.";
+
+/**
+ * Lo que el disparador `collaboration_invitation_la_invitada_solo_responde`
+ * (0089) puede rechazar, con la frase que le corresponde. El servicio lo
+ * comprueba antes; esto cubre la carrera entre leer y escribir, y a quien
+ * llegue a la base por otro camino. Todas son un conflicto con el estado de la
+ * invitación, no un dato mal escrito.
+ */
+const RECHAZOS_AL_RESPONDER: Readonly<Record<string, Traduccion>> = {
+  collaboration_invitation_solo_se_responde_la_pendiente: {
+    mensaje: YA_NO_ESTA_PENDIENTE,
+    codigo: ErrorCodes.CONFLICT,
+  },
+  collaboration_invitation_no_se_responde_vencida: {
+    mensaje: INVITACION_VENCIDA_RECIBIDA,
+    codigo: ErrorCodes.CONFLICT,
+  },
+  collaboration_invitation_desafio_abierto: {
+    mensaje: DESAFIO_YA_NO_ABIERTO,
+    codigo: ErrorCodes.CONFLICT,
+  },
+};
 
 /**
  * Lee una fila y exige que sea de la organización activa. En `match_candidate` y
@@ -458,15 +539,36 @@ export const invitar = async (
       );
     }
 
+    /*
+     * 0089. La invitación nace SELLADA: a quién se invita, a qué desafío y por
+     * qué capacidad lo pone el motor, leyéndolo del candidato y de su capacidad
+     * con el rol de esta organización. Una capacidad que su dueña dejó de
+     * compartir ya no se ve, y entonces la base rechaza la invitación. Se dice
+     * antes, con qué hacer; la traducción de abajo cubre la carrera.
+     */
+    const capacidad = rows(
+      await t.query(`SELECT 1 FROM capability WHERE id = $1`, [actual.capability_id]),
+    );
+    if (capacidad.length === 0) throw new DomainError(ErrorCodes.CONFLICT, CAPACIDAD_RETIRADA);
+
     // El vencimiento se calcula EN LA BASE. Con el reloj del proceso, dos relojes
     // distintos harían fallar `expires_at > sent_at` por segundos.
     const fila = rows(
-      await t.query(
-        `INSERT INTO collaboration_invitation
-           (organization_id, candidate_id, message, sent_by, expires_at)
-         VALUES ($1, $2, $3, $4, now() + ($5 || ' days')::interval)
-         RETURNING *`,
-        [ctx.organizationId, candidateId, input.message ?? null, ctx.identityId, dias],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO collaboration_invitation
+               (organization_id, candidate_id, message, sent_by, expires_at)
+             VALUES ($1, $2, $3, $4, now() + ($5 || ' days')::interval)
+             RETURNING *`,
+            [ctx.organizationId, candidateId, input.message ?? null, ctx.identityId, dias],
+          ),
+        {
+          collaboration_invitation_capacidad_visible: {
+            mensaje: CAPACIDAD_RETIRADA,
+            codigo: ErrorCodes.CONFLICT,
+          },
+        },
       ),
     )[0];
 
@@ -478,31 +580,65 @@ export const invitar = async (
     return fila!;
   });
 
-/** RF-007. Sólo aceptar o rechazar: «expirada» la pone el tiempo, no una persona. */
+/**
+ * RF-007. Sólo aceptar o rechazar: «expirada» la pone el tiempo, no una persona.
+ *
+ * DOS CAMINOS, y el servicio elige por DE QUIÉN es la invitación, nunca por algo
+ * que diga el cliente:
+ *
+ *   1. La invitación es de la organización del contexto (la que INVITA): anota
+ *      la respuesta que le dieron por otro medio. Es lo que había antes de la
+ *      0089 y no cambia.
+ *   2. La invitación la RECIBIÓ la organización del contexto (0089, #343): la
+ *      responde ella misma. Declara el alcance de invitación; la base comprueba
+ *      que es la invitada, que la invitación está enviada y en plazo y que el
+ *      desafío sigue publicado, y el disparador impide que toque otra columna.
+ *
+ * Quien no es ni una ni otra recibe el mismo 404, palabra por palabra, que
+ * quien pregunta por una invitación que no existe.
+ *
+ * El rastro va a la bitácora de QUIEN RESPONDE, que es la del contexto: la
+ * invitada no escribe en la bitácora de la organización que la invitó. El
+ * evento nombra el desafío y la capacidad por la que se invitó; la nota que
+ * escribe la persona vive en `response_note`, no en la bitácora.
+ */
 export const responderInvitacion = async (
   tx: Tx,
   ctx: RequestContext,
   invitationId: string,
   respuesta: string,
   nota?: string,
-): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
-    if (!(RESPUESTAS as readonly string[]).includes(respuesta)) {
-      validacion(
-        `Respuesta inválida. Válidas: ${RESPUESTAS.join(", ")}. «expirada» no es una ` +
-          "respuesta: la marca el paso del tiempo.",
-      );
-    }
-    const actual = await exigirPropia(
-      t,
-      ctx,
-      "collaboration_invitation",
-      invitationId,
-      "Esa invitación",
+): Promise<Row> => {
+  if (!(RESPUESTAS as readonly string[]).includes(respuesta)) {
+    validacion(
+      `Respuesta inválida. Válidas: ${RESPUESTAS.join(", ")}. «expirada» no es una ` +
+        "respuesta: la marca el paso del tiempo.",
     );
-    if (actual.status !== "enviada") {
-      throw new DomainError(ErrorCodes.CONFLICT, "Esa invitación ya no está pendiente.");
-    }
+  }
+  // La nota es texto de una persona que acaba en una fila: texto o nada (#219).
+  validarCampoDeTexto("note", nota);
+
+  const anotar = (t: Tx, fila: Row) =>
+    registrarEvento(t, ctx, {
+      eventType: "CollaborationInvitationAnswered",
+      subjectType: "challenge",
+      // Hasta la 0089 aquí iba el id del CANDIDATO bajo `subject_type =
+      // 'challenge'`: la invitación no sabía de qué desafío era, y el evento no
+      // aparecía en el historial de ninguno. Ahora la fila lo trae sellado.
+      subjectId: String(fila.challenge_id),
+      detail: { disposition: respuesta, capabilityId: String(fila.capability_id) },
+    });
+
+  // 1. Es de mi organización: el camino de siempre.
+  const comoQuienInvita = await withTenantContext(tx, ctx, async (t) => {
+    const actual = rows(
+      await t.query(
+        `SELECT *, (expires_at < now()) AS vencida FROM collaboration_invitation WHERE id = $1`,
+        [invitationId],
+      ),
+    )[0];
+    if (!actual || String(actual.organization_id) !== ctx.organizationId) return null;
+    if (actual.status !== "enviada") throw new DomainError(ErrorCodes.CONFLICT, YA_NO_ESTA_PENDIENTE);
     if (actual.vencida === true) {
       // Aceptar una invitación caducada es lo mismo que no tener plazo. La
       // comparación la hace la base, no el reloj de este proceso.
@@ -511,7 +647,6 @@ export const responderInvitacion = async (
         "Esa invitación venció. Si sigue interesando, envía una nueva.",
       );
     }
-
     const fila = rows(
       await t.query(
         `UPDATE collaboration_invitation
@@ -521,15 +656,58 @@ export const responderInvitacion = async (
         [invitationId, respuesta, nota ?? null],
       ),
     )[0];
-
-    await registrarEvento(t, ctx, {
-      eventType: "CollaborationInvitationAnswered",
-      subjectType: "challenge",
-      subjectId: String(actual.candidate_id ?? ""),
-      detail: { disposition: respuesta },
-    });
+    await anotar(t, fila!);
     return fila!;
   });
+  if (comoQuienInvita) return comoQuienInvita;
+  if (!conOrganizacion(ctx)) noEncontrado("Esa invitación");
+
+  // 2. La recibí: la respondo yo. Sólo aquí se declara el alcance de invitación.
+  return withInvitationContext(tx, ctx, async (t) => {
+    const actual = rows(
+      await t.query(
+        // LEFT JOIN a propósito: un desafío cerrado ya no se lee (decisión B), y
+        // entonces `challenge_status` llega nulo y se puede decir qué pasó.
+        `SELECT i.*, (i.expires_at <= now()) AS vencida, c.status AS challenge_status
+           FROM collaboration_invitation i
+           LEFT JOIN challenge c ON c.id = i.challenge_id
+          WHERE i.id = $1
+            AND i.invited_organization_id = $2
+            AND i.organization_id <> $2`,
+        [invitationId, ctx.organizationId],
+      ),
+    )[0];
+    if (!actual) noEncontrado("Esa invitación");
+    if (actual!.status !== "enviada") throw new DomainError(ErrorCodes.CONFLICT, YA_NO_ESTA_PENDIENTE);
+    // RLS ya no muestra una vencida; el control se queda donde tiene que estar
+    // por si la regla de vigencia cambia un día.
+    if (actual!.vencida === true) throw new DomainError(ErrorCodes.CONFLICT, INVITACION_VENCIDA_RECIBIDA);
+    if (actual!.challenge_status !== "published") {
+      throw new DomainError(ErrorCodes.CONFLICT, DESAFIO_YA_NO_ABIERTO);
+    }
+
+    const fila = rows(
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `UPDATE collaboration_invitation
+                SET status = $2, responded_at = now(), response_note = $3
+              WHERE id = $1
+            RETURNING *`,
+            [invitationId, respuesta, nota ?? null],
+          ),
+        RECHAZOS_AL_RESPONDER,
+      ),
+    )[0];
+    // La base sólo deja escribir sobre una invitación enviada y en plazo; fuera
+    // de eso el UPDATE afecta a cero filas sin error, y cero filas no es un
+    // mensaje: otra respuesta llegó antes, o venció entre leer y escribir.
+    if (!fila) throw new DomainError(ErrorCodes.CONFLICT, YA_NO_ESTA_PENDIENTE);
+
+    await anotar(t, fila);
+    return fila;
+  });
+};
 
 /**
  * RF-007, la tercera salida. Materializa el paso del tiempo sobre las que nadie
@@ -592,3 +770,221 @@ export const listarCandidatos = async (
       ),
     );
   });
+
+// ===========================================================================
+// El lado de la organización INVITADA — migración 0089, #343.
+// Ver la nota larga de la cabecera: qué operaciones declaran el alcance.
+// ===========================================================================
+
+/** Un desafío leído por invitación, con las invitaciones propias que lo abren. */
+export interface DesafioComoInvitada {
+  desafio: Row;
+  /** Las invitaciones VIGENTES de la organización del contexto a ese desafío. */
+  invitaciones: Row[];
+}
+
+/**
+ * ¿Trae el contexto una organización con forma de uuid? Las consultas de abajo
+ * la comparan con columnas `uuid`: con un valor vacío PostgreSQL no devuelve
+ * cero filas, revienta con 22P02 y sale un 500 (ver `common/uuid.ts`). Sin
+ * organización no hay invitada: se responde «nada», no un error.
+ */
+const conOrganizacion = (ctx: RequestContext): boolean => ES_UUID.test(String(ctx.organizationId ?? ""));
+
+/**
+ * Las invitaciones que el inquilino RECIBIÓ a esos desafíos. Se llama con el
+ * alcance ya declarado: RLS deja ver sólo las vigentes, y `organization_id <>`
+ * aparta las que la propia organización envió.
+ */
+const invitacionesRecibidas = async (
+  t: Tx,
+  ctx: RequestContext,
+  challengeIds: readonly string[],
+): Promise<Map<string, Row[]>> => {
+  const porDesafio = new Map<string, Row[]>();
+  if (challengeIds.length === 0) return porDesafio;
+  const filas = rows(
+    await t.query(
+      `${INVITACION_RECIBIDA}
+        WHERE i.challenge_id = ANY ($1::uuid[])
+          AND i.invited_organization_id = $2
+          AND i.organization_id <> $2
+        ORDER BY i.sent_at DESC, i.id DESC`,
+      [challengeIds, ctx.organizationId],
+    ),
+  );
+  for (const f of filas) {
+    const clave = String(f.challenge_id);
+    porDesafio.set(clave, [...(porDesafio.get(clave) ?? []), f]);
+  }
+  return porDesafio;
+};
+
+/**
+ * Leer UN desafío de otra organización al que la del contexto fue invitada.
+ *
+ * `null` si no hay tal cosa: el id está mal escrito, el desafío no existe, no
+ * la invitaron, la invitación ya no está vigente o el desafío dejó de estar
+ * publicado. Quien llama responde a los cinco con el mismo 404.
+ *
+ * Los propios quedan fuera a propósito (`organization_id <>`): ésos se leen por
+ * su camino, con su proyección entera.
+ */
+export const leerDesafioComoInvitada = async (
+  tx: Tx,
+  ctx: RequestContext,
+  challengeId: string,
+): Promise<DesafioComoInvitada | null> => {
+  if (!ES_UUID.test(challengeId) || !conOrganizacion(ctx)) return null;
+  return withInvitationContext(tx, ctx, async (t) => {
+    const desafio = rows(
+      await t.query(`${DESAFIO_CON_ORGANIZACION} WHERE c.id = $1 AND c.organization_id <> $2`, [
+        challengeId,
+        ctx.organizationId,
+      ]),
+    )[0];
+    if (!desafio) return null;
+    const invitaciones = (await invitacionesRecibidas(t, ctx, [challengeId])).get(challengeId) ?? [];
+    return { desafio, invitaciones };
+  });
+};
+
+/**
+ * Los desafíos de otras organizaciones a los que la del contexto tiene una
+ * invitación vigente, con tope y paginado como cualquier listado.
+ *
+ * Es una lista APARTE de `GET /challenges` a secas y no se mezcla con ella: el
+ * GUC de alcance lleva un solo valor, y fundir en una página lo propio, lo que
+ * se revisa y lo invitado obligaría a paginar sobre tres lecturas.
+ */
+export const listarDesafiosComoInvitada = async (
+  tx: Tx,
+  ctx: RequestContext,
+  opciones: { limite?: number; desplazamiento?: number } = {},
+): Promise<DesafioComoInvitada[]> => {
+  if (!conOrganizacion(ctx)) return [];
+  return withInvitationContext(tx, ctx, async (t) => {
+    const desafios = rows(
+      await t.query(
+        `${DESAFIO_CON_ORGANIZACION}
+          WHERE c.organization_id <> $1
+          ORDER BY c.created_at DESC, c.id DESC LIMIT $2 OFFSET $3`,
+        [ctx.organizationId, opciones.limite ?? TOPE_DEL_LISTADO, opciones.desplazamiento ?? 0],
+      ),
+    );
+    const invitaciones = await invitacionesRecibidas(
+      t,
+      ctx,
+      desafios.map((d) => String(d.id)),
+    );
+    return desafios.map((desafio) => ({
+      desafio,
+      invitaciones: invitaciones.get(String(desafio.id)) ?? [],
+    }));
+  });
+};
+
+/** El total de esa lista, con su mismo alcance. */
+export const contarDesafiosComoInvitada = async (tx: Tx, ctx: RequestContext): Promise<number> => {
+  if (!conOrganizacion(ctx)) return 0;
+  return withInvitationContext(tx, ctx, async (t) =>
+    Number(
+      rows(
+        await t.query(`SELECT count(*)::int AS n FROM challenge WHERE organization_id <> $1`, [
+          ctx.organizationId,
+        ]),
+      )[0]?.n ?? 0,
+    ),
+  );
+};
+
+/**
+ * A CUÁNTAS organizaciones les abre hoy cada desafío PROPIO una invitación.
+ *
+ * Es el dato que le faltaba a la pantalla de la dueña para decir quién lo lee:
+ * hasta la 0089 decía «Ecosistema», que es el valor de `challenge.visibility` y
+ * no describe a nadie —ninguna política consulta esa columna—.
+ *
+ * Cuenta lo mismo que la política `challenge_lo_lee_la_organizacion_invitada`
+ * deja pasar: invitación vigente (la regla es de la base, `vt_invitacion_vigente`)
+ * y desafío publicado. ESTA SEGUNDA CONDICIÓN ES LA DECISIÓN INTERINA B y está
+ * en dos sitios, la política y aquí: si el dueño la cambia, se cambian los dos.
+ *
+ * Corre SIN alcance: son invitaciones de la propia organización. Para un
+ * desafío ajeno no devuelve nada, y quien llama no lo informa (ver `comoDesafio`).
+ */
+export const contarOrganizacionesInvitadas = async (
+  tx: Tx,
+  ctx: RequestContext,
+  challengeIds: readonly string[],
+): Promise<Map<string, number>> => {
+  const porDesafio = new Map<string, number>();
+  const ids = challengeIds.filter((id) => ES_UUID.test(id));
+  if (ids.length === 0 || !conOrganizacion(ctx)) return porDesafio;
+  return withTenantContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `SELECT i.challenge_id, count(DISTINCT i.invited_organization_id)::int AS n
+           FROM collaboration_invitation i
+           JOIN challenge c ON c.id = i.challenge_id
+          WHERE i.challenge_id = ANY ($1::uuid[])
+            AND i.organization_id = $2
+            AND i.invited_organization_id <> i.organization_id
+            AND c.status = 'published'
+            AND vt_invitacion_vigente(i.status, i.expires_at)
+          GROUP BY i.challenge_id`,
+        [ids, ctx.organizationId],
+      ),
+    );
+    for (const f of filas) porDesafio.set(String(f.challenge_id), Number(f.n));
+    return porDesafio;
+  });
+};
+
+/**
+ * Lo que falta hacer con una invitación — VT-CORE-RF-001 y VT-UX-NEXT-001.
+ *
+ * Un solo pendiente, y es de la INVITADA: responder. Vive aquí y no en la
+ * bandeja por lo mismo que los demás: «qué falta» es una pregunta de dominio.
+ * Del lado de quien invita no hay pendiente: esperar una respuesta no es algo
+ * que esa organización tenga que hacer.
+ *
+ * Éste sí tiene fecha: el plazo de la invitación (`expires_at`). El `JOIN` con
+ * `challenge` pasa por RLS con el alcance declarado, así que una invitación a
+ * un desafío que ya se cerró no aparece: no habría nada que abrir ni que
+ * responder (decisión interina B).
+ *
+ * `desafioId` viaja porque el pendiente es la invitación y la ficha a la que
+ * lleva es la del desafío.
+ */
+export const pendientes = async (tx: Tx, ctx: RequestContext) => {
+  if (!conOrganizacion(ctx)) return [];
+  return withInvitationContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `SELECT i.id, i.expires_at, c.id AS challenge_id, c.title, o.legal_name AS organization_name
+           FROM collaboration_invitation i
+           JOIN challenge c    ON c.id = i.challenge_id
+           JOIN organization o ON o.id = c.organization_id
+          WHERE i.invited_organization_id = $1
+            AND i.organization_id <> $1
+            AND i.status = 'enviada'
+            AND i.expires_at > now()
+          ORDER BY i.expires_at ASC, i.id ASC`,
+        [ctx.organizationId],
+      ),
+    );
+    return filas.map((f) => ({
+      tipo: "collaboration_invitation",
+      id: String(f.id),
+      titulo: String(f.title),
+      estado: "enviada",
+      siguienteAccion:
+        `Responder la invitación de ${String(f.organization_name)} a colaborar en este desafío: ` +
+        "aceptarla o rechazarla antes de que venza el plazo.",
+      plazo: comoDia(f.expires_at),
+      organizacion: String(f.organization_name),
+      desafioId: String(f.challenge_id),
+    }));
+  });
+};
