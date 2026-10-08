@@ -171,5 +171,13 @@
       "estado": "reservada"
     },
     "siguiente_libre": "0090"
+  },
+  "produccion": {
+    "salud": "https://plataforma.vinculaterritorio.cl/api/v1/health"
+  },
+  "herramientas": {
+    "gh": "scripts/gh-vt.ps1",
+    "candado": ".vt-suite.lock",
+    "migraciones": "db/migrations"
   }
 }
