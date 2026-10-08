@@ -219,7 +219,11 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 2 });
     await limpiar();
 
-    // María administra la plataforma mientras dure el archivo (bloque C).
+    // María administra la plataforma mientras dure el archivo (bloque C). Desde
+    // #342 (L-196) el bloque C ENTERO depende de esto, no sólo C8: dar, cambiar,
+    // invitar, sustituir, revocar y reactivar por `/admin/memberships` ya no son
+    // de la gestora de la organización sino de quien administra la plataforma.
+    // Sin esta línea cada caso respondería 403 antes de llegar a la regla de #333.
     reponerPlataforma = await aislarPlatformAdmin(migrador, [MARIA_VT_IDENTITY]);
 
     await plantarMembresiaAnterior(M_LEGADO, RODRIGO_VT_IDENTITY, ORG_UNACH, "representante_empresarial");
