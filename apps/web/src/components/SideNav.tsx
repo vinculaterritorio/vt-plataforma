@@ -325,7 +325,7 @@ export function SideNav({
          * plataforma sin rol para explicarle cómo salir, y esa explicación ya
          * vive en `/memberships`.
          */
-        ...(canManageMemberships(role)
+        ...(canManageMemberships(role, isPlatformAdmin)
           ? [
               {
                 href: '/admin/memberships',

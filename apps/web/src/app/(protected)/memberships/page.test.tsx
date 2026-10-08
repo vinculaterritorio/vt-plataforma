@@ -53,6 +53,7 @@ const { SESION } = vi.hoisted(() => ({
     session: {
       identityId: 'id-carla',
       displayName: 'Carla Muñoz',
+      platformAdmin: true,
       activeContext: {
         membershipId: 'm-carla',
         organizationId: 'org-1',
@@ -111,7 +112,9 @@ beforeEach(() => {
   listar.mockReset().mockResolvedValue([CARLA, JUAN, ANA]);
   revocar.mockReset();
   reactivar.mockReset();
+  SESION.session.platformAdmin = true;
   SESION.session.activeContext.organizationKind = 'universidad';
+  SESION.session.activeContext.role = 'gestor_regional';
 });
 
 const avisos = () => screen.getByTestId('avisos-membresias');
@@ -308,5 +311,36 @@ describe('/memberships · el rol que se ofrece es el del tipo de la organizació
       'Representante empresarial',
     ]);
     expect(document.body.textContent).not.toMatch(/no corresponde a este tipo de organización/);
+  });
+});
+
+describe('/memberships · sólo lectura sin platformAdmin (L-196)', () => {
+  beforeEach(() => {
+    SESION.session.platformAdmin = false;
+    SESION.session.activeContext.role = 'gestor_regional';
+    SESION.session.activeContext.organizationKind = 'universidad';
+  });
+
+  it('no ofrece otorgar membresía, formulario de invitar ni acciones de fila, y muestra aviso de plataforma', async () => {
+    listar.mockResolvedValue([CARLA, JUAN, ANA]);
+    render(<MembershipsPage />);
+    await screen.findByText('Juan Pérez');
+
+    expect(screen.queryByRole('button', { name: /Otorgar membresía/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Invitar' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Acciones' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Revocar/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reactivar/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Sustituir/ })).toBeNull();
+    expect(screen.queryByLabelText(/Cambiar rol/)).toBeNull();
+    expect(screen.getByText(/Las membresías las administra la plataforma/)).toBeDefined();
+  });
+
+  it('acceso denegado si no es platformAdmin y su rol no permite ver membresías', async () => {
+    SESION.session.activeContext.role = 'representante_empresarial';
+    render(<MembershipsPage />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Membresías' })).toBeDefined();
+    expect(screen.getByText(/no permite ver las membresías/)).toBeDefined();
+    expect(screen.queryByRole('table')).toBeNull();
   });
 });

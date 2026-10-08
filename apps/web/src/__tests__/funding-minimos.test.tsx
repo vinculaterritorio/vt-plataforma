@@ -28,6 +28,7 @@ vi.mock('@/contexts/SessionContext', () => ({
       activeContext: {
         organizationId: 'org-1',
         organizationName: 'Secretaría Técnica',
+        organizationKind: 'operador',
         role: 'gestor_regional',
       },
     },
