@@ -119,14 +119,20 @@
 -- lee el catálogo y hace UN INSERT que tiene que ser rechazado.
 --
 -- ─── ORDEN DE DESPLIEGUE ────────────────────────────────────────────────────
--- Esta migración ANTES que el API de #342.
---   · API VIEJO sobre la base migrada: `concederPlataformaPendiente` inserta
---     por su cuenta y recibe «permission denied for table platform_admin». El
---     ingreso NO se cae: es el camino que ya existe para ese fallo (#267) —la
---     persona entra sin la capacidad, queda `PlatformGrantNotApplied` y ve el
---     aviso—, y se reintenta en el siguiente ingreso. Ningún otorgamiento
---     pendiente se aplica hasta desplegar el API. Quien ya administra sigue
---     administrando: leer la tabla no cambia.
+-- Esta migración ANTES que el API de #342. Medido el 08-10-2026 ejecutando las
+-- sentencias del API anterior, como `vt_app_runtime`, sobre una base ya migrada:
+--   · API VIEJO sobre la base migrada: `concederPlataformaPendiente` falla en
+--     su PRIMER paso, el `SELECT … FOR UPDATE` sobre `platform_admin_pendiente`
+--     («permission denied», 42501: sin el UPDATE del punto 3 no puede bloquear
+--     la fila), y falla EN CADA INGRESO con correo verificado, haya o no un
+--     otorgamiento para esa persona. El ingreso NO se cae: es el camino que ya
+--     existe para ese fallo (#267). A quien no tenía otorgamiento no le pasa
+--     nada —entra igual, sin aviso— y queda una línea de error en el log del
+--     API por ingreso. A quien SÍ tenía uno vivo no se le aplica: entra sin la
+--     capacidad, queda `PlatformGrantNotApplied` y ve el aviso; se aplica en su
+--     primer ingreso tras desplegar el API. Quien ya administra sigue
+--     administrando: leer la tabla no cambia. Conviene que la ventana entre
+--     migrar y desplegar sea corta, por el ruido en el log.
 --   · API NUEVO sobre la base sin migrar: llama a una función que no existe;
 --     mismo camino de fallo, mismo efecto.
 --
