@@ -288,7 +288,7 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
       // Antes era el literal 'estructurar_necesidad', que no cruzaba con nada.
       expect(ok.purpose).toBe("AI-01");
       expect(ok.agent_code).toBe("AI-01");
-      expect(ok.prompt_version).toBe("v1");
+      expect(ok.prompt_version).toBe("v2");
       expect(ok.provider).toBe("mock");
       // El mock no gasta y no se inventa un cero: NULL es «no lo sabemos».
       expect(ok.total_tokens).toBeNull();
@@ -363,7 +363,7 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
           `INSERT INTO ai_agent (code, name, purpose, enabled, hitl_level, prompt_version)
            VALUES ('AI-01','Estructuración de necesidades/desafíos',
                    'Need/Challenge estructurado; faltantes; categorías; duplicados sugeridos',
-                   true,'HITL-1/2','v1')
+                   true,'HITL-1/2','v2')
            ON CONFLICT (code) DO NOTHING`,
         );
         // Se devuelven las referencias que se aflojaron para poder borrarlo,

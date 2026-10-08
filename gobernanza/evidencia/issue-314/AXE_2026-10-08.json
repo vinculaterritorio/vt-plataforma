@@ -1,0 +1,618 @@
+{
+  "cases": [
+    {
+      "name": "API health",
+      "value": 200
+    },
+    {
+      "name": "web listo",
+      "value": true
+    },
+    {
+      "name": "privacidad",
+      "value": true
+    },
+    {
+      "name": "axe light comfortable 1440",
+      "value": {
+        "violations": [],
+        "passes": 25,
+        "incomplete": []
+      }
+    },
+    {
+      "name": "control heights light comfortable 1440",
+      "value": [
+        {
+          "type": "text",
+          "height": 40,
+          "labelHeight": 19
+        },
+        {
+          "type": "select-one",
+          "height": 40,
+          "labelHeight": 19
+        },
+        {
+          "type": "datetime-local",
+          "height": 44,
+          "labelHeight": 24
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "submit",
+          "height": 40,
+          "labelHeight": null
+        }
+      ]
+    },
+    {
+      "name": "axe light comfortable 390",
+      "value": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": []
+      }
+    },
+    {
+      "name": "control heights light comfortable 390",
+      "value": [
+        {
+          "type": "text",
+          "height": 44,
+          "labelHeight": 20
+        },
+        {
+          "type": "select-one",
+          "height": 44,
+          "labelHeight": 20
+        },
+        {
+          "type": "datetime-local",
+          "height": 44,
+          "labelHeight": 24
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "submit",
+          "height": 44,
+          "labelHeight": null
+        }
+      ]
+    },
+    {
+      "name": "axe light compact 1440",
+      "value": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "count": 3,
+            "targets": [
+              [
+                "#seg-incidentes"
+              ],
+              [
+                ".IncidentsPanel-module__Kyht_q__panel > p:nth-child(2)"
+              ],
+              [
+                ".IncidentsPanel-module__Kyht_q__panel > p:nth-child(3)"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "axe visible light compact 1440 #seg-incidentes",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "axe visible light compact 1440 .IncidentsPanel-module__Kyht_q__panel > p:nth-child(2)",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "axe visible light compact 1440 .IncidentsPanel-module__Kyht_q__panel > p:nth-child(3)",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "control heights light compact 1440",
+      "value": [
+        {
+          "type": "text",
+          "height": 32,
+          "labelHeight": 19
+        },
+        {
+          "type": "select-one",
+          "height": 32,
+          "labelHeight": 19
+        },
+        {
+          "type": "datetime-local",
+          "height": 44,
+          "labelHeight": 24
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "submit",
+          "height": 32,
+          "labelHeight": null
+        }
+      ]
+    },
+    {
+      "name": "axe light compact 390",
+      "value": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": []
+      }
+    },
+    {
+      "name": "control heights light compact 390",
+      "value": [
+        {
+          "type": "text",
+          "height": 44,
+          "labelHeight": 20
+        },
+        {
+          "type": "select-one",
+          "height": 44,
+          "labelHeight": 20
+        },
+        {
+          "type": "datetime-local",
+          "height": 44,
+          "labelHeight": 24
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "submit",
+          "height": 44,
+          "labelHeight": null
+        }
+      ]
+    },
+    {
+      "name": "axe dark comfortable 1440",
+      "value": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "count": 3,
+            "targets": [
+              [
+                "#seg-incidentes"
+              ],
+              [
+                ".IncidentsPanel-module__Kyht_q__panel > p:nth-child(2)"
+              ],
+              [
+                ".IncidentsPanel-module__Kyht_q__panel > p:nth-child(3)"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "axe visible dark comfortable 1440 #seg-incidentes",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "axe visible dark comfortable 1440 .IncidentsPanel-module__Kyht_q__panel > p:nth-child(2)",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "axe visible dark comfortable 1440 .IncidentsPanel-module__Kyht_q__panel > p:nth-child(3)",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "control heights dark comfortable 1440",
+      "value": [
+        {
+          "type": "text",
+          "height": 40,
+          "labelHeight": 19
+        },
+        {
+          "type": "select-one",
+          "height": 40,
+          "labelHeight": 19
+        },
+        {
+          "type": "datetime-local",
+          "height": 44,
+          "labelHeight": 24
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "submit",
+          "height": 40,
+          "labelHeight": null
+        }
+      ]
+    },
+    {
+      "name": "axe dark comfortable 390",
+      "value": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": []
+      }
+    },
+    {
+      "name": "control heights dark comfortable 390",
+      "value": [
+        {
+          "type": "text",
+          "height": 44,
+          "labelHeight": 20
+        },
+        {
+          "type": "select-one",
+          "height": 44,
+          "labelHeight": 20
+        },
+        {
+          "type": "datetime-local",
+          "height": 44,
+          "labelHeight": 24
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "submit",
+          "height": 44,
+          "labelHeight": null
+        }
+      ]
+    },
+    {
+      "name": "axe dark compact 1440",
+      "value": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "count": 3,
+            "targets": [
+              [
+                "#seg-incidentes"
+              ],
+              [
+                ".IncidentsPanel-module__Kyht_q__panel > p:nth-child(2)"
+              ],
+              [
+                ".IncidentsPanel-module__Kyht_q__panel > p:nth-child(3)"
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "axe visible dark compact 1440 #seg-incidentes",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "axe visible dark compact 1440 .IncidentsPanel-module__Kyht_q__panel > p:nth-child(2)",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "axe visible dark compact 1440 .IncidentsPanel-module__Kyht_q__panel > p:nth-child(3)",
+      "value": {
+        "violations": [],
+        "incomplete": []
+      }
+    },
+    {
+      "name": "control heights dark compact 1440",
+      "value": [
+        {
+          "type": "text",
+          "height": 32,
+          "labelHeight": 19
+        },
+        {
+          "type": "select-one",
+          "height": 32,
+          "labelHeight": 19
+        },
+        {
+          "type": "datetime-local",
+          "height": 44,
+          "labelHeight": 24
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "checkbox",
+          "height": 20,
+          "labelHeight": 21
+        },
+        {
+          "type": "submit",
+          "height": 32,
+          "labelHeight": null
+        }
+      ]
+    },
+    {
+      "name": "axe dark compact 390",
+      "value": {
+        "violations": [],
+        "passes": 21,
+        "incomplete": []
+      }
+    },
+    {
+      "name": "control heights dark compact 390",
+      "value": [
+        {
+          "type": "text",
+          "height": 44,
+          "labelHeight": 20
+        },
+        {
+          "type": "select-one",
+          "height": 44,
+          "labelHeight": 20
+        },
+        {
+          "type": "datetime-local",
+          "height": 44,
+          "labelHeight": 24
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "checkbox",
+          "height": 24,
+          "labelHeight": 44
+        },
+        {
+          "type": "submit",
+          "height": 44,
+          "labelHeight": null
+        }
+      ]
+    }
+  ],
+  "network": [
+    {
+      "path": "/api/v1/admin/incidents",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/admin/incidents",
+      "method": "GET",
+      "status": 200
+    }
+  ],
+  "cleanup": [
+    {
+      "pid": 32072,
+      "stopped": true
+    },
+    {
+      "pid": 35868,
+      "stopped": true
+    }
+  ],
+  "sha": "0d07216f81df1ed8642fa1c7e53077a1ae6ac1fa",
+  "ports": {
+    "api": 61368,
+    "web": 61369
+  }
+}
