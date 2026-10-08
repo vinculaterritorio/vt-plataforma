@@ -32,6 +32,7 @@ export interface Capability {
   visibility: string;
   availability: string | null;
   ownedByMe: boolean;
+  createdBy?: string | null;
   createdAt: string;
 }
 
@@ -103,4 +104,21 @@ export function setVisibility(id: string, visibility: string): Promise<Capabilit
 
 export function listTaxonomy(): Promise<TaxonomyNode[]> {
   return apiClient.get<TaxonomyNode[]>("/capability-taxonomy");
+}
+
+export interface UpdateCapabilityInput {
+  title?: string;
+  description?: string;
+  subjectType?: string;
+  subjectUnit?: string;
+  taxonomyId?: string | null;
+  availability?: string | null;
+}
+
+/** #344 (Punto 2): Edición de una capacidad propia desde su fila. */
+export function updateCapability(
+  id: string,
+  input: UpdateCapabilityInput,
+): Promise<Capability> {
+  return apiClient.patch<Capability>(`/capabilities/${id}`, input);
 }

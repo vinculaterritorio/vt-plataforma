@@ -37,6 +37,10 @@ const SID_SIN_CONTEXTO = "5f000000-0000-4000-8000-00000000c003";
 const SID_UBB = "5f000000-0000-4000-8000-00000000c004";
 const SID_ST_NUBLE = "5f000000-0000-4000-8000-00000000c005";
 const SID_UNACH_REP = "5f000000-0000-4000-8000-00000000c006";
+const SID_UNACH_REVISOR = "5f000000-0000-4000-8000-00000000c007";
+const DIEGO_VT_IDENTITY = "00000000-0000-4000-8000-000000000034";
+const DIEGO_PERSON = "00000000-0000-4000-8000-000000000024";
+const MEMBERSHIP_DIEGO_UNACH = "00000000-0000-4000-8000-000000000017";
 
 interface Capacidad {
   id: string;
@@ -115,6 +119,22 @@ describe("M02: capacidades por HTTP", () => {
     await svc.registerFixture(SID_SIN_CONTEXTO, { identityId: MARIA_VT_IDENTITY });
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+    await migrador.comoOrg(ORG_UNACH, `
+      INSERT INTO person (id, full_name)
+      VALUES ('${DIEGO_PERSON}', 'Diego Validador')
+      ON CONFLICT (id) DO NOTHING;
+      INSERT INTO vt_identity (id, person_id)
+      VALUES ('${DIEGO_VT_IDENTITY}', '${DIEGO_PERSON}')
+      ON CONFLICT (id) DO NOTHING;
+      INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
+      VALUES ('${MEMBERSHIP_DIEGO_UNACH}', '${DIEGO_VT_IDENTITY}', '${ORG_UNACH}', 'gestor_institucional', 'active')
+      ON CONFLICT (id) DO NOTHING;
+    `);
+    await svc.registerFixture(SID_UNACH_REVISOR, {
+      identityId: DIEGO_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_DIEGO_UNACH,
+    });
   });
 
   afterAll(async () => {
@@ -127,6 +147,13 @@ describe("M02: capacidades por HTTP", () => {
         ]);
       }
     }
+    await migrador.comoOrg(ORG_UNACH, `
+      DELETE FROM vt_session WHERE vt_identity_id = '${DIEGO_VT_IDENTITY}';
+      DELETE FROM audit_event WHERE actor_identity = '${DIEGO_VT_IDENTITY}';
+      DELETE FROM membership WHERE id = '${MEMBERSHIP_DIEGO_UNACH}';
+      DELETE FROM vt_identity WHERE id = '${DIEGO_VT_IDENTITY}';
+      DELETE FROM person WHERE id = '${DIEGO_PERSON}';
+    `);
     await migrador.end();
     await app.close();
     await closePool();
@@ -264,12 +291,22 @@ describe("M02: capacidades por HTTP", () => {
     expect(despues.visibility).toBe("ecosistema");
   });
 
-  it("validar sella quién y cuándo, y el estado se ve (RF-005)", async () => {
+  it("validar sella quién y cuándo, y exige segregación de funciones (RF-005, #344)", async () => {
     const mia = (await (
       await crear(SID_UNACH, { subjectType: "organizacion", title: "Para validar" })
     ).json()) as Capacidad;
 
-    const res = await pedir(`/capabilities/${mia.id}/validation`, SID_UNACH, {
+    // Quien la registró no puede validarla ella misma (segregación de funciones)
+    const resAuto = await pedir(`/capabilities/${mia.id}/validation`, SID_UNACH, {
+      method: "PATCH",
+      body: JSON.stringify({ status: "validada" }),
+    });
+    expect(resAuto.status).toBe(400);
+    const errAuto = (await resAuto.json()) as { error: { message: string } };
+    expect(errAuto.error.message).toMatch(/segregación de funciones/i);
+
+    // Otro gestor institucional de la misma universidad sí puede validarla
+    const res = await pedir(`/capabilities/${mia.id}/validation`, SID_UNACH_REVISOR, {
       method: "PATCH",
       body: JSON.stringify({ status: "validada" }),
     });
@@ -283,7 +320,7 @@ describe("M02: capacidades por HTTP", () => {
       )
     ).rows[0] as { validated_at: Date | null; validated_by: string | null };
     expect(fila.validated_at, "el CHECK lo exige, pero se comprueba igual").toBeTruthy();
-    expect(fila.validated_by).toBe(MARIA_VT_IDENTITY);
+    expect(fila.validated_by).toBe(DIEGO_VT_IDENTITY);
   });
 
   it("«regional» se rechaza diciendo por qué, no con un 400 mudo (RF-007)", async () => {
@@ -542,6 +579,84 @@ describe("M02: capacidades por HTTP", () => {
       const err = (await res.json()) as { error: { code: string; message: string } };
       expect(err.error.code).toBe("VT_AUTH_FORBIDDEN");
       expect(err.error.message).toMatch(/corresponde a las universidades/i);
+    });
+  });
+
+  describe("#344: edición de capacidades desde su fila", () => {
+    it("editar título, descripción, tipo y unidad actualiza la capacidad propia", async () => {
+      const creada = (await (
+        await crear(SID_UNACH, {
+          subjectType: "organizacion",
+          title: "Laboratorio inicial",
+          description: "Descripción previa",
+        })
+      ).json()) as Capacidad;
+
+      const res = await pedir(`/capabilities/${creada.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: "Laboratorio actualizado",
+          description: "Nueva descripción",
+          subjectType: "unidad",
+          subjectUnit: "Facultad de Ingeniería",
+        }),
+      });
+      expect(res.status).toBe(200);
+      const actualizada = (await res.json()) as Capacidad & {
+        subjectUnit: string;
+        description: string;
+      };
+      expect(actualizada.title).toBe("Laboratorio actualizado");
+      expect(actualizada.description).toBe("Nueva descripción");
+      expect(actualizada.subjectUnit).toBe("Facultad de Ingeniería");
+    });
+
+    it("editar con título vacío responde 400 VT_VALIDATION_FAILED", async () => {
+      const creada = (await (
+        await crear(SID_UNACH, {
+          subjectType: "organizacion",
+          title: "Para título vacío",
+        })
+      ).json()) as Capacidad;
+
+      const res = await pedir(`/capabilities/${creada.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({ title: "   " }),
+      });
+      expect(res.status).toBe(400);
+      const err = (await res.json()) as { error: { code: string; message: string } };
+      expect(err.error.code).toBe("VT_VALIDATION_FAILED");
+      expect(err.error.message).toMatch(/título/i);
+    });
+
+    it("editar una capacidad ajena responde 404 VT_NOT_FOUND", async () => {
+      const ajena = (await (
+        await crear(SID_UBB, {
+          subjectType: "organizacion",
+          title: "Capacidad de UBB",
+        })
+      ).json()) as Capacidad;
+
+      const res = await pedir(`/capabilities/${ajena.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({ title: "Intento de usurpar" }),
+      });
+      expect(res.status).toBe(404);
+    });
+
+    it("editar desde una empresa responde 403 VT_AUTH_FORBIDDEN", async () => {
+      const creada = (await (
+        await crear(SID_UNACH, {
+          subjectType: "organizacion",
+          title: "Capacidad para empresa",
+        })
+      ).json()) as Capacidad;
+
+      const res = await pedir(`/capabilities/${creada.id}`, SID_AGRICOLA, {
+        method: "PATCH",
+        body: JSON.stringify({ title: "Empresa editando" }),
+      });
+      expect(res.status).toBe(403);
     });
   });
 });

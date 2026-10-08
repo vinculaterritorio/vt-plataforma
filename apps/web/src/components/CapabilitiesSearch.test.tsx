@@ -3,13 +3,14 @@
  * única que mezcla filas propias y ajenas, y la única que recibe un campo en
  * `null` por un motivo de privacidad y no por falta de dato.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { CapabilitiesSearch } from "./CapabilitiesSearch";
 import {
   searchCapabilities,
   listTaxonomy,
   setValidationStatus,
+  updateCapability,
 } from "@/services/capabilities";
 
 vi.mock("@/services/capabilities", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/services/capabilities", () => ({
   listTaxonomy: vi.fn(),
   setValidationStatus: vi.fn(),
   setVisibility: vi.fn(),
+  updateCapability: vi.fn(),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -26,6 +28,14 @@ vi.mock("next/link", () => ({
 
 const buscar = vi.mocked(searchCapabilities);
 const taxonomia = vi.mocked(listTaxonomy);
+const actualizar = vi.mocked(updateCapability);
+
+type Proto = {
+  showModal?: (this: HTMLDialogElement) => void;
+  close?: (this: HTMLDialogElement) => void;
+};
+const proto = HTMLDialogElement.prototype as unknown as Proto;
+const originales: Proto = { showModal: proto.showModal, close: proto.close };
 
 const cap = (over: Record<string, unknown> = {}) => ({
   id: "c-1",
@@ -49,7 +59,20 @@ const cap = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   buscar.mockReset();
   taxonomia.mockReset();
+  actualizar.mockReset();
   taxonomia.mockResolvedValue([]);
+
+  proto.showModal = vi.fn(function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  });
+  proto.close = vi.fn(function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  });
+});
+
+afterEach(() => {
+  proto.showModal = originales.showModal;
+  proto.close = originales.close;
 });
 
 describe("CapabilitiesSearch", () => {
@@ -174,6 +197,71 @@ describe("CapabilitiesSearch", () => {
     expect(screen.queryByRole('columnheader', { name: 'Acciones' })).toBeNull();
     expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
     expect(within(fila).queryByRole('button', { name: /reservar|compartir/i })).toBeNull();
+  });
+
+  it('quien registró la capacidad no puede validarla ella misma (segregación de funciones, #344 Punto 2)', async () => {
+    const miUsuario = 'usuario-propio-123';
+    buscar.mockResolvedValue({
+      capacidades: [
+        cap({
+          id: 'c-propia',
+          createdBy: miUsuario,
+          validationStatus: 'declarada',
+          visibility: 'institucional',
+        }) as never,
+      ],
+      total: 1,
+    });
+    render(<CapabilitiesSearch currentIdentityId={miUsuario} />);
+    const fila = await screen.findByTestId('cap-c-propia');
+    const botonValidar = within(fila).getByRole('button', { name: 'Validar' });
+    expect(botonValidar).toHaveProperty('disabled', true);
+    expect(botonValidar.getAttribute('title')).toContain('segregación de funciones');
+  });
+
+  it('editar capacidad desde su fila abre el modal y guarda los cambios (#344 Punto 2)', async () => {
+    buscar.mockResolvedValue({
+      capacidades: [
+        cap({
+          id: 'c-1',
+          title: 'Laboratorio original',
+          subjectType: 'organizacion',
+          validationStatus: 'declarada',
+        }) as never,
+      ],
+      total: 1,
+    });
+    actualizar.mockResolvedValue(
+      cap({
+        id: 'c-1',
+        title: 'Laboratorio modificado',
+        subjectType: 'organizacion',
+      }) as never,
+    );
+    render(<CapabilitiesSearch />);
+    const fila = await screen.findByTestId('cap-c-1');
+
+    // Pulsar botón Editar
+    fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }));
+
+    // El diálogo modal se abre con el título
+    expect(await screen.findByRole('heading', { name: 'Editar capacidad' })).toBeDefined();
+
+    // Modificar título
+    const inputTitulo = screen.getByLabelText(/Título/i);
+    fireEvent.change(inputTitulo, { target: { value: 'Laboratorio modificado' } });
+
+    // Guardar cambios
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+    await waitFor(() =>
+      expect(actualizar).toHaveBeenCalledWith('c-1', expect.objectContaining({
+        title: 'Laboratorio modificado',
+      })),
+    );
+
+    const aviso = await screen.findByRole('status');
+    expect(aviso.textContent).toContain('Capacidad actualizada.');
   });
 });
 
