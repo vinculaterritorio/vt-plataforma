@@ -1,0 +1,32 @@
+.panel, .form, .item { display: grid; gap: var(--vt-density-stack); min-width: 0; }
+.panel { margin-block: var(--vt-space-xl); }
+.form, .item { padding: var(--vt-space-lg); border: var(--vt-border-hair) solid var(--vt-sem-border-default); border-radius: var(--vt-radius-md); background: var(--vt-sem-bg-surface); }
+.panel h2, .panel h3, .panel h4, .panel p { margin: 0; }
+.panel h2 { font-size: var(--vt-type-h2); }
+.panel h3 { font-size: var(--vt-type-lead); overflow-wrap: anywhere; }
+.panel h4 { font-size: var(--vt-type-body); font-weight: 600; }
+.panel p, .panel dl { font-size: var(--vt-type-body); overflow-wrap: anywhere; }
+.list { display: grid; gap: var(--vt-space-lg); list-style: none; padding: 0; margin: 0; }
+.field { display: grid; gap: var(--vt-space-xs); font-size: var(--vt-type-body); }
+.date { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--vt-density-control); padding: var(--vt-space-sm); border: var(--vt-border-hair) solid var(--vt-sem-border-strong); border-radius: var(--vt-radius-sm); background: var(--vt-sem-bg-surface); color: var(--vt-sem-text-primary); font: inherit; }
+.date:hover { border-color: var(--vt-sem-text-primary); }
+.date:active { background: var(--vt-sem-bg-sunken); }
+.date:focus-visible { outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring); outline-offset: var(--vt-ring-offset); }
+.date:disabled { color: var(--vt-sem-int-disabled-text); background: var(--vt-sem-int-disabled-bg); cursor: not-allowed; }
+.organizations { display: grid; gap: var(--vt-space-sm); min-width: 0; margin: 0; padding: var(--vt-space-md); border: var(--vt-border-hair) solid var(--vt-sem-border-default); }
+.organizations legend { font-size: var(--vt-type-body); padding-inline: var(--vt-space-xs); }
+.feedback { padding: var(--vt-space-md); border-inline-start: var(--vt-ring-width) solid var(--vt-sem-focus-ring); }
+.feedback:focus { outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring); outline-offset: var(--vt-ring-offset); }
+.facts { display: grid; gap: var(--vt-space-sm); margin: 0; }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.panel { font-family: var(--vt-font-ui); line-height: var(--vt-leading-normal); }
+
+@media (max-width: 767px) {
+  .organizations label, .form label[for$="-confirm"] {
+    display: flex;
+    align-items: center;
+    min-height: var(--vt-density-control);
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "cases": [
+    {
+      "name": "API health",
+      "value": 200
+    },
+    {
+      "name": "web listo",
+      "value": true
+    },
+    {
+      "name": "privacidad",
+      "value": true
+    },
+    {
+      "name": "registro",
+      "value": true
+    },
+    {
+      "name": "cierre pendiente bloqueado",
+      "value": "Antes de cerrar debes decidir si corresponde notificar a la Agencia."
+    },
+    {
+      "name": "decision",
+      "value": true
+    },
+    {
+      "name": "contenido",
+      "value": true
+    },
+    {
+      "name": "cerrado lectura",
+      "value": true
+    },
+    {
+      "name": "overflow390",
+      "value": false
+    },
+    {
+      "name": "teclado",
+      "value": {
+        "tag": "SELECT",
+        "outline": "solid"
+      }
+    },
+    {
+      "name": "error red SIMULADO",
+      "value": {
+        "text": "No se pudo conectar con el servidor. Revisa tu conexión y comprueba el registro antes de reintentar; los datos siguen en pantalla.",
+        "preserves": "Fallo simulado QA314",
+        "focused": true
+      }
+    },
+    {
+      "name": "guard sin sesion",
+      "value": 401
+    },
+    {
+      "name": "guard autenticado no admin",
+      "value": 403
+    },
+    {
+      "name": "SQL persistencia",
+      "value": "cerrado|no_corresponde|1"
+    }
+  ],
+  "network": [
+    {
+      "path": "/api/v1/admin/incidents",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/admin/incidents",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/admin/incidents",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "path": "/api/v1/admin/incidents/ID/actions/decide-notification",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/admin/incidents/ID/actions/set-status",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/admin/incidents/ID/actions/set-status",
+      "method": "POST",
+      "status": 200
+    }
+  ],
+  "cleanup": [
+    {
+      "pid": 16260,
+      "stopped": true
+    },
+    {
+      "pid": 26032,
+      "stopped": true
+    }
+  ],
+  "sha": "0d07216f81df1ed8642fa1c7e53077a1ae6ac1fa",
+  "ports": {
+    "api": 57033,
+    "web": 57034
+  }
+}
