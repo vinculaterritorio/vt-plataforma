@@ -343,7 +343,7 @@ Asiento: LEDGER L-198. Evidencia: `gobernanza/evidencia/issue-333/CIERRE_2026-10
 - **El lint de `origin/main` estuvo rojo desde #345** (un import sin usar) y la
   integración no lo vio: `scripts/integrar-rama.sh` debería correr el lint.
   Arreglado en `2e1f3fd`; el guion no se tocó.
-- **Orquestación:** `.claude/orquestacion.json` es ahora el fichero del control
+- **Orquestación:** `.claude/orquestacion.json` es lo que se le declara al control
   del mod `consumo` 2.0 (mide, gestiona y controla; repositorio público
   `cherrera0001/claude-code-mod-consumo`). El dueño o la sesión escriben `cola`,
   `fuera`, `declarado` y `no_tocar`; el control escribe `asignaciones`,
