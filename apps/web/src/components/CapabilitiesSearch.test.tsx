@@ -10,7 +10,6 @@ import {
   searchCapabilities,
   listTaxonomy,
   setValidationStatus,
-  setVisibility,
 } from "@/services/capabilities";
 
 vi.mock("@/services/capabilities", () => ({
