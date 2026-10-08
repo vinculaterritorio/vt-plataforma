@@ -277,9 +277,9 @@ sequenceDiagram
 
 ---
 
-## Escrituras que no dejan `audit_event` (26 de 115)
+## Escrituras que no dejan `audit_event` (25 de 114)
 
-Estado: NEEDS_DECISION (DD-022). Grafo estático; runtime no verificado.
+Estado: NEEDS_DECISION (DD-022). Grafo estático; runtime no verificado. Eran 26 de 115 hasta #346, que retiró el reclamo de plataforma (escribía `platform_admin` y `auth_event`, no `audit_event`); el universo de 115 que abre este documento todavía lo cuenta.
 
 | Módulo | Rutas |
 |---|---|
@@ -292,7 +292,7 @@ Estado: NEEDS_DECISION (DD-022). Grafo estático; runtime no verificado.
 | Conocimiento | `PATCH /knowledge/assets/:id`, `POST /knowledge/assets/:id/lessons` |
 | Matching | `POST /collaboration-invitations/actions/expire-overdue` |
 | Reuniones | `POST /meetings/:id/participants` |
-| Plataforma | `POST /admin/platform/actions/claim`, `POST /admin/organizations/:id/actions/act-as` (403 siempre), `POST /admin/persons/:id/actions/deactivate`, `POST /admin/persons/:id/actions/reactivate` |
+| Plataforma | `POST /admin/organizations/:id/actions/act-as` (403 siempre), `POST /admin/persons/:id/actions/deactivate`, `POST /admin/persons/:id/actions/reactivate` |
 | Sesión | `POST /auth/logout` |
 
 ## Trazabilidad inversa (tabla → caso de uso)

@@ -70,7 +70,7 @@ Hasta el 23-09 eran 26. Salieron de esta lista cuatro, que hoy tienen RLS forzad
 | `vt_identity` | — | INSERT, SELECT | login | Sólo la aplicación | — |
 | `authentication_identity` | — | INSERT, SELECT, UPDATE | login | Sólo la aplicación; contiene `email` (PII) | — UNKNOWN por consulta |
 | `role_grant` | — | INSERT, SELECT, UPDATE | `membership.manage` | Sólo la aplicación | — |
-| `platform_admin`, `platform_admin_pendiente` | — | D/I/S · S | reclamo de plataforma, login | `INSERT … WHERE NOT EXISTS` bajo advisory lock (motivo en `politicas-cableadas.test.ts:51-56`) | VERIFIED_CODE |
+| `platform_admin`, `platform_admin_pendiente` | — | D/I/S · S | login, y sólo con un otorgamiento pendiente para ese correo verificado (el reclamo de plataforma se retiró en #346) | Un único `INSERT` en el código (`concederPlataformaPendiente`); el runtime no puede crear pendientes. La base **no** lo impide por sí sola: `vt_app_runtime` tiene `INSERT` sobre `platform_admin` | VERIFIED_TEST (`plataforma-sin-reclamo-http.test.ts`) |
 | `identity_link_request` | — | INSERT, SELECT, UPDATE | ninguna ruta | — | — |
 | `auth_transaction` | — | D/I/S/U | login | Se consume por `state` | VERIFIED_CODE |
 | `auth_event` | — | INSERT, SELECT | contexto | Append (sin UPDATE/DELETE) | VERIFIED_DB (grants) |
