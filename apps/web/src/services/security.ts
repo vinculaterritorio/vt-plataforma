@@ -1,9 +1,8 @@
 /**
  * Postura de seguridad de la plataforma — `GET /api/v1/admin/security`.
  *
- * Es de LECTURA y de una sola pieza: el endpoint devuelve lo que el despliegue
- * es, no lo que alguien querría que fuese. Aquí no hay `POST` ni `PATCH` a
- * propósito — el proveedor de identidad y la duración de la sesión se configuran
+ * La postura es de LECTURA: el endpoint devuelve lo que el despliegue
+ * es, no lo que alguien querría que fuese. El proveedor de identidad y la duración de la sesión se configuran
  * por variables de entorno, y una pantalla que ofreciera cambiarlas estaría
  * prometiendo algo que el servidor no puede hacer.
  *
@@ -53,8 +52,14 @@ export interface Incidente {
   detectedAt: string;
   severity: 'baja' | 'media' | 'alta' | 'critica';
   title: string;
+  scope: string;
+  impact: string;
+  actions: string;
+  affectedOrganizations: string[];
   status: 'abierto' | 'contenido' | 'cerrado';
   closedAt: string | null;
+  closureNote: string | null;
+  createdAt: string;
   /**
    * Qué se decidió sobre notificar a la Agencia (Ley 21.719, migración 0059).
    *
@@ -63,9 +68,40 @@ export interface Incidente {
    */
   notificationDecision: 'pendiente' | 'no_corresponde' | 'notificada';
   notifiedAgencyAt: string | null;
+  notifiedSubjectsAt: string | null;
   /** Plazo legal. Llega vacío a propósito: la cifra está sin decidir (P-04). */
   notifyBefore: string | null;
   decisionReason: string | null;
+}
+
+export interface RegistrarIncidenteInput {
+  detectedAt?: string;
+  severity: Incidente['severity'];
+  title: string;
+  scope: string;
+  impact: string;
+  actions: string;
+  affectedOrganizations: string[];
+}
+
+/** VT-SEC-IR-001: guarda el registro; no publica ni envía avisos. */
+export function registrarIncidente(input: RegistrarIncidenteInput): Promise<Incidente> {
+  return apiClient.post<Incidente>('/admin/incidents', input);
+}
+
+export function decidirNotificacion(id: string, input: {
+  decision: Incidente['notificationDecision'];
+  reason: string;
+  notifiedAgencyAt?: string;
+}): Promise<Incidente> {
+  return apiClient.post<Incidente>(`/admin/incidents/${encodeURIComponent(id)}/actions/decide-notification`, input);
+}
+
+export function cambiarEstadoIncidente(id: string, input: {
+  status: Incidente['status'];
+  closureNote?: string;
+}): Promise<Incidente> {
+  return apiClient.post<Incidente>(`/admin/incidents/${encodeURIComponent(id)}/actions/set-status`, input);
 }
 
 /** Los incidentes registrados, del más reciente al más antiguo. */

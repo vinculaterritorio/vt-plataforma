@@ -1,0 +1,22 @@
+.panel, .form, .item { display: grid; gap: var(--vt-density-stack); min-width: 0; }
+.panel { margin-block: var(--vt-space-xl); }
+.form, .item { padding: var(--vt-space-lg); border: var(--vt-border-width) solid var(--vt-sem-border-default); border-radius: var(--vt-radius-md); background: var(--vt-sem-surface-default); }
+.panel h2, .panel h3, .panel h4, .panel p { margin: 0; }
+.panel h2 { font: var(--vt-type-h2); }
+.panel h3 { font: var(--vt-type-h3); overflow-wrap: anywhere; }
+.panel h4 { font: var(--vt-type-body); font-weight: var(--vt-font-weight-semibold); }
+.panel p, .panel dl { font: var(--vt-type-body); overflow-wrap: anywhere; }
+.list { display: grid; gap: var(--vt-space-lg); list-style: none; padding: 0; margin: 0; }
+.field { display: grid; gap: var(--vt-space-xs); font: var(--vt-type-body); }
+.date { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--vt-density-control); padding: var(--vt-space-sm); border: var(--vt-border-width) solid var(--vt-sem-border-strong); border-radius: var(--vt-radius-sm); background: var(--vt-sem-surface-default); color: var(--vt-sem-text-primary); font: inherit; }
+.date:hover { border-color: var(--vt-sem-text-primary); }
+.date:active { background: var(--vt-sem-surface-raised); }
+.date:focus-visible { outline: var(--vt-border-width-focus) solid var(--vt-sem-focus-ring); outline-offset: var(--vt-space-xxs); }
+.date:disabled { opacity: var(--vt-opacity-disabled); cursor: not-allowed; }
+.organizations { display: grid; gap: var(--vt-space-sm); min-width: 0; margin: 0; padding: var(--vt-space-md); border: var(--vt-border-width) solid var(--vt-sem-border-default); }
+.organizations legend { font: var(--vt-type-body); padding-inline: var(--vt-space-xs); }
+.feedback { padding: var(--vt-space-md); border-inline-start: var(--vt-border-width-focus) solid var(--vt-sem-focus-ring); }
+.feedback:focus { outline: var(--vt-border-width-focus) solid var(--vt-sem-focus-ring); outline-offset: var(--vt-space-xxs); }
+.facts { display: grid; gap: var(--vt-space-sm); margin: 0; }
+.facts dt { font-weight: var(--vt-font-weight-semibold); }
+.facts dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
