@@ -76,7 +76,7 @@ describe("RF-003 · el catálogo de agentes vive en la base", () => {
     expect(ai01.name).toBe("Estructuración de necesidades/desafíos");
     expect(ai01.hitl_level).toBe("HITL-1/2");
     expect(ai01.enabled).toBe(true);
-    expect(ai01.prompt_version).toBe("v1");
+    expect(ai01.prompt_version).toBe("v2");
 
     // Los otros diez son catálogo sin implementación. Habilitados serían una
     // promesa: el catálogo diría que se pueden invocar y no hay nada detrás.
@@ -199,7 +199,7 @@ describe("RF-003 · obtenerAgente", () => {
     expect(agente.code).toBe("AI-01");
     expect(agente.enabled).toBe(true);
     expect(agente.provider).toBeNull(); // hereda del entorno
-    expect(agente.promptVersion).toBe("v1");
+    expect(agente.promptVersion).toBe("v2");
   });
 
   it("un código que no está en el catálogo es un error EXPLÍCITO, no otro agente", async () => {

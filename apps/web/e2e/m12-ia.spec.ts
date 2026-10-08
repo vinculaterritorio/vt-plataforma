@@ -226,7 +226,7 @@ test.describe("M12 · la IA deja rastro y el rastro no se toca", () => {
     // inventado aquí. `agent_code` lleva clave foránea a `ai_agent`.
     expect(proposito).toBe("AI-01");
     expect(agente).toBe("AI-01");
-    expect(prompt).toBe("v1");
+    expect(prompt).toBe("v2");
     expect(proveedor).toBe("mock");
     expect(modelo).toBe("fijo");
     expect(desenlace).toBe("ok");
