@@ -10,11 +10,24 @@
  *
  * La prueba se trae su propio saliente y su propio sucesor. Sustituir a María
  * sería sustituir a la persona con la que la prueba está dentro.
+ *
+ * QUIÉN SUSTITUYE, DESDE #342. Hasta el 07-10-2026 lo hacía María, gestora
+ * institucional de la UnACh. El dueño decidió (L-196) que ningún rol de
+ * organización da, cambia, revoca ni sustituye membresías: sólo la
+ * administración de la plataforma, y sólo donde tiene una membresía que es su
+ * contexto. Así que el acto lo ejecuta ahora una administradora de la
+ * plataforma con membresía en la UnACh (`administracion.ts`), y María pasa a
+ * ser la contracara: entra a la misma pantalla, ve al saliente en la lista, NO
+ * ve «Sustituir», la pantalla le dice quién administra, y el API le responde
+ * 403 sin tocar la base. El historial de sustituciones lo sirve el API sólo a
+ * quien administra, así que María tampoco lo ve; lo que sigue siendo suyo —quién
+ * se llevó el catálogo— se mide con ella.
  */
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar, valor, lit } from "./oraculo";
+import { sembrarAdministradora, retirarSembradas, type Administradora } from "./administracion";
 
 const ORG_UNACH = SEMILLA.maria.organizationId;
 const MARCA = `sust-${Date.now().toString(36)}`;
@@ -91,13 +104,21 @@ const EVIDENCIA_324 =
 
 let saliente: ReturnType<typeof crearPersona>;
 let sucesora: ReturnType<typeof crearPersona>;
+/** Quien sustituye: plataforma, con membresía en la UnACh como contexto. */
+let administradora: Administradora;
 
 test.beforeAll(() => {
   saliente = crearPersona(SALIENTE, true);
   sucesora = crearPersona(SUCESORA, false);
+  administradora = sembrarAdministradora(`${MARCA} Administradora`, ORG_UNACH, "gestor_institucional");
 });
 
 test.afterAll(() => {
+  /*
+   * El acto y su rastro van ANTES que la administradora: la sustitución la
+   * firmó ella (`performed_by`), y mientras exista esa fila su identidad no se
+   * puede borrar.
+   */
   consultar(`DELETE FROM membership_substitution WHERE reason LIKE ${lit(MARCA + "%")}`);
   consultar(
     `UPDATE vt_session SET active_membership_id = NULL, organization_id = NULL
@@ -113,11 +134,66 @@ test.afterAll(() => {
     `DELETE FROM vt_identity WHERE id IN ('${saliente.identidad}', '${sucesora.identidad}')`,
   );
   consultar(`DELETE FROM person WHERE id IN ('${saliente.persona}', '${sucesora.persona}')`);
+  // Suelta el puesto de plataforma que sembró este archivo, y lo comprueba.
+  retirarSembradas(administradora);
 });
 
 test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
-  test("sin motivo escrito el botón no deja confirmar", async ({ page, context }) => {
+  /*
+   * LA CONTRACARA (#342), y va primero: con el saliente todavía en su puesto.
+   * Hasta el 07-10 este mismo recorrido, con María, terminaba en un traspaso.
+   */
+  test("la gestora de la organización ve al saliente y NO puede sustituirlo: la pantalla dice quién administra", async ({
+    page,
+    context,
+  }) => {
     await entrarComo(context, "maria");
+    await page.goto("/memberships", { waitUntil: "networkidle" });
+
+    // Lo ve: la lista en sólo lectura está entera.
+    const filaDelSaliente = page.getByRole("row").filter({ hasText: SALIENTE });
+    await expect(filaDelSaliente).toBeVisible();
+    await expect(filaDelSaliente).toContainText("Activa");
+
+    // No se le ofrece: ni a él ni a nadie de la tabla.
+    await expect(page.getByRole("button", { name: `Sustituir a ${SALIENTE}` })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Sustituir a / })).toHaveCount(0);
+    await expect(page.getByRole("columnheader", { name: "Acciones" })).toHaveCount(0);
+
+    // Y dice quién sí, y qué hacer.
+    const main = page.locator("main");
+    await expect(main).toContainText("Las membresías las administra la plataforma");
+    await expect(main).toContainText("pídeselo a la administración de VinculaTerritorio");
+  });
+
+  test("y si la gestora llama al API por su cuenta, 403: nadie sale ni entra del puesto", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/memberships", { waitUntil: "networkidle" });
+
+    const r = await page.request.post(
+      `/api/v1/admin/memberships/${saliente.membresia}/actions/replace`,
+      { data: { successorIdentityId: sucesora.identidad, reason: `${MARCA}: intento de la gestora` } },
+    );
+    expect(r.status(), await r.text()).toBe(403);
+    expect((await r.json())?.error?.code).toBe("VT_AUTH_FORBIDDEN");
+
+    expect(valor(`SELECT status FROM membership WHERE id = '${saliente.membresia}'`)).toBe("active");
+    expect(
+      valor(`SELECT count(*)::text FROM membership WHERE vt_identity_id = '${sucesora.identidad}'`),
+      "el API dijo 403 y la sucesora quedó puesta",
+    ).toBe("0");
+    expect(
+      valor(
+        `SELECT count(*)::text FROM membership_substitution WHERE outgoing_membership_id = '${saliente.membresia}'`,
+      ),
+    ).toBe("0");
+  });
+
+  test("sin motivo escrito el botón no deja confirmar", async ({ page, context }) => {
+    await entrarComo(context, administradora.sesion);
     await page.goto("/memberships");
 
     await page.getByRole("button", { name: `Sustituir a ${SALIENTE}` }).click();
@@ -141,7 +217,7 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
    * tabla, así que el foco tiene que volver a él.
    */
   test("cancelar devuelve el foco al botón «Sustituir» que abrió, no a <body>", async ({ page, context }) => {
-    await entrarComo(context, "maria");
+    await entrarComo(context, administradora.sesion);
     await page.goto("/memberships", { waitUntil: "networkidle" });
 
     const abrir = page.getByRole("button", { name: `Sustituir a ${SALIENTE}` });
@@ -163,7 +239,7 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
   });
 
   test("Escape hace lo mismo: el foco vuelve al botón «Sustituir»", async ({ page, context }) => {
-    await entrarComo(context, "maria");
+    await entrarComo(context, administradora.sesion);
     await page.goto("/memberships", { waitUntil: "networkidle" });
 
     const abrir = page.getByRole("button", { name: `Sustituir a ${SALIENTE}` });
@@ -184,7 +260,7 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
   });
 
   test("con motivo, el traspaso ocurre y la base lo confirma", async ({ page, context }) => {
-    await entrarComo(context, "maria");
+    await entrarComo(context, administradora.sesion);
     await page.goto("/memberships");
 
     await page.getByRole("button", { name: `Sustituir a ${SALIENTE}` }).click();
@@ -275,6 +351,45 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
     const historial = page.locator("main").getByRole("heading", { name: "Sustituciones" });
     await expect(historial, "el historial de sustituciones no llegó a la pantalla").toBeVisible();
     await expect(page.locator("main")).toContainText("sector privado");
+
+    // Quién lo hizo, en la base: la administradora, no una gestora.
+    expect(
+      valor(
+        `SELECT performed_by::text FROM membership_substitution
+          WHERE outgoing_membership_id = '${saliente.membresia}'`,
+      ),
+    ).toBe(administradora.identidad);
+  });
+
+  test("la gestora ve el resultado en la lista, pero no el historial: el motivo es de quien administra", async ({
+    page,
+    context,
+  }) => {
+    /*
+     * `GET /admin/memberships/substitutions` exige `membership.manage` (#342).
+     * María ve a la sucesora en su puesto y al saliente revocado —eso es la
+     * lista, que sigue siendo suya—, y no el motivo del traspaso. Lo que la
+     * pantalla no puede hacer es pedirlo igual y pintar el 403 como un fallo.
+     */
+    await entrarComo(context, "maria");
+    const negadas: string[] = [];
+    page.on("response", (r) => {
+      const ruta = new URL(r.url()).pathname;
+      if (ruta.startsWith("/api/v1/") && r.status() >= 400) negadas.push(`${r.status()} ${ruta}`);
+    });
+    await page.goto("/memberships", { waitUntil: "networkidle" });
+
+    await expect(page.getByRole("row").filter({ hasText: SUCESORA })).toContainText("Activa");
+    await expect(page.getByRole("row").filter({ hasText: SALIENTE })).toContainText("Revocada");
+
+    const main = page.locator("main");
+    await expect(main.getByRole("heading", { name: "Sustituciones" })).toHaveCount(0);
+    await expect(main).not.toContainText("sector privado");
+    await expect(main).not.toContainText("No se pudo consultar el historial de sustituciones");
+    expect(negadas, "la pantalla pidió al API algo que el API le niega").toEqual([]);
+
+    const r = await page.request.get("/api/v1/admin/memberships/substitutions");
+    expect(r.status(), "el historial de sustituciones se sirvió a una gestora").toBe(403);
   });
 
   test("y la pantalla dice quién se ha llevado el catálogo", async ({ page, context }) => {
@@ -302,9 +417,14 @@ test.describe.serial("M01 · sustituir a quien ocupa un puesto", () => {
     page,
     context,
   }) => {
-    await entrarComo(context, "maria");
-    await page.goto("/memberships");
-    // Revocada, la fila ofrece «Reactivar», no «Sustituir».
+    await entrarComo(context, administradora.sesion);
+    await page.goto("/memberships", { waitUntil: "networkidle" });
+    // Revocada, la fila ofrece «Reactivar», no «Sustituir». Y se comprueba que
+    // la fila ofrece ALGO: sin eso, la ausencia de abajo también se cumpliría
+    // en una tabla sin controles, que es lo que ve una gestora.
+    await expect(
+      page.getByRole("button", { name: `Reactivar membresía de ${SALIENTE}` }),
+    ).toBeVisible();
     await expect(page.getByRole("button", { name: `Sustituir a ${SALIENTE}` })).toHaveCount(0);
   });
 });

@@ -21,11 +21,34 @@
  * de abajo dice qué defecto caza; las que no cazan ninguno no están.
  *
  * La sesión se acuña por fuera (`sesion.ts`): no se enciende `AUTH_DEV_LOGIN`.
+ *
+ * QUIÉN LO ABRE, DESDE #342. Lo abría María, gestora institucional de la
+ * UnACh. Desde la decisión del dueño del 07-10-2026 (L-196) otorgar membresías
+ * es sólo de la administración de la plataforma con membresía en la
+ * organización, así que el diálogo lo abre una administradora sembrada por
+ * este archivo (`administracion.ts`). María pasa a ser una de las contracaras
+ * de abajo: entra a la misma pantalla y el botón que abre no está.
  */
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
-import { entrarComo } from "./sesion";
+import { entrarComo, SEMILLA } from "./sesion";
 import { analizar, comoTexto } from "./axe";
+import { sembrarAdministradora, retirarSembradas, type Administradora } from "./administracion";
+
+/** Quien abre el diálogo: plataforma, con membresía en la UnACh como contexto. */
+let administradora: Administradora;
+
+test.beforeAll(() => {
+  administradora = sembrarAdministradora(
+    `dlg-${Date.now().toString(36)} Administradora`,
+    SEMILLA.maria.organizationId,
+    "gestor_institucional",
+  );
+});
+
+test.afterAll(() => {
+  retirarSembradas(administradora);
+});
 
 /** El botón que abre. Su nombre accesible viene del `aria-label`, no del texto. */
 const NOMBRE_DISPARADOR = "Abrir diálogo para otorgar membresía";
@@ -59,7 +82,7 @@ function dondeEstaElFoco(page: Page) {
 
 test.describe("el diálogo modal", () => {
   test.beforeEach(async ({ context, page }) => {
-    await entrarComo(context, "maria");
+    await entrarComo(context, administradora.sesion);
     await page.goto("/memberships", { waitUntil: "networkidle" });
   });
 
@@ -184,10 +207,30 @@ test.describe("el diálogo modal", () => {
   });
 });
 
-test("quien no puede administrar membresías no ve el botón que abre", async ({ context, page }) => {
-  // El otro lado de `canManageMemberships`, desde fuera. Rodrigo es
-  // representante_empresarial: la pantalla tiene que decírselo, no ofrecerle un
-  // diálogo que el API le va a rechazar.
+test("la gestora de la organización ve la lista y NO el botón que abre: la pantalla dice quién administra", async ({
+  context,
+  page,
+}) => {
+  /*
+   * La contracara que nació con #342. Hasta el 07-10-2026 María ERA quien abría
+   * este diálogo, y las diez pruebas de arriba entraban con ella. Ahora ve
+   * quiénes integran su organización, en sólo lectura.
+   */
+  await entrarComo(context, "maria");
+  await page.goto("/memberships", { waitUntil: "networkidle" });
+
+  await expect(page.getByRole("heading", { level: 1, name: "Membresías" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("row").filter({ hasText: "María Fuentes" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: NOMBRE_DISPARADOR })).toHaveCount(0);
+  await expect(page.locator('dialog[aria-labelledby="grant-membership-title"]')).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("Las membresías las administra la plataforma");
+  await expect(page.locator("main")).toContainText("pídeselo a la administración de VinculaTerritorio");
+});
+
+test("quien no puede ni ver las membresías no ve el botón que abre", async ({ context, page }) => {
+  // Rodrigo es representante_empresarial: la pantalla tiene que decírselo, no
+  // ofrecerle un diálogo que el API le va a rechazar. Desde #342 lo que su rol
+  // no permite es VER —administrar no lo permite ningún rol de organización—.
   await entrarComo(context, "rodrigo");
   await page.goto("/memberships", { waitUntil: "networkidle" });
 
@@ -196,7 +239,7 @@ test("quien no puede administrar membresías no ve el botón que abre", async ({
   // sus membresías. Se comprueba con la organización dentro para que el mensaje
   // no pueda volver a quedarse en un «tu rol» sin sujeto.
   await expect(
-    page.getByText(/tu rol en .+ no permite administrar membresías/i),
+    page.getByText(/tu rol en .+ no permite ver las membresías/i),
     "el aviso no dice en qué organización no puede",
   ).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: NOMBRE_DISPARADOR })).toHaveCount(0);
@@ -209,7 +252,7 @@ test("quien no puede administrar membresías no ve el botón que abre", async ({
    * aquí, el aviso estaría tapando un error de red con una respuesta.
    */
   await expect(
-    page.getByText(/ninguno de tus contextos permite administrar membresías/i),
+    page.getByText(/ninguno de tus contextos permite ver membresías/i),
     "no dice si alguno de sus contextos serviría",
   ).toBeVisible({ timeout: 15_000 });
   await expect(
@@ -224,10 +267,12 @@ test("y quien SÍ puede desde otro contexto ve el camino, no un callejón", asyn
 }) => {
   /*
    * El caso que destapó todo esto, fijado desde fuera. María en su membresía de
-   * industria no puede administrar membresías en la UnACh, pero SÍ es gestora
+   * industria no puede ver las membresías de la UnACh, pero SÍ es gestora
    * institucional de esa misma universidad y gestora regional en Ñuble. La
    * pantalla le decía «pídeselo a un gestor de la Universidad Adventista», que
-   * era mandarla a pedírselo a sí misma.
+   * era mandarla a pedírselo a sí misma. Desde #342 el camino que se le enseña
+   * es para VER la lista: administrarla no se lo da ninguno de sus contextos, y
+   * la pantalla no se lo promete.
    *
    * Se entra como `mariaIndustria` y no como `maria` a propósito: el rol se pide
    * por su nombre porque el orden de la consulta no lo garantizaba.
@@ -240,6 +285,13 @@ test("y quien SÍ puede desde otro contexto ve el camino, no un callejón", asyn
     page.getByRole("button", { name: /gestor institucional en/i }),
     "no ofrece el contexto suyo que sí puede",
   ).toBeVisible({ timeout: 15_000 });
+
+  // Lo que ese contexto le permite es ver, y se dice con ese verbo.
+  await expect(page.locator("main")).toContainText(/ver membresías/i);
+  await expect(
+    page.locator("main"),
+    "promete administrar a quien ningún contexto se lo permite",
+  ).not.toContainText(/administrar membresías/i);
 
   // El rol se nombra en castellano: el identificador del catálogo no se enseña.
   await expect(

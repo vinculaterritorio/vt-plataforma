@@ -49,12 +49,6 @@ const NO_CORREN: Record<string, string> = {
     "`console.warn('Backend did not persist lastOrganizationId')` y PASA. " +
     "Para rescatarlo hay que cablear el servidor primero y luego reescribirlo " +
     "sobre `e2e/sesion.ts`, con una aserción que falle de verdad.",
-  "admin-memberships.spec.ts":
-    "R-2 de origin/main: administración de membresías. Misma razón que el resto " +
-    "del grupo: acuña la sesión con cookies inventadas —`test-user-no-permissions` " +
-    "y compañía— que el almacén rechaza por forma. Lo que comprueba de verdad, la " +
-    "matriz de permisos de /admin/memberships, ya lo mide `admin-memberships.test.ts` " +
-    "en la API contra HTTP y PostgreSQL reales.",
   "oauth-flow.spec.ts":
     "Cinco variantes del mismo recorrido de OAuth, escritas mientras se depuraba el " +
     "login. Ésta es la que más valor tiene y la única que merece rescate: lleva " +
