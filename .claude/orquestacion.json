@@ -30,7 +30,7 @@
     "342": {
       "clase": "Construcción",
       "solo_sesion": true,
-      "falta": "rama candidata claude/342 (A, C y B fusionados). Migraciones 0087 y 0088 ensayadas sobre copia fiel de producción. La verificación del conjunto falla: lint y tipos (dos errores del paso B) y 79 pruebas de la web en 6 ficheros. Falta arreglarlo, CONTRA, navegador y desplegar",
+      "falta": "rama claude/342 (2368faa) verificada por pasos y recorrida en navegador. Falta: dictamen del CONTRA, migrar producción (0087 y 0088), desplegar el API, integrar, vigía y cierre",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -38,19 +38,19 @@
       "produccion": false,
       "pasos": [
         {
-          "paso": "A (L) · API y contrato: ningún rol de organización da, cambia, revoca ni reactiva membresías, ni invita, ni edita la ficha de su organización; sólo la administración de la plataforma",
-          "hecho": false
+          "paso": "A (L) · API y contrato: ningún rol de organización da, cambia, revoca ni reactiva membresías, ni invita, ni edita la ficha de su organización; sólo la administración de la plataforma — medido: API 2442 de 2442 sobre la rama candidata",
+          "hecho": true
         },
         {
-          "paso": "C (L) · migración 0087 (la 0086 la tomó otra sesión): el rol de la aplicación deja de poder insertar y borrar en platform_admin, la concesión pasa por una función de la base, y la base no admite un otorgamiento nuevo con origen de reclamo (criterio de #346). Además: mantener el catálogo de financiamiento exige una organización operadora",
-          "hecho": false
+          "paso": "C (L) · migraciones 0087 y 0088 — medido: ensayo sobre copia fiel de producción como vt_migrator, datos intactos; el runtime no inserta ni borra en platform_admin; origen de reclamo rechazado",
+          "hecho": true
         },
         {
-          "paso": "B (M) · web: /memberships, /admin/memberships, organizaciones y /funding. Construido por Agy en agy/342 (a25fb73; según Agy, 66 pruebas de la web en verde). SIN RE-MEDIR por quien integra; su rama fusiona un estado intermedio de la rama de A y C, no el final",
-          "hecho": false
+          "paso": "B (M) · web — medido: 1570 de 1570, tipos y lint en verde; seis defectos de texto y de peticiones corregidos por el agente del e2e",
+          "hecho": true
         },
         {
-          "paso": "CONTRA en sólo lectura y navegador por rol",
+          "paso": "Navegador: pnpm e2e 298 de 304 sobre 2368faa (los 6 rojos, en specs que la rama no toca). CONTRA en sólo lectura del agente qa: en curso",
           "hecho": false
         },
         {
