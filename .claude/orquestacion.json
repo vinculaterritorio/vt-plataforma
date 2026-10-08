@@ -2,10 +2,10 @@
   "_nota": "Fichero del control de consumo 2.0 (mide, gestiona y controla). El dueño o la sesión escriben cola, fuera, declarado y no_tocar; el control escribe asignaciones, clasificacion y router, y sólo cuando la decisión cambia. `reasignado` se conserva como historia.",
   "fuera": {},
   "reasignado": {
+    "311": "agy (a mano, 2026-10-08)",
     "314": "codex (grupo 1, a mano, 2026-10-08; vuelve de claude)",
     "344": "claude (puntos 1 y 2; los puntos 3 a 7 de codex ya están integrados)",
-    "345": "cerrada el 07-10: los diez puntos de agy integrados (672f7d6 y 67e85e9)",
-    "311": "agy (a mano, 2026-10-08)"
+    "345": "cerrada el 07-10: los diez puntos de agy integrados (672f7d6 y 67e85e9)"
   },
   "cola": [
     333,
@@ -24,6 +24,24 @@
     344
   ],
   "declarado": {
+    "311": {
+      "clase": "Cierre",
+      "falta": "medición en navegador a 1440 y 390 con axe; el arreglo ya está en main (8ce19e9, d3b3f33)",
+      "capas": false,
+      "sensible": false,
+      "diagnostico": false,
+      "navegador": true,
+      "produccion": false
+    },
+    "314": {
+      "clase": "Construcción",
+      "falta": "grupo 1 de 4: pantalla de incidentes de seguridad (registrar, decidir la notificación, cambiar el estado); el API ya existe",
+      "capas": false,
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": false,
+      "produccion": false
+    },
     "333": {
       "clase": "Cierre",
       "solo_sesion": true,
@@ -120,24 +138,6 @@
         "packages/contracts/",
         "apps/web/e2e/"
       ]
-    },
-    "311": {
-      "clase": "Cierre",
-      "falta": "medición en navegador a 1440 y 390 con axe; el arreglo ya está en main (8ce19e9, d3b3f33)",
-      "capas": false,
-      "sensible": false,
-      "diagnostico": false,
-      "navegador": true,
-      "produccion": false
-    },
-    "314": {
-      "clase": "Construcción",
-      "falta": "grupo 1 de 4: pantalla de incidentes de seguridad (registrar, decidir la notificación, cambiar el estado); el API ya existe",
-      "capas": false,
-      "sensible": true,
-      "diagnostico": false,
-      "navegador": false,
-      "produccion": false
     }
   },
   "no_tocar": [
@@ -150,27 +150,6 @@
     ".claude/orquestacion.json"
   ],
   "asignaciones": {
-    "333": {
-      "trabajador": "claude",
-      "clase": "Cierre",
-      "puntos": 0,
-      "peso": "XS",
-      "esfuerzo": "bajo",
-      "estado": "vigente",
-      "desde": "2026-10-08T12:34:08.724Z",
-      "motivo": "primera de la cola sin dueño; peso L"
-    },
-    "346": {
-      "estado": "vigente",
-      "desde": "2026-10-08T00:00:00.000Z",
-      "trabajador": "claude",
-      "clase": "Construcción",
-      "puntos": 3,
-      "peso": "L",
-      "esfuerzo": "muy alto",
-      "motivo": "reparto a mano del 08-10: toca el puesto de administrador de la plataforma, no se delega",
-      "sin_contra": "agy y codex ocupados con #311 y #314; el CONTRA lo hace el agente qa"
-    },
     "311": {
       "estado": "vigente",
       "desde": "2026-10-08T00:00:00.000Z",
@@ -196,6 +175,27 @@
       "arbol": "F:/Code/VT-codex",
       "rama": "codex/314-incidentes",
       "encargo": ".claude/encargos/codex-314.md"
+    },
+    "333": {
+      "trabajador": "claude",
+      "clase": "Cierre",
+      "puntos": 0,
+      "peso": "XS",
+      "esfuerzo": "bajo",
+      "estado": "vigente",
+      "desde": "2026-10-08T12:34:08.724Z",
+      "motivo": "primera de la cola sin dueño; peso L"
+    },
+    "346": {
+      "estado": "vigente",
+      "desde": "2026-10-08T00:00:00.000Z",
+      "trabajador": "claude",
+      "clase": "Construcción",
+      "puntos": 3,
+      "peso": "L",
+      "esfuerzo": "muy alto",
+      "motivo": "reparto a mano del 08-10: toca el puesto de administrador de la plataforma, no se delega",
+      "sin_contra": "agy y codex ocupados con #311 y #314; el CONTRA lo hace el agente qa"
     }
   },
   "clasificacion": [
@@ -228,26 +228,26 @@
       "numero": 346,
       "titulo": "",
       "clase": "Construcción",
-      "puntos": 2,
-      "peso": "M",
-      "esfuerzo": "alto",
+      "puntos": 3,
+      "peso": "L",
+      "esfuerzo": "muy alto",
       "origen": {
         "capas": "declarado",
         "sensible": "declarado",
-        "diagnostico": "deducido",
-        "navegador": "deducido",
-        "produccion": "deducido"
+        "diagnostico": "declarado",
+        "navegador": "declarado",
+        "produccion": "declarado"
       },
       "criterios": {
         "capas": true,
         "sensible": true,
         "diagnostico": false,
-        "navegador": false,
+        "navegador": true,
         "produccion": false
       },
-      "trabajador": null,
-      "situacion": "en cola",
-      "nota": "en cola tras #333. Falta: retirar la ruta y el botón de reclamar la administración de la plataforma"
+      "trabajador": "claude",
+      "situacion": "asignada",
+      "nota": "vigente: reparto a mano del 08-10: toca el puesto de administrador de la plataforma, no se delega. Falta: retirar POST /admin/platform/actions/claim, claimPlatform() y el botón de mi-trabajo; decidir cómo nace el primer administrador en las pruebas que hoy usan esa ruta"
     },
     {
       "numero": 342,
@@ -272,7 +272,7 @@
       },
       "trabajador": null,
       "situacion": "en cola",
-      "nota": "en cola tras #333. Falta: retirar de gestor_institucional y gestor_regional la administración de membresías y la edición de la ficha: API, contrato, /memberships y /admin/memberships (L-196)"
+      "nota": "en cola tras #346. Falta: retirar de gestor_institucional y gestor_regional la administración de membresías y la edición de la ficha: API, contrato, /memberships y /admin/memberships (L-196)"
     },
     {
       "numero": 343,
@@ -381,28 +381,52 @@
     {
       "numero": 314,
       "titulo": "",
-      "clase": "Cierre",
-      "puntos": null,
-      "peso": null,
-      "esfuerzo": null,
-      "trabajador": null,
-      "origen": null,
-      "criterios": null,
-      "situacion": "en cola",
-      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+      "clase": "Construcción",
+      "puntos": 1,
+      "peso": "S",
+      "esfuerzo": "medio",
+      "origen": {
+        "capas": "declarado",
+        "sensible": "declarado",
+        "diagnostico": "declarado",
+        "navegador": "declarado",
+        "produccion": "declarado"
+      },
+      "criterios": {
+        "capas": false,
+        "sensible": true,
+        "diagnostico": false,
+        "navegador": false,
+        "produccion": false
+      },
+      "trabajador": "codex",
+      "situacion": "asignada",
+      "nota": "vigente: reparto a mano del 08-10 por orden del dueño: Codex activo y en espera; retoma su trabajo sin confirmar del grupo 1. Falta: grupo 1 de 4: pantalla de incidentes de seguridad (registrar, decidir la notificación, cambiar el estado); el API ya existe"
     },
     {
       "numero": 311,
       "titulo": "",
       "clase": "Cierre",
-      "puntos": null,
-      "peso": null,
-      "esfuerzo": null,
-      "trabajador": null,
-      "origen": null,
-      "criterios": null,
-      "situacion": "en cola",
-      "nota": "peso sin medir: GitHub no respondió y no hay nada declarado sobre lo que falta"
+      "puntos": 1,
+      "peso": "S",
+      "esfuerzo": "medio",
+      "origen": {
+        "capas": "declarado",
+        "sensible": "declarado",
+        "diagnostico": "declarado",
+        "navegador": "declarado",
+        "produccion": "declarado"
+      },
+      "criterios": {
+        "capas": false,
+        "sensible": false,
+        "diagnostico": false,
+        "navegador": true,
+        "produccion": false
+      },
+      "trabajador": "agy",
+      "situacion": "asignada",
+      "nota": "vigente: reparto a mano del 08-10 por orden del dueño: Agy activa y en espera; #311 era su siguiente desde el 07-10. Falta: medición en navegador a 1440 y 390 con axe; el arreglo ya está en main (8ce19e9, d3b3f33)"
     },
     {
       "numero": 344,
@@ -420,7 +444,6 @@
   ],
   "router": {
     "github": "NO MEDIDO: gh: Bad credentials (HTTP 401)",
-    "issues_abiertas": null,
-    "reparto_a_mano": "El 08-10 el dueño pidió seguir la orquestación con #333 aún abierta (espera un token) y con Agy y Codex activos. Sin GitHub el control no delega solo: este reparto lo escribió la sesión, con los criterios que hay en el repositorio."
+    "issues_abiertas": null
   }
 }
