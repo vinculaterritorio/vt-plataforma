@@ -85,3 +85,20 @@ export function rolCorrespondeAlTipo(
  * la otra mitad —el rol— la sigue decidiendo cada aplicación con su lista.
  */
 export const TIPO_QUE_REGISTRA_NECESIDADES: TipoDeOrganizacion = 'empresa';
+
+/**
+ * Sólo la Secretaría Técnica (`operador`) mantiene el catálogo común de
+ * financiamiento —fuentes, instrumentos y convocatorias— (#342).
+ *
+ * Es la mitad «tipo» de esa regla; la otra mitad, el rol (`gestor_regional`),
+ * la lleva cada aplicación. El rol solo no bastaba: `gestor_regional` es
+ * también el rol de un organismo del Estado (I-3), y hasta #342 se podía dar
+ * en cualquier organización. Medido en navegador el 07-10-2026: con ese rol en
+ * una organización que no es la Secretaría Técnica, `POST /funding/sources`
+ * respondía 201 y la fuente la leían todas las demás.
+ *
+ * LA AUTORIDAD ES LA BASE: la migración 0088 sólo deja escribir esas tres
+ * tablas con el inquilino de una organización `operador`
+ * (`vt_inquilino_mantiene_el_catalogo_de_financiamiento`).
+ */
+export const TIPO_QUE_MANTIENE_EL_CATALOGO_DE_FINANCIAMIENTO: TipoDeOrganizacion = 'operador';

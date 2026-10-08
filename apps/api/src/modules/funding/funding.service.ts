@@ -17,6 +17,7 @@ import {
   MIN_ETIQUETA_ITEM_POSTULACION,
   MIN_FUNDAMENTO_PREEVALUACION,
   MIN_NOMBRE_FINANCIAMIENTO,
+  TIPO_QUE_MANTIENE_EL_CATALOGO_DE_FINANCIAMIENTO,
 } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
@@ -71,11 +72,31 @@ export const TIPOS_DE_FUENTE = [
  * consolidarse —una policy `funding.catalog.manage` con su set de roles— está
  * escrita en el informe del ciclo; mientras no exista, el control es éste y
  * está probado por los dos lados en `financiamiento-http.test.ts`.
+ *
+ * ROL **Y** TIPO DE ORGANIZACIÓN — #342. Hasta el 08-10-2026 esto miraba sólo
+ * el rol, y el párrafo de arriba daba por hecho que `gestor_regional` ES la
+ * Secretaría Técnica. No lo es: es también el rol de un organismo del Estado
+ * (I-3), y antes de #333 se podía dar en cualquier organización. Medido en
+ * navegador el 07-10-2026: con ese rol en una organización que no es la
+ * Secretaría Técnica, `POST /funding/sources` respondía 201 y la fuente la
+ * leían todas las demás. Ahora se exigen las dos cosas: el rol, y que la
+ * organización del contexto sea `operador`.
+ *
+ * `ctx.organizationKind` lo lee el servidor de `organization.kind` al resolver
+ * la sesión (session.store.ts, #333); jamás viene del cliente (ADR-026). Si
+ * falta, no es la Secretaría Técnica: se deniega.
+ *
+ * Segunda barrera, independiente (ADR-042): la migración 0088 sólo deja
+ * escribir las tres tablas con el inquilino de una organización `operador`.
  */
 export const ROL_QUE_MANTIENE_EL_CATALOGO = "gestor_regional";
+export const TIPO_QUE_MANTIENE_EL_CATALOGO = TIPO_QUE_MANTIENE_EL_CATALOGO_DE_FINANCIAMIENTO;
 
 const exigirQuienMantieneElCatalogo = (ctx: RequestContext): void => {
-  if (ctx.role !== ROL_QUE_MANTIENE_EL_CATALOGO) {
+  if (
+    ctx.role !== ROL_QUE_MANTIENE_EL_CATALOGO ||
+    ctx.organizationKind !== TIPO_QUE_MANTIENE_EL_CATALOGO
+  ) {
     throw new DomainError(
       ErrorCodes.AUTH_FORBIDDEN,
       "El catálogo de financiamiento —fuentes, instrumentos y convocatorias— es " +
