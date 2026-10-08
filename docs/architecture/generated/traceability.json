@@ -231,7 +231,6 @@
       "pages": [
         "/admin/memberships",
         "/admin/organizations/[id]",
-        "/admin/users",
         "/agreements",
         "/capabilities",
         "/capabilities/new",
@@ -259,7 +258,6 @@
       "table": "auth_event",
       "writers": [
         "POST /api/v1/contexts/actions/activate",
-        "POST /api/v1/admin/platform/actions/claim",
         "GET /api/v1/auth/callback"
       ],
       "readers": [
@@ -306,8 +304,6 @@
         "POST /api/v1/admin/incidents/:id/actions/set-status",
         "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
-        "GET /api/v1/admin/platform",
-        "POST /api/v1/admin/platform/actions/claim",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
@@ -400,7 +396,6 @@
         "POST /api/v1/needs/:id/actions/convert"
       ],
       "readers": [
-        "GET /api/v1/audit/:subjectType/:subjectId",
         "GET /api/v1/work-queue",
         "GET /api/v1/search",
         "GET /api/v1/challenges",
@@ -422,7 +417,6 @@
         "/challenges",
         "/challenges/[id]",
         "/indicators",
-        "/memberships",
         "/mi-trabajo",
         "/needs",
         "/needs/[id]",
@@ -491,7 +485,6 @@
       "pages": [
         "/admin/organizations",
         "/admin/organizations/[id]",
-        "/admin/users",
         "/agreements",
         "/challenges/[id]",
         "/indicators",
@@ -970,7 +963,7 @@
         "POST /api/v1/meetings/:id/minutes",
         "GET /api/v1/meetings/:id/minutes",
         "POST /api/v1/meeting-agreements/:id/actions/close",
-        "POST /api/v1/admin/platform/actions/claim",
+        "PATCH /api/v1/admin/organizations/:id",
         "GET /api/v1/admin/metrics",
         "GET /api/v1/admin/organizations/audit",
         "GET /api/v1/admin/memberships/audit",
@@ -1060,6 +1053,7 @@
         "GET /api/v1/needs/:id",
         "POST /api/v1/needs/:id/actions/structure-with-ai",
         "GET /api/v1/needs/:id/suggestions",
+        "PATCH /api/v1/admin/organizations/:id",
         "GET /api/v1/admin/metrics",
         "GET /api/v1/admin/organizations/audit"
       ],
@@ -1081,6 +1075,11 @@
         "PATCH /api/v1/admin/organizations/:id"
       ],
       "readers": [
+        "POST /api/v1/admin/memberships",
+        "POST /api/v1/admin/memberships/:id/actions/replace",
+        "POST /api/v1/admin/memberships/invitations",
+        "PATCH /api/v1/admin/memberships/:id/role",
+        "POST /api/v1/admin/memberships/:id/actions/reactivate",
         "POST /api/v1/agreements/:id/organizations",
         "GET /api/v1/agreements/:id/organizations",
         "DELETE /api/v1/agreements/:id/organizations/:organizationId",
@@ -1121,7 +1120,6 @@
         "GET /api/v1/network",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
-        "POST /api/v1/admin/platform/actions/claim",
         "GET /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/:id/actions/act-as",
         "GET /api/v1/admin/persons/directory",
@@ -1139,11 +1137,12 @@
         "GET /api/v1/training/gaps",
         "GET /api/v1/training/clusters/:id/members",
         "GET /api/v1/training/offers",
+        "GET /api/v1/auth/callback",
         "GET /api/v1/auth/status"
       ],
       "pages": [
+        "/admin/memberships",
         "/admin/organizations/[id]",
-        "/admin/users",
         "/agreements",
         "/capabilities",
         "/capabilities/new",
@@ -1179,7 +1178,6 @@
       ],
       "pages": [
         "/admin/organizations/[id]",
-        "/admin/users",
         "/agreements",
         "/challenges/[id]",
         "/organizations",
@@ -1233,8 +1231,6 @@
         "GET /api/v1/internships/assignments",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
-        "GET /api/v1/admin/platform",
-        "POST /api/v1/admin/platform/actions/claim",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
@@ -1268,13 +1264,11 @@
     {
       "table": "platform_admin",
       "writers": [
-        "POST /api/v1/admin/platform/actions/claim",
         "GET /api/v1/auth/callback"
       ],
       "readers": [
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
-        "GET /api/v1/admin/platform",
         "GET /api/v1/auth/status"
       ],
       "pages": []
@@ -1423,7 +1417,6 @@
       "pages": [
         "/admin/organizations",
         "/admin/organizations/[id]",
-        "/admin/users",
         "/agreements",
         "/challenges/[id]",
         "/mi-trabajo",
@@ -1617,8 +1610,6 @@
         "GET /api/v1/indicators/snapshot",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
-        "GET /api/v1/admin/platform",
-        "POST /api/v1/admin/platform/actions/claim",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
@@ -1737,17 +1728,8 @@
     },
     {
       "route": "/admin/users",
-      "policies": [
-        "organization.manage",
-        "organization.view"
-      ],
-      "api_calls": [
-        "GET /api/v1/organizations",
-        "GET /api/v1/organizations/:p",
-        "GET /api/v1/organizations/mine/cobertura",
-        "PATCH /api/v1/organizations/mine",
-        "PUT /api/v1/organizations/mine/cobertura"
-      ]
+      "policies": [],
+      "api_calls": []
     },
     {
       "route": "/agreements",

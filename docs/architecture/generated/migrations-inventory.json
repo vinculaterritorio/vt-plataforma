@@ -1,6 +1,6 @@
 {
   "summary": {
-    "files": 72,
+    "files": 73,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -1901,6 +1901,37 @@
       "rls_enabled": [],
       "rls_forced": [],
       "dynamic_sql": false
+    },
+    {
+      "file": "0085_rol_y_tipo_de_organizacion_van_atados.sql",
+      "tables_created": [],
+      "tables_dropped": [],
+      "tables_renamed": [],
+      "columns_renamed": [],
+      "views": [],
+      "policies_created": [],
+      "policies_dropped": [],
+      "functions": [
+        "vt_rol_que_corresponde_al_tipo",
+        "vt_membership_rol_corresponde_al_tipo",
+        "vt_need_la_registra_una_empresa",
+        "vt_organization_tipo_no_cambia_con_historia"
+      ],
+      "functions_dropped": [],
+      "views_dropped": [],
+      "triggers": [
+        "membership_rol_corresponde_al_tipo",
+        "need_la_registra_una_empresa",
+        "organization_tipo_no_cambia_con_historia"
+      ],
+      "triggers_dropped": [
+        "membership_rol_corresponde_al_tipo",
+        "need_la_registra_una_empresa",
+        "organization_tipo_no_cambia_con_historia"
+      ],
+      "rls_enabled": [],
+      "rls_forced": [],
+      "dynamic_sql": false
     }
   ],
   "receipts": [
@@ -2191,6 +2222,10 @@
     {
       "name": "0084_el_hijo_lo_escribe_la_duena_del_padre.sql",
       "applied_at": "2026-10-06T16:17:53.947726+00:00"
+    },
+    {
+      "name": "0085_rol_y_tipo_de_organizacion_van_atados.sql",
+      "applied_at": "2026-10-07T16:25:19.416409+00:00"
     }
   ]
 }
