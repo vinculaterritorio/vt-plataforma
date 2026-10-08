@@ -144,5 +144,32 @@
     "gobernanza/LEDGER.md",
     "gobernanza/SESSION_STATE.json",
     ".claude/orquestacion.json"
-  ]
+  ],
+  "migraciones": {
+    "_regla": "LEARN-064: un número se reserva aquí, confirmado y empujado, ANTES de encargarlo. El siguiente libre se mide en origin/main, en cada rama sin integrar y en esta tabla; nunca se recuerda.",
+    "0086": {
+      "issue": null,
+      "quien": "otra sesión (AI-01, prompt v2)",
+      "estado": "en main",
+      "fichero": "0086_ai01_prompt_v2_redaccion_mejorada.sql"
+    },
+    "0087": {
+      "issue": 342,
+      "quien": "agente backend",
+      "estado": "escrita, sin integrar",
+      "fichero": "0087_la_plataforma_solo_se_otorga_por_su_funcion.sql"
+    },
+    "0088": {
+      "issue": 342,
+      "quien": "agente backend",
+      "estado": "escrita, sin integrar",
+      "fichero": "0088_el_catalogo_de_financiamiento_lo_escribe_la_secretaria_tecnica.sql"
+    },
+    "0089": {
+      "issue": 343,
+      "quien": "agente backend",
+      "estado": "reservada"
+    },
+    "siguiente_libre": "0090"
+  }
 }

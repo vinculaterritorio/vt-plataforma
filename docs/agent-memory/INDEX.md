@@ -18,7 +18,7 @@ La respuesta es uno de tres estados, y no son intercambiables:
 | `NO_ENCUENTRO` | No se puede afirmar ausencia: pistas débiles o nodos ilegibles. | Reformula con el vocabulario sugerido; busca en git lo borrado. |
 | `NO_RECUERDO` | Se leyeron **todos** los nodos y ninguno comparte una pista. | Vale sólo para esta memoria: consulta LEDGER, gobernanza/ y el código. |
 
-Nodos: **61** (59 activos) · aristas explícitas: **57**
+Nodos: **62** (60 activos) · aristas explícitas: **60**
 
 ## Por tipo de memoria
 
@@ -48,7 +48,7 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - **LEARN-045** — L4 Medidas Exactas — Auditoría Componentes vs. Especificación
 - **LEARN-052** — Un token usado como texto sobre un fondo que check:contrast no mide falla en axe con el guion en verde (marca de la landing)
 
-### procedimental (23)
+### procedimental (24)
 
 - **LEARN-001** — Responsive Breakpoint Rule — 768px as Single Threshold
 - **LEARN-002** — Shell Grid Authority — Single Source of Truth for Column Widths
@@ -73,6 +73,7 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - **LEARN-057** — Un commit que nombra una issue no acredita sus criterios: se verifica criterio por criterio antes de proponer el cierre
 - **LEARN-060** — El hallazgo de un agente no se publica sin leer el código que cita
 - **LEARN-063** — Un git destructivo tras un punto y coma corre en el árbol equivocado si el cd anterior falló
+- **LEARN-064** — Un número de migración se reserva por escrito antes de encargarlo: dos choques en un día por asignarlo de memoria
 
 ### falla (16)
 
@@ -111,6 +112,7 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - «creo un esquema nuevo (analytics, staging…) y la puerta sigue igual» → LEARN-048
 - «docker vt_api y vt_web caídos y nadie lo comprobó» → LEARN-050
 - «dos decisiones integradas el mismo día cambian el mismo campo de una respuesta y las pruebas de una esperan lo que la otra retiró» → LEARN-056
+- «dos ramas con un fichero db/migrations con el mismo prefijo numérico» → LEARN-064
 - «duplicate key vt_session_identity_context_unique al acuñar sesión en la base vt» → LEARN-051
 - «e2e/roles/gestor-institucional.spec.ts falla en «la frambuesa se va sin recargar»» → LEARN-058
 - «el componente aparece o se esconde en el ancho equivocado» → LEARN-001
@@ -119,6 +121,7 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - «el índice de lecciones no coincide con los ficheros» → LEARN-046
 - «el mensaje del commit dice que no se hizo parte del criterio y la issue se da por hecha igual» → LEARN-057
 - «el orquestador copia el hallazgo a una issue o al informe sin abrir el fichero» → LEARN-060
+- «el orquestador dice «la siguiente libre es la N» sin haber mirado las ramas sin integrar» → LEARN-064
 - «el smoke de Gemini pasa y la asistencia en el producto no llega» → LEARN-051
 - «el tablero dice hecho y el defecto sigue ahí» → LEARN-047
 - «el tablero queda NO MEDIDO por falta de acceso» → LEARN-049
@@ -171,6 +174,7 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - «tras cambiar de contexto por la barra, la lista sigue mostrando filas de la organización anterior» → LEARN-058
 - «tras elegir contexto el foco cae a body» → LEARN-058
 - «un agente constructor informa de un defecto fuera de su encargo, sin prueba que lo reproduzca» → LEARN-060
+- «un agente escribe dos migraciones donde se le encargó una» → LEARN-064
 - «un archivo de pruebas no carga y la puerta lo cuenta como un solo fallo» → LEARN-044
 - «un color de la landing no pasa AA al ponerlo sobre el lienzo de la plataforma» → LEARN-052
 - «un pull request abierto tiene un check en rojo y el tablero de issues no lo refleja» → LEARN-062
@@ -274,6 +278,7 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - LEARN-053 —related_to→ LEARN-055
 - LEARN-053 —related_to→ LEARN-061
 - LEARN-053 —related_to→ LEARN-063
+- LEARN-053 —related_to→ LEARN-064
 - LEARN-054 —related_to→ LEARN-050
 - LEARN-054 —related_to→ LEARN-053
 - LEARN-054 —related_to→ LEARN-059
@@ -293,10 +298,15 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - LEARN-061 —related_to→ LEARN-040
 - LEARN-061 —related_to→ LEARN-007
 - LEARN-061 —related_to→ LEARN-053
+- LEARN-061 —related_to→ LEARN-064
 - LEARN-062 —related_to→ LEARN-042
 - LEARN-062 —related_to→ LEARN-050
 - LEARN-063 —related_to→ LEARN-050
 - LEARN-063 —related_to→ LEARN-053
+- LEARN-063 —related_to→ LEARN-064
+- LEARN-064 —related_to→ LEARN-061
+- LEARN-064 —related_to→ LEARN-063
+- LEARN-064 —related_to→ LEARN-053
 
 ## Por issue
 
@@ -336,6 +346,8 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - #333 → LEARN-063
 - #335 → LEARN-061
 - #340 → LEARN-062
+- #342 → LEARN-064
+- #343 → LEARN-064
 - #345 → LEARN-063
 
 ## Por tag
@@ -351,7 +363,7 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - `agent-learning` → LEARN-012, LEARN-038
 - `agent-memory` → LEARN-044, LEARN-046
 - `agent-process` → LEARN-006
-- `agentes` → LEARN-043, LEARN-060
+- `agentes` → LEARN-043, LEARN-060, LEARN-064
 - `ai-panel-gd1b` → LEARN-027
 - `analytics` → LEARN-048
 - `anti-pattern` → LEARN-008
@@ -442,15 +454,16 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - `memory-graph` → LEARN-046
 - `merge` → LEARN-041
 - `metrics` → LEARN-016
-- `migraciones` → LEARN-039, LEARN-053, LEARN-054, LEARN-055, LEARN-061
+- `migraciones` → LEARN-039, LEARN-053, LEARN-054, LEARN-055, LEARN-061, LEARN-064
 - `multi-tenant` → LEARN-007, LEARN-048, LEARN-058, LEARN-061
 - `multitenant` → LEARN-003
 - `nestjs` → LEARN-035
 - `next-13-routing` → LEARN-028
+- `numeracion` → LEARN-064
 - `onda1` → LEARN-018
 - `operator-workflow` → LEARN-033
 - `orphan-routes` → LEARN-016
-- `orquestacion` → LEARN-050, LEARN-063
+- `orquestacion` → LEARN-050, LEARN-063, LEARN-064
 - `p-16` → LEARN-016
 - `p-20` → LEARN-014
 - `P-27` → LEARN-019
@@ -480,6 +493,7 @@ Nodos: **61** (59 activos) · aristas explícitas: **57**
 - `recibos` → LEARN-053
 - `regla-del-dueno` → LEARN-049, LEARN-050
 - `regresion` → LEARN-058
+- `reserva` → LEARN-064
 - `responsive` → LEARN-001, LEARN-025
 - `responsive-audit` → LEARN-045
 - `responsive-design` → LEARN-034
@@ -553,6 +567,6 @@ _Se recuperan con `pnpm memoria buscar` igual que las lecciones, con menos peso:
 
 ## Estado
 
-- **ACTIVE** (59): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049, LEARN-050, LEARN-051, LEARN-052, LEARN-053, LEARN-054, LEARN-055, LEARN-056, LEARN-057, LEARN-058, LEARN-059, LEARN-060, LEARN-061, LEARN-062, LEARN-063
+- **ACTIVE** (60): LEARN-001, LEARN-002, LEARN-003, LEARN-004, LEARN-006, LEARN-007, LEARN-008, LEARN-009, LEARN-011, LEARN-012, LEARN-013, LEARN-014, LEARN-016, LEARN-018, LEARN-019, LEARN-020, LEARN-021, LEARN-022, LEARN-023, LEARN-024, LEARN-025, LEARN-026, LEARN-027, LEARN-028, LEARN-029, LEARN-030, LEARN-031, LEARN-032, LEARN-033, LEARN-034, LEARN-035, LEARN-036, LEARN-037, LEARN-038, LEARN-039, LEARN-040, LEARN-041, LEARN-042, LEARN-043, LEARN-044, LEARN-045, LEARN-046, LEARN-047, LEARN-048, LEARN-049, LEARN-050, LEARN-051, LEARN-052, LEARN-053, LEARN-054, LEARN-055, LEARN-056, LEARN-057, LEARN-058, LEARN-059, LEARN-060, LEARN-061, LEARN-062, LEARN-063, LEARN-064
 - **SUPERSEDED** (2): LEARN-015, LEARN-017
 - **INVALIDATED** (0): —
