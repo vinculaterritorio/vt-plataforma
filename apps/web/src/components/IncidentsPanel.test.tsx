@@ -126,6 +126,7 @@ describe('incidentes #314 grupo 1', () => {
     expect(screen.getByRole('status').textContent).toMatch(/Cargando organizaciones/);
     await act(async () => reject(new Error('directorio interno')));
     expect(screen.getByText(/No se pudo cargar el directorio/)).toBeDefined();
+    expect(screen.getByRole('alert').textContent).toMatch(/No se pudo cargar el directorio/);
     expect(screen.queryByText(/No hay organizaciones disponibles/)).toBeNull();
     expect((await axe(container)).violations).toEqual([]);
   });
