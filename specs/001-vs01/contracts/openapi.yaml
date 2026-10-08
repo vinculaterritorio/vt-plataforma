@@ -474,12 +474,19 @@ paths:
     get:
       tags: [challenges]
       operationId: listChallenges
-      summary: "Desafíos del contexto activo, más los que otra organización envió a su revisión de admisibilidad (0081; ownedByActiveOrganization = false)"
+      summary: "Desafíos del contexto activo, más los que otra organización envió a su revisión de admisibilidad (0081; access = admissibility_review). Con scope=invited, los de otra organización a los que la activa tiene una invitación vigente (0089; access = invitation)"
       # Desde #285 (H-71-10) manda X-Total-Count como el resto de los listados;
       # antes aceptaba limit/offset y callaba el total.
       parameters:
         - {$ref: "#/components/parameters/Limit"}
         - {$ref: "#/components/parameters/Offset"}
+        # 0089 (#343). Son DOS listas y no una: cada una se lee con su alcance, y
+        # el total de la cabecera es el de la lista que se pidió.
+        - name: scope
+          in: query
+          required: false
+          schema: {type: string, enum: [invited]}
+          description: "Ausente: los desafíos de la organización activa y los que revisa. `invited`: sólo los de OTRA organización a los que la activa fue invitada, con la invitación vigente (aceptada, o enviada y en plazo) y el desafío publicado; cada uno trae sus receivedInvitations. DECISIÓN INTERINA del 08-10-2026 (I-10)"
       responses:
         "200":
           description: Página de desafíos que RLS deja ver, más recientes primero
@@ -488,6 +495,9 @@ paths:
             X-Limit: {$ref: "#/components/headers/XLimit"}
             X-Offset: {$ref: "#/components/headers/XOffset"}
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Challenge"}}}}
+        "400":
+          description: "scope con un valor que no es `invited` — VT_VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.challenge.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -517,11 +527,17 @@ paths:
     get:
       tags: [challenges]
       operationId: getChallenge
+      # 0089 (#343): la ficha tiene tres lectores —la dueña, quien revisa su
+      # admisibilidad (0081) y la organización invitada con invitación vigente
+      # mientras el desafío está publicado—. `access` dice por cuál se leyó.
+      summary: "Un desafío: el propio, el que se revisa (0081) o aquél al que la organización activa fue invitada (0089). La invitada lo recibe recortado y con sus receivedInvitations"
       responses:
-        "200": {description: Detalle con need de origen, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "200": {description: "Detalle con need de origen. Leído por invitación: priority, infoRequest, infoRequestedAt, reviewedAt, closedAt y closureReason van en null", content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.challenge.view"}
-        "404": {$ref: "#/components/responses/NotFound"}
+        "404":
+          description: "Inexistente, o no es de la organización activa, ni lo revisa, ni fue invitada a él con una invitación vigente y el desafío publicado — VT_NOT_FOUND. Los casos no se distinguen entre sí"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
     patch:
       tags: [challenges]
@@ -4516,7 +4532,7 @@ paths:
           description: Candidato inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "El candidato no está en la lista corta, o ya tiene una invitación en curso — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "El candidato no está en la lista corta, ya tiene una invitación en curso, o su capacidad dejó de estar compartida con la organización (0089: no se invita por una capacidad retirada) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -4526,7 +4542,16 @@ paths:
     post:
       tags: [matching]
       operationId: respondCollaborationInvitation
-      summary: Registrar la respuesta a una invitación
+      # 0089 (#343). Dos caminos, y el servidor elige por DE QUIÉN es la
+      # invitación, nunca por algo del cuerpo:
+      #   · es de la organización activa (la que invita): anota la respuesta
+      #     que le dieron por otro medio, como antes de la 0089;
+      #   · la RECIBIÓ la organización activa: la responde ella misma, mientras
+      #     está enviada y en plazo y el desafío sigue publicado.
+      # En los dos el evento CollaborationInvitationAnswered va a la bitácora
+      # de la organización que responde, con el desafío como sujeto y, en
+      # detail, sólo disposition y capabilityId. La nota vive en responseNote.
+      summary: "Responder una invitación: la organización invitada responde la que recibió (0089), o la que invita anota la respuesta que le dieron"
       x-vt-policy: match.manage
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -4542,15 +4567,15 @@ paths:
           description: Invitación respondida
           content: {application/json: {schema: {$ref: "#/components/schemas/CollaborationInvitation"}}}
         "400":
-          description: "Respuesta fuera de aceptada/rechazada — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Respuesta fuera de aceptada/rechazada, o note que no es texto — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Invitación inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: "Invitación inexistente, o que la organización activa ni envió ni recibió, o que recibió y ya no está vigente (la rechazó, expiró o venció su plazo) — VT_NOT_FOUND; los casos no se distinguen. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Ya no está pendiente, o venció — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "Ya no está pendiente, o venció, o —para la invitada— el desafío de la invitación ya se cerró — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -5037,7 +5062,7 @@ paths:
     get:
       tags: [work-queue]
       operationId: getWorkQueue
-      summary: "Bandeja: pendientes de desafíos, proyectos, reuniones y convenios, por urgencia"
+      summary: "Bandeja: pendientes de desafíos, invitaciones recibidas, proyectos, reuniones y convenios, por urgencia"
       x-vt-policy: need.view
       responses:
         "200":
@@ -5054,14 +5079,20 @@ paths:
                       type: object
                       required: [tipo, id, titulo, estado, siguienteAccion, plazo, urgencia]
                       properties:
-                        tipo: {type: string, enum: [challenge, project, meeting_agreement, agreement]}
+                        # collaboration_invitation (0089, #343): una invitación a
+                        # colaborar que la organización activa RECIBIÓ y todavía
+                        # no respondió. `id` es el de la invitación —con él se
+                        # responde—, `titulo` el del desafío, `plazo` el día en
+                        # que vence y `desafioId` la ficha a la que lleva.
+                        tipo: {type: string, enum: [challenge, project, meeting_agreement, agreement, collaboration_invitation]}
                         id: {type: string, format: uuid}
                         titulo: {type: string}
                         estado: {type: string}
                         siguienteAccion: {type: string}
                         plazo: {type: string, format: date, nullable: true}
                         urgencia: {type: string, enum: [atrasado, por_vencer, sin_plazo]}
-                        organizacion: {type: string, nullable: true, description: "Sólo en desafíos: nombre de la organización que lo presenta cuando NO es la activa (enviado a su revisión de admisibilidad, 0081); null si es propio"}
+                        organizacion: {type: string, nullable: true, description: "Nombre de la organización que lo presenta cuando NO es la activa: un desafío enviado a su revisión de admisibilidad (0081) o una invitación a colaborar que le enviaron (0089). null o ausente si es propio"}
+                        desafioId: {type: string, format: uuid, description: "SÓLO en tipo collaboration_invitation: el desafío al que invitan. La ficha del pendiente es GET /challenges/{desafioId}"}
                   resumen:
                     type: object
                     required: [total, atrasados, porVencer]
@@ -6641,7 +6672,7 @@ components:
         objective: {type: string, nullable: true}
         scope: {type: string, nullable: true}
         status: {type: string, enum: [draft, submitted, admissible, published, closed], description: "Desde 0036 (06-09-2026) los cinco son alcanzables por las acciones de /challenges/{id}/actions/*. Antes decía «Solo draft es alcanzable en VS-01»"}
-        visibility: {type: string, enum: [private, ecosystem, public]}
+        visibility: {type: string, enum: [private, ecosystem, public], description: "El valor guardado. NO dice quién lo lee: enviar a matching lo pone en ecosystem y ninguna política de la base consulta la columna. Quién lo lee de verdad está en visibleTo (#343); la pantalla pinta ése"}
         # Los nueve campos siguientes los devuelve `comoDesafio`
         # (controllers/challenges.controller.ts) en TODAS las respuestas de
         # desafío desde 0036; el esquema no los tenía (#71, 29-09-2026).
@@ -6659,7 +6690,31 @@ components:
         # desafío con la organización que revisa su admisibilidad, así que un
         # desafío leído puede ser de otra organización.
         organizationName: {type: string, nullable: true, readOnly: true, description: "Nombre de la organización que presenta el desafío"}
-        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "false cuando el desafío es de otra organización y se lee por haber sido enviado a la revisión de admisibilidad de la organización activa: sólo se puede leer y decidir (actions/review)"}
+        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "false cuando el desafío es de otra organización. Por qué se lee entonces lo dice access"}
+        # 0089 (#343, DECISIÓN INTERINA I-10 del 08-10-2026). Los tres campos
+        # siguientes los devuelve `comoDesafio` en TODAS las respuestas de
+        # /challenges. No están en `required` porque POST
+        # /needs/{id}/actions/convert arma su Challenge aparte y no los trae: ahí
+        # el desafío acaba de nacer en borrador y sólo lo lee su organización.
+        access:
+          type: string
+          readOnly: true
+          enum: [owner, admissibility_review, invitation]
+          description: "Por qué lee este desafío la organización activa. owner: es suyo. admissibility_review: se lo enviaron a revisar (0081): lee y decide en actions/review. invitation: la invitaron a colaborar (0089): sólo lee, y responde su invitación en /collaboration-invitations/{id}/actions/respond"
+        visibleTo:
+          type: object
+          readOnly: true
+          description: "QUIÉN PUEDE LEER el desafío en este momento, calculado de lo que la base deja pasar y no de la etiqueta visibility. Es lo que la pantalla tiene que decir (#343)"
+          required: [owner, admissibilityReviewer, invitedOrganizations]
+          properties:
+            owner: {type: boolean, enum: [true], description: "Su organización lo lee siempre"}
+            admissibilityReviewer: {type: boolean, description: "true si lo lee además la organización que revisa su admisibilidad: tiene un envío vigente (0082: no es borrador y fue enviado a revisión sin haber vuelto a borrador)"}
+            invitedOrganizations: {type: integer, minimum: 0, nullable: true, description: "A cuántas organizaciones les abre el desafío una invitación vigente (aceptada, o enviada y en plazo) mientras está publicado; 0 si a ninguna o si no está publicado. Sólo se informa a la dueña: null cuando access no es owner, que significa «no se informa», no «ninguna»"}
+        receivedInvitations:
+          type: array
+          readOnly: true
+          description: "Las invitaciones VIGENTES que la organización activa recibió a este desafío. Vacía salvo cuando access = invitation"
+          items: {$ref: "#/components/schemas/ReceivedInvitation"}
     AiSuggestions:
       type: object
       required: [suggestions]
@@ -7219,6 +7274,23 @@ components:
         expiresAt: {type: string, format: date-time}
         respondedAt: {type: string, format: date-time, nullable: true}
         responseNote: {type: string, nullable: true}
+    # 0089 (#343). Lo que la organización INVITADA lee de su invitación. No
+    # lleva el candidato ni quién la envió: el candidato —con su fundamento y su
+    # puntaje— es de la organización que busca (0014, I-10), y la invitada no lo
+    # lee por ninguna ruta.
+    ReceivedInvitation:
+      type: object
+      required: [id, status, sentAt, expiresAt, capabilityId]
+      properties:
+        id: {type: string, format: uuid, description: "Con él se responde: POST /collaboration-invitations/{id}/actions/respond"}
+        status: {type: string, enum: [enviada, aceptada], description: "Sólo las vigentes: enviada (y en plazo: se puede responder) o aceptada. Una rechazada, expirada o vencida deja de leerse"}
+        message: {type: string, nullable: true, description: "Lo que escribió quien invita"}
+        sentAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time, description: "Hasta cuándo se puede responder"}
+        respondedAt: {type: string, format: date-time, nullable: true}
+        responseNote: {type: string, nullable: true}
+        capabilityId: {type: string, format: uuid, description: "La capacidad PROPIA por la que la invitan"}
+        capabilityTitle: {type: string, nullable: true}
     IndicatorDefinition:
       type: object
       required: [code, name, unit, scopeLevel, status]
