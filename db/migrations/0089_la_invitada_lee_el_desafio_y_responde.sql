@@ -61,6 +61,16 @@
 --      sobre un desafío publicado, y sin tocar nada más. NINGUNA escritura
 --      sobre el desafío, la necesidad, el candidato ni la bitácora ajena.
 --
+--   F. La lectura por invitación NO lleva condición territorial. La 0081 y la
+--      0083 exigen la misma región cuando las dos organizaciones la declaran
+--      porque abren la lectura a TODA organización de un tipo. Aquí no hay
+--      «toda»: la invitación nombra a UNA organización y la decidió una
+--      persona, con el sello de la lista corta (RF-004). Si el dueño quiere que
+--      tampoco se invite fuera de la región, eso va en qué capacidades se
+--      pueden proponer como candidatas (#330), no en quién lee una invitación
+--      ya hecha. En producción las organizaciones sí declaran región (medido
+--      el 08-10-2026 sobre la copia local); en el seed de desarrollo, no.
+--
 -- ─── EL MECANISMO: UN SELLO QUE PONE EL MOTOR ───────────────────────────────
 -- `collaboration_invitation` no decía a quién se invitaba: había que deducirlo
 -- por `candidate_id → match_candidate.capability_id → capability`, y la
@@ -110,6 +120,16 @@
 -- En las políticas van envueltas en `(SELECT f())`: el motor las evalúa una vez
 -- por sentencia. `challenge.id = ANY (…)` es condición de índice sobre la clave
 -- primaria.
+--
+-- LO QUE CUESTA A QUIEN NO DECLARA NADA, que es casi todo el mundo. Medido el
+-- 08-10-2026 con 30.000 desafíos ajenos y 200 propios, como inquilino corriente
+-- (mediana de 21 ejecuciones; tres pasadas alternadas con y sin esta migración,
+-- en una máquina compartida con otras cargas):
+--   · listar y contar `challenge`: 19 a 21 ms con la 0089, 14 a 28 ms sin ella.
+--     La diferencia no se distingue del ruido. El plan es el que ya dejó la
+--     0081 —recorrer la tabla y filtrar— con un InitPlan más.
+--   · leer UN desafío por id: de 0,23–0,35 ms a 0,38–0,40 ms. Ése sí es
+--     sistemático: el InitPlan nuevo cuesta del orden de 0,1 ms por consulta.
 --
 -- No hay recursión entre políticas: la de `challenge` consulta
 -- `collaboration_invitation`, y las de `collaboration_invitation` no consultan
