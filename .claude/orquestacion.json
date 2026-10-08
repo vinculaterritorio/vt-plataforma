@@ -29,12 +29,13 @@
     },
     "314": {
       "clase": "Construcción",
-      "falta": "grupo 1 de 4: pantalla de incidentes de seguridad (registrar, decidir la notificación, cambiar el estado); el API ya existe",
+      "falta": "grupo 1 entregado por Codex y medido (27 de 27 suyas; 1540 de 1540 de la web al integrar; lint 0 errores). Falta: empujar la integración (espera el token) y medir en navegador. Quedan los grupos 2 a 4.",
       "capas": false,
       "sensible": true,
       "diagnostico": false,
       "navegador": false,
-      "produccion": false
+      "produccion": false,
+      "espera": "un GITHUB_TOKEN_CLASIC vigente: scripts/integrar-rama.sh empuja con él"
     },
     "333": {
       "clase": "Cierre",
@@ -95,7 +96,7 @@
     "346": {
       "clase": "Construcción",
       "solo_sesion": true,
-      "falta": "retirar POST /admin/platform/actions/claim, claimPlatform() y el botón de mi-trabajo; decidir cómo nace el primer administrador en las pruebas que hoy usan esa ruta",
+      "falta": "construida en la rama claude/346 (5 commits, 6aa1105; prueba nueva 17 de 17 con dos mutaciones en rojo, re-medida 24 de 24 con la de administración). Falta: CONTRA de Codex, navegador, pnpm verify completo, e2e, e integrar (espera el token). Decisión del dueño abierta: H-346-01.",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -104,18 +105,18 @@
       "pasos": [
         {
           "paso": "inventario: quién llama a la ruta de reclamar (API, web, pruebas, e2e, contrato) y cómo nace hoy el primer administrador sin ella",
-          "hecho": false
+          "hecho": true
         },
         {
           "paso": "retirar la ruta del API y del contrato, con una prueba que afirme que ya no existe y que nadie obtiene el puesto por ese camino",
-          "hecho": false
+          "hecho": true
         },
         {
           "paso": "retirar el botón y el servicio de la web; las pruebas y los e2e que dependían de reclamar pasan a aprovisionar el puesto por la herramienta",
-          "hecho": false
+          "hecho": true
         },
         {
-          "paso": "QA en modo CONTRA y navegador: con la tabla de administradores vacía, ninguna pantalla ni ruta ofrece el puesto",
+          "paso": "CONTRA en sólo lectura de Codex sobre la rama claude/346 y navegador: con la tabla de administradores vacía, ninguna pantalla ni ruta ofrece el puesto",
           "hecho": false
         },
         {
