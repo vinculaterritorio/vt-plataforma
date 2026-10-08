@@ -33,7 +33,42 @@
       "sensible": false,
       "diagnostico": false,
       "navegador": false,
-      "produccion": false
+      "produccion": false,
+      "pasos": [
+        {
+          "paso": "pnpm verify completo",
+          "hecho": true
+        },
+        {
+          "paso": "navegador: empresa, universidad y selectores de rol",
+          "hecho": true
+        },
+        {
+          "paso": "ensayo sobre copia fiel y migración 0085 en producción",
+          "hecho": true
+        },
+        {
+          "paso": "desplegar el API desde un worktree",
+          "hecho": true
+        },
+        {
+          "paso": "git push de main",
+          "hecho": true
+        },
+        {
+          "paso": "vigía de producción",
+          "hecho": true
+        },
+        {
+          "paso": "publicar el comentario de cierre de gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md y cerrar la issue",
+          "hecho": false
+        }
+      ],
+      "criterio": "la issue queda cerrada en GitHub con la tabla de criterios y el bloque «## Evidencia»",
+      "archivos": [
+        "gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md"
+      ],
+      "espera": "un GITHUB_TOKEN_CLASIC vigente en el .env raíz (el actual responde 401)"
     },
     "342": {
       "falta": "retirar de gestor_institucional y gestor_regional la administración de membresías y la edición de la ficha: API, contrato, /memberships y /admin/memberships (L-196)",
@@ -65,10 +100,9 @@
     "333": {
       "trabajador": "claude",
       "clase": "Cierre",
-      "puntos": 3,
-      "peso": "L",
-      "esfuerzo": "muy alto",
-      "modelo": "opus-5-5",
+      "puntos": 0,
+      "peso": "XS",
+      "esfuerzo": "bajo",
       "estado": "vigente",
       "desde": "2026-10-08T12:34:08.724Z",
       "motivo": "primera de la cola sin dueño; peso L"
@@ -79,10 +113,9 @@
       "numero": 333,
       "titulo": "",
       "clase": "Cierre",
-      "puntos": 3,
-      "peso": "L",
-      "esfuerzo": "muy alto",
-      "modelo": "opus-5-5",
+      "puntos": 0,
+      "peso": "XS",
+      "esfuerzo": "bajo",
       "origen": {
         "capas": "declarado",
         "sensible": "declarado",
@@ -92,14 +125,14 @@
       },
       "criterios": {
         "capas": false,
-        "sensible": true,
+        "sensible": false,
         "diagnostico": false,
-        "navegador": true,
-        "produccion": true
+        "navegador": false,
+        "produccion": false
       },
       "trabajador": "claude",
       "situacion": "asignada",
-      "nota": "vigente: primera de la cola sin dueño; peso L Falta: navegador por rol, ensayo y migración de la 0085 en producción, desplegar el API desde un worktree, git push, pnpm vigilar y cierre con evidencia (pnpm verify ya pasó sobre 2e1f3fd el 08-10)"
+      "nota": "vigente: primera de la cola sin dueño; peso L. Falta: publicar el comentario de cierre y cerrar la issue: espera un GITHUB_TOKEN_CLASIC vigente (evidencia en gobernanza/evidencia/issue-333/CIERRE_2026-10-08.md)"
     },
     {
       "numero": 346,
@@ -108,7 +141,6 @@
       "puntos": 2,
       "peso": "M",
       "esfuerzo": "alto",
-      "modelo": "opus-5-5",
       "origen": {
         "capas": "declarado",
         "sensible": "declarado",
@@ -125,7 +157,7 @@
       },
       "trabajador": null,
       "situacion": "en cola",
-      "nota": "en cola tras #333; iría a agy, pero GitHub no respondió y sin leer la issue no hay criterio de aceptación que encargarle. Falta: retirar la ruta y el botón de reclamar la administración de la plataforma"
+      "nota": "en cola tras #333. Falta: retirar la ruta y el botón de reclamar la administración de la plataforma"
     },
     {
       "numero": 342,
@@ -134,7 +166,6 @@
       "puntos": 3,
       "peso": "L",
       "esfuerzo": "muy alto",
-      "modelo": "opus-5-5",
       "origen": {
         "capas": "declarado",
         "sensible": "declarado",
@@ -160,7 +191,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -174,7 +204,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -188,7 +217,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -202,7 +230,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -216,7 +243,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -230,7 +256,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -244,7 +269,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -258,7 +282,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -272,7 +295,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -286,7 +308,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
@@ -300,7 +321,6 @@
       "puntos": null,
       "peso": null,
       "esfuerzo": null,
-      "modelo": null,
       "trabajador": null,
       "origen": null,
       "criterios": null,
