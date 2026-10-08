@@ -1,0 +1,779 @@
+/**
+ * M04 — la organización INVITADA lee el desafío y responde su invitación, por
+ * HTTP y con PostgreSQL real (migración 0089, #343).
+ *
+ * El defecto que esto cierra, visto en el navegador el 07-10-2026: la empresa
+ * envía su desafío a matching, propone la capacidad de una universidad, la pone
+ * en lista corta e invita («Invitación enviada»). La persona de la universidad
+ * entra y `GET /challenges/<id>` le responde 404, su lista de desafíos está
+ * vacía y «Mi trabajo» dice «No hay nada pendiente». La invitada no se entera
+ * nunca, y quien «responde» la invitación es la propia empresa.
+ *
+ * DECISIONES INTERINAS del 08-10-2026 (I-10), a ratificar por el dueño:
+ *   A. vigente = aceptada, o enviada con el plazo en el futuro;
+ *   B. el desafío se lee mientras está publicado;
+ *   C. no se abren la necesidad, los documentos, la clasificación, la bitácora
+ *      ni los candidatos (la universidad ya lee la necesidad convertida por la
+ *      0083, que es decisión del dueño);
+ *   D. la invitada lee su invitación, no las de otras;
+ *   E. la invitada responde: la única escritura sobre una fila ajena.
+ *
+ * Lo que se mide aquí es el recorrido entero por las rutas de verdad, por los
+ * tres lados —la invitada, la universidad que NO fue invitada y otra empresa—,
+ * y sus negativos. La base se ataca aparte, bajo `vt_app_runtime`, en
+ * `db/tests/m04-la-invitada-lee-y-responde.sql`.
+ *
+ * Las pruebas van EN ORDEN y cada una parte del estado que dejó la anterior:
+ * es un recorrido, no una colección.
+ */
+import "reflect-metadata";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { Test } from "@nestjs/testing";
+import type { INestApplication } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { SessionService, closePool } from "@vt/auth";
+import { AppModule } from "./app.module";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import {
+  MARIA_VT_IDENTITY,
+  MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_MARIA_ST_NUBLE,
+  MEMBERSHIP_RODRIGO_AGRICOLA,
+  RODRIGO_VT_IDENTITY,
+  ORG_UNACH,
+  ORG_ST_NUBLE,
+  ORG_AGRICOLA_LAS_VEGAS,
+  CARLA_VT_IDENTITY,
+  MEMBERSHIP_CARLA_UBB,
+  ORG_UBB,
+  ORG_ANDES_SPA,
+} from "./mocks/mock-corpus";
+import { escucharEnLoopback } from "./pruebas/escuchar";
+
+const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
+
+/** La empresa que busca e invita. */
+const SID_EMPRESA = "c3430000-0000-4000-8000-00000000a001";
+/** La universidad INVITADA. */
+const SID_INVITADA = "c3430000-0000-4000-8000-00000000a002";
+/** Otra universidad: su capacidad es candidata, en lista corta, y NADIE la invitó. */
+const SID_NO_INVITADA = "c3430000-0000-4000-8000-00000000a003";
+/** Otra empresa, sin nada que ver con el desafío. */
+const SID_OTRA_EMPRESA = "c3430000-0000-4000-8000-00000000a004";
+/** La Secretaría Técnica: revisa la admisibilidad, no fue invitada. */
+const SID_ST = "c3430000-0000-4000-8000-00000000a005";
+
+const MARCA = `inv-${Date.now().toString(36)}`;
+const NOMBRE_EMPRESA = "Agrícola Las Vegas Ltda.";
+const MENSAJE = "Nos interesa su cámara de frío experimental para la temporada 2027.";
+const FUNDAMENTO = "Tienen cámara de frío experimental y equipo que ya trabajó con berries.";
+const NOTA = "Contamos con cupo este semestre; coordinemos con el laboratorio.";
+const DOC_TEXTO = "Antecedentes de la necesidad: volumen anual y contraparte técnica.";
+
+interface InvitacionRecibida {
+  id: string;
+  status: string;
+  message: string | null;
+  sentAt: string;
+  expiresAt: string;
+  respondedAt: string | null;
+  responseNote: string | null;
+  capabilityId: string;
+  capabilityTitle: string | null;
+}
+interface Desafio {
+  id: string;
+  needId: string | null;
+  title: string;
+  objective: string | null;
+  scope: string | null;
+  status: string;
+  visibility: string;
+  priority: string | null;
+  infoRequest: string | null;
+  infoRequestedAt: string | null;
+  reviewedAt: string | null;
+  sentToMatchingAt: string | null;
+  closedAt: string | null;
+  closureReason: string | null;
+  organizationName: string | null;
+  ownedByActiveOrganization: boolean;
+  access: string;
+  visibleTo: { owner: boolean; admissibilityReviewer: boolean; invitedOrganizations: number | null };
+  receivedInvitations: InvitacionRecibida[];
+}
+interface Invitacion {
+  id: string;
+  candidateId: string;
+  status: string;
+  respondedAt: string | null;
+  responseNote: string | null;
+}
+interface Candidato {
+  id: string;
+  capabilityId: string;
+  invitationId: string | null;
+  invitationStatus: string | null;
+}
+interface Pendiente {
+  tipo: string;
+  id: string;
+  titulo: string;
+  estado: string;
+  siguienteAccion: string;
+  plazo: string | null;
+  urgencia: string;
+  organizacion?: string | null;
+  desafioId?: string;
+}
+interface Envelope {
+  error?: { code?: string; message?: string };
+}
+
+describe("M04: la organización invitada lee el desafío y responde su invitación", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let migrador: MigradorConTenant;
+  let persona: string;
+  let identidadOtraEmpresa: string;
+  let membresiaOtraEmpresa: string;
+
+  /** Capacidades: la de la invitada y la de la universidad que nadie invitó. */
+  let capInvitada: string;
+  let capNoInvitada: string;
+
+  /** D1: el del recorrido. D2: se rechaza. D3: vence. D4: lo responde quien invita. */
+  let d1: string;
+  let d2: string;
+  let d3: string;
+  let d4: string;
+  let necesidad: string;
+  /** Los candidatos y la invitación de D1. */
+  let candInvitada: string;
+  let candNoInvitada: string;
+  let invitacion: string;
+  let invitacionD2: string;
+  let invitacionD3: string;
+  const desafios: string[] = [];
+
+  const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
+    fetch(`${baseUrl}/api/v1${ruta}`, {
+      ...init,
+      headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json", ...(init.headers ?? {}) },
+    });
+  const json = async <T>(res: Response) => (await res.json()) as T;
+  const enviar = (ruta: string, sid: string, cuerpo: unknown = {}, method = "POST") =>
+    pedir(ruta, sid, { method, body: JSON.stringify(cuerpo) });
+  const ok = async <T>(res: Response, esperado = 200): Promise<T> => {
+    expect(res.status, await res.clone().text()).toBe(esperado);
+    return json<T>(res);
+  };
+
+  /** Un desafío de la empresa, llevado a PUBLICADO por las rutas de verdad. */
+  const publicar = async (titulo: string, desdeNecesidad = false): Promise<Desafio> => {
+    let id: string;
+    if (desdeNecesidad) {
+      necesidad = (
+        await ok<{ id: string }>(
+          await enviar("/needs", SID_EMPRESA, {
+            title: `${MARCA} pérdida de fruta`,
+            description: "Se pierde fruta por falta de frío en el packing.",
+          }),
+          201,
+        )
+      ).id;
+      await ok(
+        await enviar(`/needs/${necesidad}/documents`, SID_EMPRESA, {
+          fileName: `${MARCA}-antecedentes.txt`,
+          mimeType: "text/plain",
+          contentBase64: Buffer.from(DOC_TEXTO, "utf8").toString("base64"),
+        }),
+        201,
+      );
+      id = (
+        await ok<Desafio>(
+          await enviar(`/needs/${necesidad}/actions/convert`, SID_EMPRESA, {
+            title: titulo,
+            objective: "reducir la pérdida de fruta antes del despacho",
+            scope: "packing de Chillán, temporada 2027",
+          }),
+          201,
+        )
+      ).id;
+    } else {
+      id = (
+        await ok<Desafio>(
+          await enviar("/challenges", SID_EMPRESA, {
+            title: titulo,
+            objective: "ordenar la logística de despacho",
+            scope: "bodega de San Carlos",
+          }),
+          201,
+        )
+      ).id;
+    }
+    desafios.push(id);
+    await ok(await enviar(`/challenges/${id}/actions/submit`, SID_EMPRESA));
+    await ok(await enviar(`/challenges/${id}/actions/review`, SID_ST, { outcome: "admisible" }));
+    return ok<Desafio>(await enviar(`/challenges/${id}/actions/send-to-matching`, SID_EMPRESA));
+  };
+
+  /** Propone una capacidad, la pone en lista corta y devuelve el candidato. */
+  const enListaCorta = async (desafio: string, capabilityId: string): Promise<string> => {
+    const c = await ok<Candidato>(
+      await enviar(`/challenges/${desafio}/candidates`, SID_EMPRESA, {
+        capabilityId,
+        origin: "manual",
+        rationale: FUNDAMENTO,
+      }),
+      201,
+    );
+    await ok(await enviar(`/match-candidates/${c.id}/actions/shortlist`, SID_EMPRESA));
+    return c.id;
+  };
+  const invitar = async (candidato: string, message?: string): Promise<Invitacion> =>
+    ok<Invitacion>(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_EMPRESA, { message }), 201);
+
+  const enBandeja = async (sid: string, invitacionId: string) =>
+    (await ok<{ items: Pendiente[] }>(await pedir("/work-queue", sid))).items.find(
+      (p) => p.tipo === "collaboration_invitation" && p.id === invitacionId,
+    );
+  const invitados = async (sid: string) => {
+    const res = await pedir("/challenges?scope=invited&limit=200", sid);
+    const filas = await ok<Desafio[]>(res);
+    return { filas, total: Number(res.headers.get("x-total-count")) };
+  };
+  /** Los eventos de respuesta sobre un desafío, en la bitácora de UNA organización. */
+  const respuestasEnBitacora = async (org: string, desafio: string) =>
+    (
+      await migrador.comoOrg<{
+        organization_id: string;
+        actor_identity: string;
+        subject_type: string;
+        detail: Record<string, unknown>;
+      }>(
+        org,
+        `SELECT organization_id, actor_identity, subject_type, detail
+           FROM audit_event
+          WHERE event_type = 'CollaborationInvitationAnswered' AND subject_id = $1
+          ORDER BY id`,
+        [desafio],
+      )
+    ).rows;
+
+  beforeAll(async () => {
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
+
+    persona = (
+      await migrador.sinTenant<{ id: string }>(`INSERT INTO person (full_name) VALUES ($1) RETURNING id`, [
+        `${MARCA} Otra Empresa`,
+      ])
+    ).rows[0]!.id;
+    identidadOtraEmpresa = (
+      await migrador.sinTenant<{ id: string }>(`INSERT INTO vt_identity (person_id) VALUES ($1) RETURNING id`, [
+        persona,
+      ])
+    ).rows[0]!.id;
+    membresiaOtraEmpresa = (
+      await migrador.comoOrg<{ id: string }>(
+        ORG_ANDES_SPA,
+        `INSERT INTO membership (vt_identity_id, organization_id, role)
+         VALUES ($1, $2, 'representante_empresarial') RETURNING id`,
+        [identidadOtraEmpresa, ORG_ANDES_SPA],
+      )
+    ).rows[0]!.id;
+
+    // Las dos universidades declaran una capacidad y la comparten.
+    const capacidad = async (org: string, titulo: string) =>
+      (
+        await migrador.comoOrg<{ id: string }>(
+          org,
+          `INSERT INTO capability (organization_id, subject_type, title, visibility)
+           VALUES ($1, 'organizacion', $2, 'ecosistema') RETURNING id`,
+          [org, titulo],
+        )
+      ).rows[0]!.id;
+    capInvitada = await capacidad(ORG_UBB, `${MARCA} Laboratorio de poscosecha`);
+    capNoInvitada = await capacidad(ORG_UNACH, `${MARCA} Grupo de agroindustria`);
+
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await escucharEnLoopback(app);
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+
+    const svc = app.get(SessionService);
+    await svc.registerFixture(SID_EMPRESA, {
+      identityId: RODRIGO_VT_IDENTITY,
+      displayName: "Rodrigo Pérez",
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+      role: "representante_empresarial",
+    });
+    await svc.registerFixture(SID_INVITADA, {
+      identityId: CARLA_VT_IDENTITY,
+      displayName: "Carla Muñoz",
+      organizationId: ORG_UBB,
+      membershipId: MEMBERSHIP_CARLA_UBB,
+      role: "gestor_institucional",
+    });
+    await svc.registerFixture(SID_NO_INVITADA, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+      role: "gestor_institucional",
+    });
+    await svc.registerFixture(SID_OTRA_EMPRESA, {
+      identityId: identidadOtraEmpresa,
+      displayName: `${MARCA} Otra Empresa`,
+      organizationId: ORG_ANDES_SPA,
+      membershipId: membresiaOtraEmpresa,
+      role: "representante_empresarial",
+    });
+    await svc.registerFixture(SID_ST, {
+      identityId: MARIA_VT_IDENTITY,
+      displayName: "María Fuentes",
+      organizationId: ORG_ST_NUBLE,
+      membershipId: MEMBERSHIP_MARIA_ST_NUBLE,
+      role: "gestor_regional",
+    });
+  });
+
+  afterAll(async () => {
+    const ag = ORG_AGRICOLA_LAS_VEGAS;
+    // En el orden de las claves: la invitación cuelga del candidato, el
+    // candidato del desafío y de la capacidad.
+    await migrador.comoOrg(ag, `DELETE FROM collaboration_invitation WHERE challenge_id = ANY ($1::uuid[])`, [desafios]);
+    await migrador.comoOrg(ag, `DELETE FROM match_candidate WHERE challenge_id = ANY ($1::uuid[])`, [desafios]);
+    await migrador.comoOrg(ag, `DELETE FROM file_asset WHERE file_name LIKE $1`, [`${MARCA}%`]);
+    await migrador.comoOrg(ag, `DELETE FROM challenge WHERE id = ANY ($1::uuid[])`, [desafios]);
+    await migrador.comoOrg(ag, `DELETE FROM field_origin WHERE subject_id IN (SELECT id FROM need WHERE title LIKE $1)`, [
+      `${MARCA}%`,
+    ]);
+    await migrador.comoOrg(ag, `DELETE FROM need WHERE title LIKE $1`, [`${MARCA}%`]);
+    for (const org of [ORG_UBB, ORG_UNACH]) {
+      await migrador.comoOrg(org, `DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
+    }
+    // La bitácora de las dos organizaciones que escribieron sobre estos desafíos.
+    for (const org of [ag, ORG_UBB]) {
+      await migrador.comoOrg(
+        org,
+        `DELETE FROM audit_event
+          WHERE organization_id = $1
+            AND (subject_id = ANY ($2::uuid[]) OR subject_id = $3)`,
+        [org, desafios, necesidad ?? randomUUID()],
+      );
+    }
+    await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [identidadOtraEmpresa]);
+    await migrador.comoOrg(ORG_ANDES_SPA, `DELETE FROM membership WHERE id = $1`, [membresiaOtraEmpresa]);
+    await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [identidadOtraEmpresa]);
+    await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [persona]);
+    await migrador.end();
+    await app.close();
+    await closePool();
+  });
+
+  // ───────────────────────────────────────────── el desafío, hasta publicarse
+  it("la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»", async () => {
+    const d = await publicar(`${MARCA} frío en poscosecha`, true);
+    d1 = d.id;
+    expect(d.status).toBe("published");
+    // La etiqueta guardada sigue ahí, y no describe a nadie: ninguna política la consulta.
+    expect(d.visibility).toBe("ecosystem");
+    // Lo que la pantalla tiene que pintar (#343, criterio 4).
+    expect(d.access).toBe("owner");
+    expect(d.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: 0 });
+    expect(d.receivedInvitations).toEqual([]);
+    // La dueña lo prioriza: es gestión suya, y la invitada no tiene que verlo.
+    // Sin esto el recorte de más abajo no mediría nada: `null` ya sería `null`.
+    const priorizado = await ok<Desafio>(
+      await enviar(`/challenges/${d1}/priority`, SID_EMPRESA, { priority: "media" }, "PATCH"),
+    );
+    expect(priorizado.priority).toBe("media");
+    expect(priorizado.reviewedAt).not.toBeNull();
+  });
+
+  it("un BORRADOR sólo lo lee su organización: visibleTo lo dice", async () => {
+    const borrador = await ok<Desafio>(
+      await enviar("/challenges", SID_EMPRESA, { title: `${MARCA} borrador`, objective: "o", scope: "s" }),
+      201,
+    );
+    desafios.push(borrador.id);
+    expect(borrador.visibleTo).toEqual({ owner: true, admissibilityReviewer: false, invitedOrganizations: 0 });
+    expect(borrador.access).toBe("owner");
+    // Y en la lista, igual: el dato va en todas las respuestas de /challenges.
+    const enLista = (await ok<Desafio[]>(await pedir("/challenges?limit=200", SID_EMPRESA))).find(
+      (x) => x.id === borrador.id,
+    );
+    expect(enLista?.visibleTo).toEqual({ owner: true, admissibilityReviewer: false, invitedOrganizations: 0 });
+  });
+
+  it("la empresa pone en lista corta la capacidad de DOS universidades, y todavía no invita a ninguna", async () => {
+    candInvitada = await enListaCorta(d1, capInvitada);
+    candNoInvitada = await enListaCorta(d1, capNoInvitada);
+  });
+
+  // ─────────────────────────────── ser candidata NO abre nada (I-10), y el 404
+  it("ANTES de invitar: candidata y en lista corta, la universidad no lee el desafío por ninguna ruta", async () => {
+    for (const sid of [SID_INVITADA, SID_NO_INVITADA]) {
+      expect((await pedir(`/challenges/${d1}`, sid)).status).toBe(404);
+      expect((await invitados(sid)).filas).toEqual([]);
+      const bandeja = await ok<{ items: Pendiente[] }>(await pedir("/work-queue", sid));
+      expect(bandeja.items.filter((p) => p.tipo === "collaboration_invitation" && p.desafioId === d1)).toEqual([]);
+    }
+  });
+
+  // ──────────────────────────────────────────────────────────── la invitación
+  it("la empresa invita a UNA de las dos, con un mensaje", async () => {
+    const inv = await invitar(candInvitada, MENSAJE);
+    invitacion = inv.id;
+    expect(inv.status).toBe("enviada");
+    // La dueña ve a cuántas organizaciones les abrió el desafío.
+    const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_EMPRESA));
+    expect(d.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: 1 });
+    expect(d.access).toBe("owner");
+    expect(d.receivedInvitations).toEqual([]);
+  });
+
+  // ─────────────────────────────────────── criterio 1: «Mi trabajo» y la ficha
+  it("la INVITADA ve la invitación en su bandeja, con el plazo y adónde lleva", async () => {
+    const p = await enBandeja(SID_INVITADA, invitacion);
+    expect(p, "la invitación no aparece en la bandeja de la invitada").toBeDefined();
+    expect(p!.titulo).toBe(`${MARCA} frío en poscosecha`);
+    expect(p!.estado).toBe("enviada");
+    expect(p!.organizacion).toBe(NOMBRE_EMPRESA);
+    expect(p!.desafioId).toBe(d1);
+    expect(p!.siguienteAccion).toContain(`Responder la invitación de ${NOMBRE_EMPRESA}`);
+    // Tiene fecha: el plazo de la invitación, a catorce días.
+    expect(p!.plazo).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(p!.urgencia).toBe("por_vencer");
+  });
+
+  it("…y LEE el desafío: lo necesario para responder, recortado, con su invitación", async () => {
+    const res = await pedir(`/challenges/${d1}`, SID_INVITADA);
+    const d = await ok<Desafio>(res);
+    expect(d.access).toBe("invitation");
+    expect(d.ownedByActiveOrganization).toBe(false);
+    expect(d.organizationName).toBe(NOMBRE_EMPRESA);
+    expect(d.title).toBe(`${MARCA} frío en poscosecha`);
+    expect(d.objective).toBe("reducir la pérdida de fruta antes del despacho");
+    expect(d.scope).toBe("packing de Chillán, temporada 2027");
+    expect(d.status).toBe("published");
+    // La gestión interna de la dueña no viaja.
+    expect(d.priority).toBeNull();
+    expect(d.infoRequest).toBeNull();
+    expect(d.infoRequestedAt).toBeNull();
+    expect(d.reviewedAt).toBeNull();
+    expect(d.closedAt).toBeNull();
+    expect(d.closureReason).toBeNull();
+    // A quién más se invitó no se le dice: `null`, no un número.
+    expect(d.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: null });
+
+    expect(d.receivedInvitations).toHaveLength(1);
+    const inv = d.receivedInvitations[0]!;
+    expect(inv.id).toBe(invitacion);
+    expect(inv.status).toBe("enviada");
+    expect(inv.message).toBe(MENSAJE);
+    expect(inv.capabilityId).toBe(capInvitada);
+    expect(inv.capabilityTitle).toBe(`${MARCA} Laboratorio de poscosecha`);
+    expect(inv.respondedAt).toBeNull();
+
+    // Ni el candidato ni su fundamento salen por aquí.
+    const crudo = JSON.stringify(d);
+    expect(crudo).not.toContain(candInvitada);
+    expect(crudo).not.toContain(FUNDAMENTO);
+    expect(crudo).not.toContain("candidateId");
+    expect(crudo).not.toContain("rationale");
+  });
+
+  it("…y lo encuentra en su lista de desafíos por invitación, no mezclado con los propios", async () => {
+    const { filas, total } = await invitados(SID_INVITADA);
+    expect(filas.map((x) => x.id)).toEqual([d1]);
+    expect(total).toBe(1);
+    expect(filas[0]!.access).toBe("invitation");
+    expect(filas[0]!.receivedInvitations.map((i) => i.id)).toEqual([invitacion]);
+    // La lista de siempre no cambia de alcance.
+    const propios = await ok<Desafio[]>(await pedir("/challenges?limit=200", SID_INVITADA));
+    expect(propios.find((x) => x.id === d1)).toBeUndefined();
+    // Y un valor de `scope` que no existe se dice, no se ignora.
+    const malo = await pedir("/challenges?scope=todo", SID_INVITADA);
+    expect(malo.status).toBe(400);
+    expect((await json<Envelope>(malo)).error?.code).toBe("VT_VALIDATION_FAILED");
+  });
+
+  it("…Y NADA MÁS: ni candidatos, ni compatibles, ni clasificación, ni historial", async () => {
+    for (const ruta of [
+      `/challenges/${d1}/candidates`,
+      `/challenges/${d1}/compatible-capabilities`,
+      `/challenges/${d1}/taxonomies`,
+      `/audit/challenge/${d1}`,
+    ]) {
+      expect((await pedir(ruta, SID_INVITADA)).status, ruta).toBe(404);
+    }
+  });
+
+  it("la necesidad de origen la lee por la 0083 (es una universidad), no por la invitación", async () => {
+    // Decisión del dueño del 02-10-2026, anterior a esto y sin tocar: una
+    // universidad lee la necesidad CONVERTIDA de una empresa.
+    const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
+    expect(d.needId).toBe(necesidad);
+    expect((await pedir(`/needs/${necesidad}`, SID_INVITADA)).status).toBe(200);
+    // La otra empresa no es universidad: ni con el id en la mano.
+    expect((await pedir(`/needs/${necesidad}`, SID_OTRA_EMPRESA)).status).toBe(404);
+  });
+
+  it("NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404", async () => {
+    // `gestor_institucional` pasa el guard de `challenge.create`, `challenge.review`
+    // y `match.manage`: lo que lo impide no es el rol, es que esas rutas no
+    // declaran el alcance de invitación y la base no abre ninguna escritura.
+    const intentos: Array<[string, string, unknown]> = [
+      ["PATCH", `/challenges/${d1}`, { title: "Reescrito por la invitada" }],
+      ["POST", `/challenges/${d1}/actions/submit`, {}],
+      ["POST", `/challenges/${d1}/actions/review`, { outcome: "inadmisible", note: "Lo cierra la invitada, sin más." }],
+      ["POST", `/challenges/${d1}/actions/send-to-matching`, {}],
+      ["POST", `/challenges/${d1}/actions/close`, { reason: "Lo cierra la invitada, sin más." }],
+      ["PATCH", `/challenges/${d1}/priority`, { priority: "alta" }],
+      ["POST", `/challenges/${d1}/candidates`, { capabilityId: capInvitada, origin: "manual", rationale: FUNDAMENTO }],
+      ["POST", `/match-candidates/${candInvitada}/actions/shortlist`, {}],
+      ["POST", `/match-candidates/${candInvitada}/actions/discard`, { reason: "Lo descarta la invitada." }],
+      ["POST", `/match-candidates/${candInvitada}/actions/invite`, {}],
+    ];
+    for (const [method, ruta, cuerpo] of intentos) {
+      const res = await enviar(ruta, SID_INVITADA, cuerpo, method);
+      expect(res.status, `${method} ${ruta}: ${await res.clone().text()}`).toBe(404);
+    }
+    // Y la empresa encuentra su desafío como lo dejó: ni el título, ni el
+    // estado, ni la prioridad que ella puso (la invitada intentó «alta»).
+    const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_EMPRESA));
+    expect(d.title).toBe(`${MARCA} frío en poscosecha`);
+    expect(d.status).toBe("published");
+    expect(d.priority).toBe("media");
+    const candidatos = await ok<Candidato[]>(await pedir(`/challenges/${d1}/candidates`, SID_EMPRESA));
+    expect(candidatos.map((c) => c.id).sort()).toEqual([candInvitada, candNoInvitada].sort());
+  });
+
+  // ─────────────────────────────────── los otros dos lados, y quien sólo revisa
+  it("la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe", async () => {
+    const inexistente = await json<Envelope>(await pedir(`/challenges/${randomUUID()}`, SID_NO_INVITADA));
+    for (const sid of [SID_NO_INVITADA, SID_OTRA_EMPRESA]) {
+      const res = await pedir(`/challenges/${d1}`, sid);
+      expect(res.status).toBe(404);
+      // Indistinguible: mismo código y misma frase, palabra por palabra.
+      const cuerpo = await json<Envelope>(res);
+      expect(cuerpo.error?.code).toBe(inexistente.error?.code);
+      expect(cuerpo.error?.message).toBe(inexistente.error?.message);
+
+      const lista = await invitados(sid);
+      expect(lista.filas).toEqual([]);
+      expect(lista.total).toBe(0);
+      expect(await enBandeja(sid, invitacion)).toBeUndefined();
+      expect((await ok<Desafio[]>(await pedir("/challenges?limit=200", sid))).find((x) => x.id === d1)).toBeUndefined();
+    }
+  });
+
+  it("…y ninguna de las dos responde la invitación de otra: 404, igual que una que no existe", async () => {
+    const inexistente = await json<Envelope>(
+      await enviar(`/collaboration-invitations/${randomUUID()}/actions/respond`, SID_NO_INVITADA, { response: "aceptada" }),
+    );
+    for (const sid of [SID_NO_INVITADA, SID_OTRA_EMPRESA]) {
+      const res = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, sid, { response: "aceptada" });
+      expect(res.status).toBe(404);
+      const cuerpo = await json<Envelope>(res);
+      expect(cuerpo.error?.code).toBe("VT_NOT_FOUND");
+      expect(cuerpo.error?.message).toBe(inexistente.error?.message);
+    }
+    // La invitación sigue pendiente.
+    const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
+    expect(d.receivedInvitations[0]!.status).toBe("enviada");
+  });
+
+  it("quien revisa la admisibilidad lo sigue leyendo por SU camino, y sin saber a quién se invitó", async () => {
+    const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_ST));
+    expect(d.access).toBe("admissibility_review");
+    expect(d.receivedInvitations).toEqual([]);
+    expect(d.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: null });
+    expect((await invitados(SID_ST)).filas).toEqual([]);
+    expect(await enBandeja(SID_ST, invitacion)).toBeUndefined();
+  });
+
+  // ──────────────────────────────────────────── criterio 2: aceptar o rechazar
+  it("responder con algo que no es una respuesta, o con una nota que no es texto, es 400 y no toca nada", async () => {
+    for (const cuerpo of [{ response: "expirada" }, { response: "tal vez" }, { response: "aceptada", note: ["a", "b"] }]) {
+      const res = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_INVITADA, cuerpo);
+      expect(res.status, JSON.stringify(cuerpo)).toBe(400);
+    }
+    expect(await respuestasEnBitacora(ORG_UBB, d1)).toEqual([]);
+  });
+
+  it("la INVITADA ACEPTA su invitación, con una nota", async () => {
+    const r = await ok<Invitacion>(
+      await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_INVITADA, {
+        response: "aceptada",
+        note: NOTA,
+      }),
+    );
+    expect(r.id).toBe(invitacion);
+    expect(r.status).toBe("aceptada");
+    expect(r.respondedAt).not.toBeNull();
+    expect(r.responseNote).toBe(NOTA);
+  });
+
+  it("…y queda RASTRO EN LA BITÁCORA de quien respondió: quién, qué y sobre qué, sin la nota", async () => {
+    const eventos = await respuestasEnBitacora(ORG_UBB, d1);
+    expect(eventos).toHaveLength(1);
+    const e = eventos[0]!;
+    expect(e.organization_id).toBe(ORG_UBB);
+    expect(e.actor_identity).toBe(CARLA_VT_IDENTITY);
+    expect(e.subject_type).toBe("challenge");
+    // Sólo ids y códigos: el desafío, qué se respondió y por qué capacidad.
+    expect(e.detail).toEqual({ subjectId: d1, disposition: "aceptada", capabilityId: capInvitada });
+    expect(JSON.stringify(e.detail)).not.toContain("cupo");
+    // La invitada NO escribió en la bitácora de la empresa.
+    expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d1)).toEqual([]);
+  });
+
+  it("tras aceptar: sale de la bandeja, sigue leyendo el desafío y no puede responder otra vez", async () => {
+    expect(await enBandeja(SID_INVITADA, invitacion)).toBeUndefined();
+    const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
+    expect(d.receivedInvitations[0]!.status).toBe("aceptada");
+    expect(d.receivedInvitations[0]!.responseNote).toBe(NOTA);
+    expect((await invitados(SID_INVITADA)).filas.map((x) => x.id)).toEqual([d1]);
+
+    const otraVez = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_INVITADA, {
+      response: "rechazada",
+    });
+    expect(otraVez.status).toBe(409);
+    expect((await json<Envelope>(otraVez)).error?.message).toMatch(/ya no está pendiente/);
+    expect(await respuestasEnBitacora(ORG_UBB, d1)).toHaveLength(1);
+  });
+
+  it("la empresa ve la respuesta en su lista de candidatos, y que sigue abierto a una organización", async () => {
+    const candidatos = await ok<Candidato[]>(await pedir(`/challenges/${d1}/candidates`, SID_EMPRESA));
+    expect(candidatos.find((c) => c.id === candInvitada)?.invitationStatus).toBe("aceptada");
+    expect(candidatos.find((c) => c.id === candNoInvitada)?.invitationId).toBeNull();
+    const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_EMPRESA));
+    expect(d.visibleTo.invitedOrganizations).toBe(1);
+  });
+
+  // ───────────────────────── criterio 3: la vigencia. Rechazada y caducada no leen
+  it("RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta", async () => {
+    d2 = (await publicar(`${MARCA} envases compostables`)).id;
+    invitacionD2 = (await invitar(await enListaCorta(d2, capInvitada))).id;
+    expect((await pedir(`/challenges/${d2}`, SID_INVITADA)).status).toBe(200);
+    expect(await enBandeja(SID_INVITADA, invitacionD2)).toBeDefined();
+
+    const r = await ok<Invitacion>(
+      await enviar(`/collaboration-invitations/${invitacionD2}/actions/respond`, SID_INVITADA, { response: "rechazada" }),
+    );
+    expect(r.status).toBe("rechazada");
+
+    expect((await pedir(`/challenges/${d2}`, SID_INVITADA)).status).toBe(404);
+    expect((await invitados(SID_INVITADA)).filas.map((x) => x.id)).toEqual([d1]);
+    expect(await enBandeja(SID_INVITADA, invitacionD2)).toBeUndefined();
+    // Para la invitada, la invitación que rechazó ya no existe.
+    const otraVez = await enviar(`/collaboration-invitations/${invitacionD2}/actions/respond`, SID_INVITADA, {
+      response: "aceptada",
+    });
+    expect(otraVez.status).toBe(404);
+    // El rechazo también dejó su rastro, y la empresa ya no lo cuenta como lectora.
+    expect((await respuestasEnBitacora(ORG_UBB, d2)).map((e) => e.detail.disposition)).toEqual(["rechazada"]);
+    expect((await ok<Desafio>(await pedir(`/challenges/${d2}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
+  });
+
+  it("CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir", async () => {
+    d3 = (await publicar(`${MARCA} riego tecnificado`)).id;
+    const candidato = await enListaCorta(d3, capInvitada);
+    invitacionD3 = (await invitar(candidato)).id;
+    expect((await pedir(`/challenges/${d3}`, SID_INVITADA)).status).toBe(200);
+
+    // El plazo pasa. La fila sigue en `enviada`: no hay tarea programada que la
+    // mueva, y la vigencia se compara con el reloj de la base.
+    await migrador.query(
+      `UPDATE collaboration_invitation
+          SET sent_at = now() - interval '20 days', expires_at = now() - interval '6 days'
+        WHERE id = $1`,
+      [invitacionD3],
+    );
+    expect((await pedir(`/challenges/${d3}`, SID_INVITADA)).status).toBe(404);
+    expect(await enBandeja(SID_INVITADA, invitacionD3)).toBeUndefined();
+    expect((await invitados(SID_INVITADA)).filas.map((x) => x.id)).toEqual([d1]);
+    const tarde = await enviar(`/collaboration-invitations/${invitacionD3}/actions/respond`, SID_INVITADA, {
+      response: "aceptada",
+    });
+    expect(tarde.status).toBe(404);
+    expect((await ok<Desafio>(await pedir(`/challenges/${d3}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
+
+    // RF-010: la empresa caduca la vencida e invita de nuevo.
+    expect((await ok<{ expired: number }>(await enviar("/collaboration-invitations/actions/expire-overdue", SID_EMPRESA))).expired).toBeGreaterThanOrEqual(1);
+    const nueva = await invitar(candidato);
+    const d = await ok<Desafio>(await pedir(`/challenges/${d3}`, SID_INVITADA));
+    // De las dos, la invitada sólo ve la vigente.
+    expect(d.receivedInvitations.map((i) => i.id)).toEqual([nueva.id]);
+    invitacionD3 = nueva.id;
+  });
+
+  // ──────────────────────────────────── decisión B: el desafío deja de estar publicado
+  it("la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde", async () => {
+    for (const d of [d1, d3]) {
+      await ok(await enviar(`/challenges/${d}/actions/close`, SID_EMPRESA, { reason: "Ya encontramos con quién trabajar." }));
+    }
+    // D1 lo había aceptado; D3 tenía la invitación pendiente.
+    expect((await pedir(`/challenges/${d1}`, SID_INVITADA)).status).toBe(404);
+    expect((await pedir(`/challenges/${d3}`, SID_INVITADA)).status).toBe(404);
+    expect((await invitados(SID_INVITADA)).filas).toEqual([]);
+    expect(await enBandeja(SID_INVITADA, invitacionD3)).toBeUndefined();
+
+    const res = await enviar(`/collaboration-invitations/${invitacionD3}/actions/respond`, SID_INVITADA, {
+      response: "aceptada",
+    });
+    expect(res.status).toBe(409);
+    expect((await json<Envelope>(res)).error?.message).toMatch(/ya no está abierto/);
+    expect(await respuestasEnBitacora(ORG_UBB, d3)).toEqual([]);
+
+    // La dueña sigue leyendo lo suyo, y ya no lo lee ninguna invitada.
+    const cerrado = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_EMPRESA));
+    expect(cerrado.status).toBe("closed");
+    expect(cerrado.closureReason).toBe("Ya encontramos con quién trabajar.");
+    expect(cerrado.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: 0 });
+  });
+
+  // ───────────────────────────────────────────── lo que NO cambia para quien invita
+  it("la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO", async () => {
+    d4 = (await publicar(`${MARCA} logística de despacho`)).id;
+    const candidato = await enListaCorta(d4, capInvitada);
+    const inv = await invitar(candidato);
+    const r = await ok<Invitacion>(
+      await enviar(`/collaboration-invitations/${inv.id}/actions/respond`, SID_EMPRESA, {
+        response: "rechazada",
+        note: "Lo dijeron por teléfono.",
+      }),
+    );
+    expect(r.status).toBe("rechazada");
+    // El evento cae en la bitácora de la EMPRESA, que es quien respondió, y su
+    // sujeto es el desafío. Hasta la 0089 era el id del candidato.
+    const eventos = await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d4);
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]!.actor_identity).toBe(RODRIGO_VT_IDENTITY);
+    expect(eventos[0]!.detail).toEqual({ subjectId: d4, disposition: "rechazada", capabilityId: capInvitada });
+    expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, candidato)).toEqual([]);
+    expect(await respuestasEnBitacora(ORG_UBB, d4)).toEqual([]);
+    // Y al anotarla rechazada, la invitada deja de leer.
+    expect((await pedir(`/challenges/${d4}`, SID_INVITADA)).status).toBe(404);
+  });
+
+  it("no se invita por una capacidad que su dueña dejó de compartir: 409 con qué hacer, no un 500", async () => {
+    const candidato = await enListaCorta(d4, capNoInvitada);
+    await migrador.comoOrg(ORG_UNACH, `UPDATE capability SET visibility = 'institucional' WHERE id = $1`, [
+      capNoInvitada,
+    ]);
+    const res = await enviar(`/match-candidates/${candidato}/actions/invite`, SID_EMPRESA, {});
+    expect(res.status).toBe(409);
+    const cuerpo = await json<Envelope>(res);
+    expect(cuerpo.error?.code).toBe("VT_CONFLICT");
+    expect(cuerpo.error?.message).toMatch(/ya no está compartida/);
+    // Ni el nombre de la restricción ni el de la tabla salen al cliente.
+    expect(JSON.stringify(cuerpo)).not.toContain("collaboration_invitation");
+  });
+});

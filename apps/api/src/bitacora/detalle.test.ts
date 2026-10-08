@@ -99,9 +99,31 @@ describe("el contrato del detalle", () => {
 describe("#287 · el detalle cerrado de las transiciones del desafío", () => {
   const ORG = "00000000-0000-4000-8000-000000000001";
   const CON_TEXTO = ["ChallengeInfoRequested", "ChallengeRejected", "ChallengeClosed"];
+  /*
+   * Las seis, por su nombre. Hasta la 0089 esta prueba recorría TODAS las claves
+   * de `DETALLE_CERRADO`, porque todas eran transiciones del desafío; desde
+   * entonces la lista tiene además la respuesta a una invitación, que es otra
+   * familia con otro vocabulario y se prueba más abajo.
+   */
+  const TRANSICIONES = [
+    "ChallengeSubmitted",
+    "ChallengeAdmitted",
+    "ChallengeInfoRequested",
+    "ChallengeRejected",
+    "ChallengeSentToMatching",
+    "ChallengeClosed",
+  ];
+
+  it("ningún evento de detalle cerrado se queda sin su prueba", () => {
+    // Si alguien añade un evento a la lista, esto cae hasta que diga de qué
+    // familia es y le escriba sus dos lados.
+    expect(Object.keys(DETALLE_CERRADO).sort()).toEqual(
+      [...TRANSICIONES, "CollaborationInvitationAnswered"].sort(),
+    );
+  });
 
   it("EL LADO QUE DEBE PASAR: de dónde a dónde, y qué organización decidió", () => {
-    for (const evento of Object.keys(DETALLE_CERRADO)) {
+    for (const evento of TRANSICIONES) {
       expect(() => validarDetalle({ from: "submitted", to: "closed" }, evento), evento).not.toThrow();
       expect(
         () => validarDetalle({ from: "submitted", to: "draft", reviewerOrganizationId: ORG }, evento),
@@ -183,6 +205,73 @@ describe("#287 · el detalle cerrado de las transiciones del desafío", () => {
       detalleParaLeer("NeedsExported", { rowCount: 3, format: "csv", contacto: "ana", outcomeCode: "Ana Rojas" }),
     ).toEqual({ rowCount: 3, format: "csv" });
     expect(detalleParaLeer("ChallengeClosed", null)).toEqual({});
+  });
+});
+
+/**
+ * 0089, #343. Responder una invitación es el cuarto acto en que una persona
+ * escribe un texto —la nota de la respuesta—, y desde la 0089 lo escribe
+ * además OTRA organización: la invitada. La nota vive en
+ * `collaboration_invitation.response_note`; el evento sólo dice qué se
+ * respondió y por qué capacidad se invitó.
+ */
+describe("#343 · el detalle cerrado de la respuesta a una invitación", () => {
+  const EVENTO = "CollaborationInvitationAnswered";
+  const DESAFIO = "d3430000-0000-4000-8000-000000000001";
+  const CAPACIDAD = "e3430000-0000-4000-8000-000000000001";
+
+  it("EL LADO QUE DEBE PASAR: qué se respondió y por qué capacidad", () => {
+    for (const disposition of ["aceptada", "rechazada"]) {
+      expect(
+        () => validarDetalle({ subjectId: DESAFIO, disposition, capabilityId: CAPACIDAD }, EVENTO),
+        disposition,
+      ).not.toThrow();
+    }
+    // Lo que escribía el API antes de la 0089 sigue siendo válido.
+    expect(() => validarDetalle({ subjectId: DESAFIO, disposition: "aceptada" }, EVENTO)).not.toThrow();
+    expect(() => validarDetalle({}, EVENTO)).not.toThrow();
+  });
+
+  it("EL LADO QUE DEBE CAER: la nota, una respuesta inventada y lo que no es un identificador", () => {
+    for (const malo of [
+      // La nota, con o sin espacios: no es de aquí.
+      { disposition: "aceptada", reason: "Confidencial" },
+      { disposition: "aceptada", outcomeCode: "SinCupo" },
+      // Una «respuesta» que no lo es. `expirada` la pone el tiempo, no una persona.
+      { disposition: "expirada" },
+      { disposition: "JuanPerez" },
+      { disposition: true },
+      // El sujeto y la capacidad son uuid, no «algo sin espacios».
+      { subjectId: "undefined", disposition: "aceptada" },
+      { disposition: "aceptada", capabilityId: "LaboratorioDePoscosecha" },
+      // Y nada de otra familia: ni estados del desafío ni quién revisó.
+      { disposition: "aceptada", from: "published", to: "closed" },
+      { disposition: "aceptada", reviewerOrganizationId: DESAFIO },
+      { disposition: "aceptada", organizationId: DESAFIO },
+    ]) {
+      expect(() => validarDetalle(malo, EVENTO), JSON.stringify(malo)).toThrow();
+    }
+  });
+
+  it("registrarEvento lo aplica: con la nota dentro rechaza y no escribe", async () => {
+    const { tx, llamadas } = txEspia();
+    await expect(
+      registrarEvento(tx, ctx, {
+        eventType: EVENTO,
+        subjectType: "challenge",
+        subjectId: DESAFIO,
+        detail: { disposition: "rechazada", capabilityId: CAPACIDAD, reason: "SinCupo" },
+      }),
+    ).rejects.toThrow();
+    expect(llamadas.some((s) => s.includes("INSERT INTO audit_event"))).toBe(false);
+  });
+
+  it("detalleParaLeer: de una fila anterior a la 0089 sale la respuesta, y el sujeto si era un uuid", () => {
+    // Antes de la 0089 el evento llevaba el id del CANDIDATO como sujeto. Es un
+    // uuid: sale. Lo que no sale es lo que hoy no se dejaría escribir.
+    expect(
+      detalleParaLeer(EVENTO, { subjectId: DESAFIO, disposition: "aceptada", reason: "SinCupo", from: "published" }),
+    ).toEqual({ subjectId: DESAFIO, disposition: "aceptada" });
   });
 });
 
