@@ -27,8 +27,9 @@ let cierreVoluntarioEnCurso = false;
  * sesion, `context.controller.ts`—. El sid viejo muere en ese instante, y toda
  * peticion que ya volaba con la cookie anterior recibe 401.
  *
- * En `/mi-trabajo` eso son tres a la vez: `/admin/platform`, `/needs` y
- * `/work-queue`. Medido en el log de la API el 16-09-2026:
+ * En `/mi-trabajo` eso eran tres a la vez: `/admin/platform`, `/needs` y
+ * `/work-queue` (la primera se retiro en #346; las otras dos siguen saliendo
+ * juntas). Medido en el log de la API el 16-09-2026:
  *
  *   13:45:19.460  sesion creada (la rotacion salio bien)
  *   13:45:19.468  GET /admin/platform -> 401   (8 ms despues)
@@ -108,10 +109,10 @@ export function hayCierreVoluntarioEnCurso(): boolean {
 /**
  * ¿Sigue habiendo sesión? Se pregunta a la única autoridad: el servidor.
  *
- * EN VUELO UNICO a proposito. En `/mi-trabajo` hay tres peticiones en paralelo
- * —`/admin/platform`, `/needs`, `/work-queue`— y si la rotacion las pilla a
- * todas, las tres preguntarian a la vez. Con el vuelo unico se pregunta una vez
- * y las tres esperan la misma respuesta.
+ * EN VUELO UNICO a proposito. En `/mi-trabajo` hay varias peticiones en paralelo
+ * —`/needs`, `/work-queue`; hasta #346 tambien `/admin/platform`— y si la
+ * rotacion las pilla a todas, todas preguntarian a la vez. Con el vuelo unico se
+ * pregunta una vez y todas esperan la misma respuesta.
  *
  * `credentials: 'include'` y `cache: 'no-store'`: esta pregunta no se cachea
  * nunca; una respuesta guardada diria que hay sesion cuando ya no la hay.

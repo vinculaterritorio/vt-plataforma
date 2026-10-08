@@ -7,8 +7,9 @@
  * sesión, `context.controller.ts`—. El sid viejo muere en ese instante, y toda
  * petición que ya volaba con la cookie anterior recibe 401.
  *
- * En `/mi-trabajo` son tres a la vez: `/admin/platform`, `/needs` y
- * `/work-queue`. Medido en el log de la API el 16-09-2026:
+ * En `/mi-trabajo` eran tres a la vez: `/admin/platform`, `/needs` y
+ * `/work-queue` (la primera se retiró en #346; las otras dos siguen saliendo
+ * juntas). Medido en el log de la API el 16-09-2026:
  *
  *   13:45:19.460  sesión creada (la rotación salió bien)
  *   13:45:19.468  GET /admin/platform → 401   (8 ms después)
@@ -101,7 +102,8 @@ describe('el 401 durante la rotación no navega a /login', () => {
     //
     // NO se usa `/session`: `api.ts:180` la excluye a propósito del redirector
     // —la petición que pregunta si hay sesión no puede expulsarte por que no la
-    // haya—. Se usa la misma ruta que el caso real, `/admin/platform`.
+    // haya—. Se usa una ruta del caso real, `/work-queue`. (El caso se midió
+    // con `/admin/platform`, que se retiró en #346.)
     const { apiClient } = await import('./api');
     vi.stubGlobal(
       'fetch',
@@ -112,7 +114,7 @@ describe('el 401 durante la rotación no navega a /login', () => {
         text: async () => '',
       }),
     );
-    await apiClient.get('/admin/platform').catch(() => {});
+    await apiClient.get('/work-queue').catch(() => {});
     expect(irA).toHaveBeenCalled();
   });
 
