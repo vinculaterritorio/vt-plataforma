@@ -31,7 +31,7 @@
     "342": {
       "clase": "Construcción",
       "solo_sesion": true,
-      "falta": "todo: partida en tres pasos de peso L o M (decisión del dueño L-196 y, desde el 08-10, el endurecimiento de platform_admin en la base)",
+      "falta": "A y C en construcción por el agente backend (sin entregar ni verificar al escribir esto); B en curso por Agy",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -43,11 +43,11 @@
           "hecho": false
         },
         {
-          "paso": "C (L) · migración 0086: el rol de la aplicación deja de poder insertar y borrar en platform_admin; la concesión pasa por una función de la base (opción B de la revisión de #346)",
+          "paso": "C (L) · migración 0087 (la 0086 la tomó otra sesión): el rol de la aplicación deja de poder insertar y borrar en platform_admin, la concesión pasa por una función de la base, y la base no admite un otorgamiento nuevo con origen de reclamo (criterio de #346). Además: mantener el catálogo de financiamiento exige una organización operadora",
           "hecho": false
         },
         {
-          "paso": "B (M) · web: /memberships y /admin/memberships dejan de ofrecer lo que el servidor ya niega, y dicen quién administra",
+          "paso": "B (M) · web: /memberships, /admin/memberships y /funding. En curso por Agy en agy/342, que la tomó por su cuenta el 08-10 sobre una fusión de la rama aún sin terminar del agente de A y C (bde307f, f402138): su base va a cambiar cuando ese agente entregue",
           "hecho": false
         },
         {
@@ -122,7 +122,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "todo: capability.create y capability.update exigen gestor_institucional en una universidad (interina I-4); web; consulta de sólo lectura para producción",
+      "falta": "todo. Se le encargó a Agy el 08-10 y no la tomó: sigue en la cola",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
