@@ -22,6 +22,15 @@ function fechaISO(value: string): string | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
+function errorDeAccion(error: unknown, fallback: string): string {
+  const status = (error as { status?: number } | null)?.status;
+  if (status === 401) return 'La sesión ya no permite guardar. Vuelve a ingresar antes de intentarlo; copia los datos que siguen en pantalla.';
+  if (status === 403) return 'No tienes permiso para guardar incidentes. Consulta con la administración de plataforma; los datos siguen en pantalla.';
+  if (status === 404 || status === 409) return 'El registro ya no está disponible para este cambio. Copia tus datos y vuelve a cargar la página para comprobar su estado.';
+  if (status === 0) return 'No se pudo conectar con el servidor. Revisa tu conexión y comprueba el registro antes de reintentar; los datos siguen en pantalla.';
+  return fallback;
+}
+
 function useFeedback() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -54,7 +63,7 @@ function IncidentActions({ incidente: i, onChange }: { incidente: Incidente; onC
     if (decision === 'notificada' && !iso) { feedback.setError('Indica la fecha y hora en que se notificó a la Agencia.'); return; }
     setBusy(true);
     try { const updated = await decidirNotificacion(i.id, { decision, reason: reason.trim(), ...(decision === 'notificada' ? { notifiedAgencyAt: iso } : {}) }); onChange(updated); feedback.setSuccess('Decisión registrada. No se ha enviado ningún aviso externo.'); }
-    catch { feedback.setError('No se pudo registrar la decisión. Los datos se conservaron: comprueba el registro y vuelve a intentarlo.'); }
+    catch (error) { feedback.setError(errorDeAccion(error, 'No se pudo registrar la decisión. Los datos se conservaron: comprueba el registro y vuelve a intentarlo.')); }
     finally { setBusy(false); }
   }
   async function state(e: FormEvent) {
@@ -67,7 +76,7 @@ function IncidentActions({ incidente: i, onChange }: { incidente: Incidente; onC
     }
     setBusy(true);
     try { const updated = await cambiarEstadoIncidente(i.id, { status, ...(status === 'cerrado' ? { closureNote: note.trim() } : {}) }); onChange(updated); feedback.setSuccess(status === 'cerrado' ? 'Incidente cerrado. El registro ya no admite cambios.' : 'Estado actualizado.'); }
-    catch { feedback.setError('No se pudo cambiar el estado. Los datos se conservaron: comprueba si el incidente sigue abierto y vuelve a intentarlo.'); }
+    catch (error) { feedback.setError(errorDeAccion(error, 'No se pudo cambiar el estado. Los datos se conservaron: comprueba si el incidente sigue abierto y vuelve a intentarlo.')); }
     finally { setBusy(false); }
   }
   return <>
@@ -115,7 +124,7 @@ export function IncidentsPanel({ incidentes, onChange }: { incidentes: Incidente
     try {
       const saved = await registrarIncidente({ title: title.trim(), scope: scope.trim(), impact: impact.trim(), actions: actions.trim(), severity, affectedOrganizations: selected, ...(detected ? { detectedAt: detected } : {}) });
       onChange(saved); setTitle(''); setScope(''); setImpact(''); setActions(''); setSelected([]); setDetectedAt(''); feedback.setSuccess('Incidente registrado. Sólo la administración de plataforma puede verlo.');
-    } catch { feedback.setError('No se pudo registrar el incidente. Los datos se conservaron: comprueba el registro antes de volver a intentarlo.'); }
+    } catch (error) { feedback.setError(errorDeAccion(error, 'No se pudo registrar el incidente. Los datos se conservaron: comprueba el registro antes de volver a intentarlo.')); }
     finally { setBusy(false); }
   }
   const organizationName = (id: string) => organizations?.find(o => o.organizationId === id)?.organizationName ?? 'Organización no disponible en el directorio';
