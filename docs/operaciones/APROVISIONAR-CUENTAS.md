@@ -83,6 +83,16 @@ registrado **quién** la otorgó y **un evento**.
   `platform_admin.granted_by`, marca `origen = pendiente` y escribe
   `PlatformAdminGranted` en `auth_event`, **en la misma transacción**: si el
   evento no entra, la capacidad tampoco, y se reintenta en el siguiente ingreso.
+- **Ese acto ya no lo escribe el API: lo hace la base (migración `0087`, #342).**
+  El rol de la aplicación no tiene `INSERT` ni `DELETE` sobre `platform_admin`,
+  ni puede reabrir un pendiente consumido. El ingreso llama a
+  `vt_conceder_plataforma_pendiente()`, que sólo consume un pendiente **vivo**
+  —el que deja esta herramienta, con el rol migrador— y hace las cuatro cosas
+  de arriba de una vez. Consecuencias para quien opera: (1) **no hay otra forma
+  de dar la capacidad desde el producto**; (2) **retirarla** es borrar la fila
+  de `platform_admin` con el rol migrador, o deshabilitar a la persona; (3) la
+  base ya no admite una fila nueva con `origen = reclamo`, la escriba quien la
+  escriba.
 - **El reclamo del primer administrador ya no existe (#346).** Hasta el
   08-10-2026, con la tabla vacía, la primera identidad que llamaba a
   `POST /admin/platform/actions/claim` se quedaba el puesto: `origen = reclamo`,

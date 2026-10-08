@@ -24,59 +24,29 @@ export async function isPlatformAdmin(vtIdentityId: string): Promise<boolean> {
 }
 
 /**
- * Por qué vía se obtiene la capacidad (`platform_admin.origen`, 0076). El
- * código escribe UNA: el otorgamiento pendiente.
+ * Por qué vía se obtiene la capacidad (`platform_admin.origen`, 0076). Queda
+ * UNA: el otorgamiento pendiente.
  *
  * Hubo otra, `reclamo`: con la tabla vacía, la primera identidad que llamara a
  * `POST /admin/platform/actions/claim` se quedaba el puesto. Se retiró entera
  * en #346 (orden del dueño del 07-10-2026: «esto jamás debe y puede ser un
  * ofrecimiento real»): ni la ruta, ni la función, ni el contador que decía si
- * el puesto estaba libre. El CHECK de la base sigue admitiendo `reclamo` y el
- * código `VT_PLATFORM_GRANT_RECLAMO` puede seguir en `auth_event`: son historia
- * —una fila reclamada antes de #346 no deja de ser válida— y la lee
- * `tools/aprovisionar-cuenta --verificar`. Nada la escribe ya, y que siga así
- * lo vigila `plataforma-sin-reclamo-http.test.ts`: cuenta las sentencias que
- * insertan en esa tabla en el código que corre en producción, y tiene que
- * haber una sola —la de `concederPlataformaPendiente`, más abajo—.
+ * el puesto estaba libre. Y desde la 0087 tampoco la admite la base: ninguna
+ * fila NUEVA nace con `origen = 'reclamo'`, la escriba quien la escriba
+ * (disparador `platform_admin_sin_reclamo_nuevo`). El valor sigue en el CHECK y
+ * el código `VT_PLATFORM_GRANT_RECLAMO` puede seguir en `auth_event`: son
+ * historia —una fila reclamada antes de #346 no deja de ser válida— y la lee
+ * `tools/aprovisionar-cuenta --verificar`.
+ *
+ * Estas dos constantes ya no las ESCRIBE este código: las escribe la función
+ * de la base (0087). Se conservan porque las leen las pruebas y dicen qué
+ * valores esperar; `platform-admin-quien-otorgo.test.ts` comprueba que la base
+ * escribe exactamente éstos.
  */
 export const ORIGEN_PENDIENTE = "pendiente";
 
 /** El código que lleva el evento del otorgamiento (`auth_event.outcome_code`). */
 export const CODIGO_OTORGADA_POR_PENDIENTE = "VT_PLATFORM_GRANT_PENDIENTE";
-
-/** Lo mínimo de un cliente de pg con una transacción abierta. */
-interface ClienteEnTransaccion {
-  query(texto: string, valores?: unknown[]): Promise<unknown>;
-}
-
-/**
- * `PlatformAdminGranted` — el evento de un otorgamiento de plataforma (#295,
- * H-295-01, migración 0076).
- *
- * Va en `auth_event` y no en `audit_event`: la capacidad de plataforma no
- * pertenece a ninguna organización y `audit_event` exige una (NOT NULL, FORCE
- * RLS). Lleva a quién, quién y la vía: identificadores y un código, nunca el
- * correo (data/privacidad.md §2).
- *
- * Se escribe CON EL CLIENTE de la concesión, dentro de su transacción, y por
- * eso no pasa por `registrarAuthEvent`, que usa otra conexión y nunca rechaza.
- * Aquí es al revés a propósito: si la constancia no entra, la capacidad tampoco.
- * Un otorgamiento de plataforma sin rastro es justo lo que H-295-01 cierra.
- *
- * `actor` es NULL sólo cuando no hay registro de quién: un pendiente anterior a
- * la 0076 o registrado sin actor. El evento se escribe igual.
- */
-async function registrarOtorgamiento(
-  client: ClienteEnTransaccion,
-  vtIdentityId: string,
-  actor: string | null,
-): Promise<void> {
-  await client.query(
-    `INSERT INTO auth_event (event_type, vt_identity_id, actor_identity, outcome_code)
-     VALUES ('PlatformAdminGranted', $1, $2, $3)`,
-    [vtIdentityId, actor, CODIGO_OTORGADA_POR_PENDIENTE],
-  );
-}
 
 /**
  * Otorgamiento pendiente de capacidad de plataforma (0052). Desde #346 es la
@@ -89,14 +59,40 @@ async function registrarOtorgamiento(
  * consumida con quién y cuándo. Sin verificación no se otorga nada: un correo
  * sin verificar no prueba que la persona controle esa dirección.
  *
- * Desde la 0076 (#295, H-295-01), y en la MISMA transacción: quien registró el
- * pendiente (`registrada_por`) pasa a `platform_admin.granted_by`, el origen
- * queda en `pendiente` y se escribe `PlatformAdminGranted`. Un pendiente sin
- * actor —anterior a la 0076— concede igual, con `granted_by` NULL y su evento.
+ * ──────────────────────────────── ESTE CÓDIGO YA NO INSERTA — #342, paso C
+ *
+ * Hasta la 0087 esta función abría una transacción y hacía cuatro sentencias:
+ * leer el pendiente con bloqueo, insertar la fila de la capacidad, escribir
+ * `PlatformAdminGranted` y marcar el pendiente. (La sentencia no se cita aquí
+ * tal cual a propósito: `plataforma-sin-reclamo-http.test.ts` cuenta cuántas
+ * veces aparece en el código de producción, comentarios incluidos, y tiene que
+ * dar cero.) Para eso el rol de la
+ * aplicación tenía INSERT y DELETE sobre `platform_admin`, sin RLS, y la única
+ * garantía de que nadie se quedara la plataforma era que «un solo sitio del
+ * código inserta». La revisión de QA de #346 la rompió escondiendo un INSERT en
+ * una ruta que ya existía: entregó el puesto con todas las pruebas en verde.
+ *
+ * Ahora el acto entero es `vt_conceder_plataforma_pendiente()`, una función de
+ * la base, y el runtime no puede escribir en `platform_admin` ni reabrir un
+ * pendiente consumido. Lo que antes era una convención del código es un
+ * permiso que no tiene. La función hace lo mismo que hacían las cuatro
+ * sentencias, y por eso sigue valiendo lo de la 0076 (#295, H-295-01): quien
+ * registró el pendiente (`registrada_por`) pasa a `platform_admin.granted_by`,
+ * el origen queda en `pendiente` y se escribe `PlatformAdminGranted`, todo o
+ * nada. Un pendiente sin actor —anterior a la 0076— concede igual, con
+ * `granted_by` NULL y su evento.
  *
  * Si la identidad YA tenía la capacidad, el pendiente se consume y no hay ni
  * fila nueva ni evento: no se otorgó nada, y la fila vigente conserva quién se
  * la dio de verdad.
+ *
+ * `emailVerified` viaja como argumento y la base lo exige (NULL o false: no
+ * concede), pero NO lo puede comprobar: lo afirma quien llama, con el token
+ * del proveedor en la mano. Por eso el corte de aquí arriba se conserva.
+ *
+ * Si la función no existe (API nuevo sobre una base sin la 0087) o el permiso
+ * falta, la llamada rechaza: quien la invoca —el ingreso— lo trata como
+ * siempre, sin tumbarlo y dejando `PlatformGrantNotApplied` (#267).
  *
  * Devuelve true solo si ESTA llamada consumió un otorgamiento.
  */
@@ -108,44 +104,11 @@ export async function concederPlataformaPendiente(
   if (!isUuid(vtIdentityId) || !emailVerified) return false;
   const correo = email?.trim().toLowerCase();
   if (!correo) return false;
-  const client = await getPool().connect();
-  try {
-    await client.query("BEGIN");
-    const pendiente = await client.query(
-      `SELECT registrada_por FROM platform_admin_pendiente
-        WHERE email = $1 AND concedida_a IS NULL
-        FOR UPDATE`,
-      [correo],
-    );
-    if ((pendiente.rowCount ?? 0) === 0) {
-      await client.query("ROLLBACK");
-      return false;
-    }
-    const registradaPor: unknown = pendiente.rows[0]?.registrada_por;
-    const otorgadaPor = registradaPor == null ? null : String(registradaPor);
-    const concedida = await client.query(
-      `INSERT INTO platform_admin (vt_identity_id, granted_by, origen) VALUES ($1, $2, $3)
-       ON CONFLICT (vt_identity_id) DO NOTHING
-       RETURNING vt_identity_id`,
-      [vtIdentityId, otorgadaPor, ORIGEN_PENDIENTE],
-    );
-    if ((concedida.rowCount ?? 0) > 0) {
-      await registrarOtorgamiento(client, vtIdentityId, otorgadaPor);
-    }
-    await client.query(
-      `UPDATE platform_admin_pendiente
-          SET concedida_a = $2, concedida_en = now()
-        WHERE email = $1`,
-      [correo, vtIdentityId],
-    );
-    await client.query("COMMIT");
-    return true;
-  } catch (err) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    throw err;
-  } finally {
-    client.release();
-  }
+  const res = await getPool().query<{ concedida: boolean }>(
+    `SELECT vt_conceder_plataforma_pendiente($1::uuid, $2::text, $3::boolean) AS concedida`,
+    [vtIdentityId, correo, emailVerified],
+  );
+  return res.rows[0]?.concedida === true;
 }
 
 /**

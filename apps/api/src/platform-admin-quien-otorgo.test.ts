@@ -5,7 +5,11 @@
  * Hasta la 0076 quedaba cuándo y a quién, no quién: `platform_admin_pendiente`
  * no tenía actor, `platform_admin` sólo `granted_at`, y ni el consumo en el
  * ingreso ni el reclamo emitían nada. Aquí se mide, por la MISMA función que
- * llama `auth.controller` al entrar:
+ * llama `auth.controller` al entrar —`concederPlataformaPendiente`, que desde
+ * la 0087 (#342) ya no inserta: llama a `vt_conceder_plataforma_pendiente()`,
+ * la función de la base que hace el acto entero. Lo que se afirma abajo es lo
+ * que esa función escribe, con sus valores (`ORIGEN_PENDIENTE` y el código del
+ * evento): si la base y el código dejaran de decir lo mismo, cae aquí—:
  *
  *   · pendiente con actor      → `granted_by` = ese actor, y evento con él;
  *   · pendiente sin actor      → `granted_by` NULL, y el evento IGUAL (la fila
@@ -29,6 +33,7 @@ import {
   ORIGEN_PENDIENTE,
 } from "./db/platform-admin.repository";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
+import { disparadorSinReclamoEncendido, plantarReclamoAnterior } from "./pruebas/reclamo-anterior";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -38,7 +43,9 @@ const HISTORICA = { persona: "00000000-0000-4000-8000-0000000761a3", identidad: 
 const PRIMERA = { persona: "00000000-0000-4000-8000-0000000761a4", identidad: "00000000-0000-4000-8000-0000000761b4" };
 /** A quien se le rompe el evento a propósito: mide que evento y capacidad van juntos. */
 const SIN_CONSTANCIA = { persona: "00000000-0000-4000-8000-0000000761a5", identidad: "00000000-0000-4000-8000-0000000761b5" };
-const GENTE = [OTORGA, RECIBE, HISTORICA, PRIMERA, SIN_CONSTANCIA];
+/** Nunca recibe la capacidad: es a quien se intenta MUDAR una fila reclamada (0087). */
+const LIBRE = { persona: "00000000-0000-4000-8000-0000000761a6", identidad: "00000000-0000-4000-8000-0000000761b6" };
+const GENTE = [OTORGA, RECIBE, HISTORICA, PRIMERA, SIN_CONSTANCIA, LIBRE];
 const IDENTIDADES = GENTE.map((g) => g.identidad);
 
 const CORREO_CON_ACTOR = "prueba-0076-con-actor@vt.invalid";
@@ -324,24 +331,43 @@ describe("0076: quién otorgó la capacidad de plataforma", () => {
     ).rejects.toMatchObject({ code: "42501" });
   });
 
-  // `reclamo` sigue en el catálogo de la BASE (CHECK de la 0076): es historia,
-  // por las filas reclamadas antes de #346. El código ya no lo escribe.
-  it("la base no admite un origen fuera del catálogo ni un reclamo a nombre de otro", async () => {
+  /*
+   * `reclamo` sigue en el catálogo de la BASE (CHECK de la 0076): es historia,
+   * por las filas reclamadas antes de #346. Desde la 0087 (#342) ninguna fila
+   * NUEVA nace con él, ni siquiera a nombre propio y ni siquiera con el rol
+   * dueño de la tabla. Cada rechazo se afirma con SU restricción: los tres
+   * salen con el mismo SQLSTATE, y sin el nombre un reclamo rechazado por el
+   * motivo de antes pasaría por rechazado por el de ahora.
+   */
+  it("la base no admite un origen fuera del catálogo, ni un actor sin vía, ni un reclamo NUEVO", async () => {
     await expect(
       migrador.query(`INSERT INTO platform_admin (vt_identity_id, origen) VALUES ($1, 'a-mano')`, [OTORGA.identidad]),
-    ).rejects.toMatchObject({ code: "23514" });
-    await expect(
-      migrador.query(
-        `INSERT INTO platform_admin (vt_identity_id, granted_by, origen) VALUES ($1, $2, 'reclamo')`,
-        [OTORGA.identidad, RECIBE.identidad],
-      ),
-    ).rejects.toMatchObject({ code: "23514" });
+    ).rejects.toMatchObject({ code: "23514", constraint: "platform_admin_origen_check" });
     await expect(
       migrador.query(`INSERT INTO platform_admin (vt_identity_id, granted_by) VALUES ($1, $2)`, [
         OTORGA.identidad,
         RECIBE.identidad,
       ]),
-    ).rejects.toMatchObject({ code: "23514" });
+    ).rejects.toMatchObject({ code: "23514", constraint: "platform_admin_granted_by_con_origen" });
+
+    // El reclamo, a nombre de otro y —lo que hasta la 0087 entraba— a nombre propio.
+    for (const otorga of [RECIBE.identidad, OTORGA.identidad]) {
+      await expect(
+        migrador.query(
+          `INSERT INTO platform_admin (vt_identity_id, granted_by, origen) VALUES ($1, $2, 'reclamo')`,
+          [OTORGA.identidad, otorga],
+        ),
+      ).rejects.toMatchObject({ code: "23514", constraint: "platform_admin_sin_reclamo_nuevo" });
+    }
+    // Tampoco pasa a serlo una fila que ya existe.
+    await expect(
+      migrador.query(`UPDATE platform_admin SET origen = 'reclamo', granted_by = vt_identity_id WHERE vt_identity_id = $1`, [
+        RECIBE.identidad,
+      ]),
+    ).rejects.toMatchObject({ code: "23514", constraint: "platform_admin_sin_reclamo_nuevo" });
+    expect(await capacidadDe(OTORGA.identidad)).toBeUndefined();
+    expect(await capacidadDe(RECIBE.identidad)).toEqual({ granted_by: OTORGA.identidad, origen: ORIGEN_PENDIENTE });
+
     // El actor del evento es sólo para el otorgamiento: no es un cajón.
     await expect(
       migrador.query(
@@ -349,5 +375,43 @@ describe("0076: quién otorgó la capacidad de plataforma", () => {
         [OTORGA.identidad],
       ),
     ).rejects.toMatchObject({ code: "23514" });
+  });
+
+  /*
+   * Lo que la 0087 NO toca: una fila reclamada ANTES de #346. Sigue siendo un
+   * administrador de plataforma de pleno derecho, se puede corregir y se puede
+   * retirar. Y el CHECK de la 0076 —un reclamo es propio— la sigue protegiendo:
+   * ya no se alcanza con un INSERT, pero sí al reescribir quién la otorgó.
+   */
+  it("una fila reclamada antes de #346 sigue valiendo: se lee, se corrige y se retira; y sigue siendo propia", async () => {
+    await plantarReclamoAnterior(migrador, OTORGA.identidad, new Date("2026-09-01T12:00:00.000Z"));
+    expect(await disparadorSinReclamoEncendido(migrador), "plantarla dejó la barrera apagada").toBe(true);
+    expect(await capacidadDe(OTORGA.identidad)).toEqual({ granted_by: OTORGA.identidad, origen: "reclamo" });
+    // La lee el runtime, por el camino de cada petición: administra.
+    expect(await isPlatformAdmin(OTORGA.identidad)).toBe(true);
+
+    // Se le puede actualizar otra columna sin tocar el origen…
+    await migrador.query(`UPDATE platform_admin SET granted_at = now() WHERE vt_identity_id = $1`, [
+      OTORGA.identidad,
+    ]);
+    // …pero no pasarla a nombre de otro (0076), ni mudarla a otra identidad (0087).
+    await expect(
+      migrador.query(`UPDATE platform_admin SET granted_by = $2 WHERE vt_identity_id = $1`, [
+        OTORGA.identidad,
+        RECIBE.identidad,
+      ]),
+    ).rejects.toMatchObject({ code: "23514", constraint: "platform_admin_reclamo_es_propio" });
+    await expect(
+      migrador.query(
+        `UPDATE platform_admin SET vt_identity_id = $2, granted_by = $2 WHERE vt_identity_id = $1`,
+        [OTORGA.identidad, LIBRE.identidad],
+      ),
+    ).rejects.toMatchObject({ code: "23514", constraint: "platform_admin_sin_reclamo_nuevo" });
+    expect(await capacidadDe(OTORGA.identidad)).toEqual({ granted_by: OTORGA.identidad, origen: "reclamo" });
+
+    // Y se retira: revocar sigue siendo borrar su fila, con el rol migrador.
+    const retirada = await migrador.query(`DELETE FROM platform_admin WHERE vt_identity_id = $1`, [OTORGA.identidad]);
+    expect(retirada.rowCount).toBe(1);
+    expect(await isPlatformAdmin(OTORGA.identidad)).toBe(false);
   });
 });

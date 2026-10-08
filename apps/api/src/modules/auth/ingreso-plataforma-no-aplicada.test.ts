@@ -21,11 +21,16 @@
  *     fila en `auth_event` y log sin correo; el otorgamiento sigue vivo;
  *  2. arreglado el fallo → el siguiente ingreso lo concede y NO avisa (sin esta
  *     mitad, un aviso puesto siempre pasaría la prueba 1);
- *  3. falla la concesión SIN otorgamiento vivo (sin UPDATE, su FOR UPDATE cae)
- *     → no se avisa ni se escribe nada:
+ *  3. falla la concesión SIN otorgamiento vivo (sin EXECUTE sobre la función de
+ *     la 0087, la llamada cae) → no se avisa ni se escribe nada:
  *     a quien no tenía permiso de plataforma no se le habla de él;
  *  4. no se puede ni leer si había otorgamiento → aviso DISTINTO, que no afirma
  *     que lo hubiera (QA de #253, H1).
+ *
+ * Desde la 0087 (#342) la concesión es UNA llamada a una función de la base,
+ * `vt_conceder_plataforma_pendiente()`: el trigger del caso 1 la sigue
+ * rompiendo —la función inserta en `platform_admin` y el trigger se dispara
+ * igual—, y los casos 3 y 4 la rompen retirándole al runtime el EXECUTE.
  */
 import "reflect-metadata";
 import { escucharEnLoopback, HOST_DE_PRUEBA } from "../../pruebas/escuchar";
@@ -38,6 +43,7 @@ import { closePool } from "@vt/auth";
 import { AppModule } from "../../app.module";
 import { startOIDCMockServer } from "./oidc-mock.server";
 import { MARIA_SUB } from "../../mocks/mock-corpus";
+import { disparadorSinReclamoEncendido, plantarReclamoAnterior } from "../../pruebas/reclamo-anterior";
 
 const CORREO_MARIA = "maria.fuentes@localhost"; // el que afirma el mock OIDC
 // El mismo cerrojo que platform-admin-pendiente.test.ts: las dos tocan
@@ -72,12 +78,18 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
       EXECUTE FUNCTION vt_prueba_267_rompe()`);
   };
 
-  /** Los permisos de la 0052, tal cual: SELECT y UPDATE de las dos columnas de consumo. */
+  /** La función de la 0087 que hace la concesión; el runtime sólo puede EJECUTARLA. */
+  const FUNCION = "vt_conceder_plataforma_pendiente(uuid, text, boolean)";
+
+  /**
+   * Los permisos de la 0087, tal cual: el runtime LEE el pendiente y EJECUTA la
+   * función. Hasta #342 aquí se devolvía además el UPDATE de las dos columnas de
+   * consumo (0052); la 0087 se lo retiró —lo consume la función— y devolvérselo
+   * desde una prueba dejaría la base con la barrera abierta para las siguientes.
+   */
   const restaurarPermisos = async () => {
     await migrador.query(`GRANT SELECT ON platform_admin_pendiente TO vt_app_runtime`);
-    await migrador.query(
-      `GRANT UPDATE (concedida_a, concedida_en) ON platform_admin_pendiente TO vt_app_runtime`,
-    );
+    await migrador.query(`GRANT EXECUTE ON FUNCTION ${FUNCION} TO vt_app_runtime`);
   };
 
   const limpiar = async () => {
@@ -195,7 +207,14 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
     try {
       await limpiar();
       // platform_admin como estaba: la prueba 2 hace a María de plataforma.
+      // 0087: una fila reclamada antes de #346 no se repone con un INSERT —la
+      // base ya no deja nacer un reclamo—, sino con `plantarReclamoAnterior`.
+      const conLaBarrera = await disparadorSinReclamoEncendido(migrador);
       for (const fila of previas) {
+        if (conLaBarrera && fila.origen === "reclamo") {
+          await plantarReclamoAnterior(migrador, fila.vt_identity_id, new Date(fila.granted_at));
+          continue;
+        }
         await migrador.query(
           `INSERT INTO platform_admin (vt_identity_id, granted_at, granted_by, origen) VALUES ($1, $2, $3, $4)
            ON CONFLICT (vt_identity_id) DO NOTHING`,
@@ -275,10 +294,14 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
   it("si falla sin otorgamiento vivo, no avisa ni escribe: no había nada que conceder", async () => {
     await limpiar();
     // Sin otorgamiento la concesión no llega al INSERT, así que el trigger no
-    // bastaría para hacerla fallar. Sin UPDATE, su SELECT ... FOR UPDATE cae
-    // (42501) aunque no haya filas, y la lectura del aviso —un SELECT llano—
-    // sigue funcionando y dice «no había ninguno».
-    await migrador.query(`REVOKE UPDATE ON platform_admin_pendiente FROM vt_app_runtime`);
+    // bastaría para hacerla fallar. Sin EXECUTE sobre la función de la 0087, la
+    // llamada cae (42501) aunque no haya filas, y la lectura del aviso —un
+    // SELECT llano— sigue funcionando y dice «no había ninguno».
+    //
+    // Hasta #342 esto se forzaba retirando el UPDATE del pendiente: el SELECT
+    // ... FOR UPDATE del runtime caía. Ahora ese bloqueo lo toma la función con
+    // los privilegios de su dueño, y los del runtime sobre la tabla no la tocan.
+    await migrador.query(`REVOKE EXECUTE ON FUNCTION ${FUNCION} FROM vt_app_runtime`);
     let r: Awaited<ReturnType<typeof ingresarEscuchando>>;
     try {
       r = await ingresarEscuchando();
@@ -297,8 +320,12 @@ describe("#267: el otorgamiento de plataforma que no se aplica al entrar no qued
   it("si ni siquiera se puede leer el otorgamiento, avisa que no se pudo comprobar", async () => {
     await limpiar();
     await otorgar();
-    // Sin SELECT, falla la concesión (su SELECT ... FOR UPDATE) y falla también
-    // la lectura que decide el aviso: el caso «no se pudo saber».
+    // Falla la concesión (sin EXECUTE sobre la función) y falla también la
+    // lectura que decide el aviso (sin SELECT): el caso «no se pudo saber».
+    // Hasta #342 bastaba con retirar el SELECT, porque la concesión leía el
+    // pendiente con el rol del runtime; ahora lo lee la función, con el de su
+    // dueño, y hay que cortarle el paso a ella aparte.
+    await migrador.query(`REVOKE EXECUTE ON FUNCTION ${FUNCION} FROM vt_app_runtime`);
     await migrador.query(`REVOKE SELECT ON platform_admin_pendiente FROM vt_app_runtime`);
     let r: Awaited<ReturnType<typeof ingresarEscuchando>>;
     try {
