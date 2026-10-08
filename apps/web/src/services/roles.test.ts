@@ -32,7 +32,9 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canManageMemberships("gestor_institucional")).toBe(false);
     expect(canManageMemberships("gestor_regional")).toBe(false);
     expect(canManageMemberships("representante_empresarial")).toBe(false);
-    expect(canManageMemberships(undefined, true)).toBe(true);
+    // Plataforma sin membresía en la organización: el API responde 403 (opción A del 08-10).
+    expect(canManageMemberships(undefined, true)).toBe(false);
+    expect(canManageMemberships("gestor_regional", true)).toBe(true);
     /*
      * PLATAFORMA SIN NINGUN ROL DE CATALOGO: TAMPOCO.
      *
@@ -58,7 +60,9 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
     expect(canManageMemberships("representante_empresarial")).toBe(false);
     expect(canManageMemberships("gestor_institucional")).toBe(false);
     expect(canManageMemberships("gestor_regional")).toBe(false);
-    expect(canManageMemberships(undefined, true)).toBe(true);
+    // Plataforma sin membresía en la organización: el API responde 403 (opción A del 08-10).
+    expect(canManageMemberships(undefined, true)).toBe(false);
+    expect(canManageMemberships("gestor_regional", true)).toBe(true);
     expect(canManageMemberships("gestor_institucional", true)).toBe(true);
 
     // Y `canManageUnits` delega en ésta, así que hereda la corrección: se

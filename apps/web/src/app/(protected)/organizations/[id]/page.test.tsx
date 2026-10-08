@@ -276,8 +276,20 @@ describe('Ficha de organización — RF-005 de M13', () => {
     expect(screen.queryByText('Mantener esta ficha')).toBeNull();
   });
 
-  it('en su propia organizacion y gestionandola, SI lo ve', async () => {
+  // Desde #342 (decisión del dueño, L-196) la ficha no la mantiene ningún rol de
+  // la organización: la mantiene la administración de la plataforma.
+  it('una gestora de la propia organizacion ya NO lo ve: mantener la ficha es de la plataforma', async () => {
     sesion.mockReturnValue(MANTENEDORA);
+    render(<OrganizationDetailPage />);
+    await waitFor(() => expect(ficha).toHaveBeenCalled());
+    expect(screen.queryByText('Mantener esta ficha')).toBeNull();
+  });
+
+  it('la administracion de la plataforma, con esa organizacion de contexto, SI lo ve', async () => {
+    sesion.mockReturnValue({
+      ...MANTENEDORA,
+      session: { ...MANTENEDORA.session, platformAdmin: true },
+    } as unknown as ReturnType<typeof useSession>);
     render(<OrganizationDetailPage />);
     expect(await screen.findByText('Mantener esta ficha')).toBeTruthy();
     // Y dice lo que NO se puede cambiar desde ahi, en vez de esconder los campos.

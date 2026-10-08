@@ -77,9 +77,6 @@ import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 
-/** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
-const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
-
 /*
  * Quién ve el botón de llevarse la organización entera. Es EXACTAMENTE el mismo
  * rol que exige el API (`ORGANIZATION_EXPORT_ROLES` en policy.guard.ts), y no el

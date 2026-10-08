@@ -263,21 +263,29 @@ describe('la dirección 40 · acción primaria y tarjeta de contexto', () => {
 });
 
 describe('administrar membresías tiene puerta de menú (#255)', () => {
-  it('quien el API deja administrar membresías ve /admin/memberships', () => {
-    sesion = GESTORA;
+  // Desde #342 (decisión del dueño, L-196) ningún rol de organización administra
+  // su organización: la puerta es de la administración de la plataforma, y sólo
+  // donde tiene una membresía (opción A del 08-10).
+  it('la administración de la plataforma, con membresía en la organización, ve /admin/memberships', () => {
+    sesion = { ...GESTORA, platformAdmin: true };
     render(<SideNav />);
     expect(
       screen.getByRole('link', { name: 'Administrar membresías' }).getAttribute('href'),
     ).toBe('/admin/memberships');
   });
 
-  it('también la gestora regional, que el guard admite igual', () => {
+  it('una gestora institucional o regional ya no la ve: administrar no es de un rol de organización', () => {
+    sesion = GESTORA;
+    const { unmount } = render(<SideNav />);
+    expect(destinos()).not.toContain('/admin/memberships');
+    unmount();
+
     sesion = {
       ...GESTORA,
       activeContext: { ...GESTORA.activeContext!, role: 'gestor_regional' },
     };
     render(<SideNav />);
-    expect(destinos()).toContain('/admin/memberships');
+    expect(destinos()).not.toContain('/admin/memberships');
   });
 
   it('quien no puede no la ve: ni representante, ni plataforma sin rol', () => {

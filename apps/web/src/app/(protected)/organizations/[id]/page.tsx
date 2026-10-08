@@ -62,9 +62,6 @@ import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
 
-/** Los del catálogo que mantienen la ficha, los mismos que el guard del API. */
-const ROLES_QUE_MANTIENEN = ['gestor_institucional', 'gestor_regional'];
-
 type Resultado =
   | { id: string; tipo: 'ficha'; ficha: OrganizationFicha }
   | { id: string; tipo: 'no-existe' }

@@ -245,7 +245,11 @@ export function canManageMemberships(
   role?: string,
   platformAdmin?: boolean,
 ): boolean {
-  return Boolean(platformAdmin);
+  // La plataforma administra una organización sólo si tiene una membresía en
+  // ella y la tiene de contexto (decisión del dueño del 08-10, opción A): sin
+  // rol en el contexto el API responde 403 VT_CONTEXT_INVALID, y ofrecer la
+  // pantalla sería prometer lo que el servidor niega.
+  return Boolean(platformAdmin) && Boolean(role);
 }
 
 /**
