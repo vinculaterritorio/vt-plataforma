@@ -16,9 +16,15 @@ import { AppModule } from "./app.module";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
+  MEMBERSHIP_CARLA_UBB,
+  MEMBERSHIP_MARIA_ST_NUBLE,
+  MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
   ORG_UNACH,
+  ORG_UBB,
+  ORG_ST_NUBLE,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
@@ -28,6 +34,9 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000c001";
 const SID_AGRICOLA = "5f000000-0000-4000-8000-00000000c002";
 const SID_SIN_CONTEXTO = "5f000000-0000-4000-8000-00000000c003";
+const SID_UBB = "5f000000-0000-4000-8000-00000000c004";
+const SID_ST_NUBLE = "5f000000-0000-4000-8000-00000000c005";
+const SID_UNACH_REP = "5f000000-0000-4000-8000-00000000c006";
 
 interface Capacidad {
   id: string;
@@ -88,6 +97,21 @@ describe("M02: capacidades por HTTP", () => {
       organizationId: ORG_AGRICOLA_LAS_VEGAS,
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
+    await svc.registerFixture(SID_UBB, {
+      identityId: CARLA_VT_IDENTITY,
+      organizationId: ORG_UBB,
+      membershipId: MEMBERSHIP_CARLA_UBB,
+    });
+    await svc.registerFixture(SID_ST_NUBLE, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_ST_NUBLE,
+      membershipId: MEMBERSHIP_MARIA_ST_NUBLE,
+    });
+    await svc.registerFixture(SID_UNACH_REP, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
+    });
     await svc.registerFixture(SID_SIN_CONTEXTO, { identityId: MARIA_VT_IDENTITY });
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
@@ -95,10 +119,9 @@ describe("M02: capacidades por HTTP", () => {
 
   afterAll(async () => {
     if (creadas.length > 0) {
-      // Se crean capacidades de las DOS organizaciones y el DELETE solo alcanza
-      // las de la activa: sin este bucle la limpieza dejaria a medias las de
-      // Agricola y el archivo quedaria en rojo con todos sus tests en verde.
-      for (const org of [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS]) {
+      // Se crean capacidades de las organizaciones y el DELETE solo alcanza
+      // las de la activa: sin este bucle la limpieza dejaria a medias las ajenas.
+      for (const org of [ORG_UNACH, ORG_UBB, ORG_AGRICOLA_LAS_VEGAS]) {
         await migrador.comoOrg(org, `DELETE FROM capability WHERE id = ANY($1::uuid[])`, [
           creadas,
         ]);
@@ -123,13 +146,13 @@ describe("M02: capacidades por HTTP", () => {
 
   it("lo institucional de otra organización NO se ve; lo de ecosistema SÍ", async () => {
     const ajenaReservada = (await (
-      await crear(SID_AGRICOLA, { subjectType: "organizacion", title: "Costos internos" })
+      await crear(SID_UBB, { subjectType: "organizacion", title: "Costos internos" })
     ).json()) as Capacidad;
 
     const ajenaCompartida = (await (
-      await crear(SID_AGRICOLA, { subjectType: "organizacion", title: "Packing con frío" })
+      await crear(SID_UBB, { subjectType: "organizacion", title: "Packing con frío" })
     ).json()) as Capacidad;
-    await pedir(`/capabilities/${ajenaCompartida.id}/visibility`, SID_AGRICOLA, {
+    await pedir(`/capabilities/${ajenaCompartida.id}/visibility`, SID_UBB, {
       method: "PATCH",
       body: JSON.stringify({ visibility: "ecosistema" }),
     });
@@ -153,19 +176,19 @@ describe("M02: capacidades por HTTP", () => {
         `SELECT p.id FROM person p
            JOIN vt_identity vi ON vi.person_id = p.id
           WHERE vi.id = $1`,
-        [RODRIGO_VT_IDENTITY],
+        [CARLA_VT_IDENTITY],
       )
     ).rows[0] as { id: string };
     expect(persona?.id, "hace falta una persona real para que el test valga").toBeTruthy();
 
     const suya = (await (
-      await crear(SID_AGRICOLA, {
+      await crear(SID_UBB, {
         subjectType: "persona",
         subjectPersonId: persona.id,
         title: "Manejo de cadena de frío",
       })
     ).json()) as Capacidad;
-    await pedir(`/capabilities/${suya.id}/visibility`, SID_AGRICOLA, {
+    await pedir(`/capabilities/${suya.id}/visibility`, SID_UBB, {
       method: "PATCH",
       body: JSON.stringify({ visibility: "ecosistema" }),
     });
@@ -178,11 +201,11 @@ describe("M02: capacidades por HTTP", () => {
     expect(desdeFuera.ownedByMe).toBe(false);
     expect(desdeFuera.personName, "el nombre es CL-2").toBeNull();
     expect(desdeFuera.personId, "y el uuid es reidentificable").toBeUndefined();
-    expect(JSON.stringify(desdeFuera)).not.toMatch(/Rodrigo/i);
+    expect(JSON.stringify(desdeFuera)).not.toMatch(/Carla/i);
 
     // Desde dentro sí, o el requisito se cumpliría no mostrando nombres nunca.
     const desdeDentro = (await (
-      await pedir(`/capabilities/${suya.id}`, SID_AGRICOLA)
+      await pedir(`/capabilities/${suya.id}`, SID_UBB)
     ).json()) as Capacidad;
     expect(desdeDentro.ownedByMe).toBe(true);
     expect(desdeDentro.personName).toBeTruthy();
@@ -197,19 +220,19 @@ describe("M02: capacidades por HTTP", () => {
     expect(enLaLista, "la compartida tiene que estar en la lista").toBeTruthy();
     expect(enLaLista.personName).toBeNull();
     expect(enLaLista.personId).toBeUndefined();
-    expect(JSON.stringify(listaFuera)).not.toMatch(/Rodrigo/i);
+    expect(JSON.stringify(listaFuera)).not.toMatch(/Carla/i);
 
     const listaDentro = (await (
-      await pedir("/capabilities", SID_AGRICOLA)
+      await pedir("/capabilities", SID_UBB)
     ).json()) as Capacidad[];
     expect(listaDentro.find((c) => c.id === suya.id)!.personName).toBeTruthy();
   });
 
   it("no se valida ni se comparte una capacidad ajena, aunque se vea (RF-005)", async () => {
     const ajena = (await (
-      await crear(SID_AGRICOLA, { subjectType: "organizacion", title: "Suya y compartida" })
+      await crear(SID_UBB, { subjectType: "organizacion", title: "Suya y compartida" })
     ).json()) as Capacidad;
-    await pedir(`/capabilities/${ajena.id}/visibility`, SID_AGRICOLA, {
+    await pedir(`/capabilities/${ajena.id}/visibility`, SID_UBB, {
       method: "PATCH",
       body: JSON.stringify({ visibility: "ecosistema" }),
     });
@@ -236,7 +259,7 @@ describe("M02: capacidades por HTTP", () => {
 
     // Y sigue compartida: el intento no la cambió a medias.
     const despues = (await (
-      await pedir(`/capabilities/${ajena.id}`, SID_AGRICOLA)
+      await pedir(`/capabilities/${ajena.id}`, SID_UBB)
     ).json()) as Capacidad;
     expect(despues.visibility).toBe("ecosistema");
   });
@@ -322,9 +345,9 @@ describe("M02: capacidades por HTTP", () => {
 
   it("«sólo las mías» deja fuera lo compartido por otros (RF-003)", async () => {
     const ajena = (await (
-      await crear(SID_AGRICOLA, { subjectType: "organizacion", title: "Compartida para el filtro" })
+      await crear(SID_UBB, { subjectType: "organizacion", title: "Compartida para el filtro" })
     ).json()) as Capacidad;
-    await pedir(`/capabilities/${ajena.id}/visibility`, SID_AGRICOLA, {
+    await pedir(`/capabilities/${ajena.id}/visibility`, SID_UBB, {
       method: "PATCH",
       body: JSON.stringify({ visibility: "ecosistema" }),
     });
@@ -471,5 +494,54 @@ describe("M02: capacidades por HTTP", () => {
     const total = Number(res.headers.get("X-Total-Count"));
     expect(Number.isFinite(total), "falta X-Total-Count en la casa propia: la lista corta en silencio").toBe(true);
     expect(total, "el total dice menos de lo que devuelve").toBeGreaterThanOrEqual(cuerpo.length);
+  });
+
+  describe("#330: sólo una universidad crea y edita capacidades", () => {
+    it("una empresa recibe 403 al intentar crear una capacidad", async () => {
+      const res = await crear(SID_AGRICOLA, {
+        subjectType: "organizacion",
+        title: "Capacidad no autorizada de empresa",
+      });
+      expect(res.status).toBe(403);
+      const err = (await res.json()) as { error: { code: string; message: string } };
+      expect(err.error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(err.error.message).toMatch(/corresponde a las universidades/i);
+    });
+
+    it("una empresa recibe 403 al intentar editar validación o visibilidad", async () => {
+      const fakeId = "00000000-0000-4000-8000-000000000099";
+      const resVal = await pedir(`/capabilities/${fakeId}/validation`, SID_AGRICOLA, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "validada" }),
+      });
+      expect(resVal.status).toBe(403);
+
+      const resVis = await pedir(`/capabilities/${fakeId}/visibility`, SID_AGRICOLA, {
+        method: "PATCH",
+        body: JSON.stringify({ visibility: "ecosistema" }),
+      });
+      expect(resVis.status).toBe(403);
+    });
+
+    it("un operador (Secretaría Técnica) recibe 403 al intentar crear", async () => {
+      const res = await crear(SID_ST_NUBLE, {
+        subjectType: "organizacion",
+        title: "Capacidad no autorizada de operador",
+      });
+      expect(res.status).toBe(403);
+      const err = (await res.json()) as { error: { code: string; message: string } };
+      expect(err.error.code).toBe("VT_AUTH_FORBIDDEN");
+    });
+
+    it("representante empresarial en una universidad recibe 403 por rol indebido", async () => {
+      const res = await crear(SID_UNACH_REP, {
+        subjectType: "organizacion",
+        title: "Capacidad rechazada por rol",
+      });
+      expect(res.status).toBe(403);
+      const err = (await res.json()) as { error: { code: string; message: string } };
+      expect(err.error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(err.error.message).toMatch(/corresponde a las universidades/i);
+    });
   });
 });

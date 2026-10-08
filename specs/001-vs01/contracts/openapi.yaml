@@ -6330,10 +6330,10 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `audit.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.capability.create:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no es gestor_institucional o la organización no es una universidad (I-4, #330) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.capability.update:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.update` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no es gestor_institucional o la organización no es una universidad (I-4, #330) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.capability.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."

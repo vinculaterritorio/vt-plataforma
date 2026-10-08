@@ -60,7 +60,11 @@ function sujeto(c: Capability): string {
   return capabilitySubjectLabel(c.subjectType);
 }
 
-export function CapabilitiesSearch() {
+export interface CapabilitiesSearchProps {
+  canManage?: boolean;
+}
+
+export function CapabilitiesSearch({ canManage = true }: CapabilitiesSearchProps = {}) {
   const [rows, setRows] = useState<Capability[]>([]);
   /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
   const [totalCapacidades, setTotalCapacidades] = useState<number | null>(null);
@@ -188,7 +192,11 @@ export function CapabilitiesSearch() {
         headingLevel={2}
         icon={<Wrench aria-hidden="true" focusable="false" />}
         title="Todavía no hay capacidades registradas"
-        description="Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte."
+        description={
+          canManage
+            ? 'Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte.'
+            : 'Las instituciones todavía no han registrado ni compartido capacidades con el ecosistema.'
+        }
       />
     );
   } else {
@@ -202,7 +210,7 @@ export function CapabilitiesSearch() {
             <th scope="col">De quién</th>
             <th scope="col">Institución</th>
             <th scope="col">Validación</th>
-            <th scope="col">Acciones</th>
+            {canManage && <th scope="col">Acciones</th>}
           </tr>
         </thead>
         <tbody>
@@ -234,56 +242,58 @@ export function CapabilitiesSearch() {
                   </span>
                 )}
               </td>
-              <td data-label="Acciones">
-                {/* Nada sobre lo ajeno, ni siquiera deshabilitado: no es que
-                    falte permiso hoy, es que esa fila no es de esta casa. */}
-                {c.ownedByMe && (
-                  <>
-                    <Button
-                      variant="secondary"
-                      size="compact"
-                      disabled={ocupada === c.id}
-                      onClick={() =>
-                        aplicar(
-                          c.id,
-                          () =>
-                            setValidationStatus(
-                              c.id,
-                              c.validationStatus === 'validada' ? 'declarada' : 'validada',
-                            ),
-                          c.validationStatus === 'validada'
-                            ? 'Validación quitada.'
-                            : 'Capacidad validada.',
-                        )
-                      }
-                    >
-                      {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
-                    </Button>{' '}
-                    <Button
-                      variant="tertiary"
-                      size="compact"
-                      disabled={ocupada === c.id}
-                      onClick={() =>
-                        aplicar(
-                          c.id,
-                          () =>
-                            setVisibility(
-                              c.id,
-                              c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
-                            ),
-                          c.visibility === 'ecosistema'
-                            ? 'Capacidad reservada a tu institución.'
-                            : 'Capacidad compartida con el ecosistema.',
-                        )
-                      }
-                    >
-                      {c.visibility === 'ecosistema'
-                        ? 'Reservar a mi institución'
-                        : 'Compartir con el ecosistema'}
-                    </Button>
-                  </>
-                )}
-              </td>
+              {canManage && (
+                <td data-label="Acciones">
+                  {/* Nada sobre lo ajeno, ni siquiera deshabilitado: no es que
+                      falte permiso hoy, es que esa fila no es de esta casa. */}
+                  {c.ownedByMe && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        size="compact"
+                        disabled={ocupada === c.id}
+                        onClick={() =>
+                          aplicar(
+                            c.id,
+                            () =>
+                              setValidationStatus(
+                                c.id,
+                                c.validationStatus === 'validada' ? 'declarada' : 'validada',
+                              ),
+                            c.validationStatus === 'validada'
+                              ? 'Validación quitada.'
+                              : 'Capacidad validada.',
+                          )
+                        }
+                      >
+                        {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
+                      </Button>{' '}
+                      <Button
+                        variant="tertiary"
+                        size="compact"
+                        disabled={ocupada === c.id}
+                        onClick={() =>
+                          aplicar(
+                            c.id,
+                            () =>
+                              setVisibility(
+                                c.id,
+                                c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
+                              ),
+                            c.visibility === 'ecosistema'
+                              ? 'Capacidad reservada a tu institución.'
+                              : 'Capacidad compartida con el ecosistema.',
+                          )
+                        }
+                      >
+                        {c.visibility === 'ecosistema'
+                          ? 'Reservar a mi institución'
+                          : 'Compartir con el ecosistema'}
+                      </Button>
+                    </>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

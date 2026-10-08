@@ -161,5 +161,19 @@ describe("CapabilitiesSearch", () => {
     const aviso = await screen.findByRole('status');
     expect(aviso.textContent).toContain('Capacidad validada.');
   });
+
+  it('con canManage=false no ofrece columna ni botones de acciones (#330)', async () => {
+    buscar.mockResolvedValue({
+      capacidades: [
+        cap({ id: 'c-1', validationStatus: 'declarada', visibility: 'institucional' }) as never,
+      ],
+      total: 1,
+    });
+    render(<CapabilitiesSearch canManage={false} />);
+    const fila = await screen.findByTestId('cap-c-1');
+    expect(screen.queryByRole('columnheader', { name: 'Acciones' })).toBeNull();
+    expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+    expect(within(fila).queryByRole('button', { name: /reservar|compartir/i })).toBeNull();
+  });
 });
 
