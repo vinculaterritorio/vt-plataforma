@@ -7264,10 +7264,12 @@ components:
         createdAt: {type: string, format: date-time}
     CollaborationInvitation:
       type: object
-      required: [id, candidateId, status, sentAt, expiresAt]
+      # `candidateId` salió de `required` con la 0089 (#343): lo recibe siempre
+      # la organización que INVITA, y nunca la invitada cuando responde.
+      required: [id, status, sentAt, expiresAt]
       properties:
         id: {type: string, format: uuid}
-        candidateId: {type: string, format: uuid}
+        candidateId: {type: string, format: uuid, description: "El candidato del que cuelga la invitación. Presente para la organización que invita (en actions/invite siempre; en actions/respond cuando es ella quien anota la respuesta). AUSENTE cuando quien responde es la organización invitada: el candidato es de quien busca y la invitada no recibe ni su identificador"}
         status: {type: string, enum: [enviada, aceptada, rechazada, expirada]}
         message: {type: string, nullable: true}
         sentAt: {type: string, format: date-time}

@@ -618,6 +618,10 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(r.status).toBe("aceptada");
     expect(r.respondedAt).not.toBeNull();
     expect(r.responseNote).toBe(NOTA);
+    // El candidato es de quien busca: la invitada no recibe ni su identificador,
+    // tampoco en la respuesta de esta ruta.
+    expect(r).not.toHaveProperty("candidateId");
+    expect(JSON.stringify(r)).not.toContain(candInvitada);
   });
 
   it("…y queda RASTRO EN LA BITÁCORA de quien respondió: quién, qué y sobre qué, sin la nota", async () => {
@@ -751,6 +755,8 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       }),
     );
     expect(r.status).toBe("rechazada");
+    // A quien invita sí le llega el candidato: es suyo.
+    expect(r.candidateId).toBe(candidato);
     // El evento cae en la bitácora de la EMPRESA, que es quien respondió, y su
     // sujeto es el desafío. Hasta la 0089 era el id del candidato.
     const eventos = await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d4);

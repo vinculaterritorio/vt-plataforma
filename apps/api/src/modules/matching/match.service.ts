@@ -45,10 +45,11 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
  * DECISIONES INTERINAS (08-10-2026, I-10; a ratificar por el dueño). Las reglas
  * NO están en este archivo: viven en la base (`vt_invitacion_vigente()` y las
  * políticas de la 0089). Aquí sólo se decide QUÉ operaciones declaran el
- * alcance de invitación, y son cinco:
+ * alcance de invitación, y son cinco funciones:
  *
  *   · leer UN desafío al que se fue invitada (`leerDesafioComoInvitada`),
- *   · listarlos y contarlos (`listarDesafiosComoInvitada`, `contar…`),
+ *   · listarlos (`listarDesafiosComoInvitada`) y
+ *   · contarlos (`contarDesafiosComoInvitada`),
  *   · la bandeja (`pendientes`), y
  *   · responder la invitación recibida (`responderInvitacion`, segundo camino).
  *
@@ -174,27 +175,24 @@ const RECHAZOS_AL_RESPONDER: Readonly<Record<string, Traduccion>> = {
 };
 
 /**
- * Lee una fila y exige que sea de la organización activa. En `match_candidate` y
- * `collaboration_invitation` RLS ya aísla, así que esto es cinturón y tirantes;
- * se mantiene porque el día que alguna gane una política de lectura ampliada
- * —como pasó en `capability`— la comprobación ya está donde tiene que estar.
+ * Lee un candidato y exige que sea de la organización activa. En
+ * `match_candidate` RLS ya aísla, así que esto es cinturón y tirantes; se
+ * mantiene porque el día que la tabla gane una política de lectura ampliada la
+ * comprobación ya está donde tiene que estar.
+ *
+ * Ese día llegó para `collaboration_invitation` con la 0089 (#343): la invitada
+ * lee la suya. Por eso las invitaciones ya no pasan por aquí —quien las
+ * responde puede no ser quien las envió— y `responderInvitacion` hace su propia
+ * lectura, con la misma comparación de organización para el camino de siempre.
  */
 const exigirPropia = async (
   t: Tx,
   ctx: RequestContext,
-  tabla: "match_candidate" | "collaboration_invitation",
+  tabla: "match_candidate",
   id: string,
   que: string,
 ): Promise<Row> => {
-  const extra =
-    // VT-IAM-RF-009, «invitaciones y accesos temporales deben poder expirar o
-    // revocarse»: la vigencia se calcula aquí y se IMPONE abajo, en la condición
-    // `status = 'enviada' AND expires_at > now()`. La otra mitad —revocar— vive
-    // en las membresías, y desde el 06-09 revocar además corta la sesión viva.
-    tabla === "collaboration_invitation" ? ", (expires_at < now()) AS vencida" : "";
-  const fila = rows(
-    await t.query(`SELECT *${extra} FROM ${tabla} WHERE id = $1`, [id]),
-  )[0];
+  const fila = rows(await t.query(`SELECT * FROM ${tabla} WHERE id = $1`, [id]))[0];
   if (!fila || String(fila.organization_id) !== ctx.organizationId) noEncontrado(que);
   return fila!;
 };
@@ -633,6 +631,13 @@ export const responderInvitacion = async (
   const comoQuienInvita = await withTenantContext(tx, ctx, async (t) => {
     const actual = rows(
       await t.query(
+        // VT-IAM-RF-009, «invitaciones y accesos temporales deben poder expirar
+        // o revocarse»: la vigencia la calcula la BASE, aquí y en `invitar`
+        // (`status = 'enviada' AND expires_at > now()`), nunca el reloj de este
+        // proceso. Desde la 0089 esa misma vigencia decide además qué lee la
+        // organización invitada (`vt_invitacion_vigente`). La otra mitad
+        // —revocar— vive en las membresías; revocar una invitación ya aceptada
+        // no tiene ruta: hoy sólo se corta cerrando el desafío.
         `SELECT *, (expires_at < now()) AS vencida FROM collaboration_invitation WHERE id = $1`,
         [invitationId],
       ),
