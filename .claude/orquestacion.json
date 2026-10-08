@@ -20,12 +20,13 @@
   "declarado": {
     "311": {
       "clase": "Cierre",
-      "falta": "medición en navegador a 1440 y 390 con axe; el arreglo ya está en main (8ce19e9, d3b3f33)",
+      "falta": "medida y arreglada en el main local (evidencia en gobernanza/evidencia/issue-311/MEDICION_NAVEGADOR_2026-10-08.md). Falta: pnpm verify, empujar y cerrar",
       "capas": false,
       "sensible": false,
       "diagnostico": false,
-      "navegador": true,
-      "produccion": false
+      "navegador": false,
+      "produccion": false,
+      "espera": "un GITHUB_TOKEN_CLASIC vigente para empujar y cerrar"
     },
     "314": {
       "clase": "Construcción",

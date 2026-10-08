@@ -261,7 +261,7 @@ export default function SeguridadPage() {
       </div>
 
       {consultando ? (
-        <p className={styles.cargando}>Consultando la postura de seguridad…</p>
+        <Cargando variante="linea">Consultando la postura de seguridad…</Cargando>
       ) : error ? (
         <p className={styles.error} role="alert">
           {error}
