@@ -47,8 +47,11 @@
 --
 -- 4. Disparador `platform_admin_sin_reclamo_nuevo`: ninguna fila NUEVA nace con
 --    `origen = 'reclamo'`, ni una existente pasa a tenerlo, ni una reclamada se
---    muda a otra identidad. Vale para todo rol, también para el dueño de la
---    tabla y para un superusuario que siembre a mano.
+--    muda a otra identidad. Vale para todo rol mientras el disparador esté
+--    encendido: protege de un descuido, no de quien lo apaga. El dueño de la
+--    tabla puede deshabilitarlo (`ALTER TABLE … DISABLE TRIGGER`) y un
+--    superusuario saltárselo (`session_replication_role = replica`); medido en
+--    el CONTRA del 08-10-2026.
 --
 -- ─── POR QUÉ `SECURITY DEFINER`, Y POR QUÉ AQUÍ NO ES EL DEFECTO DE LA 0064 ──
 -- La función tiene que escribir donde el runtime ya no puede: corre con los
