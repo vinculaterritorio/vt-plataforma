@@ -238,5 +238,20 @@ describe("CapabilitiesSearch", () => {
     const enlace = within(fila).getByRole('link', { name: 'Editar' });
     expect(enlace.getAttribute('href')).toBe('/capabilities/c-1/editar');
   });
+
+  it('no ofrece «Editar» si el API que responde no sabe editar (no manda puedeValidar)', async () => {
+    // Un API anterior a `PATCH /capabilities/:id` no trae `puedeValidar` en la
+    // fila. La web puede ir desplegada por delante: no ofrece una acción cuyo
+    // guardado fallaría siempre (concilio del 09-10-2026, P5).
+    const delApiAnterior = cap({ id: 'c-1', title: 'Laboratorio original' }) as Record<string, unknown>;
+    delete delApiAnterior.puedeValidar;
+    delete delApiAnterior.motivoNoPuedeValidar;
+    buscar.mockResolvedValue({ capacidades: [delApiAnterior as never], total: 1 });
+    render(<CapabilitiesSearch canManage={true} />);
+    const fila = await screen.findByTestId('cap-c-1');
+    expect(within(fila).queryByRole('link', { name: 'Editar' })).toBeNull();
+    // Lo que el API anterior sí sabe hacer sigue ofrecido.
+    expect(within(fila).getByRole('button', { name: 'Validar' })).toBeTruthy();
+  });
 });
 

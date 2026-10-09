@@ -84,3 +84,22 @@ No se puede derivar ni deshacer: la cuenta de prueba de producción (#67); D-4;
 | I-14 | **Una capacidad sin autor no se valida desde la aplicación** (403; lo resuelve la administración de la plataforma) | Sin autor no se puede comprobar la segregación. Medido el 09-10 en la copia de producción: 6 capacidades, ninguna sin autor | Sólo la condición del servicio |
 | I-15 | **La autora puede pasar su capacidad a `en_revision`**; no puede ponerla en `validada` ni `rechazada`. Queda pendiente del dueño qué hace una universidad con un solo gestor institucional | Pedir revisión no es validarse | La condición del servicio |
 | I-16 | **Editar una capacidad es una página (`/capabilities/[id]/editar`), no un modal** | CLAUDE.md: el modal es sólo para confirmar lo irreversible | La página; volver al modal sería contra la regla |
+
+## Revisadas por el concilio el 09-10-2026 (acta: `gobernanza/gates/CONCILIO_2026-10-09_ACTA.md`)
+
+Las cuatro de arriba las escribió el orquestador solo. El concilio (backend,
+frontend, ui-ux, bi y CONTRA; tres etapas) las revisó el mismo día. **Manda esta
+tabla sobre la anterior.** Siguen siendo interinas, ahora del concilio, a
+ratificar por el dueño.
+
+| # | Queda así | Voto |
+|---|---|---|
+| I-13 | **Modificada.** Editar una capacidad validada o rechazada la devuelve a «declarada» **sólo si algún valor difiere de verdad**; también desde «en revisión». El evento deja en `detail` un código de sello anulado y la pantalla lo dice al volver al listado | 5 de 5 |
+| I-14 | **Confirmada**, con una corrección: el mensaje no promete que «lo resuelve la plataforma», porque hoy ninguna ruta de plataforma valida capacidades | 5 de 5 |
+| I-15 | **Confirmada con tres condiciones:** quien editó por última vez tampoco valida; la autora no deshace un dictamen ajeno (ni quita un sello que puso otra persona ni revierte su rechazo); y pedir revisión tiene control en pantalla. Con un solo gestor, la capacidad queda sin validar hasta que la plataforma dé un segundo gestor (L-196), y el error dice ese paso. No se abre una ruta de plataforma: exigiría una política RLS nueva, que es del dueño | 5 de 5 |
+| I-16 | **Confirmada:** la edición es una página propia | 5 de 5 |
+
+**No decidido por el concilio, va al dueño:** si pedir revisión debe subir el
+puntaje de una capacidad (hoy «en revisión» puntúa 0,60 frente a 0,30; los
+pesos son P-03), y qué se hace con las 2 capacidades de la empresa que están
+validadas y selladas por su propia autora, congeladas por I-9.

@@ -220,6 +220,15 @@ export function CapabilitiesSearch({
         <tbody>
           {rows.map((c) => {
             const bloqueoValidar = c.validationStatus !== 'validada' && c.puedeValidar === false;
+            /*
+             * «Editar» sólo se ofrece si el API que responde sabe editar. El API que
+             * trae `PATCH /capabilities/:id` es el mismo que manda `puedeValidar`
+             * en cada fila; uno anterior no manda el campo y el guardado fallaría
+             * siempre. Lo que se puede hacer llega del servidor (concilio del
+             * 09-10-2026, P5): la web puede desplegarse antes que el API sin
+             * ofrecer una acción rota.
+             */
+            const apiSabeEditar = typeof c.puedeValidar === 'boolean';
             return (
               <tr key={c.id} data-testid={`cap-${c.id}`}>
                 <td data-label="Capacidad">
@@ -254,12 +263,16 @@ export function CapabilitiesSearch({
                         falte permiso hoy, es que esa fila no es de esta casa. */}
                     {c.ownedByMe && (
                       <>
-                        <Link
-                          href={`/capabilities/${c.id}/editar`}
-                          className={styles.titleLink}
-                        >
-                          Editar
-                        </Link>{' '}
+                        {apiSabeEditar && (
+                          <>
+                            <Link
+                              href={`/capabilities/${c.id}/editar`}
+                              className={styles.titleLink}
+                            >
+                              Editar
+                            </Link>{' '}
+                          </>
+                        )}
                         <Button
                           variant="secondary"
                           size="compact"

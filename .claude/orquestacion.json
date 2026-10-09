@@ -4,15 +4,15 @@
     "codex": "sin tokens desde el 08-10-2026 (lo dijo el dueño); su trabajo de #314 grupo 1 está confirmado en codex/314-incidentes y en rescate/codex-314-20261008"
   },
   "cola": [
+    344,
     343,
+    337,
     327,
     329,
     331,
     332,
-    337,
     335,
-    314,
-    344
+    314
   ],
   "declarado": {
     "314": {
@@ -26,7 +26,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "en main y empujado, con los arreglos del CONTRA integrados (9d0bc33, entrega de Agy 8677bb1) y la suite completa del API en verde sobre c08a51a (163 de 163; trinquete en 200). FALTA para cerrar: recorrido en navegador (1440 y 390, teclado, la página /capabilities/[id]/editar) y desplegar el API con autorización específica del dueño; después, tabla de criterios y ## Evidencia",
+      "falta": "en main y empujada. El permiso por rol y tipo resistió el CONTRA y el concilio. Se cierra junto con el punto 2 de #344: falta el recorrido en navegador y desplegar el API, que el concilio recomienda no hacer hasta cerrar los huecos de #344",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -77,7 +77,34 @@
     },
     "344": {
       "clase": "Construcción",
-      "falta": "punto 2: en main y empujado, con los arreglos del CONTRA integrados (9d0bc33, entrega de Agy 8677bb1) y la suite completa del API en verde sobre c08a51a (163 de 163; trinquete en 200). FALTA para cerrar: recorrido en navegador (1440 y 390, teclado, la página /capabilities/[id]/editar) y desplegar el API con autorización específica del dueño; después, tabla de criterios y ## Evidencia. El punto 1 sale con #327 y #329; la issue tiene siete puntos"
+      "falta": "punto 2: en main, pero el concilio del 09-10 NO lo ratificó: faltan los seis pasos declarados. El API no se despliega antes. El punto 1 sale con #327 y #329; la issue tiene siete puntos",
+      "criterio": "punto 2: se edita una capacidad desde su fila y la segregación de funciones la impone el código, no el rótulo (concilio del 09-10, L-205)",
+      "pasos": [
+        {
+          "paso": "Pruebas que hoy fallan: otra gestora edita la capacidad de A y la valida; la autora manda declarada sobre su rechazada; la autora quita un sello ajeno; PATCH idéntico sobre una validada (agente backend, en su árbol)",
+          "hecho": false
+        },
+        {
+          "paso": "API: comparar valores, reiniciar también desde en_revision, detail con código de sello anulado, quién editó por última vez (migración 0091) y segregar contra ello, bloqueo de fila al validar, mensajes de I-14 e I-15",
+          "hecho": false
+        },
+        {
+          "paso": "Re-medir: suite completa del API en base limpia y ensayo de la 0091 sobre copia de producción",
+          "hecho": false
+        },
+        {
+          "paso": "Web: control de pedir revisión, aviso al volver al listado, insignias distinguibles, región en vez de ecosistema, Quitar validación según el servidor (agente frontend, con el checklist de ui-ux)",
+          "hecho": false
+        },
+        {
+          "paso": "CONTRA en sólo lectura ANTES de mezclar, y recorrido en navegador a 1440 y 390",
+          "hecho": false
+        },
+        {
+          "paso": "Concilio: recomendación al dueño sobre desplegar el API; producción con su autorización; cierre con evidencia",
+          "hecho": false
+        }
+      ]
     }
   },
   "no_tocar": [
@@ -115,11 +142,16 @@
       "estado": "escrita y sellada en origin/claude/343; ensayada sobre copia de producción el 09-10; sin integrar ni aplicar",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0091",
+    "siguiente_libre": "0092",
     "0090": {
       "issue": 337,
       "quien": "Agy",
       "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva)"
+    },
+    "0091": {
+      "issue": 344,
+      "quien": "agente backend",
+      "estado": "reservada el 09-10 (columna de quién editó por última vez una capacidad; concilio L-205)"
     }
   },
   "produccion": {

@@ -310,14 +310,33 @@ no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 ### Retomar aquí (09-10-2026) — #67 y la épica #307 cerradas; #343 a medias; capacidades en main, falta navegador y API
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
-Asientos: LEDGER L-201 (rectificado por L-202), L-203 y L-204. Detalle, cifras
+
+- **REGLA DEL DUEÑO (09-10): todo se decide en el concilio, y las preguntas del
+  orquestador pasan primero por él.** Tres etapas (LEARN-067, modelo
+  `karpathy/llm-council`): opiniones independientes de `backend`, `frontend`,
+  `bi`, `ui-ux` y `qa` como CONTRA → revisión cruzada anónima con orden →
+  síntesis de quien preside, que no opina. El CONTRA va **antes** de mezclar.
+  Acta en `gobernanza/gates/`. Al dueño le llega la recomendación del consejo,
+  no una lista de dudas.
+- **El concilio del 09-10 NO ratificó capacidades tal cual** (L-205, acta
+  `gobernanza/gates/CONCILIO_2026-10-09_ACTA.md`): I-13 modificada, I-15 con tres
+  condiciones, y **el API no se despliega** hasta cerrar los huecos de
+  segregación (otra gestora reescribe una capacidad ajena y valida su texto; la
+  autora quita un sello ajeno) y recorrer en navegador. Primera tarea: las
+  pruebas que hoy fallan. Migración **0091** reservada (quién editó por última
+  vez). Orden decidido: huecos de capacidades → #343 → #337.
+- **La épica #307 se reabrió** por decisión del concilio: #67 queda cerrada con
+  su alcance (guion probado en local, un rol), y la corrida en producción y por
+  roles vive en una hija nueva, bloqueada por la cuenta de prueba.
+
+Asientos: LEDGER L-201 (rectificado por L-202), L-203, L-204 y L-205. Detalle, cifras
 y pasos: `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md` (su §10
 manda sobre las anteriores).
 
 - **Abiertas: 11** (medido tras los cierres: #5, #314, #327, #329, #330, #331, #332,
   #335, #337, #343, #344). Hoy se cerraron **#67** (humo autenticado: guion listo y
   probado en local; producción espera la cuenta de prueba, D-3) y la épica
-  **#307**. #346 y #342 se cerraron el 08-10 (L-200) y están en producción.
+  **#307**, que el concilio reabrió horas después (ver arriba). #346 y #342 se cerraron el 08-10 (L-200) y están en producción.
 - **#343** (la universidad invitada ve el desafío y responde): rama
   `worktree-agent-a1b78bf702931b18a`, empujada como `origin/claude/343`, **sin
   integrar**. Base, API y contrato medidos; migración **0089** sellada y
