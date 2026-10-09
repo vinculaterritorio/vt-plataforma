@@ -1,6 +1,6 @@
 {
   "$schema_comment": "Set rescatado del Network/Burp de prod 2026-09-11 (sesión autenticada). Sin cookies. Esperado_ahora = API Railway pre-diseño; esperado_tras_redeploy = main@73af12e.",
-  "base": "https://www.vinculaterritorio.cl",
+  "base": "https://plataforma.vinculaterritorio.cl",
   "captured_at": "2026-09-11T13:49:00Z",
   "source": "Burp/Network www.vinculaterritorio.cl (owner); no persistir vt_sid",
   "core_vs01": [
