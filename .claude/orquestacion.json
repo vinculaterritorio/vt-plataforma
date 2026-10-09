@@ -25,13 +25,9 @@
       "navegador": false,
       "produccion": false
     },
-    "344": {
-      "clase": "Construcción",
-      "falta": "puntos 1 y 2"
-    },
     "330": {
       "clase": "Construcción",
-      "falta": "todo. En construcción por Agy en agy/330 desde el 08-10, con el encargo .claude/encargos/agy-330.md",
+      "falta": "construida por Agy y entregada el 08-10 (7b20a78). Mezclada con main en integracion/agy-344 (f8e5fa7) por la sesión principal, a quien le toca re-medir, CONTRA e integrar; estuvo 19 h sin integrar por omisión de la sesión principal",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -43,6 +39,16 @@
         "apps/web/src/app/(protected)/capabilities/",
         "apps/web/src/services/roles.ts"
       ]
+    },
+    "337": {
+      "clase": "Construcción",
+      "falta": "todo. En construcción por Agy en agy/337 (desde integracion/agy-344) desde el 09-10, con el encargo .claude/encargos/agy-337.md. Al entregar, Agy pasa al CONTRA en sólo lectura de #343",
+      "capas": true,
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": true,
+      "produccion": false,
+      "criterio": "los de la issue #337"
     },
     "343": {
       "criterio": "la universidad invitada a un desafío lo ve y puede responder; quien no fue invitada sigue sin verlo (404 indistinguible)",
@@ -69,6 +75,10 @@
         }
       ],
       "falta": "paso 1 hecho y medido el 09-10 en la rama worktree-agent-a1b78bf702931b18a (c47b564, con main mezclado): 77 migraciones desde cero, suite SQL 76 PASA, 22 ficheros del API con 555 en verde. Sigue el paso 2: suite completa del API y ensayo de la 0089 sobre copia fiel de producción"
+    },
+    "344": {
+      "clase": "Construcción",
+      "falta": "punto 2 construido por Agy y entregado el 08-10 (9b2ee3d), en integracion/agy-344 (f8e5fa7): falta re-medir, CONTRA e integrar (sesión principal). El punto 1 sale con #327 y #329"
     }
   },
   "no_tocar": [
@@ -106,7 +116,12 @@
       "estado": "escrita y sellada en la rama worktree-agent-a1b78bf702931b18a; sin integrar ni aplicar",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0090"
+    "siguiente_libre": "0091",
+    "0090": {
+      "issue": 337,
+      "quien": "Agy",
+      "estado": "reservada el 09-10 (sólo si #337 necesita columna nueva); reserva confirmada en local, sin empujar"
+    }
   },
   "produccion": {
     "salud": "https://plataforma.vinculaterritorio.cl/api/v1/health"
