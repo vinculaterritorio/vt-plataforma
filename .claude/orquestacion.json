@@ -49,7 +49,7 @@
       "pasos": [
         {
           "paso": "Base, API y contrato, con la migración 0089 (agente backend, en su árbol)",
-          "hecho": false
+          "hecho": true
         },
         {
           "paso": "Re-medir: suite del API sobre la rama y ensayo de la 0089 sobre copia fiel de producción",
@@ -68,7 +68,7 @@
           "hecho": false
         }
       ],
-      "falta": "en construcción: paso 1"
+      "falta": "paso 1 hecho y medido el 09-10 en la rama worktree-agent-a1b78bf702931b18a (c47b564, con main mezclado): 77 migraciones desde cero, suite SQL 76 PASA, 22 ficheros del API con 555 en verde. Sigue el paso 2: suite completa del API y ensayo de la 0089 sobre copia fiel de producción"
     }
   },
   "no_tocar": [
@@ -103,7 +103,8 @@
     "0089": {
       "issue": 343,
       "quien": "agente backend",
-      "estado": "reservada"
+      "estado": "escrita y sellada en la rama worktree-agent-a1b78bf702931b18a; sin integrar ni aplicar",
+      "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
     "siguiente_libre": "0090"
   },
