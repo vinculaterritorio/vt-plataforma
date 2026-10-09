@@ -100,7 +100,8 @@ interface Desafio {
   ownedByActiveOrganization: boolean;
   access: string;
   visibleTo: { owner: boolean; admissibilityReviewer: boolean; invitedOrganizations: number | null };
-  receivedInvitations: InvitacionRecibida[];
+  /** Sólo viaja cuando `access` es `invitation`. */
+  receivedInvitations?: InvitacionRecibida[];
 }
 interface Invitacion {
   id: string;
@@ -385,7 +386,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     // Lo que la pantalla tiene que pintar (#343, criterio 4).
     expect(d.access).toBe("owner");
     expect(d.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: 0 });
-    expect(d.receivedInvitations).toEqual([]);
+    expect(d).not.toHaveProperty("receivedInvitations");
     // La dueña lo prioriza: es gestión suya, y la invitada no tiene que verlo.
     // Sin esto el recorte de más abajo no mediría nada: `null` ya sería `null`.
     const priorizado = await ok<Desafio>(
@@ -434,7 +435,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_EMPRESA));
     expect(d.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: 1 });
     expect(d.access).toBe("owner");
-    expect(d.receivedInvitations).toEqual([]);
+    expect(d).not.toHaveProperty("receivedInvitations");
   });
 
   // ─────────────────────────────────────── criterio 1: «Mi trabajo» y la ficha
@@ -472,7 +473,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(d.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: null });
 
     expect(d.receivedInvitations).toHaveLength(1);
-    const inv = d.receivedInvitations[0]!;
+    const inv = d.receivedInvitations![0]!;
     expect(inv.id).toBe(invitacion);
     expect(inv.status).toBe("enviada");
     expect(inv.message).toBe(MENSAJE);
@@ -493,7 +494,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(filas.map((x) => x.id)).toEqual([d1]);
     expect(total).toBe(1);
     expect(filas[0]!.access).toBe("invitation");
-    expect(filas[0]!.receivedInvitations.map((i) => i.id)).toEqual([invitacion]);
+    expect(filas[0]!.receivedInvitations!.map((i) => i.id)).toEqual([invitacion]);
     // La lista de siempre no cambia de alcance.
     const propios = await ok<Desafio[]>(await pedir("/challenges?limit=200", SID_INVITADA));
     expect(propios.find((x) => x.id === d1)).toBeUndefined();
@@ -586,13 +587,13 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     }
     // La invitación sigue pendiente.
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
-    expect(d.receivedInvitations[0]!.status).toBe("enviada");
+    expect(d.receivedInvitations![0]!.status).toBe("enviada");
   });
 
   it("quien revisa la admisibilidad lo sigue leyendo por SU camino, y sin saber a quién se invitó", async () => {
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_ST));
     expect(d.access).toBe("admissibility_review");
-    expect(d.receivedInvitations).toEqual([]);
+    expect(d).not.toHaveProperty("receivedInvitations");
     expect(d.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: null });
     expect((await invitados(SID_ST)).filas).toEqual([]);
     expect(await enBandeja(SID_ST, invitacion)).toBeUndefined();
@@ -641,8 +642,8 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   it("tras aceptar: sale de la bandeja, sigue leyendo el desafío y no puede responder otra vez", async () => {
     expect(await enBandeja(SID_INVITADA, invitacion)).toBeUndefined();
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
-    expect(d.receivedInvitations[0]!.status).toBe("aceptada");
-    expect(d.receivedInvitations[0]!.responseNote).toBe(NOTA);
+    expect(d.receivedInvitations![0]!.status).toBe("aceptada");
+    expect(d.receivedInvitations![0]!.responseNote).toBe(NOTA);
     expect((await invitados(SID_INVITADA)).filas.map((x) => x.id)).toEqual([d1]);
 
     const otraVez = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_INVITADA, {
@@ -714,7 +715,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     const nueva = await invitar(candidato);
     const d = await ok<Desafio>(await pedir(`/challenges/${d3}`, SID_INVITADA));
     // De las dos, la invitada sólo ve la vigente.
-    expect(d.receivedInvitations.map((i) => i.id)).toEqual([nueva.id]);
+    expect(d.receivedInvitations!.map((i) => i.id)).toEqual([nueva.id]);
     invitacionD3 = nueva.id;
   });
 

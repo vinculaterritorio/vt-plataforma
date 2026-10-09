@@ -163,8 +163,18 @@ function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
         fila.status !== "draft" && fila.submitted_at !== null && fila.submitted_at !== undefined,
       invitedOrganizations: propio ? (lectores.invitadas ?? 0) : null,
     },
-    // Vacía salvo cuando se lee por invitación: ahí lleva las propias y vigentes.
-    receivedInvitations: porInvitacion ? lectores.invitaciones!.map(comoInvitacionRecibida) : [],
+    /*
+     * SÓLO cuando se lee por invitación: ahí lleva las propias y vigentes. Para
+     * la dueña y para quien revisa el campo NO VIAJA (ni `[]`): no recibieron
+     * ninguna invitación a este desafío, y una lista que siempre llega vacía
+     * hacía pasar por «listado sin filas» cada respuesta de escritura de la
+     * dueña, que así dejaba de contar como comparada con el contrato
+     * (`esListadoVacio`, pruebas/contrato.ts). Quien lo consuma se guía por
+     * `access`, no por la longitud de la lista.
+     */
+    ...(porInvitacion
+      ? { receivedInvitations: lectores.invitaciones!.map(comoInvitacionRecibida) }
+      : {}),
     // RF-007. Viaja al lado del estado y sin mezclarse con él: son dos
     // dimensiones y la pantalla las tiene que poder pintar por separado.
     priority: soloParaLaDuenaYQuienRevisa(fila.priority ?? null),
