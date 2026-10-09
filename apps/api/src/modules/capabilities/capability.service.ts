@@ -86,12 +86,17 @@ export interface CapacidadVisible {
   visibility: string;
   availability: string | null;
   ownedByMe: boolean;
-  createdBy?: string | null;
+  puedeValidar: boolean;
+  motivoNoPuedeValidar: string | null;
   createdAt: unknown;
 }
 
 const validacion = (mensaje: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
+};
+
+const prohibido = (mensaje: string): never => {
+  throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, mensaje);
 };
 
 const noEncontrada = (): never => {
@@ -117,8 +122,29 @@ const noEncontrada = (): never => {
  * esto no lo impide la base: lo impide esta función, y por eso tiene prueba por
  * los dos lados.
  */
-const proyectar = (fila: Row, organizacionActiva: string): CapacidadVisible => {
+const proyectar = (
+  fila: Row,
+  organizacionActiva: string,
+  identityActiva?: string,
+): CapacidadVisible => {
   const propia = String(fila.organization_id) === organizacionActiva;
+  let puedeValidar = false;
+  let motivoNoPuedeValidar: string | null = null;
+  if (propia) {
+    if (!fila.created_by) {
+      puedeValidar = false;
+      motivoNoPuedeValidar =
+        "No consta quién registró la capacidad. Debe resolverlo la administración de la plataforma.";
+    } else if (identityActiva && String(fila.created_by) === String(identityActiva)) {
+      puedeValidar = false;
+      motivoNoPuedeValidar =
+        "No puedes validar una capacidad que registraste tú misma (segregación de funciones).";
+    } else {
+      puedeValidar = true;
+      motivoNoPuedeValidar = null;
+    }
+  }
+
   return {
     id: String(fila.id),
     organizationId: String(fila.organization_id),
@@ -137,9 +163,8 @@ const proyectar = (fila: Row, organizacionActiva: string): CapacidadVisible => {
     visibility: String(fila.visibility),
     availability: (fila.availability as string) ?? null,
     ownedByMe: propia,
-    ...(propia && fila.created_by
-      ? { createdBy: String(fila.created_by) }
-      : {}),
+    puedeValidar,
+    motivoNoPuedeValidar,
     createdAt: fila.created_at,
   };
 };
@@ -149,12 +174,20 @@ const proyectar = (fila: Row, organizacionActiva: string): CapacidadVisible => {
  * la consulta devuelva fila: la política de lectura del ecosistema deja ver las
  * ajenas, y un UPDATE sobre una de ellas afecta cero filas sin dar error.
  */
-const exigirPropia = async (t: Tx, ctx: RequestContext, id: string): Promise<Row> => {
+const exigirPropia = async (
+  t: Tx,
+  ctx: RequestContext,
+  id: string,
+  forUpdate = false,
+): Promise<Row> => {
   // Un id malformado no puede existir, y tiene que responder lo MISMO que uno
   // ajeno: si el 500 de PostgreSQL —«invalid input syntax for type uuid»—
   // llegara al cliente, la forma del error ya diría si el uuid es real (B3 §33).
   if (!isUuid(id)) noEncontrada();
-  const fila = rows(await t.query(`SELECT * FROM capability WHERE id = $1`, [id]))[0];
+  const sql = forUpdate
+    ? `SELECT * FROM capability WHERE id = $1 FOR UPDATE`
+    : `SELECT * FROM capability WHERE id = $1`;
+  const fila = rows(await t.query(sql, [id]))[0];
   if (!fila || String(fila.organization_id) !== ctx.organizationId) {
     // Ajena e inexistente responden igual: quien no puede tocarla tampoco tiene
     // por qué saber que existe (B3 §33).
@@ -388,7 +421,7 @@ export const buscarCapacidades = async (
     );
     // El nombre se recorta AQUÍ, después de traerlo: la consulta lo necesita
     // para la organización propia y no puede saber por fila si toca.
-    return filas.map((f) => proyectar(f, ctx.organizationId!));
+    return filas.map((f) => proyectar(f, ctx.organizationId!, ctx.identityId));
   });
 };
 
@@ -411,7 +444,7 @@ export const obtenerCapacidad = async (
       ),
     )[0];
     if (!fila) noEncontrada();
-    return proyectar(fila!, ctx.organizationId!);
+    return proyectar(fila!, ctx.organizationId!, ctx.identityId);
   });
 
 /** RF-005. Validar deja constancia de quién y cuándo; el CHECK lo exige. */
@@ -429,15 +462,24 @@ export const validarCapacidad = async (
     }
     const cap = await exigirPropia(t, ctx, id);
 
-    // Segregación de funciones (maker-checker, #344 punto 2): quien registró
-    // la capacidad no puede dictaminar su validación.
-    if (cap.created_by && String(cap.created_by) === String(ctx.identityId)) {
-      validacion(
-        "No puedes validar una capacidad que registraste tú misma (segregación de funciones).",
-      );
+    const sella = estado === "validada" || estado === "rechazada";
+    if (sella) {
+      // I-14: Una capacidad sin autor no se valida desde la aplicación: 403
+      if (!cap.created_by) {
+        prohibido(
+          "No consta quién registró la capacidad. Debe resolverlo la administración de la plataforma.",
+        );
+      }
+
+      // Segregación de funciones (maker-checker, #344 punto 2, I-15, M4): quien registró
+      // la capacidad no puede dictaminar su validación (403 VT_AUTH_FORBIDDEN).
+      if (String(cap.created_by) === String(ctx.identityId)) {
+        prohibido(
+          "No puedes validar una capacidad que registraste tú misma (segregación de funciones).",
+        );
+      }
     }
 
-    const sella = estado === "validada" || estado === "rechazada";
     const fila = rows(
       await t.query(
         `UPDATE capability
@@ -472,12 +514,33 @@ export const actualizarCapacidad = async (
   input: CapacidadEdicionInput,
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
-    const previa = await exigirPropia(t, ctx, id);
+    // M6: Lectura con FOR UPDATE dentro de la transacción
+    const previa = await exigirPropia(t, ctx, id, true);
 
-    let nuevoTitulo = previa.title;
+    // B5: PATCH {} no escribe ni audita
+    const campos = [
+      "title",
+      "description",
+      "subjectType",
+      "subjectUnit",
+      "taxonomyId",
+      "availability",
+    ] as const;
+    const algunoPresente = campos.some((k) => input[k] !== undefined);
+    if (!algunoPresente) {
+      return previa;
+    }
+
+    let nuevoTitulo: string = String(previa.title ?? "");
     if (input.title !== undefined) {
-      nuevoTitulo = String(input.title ?? "").trim();
+      if (typeof input.title !== "string") {
+        validacion("El título de la capacidad debe ser texto.");
+      }
+      nuevoTitulo = input.title.trim();
       if (!nuevoTitulo) validacion("La capacidad necesita un título.");
+      if (nuevoTitulo.length > 300) {
+        validacion("El título de la capacidad no puede superar los 300 caracteres.");
+      }
     }
 
     let nuevoTipo = previa.subject_type;
@@ -495,14 +558,26 @@ export const actualizarCapacidad = async (
     let nuevaUnidad: string | null = null;
     if (nuevoTipo === "persona") {
       nuevaPersonaId = previa.subject_person_id ? String(previa.subject_person_id) : null;
+      // M2: PATCH subjectType="persona" sobre no persona da 400
+      if (!nuevaPersonaId) {
+        validacion(
+          "No se puede cambiar el tipo a persona en una capacidad que no fue creada para una persona. Registra una nueva capacidad de persona.",
+        );
+      }
     } else if (nuevoTipo === "unidad") {
       if (input.subjectUnit !== undefined) {
+        if (input.subjectUnit !== null && typeof input.subjectUnit !== "string") {
+          validacion("El nombre de la unidad debe ser texto.");
+        }
         nuevaUnidad = String(input.subjectUnit ?? "").trim();
       } else {
         nuevaUnidad = previa.subject_unit ? String(previa.subject_unit).trim() : null;
       }
       if (!nuevaUnidad) {
         validacion("Una capacidad de unidad necesita el nombre de la unidad.");
+      }
+      if (nuevaUnidad && nuevaUnidad.length > 255) {
+        validacion("El nombre de la unidad no puede superar los 255 caracteres.");
       }
     }
 
@@ -525,14 +600,33 @@ export const actualizarCapacidad = async (
 
     let nuevaDescripcion = previa.description;
     if (input.description !== undefined) {
-      nuevaDescripcion = input.description ? String(input.description).trim() : null;
+      if (input.description !== null) {
+        if (typeof input.description !== "string") {
+          validacion("La descripción de la capacidad debe ser texto.");
+        }
+        if (input.description.length > 5000) {
+          validacion("La descripción de la capacidad no puede superar los 5000 caracteres.");
+        }
+      }
+      // M1: Si viene null o string vacío, vaciar la descripción
+      nuevaDescripcion = (input.description && input.description.trim()) ? input.description.trim() : null;
     }
 
     let nuevaDisponibilidad = previa.availability;
     if (input.availability !== undefined) {
-      nuevaDisponibilidad = input.availability ? String(input.availability).trim() : null;
+      if (input.availability !== null) {
+        if (typeof input.availability !== "string") {
+          validacion("La disponibilidad debe ser texto.");
+        }
+        if (input.availability.length > 500) {
+          validacion("La disponibilidad no puede superar los 500 caracteres.");
+        }
+      }
+      nuevaDisponibilidad = (input.availability && input.availability.trim()) ? input.availability.trim() : null;
     }
 
+    // I-13: Editar el contenido de una capacidad validada o rechazada la devuelve
+    // a declarada y limpia validated_at y validated_by.
     const fila = rows(
       await t.query(
         `UPDATE capability
@@ -543,6 +637,18 @@ export const actualizarCapacidad = async (
                 subject_unit = $6,
                 taxonomy_id = $7,
                 availability = $8,
+                validation_status = CASE
+                  WHEN validation_status IN ('validada', 'rechazada') THEN 'declarada'
+                  ELSE validation_status
+                END,
+                validated_at = CASE
+                  WHEN validation_status IN ('validada', 'rechazada') THEN NULL
+                  ELSE validated_at
+                END,
+                validated_by = CASE
+                  WHEN validation_status IN ('validada', 'rechazada') THEN NULL
+                  ELSE validated_by
+                END,
                 updated_at = now()
           WHERE id = $1
         RETURNING *`,
@@ -564,7 +670,6 @@ export const actualizarCapacidad = async (
       subjectType: "capability",
       subjectId: id,
     });
-
     return fila!;
   });
 

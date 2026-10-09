@@ -92,7 +92,6 @@ export const TIPO_QUE_REGISTRA_NECESIDADES: TipoDeOrganizacion = 'empresa';
  * la otra mitad —el rol— la decide cada aplicación con su lista (gestor institucional).
  */
 export const TIPO_QUE_REGISTRA_CAPACIDADES: TipoDeOrganizacion = 'universidad';
-export const TIPO_QUE_CREA_CAPACIDADES: TipoDeOrganizacion = TIPO_QUE_REGISTRA_CAPACIDADES;
 
 /**
  * Sólo la Secretaría Técnica (`operador`) mantiene el catálogo común de

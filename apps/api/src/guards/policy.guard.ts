@@ -774,7 +774,9 @@ export class PolicyGuard implements CanActivate {
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message:
-            "El registro y edición de capacidades corresponde a las universidades (gestor institucional). Tu rol no permite gestionar capacidades.",
+            "El registro y edición de capacidades corresponde a las universidades (gestor institucional). " +
+            "Si tienes ese rol en tu universidad, cambia a ese contexto desde la barra superior; " +
+            "si no, solicítalo al gestor institucional de tu organización o a quien administra la plataforma.",
           correlationId,
         },
       });

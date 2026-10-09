@@ -20,6 +20,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Checkbox, EmptyState, Input, Select } from '@vt/ui';
@@ -29,12 +30,9 @@ import {
   listTaxonomy,
   setValidationStatus,
   setVisibility,
-  updateCapability,
   type Capability,
   type TaxonomyNode,
 } from '@/services/capabilities';
-import { useOptionalSession } from '@/contexts/SessionContext';
-import { EditarCapacidadModal } from './EditarCapacidadModal';
 import {
   CAPABILITY_VALIDATION_STATUSES,
   CAPABILITY_SUBJECT_TYPES,
@@ -65,15 +63,11 @@ function sujeto(c: Capability): string {
 
 export interface CapabilitiesSearchProps {
   canManage?: boolean;
-  currentIdentityId?: string;
 }
 
 export function CapabilitiesSearch({
-  canManage = true,
-  currentIdentityId,
+  canManage = false,
 }: CapabilitiesSearchProps = {}) {
-  const ses = useOptionalSession();
-  const identityActiva = currentIdentityId ?? ses?.session?.identityId;
 
   const [rows, setRows] = useState<Capability[]>([]);
   /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
@@ -96,50 +90,6 @@ export function CapabilitiesSearch({
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
-
-  /** Estado de edición modal desde la fila (#344 Punto 2). */
-  const [capacidadAEditar, setCapacidadAEditar] = useState<Capability | null>(null);
-  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
-  const [errorEdicion, setErrorEdicion] = useState<string | null>(null);
-
-  const abrirEdicion = (c: Capability) => {
-    setErrorEdicion(null);
-    setCapacidadAEditar(c);
-  };
-
-  const guardarEdicion = async (datos: {
-    title: string;
-    description: string;
-    subjectType: string;
-    subjectUnit: string;
-    taxonomyId: string;
-  }) => {
-    if (!capacidadAEditar) return;
-    setGuardandoEdicion(true);
-    setErrorEdicion(null);
-    try {
-      const actualizada = await updateCapability(capacidadAEditar.id, {
-        title: datos.title,
-        description: datos.description || undefined,
-        subjectType: datos.subjectType,
-        subjectUnit: datos.subjectType === 'unidad' ? datos.subjectUnit : undefined,
-        taxonomyId: datos.taxonomyId || null,
-      });
-      setRows((previas) =>
-        previas.map((c) => (c.id === capacidadAEditar.id ? actualizada : c)),
-      );
-      setAvisoAccion('Capacidad actualizada.');
-      setCapacidadAEditar(null);
-    } catch (err) {
-      setErrorEdicion(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo guardar la capacidad. Intenta de nuevo.',
-      );
-    } finally {
-      setGuardandoEdicion(false);
-    }
-  };
 
   /**
    * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
@@ -269,32 +219,11 @@ export function CapabilitiesSearch({
         </thead>
         <tbody>
           {rows.map((c) => {
-            const esCreador = Boolean(
-              c.createdBy && identityActiva && c.createdBy === identityActiva,
-            );
+            const bloqueoValidar = c.validationStatus !== 'validada' && c.puedeValidar === false;
             return (
               <tr key={c.id} data-testid={`cap-${c.id}`}>
                 <td data-label="Capacidad">
-                  {c.ownedByMe && canManage ? (
-                    <button
-                      type="button"
-                      className={styles.titleLink}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        padding: 0,
-                        font: 'inherit',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        color: 'inherit',
-                      }}
-                      onClick={() => abrirEdicion(c)}
-                    >
-                      {c.title}
-                    </button>
-                  ) : (
-                    <span className={styles.titleLink}>{c.title}</span>
-                  )}
+                  <span className={styles.titleLink}>{c.title}</span>
                   {c.taxonomyLabel && (
                     <span className={styles.visibility}> · {c.taxonomyLabel}</span>
                   )}
@@ -325,23 +254,16 @@ export function CapabilitiesSearch({
                         falte permiso hoy, es que esa fila no es de esta casa. */}
                     {c.ownedByMe && (
                       <>
-                        <Button
-                          variant="secondary"
-                          size="compact"
-                          disabled={ocupada === c.id}
-                          onClick={() => abrirEdicion(c)}
+                        <Link
+                          href={`/capabilities/${c.id}/editar`}
+                          className={styles.titleLink}
                         >
                           Editar
-                        </Button>{' '}
+                        </Link>{' '}
                         <Button
                           variant="secondary"
                           size="compact"
-                          disabled={ocupada === c.id || esCreador}
-                          title={
-                            esCreador
-                              ? 'No puedes validar una capacidad que registraste tú misma (segregación de funciones).'
-                              : undefined
-                          }
+                          disabled={ocupada === c.id || bloqueoValidar}
                           onClick={() =>
                             aplicar(
                               c.id,
@@ -358,6 +280,11 @@ export function CapabilitiesSearch({
                         >
                           {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
                         </Button>{' '}
+                        {bloqueoValidar && c.motivoNoPuedeValidar && (
+                          <span className={styles.visibility}>
+                            {c.motivoNoPuedeValidar}{' '}
+                          </span>
+                        )}
                         <Button
                           variant="tertiary"
                           size="compact"
@@ -389,15 +316,6 @@ export function CapabilitiesSearch({
           })}
         </tbody>
       </table>
-      <EditarCapacidadModal
-        open={Boolean(capacidadAEditar)}
-        capacidad={capacidadAEditar}
-        taxonomia={taxonomia}
-        guardando={guardandoEdicion}
-        error={errorEdicion}
-        onGuardar={guardarEdicion}
-        onCerrar={() => setCapacidadAEditar(null)}
-      />
       </>
     );
   }
