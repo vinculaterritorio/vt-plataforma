@@ -27,7 +27,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "construida por Agy y entregada el 08-10 (7b20a78). Mezclada con main en integracion/agy-344 (f8e5fa7) por la sesión principal, a quien le toca re-medir, CONTRA e integrar; estuvo 19 h sin integrar por omisión de la sesión principal",
+      "falta": "integrada en main el 09-10 (L-201, f17f1c7). Con sus 4 criterios medidos: PolicyGuard, HTTP, web y consulta pasiva. Pendiente cierre formal en GitHub.",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -59,7 +59,7 @@
         },
         {
           "paso": "Re-medir: suite del API sobre la rama y ensayo de la 0089 sobre copia fiel de producción",
-          "hecho": false
+          "hecho": true
         },
         {
           "paso": "Web: la pantalla de la invitada (agente frontend)",
@@ -74,11 +74,11 @@
           "hecho": false
         }
       ],
-      "falta": "paso 1 hecho y medido el 09-10 en la rama worktree-agent-a1b78bf702931b18a (c47b564, con main mezclado): 77 migraciones desde cero, suite SQL 76 PASA, 22 ficheros del API con 555 en verde. Sigue el paso 2: suite completa del API y ensayo de la 0089 sobre copia fiel de producción"
+      "falta": "paso 1 (c47b564) y paso 2 (ensayo de la 0089 sobre copia fiel de producción: 77 recibos) completados el 09-10. Sigue el paso 3: web (la pantalla de la invitada)"
     },
     "344": {
       "clase": "Construcción",
-      "falta": "punto 2 construido por Agy y entregado el 08-10 (9b2ee3d), en integracion/agy-344 (f8e5fa7): falta re-medir, CONTRA e integrar (sesión principal). El punto 1 sale con #327 y #329"
+      "falta": "punto 2 integrado en main el 09-10 (L-201, f17f1c7). El punto 1 sale con #327 y #329"
     }
   },
   "no_tocar": [
