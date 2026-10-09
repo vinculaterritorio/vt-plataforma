@@ -32,7 +32,8 @@ export interface Capability {
   visibility: string;
   availability: string | null;
   ownedByMe: boolean;
-  createdBy?: string | null;
+  puedeValidar?: boolean;
+  motivoNoPuedeValidar?: string | null;
   createdAt: string;
 }
 
@@ -108,9 +109,9 @@ export function listTaxonomy(): Promise<TaxonomyNode[]> {
 
 export interface UpdateCapabilityInput {
   title?: string;
-  description?: string;
+  description?: string | null;
   subjectType?: string;
-  subjectUnit?: string;
+  subjectUnit?: string | null;
   taxonomyId?: string | null;
   availability?: string | null;
 }
