@@ -7,7 +7,10 @@
  * sólo para fallar. Lo que la API no ofrece no se puede confundir (RF-007).
  */
 
+import type { ChallengeAccess, ChallengeVisibleTo, ReceivedInvitation } from "@vt/contracts";
 import { apiClient } from "./api";
+
+export type { ChallengeAccess, ChallengeVisibleTo, ReceivedInvitation };
 
 export interface Challenge {
   id: string;
@@ -42,6 +45,27 @@ export interface Challenge {
    */
   organizationName?: string | null;
   ownedByActiveOrganization?: boolean;
+  /**
+   * 0089 (#343). POR QUÉ lee este desafío la organización activa. Es lo que
+   * decide qué ofrece la ficha, y lo dice el servidor: la web no lo deduce de
+   * un rol. Ausente (un API anterior a la 0089, o la respuesta de convertir una
+   * necesidad) se trata como hasta ahora, por `ownedByActiveOrganization`.
+   */
+  access?: ChallengeAccess;
+  /** Quién puede leerlo ahora, calculado por el servidor. */
+  visibleTo?: ChallengeVisibleTo;
+  /**
+   * Las invitaciones vigentes que la organización activa RECIBIÓ a este
+   * desafío. Sólo viaja con `access === "invitation"`; para la dueña y para
+   * quien revisa viene AUSENTE, no `[]`. Se decide por `access`, nunca por la
+   * longitud de esta lista.
+   */
+  receivedInvitations?: ReceivedInvitation[];
+}
+
+/** ¿Se lee por una invitación a colaborar? Lo dice `access`, y sólo `access`. */
+export function leidoPorInvitacion(desafio: Pick<Challenge, "access"> | null | undefined): boolean {
+  return desafio?.access === "invitation";
 }
 
 export interface ChallengeDraftInput {
@@ -109,6 +133,17 @@ export { TOPE_DEL_LISTADO };
  */
 export function listChallenges(): Promise<Challenge[]> {
   return apiClient.get<Challenge[]>(`/challenges?limit=${TOPE_DEL_LISTADO}`);
+}
+
+/**
+ * 0089 (#343). Los desafíos de OTRA organización a los que la activa fue
+ * invitada, con la invitación vigente. Es una lista aparte de la de arriba —el
+ * servidor las lee con alcances distintos— y cada fila trae sus
+ * `receivedInvitations`. La organización la pone el servidor desde la sesión:
+ * aquí no viaja ningún identificador de organización.
+ */
+export function listInvitedChallenges(): Promise<Challenge[]> {
+  return apiClient.get<Challenge[]>(`/challenges?scope=invited&limit=${TOPE_DEL_LISTADO}`);
 }
 
 export function getChallenge(id: string): Promise<Challenge> {

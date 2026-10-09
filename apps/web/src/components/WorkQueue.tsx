@@ -26,6 +26,7 @@ import Link from "next/link";
 import {
   getWorkQueue,
   rutaDe,
+  TIPO_INVITACION_RECIBIDA,
   tipoLabel,
   urgenciaLabel,
   type Bandeja,
@@ -37,6 +38,7 @@ import { Cargando } from './Cargando';
 function Fila({ p }: { p: Pendiente }) {
   const ruta = rutaDe(p);
   const titulo = ruta ? <Link href={ruta}>{p.titulo}</Link> : <span>{p.titulo}</span>;
+  const esInvitacion = p.tipo === TIPO_INVITACION_RECIBIDA;
 
   return (
     <li className={styles.item} data-urgencia={p.urgencia}>
@@ -47,7 +49,10 @@ function Fila({ p }: { p: Pendiente }) {
         </span>
         {p.plazo && (
           <span className={styles.plazo}>
-            Plazo: <time dateTime={p.plazo}>{p.plazo}</time>
+            {/* 0089: en una invitación el plazo es hasta cuándo se responde, y
+                se dice así: «Plazo» a secas se leería como el del desafío. */}
+            {esInvitacion ? 'Responder hasta el ' : 'Plazo: '}
+            <time dateTime={p.plazo}>{p.plazo}</time>
           </span>
         )}
       </div>
@@ -55,9 +60,12 @@ function Fila({ p }: { p: Pendiente }) {
       {/* 0081: un pendiente que llegó de OTRA organización lo dice. Sin esto, el
           desafío de una empresa aparece en la bandeja de quien revisa como si
           fuera suyo. */}
+      {/* 0089 (#343): una invitación recibida dice quién invita; el título es
+          el del desafío de ESA organización, no uno propio. */}
       {p.organizacion && (
         <p className={styles.origen}>
-          Presentado por <strong>{p.organizacion}</strong>
+          {esInvitacion ? 'Te invita ' : 'Presentado por '}
+          <strong>{p.organizacion}</strong>
         </p>
       )}
       {/* VT-UX-NEXT-001: escrita, no deducida de los botones que quedan. */}

@@ -6,12 +6,25 @@
  * escala —«borrador, media, publicado»— que es exactamente la confusión que
  * VT-M03-RF-007 prohíbe. La prioridad va en texto y se puede ordenar por ella
  * sin que arrastre nada del estado.
+ *
+ * ─────────────────────────────── DOS LISTAS: LO PROPIO Y LO INVITADO (0089, #343)
+ *
+ * Los desafíos a los que la organización fue INVITADA son de otra organización
+ * y el servidor los entrega aparte (`scope=invited`). Aquí van también aparte:
+ * otra sección, con su encabezado, su tabla y, en cada fila, quién lo presenta
+ * y en qué está la invitación —todo en texto—. Mezclados en la tabla de arriba
+ * se leerían como propios, y sus columnas (prioridad, quién puede verlo) no
+ * son de la invitada: el servidor no se las entrega.
+ *
+ * Cada lista tiene sus tres estados (#310, #311): cargando, falló y respondió.
+ * Que falle la de invitaciones no tapa los desafíos propios, y no se pinta
+ * como «no te han invitado»: se dice que no se pudo leer.
  */
 
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Download } from 'lucide-react';
 import { EmptyState, buttonLinkProps } from '@vt/ui';
 import { EnlaceAccion } from './EnlaceAccion';
@@ -19,14 +32,18 @@ import { ListaCortada } from './ListaCortada';
 import {
   challengePriorityLabel,
   listChallenges,
+  listInvitedChallenges,
   TOPE_DEL_LISTADO,
   type Challenge,
+  type ReceivedInvitation,
 } from '@/services/challenges';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import { challengeStatusLabel, quienVeElDesafio, visibilityLabel } from '@/services/labels';
 import { getRoleLabel, ROLES_QUE_CONVIERTEN_NECESIDADES } from '@/services/roles';
 import { Badge } from './Badge';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
+import propios from './ChallengesList.module.css';
 import { Cargando } from './Cargando';
 
 /**
@@ -71,6 +88,98 @@ const COLUMNAS_DE_DESAFIOS: Record<ColumnaDeDesafios, ColumnaOrdenable<Challenge
 /** «Representante empresarial o Gestor institucional», con las etiquetas del catálogo. */
 const QUIEN_CONVIERTE = ROLES_QUE_CONVIERTEN_NECESIDADES.map(getRoleLabel).join(' o ');
 
+const DIA: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' };
+const dia = (iso: string) => new Date(iso).toLocaleDateString('es-CL', DIA);
+
+/**
+ * En qué está una invitación recibida, en una frase. El estado lo dice el
+ * servidor; aquí no se calcula si venció: una vencida ya no llega.
+ */
+function estadoDeInvitacion(inv: ReceivedInvitation): string {
+  const por = inv.capabilityTitle?.trim() ? ` · por «${inv.capabilityTitle.trim()}»` : '';
+  if (inv.status === 'enviada') return `Por responder hasta el ${dia(inv.expiresAt)}${por}`;
+  if (inv.status === 'aceptada') return `Aceptada${por}`;
+  return `${inv.status}${por}`;
+}
+
+/**
+ * Los desafíos de otra organización a los que ésta fue invitada (0089).
+ * `undefined` = todavía no se sabe; `null` = no se pudo leer; una lista
+ * —aunque venga vacía— es una respuesta.
+ */
+function Invitados({
+  filas,
+  detalle,
+  onReintentar,
+}: {
+  filas: Challenge[] | null | undefined;
+  detalle: string | null;
+  onReintentar: () => void;
+}) {
+  // Sin invitaciones no hay sección: lo dice el vacío de la lista entera.
+  if (filas !== undefined && filas !== null && filas.length === 0) return null;
+  return (
+    <section className={propios.invitados} aria-labelledby="desafios-invitados-titulo">
+      <h2 id="desafios-invitados-titulo" className={propios.invitadosTitulo}>Desafíos a los que invitaron a tu organización</h2>
+      {filas === undefined ? (
+        <Cargando variante="linea">Cargando las invitaciones a colaborar…</Cargando>
+      ) : filas === null ? (
+        <FalloDeCarga
+          que="No se pudieron cargar los desafíos a los que invitaron a tu organización."
+          detalle={detalle}
+          onReintentar={onReintentar}
+        />
+      ) : (
+        <>
+          <p className={propios.invitadosNota}>
+            Son de otra organización: se leen y se responde la invitación desde
+            su ficha. No se editan desde aquí.
+          </p>
+          <ListaCortada mostradas={filas.length} total={null} tope={TOPE_DEL_LISTADO} />
+          <table className={styles.table} aria-label="Desafíos a los que invitaron a tu organización">
+            <thead>
+              <tr>
+                <th scope="col">Título</th>
+                <th scope="col">Estado del desafío</th>
+                <th scope="col">Tu invitación</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map((ch) => (
+                <tr key={ch.id}>
+                  <td data-label="Título">
+                    <Link href={`/challenges/${ch.id}`} className={styles.titleLink}>
+                      {ch.title || 'Sin título'}
+                    </Link>
+                    <span className={styles.presentadoPor}>
+                      Invitación de {ch.organizationName ?? 'otra organización'} · No es de tu
+                      organización
+                    </span>
+                  </td>
+                  <td data-label="Estado del desafío">
+                    <Badge status={TONO_POR_ESTADO[ch.status] ?? 'draft'}>
+                      {challengeStatusLabel(ch.status)}
+                    </Badge>
+                  </td>
+                  <td data-label="Tu invitación">
+                    {(ch.receivedInvitations ?? []).length === 0
+                      ? 'Abre la ficha para ver tu invitación'
+                      : (ch.receivedInvitations ?? []).map((inv) => (
+                          <span key={inv.id} className={styles.presentadoPor}>
+                            {estadoDeInvitacion(inv)}
+                          </span>
+                        ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </section>
+  );
+}
+
 /**
  * @param canExport ¿Se le ofrece llevarse el catálogo entero? Lo decide quien monta
  * la lista con `canExportCatalogue`, espejo de `EXPORT_ROLES` del guard del API.
@@ -90,6 +199,22 @@ export function ChallengesList({
   const [rows, setRows] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // 0089. La segunda lista, con sus tres estados propios.
+  const [invitados, setInvitados] = useState<Challenge[] | null | undefined>(undefined);
+  const [falloDeInvitados, setFalloDeInvitados] = useState<string | null>(null);
+  const cargarInvitados = useCallback(() => {
+    setInvitados(undefined);
+    setFalloDeInvitados(null);
+    listInvitedChallenges()
+      .then(setInvitados)
+      .catch((err) => {
+        setFalloDeInvitados(detalleDelFallo(err));
+        setInvitados(null);
+      });
+  }, []);
+  useEffect(() => {
+    cargarInvitados();
+  }, [cargarInvitados]);
   const { filas: ordenadas, orden, alternar } = useOrden(rows, COLUMNAS_DE_DESAFIOS, {
     clave: 'created',
     direccion: 'desc',
@@ -118,11 +243,18 @@ export function ChallengesList({
     return <Cargando>Cargando desafíos…</Cargando>;
   }
 
+  const seccionDeInvitados = (
+    <Invitados filas={invitados} detalle={falloDeInvitados} onReintentar={cargarInvitados} />
+  );
+
   if (error) {
     return (
-      <div className={styles.error} role="alert">
-        {error}
-      </div>
+      <>
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+        {seccionDeInvitados}
+      </>
     );
   }
 
@@ -143,11 +275,27 @@ export function ChallengesList({
      * QUIÉN lo hace, con las etiquetas del catálogo: un botón que termina en un
      * 403 es una promesa rota, y un vacío sin explicación es un callejón.
      */
+    /*
+     * 0089 (#343). El vacío dice lo que SABE. «No hay desafíos ni invitaciones»
+     * sólo cuando las dos listas respondieron vacías; si hay invitaciones —o
+     * todavía no se sabe, o no se pudieron leer— el vacío habla sólo de los
+     * propios y la sección de abajo dice el resto.
+     */
+    const sinInvitaciones = Array.isArray(invitados) && invitados.length === 0;
     return (
+      <>
       <EmptyState
         headingLevel={2}
-        title="No hay desafíos en esta organización"
-        description="Un desafío no se crea en blanco: nace al convertir una necesidad desde su ficha, y queda en borrador. Guardar no publica."
+        title={
+          sinInvitaciones
+            ? 'No hay desafíos en esta organización'
+            : 'Esta organización no tiene desafíos propios'
+        }
+        description={
+          sinInvitaciones
+            ? 'No tiene desafíos propios ni invitaciones vigentes a colaborar en los de otra organización. Un desafío no se crea en blanco: nace al convertir una necesidad desde su ficha, y queda en borrador. Guardar no publica.'
+            : 'Un desafío no se crea en blanco: nace al convertir una necesidad desde su ficha, y queda en borrador. Guardar no publica.'
+        }
         nota={
           canConvert
             ? undefined
@@ -160,10 +308,13 @@ export function ChallengesList({
           </Link>
         ) : null}
       </EmptyState>
+      {seccionDeInvitados}
+      </>
     );
   }
 
   return (
+    <>
     <div className={styles.list}>
       {/* El corte se dice. Sin `X-Total-Count` no se puede afirmar cuantos hay,
           asi que solo se avisa cuando la lista llego JUSTO al tope. */}
@@ -229,11 +380,7 @@ export function ChallengesList({
                   una escala única. */}
               <td data-label="Prioridad">{challengePriorityLabel(ch.priority)}</td>
               <td data-label="Creado" className={styles.date}>
-                {new Date(ch.createdAt).toLocaleDateString('es-CL', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric',
-                })}
+                {dia(ch.createdAt)}
               </td>
               <td data-label="Quién puede verlo" className={styles.visibility}>
                 {/* De un desafío ajeno, «Privado» a secas sería falso: lo ve su
@@ -252,5 +399,7 @@ export function ChallengesList({
         </tbody>
       </table>
     </div>
+    {seccionDeInvitados}
+    </>
   );
 }

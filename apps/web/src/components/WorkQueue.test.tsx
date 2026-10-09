@@ -102,3 +102,66 @@ describe('bandeja · desafíos por revisar de otra organización (0081)', () => 
     expect(container.textContent).toContain('1 pendiente · 0 atrasados · 0 por vencer');
   });
 });
+
+describe('bandeja · invitaciones a colaborar recibidas (0089, #343)', () => {
+  const invitacion = (over: Partial<Pendiente> = {}): Pendiente =>
+    pendiente({
+      tipo: 'collaboration_invitation',
+      id: 'inv-1',
+      titulo: 'Riego tecnificado en berries',
+      estado: 'enviada',
+      siguienteAccion:
+        'Responder la invitación de Agrícola Las Vegas Ltda. a colaborar en este desafío: aceptarla o rechazarla antes de que venza el plazo.',
+      plazo: '2026-10-20',
+      urgencia: 'por_vencer',
+      organizacion: 'Agrícola Las Vegas Ltda.',
+      desafioId: 'ch-77',
+      ...over,
+    });
+
+  it('dice qué es, el desafío, quién invita y hasta cuándo, y enlaza a la ficha del DESAFÍO', async () => {
+    vi.mocked(getWorkQueue).mockResolvedValue(bandeja([invitacion()]));
+    render(<WorkQueue />);
+    const enlace = await screen.findByRole('link', { name: 'Riego tecnificado en berries' });
+    const item = enlace.closest('li')!;
+
+    // La ficha es la del desafío: el id del pendiente es el de la invitación.
+    expect(enlace.getAttribute('href')).toBe('/challenges/ch-77');
+    expect(within(item).getByText('Invitación a colaborar')).toBeDefined();
+    expect(within(item).getByText('Agrícola Las Vegas Ltda.').parentElement?.textContent).toBe(
+      'Te invita Agrícola Las Vegas Ltda.',
+    );
+    // El plazo en texto, y como plazo de la RESPUESTA.
+    const plazo = item.querySelector('time')!;
+    expect(plazo.getAttribute('datetime')).toBe('2026-10-20');
+    expect(plazo.parentElement?.textContent).toBe('Responder hasta el 2026-10-20');
+    // La urgencia, escrita.
+    expect(within(item).getByText('Por vencer')).toBeDefined();
+    expect(within(item).getByText(/Responder la invitación de Agrícola Las Vegas Ltda\./)).toBeDefined();
+  });
+
+  it('el otro lado: un desafío por revisar sigue diciendo «Presentado por» y «Plazo:»', async () => {
+    vi.mocked(getWorkQueue).mockResolvedValue(
+      bandeja([pendiente({ organizacion: 'Agrícola Las Vegas Ltda.', plazo: '2026-11-01' })]),
+    );
+    render(<WorkQueue />);
+    const item = (await screen.findByRole('link', { name: 'Frío en poscosecha' })).closest('li')!;
+    expect(item.textContent).toContain('Presentado por Agrícola Las Vegas Ltda.');
+    expect(item.textContent).toContain('Plazo: 2026-11-01');
+    expect(item.textContent).not.toContain('Te invita');
+  });
+
+  it('sin `desafioId` no inventa una ruta con el id de la invitación', async () => {
+    vi.mocked(getWorkQueue).mockResolvedValue(bandeja([invitacion({ desafioId: undefined })]));
+    render(<WorkQueue />);
+    expect(await screen.findByText('Riego tecnificado en berries')).toBeDefined();
+    expect(screen.queryByRole('link', { name: 'Riego tecnificado en berries' })).toBeNull();
+  });
+
+  it('pasa axe con una invitación recibida', async () => {
+    vi.mocked(getWorkQueue).mockResolvedValue(bandeja([invitacion()]));
+    const { container } = render(<WorkQueue />);
+    await screen.findByRole('link', { name: 'Riego tecnificado en berries' });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

@@ -16,13 +16,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { ChallengesList } from './ChallengesList';
-import { listChallenges, type Challenge } from '@/services/challenges';
+import { listChallenges, listInvitedChallenges, type Challenge } from '@/services/challenges';
 
 vi.mock('@/services/challenges', async () => {
   const real = await vi.importActual<typeof import('@/services/challenges')>(
     '@/services/challenges',
   );
-  return { ...real, listChallenges: vi.fn() };
+  return { ...real, listChallenges: vi.fn(), listInvitedChallenges: vi.fn() };
 });
 
 const fila = (over: Partial<Challenge>): Challenge => ({
@@ -49,6 +49,9 @@ expect.extend(toHaveNoViolations);
 
 beforeEach(() => {
   vi.mocked(listChallenges).mockReset();
+  // 0089 (#343). Por defecto, ninguna invitación: las pruebas de arriba miden
+  // la lista de propios, y sin invitaciones la segunda sección no se pinta.
+  vi.mocked(listInvitedChallenges).mockReset().mockResolvedValue([]);
 });
 
 /** Los títulos de las filas, en el orden en que se pintan. */
@@ -362,5 +365,160 @@ describe('lista de desafíos · enviados a la revisión de esta organización (0
     await waitFor(() => expect(screen.getByRole('table')).toBeDefined());
     expect(within(container).getByText('Presentado por Agrícola Las Vegas Ltda.')).toBeDefined();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('lista de desafíos · a los que invitaron a esta organización (0089, #343)', () => {
+  const invitado = (over: Partial<Challenge> = {}): Challenge =>
+    fila({
+      id: 'ch-inv',
+      title: 'Riego tecnificado en berries',
+      status: 'published',
+      visibility: 'ecosystem',
+      organizationName: 'Agrícola Las Vegas Ltda.',
+      ownedByActiveOrganization: false,
+      access: 'invitation',
+      receivedInvitations: [
+        {
+          id: 'inv-1',
+          status: 'enviada',
+          message: null,
+          sentAt: '2026-10-01T15:00:00.000Z',
+          expiresAt: '2026-10-20T15:00:00.000Z',
+          respondedAt: null,
+          responseNote: null,
+          capabilityId: 'cap-9',
+          capabilityTitle: 'Laboratorio de poscosecha',
+        },
+      ],
+      ...over,
+    });
+
+  const tablaDeInvitados = () =>
+    screen.findByRole('table', { name: 'Desafíos a los que invitaron a tu organización' });
+
+  it('van en su propia sección, con quién invita y en qué está la invitación, en texto', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([fila({ id: 'ch-1', title: 'Propio' })]);
+    vi.mocked(listInvitedChallenges).mockResolvedValue([invitado()]);
+    render(<ChallengesList />);
+
+    const tabla = await tablaDeInvitados();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Desafíos a los que invitaron a tu organización' }),
+    ).toBeDefined();
+    const enlace = within(tabla).getByRole('link', { name: 'Riego tecnificado en berries' });
+    expect(enlace.getAttribute('href')).toBe('/challenges/ch-inv');
+    const celda = enlace.closest('td')!;
+    expect(celda.textContent).toContain('Invitación de Agrícola Las Vegas Ltda.');
+    expect(celda.textContent).toContain('No es de tu organización');
+    const invitacion = within(tabla)
+      .getAllByRole('cell')
+      .find((c) => c.getAttribute('data-label') === 'Tu invitación')!;
+    expect(invitacion.textContent).toMatch(/^Por responder hasta el \d{2}-10-2026 · por «Laboratorio de poscosecha»$/);
+
+    // Y NO se mezcla con los propios: la tabla de arriba sigue teniendo sólo el suyo.
+    const propios = screen.getByRole('table', { name: 'Desafíos' });
+    expect(within(propios).getAllByRole('row')).toHaveLength(2);
+    expect(within(propios).queryByText('Riego tecnificado en berries')).toBeNull();
+    // La invitada no recibe la prioridad ni quién más lo ve: no hay columna que lo prometa.
+    expect(within(tabla).queryByRole('columnheader', { name: 'Prioridad' })).toBeNull();
+    expect(within(tabla).queryByRole('columnheader', { name: 'Quién puede verlo' })).toBeNull();
+  });
+
+  it('una invitación aceptada se dice «Aceptada», no «por responder»', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    const [inv] = invitado().receivedInvitations!;
+    vi.mocked(listInvitedChallenges).mockResolvedValue([
+      invitado({ receivedInvitations: [{ ...inv!, status: 'aceptada' }] }),
+    ]);
+    render(<ChallengesList />);
+    const tabla = await tablaDeInvitados();
+    expect(within(tabla).getByText('Aceptada · por «Laboratorio de poscosecha»')).toBeDefined();
+    expect(within(tabla).queryByText(/Por responder/)).toBeNull();
+  });
+
+  it('sin propios pero CON invitaciones: el vacío habla sólo de los propios', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    vi.mocked(listInvitedChallenges).mockResolvedValue([invitado()]);
+    render(<ChallengesList />);
+    await tablaDeInvitados();
+    expect(
+      screen.getByRole('heading', { name: 'Esta organización no tiene desafíos propios' }),
+    ).toBeDefined();
+    expect(screen.queryByText(/ni invitaciones vigentes/)).toBeNull();
+  });
+
+  it('sin propios NI invitaciones: el vacío lo dice, y no hay sección de invitados', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    render(<ChallengesList />);
+    expect(
+      await screen.findByText(/No tiene desafíos propios ni invitaciones vigentes a colaborar/),
+    ).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'No hay desafíos en esta organización' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: /invitaron/ })).toBeNull();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('si las invitaciones FALLAN no se dice «no hay»: se dice que no se pudo, con los propios a la vista, y se reintenta', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listChallenges).mockResolvedValue([fila({ id: 'ch-1', title: 'Propio' })]);
+    vi.mocked(listInvitedChallenges).mockRejectedValueOnce(new Error('El servidor no pudo atender la solicitud.'));
+    render(<ChallengesList />);
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toContain(
+      'No se pudieron cargar los desafíos a los que invitaron a tu organización.',
+    );
+    expect(alerta.textContent).toContain('El servidor no pudo atender la solicitud.');
+    // Los propios no se tapan.
+    expect(within(screen.getByRole('table', { name: 'Desafíos' })).getByRole('link', { name: 'Propio' })).toBeDefined();
+
+    vi.mocked(listInvitedChallenges).mockResolvedValue([invitado()]);
+    await user.click(screen.getByRole('button', { name: /Reintentar/ }));
+    expect(await tablaDeInvitados()).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('sin propios y con las invitaciones FALLADAS: no afirma «ni invitaciones»', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    vi.mocked(listInvitedChallenges).mockRejectedValue(new Error('Sin conexión.'));
+    render(<ChallengesList />);
+    await screen.findByRole('alert');
+    expect(
+      screen.getByRole('heading', { name: 'Esta organización no tiene desafíos propios' }),
+    ).toBeDefined();
+    expect(screen.queryByText(/ni invitaciones vigentes/)).toBeNull();
+  });
+
+  it('mientras llegan las invitaciones dice que está cargando, no que no hay', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    vi.mocked(listInvitedChallenges).mockReturnValue(new Promise(() => {}));
+    render(<ChallengesList />);
+    expect(await screen.findByText('Cargando las invitaciones a colaborar…')).toBeDefined();
+    expect(screen.queryByText(/ni invitaciones vigentes/)).toBeNull();
+  });
+
+  it('se llega con el teclado al desafío invitado: es un enlace real', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    vi.mocked(listInvitedChallenges).mockResolvedValue([invitado()]);
+    render(<ChallengesList />);
+    const enlace = within(await tablaDeInvitados()).getByRole('link');
+    await user.tab();
+    expect(document.activeElement).toBe(enlace);
+  });
+
+  it('pasa axe con propios e invitados, y con el fallo de las invitaciones', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([fila({ id: 'ch-1', title: 'Propio' })]);
+    vi.mocked(listInvitedChallenges).mockResolvedValue([invitado()]);
+    const { container, unmount } = render(<ChallengesList />);
+    await tablaDeInvitados();
+    expect(await axe(container)).toHaveNoViolations();
+    unmount();
+
+    vi.mocked(listInvitedChallenges).mockRejectedValue(new Error('Sin conexión.'));
+    const otra = render(<ChallengesList />);
+    await screen.findByRole('alert');
+    expect(await axe(otra.container)).toHaveNoViolations();
   });
 });

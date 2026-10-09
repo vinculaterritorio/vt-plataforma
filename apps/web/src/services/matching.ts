@@ -49,7 +49,11 @@ export interface MatchCandidate {
 
 export interface CollaborationInvitation {
   id: string;
-  candidateId: string;
+  /**
+   * Presente para la organización que INVITA. Ausente cuando quien responde es
+   * la organización invitada (0089, #343): el candidato es de quien busca.
+   */
+  candidateId?: string;
   status: string;
   message: string | null;
   sentAt: string;
@@ -116,9 +120,17 @@ export function inviteCandidate(
   );
 }
 
+/** Las dos respuestas que admite el contrato: «expirada» la pone el tiempo. */
+export type RespuestaAInvitacion = "aceptada" | "rechazada";
+
+/**
+ * Responde una invitación. El servidor elige el camino por DE QUIÉN es la
+ * invitación —la que invita anota la respuesta que le dieron; la invitada
+ * responde la que recibió (0089, #343)—, nunca por algo de este cuerpo.
+ */
 export function respondInvitation(
   invitationId: string,
-  response: string,
+  response: RespuestaAInvitacion,
   note?: string,
 ): Promise<CollaborationInvitation> {
   return apiClient.post<CollaborationInvitation>(

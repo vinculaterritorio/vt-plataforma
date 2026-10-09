@@ -16,6 +16,22 @@
  * controles de la decisión. Ni matching, ni financiamiento, ni proyectos, ni
  * edición: no son de quien revisa, el servidor se los niega, y lo que no puede
  * hacer no se muestra.
+ *
+ * ──────────────────────────────── LA FICHA DE LA ORGANIZACIÓN INVITADA (0089, #343)
+ *
+ * Tercer lector, mismo patrón de «lectura ajena»: cuando el servidor dice
+ * `access === "invitation"` la ficha es sólo lectura y lo único que se puede
+ * hacer es responder la invitación (<InvitacionesRecibidas>). No se monta el
+ * ciclo —ni revisión, ni cierre, ni prioridad, ni clasificación, ni historial—
+ * ni se pide la necesidad de origen: nada de eso es de la invitada y el
+ * servidor se lo niega. Se decide por `access`, que llega del servidor; no por
+ * un rol ni por la longitud de `receivedInvitations`, que para la dueña y para
+ * quien revisa viene AUSENTE.
+ *
+ * Tras responder se vuelve a leer la ficha: la invitada que acepta sigue
+ * leyendo; la que rechaza, o a la que se le pasó el plazo, deja de leer, y
+ * entonces la pantalla lo explica en vez de quedarse con datos que el servidor
+ * ya no entrega.
  */
 
 'use client';
@@ -27,9 +43,16 @@ import { Button, Input, Textarea } from '@vt/ui';
 import {
   challengePriorityLabel,
   getChallenge,
+  leidoPorInvitacion,
   updateChallenge,
   type Challenge,
+  type ReceivedInvitation,
 } from '@/services/challenges';
+import { respondInvitation, type RespuestaAInvitacion } from '@/services/matching';
+import {
+  InvitacionesRecibidas,
+  type ResultadoDeResponder,
+} from '@/components/InvitacionesRecibidas';
 import { getNeed, type Need } from '@/services/needs';
 import { listNeedDocuments, type NeedDocument } from '@/services/documents';
 import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
@@ -48,6 +71,24 @@ import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canReviewChallenge } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
+
+/** Lo que dijo el servidor al volver a preguntar por la ficha. */
+type Lectura =
+  | { tipo: 'lee'; desafio: Challenge }
+  | { tipo: 'no_lee' }
+  | { tipo: 'sin_saber' };
+
+/** El estado HTTP que el cliente dejó en el error, si lo dejó. */
+const estadoHttp = (err: unknown): number | undefined =>
+  (err as { status?: number } | null)?.status;
+
+/*
+ * Responder una invitación que ya no se puede leer da 404, y el 404 no dice
+ * cuál de los casos fue (el contrato no los distingue a propósito). La pantalla
+ * tampoco adivina: enumera.
+ */
+const INVITACION_NO_DISPONIBLE =
+  'Esta invitación ya no está disponible: venció su plazo, ya se respondió o se retiró.';
 
 export default function ChallengeDetailPage() {
   const params = useParams() as { id: string };
@@ -97,6 +138,16 @@ export default function ChallengeDetailPage() {
    * `undefined` = todavía no se sabe; `null` = no se pudo leer. Los documentos,
    * igual: `null` es «no se pudieron leer», no «no hay» (#310).
    */
+  /*
+   * 0089 (#343). La organización dejó de leer el desafío tras responder —lo
+   * rechazó, venció el plazo o se cerró—. No es un fallo ni un «no encontrado»
+   * cualquiera: se sabe qué pasó, y se dice. El foco va a su título.
+   */
+  const [salida, setSalida] = useState<{ titulo: string; texto: string } | null>(null);
+  const salidaRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (salida) salidaRef.current?.focus();
+  }, [salida]);
   const [origen, setOrigen] = useState<Need | null | undefined>(undefined);
   const [documentosDeOrigen, setDocumentosDeOrigen] = useState<NeedDocument[] | null>([]);
 
@@ -104,6 +155,10 @@ export default function ChallengeDetailPage() {
   const orgName = org?.organizationName ?? 'tu organización';
   // De otra organización: se lee por haber sido enviado a la revisión de ésta.
   const ajeno = row !== null && row.ownedByActiveOrganization === false;
+  // 0089: se lee por una invitación a colaborar. Lo dice `access`, del servidor.
+  const invitada = leidoPorInvitacion(row);
+  // 0081: de otra organización y NO por invitación: se lee para revisarlo.
+  const revisa = ajeno && !invitada;
   const presentadoPor = row?.organizationName ?? 'otra organización';
   // Editar es de la dueña: el rol no basta si el desafío es de otra organización.
   const canEdit = canEditNeedDraft(org?.role) && !ajeno;
@@ -117,7 +172,9 @@ export default function ChallengeDetailPage() {
    * NO es un borrador: devuelto con antecedentes, vuelve a ser sólo de su
    * organización y pedirla daría un 404.
    */
-  const needDeOrigen = ajeno && row?.needId && row.status !== 'draft' ? row.needId : null;
+  // Y sólo quien REVISA: a la invitada el `needId` le llega, pero la necesidad
+  // no es suya ni se le comparte, y pedirla daría un 404.
+  const needDeOrigen = revisa && row?.needId && row.status !== 'draft' ? row.needId : null;
 
   const reload = useCallback(async () => {
     const data = await getChallenge(params.id);
@@ -125,6 +182,7 @@ export default function ChallengeDetailPage() {
     setTitle(data.title ?? '');
     setObjective(data.objective ?? '');
     setScope(data.scope ?? '');
+    return data;
   }, [params.id, claveDeContexto]);
 
   const cargarDerivados = useCallback(() => {
@@ -162,6 +220,7 @@ export default function ChallengeDetailPage() {
     (async () => {
       try {
         setLoading(true);
+        setSalida(null);
         await reload();
         setError(null);
       } catch (err) {
@@ -251,8 +310,143 @@ export default function ChallengeDetailPage() {
     }
   }
 
+  /** Vuelve a preguntar al servidor si esta organización lee el desafío. */
+  async function revalidar(): Promise<Lectura> {
+    try {
+      return { tipo: 'lee', desafio: await reload() };
+    } catch (err) {
+      return estadoHttp(err) === 404 ? { tipo: 'no_lee' } : { tipo: 'sin_saber' };
+    }
+  }
+
+  /** Un aviso de la ficha, con el foco: para cuando el bloque que lo diría ya no está. */
+  function avisarEnLaFicha(texto: string) {
+    focoAlNotice.current = true;
+    setNotice(texto);
+  }
+
+  /**
+   * 0089 (#343). Responde la invitación y REVALIDA: lo que la organización
+   * puede leer después lo decide el servidor, no esta pantalla. Devuelve lo que
+   * <InvitacionesRecibidas> tiene que decir junto a los botones; cuando ese
+   * bloque va a desaparecer, lo dice la ficha.
+   */
+  async function responderInvitacion(
+    invitacion: ReceivedInvitation,
+    respuesta: RespuestaAInvitacion,
+    nota: string | undefined,
+  ): Promise<ResultadoDeResponder> {
+    const invita = presentadoPor;
+    setError(null);
+    setNotice(null);
+    try {
+      await respondInvitation(invitacion.id, respuesta, nota);
+    } catch (err) {
+      const estado = estadoHttp(err);
+      // 409 trae la frase del servidor, que distingue «ya no está pendiente»,
+      // «venció» y «el desafío se cerró». El 404 no distingue, y se enumera.
+      const queDijo =
+        estado === 404
+          ? INVITACION_NO_DISPONIBLE
+          : err instanceof Error && err.message.trim() !== ''
+            ? err.message
+            : 'No se pudo enviar la respuesta. Revisa tu conexión e inténtalo de nuevo.';
+      if (estado !== 404 && estado !== 409) return { error: queDijo };
+
+      // La invitación cambió por debajo: se relee para saber dónde quedó.
+      const lectura = await revalidar();
+      if (lectura.tipo === 'no_lee') {
+        setSalida({
+          titulo: 'Ya no puedes leer este desafío',
+          texto: `${queDijo} Tu respuesta no se registró. ${orgName} ya no tiene una invitación vigente a este desafío, así que dejó de leerlo. Si crees que es un error, contacta a ${conPunto(invita)}`,
+        });
+        return {};
+      }
+      if (lectura.tipo === 'lee') {
+        const ahora = lectura.desafio.receivedInvitations?.find((i) => i.id === invitacion.id);
+        if (ahora?.status === 'aceptada') {
+          return {
+            aviso: `Esta invitación ya estaba aceptada: alguien de ${orgName} respondió antes. Tu respuesta no se registró. Una invitación respondida no se cambia desde aquí; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
+          };
+        }
+        if (!ahora) {
+          avisarEnLaFicha(`${queDijo} Tu respuesta no se registró.`);
+          return {};
+        }
+      }
+      return { error: `${queDijo} Tu respuesta no se registró.` };
+    }
+
+    // Registrada. Lo que sigue lo dice el servidor al releer.
+    const lectura = await revalidar();
+    if (respuesta === 'aceptada') {
+      if (lectura.tipo === 'no_lee') {
+        setSalida({
+          titulo: 'Invitación aceptada, pero el desafío ya no está disponible',
+          texto: `Se registró que ${orgName} aceptó la invitación de ${invita}, que ya puede ver la respuesta. El desafío dejó de estar disponible para tu organización: eso ocurre cuando quien lo presenta lo cierra. Para seguir, contacta a ${conPunto(invita)}`,
+        });
+        return {};
+      }
+      if (lectura.tipo === 'sin_saber') {
+        // No se pudo releer: lo que se sabe es lo que respondió el servidor al
+        // aceptar. Se refleja para no ofrecer un segundo envío.
+        setRow((prev) =>
+          prev
+            ? {
+                ...prev,
+                receivedInvitations: prev.receivedInvitations?.map((i) =>
+                  i.id === invitacion.id ? { ...i, status: 'aceptada' } : i,
+                ),
+              }
+            : prev,
+        );
+        return {
+          aviso: `Invitación aceptada: ${invita} ya puede ver la respuesta de ${orgName}. No se pudo volver a leer la ficha; vuelve a cargar la página para ver el estado actual.`,
+        };
+      }
+      return {
+        aviso: `Invitación aceptada. ${invita} ya puede ver la respuesta de ${orgName}. Sigues leyendo el desafío mientras esté publicado.`,
+      };
+    }
+
+    // Rechazada.
+    if (lectura.tipo === 'lee') {
+      avisarEnLaFicha(
+        `Invitación rechazada. ${invita} ya puede ver la respuesta de ${orgName}. Sigues leyendo el desafío porque tu organización tiene otra invitación vigente.`,
+      );
+      return {};
+    }
+    setSalida({
+      titulo: 'Invitación rechazada',
+      texto:
+        lectura.tipo === 'no_lee'
+          ? `Se registró que ${orgName} rechazó la invitación de ${invita}, que ya puede ver la respuesta. Tu organización dejó de leer este desafío. Si más adelante quiere participar, ${invita} tiene que invitarla de nuevo.`
+          : `Se registró que ${orgName} rechazó la invitación de ${invita}, que ya puede ver la respuesta. No se pudo comprobar si tu organización sigue leyendo este desafío: vuelve a Desafíos para verlo.`,
+    });
+    return {};
+  }
+
   if (loading) {
     return <Cargando>Cargando desafío…</Cargando>;
+  }
+
+  if (salida) {
+    return (
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/challenges">Desafíos</Link>
+        </p>
+        <h1 className={styles.title} tabIndex={-1} ref={salidaRef}>
+          {salida.titulo}
+        </h1>
+        <p className={styles.notice} role="status">
+          {salida.texto}
+        </p>
+        <p>
+          <Link href="/challenges">Volver a Desafíos</Link>
+        </p>
+      </div>
+    );
   }
 
   if (error && !row) {
@@ -290,7 +484,15 @@ export default function ChallengeDetailPage() {
         {challengeStatusLabel(row.status).toLowerCase()}
       </p>
       <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
-      {ajeno ? (
+      {invitada ? (
+        /* 0089. Por qué se ve y qué se puede hacer: leer y responder, nada más. */
+        <p className={styles.caption}>
+          <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} invitó a{' '}
+          {orgName} a colaborar en este desafío. Puedes leer su título, su objetivo
+          y su alcance, y responder la invitación. Las demás organizaciones
+          candidatas y el historial del desafío son de {conPunto(presentadoPor)}
+        </p>
+      ) : ajeno ? (
         /* Quién lo ve y por qué, dicho en la ficha: lo lees porque te lo
            enviaron a revisar, y sólo para eso. */
         <p className={styles.caption}>
@@ -325,13 +527,26 @@ export default function ChallengeDetailPage() {
       {/* M03. El ciclo va ARRIBA del formulario y de M04/M13: es lo que
           decide si este desafío puede llegar a alguna parte, y leerlo después
           de tres secciones de apoyo invierte la importancia. */}
-      <ChallengeLifecycle
-        challenge={row}
-        canAct={canEdit}
-        canReview={canReview}
-        onChanged={setRow}
-        revisionExterna={ajeno ? { presentadoPor: row.organizationName ?? null } : null}
-      />
+      {invitada ? (
+        /* 0089. La invitada no tiene ciclo que operar: tiene una invitación que
+           responder. Va arriba por lo mismo que el ciclo: es lo único que se
+           puede hacer aquí. */
+        <InvitacionesRecibidas
+          invitaciones={row.receivedInvitations ?? []}
+          tituloDelDesafio={row.title || 'Sin título'}
+          invita={presentadoPor}
+          organizacion={orgName}
+          onResponder={responderInvitacion}
+        />
+      ) : (
+        <ChallengeLifecycle
+          challenge={row}
+          canAct={canEdit}
+          canReview={canReview}
+          onChanged={setRow}
+          revisionExterna={ajeno ? { presentadoPor: row.organizationName ?? null } : null}
+        />
+      )}
 
       {/* 0081. Lo que quien revisa necesita leer para decidir: la necesidad de
           origen y sus documentos, descargables. */}
