@@ -333,7 +333,7 @@ Asientos: LEDGER L-201 (rectificado por L-202), L-203, L-204 y L-205. Detalle, c
 y pasos: `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md` (su §10
 manda sobre las anteriores).
 
-- **Abiertas: 11** (medido tras los cierres: #5, #314, #327, #329, #330, #331, #332,
+- **Abiertas: 13** (medido tras el concilio: #5, #307, #314, #327, #329, #330, #331, #332, #348,
   #335, #337, #343, #344). Hoy se cerraron **#67** (humo autenticado: guion listo y
   probado en local; producción espera la cuenta de prueba, D-3) y la épica
   **#307**, que el concilio reabrió horas después (ver arriba). #346 y #342 se cerraron el 08-10 (L-200) y están en producción.
