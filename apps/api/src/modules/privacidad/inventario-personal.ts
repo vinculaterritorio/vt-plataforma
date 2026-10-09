@@ -105,6 +105,8 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   "sent_by",
   "shortlisted_by",
   "signed_by",
+  // 0091: quién editó por última vez el contenido de una capacidad (#344).
+  "updated_by",
   "uploaded_by",
   "validated_by",
   "verified_by",
