@@ -101,4 +101,22 @@ SELECT o.legal_name                                      AS organizacion,
  GROUP BY o.legal_name, o.kind
  ORDER BY o.kind, o.legal_name;
 
+\echo
+\echo '== (5) Capacidades sin autor registrado (created_by IS NULL, decisión interina I-14) =='
+SELECT count(*)                                          AS total_sin_autor,
+       count(DISTINCT c.organization_id)                 AS organizaciones_afectadas
+  FROM capability c
+ WHERE c.created_by IS NULL;
+
+SELECT c.id                                              AS capability_id,
+       o.legal_name                                      AS organizacion,
+       o.kind                                            AS tipo_organizacion,
+       c.title                                           AS titulo,
+       c.validation_status                               AS estado_validacion,
+       c.created_at::date                                AS creada_el
+  FROM capability c
+  JOIN organization o ON o.id = c.organization_id
+ WHERE c.created_by IS NULL
+ ORDER BY o.legal_name, c.created_at;
+
 ROLLBACK;
