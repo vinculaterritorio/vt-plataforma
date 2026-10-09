@@ -24,18 +24,18 @@ consulta SQL es de sólo lectura. Bien hecho.
 
 ## Decisiones interinas que aplicas (las tomé yo, quedan a ratificar)
 
-- **I-12 · Editar el contenido de una capacidad `validada` o `rechazada` la
+- **I-13 · Editar el contenido de una capacidad `validada` o `rechazada` la
   devuelve a `declarada`** y limpia `validated_at` y `validated_by`. Contenido
   es todo campo que el PATCH admite. La firma de quien validó no puede quedar
   sobre un texto que no vio.
-- **I-13 · Una capacidad sin autor (`created_by IS NULL`) no se valida desde
+- **I-14 · Una capacidad sin autor (`created_by IS NULL`) no se valida desde
   la aplicación**: 403 que diga que no consta quién la registró y que lo
   resuelve la administración de la plataforma. Medido hoy: en la copia de
   producción hay 6 capacidades y ninguna sin autor, así que no congela nada.
-- **I-14 · La autora sí puede pasar su capacidad a `en_revision`**; no puede
+- **I-15 · La autora sí puede pasar su capacidad a `en_revision`**; no puede
   ponerla en `validada` ni `rechazada`. Que una universidad con un solo gestor
   no pueda validar nada queda escrito como pendiente del dueño; no lo resuelves.
-- **I-15 · Editar no es un modal.** CLAUDE.md: «el modal es sólo para confirmar
+- **I-16 · Editar no es un modal.** CLAUDE.md: «el modal es sólo para confirmar
   lo irreversible». La edición pasa a una página, `/capabilities/[id]/editar`,
   que reutiliza el formulario y los patrones de `/capabilities/new` (foco al
   primer error, `aria-invalid`, #345). `EditarCapacidadModal` se retira. El
@@ -45,10 +45,10 @@ consulta SQL es de sólo lectura. Bien hecho.
 
 **Altos**
 
-- **A2.** `capability.service.ts:538-547`: aplicar I-12. Prueba: A registra, B
+- **A2.** `capability.service.ts:538-547`: aplicar I-13. Prueba: A registra, B
   valida, A edita → la fila vuelve a `declarada` sin sello.
 - **A3.** `capability.service.ts:434`: la condición empieza por
-  `cap.created_by &&`, así que sin autor valida cualquiera. Aplicar I-13. La
+  `cap.created_by &&`, así que sin autor valida cualquiera. Aplicar I-14. La
   unitaria `capability.service.test.ts:200-210` pasa hoy justo por ese hueco:
   corrígela para que su fila traiga autor, y añade el caso sin autor.
 - **A4.** `capacidades-http.test.ts`, bloque #330: la rama del **tipo de
@@ -60,7 +60,7 @@ consulta SQL es de sólo lectura. Bien hecho.
   `policy.guard.ts:783-797` esas pruebas tienen que ponerse rojas; dilo medido.
 - **A5.** `EditarCapacidadModal.module.css:31-33,41` usa cuatro tokens que no
   existen (`--vt-sem-fb-error-*`, `--vt-sem-text-muted`). Los reales son
-  `--vt-sem-fb-danger-*` y `--vt-sem-text-secondary`. Con I-15 el fichero
+  `--vt-sem-fb-danger-*` y `--vt-sem-text-secondary`. Con I-16 el fichero
   desaparece: que la página nueva no los herede. Corre
   `node scripts/check-tokens-existen.mjs`.
 - **A1.** `contrato-cobertura-de-respuestas.test.ts:67`: `updateCapability` es
@@ -76,7 +76,7 @@ consulta SQL es de sólo lectura. Bien hecho.
 - **M2.** `PATCH {"subjectType":"persona"}` sobre una capacidad que no es de
   persona da 500 (`capability.service.ts:496-497`, CHECK
   `capability_sujeto_coherente`). Tiene que ser 400 con qué pasó y qué hacer.
-- **M3.** El bloqueo va antes de mirar el estado pedido: aplicar I-14.
+- **M3.** El bloqueo va antes de mirar el estado pedido: aplicar I-15.
 - **M4.** La regla de segregación responde 400 `VT_VALIDATION_FAILED`. Es
   autorización: **403**, declarado en el contrato de `/validation`.
 - **M5.** «Validar» deshabilitado con `title` no llega a teclado ni a táctil, y

@@ -27,7 +27,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "en el main LOCAL (f17f1c7, sin empujar). CONTRA independiente del 09-10: APROBAR CON ARREGLOS (5 altos, 8 medios, 8 bajos). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), con las interinas I-12 a I-15. Después: re-medir, suite completa sobre main, navegador, producción con orden del dueño y cierre",
+      "falta": "en el main LOCAL (f17f1c7, sin empujar). CONTRA independiente del 09-10: APROBAR CON ARREGLOS (5 altos, 8 medios, 8 bajos). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), con las interinas I-13 a I-16. Después: re-medir, suite completa sobre main, navegador, producción con orden del dueño y cierre",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -78,7 +78,7 @@
     },
     "344": {
       "clase": "Construcción",
-      "falta": "punto 2: en el main LOCAL (f17f1c7, sin empujar). CONTRA independiente del 09-10: APROBAR CON ARREGLOS (5 altos, 8 medios, 8 bajos). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), con las interinas I-12 a I-15. Después: re-medir, suite completa sobre main, navegador, producción con orden del dueño y cierre. El punto 1 sale con #327 y #329"
+      "falta": "punto 2: en el main LOCAL (f17f1c7, sin empujar). CONTRA independiente del 09-10: APROBAR CON ARREGLOS (5 altos, 8 medios, 8 bajos). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), con las interinas I-13 a I-16. Después: re-medir, suite completa sobre main, navegador, producción con orden del dueño y cierre. El punto 1 sale con #327 y #329"
     }
   },
   "no_tocar": [
