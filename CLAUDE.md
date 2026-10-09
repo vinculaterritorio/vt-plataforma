@@ -307,9 +307,64 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
-### Retomar aquí (08-10-2026, tarde) — #333 cerrada; #311 y #314 g1 en main; #346 y #342 en ramas
+### Retomar aquí (09-10-2026) — ninguna issue cerrada; #343 a medias; capacidades en main con reparos
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
+Asientos: LEDGER L-201 (rectificado por L-202) y L-203. Detalle, cifras y pasos:
+`gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`.
+
+- **Abiertas: 14. Hoy no se cerró ninguna.** #346 y #342 se cerraron el 08-10
+  (L-200) y están en producción.
+- **#343** (la universidad invitada ve el desafío y responde): rama
+  `worktree-agent-a1b78bf702931b18a`, empujada como `origin/claude/343`, **sin
+  integrar**. Base, API y contrato medidos; migración **0089** sellada y
+  ensayada sobre copia de producción (limpia; producción tiene 0 invitaciones,
+  el relleno se probó aparte: 4 de 4). La web está en un commit **WIP**
+  (`dc25f79`): falta revisarla contra los ocho criterios, lint, suite completa
+  de la web, `axe`, navegador y CONTRA. No hay una corrida completa del API sin
+  rojos sobre la rama (los tres últimos fueron de reloj, con la CPU al 100 %).
+- **#330 y #344 punto 2** (capacidades): en `main` y empujadas, **con los
+  reparos del CONTRA abiertos** (aprobar con arreglos: 5 altos). Arreglos
+  encargados a Agy en `agy/344-arreglos` (`.claude/encargos/agy-344-arreglos.md`),
+  sin commits al cierre. La web de producción ofrece editar una capacidad y el
+  API de producción no tiene `PATCH /capabilities/:id` hasta que se despliegue.
+  #344 tiene siete puntos: el 2 no la cierra.
+- **#337** va después, también de Agy (`.claude/encargos/agy-337.md`); la
+  **0090** está reservada para ella. Siguiente migración libre: **0091**.
+- **Un solo integrador (L-202, LEARN-065):** mezclar en `main` y escribir
+  LEDGER, `SESSION_STATE.json` y `.claude/orquestacion.json` es de la sesión
+  principal. Un trabajador entrega en su rama y comenta en la issue. Toda
+  entrega se integra o se contesta en la sesión en que se ve, y el encargo dice
+  qué sigue al entregar. Si un trabajador se desvía, primero se revisa el
+  encargo.
+- **Interinas nuevas, a ratificar:** I-13 a I-16 (capacidades), en
+  `gobernanza/DECISIONES_INTERINAS_2026-10-07.md`.
+- **Puerta:** `pnpm verify:quick` pasa entera sobre `58ceb5a` (web 1597 de 1597,
+  `@vt/ui` 523 de 523). **`pnpm verify`, `pnpm gate` y `pnpm e2e`: NO MEDIDO.**
+- **La rama de CI se retiró** por orden del dueño (`ci/238-verify-yml`: local,
+  árbol y remota). Al cerrar un PR sin mezclar se borran su rama y su árbol en
+  el acto: si no, vuelve a salir como «pieza sin integrar».
+- **Raíz ordenada:** los informes sueltos están en
+  `gobernanza/historico/2026-09/` y los guiones que nada llama en
+  `scripts/legado/`. No se dejan ficheros sueltos en la raíz.
+- **Trampas del día:** (1) la CPU estuvo entre 76 % y 100 % por otro proyecto
+  de la máquina (Agents Learning Loops): con eso una suite completa da rojos de
+  reloj, y `pnpm preflight` lo dice; (2) el trinquete del contrato sólo se
+  exige en corrida completa: una corrida enfocada con «omitidas» no lo acredita
+  (LEARN-066); (3) tras mezclar una rama en `main` se corre `pnpm verify:quick`
+  **antes** de dar nada por integrado: la de capacidades traía dos rojos de la
+  web y tokens inexistentes que nadie midió; (4) con `MSYS_NO_PATHCONV=1` una
+  ruta `/tmp/…` pasada a `node` se rompe: `cygpath -w`; (5) un agente en
+  segundo plano que espera CPU no confirma nada: pedirle commits pequeños desde
+  el principio.
+- **Del dueño:** autorizar la 0089 y el despliegue del API cuando #343 esté
+  verificada; ratificar I-13 a I-16; qué hace una universidad con un solo
+  gestor para validar; las ramas del 02-10 y el stash de `main`.
+
+### Retomar aquí (08-10-2026, tarde) — #333 cerrada; #311 y #314 g1 en main; #346 y #342 en ramas
+
+> **Histórico (09-10).** #346 y #342 se cerraron y desplegaron el 08-10 (L-200);
+> lo vigente de aquí son las trampas.
 Asientos: LEDGER L-198 y L-199.
 
 - **Cerrada: #333.** Con sus cuatro criterios; el tercero, cumplido en parte

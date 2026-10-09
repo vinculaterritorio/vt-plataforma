@@ -27,7 +27,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "en el main LOCAL (f17f1c7, sin empujar). CONTRA independiente del 09-10: APROBAR CON ARREGLOS (5 altos, 8 medios, 8 bajos). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), con las interinas I-13 a I-16. Después: re-medir, suite completa sobre main, navegador, producción con orden del dueño y cierre",
+      "falta": "en main y EMPUJADO el 09-10 con la rápida en verde (58ceb5a), pero con los reparos del CONTRA abiertos (A2, A3, A4 y medios; A5 arreglado en 1bd672d). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), sin commits al cierre. Después: re-medir sobre su SHA, integrar (el modal lo borra su rama: tomar el borrado), subir la cifra del trinquete con la corrida completa, navegador, desplegar el API con orden del dueño y cierre",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -74,11 +74,11 @@
           "hecho": false
         }
       ],
-      "falta": "pasos 1 y 2 hechos (rama en ba6050d). Paso 2 con una reserva escrita: el trinquete del contrato quedó en verde en corrida completa (receivedInvitations sólo viaja con access = invitation) y el ensayo de la 0089 pasó, pero NO hay una corrida completa del API sin rojos: la última dio 3 rojos de reloj con la CPU al 100 % (context-audit, territorio-de-necesidad-http, stress), verdes a solas 40 de 40; el ECONNRESET de datos-personales no se reprodujo en 10 de 10. Lo arbitra pnpm verify sobre el candidato integrado. En curso el paso 3: pantalla de la invitada (agente frontend)"
+      "falta": "pasos 1 y 2 hechos (2 con reserva: sin corrida completa del API sin rojos de reloj). Paso 3 A MEDIAS: la web está en un commit WIP (dc25f79, origin/claude/343), con tipos en 0 y 101 pruebas enfocadas en verde; falta revisarla contra los ocho criterios del encargo, lint, suite completa de la web, axe y teclado, y navegador. Después: CONTRA, integrar, pnpm verify, y producción con autorización específica"
     },
     "344": {
       "clase": "Construcción",
-      "falta": "punto 2: en el main LOCAL (f17f1c7, sin empujar). CONTRA independiente del 09-10: APROBAR CON ARREGLOS (5 altos, 8 medios, 8 bajos). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), con las interinas I-13 a I-16. Después: re-medir, suite completa sobre main, navegador, producción con orden del dueño y cierre. El punto 1 sale con #327 y #329"
+      "falta": "punto 2: en main y EMPUJADO el 09-10 con la rápida en verde (58ceb5a), pero con los reparos del CONTRA abiertos (A2, A3, A4 y medios; A5 arreglado en 1bd672d). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), sin commits al cierre. Después: re-medir sobre su SHA, integrar (el modal lo borra su rama: tomar el borrado), subir la cifra del trinquete con la corrida completa, navegador, desplegar el API con orden del dueño y cierre. El punto 1 sale con #327 y #329"
     }
   },
   "no_tocar": [
@@ -113,14 +113,14 @@
     "0089": {
       "issue": 343,
       "quien": "agente backend",
-      "estado": "escrita y sellada en la rama worktree-agent-a1b78bf702931b18a; sin integrar ni aplicar",
+      "estado": "escrita y sellada en origin/claude/343; ensayada sobre copia de producción el 09-10; sin integrar ni aplicar",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
     "siguiente_libre": "0091",
     "0090": {
       "issue": 337,
       "quien": "Agy",
-      "estado": "reservada el 09-10 (sólo si #337 necesita columna nueva); reserva confirmada en local, sin empujar"
+      "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva)"
     }
   },
   "produccion": {
