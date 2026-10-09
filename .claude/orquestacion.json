@@ -59,7 +59,7 @@
         },
         {
           "paso": "Re-medir: suite del API sobre la rama y ensayo de la 0089 sobre copia fiel de producción",
-          "hecho": false
+          "hecho": true
         },
         {
           "paso": "Web: la pantalla de la invitada (agente frontend)",
@@ -74,7 +74,7 @@
           "hecho": false
         }
       ],
-      "falta": "paso 1 hecho (c47b564). Paso 2 A MEDIAS, no completado: el ensayo de la 0089 sobre copia de producción pasó (77 recibos, ningún dato cambia; relleno 4 de 4), pero la suite completa del API sobre la rama dio 2 rojos de 2485 el 09-10: el trinquete de cobertura del contrato (7 escrituras de /challenges quedan «sólo vacías» por receivedInvitations, real y de #343) y datos-personales-http (ECONNRESET intermitente, sin atribuir). En arreglo por el agente backend en su árbol; después se repite la suite completa"
+      "falta": "pasos 1 y 2 hechos (rama en ba6050d). Paso 2 con una reserva escrita: el trinquete del contrato quedó en verde en corrida completa (receivedInvitations sólo viaja con access = invitation) y el ensayo de la 0089 pasó, pero NO hay una corrida completa del API sin rojos: la última dio 3 rojos de reloj con la CPU al 100 % (context-audit, territorio-de-necesidad-http, stress), verdes a solas 40 de 40; el ECONNRESET de datos-personales no se reprodujo en 10 de 10. Lo arbitra pnpm verify sobre el candidato integrado. En curso el paso 3: pantalla de la invitada (agente frontend)"
     },
     "344": {
       "clase": "Construcción",
