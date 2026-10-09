@@ -155,11 +155,17 @@
     }
   },
   "produccion": {
-    "salud": "https://plataforma.vinculaterritorio.cl/api/v1/health"
+    "salud": "https://plataforma.vinculaterritorio.cl/api/v1/health",
+    "retenido": "El API no se despliega por recomendación del concilio del 09-10 (L-205, P5): faltan los huecos de segregación de #344 y el recorrido en navegador. La diferencia con origin/main son 9 ficheros de capacidades. Lo autoriza el dueño."
   },
   "herramientas": {
     "gh": "scripts/gh-vt.ps1",
     "candado": ".vt-suite.lock",
     "migraciones": "db/migrations"
-  }
+  },
+  "para_el_proximo_concilio": [
+    "Con las ramas del 02-10 y el stash ya clasificados (CIERRE_JORNADA_2026-10-09.md §11): ¿se convierten en etiquetas rescate/ y se retiran, o se dejan?",
+    "pnpm informe (7 commits, 19 ficheros, sólo en worktree-agent-a0c5d387b21c5b64a): ¿se integra o se declara sustituido por el mod consumo?",
+    "¿Agy construye #337 en paralelo o espera su turno (orden del concilio: capacidades, #343, #337)?"
+  ]
 }

@@ -372,3 +372,69 @@ Agy pasó a #337 en `agy/337`.
 - **Ya medido:** suite completa del API sobre `main` (`c08a51a`), sin rojos.
 - **Sigue sin medir:** `pnpm verify` completo (auditoría y builds), `pnpm gate`,
   `pnpm e2e`, navegador, y el humo autenticado en producción.
+
+---
+
+## 11. Alerta de las 14:37 y clasificación de ramas y stash (concilio, P7: clasificar antes de tocar)
+
+Medido en sólo lectura sobre `main` = `origin/main` = `b84dadc`. **No se borró ni
+se mezcló nada.**
+
+### 11.1 Producción corre `37b8883` y `origin/main` va por delante (ALTA)
+
+Es cierto y es deliberado. Entre los dos cambian 9 ficheros desplegables, todos
+de capacidades (`policy.guard.ts`, `capability.service.ts`, su controlador, sus
+pruebas y `tipo-de-organizacion.ts`). El concilio del 09-10 (P5, 5 de 5)
+recomienda **no desplegar el API** hasta cerrar los huecos de segregación y
+recorrer en navegador; el arreglo está en construcción (pasos de #344 en
+`.claude/orquestacion.json`). La web ya no ofrece «Editar» contra un API que no
+sabe editar. La alerta seguirá en rojo hasta que el dueño autorice el
+despliegue.
+
+### 11.2 Migración 0090 reservada sin fichero
+
+Reservada para #337 «sólo si necesita columna nueva». Agy no ha empezado #337:
+no existe la rama `agy/337` y su árbol sigue en `agy/344-arreglos`, limpio. El
+concilio puso #337 tercera en el orden. La reserva se mantiene.
+
+### 11.3 Ramas con cambios propios
+
+`git merge-tree` contra `main` y asunto de cada commit contra `git log main`:
+
+| Rama | Commits propios | Mezclarla hoy | Qué contiene |
+|---|---|---|---|
+| `rescate/agy-311-20261008` | 2 | no cambia nada | **Absorbida en contenido** |
+| `integracion/2026-10-02-tarde` | 23 | conflicto en 38 ficheros | Suma de las cuatro ramas de agente de abajo |
+| `worktree-agent-a0c1a34c…` | 4 | conflicto en 9 | #316 (bloqueo optimista, tipos contra contrato) |
+| `worktree-agent-a4899817…` | 2 | conflicto en 16 | #312 (cobertura del contrato, cifras del 02-10) |
+| `worktree-agent-a98442d8…` | 6 | conflicto en 9 | #311 y #289 (estados de carga, e2e) |
+| `worktree-agent-a0c5d387…` | 7 | conflicto en 1 | **`pnpm informe`**: 19 ficheros que `main` no tiene |
+| `fix/e2e-2026-10-02` | 4 | conflicto en 3 | #292, #299 y tres arreglos de la web |
+| `agents/plataforma-mejora-y-auditoria` | 38 | conflicto en 781 | Del 08-09, anterior al aplanado del monorepo |
+
+- Ningún commit de estas ramas tiene un commit con el mismo asunto en `main`,
+  pero **las issues que tratan (#316, #312, #311, #289, #292, #299) están todas
+  cerradas y con commits propios en `main`** (13, 7, 15, 6, 3 y 3): ese trabajo
+  se rehízo o se continuó en `main` entre el 05-10 y el 08-10. Lo de las ramas
+  son versiones anteriores de lo mismo. **No comprobado fichero a fichero.**
+- Lo único que no está en `main` por ningún camino es **`pnpm informe`** (7
+  commits, 19 ficheros: lectores de sesiones, git y GitHub, salidas en Markdown
+  y HTML). Después de esa fecha el dueño pidió extender el mod `consumo` en vez
+  de crear otro (memoria del 08-10); si `pnpm informe` quedó sustituido por
+  `/consumo avance` no está escrito en ningún sitio.
+
+### 11.4 Stash
+
+| Entrada | De cuándo | Qué es | Frente a `main` |
+|---|---|---|---|
+| `stash@{1}` «On main» | 01-10 | `gemini.adapter.ts`, variante de Agy que rompía `ai.test.ts` (L-174) | difiere: 12 líneas más, 108 menos |
+| `stash@{2}` «On main» | 01-10 | `postgres-init`, variante previa a `02a290c` | difiere: 10 líneas más en cada fichero |
+| `stash@{0}` | 08-10 | de `agy/311`, 4 ficheros de la web | no clasificada |
+| `stash@{3}`, `stash@{4}` | 22-09 | `SELLOS.txt` y `docker-compose.yml` de ramas viejas | no clasificadas |
+
+### 11.5 Para el próximo concilio (no lo decide el orquestador)
+
+1. Con la clasificación hecha: ¿se convierten ramas y stash en etiquetas
+   `rescate/…` y se retiran (no pierde nada), o se dejan?
+2. `pnpm informe`: ¿se integra, o se declara sustituido por el mod `consumo`?
+3. ¿Agy construye #337 en paralelo, o espera su turno como fijó el orden?
