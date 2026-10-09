@@ -6694,11 +6694,13 @@ components:
         # desafío leído puede ser de otra organización.
         organizationName: {type: string, nullable: true, readOnly: true, description: "Nombre de la organización que presenta el desafío"}
         ownedByActiveOrganization: {type: boolean, readOnly: true, description: "false cuando el desafío es de otra organización. Por qué se lee entonces lo dice access"}
-        # 0089 (#343, DECISIÓN INTERINA I-10 del 08-10-2026). Los tres campos
-        # siguientes los devuelve `comoDesafio` en TODAS las respuestas de
+        # 0089 (#343, DECISIÓN INTERINA I-10 del 08-10-2026). `access` y
+        # `visibleTo` los devuelve `comoDesafio` en TODAS las respuestas de
         # /challenges. No están en `required` porque POST
         # /needs/{id}/actions/convert arma su Challenge aparte y no los trae: ahí
         # el desafío acaba de nacer en borrador y sólo lo lee su organización.
+        # `receivedInvitations` tampoco está en `required`, por otro motivo: sólo
+        # viaja cuando access = invitation.
         access:
           type: string
           readOnly: true
@@ -6716,7 +6718,7 @@ components:
         receivedInvitations:
           type: array
           readOnly: true
-          description: "Las invitaciones VIGENTES que la organización activa recibió a este desafío. Vacía salvo cuando access = invitation"
+          description: "Las invitaciones VIGENTES que la organización activa recibió a este desafío. PRESENTE SÓLO cuando access = invitation; con owner y admissibility_review el campo no viaja (no llega como lista vacía). Quien lo consuma decide por access, no por la longitud de la lista"
           items: {$ref: "#/components/schemas/ReceivedInvitation"}
     AiSuggestions:
       type: object

@@ -109,14 +109,17 @@ export interface Challenge {
   /** B-06: versión para validación optimista (precondición esperada en PATCH). */
   version: number;
   /*
-   * 0089 (#343). Los tres van en todas las respuestas de /challenges. Son
-   * opcionales aquí porque POST /needs/{id}/actions/convert arma su Challenge
-   * aparte y no los trae: ahí el desafío acaba de nacer en borrador y sólo lo
-   * lee su organización.
+   * 0089 (#343). `access` y `visibleTo` van en todas las respuestas de
+   * /challenges. Son opcionales aquí porque POST /needs/{id}/actions/convert
+   * arma su Challenge aparte y no los trae: ahí el desafío acaba de nacer en
+   * borrador y sólo lo lee su organización.
    */
   access?: ChallengeAccess;
   visibleTo?: ChallengeVisibleTo;
-  /** Vacía salvo cuando `access` es `invitation`. */
+  /**
+   * Presente SÓLO cuando `access` es `invitation`. Con `owner` y
+   * `admissibility_review` el campo no viaja: no llega como lista vacía.
+   */
   receivedInvitations?: ReceivedInvitation[];
 }
 
