@@ -62,9 +62,6 @@ import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
 
-/** Los del catálogo que mantienen la ficha, los mismos que el guard del API. */
-const ROLES_QUE_MANTIENEN = ['gestor_institucional', 'gestor_regional'];
-
 type Resultado =
   | { id: string; tipo: 'ficha'; ficha: OrganizationFicha }
   | { id: string; tipo: 'no-existe' }
@@ -82,14 +79,12 @@ export default function OrganizationDetailPage() {
   const { session } = useSession();
   const contexto = workingOrganization(session);
   /*
-   * La MISMA compuerta que el guard del servidor: esta organización es la del
-   * contexto activo Y el rol la gestiona. Sin ella se pintaría el formulario a
-   * quien va a recibir un 403, y el fallo aparecería después de escribirlo todo.
+   * Desde #342 (decisión del dueño L-196): ningún rol de organización administra
+   * su propia organización (`organization.manage`). Editar la ficha y cobertura
+   * queda reservado a la administración de la plataforma (`platformAdmin`).
    */
-  const puedeMantener =
-    Boolean(contexto) &&
-    contexto?.organizationId === params.id &&
-    ROLES_QUE_MANTIENEN.includes(contexto?.role ?? '');
+  const esLaMia = Boolean(contexto) && contexto?.organizationId === params.id;
+  const puedeMantener = esLaMia && Boolean(session?.platformAdmin);
 
   useEffect(() => {
     // Se pide ESTA organización, no el listado entero. Antes se llamaba al
@@ -202,6 +197,24 @@ export default function OrganizationDetailPage() {
       {puedeMantener && ficha && (
         <section className={styles.section}>
           <FichaDeMiOrganizacion ficha={ficha} alGuardar={() => setRecarga((n) => n + 1)} />
+        </section>
+      )}
+
+      {/*
+        Quien es de esta organización y NO la mantiene (#342). Hasta el
+        07-10-2026 una gestora veía aquí el formulario; quitárselo sin decir
+        nada la dejaba buscando dónde se fue. Se dice de quién es y a quién
+        pedírselo. A quien mira la ficha de OTRA organización no se le dice:
+        no es algo que le toque pedir.
+      */}
+      {esLaMia && !puedeMantener && ficha && (
+        <section className={styles.section}>
+          <h2 className={styles.sectionTitle}>Quién mantiene esta ficha</h2>
+          <p className={styles.caption}>
+            La ficha de {ficha.legalName} la mantiene la administración de
+            VinculaTerritorio: abreviatura, correo, sitio web, descripción, comuna
+            y dónde opera. Si un dato falta o está mal, pídeselo.
+          </p>
         </section>
       )}
 

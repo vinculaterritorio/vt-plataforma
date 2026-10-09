@@ -58,24 +58,24 @@ La matriz completa tabla por tabla (RLS, FORCE, políticas con su `USING`/`WITH 
 
 ## LAS 22 TABLAS SIN RLS — qué las protege
 
-Hasta el 23-09 eran 26. Salieron de esta lista cuatro, que hoy tienen RLS forzada y se describen en la sección siguiente: `membership` (`0073`, `0075`) y `security_incident`, `capability_taxonomy`, `indicator_definition` (`0079`). Los grants y los conteos de rutas de las filas que siguen son los del inventario del 23-09 y no se volvieron a contrastar fila a fila; los vigentes están en `generated/INVENTARIO.md`.
+Hasta el 23-09 eran 26. Salieron de esta lista cuatro, que hoy tienen RLS forzada y se describen en la sección siguiente: `membership` (`0073`, `0075`) y `security_incident`, `capability_taxonomy`, `indicator_definition` (`0079`). El 08-10 salen otras tres con la `0088` (#342): `funding_source`, `funding_instrument` y `funding_call`, que siguen leyéndose desde cualquier contexto pero ya sólo se escriben con el inquilino de una organización `operador`; su fila se conserva abajo, corregida, hasta que esta tabla se rehaga. Los grants y los conteos de rutas de las filas que siguen son los del inventario del 23-09 y no se volvieron a contrastar fila a fila; los vigentes están en `generated/INVENTARIO.md`.
 
 | Tabla | `organization_id` | Grants a `vt_app_runtime` | Quién escribe (política) | Qué impide A→B | Evidencia |
 |---|---|---|---|---|---|
-| `membership_pendiente` | **sí** | DELETE, INSERT, SELECT, UPDATE | `membership.manage` (4), login (1) | Sólo la aplicación | idem |
+| `membership_pendiente` | **sí** | DELETE, INSERT, SELECT, UPDATE | `membership.manage` (4) —desde #342, sólo quien administra la plataforma—, login (1) | Sólo la aplicación | idem |
 | `vt_session` | sí (contexto activo) | INSERT, SELECT, UPDATE | login, logout, contexto | Se accede por hash del sid, nunca por organización | `session.store.ts:337` |
 | `session` | sí | DELETE, INSERT, SELECT, UPDATE | nadie (residual, DD-008) | No hay escritor; la lee sólo la exportación ARCOP de la propia identidad | `datos-personales.service.ts:243` |
-| `organization` | — | INSERT, SELECT, UPDATE | ficha propia (`organization.manage`), `platform.admin` | Lectura cruzada **intencional** (directorio, 47 rutas la leen). La ficha propia usa `ctx.organizationId` | `organizations.controller.ts:468` |
+| `organization` | — | INSERT, SELECT, UPDATE | ficha de la organización del contexto (`organization.manage`: desde #342, sólo quien administra la plataforma), `platform.admin` | Lectura cruzada **intencional** (directorio, 47 rutas la leen). La ficha usa `ctx.organizationId` | `organizations.controller.ts:468` |
 | `person` | — | INSERT, SELECT, UPDATE | login (JIT), `platform.admin` | Sólo la aplicación; 45 rutas la leen | — UNKNOWN por consulta |
 | `vt_identity` | — | INSERT, SELECT | login | Sólo la aplicación | — |
 | `authentication_identity` | — | INSERT, SELECT, UPDATE | login | Sólo la aplicación; contiene `email` (PII) | — UNKNOWN por consulta |
 | `role_grant` | — | INSERT, SELECT, UPDATE | `membership.manage` | Sólo la aplicación | — |
-| `platform_admin`, `platform_admin_pendiente` | — | D/I/S · S | reclamo de plataforma, login | `INSERT … WHERE NOT EXISTS` bajo advisory lock (motivo en `politicas-cableadas.test.ts:51-56`) | VERIFIED_CODE |
+| `platform_admin`, `platform_admin_pendiente` | — | S · S (desde la `0087`, #342; antes D/I/S y S + UPDATE de dos columnas) | login, y sólo con un otorgamiento pendiente para ese correo verificado (el reclamo de plataforma se retiró en #346) | **La base lo impide**: `vt_app_runtime` no tiene `INSERT` ni `DELETE` sobre `platform_admin` ni puede reabrir un pendiente consumido. La capacidad la da `vt_conceder_plataforma_pendiente()` (SECURITY DEFINER, dueño `vt_migrator`; las tablas que toca no llevan RLS, LEARN-040), que sólo consume un pendiente vivo que registró operación. Ninguna fila nueva nace con `origen = 'reclamo'` (disparador `platform_admin_sin_reclamo_nuevo`). Que el correo esté verificado lo afirma quien llama | VERIFIED_TEST (`plataforma-sin-reclamo-http.test.ts`, `db/tests/plataforma-solo-por-su-funcion.sql`) |
 | `identity_link_request` | — | INSERT, SELECT, UPDATE | ninguna ruta | — | — |
 | `auth_transaction` | — | D/I/S/U | login | Se consume por `state` | VERIFIED_CODE |
 | `auth_event` | — | INSERT, SELECT | contexto | Append (sin UPDATE/DELETE) | VERIFIED_DB (grants) |
 | `privacy_request` | — | INSERT, SELECT | `self.data.view` | Identidad de la sesión, nunca de un parámetro | `policy.guard.ts:118-139` |
-| `funding_source`, `funding_instrument`, `funding_call` | — | INSERT, SELECT, UPDATE | `funding.manage` (6) | **Catálogo común a propósito**: lo lee cualquiera; escribe sólo `gestor_regional` (servicio) | `funding.service.ts:69-80` |
+| `funding_source`, `funding_instrument`, `funding_call` | — (RLS **forzada** desde la `0088`, #342) | INSERT, SELECT, UPDATE | `funding.manage` (6) | **Catálogo común a propósito**: lo lee cualquiera. Escribe sólo `gestor_regional` de una organización `operador`: el rol y el tipo los exige el servicio (`exigirQuienMantieneElCatalogo`), y el tipo además la base —política con `vt_inquilino_mantiene_el_catalogo_de_financiamiento()`—. Hasta #342 bastaba el rol, en cualquier organización | `funding.service.ts`, `db/tests/m13-el-catalogo-lo-escribe-la-secretaria-tecnica.sql` |
 | `region`, `comuna` | — | SELECT | nadie (semilla 0057) | Sólo lectura | VERIFIED_DB (grants) |
 | `ai_agent` | — | SELECT | nadie | Sólo lectura | VERIFIED_DB (grants) |
 | `rate_limit_counter` | — | D/I/S/U | middleware global `guards/limite-de-peticiones.middleware.ts` (sin ruta propia) | Clave por identidad | VERIFIED_CODE |

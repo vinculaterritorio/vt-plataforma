@@ -83,15 +83,31 @@ registrado **quién** la otorgó y **un evento**.
   `platform_admin.granted_by`, marca `origen = pendiente` y escribe
   `PlatformAdminGranted` en `auth_event`, **en la misma transacción**: si el
   evento no entra, la capacidad tampoco, y se reintenta en el siguiente ingreso.
-- **El reclamo del primer administrador** (`POST /admin/platform/actions/claim`,
-  sólo con la tabla vacía) deja `origen = reclamo`, `granted_by` = la propia
-  identidad y el mismo evento con ella como actor: nadie se la otorga, la
-  reclama.
+- **Ese acto ya no lo escribe el API: lo hace la base (migración `0087`, #342).**
+  El rol de la aplicación no tiene `INSERT` ni `DELETE` sobre `platform_admin`,
+  ni puede reabrir un pendiente consumido. El ingreso llama a
+  `vt_conceder_plataforma_pendiente()`, que sólo consume un pendiente **vivo**
+  —el que deja esta herramienta, con el rol migrador— y hace las cuatro cosas
+  de arriba de una vez. Consecuencias para quien opera: (1) **no hay otra forma
+  de dar la capacidad desde el producto**; (2) **retirarla** es borrar la fila
+  de `platform_admin` con el rol migrador, o deshabilitar a la persona; (3) la
+  base ya no admite una fila nueva con `origen = reclamo`, la escriba quien la
+  escriba.
+- **El reclamo del primer administrador ya no existe (#346).** Hasta el
+  08-10-2026, con la tabla vacía, la primera identidad que llamaba a
+  `POST /admin/platform/actions/claim` se quedaba el puesto: `origen = reclamo`,
+  `granted_by` = la propia identidad y el mismo evento con ella como actor.
+  Orden del dueño del 07-10: «esto jamás debe y puede ser un ofrecimiento
+  real». Se retiraron la ruta, el botón de «Mi trabajo» y `GET /admin/platform`,
+  que decía si el puesto estaba libre. **El primer administrador nace igual que
+  los demás: con esta herramienta** (más abajo, «Tras reconstruir la base
+  local»). Una fila reclamada antes de esa fecha sigue siendo válida y
+  `--verificar` la sigue nombrando; nada nuevo se escribe con esa vía.
 - **El evento va en `auth_event`**, no en `audit_event`: la plataforma no
   pertenece a ninguna organización y `audit_event` exige una. Lleva a quién
   (`vt_identity_id`), quién (`actor_identity`) y la vía (`outcome_code`:
-  `VT_PLATFORM_GRANT_PENDIENTE` o `VT_PLATFORM_GRANT_RECLAMO`). Identificadores
-  y un código; nunca el correo.
+  `VT_PLATFORM_GRANT_PENDIENTE`; `VT_PLATFORM_GRANT_RECLAMO` sólo en eventos
+  anteriores a #346). Identificadores y un código; nunca el correo.
 
 Para leerlo: `--verificar` (abajo), o en la base
 
@@ -130,7 +146,8 @@ Junto a la capacidad de plataforma dice **quién la otorgó**, por identificador
 de identidad (nunca por correo):
 
 - `otorgada por la identidad <id> (pendiente)`: la registró ese actor;
-- `reclamo del primer administrador (la propia persona)`;
+- `reclamo del primer administrador (la propia persona)`: sólo en una
+  capacidad obtenida antes de #346, cuando el puesto se podía reclamar;
 - `otorgada por: sin registro de quién (…)`: un pendiente anterior a la `0076`
   o registrado sin actor;
 - `otorgada por: sin registro (anterior a 0076)`: la capacidad se dio antes de

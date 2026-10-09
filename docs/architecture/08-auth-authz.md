@@ -109,7 +109,7 @@ rombo = decisión · rectángulo = resultado · la RLS actúa después, dentro d
 flowchart TB
   R["Petición con req.context"]
   P{"¿el handler declara política?"}
-  O["Pasa sin sesión<br/>(15 rutas: 14 públicas + 1 de pruebas)"]
+  O["Pasa sin sesión<br/>(13 rutas: 12 públicas + 1 de pruebas)"]
   I{"¿hay identidad?"}
   E401["401 VT_AUTH_REQUIRED"]
   PA{"¿platform.admin?"}
@@ -146,16 +146,18 @@ Roles de `membership.role` (CHECK `membership_role_check`): **GI** `gestor_insti
 | `need.create` | RE | 1 (0/1) | necesidad | guard `policy.guard.ts:450` + RLS `need` |
 | `need.update`, `need.convert`, `challenge.create` | RE, GI | 4 + 1 + 8 | necesidad, desafío | guard :464 + RLS |
 | `challenge.review` | GR, GI | 1 | desafío | guard :482 + CHECK `challenge_revision_no_es_autorrevision` (por identidad; no se esquiva cambiando de contexto) |
-| `membership.manage`, `unit.manage`, `organization.manage` | GI, GR | 11 + 2 + 2 | membresías, unidades, ficha propia | guard :368, :421, :437 + RLS donde la tabla la tiene (`membership` tiene RLS FORCE desde `0073`, ver 07) |
+| `membership.manage`, `organization.manage` | **ningún rol** (#342, decisión del dueño del 07-10-2026): sólo quien administra la plataforma (`ctx.platformAdmin`) con esa organización como contexto activo. Hasta #342, GI y GR | 10 + 2 | membresías (dar, cambiar rol, revocar, reactivar, sustituir, invitar; invitaciones pendientes, historial de sustituciones, buscador de personas), ficha y cobertura de la organización del contexto | guard `administraLaOrganizacion` (`ROLES_DE_ORGANIZACION_QUE_ADMINISTRAN`, vacía) + RLS donde la tabla la tiene (`membership` tiene RLS FORCE desde `0073`, ver 07). Sin segunda barrera en la base para «sólo plataforma»: la RLS de `membership` mira la organización, no quién escribe |
+| `membership.view` | GI, GR, y quien administra la plataforma | 1 (lectura) | lista de quienes integran la organización del contexto (`GET /admin/memberships`) | guard (`MEMBERSHIP_VIEW_ROLES`); interina de #342 |
+| `unit.manage` | GI, GR | 2 | unidades | guard (`UNIT_ADMIN_ROLES`); #342 no la toca: que la decisión del dueño alcance a las unidades está «a confirmar» |
 | `need.export`, `challenge.export` | GI, GR | 1 + 1 | catálogo completo | guard :403 |
 | `organization.export` | GI | 1 | copia completa de la organización | guard :388 |
-| `funding.manage` sobre el catálogo común (fuentes, instrumentos, convocatorias) | el guard deja pasar a cualquier rol; **el servicio sólo a GR** | 6 de las 15 rutas `funding.manage` | `funding_source`, `funding_instrument`, `funding_call` (sin `organization_id` ni RLS) | servicio: `modules/funding/funding.service.ts:69-80` `exigirQuienMantieneElCatalogo`; única regla de rol fuera del guard que funciona |
+| `funding.manage` sobre el catálogo común (fuentes, instrumentos, convocatorias) | el guard deja pasar a cualquier rol; **el servicio sólo a GR de una organización `operador`** (#342: el rol solo no basta; GR es también el rol de un organismo del Estado) | 6 de las 15 rutas `funding.manage` | `funding_source`, `funding_instrument`, `funding_call` (sin `organization_id`; RLS forzada desde la `0088`) | servicio: `modules/funding/funding.service.ts` `exigirQuienMantieneElCatalogo` (rol **y** `ctx.organizationKind`) + políticas de la `0088`, que sólo dejan escribir con el inquilino de una organización `operador` |
 | `organization.create` | — | 0 | — | **retirada** del catálogo del guard el 28-09-2026 (#257), junto con el alta duplicada de `organizations.controller.ts`, el último handler que la usaba. El alta de organizaciones va sólo por `platform.admin` (`POST /admin/organizations`) |
 | 29 políticas restantes (`*.view`, `*.manage`, `*.record`, `*.apply`, `*.publish`, `project.*`) | GI, GR o RE con contexto activo | 142 | su módulo | guard (sólo contexto) + RLS del módulo; **sin diferencia por rol** |
 | `platform.admin` | identidad con fila en `platform_admin` | 20 (7 lectura/13 escritura) | organizaciones, personas, plataforma | guard :293 + comprobaciones en `platform-admin.controller.ts` |
 | act-as (plataforma observando una organización) | **nadie, hoy**: el guard lo contempla (:327-355, sólo `need.view`, `challenge.view`, `audit.view`), pero `POST /admin/organizations/:id/actions/act-as` responde siempre 403 (`platform-admin.controller.ts:603`) y el CHECK `vt_session_contexto_coherente` impide una sesión con organización y sin membresía | 0 | — | rama inalcanzable (VERIFIED_CODE + VERIFIED_DB) |
 | `self.data.view` | cualquier identidad autenticada, con o sin contexto | 1 | datos propios (ARCOP) | guard :313; la identidad sale de la sesión, nunca de un parámetro |
-| sin política | cualquiera, sin sesión | 14 públicas + 1 de pruebas | salud, login, contexto, reclamo de plataforma | lista con motivo en `politicas-cableadas.test.ts:35-84` |
+| sin política | cualquiera, sin sesión | 12 públicas + 1 de pruebas (eran 14 hasta #346: salieron el estado y el reclamo de plataforma) | salud, login, contexto | lista con motivo en `politicas-cableadas.test.ts` (`SIN_POLITICA`) |
 
 Modelo: **mixto**. RBAC por política en el guard + atributo de contexto (organización activa) + ABAC en la base (RLS por `vt_current_org()`, CHECK por identidad). Conteos por política: `generated/INVENTARIO.md` → «API — rutas por política».
 

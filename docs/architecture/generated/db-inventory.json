@@ -7,12 +7,12 @@
     "fk_nullable": 69,
     "fk_one_to_one": 2,
     "unique_indexes": 109,
-    "check_constraints": 210,
-    "functions": 24,
+    "check_constraints": 209,
+    "functions": 28,
     "security_definer": [
       "membership_reactivada_cierra_sustitucion"
     ],
-    "triggers": 13,
+    "triggers": 16,
     "indexes": 210,
     "roles": [
       {
@@ -48,7 +48,7 @@
         "member_of": null
       }
     ],
-    "migrations_applied": 72,
+    "migrations_applied": 73,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
@@ -11659,17 +11659,6 @@
     },
     {
       "table": "membership",
-      "name": "check_role_canonical",
-      "type": "c",
-      "def": "CHECK ((role = ANY (ARRAY['gestor_institucional'::text, 'gestor_regional'::text, 'representante_empresarial'::text])))",
-      "cols": [
-        "role"
-      ],
-      "ref_table": null,
-      "on_delete": " "
-    },
-    {
-      "table": "membership",
       "name": "membership_id_not_null",
       "type": "n",
       "def": "NOT NULL id",
@@ -16730,6 +16719,13 @@
       "lang": "sql"
     },
     {
+      "name": "vt_membership_rol_corresponde_al_tipo",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
       "name": "vt_necesidad_convertida_que_lee_la_universidad",
       "args": "p_need_id uuid, p_organization_id uuid",
       "secdef": false,
@@ -16744,10 +16740,31 @@
       "lang": "plpgsql"
     },
     {
+      "name": "vt_need_la_registra_una_empresa",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
       "name": "vt_organizaciones_en_revision",
       "args": "",
       "secdef": false,
       "volatility": "s",
+      "lang": "sql"
+    },
+    {
+      "name": "vt_organization_tipo_no_cambia_con_historia",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_rol_que_corresponde_al_tipo",
+      "args": "p_kind text",
+      "secdef": false,
+      "volatility": "i",
       "lang": "sql"
     }
   ],
@@ -16779,8 +16796,23 @@
     },
     {
       "table": "membership",
+      "name": "membership_rol_corresponde_al_tipo",
+      "function": "vt_membership_rol_corresponde_al_tipo"
+    },
+    {
+      "table": "membership",
       "name": "membership_vuelve_y_cierra_traspaso",
       "function": "membership_reactivada_cierra_sustitucion"
+    },
+    {
+      "table": "need",
+      "name": "need_la_registra_una_empresa",
+      "function": "vt_need_la_registra_una_empresa"
+    },
+    {
+      "table": "organization",
+      "name": "organization_tipo_no_cambia_con_historia",
+      "function": "vt_organization_tipo_no_cambia_con_historia"
     },
     {
       "table": "security_incident",
@@ -17406,7 +17438,6 @@
       "endpoints": [
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
-        "POST /api/v1/admin/platform/actions/claim",
         "GET /api/v1/auth/callback"
       ],
       "referenced_in_code": true
@@ -17446,8 +17477,6 @@
         "POST /api/v1/admin/incidents/:id/actions/set-status",
         "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
-        "GET /api/v1/admin/platform",
-        "POST /api/v1/admin/platform/actions/claim",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
@@ -17503,7 +17532,6 @@
     {
       "table": "challenge",
       "endpoints": [
-        "GET /api/v1/audit/:subjectType/:subjectId",
         "GET /api/v1/work-queue",
         "GET /api/v1/search",
         "POST /api/v1/challenges",
@@ -17895,7 +17923,7 @@
         "POST /api/v1/meetings/:id/minutes",
         "GET /api/v1/meetings/:id/minutes",
         "POST /api/v1/meeting-agreements/:id/actions/close",
-        "POST /api/v1/admin/platform/actions/claim",
+        "PATCH /api/v1/admin/organizations/:id",
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "GET /api/v1/admin/metrics",
         "GET /api/v1/admin/organizations/audit",
@@ -17956,6 +17984,7 @@
         "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion",
         "POST /api/v1/needs/:id/actions/convert",
+        "PATCH /api/v1/admin/organizations/:id",
         "GET /api/v1/admin/metrics",
         "GET /api/v1/admin/organizations/audit"
       ],
@@ -17964,6 +17993,11 @@
     {
       "table": "organization",
       "endpoints": [
+        "POST /api/v1/admin/memberships",
+        "POST /api/v1/admin/memberships/:id/actions/replace",
+        "POST /api/v1/admin/memberships/invitations",
+        "PATCH /api/v1/admin/memberships/:id/role",
+        "POST /api/v1/admin/memberships/:id/actions/reactivate",
         "POST /api/v1/agreements/:id/organizations",
         "GET /api/v1/agreements/:id/organizations",
         "DELETE /api/v1/agreements/:id/organizations/:organizationId",
@@ -18005,7 +18039,6 @@
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
         "PATCH /api/v1/organizations/mine",
-        "POST /api/v1/admin/platform/actions/claim",
         "GET /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
@@ -18026,6 +18059,7 @@
         "GET /api/v1/training/gaps",
         "GET /api/v1/training/clusters/:id/members",
         "GET /api/v1/training/offers",
+        "GET /api/v1/auth/callback",
         "GET /api/v1/auth/status"
       ],
       "referenced_in_code": true
@@ -18080,8 +18114,6 @@
         "GET /api/v1/internships/assignments",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
-        "GET /api/v1/admin/platform",
-        "POST /api/v1/admin/platform/actions/claim",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
@@ -18105,8 +18137,6 @@
       "endpoints": [
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
-        "GET /api/v1/admin/platform",
-        "POST /api/v1/admin/platform/actions/claim",
         "GET /api/v1/auth/callback",
         "GET /api/v1/auth/status"
       ],
@@ -18350,8 +18380,6 @@
         "GET /api/v1/indicators/snapshot",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
-        "GET /api/v1/admin/platform",
-        "POST /api/v1/admin/platform/actions/claim",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",

@@ -1,15 +1,16 @@
 /**
  * Capacidad de plataforma (C-16). organizationId no viaja como autoridad.
+ *
+ * Aquí NO hay cómo obtenerla (#346). Hasta el 08-10-2026 este servicio traía
+ * `getPlatformStatus()` —¿está libre el puesto?— y `claimPlatform()` —me lo
+ * quedo—, que alimentaban el botón de «Mi trabajo». Orden del dueño del 07-10:
+ * «esto jamás debe y puede ser un ofrecimiento real». Se retiraron las dos, y
+ * en el API sus rutas. Si alguien administra la plataforma lo dice
+ * `session.platformAdmin`, que lo resuelve el servidor en cada petición.
  */
 
 import { apiClient } from "./api";
 import type { Session } from "./session";
-
-export interface PlatformStatus {
-  claimed: boolean;
-  youAreAdmin: boolean;
-  count: number;
-}
 
 export interface PlatformOrganization {
   organizationId: string;
@@ -52,14 +53,6 @@ export interface ResultadoAsignacion {
   organizationName: string | null;
   organizationKind: string | null;
   role: string;
-}
-
-export function getPlatformStatus(): Promise<PlatformStatus> {
-  return apiClient.get<PlatformStatus>("/admin/platform");
-}
-
-export function claimPlatform(): Promise<Session> {
-  return apiClient.post<Session>("/admin/platform/actions/claim");
 }
 
 export function listOrganizations(): Promise<PlatformOrganization[]> {

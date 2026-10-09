@@ -4,9 +4,10 @@
  * «Platform admin» NO es un rol de membresía: `membership.role` sólo admite
  * tres valores (gestor_institucional, gestor_regional, representante_empresarial;
  * CHECK de la migración 0001, `data/roles.md` §1). Es una CAPACIDAD aparte, la
- * tabla `platform_admin` (C-16, migración 0009), que se reclama una vez (TOFU)
- * y no concede acceso a los datos de ningún inquilino. Carla la ejerce encima
- * de su membresía real de gestora institucional en la Universidad del Biobío.
+ * tabla `platform_admin` (C-16, migración 0009), que NO se reclama —la otorga
+ * operación (#346)— y no concede acceso a los datos de ningún inquilino. Carla
+ * la ejerce encima de su membresía real de gestora institucional en la
+ * Universidad del Biobío.
  *
  * ─── QUÉ HABÍA AQUÍ ANTES, Y POR QUÉ SE REESCRIBIÓ ENTERO ──────────────────
  * Llegó con origin/main el 07-09-2026, no corrió nunca, y describía otro
@@ -24,20 +25,22 @@
  *     `/admin/users` por HTTP contra el 3000 esperando `< 400`: rutas que no
  *     existen o que una página de Next contesta con 200 aunque diga «no».
  *
- * Qué NO se repite aquí porque ya lo mide otro spec que corre: el reclamo TOFU
- * y su segundo reclamo (409), el alta de organizaciones y el bloqueo de cuentas
- * (`modulo-a-gd1a.spec.ts`), y la pantalla de Seguridad
- * (`cuenta-y-seguridad.spec.ts`). Lo que sí se mide es lo que esta capacidad
- * añade y lo que NO añade.
+ * Qué NO se repite aquí porque ya lo mide otro spec que corre: que nadie puede
+ * quedarse el puesto por su cuenta, ni con la tabla vacía ni ocupada, el alta
+ * de organizaciones y el bloqueo de cuentas (`modulo-a-gd1a.spec.ts`), y la
+ * pantalla de Seguridad (`cuenta-y-seguridad.spec.ts`). Lo que sí se mide es
+ * lo que esta capacidad añade y lo que NO añade.
  *
- * El puesto se toma por la misma vía que usa la pantalla (POST claim) y se
- * suelta al terminar SÓLO si lo tomó este archivo, y sólo la fila de Carla:
+ * El puesto se SIEMBRA (`sentarEnPlataforma`, el oráculo como superusuario) y
+ * se suelta al terminar SÓLO si lo sentó este archivo, y sólo la fila de Carla:
  * `modulo-a-gd1a` y `cuenta-y-seguridad` hacen lo mismo y dependen de ello.
+ * Hasta #346 se RECLAMABA por `POST /admin/platform/actions/claim`, la misma
+ * vía que usaba la pantalla; la ruta y el botón se retiraron por orden del
+ * dueño y el producto ya no tiene cómo darse la capacidad a uno mismo.
  */
 import { test, expect, type Page } from "@playwright/test";
-import { URL_WEB } from "../entorno";
 import { entrarComo, SEMILLA } from "../sesion";
-import { consultar, valor, lit } from "../oraculo";
+import { valor, lit, sentarEnPlataforma, soltarDePlataforma } from "../oraculo";
 
 const CARLA = SEMILLA.carla.identityId;
 const UBB = SEMILLA.carla.organizationId;
@@ -54,9 +57,9 @@ const ORGS_DEL_CORPUS = [
   "Universidad del Biobío",
 ];
 
-let puestoTomadoAqui = false;
+let puestoSentadoAqui = false;
 
-test.beforeAll(async ({ browser }) => {
+test.beforeAll(() => {
   const dueno = valor(
     "select coalesce(string_agg(vt_identity_id::text, ','), '') from platform_admin",
   );
@@ -68,21 +71,13 @@ test.beforeAll(async ({ browser }) => {
         "o cambia la persona de este spec.",
     );
   }
-  const contexto = await browser.newContext({ baseURL: URL_WEB });
-  try {
-    await entrarComo(contexto, "carla");
-    const pagina = await contexto.newPage();
-    puestoTomadoAqui = true;
-    const reclamo = await pagina.request.post("/api/v1/admin/platform/actions/claim");
-    expect(reclamo.status(), "no se pudo reclamar el puesto con la tabla vacía").toBe(200);
-  } finally {
-    await contexto.close();
-  }
+  // Siembra explícita (#346): ninguna ruta del producto da ya esta capacidad.
+  puestoSentadoAqui = sentarEnPlataforma(CARLA);
 });
 
 test.afterAll(() => {
-  if (!puestoTomadoAqui) return;
-  consultar(`delete from platform_admin where vt_identity_id = ${lit(CARLA)}`);
+  if (!puestoSentadoAqui) return;
+  soltarDePlataforma(CARLA);
 });
 
 async function montada(page: Page): Promise<string> {
@@ -108,10 +103,9 @@ test.describe("Rol · administración de plataforma (Carla, capacidad C-16)", ()
       organizationId: UBB,
       role: "gestor_institucional",
     });
-    expect(await (await page.request.get("/api/v1/admin/platform")).json()).toMatchObject({
-      claimed: true,
-      youAreAdmin: true,
-    });
+    // Aquí se leía además `GET /admin/platform` (`claimed`, `youAreAdmin`). La
+    // ruta se retiró en #346: lo que decía de ella lo dice `platformAdmin`, que
+    // está afirmado arriba, y que no existe lo mide `modulo-a-gd1a.spec.ts`.
 
     await expect(menu(page).getByRole("link", { name: "Plataforma", exact: true })).toBeVisible();
     await expect(menu(page).getByRole("link", { name: "Panel de plataforma" })).toBeVisible();
@@ -223,6 +217,35 @@ test.describe("Rol · administración de plataforma (Carla, capacidad C-16)", ()
       .filter(Boolean)
       .sort();
     expect(servidas).toEqual(deLaUbb);
+  });
+
+  /*
+   * #342, opción A del dueño (08-10-2026): la plataforma administra las
+   * membresías de una organización sólo si tiene una membresía en ella que es
+   * su contexto. Carla la tiene en la UBB: ahí administra. En la UnACh no la
+   * tiene: una membresía de la UnACh no existe para ella.
+   */
+  test("administra las membresías de la organización donde tiene membresía, y de ninguna otra", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "carla");
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Administración de membresías" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Agregar membresía" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Acciones" })).toBeVisible();
+    await expect(page.locator("main")).toContainText("Universidad del Biobío");
+    await expect(menu(page).getByRole("link", { name: "Administrar membresías" })).toBeVisible();
+
+    // Una membresía de la UnACh (la de María, gestora): para Carla no existe.
+    const M_UNACH_GESTORA = "00000000-0000-4000-8000-000000000011";
+    const ajena = await page.request.post(
+      `/api/v1/admin/memberships/${M_UNACH_GESTORA}/actions/revoke`,
+    );
+    expect([403, 404], `revocar una membresía ajena respondió ${ajena.status()}`).toContain(ajena.status());
+    expect(valor(`select status from membership where id = ${lit(M_UNACH_GESTORA)}`)).toBe("active");
   });
 
   test("quien no la tiene no llega: la pantalla lo dice y el API responde 403", async ({

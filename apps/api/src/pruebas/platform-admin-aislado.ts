@@ -28,6 +28,8 @@
  * medias, nadie más toca la tabla.
  */
 
+import { disparadorSinReclamoEncendido, plantarReclamoAnterior } from "./reclamo-anterior";
+
 /** Lo mínimo que se le pide a un cliente de pg: no obliga a `Pool` ni a un envoltorio. */
 interface EjecutorSql {
   query(texto: string, valores?: unknown[]): Promise<{ rows: unknown[] }>;
@@ -78,7 +80,21 @@ export async function aislarPlatformAdmin(
   return async () => {
     try {
       await migrador.query(`DELETE FROM platform_admin`);
+      /*
+       * 0087 (#342): la base ya no deja NACER una fila `origen = 'reclamo'`, y
+       * reponer es insertar. Una fila reclamada antes de #346 —puede haberlas en
+       * una base de desarrollo o en una copia de producción— se repone por el
+       * único camino que lo permite, con el disparador apagado dentro de la
+       * misma sentencia (`pruebas/reclamo-anterior.ts`). Sin esto la suite le
+       * quitaría la plataforma a quien la reclamó, que es el daño de #149 por
+       * otra puerta. En una base sin la 0087 no hay disparador y entra tal cual.
+       */
+      const conLaBarrera = await disparadorSinReclamoEncendido(migrador);
       for (const fila of previas) {
+        if (conLaBarrera && fila.origen === "reclamo") {
+          await plantarReclamoAnterior(migrador, String(fila.vt_identity_id), new Date(fila.granted_at));
+          continue;
+        }
         await migrador.query(
           `INSERT INTO platform_admin (vt_identity_id, granted_at, granted_by, origen)
            VALUES ($1, $2, $3, $4)

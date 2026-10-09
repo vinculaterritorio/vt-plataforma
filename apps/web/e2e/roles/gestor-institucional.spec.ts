@@ -407,13 +407,42 @@ test.describe("Rol · gestor institucional (María, UnACh)", () => {
     await expect(page.getByRole("heading", { name: /Convierte en desafío/ })).toHaveCount(0);
   });
 
-  test("administra las membresías de SU organización, y sólo esas", async ({ page, context }) => {
+  /*
+   * Este caso se llamaba «administra las membresías de SU organización, y sólo
+   * esas», y afirmaba que el botón «Agregar membresía» estaba. Desde #342
+   * (decisión del dueño L-196) ningún rol de organización administra
+   * membresías: la gestora las VE, y el aislamiento —que son las de su
+   * organización y ninguna otra— se sigue midiendo igual. El lado que sí
+   * administra está en `admin-memberships.spec.ts` y `quien-administra.spec.ts`.
+   */
+  test("ve las membresías de SU organización, y sólo esas, sin poder administrarlas", async ({
+    page,
+    context,
+  }) => {
     await entrarComo(context, "maria");
     await page.goto("/admin/memberships", { waitUntil: "networkidle" });
     await expect(
       page.getByRole("heading", { level: 1, name: "Administración de membresías" }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Agregar membresía" })).toBeVisible();
+    // La lista está: sólo lectura no es «acceso denegado».
+    const tabla = page.getByRole("region", { name: "Membresías", exact: true }).getByRole("table");
+    await expect(tabla.getByRole("row").filter({ hasText: "María Fuentes" }).first()).toBeVisible();
+    // Ni un control, y la pantalla dice quién administra.
+    await expect(page.getByRole("button", { name: "Agregar membresía" })).toHaveCount(0);
+    await expect(tabla.getByRole("button")).toHaveCount(0);
+    await expect(page.locator("main")).toContainText("las administra la plataforma");
+    await expect(page.locator("main")).toContainText("pídeselo a la administración de VinculaTerritorio");
+    // El menú tampoco le ofrece administrar; sí ver.
+    const menu = page.getByRole("navigation", { name: "Principal", exact: true });
+    await expect(menu.getByRole("link", { name: "Membresías", exact: true })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Administrar membresías" })).toHaveCount(0);
+
+    // Y el servidor: revocar su otra membresía en la UnACh es 403, no un 200.
+    const intento = await page.request.post(
+      `/api/v1/admin/memberships/${M_UNACH_INDUSTRIA}/actions/revoke`,
+    );
+    expect(intento.status(), await intento.text()).toBe(403);
+    expect(valor(`select status from membership where id = ${lit(M_UNACH_INDUSTRIA)}`)).toBe("active");
 
     const r = await page.request.get("/api/v1/admin/memberships");
     expect(r.status()).toBe(200);

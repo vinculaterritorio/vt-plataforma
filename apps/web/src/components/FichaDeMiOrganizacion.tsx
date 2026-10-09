@@ -109,10 +109,11 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
     <form onSubmit={onGuardar} aria-labelledby="ficha-propia-titulo">
       <h2 id="ficha-propia-titulo">Mantener esta ficha</h2>
       <p>
-        Es tu organización y la mantienes tú. El <strong>nombre legal</strong> y el{' '}
-        <strong>tipo</strong> no se cambian desde aquí: los revisa quien administra
-        VinculaTerritorio, porque dos organizaciones pueden llamarse igual y el tipo
-        decide con quién se te empareja. Pídeselo si alguno está mal.
+        Mantienes esta ficha como administración de la plataforma, desde tu
+        membresía en esta organización. El <strong>nombre legal</strong> y el{' '}
+        <strong>tipo</strong> no se cambian desde aquí: se cambian en el mantenedor
+        de organizaciones de la plataforma, porque dos organizaciones pueden
+        llamarse igual y el tipo decide con quién se la empareja.
       </p>
       {/*
         Guardar no es publicar, y aquí guardar SÍ publica: la ficha la lee el

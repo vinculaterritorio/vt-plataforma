@@ -11,13 +11,22 @@
  * `[]`, que no compara ni un ítem con el contrato. Aquí las dos responden con
  * su fila y la envoltura de `fetch` (`pruebas/contrato-en-fetch.ts`) las compara
  * con el esquema; lo que se afirma a mano es el efecto en la base.
+ *
+ * QUIÉN SUSTITUYE — #342 (L-196, decisión del dueño del 07-10-2026). Hasta
+ * #342 sustituía la gestora de la organización. Ningún rol de organización lo
+ * hace ya: María sustituye aquí porque administra la PLATAFORMA —se la sienta
+ * en `platform_admin` en `beforeAll`— y tiene la UnACh como contexto. La
+ * persona saliente, que es gestora institucional de la UnACh y no administra
+ * la plataforma, ya no puede organizar su propio relevo: 403.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
@@ -31,6 +40,8 @@ import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const SID_MARIA = "dddd1111-2222-4333-8444-555555531201";
 const SID_RODRIGO = "dddd1111-2222-4333-8444-555555531202";
+/** La persona saliente, con su puesto de gestora institucional de la UnACh como contexto. */
+const SID_SALIENTE = "dddd1111-2222-4333-8444-555555531203";
 
 /** Todo propio y con ids fijos: se limpia por ellos y no se toca el corpus. */
 const P = (n: string) => `00000000-0000-4000-8000-0000003120${n}`;
@@ -61,6 +72,9 @@ describe("sustitución de un puesto (HTTP)", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: MigradorConTenant;
+  /** Una sola conexión: el candado de `platform_admin` es de sesión (#149). */
+  let candado: Pool;
+  let restaurarAdmins: (() => Promise<void>) | undefined;
 
   const sustituir = (sid: string, membershipId: string, cuerpo: unknown) =>
     fetch(`${baseUrl}/api/v1/admin/memberships/${membershipId}/actions/replace`, {
@@ -101,6 +115,9 @@ describe("sustitución de un puesto (HTTP)", () => {
    * cuenta lo que quedó con `residuo()`.
    */
   const limpiar = async () => {
+    // La sesión de la saliente apunta a su membresía: va antes que ella.
+    await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = ANY($1::uuid[])`, [IDENTIDADES]);
+    await migrador.sinTenant(`DELETE FROM rate_limit_counter WHERE subject = ANY($1::text[])`, [IDENTIDADES]);
     await migrador.query(
       `DELETE FROM audit_event WHERE event_type = 'MembershipSubstituted' AND subject_id = $1`,
       [MEMB_SALIENTE],
@@ -147,6 +164,10 @@ describe("sustitución de un puesto (HTTP)", () => {
       [MEMB_SALIENTE, IDENT_SALIENTE, ORG_UNACH, ROL],
     );
 
+    // #342: administra la plataforma María, y sólo ella.
+    candado = new Pool({ connectionString: process.env.DATABASE_MIGRATION_URL!, max: 1 });
+    restaurarAdmins = await aislarPlatformAdmin(candado, [MARIA_VT_IDENTITY]);
+
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_MARIA, {
       identityId: MARIA_VT_IDENTITY,
@@ -160,6 +181,12 @@ describe("sustitución de un puesto (HTTP)", () => {
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
     });
+    await svc.registerFixture(SID_SALIENTE, {
+      identityId: IDENT_SALIENTE,
+      organizationId: ORG_UNACH,
+      membershipId: MEMB_SALIENTE,
+      role: ROL,
+    });
   });
 
   afterAll(async () => {
@@ -167,20 +194,47 @@ describe("sustitución de un puesto (HTTP)", () => {
       await limpiar();
       expect(await residuo(), "la limpieza dejó filas de esta suite").toBe(0);
     } finally {
-      await migrador.end();
-      await app.close();
-      await closePool();
+      try {
+        await restaurarAdmins?.();
+      } finally {
+        await candado?.end();
+        await migrador.end();
+        await app.close();
+        await closePool();
+      }
     }
   });
 
-  it("quien no administra no sustituye: 403, y el puesto sigue ocupado", async () => {
-    const res = await sustituir(SID_RODRIGO, MEMB_SALIENTE, {
-      successorIdentityId: IDENT_SUCESORA,
-      reason: MOTIVO,
-    });
-    expect(res.status).toBe(403);
+  /*
+   * #342 (L-196). No sustituye el representante —como antes— ni la gestora
+   * institucional de la MISMA organización, que hasta #342 sí podía y aquí
+   * intenta organizar su propio relevo. Su petición es válida: con permiso, se
+   * haría (es el 200 de más abajo, con la sesión de plataforma).
+   */
+  it("quien no administra la plataforma no sustituye: 403, tampoco la gestora de esa organización, y el puesto sigue ocupado", async () => {
+    for (const sid of [SID_RODRIGO, SID_SALIENTE]) {
+      const res = await sustituir(sid, MEMB_SALIENTE, {
+        successorIdentityId: IDENT_SUCESORA,
+        reason: MOTIVO,
+      });
+      expect(res.status).toBe(403);
+      expect(((await res.json()) as { error: { code: string; message: string } }).error).toMatchObject({
+        code: "VT_AUTH_FORBIDDEN",
+        message:
+          "Las membresías de una organización las administra la administración de la plataforma, " +
+          "no la propia organización. Si hay que dar, cambiar o retirar un acceso, " +
+          "pídeselo a quien administra la plataforma.",
+      });
+      // El historial de sustituciones tampoco es suyo.
+      expect((await historial(sid)).status).toBe(403);
+    }
     const m = await migrador.query(`SELECT status FROM membership WHERE id = $1`, [MEMB_SALIENTE]);
     expect(m.rows[0].status).toBe("active");
+    const sucesora = await migrador.leerEnCadaOrganizacion(
+      `SELECT 1 FROM membership WHERE vt_identity_id = $1 AND organization_id = vt_current_org()`,
+      [IDENT_SUCESORA],
+    );
+    expect(sucesora, "el 403 no puede haber dado un puesto a nadie").toHaveLength(0);
   });
 
   it("el puesto de OTRA organización es 404, el mismo que uno que no existe, y no lo toca", async () => {

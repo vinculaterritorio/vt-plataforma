@@ -91,6 +91,11 @@ export default defineConfig({
     // #321: respuestas tardías al cambiar de contexto, ida y vuelta rápida y
     // el arranque con auto-activación, con la red retenida por `page.route`.
     "**/contexto-respuestas-tardias.spec.ts",
+    // #342: quien administra una organizacion es la plataforma con membresia
+    // en ella; la gestora ve en solo lectura. `admin-memberships` estaba en
+    // NO_CORREN (cookies inventadas) y se reescribio sobre `sesion.ts`.
+    "**/admin-memberships.spec.ts",
+    "**/quien-administra.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

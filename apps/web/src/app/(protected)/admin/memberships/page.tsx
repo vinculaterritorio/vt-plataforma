@@ -1,7 +1,9 @@
 /**
  * Admin Memberships Page — R-2
- * Administración de membresías de la organización del contexto activo
- * Solo accesible para gestor_institucional | gestor_regional
+ * Membresías de la organización del contexto activo.
+ * Desde #342 (decisión del dueño L-196) las ADMINISTRA sólo la administración
+ * de la plataforma con una membresía ahí que es su contexto; gestor_institucional
+ * y gestor_regional las VEN, en sólo lectura.
  *
  * #255 — lo que QA midió aquí y cómo queda:
  *  · El éxito se anunciaba como `alert` (interrumpe): ahora `status`.
@@ -35,21 +37,17 @@ import { RevokeConfirmModal } from '@/components/memberships/RevokeConfirmModal'
 import styles from '../page.module.css';
 import pageStyles from './page.module.css';
 import { OtroContextoLoPermite } from '@/components/OtroContextoLoPermite';
-import { getRoleLabel, rolesQueSePuedenDar } from '@/services/roles';
+import {
+  getRoleLabel,
+  rolesQueSePuedenDar,
+  canViewMemberships,
+  ROLES_QUE_VEN_MEMBRESIAS,
+} from '@/services/roles';
 import { conPunto } from '@/services/labels';
 import { mensajeDeErrorDeMembresia } from '@/services/errores-membresia';
 import { useAvisoConFoco, devolverFoco } from '@/components/memberships/useAvisoConFoco';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
-
-/** Los del catálogo que pueden administrar membresías (`data/roles.md`). */
-const ROLES_QUE_ADMINISTRAN = ['gestor_institucional', 'gestor_regional'] as const;
-
-/** Una sola definición: el efecto de carga y la compuerta de la pantalla tienen
- * que decidir igual, o se pide lo que no se puede enseñar. */
-function puedeAdministrar(role: string | undefined | null): boolean {
-  return (ROLES_QUE_ADMINISTRAN as readonly string[]).includes(role ?? '');
-}
 
 export default function AdminMembershipsPage() {
   const { session, loading } = useSession();
@@ -116,7 +114,7 @@ export default function AdminMembershipsPage() {
    * nada, y un 403 de rutina en el log del servidor enseña a no mirar los 403.
    */
   useEffect(() => {
-    if (session && org && puedeAdministrar(org.role)) {
+    if (session && org && canViewMemberships(org.role, session.platformAdmin)) {
       void loadMemberships(true);
     }
     // loadMemberships se redefine en cada render; depender de ella recargaría
@@ -207,32 +205,37 @@ export default function AdminMembershipsPage() {
         <h1 className={styles.title}>Administración de membresías</h1>
         <p className={styles.subtitle}>
           Elige un contexto con el botón «Elegir contexto» de la barra superior
-          para administrar membresías.
+          para ver las membresías de esa organización.
         </p>
       </div>
     );
   }
 
-  // Verificar permisos
-  const canManageMemberships = puedeAdministrar(org.role);
+  // Verificar permisos (L-196): sólo platformAdmin administra; roles gestores ven en sólo lectura
+  const canManage = Boolean(session?.platformAdmin);
+  const canView = canViewMemberships(org.role, session?.platformAdmin);
 
-  if (!canManageMemberships) {
+  if (!canView) {
     return (
       <div className={styles.page}>
         <h1 className={styles.title}>Acceso denegado</h1>
         {/*
          * Los roles se nombran en castellano con `getRoleLabel`, que es el único
-         * mapa permitido (T-02). Aquí se pintaban los identificadores de la base
-         * —`gestor_institucional`, con guion bajo— a una persona.
+         * mapa permitido (T-02).
+         *
+         * Ver y administrar van en dos frases (#342). Juntas —«ver o administrar
+         * membresías es de gestor institucional o gestor regional o…»— se leía
+         * que un gestor administra, y desde L-196 no lo hace ninguno.
          */}
         <p className={styles.subtitle}>
-          Administrar membresías es de{' '}
-          {ROLES_QUE_ADMINISTRAN.map(getRoleLabel).join(' o ')}, y tu rol en{' '}
+          Ver las membresías es de{' '}
+          {ROLES_QUE_VEN_MEMBRESIAS.map(getRoleLabel).join(' o ')}; administrarlas,
+          sólo de la administración de la plataforma. Tu rol en{' '}
           {org.organizationName} es {getRoleLabel(org.role || '')}.
         </p>
         <OtroContextoLoPermite
-          rolesQuePermiten={ROLES_QUE_ADMINISTRAN}
-          accion="administrar membresías"
+          rolesQuePermiten={ROLES_QUE_VEN_MEMBRESIAS}
+          accion="ver membresías"
         />
       </div>
     );
@@ -244,13 +247,15 @@ export default function AdminMembershipsPage() {
         <p className={styles.breadcrumb}>{org.organizationName} · Membresías</p>
         <h1 className={styles.title}>Administración de membresías</h1>
         <p className={pageStyles.subtitle}>
-          {`${
-            rolesQueSePuedenDar(org.organizationKind).length > 0
-              ? `Da el rol que corresponde a ${org.organizationName} (${rolesQueSePuedenDar(org.organizationKind)
-                  .map((r) => r.label)
-                  .join(', ')})`
-              : 'Da membresías'
-          } y revoca o reactiva membresías de ${conPunto(org.organizationName)} La tabla lista las activas y las revocadas; cada fila dice su estado. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. No puedes revocar la membresía con la que estás trabajando ahora.`}
+          {canManage
+            ? `${
+                rolesQueSePuedenDar(org.organizationKind).length > 0
+                  ? `Da el rol que corresponde a ${org.organizationName} (${rolesQueSePuedenDar(org.organizationKind)
+                      .map((r) => r.label)
+                      .join(', ')})`
+                  : 'Da membresías'
+              } y revoca o reactiva membresías de ${conPunto(org.organizationName)} La tabla lista las activas y las revocadas; cada fila dice su estado. Estos cambios los ven quienes administran membresías aquí y la persona afectada; no se publica nada. No puedes revocar la membresía con la que estás trabajando ahora.`
+            : `Las membresías de ${conPunto(org.organizationName)} las administra la plataforma. Para dar, cambiar o revocar una membresía, pídeselo a la administración de VinculaTerritorio. La tabla lista las personas que integran la organización y su estado actual en sólo lectura.`}
         </p>
       </div>
 
@@ -291,11 +296,13 @@ export default function AdminMembershipsPage() {
         )}
       </div>
 
-      <div className={pageStyles.actions}>
-        <Button ref={agregarRef} onClick={() => setAddModalOpen(true)}>
-          Agregar membresía
-        </Button>
-      </div>
+      {canManage && (
+        <div className={pageStyles.actions}>
+          <Button ref={agregarRef} onClick={() => setAddModalOpen(true)}>
+            Agregar membresía
+          </Button>
+        </div>
+      )}
 
       {fallo ? (
         <FalloDeCarga
@@ -307,6 +314,7 @@ export default function AdminMembershipsPage() {
       <MembershipsTable
         memberships={memberships}
         loading={cargandoPrimeraVez && memberships.length === 0}
+        canManage={canManage}
         ownMembershipId={org.membershipId}
         onRevoke={(id, name, disparador) => {
           disparadorRef.current = disparador;
@@ -317,36 +325,40 @@ export default function AdminMembershipsPage() {
       />
       )}
 
-      <AddMembershipModal
-        open={addModalOpen}
-        // #333: el rol que se ofrece es el del tipo de ESTA organización.
-        organizationKind={org.organizationKind}
-        onClose={() => setAddModalOpen(false)}
-        onSuccess={() => {
-          setError(null);
-          setSuccessMsg(
-            `Membresía creada correctamente. La persona podrá elegir ${org.organizationName} como contexto; no se publica nada.`,
-          );
-          void loadMemberships();
-          enfocarAviso();
-        }}
-        onError={() => {
-          /* El modal de alta enseña el error DENTRO de sí mismo y sigue
-             abierto para corregir. Repetirlo detrás, en la página que el
-             modal deja inerte, no lo ve nadie y se queda colgado al cerrar. */
-        }}
-      />
+      {canManage && (
+        <AddMembershipModal
+          open={addModalOpen}
+          // #333: el rol que se ofrece es el del tipo de ESTA organización.
+          organizationKind={org.organizationKind}
+          onClose={() => setAddModalOpen(false)}
+          onSuccess={() => {
+            setError(null);
+            setSuccessMsg(
+              `Membresía creada correctamente. La persona podrá elegir ${org.organizationName} como contexto; no se publica nada.`,
+            );
+            void loadMemberships();
+            enfocarAviso();
+          }}
+          onError={() => {
+            /* El modal de alta enseña el error DENTRO de sí mismo y sigue
+               abierto para corregir. Repetirlo detrás, en la página que el
+               modal deja inerte, no lo ve nadie y se queda colgado al cerrar. */
+          }}
+        />
+      )}
 
-      <RevokeConfirmModal
-        open={revokeModalOpen}
-        personName={revokeTarget?.name || ''}
-        organizationName={org.organizationName}
-        loading={revoking}
-        onConfirm={handleConfirmRevoke}
-        onCancel={() =>
-          cerrarRevocar(() => devolverFoco(disparadorRef.current, agregarRef.current))
-        }
-      />
+      {canManage && (
+        <RevokeConfirmModal
+          open={revokeModalOpen}
+          personName={revokeTarget?.name || ''}
+          organizationName={org.organizationName}
+          loading={revoking}
+          onConfirm={handleConfirmRevoke}
+          onCancel={() =>
+            cerrarRevocar(() => devolverFoco(disparadorRef.current, agregarRef.current))
+          }
+        />
+      )}
     </div>
   );
 }

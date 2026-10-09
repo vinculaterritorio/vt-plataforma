@@ -1,6 +1,17 @@
 /**
  * Capacidad de plataforma (C-16) — no es membership.role (roles.md §1).
- * Reclamar el puesto (tabla vacía), listar orgs, act-as, personas on/off.
+ * Listar y mantener organizaciones, act-as (cerrado), personas on/off.
+ *
+ * AQUÍ NO SE OBTIENE LA CAPACIDAD (#346). Hasta el 08-10-2026 este controlador
+ * servía `POST platform/actions/claim` —con `platform_admin` vacía, la primera
+ * sesión que lo llamara se quedaba la plataforma— y `GET platform`, que le decía
+ * a cualquier sesión si el puesto estaba libre. Orden del dueño del 07-10: «esto
+ * jamás debe y puede ser un ofrecimiento real». Las dos rutas se retiraron, no
+ * se deshabilitaron, y toda ruta de este controlador exige `platform.admin`.
+ * El primer administrador nace por un otorgamiento pendiente que registra
+ * operación (`tools/aprovisionar-cuenta`, `platform_admin_pendiente`) y que el
+ * ingreso aplica con correo verificado. Lo vigila
+ * `plataforma-sin-reclamo-http.test.ts`.
  *
  * VT-M01-RF-001 (P0) «crear y mantener organizaciones diferenciadas»: el
  * `POST organizations` de aquí es el único sitio donde nace una organización,
@@ -27,19 +38,16 @@ import { Request } from "express";
 import { SessionService, withPlatformContext, withTenantContext, withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { MIN_NOMBRE_LEGAL_ORGANIZACION } from "@vt/contracts";
-import { requireCtx, sessionWire, domainCtx } from "./support";
+import { requireCtx, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
 import {
-  claimPlatformAdmin,
   contarSesionesAbiertas,
-  countPlatformAdmins,
   createOrganization,
   existeComuna,
   updateOrganization,
   type FichaOrganizacion,
   isOrgKind,
-  isPlatformAdmin,
   listOrganizations,
   listPersonsAll,
   organizationExists,
@@ -187,59 +195,6 @@ async function comoPlataforma<T>(req: Request, fn: (tx: Tx) => Promise<T>): Prom
 @Controller("admin")
 export class PlatformAdminController {
   constructor(@Inject(SessionService) private readonly sessionService: SessionService) {}
-
-  /** Estado del puesto: cualquiera con sesión; no filtra PII. */
-  @Get("platform")
-  async platformStatus(@Req() req: Request) {
-    const ctx = requireCtx(req);
-    const identity = await resolveIdentity(ctx.identityId);
-    const count = await countPlatformAdmins();
-    const youAreAdmin = identity ? await isPlatformAdmin(identity.vtIdentityId) : false;
-    return { claimed: count > 0, youAreAdmin, count };
-  }
-
-  /**
-   * Primer ingreso: si la tabla está vacía, esta identidad reclama el puesto.
-   * No merge por email (ADR-045). No se finge un rol de membresía.
-   */
-  @Post("platform/actions/claim")
-  @HttpCode(200)
-  async claim(@Req() req: Request) {
-    const ctx = requireCtx(req);
-    const identity = await resolveIdentity(ctx.identityId);
-    if (!identity) {
-      throw new ForbiddenException({
-        error: {
-          code: "VT_AUTH_FORBIDDEN",
-          message: "Inicia sesión para reclamar la administración de la plataforma.",
-          correlationId: cid(req),
-        },
-      });
-    }
-    if (identity.deactivated) {
-      throw new ForbiddenException({
-        error: {
-          code: "VT_AUTH_FORBIDDEN",
-          message: "Tu cuenta está deshabilitada.",
-          correlationId: cid(req),
-        },
-      });
-    }
-    const ok = await claimPlatformAdmin(identity.vtIdentityId);
-    if (!ok) {
-      throw new ConflictException({
-        error: {
-          code: "VT_CONFLICT",
-          message:
-            "Ya hay quien administra la plataforma. Pídele que te habilite o te asigne una membresía.",
-          correlationId: cid(req),
-        },
-      });
-    }
-    const mutable = ctx as { platformAdmin?: boolean };
-    mutable.platformAdmin = true;
-    return sessionWire(ctx);
-  }
 
   @Get("organizations")
   @RequirePolicy("platform.admin")
@@ -689,8 +644,8 @@ export class PlatformAdminController {
     //
     // POR QUE NO SE ABRE AHORA. VT-US-0017 enumera CINCO condiciones para el
     // acceso de soporte y dos no se pueden entregar hoy: la aprobacion de un
-    // segundo responsable es imposible -claimPlatformAdmin solo permite que
-    // exista UN administrador de plataforma- y la notificacion a la organizacion
+    // segundo responsable es imposible -el reclamo, retirado en #346, solo permitia
+    // que existiera UN administrador de plataforma- y la notificacion a la organizacion
     // afectada no existe. Entregar tres de cinco es recortar un P0 de seguridad
     // congelado, y eso exige CR-VT. Decision del dueno, 05-09-2026: cerrar a
     // proposito en vez de abrir a medias.
