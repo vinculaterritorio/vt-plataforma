@@ -380,7 +380,9 @@ describe("M02: capacidades por HTTP", () => {
     expect(resAuto.status).toBe(403);
     const errAuto = (await resAuto.json()) as { error: { code: string; message: string } };
     expect(errAuto.error.code).toBe("VT_AUTH_FORBIDDEN");
-    expect(errAuto.error.message).toMatch(/segregación de funciones/i);
+    expect(errAuto.error.message, "qué pasó").toMatch(/registraste tú/i);
+    expect(errAuto.error.message, "y qué hacer").toMatch(/otra persona con el rol de gestor institucional/i);
+    expect(errAuto.error.message, "con un solo gestor, quién da el rol").toMatch(/administración de la plataforma/i);
 
     // Otro gestor institucional de la misma universidad sí puede validarla
     const res = await pedir(`/capabilities/${mia.id}/validation`, SID_UNACH_REVISOR, {
@@ -834,7 +836,7 @@ describe("M02: capacidades por HTTP", () => {
       expect(resAutora.status).toBe(200);
       const dtoAutora = (await resAutora.json()) as Capacidad;
       expect(dtoAutora.puedeValidar).toBe(false);
-      expect(dtoAutora.motivoNoPuedeValidar).toMatch(/segregación de funciones/i);
+      expect(dtoAutora.motivoNoPuedeValidar).toMatch(/registraste tú/i);
       expect(dtoAutora.createdBy).toBeUndefined();
 
       // Lectura por otro gestor institucional (Diego)
@@ -1063,6 +1065,88 @@ describe("M02: capacidades por HTTP", () => {
       expect(res.status).toBe(200);
       expect(((await res.json()) as Capacidad).validationStatus).toBe("declarada");
       expect((await sello(deMaria.id)).validation_status).toBe("declarada");
+
+      // Un solo evento de edición —el que cambió algo— y con su código.
+      const eventos = await ediciones(deMaria.id);
+      expect(eventos).toHaveLength(1);
+      expect(eventos[0]!.detail).toEqual({
+        subjectId: deMaria.id,
+        code: "revision_reiniciada",
+        previous: "en_revision",
+      });
+    });
+
+    it("anular un sello editando deja el código en la bitácora, y quién editó en la fila", async () => {
+      const deMaria = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Sellada y luego editada" })
+      ).json()) as Capacidad;
+      expect((await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+
+      const res = await editar(deMaria.id, SID_UNACH, { description: "Texto nuevo de María" });
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as Capacidad).validationStatus).toBe("declarada");
+
+      const eventos = await ediciones(deMaria.id);
+      expect(eventos).toHaveLength(1);
+      expect(eventos[0]!.detail).toEqual({
+        subjectId: deMaria.id,
+        code: "sello_anulado",
+        previous: "validada",
+      });
+      expect(JSON.stringify(eventos[0]!.detail), "códigos, no el texto").not.toMatch(/Texto nuevo/);
+
+      const fila = (
+        await migrador.comoOrg(ORG_UNACH, `SELECT updated_by, validated_by FROM capability WHERE id = $1`, [
+          deMaria.id,
+        ])
+      ).rows[0] as { updated_by: string | null; validated_by: string | null };
+      expect(fila.updated_by).toBe(MARIA_VT_IDENTITY);
+      expect(fila.validated_by).toBeNull();
+    });
+
+    it("la proyección le dice a cada una qué puede hacer, sin nombrar a nadie", async () => {
+      const deMaria = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Para la proyección" })
+      ).json()) as Capacidad & Record<string, unknown>;
+      // Recién registrada: nace sin editor y se puede pedir su revisión.
+      expect(deMaria.puedePedirRevision).toBe(true);
+      expect(deMaria.puedeQuitarValidacion).toBe(false);
+
+      expect((await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+      const leer = async (sid: string) =>
+        (await (await pedir(`/capabilities/${deMaria.id}`, sid)).json()) as Record<string, unknown>;
+
+      const paraMaria = await leer(SID_UNACH);
+      expect(paraMaria.puedeQuitarValidacion, "el sello es de Diego").toBe(false);
+      expect(paraMaria.motivoNoPuedeQuitarValidacion).toMatch(/quitar la validación/i);
+      expect(paraMaria.puedePedirRevision).toBe(false);
+
+      const paraDiego = await leer(SID_UNACH_REVISOR);
+      expect(paraDiego.puedeQuitarValidacion).toBe(true);
+      expect(paraDiego.motivoNoPuedeQuitarValidacion).toBeNull();
+
+      for (const dto of [paraMaria, paraDiego]) {
+        const json = JSON.stringify(dto);
+        expect(json).not.toContain(DIEGO_VT_IDENTITY);
+        expect(json).not.toContain(MARIA_VT_IDENTITY);
+        expect(json).not.toMatch(/createdBy|updatedBy|validatedBy/);
+      }
+
+      // Desde otra organización, compartida: nada de esto, ni motivo.
+      await pedir(`/capabilities/${deMaria.id}/visibility`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({ visibility: "ecosistema" }),
+      });
+      const paraUbb = (await (
+        await pedir(`/capabilities/${deMaria.id}`, SID_UBB)
+      ).json()) as Record<string, unknown>;
+      expect(paraUbb).toMatchObject({
+        puedeValidar: false,
+        motivoNoPuedeValidar: null,
+        puedePedirRevision: false,
+        puedeQuitarValidacion: false,
+        motivoNoPuedeQuitarValidacion: null,
+      });
     });
   });
 });

@@ -86,10 +86,136 @@ export interface CapacidadVisible {
   visibility: string;
   availability: string | null;
   ownedByMe: boolean;
+  /**
+   * Lo que el servidor dejaría hacer a quien lee, calculado con las mismas
+   * funciones que usan las escrituras (`motivoNoDictamina`, `motivoNoDeshace`).
+   * Son booleanos y un texto: quién registró, editó o selló NO sale.
+   *
+   * No miran el rol: quien no tiene `capability.update` recibe 403 del guard
+   * igualmente. Dicen si la REGLA DE DOS PERSONAS se lo permite.
+   */
   puedeValidar: boolean;
   motivoNoPuedeValidar: string | null;
+  /** Está «declarada» y es de la casa: se puede pasar a «en revisión». */
+  puedePedirRevision: boolean;
+  /** Lleva dictamen («validada» o «rechazada») y quien lee puede retirarlo. */
+  puedeQuitarValidacion: boolean;
+  motivoNoPuedeQuitarValidacion: string | null;
   createdAt: unknown;
 }
+
+/**
+ * ───────────────────────────────────── LA REGLA DE DOS PERSONAS (I-14, I-15)
+ *
+ * Concilio del 09-10-2026 (`gobernanza/gates/CONCILIO_2026-10-09_ACTA.md`, P2,
+ * P3a y P3b). Interinas del concilio, a ratificar por el dueño.
+ *
+ * Quien ESCRIBIÓ lo que se sella no lo sella: ni quien registró la capacidad
+ * (`created_by`) ni quien editó su contenido por última vez (`updated_by`,
+ * migración 0091). Y quien escribió tampoco deshace el dictamen que puso otra
+ * persona: no le quita el sello ni le revierte el rechazo con un cambio de
+ * estado. Lo que sí puede es EDITAR el contenido, que anula el dictamen dejando
+ * rastro (`CODIGO_DE_ANULACION`), o pedir revisión de una «declarada».
+ *
+ * Viven aquí, como funciones puras sobre la fila, para que la escritura y la
+ * proyección no puedan decir cosas distintas: `proyectar` llama a las mismas.
+ *
+ * LÍMITE CONOCIDO, y no se tapa: la base guarda UNA persona, la última que
+ * editó. Si A registra, B reescribe y A cambia después una coma, B deja de ser
+ * «quien editó por última vez» y puede validar. Cerrarlo exige el historial de
+ * ediciones, no una columna; es pregunta para el concilio.
+ */
+const esDictamen = (estado: unknown): boolean =>
+  estado === "validada" || estado === "rechazada";
+
+const mismaPersona = (a: unknown, b: unknown): boolean =>
+  a !== null && a !== undefined && a !== "" && b !== null && b !== undefined && b !== "" &&
+  String(a) === String(b);
+
+type Parte = "autora" | "editora" | null;
+
+/** Qué puso en la capacidad quien actúa: la registró, la editó la última, o nada. */
+const parteDe = (fila: Row, identidad: unknown): Parte => {
+  if (mismaPersona(fila.created_by, identidad)) return "autora";
+  if (mismaPersona(fila.updated_by, identidad)) return "editora";
+  return null;
+};
+
+/**
+ * Los mensajes dicen qué pasó y qué hacer, y sólo lo que es cierto.
+ *
+ * I-14: hoy NINGUNA ruta de plataforma valida capacidades, así que el mensaje
+ * no promete que alguien «lo resuelve». P3b: con un solo gestor institucional
+ * la capacidad queda sin validar hasta que haya otro, y ese rol lo da la
+ * administración de la plataforma (L-196).
+ */
+const OTRA_PERSONA =
+  "Tiene que hacerlo otra persona con el rol de gestor institucional en tu universidad. " +
+  "Si no hay otra, ese rol lo da la administración de la plataforma.";
+
+export const MENSAJES_DE_VALIDACION = {
+  sinAutora:
+    "No consta quién registró la capacidad, y sin ese dato no se puede comprobar que la " +
+    "valide una persona distinta. Hoy la aplicación no tiene una vía para validarla ni " +
+    "rechazarla: avisa a la administración de la plataforma.",
+  autora: `No puedes validar ni rechazar una capacidad que registraste tú. ${OTRA_PERSONA}`,
+  editora:
+    "No puedes validar ni rechazar esta capacidad porque fuiste la última persona que " +
+    `editó su contenido. ${OTRA_PERSONA}`,
+  noQuitaSello:
+    "No puedes quitar la validación que puso otra persona sobre una capacidad que " +
+    "registraste o editaste tú. Si el contenido ya no es el que se validó, edítala: al " +
+    "guardar un cambio vuelve a «declarada» y queda constancia.",
+  noRevierteRechazo:
+    "No puedes revertir el rechazo que dictaminó otra persona sobre una capacidad que " +
+    "registraste o editaste tú. Corrige su contenido: al guardar un cambio vuelve a " +
+    "«declarada» y otra persona podrá revisarla.",
+} as const;
+
+/** Por qué quien actúa NO puede poner «validada» ni «rechazada»; null si puede. */
+const motivoNoDictamina = (fila: Row, identidad: unknown): string | null => {
+  // I-14: sin autora no hay contra quién comprobar la segregación.
+  if (!fila.created_by) return MENSAJES_DE_VALIDACION.sinAutora;
+  // Sin identidad no hay «otra persona» que acreditar: se niega, no se supone.
+  if (identidad === null || identidad === undefined || identidad === "") {
+    return MENSAJES_DE_VALIDACION.autora;
+  }
+  const parte = parteDe(fila, identidad);
+  if (parte === "autora") return MENSAJES_DE_VALIDACION.autora;
+  if (parte === "editora") return MENSAJES_DE_VALIDACION.editora;
+  return null;
+};
+
+/**
+ * Por qué quien actúa NO puede sacar la capacidad de «validada» o «rechazada»
+ * con un cambio de estado; null si puede o si no hay dictamen que deshacer.
+ *
+ * Retirar el dictamen PROPIO sí se puede: quien selló responde de su sello.
+ * (Sólo ocurre siendo parte en filas anteriores a la regla, autoselladas.)
+ */
+const motivoNoDeshace = (fila: Row, identidad: unknown): string | null => {
+  if (!esDictamen(fila.validation_status)) return null;
+  if (parteDe(fila, identidad) === null) return null;
+  if (mismaPersona(fila.validated_by, identidad)) return null;
+  return fila.validation_status === "rechazada"
+    ? MENSAJES_DE_VALIDACION.noRevierteRechazo
+    : MENSAJES_DE_VALIDACION.noQuitaSello;
+};
+
+/**
+ * El CÓDIGO que queda en `audit_event.detail` cuando una edición de contenido
+ * saca a la capacidad de su estado: de qué estado venía y qué se anuló.
+ *
+ * Son códigos cerrados —este objeto es todo el vocabulario— y van en claves
+ * que `bitacora/detalle.ts` ya admite (`code`, `previous`): ni texto libre ni
+ * dato personal. Quién editó está en `actor_identity`, como en todo evento.
+ * Sin esto la anulación de un sello no dejaba histórico (`bi`, acta).
+ */
+export const CODIGO_DE_ANULACION: Readonly<Record<string, string>> = {
+  validada: "sello_anulado",
+  rechazada: "rechazo_anulado",
+  en_revision: "revision_reiniciada",
+};
 
 const validacion = (mensaje: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
@@ -128,22 +254,16 @@ const proyectar = (
   identityActiva?: string,
 ): CapacidadVisible => {
   const propia = String(fila.organization_id) === organizacionActiva;
-  let puedeValidar = false;
-  let motivoNoPuedeValidar: string | null = null;
-  if (propia) {
-    if (!fila.created_by) {
-      puedeValidar = false;
-      motivoNoPuedeValidar =
-        "No consta quién registró la capacidad. Debe resolverlo la administración de la plataforma.";
-    } else if (identityActiva && String(fila.created_by) === String(identityActiva)) {
-      puedeValidar = false;
-      motivoNoPuedeValidar =
-        "No puedes validar una capacidad que registraste tú misma (segregación de funciones).";
-    } else {
-      puedeValidar = true;
-      motivoNoPuedeValidar = null;
-    }
-  }
+  // Sobre lo ajeno no se puede nada, y no se explica por qué: el motivo
+  // hablaría de quién registró o editó una capacidad de otra organización.
+  const motivoNoPuedeValidar = propia ? motivoNoDictamina(fila, identityActiva) : null;
+  const puedeValidar = propia && motivoNoPuedeValidar === null;
+  const conDictamen = esDictamen(fila.validation_status);
+  const motivoNoPuedeQuitarValidacion =
+    propia && conDictamen ? motivoNoDeshace(fila, identityActiva) : null;
+  const puedeQuitarValidacion =
+    propia && conDictamen && motivoNoPuedeQuitarValidacion === null;
+  const puedePedirRevision = propia && fila.validation_status === "declarada";
 
   return {
     id: String(fila.id),
@@ -165,6 +285,9 @@ const proyectar = (
     ownedByMe: propia,
     puedeValidar,
     motivoNoPuedeValidar,
+    puedePedirRevision,
+    puedeQuitarValidacion,
+    motivoNoPuedeQuitarValidacion,
     createdAt: fila.created_at,
   };
 };
@@ -460,25 +583,20 @@ export const validarCapacidad = async (
         `Estado de validación inválido. Válidos: ${ESTADOS_DE_VALIDACION.join(", ")}.`,
       );
     }
-    const cap = await exigirPropia(t, ctx, id);
+    // Con bloqueo de fila, como la edición: la regla se decide sobre
+    // `updated_by` y `validated_by`, y sin el bloqueo una edición concurrente
+    // podía cambiar el texto entre esta lectura y el sello (acta, `backend`).
+    const cap = await exigirPropia(t, ctx, id, true);
 
-    const sella = estado === "validada" || estado === "rechazada";
-    if (sella) {
-      // I-14: Una capacidad sin autor no se valida desde la aplicación: 403
-      if (!cap.created_by) {
-        prohibido(
-          "No consta quién registró la capacidad. Debe resolverlo la administración de la plataforma.",
-        );
-      }
-
-      // Segregación de funciones (maker-checker, #344 punto 2, I-15, M4): quien registró
-      // la capacidad no puede dictaminar su validación (403 VT_AUTH_FORBIDDEN).
-      if (String(cap.created_by) === String(ctx.identityId)) {
-        prohibido(
-          "No puedes validar una capacidad que registraste tú misma (segregación de funciones).",
-        );
-      }
-    }
+    const sella = esDictamen(estado);
+    // I-14 e I-15: poner un dictamen exige ser una persona distinta de quien
+    // escribió; quitarlo con un cambio de estado, no haber escrito o ser quien
+    // lo puso. Pasar la propia de «declarada» a «en revisión» no cae en
+    // ninguna de las dos: pedir revisión no es validarse.
+    const motivo = sella
+      ? motivoNoDictamina(cap, ctx.identityId)
+      : motivoNoDeshace(cap, ctx.identityId);
+    if (motivo) prohibido(motivo);
 
     const fila = rows(
       await t.query(
@@ -625,8 +743,44 @@ export const actualizarCapacidad = async (
       nuevaDisponibilidad = (input.availability && input.availability.trim()) ? input.availability.trim() : null;
     }
 
-    // I-13: Editar el contenido de una capacidad validada o rechazada la devuelve
-    // a declarada y limpia validated_at y validated_by.
+    /**
+     * I-13, modificada por el concilio del 09-10-2026: sólo cuenta como edición
+     * lo que CAMBIA un valor. La página envía siempre sus campos, cambien o no,
+     * y un «Guardar» sin tocar nada anulaba el sello de otra persona.
+     *
+     * Se comparan los dos lados con la MISMA normalización que este servicio
+     * aplica al guardar —recortar, y vacío es NULL—: un espacio de más no es un
+     * cambio, y tampoco lo es reenviar tal cual un texto que se guardó sin
+     * recortar al registrarlo.
+     *
+     * La comparación es fiable porque la fila está bloqueada desde la lectura.
+     */
+    const texto = (v: unknown): string | null => {
+      const s = typeof v === "string" ? v.trim() : "";
+      return s ? s : null;
+    };
+    const ref = (v: unknown): string | null =>
+      v === null || v === undefined || v === "" ? null : String(v).toLowerCase();
+    const cambia =
+      texto(nuevoTitulo) !== texto(previa.title) ||
+      texto(nuevaDescripcion) !== texto(previa.description) ||
+      String(nuevoTipo) !== String(previa.subject_type) ||
+      ref(nuevaPersonaId) !== ref(previa.subject_person_id) ||
+      texto(nuevaUnidad) !== texto(previa.subject_unit) ||
+      ref(nuevaTaxonomia) !== ref(previa.taxonomy_id) ||
+      texto(nuevaDisponibilidad) !== texto(previa.availability);
+
+    // Sin cambio real no se escribe ni se audita: ni sello anulado, ni
+    // `updated_by` movido a quien sólo pulsó «Guardar», ni evento.
+    if (!cambia) return previa;
+
+    // Un cambio real saca a la capacidad de «validada», de «rechazada» y
+    // también de «en revisión»: lo que se selló, o lo que se pidió revisar, ya
+    // no es lo que hay. La firma no puede quedar sobre un texto que no vio.
+    const estadoPrevio = String(previa.validation_status ?? "");
+    const codigo = CODIGO_DE_ANULACION[estadoPrevio];
+    const reinicia = codigo !== undefined;
+
     const fila = rows(
       await t.query(
         `UPDATE capability
@@ -637,18 +791,10 @@ export const actualizarCapacidad = async (
                 subject_unit = $6,
                 taxonomy_id = $7,
                 availability = $8,
-                validation_status = CASE
-                  WHEN validation_status IN ('validada', 'rechazada') THEN 'declarada'
-                  ELSE validation_status
-                END,
-                validated_at = CASE
-                  WHEN validation_status IN ('validada', 'rechazada') THEN NULL
-                  ELSE validated_at
-                END,
-                validated_by = CASE
-                  WHEN validation_status IN ('validada', 'rechazada') THEN NULL
-                  ELSE validated_by
-                END,
+                validation_status = CASE WHEN $9 THEN 'declarada' ELSE validation_status END,
+                validated_at = CASE WHEN $9 THEN NULL ELSE validated_at END,
+                validated_by = CASE WHEN $9 THEN NULL ELSE validated_by END,
+                updated_by = $10::uuid,
                 updated_at = now()
           WHERE id = $1
         RETURNING *`,
@@ -661,6 +807,9 @@ export const actualizarCapacidad = async (
           nuevaUnidad,
           nuevaTaxonomia,
           nuevaDisponibilidad,
+          reinicia,
+          // Quién escribió lo que ahora hay: contra esto se segrega al validar.
+          ctx.identityId,
         ],
       ),
     )[0];
@@ -669,6 +818,8 @@ export const actualizarCapacidad = async (
       eventType: "CapabilityUpdated",
       subjectType: "capability",
       subjectId: id,
+      // Sólo cuando la edición anuló algo. Códigos, nunca el texto editado.
+      ...(reinicia ? { detail: { code: codigo, previous: estadoPrevio } } : {}),
     });
     return fila!;
   });
