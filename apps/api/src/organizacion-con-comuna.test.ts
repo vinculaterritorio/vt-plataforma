@@ -24,6 +24,7 @@ import type { AddressInfo } from "node:net";
 import { Pool } from "pg";
 import { getPool, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import { acunarSesion } from "./tools/acunar-sesion";
 import { CARLA_VT_IDENTITY, ORG_UBB, MEMBERSHIP_CARLA_UBB } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
@@ -45,6 +46,7 @@ describe("una organización declara su comuna", () => {
    * que la limpieza de esta suite NUNCA pudo funcionar.
    */
   let migrador: Pool;
+  let restaurarAdmins: (() => Promise<void>) | undefined;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -54,11 +56,22 @@ describe("una organización declara su comuna", () => {
     await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
 
-    // El alta de organización es de plataforma; Carla es la administradora.
-    await getPool().query(
-      `INSERT INTO platform_admin (vt_identity_id) VALUES ($1) ON CONFLICT DO NOTHING`,
-      [CARLA_VT_IDENTITY],
-    );
+    /*
+     * El alta de organización es de plataforma; Carla es la administradora.
+     *
+     * Se la sienta con el rol MIGRADOR, y no es una preferencia: hasta la 0087
+     * (#342) esto era un `INSERT INTO platform_admin` por `getPool()`, o sea con
+     * el rol de la aplicación, que es justo lo que esa migración le quitó —el
+     * mismo INSERT que la revisión de QA de #346 escondió en una ruta—. Con la
+     * 0087 daba «permission denied for table platform_admin».
+     *
+     * Y de paso deja de ensuciar: aquel INSERT no se deshacía nunca, así que
+     * Carla quedaba de administradora de plataforma en la base para todas las
+     * pruebas que vinieran detrás. `aislarPlatformAdmin` la sienta, toma el
+     * candado y devuelve la tabla a como estaba en `afterAll` (#149).
+     */
+    migrador = new Pool({ connectionString: process.env.DATABASE_MIGRATION_URL!, max: 1 });
+    restaurarAdmins = await aislarPlatformAdmin(migrador, [CARLA_VT_IDENTITY]);
     const s = await acunarSesion({
       identityId: CARLA_VT_IDENTITY,
       organizationId: ORG_UBB,
@@ -66,7 +79,6 @@ describe("una organización declara su comuna", () => {
       ttlSeconds: 600,
     });
     sid = s.sid;
-    migrador = new Pool({ connectionString: process.env.DATABASE_MIGRATION_URL!, max: 1 });
   });
 
   /*
@@ -111,9 +123,13 @@ describe("una organización declara su comuna", () => {
       }
     } finally {
       c.release();
-      await migrador.end();
-      await app.close();
-      await closePool();
+      try {
+        await restaurarAdmins?.();
+      } finally {
+        await migrador.end();
+        await app.close();
+        await closePool();
+      }
     }
   });
 

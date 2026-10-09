@@ -18,6 +18,15 @@
  *     el nombre de otra institución.
  *  3. **Que una comuna inventada no entre.** La clave foránea la cazaría, pero
  *     como 500: quien corrige su ficha leería que el producto está roto.
+ *
+ * QUIÉN LA EDITA — #342 (L-196, decisión del dueño del 07-10-2026): «nadie
+ * puede administrar o auto administrar su organización». Esta ruta nació para
+ * que la gestora de una organización mantuviera su ficha; el dueño decidió lo
+ * contrario, y ningún rol de organización la edita ya. La ruta sigue, y sigue
+ * escribiendo en la organización del contexto: la usa quien administra la
+ * PLATAFORMA con esa organización como contexto. María lo hace aquí porque se
+ * la sienta en `platform_admin` en `beforeAll`. Sigue siendo, además, la única
+ * ruta que pone la comuna (`PATCH /admin/organizations/:id` no la admite).
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -26,12 +35,16 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
   ORG_UNACH,
+  ORG_UBB,
   ORG_AGRICOLA_LAS_VEGAS,
   MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_CARLA_UBB,
   MEMBERSHIP_RODRIGO_AGRICOLA,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
@@ -40,6 +53,8 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
 const SID_MARIA = "eeee1111-2222-4333-8444-5555555500c1";
 const SID_RODRIGO = "eeee1111-2222-4333-8444-5555555500c2";
+/** Gestora institucional de la UBB, sin capacidad de plataforma: el rol que la editaba hasta #342. */
+const SID_CARLA = "eeee1111-2222-4333-8444-5555555500c3";
 
 /** Chillán. Es de Ñuble, y la UnACh está ahí de verdad. */
 const CUT_CHILLAN = "16101";
@@ -48,7 +63,9 @@ describe("PATCH /organizations/mine", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: Pool;
+  let restaurarAdmins: (() => Promise<void>) | undefined;
   let ajena: typeof antes;
+  let ubb: typeof antes;
   let antes: {
     legal_name: string;
     kind: string;
@@ -109,8 +126,19 @@ describe("PATCH /organizations/mine", () => {
      * ponerse roja.
      */
     ajena = (await ficha(ORG_AGRICOLA_LAS_VEGAS)) as typeof antes;
+    ubb = (await ficha(ORG_UBB)) as typeof antes;
+
+    // #342: administra la plataforma María, y sólo ella. El candado queda tomado
+    // hasta `afterAll` (#149).
+    restaurarAdmins = await aislarPlatformAdmin(migrador, [MARIA_VT_IDENTITY]);
 
     const svc = app.get(SessionService);
+    await svc.registerFixture(SID_CARLA, {
+      identityId: CARLA_VT_IDENTITY,
+      organizationId: ORG_UBB,
+      membershipId: MEMBERSHIP_CARLA_UBB,
+      role: "gestor_institucional",
+    });
     await svc.registerFixture(SID_MARIA, {
       identityId: MARIA_VT_IDENTITY,
       organizationId: ORG_UNACH,
@@ -157,8 +185,16 @@ describe("PATCH /organizations/mine", () => {
           ajena.comuna_cut,
         ],
       );
+      // La UBB igual que la Agrícola: si el guard se rompe, Carla la escribe.
+      await migrador.query(
+        `UPDATE organization SET website = $2, abbreviation = $3, email = $4,
+                description = $5, comuna_cut = $6
+          WHERE id = $1`,
+        [ORG_UBB, ubb.website, ubb.abbreviation, ubb.email, ubb.description, ubb.comuna_cut],
+      );
       await borrarEventos(ORG_UNACH);
       await borrarEventos(ORG_AGRICOLA_LAS_VEGAS);
+      await borrarEventos(ORG_UBB);
       const ahora = (await ficha(ORG_UNACH)) as typeof antes;
       expect(ahora.legal_name, "el corpus no quedó como estaba").toBe(antes.legal_name);
       expect(ahora.comuna_cut).toBe(antes.comuna_cut);
@@ -166,21 +202,46 @@ describe("PATCH /organizations/mine", () => {
       expect(ajenaAhora.website, "la organización ajena no quedó como estaba").toBe(
         ajena.website,
       );
+      expect(((await ficha(ORG_UBB)) as typeof antes).website, "la UBB no quedó como estaba").toBe(
+        ubb.website,
+      );
     } finally {
-      await migrador.end();
-      await app.close();
-      await closePool();
+      try {
+        await restaurarAdmins?.();
+      } finally {
+        await migrador.end();
+        await app.close();
+        await closePool();
+      }
     }
   });
 
-  it("quien no gestiona la organización no edita su ficha: 403", async () => {
-    const r = await editar(SID_RODRIGO, { website: "https://no.deberia.invalid" });
-    expect(r.status).toBe(403);
-    const f = (await ficha(ORG_AGRICOLA_LAS_VEGAS)) as typeof antes;
-    expect(f.website).not.toBe("https://no.deberia.invalid");
+  /*
+   * #342 (L-196). No la edita el representante —como antes— ni la gestora
+   * institucional, que hasta #342 mantenía la ficha de su organización. Las dos
+   * peticiones son válidas: con permiso, cambiarían la web (es lo que hace la
+   * sesión de plataforma en la prueba siguiente).
+   */
+  it("ningún rol de organización edita la ficha de la suya: 403, también una gestora, y dice quién lo hace", async () => {
+    for (const [sid, organizacion] of [
+      [SID_RODRIGO, ORG_AGRICOLA_LAS_VEGAS],
+      [SID_CARLA, ORG_UBB],
+    ] as const) {
+      const r = await editar(sid, { website: "https://no.deberia.invalid" });
+      expect(r.status).toBe(403);
+      expect(((await r.json()) as { error: { code: string; message: string } }).error).toMatchObject({
+        code: "VT_AUTH_FORBIDDEN",
+        message:
+          "La ficha de una organización y su cobertura las mantiene la administración de la plataforma, " +
+          "no la propia organización. Si hay un dato que corregir, " +
+          "pídeselo a quien administra la plataforma.",
+      });
+      const f = (await ficha(organizacion)) as typeof antes;
+      expect(f.website).not.toBe("https://no.deberia.invalid");
+    }
   });
 
-  it("edita su propia ficha, y deja constancia", async () => {
+  it("quien administra la plataforma edita la ficha de la organización de su contexto, y deja constancia", async () => {
     const r = await editar(SID_MARIA, {
       abbreviation: "UnACh",
       email: "contacto@unach.invalid",

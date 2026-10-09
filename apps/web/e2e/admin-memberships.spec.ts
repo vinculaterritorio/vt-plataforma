@@ -1,493 +1,405 @@
 /**
- * E2E Tests — Admin Memberships (R-2)
- * Verifica: tabla de membresías, agregar, revocar, reactivar
+ * `/admin/memberships`, por los dos lados — R-2, #342.
+ *
+ * ─── QUÉ HABÍA AQUÍ, Y POR QUÉ NO CORRÍA ───────────────────────────────────
+ * Diecisiete pruebas llegadas con origin/main el 08-09-2026 que acuñaban la
+ * sesión con cookies inventadas (`test-user-no-permissions`), rechazadas por
+ * forma antes de mirar la tabla, y que respondían cada petición con
+ * `page.route` contra el 3001. No medían la pantalla: medían su propio mock.
+ * Estaban en NO_CORREN (`src/__tests__/specs-declarados.test.ts`).
+ *
+ * ─── QUÉ MIDE AHORA ────────────────────────────────────────────────────────
+ * Lo mismo que nombraban —tabla, agregar, revocar, reactivar, teclado, móvil,
+ * fallo de carga— sobre una sesión real (`sesion.ts`), el API real y la base
+ * como oráculo (`oraculo.ts`), y con la regla que decidió el dueño el
+ * 07-10-2026 (L-196): ningún rol de organización administra membresías; sólo
+ * la administración de la plataforma, y sólo donde tiene una membresía que es
+ * su contexto (opción A, 08-10).
+ *
+ * Cada flujo va por DOS lados:
+ *   · la administradora de la plataforma con membresía en la UnACh lo ejecuta
+ *     y la base confirma lo que la pantalla dijo;
+ *   · María, gestora institucional de esa misma universidad, entra a la misma
+ *     pantalla, ve la lista en sólo lectura, NO ve el control, la pantalla le
+ *     dice quién administra, y si llama al API por su cuenta recibe 403 y la
+ *     base no cambia.
+ *
+ * La administradora es una persona de esta prueba (`administracion.ts`), no
+ * María sentada en `platform_admin`: María es la contracara.
  */
+import { test, expect, type Page } from "@playwright/test";
+import { entrarComo, SEMILLA } from "./sesion";
+import { valor } from "./oraculo";
+import {
+  sembrarAdministradora,
+  sembrarPersona,
+  retirarSembradas,
+  type Administradora,
+  type Sembrada,
+} from "./administracion";
 
-import { test, expect, Route } from '@playwright/test';
+const UNACH = SEMILLA.maria.organizationId;
+const NOMBRE_UNACH = "Universidad Adventista de Chile";
+const MARCA = `adm-${Date.now().toString(36)}`;
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
-const API_URL = process.env.API_URL || 'http://localhost:3001/api/v1';
+let administradora: Administradora;
+/** Sin membresía: es a quien se le agrega. */
+let candidata: Sembrada;
+/** Con membresía activa: es a quien se le revoca. */
+let activa: Sembrada;
+/** Con membresía revocada: es a quien se le reactiva. */
+let revocada: Sembrada;
 
-const mockMemberships = [
-  {
-    membershipId: 'm-1',
-    personId: 'p-1',
-    fullName: 'Juan Pérez García',
-    role: 'gestor_institucional',
-    status: 'active',
-    validFrom: '2024-01-15T10:00:00Z',
-  },
-  {
-    membershipId: 'm-2',
-    personId: 'p-2',
-    fullName: 'María Rodríguez López',
-    role: 'gestor_regional',
-    status: 'revoked',
-    validFrom: '2024-02-20T14:30:00Z',
-  },
-  {
-    membershipId: 'm-3',
-    personId: 'p-3',
-    fullName: 'Carlos Fernández Ruiz',
-    role: 'representante_empresarial',
-    status: 'active',
-    validFrom: '2024-03-01T09:15:00Z',
-  },
-];
+const estado = (membresia: string) =>
+  valor(`select status from membership where id = '${membresia}'`);
+const membresiasDe = (identidad: string) =>
+  valor(
+    `select count(*)::text from membership
+      where vt_identity_id = '${identidad}' and organization_id = '${UNACH}'`,
+  );
+const cuantasEnLaUnach = () =>
+  Number(valor(`select count(*)::text from membership where organization_id = '${UNACH}'`));
 
-const mockPersons = [
-  { vtIdentityId: 'vi-4', fullName: 'Ana Silva González' },
-  { vtIdentityId: 'vi-5', fullName: 'Roberto Muñoz Sánchez' },
-  { vtIdentityId: 'vi-6', fullName: 'Andrea Vásquez Castro' },
-];
+const titulo = (page: Page) =>
+  page.getByRole("heading", { level: 1, name: "Administración de membresías" });
+// El nombre accesible lo lleva la región desplazable que envuelve la tabla.
+const tabla = (page: Page) =>
+  page.getByRole("region", { name: "Membresías", exact: true }).getByRole("table");
+const fila = (page: Page, nombre: string) => tabla(page).getByRole("row").filter({ hasText: nombre });
 
-test.describe('Admin Memberships (R-2)', () => {
-  test.beforeEach(async ({ page }) => {
-    // Verificar que la app está lista
-    await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
+test.beforeAll(() => {
+  administradora = sembrarAdministradora(`${MARCA} Administradora`, UNACH, "gestor_institucional");
+  candidata = sembrarPersona(`${MARCA} Candidata`);
+  activa = sembrarPersona(`${MARCA} Activa`, { organizationId: UNACH, role: "gestor_institucional" });
+  revocada = sembrarPersona(`${MARCA} Revocada`, {
+    organizationId: UNACH,
+    role: "gestor_institucional",
+    status: "revoked",
   });
+});
 
-  test('debería redirigir a login si no estoy autenticado', async ({ page }) => {
-    await page.goto(`${BASE_URL}/admin/memberships`, { waitUntil: 'networkidle' });
-    expect(page.url()).toContain('/login');
-  });
+test.afterAll(() => {
+  retirarSembradas(administradora, candidata, activa, revocada);
+});
 
-  test('debería denegar acceso si no soy gestor', async ({ page, context }) => {
-    // Simular sesión sin rol de gestor
-    await context.addCookies([
-      {
-        name: 'vt_sid',
-        value: 'test-user-no-permissions',
-        domain: 'localhost',
-        path: '/',
-        httpOnly: true,
-        secure: false,
-        sameSite: 'Lax',
-      },
+test.describe.serial("/admin/memberships · la administración de la plataforma, con membresía en la organización", () => {
+  test("ve la tabla con sus columnas, los dos estados, la fecha y la columna de acciones", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, administradora.sesion);
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    await expect(titulo(page)).toBeVisible();
+
+    await expect(tabla(page).getByRole("columnheader")).toHaveText([
+      "Nombre",
+      "Rol",
+      "Estado",
+      "Desde",
+      "Acciones",
     ]);
+    // Tantas filas como membresías tiene la UnACh en la base, ni una menos.
+    await expect(tabla(page).locator("tbody tr")).toHaveCount(cuantasEnLaUnach());
 
-    await page.goto(`${BASE_URL}/admin/memberships`, { waitUntil: 'networkidle' });
+    await expect(fila(page, activa.nombre)).toContainText("Activa");
+    await expect(fila(page, revocada.nombre)).toContainText("Revocada");
+    expect(await fila(page, activa.nombre).innerText()).toMatch(/\d{2}[-/]\d{2}[-/]\d{4}/);
 
-    // Debe mostrar acceso denegado
-    const content = await page.textContent('body');
-    expect(content).toContain('Acceso denegado');
+    // La fila propia no ofrece revocarse: el API lo rechazaría con 409.
+    await expect(fila(page, administradora.nombre)).toContainText("Tu membresía en este contexto");
+    await expect(
+      page.getByRole("button", { name: `Revocar membresía de ${administradora.nombre}` }),
+    ).toHaveCount(0);
+
+    // Y la pantalla dice en calidad de qué administra.
+    await expect(page.locator("main")).toContainText(/revoca o reactiva membresías de/);
   });
 
-  test('debería cargar y mostrar tabla de membresías', async ({ page }) => {
-    // Interceptar GET /admin/memberships
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
+  test("agrega una membresía: busca a la persona, confirma, y la base la tiene activa", async ({
+    page,
+    context,
+  }) => {
+    expect(membresiasDe(candidata.identidad), "la candidata ya tenía membresía").toBe("0");
+    await entrarComo(context, administradora.sesion);
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
+    await page.getByRole("button", { name: "Agregar membresía" }).click();
+    const dialogo = page.locator('dialog[aria-labelledby="add-membership-title"]');
+    await expect(dialogo.getByRole("heading", { name: "Agregar membresía" })).toBeVisible();
 
-    // Verificar encabezados de tabla
-    const headers = await page.locator('table th').allTextContents();
-    expect(headers).toContain('Nombre');
-    expect(headers).toContain('Rol');
-    expect(headers).toContain('Estado');
-    expect(headers).toContain('Desde');
+    await dialogo.getByLabel("Buscar persona").fill(`${MARCA} Cand`);
+    await dialogo.getByRole("option").filter({ hasText: candidata.nombre }).getByRole("button").click();
+    await expect(dialogo.getByText(candidata.nombre).last()).toBeVisible();
+    // #333: en una universidad el único rol que se da es el suyo.
+    await expect(dialogo.getByLabel("Rol")).toHaveValue("gestor_institucional");
+    await dialogo.getByRole("button", { name: "Crear membresía" }).click();
 
-    // Verificar datos en tabla
-    const content = await page.textContent('body');
-    expect(content).toContain('Juan Pérez García');
-    expect(content).toContain('María Rodríguez López');
-    expect(content).toContain('Carlos Fernández Ruiz');
+    await expect(page.getByTestId("avisos-membresias")).toContainText("Membresía creada correctamente");
+    await expect(fila(page, candidata.nombre)).toContainText("Activa");
+
+    expect(
+      valor(
+        `select role || '|' || status from membership
+          where vt_identity_id = '${candidata.identidad}' and organization_id = '${UNACH}'`,
+      ),
+      "la pantalla dijo «creada» y la base no la tiene",
+    ).toBe("gestor_institucional|active");
   });
 
-  test('debería mostrar badges de estado con colores correctos', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
+  test("revoca tras confirmar, el diálogo dice quién puede reactivar, y la base la tiene revocada", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, administradora.sesion);
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
+    await page.getByRole("button", { name: `Revocar membresía de ${activa.nombre}` }).click();
+    const dialogo = page.locator("dialog[open]");
+    await expect(
+      dialogo.getByRole("heading", { name: `¿Revocar la membresía de ${activa.nombre}?` }),
+    ).toBeVisible();
+    // Nada cambió por abrir la confirmación.
+    expect(estado(activa.membresia)).toBe("active");
 
-    // Verificar que los textos de estado existan
-    const content = await page.textContent('body');
-    expect(content).toContain('Activa');
-    expect(content).toContain('Revocada');
+    // Quién puede reactivar: la administración de la plataforma, no un rol de
+    // la organización. Y la frase tiene que estar entera: con la lista de roles
+    // que administran vacía (L-196) decía «con rol de  en …».
+    await expect(dialogo).toContainText(/administración de la plataforma/i);
+    await expect(dialogo).not.toContainText(/con rol de\s+en /);
+    await expect(dialogo).not.toContainText(/gestor (institucional|regional)/i);
+
+    await dialogo.getByRole("button", { name: "Revocar membresía" }).click();
+    await expect(page.getByTestId("avisos-membresias")).toContainText(
+      `Membresía de ${activa.nombre} revocada correctamente`,
+    );
+    await expect(fila(page, activa.nombre)).toContainText("Revocada");
+    expect(estado(activa.membresia), "la pantalla dijo «revocada» y la base no").toBe("revoked");
   });
 
-  test('debería formatear fechas en DD/MM/YYYY', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
+  test("reactiva una revocada, y la base la tiene activa", async ({ page, context }) => {
+    expect(estado(revocada.membresia)).toBe("revoked");
+    await entrarComo(context, administradora.sesion);
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Buscar formato de fecha
-    const content = await page.textContent('body');
-    expect(content).toMatch(/\d{2}\/\d{2}\/\d{4}/);
+    await page.getByRole("button", { name: `Reactivar membresía de ${revocada.nombre}` }).click();
+    await expect(page.getByTestId("avisos-membresias")).toContainText(
+      `Membresía de ${revocada.nombre} reactivada correctamente`,
+    );
+    await expect(fila(page, revocada.nombre)).toContainText("Activa");
+    expect(estado(revocada.membresia), "la pantalla dijo «reactivada» y la base no").toBe("active");
   });
 
-  test('debería mostrar botón "Agregar membresía"', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
+  test("por teclado: se llega a «Agregar membresía», Enter abre y Escape devuelve el foco", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, administradora.sesion);
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    await expect(titulo(page)).toBeVisible();
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
+    const agregar = page.getByRole("button", { name: "Agregar membresía" });
+    // Tabulando desde el principio del documento, sin ratón.
+    let llego = false;
+    for (let i = 0; i < 80 && !llego; i++) {
+      await page.keyboard.press("Tab");
+      llego = await agregar.evaluate((el) => el === document.activeElement);
+    }
+    expect(llego, "tabulando no se llega al botón «Agregar membresía»").toBe(true);
 
-    const addButton = await page.locator('button:has-text("Agregar membresía")');
-    expect(addButton).toBeVisible();
+    await page.keyboard.press("Enter");
+    const dialogo = page.locator('dialog[aria-labelledby="add-membership-title"]');
+    await expect(dialogo).toBeVisible();
+    expect(
+      await page.evaluate(() => Boolean(document.activeElement?.closest("dialog"))),
+      "al abrir, el foco no entró al diálogo",
+    ).toBe(true);
+
+    await page.keyboard.press("Escape");
+    await expect(dialogo).toBeHidden();
+    await expect(agregar).toBeFocused();
   });
 
-  test('debería abrir modal "Agregar membresía" al hacer clic', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
+  test("a 390 px la tabla y el botón siguen a la vista, y nada desborda", async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await entrarComo(context, administradora.sesion);
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Hacer clic en botón Agregar
-    const addButton = await page.locator('button:has-text("Agregar membresía")');
-    await addButton.click();
-
-    // Verificar que el modal está visible
-    const modalTitle = await page.locator('text=Agregar membresía').first();
-    expect(modalTitle).toBeVisible();
+    await expect(tabla(page)).toBeVisible();
+    const agregar = page.getByRole("button", { name: "Agregar membresía" });
+    await expect(agregar).toBeVisible();
+    // Objetivo táctil de 44 px bajo 768 (CLAUDE.md, «Accesibilidad»).
+    expect((await agregar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      "la página desborda en horizontal a 390 px",
+    ).toBeLessThanOrEqual(0);
   });
 
-  test('debería buscar personas al escribir en input de búsqueda', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
+  test("si la lista no se puede leer, lo dice y ofrece reintentar; no pinta «no hay membresías»", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, administradora.sesion);
+    // Sólo la lectura de la lista falla; la sesión y lo demás son los de verdad.
+    await page.route("**/api/v1/admin/memberships", (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "VT_INTERNAL_ERROR", message: "Error interno del servidor." } }),
+          })
+        : route.continue(),
+    );
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
 
-    await page.route(`${API_URL}/admin/persons*`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockPersons),
-      });
-    });
-
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Abrir modal
-    const addButton = await page.locator('button:has-text("Agregar membresía")');
-    await addButton.click();
-
-    // Escribir en input de búsqueda
-    const searchInput = await page.locator('input[placeholder*="Escribe"]');
-    await searchInput.fill('Ana');
-
-    // Esperar resultados
-    await page.waitForTimeout(500);
-
-    // Verificar que se muestran resultados
-    const personItems = await page.locator('[role="option"]').all();
-    expect(personItems.length).toBeGreaterThan(0);
+    await expect(page.locator("main")).toContainText("No se pudieron cargar las membresías de");
+    await expect(page.getByRole("button", { name: /Reintentar/ })).toBeVisible();
+    await expect(page.getByText("No hay membresías en esta organización")).toHaveCount(0);
+    // Qué pasó y qué hacer, nunca el texto crudo del servidor.
+    await expect(page.locator("main")).not.toContainText("VT_INTERNAL_ERROR");
   });
 
-  test('debería crear membresía exitosamente', async ({ page }) => {
-    let getMembershipsCallCount = 0;
+  test("sin contexto no administra nada: la pantalla pide elegir uno y el API responde 403", async ({
+    page,
+    context,
+  }) => {
+    // Opción A del dueño (08-10): la plataforma administra sólo donde tiene una
+    // membresía que es su contexto. La misma administradora, sin contexto.
+    await entrarComo(context, administradora.sesion, { conContexto: false });
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
 
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      getMembershipsCallCount++;
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(
-          getMembershipsCallCount === 1 ? mockMemberships : mockMemberships.concat([
-            {
-              membershipId: 'm-4',
-              personId: 'p-4',
-              fullName: 'Ana Silva González',
-              role: 'gestor_regional',
-              status: 'active',
-              validFrom: '2024-12-01T10:00:00Z',
-            },
-          ])
-        ),
-      });
+    await expect(page.locator("main")).toContainText(/Elige un contexto/);
+    await expect(page.getByRole("button", { name: "Agregar membresía" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Revocar membresía de/ })).toHaveCount(0);
+
+    const antes = cuantasEnLaUnach();
+    const alta = await page.request.post("/api/v1/admin/memberships", {
+      data: { vtIdentityId: candidata.identidad, role: "gestor_institucional" },
     });
+    expect(alta.status(), await alta.text()).toBe(403);
+    expect((await alta.json())?.error?.code).toBe("VT_CONTEXT_INVALID");
+    expect(cuantasEnLaUnach()).toBe(antes);
+  });
+});
 
-    await page.route(`${API_URL}/admin/persons*`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockPersons),
-      });
-    });
+test.describe("/admin/memberships · la gestora de la misma organización: sólo lectura", () => {
+  test("María ve la misma lista, sin columna de acciones ni un solo control, y la pantalla dice quién administra", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    await expect(titulo(page)).toBeVisible();
 
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      if (route.request().method() === 'POST') {
-        route.fulfill({
-          status: 201,
-          body: JSON.stringify({
-            membershipId: 'm-4',
-            personId: 'p-4',
-            fullName: 'Ana Silva González',
-            role: 'gestor_regional',
-            status: 'active',
-            validFrom: '2024-12-01T10:00:00Z',
-          }),
-        });
-      } else {
-        route.continue();
-      }
-    });
+    // La lista está, entera: sólo lectura no es «vacío».
+    await expect(tabla(page).getByRole("columnheader")).toHaveText(["Nombre", "Rol", "Estado", "Desde"]);
+    await expect(tabla(page).locator("tbody tr")).toHaveCount(cuantasEnLaUnach());
+    await expect(fila(page, administradora.nombre)).toBeVisible();
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
+    // Ningún control de administración, ni visible ni escondido.
+    await expect(page.getByRole("button", { name: "Agregar membresía" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Revocar/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Reactivar/ })).toHaveCount(0);
+    await expect(tabla(page).getByRole("button")).toHaveCount(0);
 
-    // Abrir modal
-    const addButton = await page.locator('button:has-text("Agregar membresía")');
-    await addButton.click();
-
-    // Buscar persona
-    const searchInput = await page.locator('input[placeholder*="Escribe"]');
-    await searchInput.fill('Ana');
-    await page.waitForTimeout(500);
-
-    // Seleccionar persona
-    const firstPerson = await page.locator('[role="option"]').first();
-    await firstPerson.click();
-
-    // Esperar a que se seleccione
-    await page.waitForTimeout(300);
-
-    // Seleccionar rol
-    const roleSelect = await page.locator('#role-select');
-    await roleSelect.selectOption('gestor_regional');
-
-    // Enviar formulario
-    const submitButton = await page.locator('button:has-text("Crear membresía")');
-    await submitButton.click();
-
-    // Esperar a mensaje de éxito
-    await page.waitForTimeout(500);
-    const successMsg = await page.textContent('body');
-    expect(successMsg).toContain('Membresía creada correctamente');
+    // Quién administra, y qué hacer.
+    const main = page.locator("main");
+    await expect(main).toContainText(`Las membresías de ${NOMBRE_UNACH}`);
+    await expect(main).toContainText("las administra la plataforma");
+    await expect(main).toContainText("pídeselo a la administración de VinculaTerritorio");
+    await expect(main).toContainText("sólo lectura");
   });
 
-  test('debería mostrar botón "Revocar" para membresías activas', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
+  test("y el servidor está de acuerdo: agregar, revocar y reactivar le responden 403 y la base no cambia", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "maria");
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    await expect(titulo(page)).toBeVisible();
+
+    // Una fila propia de este caso, para no depender del orden de los otros.
+    const victima = sembrarPersona(`${MARCA} Intocable`, {
+      organizationId: UNACH,
+      role: "gestor_institucional",
+    });
+    const dormida = sembrarPersona(`${MARCA} Dormida`, {
+      organizationId: UNACH,
+      role: "gestor_institucional",
+      status: "revoked",
+    });
+    const nadie = sembrarPersona(`${MARCA} Nadie`);
+    try {
+      const antes = cuantasEnLaUnach();
+
+      const alta = await page.request.post("/api/v1/admin/memberships", {
+        data: { vtIdentityId: nadie.identidad, role: "gestor_institucional" },
       });
-    });
+      expect(alta.status(), `agregar: ${await alta.text()}`).toBe(403);
+      expect((await alta.json())?.error?.code).toBe("VT_AUTH_FORBIDDEN");
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
+      const revocar = await page.request.post(
+        `/api/v1/admin/memberships/${victima.membresia}/actions/revoke`,
+      );
+      expect(revocar.status(), `revocar: ${await revocar.text()}`).toBe(403);
 
-    // Buscar botón Revocar (debe haber 2: para m-1 y m-3)
-    const revokeButtons = await page.locator('button:has-text("Revocar")').all();
-    expect(revokeButtons.length).toBe(2);
-  });
+      const reactivar = await page.request.post(
+        `/api/v1/admin/memberships/${dormida.membresia}/actions/reactivate`,
+      );
+      expect(reactivar.status(), `reactivar: ${await reactivar.text()}`).toBe(403);
 
-  test('debería mostrar modal de confirmación al revocar', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
+      expect(cuantasEnLaUnach(), "el API dijo 403 y aun así hay una membresía más").toBe(antes);
+      expect(estado(victima.membresia)).toBe("active");
+      expect(estado(dormida.membresia)).toBe("revoked");
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Buscar primer botón Revocar
-    const revokeButton = await page.locator('button:has-text("Revocar")').first();
-    await revokeButton.click();
-
-    // Verificar modal de confirmación
-    const modalTitle = await page.locator('text=Confirmar revocación').first();
-    expect(modalTitle).toBeVisible();
-  });
-
-  test('debería revocar membresía exitosamente', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
-
-    await page.route(`${API_URL}/admin/memberships/m-1/actions/revoke`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify({
-          membershipId: 'm-1',
-          personId: 'p-1',
-          fullName: 'Juan Pérez García',
-          role: 'gestor_institucional',
-          status: 'revoked',
-          validFrom: '2024-01-15T10:00:00Z',
-        }),
-      });
-    });
-
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Revocar primera membresía
-    const revokeButton = await page.locator('button:has-text("Revocar")').first();
-    await revokeButton.click();
-
-    // Confirmar en modal
-    const confirmButton = await page.locator('button:has-text("Revocar membresía")');
-    await confirmButton.click();
-
-    // Esperar a éxito
-    await page.waitForTimeout(500);
-    const content = await page.textContent('body');
-    expect(content).toContain('Membresía revocada correctamente');
-  });
-
-  test('debería mostrar botón "Reactivar" para membresías revocadas', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
-
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Buscar botón Reactivar
-    const reactivateButtons = await page.locator('button:has-text("Reactivar")').all();
-    expect(reactivateButtons.length).toBe(1); // Solo m-2 está revocada
-  });
-
-  test('debería reactivar membresía exitosamente', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
-
-    await page.route(`${API_URL}/admin/memberships/m-2/actions/reactivate`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify({
-          membershipId: 'm-2',
-          personId: 'p-2',
-          fullName: 'María Rodríguez López',
-          role: 'gestor_regional',
-          status: 'active',
-          validFrom: '2024-02-20T14:30:00Z',
-        }),
-      });
-    });
-
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Reactivar membresía
-    const reactivateButton = await page.locator('button:has-text("Reactivar")').first();
-    await reactivateButton.click();
-
-    // Esperar a éxito
-    await page.waitForTimeout(500);
-    const content = await page.textContent('body');
-    expect(content).toContain('Membresía reactivada correctamente');
-  });
-
-  test('debería mostrar error cuando falla la API', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 500,
-        body: JSON.stringify({
-          error: {
-            code: 'VT_INTERNAL_ERROR',
-            message: 'Error interno del servidor',
-          },
-        }),
-      });
-    });
-
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Verificar mensaje de error
-    const alert = await page.locator('[role="alert"]');
-    expect(alert).toBeVisible();
-  });
-
-  test('debería ser completamente navegable por teclado', async ({ page }) => {
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
-
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
-
-    // Navegar con Tab
-    const interactiveElements = await page.locator('a, button, [role="option"]').all();
-    expect(interactiveElements.length).toBeGreaterThan(0);
-
-    // Presionar Tab y verificar foco
-    for (let i = 0; i < Math.min(5, interactiveElements.length); i++) {
-      await page.keyboard.press('Tab');
-      const focused = await page.evaluate(() => {
-        const el = document.activeElement;
-        return el?.tagName || 'none';
-      });
-      expect(['A', 'BUTTON', 'UL', 'LI', 'DIALOG']).toContain(focused);
+      // Leer sí puede: la lista en sólo lectura no es un 403 disfrazado.
+      const lista = await page.request.get("/api/v1/admin/memberships");
+      expect(lista.status()).toBe(200);
+    } finally {
+      retirarSembradas(victima, dormida, nadie);
     }
   });
 
-  test('debería ser responsive en móvil', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+  test("la gestora regional de la Secretaría Técnica tampoco administra las de la suya", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "mariaRegional");
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    await expect(titulo(page)).toBeVisible();
 
-    await page.route(`${API_URL}/admin/memberships`, (route: Route) => {
-      route.fulfill({
-        status: 200,
-        body: JSON.stringify(mockMemberships),
-      });
-    });
+    await expect(tabla(page).getByRole("columnheader")).toHaveText(["Nombre", "Rol", "Estado", "Desde"]);
+    await expect(page.getByRole("button", { name: "Agregar membresía" })).toHaveCount(0);
+    await expect(tabla(page).getByRole("button")).toHaveCount(0);
+    await expect(page.locator("main")).toContainText("las administra la plataforma");
+  });
+});
 
-    await page.goto(`${BASE_URL}/admin/memberships`, {
-      waitUntil: 'networkidle',
-    });
+test.describe("/admin/memberships · quien no puede ni verlas", () => {
+  test("sin sesión, la pantalla manda a entrar", async ({ page }) => {
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
+    expect(new URL(page.url()).pathname).toBe("/login");
+  });
 
-    // Verificar que la tabla es legible
-    const table = await page.locator('table').first();
-    expect(table).toBeVisible();
+  test("Rodrigo, representante empresarial: «Acceso denegado», con quién las ve y quién las administra", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, "rodrigo");
+    await page.goto("/admin/memberships", { waitUntil: "networkidle" });
 
-    // Verificar que los botones son accesibles
-    const addButton = await page.locator('button:has-text("Agregar membresía")');
-    expect(addButton).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Acceso denegado" })).toBeVisible();
+    await expect(page.getByRole("table")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Agregar membresía" })).toHaveCount(0);
+
+    const main = page.locator("main");
+    // Ver es de las gestoras; administrar, sólo de la plataforma. Las dos cosas
+    // dichas por separado: juntas («ver o administrar es de gestor…») decían que
+    // un gestor administra.
+    await expect(main).toContainText(/Ver las membresías es de Gestor institucional o Gestor regional/i);
+    await expect(main).toContainText(/administrarlas, sólo de la administración de la plataforma/i);
+    await expect(main).not.toContainText(/ver o administrar membresías es de/i);
+    // El identificador del catálogo no se enseña a una persona.
+    await expect(main).not.toContainText(/representante_empresarial|gestor_institucional/);
   });
 });

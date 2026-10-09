@@ -29,6 +29,18 @@ info:
       si su conjunto de roles no incluye el del contexto, 403 VT_AUTH_FORBIDDEN.
       `platform.admin` no exige contexto; `self.data.view` sólo exige identidad.
 
+    · Administrar una organización es de la plataforma (#342, decisión del
+      dueño del 07-10-2026). `membership.manage` y `organization.manage` NO las
+      tiene ningún rol de organización: dar, cambiar el rol, revocar, reactivar
+      o sustituir una membresía, invitar, y editar la ficha o la cobertura de
+      la organización del contexto las hace sólo quien administra la plataforma
+      (`session.platformAdmin`) y tiene esa organización como contexto activo.
+      Con cualquier rol y sin esa capacidad: 403 VT_AUTH_FORBIDDEN. Con la
+      capacidad y sin contexto: 403 VT_CONTEXT_INVALID. Leer quiénes integran
+      la organización es otra policy, `membership.view`, que conservan gestor
+      institucional y gestor regional. Las rutas son las de antes; cambió quién
+      las puede usar.
+
     · Límite de peticiones (VT-INT-API-002). Con sesión se cuenta la identidad y
       sin ella la IP; al pasarse, 429 VT_RATE_LIMITED con `Retry-After`. Aplica a
       todas las rutas —el middleware va delante de todo— y desde el 01-10-2026
@@ -79,7 +91,7 @@ tags:
   - {name: needs, description: S-005/S-006/S-007}
   - {name: challenges, description: S-007}
   - {name: audit, description: S-008}
-  - {name: admin, description: "R-2 membresías de la org del contexto (membership.manage) y C-16 capacidad de plataforma (platform.admin). NO es un 4º membership.role."}
+  - {name: admin, description: "R-2 membresías de la org del contexto y C-16 capacidad de plataforma (platform.admin), que NO es un 4º membership.role. Desde #342 administrar las membresías (membership.manage) es sólo de quien administra la plataforma con esa organización como contexto; leer la lista (membership.view) sigue siendo de los gestores de la organización."}
   - {name: indicators, description: "C-17 snapshot operacional del tenant (M-03/M-04/M-05-cohorte/M-06/M-08-porcentaje/M-12; P-03 del 28-09-2026, #264; emitidas de M-08 desde el registro de emisiones, #283). PROPUESTA. No es warehouse M10."}
   - {name: projects, description: "M05 proyectos: VT-M05-RF-001..RF-010. Hitos, entregables y riesgos cuelgan del proyecto; sus acciones van sobre el propio recurso"}
   - {name: agreements, description: "M06 convenios: VT-M06-RF-001..RF-005. El estado efectivo (por_comenzar, vencido) se calcula con el día de Chile"}
@@ -544,15 +556,18 @@ paths:
       tags: [admin]
       operationId: listMemberships
       summary: Membresías (activas Y revocadas) de la organización del contexto activo — nunca de otra
+      description: "Sólo lectura. Es la única operación del mantenedor que no pide `membership.manage` (#342): leer con quién se comparte la organización no es administrarla."
+      x-vt-policy: membership.view
       responses:
-        "200": {description: "Lista. fullName (PII) visible SOLO para administradores de la propia org — PROPUESTA R-2 pendiente de ratificación", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AdminMembership"}}}}}
+        "200": {description: "Lista. fullName (PII) visible SOLO a quien tiene membership.view: gestor institucional y gestor regional de la propia organización, y quien administra la plataforma — PROPUESTA R-2 pendiente de ratificación", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/AdminMembership"}}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {description: "Sin contexto (VT_CONTEXT_INVALID) o rol sin membership.manage (VT_AUTH_FORBIDDEN)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {$ref: "#/components/responses/Forbidden.membership.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [admin]
       operationId: createMembership
       summary: Alta de membresía activa (org derivada del contexto, ADR-026). Revocada del mismo rol → se REACTIVA (200), no se duplica (UNIQUE identidad-org-rol)
+      x-vt-policy: membership.manage
       requestBody:
         required: true
         content: {application/json: {schema: {type: object, required: [vtIdentityId, role], properties: {vtIdentityId: {type: string, format: uuid}, role: {type: string, enum: [gestor_institucional, gestor_regional, representante_empresarial]}}}}}
@@ -572,6 +587,7 @@ paths:
       tags: [admin]
       operationId: revokeMembership
       summary: Revocar (status→revoked; jamás DELETE). Audita MembershipRevoked
+      x-vt-policy: membership.manage
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Revocada, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
@@ -585,6 +601,7 @@ paths:
       tags: [admin]
       operationId: reactivateMembership
       summary: Reactivar una revocada/suspendida (misma pertenencia a la org del contexto). Audita MembershipReactivated
+      x-vt-policy: membership.manage
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       responses:
         "200": {description: Reactivada, content: {application/json: {schema: {$ref: "#/components/schemas/AdminMembership"}}}}
@@ -597,7 +614,8 @@ paths:
     get:
       tags: [admin]
       operationId: searchPersons
-      summary: "Búsqueda de personas para el alta (LIMIT 10). PROPUESTA CB3-2 pendiente de ratificación: directorio global de full_name visible solo bajo membership.manage"
+      summary: "Búsqueda de personas para el alta (LIMIT 10). Directorio GLOBAL de full_name: desde #342 sólo lo consulta quien administra la plataforma (membership.manage); a un rol de organización no le devuelve ningún nombre, ni de la suya ni de otra"
+      x-vt-policy: membership.manage
       parameters:
         - {name: q, in: query, required: true, schema: {type: string, minLength: 2}}
       responses:
@@ -611,6 +629,7 @@ paths:
       tags: [admin]
       operationId: setMembershipRole
       summary: Cambiar role (catálogo de 3). UNIQUE identidad-org-rol → 409. No se inventan roles (P-26)
+      x-vt-policy: membership.manage
       parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
       requestBody:
         required: true
@@ -624,25 +643,6 @@ paths:
         "409": {description: "Propio contexto, mismo rol o UNIQUE — VT_CONFLICT", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
-        "429": {$ref: "#/components/responses/RateLimited"}
-  /admin/platform:
-    get:
-      tags: [admin]
-      operationId: getPlatformStatus
-      summary: Estado del puesto de plataforma (claimed / youAreAdmin). Sesión requerida; sin PII
-      responses:
-        "200": {description: Estado, content: {application/json: {schema: {type: object, required: [claimed, youAreAdmin, count], properties: {claimed: {type: boolean}, youAreAdmin: {type: boolean}, count: {type: integer}}}}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "429": {$ref: "#/components/responses/RateLimited"}
-  /admin/platform/actions/claim:
-    post:
-      tags: [admin]
-      operationId: claimPlatformAdmin
-      summary: Si la tabla está vacía, esta identidad reclama el puesto (C-16). No merge por email
-      responses:
-        "200": {description: Sesión con platformAdmin true, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "409": {description: Ya hay administrador — VT_CONFLICT, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations:
     get:
@@ -1979,7 +1979,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "Tu rol no es gestor_regional, o lo es pero la organización de tu contexto no es la Secretaría Técnica (kind = operador; #342: el rol solo no basta, y un organismo del Estado con ese mismo rol tampoco lo mantiene): el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Ya hay una fuente con ese nombre — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
@@ -2017,7 +2017,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "Tu rol no es gestor_regional, o lo es pero la organización de tu contexto no es la Secretaría Técnica (kind = operador; #342: el rol solo no basta, y un organismo del Estado con ese mismo rol tampoco lo mantiene): el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Fuente inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
@@ -2079,7 +2079,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "Tu rol no es gestor_regional, o lo es pero la organización de tu contexto no es la Secretaría Técnica (kind = operador; #342: el rol solo no basta, y un organismo del Estado con ese mismo rol tampoco lo mantiene): el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Fuente inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
@@ -2120,7 +2120,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "Tu rol no es gestor_regional, o lo es pero la organización de tu contexto no es la Secretaría Técnica (kind = operador; #342: el rol solo no basta, y un organismo del Estado con ese mismo rol tampoco lo mantiene): el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Instrumento inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
@@ -2149,7 +2149,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "Tu rol no es gestor_regional, o lo es pero la organización de tu contexto no es la Secretaría Técnica (kind = operador; #342: el rol solo no basta, y un organismo del Estado con ese mismo rol tampoco lo mantiene): el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Instrumento inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
@@ -2177,7 +2177,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Tu rol no es gestor_regional: el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "Tu rol no es gestor_regional, o lo es pero la organización de tu contexto no es la Secretaría Técnica (kind = operador; #342: el rol solo no basta, y un organismo del Estado con ese mismo rol tampoco lo mantiene): el catálogo común (fuentes, instrumentos, convocatorias) lo mantiene la Secretaría Técnica — VT_AUTH_FORBIDDEN (lo lanza el servicio, no el guard). Sin contexto de organización activo — VT_CONTEXT_INVALID. `funding.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Convocatoria inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
@@ -5667,7 +5667,7 @@ paths:
       tags: [organizations]
       operationId: updateMyOrganization
       summary: "Editar la ficha de la organización del CONTEXTO (ADR-026): nunca otra"
-      description: Campo ausente = se conserva; null o vacío = se borra. legalName, kind y region no se editan aquí (sólo platform.admin, PATCH /admin/organizations/{id}).
+      description: "Campo ausente = se conserva; null o vacío = se borra. legalName, kind y region no se editan aquí (PATCH /admin/organizations/{id}, platform.admin sin contexto). Desde #342 la edita sólo quien administra la plataforma con esta organización como contexto; ningún rol de organización. Es la única operación que fija comunaCut."
       x-vt-policy: organization.manage
       requestBody:
         required: true
@@ -5734,7 +5734,7 @@ paths:
       tags: [organizations]
       operationId: setMyCoverage
       summary: Reemplazar la cobertura (lista completa; vacía = no cubre nada)
-      description: Una comuna cuya región completa también se declara queda subsumida y se devuelve aparte.
+      description: "Una comuna cuya región completa también se declara queda subsumida y se devuelve aparte. Desde #342 la declara sólo quien administra la plataforma con esta organización como contexto; leerla (GET) sigue siendo de cualquier membresía activa."
       x-vt-policy: organization.manage
       requestBody:
         required: true
@@ -5892,7 +5892,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: La identidad de quien invita dejó de resolverse durante la petición — VT_AUTH_FORBIDDEN (hasta #285 salía VT_FORBIDDEN, fuera del enum; H-71-03). Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `membership.manage` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+          description: La identidad de quien invita dejó de resolverse durante la petición — VT_AUTH_FORBIDDEN (hasta #285 salía VT_FORBIDDEN, fuera del enum; H-71-03). Sin contexto de organización activo — VT_CONTEXT_INVALID. O quien invita no administra la plataforma (#342: `membership.manage` no la tiene ningún rol de organización) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Invitarse a sí mismo, o ya hay una pendiente para ese correo y rol — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
@@ -6421,7 +6421,10 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `meeting.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.membership.manage:
-      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `membership.manage` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID (también para quien administra la plataforma: la operación trabaja sobre la organización del contexto). O la sesión no administra la plataforma — VT_AUTH_FORBIDDEN: desde #342 (decisión del dueño del 07-10-2026) `membership.manage` no la tiene NINGÚN rol de organización, tampoco gestor_institucional ni gestor_regional, que la tenían hasta entonces. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.membership.view:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `membership.view` (gestor_institucional, gestor_regional) y la sesión no administra la plataforma — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.need.export:
       description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `need.export` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
@@ -6433,7 +6436,7 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `need.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.organization.manage:
-      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `organization.manage` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID (también para quien administra la plataforma: la operación trabaja sobre la organización del contexto). O la sesión no administra la plataforma — VT_AUTH_FORBIDDEN: desde #342 (decisión del dueño del 07-10-2026) `organization.manage` no la tiene NINGÚN rol de organización, tampoco gestor_institucional ni gestor_regional, que la tenían hasta entonces. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.organization.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `organization.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -6597,7 +6600,7 @@ components:
             organizationId: {type: string, format: uuid}
             organizationName: {type: string}
             kind: {type: string}
-        expiresAt: {type: string, format: date-time, description: "Caducidad por inactividad de la sesión. SÓLO la trae GET /session; las operaciones que devuelven Session tras activar contexto, reclamar plataforma o act-as no la incluyen (#312: el API la servía y el contrato no la declaraba)"}
+        expiresAt: {type: string, format: date-time, description: "Caducidad por inactividad de la sesión. SÓLO la trae GET /session; las operaciones que devuelven Session tras activar contexto o act-as no la incluyen (#312: el API la servía y el contrato no la declaraba)"}
         absoluteExpiresAt: {type: string, format: date-time, description: "Caducidad absoluta de la sesión, haya o no actividad. Sólo en GET /session, como expiresAt"}
     ContextOption:
       type: object
@@ -6739,7 +6742,7 @@ components:
               disposition: {type: string, nullable: true, enum: [applied, applied_edited, discarded, null], description: "null = pendiente"}
     AdminMembership:
       type: object
-      description: "Fila del mantenedor R-2. fullName = person.full_name (PII) — visible SOLO a administradores de la propia organización (PROPUESTA ratificable)"
+      description: "Fila del mantenedor R-2. fullName = person.full_name (PII) — visible SOLO a quien tiene membership.view (gestores de la propia organización) o administra la plataforma (PROPUESTA ratificable)"
       required: [membershipId, personId, fullName, role, status, validFrom]
       properties:
         membershipId: {type: string, format: uuid}

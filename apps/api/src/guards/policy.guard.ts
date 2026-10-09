@@ -127,16 +127,23 @@ const DOMAIN_POLICIES = [
   "capability.create",
   "capability.update",
   "organization.view",
-  // M01. La ficha de la PROPIA organizacion la mantiene quien la gestiona. Sin
-  // esto, corregir un correo o poner la comuna que falta era una peticion al
-  // dueno de la plataforma: a escala nacional, una cola de soporte con forma de
-  // producto. Mismo criterio y mismo conjunto de roles que `unit.manage`.
+  // M01. La ficha y la cobertura de la organización del contexto. Hasta #342
+  // las mantenía quien la gestionaba («sin esto, corregir un correo era una
+  // petición al dueño de la plataforma»). El dueño decidió lo contrario el
+  // 07-10-2026 (L-196): la mantiene la administración de la plataforma. Ver
+  // `ROLES_DE_ORGANIZACION_QUE_ADMINISTRAN`.
   "organization.manage",
   // M01. La estructura interna la LEE cualquiera con contexto —hace falta para
   // saber a qué unidad pertenece algo—; administrarla es de quien gestiona.
   "unit.view",
   "unit.manage",
   "audit.view",
+  // #342 (L-196). LEER quiénes integran la organización del contexto va aparte
+  // de administrarlas, por lo mismo que `need.export` va aparte de `need.view`:
+  // son dos permisos que desde el 07-10-2026 tienen dueños distintos. Sin esta
+  // policy, quitarle la administración a un gestor le quitaba también la lista,
+  // y dejaba de saber con quién comparte la organización.
+  "membership.view",
   "membership.manage",
   "platform.admin",
 ] as const;
@@ -171,14 +178,90 @@ export type DomainPolicy =
 const PLATFORM_POLICIES = ["platform.admin"] as const;
 
 /**
- * PROPUESTA operativa R-2 (gobernanza/OBJETIVO_SAAS.md R-2) — ratificable por
- * el dueño, primera diferenciación por rol del catálogo. NO es P-05 (no toca
- * visibilidad ST / admisibilidad / bandejas): decide únicamente QUIÉN
- * administra membresías de SU propia organización. Regla propuesta: los
- * gestores (institucional y regional) administran; `representante_empresarial`
- * no. Si el dueño decide otra matriz, este set es el único punto a tocar.
+ * QUÉ ROLES DE ORGANIZACIÓN ADMINISTRAN SU ORGANIZACIÓN: NINGUNO — #342.
+ *
+ * DECISIÓN DEL DUEÑO del 07-10-2026 (L-196,
+ * `gobernanza/DECISIONES_DUENO_2026-10-07.md`): «nadie puede administrar o auto
+ * administrar su organización; ese rol y acción sólo queda disponible para la
+ * administración». Dar, cambiar el rol, revocar o reactivar una membresía,
+ * invitar, sustituir a quien ocupa un puesto y editar la ficha o la cobertura
+ * de la organización son de la administración de la plataforma, y de nadie más.
+ *
+ * Hasta #342 esta lista se llamaba `MEMBERSHIP_ADMIN_ROLES` y decía
+ * `gestor_institucional` y `gestor_regional` (PROPUESTA R-2, que nunca llegó a
+ * ratificarse). Con ella un gestor regional daba ese mismo rol a personas
+ * ajenas a su organización, que es la primera mitad de #342.
+ *
+ * La lista se CONSERVA, vacía, a propósito: es el único punto a tocar si el
+ * dueño decide otra matriz, y deja escrito que la respuesta es «ninguno» y no
+ * «se nos olvidó preguntar». La autoridad que sí administra es otro eje que el
+ * rol (LEARN-003): `ctx.platformAdmin`, que el servidor resuelve contra
+ * `platform_admin` en cada petición. Ver `administraLaOrganizacion`.
+ *
+ * Quién lo mide: `administrar-es-de-plataforma-http.test.ts`. Reponer aquí un
+ * rol lo pone en rojo.
  */
-const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+const ROLES_DE_ORGANIZACION_QUE_ADMINISTRAN: readonly string[] = [];
+
+/**
+ * ¿Administra esta sesión la organización de su contexto? — #342 (L-196).
+ *
+ * Se llama DESPUÉS de comprobar el contexto activo, así que las dos preguntas
+ * van por separado (LEARN-003): CUÁL organización la contesta el contexto —una
+ * membresía real en ella, que pone el servidor (ADR-026)— y CON QUÉ autoridad,
+ * la capacidad de plataforma. Ninguna sustituye a la otra:
+ *
+ *   · Un rol de organización, el que sea, no administra: 403.
+ *   · Quien administra la plataforma SIN contexto no llega aquí: recibe
+ *     VT_CONTEXT_INVALID, porque estas rutas trabajan sobre la organización del
+ *     contexto y sin ella no hay sobre qué. La plataforma coloca a una persona
+ *     en CUALQUIER organización por `platform.admin`
+ *     (`POST /admin/persons/:id/actions/assign-organization`).
+ *   · El modo soporte (act-as) sigue sin dar esto: la rama de más abajo sólo
+ *     deja consultar. Hoy además es inalcanzable —`act-as` responde 403 desde
+ *     el 05-09-2026 y `vt_session_contexto_coherente` (0004) no admite
+ *     organización sin membresía—, así que abrirla aquí sería conceder una
+ *     escritura que nadie puede probar por HTTP.
+ */
+const administraLaOrganizacion = (ctx: RequestContext): boolean =>
+  ctx.platformAdmin === true || ROLES_DE_ORGANIZACION_QUE_ADMINISTRAN.includes(ctx.role);
+
+/**
+ * Quién LEE la lista de quienes integran la organización del contexto
+ * (`membership.view`, `GET /admin/memberships`) — #342, decisión INTERINA.
+ *
+ * L-196 retira ADMINISTRAR; no dice nada de leer. Se decide lo más protector
+ * que no deje a nadie sin saber con quién comparte la organización: la lista la
+ * siguen leyendo los mismos dos roles que la leían hasta #342, y quien
+ * administra la plataforma. NO se abre a `representante_empresarial`: nunca la
+ * leyó, y abrirla sería estrenar una lectura de nombres de personas
+ * (`person.full_name`, CL-2) que nadie pidió. Consecuencia que ya existía y
+ * sigue: en una empresa nadie la lee desde su cuenta.
+ *
+ * A qué organizaciones pertenece UNA MISMA persona no pasa por aquí: es
+ * `GET /contexts`, sin policy, para cualquier sesión.
+ *
+ * Las otras dos lecturas del mantenedor —invitaciones pendientes (llevan el
+ * correo de quien aún no entra) y el historial de sustituciones— y el buscador
+ * global de personas se quedan en `membership.manage`: existen para administrar
+ * y ninguna hace falta para saber con quién se comparte la organización.
+ *
+ * PARA REVERTIR: quitar un rol de aquí lo deja sin la lista; añadir
+ * `representante_empresarial` se la abre.
+ */
+const MEMBERSHIP_VIEW_ROLES = ["gestor_institucional", "gestor_regional"] as const;
+
+/**
+ * Quién ordena la estructura interna (`unit.manage`). SIN CAMBIO en #342.
+ *
+ * Compartía conjunto con las membresías. Que L-196 alcance a las unidades es
+ * lectura de un agente, no una decisión del dueño («a confirmar», en
+ * `DECISIONES_DUENO_2026-10-07.md`): se le da su propia lista para que retirar
+ * la administración de membresías no la arrastre, y sigue siendo la PROPUESTA
+ * R-2 ratificable. Si el dueño confirma que también es de plataforma, este set
+ * es el único punto a tocar.
+ */
+const UNIT_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as const;
 
 /**
  * ¿Recibe esta sesión el NOMBRE de quien actuó, en el historial? — #287.
@@ -186,14 +269,19 @@ const MEMBERSHIP_ADMIN_ROLES = ["gestor_institucional", "gestor_regional"] as co
  * RATIFICADO POR EL PROPIETARIO el 06-10-2026, #287 (H-71-01). `audit.view`
  * la tiene cualquier rol con contexto, y el historial entregaba a todos
  * `person.full_name`, un dato personal (CL-2, `data/privacidad.md` §1). Desde
- * ahora el nombre es de quien ADMINISTRA:
+ * entonces el nombre es de:
  *
- *   · la organización: los mismos roles que administran sus membresías
- *     (`MEMBERSHIP_ADMIN_ROLES`), que ya ven quién es quién en esa pantalla, con
- *     membresía activa de verdad;
+ *   · los roles que ya ven quién es quién en la lista de membresías de su
+ *     organización (`MEMBERSHIP_VIEW_ROLES`), con membresía activa de verdad;
  *   · o la plataforma (`platformAdmin`), que es otro eje que el rol (LEARN-003).
  *
  * Para el resto el evento lleva el tipo de actor y su rol, sin nombre.
+ *
+ * #342 NO CAMBIA A QUIÉN SE LE DA. La ratificación de #287 decía «los mismos
+ * roles que administran sus membresías»; esos roles ya no administran (L-196),
+ * pero siguen leyendo la lista con los nombres, que era el motivo. Si el dueño
+ * quiere que el nombre sea sólo de plataforma, es decidirlo: no se deduce de
+ * L-196.
  *
  * Vive aquí, junto a los conjuntos de roles, para que haya UN sitio que tocar
  * si el dueño decide otra matriz. PARA REVERTIRLA a «todos ven el nombre»: que
@@ -204,7 +292,7 @@ export function verNombreDelActor(ctx: RequestContext): boolean {
   return (
     Boolean(ctx.organizationId) &&
     Boolean(ctx.membershipId) &&
-    (MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+    (MEMBERSHIP_VIEW_ROLES as readonly string[]).includes(ctx.role)
   );
 }
 
@@ -289,12 +377,16 @@ const CAPABILITY_ORGANIZATION_KIND = TIPO_QUE_REGISTRA_CAPACIDADES;
  * ¿El contexto es el de una EMPRESA? — para decir la verdad en el 403.
  *
  * Desde #333 (I-4) en una empresa el único rol es `representante_empresarial`,
- * que no está en `MEMBERSHIP_ADMIN_ROLES`, `EXPORT_ROLES`,
+ * que no está en `UNIT_ADMIN_ROLES`, `EXPORT_ROLES`,
  * `ORGANIZATION_EXPORT_ROLES` ni `CHALLENGE_REVIEW_ROLES`. O sea que en una
- * empresa NADIE administra membresías, edita la ficha, ordena la estructura,
- * exporta ni revisa admisibilidad desde su cuenta. Eso NO se arregla aquí
- * ampliando roles: quién lo hace en una empresa es una decisión del dueño
- * (queda anotada en la entrega de #333), y lo más protector es dejarlo cerrado.
+ * empresa NADIE ordena la estructura, exporta ni revisa admisibilidad desde su
+ * cuenta. Eso NO se arregla aquí ampliando roles: quién lo hace en una empresa
+ * es una decisión del dueño (queda anotada en la entrega de #333), y lo más
+ * protector es dejarlo cerrado.
+ *
+ * Las membresías y la ficha dejaron de ser un caso de empresa en #342: desde
+ * L-196 no las administra ningún rol en NINGÚN tipo de organización, y su 403
+ * dice lo mismo en todas (ver `administraLaOrganizacion`).
  *
  * Lo que sí se arregla es el mensaje. «Pídesela a un gestor institucional de tu
  * institución» manda a alguien que en una empresa no existe (hallazgo de QA del
@@ -456,14 +548,22 @@ export class PolicyGuard implements CanActivate {
       // para poder ver. Aquí ni siquiera llega a la bitácora: no ocurre.
       //
       // El merge del 07-09-2026 traía aquí un cuarto elemento, "membership.manage".
-      // Descartado, y no por gusto: este `return true` está ANTES del filtro por
-      // MEMBERSHIP_ADMIN_ROLES de más abajo, y en act-as `ctx.role` viene vacío
-      // —no hay membresía—, así que la comprobación de rol nunca llegaría a
-      // ejecutarse. Admitirlo convertía «consultar lo del tenant observado» en
-      // «reescribir quién tiene acceso a él» sin que ningún rol lo respalde.
+      // Descartado, y no por gusto: este `return true` está ANTES de la
+      // comprobación de quién administra de más abajo, y en act-as `ctx.role`
+      // viene vacío —no hay membresía—, así que nunca llegaría a ejecutarse.
+      // Admitirlo convertía «consultar lo del tenant observado» en «reescribir
+      // quién tiene acceso a él».
       // Quién lo mide: platform-admin.test.ts, caso (3), que fija el 403 estable
-      // del modo soporte. Coste de descartarlo: cero — ninguna prueba de ninguna
-      // de las dos ramas ejercita esa rama con membership.manage.
+      // del modo soporte, y `policy.guard.administrar.test.ts`.
+      //
+      // #342 (L-196) NO LO ABRE, aunque ahora quien administra es justo la
+      // plataforma. El modo soporte está cerrado por decisión del dueño del
+      // 05-09-2026 (VT-US-0017 pide cinco condiciones y dos no existen) y una
+      // sesión con organización y sin membresía no puede existir (CHECK
+      // `vt_session_contexto_coherente`, 0004): añadir aquí `membership.manage`
+      // sería una escritura concedida a un modo que nadie puede ejercitar por
+      // HTTP, esperando al día en que act-as se abra «sólo para consultar».
+      // Cuando se abra, quién escribe en él se decide entonces.
       const actAsRead: readonly string[] = ["need.view", "challenge.view", "audit.view"];
       if (actAsRead.includes(requiredPolicy)) {
         return true;
@@ -488,17 +588,37 @@ export class PolicyGuard implements CanActivate {
       });
     }
 
-    // 3. Políticas que miran CUÁL rol es. Mensaje sin PII ni detalles internos.
+    // 3. Políticas que miran QUIÉN es. Mensaje sin PII ni detalles internos.
+    //
+    // #342 (L-196): administrar las membresías de una organización es de la
+    // administración de la plataforma. El mensaje es el mismo en todo tipo de
+    // organización —ya no hay ninguno donde un rol lo haga— y dice qué pasó y
+    // a quién pedírselo.
+    if (requiredPolicy === "membership.manage" && !administraLaOrganizacion(ctx)) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message:
+            "Las membresías de una organización las administra la administración de la plataforma, " +
+            "no la propia organización. Si hay que dar, cambiar o retirar un acceso, " +
+            PIDESELO_A_PLATAFORMA,
+          correlationId,
+        },
+      });
+    }
+
+    // #342, interina: leer quiénes integran la organización. Ver
+    // `MEMBERSHIP_VIEW_ROLES`. La plataforma también la lee: quien administra
+    // las membresías de una organización tiene que poder verlas.
     if (
-      requiredPolicy === "membership.manage" &&
-      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+      requiredPolicy === "membership.view" &&
+      ctx.platformAdmin !== true &&
+      !(MEMBERSHIP_VIEW_ROLES as readonly string[]).includes(ctx.role)
     ) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: enUnaEmpresa(ctx)
-            ? `En una empresa las membresías no se administran desde tu cuenta: ${PIDESELO_A_PLATAFORMA}`
-            : "Tu rol no permite administrar membresías.",
+          message: `Tu rol no permite consultar quiénes integran la organización: ${PIDESELO_A_PLATAFORMA}`,
           correlationId,
         },
       });
@@ -542,14 +662,13 @@ export class PolicyGuard implements CanActivate {
       });
     }
 
-    // Mismo criterio que `membership.manage`, y por el mismo motivo: la
-    // estructura interna de una institución la ordena quien la gestiona, no
+    // La estructura interna de una institución la ordena quien la gestiona, no
     // quien registra necesidades desde una empresa. Sigue la PROPUESTA R-2, es
-    // ratificable, y este set es el único punto a tocar si el dueño decide otra
-    // matriz.
+    // ratificable, y `UNIT_ADMIN_ROLES` es el único punto a tocar si el dueño
+    // decide otra matriz. #342 no la toca: ver ese set.
     if (
       requiredPolicy === "unit.manage" &&
-      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
+      !(UNIT_ADMIN_ROLES as readonly string[]).includes(ctx.role)
     ) {
       throw new ForbiddenException({
         error: {
@@ -562,19 +681,18 @@ export class PolicyGuard implements CanActivate {
       });
     }
 
-    // La ficha de la PROPIA organizacion: el mismo conjunto que `unit.manage` y el
-    // mismo sitio para cambiarlo si el dueno ratifica otra matriz. La organizacion
-    // la pone el contexto (ADR-026), nunca el cliente.
-    if (
-      requiredPolicy === "organization.manage" &&
-      !(MEMBERSHIP_ADMIN_ROLES as readonly string[]).includes(ctx.role)
-    ) {
+    // #342 (L-196): la ficha y la cobertura de la organización del contexto las
+    // mantiene la administración de la plataforma, igual que sus membresías y
+    // con la misma regla. La organización la pone el contexto (ADR-026), nunca
+    // el cliente.
+    if (requiredPolicy === "organization.manage" && !administraLaOrganizacion(ctx)) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: enUnaEmpresa(ctx)
-            ? `En una empresa la ficha de la organización no se edita desde tu cuenta: ${PIDESELO_A_PLATAFORMA}`
-            : "Tu rol no permite editar la ficha de la organización.",
+          message:
+            "La ficha de una organización y su cobertura las mantiene la administración de la plataforma, " +
+            "no la propia organización. Si hay un dato que corregir, " +
+            PIDESELO_A_PLATAFORMA,
           correlationId,
         },
       });

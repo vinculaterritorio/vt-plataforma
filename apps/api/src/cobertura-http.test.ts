@@ -13,8 +13,15 @@
  *     pura que la prueba de unidad ya cubre.
  *  3. **Que lo subsumido se DIGA.** Un servidor que descarta parte de lo que le
  *     mandaron y contesta como si nada enseña a desconfiar de lo que devuelve.
- *  4. **Que quien no gestiona no escriba.** Sin este caso, un guard mal puesto
+ *  4. **Que quien no administra no escriba.** Sin este caso, un guard mal puesto
  *     pasaría las tres de arriba.
+ *
+ * QUIÉN LA DECLARA — #342 (L-196, decisión del dueño del 07-10-2026). Hasta
+ * #342 la declaraba la gestora de la organización. Ningún rol de organización
+ * lo hace ya (`organization.manage` es de la plataforma): María la declara
+ * aquí porque administra la PLATAFORMA —se la sienta en `platform_admin` en
+ * `beforeAll`— y tiene la UnACh como contexto. LEERLA sigue siendo de
+ * cualquiera con contexto (`organization.view`).
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -23,12 +30,16 @@ import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
   ORG_UNACH,
+  ORG_UBB,
   ORG_AGRICOLA_LAS_VEGAS,
   MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_CARLA_UBB,
   MEMBERSHIP_RODRIGO_AGRICOLA,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
@@ -37,6 +48,8 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
 const SID_MARIA = "eeee1111-2222-4333-8444-5555555500d1";
 const SID_RODRIGO = "eeee1111-2222-4333-8444-5555555500d2";
+/** Gestora institucional de la UBB, sin capacidad de plataforma: el rol que la declaraba hasta #342. */
+const SID_CARLA = "eeee1111-2222-4333-8444-5555555500d3";
 
 /** Ñuble y Biobío. Chillán es de Ñuble; Concepción, de Biobío. */
 const NUBLE = "16";
@@ -48,6 +61,7 @@ describe("GET/PUT /organizations/mine/cobertura", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: Pool;
+  let restaurarAdmins: (() => Promise<void>) | undefined;
 
   const fijar = (sid: string, cobertura: unknown) =>
     fetch(`${baseUrl}/api/v1/organizations/mine/cobertura`, {
@@ -82,7 +96,8 @@ describe("GET/PUT /organizations/mine/cobertura", () => {
    * que no limpia tiene que fallar en voz alta.
    */
   const limpiar = async () => {
-    const orgs = [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS];
+    // La UBB también (#342): es la de la gestora que NO debe poder escribirla.
+    const orgs = [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS, ORG_UBB];
     const c = await migrador.connect();
     try {
       for (const orgId of orgs) {
@@ -115,8 +130,17 @@ describe("GET/PUT /organizations/mine/cobertura", () => {
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     migrador = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    // #342: administra la plataforma María, y sólo ella. El candado queda tomado
+    // hasta `afterAll` (#149).
+    restaurarAdmins = await aislarPlatformAdmin(migrador, [MARIA_VT_IDENTITY]);
 
     const svc = app.get(SessionService);
+    await svc.registerFixture(SID_CARLA, {
+      identityId: CARLA_VT_IDENTITY,
+      organizationId: ORG_UBB,
+      membershipId: MEMBERSHIP_CARLA_UBB,
+      role: "gestor_institucional",
+    });
     await svc.registerFixture(SID_MARIA, {
       identityId: MARIA_VT_IDENTITY,
       organizationId: ORG_UNACH,
@@ -142,13 +166,17 @@ describe("GET/PUT /organizations/mine/cobertura", () => {
     try {
       await limpiar();
     } finally {
-      await migrador.end();
-      await app.close();
-      await closePool();
+      try {
+        await restaurarAdmins?.();
+      } finally {
+        await migrador.end();
+        await app.close();
+        await closePool();
+      }
     }
   });
 
-  it("declara la cobertura y queda en la organización del contexto", async () => {
+  it("quien administra la plataforma declara la cobertura, y queda en la organización del contexto", async () => {
     const r = await fijar(SID_MARIA, [
       { regionCodigo: NUBLE, comunaCut: CHILLAN },
       { regionCodigo: BIOBIO, comunaCut: null },
@@ -215,14 +243,30 @@ describe("GET/PUT /organizations/mine/cobertura", () => {
    * EL LADO QUE DEBE FALLAR.
    *
    * Sin este caso, un `@RequirePolicy` mal puesto —o quitado— pasaría todas las
-   * de arriba: María gestiona su organización y seguiría pudiendo. Lo que aquí se
-   * fija es que Rodrigo, que representa a una empresa pero no la gestiona, NO
-   * pueda declarar dónde opera.
+   * de arriba: María administra la plataforma y seguiría pudiendo. Lo que aquí
+   * se fija es que NINGÚN rol de organización declara dónde opera la suya
+   * (#342, L-196): ni Rodrigo, que representa a una empresa, ni Carla, gestora
+   * institucional de la UBB, que hasta #342 sí podía. Las dos peticiones son
+   * válidas —es la misma que María hace arriba con 200—.
    */
-  it("quien no gestiona su organización no puede declarar cobertura", async () => {
-    const r = await fijar(SID_RODRIGO, [{ regionCodigo: BIOBIO, comunaCut: null }]);
+  it("ningún rol de organización declara la cobertura de la suya: 403, también una gestora", async () => {
+    for (const [sid, organizacion] of [
+      [SID_RODRIGO, ORG_AGRICOLA_LAS_VEGAS],
+      [SID_CARLA, ORG_UBB],
+    ] as const) {
+      const r = await fijar(sid, [{ regionCodigo: BIOBIO, comunaCut: null }]);
 
-    expect(r.status).toBe(403);
-    expect(await enLaBase(ORG_AGRICOLA_LAS_VEGAS)).toEqual([]);
+      expect(r.status).toBe(403);
+      expect(((await r.json()) as { error: { code: string; message: string } }).error).toMatchObject({
+        code: "VT_AUTH_FORBIDDEN",
+        message:
+          "La ficha de una organización y su cobertura las mantiene la administración de la plataforma, " +
+          "no la propia organización. Si hay un dato que corregir, " +
+          "pídeselo a quien administra la plataforma.",
+      });
+      expect(await enLaBase(organizacion)).toEqual([]);
+      // Leerla sí: es de cualquiera con contexto.
+      expect((await leer(sid)).status).toBe(200);
+    }
   });
 });

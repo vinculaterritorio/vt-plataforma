@@ -18,8 +18,10 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import {
   MARIA_VT_IDENTITY,
@@ -323,7 +325,18 @@ describe("#285: conformidad con el contrato de #71", () => {
     expect(total).toBeGreaterThanOrEqual(1); // al menos el de este archivo
   });
 
+  /*
+   * #342 (L-196): invitar es de quien administra la plataforma, así que la
+   * rama que esta prueba mide —la del controlador, cuando la identidad deja de
+   * resolverse a mitad de petición— sólo se alcanza con esa capacidad. Sin
+   * sentar a María, el guard responde antes con el MISMO estado y el MISMO
+   * código, y la prueba pasaba sin medir nada (visto al construir #342). Por
+   * eso se sienta aquí, y por eso se afirma además el MENSAJE: el de la rama,
+   * no el del guard.
+   */
   it("H-71-03: sin identidad resoluble, invitar responde VT_AUTH_FORBIDDEN, un código del enum", async () => {
+    const candado = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    const restaurarAdmins = await aislarPlatformAdmin(candado, [MARIA_VT_IDENTITY]);
     control.pasan = 1; // la de `domainCtx` pasa; la de `invitar`, no
     try {
       const res = await post("/admin/memberships/invitations", SID_MARIA, {
@@ -331,9 +344,21 @@ describe("#285: conformidad con el contrato de #71", () => {
         role: "gestor_institucional",
       });
       expect(res.status).toBe(403);
-      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("VT_AUTH_FORBIDDEN");
+      const { error } = (await res.json()) as { error: { code: string; message: string } };
+      expect(error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(error.message).toBe("No se pudo identificar a quien invita.");
     } finally {
       control.pasan = Number.POSITIVE_INFINITY;
+      try {
+        await restaurarAdmins();
+      } finally {
+        await candado.end();
+      }
     }
+    // Y no quedó invitación: la rama corta antes de escribir.
+    const queda = await migrador.sinTenant(`SELECT 1 FROM membership_pendiente WHERE email = $1`, [
+      "zq-285@example.org",
+    ]);
+    expect(queda.rowCount).toBe(0);
   });
 });

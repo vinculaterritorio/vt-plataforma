@@ -1,24 +1,24 @@
 {
-  "generated_at": "2026-10-07T13:48:18.862Z",
+  "generated_at": "2026-10-08T13:32:28.312Z",
   "database": {
     "name": "vt",
     "version": "18.6"
   },
   "api": {
     "controllers_with_decorator": 36,
-    "routes_total": 212,
-    "routes_registered_prod": 211,
+    "routes_total": 210,
+    "routes_registered_prod": 209,
     "routes_test_only": 1,
     "routes_not_registered": 0,
     "by_method": {
-      "GET": 96,
-      "POST": 93,
+      "GET": 95,
+      "POST": 92,
       "DELETE": 6,
       "PATCH": 16,
       "PUT": 1
     },
     "with_policy": 197,
-    "public_by_design": 14,
+    "public_by_design": 12,
     "checked_in_controller": 0,
     "open_unjustified": [],
     "duplicated_routes": [],
@@ -66,15 +66,15 @@
       "unit.manage",
       "unit.view"
     ],
-    "openapi_ops": 211,
-    "implemented_documented": 211,
+    "openapi_ops": 209,
+    "implemented_documented": 209,
     "implemented_undocumented": 0,
     "documented_not_implemented": [],
-    "persistence_traced": 208,
+    "persistence_traced": 206,
     "persistence_unknown": 4,
     "writes_audit_traced": 93,
-    "referenced_in_tests": 204,
-    "used_by_web": 184,
+    "referenced_in_tests": 202,
+    "used_by_web": 182,
     "web_calls_without_route": []
   },
   "db": {
@@ -85,12 +85,12 @@
     "fk_nullable": 69,
     "fk_one_to_one": 2,
     "unique_indexes": 109,
-    "check_constraints": 210,
-    "functions": 24,
+    "check_constraints": 209,
+    "functions": 28,
     "security_definer": [
       "membership_reactivada_cierra_sustitucion"
     ],
-    "triggers": 13,
+    "triggers": 16,
     "indexes": 210,
     "roles": [
       {
@@ -126,7 +126,7 @@
         "member_of": null
       }
     ],
-    "migrations_applied": 72,
+    "migrations_applied": 73,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
@@ -163,7 +163,7 @@
     "rls_without_policies": []
   },
   "migrations": {
-    "files": 72,
+    "files": 73,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -211,10 +211,11 @@
     "pages": 33,
     "layouts": 2,
     "protected_pages": 30,
-    "distinct_api_calls": 183,
+    "distinct_api_calls": 181,
     "pages_without_api_calls": [
       "/admin/dashboard",
       "/admin",
+      "/admin/users",
       "/cuenta",
       "/auth/callback",
       "/contexto",

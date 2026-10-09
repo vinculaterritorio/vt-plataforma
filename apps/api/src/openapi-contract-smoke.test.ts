@@ -36,7 +36,7 @@ const LECTURAS_SIN_OTRA_SUITE = [
   "/training/clusters",
 ] as const;
 /** Operaciones cuyo 2xx valida el recorrido con sesión. Se afirma al final de esa prueba. */
-const RECORRIDAS = 44;
+const RECORRIDAS = 42;
 
 describe("OpenAPI contract smoke: endpoint por endpoint", () => {
   let app: INestApplication;
@@ -111,12 +111,13 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
      * pese a que los cuatro ficheros guardan y reponen.
      */
     /*
-     * NADIE administra la plataforma al empezar (antes: María). Con María ya
-     * administradora, `claim` respondía siempre 409 y su 200 —el esquema
-     * `Session` con `platformAdmin: true`— no se validaba nunca; la prueba lo
-     * tapaba aceptando `[200, 409]`. Ahora María la reclama dentro del
-     * recorrido. Los dos bloques anteriores no necesitan administrador: uno
-     * espera 401 y el otro 403.
+     * NADIE administra la plataforma al empezar. María recibe la capacidad a
+     * mitad del recorrido, por una siembra explícita de esta prueba (#346).
+     * Hasta #346 la RECLAMABA ahí mismo por `POST /admin/platform/actions/claim`,
+     * y antes de eso (#312) llegaba ya sentada. La ruta se retiró por orden
+     * del dueño: la capacidad no se reclama, la otorga operación. Los dos
+     * bloques anteriores no necesitan administrador: uno espera 401 y el otro
+     * 403.
      */
     restaurarAdmins = await aislarPlatformAdmin(migrator, []);
     // Restos de una corrida que murió a medias: con ellos, crear la membresía de
@@ -474,17 +475,52 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     ok((await send("GET", `/challenges/${createdChallengeId}`, SID_RODRIGO_ACTIVO)).status, [200]);
     ok((await send("PATCH", `/challenges/${createdChallengeId}`, SID_RODRIGO_ACTIVO, { title: "Challenge actualizado" })).status, [200]);
 
-    // Admin memberships and persons (org-admin)
+    /*
+     * Membresías de la organización del contexto — #342 (L-196).
+     *
+     * María es gestora institucional de la UnACh y todavía NO administra la
+     * plataforma. La lista la sigue leyendo (`membership.view`, interina); lo
+     * que dejó de poder es administrarla: hasta #342 este bloque daba, revocaba,
+     * reactivaba, cambiaba el rol y buscaba personas con su sola sesión de
+     * gestora. Ahora cada una responde 403, y las mismas llamadas se repiten
+     * más abajo, cuando ya tiene la capacidad de plataforma.
+     */
     const membresias = await send("GET", "/admin/memberships", SID_MARIA);
     ok(membresias.status, [200]);
     await filas(membresias, "membresías de UnACh");
+    ok(
+      (
+        await send("POST", "/admin/memberships", SID_MARIA, {
+          vtIdentityId: CARLA_VT_IDENTITY,
+          role: "gestor_institucional",
+        })
+      ).status,
+      [403],
+    );
+    ok((await send("PATCH", `/admin/memberships/${MEMBRESIA_ANTERIOR}/role`, SID_MARIA, { role: "gestor_institucional" })).status, [403]);
+    ok((await send("GET", "/admin/persons?q=ca", SID_MARIA)).status, [403]);
+
     /*
+     * Platform-admin: nadie lo es todavía (beforeAll), y María lo comprueba en
+     * carne propia con un 403. Aquí había dos llamadas —`GET /admin/platform`
+     * y `POST /admin/platform/actions/claim`— con las que María se quedaba el
+     * puesto por estar la tabla vacía. Las dos rutas se retiraron en #346 y ya
+     * no están en el contrato, así que no pasan por `send`: que no existen lo
+     * afirma `plataforma-sin-reclamo-http.test.ts`. La capacidad llega como
+     * llega de verdad a una base: alguien con el rol migrador la escribe. Por
+     * eso RECORRIDAS bajó de 44 a 42.
+     */
+    ok((await send("GET", "/admin/organizations", SID_MARIA)).status, [403]);
+    await migrator.query("INSERT INTO platform_admin (vt_identity_id) VALUES ($1)", [MARIA_VT_IDENTITY]);
+
+    /*
+     * Con la capacidad de plataforma y la UnACh como contexto, sí administra.
+     *
      * Un único estado por operación (QA C-05). Antes: crear admitía
      * `[200, 201, 409]`, y revocar, reactivar y cambiar el rol `[200, 409]`
      * —con lo que el cambio de rol, que pedía el MISMO rol, era siempre un 409
      * y su 200 no se validó nunca—. El estado se prepara en `beforeAll`: Carla
-     * llega sin membresía en UnACh y habilitada, y nadie administra la
-     * plataforma hasta que María la reclama.
+     * llega sin membresía en UnACh y habilitada.
      */
     // #333 (0085): el alta va con el rol de una universidad, que es lo que es la
     // UnACh. Con representante_empresarial sería 400.
@@ -503,13 +539,6 @@ describe("OpenAPI contract smoke: endpoint por endpoint", () => {
     const personas = await send("GET", "/admin/persons?q=ca", SID_MARIA);
     ok(personas.status, [200]);
     await filas(personas, "personas que casan con «ca»");
-
-    // Platform-admin: nadie lo es todavía (beforeAll), así que reclamar es 200
-    // y deja a María como administradora para lo que sigue.
-    const plataforma = await send("GET", "/admin/platform", SID_MARIA);
-    ok(plataforma.status, [200]);
-    expect(await plataforma.json()).toMatchObject({ claimed: false, youAreAdmin: false, count: 0 });
-    ok((await send("POST", "/admin/platform/actions/claim", SID_MARIA)).status, [200]);
 
     const organizaciones = await send("GET", "/admin/organizations", SID_MARIA);
     ok(organizaciones.status, [200]);

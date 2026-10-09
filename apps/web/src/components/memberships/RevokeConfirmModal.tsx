@@ -13,9 +13,13 @@
  *
  *  · Revocar deja la fila en `revoked` y retira las invitaciones por correo
  *    pendientes al mismo puesto. No borra nada.
- *  · Reactivar lo puede hacer CUALQUIER persona con `membership.manage` en la
- *    organización —gestor institucional o gestor regional—, incluida la misma
- *    que revocó. No hay ninguna regla de «otro administrador».
+ *  · Reactivar lo puede hacer quien tenga `membership.manage` en la
+ *    organización, incluida la misma persona que revocó. No hay ninguna regla
+ *    de «otro administrador». Desde #342 (decisión del dueño L-196) eso es la
+ *    administración de la plataforma con una membresía ahí que es su contexto,
+ *    y NINGÚN rol de la organización: la frase se armaba con
+ *    `ROLES_QUE_ADMINISTRAN_MEMBRESIAS`, que quedó vacía, y decía «cualquier
+ *    persona con rol de  en …». Ahora nombra a quien es.
  *  · La persona afectada NO puede deshacerlo: pierde el contexto, y con él el
  *    acceso a esta pantalla.
  *
@@ -31,7 +35,6 @@
 import { useId } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { Dialog, Button } from '@vt/ui';
-import { getRoleLabel, ROLES_QUE_ADMINISTRAN_MEMBRESIAS } from '@/services/roles';
 import styles from './RevokeConfirmModal.module.css';
 
 interface RevokeConfirmModalProps {
@@ -60,7 +63,6 @@ export function RevokeConfirmModal({
   const base = useId();
   const titleId = `${base}-titulo`;
   const descId = `${base}-descripcion`;
-  const quienesReactivan = ROLES_QUE_ADMINISTRAN_MEMBRESIAS.map(getRoleLabel).join(' o ');
 
   return (
     <Dialog
@@ -86,8 +88,8 @@ export function RevokeConfirmModal({
         <div className={styles.warning}>
           <TriangleAlert className={styles.icon} aria-hidden="true" focusable="false" />
           <p className={styles.warningText}>
-            Se puede reactivar después desde esta pantalla: lo puede hacer
-            cualquier persona con rol de {quienesReactivan} en {organizationName},
+            Se puede reactivar después desde esta pantalla: lo puede hacer la
+            administración de la plataforma con membresía en {organizationName},
             también tú.
             {ofreceSustituir &&
               ' Si lo que buscas es pasarle el puesto a otra persona, usa «Sustituir» en lugar de revocar.'}

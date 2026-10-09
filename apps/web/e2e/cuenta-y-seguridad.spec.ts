@@ -25,7 +25,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { analizar, comoTexto } from "./axe";
-import { consultar, valor, lit } from "./oraculo";
+import { consultar, valor, lit, sentarEnPlataforma, soltarDePlataforma } from "./oraculo";
 
 /** La navegación lateral. La tira del móvil se llama distinto a propósito. */
 const menu = (page: Page) => page.getByRole("navigation", { name: "Principal" });
@@ -246,8 +246,11 @@ test.describe("la cuenta propia", () => {
 
 test.describe("la postura de seguridad de la plataforma", () => {
   /**
-   * Este bloque RECLAMA el puesto de administración de plataforma si está
-   * vacío, y hasta hoy no lo soltaba.
+   * Este bloque SIENTA a Carla en la administración de la plataforma si no lo
+   * está, y lo suelta al terminar. Hasta #346 lo RECLAMABA por
+   * `POST /admin/platform/actions/claim`; la ruta se retiró por orden del dueño
+   * —la capacidad no se reclama, la otorga operación— y aquí la siembra el
+   * oráculo (`sentarEnPlataforma`). Durante un tiempo, además, no lo soltaba.
    *
    * El puesto es estado GLOBAL --una tabla de una sola fila, sin organización--,
    * así que dejarlo tomado no se le nota a este archivo: se le nota a
@@ -260,11 +263,11 @@ test.describe("la postura de seguridad de la plataforma", () => {
    * `delete from platform_admin` a secas: si mañana el corpus siembra a alguien,
    * borrarlo todo rompería a un tercero por el mismo mecanismo que esto arregla.
    */
-  let puestoReclamadoAqui = false;
+  let puestoSentadoAqui = false;
 
   test.afterAll(() => {
-    if (!puestoReclamadoAqui) return;
-    consultar(`delete from platform_admin where vt_identity_id = ${lit(SEMILLA.carla.identityId)}`);
+    if (!puestoSentadoAqui) return;
+    soltarDePlataforma(SEMILLA.carla.identityId);
   });
 
   test("Carla ve «Seguridad», el enlace navega y la pantalla trae la postura real", async ({
@@ -277,27 +280,19 @@ test.describe("la postura de seguridad de la plataforma", () => {
 
     const servidorAntes = await sesionDelServidor(page);
     if (!servidorAntes.platformAdmin) {
-      // El corpus no siembra platform_admin: el puesto se reclama. Sin esto el
+      // El corpus no siembra platform_admin, y desde #346 el producto no tiene
+      // ruta por la que una sesión se lo dé: lo sienta el oráculo. Sin esto el
       // caso medía «Carla no es admin» en vez de la puerta de Seguridad.
-      // La marca ANTES del POST: si entra y algo de abajo falla, la limpieza
-      // tiene que correr igual. Mismo orden que en modulo-a-gd1a.
-      puestoReclamadoAqui = true;
-      const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
-      // Idempotente: 200 OK (reclamado ahora) o 409 (ya era admin en corrida anterior).
-      // El 409 ocurre si la base no se limpió entre corridas.
-      expect(
-        [200, 409].includes(reclamo.status()),
-        `POST claim → ${reclamo.status()}: esperaba 200 (reclamado) o 409 (ya admin). ` +
-          `Sin administradora de plataforma este caso no mide la pantalla de Seguridad.`,
-      ).toBe(true);
+      // `||` y no `=`: si otro caso de este bloque ya la sentó, la marca se queda.
+      puestoSentadoAqui = sentarEnPlataforma(SEMILLA.carla.identityId) || puestoSentadoAqui;
       /*
        * Y hay que VOLVER A PINTAR. El menú se armó arriba, en el `goto`, cuando
-       * Carla todavía no tenía el puesto: reclamarlo por el API no repinta nada,
+       * Carla todavía no tenía el puesto: recibirlo por fuera no repinta nada,
        * así que el enlace «Seguridad» seguía sin existir y el caso moría en la
        * aserción de abajo con «element(s) not found».
        *
-       * No se veía porque en la suite completa alguien reclamaba el puesto ANTES
-       * que este caso, y entonces el `if` no entraba: la rama del reclamo sólo se
+       * No se veía porque en la suite completa alguien tomaba el puesto ANTES
+       * que este caso, y entonces el `if` no entraba: esta rama sólo se
        * ejecuta sobre una base donde nadie lo tiene, que es justo donde nadie la
        * miraba. Probar con el camino corto puesto no es probar el largo.
        */
@@ -386,12 +381,9 @@ test.describe("la postura de seguridad de la plataforma", () => {
     // muestra vacío y el bloque MFA «no aparece» por fixture, no por producto.
     const ses = await sesionDelServidor(page);
     if (!ses.platformAdmin) {
-      const reclamo = await page.request.post("/api/v1/admin/platform/actions/claim");
-      // Idempotente: 200 OK (reclamado ahora) o 409 (ya era admin en corrida anterior)
-      expect(
-        [200, 409].includes(reclamo.status()),
-        `POST claim → ${reclamo.status()}: esperaba 200 o 409`,
-      ).toBe(true);
+      // Sembrada, no reclamada (#346), y con la marca: este caso también suelta
+      // lo que toma cuando corre solo.
+      puestoSentadoAqui = sentarEnPlataforma(SEMILLA.carla.identityId) || puestoSentadoAqui;
     }
     await page.goto("/admin/seguridad", { waitUntil: "networkidle" });
 

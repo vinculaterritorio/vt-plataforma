@@ -20,7 +20,7 @@ Arriba la cuenta y el diagrama de protección. Después, una fila por controlado
 | Clases `@Controller` | 36 (35 en producción + `TestSessionController`, sólo si `hayAcunacionDePruebas()`) | `app.module.ts:203-263` |
 | Rutas | **211** (210 en producción): 95 GET · 93 POST · 16 PATCH · 6 DELETE · 1 PUT | inventario |
 | Con `@RequirePolicy` | 196, repartidas en 42 políticas (el catálogo del guard tiene 42 desde que #257 retiró `organization.create` y el alta duplicada de `organizations.controller.ts`) | inventario |
-| Públicas por diseño (sin política, con motivo escrito) | 14 | `politicas-cableadas.test.ts:35-84` |
+| Públicas por diseño (sin política, con motivo escrito) | 12 (14 hasta #346, que retiró el estado y el reclamo de plataforma; **las demás cifras de esta tabla siguen contando esas dos rutas**) | `politicas-cableadas.test.ts` (`SIN_POLITICA`) |
 | Abiertas sin justificar | **0** | inventario |
 | Duplicadas (mismo método y ruta) | **0** (la que había, `POST /admin/organizations`, se retiró en #209; lo vigila `politicas-cableadas.test.ts`) | inventario |
 | Persistencia trazada hasta tablas | 207; las 4 restantes verificadas sin tablas de producto (`/health/live`, `/health/ready`, `/health`, `/auth/providers`) | inventario + `health.controller.ts:165` |
@@ -36,7 +36,7 @@ Arriba la cuenta y el diagrama de protección. Después, una fila por controlado
 flowchart TB
   T["211 rutas<br/>tipo: inventario"]
   P["196 con política<br/>guard global"]
-  O["14 públicas por diseño<br/>login, salud, contexto, reclamo"]
+  O["12 públicas por diseño<br/>login, salud, contexto"]
   X["1 sólo pruebas<br/>no se registra en producción"]
   R["33 con regla de rol en el guard<br/>11 políticas"]
   C["142 sólo exigen contexto activo<br/>29 políticas"]

@@ -58,7 +58,14 @@ describe('mensajeDeErrorDeMembresia', () => {
       'reactivar',
     );
     expect(prohibido).not.toContain('VT_');
-    expect(prohibido).toMatch(/elige uno donde tengas rol/);
+    // #342 (L-196): ningún rol de organización administra membresías. El texto
+    // mandaba a «elegir un contexto donde tengas rol de gestor institucional o
+    // gestor regional», que es un contexto que ya no existe.
+    expect(prohibido).not.toMatch(/gestor/i);
+    expect(prohibido).toMatch(/administración de la plataforma/);
+    // Y dice qué hacer, a quien administra y a quien no.
+    expect(prohibido).toMatch(/vuelve a elegir el contexto de esta organización/);
+    expect(prohibido).toMatch(/pídeselo a la administración de VinculaTerritorio/);
 
     const noEsta = mensajeDeErrorDeMembresia(
       errorDelApi(404, 'VT_NOT_FOUND', 'La membresía no existe o no está disponible.'),
