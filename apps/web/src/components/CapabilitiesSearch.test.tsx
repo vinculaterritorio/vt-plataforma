@@ -52,6 +52,8 @@ const cap = (over: Record<string, unknown> = {}) => ({
   visibility: "institucional",
   availability: null,
   ownedByMe: true,
+  puedeValidar: true,
+  motivoNoPuedeValidar: null,
   createdAt: "2026-09-05T00:00:00.000Z",
   ...over,
 });
@@ -178,7 +180,7 @@ describe("CapabilitiesSearch", () => {
     vi.mocked(setValidationStatus).mockResolvedValue(
       cap({ id: 'c-1', validationStatus: 'validada', visibility: 'institucional' }) as never,
     );
-    render(<CapabilitiesSearch />);
+    render(<CapabilitiesSearch canManage={true} />);
     const fila = await screen.findByTestId('cap-c-1');
     fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
     const aviso = await screen.findByRole('status');
@@ -199,27 +201,27 @@ describe("CapabilitiesSearch", () => {
     expect(within(fila).queryByRole('button', { name: /reservar|compartir/i })).toBeNull();
   });
 
-  it('quien registró la capacidad no puede validarla ella misma (segregación de funciones, #344 Punto 2)', async () => {
-    const miUsuario = 'usuario-propio-123';
+  it('quien registró la capacidad no puede validarla ella misma (segregación de funciones, #344 Punto 2, M5)', async () => {
     buscar.mockResolvedValue({
       capacidades: [
         cap({
           id: 'c-propia',
-          createdBy: miUsuario,
+          puedeValidar: false,
+          motivoNoPuedeValidar: 'No puedes validar una capacidad que registraste tú misma (segregación de funciones).',
           validationStatus: 'declarada',
           visibility: 'institucional',
         }) as never,
       ],
       total: 1,
     });
-    render(<CapabilitiesSearch currentIdentityId={miUsuario} />);
+    render(<CapabilitiesSearch canManage={true} />);
     const fila = await screen.findByTestId('cap-c-propia');
     const botonValidar = within(fila).getByRole('button', { name: 'Validar' });
     expect(botonValidar).toHaveProperty('disabled', true);
-    expect(botonValidar.getAttribute('title')).toContain('segregación de funciones');
+    expect(within(fila).getByText(/segregación de funciones/i)).toBeDefined();
   });
 
-  it('editar capacidad desde su fila abre el modal y guarda los cambios (#344 Punto 2)', async () => {
+  it('editar capacidad desde su fila ofrece enlace a la página de edición (I-16, #344 Punto 2)', async () => {
     buscar.mockResolvedValue({
       capacidades: [
         cap({
@@ -231,37 +233,10 @@ describe("CapabilitiesSearch", () => {
       ],
       total: 1,
     });
-    actualizar.mockResolvedValue(
-      cap({
-        id: 'c-1',
-        title: 'Laboratorio modificado',
-        subjectType: 'organizacion',
-      }) as never,
-    );
-    render(<CapabilitiesSearch />);
+    render(<CapabilitiesSearch canManage={true} />);
     const fila = await screen.findByTestId('cap-c-1');
-
-    // Pulsar botón Editar
-    fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }));
-
-    // El diálogo modal se abre con el título
-    expect(await screen.findByRole('heading', { name: 'Editar capacidad' })).toBeDefined();
-
-    // Modificar título
-    const inputTitulo = screen.getByLabelText(/Título/i);
-    fireEvent.change(inputTitulo, { target: { value: 'Laboratorio modificado' } });
-
-    // Guardar cambios
-    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
-
-    await waitFor(() =>
-      expect(actualizar).toHaveBeenCalledWith('c-1', expect.objectContaining({
-        title: 'Laboratorio modificado',
-      })),
-    );
-
-    const aviso = await screen.findByRole('status');
-    expect(aviso.textContent).toContain('Capacidad actualizada.');
+    const enlace = within(fila).getByRole('link', { name: 'Editar' });
+    expect(enlace.getAttribute('href')).toBe('/capabilities/c-1/editar');
   });
 });
 
