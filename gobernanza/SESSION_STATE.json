@@ -5,7 +5,7 @@
   "sha": "c08a51afb28152e3c543c2d3700c1a96db35accc",
   "pr": null,
   "modulo_en_curso": "Retomar por «Retomar aquí (09-10-2026)» de CLAUDE.md y §10 de gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md. #343: web a medias en origin/claude/343 (WIP dc25f79). #330 y #344 punto 2: en main, faltan navegador y desplegar el API. #337: Agy, en agy/337.",
-  "fase_actual": "Medido el 09-10-2026: 12 issues abiertas; cerradas hoy #67 y la épica #307. main empujado. #343 sin integrar. Interinas I-13 a I-16 a ratificar.",
+  "fase_actual": "Medido el 09-10-2026: 11 issues abiertas; cerradas hoy #67 y la épica #307. main empujado. #343 sin integrar. Interinas I-13 a I-16 a ratificar.",
   "wip": 1,
   "bounded_loop_max": 3,
   "estado_fase": "Producción: base en la 0088 (76 de 76) y API sin tocar hoy; la web corre el main empujado, que ofrece editar capacidades sin que el API de producción tenga la ruta. pnpm verify:quick: todo pasa. Suite completa del API: 163 de 163 ficheros, 2480 en verde, sobre c08a51a. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
