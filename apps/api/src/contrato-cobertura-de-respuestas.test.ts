@@ -63,8 +63,13 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         corrida completa (08-10, 211 operaciones, las dos entre las
  *         validadas). Este trinquete sólo se exige con la suite entera, que
  *         corre la puerta: si imprime otra cifra, manda la que imprima.
+ *   200 · 09-10-2026 (#344 punto 2): SUBE con una operación nueva,
+ *         `PATCH /capabilities/{id}` (`updateCapability`), validada con filas
+ *         por `capacidades-http.test.ts`. De 210: 200 + 6 + 4, ninguna fuera,
+ *         ninguna «sólo vacía». MEDIDO: es la cifra que imprimió la corrida
+ *         completa sobre `main` (`9d0bc33`), que salió en rojo por decir 199.
  */
-const VALIDADAS = 199;
+const VALIDADAS = 200;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;
