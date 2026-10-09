@@ -75,3 +75,12 @@ riesgo por orden del dueño**, no como arreglo:
 No se puede derivar ni deshacer: la cuenta de prueba de producción (#67); D-4;
 `GEMINI_TIER=paid` en producción; correr `consulta-fk-violadas.sql` en producción
 (#339); migrar la base y desplegar el API.
+
+## Añadidas el 09-10-2026 (CONTRA de #330 y #344 punto 2; a ratificar por el dueño)
+
+| # | Decisión interina | Por qué ésta | Qué se desharía si el dueño decide otra cosa |
+|---|---|---|---|
+| I-12 | **Editar el contenido de una capacidad `validada` o `rechazada` la devuelve a `declarada`** y limpia el sello de validación | La firma de quien validó no puede quedar sobre un texto que no vio | La regla en `capability.service.ts`; las filas vueltas a `declarada` habría que validarlas otra vez |
+| I-13 | **Una capacidad sin autor no se valida desde la aplicación** (403; lo resuelve la administración de la plataforma) | Sin autor no se puede comprobar la segregación. Medido el 09-10 en la copia de producción: 6 capacidades, ninguna sin autor | Sólo la condición del servicio |
+| I-14 | **La autora puede pasar su capacidad a `en_revision`**; no puede ponerla en `validada` ni `rechazada`. Queda pendiente del dueño qué hace una universidad con un solo gestor institucional | Pedir revisión no es validarse | La condición del servicio |
+| I-15 | **Editar una capacidad es una página (`/capabilities/[id]/editar`), no un modal** | CLAUDE.md: el modal es sólo para confirmar lo irreversible | La página; volver al modal sería contra la regla |

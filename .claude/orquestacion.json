@@ -27,7 +27,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "integrada en el main LOCAL el 09-10 (f17f1c7, sin empujar). Medido sólo lo enfocado (guard 18, HTTP de capacidades 24, web 61, tipos, lint, contrato, fronteras). FALTA: suite completa del API y de la web sobre main, CONTRA independiente (en curso, agente qa), recorrido en navegador, empuje y despliegue con orden del dueño, y cierre con evidencia",
+      "falta": "en el main LOCAL (f17f1c7, sin empujar). CONTRA independiente del 09-10: APROBAR CON ARREGLOS (5 altos, 8 medios, 8 bajos). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), con las interinas I-12 a I-15. Después: re-medir, suite completa sobre main, navegador, producción con orden del dueño y cierre",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -42,7 +42,7 @@
     },
     "337": {
       "clase": "Construcción",
-      "falta": "todo. En construcción por Agy en agy/337 (desde integracion/agy-344) desde el 09-10, con el encargo .claude/encargos/agy-337.md. Al entregar, Agy pasa al CONTRA en sólo lectura de #343",
+      "falta": "todo. Encargada a Agy para DESPUÉS de los arreglos de #344 (agy/337 desde main; .claude/encargos/agy-337.md)",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -78,7 +78,7 @@
     },
     "344": {
       "clase": "Construcción",
-      "falta": "punto 2 integrado en el main LOCAL el 09-10 (f17f1c7, sin empujar); le falta lo mismo que a #330. El punto 1 sale con #327 y #329"
+      "falta": "punto 2: en el main LOCAL (f17f1c7, sin empujar). CONTRA independiente del 09-10: APROBAR CON ARREGLOS (5 altos, 8 medios, 8 bajos). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), con las interinas I-12 a I-15. Después: re-medir, suite completa sobre main, navegador, producción con orden del dueño y cierre. El punto 1 sale con #327 y #329"
     }
   },
   "no_tocar": [
