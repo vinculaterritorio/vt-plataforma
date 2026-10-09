@@ -27,17 +27,17 @@
 
 .error {
   padding: var(--vt-space-md);
-  background: var(--vt-sem-fb-error-surface);
-  border: var(--vt-border-hair) solid var(--vt-sem-fb-error-border);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
   border-radius: var(--vt-radius-sm);
-  color: var(--vt-sem-fb-error-text);
+  color: var(--vt-sem-fb-danger-text);
   font-size: var(--vt-type-ui);
 }
 
 .hint {
   margin: 0;
   font-size: var(--vt-type-caption);
-  color: var(--vt-sem-text-muted);
+  color: var(--vt-sem-text-secondary);
 }
 
 .acciones {
