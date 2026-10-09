@@ -4,10 +4,12 @@ Sesión principal (Claude, orquestador y supervisor). Asientos: LEDGER L-201
 (de Agy, rectificado), L-202 y L-203. Lecciones: LEARN-065 y LEARN-066.
 Estado declarado: `.claude/orquestacion.json`.
 
-**Resumen en una línea:** hoy no se cerró ninguna issue. #343 quedó con base,
+**Resumen en una línea:** se cerraron #67 y la épica #307. #343 quedó con base,
 API y contrato medidos y la pantalla a medias; #330 y #344 punto 2 están en
-`main` con reparos del CONTRA sin resolver; nada de hoy está en producción
-salvo la web que despliega el empuje de cierre.
+`main` con los arreglos del CONTRA integrados y la suite completa del API en
+verde, a falta de navegador y de desplegar el API; de hoy, en producción sólo
+está la web. **La sección 10 corrige a las anteriores donde difieran**: se
+escribió después del primer empuje.
 
 ---
 
@@ -287,3 +289,86 @@ repositorio; se pierde al limpiar `/tmp`). Con `MSYS_NO_PATHCONV=1` la ruta
 - Navegador: ni #343 ni #330 ni #344 punto 2.
 - Las cifras de las pruebas enfocadas de Agy no se repitieron.
 - Producción: no se consultó ni se tocó la base. La copia usada es del 08-10.
+
+---
+
+## 10. Después del primer empuje (manda sobre lo de arriba)
+
+El primer empuje del día fue `94e4f86`. Después llegó la entrega de Agy y la
+orden de resolver la épica #307.
+
+### 10.1 Arreglos de Agy, integrados
+
+- Rama `agy/344-arreglos`, `8677bb1`, cuatro commits pequeños, árbol limpio.
+  Mezclada en `main` por la sesión principal: `9d0bc33`.
+- Conflicto único y previsto: `EditarCapacidadModal.module.css` (su rama lo
+  borra; `1bd672d` lo había tocado). Se tomó el borrado.
+- **Un fallo que su informe no traía:** el dato de prueba de
+  `capabilities/[id]/editar/page.test.tsx` no cumplía el tipo `Capability`
+  y rompía `tsc` de la web. Corregido dentro de la mezcla.
+- Medido por el supervisor sobre la mezcla: `pnpm verify:quick`, todo pasa
+  (web 1604 de 1604 en 111 ficheros, `@vt/ui` 523 de 523); contrato válido;
+  pruebas del API de capacidades en base limpia, 73 de 73 (servicio 26, guard
+  18, HTTP 29), las cifras de Agy.
+- Sobre `vt_dev` tres pruebas HTTP antiguas de capacidades fallan: esa base
+  acumula 166 capacidades y la lista corta a 100. Es de la base, no de la rama.
+  **Pendiente:** limpiar o reconstruir `vt_dev`.
+
+### 10.2 La suite completa del API sobre `main`, por fin medida
+
+| Corrida | SHA | Base | Resultado |
+|---|---|---|---|
+| 1ª | `9d0bc33` | `vt_main_completa` (limpia) | 163 ficheros; 2478 en verde, 1 omitida, **2 rojos reales** |
+| 2ª | `c08a51a` | `vt_main_completa` (limpia, reconstruida) | **163 de 163 ficheros; 2480 en verde, 1 omitida, 0 rojos; salida 0; 446 s** |
+
+Los dos rojos de la 1ª venían de la mezcla de capacidades y **estuvieron en
+`origin/main` desde el primer empuje** (`verify:quick` no corre la suite del
+API):
+
+- `e2e-flujo-principal.test.ts`: la empresa registraba la capacidad que luego
+  proponía como candidata, y #330 lo prohíbe. Ahora el recorrido afirma ese
+  403, la registra una gestora institucional de una universidad, la comparte
+  con el ecosistema y la empresa la propone.
+- Trinquete de cobertura del contrato: 200 validadas contra 199 fijadas
+  (hallazgo A1 del CONTRA, ahora medido). Sube a 200 con su línea de historial:
+  de 210 operaciones, 200 validadas con filas + 6 sin esquema + 4 excluidas.
+
+Arreglo: `c08a51a`. Ninguno de los rojos de esta sección fue de reloj: con la
+base limpia y la CPU dentro del tope, la suite completa pasa entera.
+
+### 10.3 #67 y la épica #307
+
+- `scripts/smoke-prod-burp-set.mjs` reescrito (`c0bb9f2`): corre contra
+  producción o contra el stack local (`SMOKE_BASE`), lee la cookie de un
+  fichero fuera del repositorio (`VT_SID_FILE`, se niega si está dentro),
+  falla ante «Cannot <VERBO>» o HTML aunque el set los espere, nombra un 401
+  general como sesión caducada y sale con 2 cuando no pudo medir.
+- El set apuntaba a `www.vinculaterritorio.cl`, que hoy es sólo marketing;
+  pasa a `plataforma.vinculaterritorio.cl`.
+- Pruebas del guion: 8 de 8 (`scripts/pruebas/smoke-prod-burp-set.test.mjs`).
+- Medido en local contra el stack de Docker (base `vt`), con sesiones acuñadas
+  de dos gestoras institucionales de universidades distintas: 28 filas, 0
+  fallos, 22×200 y 6×403 cada una. Con una cookie falsa: 27 fallos de 28.
+- **Producción: NO MEDIDO.** Falta la cuenta de prueba (decisión D-3 del
+  06-10). El procedimiento está en `docs/api/GUARDAR_VT_SID.md`.
+- #67 se cierra por su criterio del 28-09 (guion listo y probado en local;
+  producción, evidencia pendiente). Con ella cierra la épica #307.
+- Las sesiones locales acuñadas quedaron en `F:/Code/VT-backups/`
+  (`vt_sid_local_maria.txt`, `vt_sid_local_carla.txt`): son del stack local,
+  caducan solas y no sirven en producción.
+
+### 10.4 Estado final de #330 y #344 punto 2
+
+En `main` y empujadas, con los arreglos del CONTRA dentro. **Siguen abiertas**
+porque falta: recorrido en navegador (1440 y 390; teclado; la página de
+editar), y desplegar el API, que necesita autorización específica. Mientras el
+API no se despliegue, la web de producción ofrece editar una capacidad contra
+un API que no tiene esa ruta. #344 tiene siete puntos.
+
+Agy pasó a #337 en `agy/337`.
+
+### 10.5 Lo que cambia en «NO MEDIDO»
+
+- **Ya medido:** suite completa del API sobre `main` (`c08a51a`), sin rojos.
+- **Sigue sin medir:** `pnpm verify` completo (auditoría y builds), `pnpm gate`,
+  `pnpm e2e`, navegador, y el humo autenticado en producción.

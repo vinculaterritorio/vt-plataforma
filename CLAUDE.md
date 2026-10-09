@@ -307,14 +307,16 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
-### Retomar aquí (09-10-2026) — ninguna issue cerrada; #343 a medias; capacidades en main con reparos
+### Retomar aquí (09-10-2026) — #67 y la épica #307 cerradas; #343 a medias; capacidades en main, falta navegador y API
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
-Asientos: LEDGER L-201 (rectificado por L-202) y L-203. Detalle, cifras y pasos:
-`gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`.
+Asientos: LEDGER L-201 (rectificado por L-202), L-203 y L-204. Detalle, cifras
+y pasos: `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md` (su §10
+manda sobre las anteriores).
 
-- **Abiertas: 14. Hoy no se cerró ninguna.** #346 y #342 se cerraron el 08-10
-  (L-200) y están en producción.
+- **Abiertas: 12.** Hoy se cerraron **#67** (humo autenticado: guion listo y
+  probado en local; producción espera la cuenta de prueba, D-3) y la épica
+  **#307**. #346 y #342 se cerraron el 08-10 (L-200) y están en producción.
 - **#343** (la universidad invitada ve el desafío y responde): rama
   `worktree-agent-a1b78bf702931b18a`, empujada como `origin/claude/343`, **sin
   integrar**. Base, API y contrato medidos; migración **0089** sellada y
@@ -324,12 +326,13 @@ Asientos: LEDGER L-201 (rectificado por L-202) y L-203. Detalle, cifras y pasos:
   de la web, `axe`, navegador y CONTRA. No hay una corrida completa del API sin
   rojos sobre la rama (los tres últimos fueron de reloj, con la CPU al 100 %).
 - **#330 y #344 punto 2** (capacidades): en `main` y empujadas, **con los
-  reparos del CONTRA abiertos** (aprobar con arreglos: 5 altos). Arreglos
-  encargados a Agy en `agy/344-arreglos` (`.claude/encargos/agy-344-arreglos.md`),
-  sin commits al cierre. La web de producción ofrece editar una capacidad y el
-  API de producción no tiene `PATCH /capabilities/:id` hasta que se despliegue.
-  #344 tiene siete puntos: el 2 no la cierra.
-- **#337** va después, también de Agy (`.claude/encargos/agy-337.md`); la
+  arreglos del CONTRA integrados** (`9d0bc33`, entrega de Agy) y la suite
+  completa del API en verde sobre `c08a51a` (163 de 163 ficheros, 2480 en
+  verde). **Siguen abiertas:** faltan el recorrido en navegador y desplegar el
+  API (autorización específica del dueño). Hasta entonces la web de producción
+  ofrece editar una capacidad y el API de producción no tiene
+  `PATCH /capabilities/:id`. #344 tiene siete puntos: el 2 no la cierra.
+- **#337** la construye Agy en `agy/337` (`.claude/encargos/agy-337.md`); la
   **0090** está reservada para ella. Siguiente migración libre: **0091**.
 - **Un solo integrador (L-202, LEARN-065):** mezclar en `main` y escribir
   LEDGER, `SESSION_STATE.json` y `.claude/orquestacion.json` es de la sesión
@@ -339,8 +342,10 @@ Asientos: LEDGER L-201 (rectificado por L-202) y L-203. Detalle, cifras y pasos:
   encargo.
 - **Interinas nuevas, a ratificar:** I-13 a I-16 (capacidades), en
   `gobernanza/DECISIONES_INTERINAS_2026-10-07.md`.
-- **Puerta:** `pnpm verify:quick` pasa entera sobre `58ceb5a` (web 1597 de 1597,
-  `@vt/ui` 523 de 523). **`pnpm verify`, `pnpm gate` y `pnpm e2e`: NO MEDIDO.**
+- **Puerta:** `pnpm verify:quick` pasa entera y la suite completa del API
+  también (`c08a51a`, base limpia). **`pnpm verify` completo, `pnpm gate` y
+  `pnpm e2e`: NO MEDIDO.** `vt_dev` acumula datos de corridas (166 capacidades)
+  y hace fallar tres pruebas HTTP de capacidades: limpiar o reconstruir.
 - **La rama de CI se retiró** por orden del dueño (`ci/238-verify-yml`: local,
   árbol y remota). Al cerrar un PR sin mezclar se borran su rama y su árbol en
   el acto: si no, vuelve a salir como «pieza sin integrar».
@@ -352,8 +357,10 @@ Asientos: LEDGER L-201 (rectificado por L-202) y L-203. Detalle, cifras y pasos:
   reloj, y `pnpm preflight` lo dice; (2) el trinquete del contrato sólo se
   exige en corrida completa: una corrida enfocada con «omitidas» no lo acredita
   (LEARN-066); (3) tras mezclar una rama en `main` se corre `pnpm verify:quick`
-  **antes** de dar nada por integrado: la de capacidades traía dos rojos de la
-  web y tokens inexistentes que nadie midió; (4) con `MSYS_NO_PATHCONV=1` una
+  **y, si toca el API o el contrato, la suite completa del API**, antes de dar
+  nada por integrado: la de capacidades traía tokens inexistentes, dos rojos
+  de la web y dos del API (uno, el trinquete), y los del API estuvieron en
+  `origin/main` unas horas porque la rápida no los ve; (4) con `MSYS_NO_PATHCONV=1` una
   ruta `/tmp/…` pasada a `node` se rompe: `cygpath -w`; (5) un agente en
   segundo plano que espera CPU no confirma nada: pedirle commits pequeños desde
   el principio.

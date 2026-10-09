@@ -5,7 +5,6 @@
   },
   "cola": [
     343,
-    330,
     327,
     329,
     331,
@@ -27,7 +26,7 @@
     },
     "330": {
       "clase": "Construcción",
-      "falta": "en main y EMPUJADO el 09-10 con la rápida en verde (58ceb5a), pero con los reparos del CONTRA abiertos (A2, A3, A4 y medios; A5 arreglado en 1bd672d). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), sin commits al cierre. Después: re-medir sobre su SHA, integrar (el modal lo borra su rama: tomar el borrado), subir la cifra del trinquete con la corrida completa, navegador, desplegar el API con orden del dueño y cierre",
+      "falta": "en main y empujado, con los arreglos del CONTRA integrados (9d0bc33, entrega de Agy 8677bb1) y la suite completa del API en verde sobre c08a51a (163 de 163; trinquete en 200). FALTA para cerrar: recorrido en navegador (1440 y 390, teclado, la página /capabilities/[id]/editar) y desplegar el API con autorización específica del dueño; después, tabla de criterios y ## Evidencia",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -42,7 +41,7 @@
     },
     "337": {
       "clase": "Construcción",
-      "falta": "todo. Encargada a Agy para DESPUÉS de los arreglos de #344 (agy/337 desde main; .claude/encargos/agy-337.md)",
+      "falta": "en construcción por Agy en agy/337 (desde main) desde el 09-10, con .claude/encargos/agy-337.md. Al entregar: re-medir sobre su SHA, verify:quick y suite completa del API si toca API o contrato, e integrar en la misma sesión",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -78,7 +77,7 @@
     },
     "344": {
       "clase": "Construcción",
-      "falta": "punto 2: en main y EMPUJADO el 09-10 con la rápida en verde (58ceb5a), pero con los reparos del CONTRA abiertos (A2, A3, A4 y medios; A5 arreglado en 1bd672d). Arreglos encargados a Agy en agy/344-arreglos (.claude/encargos/agy-344-arreglos.md), sin commits al cierre. Después: re-medir sobre su SHA, integrar (el modal lo borra su rama: tomar el borrado), subir la cifra del trinquete con la corrida completa, navegador, desplegar el API con orden del dueño y cierre. El punto 1 sale con #327 y #329"
+      "falta": "punto 2: en main y empujado, con los arreglos del CONTRA integrados (9d0bc33, entrega de Agy 8677bb1) y la suite completa del API en verde sobre c08a51a (163 de 163; trinquete en 200). FALTA para cerrar: recorrido en navegador (1440 y 390, teclado, la página /capabilities/[id]/editar) y desplegar el API con autorización específica del dueño; después, tabla de criterios y ## Evidencia. El punto 1 sale con #327 y #329; la issue tiene siete puntos"
     }
   },
   "no_tocar": [
