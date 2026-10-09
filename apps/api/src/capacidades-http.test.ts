@@ -894,4 +894,175 @@ describe("M02: capacidades por HTTP", () => {
       expect(res.status).toBe(403);
     });
   });
+
+  /**
+   * Concilio del 09-10-2026 (`gobernanza/gates/CONCILIO_2026-10-09_ACTA.md`),
+   * «Lo que se hace», punto 1: las pruebas que acreditan que el control de dos
+   * personas existe. María y Diego son gestoras institucionales de la MISMA
+   * universidad; cada prueba lleva el lado que debe pasar, o se cumpliría con
+   * un servicio que lo prohíbe todo.
+   */
+  describe("#344 punto 2, concilio del 09-10: el control de dos personas se impone", () => {
+    const sello = async (id: string) =>
+      (
+        await migrador.comoOrg(
+          ORG_UNACH,
+          `SELECT validation_status, validated_at, validated_by FROM capability WHERE id = $1`,
+          [id],
+        )
+      ).rows[0] as {
+        validation_status: string;
+        validated_at: Date | null;
+        validated_by: string | null;
+      };
+
+    const ediciones = async (id: string) =>
+      (
+        await migrador.comoOrg(
+          ORG_UNACH,
+          `SELECT detail FROM audit_event
+            WHERE event_type = 'CapabilityUpdated' AND subject_id = $1
+            ORDER BY occurred_at`,
+          [id],
+        )
+      ).rows as { detail: Record<string, unknown> }[];
+
+    const dictaminar = (id: string, sid: string, status: string) =>
+      pedir(`/capabilities/${id}/validation`, sid, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+
+    const editar = (id: string, sid: string, cuerpo: Record<string, unknown>) =>
+      pedir(`/capabilities/${id}`, sid, { method: "PATCH", body: JSON.stringify(cuerpo) });
+
+    it("quien editó por última vez la capacidad de otra tampoco la valida ni la rechaza (I-15)", async () => {
+      const deMaria = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Registrada por María" })
+      ).json()) as Capacidad;
+
+      // Diego reescribe la capacidad de María…
+      const edicion = await editar(deMaria.id, SID_UNACH_REVISOR, {
+        title: "Reescrita entera por Diego",
+        description: "Texto que María no escribió",
+      });
+      expect(edicion.status).toBe(200);
+      const trasEditar = (await edicion.json()) as Capacidad;
+
+      // …y no puede sellar su propio texto: ni validarlo ni rechazarlo.
+      for (const estado of ["validada", "rechazada"]) {
+        const res = await dictaminar(deMaria.id, SID_UNACH_REVISOR, estado);
+        expect(res.status, `Diego manda «${estado}» sobre lo que él editó`).toBe(403);
+        const err = (await res.json()) as { error: { code: string; message: string } };
+        expect(err.error.code).toBe("VT_AUTH_FORBIDDEN");
+        expect(err.error.message, "sin identificadores internos").not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
+      }
+      const fila = await sello(deMaria.id);
+      expect(fila.validation_status).toBe("declarada");
+      expect(fila.validated_by).toBeNull();
+      // La proyección se lo había dicho ya al guardar, sin nombrar a nadie.
+      expect(trasEditar.puedeValidar).toBe(false);
+      expect(trasEditar.motivoNoPuedeValidar).toBeTruthy();
+
+      // El lado que debe pasar: cuando la última edición ya no es de Diego, él
+      // vuelve a ser un tercero y sí puede dictaminar.
+      expect(
+        (await editar(deMaria.id, SID_UNACH, { title: "Vuelta a escribir por María" })).status,
+      ).toBe(200);
+      const ahoraSi = await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada");
+      expect(ahoraSi.status).toBe(200);
+      expect((await sello(deMaria.id)).validated_by).toBe(DIEGO_VT_IDENTITY);
+    });
+
+    it("la autora no revierte el rechazo que dictaminó otra persona (I-15)", async () => {
+      const deMaria = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Para rechazar" })
+      ).json()) as Capacidad;
+      expect((await dictaminar(deMaria.id, SID_UNACH_REVISOR, "rechazada")).status).toBe(200);
+
+      // Ni devolviéndola a «declarada» ni saltando a «en revisión».
+      for (const estado of ["declarada", "en_revision"]) {
+        const res = await dictaminar(deMaria.id, SID_UNACH, estado);
+        expect(res.status, `María manda «${estado}» sobre su rechazada`).toBe(403);
+        const err = (await res.json()) as { error: { code: string; message: string } };
+        expect(err.error.code).toBe("VT_AUTH_FORBIDDEN");
+      }
+      const fila = await sello(deMaria.id);
+      expect(fila.validation_status, "el rechazo sigue en pie").toBe("rechazada");
+      expect(fila.validated_by).toBe(DIEGO_VT_IDENTITY);
+
+      // El lado que debe pasar: quien dictaminó sí puede retirar su dictamen.
+      expect((await dictaminar(deMaria.id, SID_UNACH_REVISOR, "declarada")).status).toBe(200);
+      expect((await sello(deMaria.id)).validation_status).toBe("declarada");
+    });
+
+    it("la autora no quita el sello que puso otra persona (I-15)", async () => {
+      const deMaria = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Para sellar" })
+      ).json()) as Capacidad;
+      expect((await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+
+      const res = await dictaminar(deMaria.id, SID_UNACH, "declarada");
+      expect(res.status).toBe(403);
+      const err = (await res.json()) as { error: { code: string; message: string } };
+      expect(err.error.code).toBe("VT_AUTH_FORBIDDEN");
+
+      const fila = await sello(deMaria.id);
+      expect(fila.validation_status, "el sello sigue puesto").toBe("validada");
+      expect(fila.validated_by).toBe(DIEGO_VT_IDENTITY);
+      expect(fila.validated_at).toBeTruthy();
+
+      // El lado que debe pasar: quien selló sí puede quitar su sello.
+      expect((await dictaminar(deMaria.id, SID_UNACH_REVISOR, "declarada")).status).toBe(200);
+      expect((await sello(deMaria.id)).validated_by).toBeNull();
+    });
+
+    it("guardar sin cambiar nada no anula el sello, no escribe y no audita (I-13 modificada)", async () => {
+      const cuerpo = {
+        subjectType: "unidad",
+        subjectUnit: "Facultad de Agronomía",
+        title: "Laboratorio de suelos",
+        description: "Análisis físico y químico",
+        taxonomyId: null,
+      };
+      const deMaria = (await (
+        await crear(SID_UNACH, { ...cuerpo, taxonomyId: undefined })
+      ).json()) as Capacidad;
+      expect((await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+      const antes = await sello(deMaria.id);
+
+      // La página envía siempre sus campos, cambien o no. Y un espacio de más
+      // no es un cambio: el servicio ya lo recorta al guardar.
+      for (const igual of [cuerpo, { ...cuerpo, title: "  Laboratorio de suelos  " }]) {
+        const res = await editar(deMaria.id, SID_UNACH, igual);
+        expect(res.status).toBe(200);
+        expect(((await res.json()) as Capacidad).validationStatus).toBe("validada");
+      }
+
+      const despues = await sello(deMaria.id);
+      expect(despues.validation_status).toBe("validada");
+      expect(despues.validated_by, "el sello es de quien lo puso").toBe(DIEGO_VT_IDENTITY);
+      expect(despues.validated_at).toEqual(antes.validated_at);
+      expect(await ediciones(deMaria.id), "sin cambio no hay evento").toHaveLength(0);
+    });
+
+    it("un cambio real sobre una capacidad «en revisión» la devuelve a «declarada» (I-13 modificada)", async () => {
+      const deMaria = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Para revisar" })
+      ).json()) as Capacidad;
+      // La autora sí puede pedir revisión de la suya.
+      expect((await dictaminar(deMaria.id, SID_UNACH, "en_revision")).status).toBe(200);
+
+      // Sin cambio real, sigue en revisión…
+      const igual = await editar(deMaria.id, SID_UNACH, { title: "Para revisar" });
+      expect(igual.status).toBe(200);
+      expect(((await igual.json()) as Capacidad).validationStatus).toBe("en_revision");
+
+      // …y con uno, lo que se pidió revisar ya no es lo que hay.
+      const res = await editar(deMaria.id, SID_UNACH, { title: "Para revisar, corregida" });
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as Capacidad).validationStatus).toBe("declarada");
+      expect((await sello(deMaria.id)).validation_status).toBe("declarada");
+    });
+  });
 });
