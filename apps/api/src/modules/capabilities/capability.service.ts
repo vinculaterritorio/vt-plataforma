@@ -52,6 +52,15 @@ export interface CapacidadInput {
   availability?: string;
 }
 
+export interface CapacidadEdicionInput {
+  title?: string;
+  description?: string | null;
+  subjectType?: string;
+  subjectUnit?: string | null;
+  taxonomyId?: string | null;
+  availability?: string | null;
+}
+
 export interface FiltrosDeCapacidad {
   q?: string | undefined;
   taxonomyId?: string | undefined;
@@ -77,6 +86,7 @@ export interface CapacidadVisible {
   visibility: string;
   availability: string | null;
   ownedByMe: boolean;
+  createdBy?: string | null;
   createdAt: unknown;
 }
 
@@ -127,6 +137,9 @@ const proyectar = (fila: Row, organizacionActiva: string): CapacidadVisible => {
     visibility: String(fila.visibility),
     availability: (fila.availability as string) ?? null,
     ownedByMe: propia,
+    ...(propia && fila.created_by
+      ? { createdBy: String(fila.created_by) }
+      : {}),
     createdAt: fila.created_at,
   };
 };
@@ -414,7 +427,15 @@ export const validarCapacidad = async (
         `Estado de validación inválido. Válidos: ${ESTADOS_DE_VALIDACION.join(", ")}.`,
       );
     }
-    await exigirPropia(t, ctx, id);
+    const cap = await exigirPropia(t, ctx, id);
+
+    // Segregación de funciones (maker-checker, #344 punto 2): quien registró
+    // la capacidad no puede dictaminar su validación.
+    if (cap.created_by && String(cap.created_by) === String(ctx.identityId)) {
+      validacion(
+        "No puedes validar una capacidad que registraste tú misma (segregación de funciones).",
+      );
+    }
 
     const sella = estado === "validada" || estado === "rechazada";
     const fila = rows(
@@ -436,6 +457,114 @@ export const validarCapacidad = async (
       subjectId: id,
       detail: { disposition: estado },
     });
+    return fila!;
+  });
+
+/**
+ * #344 (Punto 2): Edición de una capacidad propia desde su fila.
+ * Permite cambiar título, descripción, tipo de sujeto (organización/unidad), unidad,
+ * categoría de taxonomía y disponibilidad.
+ */
+export const actualizarCapacidad = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: CapacidadEdicionInput,
+): Promise<Row> =>
+  withTenantContext(tx, ctx, async (t) => {
+    const previa = await exigirPropia(t, ctx, id);
+
+    let nuevoTitulo = previa.title;
+    if (input.title !== undefined) {
+      nuevoTitulo = String(input.title ?? "").trim();
+      if (!nuevoTitulo) validacion("La capacidad necesita un título.");
+    }
+
+    let nuevoTipo = previa.subject_type;
+    if (input.subjectType !== undefined) {
+      nuevoTipo = String(input.subjectType ?? "");
+      if (!(TIPOS_DE_SUJETO as readonly string[]).includes(nuevoTipo as any)) {
+        validacion(`Tipo de sujeto inválido. Válidos: ${TIPOS_DE_SUJETO.join(", ")}.`);
+      }
+    }
+
+    // El CHECK capability_sujeto_coherente exige:
+    // (subject_type = 'persona') = (subject_person_id IS NOT NULL)
+    // (subject_type = 'unidad')  = (subject_unit IS NOT NULL)
+    let nuevaPersonaId: string | null = null;
+    let nuevaUnidad: string | null = null;
+    if (nuevoTipo === "persona") {
+      nuevaPersonaId = previa.subject_person_id ? String(previa.subject_person_id) : null;
+    } else if (nuevoTipo === "unidad") {
+      if (input.subjectUnit !== undefined) {
+        nuevaUnidad = String(input.subjectUnit ?? "").trim();
+      } else {
+        nuevaUnidad = previa.subject_unit ? String(previa.subject_unit).trim() : null;
+      }
+      if (!nuevaUnidad) {
+        validacion("Una capacidad de unidad necesita el nombre de la unidad.");
+      }
+    }
+
+    let nuevaTaxonomia = previa.taxonomy_id;
+    if (input.taxonomyId !== undefined) {
+      if (input.taxonomyId === null || input.taxonomyId === "") {
+        nuevaTaxonomia = null;
+      } else {
+        if (!isUuid(input.taxonomyId)) {
+          validacion("La categoría de la taxonomía debe ser un identificador válido.");
+        }
+        const existe =
+          rows(
+            await t.query(`SELECT 1 FROM capability_taxonomy WHERE id = $1`, [input.taxonomyId]),
+          ).length > 0;
+        if (!existe) validacion("Esa categoría de la taxonomía no existe.");
+        nuevaTaxonomia = input.taxonomyId;
+      }
+    }
+
+    let nuevaDescripcion = previa.description;
+    if (input.description !== undefined) {
+      nuevaDescripcion = input.description ? String(input.description).trim() : null;
+    }
+
+    let nuevaDisponibilidad = previa.availability;
+    if (input.availability !== undefined) {
+      nuevaDisponibilidad = input.availability ? String(input.availability).trim() : null;
+    }
+
+    const fila = rows(
+      await t.query(
+        `UPDATE capability
+            SET title = $2,
+                description = $3,
+                subject_type = $4,
+                subject_person_id = $5,
+                subject_unit = $6,
+                taxonomy_id = $7,
+                availability = $8,
+                updated_at = now()
+          WHERE id = $1
+        RETURNING *`,
+        [
+          id,
+          nuevoTitulo,
+          nuevaDescripcion,
+          nuevoTipo,
+          nuevaPersonaId,
+          nuevaUnidad,
+          nuevaTaxonomia,
+          nuevaDisponibilidad,
+        ],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "CapabilityUpdated",
+      subjectType: "capability",
+      subjectId: id,
+    });
+
     return fila!;
   });
 

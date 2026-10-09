@@ -4164,6 +4164,37 @@ paths:
           description: Capacidad inexistente, no visible o con id malformado — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+    patch:
+      tags: [capabilities]
+      operationId: updateCapability
+      summary: Editar una capacidad propia desde su fila
+      x-vt-policy: capability.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: {type: string}
+                description: {type: string, nullable: true}
+                subjectType: {type: string, enum: [organizacion, unidad, persona]}
+                subjectUnit: {type: string, nullable: true}
+                taxonomyId: {type: string, format: uuid, nullable: true}
+                availability: {type: string, nullable: true}
+      responses:
+        "200":
+          description: Capacidad actualizada
+          content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
+        "400":
+          description: Datos inválidos — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.capability.update"}
+        "404":
+          description: Capacidad inexistente o ajena — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /capabilities/{id}/validation:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
     patch:
@@ -6330,10 +6361,10 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `audit.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.capability.create:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no es gestor_institucional o la organización no es una universidad (I-4, #330) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.capability.update:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.update` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no es gestor_institucional o la organización no es una universidad (I-4, #330) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.capability.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `capability.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -7189,6 +7220,11 @@ components:
         visibility: {type: string, enum: [institucional, ecosistema]}
         availability: {type: string, nullable: true}
         ownedByMe: {type: boolean}
+        createdBy:
+          type: string
+          format: uuid
+          description: Sólo presente si es de la organización activa
+          nullable: true
         createdAt: {type: string, format: date-time}
     MatchCandidate:
       type: object

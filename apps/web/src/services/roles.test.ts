@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed, rolesQueSePuedenDar, seConoceElTipo, TIPO_SIN_COMPROBAR, SIN_ROLES_QUE_DAR } from "./roles";
+import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canManageCapabilities, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed, rolesQueSePuedenDar, seConoceElTipo, TIPO_SIN_COMPROBAR, SIN_ROLES_QUE_DAR } from "./roles";
 
 describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   it("mapea los tres ids del catálogo", () => {
@@ -197,6 +197,32 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
       expect(canEditNeedDraft("gestor_institucional")).toBe(true);
       expect(canEditNeedDraft("gestor_regional")).toBe(false);
     });
+  });
+
+  describe("canManageCapabilities mira rol Y tipo de organización (#330)", () => {
+    it("gestor institucional en una universidad: sí", () => {
+      expect(canManageCapabilities("gestor_institucional", "universidad")).toBe(true);
+    });
+
+    it.each(["empresa", "operador", "estado"])(
+      "el MISMO rol en una organización de tipo %s: no",
+      (tipo) => {
+        expect(canManageCapabilities("gestor_institucional", tipo)).toBe(false);
+      },
+    );
+
+    it("ningún otro rol gestiona capacidades, tampoco en una universidad", () => {
+      expect(canManageCapabilities("representante_empresarial", "universidad")).toBe(false);
+      expect(canManageCapabilities("gestor_regional", "universidad")).toBe(false);
+      expect(canManageCapabilities(undefined, "universidad")).toBe(false);
+    });
+
+    it.each([undefined, null, "", "Universidad", "universidad "])(
+      "sin tipo fiable (%j) no se ofrece la gestión, aunque el rol sea el debido",
+      (tipo) => {
+        expect(canManageCapabilities("gestor_institucional", tipo)).toBe(false);
+      },
+    );
   });
 
   describe("rolesQueSePuedenDar: en cada tipo de organización, SU rol (#333)", () => {

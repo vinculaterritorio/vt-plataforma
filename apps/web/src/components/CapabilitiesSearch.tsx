@@ -29,9 +29,12 @@ import {
   listTaxonomy,
   setValidationStatus,
   setVisibility,
+  updateCapability,
   type Capability,
   type TaxonomyNode,
 } from '@/services/capabilities';
+import { useOptionalSession } from '@/contexts/SessionContext';
+import { EditarCapacidadModal } from './EditarCapacidadModal';
 import {
   CAPABILITY_VALIDATION_STATUSES,
   CAPABILITY_SUBJECT_TYPES,
@@ -60,7 +63,18 @@ function sujeto(c: Capability): string {
   return capabilitySubjectLabel(c.subjectType);
 }
 
-export function CapabilitiesSearch() {
+export interface CapabilitiesSearchProps {
+  canManage?: boolean;
+  currentIdentityId?: string;
+}
+
+export function CapabilitiesSearch({
+  canManage = true,
+  currentIdentityId,
+}: CapabilitiesSearchProps = {}) {
+  const ses = useOptionalSession();
+  const identityActiva = currentIdentityId ?? ses?.session?.identityId;
+
   const [rows, setRows] = useState<Capability[]>([]);
   /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
   const [totalCapacidades, setTotalCapacidades] = useState<number | null>(null);
@@ -82,6 +96,50 @@ export function CapabilitiesSearch() {
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
+
+  /** Estado de edición modal desde la fila (#344 Punto 2). */
+  const [capacidadAEditar, setCapacidadAEditar] = useState<Capability | null>(null);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [errorEdicion, setErrorEdicion] = useState<string | null>(null);
+
+  const abrirEdicion = (c: Capability) => {
+    setErrorEdicion(null);
+    setCapacidadAEditar(c);
+  };
+
+  const guardarEdicion = async (datos: {
+    title: string;
+    description: string;
+    subjectType: string;
+    subjectUnit: string;
+    taxonomyId: string;
+  }) => {
+    if (!capacidadAEditar) return;
+    setGuardandoEdicion(true);
+    setErrorEdicion(null);
+    try {
+      const actualizada = await updateCapability(capacidadAEditar.id, {
+        title: datos.title,
+        description: datos.description || undefined,
+        subjectType: datos.subjectType,
+        subjectUnit: datos.subjectType === 'unidad' ? datos.subjectUnit : undefined,
+        taxonomyId: datos.taxonomyId || null,
+      });
+      setRows((previas) =>
+        previas.map((c) => (c.id === capacidadAEditar.id ? actualizada : c)),
+      );
+      setAvisoAccion('Capacidad actualizada.');
+      setCapacidadAEditar(null);
+    } catch (err) {
+      setErrorEdicion(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo guardar la capacidad. Intenta de nuevo.',
+      );
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  };
 
   /**
    * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
@@ -188,7 +246,11 @@ export function CapabilitiesSearch() {
         headingLevel={2}
         icon={<Wrench aria-hidden="true" focusable="false" />}
         title="Todavía no hay capacidades registradas"
-        description="Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte."
+        description={
+          canManage
+            ? 'Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte.'
+            : 'Las instituciones todavía no han registrado ni compartido capacidades con el ecosistema.'
+        }
       />
     );
   } else {
@@ -202,92 +264,140 @@ export function CapabilitiesSearch() {
             <th scope="col">De quién</th>
             <th scope="col">Institución</th>
             <th scope="col">Validación</th>
-            <th scope="col">Acciones</th>
+            {canManage && <th scope="col">Acciones</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((c) => (
-            <tr key={c.id} data-testid={`cap-${c.id}`}>
-              <td data-label="Capacidad">
-                <span className={styles.titleLink}>{c.title}</span>
-                {c.taxonomyLabel && (
-                  <span className={styles.visibility}> · {c.taxonomyLabel}</span>
-                )}
-              </td>
-              <td data-label="De quién">{sujeto(c)}</td>
-              <td data-label="Institución">
-                {c.organizationName}
-                {/* Se marca la ajena, y la propia lleva su nombre igual: en una
-                    lista mezclada la ausencia de etiqueta no comunica nada. */}
-                {!c.ownedByMe && (
-                  <span className={styles.visibility}> · De otra institución</span>
-                )}
-              </td>
-              <td data-label="Validación">
-                <Badge status={c.validationStatus === 'validada' ? 'converted' : 'draft'}>
-                  {capabilityValidationLabel(c.validationStatus)}
-                </Badge>
-                {c.ownedByMe && (
-                  <span className={styles.visibility}>
-                    {' '}
-                    · {capabilityVisibilityLabel(c.visibility)}
-                  </span>
-                )}
-              </td>
-              <td data-label="Acciones">
-                {/* Nada sobre lo ajeno, ni siquiera deshabilitado: no es que
-                    falte permiso hoy, es que esa fila no es de esta casa. */}
-                {c.ownedByMe && (
-                  <>
-                    <Button
-                      variant="secondary"
-                      size="compact"
-                      disabled={ocupada === c.id}
-                      onClick={() =>
-                        aplicar(
-                          c.id,
-                          () =>
-                            setValidationStatus(
-                              c.id,
-                              c.validationStatus === 'validada' ? 'declarada' : 'validada',
-                            ),
-                          c.validationStatus === 'validada'
-                            ? 'Validación quitada.'
-                            : 'Capacidad validada.',
-                        )
-                      }
+          {rows.map((c) => {
+            const esCreador = Boolean(
+              c.createdBy && identityActiva && c.createdBy === identityActiva,
+            );
+            return (
+              <tr key={c.id} data-testid={`cap-${c.id}`}>
+                <td data-label="Capacidad">
+                  {c.ownedByMe && canManage ? (
+                    <button
+                      type="button"
+                      className={styles.titleLink}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: 0,
+                        font: 'inherit',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        color: 'inherit',
+                      }}
+                      onClick={() => abrirEdicion(c)}
                     >
-                      {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
-                    </Button>{' '}
-                    <Button
-                      variant="tertiary"
-                      size="compact"
-                      disabled={ocupada === c.id}
-                      onClick={() =>
-                        aplicar(
-                          c.id,
-                          () =>
-                            setVisibility(
+                      {c.title}
+                    </button>
+                  ) : (
+                    <span className={styles.titleLink}>{c.title}</span>
+                  )}
+                  {c.taxonomyLabel && (
+                    <span className={styles.visibility}> · {c.taxonomyLabel}</span>
+                  )}
+                </td>
+                <td data-label="De quién">{sujeto(c)}</td>
+                <td data-label="Institución">
+                  {c.organizationName}
+                  {/* Se marca la ajena, y la propia lleva su nombre igual: en una
+                      lista mezclada la ausencia de etiqueta no comunica nada. */}
+                  {!c.ownedByMe && (
+                    <span className={styles.visibility}> · De otra institución</span>
+                  )}
+                </td>
+                <td data-label="Validación">
+                  <Badge status={c.validationStatus === 'validada' ? 'converted' : 'draft'}>
+                    {capabilityValidationLabel(c.validationStatus)}
+                  </Badge>
+                  {c.ownedByMe && (
+                    <span className={styles.visibility}>
+                      {' '}
+                      · {capabilityVisibilityLabel(c.visibility)}
+                    </span>
+                  )}
+                </td>
+                {canManage && (
+                  <td data-label="Acciones">
+                    {/* Nada sobre lo ajeno, ni siquiera deshabilitado: no es que
+                        falte permiso hoy, es que esa fila no es de esta casa. */}
+                    {c.ownedByMe && (
+                      <>
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          disabled={ocupada === c.id}
+                          onClick={() => abrirEdicion(c)}
+                        >
+                          Editar
+                        </Button>{' '}
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          disabled={ocupada === c.id || esCreador}
+                          title={
+                            esCreador
+                              ? 'No puedes validar una capacidad que registraste tú misma (segregación de funciones).'
+                              : undefined
+                          }
+                          onClick={() =>
+                            aplicar(
                               c.id,
-                              c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
-                            ),
-                          c.visibility === 'ecosistema'
-                            ? 'Capacidad reservada a tu institución.'
-                            : 'Capacidad compartida con el ecosistema.',
-                        )
-                      }
-                    >
-                      {c.visibility === 'ecosistema'
-                        ? 'Reservar a mi institución'
-                        : 'Compartir con el ecosistema'}
-                    </Button>
-                  </>
+                              () =>
+                                setValidationStatus(
+                                  c.id,
+                                  c.validationStatus === 'validada' ? 'declarada' : 'validada',
+                                ),
+                              c.validationStatus === 'validada'
+                                ? 'Validación quitada.'
+                                : 'Capacidad validada.',
+                            )
+                          }
+                        >
+                          {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
+                        </Button>{' '}
+                        <Button
+                          variant="tertiary"
+                          size="compact"
+                          disabled={ocupada === c.id}
+                          onClick={() =>
+                            aplicar(
+                              c.id,
+                              () =>
+                                setVisibility(
+                                  c.id,
+                                  c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
+                                ),
+                              c.visibility === 'ecosistema'
+                                ? 'Capacidad reservada a tu institución.'
+                                : 'Capacidad compartida con el ecosistema.',
+                            )
+                          }
+                        >
+                          {c.visibility === 'ecosistema'
+                            ? 'Reservar a mi institución'
+                            : 'Compartir con el ecosistema'}
+                        </Button>
+                      </>
+                    )}
+                  </td>
                 )}
-              </td>
-            </tr>
-          ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
+      <EditarCapacidadModal
+        open={Boolean(capacidadAEditar)}
+        capacidad={capacidadAEditar}
+        taxonomia={taxonomia}
+        guardando={guardandoEdicion}
+        error={errorEdicion}
+        onGuardar={guardarEdicion}
+        onCerrar={() => setCapacidadAEditar(null)}
+      />
       </>
     );
   }

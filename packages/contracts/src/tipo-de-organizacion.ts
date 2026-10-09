@@ -87,6 +87,14 @@ export function rolCorrespondeAlTipo(
 export const TIPO_QUE_REGISTRA_NECESIDADES: TipoDeOrganizacion = 'empresa';
 
 /**
+ * Sólo una universidad registra y mantiene capacidades (#330, decisión interina I-4).
+ * Es la mitad «tipo» de `capability.create` y `capability.update`;
+ * la otra mitad —el rol— la decide cada aplicación con su lista (gestor institucional).
+ */
+export const TIPO_QUE_REGISTRA_CAPACIDADES: TipoDeOrganizacion = 'universidad';
+export const TIPO_QUE_CREA_CAPACIDADES: TipoDeOrganizacion = TIPO_QUE_REGISTRA_CAPACIDADES;
+
+/**
  * Sólo la Secretaría Técnica (`operador`) mantiene el catálogo común de
  * financiamiento —fuentes, instrumentos y convocatorias— (#342).
  *

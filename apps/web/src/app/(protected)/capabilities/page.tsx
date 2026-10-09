@@ -11,6 +11,7 @@ import { EnlaceAccion } from '@/components/EnlaceAccion';
 import { PageHeader } from '@/components/PageHeader';
 import { SinContexto } from '@/components/SinContexto';
 import { useSession } from '@/contexts/SessionContext';
+import { canManageCapabilities } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
 import { Cargando } from '@/components/Cargando';
@@ -43,6 +44,11 @@ export default function CapabilitiesPage() {
     );
   }
 
+  // #330 (I-4): crear y editar capacidades corresponde a universidad con
+  // gestor institucional. Si la web no conoce el tipo de organización, no
+  // ofrece («no saber el tipo no autoriza», mismo criterio que #333).
+  const puedeGestionar = canManageCapabilities(org.role, org.organizationKind);
+
   return (
     <div className={styles.page}>
       {/*
@@ -60,12 +66,14 @@ export default function CapabilitiesPage() {
         titulo="Capacidades"
         bajada="Lo que cada institución sabe hacer. Aquí se ven las tuyas y las que otras han compartido con el ecosistema; el nombre de una persona de otra institución no se muestra."
         accion={
-          <EnlaceAccion href="/capabilities/new" variante="secundario">
-            Registrar una capacidad
-          </EnlaceAccion>
+          puedeGestionar ? (
+            <EnlaceAccion href="/capabilities/new" variante="secundario">
+              Registrar una capacidad
+            </EnlaceAccion>
+          ) : undefined
         }
       />
-      <CapabilitiesSearch />
+      <CapabilitiesSearch canManage={puedeGestionar} />
     </div>
   );
 }
