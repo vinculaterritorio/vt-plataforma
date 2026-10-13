@@ -25,10 +25,11 @@
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { TZ_ORIGINAL } = vi.hoisted(() => {
-  const original = process.env.TZ;
+const { ZONA_DE_LA_MAQUINA } = vi.hoisted(() => {
+  // Por su NOMBRE, y antes de mover nada: es con lo que se restaura al final.
+  const deLaMaquina = Intl.DateTimeFormat().resolvedOptions().timeZone;
   process.env.TZ = 'Asia/Tokyo';
-  return { TZ_ORIGINAL: original };
+  return { ZONA_DE_LA_MAQUINA: deLaMaquina };
 });
 
 import { render, screen, within } from '@testing-library/react';
@@ -47,9 +48,14 @@ vi.mock('@/services/challenges', async () => {
   return { ...real, listChallenges: vi.fn(), listInvitedChallenges: vi.fn() };
 });
 
+/*
+ * Se devuelve el proceso a su zona PONIÉNDOLA, no borrando la variable:
+ * `delete process.env.TZ` lo deja en la última que se le puso (medido el
+ * 13-10-2026 en Node 24 sobre Windows), y lo que corriera después en este
+ * proceso seguiría en Tokio.
+ */
 afterAll(() => {
-  if (TZ_ORIGINAL === undefined) delete process.env.TZ;
-  else process.env.TZ = TZ_ORIGINAL;
+  process.env.TZ = ZONA_DE_LA_MAQUINA;
 });
 
 /** 22:30 del 20 de octubre en Chile (UTC-3 en octubre). */

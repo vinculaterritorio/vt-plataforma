@@ -20,16 +20,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 type Modulo = typeof import('./fechaLegible');
 
-const TZ_ORIGINAL = process.env.TZ;
+/*
+ * La zona de la máquina, por su NOMBRE y leída antes de mover nada. Para
+ * devolver el proceso a donde estaba hay que volver a ponerla: `delete
+ * process.env.TZ` NO lo hace —medido el 13-10-2026 en Node 24 sobre Windows: el
+ * proceso se queda en la última zona que se le puso—, y dejaría en Tokio a lo
+ * que corriera después en este mismo proceso.
+ */
+const ZONA_DE_LA_MAQUINA = Intl.DateTimeFormat().resolvedOptions().timeZone;
 afterEach(() => {
-  if (TZ_ORIGINAL === undefined) delete process.env.TZ;
-  else process.env.TZ = TZ_ORIGINAL;
+  process.env.TZ = ZONA_DE_LA_MAQUINA;
   vi.resetModules();
 });
 
 /** Carga el módulo como lo cargaría un navegador que está en `zona`. */
 async function cargadoEn(zona: string | undefined): Promise<Modulo> {
-  if (zona !== undefined) process.env.TZ = zona;
+  process.env.TZ = zona ?? ZONA_DE_LA_MAQUINA;
   vi.resetModules();
   return import('./fechaLegible');
 }
@@ -64,6 +70,12 @@ describe('fechaLegible · la simulación mide', () => {
   it('CONTROL: Los Ángeles NO distingue este instante (allí sigue siendo el 20): por eso no basta con ella', async () => {
     await cargadoEn('America/Los_Angeles');
     expect(diaSinZonaFijada()).toBe('20');
+  });
+
+  it('CONTROL: «la zona de la máquina» es de verdad la de la máquina, también después de haber pasado por Tokio', async () => {
+    await cargadoEn('Asia/Tokyo');
+    await cargadoEn(undefined);
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(ZONA_DE_LA_MAQUINA);
   });
 });
 
