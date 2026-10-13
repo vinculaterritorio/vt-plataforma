@@ -19,8 +19,16 @@
  * descargan (lo mide F1 de `necesidad-convertida-en-su-region-http.test.ts`), y
  * no se suben ni se borran. Subir lo mide A3 de
  * `necesidad-ajena-invariantes-http.test.ts` (línea 219; la ruta, en la 225)
- * para nueve actores; aquí sólo se añade lo que A3 no tiene: que no hay ruta
- * de borrado, para nadie.
+ * para nueve actores. Borrar no tiene ruta: `documents.controller.ts` sólo
+ * declara adjuntar, listar y descargar. Aquí hubo una prueba de `DELETE` → 404
+ * que no podía fallar (H6 del CONTRA, 13-10-2026): se quitó. En su lugar se
+ * mide algo que sí puede romperse: que la lectura de documentos de la
+ * universidad llega a los de ESA necesidad convertida y a ninguno más de la
+ * misma empresa.
+ *
+ * H6 también: que la Secretaría Técnica NO lee la necesidad mientras su
+ * desafío no tiene un envío vigente a revisión lo sostenía sólo la RLS (0082);
+ * ahora lo afirma una prueba por HTTP, antes del envío.
  *
  * Y una MEDICIÓN, sin decisión: si descargar un documento ajeno deja rastro en
  * `audit_event`. La última prueba lo cuenta y lo escribe; no fija ninguna regla.
@@ -60,6 +68,13 @@ describe("#329 · originalText y fieldOrigins de una necesidad ajena, por caso (
   let necesidad: string;
   let documento: string;
   let desafio: string;
+  /** Otra necesidad de la MISMA empresa, en borrador, con su documento: nadie ajeno la lee. */
+  let borrador: string;
+  let documentoDelBorrador: string;
+  const INEXISTENTE = "00000000-0000-4000-8000-0000000000ff";
+  /** El cuerpo de un error sin lo único que cambia de una petición a otra. */
+  const sinCorrelacion = async (r: Response) =>
+    JSON.stringify(await r.json()).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>");
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -103,9 +118,19 @@ describe("#329 · originalText y fieldOrigins de una necesidad ajena, por caso (
     });
     expect(conv.status, await conv.clone().text()).toBe(201);
     desafio = (await json<{ id: string }>(conv)).id;
-    // Con el envío vigente, la Secretaría Técnica de la región lee la necesidad de origen (0081, 0082).
-    const envio = await enviar(`/challenges/${desafio}/actions/submit`, p.sid.empresa);
-    expect(envio.status, await envio.clone().text()).toBeLessThan(300);
+    // El desafío queda en BORRADOR: el envío a revisión lo hace la prueba de la
+    // Secretaría Técnica, después de medir que sin él no lee nada.
+
+    const otra = await enviar("/needs", p.sid.empresa, { title: `${MARCA} borrador`, description: DESCRIPCION });
+    expect(otra.status, await otra.clone().text()).toBe(201);
+    borrador = (await json<{ id: string }>(otra)).id;
+    const docDelBorrador = await enviar(`/needs/${borrador}/documents`, p.sid.empresa, {
+      fileName: `${MARCA}-del-borrador.txt`,
+      mimeType: "text/plain",
+      contentBase64: Buffer.from("no compartido", "utf8").toString("base64"),
+    });
+    expect(docDelBorrador.status, await docDelBorrador.clone().text()).toBe(201);
+    documentoDelBorrador = (await json<{ id: string }>(docDelBorrador)).id;
   });
 
   afterAll(async () => {
@@ -148,7 +173,22 @@ describe("#329 · originalText y fieldOrigins de una necesidad ajena, por caso (
     expect(f.fieldOrigins).toEqual({});
   });
 
+  it("la SECRETARÍA TÉCNICA sin envío vigente a revisión NO lee la necesidad: el mismo 404 que una inexistente, y sin documentos", async () => {
+    // El desafío existe y sigue en borrador: no hay envío vigente (0082).
+    const estado = await json<{ status: string }>(await pedir(`/challenges/${desafio}`, p.sid.empresa));
+    expect(estado.status, "la partida: el desafío tiene que estar en borrador").toBe("draft");
+
+    const res = await pedir(`/needs/${necesidad}`, p.sid.operador);
+    expect(res.status).toBe(404);
+    expect(await sinCorrelacion(res)).toBe(await sinCorrelacion(await pedir(`/needs/${INEXISTENTE}`, p.sid.operador)));
+    expect((await pedir(`/needs/${necesidad}/documents`, p.sid.operador)).status).toBe(404);
+    expect((await pedir(`/needs/${necesidad}/documents/${documento}/content`, p.sid.operador)).status).toBe(404);
+  });
+
   it("la SECRETARÍA TÉCNICA que revisa la admisibilidad conserva el texto original", async () => {
+    // Con el envío vigente, la Secretaría Técnica de la región lee la necesidad de origen (0081, 0082).
+    const envio = await enviar(`/challenges/${desafio}/actions/submit`, p.sid.empresa);
+    expect(envio.status, await envio.clone().text()).toBeLessThan(300);
     const f = await ficha(p.sid.operador, "Secretaría Técnica");
     expect(f.ownedByActiveOrganization).toBe(false);
     expect(f.originalText).toBe(DESCRIPCION);
@@ -158,13 +198,26 @@ describe("#329 · originalText y fieldOrigins de una necesidad ajena, por caso (
     expect(f.fieldOrigins).toEqual({});
   });
 
-  it("no hay ruta de BORRADO de documentos: 404 para la universidad y para la dueña, y el documento sigue", async () => {
-    for (const quien of ["universidad", "operador", "empresa"] as const) {
-      const res = await pedir(`/needs/${necesidad}/documents/${documento}`, p.sid[quien], { method: "DELETE" });
-      expect(res.status, quien).toBe(404);
-    }
-    const docs = await json<Array<{ id: string }>>(await pedir(`/needs/${necesidad}/documents`, p.sid.empresa));
+  it("los documentos que lee la universidad son los de ESA necesidad convertida, y ninguno más de la empresa", async () => {
+    const sid = p.sid.universidad;
+    // Los de la convertida: listar y descargar (D1).
+    const docs = await json<Array<{ id: string }>>(await pedir(`/needs/${necesidad}/documents`, sid));
     expect(docs.map((d) => d.id)).toEqual([documento]);
+    const bytes = await pedir(`/needs/${necesidad}/documents/${documento}/content`, sid);
+    expect(bytes.status).toBe(200);
+    expect(await bytes.text()).toBe(DOC_TEXTO);
+
+    // El borrador de la misma empresa, no: ni la ficha, ni su lista, ni su documento.
+    expect((await pedir(`/needs/${borrador}`, sid)).status).toBe(404);
+    expect((await pedir(`/needs/${borrador}/documents`, sid)).status).toBe(404);
+    expect((await pedir(`/needs/${borrador}/documents/${documentoDelBorrador}/content`, sid)).status).toBe(404);
+    // Ni pidiéndolo POR la necesidad que sí lee: el documento tiene que ser de ella.
+    const colado = await pedir(`/needs/${necesidad}/documents/${documentoDelBorrador}/content`, sid);
+    expect(colado.status, "un documento de otra necesidad servido por la ruta de la convertida").toBe(404);
+
+    // La dueña sí llega a los dos: lo de arriba no es que el documento no exista.
+    const propio = await pedir(`/needs/${borrador}/documents/${documentoDelBorrador}/content`, p.sid.empresa);
+    expect(propio.status).toBe(200);
   });
 
   it("MEDICIÓN (no decide nada): qué deja en `audit_event` que la universidad descargue un documento ajeno", async () => {
