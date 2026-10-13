@@ -24,6 +24,8 @@ const { sesion } = vi.hoisted(() => ({
     motivo: null as 'ya-no-disponible' | 'no-se-pudo-abrir' | 'contexto-perdido' | null,
     disponibles: 2 as number | undefined,
     eligiendo: false,
+    /** ¿Administra la plataforma? Lo dice el servidor en la sesión, no un rol. */
+    plataforma: false,
   },
 }));
 
@@ -49,6 +51,7 @@ vi.mock('@/contexts/SessionContext', () => ({
     session: {
       identityId: 'id-maria',
       displayName: 'María Fuentes',
+      platformAdmin: sesion.plataforma,
       activeContext: null,
       ...(sesion.disponibles === undefined ? {} : { availableContexts: sesion.disponibles }),
     },
@@ -77,6 +80,7 @@ describe('AvisoDeUltimoContexto (#337)', () => {
     sesion.motivo = null;
     sesion.disponibles = 2;
     sesion.eligiendo = false;
+    sesion.plataforma = false;
   });
 
   it('si el último contexto se abrió, o no había ninguno, no hay aviso', () => {
@@ -114,6 +118,77 @@ describe('AvisoDeUltimoContexto (#337)', () => {
     expect(alerta.textContent).toContain('Pide a quien administra la plataforma');
     expect(alerta.textContent).not.toContain('Elige con cuál');
     expect(within(alerta).queryByRole('button', { name: 'Elegir contexto' })).toBeNull();
+  });
+
+  /*
+   * H8 del CONTRA de #337. Quien administra la plataforma no necesita contexto
+   * para sus pantallas, así que puede no tener ninguna membresía activa. A ella
+   * se le decía «Pide a quien administra la plataforma que te dé acceso», que es
+   * mandarla a pedírselo a sí misma, y como alerta, en cada carga.
+   */
+  describe('a quien administra la plataforma y no tiene ninguna membresía activa', () => {
+    it.each(['ya-no-disponible', 'contexto-perdido', 'no-se-pudo-abrir'] as const)(
+      '%s: no se le manda a pedirse acceso a sí misma; se le dice qué puede hacer y adónde ir',
+      (motivo) => {
+        sesion.motivo = motivo;
+        sesion.disponibles = 0;
+        sesion.plataforma = true;
+        pintar();
+
+        // No es una alerta: no hay nada roto que tenga que arreglar ya.
+        expect(screen.queryByRole('alert'), 'interrumpe como alerta a quien no necesita contexto').toBeNull();
+        const aviso = screen.getByRole('status');
+        expect(aviso.textContent).not.toContain('Pide a quien administra la plataforma');
+        expect(aviso.textContent).not.toContain('avisa a quien administra la plataforma');
+        expect(aviso.textContent).not.toContain('Elige con cuál');
+        // Qué puede seguir haciendo, y qué hace falta para lo otro.
+        expect(aviso.textContent).toContain('Las pantallas de Administración no necesitan contexto');
+        expect(aviso.textContent).toContain('hace falta una membresía en ella');
+        // Adónde: un ENLACE de verdad, no un botón que navega.
+        const enlace = within(aviso).getByRole('link', { name: 'Ir al directorio de personas' });
+        expect(enlace.getAttribute('href')).toBe('/admin/users');
+        expect(within(aviso).queryByRole('button', { name: 'Elegir contexto' })).toBeNull();
+      },
+    );
+
+    it('si SÍ tiene otras membresías activas es como cualquiera: elige', () => {
+      sesion.motivo = 'ya-no-disponible';
+      sesion.disponibles = 1;
+      sesion.plataforma = true;
+      pintar();
+
+      const alerta = screen.getByRole('alert');
+      expect(alerta.textContent).toContain('Elige con cuál quieres trabajar ahora');
+      expect(within(alerta).getByRole('button', { name: 'Elegir contexto' })).toBeDefined();
+      expect(within(alerta).queryByRole('link')).toBeNull();
+    });
+
+    it('quien NO administra y no tiene ninguna sigue leyendo a quién pedir acceso', () => {
+      sesion.motivo = 'ya-no-disponible';
+      sesion.disponibles = 0;
+      pintar();
+
+      const alerta = screen.getByRole('alert');
+      expect(alerta.textContent).toContain('Pide a quien administra la plataforma');
+      expect(within(alerta).queryByRole('link')).toBeNull();
+    });
+
+    it('se llega al enlace con teclado, se puede cerrar, y axe no encuentra nada', async () => {
+      sesion.motivo = 'ya-no-disponible';
+      sesion.disponibles = 0;
+      sesion.plataforma = true;
+      const { container } = pintar();
+      const usuario = userEvent.setup();
+      const aviso = screen.getByRole('status');
+      expect(await axe(container)).toHaveNoViolations();
+
+      await tabularHasta(usuario, within(aviso).getByRole('link', { name: 'Ir al directorio de personas' }));
+      const cerrar = within(aviso).getByRole('button', { name: /cerrar/i });
+      await tabularHasta(usuario, cerrar);
+      await usuario.keyboard('{Enter}');
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(document.activeElement).not.toBe(document.body);
+    });
   });
 
   it('no se pudo abrir: lo dice como fallo de la aplicación, no como algo que hizo la persona', () => {
@@ -155,7 +230,7 @@ describe('AvisoDeUltimoContexto (#337)', () => {
   });
 
   it.each(Object.entries(TEXTOS))('%s: ningún texto lleva códigos ni identificadores', (_motivo, texto) => {
-    for (const frase of [texto.titulo, texto.conOtros, texto.sinOtros]) {
+    for (const frase of [texto.titulo, texto.conOtros, texto.sinOtros, texto.sinOtrosEnPlataforma]) {
       expect(frase).not.toMatch(/VT_|membership|lastUsed|uuid|\b[0-9a-f]{8}-[0-9a-f]{4}\b/i);
       // Cada frase termina: no es un rótulo suelto.
       expect(frase.trim().length).toBeGreaterThan(20);
