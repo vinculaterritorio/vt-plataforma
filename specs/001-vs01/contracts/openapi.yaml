@@ -6754,12 +6754,12 @@ components:
       properties:
         fieldOrigins:
           type: object
-          description: "SÓLO en GET /needs/{id}: de dónde vino el valor actual de cada campo (campo → origen). Un campo sin entrada es anterior al registro: origen desconocido. #312: el API lo servía y el contrato no lo declaraba"
+          description: "SÓLO en GET /needs/{id}: de dónde vino el valor actual de cada campo (campo → origen). Un campo sin entrada es anterior al registro: origen desconocido. #312: el API lo servía y el contrato no lo declaraba. Lo recibe la organización dueña. En una lectura ajena va vacío ({}): a quien lee por región (universidad, 0083 y 0093) por DECISIÓN INTERINA del concilio del 13-10-2026 (#329), hasta que decida el dueño; y a quien revisa la admisibilidad (0081), porque ninguna política le abre los orígenes"
           additionalProperties: {type: string, enum: [manual, ia, ia_editado]}
         id: {type: string, format: uuid}
         title: {type: string}
         description: {type: string}
-        originalText: {type: string, nullable: true, readOnly: true, description: "Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001). SÓLO en respuestas de UNA necesidad; GET /needs (listado) no lo lleva, ni propio ni ajeno. En GET /needs/{id} llega a la dueña y a las lecturas ajenas de las migraciones 0081 y 0083, como antes de #327 (si debe seguir viajando en una lectura ajena es una decisión que falta)"}
+        originalText: {type: string, nullable: true, readOnly: true, description: "Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001). SÓLO en respuestas de UNA necesidad; GET /needs (listado) no lo lleva, ni propio ni ajeno. En GET /needs/{id} llega a la organización dueña y a quien la lee para revisar la admisibilidad de su desafío (0081 y 0082, ratificado por el dueño el 07-10-2026). A quien la lee por región —la universidad que abre la convertida de una empresa de su región, 0083 y 0093— le llega null: DECISIÓN INTERINA del concilio del 13-10-2026 (#329), hasta que decida el dueño. null es también el valor de una necesidad sin texto original; la interfaz distingue los dos casos por ownedByActiveOrganization"}
         territory: {type: string, nullable: true, description: "Texto que se muestra. Con comuna es el nombre oficial (igual a communeName); sin ella, el texto libre de las necesidades anteriores a #296."}
         communeCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna, o null si la necesidad no tiene comuna (#296)."}
         communeName: {type: string, nullable: true, readOnly: true, description: "Nombre oficial de la comuna, derivado del catálogo a partir de communeCut; null sin comuna."}
