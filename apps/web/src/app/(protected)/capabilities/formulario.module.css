@@ -57,6 +57,55 @@
   line-height: var(--vt-leading-normal);
 }
 
+/*
+ * La advertencia de lo que se pierde al guardar un cambio (una validación, un
+ * rechazo, una revisión pedida). NO es texto secundario: es lo que la persona
+ * tiene que saber antes de tocar un campo. Tres portadores además del color:
+ * el icono, el borde lateral grueso y el título en negrita. El par
+ * texto/superficie de advertencia es el que mide `check:contrast`.
+ */
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-md);
+  margin: 0 0 var(--vt-space-xl);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+/* En `em` sobre el cuerpo del aviso; el margen lo baja a la línea del título. */
+.avisoIcono {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  margin-top: 0.1em;
+}
+
+.avisoCuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+.avisoTitulo {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+  line-height: var(--vt-leading-normal);
+}
+
+.avisoTexto {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
 /* Los botones del pie. Saltan de línea en móvil en vez de encogerse. */
 .actions {
   display: flex;

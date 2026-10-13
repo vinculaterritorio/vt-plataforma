@@ -11,7 +11,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { camposCambiados, hayCambios } from '@/lib/cambios-de-capacidad';
 import {
@@ -96,6 +96,45 @@ function campoQueSenalaElServidor(err: unknown): Campo | null {
   }
   return null;
 }
+
+/**
+ * QUÉ SE PIERDE AL GUARDAR UN CAMBIO, dicho ANTES de guardarlo (I-13, tal como
+ * la dejó el concilio del 09-10-2026: un cambio real devuelve la capacidad a
+ * «declarada», venga de «validada», de «rechazada» o de «en revisión»).
+ *
+ * Era una línea de texto secundario bajo la cabecera, y sólo para validada y
+ * rechazada (`ui-ux` en el acta: «el aviso del reinicio es texto secundario»).
+ * Quien editaba una capacidad en revisión no se enteraba de que su petición se
+ * anulaba, y quien editaba una validada podía no leerlo. Ahora es un aviso con
+ * icono, borde y título, para los tres estados.
+ *
+ * Es texto de esta página porque el servidor no manda ninguno para esto. Dice
+ * lo que hace `PATCH /capabilities/{id}` y nada más: quién podrá validarla
+ * después lo dice el servidor en el listado, fila a fila.
+ */
+const QUE_ANULA_GUARDAR: Record<string, { titulo: string; texto: string }> = {
+  validada: {
+    titulo: 'Guardar un cambio anula la validación',
+    texto:
+      'Esta capacidad está validada, y la validación es sobre el texto que tiene ahora. ' +
+      'Si guardas un cambio en su contenido deja de valer: la capacidad vuelve a «Declarada» y otra persona tendrá que validarla de nuevo.',
+  },
+  rechazada: {
+    titulo: 'Guardar un cambio anula el rechazo',
+    texto:
+      'Esta capacidad está rechazada, y el rechazo es sobre el texto que tiene ahora. ' +
+      'Si guardas un cambio en su contenido deja de valer: la capacidad vuelve a «Declarada», lista para que otra persona la valide.',
+  },
+  en_revision: {
+    titulo: 'Guardar un cambio anula la revisión pedida',
+    texto:
+      'Esta capacidad está en revisión, y la revisión se pidió sobre el texto que tiene ahora. ' +
+      'Si guardas un cambio en su contenido deja de valer: la capacidad vuelve a «Declarada» y habrá que pedir revisión otra vez.',
+  },
+};
+
+/** Lo que vale para los tres: guardar sin diferencias no escribe nada. */
+const GUARDAR_SIN_CAMBIOS_NO_ANULA = 'Guardar sin cambiar nada no la toca.';
 
 /**
  * La salida de vuelta al listado, donde no hay formulario que pintar. Es un
@@ -260,6 +299,11 @@ export default function EditCapabilityPage() {
   }
 
   const esDePersona = capacidad.subjectType === 'persona';
+  // Con comprobación de clave propia: `QUE_ANULA_GUARDAR['toString']` existe
+  // por herencia y no es un aviso.
+  const anula = Object.prototype.hasOwnProperty.call(QUE_ANULA_GUARDAR, capacidad.validationStatus)
+    ? QUE_ANULA_GUARDAR[capacidad.validationStatus]
+    : undefined;
   /** `aria-invalid` sólo en el campo que se sabe rechazado; en los demás, nada. */
   const invalido = (campo: Campo) => (fallo?.campo === campo ? true : undefined);
 
@@ -342,12 +386,21 @@ export default function EditCapabilityPage() {
             : `Esta capacidad es visible sólo para ${conPunto(org.organizationName)} Compartirla con ${CAPABILITY_SHARED_SCOPE} es un paso aparte desde el listado.`
         }
       />
-      {(capacidad.validationStatus === 'validada' ||
-        capacidad.validationStatus === 'rechazada') && (
-        <p className={styles.hint}>
-          Nota: Al modificar una capacidad {capacidad.validationStatus}, volverá al
-          estado «declarada» para ser validada nuevamente.
-        </p>
+      {/*
+        * `role="note"`: es una advertencia que está desde que se abre la
+        * página, no el resultado de nada; no interrumpe ni se anuncia sola.
+        * El icono es decorativo: lo que avisa es el título.
+        */}
+      {anula && (
+        <div className={styles.aviso} role="note">
+          <TriangleAlert className={styles.avisoIcono} aria-hidden="true" focusable="false" />
+          <div className={styles.avisoCuerpo}>
+            <p className={styles.avisoTitulo}>{anula.titulo}</p>
+            <p className={styles.avisoTexto}>
+              {anula.texto} {GUARDAR_SIN_CAMBIOS_NO_ANULA}
+            </p>
+          </div>
+        </div>
       )}
 
       {/*

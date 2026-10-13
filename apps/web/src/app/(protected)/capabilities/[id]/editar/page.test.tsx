@@ -290,17 +290,50 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
     expect(document.body.textContent).not.toMatch(/ecosistema/i);
   });
 
-  it('informa en texto visible sobre el reseteo de validada a declarada (I-13)', async () => {
-    vi.mocked(getCapability).mockResolvedValue(
-      mockCapacidad({ validationStatus: 'validada' }),
-    );
-    render(<EditCapabilityPage />);
-    await waitFor(() => {
-      expect(screen.getByLabelText('Título')).toBeDefined();
+  describe('antes de guardar, avisa de lo que un cambio anula (I-13)', () => {
+    const abrirEn = async (validationStatus: string) => {
+      vi.mocked(getCapability).mockResolvedValue(mockCapacidad({ validationStatus }));
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+    };
+
+    it.each([
+      ['validada', 'Guardar un cambio anula la validación', /otra persona tendrá que validarla de nuevo/],
+      ['rechazada', 'Guardar un cambio anula el rechazo', /lista para que otra persona la valide/],
+      // «En revisión» no tenía aviso: quien la editaba no sabía que su
+      // petición de revisión se anulaba.
+      ['en_revision', 'Guardar un cambio anula la revisión pedida', /habrá que pedir revisión otra vez/],
+    ])('«%s»: un aviso con título, icono y qué pasa, no una línea de texto secundario', async (estado, titulo, queHacer) => {
+      await abrirEn(estado);
+      const aviso = screen.getByRole('note');
+      expect(aviso.textContent).toContain(titulo);
+      expect(aviso.textContent).toMatch(/vuelve a «Declarada»/);
+      expect(aviso.textContent).toMatch(queHacer);
+      // Y lo que NO anula: guardar sin diferencias no escribe nada.
+      expect(aviso.textContent).toContain('Guardar sin cambiar nada no la toca.');
+      // El color no va solo: lleva un icono, decorativo, además del título.
+      expect(aviso.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      // No enuncia quién podrá validarla con palabras de la web: eso lo dice
+      // el servidor en el listado.
+      expect(aviso.textContent).not.toMatch(/universidad|gestor/i);
     });
-    expect(
-      screen.getByText(/volverá al estado «declarada» para ser validada nuevamente/i),
-    ).toBeDefined();
+
+    it('una capacidad «declarada» no lleva aviso: guardar no le anula nada', async () => {
+      await abrirEn('declarada');
+      expect(screen.queryByRole('note')).toBeNull();
+    });
+
+    it('un estado que la web no conoce no inventa un aviso', async () => {
+      await abrirEn('toString');
+      expect(screen.queryByRole('note')).toBeNull();
+    });
+
+    it('con el aviso en pantalla, axe sigue sin violaciones', async () => {
+      vi.mocked(getCapability).mockResolvedValue(mockCapacidad({ validationStatus: 'validada' }));
+      const { container } = render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByRole('note')).toBeDefined());
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 
   it('bloquea edición si la capacidad no es propia (ownedByMe: false)', async () => {
