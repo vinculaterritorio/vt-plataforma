@@ -141,8 +141,9 @@ conteos del punto 7.
 Sólo con el ensayo del paso 3 limpio, y **con el mismo plan que pasó en la copia**.
 
 Si entre las pendientes está la `0089` o la `0094`, antes se lee «La 0089 y la
-0094 (#343): antes de aplicarlas», más abajo: tiene una consulta previa que debe
-dar cero, y la 0089 se aplica con poco tráfico.
+0094 (#343)», más abajo. La 0094 no pide nada. La 0089, sobre una base que aún
+no la tenga, lleva una consulta previa que debe dar cero y se aplica con poco
+tráfico.
 
 ### 4.1 · Lo que el migrador puede hacer: `migrar.mjs`, como `vt_migrator`
 
@@ -328,27 +329,68 @@ desechables; el ensayo sobre copia de producción, NO MEDIDO).
 
 ---
 
-## La 0089 y la 0094 (#343): antes de aplicarlas
+## La 0089 y la 0094 (#343)
 
 > Añadido el 13-10-2026. `0089_la_invitada_lee_el_desafio_y_responde.sql` está en
 > `origin/main` con el sello `c5b92465713222b5cf07a949d4f2abec06427f2a` y **no se
-> edita**. Lo que su CONTRA encontró después va aquí, como condición previa, o en
-> una migración posterior: `0094_la_respuesta_se_fecha_al_responder.sql` (sello
+> edita**. Lo que su CONTRA encontró después va aquí, o en una migración
+> posterior: `0094_la_respuesta_se_fecha_al_responder.sql` (sello
 > `ffebe1179e4ae25e49c7168437cdea8620e58a90`).
 
-**Orden:** 0089 → 0094 → API, seguido. Las aplica `migrar.mjs` en el orden de
-siempre (entre las dos irá la 0093, si falta); ninguna va a mano. **El ensayo del
-paso 3 con estos dos sellos no consta a 13-10-2026**: el único que hay de la 0089
-se hizo el 09-10 con su segundo sello (`8dc8092c…`), cuatro versiones atrás.
+**Dónde está producción (13-10-2026, L-213).** La 0089 y la 0093 **están
+aplicadas**: respaldo de las 19:50 UTC, ensayo previo sobre una copia con los
+propietarios de producción y `--como-produccion`, `migrar.mjs` como
+`vt_migrator`, 79 recibos (la 0092 retenida, sin recibo), y el API desplegado
+detrás (`f2ecad0`). Se migró con **0 invitaciones**: el relleno de la 0089 no
+tuvo nada que atribuir, así que lo del apartado 2 no pudo darse allí.
 
-### 1 · Precondición: la consulta de invitaciones, con tres cosas a cero
+**Queda por aplicar la 0094.**
+
+### 1 · La 0094: lo que falta
+
+Es un `CREATE OR REPLACE FUNCTION` del disparador de la respuesta: exige que la
+hora de una respuesta sea la de su transacción **también a quien invita** (por
+SQL, hasta ella, la organización que invita podía fechar su anotación treinta
+días atrás o en el futuro; Q-5 del CONTRA).
+
+- **No lee ni toca filas y no toma bloqueo sobre ninguna tabla.** No tiene el
+  riesgo de espera ni de interbloqueo de la 0089, ni condición sobre los datos.
+- **Exige que la 0089 vigente esté aplicada**, y lo comprueba: sin ella, o sobre
+  una 0089 anterior a la que guarda quién respondió, aborta con su mensaje y no
+  deja nada. Termina con una postcondición sobre el catálogo que también aborta.
+- **No abre ninguna ventana con el API.** El API ya escribe
+  `responded_at = now()` en la sentencia con que responde —el de #343, por sus
+  dos caminos, y el de `main` antes de #343 (`match.service.ts`, leído en el
+  primer padre de la mezcla `66ddff12`)—. Medido con las dos suites HTTP de
+  matching sobre una base con la 0094: 51 de 51, igual que sin ella. No hay que
+  desplegar nada por ella.
+- La aplica `migrar.mjs`, sin nada a mano. Sobre una base con las 80 migraciones
+  de `origin/main`: «Faltan 1», la aplica, «Al día» (medido en local). **El
+  ensayo del paso 3 con la 0094 no consta a 13-10-2026**: el de L-213 fue de la
+  0089 y la 0093.
+- Para saber si está aplicada en la base que se mire: el bloque (5) de
+  `docs/operaciones/consulta-invitaciones-vivas.sql` («la 0094 ESTÁ aplicada» /
+  «NO está aplicada»).
+
+Lo que la 0094 **no** cierra, y su cabecera lo dice: a quien invita la base
+sigue sin pedirle el plazo. Por SQL puede anotar «aceptada» una invitación ya
+vencida, y con eso la invitada pasa a leer el desafío. Por el API no se alcanza.
+Queda declarado, a la espera de la decisión sobre esa ruta (#357).
+
+### 2 · La 0089 sobre una base que todavía no la tiene
+
+Vale para lo que no es la producción de hoy: una restauración de un respaldo
+anterior al 13-10-2026, una copia de ensayo, cualquier base con datos que aún
+no la tenga. Dos cosas que la migración no dice bien de sí misma.
+
+**a) Antes: la consulta de invitaciones, con tres cosas a cero.**
 
 ```bash
 ssh vt-pg 'psql -X "${DATABASE_URL%/*}/vt" -f -' < docs/operaciones/consulta-invitaciones-vivas.sql
 ```
 
 Es de sólo lectura (una transacción `READ ONLY` que termina en `ROLLBACK`). Se
-corre **el día que se migra**, después del respaldo:
+corre el día que se migra, después del respaldo:
 
 | Bloque | Qué cuenta | Si no da cero |
 |---|---|---|
@@ -387,12 +429,11 @@ bitácora no se toca.
 
 Por el API no se llega a ninguno de los dos casos: cada respuesta es una
 transacción, de un solo lado, con su evento. Hacen falta dos transacciones que
-empiecen en el mismo microsegundo, o filas escritas a mano. Producción tenía **0
-invitaciones** el 13-10-2026 a las 18:40 UTC (medido por el supervisor), y con
-cero invitaciones los tres dan cero. Vale la medida del día en que se migre, no
-ésta.
+empiecen en el mismo microsegundo, o filas escritas a mano. Producción se migró
+con 0 invitaciones (L-213): allí no hubo nada que atribuir. Sobre una base ya
+migrada, (4g) sigue sirviendo para mirar hacia atrás: lista lo mismo.
 
-### 2 · El bloqueo de la 0089: con poco tráfico, y se reintenta
+**b) El bloqueo: con poco tráfico, y se reintenta.**
 
 La 0089 toma `ACCESS EXCLUSIVE` sobre cuatro tablas —`collaboration_invitation`,
 `match_candidate`, `capability` y `challenge`— con `lock_timeout = '5s'`. Su
@@ -414,29 +455,20 @@ bases desechables sin la 0089):
 
 Por eso:
 
-1. **Con poco tráfico.** No es una recomendación de estilo: el segundo caso le
-   cuesta la petición a una persona.
+1. **Con poco tráfico**, y mirando antes que no haya transacciones ociosas
+   (`pg_stat_activity`, `idle in transaction`). No es una recomendación de
+   estilo: el segundo caso le cuesta la petición a una persona.
 2. **Ante `lock timeout`, se reintenta.** La 0089 es una sola transacción: el
    aborto la deshace entera y no queda recibo, así que `migrar.mjs` la vuelve a
    listar como pendiente. Se vuelve a correr `migrar.mjs --aplicar`, entero y por
    el mismo camino —no la migración suelta, ni a mano—, después de mirar qué
-   tenía la tabla ocupada (`pg_stat_activity`, sesiones `idle in transaction`).
-   Es el único caso en que «si `migrar.mjs` se detiene, no se reintenta» (4.1)
-   no aplica, y sólo vale para este error.
+   tenía la tabla ocupada. Es el único caso en que «si `migrar.mjs` se detiene,
+   no se reintenta» (4.1) no aplica, y sólo vale para este error.
 3. **El API se despliega acto seguido** (paso 5). Desde que la 0089 está
-   aplicada, el API anterior responde **500** al responder o anotar una
+   aplicada, un API anterior a #343 responde **500** al responder o anotar una
    invitación: no escribe las dos columnas (`responded_side`, `responded_by`) que
    la base exige a toda respuesta. Entre una cosa y otra nadie puede responder
    una invitación.
-
-La 0094 no tiene nada de esto: es un `CREATE OR REPLACE FUNCTION`, no lee ni toca
-filas y no toma bloqueo sobre ninguna tabla. Exige que la hora de la respuesta
-sea la de la transacción también a quien invita. El API ya escribe
-`responded_at = now()` en la sentencia con que responde —el de #343, por sus dos
-caminos, y el de `main` antes de #343 (`match.service.ts`, leído en el primer
-padre de la mezcla `66ddff12`)—, así que la 0094 no abre ninguna ventana propia;
-qué commit corre el API de producción ese día lo dice `pnpm vigilar`. El bloque
-(5) de la consulta dice, sobre la base que se mire, si la 0094 está aplicada.
 
 ---
 

@@ -347,6 +347,22 @@ edita, así que nada de esta vuelta toca la 0089:
 `git diff origin/main -- db/migrations/0089_*` está vacío, y de `SELLOS.txt`
 sólo cambia una línea, la que se añade para la 0094.
 
+**Y qué pasó mientras se medía.** `origin/main` avanzó otra vez, a `c207e5aa`
+(LEDGER L-213): **la 0089 y la 0093 ya están aplicadas en producción**, con su
+ensayo sobre copia con los propietarios de producción, 0 invitaciones en el
+momento de migrar y el API desplegado detrás (`f2ecad0`). Eso no lo hizo ni lo
+midió esta rama: se lee en L-213. La rama lo mezcla en `7bcaef82` (sin
+conflictos: esos cuatro commits no tocan ningún fichero de aquí) y el commit
+siguiente ajusta el runbook y la consulta, que estaban escritos para una 0089
+todavía por aplicar. Consecuencias:
+
+- **Q-3 y Q-2 llegan a producción después del hecho.** No hubo daño: con 0
+  invitaciones el relleno no atribuyó nada, y L-213 midió 0 transacciones
+  ociosas antes de migrar. Lo escrito queda para cualquier base que aún no
+  tenga la 0089 (una restauración, una copia de ensayo) y, en una que ya la
+  tiene, el bloque (4g) sirve para mirar hacia atrás.
+- **A producción le falta sólo la 0094.**
+
 | Hallazgo del CONTRA | Dónde se resolvió |
 |---|---|
 | Q-5 · quien invita fecha la respuesta cuando quiere | migración nueva, **0094** |
@@ -391,9 +407,15 @@ corrida.
 | `79d36ca2` | **Q-3** · precondición del relleno | la 0089 (`c5b92465`) sobre nueve respondidas plantadas: aborta por tres y, retiradas, **atribuye** R2 (un evento en cada bitácora) y R6a y R6b (un evento para las dos) a `quien_invita`, sin abortar | no cambia la migración: el bloque (4g) de la consulta **lista esas tres** antes de migrar (cuentas 1 y 1; 0 y 0 en bases sin invitaciones) y el runbook dice que con una sola no se migra sin decidirla |
 | `b5d5a52f` | **Q-2** · el bloqueo de la 0089 | la 0089 decía «aquí no se cambió ni se midió» | medido y en el runbook: con `challenge` ocupada aborta a los 5,7 s por `lock timeout` y no deja nada; en un interbloqueo, la abortada es la petición de la persona y la migración termina |
 
-El commit que añade esta sección no toca código.
+Después de esos seis: `65146ab9` (esta sección), `7bcaef82` (la mezcla de
+`origin/main` en `c207e5aa`) y el que ajusta runbook, consulta y esta evidencia
+a L-213. Ninguno de los tres toca código, migraciones ni suites.
 
 ### Lo que se midió al final, sobre `b5d5a52f`
+
+(Los commits posteriores no cambian nada de lo medido aquí: de `origin/main`
+entran una prueba e2e, una prueba de la web y gobernanza. La consulta de
+operaciones se volvió a correr después de su último ajuste.)
 
 Bases reconstruidas desde cero: **81 migraciones** aplicadas como `vt_migrator`
 (`migrar.mjs`: «Al día: no falta ninguna», 81 recibos, el de la 0094 con su
@@ -440,7 +462,7 @@ sello).
 | H-6 | Sin el CHECK `collaboration_invitation_invitable`, una invitación con `candidate_invitable = false` a un candidato **propuesto** entra (**M**: «aceptado»); la suite del P0 seguía en «10 de 10» | VT-M04-RF-004 (P0): nada llega a invitación sin pasar por la lista corta. La clave foránea compuesta sola no lo impone; la sostiene ese CHECK | Hecho: caso nuevo RF004-c2 (`f9b55312`). El CHECK existe y está intacto; lo que faltaba era quien lo vigilara |
 | H-7 | `archivos-append-only.sql` (2 bloques «DEBE FALLAR») y `cobertura-territorial.sql` (4) mezclan bloques rotulados con veredictos. Con sus veredictos en PASA y **ningún** ERROR del motor, el juez da exit 0 en las dos; una suite sólo de bloques, igual de muda, da exit 1 (**M**, salida sintética, con el juez nuevo y con el anterior) | En cuanto una suite imprime un veredicto, el juez deja de juzgar sus bloques: esos ataques no los comprueba nadie | **No se tocó: no es de #343.** O el juez juzga las dos cosas cuando están las dos (puede poner en rojo esas suites: hay que medirlo), o esas dos suites pasan a veredictos como `rf004`. Issue nueva, la abre quien integra |
 | H-8 | De las 33 suites de `db/tests`, declaran su mínimo 2 | Una suite que pierde casos se lee igual que una que los pasa todos | **No se tocó.** Cada suite de veredictos puede añadir su línea; la prueba del juez ya exige que el número sea el de sus sentencias de veredicto si usan `… AS resultado;` |
-| H-9 | La 0089 no comprueba el plazo a quien invita (por SQL): anota «aceptada» una vencida y la invitada lee el desafío (**M**, INV-21f) | Decisión interina A: vigente = aceptada, o enviada en plazo | **Declarado, no cerrado** (lo pidió así quien coordina). Es una línea en la función; va con la decisión sobre A-1 / C-3 |
+| H-9 | La 0089 no comprueba el plazo a quien invita (por SQL): anota «aceptada» una vencida y la invitada lee el desafío (**M**, INV-21f) | Decisión interina A: vigente = aceptada, o enviada en plazo | **Declarado, no cerrado** (lo pidió así quien coordina). Es una línea en la función; va con la decisión sobre A-1 / C-3, que según L-213 vive en #357 |
 | H-10 | La cabecera de la 0094, ya sellada, tiene una línea de comentario de 109 columnas (un ajuste de texto que no se reenvolvió) | Estética; no cambia ninguna sentencia | No se resella por eso |
 
 De la vuelta anterior: **H-2** (el bloqueo de la 0089) deja de estar sin medir
@@ -454,18 +476,26 @@ ningún bloque «sin expectativa legible», porque ya no tiene bloques.
   corrieron (las corre quien integra). Del API se corrieron 4 ficheros.
 - Las otras 24 suites SQL, con salida real. Su juicio sí se comparó entre el
   juez nuevo y el anterior con entradas sintéticas.
-- **El ensayo del runbook** de la 0089 (`c5b92465`) y de la 0094 sobre una copia
-  de producción con los propietarios de producción. Lo hecho aquí es local.
-- Producción: nada. Que tenía 0 invitaciones el 13-10 a las 18:40 UTC lo midió
-  el supervisor; no se volvió a medir, y vale lo que dé la consulta el día que
-  se migre.
+- **El ensayo del runbook de la 0094** sobre una copia de producción con los
+  propietarios de producción: no consta. El de la 0089 (`c5b92465`) y la 0093
+  sí, en L-213; lo hizo la sesión principal, no esta rama. Lo hecho aquí es
+  local.
+- Producción: nada, ni lectura. Que se migró con 0 invitaciones y que tiene la
+  0089 aplicada se lee en L-213. Si la 0094 está o no aplicada allí lo dice el
+  bloque (5) de la consulta, corrida allí; hoy no puede estarlo: no está en
+  `origin/main`.
+- La suite `m04` y `rf004` después de mezclar `c207e5aa`: no se repitieron,
+  porque esa mezcla no toca la base, el API, las suites ni el juez (`git diff
+  --stat`, **M**).
 - El interbloqueo en que la abortada es la MIGRACIÓN (si su reloj salta con el
   ciclo ya formado): no se provocó. Por ser una sola transacción quedaría como
   con `lock timeout`, sin nada aplicado; eso último sí está medido.
 - La web y el navegador: no son de esta rama.
 - Si `apps/web/e2e/m04-invitada.spec.ts` sigue pasando con la 0094: no se
-  corrió. Su única escritura directa de la tabla es una invitación `enviada`,
-  sin respuesta (**L**), que la 0094 no mira.
+  corrió. Leído tal como queda tras la mezcla de `c207e5aa` (trece pruebas):
+  sus escrituras directas de la tabla son una invitación `enviada`, sin
+  respuesta, y el borrado de limpieza (**L**); las respuestas van por la
+  pantalla, es decir por el API, que fecha con `now()`. La 0094 no las mira.
 - `docs/architecture/generated/`: no se regeneró (`pnpm docs:inventario` lee una
   base viva). `docs:check` da VERIFIED_AS_IS.
 
@@ -474,5 +504,10 @@ ningún bloque «sin expectativa legible», porque ya no tiene bloques.
 - Las bases construidas antes de esta rama no tienen la 0094: `vt` y `vt_dev`
   necesitan `migrar.mjs`, o `pnpm preflight` dirá NO LISTO en `esquema`. Las
   desechables (`vt_ci*`, `vt_e2e`) se reconstruyen solas.
-- La 0094 no cambia el contrato ni el API: no hay nada que desplegar por ella,
-  más allá de aplicarla detrás de la 0089.
+- **Producción: falta la 0094**, y sólo ella (L-213 dejó 79 recibos, con la 0092
+  retenida). No lee ni toca filas y no bloquea ninguna tabla; aborta sola si la
+  0089 no estuviera. No cambia el contrato ni el API: no hay nada que desplegar
+  por ella. Aplicarla es un acto de producción, con su orden y su ensayo; no es
+  de esta rama.
+- Hasta que se aplique, en producción sigue siendo cierto Q-5: por SQL, quien
+  invita puede fechar su anotación. Por el API no, que escribe `now()`.
