@@ -65,6 +65,10 @@ const { servidor, PEDIDAS } = vi.hoisted(() => {
     visibility: 'private',
     createdAt: '2026-09-20T12:00:00.000Z',
     updatedAt: '2026-09-21T12:00:00.000Z',
+    // Como el API de verdad: dice de quién es. La ficha falla cerrado (#329) y
+    // sin `true` explícito no pinta el formulario que esta prueba espera.
+    organizationName: 'Universidad Adventista de Chile',
+    ownedByActiveOrganization: true,
   };
 
   const servidor = {
