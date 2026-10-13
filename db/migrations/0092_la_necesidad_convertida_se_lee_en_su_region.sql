@@ -1,17 +1,16 @@
 -- =============================================================================
--- 0092 — PROPUESTA SIN RATIFICAR (#327). NO ESTÁ SELLADA, A PROPÓSITO.
+-- 0092 — la necesidad CONVERTIDA de una empresa la lee, también en el listado,
+--        la universidad de su misma región (#327).
 --
---        La necesidad CONVERTIDA de una empresa la lee, también en el listado,
---        la universidad de su misma región.
---
--- ─── QUÉ ES ESTE ARCHIVO ────────────────────────────────────────────────────
--- Materializa las decisiones interinas I-5 e I-6 del 07-10-2026
--- (`gobernanza/DECISIONES_INTERINAS_2026-10-07.md`), que el dueño NO ha
--- ratificado (orden del 13-10-2026: «propuesta reversible, no una pieza para
--- integrar»). No tiene línea en `SELLOS.txt`: `scripts/migrar.mjs` se niega a
--- aplicar nada mientras exista un archivo sin sello, y eso es lo que impide que
--- llegue a una base por descuido. Sólo se aplicó a mano sobre bases de prueba.
--- Sellarla es un acto posterior a la ratificación, y de quien integra.
+-- ─── DE DÓNDE SALE ──────────────────────────────────────────────────────────
+-- Decisiones I-5 e I-6 del 07-10-2026
+-- (`gobernanza/DECISIONES_INTERINAS_2026-10-07.md`): «una necesidad ajena se ve
+-- desde que está `converted`, no antes, y sólo dentro de la misma región […]
+-- La ven la universidad y GORE, en listado y en ficha, sólo lectura. El
+-- borrador nunca sale de la empresa», y «el alcance es la región, no un
+-- ecosistema». Nacieron interinas; el dueño las ratificó el 13-10-2026, según
+-- la orden de sesión de ese día. Al sellar esta migración el asiento de la
+-- ratificación todavía no constaba en `gobernanza/`: lo escribe quien integra.
 --
 -- Requisitos: VT-M03-RF-008 (P0, confidencialidad), VT-SEC-TEN-001/004
 -- (aislamiento).
@@ -27,21 +26,25 @@
 -- y el API lo declara para tres rutas, las tres POR ID. El listado no trae
 -- ninguna ajena, y un organismo del Estado no lee ninguna, ni por id.
 --
--- ─── QUÉ ABRE, Y NADA MÁS (lo que I-5 e I-6 dicen literalmente) ─────────────
+-- ─── QUÉ ABRE (lo que I-5 e I-6 dicen literalmente) ─────────────────────────
 --   · quien lee es una organización `kind = 'universidad'`;
 --   · la dueña es una organización `kind = 'empresa'`;
---   · la necesidad está en estado `converted`, exactamente;
+--   · la necesidad está en estado `converted`;
 --   · las DOS organizaciones declaran `organization.region` y coincide (la
 --     comparación de la 0081 y la 0083: sin mayúsculas ni espacios de borde);
 --   · sólo LECTURA (`FOR SELECT`, sin `WITH CHECK`) de `need`;
 --   · y sólo cuando el API declara un alcance NUEVO en la transacción,
 --     `vt.alcance = 'region'`. No reutiliza `admisibilidad`: declararlo en el
---     listado abriría de paso la lectura de la Secretaría Técnica (0081), que
---     I-2 deja fuera.
+--     listado abriría de paso la lectura de la Secretaría Técnica (0081).
 --
--- ─── LO QUE I-5 E I-6 NO DICEN, Y QUEDA CERRADO ─────────────────────────────
--- Cada punto es una decisión que falta; aquí se toma la opción más protectora
--- y se nombra para que se pueda contestar con un sí o un no.
+-- El ROL de quien lee (I-4: rol y tipo atados) no lo puede mirar la base, que
+-- no conoce la membresía: esa mitad vive en el API
+-- (`apps/api/src/common/actor.ts`), que sólo declara el alcance para quien
+-- lleva el rol de su tipo. Aquí se comprueba el TIPO.
+--
+-- ─── LO QUE LA RATIFICACIÓN NO CUBRE, Y QUEDA CERRADO ───────────────────────
+-- Cada punto es una decisión que falta. Se deja la opción más protectora, y
+-- abrir cualquiera de ellos es una migración nueva, no una edición de ésta.
 --
 --   1. REGIÓN SIN DECLARAR. I-5 dice «si ambas organizaciones declaran región,
 --      tienen que coincidir» y calla sobre el caso contrario. La 0081 y la 0083
@@ -53,26 +56,26 @@
 --      `vt`, 0 de 5 organizaciones declaran `region` y 5 de 5 tienen comuna; en
 --      la copia de producción del 01-10-2026, 3 de 3 declaran «Ñuble».
 --
---   2. EL GOBIERNO REGIONAL. I-5 dice que la lee también GORE. No se abre: ver
---      el bloque «GOBIERNO REGIONAL» de más abajo, que deja la política escrita
---      y sin ejecutar, con el motivo medido.
+--   2. EL GOBIERNO REGIONAL. I-5 dice que la lee también GORE. NO SE ABRE AQUÍ:
+--      ver el bloque «GOBIERNO REGIONAL» de más abajo, con el motivo medido.
 --
---   3. LA SECRETARÍA TÉCNICA (`operador`) no entra (I-2). Sigue leyendo sólo
---      con envío vigente (0081, 0082).
+--   3. LA SECRETARÍA TÉCNICA (`operador`) no entra. Sigue leyendo sólo con
+--      envío vigente (0081, 0082).
 --
---   4. OTRA EMPRESA no lee nada.
+--   4. TABLAS HIJAS. No se abre NINGUNA: ni `file_asset` (documentos), ni
+--      `challenge`, ni `audit_event`, ni `field_origin`, ni `ai_suggestion`,
+--      ni `ai_interaction`. Los documentos de la necesidad convertida ya los lee
+--      la universidad POR ID desde la 0083; eso no cambia y no se amplía.
 --
---   5. ESTADOS. Sólo `converted`. Una necesidad archivada después de
---      convertirse deja de leerse, como en la 0083.
+--   5. ESTADOS POSTERIORES. Sólo `converted`. Una necesidad archivada después
+--      de convertirse deja de leerse, como en la 0083.
 --
 --   6. DUEÑAS QUE NO SON EMPRESA. Las necesidades convertidas de una
 --      universidad o de un organismo del Estado (anteriores a la 0085) no se
 --      comparten, como en la 0083.
 --
---   7. TABLAS HIJAS. No se abre NINGUNA: ni `file_asset` (documentos), ni
---      `challenge`, ni `audit_event`, ni `field_origin`, ni `ai_suggestion`,
---      ni `ai_interaction`. Los documentos de la necesidad convertida ya los lee
---      la universidad POR ID desde la 0083; eso no cambia y no se amplía.
+-- (Qué CAMPOS viajan en la lectura ajena es la séptima; la decide el API, no
+-- esta migración: `apps/api/src/controllers/needs.controller.ts`.)
 --
 -- ─── CÓMO CONVIVE CON LA 0081, LA 0082 Y LA 0083 ────────────────────────────
 -- No reescribe ni una línea de ellas: ni sus políticas ni sus funciones. Añade
@@ -104,14 +107,22 @@
 -- lee el catálogo. No añade ni valida claves ni hace UPDATE, DELETE o
 -- INSERT … SELECT. Por eso no lleva `SET LOCAL row_security = off`.
 --
+-- ─── ORDEN DE DESPLIEGUE ────────────────────────────────────────────────────
+-- Vale en cualquier orden respecto del API de #327. Sin el API nuevo nadie
+-- declara `vt.alcance = 'region'` y la política no devuelve nada; con el API
+-- nuevo sobre una base sin migrar, el alcance es un valor que ninguna política
+-- conoce y el listado trae sólo lo propio, como hoy.
+--
 -- ─── CÓMO SE REVIERTE ───────────────────────────────────────────────────────
--- Estas dos sentencias, en este orden (la política depende de la función),
--- devuelven `need` al estado de la 0083. No hay datos que deshacer:
+-- Con una migración nueva (nunca editando ésta), estas dos sentencias, en este
+-- orden —la política depende de la función—, devuelven `need` al estado de la
+-- 0083. No hay datos que deshacer:
 --
 --   DROP POLICY IF EXISTS need_convertida_la_lee_la_universidad_de_su_region ON need;
 --   DROP FUNCTION IF EXISTS vt_empresas_cuya_necesidad_convertida_lee(text);
 --
--- Y el comentario de la tabla vuelve al de la 0083 (su última sentencia).
+-- Y el comentario de la tabla vuelve al de la 0083 (su última sentencia). El
+-- API deja entonces de traer ajenas en el listado sin tocar una línea.
 --
 -- Idempotente: CREATE OR REPLACE y DROP POLICY IF EXISTS antes del CREATE.
 -- =============================================================================
@@ -157,11 +168,11 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 COMMENT ON FUNCTION vt_empresas_cuya_necesidad_convertida_lee(text) IS
-  'PROPUESTA SIN RATIFICAR (#327; interinas I-5 e I-6 del 07-10-2026): empresas cuyas necesidades '
-  'convertidas lee el inquilino. Vacío salvo que el API declare vt.alcance = region Y el inquilino '
-  'sea del tipo que se pregunta; sólo incluye organizaciones kind = empresa cuya region, declarada '
-  'en las dos, coincide. Sin región declarada en alguna de las dos: vacío (la 0081 y la 0083 '
-  'abren en ese caso; aquí no). De invocador: lee organization, que no lleva RLS.';
+  'Empresas cuyas necesidades convertidas lee el inquilino (#327; decisiones I-5 e I-6, ratificadas '
+  'el 13-10-2026). Vacío salvo que el API declare vt.alcance = region Y el inquilino sea del tipo que '
+  'se pregunta; sólo incluye organizaciones kind = empresa cuya region, declarada en las dos, '
+  'coincide. Sin región declarada en alguna de las dos: vacío (la 0081 y la 0083 abren en ese caso; '
+  'aquí no: decisión que falta). De invocador: lee organization, que no lleva RLS.';
 
 -- Si esta migración se aplicara a mano como superusuario, la función quedaría a
 -- su nombre y la siguiente que la reemplace —aplicada como `vt_migrator`—
@@ -197,10 +208,11 @@ CREATE POLICY need_convertida_la_lee_la_universidad_de_su_region ON need
 -- hay tres organizaciones y la única `estado` es la Secretaría Técnica de
 -- Vinculación Ñuble, con cuatro membresías activas `gestor_regional`. No hay
 -- ninguna `operador`. Abrir a `estado` le daría hoy esta lectura a la
--- Secretaría Técnica, que es justo quien I-2 dice que no entra.
+-- Secretaría Técnica, que es justo quien queda fuera (punto 3 de arriba).
 --
--- Por eso la política queda aquí, comentada. Abrirla es quitar los guiones de
--- estas sentencias ANTES de sellar; cerrarla después, su `DROP POLICY`:
+-- Por eso la política queda aquí, comentada. Abrirla es una MIGRACIÓN NUEVA con
+-- estas dos sentencias, cuando el dueño diga quién es «gobierno regional» en
+-- la base; cerrarla después, su `DROP POLICY`:
 --
 --   DROP POLICY IF EXISTS need_convertida_la_lee_el_gobierno_regional ON need;
 --   CREATE POLICY need_convertida_la_lee_el_gobierno_regional ON need
@@ -211,17 +223,19 @@ CREATE POLICY need_convertida_la_lee_la_universidad_de_su_region ON need
 --     );
 --
 -- Lo que hace instalada está medido en
--- `db/tests/necesidad-convertida-en-su-region.sql`, que la crea dentro de su
--- transacción y la deshace.
+-- `db/tests/necesidad-convertida-en-su-region.sql` (327-G), que la crea dentro
+-- de su transacción y la deshace. El API ya declara el alcance para un
+-- organismo del Estado con `gestor_regional`: el día que la política exista no
+-- hay que tocarlo.
 -- ---------------------------------------------------------------------------
 
 COMMENT ON TABLE need IS
   'Necesidad. RLS forzada: es de su organización (0003). Sólo si el API declara '
   'vt.alcance = admisibilidad la leen además: quien revisa la admisibilidad de un desafío con '
   'envío vigente nacido de ella (0081, 0082) y, DECISIÓN DEL DUEÑO del 02-10-2026, una universidad '
-  'cuando la necesidad es de una empresa y está convertida (0083). PROPUESTA SIN RATIFICAR (0092, '
-  '#327): con vt.alcance = region la lee además la universidad de la misma región que la empresa, '
-  'si las dos la declaran, cuando está convertida. Nadie más la escribe.';
+  'cuando la necesidad es de una empresa y está convertida (0083). Y sólo si el API declara '
+  'vt.alcance = region la lee además, convertida, la universidad de la misma región que la empresa, '
+  'cuando las dos la declaran (0092, #327; I-5 e I-6). Nadie más la escribe.';
 
 -- ---------------------------------------------------------------- postcondición
 -- Aborta —y deshace todo— si lo instalado no es lo que se describe arriba. Lee
@@ -273,14 +287,19 @@ BEGIN
     RAISE EXCEPTION '0092: la política nueva no exige status = converted y la regla para universidad: %', pol.condicion;
   END IF;
 
-  -- La regla sólo la llama esa política. Otra que la use —la del gobierno
-  -- regional, comentada arriba— tiene que entrar a conciencia.
+  -- La regla no respalda NINGUNA escritura ni se usa fuera de `need`: toda
+  -- política que la llame —hoy una; el día que se abra la del gobierno
+  -- regional, dos— es de `need`, permisiva, sólo de lectura y sin WITH CHECK.
   SELECT count(*) INTO n
     FROM pg_policy p
-   WHERE pg_get_expr(p.polqual, p.polrelid) LIKE '%vt_empresas_cuya_necesidad_convertida_lee(%'
-      OR pg_get_expr(p.polwithcheck, p.polrelid) LIKE '%vt_empresas_cuya_necesidad_convertida_lee(%';
-  IF n <> 1 THEN
-    RAISE EXCEPTION '0092: % políticas llaman a la regla y tiene que ser 1', n;
+   WHERE (pg_get_expr(p.polqual, p.polrelid) LIKE '%vt_empresas_cuya_necesidad_convertida_lee(%'
+          OR pg_get_expr(p.polwithcheck, p.polrelid) LIKE '%vt_empresas_cuya_necesidad_convertida_lee(%')
+     AND NOT (p.polrelid = 'public.need'::regclass
+              AND p.polcmd = 'r'
+              AND p.polpermissive
+              AND p.polwithcheck IS NULL);
+  IF n <> 0 THEN
+    RAISE EXCEPTION '0092: % política(s) usan la regla fuera de una lectura de need', n;
   END IF;
 
   -- La de escritura no se tocó: sigue siendo la del inquilino, para todo
