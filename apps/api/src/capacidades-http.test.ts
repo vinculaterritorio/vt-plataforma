@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+import { Client } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import {
@@ -1205,6 +1206,63 @@ describe("M02: capacidades por HTTP", () => {
       expect(quitada.validated_by).toBeNull();
       // Queda menos validada, no más: dársela de nuevo sigue negado.
       await denegado(await dictaminar(HEREDADA, SID_UNACH, "validada"), /registraste/i);
+    });
+
+    it("validar decide con la fila bloqueada: una edición en curso de la misma persona no se cuela por delante", async () => {
+      /*
+       * La carrera: Diego guarda una edición de la capacidad de María y, antes de
+       * que esa transacción confirme, pide validarla. Sin `FOR UPDATE` la
+       * validación LEE la fila de antes —el texto todavía es de María—, pasa el
+       * control, y su UPDATE espera al de la edición y se aplica encima: Diego
+       * sella el texto que acaba de escribir. Con el bloqueo, la lectura espera
+       * y decide sobre lo que quedó confirmado.
+       *
+       * La edición en curso se imita con una transacción abierta que hace las
+       * mismas escrituras que `actualizarCapacidad` y no confirma hasta que la
+       * petición de validar está esperando un bloqueo (`pg_locks`).
+       */
+      const deMaria = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Para la carrera" })
+      ).json()) as Capacidad;
+
+      const edicion = new Client({ connectionString: URL_MIGRADOR });
+      await edicion.connect();
+      try {
+        await edicion.query("BEGIN");
+        await edicion.query("SELECT set_config('vt.organization_id', $1, true)", [ORG_UNACH]);
+        const tocadas = await edicion.query(
+          `UPDATE capability SET title = 'Texto de Diego', last_edited_by = $2, updated_at = now()
+            WHERE id = $1`,
+          [deMaria.id, DIEGO_VT_IDENTITY],
+        );
+        expect(tocadas.rowCount, "la edición en curso tiene que tener la fila tomada").toBe(1);
+
+        const validando = dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada");
+
+        // Hasta que la petición esté de verdad esperando a la edición.
+        let esperando = false;
+        for (let i = 0; i < 100 && !esperando; i += 1) {
+          await new Promise((r) => setTimeout(r, 50));
+          esperando =
+            (await migrador.sinTenant(`SELECT 1 FROM pg_locks WHERE NOT granted LIMIT 1`)).rows
+              .length > 0;
+        }
+        expect(esperando, "la validación no llegó a esperar: la prueba no mediría la carrera").toBe(
+          true,
+        );
+
+        await edicion.query("COMMIT");
+        await denegado(await validando, /editaste/i);
+      } finally {
+        await edicion.query("ROLLBACK").catch(() => undefined);
+        await edicion.end();
+      }
+
+      const fila = await selloDe(deMaria.id);
+      expect(fila.validation_status, "Diego no selló el texto que acababa de escribir").toBe(
+        "declarada",
+      );
+      expect(fila.validated_by).toBeNull();
     });
 
     const ultimaEditoraDe = async (id: string): Promise<string | null> =>

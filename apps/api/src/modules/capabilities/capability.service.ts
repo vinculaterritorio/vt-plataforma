@@ -581,7 +581,15 @@ export const validarCapacidad = async (
         `Estado de validación inválido. Válidos: ${ESTADOS_DE_VALIDACION.join(", ")}.`,
       );
     }
-    const cap = await exigirPropia(t, ctx, id);
+    /*
+     * Con la fila BLOQUEADA, como hace `actualizarCapacidad`. La decisión de
+     * abajo depende de quién escribió el contenido y de qué dictamen hay; leída
+     * sin bloqueo, una edición en curso de la misma persona queda fuera de la
+     * foto: el control pasa con el texto anterior y el UPDATE se aplica sobre
+     * el nuevo. Reproducido el 13-10-2026 («expected 200 to be 403»): quien
+     * acababa de reescribir la capacidad sellaba su propio texto.
+     */
+    const cap = await exigirPropia(t, ctx, id, true);
 
     const yo = String(ctx.identityId);
     const sella = estado === "validada" || estado === "rechazada";

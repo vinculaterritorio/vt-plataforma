@@ -479,6 +479,14 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
     }
   });
 
+  it("validar bloquea la fila antes de decidir: la primera consulta es un SELECT … FOR UPDATE", async () => {
+    const tx = conFila({ validation_status: "declarada", created_by: OTRA, last_edited_by: OTRA });
+    await validarCapacidad(tx, ctx, CAP, "validada");
+    const sobreLaTabla = tx.calls.filter((c) => /\bcapability\b/.test(c.sql));
+    expect(sobreLaTabla[0]!.sql).toMatch(/SELECT \* FROM capability WHERE id = \$1 FOR UPDATE/);
+    expect(sobreLaTabla.at(-1)!.sql).toContain("UPDATE capability");
+  });
+
   it("quien registró sigue impedida aunque después editara otra persona", async () => {
     const tx = conFila({ validation_status: "declarada", created_by: YO, last_edited_by: OTRA });
     await expect(validarCapacidad(tx, ctx, CAP, "validada")).rejects.toMatchObject({
