@@ -221,16 +221,20 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
    * una pantalla. Hasta el 13-10 el campo se llamaba «Nota para Agrícola…» y el
    * texto decía que la vería.
    */
-  it('de la NOTA dice la verdad: de quién es el dato, que su pantalla aún no la muestra, y qué hacer', async () => {
+  it('de la NOTA dice la verdad, y la respuesta primero: quién la lee hoy, quién todavía no, y qué hacer', async () => {
     render(<ChallengeDetailPage />);
     const s = await seccion();
 
     const nota = within(s).getByText('Quién leerá la nota:').parentElement!;
     const texto = (nota.textContent ?? '').replace(/\s+/g, ' ');
-    expect(texto).toContain('queda guardada con la invitación, que pertenece a Agrícola Las Vegas Ltda.');
-    expect(texto).toContain('su pantalla del desafío todavía no la muestra');
-    expect(texto).toContain('díselo también por otro medio');
-    expect(texto).toContain('Las personas de Universidad de Ñuble la leen aquí mientras la invitación siga vigente');
+    // H-05 de ui-ux: la frase entera, en su orden. A «quién la leerá» se
+    // contesta primero quién; el porqué y qué hacer van detrás.
+    expect(texto).toBe(
+      'Quién leerá la nota: hoy, sólo las personas de Universidad de Ñuble, en esta ficha y mientras la invitación siga vigente. ' +
+        'Agrícola Las Vegas Ltda. todavía no la ve en su pantalla, aunque queda guardada con su invitación. ' +
+        'Si necesitas que la lea, escríbele por otro medio.',
+    );
+    expect(texto.indexOf('sólo las personas de')).toBeLessThan(texto.indexOf('queda guardada'));
     // El campo lleva esa explicación como descripción, y su rótulo no promete entrega.
     expect(campoDeNota(s).getAttribute('aria-describedby') ?? '').toContain(nota.id);
     expect(s.textContent).not.toMatch(/Nota para/);
@@ -412,10 +416,11 @@ describe('ficha del desafío · la invitada rechaza (0089, #343)', () => {
     await user.type(campoDeNota(s), 'Sin capacidad este semestre.');
     await user.click(rechazar());
     const dialogo = await screen.findByRole('dialog');
-    // Con nota: dónde queda y quién deja de leerla. No «la verá junto con…».
+    // Con nota: quién la leerá tras rechazar —nadie, en pantalla—, por qué y
+    // qué hacer. No «la verá junto con…».
     const dicho = (dialogo.textContent ?? '').replace(/\s+/g, ' ');
     expect(dicho).toContain(
-      'La nota que escribiste queda guardada con la invitación, que pertenece a Agrícola Las Vegas Ltda.: su pantalla todavía no la muestra, y Universidad de Ñuble dejará de poder leerla.',
+      'Nadie leerá en pantalla la nota que escribiste: Universidad de Ñuble deja de verla al rechazar, y Agrícola Las Vegas Ltda. todavía no la ve en la suya, aunque queda guardada con su invitación. Si necesitas que la lea, escríbele por otro medio.',
     );
     expect(dicho).not.toMatch(/junto con la nota/);
 

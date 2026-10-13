@@ -136,11 +136,15 @@ export function ConfirmarRechazoDeInvitacion({
               Si {organizacion} no tiene otra invitación vigente a este desafío,
               dejará de leerlo.
             </li>
+            {/* H-05 de ui-ux: la respuesta primero. Tras rechazar, la nota no
+                la lee nadie en pantalla; eso va delante, y después por qué y
+                qué hacer. */}
             {conNota && (
               <li>
-                La nota que escribiste queda guardada con la invitación, que
-                pertenece a {invita}: su pantalla todavía no la muestra, y{' '}
-                {organizacion} dejará de poder leerla.
+                Nadie leerá en pantalla la nota que escribiste: {organizacion}{' '}
+                deja de verla al rechazar, y {invita} todavía no la ve en la
+                suya, aunque queda guardada con su invitación. Si necesitas que
+                la lea, escríbele por otro medio.
               </li>
             )}
           </ul>

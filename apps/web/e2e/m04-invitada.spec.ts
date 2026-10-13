@@ -251,7 +251,7 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     await expect(invitacion).toContainText("Quién verá tu respuesta:");
     // De la nota se dice la verdad: quien invita aún no tiene pantalla que la muestre.
     await expect(invitacion).toContainText("Quién leerá la nota:");
-    await expect(invitacion).toContainText(/todavía no la muestra/);
+    await expect(invitacion).toContainText(/todavía no la ve en su pantalla/);
     await expect(invitacion.getByLabel(/Nota \(opcional\)/)).toBeVisible();
     await expect(page.getByText("Sólo lectura.")).toBeVisible();
 

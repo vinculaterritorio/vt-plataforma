@@ -315,12 +315,14 @@ function Invitacion({
             aria-describedby={`${base}-nota-quien`}
             onChange={(e) => setNota(e.target.value)}
           />
+          {/* H-05 de ui-ux: la RESPUESTA primero. La pregunta es «quién la
+              leerá», y lo primero que se lee es quién; el porqué y qué hacer
+              van detrás. Antes empezaba por dónde queda guardada. */}
           <p id={`${base}-nota-quien`} className={styles.quienLoVe}>
-            <strong>Quién leerá la nota:</strong> queda guardada con la
-            invitación, que pertenece a {invita}: es dato de esa organización,
-            aunque su pantalla del desafío todavía no la muestra. Si necesitas que
-            la lea, díselo también por otro medio. Las personas de {organizacion}{' '}
-            la leen aquí mientras la invitación siga vigente.
+            <strong>Quién leerá la nota:</strong> hoy, sólo las personas de{' '}
+            {organizacion}, en esta ficha y mientras la invitación siga vigente.{' '}
+            {invita} todavía no la ve en su pantalla, aunque queda guardada con su
+            invitación. Si necesitas que la lea, escríbele por otro medio.
           </p>
           {/* Guardar ≠ publicar: quién lee lo que se va a enviar, antes de enviarlo. */}
           <p id={`${base}-quien`} className={styles.quienLoVe}>

@@ -337,7 +337,7 @@ describe('InvitacionesRecibidas · responder', () => {
     expect(onResponder).not.toHaveBeenCalled();
 
     const dialogo = await screen.findByRole('dialog');
-    expect(dialogo.textContent).toMatch(/La nota que escribiste queda guardada con la invitación/);
+    expect(dialogo.textContent).toMatch(/Nadie leerá en pantalla la nota que escribiste/);
     await user.click(within(dialogo).getByRole('button', { name: 'Sí, rechazar la invitación' }));
 
     expect(onResponder).toHaveBeenCalledTimes(1);
