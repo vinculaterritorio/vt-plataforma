@@ -46,7 +46,8 @@
  *    y `comoTexto` (`axe.ts`) existen con las firmas que aquí se usan;
  *  · `INSERT INTO organization (legal_name, kind, region)` es el que usa
  *    `apps/api/src/pruebas/partida-de-region.ts`, y el orden de borrado es el
- *    de su `limpiar`;
+ *    de su `limpiar`; la limpieza y el rastro buscan por la MARCA, no por ids,
+ *    y el rastro cuenta también `file_asset`, `vt_session` y `vt_identity`;
  *  · los textos que se esperan son los que la pantalla pinta hoy.
  * NO se contrastó contra un navegador: selectores, tiempos de espera, que el
  * API acepte el alta y la conversión tal como van escritas y que la limpieza
@@ -179,18 +180,33 @@ test.beforeAll(async () => {
   huellaAntes = huellaDe(convertida);
 });
 
+/*
+ * TODO LO SEMBRADO SE ENCUENTRA POR LA MARCA, no por los ids que guardó este
+ * fichero (H3 del CONTRA, 13-10-2026). Con ids, un fallo entre los dos INSERT
+ * del `beforeAll` dejaba la empresa creada y la limpieza se saltaba entera,
+ * porque `universidad` seguía sin valor. Las dos organizaciones llevan la marca
+ * en `legal_name` y las dos personas en `full_name`; de ahí cuelga lo demás.
+ * Son subconsultas de SQL escritas aquí: no entra ningún valor de fuera salvo
+ * la marca, que es de este fichero y va escapada con `lit`.
+ */
+const MARCADAS = lit(`${MARCA}%`);
+const ORGS = `(select id from organization where legal_name like ${MARCADAS})`;
+const PERSONAS = `(select id from person where full_name like ${MARCADAS})`;
+const IDENTIDADES = `(select id from vt_identity where person_id in ${PERSONAS})`;
+
 /** Lo que este fichero dejó en la base, tabla por tabla; «nada» si nada. */
 function rastro(): string {
-  const orgs = `${lit(empresa ?? "")}, ${lit(universidad ?? "")}`;
-  const marca = lit(`${MARCA}%`);
   return valor(
     `select coalesce(nullif(string_agg(tabla || '=' || n, ', ' order by tabla), ''), 'nada') from (
-       select 'organization' as tabla, count(*) as n from organization where legal_name like ${marca}
-       union all select 'need', count(*) from need where organization_id::text in (${orgs})
-       union all select 'challenge', count(*) from challenge where organization_id::text in (${orgs})
-       union all select 'audit_event', count(*) from audit_event where organization_id::text in (${orgs})
-       union all select 'membership', count(*) from membership where organization_id::text in (${orgs})
-       union all select 'person', count(*) from person where full_name like ${marca}
+       select 'organization' as tabla, count(*) as n from organization where legal_name like ${MARCADAS}
+       union all select 'need', count(*) from need where organization_id in ${ORGS}
+       union all select 'challenge', count(*) from challenge where organization_id in ${ORGS}
+       union all select 'file_asset', count(*) from file_asset where organization_id in ${ORGS}
+       union all select 'audit_event', count(*) from audit_event where organization_id in ${ORGS}
+       union all select 'membership', count(*) from membership where organization_id in ${ORGS}
+       union all select 'vt_session', count(*) from vt_session where vt_identity_id in ${IDENTIDADES}
+       union all select 'vt_identity', count(*) from vt_identity where person_id in ${PERSONAS}
+       union all select 'person', count(*) from person where full_name like ${MARCADAS}
      ) q where n > 0`,
   );
 }
@@ -200,37 +216,28 @@ function rastro(): string {
  * `psql -c` —una transacción: o se va entero o no se toca nada—, con `valor`,
  * que lanza con el error de la base; después se CUENTA lo que quedó y se lanza
  * si no es cero. El orden es el de `limpiar` en
- * `apps/api/src/pruebas/partida-de-region.ts`. Sólo borra lo de las dos
- * organizaciones que creó este fichero, en la base de la suite; la semilla no
- * se toca.
+ * `apps/api/src/pruebas/partida-de-region.ts`. Sólo borra lo que lleva la marca
+ * de esta corrida, en la base de la suite; la semilla no se toca.
+ *
+ * Corre SIEMPRE, también si el `beforeAll` falló a medias: no depende de
+ * ninguna variable de este fichero, sólo de la marca.
  */
 test.afterAll(() => {
-  if (!empresa || !universidad) return;
-  const orgs = `${lit(empresa)}, ${lit(universidad)}`;
-  const identidades = [creadora, lectora]
-    .filter(Boolean)
-    .map((s) => lit(s.identidad))
-    .join(", ");
-  const personas = [creadora, lectora]
-    .filter(Boolean)
-    .map((s) => lit(s.persona))
-    .join(", ");
   valor(
-    `delete from ai_suggestion where organization_id::text in (${orgs});
-     delete from ai_interaction where organization_id::text in (${orgs});
-     delete from field_origin where organization_id::text in (${orgs});
-     delete from file_asset where organization_id::text in (${orgs});
-     delete from challenge where organization_id::text in (${orgs});
-     delete from need where organization_id::text in (${orgs});
-     delete from audit_event where organization_id::text in (${orgs});
-     delete from idempotency_record where organization_id::text in (${orgs});
-     delete from auth_event where vt_identity_id::text in (${identidades || "''"})
-        or actor_identity::text in (${identidades || "''"});
-     delete from vt_session where vt_identity_id::text in (${identidades || "''"});
-     delete from membership where organization_id::text in (${orgs});
-     delete from vt_identity where id::text in (${identidades || "''"});
-     delete from person where id::text in (${personas || "''"});
-     delete from organization where id::text in (${orgs});
+    `delete from ai_suggestion where organization_id in ${ORGS};
+     delete from ai_interaction where organization_id in ${ORGS};
+     delete from field_origin where organization_id in ${ORGS};
+     delete from file_asset where organization_id in ${ORGS};
+     delete from challenge where organization_id in ${ORGS};
+     delete from need where organization_id in ${ORGS};
+     delete from audit_event where organization_id in ${ORGS};
+     delete from idempotency_record where organization_id in ${ORGS};
+     delete from auth_event where vt_identity_id in ${IDENTIDADES} or actor_identity in ${IDENTIDADES};
+     delete from vt_session where vt_identity_id in ${IDENTIDADES};
+     delete from membership where organization_id in ${ORGS} or vt_identity_id in ${IDENTIDADES};
+     delete from vt_identity where person_id in ${PERSONAS};
+     delete from person where full_name like ${MARCADAS};
+     delete from organization where legal_name like ${MARCADAS};
      select 'retirado';`,
   );
   const quedan = rastro();
