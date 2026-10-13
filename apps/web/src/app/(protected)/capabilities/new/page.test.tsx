@@ -7,7 +7,11 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import NewCapabilityPage from './page';
+
+expect.extend(toHaveNoViolations);
 import { createCapability, listTaxonomy } from '@/services/capabilities';
 
 const push = vi.hoisted(() => vi.fn());
@@ -112,5 +116,51 @@ describe('/capabilities/new · autorización (#330)', () => {
       screen.getByText(/El registro de capacidades corresponde a las universidades \(gestor institucional\)/),
     ).toBeDefined();
     expect(createCapability).not.toHaveBeenCalled();
+  });
+});
+
+describe('/capabilities/new · teclado y axe tras pasar a la hoja propia (#344, criterios 8 y 12)', () => {
+  it('axe sin violaciones con el formulario a la vista', async () => {
+    const { container } = render(<NewCapabilityPage />);
+    expect(screen.getByLabelText('Título')).toBeDefined();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('axe sin violaciones cuando no se ofrece el formulario', async () => {
+    sesion.role = 'gestor_regional';
+    const { container } = render(<NewCapabilityPage />);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('una sola cabecera de primer nivel, la del sistema, y sin repetir el título en la línea de sitio', () => {
+    render(<NewCapabilityPage />);
+    const h1 = screen.getAllByRole('heading', { level: 1 });
+    expect(h1.map((h) => h.textContent)).toEqual(['Registrar capacidad']);
+    // Antes decía «Universidad del Biobío · Registrar capacidad».
+    expect(screen.queryByText('Universidad del Biobío · Registrar capacidad')).toBeNull();
+    expect(screen.getByText('Universidad del Biobío')).toBeDefined();
+  });
+
+  it('el tabulador recorre el formulario en el orden en que se ve', async () => {
+    const user = userEvent.setup();
+    render(<NewCapabilityPage />);
+    const recorrido: string[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      await user.tab();
+      const el = document.activeElement as HTMLElement;
+      if (el === document.body) {
+        recorrido.push('(fuera)');
+        continue;
+      }
+      const etiqueta = el.id ? document.querySelector(`label[for="${el.id}"]`)?.textContent : null;
+      recorrido.push((etiqueta ?? el.textContent ?? '').replace(/\s*\*.*$/, '').trim());
+    }
+    expect(recorrido).toEqual([
+      '¿De quién es la capacidad?',
+      'Título',
+      'Descripción',
+      'Registrar capacidad',
+      '(fuera)',
+    ]);
   });
 });

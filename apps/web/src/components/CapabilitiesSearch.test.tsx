@@ -5,6 +5,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe, toHaveNoViolations } from "jest-axe";
 import { CapabilitiesSearch } from "./CapabilitiesSearch";
 import { dejarAvisoAlVolver, recogerAvisoAlVolver } from "@/lib/aviso-de-capacidad";
 import {
@@ -27,6 +29,8 @@ vi.mock("next/link", () => ({
     <a href={href}>{children}</a>
   ),
 }));
+
+expect.extend(toHaveNoViolations);
 
 const buscar = vi.mocked(searchCapabilities);
 const taxonomia = vi.mocked(listTaxonomy);
@@ -949,6 +953,204 @@ describe("CapabilitiesSearch", () => {
       render(<CapabilitiesSearch canManage={true} />);
       await waitFor(() => expect(avisoAlVolver()).not.toBeNull());
       expect(screen.getByText('Buscando capacidades…')).toBeDefined();
+    });
+  });
+
+  describe('teclado: el orden de tabulación es el orden visual, y todo se activa sin ratón (criterio 12)', () => {
+    /** Las cuatro filas que enseñan todos los controles que puede tener una fila. */
+    const FILAS = [
+      // Declarada, y quien mira puede validarla: los cuatro controles.
+      cap({ id: 'c-todo', title: 'A · con todo', puedeValidar: true }),
+      // Validada, y quien mira puede quitar la validación.
+      cap({ id: 'c-validada', title: 'B · validada', validationStatus: 'validada', puedeRetirarDictamen: true }),
+      // Declarada y propia de quien mira: sin «Validar», con motivo.
+      cap({
+        id: 'c-motivo',
+        title: 'C · con motivo',
+        puedeValidar: false,
+        motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA,
+      }),
+      // De otra institución: sin controles.
+      cap({ id: 'c-ajena', title: 'D · ajena', ownedByMe: false, organizationName: 'Agrícola Las Vegas Ltda.' }),
+    ];
+
+    async function montar() {
+      buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
+      const user = userEvent.setup();
+      const montado = render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-todo');
+      return { user, ...montado };
+    }
+
+    /** Lo que tiene el foco, dicho como lo leería una persona: «rol nombre · fila». */
+    const dondeEstaElFoco = () => {
+      const el = document.activeElement as HTMLElement;
+      const fila = el.closest('tr')?.getAttribute('data-testid') ?? 'fuera';
+      const rol = el.tagName === 'A' ? 'enlace' : el.tagName === 'BUTTON' ? 'botón' : el.tagName.toLowerCase();
+      return `${rol} «${el.textContent?.trim()}» · ${fila}`;
+    };
+
+    it('recorre las filas en orden: Editar, Pedir revisión, Validar o Quitar, y la visibilidad', async () => {
+      const { user } = await montar();
+      // Se parte del último filtro: lo siguiente es la tabla.
+      screen.getByLabelText(/Sólo las de mi organización/i).focus();
+
+      const recorrido: string[] = [];
+      for (let i = 0; i < 10; i += 1) {
+        await user.tab();
+        if (document.activeElement === document.body) break;
+        recorrido.push(dondeEstaElFoco());
+      }
+
+      expect(recorrido).toEqual([
+        'enlace «Editar» · cap-c-todo',
+        'botón «Pedir revisión» · cap-c-todo',
+        'botón «Validar» · cap-c-todo',
+        'botón «Compartir con la región» · cap-c-todo',
+        'enlace «Editar» · cap-c-validada',
+        'botón «Quitar validación» · cap-c-validada',
+        'botón «Compartir con la región» · cap-c-validada',
+        // Sin «Validar»: el motivo es texto y el tabulador no se para en él.
+        'enlace «Editar» · cap-c-motivo',
+        'botón «Pedir revisión» · cap-c-motivo',
+        'botón «Compartir con la región» · cap-c-motivo',
+      ]);
+      // Y ahí se acaba: la fila ajena no tiene nada donde pararse.
+      await user.tab();
+      expect(document.activeElement?.closest('tr')).toBeNull();
+    });
+
+    it('hacia atrás el orden es el inverso', async () => {
+      const { user } = await montar();
+      within(screen.getByTestId('cap-c-validada')).getByRole('button', { name: 'Quitar validación' }).focus();
+      await user.tab({ shift: true });
+      expect(dondeEstaElFoco()).toBe('enlace «Editar» · cap-c-validada');
+      await user.tab({ shift: true });
+      expect(dondeEstaElFoco()).toBe('botón «Compartir con la región» · cap-c-todo');
+    });
+
+    it('nada que no sea un enlace o un botón de verdad entra en el orden: ni filas, ni celdas, ni motivos', async () => {
+      const { container } = await montar();
+      const conTabindex = Array.from(container.querySelectorAll('[tabindex]'));
+      // Sólo el contenedor de avisos, y con -1: recibe el foco por programa.
+      expect(conTabindex.map((el) => [el.tagName, el.getAttribute('tabindex')])).toEqual([['DIV', '-1']]);
+      expect(container.querySelectorAll('tr[onclick], td[onclick], tr[role="button"]').length).toBe(0);
+    });
+
+    it('«Pedir revisión» se activa con Intro, sin ratón', async () => {
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-todo', title: 'A · con todo', validationStatus: 'en_revision' }) as never,
+      );
+      const { user } = await montar();
+      within(screen.getByTestId('cap-c-todo')).getByRole('link', { name: 'Editar' }).focus();
+      await user.tab();
+      await user.keyboard('{Enter}');
+      await screen.findByText(/Se pidió la revisión de «A · con todo»/);
+      expect(setValidationStatus).toHaveBeenCalledWith('c-todo', 'en_revision');
+    });
+
+    it('«Quitar validación» se activa con Espacio, y el foco acaba en el aviso', async () => {
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-validada', title: 'B · validada', validationStatus: 'declarada' }) as never,
+      );
+      const { user } = await montar();
+      within(screen.getByTestId('cap-c-validada')).getByRole('button', { name: 'Quitar validación' }).focus();
+      await user.keyboard(' ');
+      const aviso = await screen.findByText(/Se quitó la validación de «B · validada»/);
+      expect(setValidationStatus).toHaveBeenCalledWith('c-validada', 'declarada');
+      await waitFor(() => expect((document.activeElement as HTMLElement).contains(aviso)).toBe(true));
+      expect(document.activeElement).not.toBe(document.body);
+      // Desde el aviso, el siguiente tabulador entra en la tabla por arriba.
+      await user.tab();
+      expect(dondeEstaElFoco()).toBe('enlace «Editar» · cap-c-todo');
+    });
+
+    it('en el aviso de error, «Actualizar el listado» se alcanza con un tabulador desde el aviso', async () => {
+      vi.mocked(setValidationStatus).mockRejectedValue(new Error(MOTIVO_ES_LA_AUTORA));
+      const { user } = await montar();
+      within(screen.getByTestId('cap-c-todo')).getByRole('button', { name: 'Validar' }).focus();
+      await user.keyboard('{Enter}');
+      const alerta = await screen.findByRole('alert');
+      await waitFor(() => expect((document.activeElement as HTMLElement).contains(alerta)).toBe(true));
+      await user.tab();
+      expect(document.activeElement).toBe(within(alerta).getByRole('button', { name: 'Actualizar el listado' }));
+    });
+  });
+
+  describe('axe sin violaciones (criterio 12)', () => {
+    const FILAS = [
+      cap({ id: 'c-todo', title: 'A · con todo', puedeValidar: true }),
+      cap({ id: 'c-validada', title: 'B · validada', validationStatus: 'validada', puedeRetirarDictamen: true }),
+      cap({
+        id: 'c-motivo',
+        title: 'C · con motivo',
+        validationStatus: 'rechazada',
+        puedeRetirarDictamen: false,
+        motivoNoPuedeRetirarDictamen: MOTIVO_NO_REVIERTE_RECHAZO_AJENO,
+      }),
+      cap({ id: 'c-revision', title: 'D · en revisión', validationStatus: 'en_revision', puedeValidar: true }),
+      cap({ id: 'c-ajena', title: 'E · ajena', ownedByMe: false, organizationName: 'Agrícola Las Vegas Ltda.' }),
+    ];
+
+    it('el listado con todas las acciones a la vista, los cuatro estados, un motivo y la nota', async () => {
+      buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
+      const { container } = render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-todo');
+      // Lo que se está midiendo está de verdad en pantalla.
+      expect(screen.getAllByRole('button', { name: 'Validar' })).toHaveLength(2);
+      expect(screen.getByRole('button', { name: 'Quitar validación' })).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Pedir revisión' })).toBeDefined();
+      expect(screen.getByText(MOTIVO_NO_REVIERTE_RECHAZO_AJENO)).toBeDefined();
+      expect(screen.getByText(/Pedir revisión no es validar/)).toBeDefined();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it.each([
+      ['de anulación', { tipo: 'sello_anulado' as const, titulo: 'A · con todo', compartida: false }],
+      ['de guardado', { tipo: 'guardada' as const, titulo: 'A · con todo', compartida: true }],
+    ])('con el aviso %s al volver de editar', async (_cual, aviso) => {
+      buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
+      dejarAvisoAlVolver(aviso);
+      const { container } = render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-todo');
+      expect(container.querySelector('[data-aviso-al-volver]')).not.toBeNull();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('con el aviso de una acción que salió bien', async () => {
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-todo', title: 'A · con todo', validationStatus: 'en_revision' }) as never,
+      );
+      buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
+      const { container } = render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-todo');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
+      await screen.findByText(/Se pidió la revisión/);
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('con el aviso de una acción que falló, y su botón', async () => {
+      vi.mocked(setValidationStatus).mockRejectedValue(new Error(MOTIVO_ES_LA_AUTORA));
+      buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
+      const { container } = render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-todo');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      await screen.findByRole('alert');
+      expect(screen.getByRole('button', { name: 'Actualizar el listado' })).toBeDefined();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('vacío, y con el fallo de carga', async () => {
+      buscar.mockResolvedValueOnce({ capacidades: [], total: 0 });
+      const vacio = render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByText(/Todavía no hay capacidades/);
+      expect(await axe(vacio.container)).toHaveNoViolations();
+      vacio.unmount();
+
+      buscar.mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+      const roto = render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByText('No se pudieron buscar las capacidades.');
+      expect(await axe(roto.container)).toHaveNoViolations();
     });
   });
 

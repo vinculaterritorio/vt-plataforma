@@ -693,6 +693,138 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
     });
   });
 
+  describe('teclado y axe (criterio 12)', () => {
+    /** Lo que tiene el foco: la etiqueta del campo, o el texto del enlace o botón. */
+    const dondeEstaElFoco = () => {
+      const el = document.activeElement as HTMLElement;
+      if (el === document.body) return '(fuera)';
+      const etiqueta = el.id ? document.querySelector(`label[for="${el.id}"]`)?.textContent : null;
+      // La etiqueta de un campo obligatorio lleva su marca: se quita para leerla.
+      return (etiqueta ?? el.textContent ?? '').replace(/\s*\*.*$/, '').trim();
+    };
+
+    async function recorrer(veces: number) {
+      const user = userEvent.setup();
+      const recorrido: string[] = [];
+      for (let i = 0; i < veces; i += 1) {
+        await user.tab();
+        recorrido.push(dondeEstaElFoco());
+      }
+      return recorrido;
+    }
+
+    it('el tabulador recorre el formulario en el orden en que se ve, y acaba en «Guardar cambios»', async () => {
+      vi.mocked(listTaxonomy).mockResolvedValue([
+        { id: '0a000000-0000-4000-8000-00000000000a', code: 'AGRO', label: 'Agroindustria', parentId: null },
+      ]);
+      vi.mocked(getCapability).mockResolvedValue(
+        // Validada y de unidad: con el aviso arriba y todos los campos a la vista.
+        mockCapacidad({ validationStatus: 'validada', subjectType: 'unidad', subjectUnit: 'Facultad de Ingeniería' }),
+      );
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Categoría')).toBeDefined());
+      expect(screen.getByRole('note')).toBeDefined();
+
+      expect(await recorrer(7)).toEqual([
+        // El aviso de arriba es texto: el tabulador no se para en él.
+        '¿De quién es la capacidad?',
+        'Nombre de la unidad',
+        'Título',
+        'Descripción',
+        'Categoría',
+        'Cancelar',
+        'Guardar cambios',
+      ]);
+      // Y es lo último: no queda nada escondido detrás.
+      expect(await recorrer(1)).toEqual(['(fuera)']);
+    });
+
+    it('una capacidad de persona no ofrece cambiar el sujeto: el recorrido empieza en el título', async () => {
+      vi.mocked(getCapability).mockResolvedValue(
+        mockCapacidad({ subjectType: 'persona', personName: 'María Fuentes' }),
+      );
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      expect(await recorrer(4)).toEqual(['Título', 'Descripción', 'Cancelar', 'Guardar cambios']);
+    });
+
+    it('se guarda sin ratón: Intro en el título envía el formulario', async () => {
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Título'), ' 2{Enter}');
+      await waitFor(() =>
+        expect(updateCapability).toHaveBeenCalledWith('cap-1', { title: 'Laboratorio de Fabricación 2' }),
+      );
+    });
+
+    it('«Guardar cambios» se activa con Espacio', async () => {
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      screen.getByRole('button', { name: 'Guardar cambios' }).focus();
+      await user.keyboard(' ');
+      await waitFor(() => expect(updateCapability).toHaveBeenCalledTimes(1));
+    });
+
+    it('ningún elemento no interactivo entra en el orden de tabulación', async () => {
+      vi.mocked(updateCapability).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+      const user = userEvent.setup();
+      const { container } = render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await screen.findByRole('alert');
+      // Sólo el aviso de error, y con -1: recibe el foco por programa.
+      expect(
+        Array.from(container.querySelectorAll('[tabindex]')).map((el) => [
+          el.getAttribute('role'),
+          el.getAttribute('tabindex'),
+        ]),
+      ).toEqual([['alert', '-1']]);
+    });
+
+    it('axe sin violaciones con el aviso de un fallo al guardar', async () => {
+      vi.mocked(updateCapability).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+      const user = userEvent.setup();
+      const { container } = render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await screen.findByRole('alert');
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('axe sin violaciones con un campo marcado como rechazado', async () => {
+      const user = userEvent.setup();
+      const { container } = render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.clear(screen.getByLabelText('Título'));
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      expect(screen.getByLabelText('Título').getAttribute('aria-invalid')).toBe('true');
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('axe sin violaciones con «no cambiaste nada»', async () => {
+      const user = userEvent.setup();
+      const { container } = render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await screen.findByRole('status');
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('axe sin violaciones cuando la capacidad no se pudo leer', async () => {
+      vi.mocked(getCapability)
+        .mockReset()
+        .mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+      const { container } = render(<EditCapabilityPage />);
+      await screen.findByRole('alert');
+      expect(await axe(container)).toHaveNoViolations();
+    });
+  });
+
   it('«Cancelar» navega: es un enlace al listado, no un botón', async () => {
     render(<EditCapabilityPage />);
     await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
