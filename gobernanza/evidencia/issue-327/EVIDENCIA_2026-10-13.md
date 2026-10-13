@@ -9,7 +9,7 @@ ejecutando; **L**, leído en el código o en el catálogo.
 |---|---|
 | Issue | #327 — «La universidad y el gobierno regional no pueden leer ninguna necesidad ajena: RLS sólo por organización y need.visibility sin uso» (P1, peso L) |
 | Rama | `worktree-agent-a84408df3e8805324`. Sin mezclar en `main`, sin empujar |
-| Medido sobre | `86ee642e` — la rama con el `main` local (`13ee3d77`) ya mezclado: 78 migraciones. El commit que añade este fichero no toca código |
+| Medido sobre | `86ee642e` — la rama con el `main` local (`13ee3d77`) ya mezclado: 78 migraciones. Los commits que añaden este fichero no tocan código; `docs:check` y `check:learning` corrieron con él ya añadido |
 | Base | Propia y desechable (`vt_a327*`), construida desde `db/migrations` de la rama con `scripts/migrar.mjs` («78 migración(es) aplicada(s) y registrada(s)») más `db/seed-dev.sql`. Instancia local, PostgreSQL 18.6 en `127.0.0.1:55432`. Nunca `vt`, `vt_dev` ni producción. Borrada al terminar |
 | Entorno | `pnpm preflight --gate` en LISTO antes de cada corrida de pruebas. `tsc` corrió con la CPU saturada: es determinista y no depende del reloj |
 
@@ -112,6 +112,8 @@ región leería exactamente lo mismo.
 | Contrato | `pnpm dlx @apidevtools/swagger-cli validate specs/001-vs01/contracts/openapi.yaml` | válido |
 | Tipos | `pnpm --dir apps/api typecheck` | 0 errores |
 | Lint | `pnpm --dir apps/api lint` (`eslint src --max-warnings 2`) | salida 0: 0 errores, 2 avisos, los dos en ficheros que esta rama no toca (`esquema-minimo.test.ts`, `identidad-de-build.ts`) |
+| Documentación de arquitectura | `pnpm docs:check` | salida 0: «ESTADO DOCUMENTAL: VERIFIED_AS_IS», 0 fallos duros y 0 avisos; 210 rutas, ninguna fuera del contrato ni sin implementación |
+| Protocolo de aprendizaje | `pnpm check:learning` | salida 0: «All validations passed» |
 
 Los 13 ficheros de vitest, por lado:
 
@@ -165,7 +167,6 @@ activada y forzada. La función de la regla es de `vt_migrator`, sin
   `conLecturaDeLaRegion`: son dos idas más a la base por llamada, sólo para la
   universidad. La medida anterior (60.002 necesidades, 23,9 ms la página) es de
   antes de ese cambio.
-- `pnpm docs:check` y `pnpm check:learning`.
 
 ## Decisiones del dueño que faltan
 
