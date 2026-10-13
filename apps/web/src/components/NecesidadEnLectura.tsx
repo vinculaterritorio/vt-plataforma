@@ -18,6 +18,17 @@
  *
  * No escribe nada y no ofrece ningún control de escritura: lo que quien revisa
  * no puede hacer, no se muestra. Lo único accionable es descargar.
+ *
+ * ─────────────────────────────────────────────────────────────── DOS MODOS (#329)
+ *
+ *   `origen` (por defecto) — dentro de la ficha de un DESAFÍO, para quien
+ *     revisa su admisibilidad: la necesidad «de origen», con sus documentos
+ *     descargables. Sin ellos no se puede decidir.
+ *   `ficha` — la ficha `/needs/[id]` de una necesidad que NO es de la
+ *     organización activa (o que no se pudo confirmar que lo sea). Sólo lectura
+ *     estricta, por decisión del concilio del 13-10-2026: el texto, y nada
+ *     accionable. Ni documentos ni su encabezado; quién la registró lo dice la
+ *     cabecera de la ficha, así que aquí no se repite.
  */
 
 'use client';
@@ -31,24 +42,35 @@ import { pesoLegible } from '@/lib/adjuntos';
 import { FalloDeCarga } from './FalloDeCarga';
 import styles from './NecesidadEnLectura.module.css';
 
-interface Props {
+interface PropsComunes {
   need: Need;
-  /** `null` = no se pudieron leer, que no es «no hay documentos» (#310). */
-  documentos: NeedDocument[] | null;
-  onReintentarDocumentos: () => void;
   /** Nivel del encabezado del bloque, según dónde se monte. */
   nivel?: 2 | 3;
   /** Identificador del encabezado: tiene que ser único en la pantalla. */
   idTitulo?: string;
 }
 
-export function NecesidadEnLectura({
-  need,
-  documentos,
-  onReintentarDocumentos,
-  nivel = 2,
-  idTitulo = 'necesidad-origen-titulo',
-}: Props) {
+interface PropsDeOrigen extends PropsComunes {
+  modo?: 'origen';
+  /** `null` = no se pudieron leer, que no es «no hay documentos» (#310). */
+  documentos: NeedDocument[] | null;
+  onReintentarDocumentos: () => void;
+}
+
+/** En la ficha no hay documentos: el tipo no deja pasarlos por descuido. */
+interface PropsDeFicha extends PropsComunes {
+  modo: 'ficha';
+  documentos?: never;
+  onReintentarDocumentos?: never;
+}
+
+type Props = PropsDeOrigen | PropsDeFicha;
+
+export function NecesidadEnLectura(props: Props) {
+  const { need, nivel = 2, idTitulo = 'necesidad-origen-titulo' } = props;
+  const enFicha = props.modo === 'ficha';
+  const documentos = enFicha ? null : props.documentos;
+  const onReintentarDocumentos = enFicha ? undefined : props.onReintentarDocumentos;
   const [descargando, setDescargando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const Titulo = nivel === 2 ? 'h2' : 'h3';
@@ -77,14 +99,16 @@ export function NecesidadEnLectura({
   return (
     <section className={styles.bloque} aria-labelledby={idTitulo}>
       <Titulo id={idTitulo} className={styles.encabezado}>
-        Necesidad de origen
+        {enFicha ? 'Lo que se registró' : 'Necesidad de origen'}
       </Titulo>
-      <p className={styles.explicacion}>
-        {need.organizationName
-          ? `La registró ${conPunto(need.organizationName)} `
-          : 'La registró la organización que presenta el desafío. '}
-        Puedes leerla y descargar sus documentos; no se puede modificar desde aquí.
-      </p>
+      {!enFicha && (
+        <p className={styles.explicacion}>
+          {need.organizationName
+            ? `La registró ${conPunto(need.organizationName)} `
+            : 'La registró la organización que presenta el desafío. '}
+          Puedes leerla y descargar sus documentos; no se puede modificar desde aquí.
+        </p>
+      )}
 
       <dl className={styles.campos}>
         <dt>Título</dt>
@@ -105,35 +129,42 @@ export function NecesidadEnLectura({
         )}
       </dl>
 
-      <Subtitulo className={styles.subencabezado}>Documentos</Subtitulo>
-      {documentos === null ? (
-        <FalloDeCarga
-          tono="nota"
-          que="No se pudieron leer los documentos de esta necesidad."
-          onReintentar={onReintentarDocumentos}
-        />
-      ) : documentos.length === 0 ? (
-        <p className={styles.vacio}>Esta necesidad no tiene documentos adjuntos.</p>
-      ) : (
-        <ul className={styles.documentos} aria-label="Documentos de la necesidad de origen">
-          {documentos.map((doc) => (
-            <li key={doc.id} className={styles.documento}>
-              <span className={styles.nombre}>
-                {doc.fileName} <span className={styles.peso}>({pesoLegible(doc.sizeBytes)})</span>
-              </span>
-              <Button
-                type="button"
-                variant="tertiary"
-                size="compact"
-                loading={descargando === doc.id}
-                aria-label={`Descargar ${doc.fileName}`}
-                onClick={() => void descargar(doc)}
-              >
-                Descargar
-              </Button>
-            </li>
-          ))}
-        </ul>
+      {/* En la ficha no hay documentos ni su encabezado: un «Documentos» vacío
+          prometería algo que esa pantalla no da (#329). */}
+      {enFicha ? null : (
+        <>
+          <Subtitulo className={styles.subencabezado}>Documentos</Subtitulo>
+          {documentos === null ? (
+            <FalloDeCarga
+              tono="nota"
+              que="No se pudieron leer los documentos de esta necesidad."
+              onReintentar={onReintentarDocumentos}
+            />
+          ) : documentos.length === 0 ? (
+            <p className={styles.vacio}>Esta necesidad no tiene documentos adjuntos.</p>
+          ) : (
+            <ul className={styles.documentos} aria-label="Documentos de la necesidad de origen">
+              {documentos.map((doc) => (
+                <li key={doc.id} className={styles.documento}>
+                  <span className={styles.nombre}>
+                    {doc.fileName}{' '}
+                    <span className={styles.peso}>({pesoLegible(doc.sizeBytes)})</span>
+                  </span>
+                  <Button
+                    type="button"
+                    variant="tertiary"
+                    size="compact"
+                    loading={descargando === doc.id}
+                    aria-label={`Descargar ${doc.fileName}`}
+                    onClick={() => void descargar(doc)}
+                  >
+                    Descargar
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
       {error && (
         <p className={styles.error} role="alert">

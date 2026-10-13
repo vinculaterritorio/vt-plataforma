@@ -18,8 +18,15 @@
  * Hay dos casos en que esta ruta enseña una necesidad de otra organización, en
  * sólo lectura, sin pasos y sin historial: la Secretaría Técnica, cuando el
  * desafío tiene un envío vigente a su revisión (migraciones 0081 y 0082), y
- * una universidad, cuando la empresa ya la convirtió (0083, decisión del dueño
- * del 02-10-2026). Un borrador sigue sin verse.
+ * una universidad, cuando la empresa de su región ya la convirtió (0083, 0092
+ * y 0093). Un borrador sigue sin verse.
+ *
+ * #329 (concilio del 13-10-2026). Qué es propia lo dice el contrato
+ * (`ownedByActiveOrganization`) y la ficha FALLA CERRADO: sólo `true` explícito
+ * abre el flujo. `false` o el campo ausente es SÓLO LECTURA ESTRICTA: sin
+ * edición, sin asistente de IA —ni en consulta: mandaría texto ajeno al
+ * proveedor—, sin conversión, sin documentos y sin historial; y nada de eso se
+ * le pide al API. El control real está en el servidor; aquí se deja de ofrecer.
  */
 
 /*
@@ -68,6 +75,7 @@ import { NeedAssistant } from '@/components/NeedAssistant';
 import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
 import { AvisoDeConflicto } from '@/components/AvisoDeConflicto';
 import { esConflictoDeVersion } from '@/lib/conflicto-de-version';
+import { esPropia, propiedadDe } from '@/lib/propiedad';
 import { useAlertaALaVista } from '@/lib/useAlertaALaVista';
 import { Cargando } from '@/components/Cargando';
 import { useSession } from '@/contexts/SessionContext';
@@ -199,8 +207,14 @@ export default function NeedDetailPage() {
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
   const role = org?.role;
-  const canEdit = canEditNeedDraft(role);
-  const canStructure = canStructureNeed(role);
+  /*
+   * #329. El rol dice qué puede hacer la persona con lo SUYO; que esto sea suyo
+   * lo dice el servidor. Sin un `true` explícito no hay edición ni asistente,
+   * tenga el rol que tenga.
+   */
+  const propia = need !== null && esPropia(need);
+  const canEdit = propia && canEditNeedDraft(role);
+  const canStructure = propia && canStructureNeed(role);
   const locked = need?.status === 'converted' || need?.status === 'archived';
   const soloLectura = locked || !canEdit;
 
@@ -215,14 +229,18 @@ export default function NeedDetailPage() {
       communeCut: needData.communeCut ?? undefined,
     });
     /*
+     * #329. Lo que sigue —desafíos, historial, documentos— se pide SÓLO de una
+     * necesidad que el servidor dijo que es propia. De una ajena o sin
+     * confirmar no se pide nada: el historial daría un 404 que tumbaría la
+     * carga, y los documentos no se muestran en esta ficha.
+     */
+    const esDeAqui = esPropia(needData);
+    /*
      * Sólo una necesidad propia y ya convertida puede tener desafío. Que la
      * lista de desafíos falle no tumba la ficha: la cabecera dice de qué depende.
      */
     let desafios: Awaited<ReturnType<typeof listChallenges>> | null = null;
-    if (
-      needData.ownedByActiveOrganization !== false &&
-      (needData.status === 'converted' || needData.status === 'archived')
-    ) {
+    if (esDeAqui && (needData.status === 'converted' || needData.status === 'archived')) {
       try {
         desafios = await listChallenges();
       } catch {
@@ -236,13 +254,12 @@ export default function NeedDetailPage() {
         desafios !== null && desafios.length < TOPE_DEL_LISTADO,
       ),
     );
-    // De otra organización (0081): su historial no se abre a quien revisa, y
-    // pedirlo daría un 404 que tumbaría la carga entera de la ficha.
-    if (needData.ownedByActiveOrganization === false) {
+    if (!esDeAqui) {
       setEvents([]);
-    } else {
-      setEvents(await getAuditLog('need', params.id));
+      setDocuments([]);
+      return;
     }
+    setEvents(await getAuditLog('need', params.id));
     try {
       setDocuments(await listNeedDocuments(params.id));
     } catch {
@@ -474,27 +491,47 @@ export default function NeedDetailPage() {
     );
   }
 
-  // Necesidad de otra organización: sólo lectura, sin pasos, sin historial.
-  if (need.ownedByActiveOrganization === false) {
-    const duena = need.organizationName ?? 'otra organización';
+  /*
+   * #329. Todo lo que no sea «propia» dicho por el servidor: sólo lectura
+   * estricta. Dos textos, porque son dos situaciones:
+   *
+   *   ajena          — se sabe de quién es, y se dice;
+   *   sin confirmar  — la respuesta no dijo de quién es. No se afirma que sea
+   *                    de otra ni que sea propia: se dice qué pasó y qué hacer.
+   *
+   * «Sólo lectura» va en texto y en negrita, no en un color: es lo primero que
+   * se lee bajo el título.
+   */
+  if (!propia) {
+    const ajena = propiedadDe(need) === 'ajena';
+    const duena = need.organizationName?.trim() || null;
     return (
       <div className={styles.page}>
         <PageHeader
-          organizacion={duena}
+          organizacion={duena ?? (ajena ? 'Otra organización' : 'Organización sin confirmar')}
           titulo={need.title || 'Sin título'}
+          accion={
+            <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
+              {needStatusLabel(need.status)}
+            </Badge>
+          }
           bajada={
-            <>
-              <strong>Sólo lectura.</strong> La registró {duena}. Desde {orgName} se puede leer;
-              no se puede modificar.
-            </>
+            ajena ? (
+              <>
+                <strong>Sólo lectura.</strong> La registró {duena ?? 'otra organización'}. Desde{' '}
+                {orgName} se puede leer; no se puede modificar.
+              </>
+            ) : (
+              <>
+                <strong>Sólo lectura.</strong> No se pudo confirmar que esta necesidad sea de{' '}
+                {orgName}, así que no se ofrece cambiarla. Recarga la página; si sigue igual, avisa
+                a quien administra la plataforma.
+              </>
+            )
           }
         />
         <div className={styles.columna}>
-          <NecesidadEnLectura
-            need={need}
-            documentos={documents}
-            onReintentarDocumentos={releerDocumentos}
-          />
+          <NecesidadEnLectura modo="ficha" need={need} idTitulo="necesidad-en-lectura-titulo" />
         </div>
       </div>
     );
