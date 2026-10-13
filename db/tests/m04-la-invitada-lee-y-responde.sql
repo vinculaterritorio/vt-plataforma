@@ -740,6 +740,60 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
+-- N-1 (#343, 13-10-2026). LÍMITE CONOCIDO DE LA REGLA DE ARRIBA: SE FIJA, NO SE
+-- DECIDE. La regla de C-2 dice «una invitación sólo queda aceptada o rechazada
+-- si estaba enviada». No dice nada de SALIR de una respuesta: por SQL, la
+-- organización dueña de la invitación la devuelve de `rechazada` a `enviada` y
+-- luego la anota `aceptada`. Son dos sentencias, y cada una cumple la regla.
+--
+--   · Por el API no se alcanza: ninguna ruta devuelve una invitación a
+--     `enviada`, y la de anotar exige que SIGA enviada en la misma sentencia.
+--   · Cerrarlo es prohibir que una invitación respondida cambie de estado, y
+--     eso decide por el dueño si una invitación ACEPTADA se puede retirar
+--     (C-7). Espera esa decisión.
+--   · Dos fixtures de `apps/api/src/matching-http.test.ts` usan hoy esa salida
+--     para simular un vencimiento.
+--
+-- OJO CON EL COMENTARIO DE LA TABLA. El `COMMENT ON TABLE
+-- collaboration_invitation` de la 0089 dice que el disparador impide «que nadie
+-- —tampoco la organización que invita— reescriba una respuesta ya dada». Con
+-- este límite eso tiene MÁS alcance del que la base impone: lo exacto es lo que
+-- dice el comentario de la FUNCIÓN del disparador y la cabecera de la migración
+-- («lo que esa regla no impide»). No se corrige aquí porque vive en la 0089
+-- sellada (sello cac63f31): va en la migración que traiga la decisión de C-7.
+--
+-- Este caso NO afirma que esté bien. Afirma que HOY es así, para que cambiarlo
+-- sea un acto deliberado: quien lo cierre verá este veredicto en FALLA y tendrá
+-- que actualizarlo junto con aquel comentario. Va en una transacción que se
+-- deshace: no deja nada para los casos que siguen.
+\echo 'INV-18g — LÍMITE CONOCIDO (N-1), espera la decisión de C-7: por SQL la dueña reabre una respondida y la responde otra vez'
+BEGIN;
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT set_config('vt.inv18g_reabrir', pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''enviada'', responded_at = NULL, response_note = NULL WHERE id = %L', :'I4')), true)
+         AS "paso 1: de rechazada a enviada";
+  SELECT set_config('vt.inv18g_responder', pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), response_note = ''La empresa anota que aceptaron.'' WHERE id = %L', :'I4')), true)
+         AS "paso 2: de enviada a aceptada";
+  SELECT CASE WHEN current_setting('vt.inv18g_reabrir') = 'aceptado'
+               AND current_setting('vt.inv18g_responder') = 'aceptado'
+               AND (SELECT count(*) FROM collaboration_invitation
+                     WHERE id = :'I4' AND status = 'aceptada'
+                       AND response_note = 'La empresa anota que aceptaron.') = 1
+    THEN 'PASA  INV-18g (LÍMITE CONOCIDO, no una regla: en dos sentencias, por SQL, quien invita deja en aceptada la invitación que la invitada rechazó, y su nota desaparece. Por el API no se alcanza. Espera la decisión sobre retirar una invitación aceptada, C-7)'
+    ELSE 'FALLA INV-18g (el límite conocido de N-1 ya no se comporta así [paso 1: ' || current_setting('vt.inv18g_reabrir') || ' · paso 2: ' || current_setting('vt.inv18g_responder') || ']: alguien lo cerró o lo cambió. Actualiza este caso, y el COMMENT ON TABLE de collaboration_invitation, con lo decidido en C-7)' END AS resultado;
+ROLLBACK;
+BEGIN;
+  -- Deshecho: la respuesta de la invitada sigue donde estaba para lo que viene.
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
+                     WHERE id = :'I4' AND status = 'rechazada'
+                       AND response_note = 'No tenemos capacidad este año.') = 1
+    THEN 'PASA  INV-18h (el caso anterior se deshizo: la invitación sigue rechazada, con la nota de la invitada)'
+    ELSE 'FALLA INV-18h (el caso que documenta el límite dejó la invitación cambiada para los casos siguientes)' END AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
 -- C-4 del CONTRA (#343, 13-10-2026). `match_candidate.challenge_id` es una clave
 -- foránea LLANA a `challenge (id)` (0014) y la integridad referencial no pasa
 -- por RLS: una organización puede colgar un candidato SUYO del desafío publicado
