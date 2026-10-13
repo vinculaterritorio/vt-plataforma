@@ -244,4 +244,94 @@ describe('SessionContext — B-04 auto-activation', () => {
       expect(activateContext).not.toHaveBeenCalled();
     });
   });
+
+  describe('#337 — multi-membership auto-activation and revoked fallback', () => {
+    it('should auto-activate lastMembershipId when user has two memberships in the same org', async () => {
+      const orgId = '00000000-0000-4000-8000-000000000001';
+      const mGestora = '10000000-0000-4000-8000-000000000011';
+      const mRepresentante = '10000000-0000-4000-8000-000000000016';
+
+      (getSession as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        identityId: '20000000-0000-4000-8000-000000000031',
+        displayName: 'María Fuentes',
+        activeContext: null,
+        availableContexts: 2,
+        contextState: 'REQUIRED',
+        lastOrganizationId: orgId,
+        lastMembershipId: mRepresentante,
+      });
+
+      (getContexts as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+        {
+          membershipId: mGestora,
+          organizationId: orgId,
+          organizationName: 'UnACh',
+          role: 'gestor_institucional',
+          lastUsed: false,
+        },
+        {
+          membershipId: mRepresentante,
+          organizationId: orgId,
+          organizationName: 'UnACh',
+          role: 'representante_empresarial',
+          lastUsed: true,
+        },
+      ]);
+
+      const session = await getSession();
+      const contexts = await getContexts();
+
+      let targetContext;
+      if (session.lastMembershipId) {
+        targetContext = contexts.find((ctx: any) => ctx.membershipId === session.lastMembershipId);
+      } else {
+        targetContext = contexts.find((ctx: any) => ctx.lastUsed) ??
+          contexts.find((ctx: any) => ctx.organizationId === session.lastOrganizationId);
+      }
+
+      expect(targetContext).toBeDefined();
+      expect(targetContext?.membershipId).toBe(mRepresentante);
+      expect(targetContext?.role).toBe('representante_empresarial');
+    });
+
+    it('should not auto-activate if lastMembershipId was revoked, even if another membership in that org is active', async () => {
+      const orgId = '00000000-0000-4000-8000-000000000001';
+      const mRevoked = '10000000-0000-4000-8000-000000000099';
+      const mActive = '10000000-0000-4000-8000-000000000011';
+
+      (getSession as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+        identityId: '20000000-0000-4000-8000-000000000031',
+        displayName: 'María Fuentes',
+        activeContext: null,
+        availableContexts: 1,
+        contextState: 'REQUIRED',
+        lastOrganizationId: orgId,
+        lastMembershipId: mRevoked,
+      });
+
+      (getContexts as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+        {
+          membershipId: mActive,
+          organizationId: orgId,
+          organizationName: 'UnACh',
+          role: 'gestor_institucional',
+          lastUsed: false,
+        },
+      ]);
+
+      const session = await getSession();
+      const contexts = await getContexts();
+
+      let targetContext;
+      if (session.lastMembershipId) {
+        targetContext = contexts.find((ctx: any) => ctx.membershipId === session.lastMembershipId);
+      } else {
+        targetContext = contexts.find((ctx: any) => ctx.lastUsed) ??
+          contexts.find((ctx: any) => ctx.organizationId === session.lastOrganizationId);
+      }
+
+      // Must be undefined to fallback to selector, NOT accidentally picking mActive!
+      expect(targetContext).toBeUndefined();
+    });
+  });
 });

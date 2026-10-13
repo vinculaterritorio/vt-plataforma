@@ -15,7 +15,7 @@ import {
   useEffect,
 } from 'react';
 import { usePathname } from 'next/navigation';
-import type { Session } from '@/services/session';
+import type { Session, ContextOption } from '@/services/session';
 import {
   getSession,
   getContexts,
@@ -294,11 +294,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        // Fetch available contexts and find one matching lastOrganizationId
+        // Fetch available contexts and find one matching lastMembershipId / lastOrganizationId
         const contexts = await getContexts();
-        const targetContext = contexts.find(
-          (ctx) => ctx.organizationId === session.lastOrganizationId
-        );
+
+        // #337: Buscar la membresía exacta que se usó por última vez.
+        // Si session.lastMembershipId está definido, buscarla; si fue revocada o suspendida,
+        // no auto-activar ninguna y permitir al usuario elegir en el selector.
+        let targetContext: ContextOption | undefined;
+        if (session.lastMembershipId) {
+          targetContext = contexts.find((ctx) => ctx.membershipId === session.lastMembershipId);
+        } else {
+          targetContext = contexts.find((ctx) => ctx.lastUsed) ??
+            contexts.find((ctx) => ctx.organizationId === session.lastOrganizationId);
+        }
 
         if (!targetContext) {
           // Last context was revoked or no longer available

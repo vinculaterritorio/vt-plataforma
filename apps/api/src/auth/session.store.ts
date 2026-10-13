@@ -57,6 +57,11 @@ export interface VtSession {
    * identidad no haya activado ningún contexto nunca.
    */
   lastOrganizationId: string | null;
+  /**
+   * #337 — la última membresía que esta identidad activó. Permite distinguir entre
+   * múltiples membresías dentro de la misma organización (María en UnACh).
+   */
+  lastMembershipId?: string | null;
 }
 
 export interface NuevaSesion {
@@ -112,7 +117,7 @@ function enSegundos(desde: Date, segundos: number): Date {
  * cada cambio de contexto— y este almacén dejaría de parecerse al de verdad
  * justo en la propiedad que B-04 necesita.
  */
-interface FilaMemoria extends Omit<VtSession, "sid" | "lastOrganizationId"> {
+interface FilaMemoria extends Omit<VtSession, "sid" | "lastOrganizationId" | "lastMembershipId"> {
   sidHash: string;
   revokedAt: Date | null;
 }
@@ -121,12 +126,15 @@ export class InMemorySessionStore implements SessionStore {
   private readonly filas = new Map<string, FilaMemoria>();
   /** B-04, por identidad: sobrevive a la rotación del sid, igual que en la base. */
   private readonly ultimaOrganizacion = new Map<string, string>();
+  /** #337, por identidad: recuerda la membresía exacta que se activó. */
+  private readonly ultimaMembresia = new Map<string, string>();
 
   private conUltima(fila: FilaMemoria, sid: string): VtSession {
     return {
       ...fila,
       sid,
       lastOrganizationId: this.ultimaOrganizacion.get(fila.identityId) ?? null,
+      lastMembershipId: this.ultimaMembresia.get(fila.identityId) ?? null,
     };
   }
 
@@ -184,6 +192,8 @@ export class InMemorySessionStore implements SessionStore {
     fila.role = contexto.role;
     // B-04: se recuerda por IDENTIDAD, igual que el UPDATE sobre membership.
     this.ultimaOrganizacion.set(fila.identityId, contexto.organizationId);
+    // #337: última membresía recordada por IDENTIDAD.
+    this.ultimaMembresia.set(fila.identityId, contexto.membershipId);
     return this.conUltima(fila, sid);
   }
 
@@ -261,6 +271,7 @@ interface FilaSql {
   idle_expires_at: string;
   absolute_expires_at: string;
   last_organization_id: string | null;
+  last_membership_id: string | null;
 }
 
 /**
@@ -328,7 +339,19 @@ const PROYECCION = `
     WHERE mm.vt_identity_id = s.vt_identity_id
       AND mm.last_organization_id IS NOT NULL
     ORDER BY mm.last_used_at DESC NULLS LAST
-    LIMIT 1) AS last_organization_id
+    LIMIT 1) AS last_organization_id,
+  /*
+   * #337. B-04 extendido: última MEMBRESÍA recordada por IDENTIDAD.
+   * Permite que una persona con dos membresías en la misma organización (María
+   * en UnACh) reabra exactamente la membresía que estaba usando.
+   */
+  (SELECT mm.id
+     FROM membership mm
+    WHERE mm.vt_identity_id = s.vt_identity_id
+      AND mm.last_organization_id IS NOT NULL
+      AND mm.last_used_at IS NOT NULL
+    ORDER BY mm.last_used_at DESC NULLS LAST
+    LIMIT 1) AS last_membership_id
   FROM fila s
   JOIN vt_identity i ON i.id = s.vt_identity_id
   JOIN person      p ON p.id = i.person_id
@@ -548,7 +571,11 @@ export class PostgresSessionStore implements SessionStore {
      * sentencia la última organización usada es, por definición, la que se
      * acaba de activar.
      */
-    return { ...this.aSesion(sid, fila), lastOrganizationId: contexto.organizationId };
+    return {
+      ...this.aSesion(sid, fila),
+      lastOrganizationId: contexto.organizationId,
+      lastMembershipId: contexto.membershipId,
+    };
   }
 
   async revocar(sid: string, motivo: MotivoRevocacion): Promise<void> {
@@ -595,6 +622,7 @@ export class PostgresSessionStore implements SessionStore {
       idleExpiresAt: new Date(fila.idle_expires_at),
       absoluteExpiresAt: new Date(fila.absolute_expires_at),
       lastOrganizationId: fila.last_organization_id ?? null,
+      lastMembershipId: fila.last_membership_id ?? null,
     };
   }
 }

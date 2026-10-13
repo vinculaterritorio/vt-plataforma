@@ -58,6 +58,12 @@ export interface Session {
    * Si fue revocado, fallback al selector.
    */
   lastOrganizationId?: string;
+  /**
+   * #337: Última membresía activa en la sesión anterior.
+   * Si la persona tiene más de una membresía en la misma organización,
+   * se auto-activa esta membresía específica en lugar de elegir arbitrariamente.
+   */
+  lastMembershipId?: string;
 }
 
 /**

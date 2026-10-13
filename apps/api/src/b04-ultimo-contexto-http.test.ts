@@ -32,6 +32,7 @@ import {
   MARIA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_MARIA_ST_NUBLE,
+  MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
   ORG_UNACH,
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
@@ -41,11 +42,15 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_PRIMERA = "b0400000-0000-4000-8000-00000000b001";
 const SID_SEGUNDA = "b0400000-0000-4000-8000-00000000b002";
 const SID_TERCERA = "b0400000-0000-4000-8000-00000000b003";
+const SID_CUARTA  = "b0400000-0000-4000-8000-00000000b004";
+const SID_QUINTA  = "b0400000-0000-4000-8000-00000000b005";
+const SID_SEXTA   = "b0400000-0000-4000-8000-00000000b006";
 
 interface Sesion {
   identityId: string;
   lastOrganizationId: string | null;
-  activeContext: { organizationId: string } | null;
+  lastMembershipId?: string | null;
+  activeContext: { organizationId: string; membershipId?: string } | null;
 }
 
 describe("B-04 · la aplicación recuerda el último contexto usado", () => {
@@ -57,6 +62,12 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
     const r = await fetch(`${baseUrl}/api/v1/session`, { headers: { cookie: `vt_sid=${sid}` } });
     expect(r.status, "la sesión de prueba no está viva").toBe(200);
     return (await r.json()) as Sesion;
+  };
+
+  const contextos = async (sid: string): Promise<Array<{ membershipId: string; lastUsed: boolean }>> => {
+    const r = await fetch(`${baseUrl}/api/v1/contexts`, { headers: { cookie: `vt_sid=${sid}` } });
+    expect(r.status, "no se pudieron listar contextos").toBe(200);
+    return (await r.json()) as Array<{ membershipId: string; lastUsed: boolean }>;
   };
 
   const activar = (sid: string, membershipId: string) =>
@@ -83,11 +94,9 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
     // con el tenant de cada una, y con el de UnACh la de …002 quedaba recordada.
     await olvidarContextos();
 
-    // Dos sesiones SIN contexto: la segunda hace de «reabrir la aplicación».
-    // Sin `organizationId` ni `membershipId`, que van juntos o no van:
-    // `vt_session_contexto_coherente` (migración 0004) lo impone.
+    // Sesiones SIN contexto para probar activaciones y reaperturas
     const svc = app.get(SessionService);
-    for (const sid of [SID_PRIMERA, SID_SEGUNDA, SID_TERCERA]) {
+    for (const sid of [SID_PRIMERA, SID_SEGUNDA, SID_TERCERA, SID_CUARTA, SID_QUINTA, SID_SEXTA]) {
       await svc.registerFixture(sid, {
         identityId: MARIA_VT_IDENTITY,
         displayName: "María Fuentes",
@@ -184,5 +193,55 @@ describe("B-04 · la aplicación recuerda el último contexto usado", () => {
       Number(cuantas.rows[0]!.n),
       "UnACh sigue siendo la más reciente después de haber cambiado a Ñuble",
     ).toBe(0);
+  });
+
+  it("#337 · con dos membresías en la misma organización, activar una recuerda exactamente esa membresía y no la otra", async () => {
+    // María activa su membresía de representante empresarial en UnACh
+    const r = await activar(SID_TERCERA, MEMBERSHIP_MARIA_UNACH_REPRESENTANTE);
+    expect(r.status, "no se pudo activar membresía de representante en UnACh").toBe(200);
+
+    // Otra sesión de María lee la sesión y lista los contextos
+    const s = await sesion(SID_CUARTA);
+    expect(s.lastOrganizationId).toBe(ORG_UNACH);
+    expect(
+      s.lastMembershipId,
+      "el servidor no recordó la membresía específica de representante",
+    ).toBe(MEMBERSHIP_MARIA_UNACH_REPRESENTANTE);
+
+    // GET /contexts marca lastUsed: true ÚNICAMENTE en la de representante
+    const ctxs = await contextos(SID_CUARTA);
+    const mRepresentante = ctxs.find((c) => c.membershipId === MEMBERSHIP_MARIA_UNACH_REPRESENTANTE);
+    const mGestora = ctxs.find((c) => c.membershipId === MEMBERSHIP_MARIA_UNACH);
+    const mStn = ctxs.find((c) => c.membershipId === MEMBERSHIP_MARIA_ST_NUBLE);
+
+    expect(mRepresentante, "la opción de representante debe estar presente").toBeDefined();
+    expect(mRepresentante?.lastUsed, "la membresía de representante debe tener lastUsed = true").toBe(true);
+
+    expect(mGestora, "la opción de gestora debe estar presente").toBeDefined();
+    expect(mGestora?.lastUsed, "la membresía de gestora no debe tener lastUsed = true").toBe(false);
+
+    expect(mStn, "la opción de ST Ñuble debe estar presente").toBeDefined();
+    expect(mStn?.lastUsed, "la membresía de ST Ñuble no debe tener lastUsed = true").toBe(false);
+  });
+
+  it("#337 · cambiar a la otra membresía de la misma organización mueve el recuerdo a esa membresía", async () => {
+    // María cambia ahora a su membresía de gestora institucional en UnACh
+    const r = await activar(SID_CUARTA, MEMBERSHIP_MARIA_UNACH);
+    expect(r.status, "no se pudo cambiar a gestora en UnACh").toBe(200);
+
+    // Con una nueva sesión se comprueba que el recuerdo se movió a gestora
+    const s = await sesion(SID_QUINTA);
+    expect(s.lastOrganizationId).toBe(ORG_UNACH);
+    expect(
+      s.lastMembershipId,
+      "el servidor no movió el recuerdo a gestora institucional",
+    ).toBe(MEMBERSHIP_MARIA_UNACH);
+
+    const ctxs = await contextos(SID_QUINTA);
+    const mGestora = ctxs.find((c) => c.membershipId === MEMBERSHIP_MARIA_UNACH);
+    const mRepresentante = ctxs.find((c) => c.membershipId === MEMBERSHIP_MARIA_UNACH_REPRESENTANTE);
+
+    expect(mGestora?.lastUsed, "gestora debe tener lastUsed = true").toBe(true);
+    expect(mRepresentante?.lastUsed, "representante debe tener lastUsed = false tras el cambio").toBe(false);
   });
 });

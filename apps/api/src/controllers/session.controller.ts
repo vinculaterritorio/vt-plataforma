@@ -95,6 +95,12 @@ export class SessionController {
        * revocarse entre medias.
        */
       lastOrganizationId: sesion.lastOrganizationId,
+      /*
+       * #337. B-04 extendido: última membresía recordada.
+       * Si la persona tiene más de una membresía en la misma organización,
+       * esto permite reabrir exactamente la que estaba usando y no la primera por orden alfabético.
+       */
+      lastMembershipId: sesion.lastMembershipId ?? null,
     };
   }
 }

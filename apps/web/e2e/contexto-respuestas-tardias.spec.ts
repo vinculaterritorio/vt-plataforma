@@ -351,14 +351,14 @@ test.describe("#321 · arranque sin contexto: la sesión se auto-activa en el ú
     const servidor = await contextoDelServidor(page);
     expect(servidor?.organizationId).toBe(ultimo.organizationId);
     /*
-     * MEDIDO, NO AFIRMADO: la MEMBRESÍA. La sesión sólo trae la organización
-     * del último contexto (`lastOrganizationId`) y `GET /contexts` manda
-     * `lastUsed: false` en todas, así que con dos membresías en la misma
-     * organización —María en la UnACh— el cliente no puede saber a cuál volver
-     * y toma la primera de la lista. El 05-10-2026 volvió como representante
-     * empresarial habiendo salido como gestora institucional. Arreglarlo pide
-     * un dato que hoy el API no da; queda anotado en la corrida.
+     * #337: AFIRMADO: la MEMBRESÍA. La sesión trae también `lastMembershipId`
+     * y `GET /contexts` marca `lastUsed: true` en la membresía que corresponde.
+     * Con dos membresías en la misma organización —María en la UnACh— la
+     * auto-activación reabre exactamente la membresía que la persona tenía activa,
+     * y no la primera de la lista.
      */
+    expect(servidor?.membershipId).toBe(ultimo.membershipId);
+    expect(servidor?.role).toBe(ultimo.role);
     testInfo.annotations.push({
       type: "auto-activación · membresía",
       description: `última usada ${ultimo.membershipId} (${ultimo.role}); auto-activada ${servidor?.membershipId} (${servidor?.role})`,

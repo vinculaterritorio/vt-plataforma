@@ -87,7 +87,16 @@ async function membresiasVigentes(identityId: string) {
     withIdentityContext(tx, identityId, (t) =>
       t.query(
         `SELECT m.id AS membership_id, m.organization_id, o.legal_name AS organization_name,
-                o.kind AS organization_kind, m.role
+                o.kind AS organization_kind, m.role,
+                (m.id = (
+                  SELECT mm.id
+                    FROM membership mm
+                   WHERE mm.vt_identity_id = $1
+                     AND mm.last_organization_id IS NOT NULL
+                     AND mm.last_used_at IS NOT NULL
+                   ORDER BY mm.last_used_at DESC NULLS LAST
+                   LIMIT 1
+                )) AS last_used
            FROM active_membership m
            JOIN organization o ON o.id = m.organization_id
           WHERE m.vt_identity_id = $1
@@ -101,6 +110,7 @@ async function membresiasVigentes(identityId: string) {
     organization_name: string;
     organization_kind: string;
     role: string;
+    last_used: boolean | null;
   }[];
 
   return filas.map((fila) => ({
@@ -113,7 +123,9 @@ async function membresiasVigentes(identityId: string) {
     role: fila.role,
     ecosystemId: null,
     ecosystemName: null,
-    lastUsed: false,
+    // #337: lastUsed en la membresía exacta que se usó por última vez.
+    // Si esa membresía fue revocada o suspendida, ninguna opción viva tiene true.
+    lastUsed: Boolean(fila.last_used),
     status: "active",
   }));
 }

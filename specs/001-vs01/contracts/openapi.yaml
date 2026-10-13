@@ -6586,6 +6586,7 @@ components:
           nullable: true
           description: "null cuando la sesión está autenticada pero todavía no hay contexto activo"
         lastOrganizationId: {type: string, format: uuid, nullable: true, description: "B-04 — última org usada por este usuario en esta sesión"}
+        lastMembershipId: {type: string, format: uuid, nullable: true, description: "#337 — última membresía usada por este usuario (recuerda la membresía específica, no sólo la organización)"}
         availableContexts:
           type: integer
           minimum: 0
@@ -6625,7 +6626,7 @@ components:
         role: {type: string}
         ecosystemId: {type: string, format: uuid, nullable: true, description: Brecha B-01 — opcional hasta que exista la entidad}
         ecosystemName: {type: string, nullable: true}
-        lastUsed: {type: boolean, description: Brecha B-04}
+        lastUsed: {type: boolean, description: "Brecha B-04 / #337: true en la membresía específica que esta identidad usó por última vez"}
     NeedDraftInput:
       type: object
       properties:
