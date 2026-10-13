@@ -40,6 +40,7 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { entrarComo, type Forastera } from "./sesion";
 import { sembrarPersona, retirarSembradas, type Sembrada } from "./administracion";
+import { comoSeConecta, valor } from "./oraculo";
 
 const API = "/api/v1";
 /** La Universidad Adventista de Chile, donde María es gestora institucional. */
@@ -90,7 +91,40 @@ async function comoLaVe(api: APIRequestContext, titulo: string): Promise<Capacid
 let segundaGestora: Sembrada;
 let sesionDeLaSegunda: Forastera;
 
+/**
+ * ESTE SPEC DEJA UNA IDENTIDAD QUE NO PUEDE BORRAR, y por eso sólo corre contra
+ * una base que se reconstruye (H-8 del CONTRA sobre `21d76c7`).
+ *
+ * La segunda gestora valida y edita capacidades: su identidad queda como
+ * `validated_by` y `last_edited_by` de filas de `capability` y firmando eventos
+ * de la bitácora, que no se reescribe para que una prueba quede limpia. Al
+ * terminar se le retira la membresía, pero la persona y su identidad se quedan:
+ * huérfanas.
+ *
+ * En `vt_e2e` —y en `vt_ci`, la de la puerta— da igual: se borran y se
+ * reconstruyen desde las migraciones en cada corrida. En cualquier otra base
+ * se acumularían, una por corrida. El arnés ya se niega a correr contra la
+ * base de uso (`comprobarQueLaBaseEsDeLaSuite`, en `arnes-listo.ts`), pero
+ * admite `VT_E2E_BASE_AJENA=1`. Este spec no: se lo pregunta al oráculo, que
+ * es quien va a sembrar, y si la base no es de las que se reconstruyen falla
+ * diciéndolo, antes de escribir nada.
+ */
+function exigirUnaBaseQueSeReconstruye(): void {
+  const base = valor("select current_database()");
+  if (/^vt_(e2e|ci)[a-z0-9_]*$/.test(base)) return;
+  throw new Error(
+    "m02-capacidades NO CORRE CONTRA UNA BASE QUE NO SE RECONSTRUYE.\n\n" +
+      `  base a la que mira el oráculo : ${base} (${comoSeConecta()})\n\n` +
+      "Este spec siembra una segunda gestora que valida y edita capacidades. Su\n" +
+      "identidad queda referida por esas filas y por la bitácora, y no se puede\n" +
+      "borrar al terminar: en una base que no se reconstruye quedaría huérfana,\n" +
+      "una por corrida. Lánzalo con `pnpm e2e`, que construye `vt_e2e` desde las\n" +
+      "migraciones. `VT_E2E_BASE_AJENA=1` no lo salta.",
+  );
+}
+
 test.beforeAll(() => {
+  exigirUnaBaseQueSeReconstruye();
   segundaGestora = sembrarPersona(`${MARCA} Segunda Gestora`, {
     organizationId: ORG_UNACH,
     // El rol que corresponde a una universidad (#333): la base rechaza otro.
@@ -105,10 +139,12 @@ test.beforeAll(() => {
 });
 
 test.afterAll(() => {
-  // De mejor esfuerzo: tras validar, su identidad queda como `validated_by` de
-  // una capacidad y firmando eventos de auditoría, y esas filas no se borran
-  // para que una prueba quede limpia. La base `vt_e2e` se reconstruye en cada
-  // corrida; lo que sí se va es su membresía.
+  // Si `beforeAll` se negó a sembrar, no hay nada que retirar.
+  if (!segundaGestora) return;
+  // De mejor esfuerzo: tras validar y editar, su identidad queda referida por
+  // capacidades y por la bitácora, y esas filas no se borran para que una
+  // prueba quede limpia. Lo que sí se va es su membresía. Por qué eso no deja
+  // huérfanas que se acumulen: ver `exigirUnaBaseQueSeReconstruye`.
   retirarSembradas(segundaGestora);
 });
 
@@ -232,6 +268,107 @@ test.describe("M02: capacidades en el navegador", () => {
     await ctxMaria.close();
     await ctxSegunda.close();
     await ctxCarla.close();
+  });
+
+  /*
+   * Editar una capacidad validada anula su validación, y la pantalla lo dice
+   * antes de guardar y al volver al listado (#344 punto 2; concilio del
+   * 09-10-2026, P1 e I-13). Aquí se recorre con el navegador lo que en jsdom
+   * son dos pruebas pegadas con un desmontaje (`aviso-al-volver.test.tsx`): que
+   * el aviso sobrevive a la navegación de verdad, y que una recarga no lo
+   * repite.
+   *
+   * Edita la SEGUNDA gestora, no María: es quien la validó, así que edita una
+   * capacidad con un sello que es suyo. Tras guardar es además su última
+   * editora, y lo que la fila le ofrezca entonces lo decide el servidor: no se
+   * afirma aquí.
+   *
+   * La preparación va por el API (registrar y validar), porque lo que se mide
+   * es editar y volver; el recorrido de registrar y validar con el ratón es la
+   * prueba de arriba.
+   *
+   * ESCRITA EL 13-10-2026 Y NO CORRIDA.
+   */
+  test("la segunda gestora edita una capacidad validada: se le avisa antes, el listado dice que se anuló, y al recargar ya no lo dice", async ({
+    browser,
+  }) => {
+    const titulo = `${MARCA} Sala de ensayos`;
+
+    // ── Preparación: María la registra, la segunda gestora la valida ───────
+    const ctxMaria = await browser.newContext();
+    await entrarComo(ctxMaria, "maria");
+    const creada = await crearPorApi(ctxMaria.request, {
+      subjectType: "organizacion",
+      title: titulo,
+      description: "Ensayos de materiales.",
+    });
+    await ctxMaria.close();
+
+    const ctxSegunda = await browser.newContext();
+    await entrarComo(ctxSegunda, sesionDeLaSegunda);
+    const validar = await ctxSegunda.request.patch(`${API}/capabilities/${creada.id}/validation`, {
+      data: { status: "validada" },
+    });
+    expect(validar.status(), await validar.text()).toBe(200);
+
+    // ── Desde el listado, a su página de edición ───────────────────────────
+    const segunda = await ctxSegunda.newPage();
+    await segunda.goto("/capabilities");
+    const fila = segunda.getByRole("row").filter({ hasText: titulo });
+    await expect(fila).toContainText("Validada");
+    // Por su nombre accesible, que lleva el título: hay un «Editar» por fila.
+    await fila.getByRole("link", { name: `Editar «${titulo}»`, exact: true }).click();
+    await segunda.waitForURL(`**/capabilities/${creada.id}/editar`);
+
+    // ── Antes de guardar: qué se pierde ────────────────────────────────────
+    const advertencia = segunda.getByRole("note");
+    await expect(advertencia).toContainText("Guardar un cambio anula la validación");
+    await expect(advertencia).toContainText("Guardar sin cambiar nada no la toca.");
+
+    // ── Guardar un cambio de verdad ────────────────────────────────────────
+    await segunda.locator("#cap-descripcion").fill("Ensayos de materiales y de estructuras.");
+    const respuestaDelPatch = segunda.waitForResponse(
+      (r) =>
+        r.request().method() === "PATCH" &&
+        new URL(r.url()).pathname === `${API}/capabilities/${creada.id}`,
+    );
+    await segunda.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+    const patch = await respuestaDelPatch;
+    expect(patch.status(), await patch.text()).toBe(200);
+    // Sólo viaja lo que cambió: ni el título ni el tipo, que no se tocaron.
+    expect(patch.request().postDataJSON()).toEqual({
+      description: "Ensayos de materiales y de estructuras.",
+    });
+    // Y QUÉ anuló lo dice el servidor; la pantalla no lo deduce.
+    expect(((await patch.json()) as { validacionAnulada?: string | null }).validacionAnulada).toBe(
+      "sello_anulado",
+    );
+
+    // ── De vuelta en el listado: el aviso sobrevive a la navegación ────────
+    await segunda.waitForURL("**/capabilities");
+    const aviso = segunda.locator('[data-aviso-al-volver="sello_anulado"]');
+    await expect(aviso).toBeVisible();
+    await expect(aviso).toHaveAttribute("role", "status");
+    await expect(aviso).toContainText(`Se anuló la validación o el rechazo de «${titulo}»`);
+    await expect(aviso).toContainText("queda sin validar");
+    // Y la fila ya no dice «Validada».
+    const filaDespues = segunda.getByRole("row").filter({ hasText: titulo });
+    await expect(filaDespues).toContainText("Declarada");
+    await expect(filaDespues).not.toContainText("Validada");
+
+    // ── Y lo que dice la base, que no es el API contándose a sí mismo ──────
+    expect(
+      valor(
+        `select validation_status || '|' || (validated_by is null)::text from capability where id = '${creada.id}'`,
+      ),
+    ).toBe("declarada|true");
+
+    // ── Recargar: el aviso era de un solo uso ──────────────────────────────
+    await segunda.reload();
+    await expect(segunda.getByRole("row").filter({ hasText: titulo })).toContainText("Declarada");
+    await expect(segunda.locator("[data-aviso-al-volver]")).toHaveCount(0);
+
+    await ctxSegunda.close();
   });
 
   test("RF-006: el nombre de la persona no cruza, y dentro sí se ve", async ({ browser }) => {
