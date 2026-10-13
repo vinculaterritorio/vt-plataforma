@@ -438,3 +438,51 @@ test.describe("M04 · el plazo de la invitación dice el mismo día en las tres 
     );
   });
 });
+
+/**
+ * H-01 y H-06 de ui-ux (#343), medidos donde se pueden medir: en un navegador
+ * a 390 px. jsdom no maqueta, así que las pruebas de componente sólo fijan de
+ * qué regla sale el alto y en qué orden va el marcado; aquí se miden las cajas.
+ */
+test.describe("M04 · la invitada a 390 px: objetivos táctiles y orden de lectura (H-01, H-06, #343)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("el enlace del pendiente y los botones miden 44 px, y el objetivo va antes que la respuesta", async ({
+    page,
+    context,
+  }) => {
+    const titulo = `${MARCA} a 390`;
+    const { desafio } = desafioConInvitacion(titulo);
+    await entrarComo(context, "maria");
+
+    // H-01. El título del pendiente es un destino táctil autónomo.
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+    const enlace = page.getByRole("listitem").filter({ hasText: titulo }).getByRole("link", { name: titulo });
+    const cajaDelEnlace = await enlace.boundingBox();
+    expect(cajaDelEnlace, "el enlace del pendiente no está en pantalla").not.toBeNull();
+    expect(Math.round(cajaDelEnlace!.height), "el enlace del pendiente mide menos de 44 px").toBeGreaterThanOrEqual(44);
+
+    // H-06. En la ficha se lee a qué se invita antes de llegar a la respuesta.
+    await page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+    const respuesta = page.getByRole("region", { name: "La invitación de tu organización" });
+    const cajaObjetivo = await page.getByLabel("Objetivo").boundingBox();
+    const cajaAlcance = await page.getByLabel("Alcance").boundingBox();
+    const cajaRespuesta = await respuesta.boundingBox();
+    expect(cajaObjetivo, "no se ve el objetivo").not.toBeNull();
+    expect(cajaAlcance, "no se ve el alcance").not.toBeNull();
+    expect(cajaRespuesta, "no se ve el bloque de la invitación").not.toBeNull();
+    expect(cajaObjetivo!.y, "el objetivo va por debajo de la respuesta").toBeLessThan(cajaRespuesta!.y);
+    expect(
+      cajaAlcance!.y + cajaAlcance!.height,
+      "el alcance termina por debajo de donde empieza la respuesta",
+    ).toBeLessThanOrEqual(cajaRespuesta!.y);
+
+    // Y los dos botones de responder, a 44 px y sin desbordar el ancho.
+    for (const nombre of ["Aceptar la invitación", "Rechazar…"]) {
+      const caja = await respuesta.getByRole("button", { name: nombre }).boundingBox();
+      expect(caja, `no se ve «${nombre}»`).not.toBeNull();
+      expect(Math.round(caja!.height), `«${nombre}» mide menos de 44 px`).toBeGreaterThanOrEqual(44);
+      expect(caja!.x + caja!.width, `«${nombre}» se sale de los 390 px`).toBeLessThanOrEqual(390);
+    }
+  });
+});

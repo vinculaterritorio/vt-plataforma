@@ -545,6 +545,73 @@ export default function ChallengeDetailPage() {
     );
   }
 
+  /*
+   * El contenido del desafío: título, objetivo y alcance. Es UN bloque y se
+   * pinta en UN sitio, que depende de quién lee (H-06 de ui-ux, #343):
+   *
+   *   · la dueña y quien revisa: al final, como siempre. Arriba va el ciclo,
+   *     que es lo que deciden;
+   *   · la invitada: ANTES de su invitación. Lo único que puede hacer es
+   *     responder, y para responder hay que haber leído a qué.
+   *
+   * El orden del marcado es el orden visual y el de tabulación en los dos
+   * casos: no se recoloca con CSS.
+   */
+  const camposDelDesafio = (
+    <form className={ficha.form} onSubmit={onSave} noValidate>
+      <Input
+        id="ch-title"
+        label="Título"
+        value={title}
+        maxLength={300}
+        readOnly={fieldsReadOnly}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+      <Textarea
+        id="ch-objective"
+        label="Objetivo"
+        value={objective}
+        rows={4}
+        readOnly={fieldsReadOnly}
+        onChange={(e) => setObjective(e.target.value)}
+      />
+      <Textarea
+        id="ch-scope"
+        label="Alcance"
+        value={scope}
+        rows={4}
+        readOnly={fieldsReadOnly}
+        onChange={(e) => setScope(e.target.value)}
+      />
+      {!locked && canEdit && (
+        <div className={ficha.actions}>
+          <Button type="submit" variant="secondary" loading={saving}>
+            Guardar borrador
+          </Button>
+        </div>
+      )}
+      {!ajeno && !locked && !canEdit && (
+        <p className={ficha.caption}>
+          Puedes consultar este desafío. Editar el borrador corresponde a
+          quien registra o estructura en esta organización.
+        </p>
+      )}
+      {!ajeno && locked && (
+        <p className={ficha.caption}>
+          {row.status === 'closed'
+            ? 'Este desafío está cerrado: su contenido, su clasificación y su motivo de cierre quedan como estaban.'
+            : 'Este desafío ya salió de borrador. Vuelve a ser editable si quien lo revisa pide antecedentes.'}
+        </p>
+      )}
+      {ajeno && (
+        <p className={ficha.caption}>
+          El título, el objetivo y el alcance son de {presentadoPor}: se leen,
+          no se editan desde aquí.
+        </p>
+      )}
+    </form>
+  );
+
   return (
     <div className={styles.page}>
       <p className={styles.breadcrumb}>
@@ -595,13 +662,20 @@ export default function ChallengeDetailPage() {
         </>
       )}
 
+      {/* H-06 de ui-ux (#343). La invitada lee A QUÉ la invitan antes de
+          responder: el objetivo y el alcance van por encima de su invitación.
+          Hasta el 13-10-2026 iban al final de la ficha, y a 390 px había que
+          pasar varias pantallas de respuesta —la nota, los dos avisos, los
+          botones— antes de llegar a lo que se estaba respondiendo. */}
+      {invitada && camposDelDesafio}
+
       {/* M03. El ciclo va ARRIBA del formulario y de M04/M13: es lo que
           decide si este desafío puede llegar a alguna parte, y leerlo después
           de tres secciones de apoyo invierte la importancia. */}
       {invitada ? (
         /* 0089. La invitada no tiene ciclo que operar: tiene una invitación que
-           responder. Va arriba por lo mismo que el ciclo: es lo único que se
-           puede hacer aquí. */
+           responder. Es lo único que se puede hacer aquí, y va justo después
+           de lo que hay que leer para hacerlo. */
         <InvitacionesRecibidas
           invitaciones={row.receivedInvitations ?? []}
           tituloDelDesafio={row.title || 'Sin título'}
@@ -765,58 +839,9 @@ export default function ChallengeDetailPage() {
         </p>
       )}
 
-      <form className={ficha.form} onSubmit={onSave} noValidate>
-        <Input
-          id="ch-title"
-          label="Título"
-          value={title}
-          maxLength={300}
-          readOnly={fieldsReadOnly}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <Textarea
-          id="ch-objective"
-          label="Objetivo"
-          value={objective}
-          rows={4}
-          readOnly={fieldsReadOnly}
-          onChange={(e) => setObjective(e.target.value)}
-        />
-        <Textarea
-          id="ch-scope"
-          label="Alcance"
-          value={scope}
-          rows={4}
-          readOnly={fieldsReadOnly}
-          onChange={(e) => setScope(e.target.value)}
-        />
-        {!locked && canEdit && (
-          <div className={ficha.actions}>
-            <Button type="submit" variant="secondary" loading={saving}>
-              Guardar borrador
-            </Button>
-          </div>
-        )}
-        {!ajeno && !locked && !canEdit && (
-          <p className={ficha.caption}>
-            Puedes consultar este desafío. Editar el borrador corresponde a
-            quien registra o estructura en esta organización.
-          </p>
-        )}
-        {!ajeno && locked && (
-          <p className={ficha.caption}>
-            {row.status === 'closed'
-              ? 'Este desafío está cerrado: su contenido, su clasificación y su motivo de cierre quedan como estaban.'
-              : 'Este desafío ya salió de borrador. Vuelve a ser editable si quien lo revisa pide antecedentes.'}
-          </p>
-        )}
-        {ajeno && (
-          <p className={ficha.caption}>
-            El título, el objetivo y el alcance son de {presentadoPor}: se leen,
-            no se editan desde aquí.
-          </p>
-        )}
-      </form>
+      {/* Para la dueña y para quien revisa, el contenido va al final, como
+          siempre. Para la invitada ya se pintó arriba, antes de su invitación. */}
+      {!invitada && camposDelDesafio}
     </div>
   );
 }

@@ -304,6 +304,107 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
   });
 });
 
+/*
+ * H-06 de ui-ux (#343). A 390 px la invitada pasaba varias pantallas de
+ * respuesta —la nota, los dos avisos, los botones— antes de llegar al objetivo
+ * y al alcance, que iban al final de la ficha. Ahora van ANTES de su
+ * invitación. jsdom no maqueta, así que aquí se mide lo que decide el orden en
+ * pantalla sin CSS que lo recoloque: el orden del documento y el de tabulación.
+ * El alto real a 390 px lo mide el e2e.
+ */
+describe('ficha del desafío · la invitada lee a qué la invitan antes de responder (H-06, #343)', () => {
+  /** ¿Va `a` antes que `b` en el documento? */
+  const antesQue = (a: Element, b: Element) =>
+    Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('el objetivo y el alcance van por encima del bloque de la invitación', async () => {
+    render(<ChallengeDetailPage />);
+    const s = await seccion();
+
+    for (const campo of ['Título', 'Objetivo', 'Alcance']) {
+      expect(antesQue(screen.getByLabelText(campo), s), `«${campo}» va después de la invitación`).toBe(true);
+    }
+    // Y después de la frase que dice por qué se ve y qué se puede hacer.
+    expect(antesQue(screen.getByText('Sólo lectura.'), screen.getByLabelText('Objetivo'))).toBe(true);
+    // También quedan por encima de los botones de responder.
+    expect(antesQue(screen.getByLabelText('Alcance'), aceptar())).toBe(true);
+  });
+
+  it('se pintan UNA vez: subir el contenido no lo duplica', async () => {
+    render(<ChallengeDetailPage />);
+    await seccion();
+    for (const campo of ['Título', 'Objetivo', 'Alcance']) {
+      expect(screen.getAllByLabelText(campo)).toHaveLength(1);
+    }
+    expect(document.querySelectorAll('#ch-objective')).toHaveLength(1);
+  });
+
+  it('con el teclado se pasa por lo que hay que leer antes de llegar a la respuesta', async () => {
+    const user = userEvent.setup();
+    render(<ChallengeDetailPage />);
+    const s = await seccion();
+
+    const recorrido: Array<Element | null> = [];
+    for (let i = 0; i < 6; i += 1) {
+      await user.tab();
+      recorrido.push(document.activeElement);
+    }
+    expect(recorrido).toEqual([
+      screen.getByLabelText('Título'),
+      screen.getByLabelText('Objetivo'),
+      screen.getByLabelText('Alcance'),
+      campoDeNota(s),
+      aceptar(),
+      rechazar(),
+    ]);
+  });
+
+  it('una invitación ya aceptada: el contenido sigue arriba, también sin nada que responder', async () => {
+    vi.mocked(getChallenge).mockResolvedValue(
+      comoInvitada({
+        receivedInvitations: [invitacion({ status: 'aceptada', respondedAt: '2026-10-05T12:00:00.000Z' })],
+      }) as never,
+    );
+    render(<ChallengeDetailPage />);
+    const s = await seccion();
+    expect(antesQue(screen.getByLabelText('Objetivo'), s)).toBe(true);
+  });
+
+  it('el otro lado: para la DUEÑA nada se mueve — el ciclo va arriba y el contenido al final', async () => {
+    const { receivedInvitations: _fuera, ...propio } = comoInvitada({
+      ownedByActiveOrganization: true,
+      organizationName: 'Universidad de Ñuble',
+      access: 'owner',
+      visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: 0 },
+    });
+    vi.mocked(getChallenge).mockResolvedValue(propio as never);
+    render(<ChallengeDetailPage />);
+    const ciclo = await screen.findByTestId('ciclo');
+
+    expect(antesQue(ciclo, screen.getByLabelText('Objetivo'))).toBe(true);
+    expect(antesQue(screen.getByTestId('matching'), screen.getByLabelText('Objetivo'))).toBe(true);
+    expect(screen.getAllByLabelText('Objetivo')).toHaveLength(1);
+  });
+
+  it('el otro lado: para quien REVISA tampoco — decide arriba y lee el contenido al final', async () => {
+    const { receivedInvitations: _fuera, ...enRevision } = comoInvitada({
+      access: 'admissibility_review',
+      status: 'submitted',
+      visibility: 'private',
+      needId: 'need-1',
+      visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: null },
+    });
+    vi.mocked(getChallenge).mockResolvedValue(enRevision as never);
+    vi.mocked(getNeed).mockRejectedValue(new Error('no importa aquí'));
+    vi.mocked(listNeedDocuments).mockResolvedValue([]);
+    render(<ChallengeDetailPage />);
+    const ciclo = await screen.findByTestId('ciclo');
+
+    expect(antesQue(ciclo, screen.getByLabelText('Objetivo'))).toBe(true);
+    expect(screen.getAllByLabelText('Objetivo')).toHaveLength(1);
+  });
+});
+
 describe('ficha del desafío · la invitada acepta (0089, #343)', () => {
   it('envía la respuesta, vuelve a leer la ficha y lo dice con el foco', async () => {
     const user = userEvent.setup();
