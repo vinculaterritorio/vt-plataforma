@@ -1508,14 +1508,31 @@ describe("M02: capacidades por HTTP", () => {
        *
        * La edición en curso se imita con una transacción abierta que hace las
        * mismas escrituras que `actualizarCapacidad` y no confirma hasta que la
-       * petición de validar está esperando un bloqueo (`pg_locks`).
+       * petición de validar está esperando SU bloqueo.
+       *
+       * «Su» bloqueo, y no cualquiera (H-3 del CONTRA): la primera versión
+       * preguntaba `SELECT 1 FROM pg_locks WHERE NOT granted`, que se cumple
+       * con cualquier espera de cualquier base del clúster —otra corrida, un
+       * autovacuum—, y entonces la prueba confirmaba la edición antes de que la
+       * validación hubiera llegado a la fila: verde sin haber medido la carrera.
+       * Ahora se exige a la vez:
+       *   · que la espera sea por la TRANSACCIÓN de la edición (`transactionid`
+       *     = su xid: así se espera una fila que otro tiene tomada);
+       *   · que quien espera esté en ESTA base (`datname = current_database()`);
+       *   · y que lo que espera sea una consulta sobre `capability`.
+       * El texto de la consulta ajena sólo lo ve quien comparte usuario con esa
+       * sesión, así que se mira con la conexión del API (`DATABASE_URL`), no
+       * con la del migrador. Si en algún entorno no se viera, la prueba se
+       * pondría ROJA («no llegó a esperar»), nunca verde.
        */
       const deMaria = (await (
         await crear(SID_UNACH, { subjectType: "organizacion", title: "Para la carrera" })
       ).json()) as Capacidad;
 
       const edicion = new Client({ connectionString: URL_MIGRADOR });
+      const vigia = new Client({ connectionString: process.env.DATABASE_URL! });
       await edicion.connect();
+      await vigia.connect();
       try {
         await edicion.query("BEGIN");
         await edicion.query("SELECT set_config('vt.organization_id', $1, true)", [ORG_UNACH]);
@@ -1525,19 +1542,39 @@ describe("M02: capacidades por HTTP", () => {
           [deMaria.id, DIEGO_VT_IDENTITY],
         );
         expect(tocadas.rowCount, "la edición en curso tiene que tener la fila tomada").toBe(1);
+        const xidDeLaEdicion = (
+          await edicion.query(`SELECT pg_current_xact_id()::xid::text AS xid`)
+        ).rows[0].xid as string;
 
         const validando = dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada");
 
-        // Hasta que la petición esté de verdad esperando a la edición.
-        let esperando = false;
-        for (let i = 0; i < 100 && !esperando; i += 1) {
+        // Hasta que la petición esté de verdad esperando a ESTA edición.
+        let enEspera: { pid: number; query: string } | undefined;
+        for (let i = 0; i < 100 && !enEspera; i += 1) {
           await new Promise((r) => setTimeout(r, 50));
-          esperando =
-            (await migrador.sinTenant(`SELECT 1 FROM pg_locks WHERE NOT granted LIMIT 1`)).rows
-              .length > 0;
+          enEspera = (
+            await vigia.query(
+              `SELECT a.pid, a.query
+                 FROM pg_locks l
+                 JOIN pg_stat_activity a ON a.pid = l.pid
+                WHERE NOT l.granted
+                  AND l.locktype = 'transactionid'
+                  AND l.transactionid::text = $1
+                  AND a.datname = current_database()
+                  AND a.pid <> pg_backend_pid()
+                  AND a.query ~* '\\mcapability\\M'`,
+              [xidDeLaEdicion],
+            )
+          ).rows[0] as { pid: number; query: string } | undefined;
         }
-        expect(esperando, "la validación no llegó a esperar: la prueba no mediría la carrera").toBe(
-          true,
+        expect(
+          enEspera,
+          "la validación no llegó a esperar a la edición: la prueba no mediría la carrera",
+        ).toBeDefined();
+        // Y lo que espera es la LECTURA, no la escritura: si quien esperase
+        // fuese el UPDATE, el control ya habría pasado con la fila de antes.
+        expect(enEspera!.query, "espera la lectura con bloqueo, antes de decidir").toMatch(
+          /SELECT \* FROM capability WHERE id = \$1 FOR UPDATE/,
         );
 
         await edicion.query("COMMIT");
@@ -1545,6 +1582,7 @@ describe("M02: capacidades por HTTP", () => {
       } finally {
         await edicion.query("ROLLBACK").catch(() => undefined);
         await edicion.end();
+        await vigia.end();
       }
 
       const fila = await selloDe(deMaria.id);
