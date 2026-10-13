@@ -68,7 +68,14 @@ export type ResultadoCallback =
   | { ok: true; sesion: VtSession; redirectTo: string }
   | { ok: false; codigo: CodigoDeFallo; redirectTo: string };
 
-/** Mensajes de cara a la persona: qué pasó y qué hacer. Sin nombres de servicio. */
+/**
+ * Mensajes de cara a la persona: qué pasó y qué hacer. Sin nombres de servicio.
+ *
+ * La vinculación y el acceso se piden a la administración de la PLATAFORMA: desde
+ * L-196 (decisión del dueño, 07-10-2026) ningún rol de organización da membresías
+ * ni resuelve vinculaciones (N4 del CONTRA de #337). El espejo de estos textos en
+ * la web —`app/auth/callback/page.tsx` y `app/login/motivos.ts`— dice lo mismo.
+ */
 export const MENSAJE_DE_FALLO: Record<CodigoDeFallo, string> = {
   VT_AUTH_STATE_INVALID:
     "El enlace de acceso caducó o ya se usó. Vuelve a la pantalla de acceso e inténtalo otra vez.",
@@ -76,10 +83,10 @@ export const MENSAJE_DE_FALLO: Record<CodigoDeFallo, string> = {
     "No pudimos verificar tus credenciales. Vuelve a la pantalla de acceso e inténtalo otra vez.",
   VT_AUTH_LINK_PENDING:
     "Tu cuenta coincide con una identidad existente y necesita revisión de un administrador. " +
-    "Escribe a quien administra tu institución para completar la vinculación.",
+    "Escribe a quien administra la plataforma para completar la vinculación.",
   VT_AUTH_NO_MEMBERSHIP:
     "Tu cuenta es válida pero todavía no pertenece a ninguna organización de la plataforma. " +
-    "Pide a quien administra tu institución que te dé acceso.",
+    "Pide a quien administra la plataforma que te dé acceso.",
   VT_AUTH_PROVIDER_ERROR:
     "El acceso no se completó. Vuelve a la pantalla de acceso e inténtalo otra vez.",
 };

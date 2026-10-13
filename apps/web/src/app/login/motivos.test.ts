@@ -68,6 +68,23 @@ describe('motivos de acceso fallido', () => {
     }
   });
 
+  /*
+   * L-196 (decisión del dueño, 07-10-2026): ningún rol de organización da
+   * membresías ni resuelve vinculaciones; sólo la administración de la
+   * plataforma. Estos dos motivos mandaban a quien administraba la institución
+   * (N4 del CONTRA de #337). El barrido de todo el árbol está en
+   * `__tests__/quien-da-acceso.test.ts`; aquí se afirma a quién SÍ se manda.
+   */
+  it.each(['VT_AUTH_NO_MEMBERSHIP', 'VT_AUTH_LINK_PENDING'])(
+    '%s manda a la administración de la plataforma, que es quien da acceso (L-196)',
+    (motivo) => {
+      const aviso = avisoDe(motivo);
+      expect(aviso).toBeDefined();
+      expect(aviso!.mensaje).toContain('quien administra la plataforma');
+      expect(aviso!.mensaje).not.toMatch(/tu instituci[oó]n|gestor/i);
+    },
+  );
+
   it('cada motivo dice qué hacer, no sólo qué pasó', () => {
     for (const [clave, { titulo, mensaje }] of Object.entries(MOTIVOS)) {
       expect(titulo.length, `${clave} sin título`).toBeGreaterThan(0);
