@@ -129,7 +129,7 @@ describe('editar una capacidad y volver al listado', () => {
     expect(aviso.textContent).toContain('Se anuló la validación o el rechazo de «Laboratorio de Fabricación»');
     expect(aviso.textContent).toContain('Puedes pedir revisión desde su fila.');
     // Y la fila ofrece justo eso.
-    expect(screen.getByRole('button', { name: 'Pedir revisión' })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Pedir revisión «/ })).toBeDefined();
 
     // Recargar: el listado se monta otra vez sin pasar por la edición.
     listado.unmount();

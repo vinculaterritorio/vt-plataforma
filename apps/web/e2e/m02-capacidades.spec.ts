@@ -154,7 +154,7 @@ test.describe("M02: capacidades en el navegador", () => {
     const paraMaria = await comoLaVe(apiMaria, titulo);
     expect(paraMaria.puedeValidar, "el API no debe dejar validar a la autora").toBe(false);
     expect(paraMaria.motivoNoPuedeValidar, "sin motivo no hay nada que leer").toBeTruthy();
-    await expect(fila.getByRole("button", { name: "Validar", exact: true })).toHaveCount(0);
+    await expect(fila.getByRole("button", { name: `Validar «${titulo}»`, exact: true })).toHaveCount(0);
     await expect(fila).toContainText(paraMaria.motivoNoPuedeValidar!);
     // Y no es sólo la pantalla la que no ofrece: el servidor lo niega, con el
     // mismo texto. Si la web volviera a pintar el botón, daría esto.
@@ -169,14 +169,14 @@ test.describe("M02: capacidades en el navegador", () => {
     // ── Pedir revisión: lo que la autora SÍ puede hacer ────────────────────
     // No es validar, y la pantalla lo dice antes y después de pulsar.
     await expect(maria.getByText(/Pedir revisión no es validar/)).toBeVisible();
-    await fila.getByRole("button", { name: "Pedir revisión", exact: true }).click();
+    await fila.getByRole("button", { name: `Pedir revisión «${titulo}»`, exact: true }).click();
     await expect(fila).toContainText("En revisión");
     await expect(
       maria.getByRole("status").filter({ hasText: "Todavía no está validada" }),
     ).toContainText(titulo);
     // Ya pedida, el botón no se queda; y sigue sin poder validarla.
-    await expect(fila.getByRole("button", { name: "Pedir revisión", exact: true })).toHaveCount(0);
-    await expect(fila.getByRole("button", { name: "Validar", exact: true })).toHaveCount(0);
+    await expect(fila.getByRole("button", { name: `Pedir revisión «${titulo}»`, exact: true })).toHaveCount(0);
+    await expect(fila.getByRole("button", { name: `Validar «${titulo}»`, exact: true })).toHaveCount(0);
 
     // ── Validar: la segunda gestora de la misma universidad ────────────────
     const ctxSegunda = await browser.newContext();
@@ -185,11 +185,11 @@ test.describe("M02: capacidades en el navegador", () => {
     await segunda.goto("/capabilities");
     const filaDeLaSegunda = segunda.getByRole("row").filter({ hasText: titulo });
     await expect(filaDeLaSegunda).toContainText("En revisión");
-    await filaDeLaSegunda.getByRole("button", { name: "Validar", exact: true }).click();
+    await filaDeLaSegunda.getByRole("button", { name: `Validar «${titulo}»`, exact: true }).click();
     await expect(filaDeLaSegunda).toContainText("Validada");
     // Quien puso el sello puede quitarlo: a ella sí se le ofrece.
     await expect(
-      filaDeLaSegunda.getByRole("button", { name: "Quitar validación", exact: true }),
+      filaDeLaSegunda.getByRole("button", { name: `Quitar validación «${titulo}»`, exact: true }),
     ).toBeVisible();
 
     // ── De vuelta con María: validada, y el sello no es suyo ───────────────
@@ -201,7 +201,7 @@ test.describe("M02: capacidades en el navegador", () => {
       validadaParaMaria.puedeRetirarDictamen,
       "la autora no quita la validación que puso otra persona",
     ).toBe(false);
-    await expect(fila.getByRole("button", { name: "Quitar validación", exact: true })).toHaveCount(0);
+    await expect(fila.getByRole("button", { name: `Quitar validación «${titulo}»`, exact: true })).toHaveCount(0);
     await expect(fila).toContainText(validadaParaMaria.motivoNoPuedeRetirarDictamen!);
 
     // ── Compartir ──────────────────────────────────────────────────────────

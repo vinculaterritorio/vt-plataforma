@@ -27,8 +27,17 @@ vi.mock("@/services/capabilities", () => ({
   updateCapability: vi.fn(),
 }));
 vi.mock("next/link", () => ({
-  default: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
+  // Deja pasar los atributos: el doble anterior se quedaba sólo con `href` y
+  // tiraba el `aria-label`, así que el nombre accesible del enlace «Editar» no
+  // se podía medir.
+  default: ({
+    href,
+    children,
+    ...resto
+  }: { href: string; children: React.ReactNode } & Record<string, unknown>) => (
+    <a href={href} {...resto}>
+      {children}
+    </a>
   ),
 }));
 
@@ -241,6 +250,70 @@ describe("CapabilitiesSearch", () => {
     expect(new Set(insignias.map((i) => i.querySelector('svg')!.innerHTML)).size).toBe(4);
   });
 
+  describe('cada control de fila dice de QUÉ capacidad es (gate de UI)', () => {
+    // Con N capacidades había N «Editar» y N «Validar»: en la lista de enlaces
+    // o de botones de un lector de pantalla, fuera de la tabla, no se sabía
+    // cuál era cuál.
+    const FILAS = [
+      cap({ id: 'c-a', title: 'Laboratorio de suelos', puedeValidar: true }),
+      cap({ id: 'c-b', title: 'Planta piloto', puedeValidar: true }),
+      cap({ id: 'c-c', title: 'Sala limpia', validationStatus: 'validada', puedeRetirarDictamen: true, visibility: 'ecosistema' }),
+      cap({ id: 'c-d', title: 'Cámara de frío', validationStatus: 'rechazada', puedeRetirarDictamen: true }),
+    ];
+    const controles = () =>
+      [...screen.getAllByRole('link'), ...screen.getAllByRole('button')].filter((el) => el.closest('tr'));
+
+    async function montar() {
+      buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
+      render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-a');
+    }
+
+    it('el nombre accesible lleva el título de la capacidad', async () => {
+      await montar();
+      const a = within(screen.getByTestId('cap-c-a'));
+      expect(a.getByRole('link', { name: 'Editar «Laboratorio de suelos»' }).getAttribute('href')).toBe(
+        '/capabilities/c-a/editar',
+      );
+      expect(a.getByRole('button', { name: 'Pedir revisión «Laboratorio de suelos»' })).toBeDefined();
+      expect(a.getByRole('button', { name: 'Validar «Laboratorio de suelos»' })).toBeDefined();
+      expect(a.getByRole('button', { name: 'Compartir con la región «Laboratorio de suelos»' })).toBeDefined();
+      const c = within(screen.getByTestId('cap-c-c'));
+      expect(c.getByRole('button', { name: 'Quitar validación «Sala limpia»' })).toBeDefined();
+      expect(c.getByRole('button', { name: 'Reservar a mi institución «Sala limpia»' })).toBeDefined();
+      expect(
+        within(screen.getByTestId('cap-c-d')).getByRole('button', { name: 'Retirar rechazo «Cámara de frío»' }),
+      ).toBeDefined();
+    });
+
+    it('no hay dos controles con el mismo nombre en toda la tabla', async () => {
+      await montar();
+      const nombres = controles().map((el) => el.getAttribute('aria-label'));
+      expect(nombres.every(Boolean)).toBe(true);
+      expect(new Set(nombres).size).toBe(nombres.length);
+      // Y hay con qué compararlo: dos filas con los mismos cuatro controles.
+      expect(nombres.length).toBeGreaterThanOrEqual(13);
+    });
+
+    it('el texto que se ve no cambia, y el nombre accesible EMPIEZA por él (WCAG 2.5.3)', async () => {
+      await montar();
+      for (const el of controles()) {
+        const visible = el.textContent?.trim() ?? '';
+        expect(visible).not.toBe('');
+        expect(visible).not.toContain('«');
+        expect(el.getAttribute('aria-label')!.startsWith(`${visible} «`)).toBe(true);
+      }
+    });
+
+    it('«Pedir revisión» conserva su descripción: el nombre dice cuál, la nota dice qué hace', async () => {
+      await montar();
+      const pedir = screen.getByRole('button', { name: 'Pedir revisión «Planta piloto»' });
+      expect(document.getElementById(pedir.getAttribute('aria-describedby') ?? '')?.textContent).toMatch(
+        /Pedir revisión no es validar/,
+      );
+    });
+  });
+
   describe('el título de la fila es texto, y no promete un destino que no existe (gate de UI)', () => {
     it('no es un enlace ni un botón, y no lleva la clase del enlace de título de los listados', async () => {
       buscar.mockResolvedValue({ capacidades: [cap() as never], total: 1 });
@@ -285,7 +358,7 @@ describe("CapabilitiesSearch", () => {
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
 
-      fireEvent.click(within(fila).getByRole('button', { name: 'Compartir con la región' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Compartir con la región «/ }));
       const aviso = await screen.findByRole('status');
       expect(aviso.textContent).toBe(
         '«Laboratorio de agroindustria» quedó compartida con la región: ahora la ven también otras instituciones.',
@@ -294,7 +367,7 @@ describe("CapabilitiesSearch", () => {
 
       const despues = screen.getByTestId('cap-c-1');
       expect(within(despues).getByText(/Compartida con la región/)).toBeDefined();
-      expect(within(despues).getByRole('button', { name: 'Reservar a mi institución' })).toBeDefined();
+      expect(within(despues).getByRole('button', { name: /^Reservar a mi institución «/ })).toBeDefined();
       expect(document.body.textContent).not.toMatch(/ecosistema/i);
     });
 
@@ -330,7 +403,7 @@ describe("CapabilitiesSearch", () => {
     );
     render(<CapabilitiesSearch canManage={true} />);
     const fila = await screen.findByTestId('cap-c-1');
-    fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+    fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
     const aviso = await screen.findByRole('status');
     // Con el título: tras la acción el foco va al aviso, lejos de la fila, y
     // «Capacidad validada.» a secas no decía cuál.
@@ -347,7 +420,7 @@ describe("CapabilitiesSearch", () => {
     render(<CapabilitiesSearch canManage={false} />);
     const fila = await screen.findByTestId('cap-c-1');
     expect(screen.queryByRole('columnheader', { name: 'Acciones' })).toBeNull();
-    expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+    expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
     expect(within(fila).queryByRole('button', { name: /reservar|compartir/i })).toBeNull();
   });
 
@@ -371,7 +444,7 @@ describe("CapabilitiesSearch", () => {
     it('quien registró la capacidad no la valida: no hay botón, y se lee el motivo del servidor', async () => {
       const fila = await filaCon({ puedeValidar: false, motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA });
       // Ni botón apagado ni botón que dará 403: no hay botón, y se lee por qué.
-      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
       expect(within(fila).getByText(MOTIVO_ES_LA_AUTORA)).toBeDefined();
       expect(ningunoApagado(fila)).toBe(true);
     });
@@ -382,7 +455,7 @@ describe("CapabilitiesSearch", () => {
         puedeValidar: false,
         motivoNoPuedeValidar: MOTIVO_ES_LA_ULTIMA_EDITORA,
       });
-      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
       expect(within(fila).getByText(MOTIVO_ES_LA_ULTIMA_EDITORA)).toBeDefined();
     });
 
@@ -399,7 +472,7 @@ describe("CapabilitiesSearch", () => {
         );
         const fila = await filaCon({ validationStatus, puedeValidar: true });
         expect(fila.querySelector('[data-motivo]')).toBeNull();
-        fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+        fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
         await screen.findByRole('status');
         expect(setValidationStatus).toHaveBeenCalledWith('c-1', 'validada');
       },
@@ -416,7 +489,7 @@ describe("CapabilitiesSearch", () => {
       });
       // Sobre una validada no se ofrece «Validar»: ya lo está.
       expect(botones(fila)).toEqual(['Quitar validación', 'Compartir con la región']);
-      fireEvent.click(within(fila).getByRole('button', { name: 'Quitar validación' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Quitar validación «/ }));
       const aviso = await screen.findByRole('status');
       expect(setValidationStatus).toHaveBeenCalledWith('c-1', 'declarada');
       expect(aviso.textContent).toBe(
@@ -432,14 +505,14 @@ describe("CapabilitiesSearch", () => {
         puedeRetirarDictamen: false,
         motivoNoPuedeRetirarDictamen: MOTIVO_NO_QUITA_VALIDACION_AJENA,
       });
-      expect(within(fila).queryByRole('button', { name: 'Quitar validación' })).toBeNull();
-      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: /^Quitar validación «/ })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
       // Se lee el motivo de ESTA acción, no el de validar: el que dice qué hacer.
       expect(within(fila).getByText(MOTIVO_NO_QUITA_VALIDACION_AJENA)).toBeDefined();
       expect(within(fila).queryByText(MOTIVO_ES_LA_AUTORA)).toBeNull();
       expect(ningunoApagado(fila)).toBe(true);
       // Lo que no es un dictamen sigue a mano: editar y cambiar la visibilidad.
-      expect(within(fila).getByRole('link', { name: 'Editar' })).toBeDefined();
+      expect(within(fila).getByRole('link', { name: /^Editar «/ })).toBeDefined();
       expect(botones(fila)).toEqual(['Compartir con la región']);
     });
 
@@ -453,7 +526,7 @@ describe("CapabilitiesSearch", () => {
       });
       expect(within(fila).queryByRole('button', { name: /rechazo|validar/i })).toBeNull();
       expect(within(fila).getByText(MOTIVO_NO_REVIERTE_RECHAZO_AJENO)).toBeDefined();
-      expect(within(fila).getByRole('link', { name: 'Editar' })).toBeDefined();
+      expect(within(fila).getByRole('link', { name: /^Editar «/ })).toBeDefined();
     });
 
     it('quien puede retirar un rechazo lo retira, y la capacidad vuelve a «declarada»', async () => {
@@ -465,7 +538,7 @@ describe("CapabilitiesSearch", () => {
         puedeValidar: true,
         puedeRetirarDictamen: true,
       });
-      fireEvent.click(within(fila).getByRole('button', { name: 'Retirar rechazo' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Retirar rechazo «/ }));
       const aviso = await screen.findByRole('status');
       expect(setValidationStatus).toHaveBeenCalledWith('c-1', 'declarada');
       expect(aviso.textContent).toBe(
@@ -493,7 +566,7 @@ describe("CapabilitiesSearch", () => {
       for (let i = 0; i < casos.length; i += 1) {
         const fila = screen.getByTestId(`cap-c-${i}`);
         const hayBoton =
-          within(fila).queryByRole('button', { name: /^(Validar|Quitar validación|Retirar rechazo)$/ }) !== null;
+          within(fila).queryByRole('button', { name: /^(Validar|Quitar validación|Retirar rechazo) «/ }) !== null;
         const hayMotivo = fila.querySelector('[data-motivo]') !== null;
         expect([i, hayBoton !== hayMotivo]).toEqual([i, true]);
       }
@@ -501,7 +574,7 @@ describe("CapabilitiesSearch", () => {
 
     it('si el servidor dice que no y no da motivo, no se inventa una causa: se dice qué hacer', async () => {
       const fila = await filaCon({ puedeValidar: false, motivoNoPuedeValidar: null });
-      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
       expect(
         within(fila).getByText(/no dijo por qué\. Vuelve a cargar la página; si sigue igual, avisa/),
       ).toBeDefined();
@@ -539,7 +612,7 @@ describe("CapabilitiesSearch", () => {
         'una «%s» sin `puedeValidar`: ni «Validar» ni motivo',
         async (validationStatus) => {
           const fila = await filaSin(['puedeValidar', 'motivoNoPuedeValidar'], { validationStatus });
-          expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+          expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
           expect(fila.querySelector('[data-motivo]')).toBeNull();
         },
       );
@@ -551,7 +624,7 @@ describe("CapabilitiesSearch", () => {
           validationStatus: 'declarada',
           puedeRetirarDictamen: true,
         });
-        expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+        expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
       });
 
       it('lo que no es un dictamen —cambiar la visibilidad— sigue a mano', async () => {
@@ -620,7 +693,7 @@ describe("CapabilitiesSearch", () => {
       );
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       const aviso = await screen.findByRole('status');
       expect(aviso.textContent).toBe(
         'Se pidió la revisión de «Laboratorio de agroindustria». Todavía no está validada: queda «En revisión». ' +
@@ -647,9 +720,9 @@ describe("CapabilitiesSearch", () => {
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
       // Un botón de verdad, no una fila clicable ni un enlace.
-      const pedir = within(fila).getByRole('button', { name: 'Pedir revisión' });
+      const pedir = within(fila).getByRole('button', { name: /^Pedir revisión «/ });
       expect(pedir.tagName).toBe('BUTTON');
-      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
 
       fireEvent.click(pedir);
       const aviso = await screen.findByRole('status');
@@ -664,7 +737,7 @@ describe("CapabilitiesSearch", () => {
       const despues = screen.getByTestId('cap-c-1');
       expect(within(despues).getByText('En revisión')).toBeDefined();
       // Ya está pedida: el botón no se queda para pulsarlo otra vez.
-      expect(within(despues).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+      expect(within(despues).queryByRole('button', { name: /^Pedir revisión «/ })).toBeNull();
     });
 
     it('con una sola gestora, el aviso dice el paso real y no promete a nadie (P3b)', async () => {
@@ -684,7 +757,7 @@ describe("CapabilitiesSearch", () => {
       );
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       const aviso = await screen.findByRole('status');
       expect(aviso.textContent).toContain(
         'Pide a la administración de la plataforma que incorpore a otra persona gestora',
@@ -698,7 +771,7 @@ describe("CapabilitiesSearch", () => {
       );
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       const aviso = await screen.findByRole('status');
       expect(aviso.textContent).toBe(
         'Se pidió la revisión de «Laboratorio de agroindustria». Todavía no está validada: queda «En revisión». ' +
@@ -706,14 +779,14 @@ describe("CapabilitiesSearch", () => {
       );
       expect(aviso.textContent).not.toMatch(REGLA_CON_PALABRAS_PROPIAS);
       // Y el botón de validar sigue en la fila.
-      expect(within(screen.getByTestId('cap-c-1')).getByRole('button', { name: 'Validar' })).toBeDefined();
+      expect(within(screen.getByTestId('cap-c-1')).getByRole('button', { name: /^Validar «/ })).toBeDefined();
     });
 
     it('el botón lleva como descripción accesible que pedir revisión no es validar, y dónde se lee quién validará', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      const pedir = within(fila).getByRole('button', { name: 'Pedir revisión' });
+      const pedir = within(fila).getByRole('button', { name: /^Pedir revisión «/ });
       const nota = document.getElementById(pedir.getAttribute('aria-describedby') ?? '');
       expect(nota?.textContent).toMatch(NOTA);
       // Y está a la vista, no sólo para el lector de pantalla.
@@ -729,7 +802,7 @@ describe("CapabilitiesSearch", () => {
         });
         render(<CapabilitiesSearch canManage={true} />);
         const fila = await screen.findByTestId('cap-c-1');
-        expect(within(fila).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+        expect(within(fila).queryByRole('button', { name: /^Pedir revisión «/ })).toBeNull();
         // Sin botón que la necesite, la nota no ocupa la pantalla.
         expect(screen.queryByText(NOTA)).toBeNull();
       },
@@ -739,7 +812,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={false} />);
       const fila = await screen.findByTestId('cap-c-1');
-      expect(within(fila).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: /^Pedir revisión «/ })).toBeNull();
       expect(screen.queryByText(NOTA)).toBeNull();
     });
 
@@ -750,7 +823,7 @@ describe("CapabilitiesSearch", () => {
       });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      expect(within(fila).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: /^Pedir revisión «/ })).toBeNull();
       expect(screen.queryByText(NOTA)).toBeNull();
     });
   });
@@ -776,7 +849,7 @@ describe("CapabilitiesSearch", () => {
       });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Quitar validación' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Quitar validación «/ }));
 
       const alerta = await screen.findByRole('alert');
       const texto = alerta.textContent ?? '';
@@ -801,7 +874,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Compartir con la región' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Compartir con la región «/ }));
       const texto = (await screen.findByRole('alert')).textContent ?? '';
       expect(texto).toContain(
         'No se pudo compartir «Laboratorio de agroindustria» con la región: sigue visible sólo para tu institución.',
@@ -815,7 +888,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
       const texto = (await screen.findByRole('alert')).textContent ?? '';
       expect(texto).toContain('No se pudo validar «Laboratorio de agroindustria».');
       expect(texto).toContain('Inténtalo de nuevo en un momento.');
@@ -836,7 +909,7 @@ describe("CapabilitiesSearch", () => {
       });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
       const alerta = await screen.findByRole('alert');
       const pedidas = buscar.mock.calls.length;
 
@@ -854,7 +927,7 @@ describe("CapabilitiesSearch", () => {
       expect((document.activeElement as HTMLElement).getAttribute('tabindex')).toBe('-1');
       // Y la fila refleja lo que el servidor permite ahora.
       const despues = await screen.findByTestId('cap-c-1');
-      expect(within(despues).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(despues).queryByRole('button', { name: /^Validar «/ })).toBeNull();
       expect(within(despues).getByText(MOTIVO_ES_LA_ULTIMA_EDITORA)).toBeDefined();
     });
 
@@ -864,7 +937,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
       const alerta = await screen.findByRole('alert');
       fireEvent.click(within(alerta).getByRole('button', { name: 'Actualizar el listado' }));
 
@@ -972,7 +1045,7 @@ describe("CapabilitiesSearch", () => {
       );
       await volverCon({ tipo: 'sello_anulado', titulo: 'Laboratorio de agroindustria', compartida: false });
       fireEvent.click(
-        within(screen.getByTestId('cap-c-1')).getByRole('button', { name: 'Pedir revisión' }),
+        within(screen.getByTestId('cap-c-1')).getByRole('button', { name: /^Pedir revisión «/ }),
       );
       await screen.findByText(/Se pidió la revisión de «Laboratorio de agroindustria»/);
       expect(avisoAlVolver()).toBeNull();
@@ -1053,7 +1126,7 @@ describe("CapabilitiesSearch", () => {
 
     it('hacia atrás el orden es el inverso', async () => {
       const { user } = await montar();
-      within(screen.getByTestId('cap-c-validada')).getByRole('button', { name: 'Quitar validación' }).focus();
+      within(screen.getByTestId('cap-c-validada')).getByRole('button', { name: /^Quitar validación «/ }).focus();
       await user.tab({ shift: true });
       expect(dondeEstaElFoco()).toBe('enlace «Editar» · cap-c-validada');
       await user.tab({ shift: true });
@@ -1073,7 +1146,7 @@ describe("CapabilitiesSearch", () => {
         cap({ id: 'c-todo', title: 'A · con todo', validationStatus: 'en_revision' }) as never,
       );
       const { user } = await montar();
-      within(screen.getByTestId('cap-c-todo')).getByRole('link', { name: 'Editar' }).focus();
+      within(screen.getByTestId('cap-c-todo')).getByRole('link', { name: /^Editar «/ }).focus();
       await user.tab();
       await user.keyboard('{Enter}');
       await screen.findByText(/Se pidió la revisión de «A · con todo»/);
@@ -1085,7 +1158,7 @@ describe("CapabilitiesSearch", () => {
         cap({ id: 'c-validada', title: 'B · validada', validationStatus: 'declarada' }) as never,
       );
       const { user } = await montar();
-      within(screen.getByTestId('cap-c-validada')).getByRole('button', { name: 'Quitar validación' }).focus();
+      within(screen.getByTestId('cap-c-validada')).getByRole('button', { name: /^Quitar validación «/ }).focus();
       await user.keyboard(' ');
       const aviso = await screen.findByText(/Se quitó la validación de «B · validada»/);
       expect(setValidationStatus).toHaveBeenCalledWith('c-validada', 'declarada');
@@ -1099,7 +1172,7 @@ describe("CapabilitiesSearch", () => {
     it('en el aviso de error, «Actualizar el listado» se alcanza con un tabulador desde el aviso', async () => {
       vi.mocked(setValidationStatus).mockRejectedValue(new Error(MOTIVO_ES_LA_AUTORA));
       const { user } = await montar();
-      within(screen.getByTestId('cap-c-todo')).getByRole('button', { name: 'Validar' }).focus();
+      within(screen.getByTestId('cap-c-todo')).getByRole('button', { name: /^Validar «/ }).focus();
       await user.keyboard('{Enter}');
       const alerta = await screen.findByRole('alert');
       await waitFor(() => expect((document.activeElement as HTMLElement).contains(alerta)).toBe(true));
@@ -1128,9 +1201,9 @@ describe("CapabilitiesSearch", () => {
       const { container } = render(<CapabilitiesSearch canManage={true} />);
       await screen.findByTestId('cap-c-todo');
       // Lo que se está midiendo está de verdad en pantalla.
-      expect(screen.getAllByRole('button', { name: 'Validar' })).toHaveLength(2);
-      expect(screen.getByRole('button', { name: 'Quitar validación' })).toBeDefined();
-      expect(screen.getByRole('button', { name: 'Pedir revisión' })).toBeDefined();
+      expect(screen.getAllByRole('button', { name: /^Validar «/ })).toHaveLength(2);
+      expect(screen.getByRole('button', { name: /^Quitar validación «/ })).toBeDefined();
+      expect(screen.getByRole('button', { name: /^Pedir revisión «/ })).toBeDefined();
       expect(screen.getByText(MOTIVO_NO_REVIERTE_RECHAZO_AJENO)).toBeDefined();
       expect(screen.getByText(/Pedir revisión no es validar/)).toBeDefined();
       expect(await axe(container)).toHaveNoViolations();
@@ -1155,7 +1228,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
       const { container } = render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-todo');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       await screen.findByText(/Se pidió la revisión/);
       expect(await axe(container)).toHaveNoViolations();
     });
@@ -1165,7 +1238,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
       const { container } = render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-todo');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
       await screen.findByRole('alert');
       expect(screen.getByRole('button', { name: 'Actualizar el listado' })).toBeDefined();
       expect(await axe(container)).toHaveNoViolations();
@@ -1196,7 +1269,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      const validar = within(fila).getByRole('button', { name: 'Validar' });
+      const validar = within(fila).getByRole('button', { name: /^Validar «/ });
       validar.focus();
 
       fireEvent.click(validar);
@@ -1206,7 +1279,7 @@ describe("CapabilitiesSearch", () => {
       expect(document.activeElement).toBe(validar);
       // El otro control de la fila no se puede pulsar entretanto.
       expect(
-        (within(fila).getByRole('button', { name: 'Compartir con la región' }) as HTMLButtonElement)
+        (within(fila).getByRole('button', { name: /^Compartir con la región «/ }) as HTMLButtonElement)
           .disabled,
       ).toBe(true);
 
@@ -1225,7 +1298,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      const validar = within(fila).getByRole('button', { name: 'Validar' });
+      const validar = within(fila).getByRole('button', { name: /^Validar «/ });
       validar.focus();
       fireEvent.click(validar);
 
@@ -1242,7 +1315,7 @@ describe("CapabilitiesSearch", () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');
-      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
 
       const alerta = await screen.findByRole('alert');
       // «No es <body>» va primero: <body> también contiene la alerta, y sin
@@ -1268,7 +1341,7 @@ describe("CapabilitiesSearch", () => {
     });
     render(<CapabilitiesSearch canManage={true} />);
     const fila = await screen.findByTestId('cap-c-1');
-    const enlace = within(fila).getByRole('link', { name: 'Editar' });
+    const enlace = within(fila).getByRole('link', { name: /^Editar «/ });
     expect(enlace.getAttribute('href')).toBe('/capabilities/c-1/editar');
   });
 
@@ -1282,14 +1355,14 @@ describe("CapabilitiesSearch", () => {
     buscar.mockResolvedValue({ capacidades: [delApiAnterior as never], total: 1 });
     render(<CapabilitiesSearch canManage={true} />);
     const fila = await screen.findByTestId('cap-c-1');
-    expect(within(fila).queryByRole('link', { name: 'Editar' })).toBeNull();
+    expect(within(fila).queryByRole('link', { name: /^Editar «/ })).toBeNull();
     // Tampoco «Pedir revisión» ni «Validar»: ese API no sabe quién puede
     // dictaminar, y una revisión pedida ahí no la validaría nadie desde aquí.
-    expect(within(fila).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
-    expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+    expect(within(fila).queryByRole('button', { name: /^Pedir revisión «/ })).toBeNull();
+    expect(within(fila).queryByRole('button', { name: /^Validar «/ })).toBeNull();
     expect(screen.queryByText(/Pedir revisión no es validar/)).toBeNull();
     // Lo que el API anterior sí sabe hacer y no es un dictamen sigue ofrecido.
-    expect(within(fila).getByRole('button', { name: 'Compartir con la región' })).toBeTruthy();
+    expect(within(fila).getByRole('button', { name: /^Compartir con la región «/ })).toBeTruthy();
   });
 });
 

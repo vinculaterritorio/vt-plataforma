@@ -327,6 +327,21 @@ function textoAlVolver(aviso: AvisoAlVolver): { anulo: boolean; titulo: string; 
   }
 }
 
+/**
+ * EL NOMBRE ACCESIBLE DE UN CONTROL DE FILA: su rótulo, y de qué capacidad.
+ *
+ * Con veinte capacidades en pantalla había veinte enlaces «Editar» y veinte
+ * botones «Compartir con la región». Quien navega con la lista de enlaces o de
+ * botones del lector de pantalla —que los saca de la tabla y los enumera
+ * sueltos— no podía saber cuál era cuál; y con control por voz, «pulsar
+ * Editar» era ambiguo.
+ *
+ * El rótulo visible va PRIMERO y entero, y el título detrás: así el nombre
+ * accesible contiene lo que se ve (WCAG 2.5.3, «Label in Name») y quien dicta
+ * lo que lee en el botón acierta. El texto visible no cambia.
+ */
+const nombreDeControl = (rotulo: string, c: Capability) => `${rotulo} «${c.title}»`;
+
 /** Cómo se nombra el sujeto de una capacidad, con el recorte de RF-006 dentro. */
 function sujeto(c: Capability): string {
   if (c.subjectType === 'persona') {
@@ -590,6 +605,10 @@ export function CapabilitiesSearch({
             const apiSabeEditar = typeof c.puedeValidar === 'boolean';
             const validacion = controlDeValidacion(c);
             const visibilidad: Accion = c.visibility === 'ecosistema' ? 'reservar' : 'compartir';
+            const rotuloDeVisibilidad =
+              visibilidad === 'reservar'
+                ? 'Reservar a mi institución'
+                : `Compartir con ${CAPABILITY_SHARED_SCOPE}`;
             /** Este botón es el que se pulsó y su respuesta no ha vuelto. */
             const enCurso = (accion: Accion) =>
               ocupada?.id === c.id && ocupada.accion === accion;
@@ -633,6 +652,7 @@ export function CapabilitiesSearch({
                              toque de los botones de al lado (44 px en móvil). */
                           <Link
                             href={`/capabilities/${c.id}/editar`}
+                            aria-label={nombreDeControl('Editar', c)}
                             {...buttonLinkProps({ variant: 'tertiary', size: 'compact' })}
                           >
                             Editar
@@ -646,6 +666,7 @@ export function CapabilitiesSearch({
                             size="compact"
                             loading={enCurso('pedir-revision')}
                             disabled={ocupada !== null}
+                            aria-label={nombreDeControl('Pedir revisión', c)}
                             aria-describedby={idNotaRevision}
                             onClick={() => aplicar(c, 'pedir-revision')}
                           >
@@ -658,6 +679,7 @@ export function CapabilitiesSearch({
                             size="compact"
                             loading={enCurso(validacion.accion)}
                             disabled={ocupada !== null}
+                            aria-label={nombreDeControl(validacion.rotulo, c)}
                             onClick={() => aplicar(c, validacion.accion)}
                           >
                             {validacion.rotulo}
@@ -668,11 +690,10 @@ export function CapabilitiesSearch({
                           size="compact"
                           loading={enCurso(visibilidad)}
                           disabled={ocupada !== null}
+                          aria-label={nombreDeControl(rotuloDeVisibilidad, c)}
                           onClick={() => aplicar(c, visibilidad)}
                         >
-                          {visibilidad === 'reservar'
-                            ? 'Reservar a mi institución'
-                            : `Compartir con ${CAPABILITY_SHARED_SCOPE}`}
+                          {rotuloDeVisibilidad}
                         </Button>
                         {/* Donde el servidor dice que no, no hay botón: se lee
                             por qué, con sus palabras. */}
