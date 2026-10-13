@@ -110,14 +110,18 @@ BEGIN;
 COMMIT;
 
 -- ===========================================================================
--- #327 — LO QUE NO DEPENDE DE QUIÉN LEA UNA NECESIDAD AJENA
+-- #327 — UNA NECESIDAD AJENA, POR CADA ACTOR Y POR LOS DOS LADOS
 --
--- Estos casos NO dependen de quién lea una necesidad ajena (decisiones I-5 e
--- I-6 del 07-10-2026, ratificadas el 13-10-2026): son ciertos sobre las 76
--- migraciones anteriores y siguen siéndolo con la 0092 aplicada, o con
--- cualquier otra política que sea SÓLO DE LECTURA. Medido por los dos lados:
--- 55 PASA sin la 0092 y 55 PASA con ella. Quién lee qué, y desde qué estado, NO
--- se afirma aquí: eso está en `db/tests/necesidad-convertida-en-su-region.sql`.
+-- 327-A0 a 327-A7 NO dependen de quién lea una necesidad ajena: son ciertos
+-- sobre las 76 migraciones anteriores y siguen siéndolo con la 0092 aplicada, o
+-- con cualquier otra política que sea SÓLO DE LECTURA. Medido por los dos
+-- lados: los 55 veredictos de este archivo hasta 327-A7 pasan sin la 0092 y con
+-- ella.
+--
+-- 327-R y 327-D, al final, son el otro lado —quién SÍ la lee— y necesitan la
+-- 0092: decisiones I-5 e I-6 del 07-10-2026, ratificadas el 13-10-2026. El
+-- detalle (los casos de región, los estados, las tablas hijas, el gobierno
+-- regional) está en `db/tests/necesidad-convertida-en-su-region.sql`.
 --
 -- La partida (`seed-test-tenants.sql`) es la más abierta posible: Org C es una
 -- empresa con una necesidad CONVERTIDA y un borrador, y otra empresa (Org D),
@@ -242,5 +246,41 @@ SELECT CASE WHEN count(*) FILTER (WHERE polcmd <> 'r') = 1
   THEN 'PASA  327-A7 (' || count(*) || ' políticas en need: una de escritura, la del inquilino; el resto, sólo lectura)'
   ELSE 'FALLA 327-A7 (need tiene una política de escritura que no es la del inquilino, o una restrictiva)' END AS resultado
   FROM pg_policy WHERE polrelid = 'public.need'::regclass;
+
+-- ---------------------------------------------------------------------------
+-- El otro lado: quién SÍ lee la necesidad convertida de Org C (migración 0092).
+-- ---------------------------------------------------------------------------
+-- Cuántas necesidades de OTRA organización ve el inquilino con ese alcance.
+CREATE FUNCTION pg_temp.ajenas(p_org text, p_alcance text) RETURNS bigint
+LANGUAGE plpgsql AS $$
+DECLARE n bigint;
+BEGIN
+  PERFORM set_config('vt.organization_id',
+                     COALESCE((SELECT id::text FROM organization WHERE legal_name = p_org), ''), true);
+  PERFORM set_config('vt.alcance', p_alcance, true);
+  SELECT count(*) INTO n FROM need WHERE organization_id <> vt_current_org();
+  PERFORM set_config('vt.alcance', '', true);
+  RETURN n;
+END
+$$;
+
+\echo '327-R1 — RATIFICADO (I-5, I-6): con el alcance de región, la universidad de la misma región lee la convertida de la empresa, y sólo ésa'
+SELECT CASE WHEN pg_temp.ve('Universidad U', 'region', 'Necesidad convertida de C') = 1
+             AND pg_temp.ajenas('Universidad U', 'region') = 1
+  THEN 'PASA  327-R1 (Universidad U lee la convertida de Org C: 1 necesidad ajena, y es ésa)'
+  ELSE 'FALLA 327-R1 (Universidad U ve ' || pg_temp.ajenas('Universidad U', 'region')
+       || ' necesidad(es) ajena(s) con el alcance de región; debía ver 1, la convertida de Org C. ¿Está aplicada la 0092?)' END AS resultado;
+
+\echo '327-R2 — RATIFICADO: la otra empresa de la misma región, con ese mismo alcance, ninguna'
+SELECT CASE WHEN pg_temp.ajenas('Org D', 'region') = 0
+  THEN 'PASA  327-R2 (Org D: 0 necesidades ajenas)'
+  ELSE 'FALLA 327-R2 (Org D leyó necesidades de otra empresa)' END AS resultado;
+
+\echo '327-D — DECISIONES QUE FALTAN, cerradas por defecto: ni el organismo del Estado (su política no está instalada) ni el operador leen ninguna'
+SELECT CASE WHEN pg_temp.ajenas(o.org, 'region') = 0
+  THEN 'PASA  327-D' || o.n || ' ' || o.org || ' (' || o.que || '): 0 necesidades ajenas'
+  ELSE 'FALLA 327-D' || o.n || ' ' || o.org || ' (' || o.que || '): leyó necesidades ajenas; si la decisión se tomó, este veredicto se cambia a conciencia' END AS resultado
+  FROM (VALUES (1, 'Organismo E', 'gobierno regional'), (2, 'Operador O', 'Secretaría Técnica')) AS o(n, org, que)
+ ORDER BY o.n;
 
 RESET ROLE;
