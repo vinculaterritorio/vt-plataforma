@@ -54,7 +54,7 @@
  * no tropiece con una clave foránea siguen sin medir. La primera corrida lo
  * dice. Está en `testMatch`, así que `playwright test --list` lo colecciona.
  */
-import { test, expect, request, type APIRequestContext, type Page } from "@playwright/test";
+import { test, expect, request, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { acunarSid, entrarComo, type Forastera } from "./sesion";
 import { consultar, lit, valor } from "./oraculo";
 import { sembrarPersona, type Sembrada } from "./administracion";
@@ -261,6 +261,39 @@ function vigilarElApi(page: Page): { pedidas: string[]; fallidas: string[] } {
   return { pedidas, fallidas };
 }
 
+/** Cuánto se sale el documento por la derecha; 0 o menos es que no desborda. */
+const desbordamiento = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/**
+ * ¿Está el control a la vista y sin nada encima? Se pregunta qué elemento hay
+ * en su centro: si es él o algo suyo, se puede pulsar; si es otro, lo tapa.
+ */
+async function estaDespejado(control: Locator): Promise<boolean> {
+  await control.scrollIntoViewIfNeeded();
+  return control.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return false;
+    const encima = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return encima === el || el.contains(encima);
+  });
+}
+
+/*
+ * OBJETIVOS TÁCTILES — qué exige la regla, y dónde (H2 del CONTRA, 13-10-2026).
+ *
+ *   bajo 768 px  → 44 px (CLAUDE.md, «Accesibilidad»). Vale también para un
+ *     `Button size="compact"`: `compact` en el botón sólo cambia la letra; el
+ *     alto es `min-height: var(--vt-density-control)`, y `tokens.css` fija ese
+ *     token en 44 px bajo 768 px para las dos densidades («la densidad compact
+ *     no existe en móvil»). Si a 390 midiera menos, es un defecto del producto.
+ *   desde 768 px → 24 px, el mínimo de WCAG 2.2 AA (2.5.8). Ahí un botón
+ *     compacto mide 32 o 40 px según la densidad, y exigirle 44 sería pedir lo
+ *     que la regla no pide.
+ */
+const TACTIL_EN_MOVIL = 44;
+const DESTINO_MINIMO_AA = 24;
+
 /** La fila de la tabla de necesidades que lleva ese título. */
 const filaDe = (page: Page, titulo: string) =>
   page.getByRole("table", { name: "Necesidades" }).getByRole("row").filter({ hasText: titulo });
@@ -411,9 +444,8 @@ test.describe("#329 · una universidad lee la necesidad convertida de una empres
     await expect(fila).toContainText("sólo lectura");
     // El destino táctil del título: al menos 44 px de alto bajo 768.
     const caja = await fila.getByRole("link", { name: TITULO_CONVERTIDA }).boundingBox();
-    expect(caja?.height ?? 0, "alto del enlace de título en móvil").toBeGreaterThanOrEqual(44);
-    const desborda = () =>
-      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(caja?.height ?? 0, "alto del enlace de título en móvil").toBeGreaterThanOrEqual(TACTIL_EN_MOVIL);
+    const desborda = () => desbordamiento(page);
     expect(await desborda(), "desbordamiento horizontal en /needs a 390").toBeLessThanOrEqual(0);
     let infracciones = await analizar(page);
     expect(infracciones, comoTexto("/needs (universidad, 390)", infracciones)).toEqual([]);
@@ -421,12 +453,88 @@ test.describe("#329 · una universidad lee la necesidad convertida de una empres
     await page.goto(`/needs/${convertida}`, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toContainText(TITULO_CONVERTIDA);
     await esSoloLectura(page);
-    // El botón de descarga, bajo 768 px: destino táctil de al menos 44 px.
-    const descarga = await page.getByRole("button", { name: `Descargar ${NOMBRE_DOCUMENTO}` }).boundingBox();
-    expect(descarga?.height ?? 0, "alto del botón de descarga en móvil").toBeGreaterThanOrEqual(44);
+    // El botón de descarga es `size="compact"`, y aun así bajo 768 px tiene que
+    // dar 44: su alto sale de `--vt-density-control` (ver TACTIL_EN_MOVIL).
+    const botonDeDescarga = page.getByRole("button", { name: `Descargar ${NOMBRE_DOCUMENTO}` });
+    const descarga = await botonDeDescarga.boundingBox();
+    expect(descarga?.height ?? 0, "alto del botón de descarga en móvil").toBeGreaterThanOrEqual(TACTIL_EN_MOVIL);
+    expect(await estaDespejado(botonDeDescarga), "el botón de descarga queda tapado a 390").toBe(true);
     expect(await desborda(), "desbordamiento horizontal en la ficha a 390").toBeLessThanOrEqual(0);
     infracciones = await analizar(page);
     expect(infracciones, comoTexto("/needs/[id] (universidad, 390)", infracciones)).toEqual([]);
+  });
+
+  test("a 1024 px: la tabla de seis columnas no desborda ni tapa sus controles, y la ficha tampoco", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await entrarComo(context, sesionUniversidad);
+    await page.goto("/needs", { waitUntil: "networkidle" });
+
+    // Seis columnas desde #329 («Organización» es la nueva), todas a la vista.
+    const tabla = page.getByRole("table", { name: "Necesidades" });
+    const cabeceras = tabla.getByRole("columnheader");
+    await expect(cabeceras).toHaveCount(6);
+    await expect(cabeceras).toContainText([
+      "Título",
+      "Organización",
+      "Estado",
+      "Territorio",
+      "Actualizado",
+      "Quién puede verlo",
+    ]);
+    for (let i = 0; i < 6; i += 1) await expect(cabeceras.nth(i)).toBeVisible();
+
+    // No desborda: ni el documento ni la tabla se salen del ancho de la ventana.
+    expect(await desbordamiento(page), "desbordamiento horizontal en /needs a 1024").toBeLessThanOrEqual(0);
+    const cajaDeTabla = await tabla.boundingBox();
+    expect(cajaDeTabla, "la tabla no tiene caja").not.toBeNull();
+    expect(cajaDeTabla!.x, "la tabla empieza fuera de la ventana").toBeGreaterThanOrEqual(0);
+    expect(cajaDeTabla!.x + cajaDeTabla!.width, "la tabla se sale por la derecha a 1024").toBeLessThanOrEqual(1024);
+
+    // No tapa controles: los cinco botones de ordenar y el enlace de la fila
+    // siguen a la vista, sin nada encima y con el destino mínimo de AA.
+    const ordenar = tabla.locator("thead").getByRole("button");
+    await expect(ordenar).toHaveCount(5);
+    for (let i = 0; i < 5; i += 1) {
+      const boton = ordenar.nth(i);
+      const rotulo = (await boton.textContent())?.trim() ?? `cabecera ${i}`;
+      expect(await estaDespejado(boton), `el botón «${rotulo}» queda tapado a 1024`).toBe(true);
+      const caja = await boton.boundingBox();
+      expect(caja?.height ?? 0, `alto del botón «${rotulo}»`).toBeGreaterThanOrEqual(DESTINO_MINIMO_AA);
+      expect((caja?.x ?? 0) + (caja?.width ?? 0), `el botón «${rotulo}» se sale por la derecha`).toBeLessThanOrEqual(1024);
+    }
+    const fila = filaDe(page, TITULO_CONVERTIDA);
+    const enlace = fila.getByRole("link", { name: TITULO_CONVERTIDA });
+    expect(await estaDespejado(enlace), "el enlace de la fila queda tapado a 1024").toBe(true);
+    // La celda nueva se lee entera: nombre y rótulo, sin recortar.
+    const celda = fila.getByRole("cell").nth(1);
+    await expect(celda).toContainText(NOMBRE_EMPRESA);
+    await expect(celda).toContainText("Otra organización · sólo lectura");
+    expect(
+      await celda.evaluate((el) => el.scrollWidth - el.clientWidth),
+      "la celda «Organización» recorta su contenido a 1024",
+    ).toBeLessThanOrEqual(0);
+    // Los filtros de la barra tampoco quedan tapados por la tabla.
+    const filtroTodas = page.getByRole("button", { name: "Todas", exact: true });
+    expect(await estaDespejado(filtroTodas), "el filtro «Todas» queda tapado a 1024").toBe(true);
+
+    let infracciones = await analizar(page);
+    expect(infracciones, comoTexto("/needs (universidad, 1024)", infracciones)).toEqual([]);
+
+    // La ficha, al mismo ancho.
+    await page.goto(`/needs/${convertida}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(TITULO_CONVERTIDA);
+    await esSoloLectura(page);
+    expect(await desbordamiento(page), "desbordamiento horizontal en la ficha a 1024").toBeLessThanOrEqual(0);
+    const botonDeDescarga = page.getByRole("button", { name: `Descargar ${NOMBRE_DOCUMENTO}` });
+    expect(await estaDespejado(botonDeDescarga), "el botón de descarga queda tapado a 1024").toBe(true);
+    // Desde 768 px la regla pide el mínimo de AA, no los 44 del móvil.
+    const descarga = await botonDeDescarga.boundingBox();
+    expect(descarga?.height ?? 0, "alto del botón de descarga a 1024").toBeGreaterThanOrEqual(DESTINO_MINIMO_AA);
+    infracciones = await analizar(page);
+    expect(infracciones, comoTexto("/needs/[id] (universidad, 1024)", infracciones)).toEqual([]);
   });
 
   test("la universidad no abre lo que no lista: el borrador de la empresa es «no disponible»", async ({
