@@ -13,6 +13,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
+import { camposCambiados, hayCambios } from '@/lib/cambios-de-capacidad';
 import {
   getCapability,
   updateCapability,
@@ -56,6 +57,20 @@ export default function EditCapabilityPage() {
   const [taxonomia, setTaxonomia] = useState<TaxonomyNode[] | null>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Se pulsó «Guardar cambios» sin haber cambiado nada: no se guardó nada. */
+  const [sinCambios, setSinCambios] = useState(false);
+
+  /**
+   * Tocar un campo retira el «no cambiaste nada»: deja de ser cierto en cuanto
+   * se escribe, y un aviso que sigue ahí después se lee como el resultado del
+   * siguiente intento.
+   */
+  const alEditar =
+    <T,>(poner: (valor: T) => void) =>
+    (valor: T) => {
+      setSinCambios(false);
+      poner(valor);
+    };
 
   const cargarTaxonomia = useCallback(() => {
     void listTaxonomy()
@@ -145,28 +160,45 @@ export default function EditCapabilityPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    // Un envío que no pase por el botón (Enter repetido) no escribe dos veces.
+    if (saving) return;
     const tituloLimpio = title.trim();
     if (!tituloLimpio) {
+      setSinCambios(false);
       setError('La capacidad necesita un título.');
       titleRef.current?.focus();
       return;
     }
     if (subjectType === 'unidad' && !subjectUnit.trim()) {
+      setSinCambios(false);
       setError('Una capacidad de unidad necesita el nombre de la unidad.');
       unitRef.current?.focus();
       return;
     }
 
+    /*
+     * Sólo viaja lo que cambió (#344 punto 2, criterio 6). Y si no cambió
+     * nada, no viaja nada: ni se llama al API ni se vuelve al listado como si
+     * se hubiera guardado algo. Se dice aquí mismo, junto al botón.
+     */
+    const cambios = camposCambiados(capacidad!, {
+      title,
+      description,
+      subjectType,
+      subjectUnit,
+      taxonomyId,
+    });
+    if (!hayCambios(cambios)) {
+      setError(null);
+      setSinCambios(true);
+      return;
+    }
+
     setSaving(true);
     setError(null);
+    setSinCambios(false);
     try {
-      await updateCapability(id, {
-        title: tituloLimpio,
-        description: description.trim() ? description.trim() : null,
-        subjectType: esDePersona ? undefined : subjectType,
-        subjectUnit: subjectType === 'unidad' ? subjectUnit.trim() : null,
-        taxonomyId: taxonomyId || null,
-      });
+      await updateCapability(id, cambios);
       router.push('/capabilities');
     } catch (err) {
       setError(
@@ -216,7 +248,7 @@ export default function EditCapabilityPage() {
             id="cap-tipo"
             label="¿De quién es la capacidad?"
             value={subjectType}
-            onChange={(e) => setSubjectType(e.target.value)}
+            onChange={(e) => alEditar(setSubjectType)(e.target.value)}
             options={CAPABILITY_SUBJECT_TYPES.filter((t) => t !== 'persona').map((t) => ({
               value: t,
               label: capabilitySubjectLabel(t),
@@ -236,7 +268,7 @@ export default function EditCapabilityPage() {
             label="Nombre de la unidad"
             value={subjectUnit}
             aria-invalid={error && !subjectUnit.trim() ? true : undefined}
-            onChange={(e) => setSubjectUnit(e.target.value)}
+            onChange={(e) => alEditar(setSubjectUnit)(e.target.value)}
           />
         )}
 
@@ -252,7 +284,7 @@ export default function EditCapabilityPage() {
               ? true
               : undefined
           }
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => alEditar(setTitle)(e.target.value)}
         />
 
         <Textarea
@@ -260,7 +292,7 @@ export default function EditCapabilityPage() {
           label="Descripción"
           value={description}
           rows={4}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => alEditar(setDescription)(e.target.value)}
         />
 
         {taxonomia === null && (
@@ -276,7 +308,7 @@ export default function EditCapabilityPage() {
             id="cap-categoria"
             label="Categoría"
             value={taxonomyId}
-            onChange={(e) => setTaxonomyId(e.target.value)}
+            onChange={(e) => alEditar(setTaxonomyId)(e.target.value)}
             options={[
               { value: '', label: 'Sin clasificar' },
               ...taxonomia.map((t) => ({ value: t.id, label: t.label })),
@@ -284,11 +316,23 @@ export default function EditCapabilityPage() {
           />
         )}
 
+        {/*
+          * «No se guardó nada» es un resultado, y se anuncia como estado, no
+          * como error: nada falló. Va junto al botón que se acaba de pulsar,
+          * que conserva el foco.
+          */}
+        {sinCambios && (
+          <p className={styles.hint} role="status">
+            No cambiaste ningún dato, así que no se guardó nada: la capacidad sigue como estaba.
+          </p>
+        )}
+
         <div className={styles.actions} style={{ display: 'flex', gap: 'var(--vt-space-md)' }}>
           <Button type="button" variant="tertiary" onClick={() => router.push('/capabilities')}>
             Cancelar
           </Button>
-          <Button type="submit" disabled={saving}>
+          {/* `loading` y no `disabled`: el botón que guarda no suelta el foco (#338). */}
+          <Button type="submit" loading={saving}>
             {saving ? 'Guardando…' : 'Guardar cambios'}
           </Button>
         </div>

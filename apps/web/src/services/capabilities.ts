@@ -148,7 +148,14 @@ export interface UpdateCapabilityInput {
   availability?: string | null;
 }
 
-/** #344 (Punto 2): Edición de una capacidad propia desde su fila. */
+/**
+ * #344 (Punto 2): Edición de una capacidad propia desde su fila.
+ *
+ * Un cambio real devuelve la capacidad a «declarada» y anula el sello o la
+ * revisión que tuviera (I-13); un PATCH sin diferencias responde 200 con la
+ * capacidad intacta. Se le pasa sólo lo que cambió: `camposCambiados`, en
+ * `lib/cambios-de-capacidad.ts`.
+ */
 export function updateCapability(
   id: string,
   input: UpdateCapabilityInput,

@@ -135,14 +135,132 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
     await user.click(guardarBtn);
 
     await waitFor(() => {
+      // Sólo lo que cambió. Hasta el 13-10-2026 viajaban siempre los cinco
+      // campos (título, descripción, tipo, unidad y categoría).
       expect(updateCapability).toHaveBeenCalledWith('cap-1', {
-        title: 'Laboratorio de Fabricación',
         description: 'Descripción editada',
-        subjectType: 'organizacion',
-        subjectUnit: null,
-        taxonomyId: null,
       });
       expect(push).toHaveBeenCalledWith('/capabilities');
+    });
+  });
+
+  describe('guardar manda sólo lo que cambió (#344 punto 2, criterio 6)', () => {
+    const abrir = async (over: Partial<Capability> = {}) => {
+      vi.mocked(getCapability).mockResolvedValue(mockCapacidad(over));
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      return user;
+    };
+    const guardar = () => screen.getByRole('button', { name: 'Guardar cambios' });
+
+    it('guardar sin cambiar nada no llama al API, no vuelve al listado y no dice «guardado»', async () => {
+      const user = await abrir();
+      await user.click(guardar());
+
+      const estado = await screen.findByRole('status');
+      expect(estado.textContent).toBe(
+        'No cambiaste ningún dato, así que no se guardó nada: la capacidad sigue como estaba.',
+      );
+      expect(updateCapability).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      // No es un error: nada falló.
+      expect(screen.queryByRole('alert')).toBeNull();
+      // El foco sigue en el botón pulsado: quien usa teclado no pierde el sitio.
+      expect(document.activeElement).toBe(guardar());
+    });
+
+    it('sobre una capacidad VALIDADA, guardar sin cambios no manda nada: el sello no se toca', async () => {
+      const user = await abrir({ validationStatus: 'validada', puedeRetirarDictamen: false });
+      await user.click(guardar());
+      await screen.findByRole('status');
+      expect(updateCapability).not.toHaveBeenCalled();
+    });
+
+    it('escribir y dejar el texto como estaba tampoco es un cambio', async () => {
+      const user = await abrir();
+      const titulo = screen.getByLabelText('Título');
+      await user.type(titulo, ' x');
+      await user.type(titulo, '{Backspace}{Backspace}');
+      await user.click(guardar());
+      await screen.findByRole('status');
+      expect(updateCapability).not.toHaveBeenCalled();
+    });
+
+    it('el «no cambiaste nada» se retira en cuanto se toca un campo', async () => {
+      const user = await abrir();
+      await user.click(guardar());
+      await screen.findByRole('status');
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('cambiar sólo el título manda sólo el título, recortado', async () => {
+      const user = await abrir();
+      const titulo = screen.getByLabelText('Título');
+      await user.clear(titulo);
+      await user.type(titulo, '  Laboratorio de Prototipos  ');
+      await user.click(guardar());
+      await waitFor(() =>
+        expect(updateCapability).toHaveBeenCalledWith('cap-1', { title: 'Laboratorio de Prototipos' }),
+      );
+    });
+
+    it('vaciar la descripción la manda como null, y nada más', async () => {
+      const user = await abrir();
+      await user.clear(screen.getByLabelText('Descripción'));
+      await user.click(guardar());
+      await waitFor(() =>
+        expect(updateCapability).toHaveBeenCalledWith('cap-1', { description: null }),
+      );
+    });
+
+    it('pasar de organización a unidad manda el tipo y la unidad', async () => {
+      const user = await abrir();
+      await user.selectOptions(screen.getByLabelText('¿De quién es la capacidad?'), 'unidad');
+      await user.type(screen.getByLabelText('Nombre de la unidad'), 'Facultad de Ingeniería');
+      await user.click(guardar());
+      await waitFor(() =>
+        expect(updateCapability).toHaveBeenCalledWith('cap-1', {
+          subjectType: 'unidad',
+          subjectUnit: 'Facultad de Ingeniería',
+        }),
+      );
+    });
+
+    it('una capacidad de persona no manda sujeto al cambiar su título', async () => {
+      const user = await abrir({ subjectType: 'persona', personName: 'María Fuentes' });
+      await user.type(screen.getByLabelText('Título'), ' avanzada');
+      await user.click(guardar());
+      await waitFor(() =>
+        expect(updateCapability).toHaveBeenCalledWith('cap-1', {
+          title: 'Laboratorio de Fabricación avanzada',
+        }),
+      );
+    });
+
+    it('mientras guarda, el botón lo dice sin soltar el foco, y un segundo envío no escribe dos veces', async () => {
+      let responder: (c: Capability) => void = () => {};
+      vi.mocked(updateCapability).mockReturnValue(
+        new Promise<Capability>((resolver) => {
+          responder = resolver;
+        }),
+      );
+      const user = await abrir();
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      await user.click(guardar());
+
+      const enCurso = await screen.findByRole('button', { name: 'Guardando…' });
+      expect(enCurso.getAttribute('aria-busy')).toBe('true');
+      expect((enCurso as HTMLButtonElement).disabled).toBe(false);
+      expect(document.activeElement).toBe(enCurso);
+
+      await user.click(enCurso);
+      await user.type(screen.getByLabelText('Título'), '{Enter}');
+      expect(updateCapability).toHaveBeenCalledTimes(1);
+
+      responder(mockCapacidad());
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/capabilities'));
     });
   });
 

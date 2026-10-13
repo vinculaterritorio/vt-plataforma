@@ -63,10 +63,16 @@ const cap = (over: Record<string, unknown> = {}) => ({
 });
 
 /*
- * Los motivos son los del servidor, letra por letra (`capability.service.ts`,
- * `motivoDeNoDictaminar` y `motivoDeNoRetirarDictamen`): el contrato dice que
- * son el mismo texto del 403. Hasta el 13-10-2026 este fichero usaba una frase
- * que el servidor ya no escribe («…(segregación de funciones).»).
+ * MOTIVOS DE EJEMPLO. Están copiados de lo que el servidor escribía el
+ * 13-10-2026 (`capability.service.ts`, en `ac64a09`) para que el ejemplo se
+ * parezca a lo real; hasta ese día este fichero usaba una frase que el
+ * servidor ya no escribía («…(segregación de funciones).»).
+ *
+ * Pero NINGUNA prueba depende de su redacción, y tiene que seguir así: la
+ * pantalla no conoce estos textos, pinta el que llegue en cada fila. El API va
+ * a cambiarlos (y `puedeRetirarDictamen`) para las organizaciones que no son
+ * universidad; cuando lo haga, aquí no hay nada que tocar salvo, si se quiere,
+ * poner al día el ejemplo.
  */
 const MOTIVO_ES_LA_AUTORA =
   "No puedes validar ni rechazar una capacidad que registraste tú. " +
