@@ -102,6 +102,10 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   "reported_by",
   "requested_by",
   "resolved_by",
+  // 0089: qué persona registró la respuesta a una invitación de colaboración
+  // (#343, concilio del 13-10-2026). El API no la publica: a las dos partes
+  // sólo les dice de qué LADO vino la respuesta.
+  "responded_by",
   "reviewed_by",
   "selected_by",
   "sent_by",

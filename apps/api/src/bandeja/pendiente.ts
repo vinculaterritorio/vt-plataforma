@@ -34,13 +34,19 @@
  * de fecha de tres líneas —no una regla de negocio— y copiarlo cuatro veces sería
  * peor que compartirlo.
  */
+// Qué día es «hoy» en la zona del negocio. No es de ningún módulo: vive en
+// `common/`, y por eso este archivo puede usarlo sin cruzar una frontera.
+import { diaEnChile } from "../common/fecha";
 
 /** De más urgente a menos. El orden es el de la lista, y por eso está escrito. */
 export const URGENCIAS = ["atrasado", "por_vencer", "sin_plazo"] as const;
 export type Urgencia = (typeof URGENCIAS)[number];
 
 export interface Pendiente {
-  /** Qué es: 'challenge' | 'project' | 'meeting_agreement' | 'agreement'. */
+  /**
+   * Qué es: 'challenge' | 'project' | 'meeting_agreement' | 'agreement' |
+   * 'collaboration_invitation' (0089: una invitación recibida y sin responder).
+   */
   tipo: string;
   id: string;
   titulo: string;
@@ -63,10 +69,18 @@ export interface Pendiente {
 
   /**
    * Quién lo presenta, cuando el pendiente NO es de la organización del
-   * contexto: hoy, sólo un desafío que otra organización envió a la revisión
-   * de admisibilidad de ésta (0081). `null` o ausente: es de la propia.
+   * contexto: un desafío que otra organización envió a la revisión de
+   * admisibilidad de ésta (0081), o una invitación a colaborar que otra
+   * organización le envió (0089). `null` o ausente: es de la propia.
    */
   organizacion?: string | null;
+
+  /**
+   * Sólo en una invitación recibida (0089): el desafío al que invitan. El
+   * pendiente es la invitación —`id` es el suyo, y con él se responde—, pero la
+   * ficha a la que lleva es la del desafío. Ausente en los demás tipos.
+   */
+  desafioId?: string;
 
   urgencia: Urgencia;
 }
@@ -84,6 +98,13 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
  *     local del día 9 es el día 8. Un plazo entero de diferencia.
  *
  * Se leen las partes locales, que es lo que la fecha significa.
+ *
+ * SÓLO PARA COLUMNAS `date`. Un INSTANTE (`timestamptz`) no es un día: sus
+ * partes locales son las del huso del proceso, y el día que salga dependerá de
+ * dónde corra el API. Le pasó al plazo de una invitación (#343): vencía a las
+ * 22:30 de Chile y, con el servidor en UTC, la bandeja decía el día siguiente.
+ * Para un instante, el día lo da `diaEnChileSQL` o `diaEnChile`
+ * (`common/fecha.ts`), en la zona del negocio.
  */
 export const comoDia = (valor: unknown): string | null => {
   if (valor === null || valor === undefined || valor === "") return null;
@@ -99,16 +120,38 @@ export const comoDia = (valor: unknown): string | null => {
 /**
  * Cuántos días faltan para el plazo, o `null` si no hay plazo.
  *
- * Todo en UTC: mezclar aritmética local con fechas formateadas en UTC ya rompió
- * una prueba de este repositorio dentro de una franja horaria concreta, y un
- * «atrasado» que depende de la hora del día no es un dato, es un susto.
+ * SON DOS DÍAS DE CALENDARIO, Y «HOY» ES EL DE CHILE (N-3 de #343, 13-10-2026).
+ *
+ * El plazo es un día: lo escribió una persona («vence el 20») o lo calculó la
+ * base en la zona del negocio. «Hoy» tiene que ser un día del MISMO calendario.
+ * Hasta ese día se tomaba el día UTC del reloj, y de 21:00 a medianoche de
+ * Chile (de 20:00 en invierno) el día UTC ya es el siguiente: un plazo de
+ * MAÑANA daba cero días, salía «atrasado» y sumaba en «N atrasados». En todos
+ * los tipos de pendiente, porque la urgencia se calcula en un solo sitio —el
+ * controlador de la bandeja— y con esta función. Medido: a las 21:30 del 19 de
+ * octubre, `diasHastaElPlazo("2026-10-20")` daba 0.
+ *
+ * La zona es la del negocio (`common/fecha.ts`), no la del proceso ni un
+ * desfase escrito a mano: Chile alterna UTC-3 y UTC-4.
+ *
+ * La resta se sigue haciendo entre dos medianoches UTC, y eso NO es «contar en
+ * UTC»: son las medianoches de dos DÍAS ya decididos, usadas como números para
+ * que la diferencia sea exacta. Mezclar aritmética local con fechas formateadas
+ * en UTC ya rompió una prueba de este repositorio en una franja horaria
+ * concreta, y un «atrasado» que depende de la hora del día no es un dato: es un
+ * susto.
+ *
+ * Con un reloj que no es una fecha no hay «hoy»: devuelve `null` —sin urgencia—
+ * en vez de dejar que `Intl` lance y tumbe la bandeja entera.
  */
 export const diasHastaElPlazo = (plazo: string | Date | null | undefined, ahora = new Date()): number | null => {
   if (plazo === null || plazo === undefined || plazo === "") return null;
   const fecha = plazo instanceof Date ? plazo : new Date(String(plazo));
-  if (Number.isNaN(fecha.getTime())) return null;
-  const dia = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  return Math.floor((dia(fecha) - dia(ahora)) / MS_POR_DIA);
+  if (Number.isNaN(fecha.getTime()) || Number.isNaN(ahora.getTime())) return null;
+  const diaDelPlazo = Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate());
+  const [anio, mes, dia] = diaEnChile(ahora).split("-").map(Number) as [number, number, number];
+  const hoy = Date.UTC(anio, mes - 1, dia);
+  return Math.floor((diaDelPlazo - hoy) / MS_POR_DIA);
 };
 
 /**

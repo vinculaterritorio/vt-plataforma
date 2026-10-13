@@ -1,0 +1,172 @@
+/**
+ * Invitaciones recibidas (#343). Sólo tokens semánticos: cero literales de
+ * color, cero --vt-p-* y el espaciado por nombre. Nada se anima.
+ *
+ * El estado de la invitación lo dice una palabra dentro de la insignia; el
+ * error y el aviso se distinguen por texto, borde y `role`, no sólo por color.
+ */
+
+.seccion {
+  margin: var(--vt-space-xl) 0;
+  max-width: calc(var(--vt-measure-form) * 2);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-md);
+  font-size: var(--vt-type-h2);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+}
+
+.invitacion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.estado {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+.etiqueta {
+  font-weight: 600;
+}
+
+.datos {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.dato {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--vt-space-md);
+}
+
+.dato dt {
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+}
+
+.dato dd {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  color: var(--vt-sem-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Lo que escribió una persona conserva sus saltos de línea. */
+.textoLibre {
+  white-space: pre-wrap;
+}
+
+.respuesta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding-top: var(--vt-space-md);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+}
+
+.quienLoVe {
+  margin: 0;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-sunken);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+}
+
+.nota {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+/*
+ * La respuesta la registró quien invita, no esta organización (P8, #343). Lo
+ * que lo dice es el TEXTO —empieza por su rótulo en negrita—; la barra lateral
+ * es la forma que lo acompaña, no el portador. Par de contraste ya medido por
+ * la puerta: `--vt-sem-fb-warning-text` sobre `--vt-sem-fb-warning-surface`
+ * («feedback advertencia», 4,5:1).
+ */
+.atribucion {
+  margin: 0;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.error,
+.aviso {
+  margin: 0;
+  padding: var(--vt-space-md);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-ui);
+}
+
+.error {
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+.aviso {
+  background: var(--vt-sem-bg-sunken);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  color: var(--vt-sem-text-primary);
+}
+
+/* Reciben el foco por programa tras responder; el anillo no se suprime. */
+.error:focus-visible,
+.aviso:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+}
+
+/* Bajo 768 px: una columna, y los botones a todo el ancho (el alto táctil de
+   44 px lo da `Button` de @vt/ui). */
+@media (max-width: 767px) {
+  .invitacion {
+    padding: var(--vt-space-md);
+  }
+
+  .dato {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--vt-space-hair);
+  }
+
+  .acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

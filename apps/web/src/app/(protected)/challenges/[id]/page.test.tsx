@@ -41,7 +41,15 @@ vi.mock('@/services/challenges', () => ({
   // M03. La ficha nombra la prioridad al lado de la visibilidad; el mapa es
   // presentación pura y se deja pasar tal cual para no fingirlo.
   challengePriorityLabel: (p: string | null) => (p ? p : 'Sin priorizar'),
+  // 0089 (#343). Decide si la ficha es la de la invitada, y lo decide por
+  // `access`. Es la regla de verdad, no un doble: los desafíos de este fichero
+  // no traen `access` —como los de un API anterior a la 0089— y la ficha tiene
+  // que seguir tratándolos como hasta ahora.
+  leidoPorInvitacion: (d: { access?: string } | null | undefined) => d?.access === 'invitation',
 }));
+
+// La ficha importa el servicio para responder invitaciones; aquí no se usa.
+vi.mock('@/services/matching', () => ({ respondInvitation: vi.fn() }));
 
 vi.mock('@/services/projects', () => ({
   // La forma REAL del servicio: `{ proyectos, total }`. Hasta #310 este doble

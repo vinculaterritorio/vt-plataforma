@@ -12,6 +12,7 @@
  */
 
 import { apiClient } from "./api";
+import type { LadoDeLaRespuesta } from "./ladoDeLaRespuesta";
 
 export interface CompatibleCapability {
   capabilityId: string;
@@ -44,18 +45,32 @@ export interface MatchCandidate {
   invitationId: string | null;
   invitationStatus: string | null;
   invitationExpiresAt: string | null;
+  /**
+   * De qué LADO vino la respuesta de esa invitación (ver `LadoDeLaRespuesta`).
+   * `inviter` aquí es la organización que lee esta lista: dejó anotada la
+   * respuesta que le dieron por otro medio, y eso NO es una aceptación de la
+   * otra parte. `null` sin respuesta o sin invitación; ausente con un API
+   * anterior al 13-10-2026.
+   */
+  invitationRespondedBy?: LadoDeLaRespuesta | null;
   createdAt: string;
 }
 
 export interface CollaborationInvitation {
   id: string;
-  candidateId: string;
+  /**
+   * Presente para la organización que INVITA. Ausente cuando quien responde es
+   * la organización invitada (0089, #343): el candidato es de quien busca.
+   */
+  candidateId?: string;
   status: string;
   message: string | null;
   sentAt: string;
   expiresAt: string;
   respondedAt: string | null;
   responseNote: string | null;
+  /** El lado de quien respondió; en `actions/respond`, el de quien llama. */
+  respondedBy?: LadoDeLaRespuesta | null;
 }
 
 /**
@@ -116,9 +131,17 @@ export function inviteCandidate(
   );
 }
 
+/** Las dos respuestas que admite el contrato: «expirada» la pone el tiempo. */
+export type RespuestaAInvitacion = "aceptada" | "rechazada";
+
+/**
+ * Responde una invitación. El servidor elige el camino por DE QUIÉN es la
+ * invitación —la que invita anota la respuesta que le dieron; la invitada
+ * responde la que recibió (0089, #343)—, nunca por algo de este cuerpo.
+ */
 export function respondInvitation(
   invitationId: string,
-  response: string,
+  response: RespuestaAInvitacion,
   note?: string,
 ): Promise<CollaborationInvitation> {
   return apiClient.post<CollaborationInvitation>(

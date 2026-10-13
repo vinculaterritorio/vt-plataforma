@@ -7,7 +7,32 @@
  * sólo para fallar. Lo que la API no ofrece no se puede confundir (RF-007).
  */
 
+import type {
+  ChallengeAccess,
+  ChallengeVisibleTo,
+  ReceivedInvitation as ReceivedInvitationDelContrato,
+} from "@vt/contracts";
 import { apiClient } from "./api";
+import type { LadoDeLaRespuesta } from "./ladoDeLaRespuesta";
+
+export type { ChallengeAccess, ChallengeVisibleTo };
+
+/**
+ * La invitación que la organización activa recibió, como la entrega el API.
+ *
+ * `respondedBy` se añade AQUÍ, y no debería hacer falta. El OpenAPI lo declara
+ * en `ReceivedInvitation` desde el 13-10-2026 (concilio, P8) y el API lo manda,
+ * pero el tipo de `@vt/contracts` (`packages/contracts/src/api-types.ts`) no se
+ * tocó con ese cambio y sigue sin él. Ese paquete es contrato y no se edita
+ * desde la web: queda dicho en la entrega. El día que lo traiga, esto vuelve a
+ * ser el tipo del paquete, tal cual.
+ *
+ * Opcional además de anulable: un API anterior no lo manda.
+ */
+export type ReceivedInvitation = ReceivedInvitationDelContrato & {
+  /** De qué lado vino la respuesta. `null` mientras está pendiente. */
+  respondedBy?: LadoDeLaRespuesta | null;
+};
 
 export interface Challenge {
   id: string;
@@ -42,6 +67,27 @@ export interface Challenge {
    */
   organizationName?: string | null;
   ownedByActiveOrganization?: boolean;
+  /**
+   * 0089 (#343). POR QUÉ lee este desafío la organización activa. Es lo que
+   * decide qué ofrece la ficha, y lo dice el servidor: la web no lo deduce de
+   * un rol. Ausente (un API anterior a la 0089, o la respuesta de convertir una
+   * necesidad) se trata como hasta ahora, por `ownedByActiveOrganization`.
+   */
+  access?: ChallengeAccess;
+  /** Quién puede leerlo ahora, calculado por el servidor. */
+  visibleTo?: ChallengeVisibleTo;
+  /**
+   * Las invitaciones vigentes que la organización activa RECIBIÓ a este
+   * desafío. Sólo viaja con `access === "invitation"`; para la dueña y para
+   * quien revisa viene AUSENTE, no `[]`. Se decide por `access`, nunca por la
+   * longitud de esta lista.
+   */
+  receivedInvitations?: ReceivedInvitation[];
+}
+
+/** ¿Se lee por una invitación a colaborar? Lo dice `access`, y sólo `access`. */
+export function leidoPorInvitacion(desafio: Pick<Challenge, "access"> | null | undefined): boolean {
+  return desafio?.access === "invitation";
 }
 
 export interface ChallengeDraftInput {
@@ -109,6 +155,28 @@ export { TOPE_DEL_LISTADO };
  */
 export function listChallenges(): Promise<Challenge[]> {
   return apiClient.get<Challenge[]>(`/challenges?limit=${TOPE_DEL_LISTADO}`);
+}
+
+/**
+ * 0089 (#343). Los desafíos de OTRA organización a los que la activa fue
+ * invitada, con la invitación vigente. Es una lista aparte de la de arriba —el
+ * servidor las lee con alcances distintos— y cada fila trae sus
+ * `receivedInvitations`. La organización la pone el servidor desde la sesión:
+ * aquí no viaja ningún identificador de organización.
+ *
+ * SÓLO LO QUE EL SERVIDOR MARCA COMO INVITACIÓN. Un API anterior a la 0089 no
+ * conoce `scope` y lo ignora: responde 200 con los desafíos PROPIOS. Empujar
+ * `main` despliega la web y no el API, así que esa ventana existe en
+ * producción; sin este filtro la pantalla pintaría los desafíos de la propia
+ * organización bajo «te invitaron» y «no es de tu organización». Con un API
+ * que sí conoce `scope`, todas las filas traen `access: "invitation"` y el
+ * filtro no quita nada.
+ */
+export async function listInvitedChallenges(): Promise<Challenge[]> {
+  const filas = await apiClient.get<Challenge[]>(
+    `/challenges?scope=invited&limit=${TOPE_DEL_LISTADO}`,
+  );
+  return filas.filter(leidoPorInvitacion);
 }
 
 export function getChallenge(id: string): Promise<Challenge> {
