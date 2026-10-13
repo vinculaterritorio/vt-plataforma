@@ -932,6 +932,56 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     }
   });
 
+  // ───────────────── el plazo: el mismo día en la bandeja y en la ficha (H-3)
+  it("una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha", async () => {
+    /*
+     * La ficha entrega el instante (`expiresAt`); la bandeja, un día (`plazo`).
+     * Hasta el 13-10-2026 ese día salía de las partes LOCALES del proceso del
+     * API. El de producción corre en UTC, y a las 22:30 de Chile en UTC ya es el
+     * día siguiente: la bandeja decía «vence el 15» de una invitación que la
+     * ficha, leída en Chile, daba por vencida el 14 por la noche.
+     *
+     * En una máquina con el huso de Chile el defecto no se ve: esta prueba se
+     * puso en rojo corriéndola con TZ=UTC. Con el arreglo el día lo calcula la
+     * base en la zona del negocio y da igual dónde corra el proceso.
+     */
+    const desafio = (await publicar(`${MARCA} plazo de noche`)).id;
+    try {
+      const inv = (await invitar(await enListaCorta(desafio, capInvitada))).id;
+      // Vence dentro de cinco días, a las 22:30 de Chile. PostgreSQL dice qué
+      // día es ese instante allí y qué día es en UTC.
+      const fila = (
+        await migrador.query<{ instante: Date; chile: string; utc: string }>(
+          `UPDATE collaboration_invitation
+              SET expires_at = (((now() AT TIME ZONE 'America/Santiago')::date + 5) + time '22:30')
+                               AT TIME ZONE 'America/Santiago'
+            WHERE id = $1
+          RETURNING expires_at AS instante,
+                    to_char(expires_at AT TIME ZONE 'America/Santiago', 'YYYY-MM-DD') AS chile,
+                    to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS utc`,
+          [inv],
+        )
+      ).rows[0]!;
+      // Control: el caso cae en la franja en que los dos días difieren. Si
+      // coincidieran, lo de abajo pasaría con el defecto puesto.
+      expect(fila.utc, "a las 22:30 de Chile el día UTC tendría que ser el siguiente").not.toBe(fila.chile);
+
+      // LA FICHA: el mismo instante que guarda la base, sin mover.
+      const ficha = await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_INVITADA));
+      const recibida = ficha.receivedInvitations!.find((i) => i.id === inv)!;
+      expect(new Date(recibida.expiresAt).getTime()).toBe(fila.instante.getTime());
+
+      // LA BANDEJA: el día de ESE instante en Chile, que es el que una persona
+      // lee en la ficha. No el de UTC, ni el del huso de quien sirva la petición.
+      const pendiente = await enBandeja(SID_INVITADA, inv);
+      expect(pendiente, "la invitación no está en la bandeja").toBeDefined();
+      expect(pendiente!.plazo).toBe(fila.chile);
+      expect(pendiente!.plazo).not.toBe(fila.utc);
+    } finally {
+      await enviar(`/challenges/${desafio}/actions/close`, SID_EMPRESA, { reason: "Fin del caso del plazo." });
+    }
+  });
+
   it("CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir", async () => {
     d3 = (await publicar(`${MARCA} riego tecnificado`)).id;
     const candidato = await enListaCorta(d3, capInvitada);

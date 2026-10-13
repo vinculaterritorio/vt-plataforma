@@ -5124,7 +5124,7 @@ paths:
                         titulo: {type: string}
                         estado: {type: string}
                         siguienteAccion: {type: string}
-                        plazo: {type: string, format: date, nullable: true}
+                        plazo: {type: string, format: date, nullable: true, description: "Fecha límite como DÍA de calendario (AAAA-MM-DD); null si no tiene. En tipo collaboration_invitation es el día en que vence la invitación en la zona del negocio, America/Santiago, y no el día UTC de su expiresAt: una que vence a las 22:30 de Chile lleva ese día aunque en UTC ya sea el siguiente (#343). Es un día, no un instante: no se pasa por un objeto de fecha con huso"}
                         urgencia: {type: string, enum: [atrasado, por_vencer, sin_plazo]}
                         organizacion: {type: string, nullable: true, description: "Nombre de la organización que lo presenta cuando NO es la activa: un desafío enviado a su revisión de admisibilidad (0081) o una invitación a colaborar que le enviaron (0089). null o ausente si es propio"}
                         desafioId: {type: string, format: uuid, description: "SÓLO en tipo collaboration_invitation: el desafío al que invitan. La ficha del pendiente es GET /challenges/{desafioId}"}
@@ -7335,7 +7335,7 @@ components:
         status: {type: string, enum: [enviada, aceptada], description: "Sólo las vigentes: enviada (y en plazo: se puede responder) o aceptada. Una rechazada, expirada o vencida deja de leerse"}
         message: {type: string, nullable: true, description: "Lo que escribió quien invita"}
         sentAt: {type: string, format: date-time}
-        expiresAt: {type: string, format: date-time, description: "Hasta cuándo se puede responder"}
+        expiresAt: {type: string, format: date-time, description: "Hasta cuándo se puede responder: un INSTANTE. El día que le corresponde es el de la zona del negocio, America/Santiago —el mismo que trae plazo en /work-queue—; la pantalla que lo pinte tiene que hacerlo en esa zona, no en la del navegador ni en UTC, para decir el mismo día que la bandeja (#343)"}
         respondedAt: {type: string, format: date-time, nullable: true}
         responseNote: {type: string, nullable: true}
         capabilityId: {type: string, format: uuid, description: "La capacidad PROPIA por la que la invitan"}

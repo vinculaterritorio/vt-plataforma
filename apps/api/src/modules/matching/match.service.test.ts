@@ -771,10 +771,11 @@ describe("la organización invitada (0089, #343)", () => {
   });
 
   it("el pendiente de la bandeja es la invitación, lleva su plazo y enlaza al desafío", async () => {
-    const vence = new Date(2026, 9, 22, 10, 0, 0);
+    // El día del plazo lo trae YA CALCULADO la base (`plazo_dia`): ver la prueba
+    // siguiente. Aquí no viaja ningún instante que este proceso pueda convertir.
     const tx = fakeTx((sql) =>
       /FROM collaboration_invitation i/.test(sql)
-        ? [{ id: INVITACION, expires_at: vence, challenge_id: DESAFIO_SELLADO, title: "Frío en poscosecha", organization_name: "Agrícola Las Vegas Ltda." }]
+        ? [{ id: INVITACION, plazo_dia: "2026-10-22", challenge_id: DESAFIO_SELLADO, title: "Frío en poscosecha", organization_name: "Agrícola Las Vegas Ltda." }]
         : [{ id: "x" }],
     );
     const items = await pendientes(tx, invitada);
@@ -795,6 +796,37 @@ describe("la organización invitada (0089, #343)", () => {
     expect(consulta.sql).toContain("i.status = 'enviada'");
     expect(consulta.sql).toContain("i.expires_at > now()");
     expect(alcances(tx).map((m) => m.valor)).toEqual(["invitacion", "retirado"]);
+  });
+
+  it("el plazo de una invitación es el DÍA DE CHILE en que vence, y lo calcula la base: no el huso de este proceso", async () => {
+    /*
+     * `expires_at` es un INSTANTE, no un día. Hasta el 13-10-2026 el plazo de la
+     * bandeja salía de `comoDia(expires_at)`, que lee las partes LOCALES del
+     * proceso —está hecha para columnas `date`—. El servidor de producción corre
+     * en UTC: una invitación que vence a las 22:30 de Chile salía en la bandeja
+     * con el día SIGUIENTE, y la ficha —que pinta el instante— con el de Chile.
+     *
+     * En una máquina con el huso de Chile ese defecto no se ve, y por eso esta
+     * prueba no depende del huso: la base entrega el día ya calculado, y aquí se
+     * comprueba que el servicio lo pide en la zona del negocio y que devuelve
+     * ESE día, sin que viaje ningún instante que convertir.
+     */
+    const tx = fakeTx((sql) =>
+      /FROM collaboration_invitation i/.test(sql)
+        ? [{ id: INVITACION, plazo_dia: "2026-06-14", challenge_id: DESAFIO_SELLADO, title: "Frío en poscosecha", organization_name: "Agrícola Las Vegas Ltda." }]
+        : [{ id: "x" }],
+    );
+    const [item] = await pendientes(tx, invitada);
+    expect(item!.plazo).toBe("2026-06-14");
+
+    const consulta = tx.calls.find((c) => /FROM collaboration_invitation i/.test(c.sql))!;
+    // La zona es la del negocio, la misma constante que usan los convenios, y
+    // la conversión la hace PostgreSQL sobre la columna.
+    expect(consulta.sql).toContain("(i.expires_at) AT TIME ZONE 'America/Santiago'");
+    expect(consulta.sql).toContain("AS plazo_dia");
+    // Y no se le pide a la base el instante suelto: no hay nada que este proceso
+    // pueda volver a convertir con su propio huso.
+    expect(consulta.sql).not.toMatch(/SELECT[^;]*\bi\.expires_at\s*,/);
   });
 
   it("el contador de la dueña usa la regla de vigencia de la BASE y corre sin alcance", async () => {

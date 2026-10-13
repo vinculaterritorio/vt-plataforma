@@ -95,6 +95,13 @@ const MS_POR_DIA = 24 * 60 * 60 * 1000;
  *     local del día 9 es el día 8. Un plazo entero de diferencia.
  *
  * Se leen las partes locales, que es lo que la fecha significa.
+ *
+ * SÓLO PARA COLUMNAS `date`. Un INSTANTE (`timestamptz`) no es un día: sus
+ * partes locales son las del huso del proceso, y el día que salga dependerá de
+ * dónde corra el API. Le pasó al plazo de una invitación (#343): vencía a las
+ * 22:30 de Chile y, con el servidor en UTC, la bandeja decía el día siguiente.
+ * Para un instante, el día lo da `diaEnChileSQL` o `diaEnChile`
+ * (`common/fecha.ts`), en la zona del negocio.
  */
 export const comoDia = (valor: unknown): string | null => {
   if (valor === null || valor === undefined || valor === "") return null;

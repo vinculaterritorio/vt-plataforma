@@ -27,7 +27,7 @@ import { registrarEvento } from "../audit/audit.service";
 import { traducirRestricciones, type Traduccion } from "../../common/errores-pg";
 import { validarCampoDeTexto } from "../../common/sanitize";
 import { ES_UUID } from "../../common/uuid";
-import { comoDia } from "../../bandeja/pendiente";
+import { diaEnChileSQL } from "../../common/fecha";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 
 type Row = Record<string, unknown>;
@@ -1037,6 +1037,20 @@ export const contarOrganizacionesInvitadas = async (
  * un desafío que ya se cerró no aparece: no habría nada que abrir ni que
  * responder (decisión interina B).
  *
+ * EL DÍA DEL PLAZO ES EL DE CHILE, Y LO CALCULA LA BASE (#343, 13-10-2026).
+ * `expires_at` es un INSTANTE; `plazo` es un día. Hasta ese día se convertía
+ * aquí con `comoDia`, que lee las partes locales del proceso —está hecha para
+ * columnas `date`—. El API de producción corre en UTC: una invitación que
+ * vence a las 22:30 de Chile salía en la bandeja con el día SIGUIENTE, mientras
+ * la ficha —que entrega el instante— leída en Chile daba el anterior. Medido
+ * corriendo la prueba HTTP con TZ=UTC: «expected '2026-10-19' to be
+ * '2026-10-18'». En una máquina con el huso de Chile no se veía.
+ *
+ * Ahora la consulta pide el día en la zona del negocio (`common/fecha.ts`, la
+ * misma constante que los convenios) y de la base no sale ningún instante que
+ * este proceso pueda convertir con su propio huso. Quien pinte `expiresAt` en
+ * la ficha tiene que hacerlo en esa misma zona para decir el mismo día.
+ *
  * `desafioId` viaja porque el pendiente es la invitación y la ficha a la que
  * lleva es la del desafío.
  */
@@ -1045,7 +1059,8 @@ export const pendientes = async (tx: Tx, ctx: RequestContext) => {
   return withInvitationContext(tx, ctx, async (t) => {
     const filas = rows(
       await t.query(
-        `SELECT i.id, i.expires_at, c.id AS challenge_id, c.title, o.legal_name AS organization_name
+        `SELECT i.id, to_char(${diaEnChileSQL("i.expires_at")}, 'YYYY-MM-DD') AS plazo_dia,
+                c.id AS challenge_id, c.title, o.legal_name AS organization_name
            FROM collaboration_invitation i
            JOIN challenge c    ON c.id = i.challenge_id
            JOIN organization o ON o.id = c.organization_id
@@ -1065,7 +1080,9 @@ export const pendientes = async (tx: Tx, ctx: RequestContext) => {
       siguienteAccion:
         `Responder la invitación de ${String(f.organization_name)} a colaborar en este desafío: ` +
         "aceptarla o rechazarla antes de que venza el plazo.",
-      plazo: comoDia(f.expires_at),
+      // `AAAA-MM-DD`, tal como lo dio la base. `expires_at` no es nulo, así que
+      // el `null` sólo cubre un doble de prueba que no lo traiga.
+      plazo: f.plazo_dia === null || f.plazo_dia === undefined ? null : String(f.plazo_dia),
       organizacion: String(f.organization_name),
       desafioId: String(f.challenge_id),
     }));
