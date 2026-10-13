@@ -31,6 +31,20 @@ export interface Need {
   updatedAt: string;
   /** B-06: versión para validación optimista (precondición esperada en PATCH). */
   version: number;
+  /**
+   * SÓLO en `GET /needs` y `GET /needs/{id}` (`readOnly` en el OpenAPI; las
+   * respuestas de escritura no lo llevan): nombre de la organización dueña. El
+   * id de la organización y los datos de quien creó la necesidad no viajan.
+   */
+  organizationName?: string | null;
+  /**
+   * SÓLO en `GET /needs` y `GET /needs/{id}`: `true` si la necesidad es de la
+   * organización del contexto activo; `false` si es de otra y se lee en sólo
+   * lectura (0081, 0083, #327 con la 0092). La interfaz decide con este campo
+   * qué ofrecer, no con una lista de roles, y FALLA CERRADO (#329): ausente no
+   * es «propia». El OpenAPI lo declaraba; este espejo no.
+   */
+  ownedByActiveOrganization?: boolean;
 }
 
 export interface NeedDraftInput {

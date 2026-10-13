@@ -456,9 +456,12 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
       expect(porFicha.status, "hallazgo: la lectura por ficha de la 0083 no ata rol y tipo").toBe(200);
     });
 
-    it("C3 · por ficha la universidad recibe el texto original y los documentos (0083); en el listado el texto original no va para nadie", async () => {
+    it("C3 · por ficha la universidad recibe los documentos (0083) y NO el texto original (#329, interina); en el listado el texto original no va para nadie", async () => {
       const ficha = await json<Necesidad>(await pedir(`/needs/${convertida}`, p.sid.universidad));
-      expect(typeof ficha.originalText, "comportamiento de la 0083, que #327 no cambia").toBe("string");
+      // Hasta #329 llegaba como cadena. Interina del concilio del 13-10-2026:
+      // nulo para quien lee por región; lo mide entero, por caso,
+      // `necesidad-ajena-texto-original-http.test.ts`.
+      expect(ficha.originalText, "interina del concilio del 13-10-2026").toBeNull();
       const docs = await json<Array<{ id: string }>>(await pedir(`/needs/${convertida}/documents`, p.sid.universidad));
       expect(docs.map((d) => d.id), "los documentos los abre la 0083, por id").toEqual([documento]);
       const fila = (await listado("universidad")).filas.find((n) => n.id === convertida)!;

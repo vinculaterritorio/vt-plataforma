@@ -1,6 +1,12 @@
 /**
  * NeedsList — S-004. Una fila = un enlace real al detalle (nunca onclick en tr).
  * En viewport estrecho la tabla se apila; no se duplica el título en tarjetas (TQA-F2).
+ *
+ * #329. El listado ya no es «las de mi organización»: desde #327 el API le
+ * sirve a una universidad, además, las convertidas de empresas de su región.
+ * Cada fila dice de qué organización es y si es la tuya, con texto. Lo decide
+ * `ownedByActiveOrganization`, que manda el servidor, y falla cerrado
+ * (`lib/propiedad.ts`): sin `true` explícito la fila no se trata como propia.
  */
 
 'use client';
@@ -11,6 +17,7 @@ import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need, TipoDeTerritorio } from '@/services/needs';
 import { listChallenges, type Challenge } from '@/services/challenges';
 import { lecturaDeQuienRevisa, needStatusLabel, quienVeLaNecesidad } from '@/services/labels';
+import { esPropia, propiedadDe, type Propiedad } from '@/lib/propiedad';
 import { SegmentedFilter } from '@vt/ui';
 import { Download } from 'lucide-react';
 import { EnlaceAccion } from './EnlaceAccion';
@@ -85,7 +92,31 @@ const TERRITORIOS_FILTRABLES: { value: TipoDeTerritorio; label: string }[] = [
  */
 const CICLO_DE_LA_NECESIDAD = ['draft', 'structured', 'converted', 'archived'] as const;
 
-type ColumnaDeNecesidades = 'title' | 'status' | 'territory' | 'updated';
+type ColumnaDeNecesidades = 'title' | 'organization' | 'status' | 'territory' | 'updated';
+
+/**
+ * De quién es la fila, dicho con palabras (#329). Va bajo el nombre de la
+ * organización, en su propia línea: es texto, no una insignia de color. «Sólo
+ * lectura» se anuncia aquí, antes de abrir la ficha, para que nadie entre a
+ * una necesidad ajena esperando poder trabajarla.
+ */
+const ROTULO_DE_PROPIEDAD: Record<Propiedad, string> = {
+  propia: 'Tu organización',
+  ajena: 'Otra organización · sólo lectura',
+  'sin-confirmar': 'Sin confirmar · sólo lectura',
+};
+
+/**
+ * «Quién puede verlo» de una fila que NO es propia. Lo que la web sabe con
+ * certeza es poco y se dice sólo eso: la ve su organización, y desde la activa
+ * se lee sin cambiarla. Quién más la lee lo deciden reglas que esta pantalla
+ * no conoce (la lista de desafíos que consulta es la de la organización
+ * activa, no la de la dueña), así que no se enumera.
+ */
+const QUIEN_VE_LA_QUE_NO_ES_PROPIA: Record<Exclude<Propiedad, 'propia'>, string> = {
+  ajena: 'Su organización; desde la tuya se lee sin poder cambiarla',
+  'sin-confirmar': 'No se pudo confirmar de quién es; se muestra en sólo lectura',
+};
 
 /**
  * El orden por defecto es «Actualizado, más reciente primero», que es el
@@ -94,6 +125,8 @@ type ColumnaDeNecesidades = 'title' | 'status' | 'territory' | 'updated';
  */
 const COLUMNAS_DE_NECESIDADES: Record<ColumnaDeNecesidades, ColumnaOrdenable<Need>> = {
   title: { valor: (n) => n.title },
+  // Sin nombre va al final, como todo «no hay dato» (ver `TablaOrdenable`).
+  organization: { valor: (n) => n.organizationName },
   status: { valor: (n) => puestoEnCiclo(CICLO_DE_LA_NECESIDAD, n.status) },
   territory: { valor: (n) => n.territory },
   updated: { valor: (n) => new Date(n.updatedAt).getTime(), primera: 'desc' },
@@ -152,7 +185,13 @@ export function NeedsList({
          * tabla ya a la vista. Que falle no tumba la lista.
          */
         let deLaOrganizacion: Challenge[] | null = null;
-        if (items.some((n) => n.status === 'converted' || n.status === 'archived')) {
+        // Sólo por las PROPIAS (#329): el desafío de una ajena no está en la
+        // lista de la organización activa, y preguntar por él no dice nada.
+        if (
+          items.some(
+            (n) => esPropia(n) && (n.status === 'converted' || n.status === 'archived'),
+          )
+        ) {
           try {
             deLaOrganizacion = await listChallenges();
           } catch {
@@ -230,11 +269,19 @@ export function NeedsList({
             entonces. Si no llegó, se cuenta lo que hay en pantalla y se dice
             «visibles», que es lo único cierto en ese caso. `aria-live` porque
             cambia al filtrar y quien no mira la tabla necesita oírlo.
+
+            #329. `X-Total-Count` suma las ajenas que el API sirve (#327). Por
+            eso el número NO se rotula como de la organización, y cuando hay
+            alguna fila que no es propia se dice que las cuenta. Es un solo
+            total: no se desglosa en propias y ajenas ni por organización, que
+            con pocas empresas en una región sería un conteo de pocos casos
+            (small-N, k = 5).
           */}
           <span className={styles.recuento} aria-live="polite">
             {total !== null
               ? `${total} ${total === 1 ? 'necesidad' : 'necesidades'}`
               : `${needs.length} ${needs.length === 1 ? 'necesidad visible' : 'necesidades visibles'}`}
+            {needs.some((n) => !esPropia(n)) ? ', contando las de otras organizaciones' : ''}
           </span>
           {/*
             LA DESCARGA SE LLEVA EL FILTRO QUE SE ESTÁ MIRANDO.
@@ -319,7 +366,8 @@ export function NeedsList({
                 </Link>
               ) : (
                 <p className={styles.emptyHint}>
-                  El ingreso lo hace un representante empresarial de una empresa del territorio.
+                  No hay ninguna de tu organización ni de otras que puedas leer. El ingreso lo
+                  hace un representante empresarial de una empresa del territorio.
                 </p>
               )}
             </>
@@ -380,6 +428,11 @@ export function NeedsList({
             <CabeceraOrdenable clave="title" orden={orden} alternar={alternar}>
               Título
             </CabeceraOrdenable>
+            {/* #329. De quién es cada fila. Va junto al título: es lo que decide
+                si la fila se puede trabajar o sólo leer. */}
+            <CabeceraOrdenable clave="organization" orden={orden} alternar={alternar}>
+              Organización
+            </CabeceraOrdenable>
             <CabeceraOrdenable clave="status" orden={orden} alternar={alternar}>
               Estado
             </CabeceraOrdenable>
@@ -398,52 +451,64 @@ export function NeedsList({
           </tr>
         </thead>
         <tbody>
-          {ordenadas.map((need) => (
-            <tr key={need.id}>
-              <td data-label="Título">
-                <Link href={`/needs/${need.id}`} className={styles.titleLink}>
-                  {need.title || 'Sin título'}
-                </Link>
-              </td>
-              <td data-label="Estado">
-                <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
-                  {needStatusLabel(need.status)}
-                </Badge>
-              </td>
-              <td data-label="Territorio" className={styles.territorio}>
-                {/* Sin territorio se escribe una raya y no se deja en blanco:
-                    una celda vacía se lee como «no cargó», y esto es «no se
-                    indicó». El campo es opcional en `need`. */}
-                {need.territory?.trim() || '—'}
-                {/* #296. Un territorio SIN código es texto escrito antes de que
-                    la comuna se eligiera de la lista: los indicadores no lo
-                    cuentan como comuna. Se dice con palabras —no con color— y
-                    sólo cuando el API afirma que no hay código (`null`); si el
-                    campo no viene, no se afirma nada. */}
-                {need.territory?.trim() && need.communeCut === null ? (
-                  <span className={styles.sinCodigo}>texto sin comuna</span>
-                ) : null}
-              </td>
-              <td data-label="Actualizado" className={styles.date}>
-                {new Date(need.updatedAt).toLocaleDateString('es-CL', {
-                  day: '2-digit',
-                  month: '2-digit',
-                  year: 'numeric',
-                })}
-              </td>
-              <td data-label="Quién puede verlo" className={styles.visibility}>
-                {/* No el valor guardado, sino quién la lee de verdad. */}
-                {quienVeLaNecesidad(
-                  need,
-                  lecturaDeQuienRevisa(
-                    need,
-                    desafios,
-                    desafios !== null && desafios.length < TOPE_DEL_LISTADO,
-                  ),
-                )}
-              </td>
-            </tr>
-          ))}
+          {ordenadas.map((need) => {
+            const propiedad = propiedadDe(need);
+            return (
+              <tr key={need.id}>
+                <td data-label="Título">
+                  <Link href={`/needs/${need.id}`} className={styles.titleLink}>
+                    {need.title || 'Sin título'}
+                  </Link>
+                </td>
+                <td data-label="Organización" className={styles.organizacion}>
+                  {/* El nombre lo manda el servidor. Sin él no se inventa uno ni
+                      se pone el de la organización activa. */}
+                  {need.organizationName?.trim() || 'Sin dato'}
+                  <span className={styles.propiedad}>{ROTULO_DE_PROPIEDAD[propiedad]}</span>
+                </td>
+                <td data-label="Estado">
+                  <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
+                    {needStatusLabel(need.status)}
+                  </Badge>
+                </td>
+                <td data-label="Territorio" className={styles.territorio}>
+                  {/* Sin territorio se escribe una raya y no se deja en blanco:
+                      una celda vacía se lee como «no cargó», y esto es «no se
+                      indicó». El campo es opcional en `need`. */}
+                  {need.territory?.trim() || '—'}
+                  {/* #296. Un territorio SIN código es texto escrito antes de que
+                      la comuna se eligiera de la lista: los indicadores no lo
+                      cuentan como comuna. Se dice con palabras —no con color— y
+                      sólo cuando el API afirma que no hay código (`null`); si el
+                      campo no viene, no se afirma nada. */}
+                  {need.territory?.trim() && need.communeCut === null ? (
+                    <span className={styles.sinCodigo}>texto sin comuna</span>
+                  ) : null}
+                </td>
+                <td data-label="Actualizado" className={styles.date}>
+                  {new Date(need.updatedAt).toLocaleDateString('es-CL', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                  })}
+                </td>
+                <td data-label="Quién puede verlo" className={styles.visibility}>
+                  {/* No el valor guardado, sino quién la lee de verdad. De una
+                      fila que no es propia no se dice «tu organización» (#329). */}
+                  {propiedad === 'propia'
+                    ? quienVeLaNecesidad(
+                        need,
+                        lecturaDeQuienRevisa(
+                          need,
+                          desafios,
+                          desafios !== null && desafios.length < TOPE_DEL_LISTADO,
+                        ),
+                      )
+                    : QUIEN_VE_LA_QUE_NO_ES_PROPIA[propiedad]}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

@@ -411,16 +411,44 @@ export class NeedsController {
       fila: await needService.obtenerNecesidadParaLeer(tx, ctx, id),
       origenes: await origenesDe(tx, ctx, "need", id),
     }));
+    const propia = String(fila.organization_id) === String(ctx.organizationId);
+    /*
+     * #329 — DECISIÓN INTERINA del concilio del 13-10-2026 (D2), hasta que el
+     * dueño decida: el TEXTO ORIGINAL y el origen de cada campo de una
+     * necesidad ajena sólo los conserva quien la lee para REVISAR LA
+     * ADMISIBILIDAD de su desafío (0081 y 0082, ratificado por el dueño el
+     * 07-10-2026). A la universidad que lee la convertida de una empresa de su
+     * región (0083, 0093) le llegan `originalText: null` y `fieldOrigins: {}`.
+     *
+     * Cómo se distingue, sin tocar el servicio: las dos lecturas ajenas entran
+     * por el mismo alcance (`withAdmissibilityReviewContext`) y cuál abre la
+     * fila lo decide la base, pero las separa el TIPO de quien lee y no se
+     * solapan. La de revisión exige `kind = 'operador'`
+     * (`vt_organizaciones_en_revision`, 0081); la de la universidad exige
+     * `kind = 'universidad'` (0083). Así que una fila ajena leída desde un
+     * operador sólo pudo abrirla la revisión. Se mira el tipo y NO el rol, a
+     * propósito: la 0083 tampoco mira el rol (C2 de
+     * `necesidad-convertida-en-su-region-http.test.ts`).
+     *
+     * FALLA CERRADO: lo conserva la dueña y quien revisa; cualquier otra
+     * lectura ajena —la de hoy o una que se abra mañana— no lo recibe hasta que
+     * alguien la nombre aquí. Si un día la revisión deja de ser sólo del
+     * operador, o la universidad pasa a revisar, esta condición hay que
+     * volver a pensarla junto con la migración.
+     */
+    const conservaElOriginal = propia || ctx.organizationKind === "operador";
+    const necesidad = comoNecesidad(fila);
     // Un campo sin fila de origen es un dato que existía antes de que esto se
     // registrara: se dice «desconocido» en vez de suponer que lo escribió una
     // persona, que es la suposición cómoda y la que el requisito quiere evitar.
     return {
-      ...comoNecesidad(fila),
-      fieldOrigins: origenes,
+      ...necesidad,
+      originalText: conservaElOriginal ? necesidad.originalText : null,
+      fieldOrigins: conservaElOriginal ? origenes : {},
       // 0081. De quién es y si es de la organización del contexto: la pantalla
       // la muestra en sólo lectura cuando no lo es. El `organizationId` no viaja.
       organizationName: fila.organization_name ?? null,
-      ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
+      ownedByActiveOrganization: propia,
       // El desafío nacido de esta necesidad, si quien lee puede verlo. La
       // universidad que lee una necesidad convertida (0083) no ve el desafío:
       // aquí le llega null y la ficha no enlaza.
