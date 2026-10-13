@@ -20,9 +20,12 @@
  * lectura del texto de apoyo (`--vt-measure-prose`), para que a 1440 una frase
  * larga no cruce la pantalla entera.
  *
- * QUÉ NO. Otras ocho pantallas importan la misma hoja compartida y usan
- * alguna de estas clases (proyectos, organizaciones, administración,
- * indicadores, unidades). No se tocan desde #343: es un arreglo aparte.
+ * QUÉ NO. El defecto no es sólo de esta ficha. Medido el 13-10-2026 sobre los
+ * 103 `.tsx` de `src` que no son pruebas, con la regla de
+ * `page.clases.test.ts`: fuera de esta pantalla quedan 46 usos de clases que su
+ * hoja no define, en 13 ficheros (proyectos, organizaciones, administración,
+ * indicadores, unidades, capacidades y el listado de necesidades) y contra
+ * cuatro hojas. No se tocan desde #343: es un arreglo aparte.
  *
  * Sólo tokens: cero literales de color, cero `--vt-p-*`, espaciado por nombre.
  * Nada se anima. Una sola columna a 1440, 1024 y 390: no hay nada que
