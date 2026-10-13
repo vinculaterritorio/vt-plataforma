@@ -123,6 +123,70 @@
   margin-top: var(--vt-space-xs);
 }
 
+/*
+ * Lo que se lee al volver de editar. Dos aspectos, uno por cosa que puede
+ * haber pasado, y un solo tono cada uno:
+ *
+ *   .alVolverAnulo    la edición anuló una validación, un rechazo o una
+ *                     revisión pedida → advertencia
+ *   .alVolverGuardo   se guardó sin anular nada → éxito
+ *
+ * No es texto secundario: lleva icono, borde lateral grueso y título en
+ * negrita además del color. Los dos pares texto/superficie son los que mide
+ * `check:contrast` («feedback advertencia», «feedback éxito»).
+ */
+.alVolverAnulo,
+.alVolverGuardo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  border: var(--vt-border-hair) solid transparent;
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-md);
+}
+
+.alVolverAnulo {
+  background: var(--vt-sem-fb-warning-surface);
+  border-color: var(--vt-sem-fb-warning-border);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.alVolverGuardo {
+  background: var(--vt-sem-fb-success-surface);
+  border-color: var(--vt-sem-fb-success-border);
+  color: var(--vt-sem-fb-success-text);
+}
+
+/* En `em` sobre el cuerpo del aviso; el margen lo baja a la línea del título. */
+.alVolverIcono {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  margin-top: 0.1em;
+}
+
+.alVolverCuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+.alVolverTitulo {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+  line-height: var(--vt-leading-normal);
+}
+
+.alVolverTexto {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
 /* La confirmación de una acción. Con borde lateral además del texto: es un
    resultado, no una línea más de la lista. */
 .hecho {

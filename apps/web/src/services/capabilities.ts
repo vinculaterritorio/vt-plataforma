@@ -154,16 +154,39 @@ export interface UpdateCapabilityInput {
 }
 
 /**
+ * Qué anuló una edición, con el mismo código que queda en la bitácora
+ * (`CapabilityUpdated`, `detail.code`):
+ *
+ *   sello_anulado     la capacidad estaba validada o rechazada
+ *   revision_anulada  estaba en revisión
+ */
+export type ValidacionAnulada = 'sello_anulado' | 'revision_anulada';
+
+/**
+ * La respuesta de `PATCH /capabilities/{id}`: la capacidad como quedó, MÁS
+ * qué anuló esa edición. `validacionAnulada` sólo viaja aquí —ni la ficha ni
+ * el listado lo traen—: es un dato de una edición, no de la capacidad.
+ *
+ * `null` es «no anuló nada» (estaba declarada, o no difería ningún valor y no
+ * se escribió). Es opcional porque un API anterior no lo manda; `undefined`
+ * NO es «anuló» ni se suple comparando `validationStatus` antes y después: si
+ * alguien valida entre la carga y el guardado, los dos son «declarada».
+ */
+export interface CapabilityUpdated extends Capability {
+  validacionAnulada?: ValidacionAnulada | null;
+}
+
+/**
  * #344 (Punto 2): Edición de una capacidad propia desde su fila.
  *
  * Un cambio real devuelve la capacidad a «declarada» y anula el sello o la
  * revisión que tuviera (I-13); un PATCH sin diferencias responde 200 con la
  * capacidad intacta. Se le pasa sólo lo que cambió: `camposCambiados`, en
- * `lib/cambios-de-capacidad.ts`.
+ * `lib/cambios-de-capacidad.ts`. Qué anuló lo dice la propia respuesta.
  */
 export function updateCapability(
   id: string,
   input: UpdateCapabilityInput,
-): Promise<Capability> {
-  return apiClient.patch<Capability>(`/capabilities/${id}`, input);
+): Promise<CapabilityUpdated> {
+  return apiClient.patch<CapabilityUpdated>(`/capabilities/${id}`, input);
 }

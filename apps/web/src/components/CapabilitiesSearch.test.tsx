@@ -6,6 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { CapabilitiesSearch } from "./CapabilitiesSearch";
+import { dejarAvisoAlVolver, recogerAvisoAlVolver } from "@/lib/aviso-de-capacidad";
 import {
   searchCapabilities,
   listTaxonomy,
@@ -102,6 +103,8 @@ beforeEach(() => {
   vi.mocked(setValidationStatus).mockReset();
   vi.mocked(setVisibility).mockReset();
   taxonomia.mockResolvedValue([]);
+  // El aviso «al volver de editar» es de un solo uso; se vacía entre pruebas.
+  recogerAvisoAlVolver();
 
   proto.showModal = vi.fn(function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
@@ -835,6 +838,117 @@ describe("CapabilitiesSearch", () => {
       );
       expect(screen.queryByText(/Actualizando el listado/)).toBeNull();
       expect(screen.queryByText(/Listado actualizado/)).toBeNull();
+    });
+  });
+
+  describe('al volver de editar, el listado dice qué pasó y qué hacer (criterio 2; concilio, P1)', () => {
+    const avisoAlVolver = () => document.querySelector('[data-aviso-al-volver]') as HTMLElement | null;
+    /** Monta el listado como si se llegara de la página de edición con ese aviso. */
+    async function volverCon(aviso: Parameters<typeof dejarAvisoAlVolver>[0]) {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      dejarAvisoAlVolver(aviso);
+      const montado = render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-1');
+      return montado;
+    }
+
+    it('si la edición anuló un sello: un aviso visible, con icono, qué pasó y qué hacer', async () => {
+      await volverCon({ tipo: 'sello_anulado', titulo: 'Laboratorio de suelos', compartida: false });
+      const aviso = avisoAlVolver()!;
+      expect(aviso.getAttribute('role')).toBe('status');
+      // Qué pasó.
+      expect(aviso.textContent).toContain('Se anuló la validación o el rechazo de «Laboratorio de suelos»');
+      expect(aviso.textContent).toContain('lo que se había validado o rechazado era el texto anterior');
+      expect(aviso.textContent).toContain('volvió a «Declarada»');
+      // Qué hacer.
+      expect(aviso.textContent).toContain('tiene que validarla otra persona');
+      expect(aviso.textContent).toContain('Puedes pedir revisión desde su fila.');
+      // El color no va solo: icono decorativo y título.
+      expect(aviso.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+      // Y no es el párrafo gris de «lista cortada» ni el de un motivo.
+      expect(aviso.className).toMatch(/alVolverAnulo/);
+      // No nombra el tipo de organización ni el rol: vale para cualquiera.
+      expect(aviso.textContent).not.toMatch(/universidad|gestor/i);
+    });
+
+    it('si anuló una revisión pedida, lo dice y dice que hay que volver a pedirla', async () => {
+      await volverCon({ tipo: 'revision_anulada', titulo: 'Laboratorio de suelos', compartida: false });
+      const aviso = avisoAlVolver()!;
+      expect(aviso.textContent).toContain('Se anuló la revisión pedida para «Laboratorio de suelos»');
+      expect(aviso.textContent).toContain('vuelve a pedir revisión desde su fila');
+      expect(aviso.className).toMatch(/alVolverAnulo/);
+    });
+
+    it('un código de anulación que la web no conoce avisa sin inventar qué fue', async () => {
+      await volverCon({ tipo: 'anulacion', titulo: 'Laboratorio de suelos', compartida: false });
+      const aviso = avisoAlVolver()!;
+      expect(aviso.textContent).toContain('«Laboratorio de suelos» volvió a «Declarada»');
+      expect(aviso.textContent).not.toMatch(/validación o el rechazo|revisión pedida/);
+    });
+
+    it.each([
+      [false, 'Sigue visible sólo para tu institución.'],
+      [true, 'Sigue compartida con la región: las demás instituciones ya ven el cambio.'],
+    ])('si no anuló nada (compartida: %s): confirma el guardado y dice quién la ve, sin aviso de anulación', async (compartida, quienLaVe) => {
+      await volverCon({ tipo: 'guardada', titulo: 'Laboratorio de suelos', compartida });
+      const aviso = avisoAlVolver()!;
+      expect(aviso.textContent).toBe(`Se guardaron los cambios de «Laboratorio de suelos»${quienLaVe}`);
+      expect(aviso.className).toMatch(/alVolverGuardo/);
+      expect(aviso.className).not.toMatch(/alVolverAnulo/);
+      expect(document.body.textContent).not.toMatch(/anul/i);
+    });
+
+    it('sin venir de editar no hay aviso', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-1');
+      expect(avisoAlVolver()).toBeNull();
+    });
+
+    it('no reaparece al recargar: es de un solo uso', async () => {
+      const primera = await volverCon({ tipo: 'sello_anulado', titulo: 'Laboratorio de suelos', compartida: false });
+      expect(avisoAlVolver()).not.toBeNull();
+      primera.unmount();
+
+      // La recarga: el listado se monta de nuevo, sin pasar por la edición.
+      render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-1');
+      expect(avisoAlVolver()).toBeNull();
+    });
+
+    it('el foco va al aviso: se llega de otra página y es lo primero que hay que leer', async () => {
+      await volverCon({ tipo: 'sello_anulado', titulo: 'Laboratorio de suelos', compartida: false });
+      await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+      const foco = document.activeElement as HTMLElement;
+      expect(foco.getAttribute('tabindex')).toBe('-1');
+      expect(foco.contains(avisoAlVolver())).toBe(true);
+    });
+
+    it('sin aviso que leer, el foco no se mueve al montar', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-1');
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('deja paso al resultado de la acción siguiente: «pide revisión» no sigue ahí tras pedirla', async () => {
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-1', validationStatus: 'en_revision' }) as never,
+      );
+      await volverCon({ tipo: 'sello_anulado', titulo: 'Laboratorio de agroindustria', compartida: false });
+      fireEvent.click(
+        within(screen.getByTestId('cap-c-1')).getByRole('button', { name: 'Pedir revisión' }),
+      );
+      await screen.findByText(/Se pidió la revisión de «Laboratorio de agroindustria»/);
+      expect(avisoAlVolver()).toBeNull();
+    });
+
+    it('lo ve también quien llega mientras la lista todavía carga', async () => {
+      buscar.mockReturnValue(new Promise(() => {}) as never);
+      dejarAvisoAlVolver({ tipo: 'revision_anulada', titulo: 'Laboratorio de suelos', compartida: false });
+      render(<CapabilitiesSearch canManage={true} />);
+      await waitFor(() => expect(avisoAlVolver()).not.toBeNull());
+      expect(screen.getByText('Buscando capacidades…')).toBeDefined();
     });
   });
 

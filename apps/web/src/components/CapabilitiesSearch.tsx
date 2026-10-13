@@ -42,7 +42,8 @@ import Link from 'next/link';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Checkbox, EmptyState, Input, Select, buttonLinkProps } from '@vt/ui';
-import { Info, Wrench } from 'lucide-react';
+import { CircleCheck, Info, TriangleAlert, Wrench } from 'lucide-react';
+import { recogerAvisoAlVolver, type AvisoAlVolver } from '@/lib/aviso-de-capacidad';
 import {
   searchCapabilities,
   listTaxonomy,
@@ -269,6 +270,63 @@ interface FalloDeAccion {
   detalle: string;
 }
 
+/**
+ * LO QUE SE LEE AL VOLVER DE EDITAR (#344 punto 2, criterio 2; concilio del
+ * 09-10-2026, P1). La página de edición deja dicho qué pasó al guardar
+ * (`lib/aviso-de-capacidad.ts`) y aquí se le pone texto: qué pasó y qué hacer.
+ *
+ * Si la edición anuló algo, es un aviso de advertencia —icono, borde y
+ * título, no una línea gris—: la capacidad que la persona acaba de dejar
+ * «Validada» aparece «Declarada» en la tabla, y sin esto nada lo explicaba.
+ *
+ * `sello_anulado` no dice si lo anulado era una validación o un rechazo (el
+ * código es el mismo para los dos), así que el texto nombra las dos cosas en
+ * vez de adivinar con el estado que tenía al abrir la página.
+ *
+ * Quién podrá validarla no se enuncia aquí con detalle: «otra persona», que
+ * es cierto siempre tras editarla uno mismo; el resto lo dice su fila con las
+ * palabras del servidor.
+ */
+function textoAlVolver(aviso: AvisoAlVolver): { anulo: boolean; titulo: string; texto: string } {
+  const t = `«${aviso.titulo}»`;
+  switch (aviso.tipo) {
+    case 'sello_anulado':
+      return {
+        anulo: true,
+        titulo: `Se anuló la validación o el rechazo de ${t}`,
+        texto:
+          'Guardaste un cambio en su contenido, y lo que se había validado o rechazado era el texto anterior. ' +
+          'La capacidad volvió a «Declarada»: para que quede validada tiene que validarla otra persona. ' +
+          'Puedes pedir revisión desde su fila.',
+      };
+    case 'revision_anulada':
+      return {
+        anulo: true,
+        titulo: `Se anuló la revisión pedida para ${t}`,
+        texto:
+          'Guardaste un cambio en su contenido, y la revisión se había pedido sobre el texto anterior. ' +
+          'La capacidad volvió a «Declarada»: vuelve a pedir revisión desde su fila cuando el texto esté listo.',
+      };
+    case 'anulacion':
+      return {
+        anulo: true,
+        titulo: `${t} volvió a «Declarada»`,
+        texto:
+          'Guardaste un cambio en su contenido, y eso anuló el estado de validación que tenía. ' +
+          'Mira su fila para ver qué puedes hacer ahora.',
+      };
+    case 'guardada':
+      return {
+        anulo: false,
+        titulo: `Se guardaron los cambios de ${t}`,
+        // Guardar no es publicar: se dice quién la ve, que no cambió.
+        texto: aviso.compartida
+          ? `Sigue compartida con ${CAPABILITY_SHARED_SCOPE}: las demás instituciones ya ven el cambio.`
+          : 'Sigue visible sólo para tu institución.',
+      };
+  }
+}
+
 /** Cómo se nombra el sujeto de una capacidad, con el recorte de RF-006 dentro. */
 function sujeto(c: Capability): string {
   if (c.subjectType === 'persona') {
@@ -329,6 +387,21 @@ export function CapabilitiesSearch({
   /** La consulta en vuelo la pidió «Actualizar el listado», no un filtro. */
   const refrescoPedido = useRef(false);
 
+  /** Lo que dejó dicho la página de edición al guardar, si se viene de ella. */
+  const [avisoAlVolver, setAvisoAlVolver] = useState<AvisoAlVolver | null>(null);
+  useEffect(() => {
+    // De un solo uso: recogerlo lo borra, así que una recarga no lo repite.
+    // Sólo se escribe el estado si HAY aviso: en desarrollo React ejecuta el
+    // efecto dos veces, y la segunda —que ya no encuentra nada— no debe
+    // borrar lo que puso la primera.
+    const aviso = recogerAvisoAlVolver();
+    if (!aviso) return;
+    setAvisoAlVolver(aviso);
+    // Se llega desde otra página: el foco va al aviso, que es lo primero que
+    // hay que leer y lo que un lector de pantalla no anunciaría por sí solo.
+    enfocarAviso();
+  }, [enfocarAviso]);
+
   /**
    * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
    * respuesta trae el estado real —el sello de validación, y qué puede hacer
@@ -341,6 +414,9 @@ export function CapabilitiesSearch({
     setOcupada({ id: c.id, accion });
     setErrorAccion(null);
     setAvisoAccion(null);
+    // El aviso de la edición deja paso al resultado de lo que se haga ahora:
+    // «puedes pedir revisión desde su fila» no puede seguir ahí tras pedirla.
+    setAvisoAlVolver(null);
     try {
       const actualizada = await ejecutar(c, accion);
       setRows((previas) => previas.map((fila) => (fila.id === c.id ? actualizada : fila)));
@@ -367,6 +443,7 @@ export function CapabilitiesSearch({
   const actualizarListado = () => {
     refrescoPedido.current = true;
     setErrorAccion(null);
+    setAvisoAlVolver(null);
     setAvisoAccion('Actualizando el listado…');
     setIntento((n) => n + 1);
     enfocarAviso();
@@ -614,6 +691,8 @@ export function CapabilitiesSearch({
     );
   }
 
+  const alVolver = avisoAlVolver ? textoAlVolver(avisoAlVolver) : null;
+
   return (
     <div className={styles.list}>
       <ListFilters etiqueta="Filtros de capacidades">
@@ -692,6 +771,24 @@ export function CapabilitiesSearch({
         * el patrón de gestión de foco de #255.
         */}
       <div ref={avisoRef} tabIndex={-1} className={propios.avisos}>
+        {alVolver && (
+          <div
+            className={alVolver.anulo ? propios.alVolverAnulo : propios.alVolverGuardo}
+            role="status"
+            data-aviso-al-volver={avisoAlVolver?.tipo}
+          >
+            {/* El icono acompaña al color; lo que dice qué pasó es el título. */}
+            {alVolver.anulo ? (
+              <TriangleAlert className={propios.alVolverIcono} aria-hidden="true" focusable="false" />
+            ) : (
+              <CircleCheck className={propios.alVolverIcono} aria-hidden="true" focusable="false" />
+            )}
+            <div className={propios.alVolverCuerpo}>
+              <p className={propios.alVolverTitulo}>{alVolver.titulo}</p>
+              <p className={propios.alVolverTexto}>{alVolver.texto}</p>
+            </div>
+          </div>
+        )}
         {errorAccion && (
           <div className={propios.fallo} role="alert">
             <p className={propios.falloQue}>{errorAccion.que}</p>

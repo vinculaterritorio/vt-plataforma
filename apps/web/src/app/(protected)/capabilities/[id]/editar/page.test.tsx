@@ -7,6 +7,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import EditCapabilityPage from './page';
+import { recogerAvisoAlVolver } from '@/lib/aviso-de-capacidad';
 import {
   getCapability,
   updateCapability,
@@ -82,6 +83,9 @@ beforeEach(() => {
   sesion.organizationName = 'Universidad del Biobío';
   params.id = 'cap-1';
   push.mockReset();
+  // El aviso que deja un guardado es de un solo uso; se vacía entre pruebas
+  // para que el de una no lo recoja la siguiente.
+  recogerAvisoAlVolver();
   vi.mocked(getCapability).mockReset().mockResolvedValue(mockCapacidad());
   vi.mocked(updateCapability).mockReset().mockResolvedValue(mockCapacidad());
   vi.mocked(listTaxonomy).mockReset().mockResolvedValue([]);
@@ -288,6 +292,106 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
       screen.getByText(/visible sólo para Universidad del Biobío\. Compartirla con la región es un paso aparte/i),
     ).toBeDefined();
     expect(document.body.textContent).not.toMatch(/ecosistema/i);
+  });
+
+  describe('al guardar deja dicho al listado qué pasó, con lo que diga el servidor (criterio 2)', () => {
+    /** Abre con ese estado, cambia la descripción, guarda con esa respuesta y devuelve lo que quedó dicho. */
+    async function guardarYRecoger(
+      alAbrir: Partial<Capability>,
+      respuesta: Partial<Capability> & { validacionAnulada?: string | null },
+    ) {
+      vi.mocked(getCapability).mockResolvedValue(mockCapacidad(alAbrir));
+      vi.mocked(updateCapability).mockResolvedValue({ ...mockCapacidad(alAbrir), ...respuesta } as never);
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/capabilities'));
+      return recogerAvisoAlVolver();
+    }
+
+    it('`sello_anulado`: lo deja dicho tal cual', async () => {
+      expect(
+        await guardarYRecoger(
+          { validationStatus: 'validada' },
+          { validationStatus: 'declarada', validacionAnulada: 'sello_anulado' },
+        ),
+      ).toEqual({ tipo: 'sello_anulado', titulo: 'Laboratorio de Fabricación', compartida: false });
+    });
+
+    it('`revision_anulada`: lo deja dicho tal cual', async () => {
+      expect(
+        await guardarYRecoger(
+          { validationStatus: 'en_revision' },
+          { validationStatus: 'declarada', validacionAnulada: 'revision_anulada' },
+        ),
+      ).toMatchObject({ tipo: 'revision_anulada' });
+    });
+
+    it('`null`: se guardó y no anuló nada', async () => {
+      expect(await guardarYRecoger({}, { validacionAnulada: null })).toMatchObject({ tipo: 'guardada' });
+    });
+
+    describe('NO lo deduce comparando el estado de antes y el de después', () => {
+      it('abierta «validada», vuelve «declarada» y el servidor dice null: no afirma una anulación', async () => {
+        // Alguien quitó la validación mientras se editaba: esta edición no
+        // anuló nada. Comparando estados se le habría atribuido a quien guarda.
+        expect(
+          await guardarYRecoger(
+            { validationStatus: 'validada' },
+            { validationStatus: 'declarada', validacionAnulada: null },
+          ),
+        ).toMatchObject({ tipo: 'guardada' });
+      });
+
+      it('abierta «declarada», vuelve «declarada» y el servidor dice sello_anulado: SÍ avisa', async () => {
+        // Alguien la validó entre la carga y el guardado, y esta edición anuló
+        // ese sello. Los dos estados son «declarada»: comparando no se vería.
+        expect(
+          await guardarYRecoger(
+            { validationStatus: 'declarada' },
+            { validationStatus: 'declarada', validacionAnulada: 'sello_anulado' },
+          ),
+        ).toMatchObject({ tipo: 'sello_anulado' });
+      });
+
+      it('un API que no manda el campo: no se suple con la comparación', async () => {
+        const respuesta = { validationStatus: 'declarada' } as Partial<Capability>;
+        expect(await guardarYRecoger({ validationStatus: 'validada' }, respuesta)).toMatchObject({
+          tipo: 'guardada',
+        });
+      });
+    });
+
+    it('el título y la visibilidad son los que devuelve el servidor', async () => {
+      expect(
+        await guardarYRecoger(
+          { visibility: 'institucional' },
+          { title: 'Título como quedó', visibility: 'ecosistema', validacionAnulada: null },
+        ),
+      ).toEqual({ tipo: 'guardada', titulo: 'Título como quedó', compartida: true });
+    });
+
+    it('guardar sin cambios no deja ningún aviso: no se guardó nada', async () => {
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await screen.findByRole('status');
+      expect(recogerAvisoAlVolver()).toBeNull();
+    });
+
+    it('si guardar falla no deja ningún aviso', async () => {
+      vi.mocked(updateCapability).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await screen.findByRole('alert');
+      expect(recogerAvisoAlVolver()).toBeNull();
+    });
   });
 
   describe('antes de guardar, avisa de lo que un cambio anula (I-13)', () => {

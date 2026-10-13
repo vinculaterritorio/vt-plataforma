@@ -14,6 +14,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { camposCambiados, hayCambios } from '@/lib/cambios-de-capacidad';
+import { dejarAvisoAlVolver, tipoDeAviso } from '@/lib/aviso-de-capacidad';
 import {
   getCapability,
   updateCapability,
@@ -350,7 +351,17 @@ export default function EditCapabilityPage() {
     setFallo(null);
     setSinCambios(false);
     try {
-      await updateCapability(id, cambios);
+      const guardada = await updateCapability(id, cambios);
+      /*
+       * Lo que el listado tiene que decir al volver. QUÉ anuló esta edición
+       * lo dice el servidor en `validacionAnulada`; no se deduce comparando el
+       * estado con el que se abrió la página y el que vuelve.
+       */
+      dejarAvisoAlVolver({
+        tipo: tipoDeAviso(guardada?.validacionAnulada),
+        titulo: typeof guardada?.title === 'string' ? guardada.title : title.trim(),
+        compartida: (guardada?.visibility ?? capacidad!.visibility) === 'ecosistema',
+      });
       router.push('/capabilities');
     } catch (err) {
       const campo = campoQueSenalaElServidor(err);
