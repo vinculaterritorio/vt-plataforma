@@ -1,0 +1,65 @@
+/**
+ * InsigniaDeValidacion — sólo tokens semánticos. Cero literales de color y
+ * cero `--vt-p-*`.
+ *
+ * Un solo tono por estado: superficie, borde y texto de la MISMA familia. Los
+ * cuatro pares texto/superficie de aquí son los que ya mide
+ * `scripts/check-contrast.mjs` («feedback éxito», «feedback peligro»,
+ * «feedback informativo» y «texto secundario sobre lienzo»).
+ *
+ * No es interactiva: sin hover, sin active, sin foco. Y no se anima.
+ */
+
+.insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  padding: var(--vt-space-hair) var(--vt-space-sm);
+  border: var(--vt-border-hair) solid transparent;
+  border-radius: var(--vt-radius-xs);
+  font-family: var(--vt-font-ui);
+  font-size: var(--vt-type-micro);
+  font-weight: 600;
+  line-height: var(--vt-leading-normal);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* El icono se mide en `em`: sigue al texto de la insignia y no fija un tamaño
+   propio que haya que mantener a mano. Hereda el color del tono. */
+.icono {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.tono-neutro {
+  background: var(--vt-sem-bg-canvas);
+  border-color: var(--vt-sem-border-default);
+  color: var(--vt-sem-text-secondary);
+}
+
+.tono-informativo {
+  background: var(--vt-sem-fb-info-surface);
+  border-color: var(--vt-sem-fb-info-border);
+  color: var(--vt-sem-fb-info-text);
+}
+
+.tono-exito {
+  background: var(--vt-sem-fb-success-surface);
+  border-color: var(--vt-sem-fb-success-border);
+  color: var(--vt-sem-fb-success-text);
+}
+
+.tono-peligro {
+  background: var(--vt-sem-fb-danger-surface);
+  border-color: var(--vt-sem-fb-danger-border);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+/* «Declarada»: nadie la ha revisado. El trazo discontinuo lo dice sin color,
+   igual que su icono. */
+.sinRevisar {
+  border-style: dashed;
+}

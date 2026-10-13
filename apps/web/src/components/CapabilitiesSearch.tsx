@@ -40,7 +40,7 @@ import {
   capabilitySubjectLabel,
   capabilityVisibilityLabel,
 } from '@/services/labels';
-import { Badge } from './Badge';
+import { InsigniaDeValidacion } from './InsigniaDeValidacion';
 import { ListFilters, CAMPO_EN_BANDA } from './ListFilters';
 import { Cargando } from './Cargando';
 import { FalloDeCarga } from './FalloDeCarga';
@@ -247,9 +247,7 @@ export function CapabilitiesSearch({
                   )}
                 </td>
                 <td data-label="Validación">
-                  <Badge status={c.validationStatus === 'validada' ? 'converted' : 'draft'}>
-                    {capabilityValidationLabel(c.validationStatus)}
-                  </Badge>
+                  <InsigniaDeValidacion estado={c.validationStatus} />
                   {c.ownedByMe && (
                     <span className={styles.visibility}>
                       {' '}

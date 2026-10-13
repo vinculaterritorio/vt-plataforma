@@ -183,6 +183,29 @@ describe("CapabilitiesSearch", () => {
     expect(within(fila).queryByText("en_revision")).toBeNull();
   });
 
+  it('los cuatro estados se pintan con cuatro insignias distintas, no dos (#344, P4)', async () => {
+    // Antes «declarada», «en revisión» y «rechazada» salían con la misma
+    // insignia de borrador. El detalle de texto, forma y tono está en
+    // `InsigniaDeValidacion.test.tsx`; aquí se fija que el LISTADO la usa.
+    const estados = ['declarada', 'en_revision', 'validada', 'rechazada'];
+    buscar.mockResolvedValue({
+      capacidades: estados.map((validationStatus) =>
+        cap({ id: `c-${validationStatus}`, validationStatus }) as never,
+      ),
+      total: 4,
+    });
+    render(<CapabilitiesSearch />);
+    await screen.findByTestId('cap-c-declarada');
+    const insignias = estados.map((e) =>
+      within(screen.getByTestId(`cap-c-${e}`)).getByText(
+        { declarada: 'Declarada', en_revision: 'En revisión', validada: 'Validada', rechazada: 'Rechazada' }[e]!,
+      ),
+    );
+    expect(insignias.map((i) => i.getAttribute('data-estado'))).toEqual(estados);
+    expect(new Set(insignias.map((i) => i.className)).size).toBe(4);
+    expect(new Set(insignias.map((i) => i.querySelector('svg')!.innerHTML)).size).toBe(4);
+  });
+
   it('validar y compartir anuncian el cambio con role="status" (#345)', async () => {
     buscar.mockResolvedValue({
       capacidades: [
