@@ -61,10 +61,10 @@
  * TERCERA REVISIÓN, 13-10-2026 (concilio, P7; W-1 y Q-1 del CONTRA). Tres
  * pruebas nuevas, al final, ESCRITAS Y NO EJECUTADAS (`playwright test --list`
  * las colecciona; correrlas es del supervisor):
- *  · P7: la dueña INVITA POR LA PANTALLA —busca la capacidad, la propone, la
+ *  · P7: la dueña PUBLICA E INVITA POR LA PANTALLA —busca la capacidad, la propone, la
  *    pasa a la lista corta e invita—, la invitada entra por «Mi trabajo», lee
  *    y acepta, y la dueña lee la respuesta con su atribución. Se siembran el
- *    desafío publicado y la capacidad; el candidato y la invitación NO.
+ *    desafío admisible y la capacidad; la pantalla publica. El candidato y la invitación NO.
  *  · W-1: con la ficha de la dueña abierta, la invitada responde; al anotar
  *    encima, el 409 pone la lista al día sin recargar la página.
  *  · Q-1: la nota con que quien invita registra un rechazo no la lee la
@@ -128,10 +128,10 @@ const A_LAS_22_30_DE_CHILE =
 const sembrados: string[] = [];
 
 /**
- * Un desafío de Agrícola PUBLICADO, y nada más: sin candidato y sin invitación.
- * Es de donde parte la prueba en que la dueña invita por la pantalla.
+ * Un desafío de Agrícola sin candidato ni invitación. Por defecto publicado;
+ * P7 lo deja admisible para medir la publicación desde la pantalla.
  */
-function desafioPublicado(titulo: string): string {
+function desafioPublicado(titulo: string, publicar = true): string {
   const desafio = insertar(
     `INSERT INTO challenge (organization_id, created_by, title, objective, scope)
      VALUES (${lit(AGRICOLA)}::uuid, ${lit(RODRIGO)}::uuid, ${lit(titulo)},
@@ -146,7 +146,7 @@ function desafioPublicado(titulo: string): string {
       WHERE id=${lit(desafio)}`,
     "la admisibilidad",
   );
-  ejecutar(
+  if (publicar) ejecutar(
     `UPDATE challenge SET status='published', visibility='ecosystem', sent_to_matching_at=now(), updated_at=now()
       WHERE id=${lit(desafio)}`,
     "el envío a matching",
@@ -186,6 +186,23 @@ function desafioConInvitacion(
 
 const estadoDe = (invitacion: string) =>
   valor(`SELECT status FROM collaboration_invitation WHERE id=${lit(invitacion)}`);
+
+/** El evento, no sólo la fila: firma la invitada en su propia bitácora. */
+function respuestaAuditada(desafio: string, respuesta: 'aceptada' | 'rechazada'): void {
+  const eventos = valor(
+    `SELECT coalesce(json_agg(json_build_object(
+       'organization', organization_id, 'actor', actor_identity,
+       'subjectType', subject_type, 'detail', detail)), '[]'::json)::text
+       FROM audit_event
+      WHERE event_type='CollaborationInvitationAnswered' AND subject_id=${lit(desafio)}::uuid`,
+  );
+  expect(JSON.parse(eventos), 'actor, organización y lado del evento de respuesta').toEqual([{
+    organization: UNACH,
+    actor: MARIA,
+    subjectType: 'challenge',
+    detail: { subjectId: desafio, disposition: respuesta, capabilityId: capacidad, respondedBy: 'invited' },
+  }]);
+}
 
 /** Las respuestas ≥400 del API mientras dura lo que se le pase. */
 function vigilarElApi(page: Page): string[] {
@@ -599,9 +616,9 @@ const filaDelCandidato = (page: Page) => page.locator('[data-testid^="cand-"]').
  * SIEMBRAN el candidato y la invitación por SQL: prueban lo que ve la invitada,
  * pero no que la invitación que crea la pantalla de la dueña sea la misma cosa.
  * Aquí la invitación la crea el API, llamado por la pantalla, con la sesión de
- * la dueña; lo único sembrado es el desafío ya publicado y la capacidad de la
- * universidad (llegar a «publicado» por la pantalla es otra cadena, de otro
- * módulo: necesidad, conversión, envío y admisibilidad).
+ * la dueña; lo único sembrado es el desafío admisible y la capacidad de la
+ * universidad. La dueña publica con «Enviar a matching»; necesidad,
+ * conversión, envío y admisibilidad pertenecen a otra cadena de criterios.
  *
  * Dos personas, dos contextos de navegador: cada una con su sesión, como en la
  * vida real, y la ficha de la dueña sigue abierta mientras la invitada responde.
@@ -614,7 +631,7 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
     const titulo = `${MARCA} por pantalla`;
     const FUNDAMENTO = "Tienen laboratorio de poscosecha y cámara de frío experimental.";
     const NOTA = `${MARCA} podemos partir en noviembre, con dos personas del laboratorio`;
-    const desafio = desafioPublicado(titulo);
+    const desafio = desafioPublicado(titulo, false);
     const deEsteDesafio = `FROM collaboration_invitation WHERE challenge_id=${lit(desafio)}`;
 
     // De partida no hay candidato ni invitación: lo que aparezca lo creó la pantalla.
@@ -628,6 +645,11 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
       await entrarComo(ctxDuena, "rodrigo");
       const duena = await ctxDuena.newPage();
       await duena.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      await duena.getByRole('button', { name: /enviar a matching/i }).click();
+      await expect.poll(
+        () => valor(`SELECT status || ' ' || visibility FROM challenge WHERE id=${lit(desafio)}`),
+        { timeout: 15_000 },
+      ).toBe('published ecosystem');
       await expect(duena.getByRole("heading", { name: "Quién puede ayudar" })).toBeVisible();
 
       // Buscar. Por id: «Buscar capacidades para este desafío» nombra también
@@ -708,6 +730,7 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
         valor(`SELECT responded_side || '|' || responded_by::text || '|' || response_note ${deEsteDesafio}`),
         "la respuesta no quedó del lado de la invitada, con su persona y su nota",
       ).toBe(`invitada|${MARIA}|${NOTA}`);
+      respuestaAuditada(desafio, 'aceptada');
 
       // A la invitada se le dice que la respondió SU organización. Sin nombrar a María.
       await expect(bloque.getByRole("status").filter({ hasText: /Invitación aceptada/ })).toBeVisible();
@@ -783,9 +806,15 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
       await bloque.getByRole("button", { name: "Rechazar…" }).click();
       await invitada.getByRole("dialog").getByRole("button", { name: "Sí, rechazar la invitación" }).click();
       await expect.poll(() => estadoDe(invitacion), { timeout: 15_000 }).toBe("rechazada");
+      respuestaAuditada(desafio, 'rechazada');
 
       // La dueña, con la lista vieja, anota que aceptó.
+      const conflicto = duena.waitForResponse((r) =>
+        new URL(r.url()).pathname === `/api/v1/collaboration-invitations/${invitacion}/actions/respond` &&
+        r.request().method() === 'POST',
+      );
       await fila.getByRole("button", { name: "Registrar que aceptó" }).click();
+      expect((await conflicto).status(), 'la respuesta concurrente debe ser HTTP 409').toBe(409);
 
       // La frase del servidor, tal cual…
       await expect(duena.getByRole("alert").filter({ hasText: /ya no está pendiente/ })).toBeVisible();
@@ -799,6 +828,7 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
         valor(`SELECT status || '|' || responded_side || '|' || responded_by::text ${deLaInvitacion}`),
         "la anotación de quien invita pisó la respuesta de la invitada",
       ).toBe(`rechazada|invitada|${MARIA}`);
+      respuestaAuditada(desafio, 'rechazada');
     } finally {
       await ctxDuena.close();
       await ctxInvitada.close();

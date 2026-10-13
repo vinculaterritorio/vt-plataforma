@@ -1,0 +1,94 @@
+
+START 2026-10-13T19:53:38.283Z SHA f2ecad02a2aaa50e36c3f974128369f9753ffa39 mode=e2e
+════ Suite de navegador (puertos y base propios) ════
+  web  : http://localhost:33140
+  API  : http://localhost:33141 · OIDC simulado en 33142
+  base : postgresql://vt_app:***@127.0.0.1:55432/vt_e2e_codex343_20261013
+  El stack de uso (vt_api, vt_web, 3000/3001) no se detiene ni se toca.
+
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 33140 (web), 33141 (API) y 33142 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e_codex343_20261013 en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 78% (tope 85%)
+
+entorno (e2e): LISTO
+
+[WebServer] (node:34148) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:39796) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:41848) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] [env] No hay .env en la raíz del repositorio (F:\Code\VT-codex-343-evidencia). La API arranca con valores por defecto: sin base de datos y sin acceso. Copia las variables ahí, o expórtalas en el entorno.
+[WebServer] (node:41848) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] [build] esta imagen NO declara de qué commit salió. Se construyó sin `--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. Ver scripts/desplegar-api.sh.
+[WebServer] (node:38472) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] npm notice run @vt/web@0.1.0 npx
+[WebServer] npm notice run next dev -p 33140
+[WebServer] (node:10188) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:41256) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+[WebServer] 
+[WebServer]   To migrate automatically, run:
+[WebServer]   npx @next/codemod@canary middleware-to-proxy .
+[WebServer] 
+[WebServer]   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+Running 13 tests using 1 worker
+
+(node:2200) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:36612) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 [chromium] › e2e\m04-invitada.spec.ts:296:7 › M04 · la organización invitada lee el desafío y responde (#343) › la invitada lo encuentra en «Mi trabajo», con quién invita y el plazo, y llega a la ficha (9.1s)
+  ✓   2 [chromium] › e2e\m04-invitada.spec.ts:322:7 › M04 · la organización invitada lee el desafío y responde (#343) › la invitada lo ve en «Desafíos», aparte de los propios y dicho en texto (3.9s)
+[WebServer] (node:41228) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   3 [chromium] › e2e\m04-invitada.spec.ts:338:7 › M04 · la organización invitada lee el desafío y responde (#343) › la ficha de la invitada es sólo lectura: su invitación, y nada de la dueña (2.8s)
+[WebServer] (node:29240) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   4 [chromium] › e2e\m04-invitada.spec.ts:375:7 › M04 · la organización invitada lee el desafío y responde (#343) › quien NO fue invitada recibe el mismo «no disponible», sin insinuar nada (2.4s)
+[WebServer] (node:40064) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   5 [chromium] › e2e\m04-invitada.spec.ts:389:7 › M04 · la organización invitada lee el desafío y responde (#343) › la dueña conserva su ficha: matching, y ninguna invitación «recibida» (2.9s)
+  ✓   6 [chromium] › e2e\m04-invitada.spec.ts:411:7 › M04 · la organización invitada lee el desafío y responde (#343) › la dueña lo ve igual en «Desafíos»: quién puede verlo, no «Ecosistema» (2.6s)
+[WebServer] (node:23684) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:29344) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   7 [chromium] › e2e\m04-invitada.spec.ts:425:7 › M04 · la organización invitada lee el desafío y responde (#343) › aceptar: un clic, queda en la base con su nota y la invitada sigue leyendo (4.2s)
+[WebServer] (node:27516) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   8 [chromium] › e2e\m04-invitada.spec.ts:454:7 › M04 · la organización invitada lee el desafío y responde (#343) › rechazar pide confirmación; confirmado, queda en la base y la invitada deja de leer (8.6s)
+[WebServer] (node:26800) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   9 [chromium] › e2e\m04-invitada.spec.ts:502:7 › M04 · el plazo de la invitación dice el mismo día en las tres pantallas (H-02, #343) › vence a las 22:30 de Chile: «Mi trabajo», «Desafíos» y la ficha dicen ese día, con el navegador en Tokio (11.0s)
+  ✓  10 [chromium] › e2e\m04-invitada.spec.ts:560:7 › M04 · la invitada a 390 px: objetivos táctiles y orden de lectura (H-01, H-06, #343) › el enlace del pendiente y los botones miden 44 px, y el objetivo va antes que la respuesta (5.5s)
+[WebServer] (node:40416) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:40656) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:38440) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  11 [chromium] › e2e\m04-invitada.spec.ts:627:7 › M04 · la dueña invita por la pantalla, la invitada responde y la dueña lo lee (P7, #343) › de punta a punta: buscar, proponer, lista corta e invitar por la pantalla; la invitada entra, lee y acepta; la dueña ve de qué lado vino la respuesta (14.5s)
+[WebServer] (node:40708) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  12 [chromium] › e2e\m04-invitada.spec.ts:783:7 › M04 · la dueña invita por la pantalla, la invitada responde y la dueña lo lee (P7, #343) › W-1: con la ficha de la dueña abierta, la invitada responde; al anotar encima, la lista se pone al día sola y nada se pisa (8.4s)
+[WebServer] (node:16160) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:37656) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+  ✓  13 [chromium] › e2e\m04-invitada.spec.ts:845:7 › M04 · la dueña invita por la pantalla, la invitada responde y la dueña lo lee (P7, #343) › Q-1: la nota con que quien invita registra un rechazo dice quién la leerá, y la invitada no la lee (7.9s)
+
+  13 passed (1.7m)
+
+════ e2e: Playwright salió con 0 ════
+     Mira CUÁNTAS corrieron («N passed»), no sólo el color: una colección vacía también sale en verde.
+     La base vt_e2e_codex343_20261013 queda en pie para mirarla; la próxima corrida la reconstruye.
+
+EXIT 0 2026-10-13T19:55:22.245Z

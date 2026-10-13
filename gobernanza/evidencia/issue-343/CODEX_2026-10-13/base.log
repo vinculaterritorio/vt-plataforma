@@ -1,0 +1,22 @@
+
+START 2026-10-13T19:52:17.651Z SHA f2ecad02a2aaa50e36c3f974128369f9753ffa39 mode=base
+════ Suite de navegador (puertos y base propios) ════
+  web  : http://localhost:33140
+  API  : http://localhost:33141 · OIDC simulado en 33142
+  base : postgresql://vt_app:***@127.0.0.1:55432/vt_e2e_codex343_20261013
+  El stack de uso (vt_api, vt_web, 3000/3001) no se detiene ni se toca.
+
+✓ base: vt_postgres healthy, select 1 → 1
+✓ puertos-e2e: 33140 (web), 33141 (API) y 33142 (OIDC) libres; el stack de uso (3000/3001) no se toca
+✓ base-e2e: vt_e2e_codex343_20261013 en el puerto 55432: se reconstruye desde db/migrations en cada corrida; la base de uso no se toca
+✓ artefactos-next: los tipos generados de Next corresponden al código
+✓ carga-base: 0 conexiones de otras corridas de prueba (tope 15)
+✓ cpu: CPU ocupada 57% (tope 85%)
+
+entorno (e2e): LISTO
+
+▸ base vt_e2e_codex343_20261013: se borra y se reconstruye desde db/migrations
+    80 migraciones aplicadas, con recibo
+    sembrada: 73 tablas, 80 recibos
+
+EXIT 0 2026-10-13T19:52:33.476Z

@@ -894,7 +894,19 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(otraVez.status).toBe(404);
     expect(await comparable(otraVez)).toEqual(await respuestaAUnaInvitacionInventada(SID_INVITADA));
     // El rechazo también dejó su rastro, y la empresa ya no lo cuenta como lectora.
-    expect((await respuestasEnBitacora(ORG_UBB, d2)).map((e) => e.detail.disposition)).toEqual(["rechazada"]);
+    const eventosDeRechazo = await respuestasEnBitacora(ORG_UBB, d2);
+    expect(eventosDeRechazo).toHaveLength(1);
+    const rechazo = eventosDeRechazo[0]!;
+    expect(rechazo.organization_id).toBe(ORG_UBB);
+    expect(rechazo.actor_identity).toBe(CARLA_VT_IDENTITY);
+    expect(rechazo.subject_type).toBe("challenge");
+    expect(rechazo.detail).toEqual({
+      subjectId: d2,
+      disposition: "rechazada",
+      capabilityId: capInvitada,
+      respondedBy: "invited",
+    });
+    expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d2)).toEqual([]);
     expect((await ok<Desafio>(await pedir(`/challenges/${d2}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
   });
 
