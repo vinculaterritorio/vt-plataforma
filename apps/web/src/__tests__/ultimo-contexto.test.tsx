@@ -326,17 +326,17 @@ function Sonda() {
   );
 }
 
-const montaConSonda = () =>
-  render(
-    <SessionProvider>
-      <Sonda />
-      <SessionGuard>
-        <Shell>
-          <Pantalla />
-        </Shell>
-      </SessionGuard>
-    </SessionProvider>,
-  );
+const conSonda = () => (
+  <SessionProvider>
+    <Sonda />
+    <SessionGuard>
+      <Shell>
+        <Pantalla />
+      </Shell>
+    </SessionGuard>
+  </SessionProvider>
+);
+const montaConSonda = () => render(conSonda());
 
 const pedidasDe = (prefijo: string) => PEDIDAS.filter((p) => p.startsWith(prefijo));
 const chipConContexto = () => screen.getByRole('button', { name: /^Contexto activo:/ });
@@ -1061,6 +1061,128 @@ describe('#337 · si la persona elige a mano mientras se abre el último, manda 
     expect(servidor.activa).toBe(REPRESENTANTE.membershipId);
     expect(chipConContexto().textContent).toContain(ETIQUETA.representante_empresarial);
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+/*
+ * N6 del CONTRA de #337. Las tres pruebas de arriba miran lo que pasa MIENTRAS
+ * la lista de la auto-activación vuela. Lo que la persona intentó ANTES de que
+ * el efecto arrancara no lo veía nadie: el efecto comparaba las escrituras
+ * pedidas con las que había al preguntar por los contextos, y un intento
+ * anterior ya estaba dentro de esa línea base. Si además había fallado —la
+ * sesión seguía sin contexto—, el efecto abría «el último» después.
+ *
+ * REGLA: cualquier intento de elegir a mano, salga bien o mal, cancela la
+ * auto-activación de esa llegada.
+ */
+describe('#337 · un intento de elegir a mano, aunque falle, cancela la auto-activación de esa llegada', () => {
+  const sonda = () => screen.getByRole('button', { name: 'elegir representante a mano' });
+
+  it('con otra lectura de la sesión en el aire: eligió, falló, y al llegar la sesión NO se abre «el último» por ella', async () => {
+    servidor.ultima = GESTORA.membershipId;
+    // La SEGUNDA lectura de la sesión se queda en el aire: mientras vuela, el
+    // efecto de la auto-activación no arranca.
+    servidor.retener = (p) => p === 'GET /session' && pedidasDe('GET /session').length === 2;
+    const abriendo = vigilar(ABRIENDO);
+    montaConSonda();
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+
+    // Elige a mano la representante, y el servidor falla.
+    servidor.falloAlActivar = { status: 503 };
+    fireEvent.click(sonda());
+    await waitFor(() => expect(pedidasDe(ACTIVAR)).toEqual([`${ACTIVAR} ${REPRESENTANTE.membershipId}`]));
+    await asentar();
+    // Desde aquí activar funciona: si la aplicación abre el último, se verá.
+    servidor.falloAlActivar = null;
+
+    // La lectura retenida se cruzó con su intento, así que no se cree y se
+    // vuelve a preguntar: la sesión llega con la TERCERA.
+    await soltar('GET /session');
+    await waitFor(() => expect(pedidasDe('GET /session')).toHaveLength(3));
+    await asentar();
+    await asentar();
+    abriendo.parar();
+
+    expect(
+      pedidasDe(ACTIVAR),
+      'intentó elegir a mano, falló, y la aplicación abrió «el último» por ella',
+    ).toEqual([`${ACTIVAR} ${REPRESENTANTE.membershipId}`]);
+    expect(servidor.activa).toBeNull();
+    // El servidor SÍ ofrecía un último contexto disponible, y no era el que ella pidió.
+    const sesion = servidor.sesion() as { lastMembershipId: string | null; lastMembershipAvailable: boolean };
+    expect(sesion.lastMembershipId).toBe(GESTORA.membershipId);
+    expect(sesion.lastMembershipAvailable).toBe(true);
+    expect(pedidasDe('GET /contexts'), 'ni siquiera tenía que preguntar por los contextos').toEqual([]);
+    expect(abriendo.veces(), 'dijo «Abriendo tu último contexto…» a quien estaba eligiendo a mano').toBe(0);
+    expect(screen.getByText(ELIGE)).toBeDefined();
+    expect(chipSinContexto()).toBeDefined();
+  });
+
+  /*
+   * El mismo defecto por el camino que una persona sí recorre. En `/contexto`
+   * el proveedor no abre nada —decide la pantalla— y el candado seguía abierto.
+   * Elige ahí, falla, y se va a otra pantalla: era entonces cuando la
+   * aplicación le abría «el último».
+   */
+  it('eligió en /contexto y falló; al pasar a otra pantalla la aplicación tampoco elige por ella', async () => {
+    ruta.actual = '/contexto';
+    servidor.ultima = GESTORA.membershipId;
+    const { rerender } = montaConSonda();
+    await waitFor(() => expect(pedidasDe('GET /session')).toHaveLength(1));
+    await asentar();
+
+    servidor.falloAlActivar = { status: 503 };
+    fireEvent.click(sonda());
+    await waitFor(() => expect(pedidasDe(ACTIVAR)).toHaveLength(1));
+    await asentar();
+    servidor.falloAlActivar = null;
+
+    const abriendo = vigilar(ABRIENDO);
+    ruta.actual = '/mi-trabajo';
+    rerender(conSonda());
+    await waitFor(() => expect(pedidasDe('GET /session')).toHaveLength(2));
+    await asentar();
+    await asentar();
+    abriendo.parar();
+
+    expect(
+      pedidasDe(ACTIVAR),
+      'tras fallar su elección en /contexto, la aplicación abrió «el último» al cambiar de pantalla',
+    ).toEqual([`${ACTIVAR} ${REPRESENTANTE.membershipId}`]);
+    expect(servidor.activa).toBeNull();
+    expect(abriendo.veces(), 'dijo «Abriendo tu último contexto…» a quien ya había intentado elegir').toBe(0);
+    expect(screen.getByText(ELIGE)).toBeDefined();
+    expect(chipSinContexto()).toBeDefined();
+  });
+
+  it('y el intento de una persona no cancela la llegada de la que entra después: a ésa sí se le abre el suyo', async () => {
+    // María nunca activó nada: no hay último que abrirle, y elige a mano.
+    montaConSonda();
+    expect(await screen.findByText(ELIGE)).toBeDefined();
+    fireEvent.click(sonda());
+    expect(await screen.findByRole('heading', { level: 1, name: /como representante_empresarial$/ })).toBeDefined();
+
+    // En otra pestaña cierran la sesión y entra Rodrigo, con su último disponible.
+    servidor.persona = RODRIGO;
+    servidor.activa = null;
+    servidor.ultima = DE_RODRIGO.membershipId;
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Trabajando en Agrícola Las Vegas Ltda. como representante_empresarial',
+      }),
+    ).toBeDefined();
+    expect(pedidasDe(ACTIVAR)).toEqual([
+      `${ACTIVAR} ${REPRESENTANTE.membershipId}`,
+      `${ACTIVAR} ${DE_RODRIGO.membershipId}`,
+    ]);
   });
 });
 
