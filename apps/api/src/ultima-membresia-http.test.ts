@@ -344,10 +344,15 @@ describe("#337 · el servidor recuerda la última MEMBRESÍA y la dice", () => {
       await migrador.comoOrg(ORG_UNACH, `UPDATE membership SET status = 'revoked' WHERE id = $1`, [
         MEMBERSHIP_MARIA_UNACH,
       ]);
-      expect((await volver()).marcadas).toEqual([]);
+      try {
+        expect((await volver()).marcadas).toEqual([]);
+      } finally {
+        // Pase lo que pase: una …011 revocada tumbaría las pruebas que siguen.
+        await reponerLaGestora();
+      }
 
-      await reponerLaGestora();
       const { sesion: s, marcadas } = await volver();
+      expect(s.lastMembershipId).toBe(MEMBERSHIP_MARIA_UNACH);
       expect(s.lastMembershipAvailable).toBe(true);
       expect(marcadas).toEqual([MEMBERSHIP_MARIA_UNACH]);
     });
