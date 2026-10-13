@@ -37,12 +37,12 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Checkbox, EmptyState, Input, Select, buttonLinkProps } from '@vt/ui';
-import { Wrench } from 'lucide-react';
+import { Info, Wrench } from 'lucide-react';
 import {
   searchCapabilities,
   listTaxonomy,
@@ -68,7 +68,29 @@ import styles from './NeedsList.module.css';
 import propios from './CapabilitiesSearch.module.css';
 
 /** Lo que se puede hacer con una capacidad propia desde su fila. */
-type Accion = 'validar' | 'quitar-validacion' | 'retirar-rechazo' | 'compartir' | 'reservar';
+type Accion =
+  | 'pedir-revision'
+  | 'validar'
+  | 'quitar-validacion'
+  | 'retirar-rechazo'
+  | 'compartir'
+  | 'reservar';
+
+/**
+ * PEDIR REVISIÓN NO ES VALIDAR (I-15, condición 3 del concilio del 09-10-2026).
+ *
+ * El API dejaba pasar una capacidad de «declarada» a «en revisión» desde el
+ * 09-10 y ninguna pantalla lo ofrecía: la interina no tenía control. Es un
+ * acto abierto a cualquier persona gestora de la universidad, también a quien
+ * registró la capacidad, porque no es un dictamen: no sella nada.
+ *
+ * Justo por eso hay que decirlo. El botón está al lado de «Validar» y quien lo
+ * pulsa sobre lo suyo podría creer que ya está: la nota dice qué hace y quién
+ * tiene que validarla, y cada botón la lleva como descripción accesible.
+ */
+const QUE_ES_PEDIR_REVISION =
+  'Pedir revisión no es validar: deja la capacidad «En revisión» para que la valide otra persona ' +
+  'gestora de tu universidad, distinta de quien la registró y de quien editó su contenido por última vez.';
 
 /**
  * El control de validación de una fila propia: un botón, o el motivo por el
@@ -126,6 +148,8 @@ function controlDeValidacion(c: Capability): ControlDeValidacion | null {
 /** La llamada de cada acción. La respuesta es la capacidad tal como quedó. */
 function ejecutar(c: Capability, accion: Accion): Promise<Capability> {
   switch (accion) {
+    case 'pedir-revision':
+      return setValidationStatus(c.id, 'en_revision');
     case 'validar':
       return setValidationStatus(c.id, 'validada');
     case 'quitar-validacion':
@@ -147,6 +171,20 @@ function ejecutar(c: Capability, accion: Accion): Promise<Capability> {
 function mensajeDeExito(accion: Accion, c: Capability): string {
   const t = `«${c.title}»`;
   switch (accion) {
+    case 'pedir-revision': {
+      const hecho = `Se pidió la revisión de ${t}. Todavía no está validada: queda «En revisión».`;
+      // QUIÉN la validará lo dice el servidor, que es quien sabe si queda otra
+      // persona gestora: con una sola, su motivo nombra el paso real —que la
+      // plataforma incorpore a otra (P3b)— y repetir aquí «otra persona de tu
+      // universidad» sería prometer a alguien que no existe.
+      if (c.puedeValidar === false && c.motivoNoPuedeValidar?.trim()) {
+        return `${hecho} ${c.motivoNoPuedeValidar.trim()}`;
+      }
+      if (c.puedeValidar === true) {
+        return `${hecho} Puedes validarla tú, u otra persona gestora de tu universidad que no la haya registrado ni editado por última vez.`;
+      }
+      return `${hecho} Tiene que validarla una persona gestora de tu universidad.`;
+    }
     case 'validar':
       return `${t} quedó validada.`;
     case 'quitar-validacion':
@@ -215,6 +253,8 @@ export function CapabilitiesSearch({
    * empezaría desde el principio de la página.
    */
   const { avisoRef, enfocarAviso } = useAvisoConFoco<HTMLDivElement>();
+  /** La nota de «pedir revisión», que cada botón lleva como descripción. */
+  const idNotaRevision = useId();
 
   /**
    * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
@@ -331,9 +371,19 @@ export function CapabilitiesSearch({
       />
     );
   } else {
+    // La nota sólo está mientras haya un botón que la necesite: una capacidad
+    // propia y «declarada», vista por quien gestiona.
+    const hayRevisionQuePedir =
+      canManage && rows.some((c) => c.ownedByMe && c.validationStatus === 'declarada');
     cuerpo = (
       <>
       <ListaCortada mostradas={rows.length} total={totalCapacidades} tope={TOPE_DEL_LISTADO} />
+      {hayRevisionQuePedir && (
+        <p id={idNotaRevision} className={propios.nota}>
+          <Info className={propios.notaIcono} aria-hidden="true" focusable="false" />
+          <span>{QUE_ES_PEDIR_REVISION}</span>
+        </p>
+      )}
       <table className={styles.table}>
         <thead>
           <tr>
@@ -401,6 +451,20 @@ export function CapabilitiesSearch({
                           >
                             Editar
                           </Link>
+                        )}
+                        {/* Abierto a cualquier persona gestora, también a
+                            quien la registró: no es un dictamen (I-15). */}
+                        {c.validationStatus === 'declarada' && (
+                          <Button
+                            variant="secondary"
+                            size="compact"
+                            loading={enCurso('pedir-revision')}
+                            disabled={ocupada !== null}
+                            aria-describedby={idNotaRevision}
+                            onClick={() => aplicar(c, 'pedir-revision')}
+                          >
+                            Pedir revisión
+                          </Button>
                         )}
                         {validacion?.accion && (
                           <Button

@@ -508,6 +508,131 @@ describe("CapabilitiesSearch", () => {
     });
   });
 
+  describe('pedir revisión tiene control en pantalla, y dice que no es validar (I-15)', () => {
+    const NOTA = /Pedir revisión no es validar: deja la capacidad «En revisión» para que la valide otra persona gestora de tu universidad, distinta de quien la registró y de quien editó su contenido por última vez\./;
+
+    it('la autora puede pedir revisión de lo suyo, aunque no pueda validarlo', async () => {
+      buscar.mockResolvedValue({
+        capacidades: [
+          cap({ id: 'c-1', puedeValidar: false, motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA }) as never,
+        ],
+        total: 1,
+      });
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({
+          id: 'c-1',
+          validationStatus: 'en_revision',
+          puedeValidar: false,
+          motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA,
+        }) as never,
+      );
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      // Un botón de verdad, no una fila clicable ni un enlace.
+      const pedir = within(fila).getByRole('button', { name: 'Pedir revisión' });
+      expect(pedir.tagName).toBe('BUTTON');
+      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+
+      fireEvent.click(pedir);
+      const aviso = await screen.findByRole('status');
+      expect(setValidationStatus).toHaveBeenCalledWith('c-1', 'en_revision');
+      // Qué pasó, que NO quedó validada, y quién la validará —con las palabras
+      // del servidor, que es quien sabe si hay otra persona gestora—.
+      expect(aviso.textContent).toBe(
+        'Se pidió la revisión de «Laboratorio de agroindustria». Todavía no está validada: queda «En revisión». ' +
+          MOTIVO_ES_LA_AUTORA,
+      );
+
+      const despues = screen.getByTestId('cap-c-1');
+      expect(within(despues).getByText('En revisión')).toBeDefined();
+      // Ya está pedida: el botón no se queda para pulsarlo otra vez.
+      expect(within(despues).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+    });
+
+    it('con una sola gestora, el aviso dice el paso real y no promete a nadie (P3b)', async () => {
+      buscar.mockResolvedValue({
+        capacidades: [
+          cap({ id: 'c-1', puedeValidar: false, motivoNoPuedeValidar: MOTIVO_UNA_SOLA_GESTORA }) as never,
+        ],
+        total: 1,
+      });
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({
+          id: 'c-1',
+          validationStatus: 'en_revision',
+          puedeValidar: false,
+          motivoNoPuedeValidar: MOTIVO_UNA_SOLA_GESTORA,
+        }) as never,
+      );
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
+      const aviso = await screen.findByRole('status');
+      expect(aviso.textContent).toContain(
+        'Pide a la administración de la plataforma que incorpore a otra persona gestora',
+      );
+    });
+
+    it('otra gestora también puede pedirla, y el aviso le dice que puede validarla ella', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1', puedeValidar: true }) as never], total: 1 });
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-1', validationStatus: 'en_revision', puedeValidar: true }) as never,
+      );
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
+      const aviso = await screen.findByRole('status');
+      expect(aviso.textContent).toMatch(/Todavía no está validada.*Puedes validarla tú/);
+      // Y el botón de validar sigue en la fila.
+      expect(within(screen.getByTestId('cap-c-1')).getByRole('button', { name: 'Validar' })).toBeDefined();
+    });
+
+    it('el botón lleva como descripción accesible que pedir revisión no es validar, y quién validará', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      const pedir = within(fila).getByRole('button', { name: 'Pedir revisión' });
+      const nota = document.getElementById(pedir.getAttribute('aria-describedby') ?? '');
+      expect(nota?.textContent).toMatch(NOTA);
+      // Y está a la vista, no sólo para el lector de pantalla.
+      expect(screen.getByText(NOTA)).toBeDefined();
+    });
+
+    it.each(['en_revision', 'validada', 'rechazada'])(
+      'una capacidad «%s» no ofrece pedir revisión: sólo se pide desde «declarada»',
+      async (validationStatus) => {
+        buscar.mockResolvedValue({
+          capacidades: [cap({ id: 'c-1', validationStatus, puedeRetirarDictamen: true }) as never],
+          total: 1,
+        });
+        render(<CapabilitiesSearch canManage={true} />);
+        const fila = await screen.findByTestId('cap-c-1');
+        expect(within(fila).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+        // Sin botón que la necesite, la nota no ocupa la pantalla.
+        expect(screen.queryByText(NOTA)).toBeNull();
+      },
+    );
+
+    it('quien no gestiona no ve ni el botón ni la nota', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={false} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      expect(within(fila).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+      expect(screen.queryByText(NOTA)).toBeNull();
+    });
+
+    it('sobre una capacidad «declarada» de otra institución no se ofrece', async () => {
+      buscar.mockResolvedValue({
+        capacidades: [cap({ id: 'c-1', ownedByMe: false }) as never],
+        total: 1,
+      });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      expect(within(fila).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+      expect(screen.queryByText(NOTA)).toBeNull();
+    });
+  });
+
   describe('mientras una acción espera respuesta, y después', () => {
     it('el botón pulsado dice que sigue en curso sin soltar el foco, y un segundo clic no repite la petición', async () => {
       let responder: (c: never) => void = () => {};

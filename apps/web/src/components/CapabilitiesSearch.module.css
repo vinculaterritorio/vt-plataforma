@@ -38,6 +38,33 @@
 }
 
 /*
+ * Qué es «pedir revisión», sobre la tabla y mientras haya un botón que lo
+ * ofrezca. Es una explicación de apoyo, no un aviso: borde lateral e icono
+ * para separarla del texto corrido sin depender del color, y texto
+ * secundario, que es el par que mide `check:contrast`.
+ */
+.nota {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-sm);
+  max-width: var(--vt-measure-prose);
+  margin: 0 0 var(--vt-space-md);
+  padding-inline-start: var(--vt-space-md);
+  border-inline-start: var(--vt-border-thick) solid var(--vt-sem-border-control);
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+/* En `em`: sigue al texto de la nota. El margen lo baja a la primera línea. */
+.notaIcono {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  margin-top: 0.2em;
+}
+
+/*
  * Dónde caen el aviso y el error de una acción. Recibe el foco por programa
  * después de cada acción (`tabindex="-1"`): el anillo de foco es el del
  * sistema y no se toca.
