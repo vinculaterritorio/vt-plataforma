@@ -45,6 +45,7 @@ import {
   type AgenteConfigurado,
 } from "../modules/ai";
 import { RequirePolicy } from "../guards/policy.guard";
+import { esGobiernoRegional } from "../common/actor";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import {
   marcarOrigen,
@@ -294,21 +295,40 @@ export class NeedsController {
     exigirBaseDeDatos(req);
     const limite = acotarLimite(limit);
     const desplazamiento = acotarDesplazamiento(offset);
+    /*
+     * #327 (decisiones I-5 e I-6, ratificadas el 13-10-2026). Este listado es
+     * el único que pide las necesidades ajenas de la región: la página y el
+     * total con la MISMA opción, para que cuenten las mismas filas. Quién las
+     * recibe lo deciden el servicio (rol y tipo atados) y la base (migración
+     * 0092); para una empresa o para la Secretaría Técnica no cambia nada. La
+     * exportación en CSV usa el mismo servicio SIN la opción.
+     */
+    const conLasDeLaRegion = { conLasDeLaRegion: true } as const;
     const { filas, total } = await enTransaccion(async (tx) => ({
-      filas: await needService.listarNecesidades(tx, ctx, {
-        status,
-        q,
-        communeCut,
-        territorio,
-        limite,
-        desplazamiento,
-      }),
-      total: await needService.contarNecesidades(tx, ctx, { status, q, communeCut, territorio }),
+      filas: await needService.listarNecesidades(
+        tx,
+        ctx,
+        { status, q, communeCut, territorio, limite, desplazamiento },
+        conLasDeLaRegion,
+      ),
+      total: await needService.contarNecesidades(
+        tx,
+        ctx,
+        { status, q, communeCut, territorio },
+        conLasDeLaRegion,
+      ),
     }));
     res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
-    return filas.map(comoNecesidadDeListado);
+    return filas.map((fila) => ({
+      ...comoNecesidadDeListado(fila),
+      // De quién es cada fila y si es de la organización del contexto: lo dice
+      // el servidor, no una lista de roles en la pantalla. El `organizationId`
+      // no viaja, y de quien la creó no viaja nada (ni su id ni su nombre).
+      organizationName: fila.organization_name ?? null,
+      ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
+    }));
   }
 
   @Post()
@@ -395,13 +415,25 @@ export class NeedsController {
     // Un campo sin fila de origen es un dato que existía antes de que esto se
     // registrara: se dice «desconocido» en vez de suponer que lo escribió una
     // persona, que es la suposición cómoda y la que el requisito quiere evitar.
+    const propia = String(fila.organization_id) === String(ctx.organizationId);
     return {
       ...comoNecesidad(fila),
+      /*
+       * #327, DECISIÓN QUE FALTA: qué campos viajan en una lectura ajena. I-5 e
+       * I-6 no lo dicen, y lo dudoso queda cerrado: la lectura por ficha que
+       * #327 AÑADE —la del gobierno regional, hoy cerrada además en la base— no
+       * entrega el texto original, que es lo que escribió una persona de la
+       * empresa antes de estructurar. NO cambia lo que ya había: la universidad
+       * (0083) y quien revisa la admisibilidad (0081) lo siguen recibiendo por
+       * ficha, como hasta hoy; igualarlo es del dueño. En el listado no va para
+       * nadie, ni propio ni ajeno.
+       */
+      ...(!propia && esGobiernoRegional(ctx) ? { originalText: null } : {}),
       fieldOrigins: origenes,
       // 0081. De quién es y si es de la organización del contexto: la pantalla
       // la muestra en sólo lectura cuando no lo es. El `organizationId` no viaja.
       organizationName: fila.organization_name ?? null,
-      ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
+      ownedByActiveOrganization: propia,
       // El desafío nacido de esta necesidad, si quien lee puede verlo. La
       // universidad que lee una necesidad convertida (0083) no ve el desafío:
       // aquí le llega null y la ficha no enlaza.
