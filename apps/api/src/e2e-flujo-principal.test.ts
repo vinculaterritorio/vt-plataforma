@@ -47,6 +47,9 @@ import {
   MEMBERSHIP_RODRIGO_AGRICOLA,
   ORG_AGRICOLA_LAS_VEGAS,
   ORG_ST_NUBLE,
+  CARLA_VT_IDENTITY,
+  MEMBERSHIP_CARLA_UBB,
+  ORG_UBB,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
@@ -54,6 +57,9 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
 const SID_EMPRESA = "e2e00000-0000-4000-8000-00000000e001";
 const SID_REVISORA = "e2e00000-0000-4000-8000-00000000e003";
+// Quien registra la capacidad: desde #330 sólo una gestora institucional de una
+// universidad. Antes la registraba la propia empresa, y el flujo lo permitía.
+const SID_UNIVERSIDAD = "e2e00000-0000-4000-8000-00000000e005";
 
 const MARCA = `e2e-${Date.now().toString(36)}`;
 
@@ -138,6 +144,12 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
       role: "representante_empresarial",
     });
+    await svc.registerFixture(SID_UNIVERSIDAD, {
+      identityId: CARLA_VT_IDENTITY,
+      organizationId: ORG_UBB,
+      membershipId: MEMBERSHIP_CARLA_UBB,
+      role: "gestor_institucional",
+    });
     await svc.registerFixture(SID_REVISORA, {
       identityId: revisora,
       organizationId: ORG_ST_NUBLE,
@@ -161,7 +173,15 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
       `DELETE FROM match_candidate WHERE capability_id IN (SELECT id FROM capability WHERE title LIKE $1)`,
       [`${MARCA}%`],
     );
-    await migrador.query(`DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
+    // La capacidad es de la universidad: se borra con SU inquilino, y con ella su
+    // rastro en la bitácora de la universidad.
+    await migrador.comoOrg(ORG_UBB, `DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
+    await migrador.comoOrg(
+      ORG_UBB,
+      `DELETE FROM audit_event WHERE organization_id = $1 AND subject_type = 'capability'
+          AND subject_id NOT IN (SELECT id FROM capability)`,
+      [ORG_UBB],
+    );
     await migrador.query(`DELETE FROM challenge WHERE title LIKE $1`, [`${MARCA}%`]);
     await migrador.query(`DELETE FROM need WHERE title LIKE $1`, [`${MARCA}%`]);
     // Lo que firmó la revisora, esté en la bitácora de la empresa o en la de la
@@ -251,11 +271,20 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     expect(publicado.status).toBe("published");
     expect(publicado.visibility).toBe("ecosystem");
 
-    // Una capacidad de la misma organización, y el candidato que la enlaza con ESTE
-    // desafío. El identificador del desafío viene del paso 2.
-    const capacidad = await paso<{ id: string }>(
-      "3d · registrar la capacidad",
+    // Una capacidad de una UNIVERSIDAD, compartida con el ecosistema, y el candidato
+    // con que la empresa la enlaza con ESTE desafío. La empresa ya no registra
+    // capacidades (#330): que lo intente y reciba 403 es parte del recorrido.
+    await paso(
+      "3d · la empresa no registra capacidades",
       await pedir("/capabilities", SID_EMPRESA, {
+        method: "POST",
+        body: JSON.stringify({ subjectType: "unidad", subjectUnit: "x", title: `${MARCA} no entra` }),
+      }),
+      403,
+    );
+    const capacidad = await paso<{ id: string }>(
+      "3d · registrar la capacidad (la universidad)",
+      await pedir("/capabilities", SID_UNIVERSIDAD, {
         method: "POST",
         body: JSON.stringify({
           subjectType: "unidad",
@@ -265,6 +294,14 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
         }),
       }),
       201,
+    );
+    await paso(
+      "3d · la universidad la comparte con el ecosistema",
+      await pedir(`/capabilities/${capacidad.id}/visibility`, SID_UNIVERSIDAD, {
+        method: "PATCH",
+        body: JSON.stringify({ visibility: "ecosistema" }),
+      }),
+      200,
     );
     const candidato = await paso<{ id: string; status: string }>(
       "3e · proponer el candidato",

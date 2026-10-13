@@ -304,20 +304,33 @@ describe.each(PANTALLAS)('$nombre — error O vacío, nunca los dos', (p) => {
 /* ───────────────────────────────────────────────── los selectores opcionales */
 
 describe('un selector opcional que no carga lo dice, no desaparece', () => {
-  it('/capabilities/new: sin categorías, dice que el selector no está disponible', async () => {
-    vi.mocked(capabilities.listTaxonomy).mockRejectedValue(CAIDO);
-    render(<NewCapabilityPage />);
-    expect(
-      await screen.findByText(/el selector de categoría no está disponible ahora/),
-    ).toBeDefined();
-    // El formulario sigue sirviendo: la categoría es opcional.
-    expect(screen.getByRole('button', { name: 'Registrar capacidad' })).toBeDefined();
-  });
+  describe('/capabilities/new con rol de universidad (#330, B8)', () => {
+    beforeEach(() => {
+      const antRol = SESION.session.activeContext.role;
+      const antTipo = (SESION.session.activeContext as any).organizationKind;
+      SESION.session.activeContext.role = 'gestor_institucional';
+      (SESION.session.activeContext as any).organizationKind = 'universidad';
+      return () => {
+        SESION.session.activeContext.role = antRol;
+        (SESION.session.activeContext as any).organizationKind = antTipo;
+      };
+    });
 
-  it('/capabilities/new: con la taxonomía vacía no dice que falló', async () => {
-    const { container } = render(<NewCapabilityPage />);
-    await waitFor(() => expect(capabilities.listTaxonomy).toHaveBeenCalled());
-    expect(container.textContent ?? '').not.toMatch(/no está disponible/);
+    it('/capabilities/new: sin categorías, dice que el selector no está disponible', async () => {
+      vi.mocked(capabilities.listTaxonomy).mockRejectedValue(CAIDO);
+      render(<NewCapabilityPage />);
+      expect(
+        await screen.findByText(/el selector de categoría no está disponible ahora/),
+      ).toBeDefined();
+      // El formulario sigue sirviendo: la categoría es opcional.
+      expect(screen.getByRole('button', { name: 'Registrar capacidad' })).toBeDefined();
+    });
+
+    it('/capabilities/new: con la taxonomía vacía no dice que falló', async () => {
+      const { container } = render(<NewCapabilityPage />);
+      await waitFor(() => expect(capabilities.listTaxonomy).toHaveBeenCalled());
+      expect(container.textContent ?? '').not.toMatch(/no está disponible/);
+    });
   });
 
   it('/admin/organizations: mientras carga el catálogo NO dice que falló', async () => {

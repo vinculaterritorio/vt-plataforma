@@ -51,7 +51,8 @@ describe('incidentes #314 grupo 1', () => {
     fireEvent.submit(screen.getByRole('form', { name: 'Registrar incidente' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).not.toMatch(/SQL|UUID|secreto/);
-    expect(document.activeElement).toBe(alert);
+    // El foco se mueve en un efecto: se espera a que llegue en vez de leerlo en el acto (rojo intermitente con la máquina cargada, 09-10).
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(screen.getByLabelText('Título')).toHaveProperty('value', 'Incidente nuevo');
   });
   it('bloquea envíos repetidos mientras espera respuesta', async () => {
@@ -80,7 +81,8 @@ describe('incidentes #314 grupo 1', () => {
     const confirmation = await screen.findByText('Incidente cerrado. El registro ya no admite cambios.');
     expect(confirmation.getAttribute('role')).toBe('status');
     expect(confirmation.textContent).toMatch(/Incidente cerrado/);
-    expect(document.activeElement).toBe(confirmation);
+    // El foco se mueve en un efecto: se espera a que llegue en vez de leerlo en el acto (rojo intermitente con la máquina cargada, 09-10).
+    await waitFor(() => expect(document.activeElement).toBe(confirmation));
     expect(screen.queryByRole('form', { name: /Cambiar estado/ })).toBeNull();
     expect(screen.queryByRole('form', { name: /Decidir notificación/ })).toBeNull();
     expect(screen.getByText(closed.closureNote!)).toBeDefined();
@@ -97,7 +99,8 @@ describe('incidentes #314 grupo 1', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/No se pudo registrar la decisión/);
     expect(alert.textContent).not.toMatch(/SQL|secreto|id-interno/);
-    expect(document.activeElement).toBe(alert);
+    // El foco se mueve en un efecto: se espera a que llegue en vez de leerlo en el acto (rojo intermitente con la máquina cargada, 09-10).
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(within(form).getByLabelText('Motivo de la decisión')).toHaveProperty('value', 'No se afectaron datos personales');
     expect(within(form).getByLabelText('Decisión de notificación')).toHaveProperty('value', 'no_corresponde');
     expect(cambiarEstadoIncidente).not.toHaveBeenCalled();
@@ -114,7 +117,8 @@ describe('incidentes #314 grupo 1', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/vuelve a cargar la página/);
     expect(alert.textContent).not.toMatch(/SQL|secreto/);
-    expect(document.activeElement).toBe(alert);
+    // El foco se mueve en un efecto: se espera a que llegue en vez de leerlo en el acto (rojo intermitente con la máquina cargada, 09-10).
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(within(form).getByLabelText('Nota de cierre')).toHaveProperty('value', 'Se verificó la solución definitiva');
     expect(within(form).getByLabelText(/Confirmo/)).toHaveProperty('checked', true);
     expect(screen.queryByText(/Registro cerrado: sólo lectura/)).toBeNull();

@@ -17,6 +17,7 @@ export { ROLE_LABELS } from '@vt/contracts';
 import {
   ROLE_LABELS,
   TIPO_QUE_REGISTRA_NECESIDADES,
+  TIPO_QUE_REGISTRA_CAPACIDADES,
   esTipoDeOrganizacion,
   rolesValidosParaTipo,
 } from '@vt/contracts';
@@ -71,6 +72,24 @@ export function canRegisterNeed(
 ): boolean {
   return role === 'representante_empresarial' && organizationKind === TIPO_QUE_REGISTRA_NECESIDADES;
 }
+
+/**
+ * Policy capability.create y capability.update (#330, decisión interina I-4).
+ *
+ * Crea y edita capacidades quien tiene `gestor_institucional` Y cuya
+ * organización del contexto es `universidad`.
+ *
+ * Si el servidor no mandó el tipo de la organización (`organizationKind`),
+ * LA RESPUESTA ES NO: no saber de qué tipo es la organización no autoriza
+ * a ofrecer la gestión (mismo criterio que `canRegisterNeed`, #333).
+ */
+export function canManageCapabilities(
+  role: string | undefined,
+  organizationKind: string | undefined | null,
+): boolean {
+  return role === 'gestor_institucional' && organizationKind === TIPO_QUE_REGISTRA_CAPACIDADES;
+}
+
 
 /**
  * Los roles que se pueden DAR en una organización de ese tipo, con su etiqueta,

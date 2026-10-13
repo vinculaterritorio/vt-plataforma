@@ -42,7 +42,11 @@ interface SessionContextType {
   actAsOrganization: (_organizationId: string) => Promise<void>;
 }
 
-const SessionContext = createContext<SessionContextType | null>(null);
+export const SessionContext = createContext<SessionContextType | null>(null);
+
+export function useOptionalSession(): SessionContextType | null {
+  return useContext(SessionContext);
+}
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();

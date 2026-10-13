@@ -118,6 +118,22 @@ export class CapabilitiesController {
     return enTransaccion((tx) => capabilityService.obtenerCapacidad(tx, ctx, id));
   }
 
+  /** #344 (Punto 2): Edición de una capacidad propia desde su fila. */
+  @Patch(":id")
+  @RequirePolicy("capability.update")
+  async actualizar(
+    @Param("id") id: string,
+    @Body() input: capabilityService.CapacidadEdicionInput,
+    @Req() req: Request,
+  ) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return enTransaccion(async (tx) => {
+      await capabilityService.actualizarCapacidad(tx, ctx, id, input ?? {});
+      return capabilityService.obtenerCapacidad(tx, ctx, id);
+    });
+  }
+
   /** RF-005. */
   @Patch(":id/validation")
   @RequirePolicy("capability.update")

@@ -12,6 +12,7 @@ import type { RequestContext } from "@vt/contracts";
 import {
   crearCapacidad,
   buscarCapacidades,
+  actualizarCapacidad,
   validarCapacidad,
   cambiarVisibilidad,
   ESTADOS_DE_VALIDACION,
@@ -200,13 +201,72 @@ describe("validación (RF-005)", () => {
   it("validar deja constancia de quién y cuándo", async () => {
     const tx = fakeTx(base((sql) =>
       /FROM capability\b/.test(sql)
-        ? [{ id: "11111111-1111-4111-8111-111111111111", organization_id: "aaaaaaaa-0000-4000-8000-00000000000a", validation_status: "declarada" }]
+        ? [{
+            id: "11111111-1111-4111-8111-111111111111",
+            organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+            validation_status: "declarada",
+            created_by: "99999999-0000-4000-8000-000000000099",
+          }]
         : null,
     ));
     await validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "validada");
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
     expect(upd.sql).toContain("validated_at");
     expect(upd.params).toContain("31313131-0000-4000-8000-000000000031");
+  });
+
+  it("sin autor (created_by IS NULL), validar responde 403 VT_AUTH_FORBIDDEN (I-14, A3)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM capability\b/.test(sql)
+        ? [{
+            id: "11111111-1111-4111-8111-111111111111",
+            organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+            validation_status: "declarada",
+            created_by: null,
+          }]
+        : null,
+    ));
+    await expect(validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "validada")).rejects.toMatchObject({
+      code: "VT_AUTH_FORBIDDEN",
+      message: expect.stringMatching(/no consta quién registró la capacidad/i),
+    });
+  });
+
+  it("la autora no puede validar ni rechazar su propia capacidad (segregación maker-checker, 403, M4)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM capability\b/.test(sql)
+        ? [{
+            id: "11111111-1111-4111-8111-111111111111",
+            organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+            validation_status: "declarada",
+            created_by: ctx.identityId,
+          }]
+        : null,
+    ));
+    await expect(validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "validada")).rejects.toMatchObject({
+      code: "VT_AUTH_FORBIDDEN",
+      message: expect.stringMatching(/segregación de funciones/i),
+    });
+    await expect(validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "rechazada")).rejects.toMatchObject({
+      code: "VT_AUTH_FORBIDDEN",
+      message: expect.stringMatching(/segregación de funciones/i),
+    });
+  });
+
+  it("la autora sí puede pasar su propia capacidad a en_revision (I-15, M3)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM capability\b/.test(sql)
+        ? [{
+            id: "11111111-1111-4111-8111-111111111111",
+            organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+            validation_status: "declarada",
+            created_by: ctx.identityId,
+          }]
+        : null,
+    ));
+    await expect(validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "en_revision")).resolves.toBeDefined();
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
+    expect(upd.params).toContain("en_revision");
   });
 
   it("no se valida la capacidad de otra organización, aunque se vea", async () => {
@@ -264,5 +324,69 @@ describe("visibilidad (RF-007)", () => {
     await expect(cambiarVisibilidad(tx, ctx, "22222222-2222-4222-8222-222222222222", "institucional")).rejects.toMatchObject({
       code: "VT_NOT_FOUND",
     });
+  });
+});
+
+describe("edición (RF-001/Punto 2, I-13, M2, B5)", () => {
+  it("editar el contenido de una capacidad validada la devuelve a declarada y limpia el sello (I-13)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM capability\b/.test(sql)
+        ? [{
+            id: "11111111-1111-4111-8111-111111111111",
+            organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+            title: "Título original",
+            validation_status: "validada",
+            validated_at: new Date().toISOString(),
+            validated_by: "99999999-0000-4000-8000-000000000099",
+          }]
+        : null,
+    ));
+    await actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {
+      title: "Título modificado",
+    });
+    const sel = tx.calls.find((c) => c.sql.includes("FOR UPDATE"))!;
+    expect(sel).toBeDefined();
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
+    expect(upd.sql).toContain("validation_status = CASE");
+    expect(upd.sql).toContain("WHEN validation_status IN ('validada', 'rechazada') THEN 'declarada'");
+    expect(upd.sql).toContain("WHEN validation_status IN ('validada', 'rechazada') THEN NULL");
+  });
+
+  it("PATCH subjectType: 'persona' sobre capacidad no-persona da 400 VT_VALIDATION_FAILED (M2)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM capability\b/.test(sql)
+        ? [{
+            id: "11111111-1111-4111-8111-111111111111",
+            organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+            title: "Capacidad de organización",
+            subject_type: "organizacion",
+            subject_person_id: null,
+          }]
+        : null,
+    ));
+    await expect(
+      actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {
+        subjectType: "persona",
+      }),
+    ).rejects.toMatchObject({
+      code: "VT_VALIDATION_FAILED",
+      message: expect.stringMatching(/no se puede cambiar el tipo a persona/i),
+    });
+  });
+
+  it("PATCH {} vacío no escribe ni audita (B5)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM capability\b/.test(sql)
+        ? [{
+            id: "11111111-1111-4111-8111-111111111111",
+            organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+            title: "Capacidad intacta",
+          }]
+        : null,
+    ));
+    const r = await actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {});
+    expect(r.title).toBe("Capacidad intacta");
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"));
+    expect(upd).toBeUndefined();
   });
 });

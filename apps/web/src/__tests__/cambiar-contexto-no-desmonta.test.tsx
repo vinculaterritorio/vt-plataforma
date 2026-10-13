@@ -85,7 +85,11 @@ const { ESTADO } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/contexts/SessionContext', () => ({ useSession: () => ESTADO }));
+vi.mock('@/contexts/SessionContext', () => ({
+  useSession: () => ESTADO,
+  // CapabilitiesSearch lee la sesión sin exigirla (#344 punto 2): el doble la sirve igual.
+  useOptionalSession: () => ESTADO,
+}));
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: 'x-1' }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),

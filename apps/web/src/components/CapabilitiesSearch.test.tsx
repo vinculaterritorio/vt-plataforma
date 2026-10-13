@@ -3,13 +3,14 @@
  * única que mezcla filas propias y ajenas, y la única que recibe un campo en
  * `null` por un motivo de privacidad y no por falta de dato.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { CapabilitiesSearch } from "./CapabilitiesSearch";
 import {
   searchCapabilities,
   listTaxonomy,
   setValidationStatus,
+  updateCapability,
 } from "@/services/capabilities";
 
 vi.mock("@/services/capabilities", () => ({
@@ -17,6 +18,7 @@ vi.mock("@/services/capabilities", () => ({
   listTaxonomy: vi.fn(),
   setValidationStatus: vi.fn(),
   setVisibility: vi.fn(),
+  updateCapability: vi.fn(),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -26,6 +28,14 @@ vi.mock("next/link", () => ({
 
 const buscar = vi.mocked(searchCapabilities);
 const taxonomia = vi.mocked(listTaxonomy);
+const actualizar = vi.mocked(updateCapability);
+
+type Proto = {
+  showModal?: (this: HTMLDialogElement) => void;
+  close?: (this: HTMLDialogElement) => void;
+};
+const proto = HTMLDialogElement.prototype as unknown as Proto;
+const originales: Proto = { showModal: proto.showModal, close: proto.close };
 
 const cap = (over: Record<string, unknown> = {}) => ({
   id: "c-1",
@@ -42,6 +52,8 @@ const cap = (over: Record<string, unknown> = {}) => ({
   visibility: "institucional",
   availability: null,
   ownedByMe: true,
+  puedeValidar: true,
+  motivoNoPuedeValidar: null,
   createdAt: "2026-09-05T00:00:00.000Z",
   ...over,
 });
@@ -49,7 +61,20 @@ const cap = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   buscar.mockReset();
   taxonomia.mockReset();
+  actualizar.mockReset();
   taxonomia.mockResolvedValue([]);
+
+  proto.showModal = vi.fn(function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  });
+  proto.close = vi.fn(function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  });
+});
+
+afterEach(() => {
+  proto.showModal = originales.showModal;
+  proto.close = originales.close;
 });
 
 describe("CapabilitiesSearch", () => {
@@ -155,11 +180,78 @@ describe("CapabilitiesSearch", () => {
     vi.mocked(setValidationStatus).mockResolvedValue(
       cap({ id: 'c-1', validationStatus: 'validada', visibility: 'institucional' }) as never,
     );
-    render(<CapabilitiesSearch />);
+    render(<CapabilitiesSearch canManage={true} />);
     const fila = await screen.findByTestId('cap-c-1');
     fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
     const aviso = await screen.findByRole('status');
     expect(aviso.textContent).toContain('Capacidad validada.');
+  });
+
+  it('con canManage=false no ofrece columna ni botones de acciones (#330)', async () => {
+    buscar.mockResolvedValue({
+      capacidades: [
+        cap({ id: 'c-1', validationStatus: 'declarada', visibility: 'institucional' }) as never,
+      ],
+      total: 1,
+    });
+    render(<CapabilitiesSearch canManage={false} />);
+    const fila = await screen.findByTestId('cap-c-1');
+    expect(screen.queryByRole('columnheader', { name: 'Acciones' })).toBeNull();
+    expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+    expect(within(fila).queryByRole('button', { name: /reservar|compartir/i })).toBeNull();
+  });
+
+  it('quien registró la capacidad no puede validarla ella misma (segregación de funciones, #344 Punto 2, M5)', async () => {
+    buscar.mockResolvedValue({
+      capacidades: [
+        cap({
+          id: 'c-propia',
+          puedeValidar: false,
+          motivoNoPuedeValidar: 'No puedes validar una capacidad que registraste tú misma (segregación de funciones).',
+          validationStatus: 'declarada',
+          visibility: 'institucional',
+        }) as never,
+      ],
+      total: 1,
+    });
+    render(<CapabilitiesSearch canManage={true} />);
+    const fila = await screen.findByTestId('cap-c-propia');
+    const botonValidar = within(fila).getByRole('button', { name: 'Validar' });
+    expect(botonValidar).toHaveProperty('disabled', true);
+    expect(within(fila).getByText(/segregación de funciones/i)).toBeDefined();
+  });
+
+  it('editar capacidad desde su fila ofrece enlace a la página de edición (I-16, #344 Punto 2)', async () => {
+    buscar.mockResolvedValue({
+      capacidades: [
+        cap({
+          id: 'c-1',
+          title: 'Laboratorio original',
+          subjectType: 'organizacion',
+          validationStatus: 'declarada',
+        }) as never,
+      ],
+      total: 1,
+    });
+    render(<CapabilitiesSearch canManage={true} />);
+    const fila = await screen.findByTestId('cap-c-1');
+    const enlace = within(fila).getByRole('link', { name: 'Editar' });
+    expect(enlace.getAttribute('href')).toBe('/capabilities/c-1/editar');
+  });
+
+  it('no ofrece «Editar» si el API que responde no sabe editar (no manda puedeValidar)', async () => {
+    // Un API anterior a `PATCH /capabilities/:id` no trae `puedeValidar` en la
+    // fila. La web puede ir desplegada por delante: no ofrece una acción cuyo
+    // guardado fallaría siempre (concilio del 09-10-2026, P5).
+    const delApiAnterior = cap({ id: 'c-1', title: 'Laboratorio original' }) as Record<string, unknown>;
+    delete delApiAnterior.puedeValidar;
+    delete delApiAnterior.motivoNoPuedeValidar;
+    buscar.mockResolvedValue({ capacidades: [delApiAnterior as never], total: 1 });
+    render(<CapabilitiesSearch canManage={true} />);
+    const fila = await screen.findByTestId('cap-c-1');
+    expect(within(fila).queryByRole('link', { name: 'Editar' })).toBeNull();
+    // Lo que el API anterior sí sabe hacer sigue ofrecido.
+    expect(within(fila).getByRole('button', { name: 'Validar' })).toBeTruthy();
   });
 });
 

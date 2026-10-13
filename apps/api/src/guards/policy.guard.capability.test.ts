@@ -1,0 +1,135 @@
+/**
+ * `capability.create` y `capability.update` exigen rol Y tipo de organización — #330, decisión interina I-4.
+ *
+ * Mismo patrón que #333 (`policy.guard.need-create.test.ts`):
+ * crea y edita capacidades quien tiene `gestor_institucional` Y cuya organización
+ * del contexto es `universidad`.
+ */
+import "reflect-metadata";
+import { describe, it, expect } from "vitest";
+import { ForbiddenException, type ExecutionContext } from "@nestjs/common";
+import type { Reflector } from "@nestjs/core";
+import type { RequestContext } from "@vt/contracts";
+import { PolicyGuard, REQUIRE_POLICY } from "./policy.guard";
+
+const ctxBase: RequestContext = {
+  requestId: "r",
+  correlationId: "c",
+  identityId: "00000000-0000-4000-8000-000000000031",
+  membershipId: "00000000-0000-4000-8000-000000000011",
+  organizationId: "00000000-0000-4000-8000-000000000001",
+  role: "gestor_institucional",
+  scope: [],
+};
+
+/** Evalúa el guard para una policy y un contexto. `true`, o la excepción lanzada. */
+function evaluar(policy: string, ctx: RequestContext): true | ForbiddenException {
+  const reflector = {
+    get: (clave: string) => (clave === REQUIRE_POLICY ? policy : undefined),
+  } as unknown as Reflector;
+  const guard = new PolicyGuard(reflector);
+  const contexto = {
+    getHandler: () => () => undefined,
+    switchToHttp: () => ({ getRequest: () => ({ context: ctx, correlationId: "c" }) }),
+  } as unknown as ExecutionContext;
+  try {
+    return guard.canActivate(contexto) as true;
+  } catch (e) {
+    return e as ForbiddenException;
+  }
+}
+
+const mensajeDe = (e: ForbiddenException): string =>
+  (e.getResponse() as { error: { code: string; message: string } }).error.message;
+const codigoDe = (e: ForbiddenException): string =>
+  (e.getResponse() as { error: { code: string; message: string } }).error.code;
+
+describe("PolicyGuard · capability.create y capability.update (#330)", () => {
+  describe("capability.create", () => {
+    it("gestor institucional en una UNIVERSIDAD: pasa", () => {
+      expect(evaluar("capability.create", { ...ctxBase, organizationKind: "universidad" })).toBe(true);
+    });
+
+    it.each(["empresa", "operador", "estado"])(
+      "el mismo rol en una organización de tipo %s: 403 con qué pasó y qué hacer",
+      (tipo) => {
+        const r = evaluar("capability.create", { ...ctxBase, organizationKind: tipo });
+        expect(r).toBeInstanceOf(ForbiddenException);
+        const e = r as ForbiddenException;
+        expect(codigoDe(e)).toBe("VT_AUTH_FORBIDDEN");
+        expect(mensajeDe(e)).toMatch(/las registra y mantiene una universidad/i);
+        expect(mensajeDe(e)).toMatch(/cambia a ese contexto|pídeselo/i);
+        // Ni el id del tipo ni el del rol: mensaje claro para una persona sin nombres internos
+        expect(mensajeDe(e)).not.toContain(tipo);
+        expect(mensajeDe(e)).not.toMatch(/[a-z]_[a-z]/);
+      },
+    );
+
+    it("sin tipo en el contexto: se deniega, no se asume universidad", () => {
+      const r = evaluar("capability.create", { ...ctxBase });
+      expect(r).toBeInstanceOf(ForbiddenException);
+      expect(codigoDe(r as ForbiddenException)).toBe("VT_AUTH_FORBIDDEN");
+    });
+
+    it.each(["representante_empresarial", "gestor_regional"])(
+      "el tipo no sustituye al rol: rol %s en una universidad recibe 403",
+      (rol) => {
+        const r = evaluar("capability.create", {
+          ...ctxBase,
+          role: rol,
+          organizationKind: "universidad",
+        });
+        expect(r).toBeInstanceOf(ForbiddenException);
+        const e = r as ForbiddenException;
+        expect(codigoDe(e)).toBe("VT_AUTH_FORBIDDEN");
+        expect(mensajeDe(e)).toMatch(/corresponde a las universidades \(gestor institucional\)/i);
+      },
+    );
+  });
+
+  describe("capability.update", () => {
+    it("gestor institucional en una UNIVERSIDAD: pasa", () => {
+      expect(evaluar("capability.update", { ...ctxBase, organizationKind: "universidad" })).toBe(true);
+    });
+
+    it.each(["empresa", "operador", "estado"])(
+      "el mismo rol en una organización de tipo %s: 403 con qué pasó y qué hacer",
+      (tipo) => {
+        const r = evaluar("capability.update", { ...ctxBase, organizationKind: tipo });
+        expect(r).toBeInstanceOf(ForbiddenException);
+        const e = r as ForbiddenException;
+        expect(codigoDe(e)).toBe("VT_AUTH_FORBIDDEN");
+        expect(mensajeDe(e)).toMatch(/las registra y mantiene una universidad/i);
+        expect(mensajeDe(e)).toMatch(/cambia a ese contexto|pídeselo/i);
+      },
+    );
+
+    it("sin tipo en el contexto: se deniega", () => {
+      const r = evaluar("capability.update", { ...ctxBase });
+      expect(r).toBeInstanceOf(ForbiddenException);
+    });
+
+    it.each(["representante_empresarial", "gestor_regional"])(
+      "rol %s en una universidad recibe 403",
+      (rol) => {
+        const r = evaluar("capability.update", {
+          ...ctxBase,
+          role: rol,
+          organizationKind: "universidad",
+        });
+        expect(r).toBeInstanceOf(ForbiddenException);
+      },
+    );
+  });
+
+  describe("capability.view no se altera", () => {
+    it.each([
+      { role: "gestor_institucional", kind: "universidad" },
+      { role: "representante_empresarial", kind: "empresa" },
+      { role: "gestor_regional", kind: "operador" },
+      { role: "gestor_regional", kind: "estado" },
+    ])("capability.view pasa para rol $role en $kind", ({ role, kind }) => {
+      expect(evaluar("capability.view", { ...ctxBase, role, organizationKind: kind })).toBe(true);
+    });
+  });
+});

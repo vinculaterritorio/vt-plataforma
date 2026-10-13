@@ -20,6 +20,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
 import { Button, Checkbox, EmptyState, Input, Select } from '@vt/ui';
@@ -60,7 +61,14 @@ function sujeto(c: Capability): string {
   return capabilitySubjectLabel(c.subjectType);
 }
 
-export function CapabilitiesSearch() {
+export interface CapabilitiesSearchProps {
+  canManage?: boolean;
+}
+
+export function CapabilitiesSearch({
+  canManage = false,
+}: CapabilitiesSearchProps = {}) {
+
   const [rows, setRows] = useState<Capability[]>([]);
   /** Cuantas hay en total. `null` es «no lo se», y no es cero. */
   const [totalCapacidades, setTotalCapacidades] = useState<number | null>(null);
@@ -188,7 +196,11 @@ export function CapabilitiesSearch() {
         headingLevel={2}
         icon={<Wrench aria-hidden="true" focusable="false" />}
         title="Todavía no hay capacidades registradas"
-        description="Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte."
+        description={
+          canManage
+            ? 'Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte.'
+            : 'Las instituciones todavía no han registrado ni compartido capacidades con el ecosistema.'
+        }
       />
     );
   } else {
@@ -202,90 +214,119 @@ export function CapabilitiesSearch() {
             <th scope="col">De quién</th>
             <th scope="col">Institución</th>
             <th scope="col">Validación</th>
-            <th scope="col">Acciones</th>
+            {canManage && <th scope="col">Acciones</th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((c) => (
-            <tr key={c.id} data-testid={`cap-${c.id}`}>
-              <td data-label="Capacidad">
-                <span className={styles.titleLink}>{c.title}</span>
-                {c.taxonomyLabel && (
-                  <span className={styles.visibility}> · {c.taxonomyLabel}</span>
-                )}
-              </td>
-              <td data-label="De quién">{sujeto(c)}</td>
-              <td data-label="Institución">
-                {c.organizationName}
-                {/* Se marca la ajena, y la propia lleva su nombre igual: en una
-                    lista mezclada la ausencia de etiqueta no comunica nada. */}
-                {!c.ownedByMe && (
-                  <span className={styles.visibility}> · De otra institución</span>
-                )}
-              </td>
-              <td data-label="Validación">
-                <Badge status={c.validationStatus === 'validada' ? 'converted' : 'draft'}>
-                  {capabilityValidationLabel(c.validationStatus)}
-                </Badge>
-                {c.ownedByMe && (
-                  <span className={styles.visibility}>
-                    {' '}
-                    · {capabilityVisibilityLabel(c.visibility)}
-                  </span>
-                )}
-              </td>
-              <td data-label="Acciones">
-                {/* Nada sobre lo ajeno, ni siquiera deshabilitado: no es que
-                    falte permiso hoy, es que esa fila no es de esta casa. */}
-                {c.ownedByMe && (
-                  <>
-                    <Button
-                      variant="secondary"
-                      size="compact"
-                      disabled={ocupada === c.id}
-                      onClick={() =>
-                        aplicar(
-                          c.id,
-                          () =>
-                            setValidationStatus(
+          {rows.map((c) => {
+            const bloqueoValidar = c.validationStatus !== 'validada' && c.puedeValidar === false;
+            /*
+             * «Editar» sólo se ofrece si el API que responde sabe editar. El API que
+             * trae `PATCH /capabilities/:id` es el mismo que manda `puedeValidar`
+             * en cada fila; uno anterior no manda el campo y el guardado fallaría
+             * siempre. Lo que se puede hacer llega del servidor (concilio del
+             * 09-10-2026, P5): la web puede desplegarse antes que el API sin
+             * ofrecer una acción rota.
+             */
+            const apiSabeEditar = typeof c.puedeValidar === 'boolean';
+            return (
+              <tr key={c.id} data-testid={`cap-${c.id}`}>
+                <td data-label="Capacidad">
+                  <span className={styles.titleLink}>{c.title}</span>
+                  {c.taxonomyLabel && (
+                    <span className={styles.visibility}> · {c.taxonomyLabel}</span>
+                  )}
+                </td>
+                <td data-label="De quién">{sujeto(c)}</td>
+                <td data-label="Institución">
+                  {c.organizationName}
+                  {/* Se marca la ajena, y la propia lleva su nombre igual: en una
+                      lista mezclada la ausencia de etiqueta no comunica nada. */}
+                  {!c.ownedByMe && (
+                    <span className={styles.visibility}> · De otra institución</span>
+                  )}
+                </td>
+                <td data-label="Validación">
+                  <Badge status={c.validationStatus === 'validada' ? 'converted' : 'draft'}>
+                    {capabilityValidationLabel(c.validationStatus)}
+                  </Badge>
+                  {c.ownedByMe && (
+                    <span className={styles.visibility}>
+                      {' '}
+                      · {capabilityVisibilityLabel(c.visibility)}
+                    </span>
+                  )}
+                </td>
+                {canManage && (
+                  <td data-label="Acciones">
+                    {/* Nada sobre lo ajeno, ni siquiera deshabilitado: no es que
+                        falte permiso hoy, es que esa fila no es de esta casa. */}
+                    {c.ownedByMe && (
+                      <>
+                        {apiSabeEditar && (
+                          <>
+                            <Link
+                              href={`/capabilities/${c.id}/editar`}
+                              className={styles.titleLink}
+                            >
+                              Editar
+                            </Link>{' '}
+                          </>
+                        )}
+                        <Button
+                          variant="secondary"
+                          size="compact"
+                          disabled={ocupada === c.id || bloqueoValidar}
+                          onClick={() =>
+                            aplicar(
                               c.id,
-                              c.validationStatus === 'validada' ? 'declarada' : 'validada',
-                            ),
-                          c.validationStatus === 'validada'
-                            ? 'Validación quitada.'
-                            : 'Capacidad validada.',
-                        )
-                      }
-                    >
-                      {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
-                    </Button>{' '}
-                    <Button
-                      variant="tertiary"
-                      size="compact"
-                      disabled={ocupada === c.id}
-                      onClick={() =>
-                        aplicar(
-                          c.id,
-                          () =>
-                            setVisibility(
+                              () =>
+                                setValidationStatus(
+                                  c.id,
+                                  c.validationStatus === 'validada' ? 'declarada' : 'validada',
+                                ),
+                              c.validationStatus === 'validada'
+                                ? 'Validación quitada.'
+                                : 'Capacidad validada.',
+                            )
+                          }
+                        >
+                          {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
+                        </Button>{' '}
+                        {bloqueoValidar && c.motivoNoPuedeValidar && (
+                          <span className={styles.visibility}>
+                            {c.motivoNoPuedeValidar}{' '}
+                          </span>
+                        )}
+                        <Button
+                          variant="tertiary"
+                          size="compact"
+                          disabled={ocupada === c.id}
+                          onClick={() =>
+                            aplicar(
                               c.id,
-                              c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
-                            ),
-                          c.visibility === 'ecosistema'
-                            ? 'Capacidad reservada a tu institución.'
-                            : 'Capacidad compartida con el ecosistema.',
-                        )
-                      }
-                    >
-                      {c.visibility === 'ecosistema'
-                        ? 'Reservar a mi institución'
-                        : 'Compartir con el ecosistema'}
-                    </Button>
-                  </>
+                              () =>
+                                setVisibility(
+                                  c.id,
+                                  c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
+                                ),
+                              c.visibility === 'ecosistema'
+                                ? 'Capacidad reservada a tu institución.'
+                                : 'Capacidad compartida con el ecosistema.',
+                            )
+                          }
+                        >
+                          {c.visibility === 'ecosistema'
+                            ? 'Reservar a mi institución'
+                            : 'Compartir con el ecosistema'}
+                        </Button>
+                      </>
+                    )}
+                  </td>
                 )}
-              </td>
-            </tr>
-          ))}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       </>

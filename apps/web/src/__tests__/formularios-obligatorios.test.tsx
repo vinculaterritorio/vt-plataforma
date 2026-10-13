@@ -53,12 +53,13 @@ import NewProjectPage from '@/app/(protected)/projects/new/page';
 import NewCapabilityPage from '@/app/(protected)/capabilities/new/page';
 import UnitsPage from '@/app/(protected)/units/page';
 
-function conRol(role: string) {
-  const s = sesion.valor.session as { activeContext: { role: string } };
+function conRol(role: string, organizationKind = 'empresa') {
+  const s = sesion.valor.session as { activeContext: { role: string; organizationKind: string } };
   s.activeContext.role = role;
+  s.activeContext.organizationKind = organizationKind;
 }
 
-beforeEach(() => conRol('representante_empresarial'));
+beforeEach(() => conRol('representante_empresarial', 'empresa'));
 
 describe('#223 — indicador de obligatorio, formulario por formulario', () => {
   it('/needs/new: NADA es obligatorio — el API guarda un borrador sin título ni descripción (S-005)', () => {
@@ -80,6 +81,7 @@ describe('#223 — indicador de obligatorio, formulario por formulario', () => {
   });
 
   it('/capabilities/new: título y, si es de una unidad, su nombre; descripción no', async () => {
+    conRol('gestor_institucional', 'universidad');
     render(<NewCapabilityPage />);
     esperaObligatorio(screen.getByLabelText('Título'));
     esperaOpcional(screen.getByLabelText('Descripción'));
@@ -106,6 +108,7 @@ describe('#223 — indicador de obligatorio, formulario por formulario', () => {
   });
 
   it('/capabilities/new: al fallar validación marca aria-invalid y enfoca el primer campo con error (#345)', async () => {
+    conRol('gestor_institucional', 'universidad');
     const { createCapability } = await import('@/services/capabilities');
     vi.mocked(createCapability).mockRejectedValueOnce(new Error('La capacidad necesita un título.'));
     render(<NewCapabilityPage />);

@@ -20,6 +20,8 @@ import { createCapability, listTaxonomy, type TaxonomyNode } from '@/services/ca
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel, conPunto } from '@/services/labels';
+import { canManageCapabilities, seConoceElTipo, TIPO_SIN_COMPROBAR } from '@/services/roles';
+import { PageHeader } from '@/components/PageHeader';
 import styles from '../../needs/new/page.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
@@ -67,6 +69,32 @@ export default function NewCapabilityPage() {
         titulo="Registrar capacidad"
         descripcion="Una capacidad se registra a nombre de la organización que la tiene. Elige el contexto en el que trabajas antes de darla de alta."
       />
+    );
+  }
+
+  // #330 (I-4): registra una universidad con gestor institucional. El tipo
+  // de la organización lo manda el servidor en el contexto activo; si no viene
+  // (o la organización no es universidad) no se ofrece el formulario.
+  const puedeRegistrar = canManageCapabilities(org.role, org.organizationKind);
+  const rolDeQuienRegistra = !puedeRegistrar && org.role === 'gestor_institucional';
+  const rolDeUniversidadFueraDeUna = rolDeQuienRegistra && seConoceElTipo(org.organizationKind);
+  const tipoSinComprobar = rolDeQuienRegistra && !seConoceElTipo(org.organizationKind);
+
+  if (!puedeRegistrar) {
+    return (
+      <div className={styles.page}>
+        <PageHeader
+          organizacion={org.organizationName}
+          titulo="Registrar capacidad"
+          bajada={
+            tipoSinComprobar
+              ? `${TIPO_SIN_COMPROBAR} Las capacidades las registra una universidad, y hasta saber si ${org.organizationName} lo es no se puede registrar desde aquí.`
+              : rolDeUniversidadFueraDeUna
+              ? `Las capacidades las registra y mantiene una universidad, y ${org.organizationName} no lo es. Si perteneces a una universidad, cambia a ese contexto desde la barra superior; si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.`
+              : 'El registro de capacidades corresponde a las universidades (gestor institucional). Desde este contexto puedes consultar lo ya ingresado, no originar el registro.'
+          }
+        />
+      </div>
     );
   }
 
