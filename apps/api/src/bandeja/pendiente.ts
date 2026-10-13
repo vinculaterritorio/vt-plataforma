@@ -34,6 +34,9 @@
  * de fecha de tres líneas —no una regla de negocio— y copiarlo cuatro veces sería
  * peor que compartirlo.
  */
+// Qué día es «hoy» en la zona del negocio. No es de ningún módulo: vive en
+// `common/`, y por eso este archivo puede usarlo sin cruzar una frontera.
+import { diaEnChile } from "../common/fecha";
 
 /** De más urgente a menos. El orden es el de la lista, y por eso está escrito. */
 export const URGENCIAS = ["atrasado", "por_vencer", "sin_plazo"] as const;
@@ -117,16 +120,38 @@ export const comoDia = (valor: unknown): string | null => {
 /**
  * Cuántos días faltan para el plazo, o `null` si no hay plazo.
  *
- * Todo en UTC: mezclar aritmética local con fechas formateadas en UTC ya rompió
- * una prueba de este repositorio dentro de una franja horaria concreta, y un
- * «atrasado» que depende de la hora del día no es un dato, es un susto.
+ * SON DOS DÍAS DE CALENDARIO, Y «HOY» ES EL DE CHILE (N-3 de #343, 13-10-2026).
+ *
+ * El plazo es un día: lo escribió una persona («vence el 20») o lo calculó la
+ * base en la zona del negocio. «Hoy» tiene que ser un día del MISMO calendario.
+ * Hasta ese día se tomaba el día UTC del reloj, y de 21:00 a medianoche de
+ * Chile (de 20:00 en invierno) el día UTC ya es el siguiente: un plazo de
+ * MAÑANA daba cero días, salía «atrasado» y sumaba en «N atrasados». En todos
+ * los tipos de pendiente, porque la urgencia se calcula en un solo sitio —el
+ * controlador de la bandeja— y con esta función. Medido: a las 21:30 del 19 de
+ * octubre, `diasHastaElPlazo("2026-10-20")` daba 0.
+ *
+ * La zona es la del negocio (`common/fecha.ts`), no la del proceso ni un
+ * desfase escrito a mano: Chile alterna UTC-3 y UTC-4.
+ *
+ * La resta se sigue haciendo entre dos medianoches UTC, y eso NO es «contar en
+ * UTC»: son las medianoches de dos DÍAS ya decididos, usadas como números para
+ * que la diferencia sea exacta. Mezclar aritmética local con fechas formateadas
+ * en UTC ya rompió una prueba de este repositorio en una franja horaria
+ * concreta, y un «atrasado» que depende de la hora del día no es un dato: es un
+ * susto.
+ *
+ * Con un reloj que no es una fecha no hay «hoy»: devuelve `null` —sin urgencia—
+ * en vez de dejar que `Intl` lance y tumbe la bandeja entera.
  */
 export const diasHastaElPlazo = (plazo: string | Date | null | undefined, ahora = new Date()): number | null => {
   if (plazo === null || plazo === undefined || plazo === "") return null;
   const fecha = plazo instanceof Date ? plazo : new Date(String(plazo));
-  if (Number.isNaN(fecha.getTime())) return null;
-  const dia = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  return Math.floor((dia(fecha) - dia(ahora)) / MS_POR_DIA);
+  if (Number.isNaN(fecha.getTime()) || Number.isNaN(ahora.getTime())) return null;
+  const diaDelPlazo = Date.UTC(fecha.getUTCFullYear(), fecha.getUTCMonth(), fecha.getUTCDate());
+  const [anio, mes, dia] = diaEnChile(ahora).split("-").map(Number) as [number, number, number];
+  const hoy = Date.UTC(anio, mes - 1, dia);
+  return Math.floor((diaDelPlazo - hoy) / MS_POR_DIA);
 };
 
 /**
