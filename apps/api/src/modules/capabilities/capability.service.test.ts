@@ -563,6 +563,80 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
     }
   });
 
+  it("la última editora tampoco quita el sello ajeno; una tercera persona, sí", async () => {
+    const sellada = {
+      validation_status: "validada",
+      created_by: OTRA,
+      validated_by: TERCERA,
+      validated_at: new Date().toISOString(),
+    };
+    const editora = conFila({ ...sellada, last_edited_by: YO });
+    await expect(validarCapacidad(editora, ctx, CAP, "declarada")).rejects.toMatchObject({
+      code: "VT_AUTH_FORBIDDEN",
+      message: expect.stringMatching(/editaste tú/i),
+    });
+    const tercera = conFila({ ...sellada, last_edited_by: OTRA });
+    await expect(validarCapacidad(tercera, ctx, CAP, "declarada")).resolves.toBeDefined();
+  });
+
+  it("quien puso el dictamen lo retira aunque sea la autora (fila anterior al control), y no se lo vuelve a dar", async () => {
+    const autosellada = {
+      validation_status: "validada",
+      created_by: YO,
+      last_edited_by: YO,
+      validated_by: YO,
+      validated_at: new Date().toISOString(),
+    };
+    for (const estado of ["declarada", "en_revision"]) {
+      const tx = conFila(autosellada);
+      await expect(validarCapacidad(tx, ctx, CAP, estado)).resolves.toBeDefined();
+    }
+    // Cambiar su validada por una rechazada sería un dictamen nuevo: negado.
+    await expect(validarCapacidad(conFila(autosellada), ctx, CAP, "rechazada")).rejects.toMatchObject({
+      code: "VT_AUTH_FORBIDDEN",
+    });
+  });
+
+  it("entre declarada y en_revision no hay dictamen: la autora pide revisión y la retira", async () => {
+    const mia = { created_by: YO, last_edited_by: YO };
+    await expect(
+      validarCapacidad(conFila({ ...mia, validation_status: "declarada" }), ctx, CAP, "en_revision"),
+    ).resolves.toBeDefined();
+    await expect(
+      validarCapacidad(conFila({ ...mia, validation_status: "en_revision" }), ctx, CAP, "declarada"),
+    ).resolves.toBeDefined();
+  });
+
+  it("la proyección dice a quien mira si puede retirar el dictamen, y sólo cuando lo hay", async () => {
+    const fila = (over: Record<string, unknown>) =>
+      fakeTx(() => [{ id: CAP, organization_id: ORG, subject_type: "organizacion", title: "T", ...over }]);
+    const ver = async (over: Record<string, unknown>) => (await buscarCapacidades(fila(over), ctx, {}))[0]!;
+
+    const sinDictamen = await ver({ validation_status: "declarada", created_by: OTRA });
+    expect(sinDictamen.puedeRetirarDictamen).toBe(false);
+    expect(sinDictamen.motivoNoPuedeRetirarDictamen).toBeNull();
+
+    const ajenoSobreLaMia = await ver({ validation_status: "rechazada", created_by: YO, validated_by: OTRA });
+    expect(ajenoSobreLaMia.puedeRetirarDictamen).toBe(false);
+    expect(ajenoSobreLaMia.motivoNoPuedeRetirarDictamen).toMatch(/rechazo/i);
+
+    const elMio = await ver({ validation_status: "validada", created_by: OTRA, validated_by: YO });
+    expect(elMio.puedeRetirarDictamen).toBe(true);
+    expect(elMio.motivoNoPuedeRetirarDictamen).toBeNull();
+
+    // De otra organización no hay nada que decir.
+    const ajena = await ver({
+      organization_id: "bbbbbbbb-0000-4000-8000-00000000000b",
+      validation_status: "validada",
+      created_by: OTRA,
+      validated_by: TERCERA,
+    });
+    expect(ajena.puedeValidar).toBe(false);
+    expect(ajena.motivoNoPuedeValidar).toBeNull();
+    expect(ajena.puedeRetirarDictamen).toBe(false);
+    expect(ajena.motivoNoPuedeRetirarDictamen).toBeNull();
+  });
+
   it("4 · un PATCH con los mismos valores no escribe ni audita, y la validada sigue sellada", async () => {
     const tx = conFila({
       title: "Planta piloto de secado",

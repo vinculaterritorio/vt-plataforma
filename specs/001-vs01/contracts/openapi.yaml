@@ -4203,6 +4203,16 @@ paths:
       tags: [capabilities]
       operationId: setCapabilityValidation
       summary: Cambiar el estado de validación de una capacidad propia
+      description: >-
+        Control de dos personas (#344, interinas I-14 e I-15 del concilio del
+        09-10-2026). Validar o rechazar es un dictamen: no lo da quien registró
+        la capacidad ni quien editó su contenido por última vez, y sin autora
+        no se da desde la aplicación. Devolver una validada o rechazada a
+        declarada o a en_revision retira ese dictamen: lo hace quien podría
+        darlo, o quien lo puso. Entre declarada y en_revision no hay dictamen:
+        «pedir revisión» está abierto a cualquier gestora de la universidad,
+        también a la autora. Lo que puede hacer quien mira llega en
+        puedeValidar y puedeRetirarDictamen de la propia capacidad.
       x-vt-policy: capability.update
       requestBody:
         required: true
@@ -4220,7 +4230,9 @@ paths:
           description: Estado fuera del catálogo — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden.capability.update"}
+        "403":
+          description: "Lo lanza el servicio, con un mensaje que dice qué pasó y qué hacer — VT_AUTH_FORBIDDEN: quien pide validar o rechazar registró la capacidad o editó su contenido por última vez; no consta quién la registró (I-14); o quien pide devolverla a declarada o a en_revision no puede retirar el dictamen que otra persona puso. Del guard: sin contexto de organización activo — VT_CONTEXT_INVALID; el rol del contexto no es gestor_institucional o la organización no es una universidad (I-4, #330) — VT_AUTH_FORBIDDEN; en act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Capacidad inexistente, ajena o con id malformado — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -7224,11 +7236,26 @@ components:
         ownedByMe: {type: boolean}
         puedeValidar:
           type: boolean
-          description: Indica si el usuario activo puede dictaminar validación sobre esta capacidad
+          description: >-
+            Quien mira puede validar o rechazar esta capacidad. false si la
+            registró, si editó su contenido por última vez, si no consta quién
+            la registró, o si la capacidad es de otra organización. Es la misma
+            decisión que toma PATCH /capabilities/{id}/validation.
         motivoNoPuedeValidar:
           type: string
           nullable: true
-          description: Motivo visible si no puede validar (segregación de funciones o sin autor)
+          description: Texto para la persona, qué pasó y qué hacer, cuando puedeValidar es false sobre una capacidad propia; null si puede o si es ajena
+        puedeRetirarDictamen:
+          type: boolean
+          description: >-
+            La capacidad está validada o rechazada y quien mira puede devolverla
+            a declarada o a en_revision («Quitar validación»): quien podría
+            validarla, o quien puso ese dictamen. false también cuando no hay
+            dictamen que retirar o la capacidad es ajena.
+        motivoNoPuedeRetirarDictamen:
+          type: string
+          nullable: true
+          description: Texto para la persona cuando hay un dictamen y quien mira no puede retirarlo; null en cualquier otro caso
         createdAt: {type: string, format: date-time}
     MatchCandidate:
       type: object

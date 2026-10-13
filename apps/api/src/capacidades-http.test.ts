@@ -8,6 +8,7 @@
  * que es donde el JOIN a `person` —tabla SIN RLS— podría delatar un nombre.
  */
 import "reflect-metadata";
+import { randomUUID } from "node:crypto";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
@@ -70,6 +71,8 @@ interface Capacidad {
   organizationName: string;
   puedeValidar?: boolean;
   motivoNoPuedeValidar?: string | null;
+  puedeRetirarDictamen?: boolean;
+  motivoNoPuedeRetirarDictamen?: string | null;
   createdBy?: string;
 }
 
@@ -1130,6 +1133,78 @@ describe("M02: capacidades por HTTP", () => {
         from: "validada",
         to: "declarada",
       });
+    });
+
+    it("«Quitar validación» llega decidido del servidor: a cada persona, si puede y por qué no", async () => {
+      const mia = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Para el botón de quitar" })
+      ).json()) as Capacidad;
+      const vista = async (sid: string) =>
+        (await (await pedir(`/capabilities/${mia.id}`, sid)).json()) as Capacidad;
+
+      // Sin dictamen no hay nada que retirar, para nadie, y no hay motivo que dar.
+      for (const sid of [SID_UNACH, SID_UNACH_REVISOR]) {
+        const dto = await vista(sid);
+        expect(dto.puedeRetirarDictamen).toBe(false);
+        expect(dto.motivoNoPuedeRetirarDictamen).toBeNull();
+      }
+
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+
+      const deLaAutora = await vista(SID_UNACH);
+      expect(deLaAutora.puedeRetirarDictamen, "la autora no quita el sello ajeno").toBe(false);
+      expect(deLaAutora.motivoNoPuedeRetirarDictamen).toMatch(/validaci[oó]n/i);
+      expect(deLaAutora.motivoNoPuedeRetirarDictamen).toMatch(/registraste tú/i);
+      // Y lo que la pantalla dice es lo que el servidor hace.
+      const negado = await dictaminar(mia.id, SID_UNACH, "declarada");
+      expect(negado.status).toBe(403);
+      expect(((await negado.json()) as { error: { message: string } }).error.message).toBe(
+        deLaAutora.motivoNoPuedeRetirarDictamen,
+      );
+
+      for (const sid of [SID_UNACH_REVISOR, SID_UNACH_TERCERA]) {
+        const dto = await vista(sid);
+        expect(dto.puedeRetirarDictamen, "quien selló y una tercera sí").toBe(true);
+        expect(dto.motivoNoPuedeRetirarDictamen).toBeNull();
+      }
+
+      // Y en el listado, que es la puerta que usa la pantalla. Buscada por su
+      // título: que la prueba no dependa de cuántas capacidades tenga la base.
+      const lista = (await (
+        await pedir(
+          `/capabilities?onlyMine=true&q=${encodeURIComponent("Para el botón de quitar")}`,
+          SID_UNACH,
+        )
+      ).json()) as Capacidad[];
+      const enLista = lista.find((c) => c.id === mia.id)!;
+      expect(enLista.puedeRetirarDictamen).toBe(false);
+      expect(enLista.motivoNoPuedeRetirarDictamen).toBe(deLaAutora.motivoNoPuedeRetirarDictamen);
+    });
+
+    it("una fila anterior al control, sellada por su propia autora: ella puede quitarse esa validación, no volver a dársela", async () => {
+      // Existen: en la copia de producción del 08-10 hay 2 capacidades validadas
+      // por quien las registró. La aplicación ya no deja crearlas, así que se
+      // planta como migrador, con el inquilino de la universidad.
+      const HEREDADA = randomUUID();
+      await migrador.comoOrg(
+        ORG_UNACH,
+        `INSERT INTO capability (id, organization_id, subject_type, title, validation_status,
+                                 created_by, validated_by, validated_at)
+         VALUES ($1, $2, 'organizacion', 'Sellada por su autora', 'validada', $3, $3, now())`,
+        [HEREDADA, ORG_UNACH, MARIA_VT_IDENTITY],
+      );
+      creadas.push(HEREDADA);
+
+      const dto = (await (await pedir(`/capabilities/${HEREDADA}`, SID_UNACH)).json()) as Capacidad;
+      expect(dto.puedeValidar).toBe(false);
+      expect(dto.puedeRetirarDictamen, "es su propio dictamen").toBe(true);
+
+      expect((await dictaminar(HEREDADA, SID_UNACH, "declarada")).status).toBe(200);
+      const quitada = await selloDe(HEREDADA);
+      expect(quitada.validation_status).toBe("declarada");
+      expect(quitada.validated_by).toBeNull();
+      // Queda menos validada, no más: dársela de nuevo sigue negado.
+      await denegado(await dictaminar(HEREDADA, SID_UNACH, "validada"), /registraste/i);
     });
 
     const ultimaEditoraDe = async (id: string): Promise<string | null> =>

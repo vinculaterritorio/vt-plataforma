@@ -86,8 +86,16 @@ export interface CapacidadVisible {
   visibility: string;
   availability: string | null;
   ownedByMe: boolean;
+  /** Quien mira puede validar o rechazar esta capacidad. */
   puedeValidar: boolean;
   motivoNoPuedeValidar: string | null;
+  /**
+   * La capacidad está validada o rechazada y quien mira puede devolverla a
+   * «declarada» o a «en revisión». `false` también cuando no hay dictamen que
+   * retirar: entonces el motivo es `null`.
+   */
+  puedeRetirarDictamen: boolean;
+  motivoNoPuedeRetirarDictamen: string | null;
   createdAt: unknown;
 }
 
@@ -165,6 +173,55 @@ const motivoDeNoDictaminar = (impedimento: Impedimento): string => {
 };
 
 /**
+ * DESHACER UN DICTAMEN TAMBIÉN ES DICTAMINAR (I-15, condición 2 del concilio).
+ *
+ * Devolver una capacidad `validada` o `rechazada` a `declarada` o a
+ * `en_revision` borra el sello de quien dictaminó. Hasta el 13-10-2026 esas dos
+ * transiciones no comprobaban nada: la autora quitaba con un clic la
+ * validación que otra persona puso, o revertía su rechazo sin cambiar una
+ * letra (pruebas 2 y 3 de `capacidades-http.test.ts`).
+ *
+ * Retira un dictamen quien podría darlo —ni la autora ni la última editora—,
+ * y además quien lo puso, que retira lo suyo. Esa segunda rama sólo se nota en
+ * las filas anteriores al control, selladas por su propia autora: quitarse la
+ * validación que una misma se dio deja la capacidad MENOS validada, que es
+ * hacia donde empuja la regla.
+ *
+ * Lo que la autora SÍ puede hacer con un rechazo: corregir el contenido. Un
+ * cambio real devuelve la capacidad a `declarada` (I-13) y lo deja escrito en
+ * la bitácora con su código; lo que no puede es desdecir a quien dictaminó sin
+ * tocar el texto.
+ */
+const esDictamen = (estado: unknown): estado is "validada" | "rechazada" =>
+  estado === "validada" || estado === "rechazada";
+
+const impedimentoParaRetirarDictamen = (fila: Row, yo: string): Impedimento | null => {
+  if (fila.validated_by && String(fila.validated_by) === yo) return null;
+  return impedimentoParaDictaminar(fila, yo);
+};
+
+const motivoDeNoRetirarDictamen = (
+  dictamen: "validada" | "rechazada",
+  impedimento: Impedimento,
+): string => {
+  if (impedimento === "sin_autora") {
+    return dictamen === "validada"
+      ? "No consta quién registró esta capacidad, así que su validación sólo puede quitarla quien la puso."
+      : "No consta quién registró esta capacidad, así que su rechazo sólo puede retirarlo quien lo puso.";
+  }
+  const deQuien =
+    impedimento === "es_la_autora"
+      ? "una capacidad que registraste tú"
+      : "una capacidad cuyo contenido editaste tú por última vez";
+  return dictamen === "validada"
+    ? `No puedes quitar la validación que otra persona puso a ${deQuien}. ` +
+        "Puede quitarla quien la validó u otra persona gestora de tu universidad. " +
+        "Si lo que cambió es el contenido, edítala: al guardar un cambio vuelve a «declarada»."
+    : `No puedes revertir el rechazo que otra persona puso a ${deQuien}. ` +
+        "Corrige su contenido y guárdala: con un cambio vuelve a «declarada» y otra persona gestora podrá validarla.";
+};
+
+/**
  * RF-006, el control del módulo. `person.full_name` es CL-2 y `membership.*`
  * revela afiliación laboral (`data/privacidad.md`), así que una capacidad de
  * persona vista desde otra organización diría «esta persona identificada trabaja
@@ -193,6 +250,16 @@ const proyectar = (
   const puedeValidar = propia && impedimento === null;
   const motivoNoPuedeValidar = impedimento ? motivoDeNoDictaminar(impedimento) : null;
 
+  // Y lo mismo para «Quitar validación»: sólo hay dictamen que retirar si la
+  // capacidad está validada o rechazada.
+  const dictamen = propia && esDictamen(fila.validation_status) ? fila.validation_status : null;
+  const impedimentoRetirar = dictamen
+    ? impedimentoParaRetirarDictamen(fila, String(identityActiva))
+    : null;
+  const puedeRetirarDictamen = dictamen !== null && impedimentoRetirar === null;
+  const motivoNoPuedeRetirarDictamen =
+    dictamen && impedimentoRetirar ? motivoDeNoRetirarDictamen(dictamen, impedimentoRetirar) : null;
+
   // `created_by`, `last_edited_by` y `validated_by` NO salen: son personas, y
   // lo que la pantalla necesita saber es qué puede hacer quien mira, no quién
   // hizo qué (eso lo sirve la bitácora, a quien administra).
@@ -216,6 +283,8 @@ const proyectar = (
     ownedByMe: propia,
     puedeValidar,
     motivoNoPuedeValidar,
+    puedeRetirarDictamen,
+    motivoNoPuedeRetirarDictamen,
     createdAt: fila.created_at,
   };
 };
@@ -521,6 +590,11 @@ export const validarCapacidad = async (
       // su contenido por última vez (403), ni nadie si no consta autora (I-14).
       const impedimento = impedimentoParaDictaminar(cap, yo);
       if (impedimento) prohibido(motivoDeNoDictaminar(impedimento));
+    } else if (esDictamen(cap.validation_status)) {
+      // `declarada` o `en_revision` sobre una validada o rechazada: se borra el
+      // sello de quien dictaminó. Lo retira quien podría darlo, o quien lo puso.
+      const impedimento = impedimentoParaRetirarDictamen(cap, yo);
+      if (impedimento) prohibido(motivoDeNoRetirarDictamen(cap.validation_status, impedimento));
     }
 
     const fila = rows(
