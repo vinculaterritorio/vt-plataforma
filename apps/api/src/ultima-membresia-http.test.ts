@@ -383,4 +383,55 @@ describe("#337 · el servidor recuerda la última MEMBRESÍA y la dice", () => {
     await usar(MEMBERSHIP_MARIA_UNACH_REPRESENTANTE);
     expect((await volver()).marcadas).toEqual([MEMBERSHIP_MARIA_UNACH_REPRESENTANTE]);
   });
+
+  it("una fecha de último uso en el FUTURO no fija la última membresía: lo que no ha pasado no es un uso", async () => {
+    /*
+     * La aplicación escribe `now()`; una fecha posterior sólo llega por una
+     * carga de datos a mano o un reloj mal puesto. Hasta el 13-10-2026 esa fila
+     * era «la última» —tenía la fecha más alta— y lo seguía siendo usara lo que
+     * usara la persona, hasta que el reloj la alcanzara: cada ingreso la abría
+     * sola en el mismo contexto, eligiera lo que eligiera al salir.
+     */
+    await olvidar(MARIA_VT_IDENTITY);
+    const adelantada = await migrador.comoOrg(
+      ORG_UNACH,
+      `UPDATE membership
+          SET last_organization_id = organization_id, last_used_at = now() + interval '1 day'
+        WHERE id = $1`,
+      [MEMBERSHIP_MARIA_UNACH],
+    );
+    expect(adelantada.rowCount, "la fecha futura no quedó escrita: el fixture no hizo nada").toBe(1);
+
+    // Sola no cuenta: nadie la usó «mañana». Con `soft` para que, si esto
+    // falla, la prueba siga y enseñe también el daño de más abajo, que es el
+    // que nota la persona.
+    const sinUsoReal = await volver();
+    expect
+      .soft(
+        sinUsoReal.sesion.lastMembershipId,
+        "da por última una membresía cuya fecha de uso todavía no ha llegado",
+      )
+      .toBeNull();
+    expect.soft(sinUsoReal.sesion.lastMembershipAvailable).toBe(false);
+    expect.soft(sinUsoReal.marcadas).toEqual([]);
+
+    // Y no le gana a la que la persona usa de verdad.
+    await usar(MEMBERSHIP_MARIA_UNACH_REPRESENTANTE);
+    const { sesion: s, marcadas } = await volver();
+    expect(s.lastMembershipId, "la fecha futura dejó fijada la …011 como la última").toBe(
+      MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
+    );
+    expect(s.lastMembershipAvailable).toBe(true);
+    expect(marcadas).toEqual([MEMBERSHIP_MARIA_UNACH_REPRESENTANTE]);
+
+    // Usar la propia adelantada la corrige: activar escribe la hora de verdad.
+    await usar(MEMBERSHIP_MARIA_UNACH);
+    expect((await volver()).marcadas).toEqual([MEMBERSHIP_MARIA_UNACH]);
+    const fecha = await migrador.comoOrg<{ en_el_futuro: boolean }>(
+      ORG_UNACH,
+      `SELECT last_used_at > now() AS en_el_futuro FROM membership WHERE id = $1`,
+      [MEMBERSHIP_MARIA_UNACH],
+    );
+    expect(fecha.rows[0]?.en_el_futuro, "activar no reescribió la fecha adelantada").toBe(false);
+  });
 });

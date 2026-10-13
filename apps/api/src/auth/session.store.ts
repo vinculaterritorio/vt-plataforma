@@ -357,6 +357,18 @@ const SIN_MEMBRESIA_VIVA = `s.active_membership_id IS NOT NULL AND m.id IS NULL`
  * Sólo cuentan las filas con `last_used_at`: una membresía sin fecha de uso no
  * se usó, que el servidor sepa.
  *
+ * Y UNA FECHA FUTURA TAMPOCO ES UN USO (`<= now()`, en los dos lados). La
+ * aplicación escribe `now()`; una fecha posterior sólo llega por una carga a
+ * mano o un reloj mal puesto. Sin este corte esa fila tenía la fecha más alta y
+ * era «la última» usara lo que usara la persona después, hasta que el reloj la
+ * alcanzara: cada ingreso la abría sola en el mismo contexto. Se IGNORA —ni es
+ * candidata ni le quita el puesto a otra— en vez de acotarla a `now()`: acotada
+ * seguiría siendo la más reciente en cada lectura, que es el mismo defecto.
+ * Activar esa membresía la corrige (`fijarContexto` reescribe su fecha).
+ * Lo que este corte NO puede arreglar: cuando el reloj pase esa fecha, la fila
+ * será indistinguible de un uso de verdad. Eso es dato sucio y se limpia en la
+ * base, no aquí.
+ *
  * La organización se lee de `organization_id` —la de la propia membresía— y no
  * de `last_organization_id`. En toda fila que escribió la aplicación valen lo
  * mismo (`fijarContexto` guarda ahí la organización de la membresía que
@@ -374,11 +386,12 @@ const ULTIMA_MEMBRESIA_USADA = `
     SELECT mm.id, mm.organization_id
       FROM membership mm
      WHERE mm.vt_identity_id = s.vt_identity_id
-       AND mm.last_used_at IS NOT NULL
+       AND mm.last_used_at <= now()
        AND NOT EXISTS (
              SELECT 1 FROM membership otra
               WHERE otra.vt_identity_id = mm.vt_identity_id
                 AND otra.id <> mm.id
+                AND otra.last_used_at <= now()
                 AND otra.last_used_at >= mm.last_used_at)`;
 
 const PROYECCION = `
