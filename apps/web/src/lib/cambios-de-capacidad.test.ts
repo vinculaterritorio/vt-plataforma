@@ -107,6 +107,50 @@ describe('camposCambiados · sólo lo que cambió', () => {
       expect(camposCambiados(c, formularioDe(c))).toEqual({});
     });
 
+    describe('otros saltos de línea', () => {
+      // Un `<textarea>` devuelve siempre `\n`: el navegador convierte `\r\n` y
+      // `\r` al asignar el valor. Lo guardado con `\r\n` volvía «cambiado» sin
+      // que nadie tocara una tecla, y guardar anulaba el sello.
+      const GUARDADA = 'Primera línea\r\nSegunda línea\r\n\r\nTercera';
+      const DEL_TEXTAREA = 'Primera línea\nSegunda línea\n\nTercera';
+
+      it('una descripción guardada con \\r\\n y devuelta por el textarea con \\n', () => {
+        const c = capacidad({ description: GUARDADA });
+        expect(camposCambiados(c, formularioDe(c, { description: DEL_TEXTAREA }))).toEqual({});
+      });
+
+      it('y al revés: guardada con \\n, escrita con \\r\\n', () => {
+        const c = capacidad({ description: DEL_TEXTAREA });
+        expect(camposCambiados(c, formularioDe(c, { description: GUARDADA }))).toEqual({});
+      });
+
+      it('con \\r suelto (el salto del Mac clásico) tampoco', () => {
+        const c = capacidad({ description: 'Primera línea\rSegunda línea' });
+        expect(
+          camposCambiados(c, formularioDe(c, { description: 'Primera línea\nSegunda línea' })),
+        ).toEqual({});
+      });
+
+      it('sobre una capacidad validada, eso es no mandar nada: el sello no se toca', () => {
+        const c = capacidad({ description: GUARDADA, validationStatus: 'validada' });
+        expect(hayCambios(camposCambiados(c, formularioDe(c, { description: DEL_TEXTAREA })))).toBe(false);
+      });
+
+      it('añadir o quitar un salto SÍ es un cambio', () => {
+        const c = capacidad({ description: GUARDADA });
+        expect(
+          camposCambiados(c, formularioDe(c, { description: 'Primera línea\nSegunda línea\nTercera' })),
+        ).toEqual({ description: 'Primera línea\nSegunda línea\nTercera' });
+      });
+
+      it('lo que se manda cuando sí cambia lleva los saltos ya igualados', () => {
+        const c = capacidad({ description: GUARDADA });
+        expect(
+          camposCambiados(c, formularioDe(c, { description: 'Otra\r\ncosa' })),
+        ).toEqual({ description: 'Otra\ncosa' });
+      });
+    });
+
     it('descripción vacía sobre una capacidad que no tenía descripción', () => {
       const c = capacidad({ description: null });
       expect(camposCambiados(c, formularioDe(c, { description: '   ' }))).toEqual({});

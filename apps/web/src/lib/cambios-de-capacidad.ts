@@ -33,13 +33,31 @@ export interface CamposDelFormulario {
 }
 
 /**
- * Un campo de texto tal como se COMPARA: recortado, y vacío es «no hay». Se
- * aplica a los DOS lados: la descripción se guarda sin recortar al registrar,
- * así que comparar lo escrito contra lo guardado sin normalizar daría por
- * cambiado lo que nadie tocó.
+ * Un campo de texto tal como se COMPARA: con los saltos de línea igualados,
+ * recortado, y vacío es «no hay». Se aplica a los DOS lados: la descripción se
+ * guarda sin recortar al registrar, así que comparar lo escrito contra lo
+ * guardado sin normalizar daría por cambiado lo que nadie tocó.
+ *
+ * LOS SALTOS DE LÍNEA. Un `<textarea>` devuelve siempre `\n` en `.value`,
+ * venga como venga el texto: el navegador convierte `\r\n` y `\r` al
+ * asignarlo. Con una descripción guardada con `\r\n` —la de una importación,
+ * la de un cliente del API en Windows—, mientras nadie toca el campo la página
+ * conserva el texto tal como llegó y no hay diferencia. Pero a la primera
+ * tecla el estado pasa a ser lo que devuelve el `<textarea>`, ya con `\n`:
+ * escribir una letra y borrarla dejaba el mismo texto a la vista y otro en la
+ * comparación, se daba por cambiado, viajaba en el PATCH y anulaba el sello
+ * de una capacidad validada. (Leído del comportamiento del navegador y
+ * cubierto en la prueba de la comparación; no reproducido en un navegador.)
+ *
+ * EL SERVIDOR NO COMPARA IGUAL (medido el 13-10-2026 en `6172595`): su
+ * `comparable` (`capability.service.ts`) sólo recorta. Para él `a\r\nb` y
+ * `a\nb` son textos distintos. Con esto la web deja de mandarle ese falso
+ * cambio, que es el camino por el que llegaba; pero cualquier otro cliente que
+ * le mande el mismo texto con otros saltos sigue reiniciando el estado. Eso es
+ * del API y aquí no se arregla.
  */
 const comparable = (valor: string | null | undefined): string | null => {
-  const texto = (valor ?? '').trim();
+  const texto = (valor ?? '').replace(/\r\n?/g, '\n').trim();
   return texto === '' ? null : texto;
 };
 
