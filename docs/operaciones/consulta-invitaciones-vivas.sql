@@ -25,6 +25,26 @@
 -- 0089 se niega a sellarla: SI HAY ALGUNA, LA MIGRACIÓN ABORTA y dice cuáles.
 -- El bloque (4e) las lista antes, para no enterarse en el ensayo.
 --
+-- EL SELLO VIGENTE DE LA 0089 NO ESTÁ ENSAYADO. HAY QUE REPETIR EL ENSAYO.
+--   · El ensayo del runbook que consta (09-10-2026, sobre la copia del respaldo
+--     de producción del 08-10, `vt_ensayo_0089`;
+--     `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`) se hizo con
+--     el sello VIEJO de la migración: 8dc8092c26c553beee576fdfe976f7374039a5e4.
+--   · El 13-10-2026 la 0089 cambió antes de aplicarse en ningún sitio (C-4 y
+--     C-2 de #343): la clave del desafío pasó a ser compuesta, el relleno
+--     aborta ante una invitación cruzada y el disparador de la respuesta tiene
+--     una regla más. Su sello vigente es
+--     cac63f31fb934ff325fdbf69b6166859b6d3699e, y es OTRA migración: el ensayo
+--     anterior no la acredita.
+--   · Con el sello vigente sólo se hizo, ese mismo día, aplicarla con `psql`
+--     como `vt_migrator` sobre un clon de la copia local llevada a la 0088 (0
+--     invitaciones: pasó). Eso NO es el ensayo del runbook: ni pasó por
+--     `migrar.mjs`, ni comprobó los propietarios de producción, ni dejó recibo,
+--     ni comparó la huella por tabla.
+--   ANTES DE MIGRAR PRODUCCIÓN: respaldo nuevo → esta consulta → ensayo completo
+--   de `docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` con la 0089 de sello
+--   cac63f31… → y sólo entonces la migración.
+--
 -- QUÉ LISTA.
 --   (1) Todas las invitaciones, por su estado real.
 --   (2) Las vigentes, por tipo de quien invita, tipo de la invitada y estado
@@ -182,6 +202,9 @@ SELECT count(*) FILTER (WHERE v.cruzada)                                AS invit
                           AND NOT v.a_si_misma)                         AS de_ellas_abririan_un_desafio_ajeno
   FROM :invitaciones;
 \echo '   (debe dar 0 y 0. Si no, antes de migrar hay que decidir qué se hace con cada una: la 0089 no las sella.)'
+\echo '   OJO: el ensayo del runbook que consta (09-10-2026, copia del respaldo del 08-10) se hizo con el sello VIEJO'
+\echo '   de la 0089 (8dc8092c…). El sello vigente (cac63f31…) NO está ensayado: hay que repetir el ensayo del'
+\echo '   runbook de migraciones con esa versión antes de migrar producción.'
 
 \echo '   Y los candidatos cruzados, tengan o no invitación: la 0014 los admite y la 0089 no los toca.'
 SELECT count(*) AS candidatos_sobre_un_desafio_de_otra_organizacion,
