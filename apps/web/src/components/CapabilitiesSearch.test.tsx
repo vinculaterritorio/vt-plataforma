@@ -938,6 +938,59 @@ describe("CapabilitiesSearch", () => {
       expect(within(despues).getByText(MOTIVO_ES_LA_ULTIMA_EDITORA)).toBeDefined();
     });
 
+    it('«Actualizando el listado…» no se pinta como éxito mientras está en vuelo: neutro hasta saber cómo acaba (H-12)', async () => {
+      vi.mocked(setValidationStatus).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+      buscar.mockResolvedValueOnce({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      let responder: (r: never) => void = () => {};
+      buscar.mockReturnValueOnce(
+        new Promise((resolver) => {
+          responder = resolver as (r: never) => void;
+        }) as never,
+      );
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
+      const alerta = await screen.findByRole('alert');
+      fireEvent.click(within(alerta).getByRole('button', { name: 'Actualizar el listado' }));
+
+      // En vuelo: se dice, pero sin el verde de «hecho».
+      const enVuelo = await screen.findByText('Actualizando el listado…');
+      expect(enVuelo.getAttribute('role')).toBe('status');
+      expect(enVuelo.getAttribute('data-aviso-de-accion')).toBe('en-curso');
+      expect(enVuelo.className).toMatch(/enCurso/);
+      expect(enVuelo.className).not.toMatch(/hecho/);
+
+      // Cuando vuelve bien, entonces sí.
+      responder({ capacidades: [cap({ id: 'c-1' })], total: 1 } as never);
+      const listo = await screen.findByText(/Listado actualizado/);
+      expect(listo.getAttribute('data-aviso-de-accion')).toBe('hecho');
+      expect(listo.className).toMatch(/hecho/);
+      expect(listo.className).not.toMatch(/enCurso/);
+    });
+
+    it('la regla de «en curso» no usa ningún token de éxito', () => {
+      const css = readFileSync(resolve(__dirname, 'CapabilitiesSearch.module.css'), 'utf8').replace(
+        /\/\*[\s\S]*?\*\//g,
+        '',
+      );
+      const regla = /\.enCurso\s*\{([^}]*)\}/.exec(css);
+      expect(regla).not.toBeNull();
+      expect(regla![1]).not.toMatch(/success/);
+      expect(regla![1]).toMatch(/--vt-sem-text-primary/);
+    });
+
+    it('el resultado de una acción hecha sí va con el estilo de «hecho»', async () => {
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-1', validationStatus: 'validada', puedeRetirarDictamen: true }) as never,
+      );
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
+      const hecho = await screen.findByText(/quedó validada/);
+      expect(hecho.getAttribute('data-aviso-de-accion')).toBe('hecho');
+    });
+
     it('si actualizar también falla, lo dice el fallo de carga y no queda un «actualizando» colgado', async () => {
       vi.mocked(setValidationStatus).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
       buscar.mockResolvedValueOnce({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });

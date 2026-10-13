@@ -205,6 +205,23 @@
   line-height: var(--vt-leading-normal);
 }
 
+/*
+ * Una acción que todavía no ha terminado («Actualizando el listado…»). Misma
+ * caja que `.hecho`, en NEUTRO: no se sabe aún cómo acaba, y pintarla de
+ * verde era anunciar un éxito que podía no llegar. Texto primario sobre
+ * superficie, que es un par que mide `check:contrast`.
+ */
+.enCurso {
+  margin: 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border-inline-start: var(--vt-border-thick) solid var(--vt-sem-border-control);
+  background: var(--vt-sem-bg-surface);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-text-primary);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
 /* La confirmación de una acción. Con borde lateral además del texto: es un
    resultado, no una línea más de la lista. */
 .hecho {

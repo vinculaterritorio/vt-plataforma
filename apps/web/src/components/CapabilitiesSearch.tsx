@@ -281,6 +281,18 @@ interface FalloDeAccion {
 }
 
 /**
+ * Lo que se anuncia de una acción, y SI YA SE SABE CÓMO ACABÓ (H-12 del
+ * CONTRA sobre `21d76c7`). «Actualizando el listado…» se pintaba con el verde
+ * de «hecho» nada más pulsar, antes de que la consulta volviera: decía éxito
+ * de algo que podía fallar un segundo después. Mientras está en vuelo va en
+ * neutro; el verde es sólo para lo que ya salió bien.
+ */
+interface AvisoDeAccion {
+  texto: string;
+  hecho: boolean;
+}
+
+/**
  * LO QUE SE LEE AL VOLVER DE EDITAR (#344 punto 2, criterio 2; concilio del
  * 09-10-2026, P1). La página de edición deja dicho qué pasó al guardar
  * (`lib/aviso-de-capacidad.ts`) y aquí se le pone texto: qué pasó y qué hacer.
@@ -428,7 +440,7 @@ export function CapabilitiesSearch({
    */
   const [ocupada, setOcupada] = useState<{ id: string; accion: Accion } | null>(null);
   const [errorAccion, setErrorAccion] = useState<FalloDeAccion | null>(null);
-  const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
+  const [avisoAccion, setAvisoAccion] = useState<AvisoDeAccion | null>(null);
   /*
    * Después de una acción el foco va al aviso (#255). El botón pulsado puede
    * haber desaparecido —tras «Validar» la fila ofrece «Quitar validación», que
@@ -476,7 +488,7 @@ export function CapabilitiesSearch({
     try {
       const actualizada = await ejecutar(c, accion);
       setRows((previas) => previas.map((fila) => (fila.id === c.id ? actualizada : fila)));
-      setAvisoAccion(mensajeDeExito(accion, actualizada));
+      setAvisoAccion({ texto: mensajeDeExito(accion, actualizada), hecho: true });
     } catch (err) {
       // Del error sólo se usa `message`. `code`, `status` y `details` viajan
       // en el mismo objeto y no son para la persona.
@@ -500,7 +512,7 @@ export function CapabilitiesSearch({
     refrescoPedido.current = true;
     setErrorAccion(null);
     setAvisoAlVolver(null);
-    setAvisoAccion('Actualizando el listado…');
+    setAvisoAccion({ texto: 'Actualizando el listado…', hecho: false });
     setIntento((n) => n + 1);
     enfocarAviso();
   };
@@ -537,7 +549,7 @@ export function CapabilitiesSearch({
         setError(null);
         if (refrescoPedido.current) {
           refrescoPedido.current = false;
-          setAvisoAccion('Listado actualizado: cada capacidad aparece como está ahora.');
+          setAvisoAccion({ texto: 'Listado actualizado: cada capacidad aparece como está ahora.', hecho: true });
         }
       } catch (err) {
         if (!vigente) return;
@@ -865,8 +877,12 @@ export function CapabilitiesSearch({
           </div>
         )}
         {avisoAccion && (
-          <p className={propios.hecho} role="status">
-            {avisoAccion}
+          <p
+            className={avisoAccion.hecho ? propios.hecho : propios.enCurso}
+            role="status"
+            data-aviso-de-accion={avisoAccion.hecho ? 'hecho' : 'en-curso'}
+          >
+            {avisoAccion.texto}
           </p>
         )}
       </div>
