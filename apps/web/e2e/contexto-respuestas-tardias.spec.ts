@@ -30,6 +30,8 @@ const STN = SEMILLA.mariaRegional.organizationId;
 /** Membresías del corpus (`db/seed-dev.sql`). */
 const M_UNACH_GESTORA = "00000000-0000-4000-8000-000000000011";
 const M_STN_REGIONAL = "00000000-0000-4000-8000-000000000012";
+/** La OTRA membresía de María en la UnACh: representante empresarial. */
+const M_UNACH_REPRESENTANTE = "00000000-0000-4000-8000-000000000016";
 
 /*
  * Las capturas y mediciones van a `test-results/` (sin versionar). Sólo con
@@ -333,7 +335,19 @@ test.describe("#321 · arranque sin contexto: la sesión se auto-activa en el ú
     context,
   }, testInfo) => {
     await grabarEstados(context);
-    const ultimo = await entrarSinContextoTrasUsar(page, context, "maria", M_UNACH_GESTORA);
+    /*
+     * Sale como REPRESENTANTE, no como gestora, y es a propósito (H5 del
+     * CONTRA de #337). María tiene dos membresías en la UnACh, y desde #337
+     * `GET /contexts` las ordena por organización, rol e id: la gestora es la
+     * PRIMERA de esa organización. Con ella de «última usada» esta prueba
+     * pasaba también con el defecto presente —abrir «la primera membresía de
+     * la última organización» daba, por casualidad, la que se había usado—.
+     * Con la representante el defecto abre la otra y la aserción de abajo falla.
+     */
+    const ultimo = await entrarSinContextoTrasUsar(page, context, "maria", M_UNACH_REPRESENTANTE);
+    expect(ultimo.role, "la membresía elegida para salir no es la de representante").toBe(
+      "representante_empresarial",
+    );
     const peticiones = apuntarPeticiones(page);
 
     await page.goto("/needs", { waitUntil: "networkidle" });
@@ -367,8 +381,9 @@ test.describe("#321 · arranque sin contexto: la sesión se auto-activa en el ú
     expect(
       { membershipId: servidor?.membershipId, role: servidor?.role },
       "se abrió otra membresía de la misma organización: la persona entra con un rol que no eligió",
-    ).toEqual({ membershipId: ultimo.membershipId, role: ultimo.role });
-    await expect(chip(page)).toContainText("Gestor institucional");
+    ).toEqual({ membershipId: M_UNACH_REPRESENTANTE, role: "representante_empresarial" });
+    await expect(chip(page)).toContainText("Representante empresarial");
+    await expect(chip(page)).not.toContainText("Gestor institucional");
     console.log(
       `[medición] última usada: ${ultimo.role} · auto-activada: ${servidor?.role} · ` +
         `GET /needs: ${peticiones.filter((p) => p.que === "GET /needs").length} · ` +
