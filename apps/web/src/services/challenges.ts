@@ -141,9 +141,20 @@ export function listChallenges(): Promise<Challenge[]> {
  * servidor las lee con alcances distintos— y cada fila trae sus
  * `receivedInvitations`. La organización la pone el servidor desde la sesión:
  * aquí no viaja ningún identificador de organización.
+ *
+ * SÓLO LO QUE EL SERVIDOR MARCA COMO INVITACIÓN. Un API anterior a la 0089 no
+ * conoce `scope` y lo ignora: responde 200 con los desafíos PROPIOS. Empujar
+ * `main` despliega la web y no el API, así que esa ventana existe en
+ * producción; sin este filtro la pantalla pintaría los desafíos de la propia
+ * organización bajo «te invitaron» y «no es de tu organización». Con un API
+ * que sí conoce `scope`, todas las filas traen `access: "invitation"` y el
+ * filtro no quita nada.
  */
-export function listInvitedChallenges(): Promise<Challenge[]> {
-  return apiClient.get<Challenge[]>(`/challenges?scope=invited&limit=${TOPE_DEL_LISTADO}`);
+export async function listInvitedChallenges(): Promise<Challenge[]> {
+  const filas = await apiClient.get<Challenge[]>(
+    `/challenges?scope=invited&limit=${TOPE_DEL_LISTADO}`,
+  );
+  return filas.filter(leidoPorInvitacion);
 }
 
 export function getChallenge(id: string): Promise<Challenge> {

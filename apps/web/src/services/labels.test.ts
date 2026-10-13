@@ -5,6 +5,7 @@ import {
   lecturaDeQuienRevisa,
   needStatusLabel,
   quienVeElDesafio,
+  quienVeElDesafioAjeno,
   quienVeLaNecesidad,
   visibilityLabel,
 } from "./labels";
@@ -49,8 +50,111 @@ describe("etiquetas de producto", () => {
       }
     });
 
-    it("publicado nombra su visibilidad, como antes", () => {
+    it("sin `visibleTo` (un API anterior a la 0089) un publicado nombra el valor guardado, como antes", () => {
       expect(quienVeElDesafio({ status: "published", visibility: "ecosystem" })).toBe("Ecosistema");
+    });
+  });
+
+  /*
+   * 0089 (#343). El criterio de la issue: la pantalla deja de decir
+   * «Visibilidad: Ecosistema» y dice quién puede verlo. Enviar a matching pone
+   * `visibility = 'ecosystem'` y ninguna política consulta esa columna; quién
+   * lo lee lo calcula el servidor y viaja en `visibleTo`.
+   */
+  describe("quién ve un desafío propio, cuando lo dice el servidor (visibleTo)", () => {
+    const publicado = (visibleTo: {
+      owner: true;
+      admissibilityReviewer: boolean;
+      invitedOrganizations: number | null;
+    }) => quienVeElDesafio({ status: "published", visibility: "ecosystem", visibleTo });
+
+    it("publicado y sin invitadas: su organización y la Secretaría Técnica, no «Ecosistema»", () => {
+      const texto = publicado({ owner: true, admissibilityReviewer: true, invitedOrganizations: 0 });
+      expect(texto).toBe("Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo");
+      expect(texto).not.toMatch(/ecosistema/i);
+    });
+
+    it("con una invitada lo dice en singular, y con varias en plural", () => {
+      expect(publicado({ owner: true, admissibilityReviewer: true, invitedOrganizations: 1 })).toBe(
+        "Tu organización, la Secretaría Técnica y 1 organización invitada a colaborar, que lo leen sin poder cambiarlo",
+      );
+      expect(publicado({ owner: true, admissibilityReviewer: true, invitedOrganizations: 3 })).toBe(
+        "Tu organización, la Secretaría Técnica y 3 organizaciones invitadas a colaborar, que lo leen sin poder cambiarlo",
+      );
+    });
+
+    it("invitadas sin quien revise: el verbo concuerda con cuántas son", () => {
+      expect(publicado({ owner: true, admissibilityReviewer: false, invitedOrganizations: 1 })).toBe(
+        "Tu organización y 1 organización invitada a colaborar, que lo lee sin poder cambiarlo",
+      );
+      expect(publicado({ owner: true, admissibilityReviewer: false, invitedOrganizations: 2 })).toBe(
+        "Tu organización y 2 organizaciones invitadas a colaborar, que lo leen sin poder cambiarlo",
+      );
+    });
+
+    it("si sólo lo lee su organización lo dice así, diga lo que diga la etiqueta guardada", () => {
+      expect(publicado({ owner: true, admissibilityReviewer: false, invitedOrganizations: 0 })).toBe(
+        "Privada · solo tu organización",
+      );
+    });
+
+    it("`null` no es un número: a la dueña no se le afirma ninguna invitada", () => {
+      // `null` es «no se informa» y sólo llega a quien lee desde fuera. Si un
+      // día le llegara a la dueña, no se inventa una cifra.
+      expect(publicado({ owner: true, admissibilityReviewer: true, invitedOrganizations: null })).toBe(
+        "Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo",
+      );
+    });
+
+    it("enviado a revisión: manda `visibleTo`, y dice que la Secretaría Técnica lo está revisando", () => {
+      expect(
+        quienVeElDesafio({
+          status: "submitted",
+          visibility: "private",
+          visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: 0 },
+        }),
+      ).toBe("Tu organización y la Secretaría Técnica, que revisa su admisibilidad");
+    });
+
+    it("un borrador sigue siendo sólo de su organización, también con `visibleTo`", () => {
+      expect(
+        quienVeElDesafio({
+          status: "draft",
+          visibility: "private",
+          visibleTo: { owner: true, admissibilityReviewer: false, invitedOrganizations: 0 },
+        }),
+      ).toBe("Privada · solo tu organización");
+    });
+  });
+
+  describe("quién ve un desafío de OTRA organización que ésta revisa", () => {
+    const ajeno = { owner: true as const, admissibilityReviewer: true, invitedOrganizations: null };
+
+    it("enviado a su revisión: su organización y quien revisa, sin cifra de invitadas", () => {
+      const texto = quienVeElDesafioAjeno({ status: "submitted", visibility: "private", visibleTo: ajeno });
+      expect(texto).toBe("Su organización y quien revisa su admisibilidad");
+      expect(texto).not.toMatch(/\d/);
+    });
+
+    it("publicado: nombra la regla —las que su dueña invite— y no afirma cuántas, que no se le informa", () => {
+      const texto = quienVeElDesafioAjeno({ status: "published", visibility: "ecosystem", visibleTo: ajeno });
+      expect(texto).toBe(
+        "Su organización, quien revisa su admisibilidad y las organizaciones que invite a colaborar",
+      );
+      expect(texto).not.toMatch(/ecosistema|\d/i);
+    });
+
+    it("cerrado: las invitadas dejan de leerlo, y no se las nombra", () => {
+      expect(quienVeElDesafioAjeno({ status: "closed", visibility: "ecosystem", visibleTo: ajeno })).toBe(
+        "Su organización y quien revisa su admisibilidad",
+      );
+    });
+
+    it("sin `visibleTo` (un API anterior a la 0089): lo de antes", () => {
+      expect(quienVeElDesafioAjeno({ status: "submitted", visibility: "private" })).toBe(
+        "Su organización y quien revisa su admisibilidad",
+      );
+      expect(quienVeElDesafioAjeno({ status: "published", visibility: "ecosystem" })).toBe("Ecosistema");
     });
   });
 
