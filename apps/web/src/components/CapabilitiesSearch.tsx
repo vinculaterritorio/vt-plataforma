@@ -596,7 +596,10 @@ export function CapabilitiesSearch({
             return (
               <tr key={c.id} data-testid={`cap-${c.id}`}>
                 <td data-label="Capacidad">
-                  <span className={styles.titleLink}>{c.title}</span>
+                  {/* Es el nombre de la fila, no un enlace: no lleva a ningún
+                      sitio (la ficha de una capacidad no existe; lo que se
+                      puede hacer con ella son los controles de su fila). */}
+                  <span className={propios.tituloDeFila}>{c.title}</span>
                   {c.taxonomyLabel && (
                     <span className={styles.visibility}> · {c.taxonomyLabel}</span>
                   )}

@@ -7,6 +7,24 @@
  */
 
 /*
+ * EL TÍTULO DE LA FILA ES TEXTO, NO UN ENLACE.
+ *
+ * Usaba `.titleLink` de la hoja común de listados, que está escrita para el
+ * enlace del título de una necesidad: al pasar por encima se ponía azul y
+ * subrayado, y en móvil medía 44 px de alto como un objetivo táctil. Pero aquí
+ * es un `<span>`: no lleva a ningún sitio. Prometía con la forma un destino
+ * que no existe —se pulsaba y no pasaba nada— y gastaba 44 px por tarjeta en
+ * algo que no se pulsa.
+ *
+ * Lo que conserva es lo que lo hace título: texto primario y peso 600. Sin
+ * hover, sin `min-height` y sin `cursor`: nada que diga «tócame».
+ */
+.tituloDeFila {
+  color: var(--vt-sem-text-primary);
+  font-weight: 600;
+}
+
+/*
  * Los controles de una fila propia. Antes iban separados por espacios en
  * blanco dentro del JSX (`{' '}`), que no es un espaciado: no se alinea, no
  * salta de línea con criterio y en la tarjeta de móvil dejaba los botones

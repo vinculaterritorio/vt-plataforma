@@ -4,6 +4,8 @@
  * `null` por un motivo de privacidad y no por falta de dato.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe, toHaveNoViolations } from "jest-axe";
@@ -237,6 +239,35 @@ describe("CapabilitiesSearch", () => {
     expect(insignias.map((i) => i.getAttribute('data-estado'))).toEqual(estados);
     expect(new Set(insignias.map((i) => i.className)).size).toBe(4);
     expect(new Set(insignias.map((i) => i.querySelector('svg')!.innerHTML)).size).toBe(4);
+  });
+
+  describe('el título de la fila es texto, y no promete un destino que no existe (gate de UI)', () => {
+    it('no es un enlace ni un botón, y no lleva la clase del enlace de título de los listados', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap() as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      const titulo = within(fila).getByText('Laboratorio de agroindustria');
+      expect(titulo.tagName).toBe('SPAN');
+      expect(titulo.closest('a, button')).toBeNull();
+      expect(titulo.hasAttribute('tabindex')).toBe(false);
+      // `.titleLink` es para un enlace de verdad: hover azul y subrayado, y 44 px en móvil.
+      expect(titulo.className).not.toMatch(/titleLink/);
+      expect(titulo.className).toMatch(/tituloDeFila/);
+    });
+
+    it('su regla no tiene nada que diga «tócame»: ni hover, ni alto mínimo, ni cursor, ni subrayado', () => {
+      const css = readFileSync(resolve(__dirname, 'CapabilitiesSearch.module.css'), 'utf8').replace(
+        /\/\*[\s\S]*?\*\//g,
+        '',
+      );
+      const reglas = [...css.matchAll(/([^{}]*\.tituloDeFila[^{}]*)\{([^}]*)\}/g)];
+      // Una sola regla, sin pseudoclases ni variantes por ancho.
+      expect(reglas.map((r) => r[1]!.trim())).toEqual(['.tituloDeFila']);
+      const cuerpo = reglas[0]![2]!;
+      expect(cuerpo).not.toMatch(/min-height|cursor|text-decoration|transition/);
+      expect(cuerpo).toMatch(/color:\s*var\(--vt-sem-text-primary\)/);
+      expect(cuerpo).toMatch(/font-weight:\s*600/);
+    });
   });
 
   describe('«la región», no «el ecosistema» (I-6)', () => {
