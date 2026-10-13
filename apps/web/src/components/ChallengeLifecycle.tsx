@@ -141,6 +141,7 @@ interface Props {
 const NOTA_REVISION = 'ch-nota-revision-minimo';
 const NOTA_CIERRE = 'ch-motivo-cierre-minimo';
 const NOTA_ENVIO = 'ch-envio-quien-lo-ve';
+const NOTA_ADMISIBLE = 'ch-nota-no-se-guarda';
 
 /** Los eventos que cierran un desafío: el cierre y la inadmisibilidad. */
 const EVENTOS_DE_CIERRE = ['ChallengeClosed', 'ChallengeRejected'];
@@ -355,6 +356,13 @@ export function ChallengeLifecycle({
    * la nota: es la única de las tres salidas que el motor acepta sin motivo.
    */
   const notaCorta = esCorto(nota, MIN_MOTIVO_DESAFIO);
+  /**
+   * #350. Con «admisible» la nota no viaja ni se guarda: no hay dónde (decisión
+   * del concilio, 13-10-2026). Si hay algo escrito se DICE junto al botón,
+   * antes de pulsarlo, y el botón no se bloquea: declarar admisible con texto
+   * a medio escribir es legítimo, lo que no puede pasar es creer que quedó.
+   */
+  const notaQueNoSeGuardara = nota.trim() !== '';
   const motivoCorto = esCorto(motivo, MIN_MOTIVO_DESAFIO);
 
   const opcionesDeCatalogo = (catalogo ?? [])
@@ -505,7 +513,7 @@ export function ChallengeLifecycle({
             <Textarea
               id="ch-nota-revision"
               label="Qué falta, o por qué no es admisible"
-              helpText="Obligatorio salvo para declararlo admisible."
+              helpText="Para pedir antecedentes o declararlo inadmisible. Al declararlo admisible este texto no se usa ni se guarda."
               rows={3}
               value={nota}
               onChange={(e) => setNota(e.target.value)}
@@ -518,13 +526,22 @@ export function ChallengeLifecycle({
                 para="pedir antecedentes o declararlo inadmisible"
               />
             )}
+            {notaQueNoSeGuardara && (
+              <p id={NOTA_ADMISIBLE} className={styles.explicacion}>
+                Lo que escribiste arriba no se usará ni se guardará al declararlo
+                admisible.
+              </p>
+            )}
             <div className={styles.acciones}>
               <Button
                 variant="secondary"
                 loading={ocupado === 'admisible'}
+                aria-describedby={notaQueNoSeGuardara ? NOTA_ADMISIBLE : undefined}
                 onClick={() =>
                   ejecutar(
                     'admisible',
+                    // Sin nota, aunque haya texto en el campo: el cuerpo es
+                    // sólo `{"outcome":"admisible"}`.
                     () => reviewChallenge(id, 'admisible'),
                     'Desafío declarado admisible.',
                   )
