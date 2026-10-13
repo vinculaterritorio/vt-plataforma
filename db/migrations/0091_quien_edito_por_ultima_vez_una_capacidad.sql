@@ -87,10 +87,9 @@
 -- `SET LOCAL row_security = off` —con las tablas forzadas el migrador vería
 -- cero filas y el relleno no haría nada, en silencio— y abre una ventana sin
 -- FORCE sobre las dos tablas. La ventana no la ve nadie más: `ALTER TABLE` toma
--- un bloqueo exclusivo que dura hasta el COMMIT, y un ROLLBACK la deshace. El
--- bloqueo alcanza a `audit_event`, donde escribe casi toda la aplicación: son
--- milisegundos, y con `lock_timeout` la migración falla pronto en vez de
--- encolar a nadie. Antes de añadir la clave VERIFICA el valor de cada
+-- un bloqueo exclusivo que dura hasta el COMMIT, y un ROLLBACK la deshace. Lo
+-- que ese bloqueo le cuesta a quien esté usando la aplicación está más abajo,
+-- en «QUÉ BLOQUEA». Antes de añadir la clave VERIFICA el valor de cada
 -- capacidad contra la bitácora —no sólo que no quedó nulo—, por un camino
 -- distinto del que usó el relleno, y cuenta lo que la clave rechazaría; las dos
 -- cosas con identificadores. `convalidated` no se usa como evidencia.
@@ -99,6 +98,53 @@
 -- `db/tests/m02-quien-edito-por-ultima-vez.sql` los ejecuta, copiados tal
 -- cual, sobre filas plantadas (con una y dos ediciones, sin autora, con eventos
 -- de otra organización y de otro tipo, con un valor ya escrito).
+--
+-- ─── QUÉ BLOQUEA, Y QUÉ LE PASA A QUIEN ESTÉ USANDO LA APLICACIÓN ───────────
+-- Esta cabecera decía que la migración «falla pronto en vez de encolar a
+-- nadie». No era exacto (H-7 del CONTRA, 13-10-2026). Lo que hace, en orden:
+--
+--   1. Pide el bloqueo exclusivo de `capability`. Mientras lo espera, toda
+--      lectura y escritura de capacidades que llegue se pone en cola detrás; y
+--      cuando lo obtiene, lo conserva hasta el COMMIT.
+--   2. Con ése en la mano, pide el de `audit_event`. Mientras lo espera se
+--      encolan detrás las escrituras de bitácora, es decir, casi cualquier
+--      operación de la aplicación que guarde algo.
+--   3. Con los dos, el trabajo son milisegundos, y el COMMIT los suelta.
+--
+-- Cada espera está acotada por `lock_timeout`. Si vence, la migración aborta,
+-- no queda nada aplicado y la cola se libera. Lo peor que ve una persona es su
+-- petición parada ese tiempo, una vez por tabla.
+--
+-- EL INTERBLOQUEO. Una transacción que ya escribió en la bitácora y DESPUÉS
+-- toca `capability` espera a la migración, que la espera a ella. PostgreSQL
+-- rompe el ciclo abortando a una de las dos cuando pasa `deadlock_timeout`, y
+-- puede tocarle a la petición de la persona. Medido el 13-10-2026 sobre una
+-- base desechable, con el `lock_timeout = '5s'` que esta migración traía y
+-- `deadlock_timeout = 1s`: la transacción de la aplicación recibió «deadlock
+-- detected» a los 2,5 s y la migración se aplicó; con la transacción bloqueada
+-- antes, la abortada fue la migración, al segundo.
+--
+-- Por eso `lock_timeout` se fija a la MITAD de `deadlock_timeout` (entre
+-- 100 ms y 1 s): la migración se rinde antes de que el detector llegue a
+-- elegir víctima. Medido con el cambio, en los dos casos: la migración aborta
+-- a los 0,5 s con «canceling statement due to lock timeout» y la transacción
+-- de la aplicación termina bien. A cambio aborta con más facilidad si hay una
+-- transacción larga abierta. Abortar es limpio: no aplica nada, y se repite.
+--
+-- ─── CÓMO Y CUÁNDO SE APLICA ────────────────────────────────────────────────
+--   · Con POCO tráfico. Es una parada de hasta `lock_timeout` por tabla para
+--     quien esté guardando algo, y con la aplicación en uso intenso la
+--     migración abortará una y otra vez.
+--   · Orden: PRIMERO esta migración, DESPUÉS el API que la acompaña. Al revés,
+--     registrar o editar una capacidad da error: ese API escribe la columna.
+--   · En el MISMO acto, arrancar el API nuevo (en local, recrear el
+--     contenedor: `docker compose up -d api`). Lo que se edite en medio con un
+--     API anterior que ya tenga la ruta de edición no mueve la columna: ver
+--     «ENTRE ESTA MIGRACIÓN Y EL API QUE LA ESCRIBE».
+--   · Si aborta con «lock timeout» o «deadlock detected» no ha cambiado nada:
+--     se espera a que haya menos tráfico y se vuelve a lanzar.
+--   · En producción, por el runbook: respaldo y ensayo sobre una copia con sus
+--     propietarios. `desplegar-api.sh` no aplica migraciones.
 --
 -- ─── LO QUE NO SE HACE ──────────────────────────────────────────────────────
 -- Ni política RLS nueva ni cambio en las dos de `capability` (0013): abrir una
@@ -127,9 +173,20 @@
 
 BEGIN;
 
--- ALTER TABLE toma ACCESS EXCLUSIVE. Si alguien tiene una de las dos tablas
--- ocupada, se falla pronto en vez de encolar a toda la aplicación.
-SET LOCAL lock_timeout = '5s';
+-- Cuánto espera cada bloqueo exclusivo (ALTER TABLE) antes de rendirse: la
+-- MITAD de `deadlock_timeout`, entre 100 ms y 1 s. Ver «QUÉ BLOQUEA» en la
+-- cabecera. Por debajo de `deadlock_timeout` a propósito: si esta migración
+-- entra en un interbloqueo con una transacción de la aplicación, se rinde ella
+-- antes de que el detector de PostgreSQL llegue a elegir víctima, que podría
+-- ser la petición de una persona.
+DO $espera$
+DECLARE
+  detector_ms bigint;
+BEGIN
+  detector_ms := (extract(epoch FROM current_setting('deadlock_timeout')::interval) * 1000)::bigint;
+  PERFORM set_config('lock_timeout', least(1000, greatest(100, detector_ms / 2))::text || 'ms', true);
+END
+$espera$;
 -- El cable trampa de LEARN-061: una lectura que la RLS filtraría da error en
 -- vez de cero filas.
 SET LOCAL row_security = off;
