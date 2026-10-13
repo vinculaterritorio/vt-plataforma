@@ -148,6 +148,13 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   /** Capacidades: la de la invitada y la de la universidad que nadie invitó. */
   let capInvitada: string;
   let capNoInvitada: string;
+  /**
+   * Y una de la Secretaría Técnica, que es la organización que REVISA la
+   * admisibilidad (C-6). Por las rutas de hoy no podría registrarla —el guard
+   * sólo deja a una universidad—; se planta por SQL, que es como existiría una
+   * anterior a esa regla.
+   */
+  let capOperador: string;
 
   /** D1: el del recorrido. D2: se rechaza. D3: vence. D4: lo responde quien invita. */
   let d1: string;
@@ -384,6 +391,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       ).rows[0]!.id;
     capInvitada = await capacidad(ORG_UBB, `${MARCA} Laboratorio de poscosecha`);
     capNoInvitada = await capacidad(ORG_UNACH, `${MARCA} Grupo de agroindustria`);
+    capOperador = await capacidad(ORG_ST_NUBLE, `${MARCA} Mesa técnica regional`);
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -453,14 +461,15 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       `${MARCA}%`,
     ]);
     await migrador.comoOrg(ag, `DELETE FROM need WHERE title LIKE $1`, [`${MARCA}%`]);
-    for (const org of [ORG_UBB, ORG_UNACH]) {
+    for (const org of [ORG_UBB, ORG_UNACH, ORG_ST_NUBLE]) {
       await migrador.comoOrg(org, `DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
     }
     // La bitácora de las organizaciones que escribieron sobre estos desafíos. La
     // de la otra empresa sólo tendría algo si la invitación cruzada de C-4
     // hubiera entrado: se limpia igual, para que un rojo no deje residuo que
-    // después impida borrar su identidad.
-    for (const org of [ag, ORG_UBB, ORG_ANDES_SPA]) {
+    // después impida borrar su identidad. Y la de la Secretaría Técnica, que en
+    // el caso de C-6 responde una invitación.
+    for (const org of [ag, ORG_UBB, ORG_ANDES_SPA, ORG_ST_NUBLE]) {
       await migrador.comoOrg(
         org,
         `DELETE FROM audit_event
@@ -986,6 +995,63 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(cerrado.status).toBe("closed");
     expect(cerrado.closureReason).toBe("Ya encontramos con quién trabajar.");
     expect(cerrado.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: 0 });
+  });
+
+  // ─────────────── C-6 del CONTRA: la organización que REVISA y además es INVITADA
+  it("ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación", async () => {
+    /*
+     * ESTO NO ES UNA REGLA: es una MEDICIÓN de lo que hace el API el 13-10-2026,
+     * escrita para que la decisión del dueño tenga de dónde partir y para que
+     * cambiar el comportamiento sea un acto deliberado —quien lo cambie tendrá
+     * que cambiar esta prueba, y decir por qué—.
+     *
+     * La Secretaría Técnica revisa la admisibilidad de los desafíos (0081), y por
+     * eso ya lee los que le enviaron. Si además la empresa la INVITA a colaborar
+     * en uno, la ficha tiene dos caminos para traerlo y gana el primero que se
+     * prueba, que es el de revisión (`getChallenge`): `access` no dice que fue
+     * invitada y la invitación no viaja.
+     */
+    const desafio = (await publicar(`${MARCA} mesa técnica invitada`)).id;
+    const inv = (await invitar(await enListaCorta(desafio, capOperador), MENSAJE)).id;
+
+    // 1. LA FICHA: como revisora. Ni `access: invitation` ni `receivedInvitations`.
+    const ficha = await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_ST));
+    expect(ficha.access).toBe("admissibility_review");
+    expect(ficha).not.toHaveProperty("receivedInvitations");
+    expect(ficha.visibleTo.invitedOrganizations).toBeNull();
+    // Recibe lo que recibe quien revisa, que la invitada a secas NO recibe.
+    expect(ficha.reviewedAt).not.toBeNull();
+    // Y la lista de siempre la trae igual, por el mismo camino.
+    const enLaDeSiempre = (await ok<Desafio[]>(await pedir("/challenges?limit=200", SID_ST))).find(
+      (x) => x.id === desafio,
+    );
+    expect(enLaDeSiempre?.access).toBe("admissibility_review");
+    expect(enLaDeSiempre).not.toHaveProperty("receivedInvitations");
+
+    // 2. LA LISTA DE INVITACIONES y LA BANDEJA sí lo saben: ahí sólo hay un camino.
+    const enLaDeInvitadas = (await invitados(SID_ST)).filas.find((x) => x.id === desafio);
+    expect(enLaDeInvitadas?.access).toBe("invitation");
+    expect(enLaDeInvitadas?.receivedInvitations?.map((i) => i.id)).toEqual([inv]);
+    const pendiente = await enBandeja(SID_ST, inv);
+    expect(pendiente, "la bandeja de quien revisa no trae la invitación que recibió").toBeDefined();
+    expect(pendiente!.desafioId).toBe(desafio);
+
+    // 3. RESPONDER: el API se lo permite, con el id que la ficha no le dio.
+    const respuesta = await enviar(`/collaboration-invitations/${inv}/actions/respond`, SID_ST, {
+      response: "aceptada",
+      note: NOTA,
+    });
+    expect(respuesta.status, await respuesta.clone().text()).toBe(200);
+    expect((await json<Invitacion>(respuesta)).status).toBe("aceptada");
+    expect((await respuestasEnBitacora(ORG_ST_NUBLE, desafio)).map((e) => e.detail.disposition)).toEqual(["aceptada"]);
+
+    // 4. Y después de aceptar, la ficha sigue sin decirle nada de su invitación.
+    const despues = await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_ST));
+    expect(despues.access).toBe("admissibility_review");
+    expect(despues).not.toHaveProperty("receivedInvitations");
+    expect(await enBandeja(SID_ST, inv)).toBeUndefined();
+    // La dueña sí cuenta a esa organización entre las que leen por invitación.
+    expect((await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(1);
   });
 
   // ─────────────────────────────── C-4 del CONTRA: el candidato cruzado (13-10-2026)
