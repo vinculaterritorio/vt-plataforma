@@ -98,11 +98,19 @@ type Accion =
  * regla, y una de ellas fijada al tipo de organización de hoy. Lo que queda
  * vale para cualquier organización que el servidor deje gestionar, y remite a
  * la fila, que es donde está la respuesta de verdad.
+ *
+ * TAMPOCO PROMETE QUE ALGUIEN LA VAYA A VALIDAR (H-5 del CONTRA sobre
+ * `21d76c7`). Decía «a la espera de que la valide una persona de tu
+ * organización que pueda hacerlo» y «su fila dice quién tiene que hacerlo».
+ * El servidor niega ese paso en dos casos: una capacidad sin autora no se
+ * valida desde la aplicación (I-14), y en una universidad con una sola
+ * gestora no queda nadie que pueda (P3b). Ahí la frase prometía a alguien que
+ * no existe. Lo cierto siempre es que queda SIN VALIDAR; el porqué y el paso
+ * siguiente, si lo hay, los dice el motivo de su fila.
  */
 const QUE_ES_PEDIR_REVISION =
-  'Pedir revisión no es validar: deja la capacidad «En revisión» a la espera de que la valide una ' +
-  'persona de tu organización que pueda hacerlo. Si no puedes validarla tú, su fila dice por qué y ' +
-  'quién tiene que hacerlo.';
+  'Pedir revisión no es validar: deja la capacidad «En revisión», y sigue sin validar. ' +
+  'Si no puedes validarla tú, su fila dice por qué.';
 
 /**
  * El control de validación de una fila propia: un botón, o el motivo por el
@@ -209,7 +217,9 @@ function mensajeDeExito(accion: Accion, c: Capability): string {
       if (c.puedeValidar === true) {
         return `${hecho} Puedes validarla tú desde su fila.`;
       }
-      return `${hecho} Tiene que validarla una persona de tu organización que pueda hacerlo.`;
+      // Sin motivo no se promete que alguien vaya a validarla: se dice lo que
+      // es cierto, que no lo está (H-5).
+      return hecho;
     }
     case 'validar':
       return `${t} quedó validada.`;
@@ -283,9 +293,11 @@ interface FalloDeAccion {
  * código es el mismo para los dos), así que el texto nombra las dos cosas en
  * vez de adivinar con el estado que tenía al abrir la página.
  *
- * Quién podrá validarla no se enuncia aquí con detalle: «otra persona», que
- * es cierto siempre tras editarla uno mismo; el resto lo dice su fila con las
- * palabras del servidor.
+ * Quién podrá validarla NO se enuncia aquí. Decía «tiene que validarla otra
+ * persona», y el servidor lo niega para una capacidad sin autora y para una
+ * universidad con una sola gestora (H-5 del CONTRA): era prometer un paso que
+ * puede no existir. Lo cierto siempre es que queda sin validar; el resto lo
+ * dice su fila, con las palabras del servidor.
  */
 function textoAlVolver(aviso: AvisoAlVolver): { anulo: boolean; titulo: string; texto: string } {
   const t = `«${aviso.titulo}»`;
@@ -296,8 +308,8 @@ function textoAlVolver(aviso: AvisoAlVolver): { anulo: boolean; titulo: string; 
         titulo: `Se anuló la validación o el rechazo de ${t}`,
         texto:
           'Guardaste un cambio en su contenido, y lo que se había validado o rechazado era el texto anterior. ' +
-          'La capacidad volvió a «Declarada»: para que quede validada tiene que validarla otra persona. ' +
-          'Puedes pedir revisión desde su fila.',
+          'La capacidad volvió a «Declarada» y queda sin validar. ' +
+          'Su fila dice si puedes validarla o por qué no, y desde ahí se puede pedir revisión.',
       };
     case 'revision_anulada':
       return {

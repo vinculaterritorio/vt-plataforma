@@ -104,19 +104,26 @@ const EDICION_NO_DISPONIBLE =
  * Es texto de esta página porque el servidor no manda ninguno para esto. Dice
  * lo que hace `PATCH /capabilities/{id}` y nada más: quién podrá validarla
  * después lo dice el servidor en el listado, fila a fila.
+ *
+ * Por eso NO promete que «otra persona tendrá que validarla» (H-5 del CONTRA
+ * sobre `21d76c7`): una capacidad sin autora no se valida desde la aplicación,
+ * y en una universidad con una sola gestora no queda nadie que pueda. Lo que
+ * es cierto siempre es que queda sin validar.
  */
 const QUE_ANULA_GUARDAR: Record<string, { titulo: string; texto: string }> = {
   validada: {
     titulo: 'Guardar un cambio anula la validación',
     texto:
       'Esta capacidad está validada, y la validación es sobre el texto que tiene ahora. ' +
-      'Si guardas un cambio en su contenido deja de valer: la capacidad vuelve a «Declarada» y otra persona tendrá que validarla de nuevo.',
+      'Si guardas un cambio en su contenido deja de valer: la capacidad vuelve a «Declarada» y queda sin validar. ' +
+      'Quién puede validarla de nuevo lo dice su fila en el listado.',
   },
   rechazada: {
     titulo: 'Guardar un cambio anula el rechazo',
     texto:
       'Esta capacidad está rechazada, y el rechazo es sobre el texto que tiene ahora. ' +
-      'Si guardas un cambio en su contenido deja de valer: la capacidad vuelve a «Declarada», lista para que otra persona la valide.',
+      'Si guardas un cambio en su contenido deja de valer: la capacidad vuelve a «Declarada» y queda sin validar. ' +
+      'Quién puede validarla lo dice su fila en el listado.',
   },
   en_revision: {
     titulo: 'Guardar un cambio anula la revisión pedida',

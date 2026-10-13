@@ -438,8 +438,8 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
     };
 
     it.each([
-      ['validada', 'Guardar un cambio anula la validación', /otra persona tendrá que validarla de nuevo/],
-      ['rechazada', 'Guardar un cambio anula el rechazo', /lista para que otra persona la valide/],
+      ['validada', 'Guardar un cambio anula la validación', /queda sin validar\. Quién puede validarla de nuevo lo dice su fila en el listado\./],
+      ['rechazada', 'Guardar un cambio anula el rechazo', /queda sin validar\. Quién puede validarla lo dice su fila en el listado\./],
       // «En revisión» no tenía aviso: quien la editaba no sabía que su
       // petición de revisión se anulaba.
       ['en_revision', 'Guardar un cambio anula la revisión pedida', /habrá que pedir revisión otra vez/],
@@ -456,6 +456,9 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
       // No enuncia quién podrá validarla con palabras de la web: eso lo dice
       // el servidor en el listado.
       expect(aviso.textContent).not.toMatch(/universidad|gestor/i);
+      // Ni promete que otra persona la vaya a validar (H-5 del CONTRA): sin
+      // autora o con una sola gestora, el servidor lo niega.
+      expect(aviso.textContent).not.toMatch(/otra persona|tendrá que|lista para que/i);
     });
 
     it('una capacidad «declarada» no lleva aviso: guardar no le anula nada', async () => {

@@ -670,13 +670,19 @@ describe("CapabilitiesSearch", () => {
   });
 
   describe('pedir revisión tiene control en pantalla, y dice que no es validar (I-15)', () => {
-    const NOTA = /Pedir revisión no es validar: deja la capacidad «En revisión» a la espera de que la valide una persona de tu organización que pueda hacerlo\. Si no puedes validarla tú, su fila dice por qué y quién tiene que hacerlo\./;
+    const NOTA = /Pedir revisión no es validar: deja la capacidad «En revisión», y sigue sin validar\. Si no puedes validarla tú, su fila dice por qué\./;
     /*
      * Lo que la web NO dice con palabras propias: la regla de quién valida es
      * del servidor y llega redactada en cada fila. Hasta el 13-10-2026 la nota
      * y dos ramas del aviso la repetían, y decían «tu universidad».
      */
     const REGLA_CON_PALABRAS_PROPIAS = /universidad|gestor|registr|edit[oó]/i;
+    /*
+     * Ni promete que alguien la vaya a validar (H-5 del CONTRA): el servidor lo
+     * niega para una capacidad sin autora y para una universidad con una sola
+     * gestora. Lo cierto siempre es que queda sin validar.
+     */
+    const PROMETE_QUE_ALGUIEN_VALIDARA = /otra persona|tiene que validarla|tendrá que|a la espera de que|quién tiene que/i;
 
     it('la nota no enuncia la regla ni nombra el tipo de organización: remite a la fila', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
@@ -684,9 +690,10 @@ describe("CapabilitiesSearch", () => {
       await screen.findByTestId('cap-c-1');
       const nota = screen.getByText(NOTA);
       expect(nota.textContent).not.toMatch(REGLA_CON_PALABRAS_PROPIAS);
+      expect(nota.textContent).not.toMatch(PROMETE_QUE_ALGUIEN_VALIDARA);
     });
 
-    it('si el servidor dice que no puede y no da motivo, el aviso no inventa la regla', async () => {
+    it('si el servidor dice que no puede y no da motivo, el aviso no inventa la regla ni promete que alguien la valide', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       vi.mocked(setValidationStatus).mockResolvedValue(
         cap({ id: 'c-1', validationStatus: 'en_revision', puedeValidar: false, motivoNoPuedeValidar: null }) as never,
@@ -696,10 +703,10 @@ describe("CapabilitiesSearch", () => {
       fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       const aviso = await screen.findByRole('status');
       expect(aviso.textContent).toBe(
-        'Se pidió la revisión de «Laboratorio de agroindustria». Todavía no está validada: queda «En revisión». ' +
-          'Tiene que validarla una persona de tu organización que pueda hacerlo.',
+        'Se pidió la revisión de «Laboratorio de agroindustria». Todavía no está validada: queda «En revisión».',
       );
       expect(aviso.textContent).not.toMatch(REGLA_CON_PALABRAS_PROPIAS);
+      expect(aviso.textContent).not.toMatch(PROMETE_QUE_ALGUIEN_VALIDARA);
     });
 
     it('la autora puede pedir revisión de lo suyo, aunque no pueda validarlo', async () => {
@@ -969,8 +976,12 @@ describe("CapabilitiesSearch", () => {
       expect(aviso.textContent).toContain('lo que se había validado o rechazado era el texto anterior');
       expect(aviso.textContent).toContain('volvió a «Declarada»');
       // Qué hacer.
-      expect(aviso.textContent).toContain('tiene que validarla otra persona');
-      expect(aviso.textContent).toContain('Puedes pedir revisión desde su fila.');
+      expect(aviso.textContent).toContain('queda sin validar');
+      expect(aviso.textContent).toContain(
+        'Su fila dice si puedes validarla o por qué no, y desde ahí se puede pedir revisión.',
+      );
+      // No promete que otra persona la vaya a validar: puede no haberla (H-5).
+      expect(aviso.textContent).not.toMatch(/otra persona|tiene que validarla|tendrá que/i);
       // El color no va solo: icono decorativo y título.
       expect(aviso.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
       // Y no es el párrafo gris de «lista cortada» ni el de un motivo.

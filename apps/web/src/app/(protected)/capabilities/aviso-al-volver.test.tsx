@@ -127,7 +127,7 @@ describe('editar una capacidad y volver al listado', () => {
     expect(aviso).not.toBeNull();
     expect(aviso.getAttribute('role')).toBe('status');
     expect(aviso.textContent).toContain('Se anuló la validación o el rechazo de «Laboratorio de Fabricación»');
-    expect(aviso.textContent).toContain('Puedes pedir revisión desde su fila.');
+    expect(aviso.textContent).toContain('desde ahí se puede pedir revisión.');
     // Y la fila ofrece justo eso.
     expect(screen.getByRole('button', { name: /^Pedir revisión «/ })).toBeDefined();
 
