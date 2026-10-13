@@ -89,6 +89,23 @@ function hayUltimoContextoQueAbrir(session: Session): boolean {
   return Boolean(session.lastMembershipId) && session.lastMembershipAvailable === true;
 }
 
+/**
+ * Pantallas donde el contexto lo decide LA PANTALLA y el proveedor no abre
+ * ninguno por su cuenta: dos dueños para una misma decisión es una carrera.
+ *
+ *   · `/contexto` ofrece las membresías y espera (con una sola, la activa ella).
+ *   · `/auth/callback` —el retorno del acceso— lee la sesión y, si llega sin
+ *     contexto, entrega la decisión a `/contexto`. Hasta el 13-10-2026 no estaba
+ *     aquí (H4 del CONTRA de #337): el proveedor veía la sesión sin contexto y
+ *     abría el último MIENTRAS la pantalla navegaba al selector. Medido en
+ *     `__tests__/ultimo-contexto.test.tsx`: un `POST …/activate` y un
+ *     `router.replace('/contexto?…')` a la vez.
+ */
+function laPantallaDecideElContexto(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return pathname.startsWith('/contexto') || pathname.startsWith('/auth/callback');
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [session, setSession] = useState<Session | null>(null);
@@ -399,6 +416,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    *
    * No se arregla serializando ni reintentando: son dos dueños para una misma
    * decisión, y en esa pantalla el dueño es la pantalla.
+   *
+   * Lo mismo vale para `/auth/callback`, que es quien manda a `/contexto`
+   * cuando la sesión llega sin contexto: ver `laPantallaDecideElContexto`.
    */
   useEffect(() => {
     if (loading || !session || session.activeContext) {
@@ -408,7 +428,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Sólo en la LLEGADA sin contexto. Si esta pestaña ya tuvo uno y lo perdió,
     // no se abre otro: se avisa (`contexto-perdido`) y elige la persona.
     if (tuvoContexto) return;
-    if (pathname?.startsWith('/contexto')) return;
+    if (laPantallaDecideElContexto(pathname)) return;
     // El candado se cierra ANTES de cualquier await: entre el `return` de
     // arriba y la primera peticion no puede colarse la segunda invocacion.
     if (autoActivacionIntentada.current) return;
@@ -486,7 +506,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * no va a intentar nada, esto es false desde el primer render.
    */
   const sinContexto = session !== null && !session.activeContext;
-  const enPantallaDeContexto = Boolean(pathname?.startsWith('/contexto'));
+  const enPantallaDeContexto = laPantallaDecideElContexto(pathname);
   const eligiendoContexto =
     sinContexto &&
     // La misma regla que el efecto: una pestaña que ya tuvo contexto no abre otro.

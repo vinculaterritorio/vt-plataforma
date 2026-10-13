@@ -32,16 +32,31 @@ import { useState } from 'react';
 import { SessionProvider, useSession } from '@/contexts/SessionContext';
 import { SessionGuard } from '@/components/SessionGuard';
 import { Shell } from '@/components/Shell';
+import CallbackPage from '@/app/auth/callback/page';
 
 const ABRIENDO = 'Abriendo tu último contexto';
 const ELIGE = /Elige un contexto con el botón/;
 const ACTIVAR = 'POST /contexts/actions/activate';
 
-const { servidor, PEDIDAS, MONTAJES, ruta } = vi.hoisted(() => {
+const { servidor, PEDIDAS, MONTAJES, ruta, enrutador } = vi.hoisted(() => {
   const PEDIDAS: string[] = [];
   /** Con qué contexto se montó el contenido, cada vez que se montó. */
   const MONTAJES: string[] = [];
-  const ruta = { actual: '/mi-trabajo' };
+  /** Dónde está el navegador, con qué parámetros, y adónde lo mandó la pantalla. */
+  const ruta = { actual: '/mi-trabajo', parametros: '', reemplazos: [] as string[] };
+  /*
+   * UNO solo, como el de Next, que es estable entre renders. Con un objeto
+   * nuevo en cada `useRouter()` los efectos que dependen de él —el del retorno
+   * del acceso— se volverían a disparar en cada render, y la prueba mediría un
+   * bucle que la aplicación no tiene.
+   */
+  const enrutador = {
+    push: () => undefined,
+    replace: (destino: string) => {
+      ruta.reemplazos.push(destino);
+    },
+    refresh: () => undefined,
+  };
 
   interface Contexto {
     membershipId: string;
@@ -191,7 +206,7 @@ const { servidor, PEDIDAS, MONTAJES, ruta } = vi.hoisted(() => {
       });
     },
   };
-  return { servidor, PEDIDAS, MONTAJES, ruta };
+  return { servidor, PEDIDAS, MONTAJES, ruta, enrutador };
 });
 
 vi.mock('@/services/api', async (original) => ({
@@ -208,9 +223,9 @@ vi.mock('@/services/api', async (original) => ({
 }));
 vi.mock('next/navigation', () => ({
   useParams: () => ({}),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => enrutador,
   usePathname: () => ruta.actual,
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(ruta.parametros),
 }));
 
 const { GESTORA, REPRESENTANTE, SECRETARIA } = servidor;
@@ -322,6 +337,8 @@ beforeEach(() => {
   PEDIDAS.length = 0;
   MONTAJES.length = 0;
   ruta.actual = '/mi-trabajo';
+  ruta.parametros = '';
+  ruta.reemplazos.length = 0;
   servidor.orden = [SECRETARIA, GESTORA, REPRESENTANTE];
   servidor.vigentes = new Set([GESTORA.membershipId, REPRESENTANTE.membershipId, SECRETARIA.membershipId]);
   servidor.activa = null;
@@ -732,6 +749,62 @@ describe('#337 · si la persona elige a mano mientras se abre el último, manda 
     expect(servidor.activa).toBe(REPRESENTANTE.membershipId);
     expect(await screen.findByRole('heading', { level: 1, name: /como representante_empresarial$/ })).toBeDefined();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+/*
+ * H4 del CONTRA de #337 (sospecha, medida aquí). `/auth/callback` —el retorno
+ * del acceso— lee la sesión y, si llega sin contexto, manda a
+ * `/contexto?next=…`, que es donde la persona elige. Pero la auto-activación
+ * sólo se excluía en `/contexto`: en `/auth/callback` el proveedor veía una
+ * sesión sin contexto y abría el último por su cuenta MIENTRAS la pantalla
+ * navegaba al selector. Resultado: el selector delante y un contexto abierto
+ * por detrás, dos dueños para la misma decisión.
+ *
+ * Se monta la página de verdad con el proveedor de verdad. Los e2e no pasan
+ * por aquí: acuñan la sesión y abren la pantalla directamente.
+ */
+describe('#337 · al volver del acceso por /auth/callback decide la pantalla, no el proveedor', () => {
+  const llega = () =>
+    render(
+      <SessionProvider>
+        <CallbackPage />
+      </SessionProvider>,
+    );
+
+  it('sin contexto y con un último disponible: manda a /contexto y NO se abre nada por detrás', async () => {
+    ruta.actual = '/auth/callback';
+    ruta.parametros = 'status=ok';
+    servidor.ultima = GESTORA.membershipId;
+    llega();
+
+    // La pantalla hace su trabajo: entrega la decisión a /contexto.
+    await waitFor(() => expect(ruta.reemplazos).toEqual(['/contexto?next=%2Fmi-trabajo']));
+    await asentar();
+
+    // El servidor SÍ ofrecía un último contexto disponible: era lo que tentaba.
+    const sesion = servidor.sesion() as { lastMembershipId: string | null; lastMembershipAvailable: boolean };
+    expect(sesion.lastMembershipId).toBe(GESTORA.membershipId);
+    expect(sesion.lastMembershipAvailable).toBe(true);
+
+    expect(
+      pedidasDe(ACTIVAR),
+      'el proveedor abrió el último contexto mientras la pantalla mandaba a elegirlo',
+    ).toEqual([]);
+    expect(pedidasDe('GET /contexts'), 'ni siquiera tenía que preguntar por los contextos').toEqual([]);
+    expect(servidor.activa).toBeNull();
+  });
+
+  it('conserva el destino que traía, y con contexto ya activo va directo a él sin pasar por /contexto', async () => {
+    ruta.actual = '/auth/callback';
+    ruta.parametros = 'status=ok&next=%2Fneeds';
+    servidor.activa = GESTORA.membershipId;
+    servidor.ultima = GESTORA.membershipId;
+    llega();
+
+    await waitFor(() => expect(ruta.reemplazos).toEqual(['/needs']));
+    await asentar();
+    expect(pedidasDe(ACTIVAR)).toEqual([]);
   });
 });
 
