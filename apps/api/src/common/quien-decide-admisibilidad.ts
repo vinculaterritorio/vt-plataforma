@@ -30,15 +30,36 @@
  * Técnica. Ahora lo comprueba el servicio, antes de escribir y para los tres
  * resultados. El CHECK sigue donde estaba, como segunda barrera.
  *
- * `created_by` no sale de aquí hacia el cliente: ni él ni ningún identificador
- * de persona. Lo que viaja es un booleano y un texto.
+ * ─────────────────────────────────────── A QUIÉN ALCANZA «QUIEN PRESENTA» (E2)
+ *
+ * Concilio del 13-10-2026, tercera ronda, 5 de 5 (interina, a ratificar por el
+ * dueño): «quien presenta no decide» alcanza también a quien REGISTRÓ LA
+ * NECESIDAD DE ORIGEN (`need.created_by`), no sólo a quien creó el desafío. La
+ * necesidad la registra una persona y otra puede convertirla en desafío: las
+ * dos presentaron.
+ *
+ *   · sin necesidad de origen (`need_id` nulo: creación directa, RF-003) rige
+ *     sólo `challenge.created_by`;
+ *   · con necesidad de origen, hace falta haberla LEÍDO para saber quién la
+ *     registró. Si en este contexto la base no la devuelve, se NIEGA: no saber
+ *     quién la registró no es saber que no fue quien mira (falla cerrado).
+ *
+ * Las lecturas del servicio traen para eso dos columnas derivadas junto a la
+ * fila del desafío: `need_legible` y `need_created_by`. Quien revisa desde otra
+ * organización lee la necesidad de origen por la política de la 0081/0082; no
+ * se abrió ninguna política para esto.
+ *
+ * Ni `created_by` ni `need_created_by` salen de aquí hacia el cliente, ni
+ * ningún identificador de persona. Lo que viaja es un booleano y un texto, y el
+ * texto es UNO: no distingue si quien mira registró la necesidad, creó el
+ * desafío o no se pudo saber.
  */
 import type { RequestContext } from "@vt/contracts";
 
 type Fila = Record<string, unknown>;
 
 /**
- * Qué pasó y qué hacer, para quien creó el desafío. Sirve igual a quien actúa
+ * Qué pasó y qué hacer, para quien presentó. Sirve igual a quien actúa
  * como su organización que a quien actúa como Secretaría Técnica: no la manda a
  * «la Secretaría Técnica» como si fuera otro sitio. Sin nombres de restricción,
  * de tabla ni de columna.
@@ -47,7 +68,7 @@ type Fila = Record<string, unknown>;
  * alguna vez llegara a dispararse, y el motivo que lleva la ficha.
  */
 export const MENSAJE_DE_AUTORREVISION =
-  "Este desafío lo creaste tú, y quien crea un desafío no decide su admisibilidad. " +
+  "Quien registró la necesidad o el desafío no decide su admisibilidad. " +
   "La tiene que decidir otra persona de la Secretaría Técnica. " +
   "No necesitas hacer nada más: mientras el desafío esté en revisión, espera esa decisión.";
 
@@ -76,6 +97,29 @@ export const esLaAutoraDelDesafio = (
   fila.created_by !== null &&
   fila.created_by !== undefined &&
   String(fila.created_by) === String(quien.identityId);
+
+/**
+ * ¿Presentó esta identidad lo que se revisa? Es LA comprobación de identidad:
+ * la llaman `registrarRevision`, para el 403, y `loQuePuedeDecidirQuienMira`,
+ * para el booleano de la ficha. Si un día alcanza a alguien más (quien envió a
+ * revisión, por ejemplo), se añade aquí y las dos cambian a la vez.
+ *
+ * La fila tiene que traer `need_legible` y `need_created_by` cuando tiene
+ * `need_id`: sin `need_legible === true` se responde `true`, que es negar.
+ */
+export const presentoLoQueSeRevisa = (
+  fila: Fila,
+  quien: Pick<RequestContext, "identityId">,
+): boolean => {
+  if (esLaAutoraDelDesafio(fila, quien)) return true;
+  if (fila.need_id === null || fila.need_id === undefined) return false;
+  if (fila.need_legible !== true) return true;
+  return (
+    fila.need_created_by !== null &&
+    fila.need_created_by !== undefined &&
+    String(fila.need_created_by) === String(quien.identityId)
+  );
+};
 
 /** Por qué lee el desafío la organización del contexto (`access` en el contrato). */
 export type AccesoAlDesafio = "owner" | "admissibility_review" | "invitation";
@@ -109,7 +153,8 @@ const NADA_QUE_DECIDIR: LoQuePuedeDecidir = {
  *      membresía (act-as de plataforma, que sólo consulta) tampoco;
  *   1. el guard (`challenge.review`): el rol. Responde antes de mirar la fila,
  *      así que para quien además es la autora manda este motivo;
- *   2. el servicio: quien creó el desafío no lo decide.
+ *   2. el servicio: quien presentó —creó el desafío o registró su necesidad
+ *      de origen— no lo decide (`presentoLoQueSeRevisa`).
  *
  * `true` no promete el 2xx: entre la lectura y la pulsación otra persona puede
  * haber decidido, y el servidor responde entonces 409. Lo que sí promete es
@@ -127,7 +172,7 @@ export const loQuePuedeDecidirQuienMira = (
       motivoNoPuedeDecidirAdmisibilidad: mensajeDeRolQueNoRevisaAdmisibilidad(ctx),
     };
   }
-  if (esLaAutoraDelDesafio(fila, ctx)) {
+  if (presentoLoQueSeRevisa(fila, ctx)) {
     return { puedeDecidirAdmisibilidad: false, motivoNoPuedeDecidirAdmisibilidad: MENSAJE_DE_AUTORREVISION };
   }
   return { puedeDecidirAdmisibilidad: true, motivoNoPuedeDecidirAdmisibilidad: null };

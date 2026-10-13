@@ -306,7 +306,7 @@ describe("M03: el ciclo del desafío por HTTP", () => {
       expect(res.status).toBe(403);
       const cuerpo = await json<Envelope>(res);
       expect(cuerpo.error?.code).toBe("VT_AUTH_FORBIDDEN");
-      expect(cuerpo.error?.message).toMatch(/lo creaste tú/);
+      expect(cuerpo.error?.message).toMatch(/^Quien registró la necesidad o el desafío no decide su admisibilidad./);
       expect(cuerpo.error?.message).toMatch(/otra persona/);
       expect(cuerpo.error?.message).not.toMatch(/constraint|violates/i);
     });

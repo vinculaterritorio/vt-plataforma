@@ -127,8 +127,8 @@ export interface Challenge {
   /**
    * #350. Quien mira puede decidir la admisibilidad en
    * `POST /challenges/{id}/actions/review`: el desafío está `submitted`, lo lee
-   * como dueña o por el alcance de revisión, su rol revisa y NO es quien lo
-   * creó. Lo calcula el servidor; la pantalla decide con esto si ofrece los
+   * como dueña o por el alcance de revisión, su rol revisa y NO lo presentó
+   * (ni creó el desafío ni registró su necesidad de origen). Lo calcula el servidor; la pantalla decide con esto si ofrece los
    * controles, no con una lista de roles. Opcional por lo mismo que `access`.
    */
   puedeDecidirAdmisibilidad?: boolean;

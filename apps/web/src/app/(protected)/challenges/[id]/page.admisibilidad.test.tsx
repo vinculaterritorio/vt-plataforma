@@ -85,7 +85,7 @@ vi.mock('@/components/NecesidadEnLectura', () => ({ NecesidadEnLectura: () => nu
 const EMPRESA = 'Agrícola Las Vegas Ltda.';
 
 const MOTIVO_AUTORA =
-  'Este desafío lo creaste tú, y quien crea un desafío no decide su admisibilidad. La tiene que decidir otra persona de la Secretaría Técnica. No necesitas hacer nada más: mientras el desafío esté en revisión, espera esa decisión.';
+  'Quien registró la necesidad o el desafío no decide su admisibilidad. La tiene que decidir otra persona de la Secretaría Técnica. No necesitas hacer nada más: mientras el desafío esté en revisión, espera esa decisión.';
 const MOTIVO_DE_ROL =
   'Tu rol en esta organización no revisa la admisibilidad. Envíalo a revisión para que lo decida la Secretaría Técnica.';
 

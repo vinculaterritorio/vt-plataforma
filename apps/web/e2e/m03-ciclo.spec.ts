@@ -60,7 +60,7 @@ let segundaGestora: Forastera;
 let otraRegional: Forastera;
 
 /** El motivo que el servidor le da a la autora, por su principio. */
-const MOTIVO_AUTORA = /lo creaste tú, y quien crea un desafío no decide su admisibilidad/i;
+const MOTIVO_AUTORA = /quien registró la necesidad o el desafío no decide su admisibilidad/i;
 
 const LOS_TRES_BOTONES = [/declarar admisible/i, /pedir antecedentes/i, /declarar inadmisible/i];
 
