@@ -49,7 +49,7 @@ import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { entrarComo, SEMILLA, type Forastera } from "./sesion";
 import { URL_WEB } from "./entorno";
 import { valor, lit } from "./oraculo";
-import { sembrarPersona, retirarSembradas, type Sembrada } from "./administracion";
+import { sembrarPersona, retirarSinRastro, type Sembrada } from "./administracion";
 import { analizar, comoTexto } from "./axe";
 
 const UNACH = SEMILLA.maria.organizationId;
@@ -213,8 +213,16 @@ test.beforeAll(() => {
   ).toBe("2");
 });
 
+/*
+ * S2 del CONTRA de #337. La persona de este spec ENTRA y activa contextos, así
+ * que la bitácora tiene filas suyas. Con `retirarSembradas` —de mejor esfuerzo,
+ * y callada— el borrado de su identidad chocaba con esas filas y nadie lo
+ * decía: quedaba en la base, con su identidad y sus eventos, a la vista de los
+ * specs que corren después. `retirarSinRastro` borra antes lo que cuelga de
+ * ella, y LANZA si queda algo: este `afterAll` falla si el spec deja rastro.
+ */
 test.afterAll(() => {
-  retirarSembradas(persona);
+  retirarSinRastro(persona);
 });
 
 test.describe("#337 · quien nunca activó un contexto", () => {
