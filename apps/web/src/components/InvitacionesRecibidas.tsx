@@ -24,26 +24,35 @@
  *
  * ─────────────────────────────────────────────────── QUIÉN LEE LA NOTA
  *
- * Contrastado con el API y el contrato el 13-10-2026 (#343):
- *  · la RESPUESTA (aceptada o rechazada) sí llega a quien invita: es el
+ * LA NOTA CRUZA DE ORGANIZACIÓN, y el texto junto al campo lo dice (Q-1 del
+ * CONTRA, 13-10-2026). Contrastado con el API y con la 0089:
+ *  · la RESPUESTA (aceptada o rechazada) llega a quien invita: es el
  *    `invitationStatus` de su lista de candidatos, y su pantalla lo pinta;
  *  · la NOTA se guarda en `collaboration_invitation.response_note`, una fila
- *    de la organización que invita: el dato es suyo (RLS se la deja leer y
- *    `inventario-organizacion.ts` clasifica la tabla como servida en su copia
- *    de datos; que esa copia la entregue de punta a punta NO se midió aquí).
- *    Pero NINGUNA ruta se la entrega a una pantalla: `MatchCandidate` no trae
+ *    de la organización que invita. El dato es suyo: RLS se la deja leer y
+ *    sale en la descarga de los datos de su organización
+ *    (`GET /mi-organizacion/datos`; `inventario-organizacion.ts` sirve la tabla
+ *    y sólo le quita `responded_by`). El supervisor lo dio por medido el 13-10;
+ *    desde la web sólo se leyó el código;
+ *  · su PANTALLA del desafío no la muestra: `MatchCandidate` no trae
  *    `responseNote` y no hay `GET` de invitaciones;
  *  · la invitada la relee en esta ficha (`receivedInvitations[].responseNote`)
  *    sólo mientras su invitación siga vigente: si rechaza, deja de leerla.
  *
- * Por eso el campo se llama «Nota» y no «Nota para {quien invita}», y el texto
- * dice que esa pantalla todavía no la muestra. Prometer «la verá» haría que
- * alguien diera por comunicado algo que no llegó.
+ * Dos errores opuestos tuvo este texto. Primero prometía una entrega que la
+ * pantalla de quien invita no hace («Nota para {quien invita}», «la verá»):
+ * alguien daba por comunicado algo que no llegó. Al corregirlo pasó a decir
+ * «hoy, sólo las personas de {tu organización}», que le hacía creer a quien
+ * escribe que la nota no salía de casa. La verdad son las dos cosas: la otra
+ * organización PUEDE leerla, y su pantalla del desafío TODAVÍA NO la muestra.
+ * Por eso el campo se sigue llamando «Nota» y no «Nota para…», y por eso se le
+ * dice a quien escribe que, si corre prisa, avise también por otro medio.
  *
- * TBD (decisión de producto, no de esta pantalla): ¿se le entrega la nota a
- * quien invita? Hace falta `invitationResponseNote` (y `invitationRespondedAt`)
- * en `MatchCandidate` —API y contrato— y pintarlos en `ChallengeMatching`. El
- * día que exista, este texto vuelve a ser la frase corta.
+ * TBD — decisión abierta #357, no de esta pantalla: quién debe leer la nota.
+ * Si se decide entregarla en pantalla hace falta `invitationResponseNote` (y
+ * `invitationRespondedAt`) en `MatchCandidate` —API y contrato— y pintarlos en
+ * `ChallengeMatching`; si se decide que no cruce, hay que sacarla de la
+ * descarga. En los dos casos este texto cambia con ello.
  *
  * ─────────────────────────────────── DE QUÉ LADO VINO LA RESPUESTA (C-3, P8)
  *
@@ -346,8 +355,10 @@ function Invitacion({
           // Intro en un campo no responde por nadie: se responde con un botón.
           onSubmit={(e) => e.preventDefault()}
         >
-          {/* «Nota», no «Nota para {invita}»: el rótulo no promete una entrega
-              que hoy no ocurre. Ver QUIÉN LEE LA NOTA en la cabecera. */}
+          {/* «Nota», no «Nota para {invita}»: el rótulo no promete que se la
+              entreguen en su pantalla, que hoy no ocurre. Quién la lee de
+              verdad lo dice el párrafo de debajo, que es la descripción del
+              campo. Ver QUIÉN LEE LA NOTA en la cabecera. */}
           <Textarea
             id={`${base}-nota`}
             label="Nota (opcional)"
@@ -358,13 +369,17 @@ function Invitacion({
             onChange={(e) => setNota(e.target.value)}
           />
           {/* H-05 de ui-ux: la RESPUESTA primero. La pregunta es «quién la
-              leerá», y lo primero que se lee es quién; el porqué y qué hacer
-              van detrás. Antes empezaba por dónde queda guardada. */}
+              leerá», y lo primero que se lee es quién; el dónde y qué hacer
+              van detrás.
+              Q-1 del CONTRA (13-10-2026): quien primero la lee es la OTRA
+              organización. Hasta ese día decía «hoy, sólo las personas de
+              {organizacion}», y la nota cruza: ver la cabecera. */}
           <p id={`${base}-nota-quien`} className={styles.quienLoVe}>
-            <strong>Quién leerá la nota:</strong> hoy, sólo las personas de{' '}
-            {organizacion}, en esta ficha y mientras la invitación siga vigente.{' '}
-            {invita} todavía no la ve en su pantalla, aunque queda guardada con su
-            invitación. Si necesitas que la lea, escríbele por otro medio.
+            <strong>Quién leerá la nota:</strong> {invita}, que te invitó, y las
+            personas de {conPunto(organizacion)} La nota queda guardada con la
+            invitación y sale en la descarga de los datos de {invita}, aunque su
+            pantalla del desafío todavía no la muestra. Si necesitas que la lean
+            pronto, escríbeles también por otro medio.
           </p>
           {/* Guardar ≠ publicar: quién lee lo que se va a enviar, antes de enviarlo. */}
           <p id={`${base}-quien`} className={styles.quienLoVe}>

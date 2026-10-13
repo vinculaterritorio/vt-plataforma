@@ -249,10 +249,21 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     await expect(invitacion).toContainText(CAPACIDAD);
     await expect(invitacion).toContainText(MENSAJE);
     await expect(invitacion).toContainText("Quién verá tu respuesta:");
-    // De la nota se dice la verdad: quien invita aún no tiene pantalla que la muestre.
-    await expect(invitacion).toContainText("Quién leerá la nota:");
-    await expect(invitacion).toContainText(/todavía no la ve en su pantalla/);
-    await expect(invitacion.getByLabel(/Nota \(opcional\)/)).toBeVisible();
+    // De la nota se dice la verdad (Q-1 del CONTRA, 13-10-2026): la lee la
+    // organización que invitó —cruza de organización—, aunque su pantalla del
+    // desafío todavía no la muestra. Y el campo lleva ese texto como descripción.
+    const quienLeeLaNota = invitacion.getByText("Quién leerá la nota:").locator("xpath=..");
+    await expect(quienLeeLaNota).toContainText(/Quién leerá la nota:\s+Agrícola.*, que te invitó/);
+    await expect(quienLeeLaNota).toContainText(/su pantalla del desafío todavía no la muestra/);
+    await expect(quienLeeLaNota).not.toContainText(/sólo las personas de/);
+    const campoDeLaNota = invitacion.getByLabel(/Nota \(opcional\)/);
+    await expect(campoDeLaNota).toBeVisible();
+    const idDelTexto = await quienLeeLaNota.getAttribute("id");
+    expect(idDelTexto, "el texto de quién leerá la nota no tiene id").toBeTruthy();
+    expect(
+      ((await campoDeLaNota.getAttribute("aria-describedby")) ?? "").split(/\s+/),
+      "el campo de la nota no lleva como descripción el texto de quién la leerá",
+    ).toContain(idDelTexto);
     await expect(page.getByText("Sólo lectura.")).toBeVisible();
 
     for (const nombre of [/guardar borrador/i, /cerrar desafío/i, /enviar a/i, /formular proyecto/i, /declarar/i]) {

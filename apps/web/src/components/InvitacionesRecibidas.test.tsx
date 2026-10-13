@@ -88,6 +88,54 @@ describe('InvitacionesRecibidas · qué pinta', () => {
   });
 
   /*
+   * Q-1 del CONTRA (13-10-2026). Guardar ≠ publicar: la nota que la invitada
+   * escribe al responder CRUZA de organización —queda en una fila de quien
+   * invita y sale en la descarga de sus datos—, y el texto junto al campo decía
+   * «hoy, sólo las personas de {tu organización}». Ahora nombra a la otra
+   * organización como quien la leerá, sin prometer lo que su pantalla no hace.
+   */
+  describe('junto al campo de la nota se dice quién la leerá (Q-1)', () => {
+    const explicacion = () => screen.getByText('Quién leerá la nota:').parentElement!;
+    const dicho = () => (explicacion().textContent ?? '').replace(/\s+/g, ' ');
+
+    it('nombra a la organización que invitó, antes que a nadie', () => {
+      montar();
+      expect(dicho()).toMatch(/^Quién leerá la nota: Agrícola Las Vegas Ltda\., que te invitó, y las personas de Universidad de Ñuble\./);
+    });
+
+    it('dice dónde la lee, y que su pantalla del desafío todavía no la muestra', () => {
+      montar();
+      expect(dicho()).toContain(
+        'La nota queda guardada con la invitación y sale en la descarga de los datos de Agrícola Las Vegas Ltda., aunque su pantalla del desafío todavía no la muestra.',
+      );
+      expect(dicho()).toContain('Si necesitas que la lean pronto, escríbeles también por otro medio.');
+    });
+
+    it('no dice que sólo la lee la propia organización', () => {
+      montar();
+      expect(dicho()).not.toMatch(/sólo las personas de|sólo tu organización|Nadie/);
+    });
+
+    it('el campo la lleva como descripción (`aria-describedby`), y está a la vista', () => {
+      montar();
+      const ids = (nota().getAttribute('aria-describedby') ?? '').split(/\s+/);
+      expect(explicacion().id).not.toBe('');
+      expect(ids).toContain(explicacion().id);
+      expect(explicacion().hasAttribute('hidden')).toBe(false);
+    });
+
+    it('con dos invitaciones, cada campo apunta a SU explicación', () => {
+      montar([invitacion(), invitacion({ id: 'inv-2', capabilityTitle: 'Planta piloto' })]);
+      const campos = screen.getAllByLabelText(/^Nota \(opcional\)/);
+      const explicaciones = screen.getAllByText('Quién leerá la nota:').map((e) => e.parentElement!.id);
+      expect(new Set(explicaciones).size).toBe(2);
+      campos.forEach((campo, i) =>
+        expect((campo.getAttribute('aria-describedby') ?? '').split(/\s+/)).toContain(explicaciones[i]),
+      );
+    });
+  });
+
+  /*
    * H-02 (#343). Vence a las 22:30 de Chile, que en UTC es la 01:30 del día
    * siguiente. La ficha dice el día de Chile —el mismo que la bandeja y el
    * listado— y, mientras se puede responder, la hora y de dónde es.
@@ -470,7 +518,7 @@ describe('InvitacionesRecibidas · responder', () => {
     expect(onResponder).not.toHaveBeenCalled();
 
     const dialogo = await screen.findByRole('dialog');
-    expect(dialogo.textContent).toMatch(/Nadie leerá en pantalla la nota que escribiste/);
+    expect(dialogo.textContent).toMatch(/Agrícola Las Vegas Ltda\. podrá leer la nota que escribiste/);
     await user.click(within(dialogo).getByRole('button', { name: 'Sí, rechazar la invitación' }));
 
     expect(onResponder).toHaveBeenCalledTimes(1);

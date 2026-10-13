@@ -428,7 +428,37 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                     size="compact"
                     value={notaRechazo}
                     onChange={(e) => setNotaRechazo(e.target.value)}
+                    aria-describedby={`rechazo-${c.id}-quien`}
                   />
+                  {/* GUARDAR ≠ PUBLICAR (Q-1 del CONTRA, 13-10-2026): junto al
+                      campo, quién leerá lo que se escriba. Hasta ese día no se
+                      decía nada.
+
+                      Se dice lo que HOY pasa, leído del API y de la 0089:
+                      · queda en `collaboration_invitation.response_note`, fila
+                        de esta organización, y sale en la descarga de sus datos;
+                      · ninguna pantalla la muestra: `MatchCandidate` no la trae;
+                      · la invitada NO la lee: lee su invitación sólo mientras
+                        está vigente (política
+                        `collaboration_invitation_la_lee_la_invitada`), y una
+                        rechazada no lo está.
+
+                      OJO si un día se ofrece nota al registrar una ACEPTACIÓN
+                      (el API ya la admite): ésa la invitada SÍ la lee en su
+                      ficha, y este texto no vale para ese campo.
+
+                      Quién debe leerla es la decisión abierta #357; aquí no se
+                      decide, se dice. */}
+                  {/* <span>, no <p>: el contenedor es un <span> —el formulario en
+                      línea de la fila— y dentro no cabe un párrafo. Es un ítem
+                      de un flex en columna, así que ocupa su renglón igual. */}
+                  <span id={`rechazo-${c.id}-quien`} className={propio.quienLoVe}>
+                    <strong>Quién leerá esta nota:</strong> las personas de tu
+                    organización, y hoy sólo en la descarga de sus datos: ninguna
+                    pantalla la muestra.{' '}
+                    {c.organizationName?.trim() || 'La organización invitada'} no la
+                    leerá: con el rechazo registrado deja de ver esta invitación.
+                  </span>
                   <Button
                     variant="secondary"
                     disabled={enVuelo}

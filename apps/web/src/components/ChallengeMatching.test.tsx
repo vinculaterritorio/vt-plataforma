@@ -9,6 +9,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { axe, toHaveNoViolations } from "jest-axe";
 import { ChallengeMatching } from "./ChallengeMatching";
 import {
   listCandidates,
@@ -32,6 +33,8 @@ vi.mock("@/services/matching", () => ({
   // esta copia no, el aviso de borde deja de casar y estos casos se ponen rojos.
   TOPE_DE_COMPATIBLES: 50,
 }));
+
+expect.extend(toHaveNoViolations);
 
 const candidatos = vi.mocked(listCandidates);
 const compatibles = vi.mocked(listCompatibleCapabilities);
@@ -352,6 +355,89 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
             .disabled,
         ).toBe(false),
       );
+    });
+  });
+
+  /*
+   * Q-1 del CONTRA (13-10-2026). Guardar ≠ publicar: junto al campo en que
+   * quien invita escribe una nota al registrar un rechazo se dice, en texto,
+   * quién la leerá. Hasta ese día el campo no decía nada.
+   *
+   * Lo que se dice es lo que HOY pasa, leído del API y de la 0089:
+   *  · la nota queda en `collaboration_invitation.response_note`, fila de la
+   *    organización que invita, y sale en su descarga de datos;
+   *  · ninguna pantalla la muestra: `MatchCandidate` no la trae;
+   *  · la invitada NO la lee. Lee su invitación sólo mientras está vigente
+   *    (política `collaboration_invitation_la_lee_la_invitada`), y una
+   *    rechazada no lo está.
+   * Esta pantalla sólo ofrece nota al registrar un RECHAZO. La que el API
+   * admite al anotar una ACEPTACIÓN —y que la invitada sí leería en su ficha—
+   * no tiene campo aquí.
+   */
+  describe("la nota del rechazo dice quién la leerá (Q-1)", () => {
+    const abrir = async (over: Record<string, unknown> = {}) => {
+      candidatos.mockResolvedValue([{ ...invitado("enviada"), ...over } as never]);
+      const vista = render(<ChallengeMatching challengeId="ch-1" />);
+      const fila = await screen.findByTestId("cand-cand-1");
+      fireEvent.click(within(fila).getByRole("button", { name: "Registrar que rechazó" }));
+      return { fila, vista };
+    };
+    const dicho = (el: HTMLElement) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
+
+    it("junto al campo, en texto: quién la lee, dónde, y que la invitada no", async () => {
+      const { fila } = await abrir();
+      const nota = within(fila).getByText("Quién leerá esta nota:").parentElement!;
+      expect(dicho(nota)).toBe(
+        "Quién leerá esta nota: las personas de tu organización, y hoy sólo en la descarga de sus datos: ninguna pantalla la muestra. " +
+          "Agrícola Las Vegas Ltda. no la leerá: con el rechazo registrado deja de ver esta invitación.",
+      );
+    });
+
+    it("el campo la lleva como descripción (`aria-describedby`)", async () => {
+      const { fila } = await abrir();
+      const nota = within(fila).getByText("Quién leerá esta nota:").parentElement!;
+      const campo = within(fila).getByLabelText(/Qué dijeron al rechazar/);
+      expect(nota.id).not.toBe("");
+      expect((campo.getAttribute("aria-describedby") ?? "").split(/\s+/)).toContain(nota.id);
+    });
+
+    it("sin el nombre de la organización invitada, la nombra por lo que es", async () => {
+      const { fila } = await abrir({ organizationName: null });
+      const nota = within(fila).getByText("Quién leerá esta nota:").parentElement!;
+      expect(dicho(nota)).toContain("La organización invitada no la leerá:");
+    });
+
+    it("no promete que la otra parte la verá", async () => {
+      const { fila } = await abrir();
+      expect(dicho(fila)).not.toMatch(/(la|lo) (verá|recibirá)|se le (enviará|entregará)|junto con la nota/i);
+    });
+
+    it("no aparece mientras no se abre el campo: sin campo no hay nada que advertir", async () => {
+      candidatos.mockResolvedValue([invitado("enviada") as never]);
+      render(<ChallengeMatching challengeId="ch-1" />);
+      await screen.findByTestId("cand-cand-1");
+      expect(screen.queryByText("Quién leerá esta nota:")).toBeNull();
+    });
+
+    it("teclado: del campo se llega a «Registrar el rechazo» y a «Cancelar», en ese orden, sin pasar por el aviso", async () => {
+      const { fila } = await abrir();
+      const campo = within(fila).getByLabelText(/Qué dijeron al rechazar/);
+      const aviso = within(fila).getByText("Quién leerá esta nota:").parentElement!;
+      // El aviso es texto: no se le da foco ni se mete en el orden de tabulación.
+      expect(aviso.hasAttribute("tabindex")).toBe(false);
+      // Orden del documento = orden de tabulación: campo → aviso (no enfocable)
+      // → «Registrar el rechazo» → «Cancelar».
+      const registrar = within(fila).getByRole("button", { name: "Registrar el rechazo" });
+      const cancelar = within(fila).getByRole("button", { name: "Cancelar" });
+      const SIGUE = Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(campo.compareDocumentPosition(aviso) & SIGUE).toBe(SIGUE);
+      expect(aviso.compareDocumentPosition(registrar) & SIGUE).toBe(SIGUE);
+      expect(registrar.compareDocumentPosition(cancelar) & SIGUE).toBe(SIGUE);
+    });
+
+    it("axe sin violaciones con el campo de la nota abierto", async () => {
+      const { vista } = await abrir();
+      expect(await axe(vista.container)).toHaveNoViolations();
     });
   });
 

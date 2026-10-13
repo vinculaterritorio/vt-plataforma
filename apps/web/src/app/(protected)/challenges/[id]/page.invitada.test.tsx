@@ -215,34 +215,44 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
   });
 
   /*
-   * CONTRA, patrón X-01: la pantalla no promete una lectura que el producto no
-   * da. La respuesta sí llega a quien invita (`invitationStatus` de su lista de
-   * candidatos); la NOTA se guarda en su fila pero ninguna ruta se la entrega a
-   * una pantalla. Hasta el 13-10 el campo se llamaba «Nota para Agrícola…» y el
-   * texto decía que la vería.
+   * QUIÉN LEE LA NOTA. Dos errores opuestos ha tenido este texto, y la prueba
+   * fija que no vuelva a ninguno:
+   *
+   *  · X-01 (hasta el 13-10 por la mañana): el campo se llamaba «Nota para
+   *    Agrícola…» y el texto decía que la vería. La pantalla de quien invita no
+   *    la muestra: `MatchCandidate` no trae la nota.
+   *  · Q-1 del CONTRA (13-10 por la tarde): al corregir lo anterior pasó a
+   *    decir «hoy, sólo las personas de {tu organización}». Tampoco: la nota
+   *    CRUZA de organización. Queda en `collaboration_invitation.response_note`,
+   *    que es una fila de quien invita, y sale en la descarga de sus datos.
+   *
+   * La verdad son las dos cosas a la vez: la otra organización puede leerla, y
+   * su pantalla del desafío todavía no la muestra.
    */
-  it('de la NOTA dice la verdad, y la respuesta primero: quién la lee hoy, quién todavía no, y qué hacer', async () => {
+  it('de la NOTA dice la verdad, y la respuesta primero: la lee la organización que invitó, dónde, y qué hacer (Q-1)', async () => {
     render(<ChallengeDetailPage />);
     const s = await seccion();
 
     const nota = within(s).getByText('Quién leerá la nota:').parentElement!;
     const texto = (nota.textContent ?? '').replace(/\s+/g, ' ');
     // H-05 de ui-ux: la frase entera, en su orden. A «quién la leerá» se
-    // contesta primero quién; el porqué y qué hacer van detrás.
+    // contesta primero quién; el dónde y qué hacer van detrás.
     expect(texto).toBe(
-      'Quién leerá la nota: hoy, sólo las personas de Universidad de Ñuble, en esta ficha y mientras la invitación siga vigente. ' +
-        'Agrícola Las Vegas Ltda. todavía no la ve en su pantalla, aunque queda guardada con su invitación. ' +
-        'Si necesitas que la lea, escríbele por otro medio.',
+      'Quién leerá la nota: Agrícola Las Vegas Ltda., que te invitó, y las personas de Universidad de Ñuble. ' +
+        'La nota queda guardada con la invitación y sale en la descarga de los datos de Agrícola Las Vegas Ltda., ' +
+        'aunque su pantalla del desafío todavía no la muestra. ' +
+        'Si necesitas que la lean pronto, escríbeles también por otro medio.',
     );
-    expect(texto.indexOf('sólo las personas de')).toBeLessThan(texto.indexOf('queda guardada'));
+    // Q-1: no dice que sólo la lee la propia organización.
+    expect(texto).not.toMatch(/sólo las personas de|sólo tu organización/);
     // El campo lleva esa explicación como descripción, y su rótulo no promete entrega.
-    expect(campoDeNota(s).getAttribute('aria-describedby') ?? '').toContain(nota.id);
+    expect((campoDeNota(s).getAttribute('aria-describedby') ?? '').split(/\s+/)).toContain(nota.id);
     expect(s.textContent).not.toMatch(/Nota para/);
-    // Ninguna frase de la sección afirma que quien invita verá la nota. (El
-    // rótulo «Quién leerá la nota:» pregunta; no lo afirma de nadie.)
-    expect((s.textContent ?? '').replace(/\s+/g, ' ')).not.toMatch(
-      /verá (la|tu) nota|junto con (la|tu) nota|recibirá (la|tu) nota/i,
-    );
+    // X-01: ninguna frase de la sección afirma que quien invita la verá EN SU
+    // PANTALLA, ni que se le entrega junto con la respuesta.
+    const seccionDicha = (s.textContent ?? '').replace(/\s+/g, ' ');
+    expect(seccionDicha).not.toMatch(/verá (la|tu) nota|junto con (la|tu) nota|recibirá (la|tu) nota/i);
+    expect(seccionDicha).toContain('su pantalla del desafío todavía no la muestra');
   });
 
   it('«Rechazar…» declara que abre un diálogo, además de los puntos suspensivos', async () => {
@@ -517,11 +527,12 @@ describe('ficha del desafío · la invitada rechaza (0089, #343)', () => {
     await user.type(campoDeNota(s), 'Sin capacidad este semestre.');
     await user.click(rechazar());
     const dialogo = await screen.findByRole('dialog');
-    // Con nota: quién la leerá tras rechazar —nadie, en pantalla—, por qué y
-    // qué hacer. No «la verá junto con…».
+    // Con nota: quién la leerá tras rechazar —la organización que invitó, en
+    // la descarga de sus datos; la propia deja de verla— y qué hacer (Q-1). No
+    // «la verá junto con…».
     const dicho = (dialogo.textContent ?? '').replace(/\s+/g, ' ');
     expect(dicho).toContain(
-      'Nadie leerá en pantalla la nota que escribiste: Universidad de Ñuble deja de verla al rechazar, y Agrícola Las Vegas Ltda. todavía no la ve en la suya, aunque queda guardada con su invitación. Si necesitas que la lea, escríbele por otro medio.',
+      'Agrícola Las Vegas Ltda. podrá leer la nota que escribiste: queda guardada con la invitación y sale en la descarga de los datos de su organización, aunque su pantalla del desafío todavía no la muestra. Universidad de Ñuble deja de verla al rechazar. Si necesitas que la lean pronto, escríbeles también por otro medio.',
     );
     expect(dicho).not.toMatch(/junto con la nota/);
 
