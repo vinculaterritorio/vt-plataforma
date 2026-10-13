@@ -5,6 +5,16 @@ sigue abierta. Cubre la base, el API y el contrato. **La web no es de este
 documento:** sus filas dicen «web: pendiente». Cada dato lleva su origen: **M**,
 medido ejecutando; **L**, leído en el código o en el catálogo.
 
+> **Leer antes (añadido la tarde del 13-10-2026).** Lo que sigue es la entrega
+> `1857c583`, tal como se midió. Después pasaron dos cosas: #343 se integró en
+> `origin/main` (mezcla `66ddff12`) con la 0089 de sello `c5b92465`, que por eso
+> **ya no se edita**; y el CONTRA revisó esa entrega. Sus hallazgos —Q-2 a Q-5—
+> y lo que se hizo con cada uno están al final, en «Vuelta del CONTRA sobre
+> `1857c583`». Cuatro datos de más abajo quedaron viejos y allí se corrigen: la
+> rama y su mezcla, la suite `m04` (eran 112 veredictos, son 119), la suite
+> `rf004` (era de bloques, es de veredictos: 16) y lo que se sabe del bloqueo de
+> la 0089, que ya está medido.
+
 Cómo queda, en cinco líneas:
 
 - **La invitación guarda quién respondió** (concilio del 13-10, P8): de qué lado
@@ -322,3 +332,147 @@ imponerla; la consulta `consulta-invitaciones-vivas.sql` ya los cuenta (bloque
   pantalla no debería ni quitarlo ni darlo por bueno.
 - Entre la migración y el API nuevo, responder da 500. En local: recrear el
   contenedor del API tras migrar.
+
+---
+
+## Vuelta del CONTRA sobre `1857c583`: Q-2 a Q-5 (13-10-2026, tarde)
+
+**Escrita y SIN PUBLICAR.** Rama `cc/343-relleno`, nacida en `1857c583` y con
+`origin/main` (`f674d0f3`) mezclado (`7279ec8c`). No se tocó `apps/web`, ni
+producción, ni GitHub.
+
+**Qué cambió de plan.** Mientras se preparaban los arreglos, #343 se integró en
+`origin/main` con la 0089 de sello `c5b92465`. Una migración integrada no se
+edita, así que nada de esta vuelta toca la 0089:
+`git diff origin/main -- db/migrations/0089_*` está vacío, y de `SELLOS.txt`
+sólo cambia una línea, la que se añade para la 0094.
+
+| Hallazgo del CONTRA | Dónde se resolvió |
+|---|---|
+| Q-5 · quien invita fecha la respuesta cuando quiere | migración nueva, **0094** |
+| Q-3 · el relleno de la 0089 atribuye donde no se sabe | precondición: bloque (4g) de la consulta de operaciones y runbook |
+| Q-4 · falsos verdes de `rf004`, once «cualquier error vale» de `m04`, y un juez que no sabe cuántos veredictos esperar | las dos suites y `scripts/juzgar-suite-sql.mjs` |
+| Q-2 · el bloqueo de la 0089 | runbook (medido y reproducido) |
+
+### El sello de la 0094
+
+`db/migrations/0094_la_respuesta_se_fecha_al_responder.sql` ·
+**`ffebe1179e4ae25e49c7168437cdea8620e58a90`**
+
+Un `CREATE OR REPLACE` de la función del disparador de la respuesta
+(`collaboration_invitation_la_invitada_solo_responde`). Comparada con la de la
+0089 sin comentarios (**M**, `git diff --no-index` de los dos cuerpos): 7 líneas
+sólo en la 0089 —la comprobación de la hora, que estaba en el tramo de la
+invitada— y 14 sólo en la 0094 —la misma comprobación, dos veces: en la
+invitación que nace respondida y al responder, antes de la salida de la
+organización que invita—. Nada más cambia. No lee ni toca filas, no bloquea
+ninguna tabla, no añade columnas ni políticas. Dueño de la función
+`vt_migrator` (ni superusuario ni `BYPASSRLS`), de invocador; la tabla sigue
+con `FORCE` (**M**).
+
+**Límite declarado, no cerrado:** a quien invita la base sigue sin pedirle el
+PLAZO. Por SQL anota «aceptada» una invitación enviada ya vencida, y con eso la
+invitada pasa a leer el desafío. Por el API no se alcanza (su `UPDATE` lleva
+`expires_at > now()`, **L**). Lo fija el caso INV-21f. Cerrarlo es parte de lo
+que sigue sin decidir de esa ruta (A-1 / C-3).
+
+### SHA → punto → rojo antes / verde ahora
+
+Todo **M**, sobre bases propias y desechables construidas desde
+`db/migrations` más el seed, con `preflight --gate` en LISTO antes de cada
+corrida.
+
+| SHA | Punto | Rojo antes | Verde ahora |
+|---|---|---|---|
+| `9abb7f3e` | **Q-5** · migración 0094 y casos INV-21 | `m04` sobre la 0089 sola (80 migraciones): **115 PASA, 4 FALLA**, juez exit 1 — INV-21a (30 días atrás: «aceptado»), INV-21b (en el futuro: «aceptado»), INV-21c (sin hora: la rechazaba el CHECK de la 0014, no el disparador), INV-21d (nace respondida y fechada: «aceptado») | con la 0094 (81): **119 PASA, 0 FALLA** (eran 112). HTTP de m04 y matching: `Test Files 2 passed (2) · Tests 51 passed (51)`, igual que sin ella |
+| `4eae1eb3` | **Q-4** · los once casos de `m04` que daban por bueno cualquier error | mutante de la suite, los once ataques sustituidos por una sentencia que no es SQL: **119 PASA, 0 FALLA, exit 0** | el mismo mutante: **108 PASA, 11 FALLA**, exit 1 (INV-01c, d, e, f; INV-02a, b; INV-13e, f, g, i, k). Sin mutar: 119 PASA |
+| `f9b55312` | **Q-4** · `rf004` con veredictos | con la suite anterior, **«10 de 10 bloques», exit 0** en cinco situaciones: (j) responde una invitación que no existe (`UPDATE 0`); base sin el CHECK `match_candidate_descarte_con_motivo`; sin `match_candidate_fundamento_no_vacio`; sin `collaboration_invitation_invitable`; y sobre la 0089 sola | las mismas cinco, en rojo: RF004-j1 y j2; RF004-f; RF004-g; RF004-c2 («no lo rechazó nadie [aceptado]»); RF004-i. Sin mutar: **16 PASA, 0 FALLA** |
+| `9ae3a13d` | **Q-4** · el juez exige el mínimo declarado | `m04` cortada antes de INV-09: **32 PASA, 0 FALLA, exit 0**, con 87 casos sin correr | la misma: «32 PASA, 0 FALLA · mínimo declarado 119 — … sólo salieron 32 veredicto(s): faltan 87», **exit 1**. `rf004` cortada: «faltan 7», exit 1. Prueba del juez: **30 de 30** |
+| `79d36ca2` | **Q-3** · precondición del relleno | la 0089 (`c5b92465`) sobre nueve respondidas plantadas: aborta por tres y, retiradas, **atribuye** R2 (un evento en cada bitácora) y R6a y R6b (un evento para las dos) a `quien_invita`, sin abortar | no cambia la migración: el bloque (4g) de la consulta **lista esas tres** antes de migrar (cuentas 1 y 1; 0 y 0 en bases sin invitaciones) y el runbook dice que con una sola no se migra sin decidirla |
+| `b5d5a52f` | **Q-2** · el bloqueo de la 0089 | la 0089 decía «aquí no se cambió ni se midió» | medido y en el runbook: con `challenge` ocupada aborta a los 5,7 s por `lock timeout` y no deja nada; en un interbloqueo, la abortada es la petición de la persona y la migración termina |
+
+El commit que añade esta sección no toca código.
+
+### Lo que se midió al final, sobre `b5d5a52f`
+
+Bases reconstruidas desde cero: **81 migraciones** aplicadas como `vt_migrator`
+(`migrar.mjs`: «Al día: no falta ninguna», 81 recibos, el de la 0094 con su
+sello).
+
+| Qué | Resultado |
+|---|---|
+| `db/tests/m04-la-invitada-lee-y-responde.sql` | 119 PASA, 0 FALLA · mínimo declarado 119 |
+| `db/tests/rf004-no-hay-invitacion-sin-persona.sql` | 16 PASA, 0 FALLA · mínimo declarado 16 |
+| Son las dos suites que nombran `collaboration_invitation` (`git grep`) | — |
+| Siete suites más, como muestra, juzgadas con el juez nuevo y con el anterior sobre la misma salida: `cross-tenant` (59 PASA), `m02-quien-edito-por-ultima-vez` (22 PASA), `m03-admisibilidad-entre-organizaciones` (76 PASA), `m12-el-gasto-no-se-edita` (10 de 10 bloques), `plataforma-solo-por-su-funcion` (24 de 24), `archivos-append-only` (2 PASA), `cobertura-territorial` (3 PASA) | las siete en verde, y **el mismo texto y el mismo código** con los dos jueces |
+| El juez nuevo frente al anterior, con entradas sintéticas, sobre las 32 suites que no declaran mínimo | 288 comparaciones (192 por veredictos, 96 por bloques): idénticas las 288 |
+| API: `m04-la-invitada-lee-y-responde-http.test.ts`, `matching-http.test.ts`, `match.service.test.ts`, `bitacora/detalle.test.ts` | `Test Files 4 passed (4) · Tests 122 passed (122)` |
+| `node --test "scripts/pruebas/**/*.test.mjs"` | tests 474 · pass 468 · fail 0 · skipped 6 (los seis, de `contra-small-n`, anteriores) |
+| `check-migraciones-selladas` | 81 selladas y sin cambios |
+| `check-migraciones-rls` | 9 revisadas · 0 en falta (la 0094 no lee ni toca filas) |
+| Huella RLS | 73 tablas, sin cambios |
+| `check-inventario-personal`, `check-inventario-organizacion`, `check-trazabilidad`, `docs:check` | exit 0 los cuatro |
+| `migrar.mjs --como-produccion` sobre una copia de la `vt` local (77 recibos) | «Faltan 3» (0089, 0093, 0094) y la 0092 retenida; aplica las tres; 80 recibos |
+| `migrar.mjs` sobre una base con las 80 de `origin/main` | «Faltan 1» (0094); la aplica; «Al día» |
+
+### Mutaciones de control
+
+| Se muta | Resultado |
+|---|---|
+| la función de la 0094 no exige la hora al responder | `m04`: 114 PASA, 5 FALLA — INV-12h, INV-12i, INV-21a, INV-21b, INV-21c |
+| …ni a la invitación que nace respondida | `m04`: 118 PASA, 1 FALLA — INV-21d |
+| la 0094 con el cuerpo de la función de la 0089 | la postcondición aborta: «lo hace en 1» |
+| la 0094 con la regla después de la salida de quien invita (el defecto) | la postcondición aborta, por la posición |
+| la 0094 sin la 0089, sobre la 0089 de sello `cac63f31`, o aplicada por quien no es dueño de la función | aborta las tres, cada una con su mensaje |
+| el API fecha con `clock_timestamp()` en vez de `now()` | 16 failed \| 35 passed con la 0094; 13 failed \| 38 passed sin ella: los tres de más son los del camino de quien invita |
+| base donde lo que propone la IA nace en la lista corta | `rf004`: FALLA RF004-0, a, b y c1 (la suite anterior también se ponía roja aquí, por a, b y c) |
+| `rf004`: el lado que debe entrar apunta a otra fila | FALLA RF004-d1, d2, d3, d4 y lo que cuelga de ellas |
+| la prueba del juez, con el juez anterior | 19 failed \| 11 passed (30) |
+| …con `m04` sin su línea de declaración | 1 failed \| 26 passed (27) |
+| …con `m04` declarando 118 y 119 sentencias de veredicto | 1 failed \| 29 passed (30) |
+| bloque (4g): se añade una organización que se invitó a sí misma, respondida y con su evento | no la lista (cuentas 1 y 1, como antes); (4f) la cuenta como «quien invita» |
+| bloque (4g): se retira el evento de R2 en la bitácora de la invitada | el primer listado se vacía (0 y 1) |
+
+### Hallazgos de esta vuelta
+
+| ID | Evidencia | Regla | Arreglo mínimo |
+|---|---|---|---|
+| H-6 | Sin el CHECK `collaboration_invitation_invitable`, una invitación con `candidate_invitable = false` a un candidato **propuesto** entra (**M**: «aceptado»); la suite del P0 seguía en «10 de 10» | VT-M04-RF-004 (P0): nada llega a invitación sin pasar por la lista corta. La clave foránea compuesta sola no lo impone; la sostiene ese CHECK | Hecho: caso nuevo RF004-c2 (`f9b55312`). El CHECK existe y está intacto; lo que faltaba era quien lo vigilara |
+| H-7 | `archivos-append-only.sql` (2 bloques «DEBE FALLAR») y `cobertura-territorial.sql` (4) mezclan bloques rotulados con veredictos. Con sus veredictos en PASA y **ningún** ERROR del motor, el juez da exit 0 en las dos; una suite sólo de bloques, igual de muda, da exit 1 (**M**, salida sintética, con el juez nuevo y con el anterior) | En cuanto una suite imprime un veredicto, el juez deja de juzgar sus bloques: esos ataques no los comprueba nadie | **No se tocó: no es de #343.** O el juez juzga las dos cosas cuando están las dos (puede poner en rojo esas suites: hay que medirlo), o esas dos suites pasan a veredictos como `rf004`. Issue nueva, la abre quien integra |
+| H-8 | De las 33 suites de `db/tests`, declaran su mínimo 2 | Una suite que pierde casos se lee igual que una que los pasa todos | **No se tocó.** Cada suite de veredictos puede añadir su línea; la prueba del juez ya exige que el número sea el de sus sentencias de veredicto si usan `… AS resultado;` |
+| H-9 | La 0089 no comprueba el plazo a quien invita (por SQL): anota «aceptada» una vencida y la invitada lee el desafío (**M**, INV-21f) | Decisión interina A: vigente = aceptada, o enviada en plazo | **Declarado, no cerrado** (lo pidió así quien coordina). Es una línea en la función; va con la decisión sobre A-1 / C-3 |
+| H-10 | La cabecera de la 0094, ya sellada, tiene una línea de comentario de 109 columnas (un ajuste de texto que no se reenvolvió) | Estética; no cambia ninguna sentencia | No se resella por eso |
+
+De la vuelta anterior: **H-2** (el bloqueo de la 0089) deja de estar sin medir
+—está en el runbook—; adoptar la espera corta de la 0091 sigue sin hacerse y
+sería otra migración. **H-4** queda cerrado del todo: `rf004` ya no tiene
+ningún bloque «sin expectativa legible», porque ya no tiene bloques.
+
+### Lo NO MEDIDO en esta vuelta
+
+- `pnpm verify`, `pnpm gate`, `pnpm e2e` y la suite completa del API: no se
+  corrieron (las corre quien integra). Del API se corrieron 4 ficheros.
+- Las otras 24 suites SQL, con salida real. Su juicio sí se comparó entre el
+  juez nuevo y el anterior con entradas sintéticas.
+- **El ensayo del runbook** de la 0089 (`c5b92465`) y de la 0094 sobre una copia
+  de producción con los propietarios de producción. Lo hecho aquí es local.
+- Producción: nada. Que tenía 0 invitaciones el 13-10 a las 18:40 UTC lo midió
+  el supervisor; no se volvió a medir, y vale lo que dé la consulta el día que
+  se migre.
+- El interbloqueo en que la abortada es la MIGRACIÓN (si su reloj salta con el
+  ciclo ya formado): no se provocó. Por ser una sola transacción quedaría como
+  con `lock timeout`, sin nada aplicado; eso último sí está medido.
+- La web y el navegador: no son de esta rama.
+- Si `apps/web/e2e/m04-invitada.spec.ts` sigue pasando con la 0094: no se
+  corrió. Su única escritura directa de la tabla es una invitación `enviada`,
+  sin respuesta (**L**), que la 0094 no mira.
+- `docs/architecture/generated/`: no se regeneró (`pnpm docs:inventario` lee una
+  base viva). `docs:check` da VERIFIED_AS_IS.
+
+### Tras integrar
+
+- Las bases construidas antes de esta rama no tienen la 0094: `vt` y `vt_dev`
+  necesitan `migrar.mjs`, o `pnpm preflight` dirá NO LISTO en `esquema`. Las
+  desechables (`vt_ci*`, `vt_e2e`) se reconstruyen solas.
+- La 0094 no cambia el contrato ni el API: no hay nada que desplegar por ella,
+  más allá de aplicarla detrás de la 0089.
