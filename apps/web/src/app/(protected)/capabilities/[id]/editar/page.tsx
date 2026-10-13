@@ -361,10 +361,15 @@ export default function EditCapabilityPage() {
       /*
        * Lo que el listado tiene que decir al volver. QUÉ anuló esta edición
        * lo dice el servidor en `validacionAnulada`; no se deduce comparando el
-       * estado con el que se abrió la página y el que vuelve.
+       * estado con el que se abrió la página y el que vuelve. Los dos estados
+       * se pasan sólo para el caso en que el servidor NO dice nada (campo
+       * ausente): ahí no se anuncia «guardada» a secas si el estado cambió.
        */
       dejarAvisoAlVolver({
-        tipo: tipoDeAviso(guardada?.validacionAnulada),
+        tipo: tipoDeAviso(guardada?.validacionAnulada, {
+          antes: capacidad!.validationStatus,
+          despues: guardada?.validationStatus,
+        }),
         titulo: typeof guardada?.title === 'string' ? guardada.title : title.trim(),
         compartida: (guardada?.visibility ?? capacidad!.visibility) === 'ecosistema',
       });

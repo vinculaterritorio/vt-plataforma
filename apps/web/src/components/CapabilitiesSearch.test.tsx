@@ -1006,6 +1006,19 @@ describe("CapabilitiesSearch", () => {
       expect(document.body.textContent).not.toMatch(/anul/i);
     });
 
+    it('si el servidor no dijo qué pasó y el estado cambió: no dice «guardada» a secas, ni afirma una anulación (H-1)', async () => {
+      await volverCon({ tipo: 'estado_cambio', titulo: 'Laboratorio de suelos', compartida: false });
+      const aviso = avisoAlVolver()!;
+      expect(aviso.textContent).toBe(
+        'Se guardaron los cambios de «Laboratorio de suelos», y su estado de validación cambió' +
+          'El servidor no dijo qué pasó con la validación que tenía. ' +
+          'Mira su fila para ver cómo quedó y qué puedes hacer ahora.',
+      );
+      // Advertencia, no éxito: hay algo que mirar.
+      expect(aviso.className).toMatch(/alVolverAnulo/);
+      expect(aviso.textContent).not.toMatch(/Se anuló/);
+    });
+
     it('al volver de REGISTRAR: dice que se registró, cómo queda y quién la ve', async () => {
       // Antes «Registrar capacidad» volvía al listado sin decir nada.
       await volverCon({ tipo: 'registrada', titulo: 'Laboratorio de suelos', compartida: false });

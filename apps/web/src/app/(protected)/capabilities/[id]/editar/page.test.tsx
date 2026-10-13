@@ -356,11 +356,32 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
         ).toMatchObject({ tipo: 'sello_anulado' });
       });
 
-      it('un API que no manda el campo: no se suple con la comparación', async () => {
+    });
+
+    describe('si el servidor NO dice nada (campo ausente), no anuncia «guardada» a secas (H-1 del CONTRA)', () => {
+      // Hasta el 13-10-2026 esta prueba afirmaba lo contrario: «guardada». Un
+      // API que no manda `validacionAnulada` sí reinicia el estado al editar,
+      // así que se leía «se guardaron los cambios» sobre una fila que había
+      // pasado de «Validada» a «Declarada».
+      it('abierta «validada» y vuelve «declarada» sin el campo: avisa de que el estado cambió', async () => {
         const respuesta = { validationStatus: 'declarada' } as Partial<Capability>;
         expect(await guardarYRecoger({ validationStatus: 'validada' }, respuesta)).toMatchObject({
+          tipo: 'estado_cambio',
+        });
+      });
+
+      it('sin el campo y con el mismo estado: guardada', async () => {
+        const respuesta = { validationStatus: 'declarada' } as Partial<Capability>;
+        expect(await guardarYRecoger({ validationStatus: 'declarada' }, respuesta)).toMatchObject({
           tipo: 'guardada',
         });
+      });
+
+      it('no afirma QUÉ se anuló ni a quién atribuirlo: eso sólo lo dice un código del servidor', async () => {
+        const respuesta = { validationStatus: 'declarada' } as Partial<Capability>;
+        const aviso = await guardarYRecoger({ validationStatus: 'validada' }, respuesta);
+        expect(aviso?.tipo).not.toBe('sello_anulado');
+        expect(aviso?.tipo).not.toBe('revision_anulada');
       });
     });
 

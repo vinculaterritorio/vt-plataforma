@@ -19,6 +19,10 @@
  * y al revés, si alguien quita la validación entretanto, se le atribuiría a
  * quien guarda una anulación que no hizo.
  *
+ * La única vez que se miran los dos estados es cuando el servidor no contesta
+ * (un API que no manda el campo), y sólo para no decir «guardada» a secas
+ * sobre una fila cuyo estado cambió: ver `tipoDeAviso`.
+ *
  * ────────────────────────────────────────────────────── CÓMO VIAJA Y MUERE
  *
  * Es de UN solo uso: se deja al guardar y se recoge —y se borra— al montar el
@@ -41,11 +45,18 @@ import type { ValidacionAnulada } from '@/services/capabilities';
  *  · `sello_anulado` / `revision_anulada`: los códigos del servidor;
  *  · `anulacion`: el servidor dice que anuló algo con un código que esta web
  *    todavía no conoce. Se avisa igual, sin inventar qué fue;
+ *  · `estado_cambio`: se guardó, el servidor no dijo si anuló algo (un API
+ *    que no manda el campo) y el estado de validación ya no es el que era;
  *  · `guardada`: se guardó y no anuló nada;
  *  · `registrada`: la deja «Registrar capacidad». Nace declarada y visible
  *    sólo para su institución.
  */
-export type TipoDeAviso = ValidacionAnulada | 'anulacion' | 'guardada' | 'registrada';
+export type TipoDeAviso =
+  | ValidacionAnulada
+  | 'anulacion'
+  | 'estado_cambio'
+  | 'guardada'
+  | 'registrada';
 
 export interface AvisoAlVolver {
   tipo: TipoDeAviso;
@@ -59,6 +70,7 @@ const TIPOS: readonly TipoDeAviso[] = [
   'sello_anulado',
   'revision_anulada',
   'anulacion',
+  'estado_cambio',
   'guardada',
   'registrada',
 ];
@@ -72,14 +84,41 @@ let enMemoria: string | null = null;
 /**
  * El tipo de aviso que corresponde a lo que devolvió el PATCH.
  *
- * `null` es «no anuló nada». `undefined` es un API que no manda el campo: no
- * se puede afirmar que anuló algo, y tampoco se deduce por otro lado.
+ *   un código           → ese código (o `anulacion`, si la web no lo conoce)
+ *   `null`              → `guardada`: el servidor DICE que no anuló nada
+ *   ausente (undefined) → el servidor NO DIJO nada. Entonces, y sólo entonces,
+ *                         se mira el estado: si el devuelto difiere del
+ *                         cargado, `estado_cambio`; si es el mismo, `guardada`.
+ *
+ * POR QUÉ ESE ÚLTIMO CASO (hallazgo H-1 del CONTRA sobre `21d76c7`). Con el
+ * campo ausente se anunciaba «Se guardaron los cambios» a secas. Pero un API
+ * que no manda el campo SÍ reinicia el estado al editar: quien editaba una
+ * capacidad validada leía «se guardaron los cambios» encima de una fila que
+ * había pasado a «Declarada». Callar eso es afirmar de más.
+ *
+ * No es la deducción que se quitó: aquí la comparación no decide QUÉ se anuló
+ * ni a quién se le atribuye —eso sólo lo sabe el servidor, y por eso el aviso
+ * dice «el estado cambió, mira la fila» y no «anulaste la validación»—. Y no
+ * se usa nunca cuando el servidor contesta: con `null` explícito, aunque el
+ * estado difiera, manda el `null` (alguien quitó la validación entretanto, y
+ * esta edición no anuló nada).
  */
-export function tipoDeAviso(validacionAnulada: string | null | undefined): TipoDeAviso {
+export function tipoDeAviso(
+  validacionAnulada: string | null | undefined,
+  estado?: { antes: string; despues: string | null | undefined },
+): TipoDeAviso {
   if (validacionAnulada === 'sello_anulado' || validacionAnulada === 'revision_anulada') {
     return validacionAnulada;
   }
   if (typeof validacionAnulada === 'string' && validacionAnulada.trim() !== '') return 'anulacion';
+  if (
+    validacionAnulada === undefined &&
+    estado &&
+    typeof estado.despues === 'string' &&
+    estado.despues !== estado.antes
+  ) {
+    return 'estado_cambio';
+  }
   return 'guardada';
 }
 

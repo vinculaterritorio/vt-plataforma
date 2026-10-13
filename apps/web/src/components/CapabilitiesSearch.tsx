@@ -315,6 +315,16 @@ function textoAlVolver(aviso: AvisoAlVolver): { anulo: boolean; titulo: string; 
           'Guardaste un cambio en su contenido, y eso anuló el estado de validación que tenía. ' +
           'Mira su fila para ver qué puedes hacer ahora.',
       };
+    case 'estado_cambio':
+      // El servidor no dijo si la edición anuló algo, y el estado ya no es el
+      // que era. No se afirma qué pasó: se dice lo que se ve y dónde mirar.
+      return {
+        anulo: true,
+        titulo: `Se guardaron los cambios de ${t}, y su estado de validación cambió`,
+        texto:
+          'El servidor no dijo qué pasó con la validación que tenía. ' +
+          'Mira su fila para ver cómo quedó y qué puedes hacer ahora.',
+      };
     case 'registrada':
       return {
         anulo: false,

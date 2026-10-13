@@ -50,6 +50,32 @@ describe('tipoDeAviso · lo que dijo el servidor, sin deducir nada', () => {
   it('una cadena vacía no es un código', () => {
     expect(tipoDeAviso('  ')).toBe('guardada');
   });
+
+  describe('cuando el servidor NO dice nada (campo ausente), no se anuncia «guardada» a secas si el estado cambió (H-1)', () => {
+    it('ausente y el estado devuelto difiere del cargado: `estado_cambio`', () => {
+      expect(tipoDeAviso(undefined, { antes: 'validada', despues: 'declarada' })).toBe('estado_cambio');
+      expect(tipoDeAviso(undefined, { antes: 'en_revision', despues: 'declarada' })).toBe('estado_cambio');
+    });
+
+    it('ausente y el estado es el mismo: `guardada`', () => {
+      expect(tipoDeAviso(undefined, { antes: 'declarada', despues: 'declarada' })).toBe('guardada');
+    });
+
+    it('ausente y la respuesta tampoco trae estado: no se inventa un cambio', () => {
+      expect(tipoDeAviso(undefined, { antes: 'validada', despues: undefined })).toBe('guardada');
+      expect(tipoDeAviso(undefined, { antes: 'validada', despues: null })).toBe('guardada');
+    });
+
+    it('`null` EXPLÍCITO manda aunque el estado difiera: el servidor dijo que no anuló nada', () => {
+      // Alguien quitó la validación entretanto. Esta edición no anuló nada, y
+      // el servidor lo sabe: aquí comparar sería atribuírselo a quien guarda.
+      expect(tipoDeAviso(null, { antes: 'validada', despues: 'declarada' })).toBe('guardada');
+    });
+
+    it('un código manda sobre los estados, sean los que sean', () => {
+      expect(tipoDeAviso('sello_anulado', { antes: 'declarada', despues: 'declarada' })).toBe('sello_anulado');
+    });
+  });
 });
 
 describe('dejar y recoger', () => {
