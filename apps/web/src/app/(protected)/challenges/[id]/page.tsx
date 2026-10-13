@@ -186,8 +186,13 @@ export default function ChallengeDetailPage() {
    * propio, o que se lee por invitación. Las dos llegan juntas; si un día
    * faltara el booleano, `access: "invitation"` no puede dejar la ficha de la
    * invitada con los controles de la dueña. Falla cerrado.
+   *
+   * Y el booleano AUSENTE tampoco es «propio» (H8 del CONTRA de #350, condición
+   * 2 del concilio del 13-10-2026): sólo `true` EXPLÍCITO lo es. La comparación
+   * va en línea a propósito; cuando `propiedadDe` (`lib/propiedad.ts`, de #329)
+   * y esta ficha estén las dos en `main`, pasa a usarla.
    */
-  const ajeno = row !== null && (row.ownedByActiveOrganization === false || invitada);
+  const ajeno = row !== null && (row.ownedByActiveOrganization !== true || invitada);
   // 0081: de otra organización y NO por invitación: se lee para revisarlo.
   const revisa = ajeno && !invitada;
   const presentadoPor = row?.organizationName ?? 'otra organización';
@@ -671,9 +676,11 @@ export default function ChallengeDetailPage() {
           {/* «Y decidir» sólo si hay algo que decidir y el servidor dijo que
               quien mira puede (#350): a quien creó el desafío no se le promete
               arriba lo que el ciclo le explica abajo que no es suyo. */}
-          {row.status === 'submitted' && !decide
-            ? 'Puedes leerlo, con su necesidad de origen y sus documentos.'
-            : 'Puedes leerlo, con su necesidad de origen y sus documentos, y decidir su admisibilidad.'}
+          {/* H6: y tampoco a quien lo lee ya decidido. `decide` exige las dos
+              cosas: que esté en revisión y el `true` explícito del servidor. */}
+          {decide
+            ? 'Puedes leerlo, con su necesidad de origen y sus documentos, y decidir su admisibilidad.'
+            : 'Puedes leerlo, con su necesidad de origen y sus documentos.'}
         </p>
       ) : (
         <>

@@ -431,7 +431,11 @@ export function ChallengesList({
                 </Link>
                 {/* 0081: un desafío de otra organización, enviado a la revisión
                     de admisibilidad de ésta, se nombra con quien lo presenta. */}
-                {ch.ownedByActiveOrganization === false && (
+                {/* H8 del CONTRA de #350: el dato AUSENTE no es «propio». Sólo
+                    `true` explícito lo es (falla cerrado). En línea a propósito:
+                    cuando `propiedadDe` (`lib/propiedad.ts`, de #329) y esta
+                    lista estén las dos en `main`, pasa a usarla. */}
+                {ch.ownedByActiveOrganization !== true && (
                   <span className={styles.presentadoPor}>
                     Presentado por {ch.organizationName ?? 'otra organización'}
                     {ch.status === 'submitted' ? ' · Para revisar su admisibilidad' : ''}
@@ -459,7 +463,7 @@ export function ChallengesList({
                 {/* 0089 (#343): quién lo lee lo calcula el servidor (`visibleTo`),
                     con las organizaciones invitadas. «Ecosistema» era la etiqueta
                     guardada, que ninguna política consulta. */}
-                {ch.ownedByActiveOrganization === false
+                {ch.ownedByActiveOrganization !== true
                   ? quienVeElDesafioAjeno(ch)
                   : quienVeElDesafio(ch)}
               </td>

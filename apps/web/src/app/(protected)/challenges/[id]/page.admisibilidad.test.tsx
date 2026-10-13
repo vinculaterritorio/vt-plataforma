@@ -248,3 +248,59 @@ describe('#350 · accesibilidad de la ficha', () => {
     expect(await axe(autora.container), 'la autora').toHaveNoViolations();
   });
 });
+
+/*
+ * H6 del CONTRA de #350. La cabecera de quien lee desde fuera decía «y decidir
+ * su admisibilidad» de todo desafío que no estuviera `submitted`: también del
+ * que ya se decidió, donde no queda nada que decidir y el servidor responde 409.
+ */
+describe('#350 · H6 · a quien lee desde fuera un desafío ya decidido no se le dice que puede decidir', () => {
+  it.each(['admissible', 'published', 'closed'])('estado «%s»: lee, y no se le promete decidir', async (status) => {
+    const { container } = await abrir(
+      ajeno({
+        status,
+        puedeDecidirAdmisibilidad: false,
+        motivoNoPuedeDecidirAdmisibilidad: null,
+        closedAt: status === 'closed' ? '2026-10-13T15:00:00.000Z' : null,
+        closureReason: status === 'closed' ? 'La empresa retiró el encargo.' : null,
+      }),
+    );
+    expect(texto(container)).toContain('Puedes leerlo, con su necesidad de origen y sus documentos.');
+    expect(texto(container)).not.toMatch(/y decidir su admisibilidad/);
+    esperaSinControles();
+  });
+
+  it('ni aunque llegara un `true` sobre un desafío que ya no está en revisión', async () => {
+    const { container } = await abrir(ajeno({ status: 'admissible', puedeDecidirAdmisibilidad: true }));
+    expect(texto(container)).not.toMatch(/y decidir su admisibilidad/);
+  });
+});
+
+/*
+ * H8 del CONTRA de #350, la condición 2 del concilio aplicada a desafíos:
+ * `ownedByActiveOrganization` AUSENTE se lee como «no es mío». Sólo `true`
+ * explícito es propio. Es defecto de pantalla, no fuga —el API niega la
+ * escritura ajena—, pero una ficha que ofrece editar lo que no puede guardar
+ * miente.
+ */
+describe('#350 · H8 · sin el dato de propiedad la ficha falla cerrado', () => {
+  it('campo ausente: no ofrece editar ni las acciones de la dueña', async () => {
+    sesion.role = 'gestor_institucional';
+    const sinDato = desafio({ status: 'draft' }) as Record<string, unknown>;
+    delete sinDato.ownedByActiveOrganization;
+    delete sinDato.access;
+    await abrir(sinDato);
+    for (const nombre of [/guardar/i, /enviar a revisión/i, /cerrar desafío/i]) {
+      expect(screen.queryByRole('button', { name: nombre }), String(nombre)).toBeNull();
+    }
+    expect(screen.queryByLabelText(/motivo del cierre/i)).toBeNull();
+  });
+
+  it('`true` explícito: la dueña sigue teniendo lo suyo', async () => {
+    sesion.role = 'gestor_institucional';
+    await abrir(desafio({ status: 'draft' }));
+    await waitFor(() => expect(listChallengeTaxonomies).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: /enviar a revisión/i })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /cerrar desafío/i })).not.toBeNull();
+  });
+});
