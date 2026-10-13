@@ -71,6 +71,21 @@ const cap = (over: Record<string, unknown> = {}) => ({
 const MOTIVO_ES_LA_AUTORA =
   "No puedes validar ni rechazar una capacidad que registraste tú. " +
   "Tiene que hacerlo otra persona gestora de tu universidad.";
+const MOTIVO_ES_LA_ULTIMA_EDITORA =
+  "No puedes validar ni rechazar una capacidad cuyo contenido editaste tú por última vez. " +
+  "Tiene que hacerlo otra persona gestora de tu universidad.";
+/** P3b del concilio: con una sola gestora, el paso real es otro. */
+const MOTIVO_UNA_SOLA_GESTORA =
+  "No puedes validar ni rechazar una capacidad que registraste tú, y hoy tu universidad no tiene otra persona gestora que pueda hacerlo. " +
+  "Pide a la administración de la plataforma que incorpore a otra persona gestora; " +
+  "hasta entonces la capacidad queda sin validar.";
+const MOTIVO_NO_QUITA_VALIDACION_AJENA =
+  "No puedes quitar la validación que otra persona puso a una capacidad que registraste tú. " +
+  "Puede quitarla quien la validó u otra persona gestora de tu universidad. " +
+  "Si lo que cambió es el contenido, edítala: al guardar un cambio vuelve a «declarada».";
+const MOTIVO_NO_REVIERTE_RECHAZO_AJENO =
+  "No puedes revertir el rechazo que otra persona puso a una capacidad que registraste tú. " +
+  "Corrige su contenido y guárdala: con un cambio vuelve a «declarada» y otra persona gestora podrá validarla.";
 
 beforeEach(() => {
   buscar.mockReset();
@@ -228,7 +243,9 @@ describe("CapabilitiesSearch", () => {
 
       fireEvent.click(within(fila).getByRole('button', { name: 'Compartir con la región' }));
       const aviso = await screen.findByRole('status');
-      expect(aviso.textContent).toContain('Capacidad compartida con la región.');
+      expect(aviso.textContent).toBe(
+        '«Laboratorio de agroindustria» quedó compartida con la región: ahora la ven también otras instituciones.',
+      );
       expect(setVisibility).toHaveBeenCalledWith('c-1', 'ecosistema');
 
       const despues = screen.getByTestId('cap-c-1');
@@ -271,7 +288,9 @@ describe("CapabilitiesSearch", () => {
     const fila = await screen.findByTestId('cap-c-1');
     fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
     const aviso = await screen.findByRole('status');
-    expect(aviso.textContent).toContain('Capacidad validada.');
+    // Con el título: tras la acción el foco va al aviso, lejos de la fila, y
+    // «Capacidad validada.» a secas no decía cuál.
+    expect(aviso.textContent).toBe('«Laboratorio de agroindustria» quedó validada.');
   });
 
   it('con canManage=false no ofrece columna ni botones de acciones (#330)', async () => {
@@ -288,24 +307,274 @@ describe("CapabilitiesSearch", () => {
     expect(within(fila).queryByRole('button', { name: /reservar|compartir/i })).toBeNull();
   });
 
-  it('quien registró la capacidad no puede validarla ella misma (#344 Punto 2, M5)', async () => {
-    buscar.mockResolvedValue({
-      capacidades: [
-        cap({
-          id: 'c-propia',
-          puedeValidar: false,
-          motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA,
-          validationStatus: 'declarada',
-          visibility: 'institucional',
-        }) as never,
-      ],
-      total: 1,
+  describe('los controles de validación los decide el servidor (#344 punto 2, I-14 e I-15)', () => {
+    /** Una sola fila propia, con quien gestiona mirando. */
+    async function filaCon(over: Record<string, unknown>) {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1', ...over }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      return screen.findByTestId('cap-c-1');
+    }
+    const botones = (fila: HTMLElement) =>
+      within(fila)
+        .queryAllByRole('button')
+        .map((b) => b.textContent);
+    /** Ningún control de la fila está apagado: o se ofrece, o no está. */
+    const ningunoApagado = (fila: HTMLElement) =>
+      within(fila)
+        .queryAllByRole('button')
+        .every((b) => !(b as HTMLButtonElement).disabled);
+
+    it('quien registró la capacidad no la valida: no hay botón, y se lee el motivo del servidor', async () => {
+      const fila = await filaCon({ puedeValidar: false, motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA });
+      // Ni botón apagado ni botón que dará 403: no hay botón, y se lee por qué.
+      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(fila).getByText(MOTIVO_ES_LA_AUTORA)).toBeDefined();
+      expect(ningunoApagado(fila)).toBe(true);
     });
-    render(<CapabilitiesSearch canManage={true} />);
-    const fila = await screen.findByTestId('cap-c-propia');
-    const botonValidar = within(fila).getByRole('button', { name: 'Validar' });
-    expect(botonValidar).toHaveProperty('disabled', true);
-    expect(within(fila).getByText(MOTIVO_ES_LA_AUTORA)).toBeDefined();
+
+    it('quien la editó por última vez tampoco, también «en revisión»', async () => {
+      const fila = await filaCon({
+        validationStatus: 'en_revision',
+        puedeValidar: false,
+        motivoNoPuedeValidar: MOTIVO_ES_LA_ULTIMA_EDITORA,
+      });
+      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(fila).getByText(MOTIVO_ES_LA_ULTIMA_EDITORA)).toBeDefined();
+    });
+
+    it('con una sola gestora, el motivo dice el paso real: que la plataforma incorpore a otra (P3b)', async () => {
+      const fila = await filaCon({ puedeValidar: false, motivoNoPuedeValidar: MOTIVO_UNA_SOLA_GESTORA });
+      expect(within(fila).getByText(MOTIVO_UNA_SOLA_GESTORA)).toBeDefined();
+    });
+
+    it.each(['declarada', 'en_revision'])(
+      'otra gestora sí valida una capacidad «%s»: hay botón y no hay motivo',
+      async (validationStatus) => {
+        vi.mocked(setValidationStatus).mockResolvedValue(
+          cap({ id: 'c-1', validationStatus: 'validada', puedeRetirarDictamen: true }) as never,
+        );
+        const fila = await filaCon({ validationStatus, puedeValidar: true });
+        expect(fila.querySelector('[data-motivo]')).toBeNull();
+        fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+        await screen.findByRole('status');
+        expect(setValidationStatus).toHaveBeenCalledWith('c-1', 'validada');
+      },
+    );
+
+    it('«Quitar validación» se ofrece a quien puede retirar el dictamen, y devuelve a «declarada»', async () => {
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-1', validationStatus: 'declarada' }) as never,
+      );
+      const fila = await filaCon({
+        validationStatus: 'validada',
+        puedeValidar: true,
+        puedeRetirarDictamen: true,
+      });
+      // Sobre una validada no se ofrece «Validar»: ya lo está.
+      expect(botones(fila)).toEqual(['Quitar validación', 'Compartir con la región']);
+      fireEvent.click(within(fila).getByRole('button', { name: 'Quitar validación' }));
+      const aviso = await screen.findByRole('status');
+      expect(setValidationStatus).toHaveBeenCalledWith('c-1', 'declarada');
+      expect(aviso.textContent).toBe(
+        'Se quitó la validación de «Laboratorio de agroindustria»: volvió a «Declarada».',
+      );
+    });
+
+    it('la autora NO quita la validación que puso otra persona: no hay botón que dará 403', async () => {
+      const fila = await filaCon({
+        validationStatus: 'validada',
+        puedeValidar: false,
+        motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA,
+        puedeRetirarDictamen: false,
+        motivoNoPuedeRetirarDictamen: MOTIVO_NO_QUITA_VALIDACION_AJENA,
+      });
+      expect(within(fila).queryByRole('button', { name: 'Quitar validación' })).toBeNull();
+      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      // Se lee el motivo de ESTA acción, no el de validar: el que dice qué hacer.
+      expect(within(fila).getByText(MOTIVO_NO_QUITA_VALIDACION_AJENA)).toBeDefined();
+      expect(within(fila).queryByText(MOTIVO_ES_LA_AUTORA)).toBeNull();
+      expect(ningunoApagado(fila)).toBe(true);
+      // Lo que no es un dictamen sigue a mano: editar y cambiar la visibilidad.
+      expect(within(fila).getByRole('link', { name: 'Editar' })).toBeDefined();
+      expect(botones(fila)).toEqual(['Compartir con la región']);
+    });
+
+    it('la autora NO revierte el rechazo de otra persona: no hay botón, y el motivo dice que corrija el contenido', async () => {
+      const fila = await filaCon({
+        validationStatus: 'rechazada',
+        puedeValidar: false,
+        motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA,
+        puedeRetirarDictamen: false,
+        motivoNoPuedeRetirarDictamen: MOTIVO_NO_REVIERTE_RECHAZO_AJENO,
+      });
+      expect(within(fila).queryByRole('button', { name: /rechazo|validar/i })).toBeNull();
+      expect(within(fila).getByText(MOTIVO_NO_REVIERTE_RECHAZO_AJENO)).toBeDefined();
+      expect(within(fila).getByRole('link', { name: 'Editar' })).toBeDefined();
+    });
+
+    it('quien puede retirar un rechazo lo retira, y la capacidad vuelve a «declarada»', async () => {
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-1', validationStatus: 'declarada' }) as never,
+      );
+      const fila = await filaCon({
+        validationStatus: 'rechazada',
+        puedeValidar: true,
+        puedeRetirarDictamen: true,
+      });
+      fireEvent.click(within(fila).getByRole('button', { name: 'Retirar rechazo' }));
+      const aviso = await screen.findByRole('status');
+      expect(setValidationStatus).toHaveBeenCalledWith('c-1', 'declarada');
+      expect(aviso.textContent).toBe(
+        'Se retiró el rechazo de «Laboratorio de agroindustria»: volvió a «Declarada».',
+      );
+    });
+
+    it('nunca hay a la vez un botón de validación y un motivo en la misma fila', async () => {
+      const casos = [
+        { validationStatus: 'declarada', puedeValidar: true },
+        { validationStatus: 'declarada', puedeValidar: false, motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA },
+        { validationStatus: 'validada', puedeRetirarDictamen: true },
+        {
+          validationStatus: 'validada',
+          puedeRetirarDictamen: false,
+          motivoNoPuedeRetirarDictamen: MOTIVO_NO_QUITA_VALIDACION_AJENA,
+        },
+      ];
+      buscar.mockResolvedValue({
+        capacidades: casos.map((c, i) => cap({ id: `c-${i}`, ...c }) as never),
+        total: casos.length,
+      });
+      render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-0');
+      for (let i = 0; i < casos.length; i += 1) {
+        const fila = screen.getByTestId(`cap-c-${i}`);
+        const hayBoton =
+          within(fila).queryByRole('button', { name: /^(Validar|Quitar validación|Retirar rechazo)$/ }) !== null;
+        const hayMotivo = fila.querySelector('[data-motivo]') !== null;
+        expect([i, hayBoton !== hayMotivo]).toEqual([i, true]);
+      }
+    });
+
+    it('si el servidor dice que no y no da motivo, no se inventa una causa: se dice qué hacer', async () => {
+      const fila = await filaCon({ puedeValidar: false, motivoNoPuedeValidar: null });
+      expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(
+        within(fila).getByText(/no dijo por qué\. Vuelve a cargar la página; si sigue igual, avisa/),
+      ).toBeDefined();
+    });
+
+    it('un API anterior no manda `puedeRetirarDictamen`: «Quitar validación» sigue ofrecido', async () => {
+      // `undefined` no es `false`: ese servidor no aplica la regla, y esconder
+      // el botón sería quitar algo que sí da (la web puede ir por delante, P5).
+      const delApiAnterior = cap({ id: 'c-1', validationStatus: 'validada' }) as Record<string, unknown>;
+      delete delApiAnterior.puedeRetirarDictamen;
+      delete delApiAnterior.motivoNoPuedeRetirarDictamen;
+      buscar.mockResolvedValue({ capacidades: [delApiAnterior as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      expect(within(fila).getByRole('button', { name: 'Quitar validación' })).toBeDefined();
+    });
+
+    it('sin el permiso por rol no hay ni botón ni motivo, diga lo que diga la fila', async () => {
+      buscar.mockResolvedValue({
+        capacidades: [
+          cap({
+            id: 'c-1',
+            validationStatus: 'validada',
+            puedeRetirarDictamen: false,
+            motivoNoPuedeRetirarDictamen: MOTIVO_NO_QUITA_VALIDACION_AJENA,
+          }) as never,
+        ],
+        total: 1,
+      });
+      render(<CapabilitiesSearch canManage={false} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      expect(within(fila).queryAllByRole('button')).toHaveLength(0);
+      expect(fila.querySelector('[data-motivo]')).toBeNull();
+    });
+
+    it('sobre una capacidad ajena no hay nada, aunque quien mira gestione su casa', async () => {
+      buscar.mockResolvedValue({
+        capacidades: [
+          cap({ id: 'c-1', ownedByMe: false, puedeValidar: false, puedeRetirarDictamen: false }) as never,
+        ],
+        total: 1,
+      });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      expect(within(fila).queryAllByRole('button')).toHaveLength(0);
+      expect(within(fila).queryAllByRole('link')).toHaveLength(0);
+      expect(fila.querySelector('[data-motivo]')).toBeNull();
+    });
+  });
+
+  describe('mientras una acción espera respuesta, y después', () => {
+    it('el botón pulsado dice que sigue en curso sin soltar el foco, y un segundo clic no repite la petición', async () => {
+      let responder: (c: never) => void = () => {};
+      vi.mocked(setValidationStatus).mockReturnValue(
+        new Promise((resolver) => {
+          responder = resolver as (c: never) => void;
+        }) as never,
+      );
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      const validar = within(fila).getByRole('button', { name: 'Validar' });
+      validar.focus();
+
+      fireEvent.click(validar);
+      await waitFor(() => expect(validar.getAttribute('aria-busy')).toBe('true'));
+      // `loading`, no `disabled`: el foco no se cae a <body> (#338).
+      expect((validar as HTMLButtonElement).disabled).toBe(false);
+      expect(document.activeElement).toBe(validar);
+      // El otro control de la fila no se puede pulsar entretanto.
+      expect(
+        (within(fila).getByRole('button', { name: 'Compartir con la región' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true);
+
+      fireEvent.click(validar);
+      expect(setValidationStatus).toHaveBeenCalledTimes(1);
+
+      responder(cap({ id: 'c-1', validationStatus: 'validada', puedeRetirarDictamen: true }) as never);
+      await screen.findByRole('status');
+    });
+
+    it('tras la acción el foco va al aviso, no a <body>: el botón pulsado ya no existe (#255)', async () => {
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        // Quien acaba de validar puede retirar lo suyo; el botón «Validar» desaparece.
+        cap({ id: 'c-1', validationStatus: 'validada', puedeRetirarDictamen: true }) as never,
+      );
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      const validar = within(fila).getByRole('button', { name: 'Validar' });
+      validar.focus();
+      fireEvent.click(validar);
+
+      const aviso = await screen.findByRole('status');
+      await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+      const foco = document.activeElement as HTMLElement;
+      expect(foco.contains(aviso)).toBe(true);
+      // Enfocable por programa, fuera del orden de tabulación.
+      expect(foco.getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('si la acción falla, el foco también va al aviso, que es donde se lee el error', async () => {
+      vi.mocked(setValidationStatus).mockRejectedValue(new Error(MOTIVO_ES_LA_AUTORA));
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+
+      const alerta = await screen.findByRole('alert');
+      // «No es <body>» va primero: <body> también contiene la alerta, y sin
+      // esa línea la prueba pasaba con el foco perdido (medido al mutarla).
+      await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+      const foco = document.activeElement as HTMLElement;
+      expect(foco.getAttribute('tabindex')).toBe('-1');
+      expect(foco.contains(alerta)).toBe(true);
+    });
   });
 
   it('editar capacidad desde su fila ofrece enlace a la página de edición (I-16, #344 Punto 2)', async () => {

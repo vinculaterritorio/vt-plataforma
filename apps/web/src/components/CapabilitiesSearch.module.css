@@ -1,0 +1,72 @@
+/**
+ * CapabilitiesSearch — lo que es propio de la fila de una capacidad. La tabla,
+ * los filtros y el aviso de lista cortada siguen saliendo de la hoja común de
+ * listados (`NeedsList.module.css`).
+ *
+ * Sólo tokens semánticos y de escala. Cero literales de color, cero `--vt-p-*`.
+ */
+
+/*
+ * Los controles de una fila propia. Antes iban separados por espacios en
+ * blanco dentro del JSX (`{' '}`), que no es un espaciado: no se alinea, no
+ * salta de línea con criterio y en la tarjeta de móvil dejaba los botones
+ * pegados unos a otros.
+ */
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-xs) var(--vt-space-sm);
+}
+
+/*
+ * Por qué NO hay botón: el motivo que da el servidor, en el sitio donde iría
+ * el control. Ocupa la línea entera para no quedar como una etiqueta más entre
+ * dos botones.
+ *
+ * Secundario y no terciario: terciario es para lo que se puede no leer, y esto
+ * dice qué puede hacer la persona con la capacidad. El par
+ * texto secundario / superficie lo mide `check:contrast`.
+ */
+.motivo {
+  flex: 1 1 100%;
+  max-width: var(--vt-measure-form);
+  margin: 0;
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+  line-height: var(--vt-leading-normal);
+}
+
+/*
+ * Dónde caen el aviso y el error de una acción. Recibe el foco por programa
+ * después de cada acción (`tabindex="-1"`): el anillo de foco es el del
+ * sistema y no se toca.
+ */
+.avisos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+/* Vacío no ocupa: sin esto el contenedor dejaría un hueco entre los filtros y
+   la tabla el resto del tiempo. */
+.avisos:empty {
+  display: none;
+}
+
+.avisos:not(:empty) {
+  margin-bottom: var(--vt-space-md);
+}
+
+/* La confirmación de una acción. Con borde lateral además del texto: es un
+   resultado, no una línea más de la lista. */
+.hecho {
+  margin: 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border-inline-start: var(--vt-border-thick) solid var(--vt-sem-fb-success-border);
+  background: var(--vt-sem-fb-success-surface);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-fb-success-text);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}

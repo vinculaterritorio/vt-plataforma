@@ -15,6 +15,24 @@
  * cosmética: el API responde 404 sobre una capacidad ajena —se ve y no se
  * toca—, así que un botón puesto en todas las filas sería un botón que sobre la
  * mitad de ellas siempre falla, sin decir por qué.
+ *
+ * ──────────────────────────────── QUIÉN DECIDE QUÉ BOTÓN HAY: EL SERVIDOR
+ *
+ * Dentro de una fila propia tampoco se ofrece todo (#344 punto 2, concilio del
+ * 09-10-2026, I-14 e I-15): validar es un dictamen y no lo da quien registró
+ * la capacidad ni quien la editó por última vez; quitar una validación ajena
+ * tampoco es de la autora. Esa decisión la toma el API y la manda en cada fila
+ * (`puedeValidar`, `puedeRetirarDictamen`), con su motivo ya redactado.
+ *
+ * La pantalla NO la vuelve a calcular —quién registró y quién editó son
+ * personas, y no viajan— y tampoco pinta un botón apagado: donde el servidor
+ * dice que no, no hay control que vaya a dar 403, y en su sitio se lee el
+ * motivo. Un botón deshabilitado no recibe el foco, así que quien navega con
+ * teclado no llegaba nunca a saber por qué no podía.
+ *
+ * Lo que la web sí sabe por su cuenta es el permiso por rol (`canManage`:
+ * gestor institucional en una universidad). Los dos se combinan: sin rol no
+ * hay columna de acciones; con rol, manda lo que diga cada fila.
  */
 
 'use client';
@@ -23,7 +41,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Checkbox, EmptyState, Input, Select } from '@vt/ui';
+import { Button, Checkbox, EmptyState, Input, Select, buttonLinkProps } from '@vt/ui';
 import { Wrench } from 'lucide-react';
 import {
   searchCapabilities,
@@ -45,7 +63,102 @@ import { InsigniaDeValidacion } from './InsigniaDeValidacion';
 import { ListFilters, CAMPO_EN_BANDA } from './ListFilters';
 import { Cargando } from './Cargando';
 import { FalloDeCarga } from './FalloDeCarga';
+import { useAvisoConFoco } from './memberships/useAvisoConFoco';
 import styles from './NeedsList.module.css';
+import propios from './CapabilitiesSearch.module.css';
+
+/** Lo que se puede hacer con una capacidad propia desde su fila. */
+type Accion = 'validar' | 'quitar-validacion' | 'retirar-rechazo' | 'compartir' | 'reservar';
+
+/**
+ * El control de validación de una fila propia: un botón, o el motivo por el
+ * que no lo hay. Nunca los dos, y nunca un botón apagado.
+ */
+type ControlDeValidacion =
+  | { accion: Accion; rotulo: string; motivo?: undefined }
+  | { accion?: undefined; rotulo?: undefined; motivo: string };
+
+/*
+ * Sólo se llega aquí si el servidor dice que no y no da motivo, que el
+ * contrato no prevé para una capacidad propia. No se inventa una causa: se
+ * dice lo que se sabe y qué hacer.
+ */
+const SIN_MOTIVO =
+  'El servidor indica que no puedes hacer este cambio y no dijo por qué. ' +
+  'Vuelve a cargar la página; si sigue igual, avisa a quien administra la plataforma.';
+
+/**
+ * Qué control de validación le toca a una fila propia, según su estado y lo
+ * que el servidor dijo de quien mira.
+ *
+ *   declarada · en_revision → «Validar», si `puedeValidar`
+ *   validada                → «Quitar validación», si `puedeRetirarDictamen`
+ *   rechazada               → «Retirar rechazo», si `puedeRetirarDictamen`
+ *
+ * SÓLO un `false` explícito retira el botón. `undefined` es un API anterior,
+ * que no manda el campo porque no aplica la regla: ahí el botón funciona y
+ * quitarlo sería esconder algo que el servidor sí da (la web puede ir
+ * desplegada por delante del API, concilio del 09-10-2026, P5).
+ *
+ * «Rechazar» no tiene botón, a propósito: el API lo admite, pero rechazar sin
+ * decir por qué no le sirve a quien registró la capacidad, y el contrato no
+ * lleva motivo del rechazo. Ofrecerlo es una decisión que no está tomada.
+ */
+function controlDeValidacion(c: Capability): ControlDeValidacion | null {
+  if (c.validationStatus === 'validada' || c.validationStatus === 'rechazada') {
+    if (c.puedeRetirarDictamen === false) {
+      return { motivo: c.motivoNoPuedeRetirarDictamen?.trim() || SIN_MOTIVO };
+    }
+    return c.validationStatus === 'validada'
+      ? { accion: 'quitar-validacion', rotulo: 'Quitar validación' }
+      : { accion: 'retirar-rechazo', rotulo: 'Retirar rechazo' };
+  }
+  if (c.validationStatus === 'declarada' || c.validationStatus === 'en_revision') {
+    if (c.puedeValidar === false) {
+      return { motivo: c.motivoNoPuedeValidar?.trim() || SIN_MOTIVO };
+    }
+    return { accion: 'validar', rotulo: 'Validar' };
+  }
+  // Un estado que esta pantalla no conoce: no se ofrece nada sobre él.
+  return null;
+}
+
+/** La llamada de cada acción. La respuesta es la capacidad tal como quedó. */
+function ejecutar(c: Capability, accion: Accion): Promise<Capability> {
+  switch (accion) {
+    case 'validar':
+      return setValidationStatus(c.id, 'validada');
+    case 'quitar-validacion':
+    case 'retirar-rechazo':
+      return setValidationStatus(c.id, 'declarada');
+    case 'compartir':
+      return setVisibility(c.id, 'ecosistema');
+    case 'reservar':
+      return setVisibility(c.id, 'institucional');
+  }
+}
+
+/**
+ * Lo que se anuncia cuando la acción salió bien. Lleva el título: después de
+ * una acción el foco va al aviso, lejos de la fila, y «Capacidad validada.» a
+ * secas no decía cuál. Las de visibilidad dicen además quién la ve ahora
+ * (guardar no es publicar: compartir sí lo es, y se enuncia).
+ */
+function mensajeDeExito(accion: Accion, c: Capability): string {
+  const t = `«${c.title}»`;
+  switch (accion) {
+    case 'validar':
+      return `${t} quedó validada.`;
+    case 'quitar-validacion':
+      return `Se quitó la validación de ${t}: volvió a «Declarada».`;
+    case 'retirar-rechazo':
+      return `Se retiró el rechazo de ${t}: volvió a «Declarada».`;
+    case 'compartir':
+      return `${t} quedó compartida con ${CAPABILITY_SHARED_SCOPE}: ahora la ven también otras instituciones.`;
+    case 'reservar':
+      return `${t} quedó reservada a tu institución: las demás dejan de verla.`;
+  }
+}
 
 /** Cómo se nombra el sujeto de una capacidad, con el recorte de RF-006 dentro. */
 function sujeto(c: Capability): string {
@@ -87,32 +200,45 @@ export function CapabilitiesSearch({
   const [subjectType, setSubjectType] = useState('');
   const [onlyMine, setOnlyMine] = useState(false);
 
-  /** Qué fila está esperando respuesta, para no dejar pulsar dos veces. */
-  const [ocupada, setOcupada] = useState<string | null>(null);
+  /**
+   * Qué fila espera respuesta, y de qué botón. La fila, para no dejar pulsar
+   * dos veces; el botón, para que sea ÉSE el que diga que sigue en curso sin
+   * soltar el foco (`loading`, no `disabled`: #338).
+   */
+  const [ocupada, setOcupada] = useState<{ id: string; accion: Accion } | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
+  /*
+   * Después de una acción el foco va al aviso (#255). El botón pulsado puede
+   * haber desaparecido —tras «Validar» la fila ofrece «Quitar validación», que
+   * es otro control, o ninguno— y el foco caería a `<body>`: el siguiente Tab
+   * empezaría desde el principio de la página.
+   */
+  const { avisoRef, enfocarAviso } = useAvisoConFoco<HTMLDivElement>();
 
   /**
    * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
-   * respuesta trae el estado real —el sello de validación entre otras cosas— y
-   * pintar lo pedido haría que un cambio a medias se viera completo.
+   * respuesta trae el estado real —el sello de validación, y qué puede hacer
+   * ahora quien mira— y pintar lo pedido haría que un cambio a medias se viera
+   * completo.
    */
-  const aplicar = async (id: string, accion: () => Promise<Capability>, mensaje?: string) => {
-    setOcupada(id);
+  const aplicar = async (c: Capability, accion: Accion) => {
+    // Un segundo clic mientras la fila espera no lanza otra petición.
+    if (ocupada) return;
+    setOcupada({ id: c.id, accion });
     setErrorAccion(null);
     setAvisoAccion(null);
     try {
-      const actualizada = await accion();
-      setRows((previas) => previas.map((c) => (c.id === id ? actualizada : c)));
-      if (mensaje) {
-        setAvisoAccion(mensaje);
-      }
+      const actualizada = await ejecutar(c, accion);
+      setRows((previas) => previas.map((fila) => (fila.id === c.id ? actualizada : fila)));
+      setAvisoAccion(mensajeDeExito(accion, actualizada));
     } catch (err) {
       setErrorAccion(
         err instanceof Error ? err.message : 'No se pudo aplicar el cambio. Intenta de nuevo.',
       );
     } finally {
       setOcupada(null);
+      enfocarAviso();
     }
   };
 
@@ -220,7 +346,6 @@ export function CapabilitiesSearch({
         </thead>
         <tbody>
           {rows.map((c) => {
-            const bloqueoValidar = c.validationStatus !== 'validada' && c.puedeValidar === false;
             /*
              * «Editar» sólo se ofrece si el API que responde sabe editar. El API que
              * trae `PATCH /capabilities/:id` es el mismo que manda `puedeValidar`
@@ -230,6 +355,11 @@ export function CapabilitiesSearch({
              * ofrecer una acción rota.
              */
             const apiSabeEditar = typeof c.puedeValidar === 'boolean';
+            const validacion = controlDeValidacion(c);
+            const visibilidad: Accion = c.visibility === 'ecosistema' ? 'reservar' : 'compartir';
+            /** Este botón es el que se pulsó y su respuesta no ha vuelto. */
+            const enCurso = (accion: Accion) =>
+              ocupada?.id === c.id && ocupada.accion === accion;
             return (
               <tr key={c.id} data-testid={`cap-${c.id}`}>
                 <td data-label="Capacidad">
@@ -261,65 +391,47 @@ export function CapabilitiesSearch({
                     {/* Nada sobre lo ajeno, ni siquiera deshabilitado: no es que
                         falte permiso hoy, es que esa fila no es de esta casa. */}
                     {c.ownedByMe && (
-                      <>
+                      <div className={propios.acciones}>
                         {apiSabeEditar && (
-                          <>
-                            <Link
-                              href={`/capabilities/${c.id}/editar`}
-                              className={styles.titleLink}
-                            >
-                              Editar
-                            </Link>{' '}
-                          </>
+                          /* Navega: es un enlace, con el aspecto y el área de
+                             toque de los botones de al lado (44 px en móvil). */
+                          <Link
+                            href={`/capabilities/${c.id}/editar`}
+                            {...buttonLinkProps({ variant: 'tertiary', size: 'compact' })}
+                          >
+                            Editar
+                          </Link>
                         )}
-                        <Button
-                          variant="secondary"
-                          size="compact"
-                          disabled={ocupada === c.id || bloqueoValidar}
-                          onClick={() =>
-                            aplicar(
-                              c.id,
-                              () =>
-                                setValidationStatus(
-                                  c.id,
-                                  c.validationStatus === 'validada' ? 'declarada' : 'validada',
-                                ),
-                              c.validationStatus === 'validada'
-                                ? 'Validación quitada.'
-                                : 'Capacidad validada.',
-                            )
-                          }
-                        >
-                          {c.validationStatus === 'validada' ? 'Quitar validación' : 'Validar'}
-                        </Button>{' '}
-                        {bloqueoValidar && c.motivoNoPuedeValidar && (
-                          <span className={styles.visibility}>
-                            {c.motivoNoPuedeValidar}{' '}
-                          </span>
+                        {validacion?.accion && (
+                          <Button
+                            variant="secondary"
+                            size="compact"
+                            loading={enCurso(validacion.accion)}
+                            disabled={ocupada !== null}
+                            onClick={() => aplicar(c, validacion.accion)}
+                          >
+                            {validacion.rotulo}
+                          </Button>
                         )}
                         <Button
                           variant="tertiary"
                           size="compact"
-                          disabled={ocupada === c.id}
-                          onClick={() =>
-                            aplicar(
-                              c.id,
-                              () =>
-                                setVisibility(
-                                  c.id,
-                                  c.visibility === 'ecosistema' ? 'institucional' : 'ecosistema',
-                                ),
-                              c.visibility === 'ecosistema'
-                                ? 'Capacidad reservada a tu institución.'
-                                : `Capacidad compartida con ${CAPABILITY_SHARED_SCOPE}.`,
-                            )
-                          }
+                          loading={enCurso(visibilidad)}
+                          disabled={ocupada !== null}
+                          onClick={() => aplicar(c, visibilidad)}
                         >
-                          {c.visibility === 'ecosistema'
+                          {visibilidad === 'reservar'
                             ? 'Reservar a mi institución'
                             : `Compartir con ${CAPABILITY_SHARED_SCOPE}`}
                         </Button>
-                      </>
+                        {/* Donde el servidor dice que no, no hay botón: se lee
+                            por qué, con sus palabras. */}
+                        {validacion?.motivo && (
+                          <p className={propios.motivo} data-motivo="validacion">
+                            {validacion.motivo}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </td>
                 )}
@@ -403,16 +515,24 @@ export function CapabilitiesSearch({
           onReintentar={cargarTaxonomia}
         />
       )}
-      {errorAccion && (
-        <div className={styles.error} role="alert">
-          {errorAccion}
-        </div>
-      )}
-      {avisoAccion && (
-        <p className={styles.aviso} role="status">
-          {avisoAccion}
-        </p>
-      )}
+      {/*
+        * Un solo sitio para el resultado de una acción, y enfocable por
+        * programa (`tabIndex={-1}`: recibe el foco, no entra en el orden de
+        * tabulación). No es una fila con `tabindex` para hacerla clicable: es
+        * el patrón de gestión de foco de #255.
+        */}
+      <div ref={avisoRef} tabIndex={-1} className={propios.avisos}>
+        {errorAccion && (
+          <div className={styles.error} role="alert">
+            {errorAccion}
+          </div>
+        )}
+        {avisoAccion && (
+          <p className={propios.hecho} role="status">
+            {avisoAccion}
+          </p>
+        )}
+      </div>
       {cuerpo}
     </div>
   );
