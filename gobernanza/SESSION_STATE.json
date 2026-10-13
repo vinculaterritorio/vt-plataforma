@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-09 (L-205 · concilio en tres etapas: capacidades no ratificadas tal cual; épica #307 reabierta)",
+  "actualizado": "2026-10-13 (L-208 · #337 integrada en origin/main e72f9b05 y cerrada en GitHub y Project 1)",
   "rama": "main",
-  "sha": "1e6f460ad10c0703751bce52ce1e8f2c85c9eb08",
+  "sha": "13ee3d77092989fe96145d666086fb8c6e169f88",
   "pr": null,
-  "modulo_en_curso": "Regla del dueño: todo se decide en el concilio (LEARN-067). En curso: huecos de segregación de capacidades (#344 punto 2), seis pasos en .claude/orquestacion.json, empezando por las pruebas que hoy fallan. Después #343 (web a medias en origin/claude/343) y #337 (Agy).",
-  "fase_actual": "Medido el 09-10-2026: cerrada hoy #67; la épica #307 se cerró y el concilio la reabrió con la hija #348; 13 abiertas. main empujado. #343 sin integrar. Interinas I-13 a I-16 revisadas por el concilio, a ratificar.",
+  "modulo_en_curso": "Reconciliación y avance en paralelo (13-10). #337 integrada a origin/main (merge e72f9b05 desde 569ddba5) vía integrar-rama, verificada en navegador Chromium (6/6 passing) y cerrada en GitHub y Project 1. #327 implementado en su worktree (cb9b8b1e, 0092 sellada en rama) pero NO integrado a main (#329 y #331 siguen bloqueadas). #343 retenida por objeciones de CONTRA. #344 punto 2 en main local.",
+  "fase_actual": "Medido el 13-10-2026: 12 abiertas en repo; tablero Project 1 con 304 ítems (293 Done, 5 In progress, 6 Todo). #337 cerrada con evidencia y desplegada en Vercel (e72f9b05). main local en 13ee3d77 (53 commits por delante de origin/main). Producción retenida para API (37b8883d).",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "Producción: base en la 0088 y API sin tocar hoy; la web corre el main empujado y no ofrece editar capacidades mientras el API no sepa. El concilio recomienda NO desplegar el API hasta cerrar los huecos de segregación. Suite completa del API: 163 de 163 sobre c08a51a. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
+  "estado_fase": "Producción: base en la 0088 y API en 37b8883d; la web corre e72f9b05 (Vercel success) con la solución de #337 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
   "fuentes": [
     "gobernanza/LEDGER.md",
     "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -21,22 +21,20 @@
     "propietario": "vinculaterritorio",
     "proyecto_numero": 1,
     "proyecto_id": "PVT_kwHOEwV7jM4Biv8r",
-    "items_observados": 295,
-    "evidencia": "Medición en vivo 2026-10-05 (por ./scripts/gh-vt.ps1 con credencial rotada)",
+    "items_observados": 304,
+    "evidencia": "Medición en vivo 2026-10-13 (Project 1: 293 Done, 5 In Progress, 6 Todo; 12 abiertas en repo)",
     "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso",
-    "items_detalle": "165 issues y 130 PR al cierre del 05-10. Por Estado, de las abiertas: 1 técnica En curso (#335) más cinco épicas, 28 Evidencia pendiente, 5 Listo, 18 Bloqueada, 14 Backlog, 1 sin estado.",
+    "items_detalle": "304 ítems: 293 Done (#337 incluido), 5 In progress (#5, #314, #330, #335, #344), 6 Todo (#327, #329, #331, #332, #343, #348). Total issues abiertas en repo: 12 (incluye épica #307).",
     "issues": {
-      "total": 209,
-      "abiertas": 72,
-      "cerradas": 137,
-      "readiness_v1": {
-        "total": 93,
-        "abiertas": 55,
-        "cerradas": 38
-      }
+      "total": 211,
+      "abiertas": 12,
+      "cerradas": 199
     }
   },
   "hallazgos_verificados": [
+    "2026-10-13: #337 integrada en origin/main (e72f9b053c295fe67568c744014ff3d2fca9c18a) mediante integrar-rama (--empujar). Verificación e2e en navegador Chromium (e2e/auto-activate-last-context.spec.ts) con oráculo de base de datos pasando 6/6 (1.2m). Verificación HTTP API (15/15), componentes y contexto (45/45), @vt/ui (524/524), tsc limpio en web/api/ui, openapi válido. Vercel desplegado en e72f9b05. Issue #337 cerrada con bloque ## Evidencia (check-cierres 93/93) y tarjeta en Project 1 actualizada a Done / Hecho (L-208).",
+    "2026-10-13: #327 implementado en worktree-agent-a84408df3e8805324 (cb9b8b1e, migración 0092), pero NO integrado a main. Decisiones de región no declarada y GORE en datos abiertas. #329 y #331 continúan bloqueadas técnicamente.",
+    "2026-10-13: Tablero GitHub Project 1 reconciliado: 304 ítems totales (293 Done, 5 In Progress, 6 Todo). 12 issues abiertas en el repositorio.",
     "2026-10-02: pnpm verify sobre 698c4c5 exit 0, 16 de 16 pasos (medido por el supervisor; este encargo no lo corre).",
     "2026-10-02: node scripts/vigilar-produccion.mjs exit 0: api=e0afd123 main=e0afd123, vercel=success, 52 rutas servidas, 37 cierres readiness-v1 con «## Evidencia». «main» ahí es origin/main.",
     "2026-10-02: el API de producción corre e0afd12 y el LEDGER no registra ese despliegue (último registrado: 5802c85, L-174).",
