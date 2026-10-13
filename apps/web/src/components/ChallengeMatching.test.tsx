@@ -355,6 +355,72 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     });
   });
 
+  /*
+   * ATRIBUCIÓN (concilio del 13-10-2026, P8; #343). Quien invita lee de cada
+   * candidato de qué lado vino la respuesta (`invitationRespondedBy`). Lo que
+   * tiene que poder distinguir: una invitación «aceptada» que respondió la
+   * organización invitada, de una que su propia organización dejó anotada —que
+   * NO es una aceptación de la otra parte—. Con texto, en la línea del
+   * candidato; sin el dato no se dice nada.
+   */
+  describe("la respuesta dice de qué lado vino (P8)", () => {
+    const filaCon = async (estado: string, lado: unknown) => {
+      candidatos.mockResolvedValue([{ ...invitado(estado), invitationRespondedBy: lado } as never]);
+      render(<ChallengeMatching challengeId="ch-1" />);
+      return (await screen.findByTestId("cand-cand-1")).textContent ?? "";
+    };
+
+    it("aceptada por la organización invitada", async () => {
+      expect(await filaCon("aceptada", "invited")).toContain(
+        "invitación aceptada, respondida por la organización invitada",
+      );
+    });
+
+    it("aceptada pero ANOTADA por quien invita: dice que la invitada no la respondió", async () => {
+      const fila = await filaCon("aceptada", "inviter");
+      expect(fila).toContain(
+        "invitación aceptada, anotada por quien invita (la organización invitada no la respondió en la plataforma)",
+      );
+      expect(fila).not.toContain("respondida por la organización invitada");
+    });
+
+    it("rechazada: lo mismo, por los dos lados", async () => {
+      expect(await filaCon("rechazada", "invited")).toContain(
+        "invitación rechazada, respondida por la organización invitada",
+      );
+    });
+
+    it("rechazada y anotada por quien invita", async () => {
+      expect(await filaCon("rechazada", "inviter")).toContain(
+        "invitación rechazada, anotada por quien invita (la organización invitada no la respondió en la plataforma)",
+      );
+    });
+
+    it.each([
+      ["`null`", null],
+      ["ausente (un API anterior)", undefined],
+      ["un código que la web no conoce", "quien_invita"],
+    ])("aceptada con el lado %s: no se dice de quién vino", async (_caso, lado) => {
+      const fila = await filaCon("aceptada", lado);
+      expect(fila).toContain("invitación aceptada");
+      expect(fila).not.toMatch(/respondida por|anotada por|quien_invita/);
+    });
+
+    it.each(["enviada", "expirada"])("%s: sin respuesta no hay lado que decir, aunque llegara uno", async (estado) => {
+      const fila = await filaCon(estado, "invited");
+      expect(fila).not.toMatch(/respondida por|anotada por/);
+    });
+
+    it("no se nombra a ninguna persona, y no aparece ninguna acción nueva", async () => {
+      candidatos.mockResolvedValue([{ ...invitado("aceptada"), invitationRespondedBy: "inviter" } as never]);
+      render(<ChallengeMatching challengeId="ch-1" />);
+      const fila = await screen.findByTestId("cand-cand-1");
+      expect(fila.textContent).not.toMatch(/María|Rodrigo|@|identidad|usuario/i);
+      // Con la respuesta ya dada, la fila no ofrece nada: ni antes ni ahora.
+      expect(within(fila).queryAllByRole("button")).toHaveLength(0);
+    });
+  });
+
   it("una invitación ya respondida no se vuelve a responder", async () => {
     // El otro lado: sin él, lo anterior se cumpliría ofreciendo los botones
     // siempre, y se pediría al API una respuesta que contesta 409.

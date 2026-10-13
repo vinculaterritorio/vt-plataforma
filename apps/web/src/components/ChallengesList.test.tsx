@@ -530,6 +530,60 @@ describe('lista de desafíos · a los que invitaron a esta organización (0089, 
     expect(within(tabla).queryByText(/Por responder/)).toBeNull();
   });
 
+  /*
+   * ATRIBUCIÓN (concilio del 13-10-2026, P8; #343). En el listado la invitada
+   * ve de un vistazo qué invitaciones figuran aceptadas SIN que su organización
+   * las aceptara: la respuesta la registró quien invita. Con texto, en la
+   * propia celda; sin el dato (`null`, o un API anterior) no se dice quién.
+   */
+  describe('una invitación ya aceptada dice de qué lado vino la respuesta (P8)', () => {
+    const celdaCon = async (respondedBy: unknown) => {
+      vi.mocked(listChallenges).mockResolvedValue([]);
+      const [inv] = invitado().receivedInvitations!;
+      vi.mocked(listInvitedChallenges).mockResolvedValue([
+        invitado({ receivedInvitations: [{ ...inv!, status: 'aceptada', respondedBy } as never] }),
+      ]);
+      render(<ChallengesList />);
+      const tabla = await tablaDeInvitados();
+      return within(tabla)
+        .getAllByRole('cell')
+        .find((c) => c.getAttribute('data-label') === 'Tu invitación')!.textContent;
+    };
+
+    it('`inviter`: la registró quien invita, no la organización', async () => {
+      expect(await celdaCon('inviter')).toBe(
+        'Aceptada: la registró quien invita, no tu organización · por «Laboratorio de poscosecha»',
+      );
+    });
+
+    it('`invited`: respondió su organización', async () => {
+      expect(await celdaCon('invited')).toBe(
+        'Aceptada: respondió tu organización · por «Laboratorio de poscosecha»',
+      );
+    });
+
+    it.each([
+      ['`null`', null],
+      ['ausente (un API anterior)', undefined],
+      ['un código que la web no conoce', 'quien_invita'],
+    ])('%s: «Aceptada» a secas, sin decir quién', async (_caso, valor) => {
+      expect(await celdaCon(valor)).toBe('Aceptada · por «Laboratorio de poscosecha»');
+    });
+  });
+
+  it('una invitación POR RESPONDER no dice nada de quién respondió, aunque llegara un lado', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    const [inv] = invitado().receivedInvitations!;
+    vi.mocked(listInvitedChallenges).mockResolvedValue([
+      // No debería llegar con `enviada`; si llega, no se pinta.
+      invitado({ receivedInvitations: [{ ...inv!, status: 'enviada', respondedBy: 'inviter' } as never] }),
+    ]);
+    render(<ChallengesList />);
+    const tabla = await tablaDeInvitados();
+    expect(tabla.textContent).toContain('Por responder hasta el 20 de octubre de 2026');
+    expect(tabla.textContent).not.toMatch(/registró quien invita|respondió tu organización/);
+  });
+
   it('sin propios pero CON invitaciones: el vacío habla sólo de los propios', async () => {
     vi.mocked(listChallenges).mockResolvedValue([]);
     vi.mocked(listInvitedChallenges).mockResolvedValue([invitado()]);

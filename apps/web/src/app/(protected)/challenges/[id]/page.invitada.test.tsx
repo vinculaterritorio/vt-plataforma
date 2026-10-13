@@ -691,8 +691,9 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
 
     const aviso = await within(s).findByRole('status');
     expect(aviso.textContent).toMatch(/ya figuraba como aceptada: la respuesta se registró antes de este envío/);
-    // C-3: no se sabe quién la aceptó —la fila no lo guarda, y quien invita
-    // también puede anotar una respuesta—, así que no se le atribuye a nadie.
+    // C-3: aquí la relectura NO trae `respondedBy` (un API anterior), así que
+    // no se sabe de qué lado vino y no se le atribuye a nadie. Con el dato, las
+    // pruebas del bloque de abajo.
     expect(aviso.textContent).not.toMatch(/alguien de|Universidad de Ñuble (aceptó|respondió)/);
     expect(aviso.textContent).toMatch(/Tu rechazo no se registró/);
     expect(aviso.textContent).toMatch(/hay que hablarlo con Agrícola Las Vegas Ltda\./);
@@ -700,6 +701,85 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
     // La confirmación se cerró y ya no hay nada que responder.
     expect(screen.queryByRole('button', { name: 'Rechazar…' })).toBeNull();
     expect(respondInvitation).toHaveBeenCalledTimes(1);
+  });
+
+  /*
+   * ATRIBUCIÓN (concilio del 13-10-2026, P8). El mismo 409 —la invitación ya
+   * tenía respuesta— cuando la relectura SÍ dice de qué lado vino. Es el
+   * momento en que más importa: alguien de la invitada va a responder y se
+   * encuentra con que ya figura aceptada. Tiene que saber si la aceptó su
+   * propia organización o si la dejó anotada quien invita.
+   */
+  describe('ya figura aceptada, y la relectura dice de qué lado vino (P8)', () => {
+    const releidaCon = (respondedBy: 'invited' | 'inviter') =>
+      vi.mocked(getChallenge).mockResolvedValue(
+        comoInvitada({
+          receivedInvitations: [
+            invitacion({ status: 'aceptada', respondedAt: '2026-10-08T12:00:00.000Z', respondedBy }),
+          ],
+        }) as never,
+      );
+    const intentar = async (que: 'aceptar' | 'rechazar', lado: 'invited' | 'inviter') => {
+      const user = userEvent.setup();
+      vi.mocked(respondInvitation).mockRejectedValue(fallo(409, YA_RESPONDIDA));
+      render(<ChallengeDetailPage />);
+      const s = await seccion();
+      releidaCon(lado);
+      if (que === 'aceptar') {
+        await user.click(aceptar());
+      } else {
+        await user.click(rechazar());
+        await user.click(
+          within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sí, rechazar la invitación' }),
+        );
+      }
+      // El aviso que la ficha devuelve al bloque, junto a donde estaban los botones.
+      return (await within(s).findByText(/antes de este envío/)).textContent ?? '';
+    };
+
+    it('quería RECHAZAR y la había registrado QUIEN INVITA: lo dice, y con quién hablarlo', async () => {
+      const texto = await intentar('rechazar', 'inviter');
+      expect(texto).toContain(
+        'Esta invitación ya figuraba como aceptada: la registró quien invita antes de este envío. Tu rechazo no se registró.',
+      );
+      expect(texto).toContain('hay que hablarlo con Agrícola Las Vegas Ltda.');
+      // No se le atribuye a la organización invitada lo que no hizo.
+      expect(texto).not.toMatch(/aceptada por Universidad de Ñuble|respondió tu organización/);
+    });
+
+    it('quería RECHAZAR y la había aceptado SU ORGANIZACIÓN: lo dice así', async () => {
+      const texto = await intentar('rechazar', 'invited');
+      expect(texto).toContain(
+        'Esta invitación ya estaba aceptada por Universidad de Ñuble: la respuesta se registró antes de este envío. Tu rechazo no se registró.',
+      );
+      expect(texto).not.toMatch(/registró quien invita/);
+    });
+
+    it('quería ACEPTAR y la había registrado QUIEN INVITA: no hace falta responder, pero se dice quién fue', async () => {
+      const texto = await intentar('aceptar', 'inviter');
+      expect(texto).toContain(
+        'Esta invitación ya figura como aceptada: la registró quien invita antes de este envío. No hace falta responder otra vez',
+      );
+      expect(texto).toContain('si no era lo acordado, consúltalo con Agrícola Las Vegas Ltda.');
+      expect(texto).not.toMatch(/no se registró/);
+    });
+
+    it('quería ACEPTAR y ya la había aceptado SU ORGANIZACIÓN: quedó como se quería', async () => {
+      const texto = await intentar('aceptar', 'invited');
+      expect(texto).toContain(
+        'Esta invitación ya estaba aceptada por Universidad de Ñuble: la respuesta se registró antes de este envío, y Agrícola Las Vegas Ltda. ya la ve. No hace falta responder otra vez.',
+      );
+      expect(texto).not.toMatch(/no se registró|registró quien invita/);
+    });
+
+    it('la ficha, ya releída, lo deja dicho también en el bloque: «Quién respondió»', async () => {
+      await intentar('rechazar', 'inviter');
+      const s = screen.getByRole('region', { name: 'La invitación de tu organización' });
+      expect(within(s).getByText('Quién respondió').parentElement!.querySelector('dd')!.textContent).toBe(
+        'Quien invita, no tu organización',
+      );
+      expect(screen.queryByRole('button', { name: 'Aceptar la invitación' })).toBeNull();
+    });
   });
 
   /*

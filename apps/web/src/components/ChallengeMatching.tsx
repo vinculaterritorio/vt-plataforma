@@ -36,6 +36,7 @@ import {
   matchOriginLabel,
   invitationStatusLabel,
 } from '@/services/labels';
+import { ladoDichoAQuienInvita, ladoQueRespondio } from '@/services/ladoDeLaRespuesta';
 import { Badge } from './Badge';
 import { ListaCortada } from './ListaCortada';
 import { ListFilters } from './ListFilters';
@@ -49,6 +50,26 @@ import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
+
+/**
+ * De qué lado vino la respuesta de la invitación de un candidato, dicho detrás
+ * de su estado (P8 del concilio del 13-10-2026, #343): «invitación aceptada,
+ * respondida por la organización invitada» o «…, anotada por quien invita (la
+ * organización invitada no la respondió en la plataforma)».
+ *
+ * Hasta ese día «aceptada» se leía igual en los dos casos, y una respuesta que
+ * la propia organización dejó anotada pasaba por una aceptación de la otra
+ * parte. Va en TEXTO, en la misma línea; no se añade color ni insignia.
+ *
+ * Sólo sobre una invitación con respuesta. Sin el dato (`null`, un API
+ * anterior, un código que esta web no conoce) no se dice nada.
+ */
+const CON_RESPUESTA: readonly string[] = ['aceptada', 'rechazada'];
+function deQueLadoVino(c: MatchCandidate): string {
+  if (!c.invitationStatus || !CON_RESPUESTA.includes(c.invitationStatus)) return '';
+  const lado = ladoDichoAQuienInvita(ladoQueRespondio(c.invitationRespondedBy));
+  return lado ? `, ${lado}` : '';
+}
 
 /** El estado HTTP que el cliente dejó en el error, si lo dejó. */
 const estadoHttp = (err: unknown): number | undefined =>
@@ -219,7 +240,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   {c.shortlistedAt ? ` · en lista corta desde ${fecha(c.shortlistedAt)}` : ''}
                   {c.discardedReason ? ` · ${c.discardedReason}` : ''}
                   {c.invitationStatus
-                    ? ` · invitación ${invitationStatusLabel(c.invitationStatus)}`
+                    ? ` · invitación ${invitationStatusLabel(c.invitationStatus)}${deQueLadoVino(c)}`
                     : ''}
                 </span>
               </span>

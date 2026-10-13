@@ -49,6 +49,7 @@ import {
   type ReceivedInvitation,
 } from '@/services/challenges';
 import { respondInvitation, type RespuestaAInvitacion } from '@/services/matching';
+import { ladoQueRespondio } from '@/services/ladoDeLaRespuesta';
 import {
   InvitacionesRecibidas,
   type ResultadoDeResponder,
@@ -416,17 +417,40 @@ export default function ChallengeDetailPage() {
            * registró». Si se quería RECHAZAR, sí: quedó lo contrario de lo que
            * se pidió, y hay que decirlo sin rodeos.
            *
-           * NO SE DICE QUIÉN LA ACEPTÓ (C-3). Hasta el 13-10-2026 esto decía
-           * «alguien de {tu organización} respondió antes». No se sabe: la fila
-           * no guarda quién respondió, y la organización que invita también
-           * puede anotar una respuesta sobre una invitación pendiente. Se dice
-           * lo que consta —figura aceptada— y con quién aclararlo.
+           * DE QUÉ LADO VINO (C-3; concilio del 13-10-2026, P8). Hasta ese día
+           * esto decía «alguien de {tu organización} respondió antes», que no
+           * se sabía: la organización que invita también puede anotar una
+           * respuesta sobre una invitación pendiente. Ahora la relectura lo
+           * trae (`respondedBy`), y aquí es donde más importa: quien iba a
+           * responder se encuentra la invitación ya aceptada y tiene que saber
+           * si fue su organización o si la dejó anotada quien invita. Es el
+           * LADO; la persona no viaja y no se nombra.
+           *
+           * Sin el dato —un API anterior, que es lo que hay en producción
+           * mientras la web se despliega antes que él— se dice lo que consta,
+           * «figura aceptada», y con quién aclararlo: no se supone.
            */
+          const lado = ladoQueRespondio(ahora.respondedBy);
+          const queriaAceptar = respuesta === 'aceptada';
+          const NO_SE_CAMBIA = 'Una respuesta registrada no se cambia desde aquí';
+          if (lado === 'inviter') {
+            return {
+              aviso: queriaAceptar
+                ? `Esta invitación ya figura como aceptada: la registró quien invita antes de este envío. No hace falta responder otra vez; si no era lo acordado, consúltalo con ${conPunto(invita)}`
+                : `Esta invitación ya figuraba como aceptada: la registró quien invita antes de este envío. Tu rechazo no se registró. ${NO_SE_CAMBIA}; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
+            };
+          }
+          if (lado === 'invited') {
+            return {
+              aviso: queriaAceptar
+                ? `Esta invitación ya estaba aceptada por ${orgName}: la respuesta se registró antes de este envío, y ${invita} ya la ve. No hace falta responder otra vez.`
+                : `Esta invitación ya estaba aceptada por ${orgName}: la respuesta se registró antes de este envío. Tu rechazo no se registró. ${NO_SE_CAMBIA}; si hay que cambiarla, hay que hablarlo con ${conPunto(invita)}`,
+            };
+          }
           return {
-            aviso:
-              respuesta === 'aceptada'
-                ? `Esta invitación ya figura como aceptada: la respuesta se registró antes de este envío, y ${invita} ya la ve. No hace falta responder otra vez.`
-                : `Esta invitación ya figuraba como aceptada: la respuesta se registró antes de este envío. Tu rechazo no se registró. Una respuesta registrada no se cambia desde aquí; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
+            aviso: queriaAceptar
+              ? `Esta invitación ya figura como aceptada: la respuesta se registró antes de este envío, y ${invita} ya la ve. No hace falta responder otra vez.`
+              : `Esta invitación ya figuraba como aceptada: la respuesta se registró antes de este envío. Tu rechazo no se registró. ${NO_SE_CAMBIA}; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
           };
         }
         if (!ahora) {
