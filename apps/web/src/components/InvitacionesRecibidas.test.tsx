@@ -352,41 +352,55 @@ describe('InvitacionesRecibidas · recorrido por teclado, sin ratón', () => {
   });
 });
 
+/*
+ * Un análisis de axe por prueba, no varios encadenados: con la máquina cargada
+ * cada análisis se multiplica (medido el 13-10-2026 con la CPU al 87 %), y
+ * separados cada uno tiene su margen entero frente al límite de 15 s.
+ */
 describe('InvitacionesRecibidas · axe', () => {
-  it('sin violaciones por responder, con la confirmación abierta y con un error a la vista', async () => {
+  it('sin violaciones por responder', async () => {
+    expect(await axe(montar().container)).toHaveNoViolations();
+  });
+
+  it('sin violaciones con un error a la vista', async () => {
     const user = userEvent.setup();
     onResponder.mockResolvedValueOnce({ error: 'No se pudo enviar la respuesta. Inténtalo de nuevo.' });
     const { container } = montar();
-    expect(await axe(container)).toHaveNoViolations();
-
     await user.click(aceptar());
     await screen.findByRole('alert');
     expect(await axe(container)).toHaveNoViolations();
+  });
 
+  it('sin violaciones con la confirmación del rechazo abierta', async () => {
+    const user = userEvent.setup();
+    const { container } = montar();
     await user.click(rechazar());
     await screen.findByRole('dialog');
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('sin violaciones aceptada, con el aviso a la vista, con varias y sin ninguna', async () => {
+  it('sin violaciones con el aviso de que salió bien a la vista', async () => {
     const user = userEvent.setup();
-    const aceptada = montar([
-      invitacion({ status: 'aceptada', respondedAt: '2026-10-05T12:00:00.000Z', responseNote: 'De acuerdo.' }),
-    ]);
-    expect(await axe(aceptada.container)).toHaveNoViolations();
-    aceptada.unmount();
-
     onResponder.mockResolvedValueOnce({ aviso: 'Invitación aceptada.' });
-    const conAviso = montar();
+    const { container } = montar();
     await user.click(aceptar());
     await screen.findByRole('status');
-    expect(await axe(conAviso.container)).toHaveNoViolations();
-    conAviso.unmount();
+    expect(await axe(container)).toHaveNoViolations();
+  });
 
-    const varias = montar([invitacion(), invitacion({ id: 'inv-2', capabilityTitle: 'Planta piloto' })]);
-    expect(await axe(varias.container)).toHaveNoViolations();
-    varias.unmount();
+  it('sin violaciones con la invitación ya aceptada', async () => {
+    const { container } = montar([
+      invitacion({ status: 'aceptada', respondedAt: '2026-10-05T12:00:00.000Z', responseNote: 'De acuerdo.' }),
+    ]);
+    expect(await axe(container)).toHaveNoViolations();
+  });
 
+  it('sin violaciones con varias invitaciones: ningún id repetido entre ellas', async () => {
+    const { container } = montar([invitacion(), invitacion({ id: 'inv-2', capabilityTitle: 'Planta piloto' })]);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('sin violaciones sin ninguna invitación', async () => {
     expect(await axe(montar([]).container)).toHaveNoViolations();
   });
 });

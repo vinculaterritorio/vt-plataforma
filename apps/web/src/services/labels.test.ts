@@ -158,6 +158,50 @@ describe("etiquetas de producto", () => {
     });
   });
 
+  /*
+   * M04. Los eventos de matching llevan el desafío como sujeto y salen en su
+   * historial. Ninguno tenía etiqueta, y el de la respuesta a una invitación
+   * llegó a ese historial con la 0089 (#343). Misma guarda que la de proyectos
+   * (`labels-projects.test.ts`): no es una lista escrita a mano —ésa se queda
+   * vieja el día que alguien añade un evento—, se leen los `eventType` del
+   * servicio del API.
+   */
+  describe("etiquetas de eventos de matching", () => {
+    it("traduce TODOS los eventos que el API emite desde match.service.ts", async () => {
+      // Desde process.cwd(): vitest corre con apps/web como directorio de
+      // trabajo, y bajo jsdom la url del módulo no es de esquema file.
+      const { readFileSync } = await import("node:fs");
+      const { resolve } = await import("node:path");
+      const fuente = readFileSync(
+        resolve(process.cwd(), "../api/src/modules/matching/match.service.ts"),
+        "utf8",
+      );
+      const emitidos = [...new Set([...fuente.matchAll(/eventType:\s*"([A-Za-z]+)"/g)].map((m) => m[1]!))];
+
+      // Cinco el 13-10-2026. Si el fichero se mueve o deja de emitir, falla en
+      // vez de pasar sin haber leído nada.
+      expect(emitidos.length, "no se leyó ningún evento: revisa la ruta").toBeGreaterThanOrEqual(5);
+      expect(emitidos).toContain("CollaborationInvitationAnswered");
+      for (const evento of emitidos) {
+        expect(auditEventLabel(evento), evento).not.toBe(evento);
+        // Ni el identificador ni nada que lo parezca: una etiqueta es una frase.
+        expect(auditEventLabel(evento), evento).toMatch(/\s/);
+      }
+    });
+
+    it("proponer y pasar a la lista corta no se llaman igual: son dos actos (RF-004)", () => {
+      expect(auditEventLabel("MatchCandidateProposed")).not.toBe(
+        auditEventLabel("MatchCandidateShortlisted"),
+      );
+    });
+
+    it("la invitación a colaborar no se confunde con la invitación a una membresía", () => {
+      expect(auditEventLabel("CollaborationInvitationSent")).toBe("Invitación a colaborar enviada");
+      expect(auditEventLabel("CollaborationInvitationSent")).not.toBe(auditEventLabel("MembershipInvited"));
+      expect(auditEventLabel("CollaborationInvitationAnswered")).toBe("Invitación a colaborar respondida");
+    });
+  });
+
   describe("quién ve una necesidad propia", () => {
     const need = { id: "n-1", status: "converted" };
     const hijo = (status: string) => ({ needId: "n-1", status });

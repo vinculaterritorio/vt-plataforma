@@ -227,6 +227,21 @@ const AUDIT_LABEL: Record<string, string> = {
   ChallengePrioritized: "Prioridad fijada",
   ChallengeClassified: "Clasificación añadida",
   ChallengeUnclassified: "Clasificación retirada",
+  // M04 · matching. Los cinco llevan el DESAFÍO como sujeto, así que salen en
+  // su historial, y ninguno tenía etiqueta: la dueña leía
+  // «CollaborationInvitationSent» entre «Enviado a matching» y «Cerrado». El
+  // quinto llegó a ese historial con la 0089 (#343): hasta entonces su sujeto
+  // era el id del candidato y no aparecía en el de ningún desafío. Un test lee
+  // los eventType de `match.service.ts` y exige etiqueta para cada uno.
+  //
+  // «Propuesta» y «pasada a la lista corta» son dos actos (RF-004, P0): la
+  // etiqueta no los junta. «A colaborar», porque «Invitación enviada» a secas
+  // ya es la de una membresía.
+  MatchCandidateProposed: "Capacidad propuesta como candidata",
+  MatchCandidateShortlisted: "Candidata pasada a la lista corta",
+  MatchCandidateDiscarded: "Candidata descartada",
+  CollaborationInvitationSent: "Invitación a colaborar enviada",
+  CollaborationInvitationAnswered: "Invitación a colaborar respondida",
   NeedCreated: "Necesidad creada",
   NeedUpdated: "Borrador guardado",
   Created: "Creada",

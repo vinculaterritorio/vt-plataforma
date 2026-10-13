@@ -220,15 +220,24 @@ describe('ConfirmarRechazoDeInvitacion · mientras se envía', () => {
   });
 });
 
+/*
+ * Un análisis de axe por prueba, no tres encadenados. Con la máquina cargada
+ * —la puerta corre los cuatro paquetes a la vez— cada análisis se multiplica;
+ * medido el 13-10-2026 con la CPU al 87 %: los tres juntos, 6 s de un límite de
+ * 15. Separados, cada uno tiene su margen entero.
+ */
 describe('ConfirmarRechazoDeInvitacion · axe', () => {
-  it('sin violaciones abierto, con nota y mientras se envía', async () => {
-    const sinNota = montar();
-    expect(await axe(sinNota.container)).toHaveNoViolations();
-    sinNota.unmount();
+  it('sin violaciones abierto, sin nota', async () => {
+    expect(await axe(montar().container)).toHaveNoViolations();
+  });
 
-    const conNota = montar({ conNota: true });
-    expect(await axe(conNota.container)).toHaveNoViolations();
-    conNota.volverAPintar({ conNota: true, enviando: true });
-    expect(await axe(conNota.container)).toHaveNoViolations();
+  it('sin violaciones abierto, con la tercera advertencia de la nota', async () => {
+    expect(await axe(montar({ conNota: true }).container)).toHaveNoViolations();
+  });
+
+  it('sin violaciones mientras se envía: un botón deshabilitado y otro ocupado', async () => {
+    const vista = montar({ conNota: true });
+    vista.volverAPintar({ conNota: true, enviando: true });
+    expect(await axe(vista.container)).toHaveNoViolations();
   });
 });

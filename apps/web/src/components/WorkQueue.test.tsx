@@ -10,6 +10,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { WorkQueue } from './WorkQueue';
 import { getWorkQueue, type Bandeja, type Pendiente } from '@/services/bandeja';
@@ -163,5 +164,33 @@ describe('bandeja · invitaciones a colaborar recibidas (0089, #343)', () => {
     const { container } = render(<WorkQueue />);
     await screen.findByRole('link', { name: 'Riego tecnificado en berries' });
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('se llega con el teclado: el título es un enlace de verdad, y lo primero tabulable del pendiente', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getWorkQueue).mockResolvedValue(
+      bandeja([invitacion(), pendiente({ id: 'ch-9', titulo: 'Un desafío propio' })]),
+    );
+    render(<WorkQueue />);
+    const enlace = await screen.findByRole('link', { name: 'Riego tecnificado en berries' });
+    // Un <a href>: se abre en otra pestaña y se copia. Y nada del pendiente
+    // se hace enfocable a mano con `tabindex`. (Que no haya un `onClick` sobre
+    // la fila no se puede afirmar desde el DOM: React no escribe ese atributo.)
+    expect(enlace.tagName).toBe('A');
+    expect(enlace.getAttribute('href')).toBe('/challenges/ch-77');
+    expect(enlace.closest('li')!.querySelector('[tabindex]')).toBeNull();
+
+    await user.tab();
+    expect(document.activeElement).toBe(enlace);
+    // El orden de tabulación es el de la lista.
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Un desafío propio' }));
+  });
+
+  it('el nombre accesible del enlace es el título del desafío, sin el resto del pendiente', async () => {
+    vi.mocked(getWorkQueue).mockResolvedValue(bandeja([invitacion()]));
+    render(<WorkQueue />);
+    const enlace = await screen.findByRole('link', { name: 'Riego tecnificado en berries' });
+    expect(enlace.textContent).toBe('Riego tecnificado en berries');
   });
 });
