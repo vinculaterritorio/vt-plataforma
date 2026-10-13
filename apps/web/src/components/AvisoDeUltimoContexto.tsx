@@ -47,7 +47,8 @@
  * un `h2` quedaba un apartado por delante del título de la pantalla. `axe` no
  * lo marcaba; lo afirma `AvisoDeUltimoContexto.test.tsx`.
  *
- * Úsalo cuando: la sesión está sin contexto porque el último no se abrió.
+ * Úsalo cuando: la sesión está sin contexto porque el último no se abrió al
+ * llegar, o porque la pantalla perdió el que tenía.
  * No lo uses para: «todavía no has elegido» (lo dice la pantalla), ni para lo
  * que el ingreso no pudo hacer (`AvisoDeIngreso`).
  */
