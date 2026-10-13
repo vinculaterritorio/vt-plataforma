@@ -37,8 +37,16 @@ export interface AlertProps {
    * Nivel del encabezado del título. Por defecto 3, como siempre. Un aviso
    * puesto justo bajo el `<h1>` de una página con `h3` salta un nivel, y axe
    * lo marca (`heading-order`, medido en `/admin/memberships`, la issue 255): ahí va 2.
+   *
+   * `"none"`: el título NO es un encabezado; se pinta igual, como párrafo. Es
+   * para el aviso que va ANTES del `<h1>` de la página (la issue 337). Ahí no
+   * hay nivel bueno: con `h2` queda un apartado por delante del título de la
+   * pantalla, colgando de nada, y quien navega por encabezados lo encuentra
+   * antes que la página. `axe` no lo marca —sólo mira que no se salte un nivel
+   * al bajar—, así que no esperes a que lo diga él. El aviso se sigue
+   * anunciando entero por su `role`.
    */
-  headingLevel?: 2 | 3 | 4;
+  headingLevel?: 2 | 3 | 4 | "none";
   /**
    * Adónde va el foco al cerrar el aviso con su botón (la issue 270). Un elemento o
    * una ref. Úsalo cuando el aviso tiene un origen claro —el botón cuya acción
@@ -192,7 +200,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
     if (isDismissed) return null;
 
     const Icono = ICONO[variant];
-    const Titulo = `h${headingLevel}` as const;
+    const Titulo = headingLevel === "none" ? "p" : (`h${headingLevel}` as const);
 
     return (
       <div

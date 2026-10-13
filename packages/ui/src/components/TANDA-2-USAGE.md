@@ -69,8 +69,22 @@ Componentes de Tanda 2 implementados para VS-01: **Combobox**, **Alert**, **Toas
   onDismiss={() => setShowAlert(false)}
   size="comfortable" // o "compact"
   returnFocusTo={botonGuardarRef} // opcional: adónde va el foco al cerrar
+  headingLevel={3} // 3 por defecto | 2 | 4 | "none": ver «Nivel del título»
 />
 ```
+
+### Nivel del título (issues 255 y 337)
+El título es un encabezado, y su nivel lo decide el sitio donde cae el aviso:
+- `3` (por defecto): dentro de una sección que ya tiene su `<h2>`;
+- `2`: justo debajo del `<h1>` de la página;
+- `"none"`: el aviso va **antes** del `<h1>` de la página —los que pinta el `Shell`
+  por encima del contenido—. Ahí no hay nivel bueno: con `h2` queda un apartado
+  por delante del título de la pantalla y quien navega por encabezados lo
+  encuentra antes que la página. El título se pinta igual, como párrafo, y el
+  aviso se sigue anunciando entero por su `role`.
+
+`axe` no marca un `h2` puesto antes del `h1` (sólo mira que no se salte un nivel
+al bajar): que pase `axe` no dice que el nivel esté bien elegido.
 
 ### Foco al cerrar (issue 270)
 El botón de cerrar desaparece con el aviso; antes el foco caía a `<body>`.

@@ -23,6 +23,16 @@ export interface ContextOption {
   role: string;
   ecosystemId?: string | null;
   ecosystemName?: string | null;
+  /**
+   * Sólo en `GET /contexts` (#337): `true` en la opción que es la última
+   * membresía que la persona activó, tal como la recuerda el SERVIDOR. Como
+   * mucho una; ninguna si no activó nunca un contexto o si esa membresía ya no
+   * está vigente —no aparece en la lista y no se marca otra en su lugar—.
+   *
+   * Es lo único con lo que la aplicación decide qué contexto abrir sola. No se
+   * deduce de la organización: con dos membresías en la misma, «la de esa
+   * organización» no existe.
+   */
   lastUsed?: boolean;
 }
 
@@ -53,11 +63,28 @@ export interface Session {
   /** Caducidad absoluta; ésta no se empuja. ISO-8601. */
   absoluteExpiresAt?: string;
   /**
-   * B-04: Si existe, este contexto fue el último activo en la sesión anterior.
-   * El frontend lo auto-activa sin que el usuario tenga que seleccionar.
-   * Si fue revocado, fallback al selector.
+   * B-04: la organización de la última membresía que la persona activó. Dice
+   * DÓNDE estaba trabajando; no dice a qué contexto volver —puede tener dos
+   * membresías ahí— y la aplicación ya no decide nada con este campo (#337).
    */
-  lastOrganizationId?: string;
+  lastOrganizationId?: string | null;
+  /**
+   * #337: la última MEMBRESÍA que la persona activó, siga o no vigente. La
+   * recuerda el servidor por la identidad de la sesión. Es memoria, no permiso.
+   * `null` si nunca activó un contexto o si el servidor no puede decir cuál fue.
+   *
+   * OPCIONAL A PROPÓSITO, como `organizationKind`: un API anterior a #337 no lo
+   * manda, y ausente es «no se sabe». Con «no se sabe» no se abre ningún
+   * contexto por la persona: se le pide elegir. No se vuelve a buscar por
+   * organización.
+   */
+  lastMembershipId?: string | null;
+  /**
+   * #337: `true` sólo si esa última membresía sigue HOY entre las activas de
+   * la persona. Con `false` y `lastMembershipId` puesto, el último contexto
+   * existió y ya no está disponible: la pantalla lo dice y no abre otro.
+   */
+  lastMembershipAvailable?: boolean;
 }
 
 /**

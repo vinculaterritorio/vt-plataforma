@@ -305,6 +305,29 @@ describe("Alert", () => {
       rerender(<Alert title="Aviso" headingLevel={2} />);
       expect(screen.getByRole("heading", { level: 2, name: "Aviso" })).toBeInTheDocument();
     });
+
+    /*
+     * #337 — un aviso que va ANTES del `<h1>` de la página. Ahí no hay nivel
+     * bueno: con `h2` queda un apartado por delante del título de la pantalla,
+     * colgando de nada, y `h1` serían dos. El título deja de ser encabezado y
+     * se sigue viendo y anunciando igual.
+     */
+    it("con headingLevel «none» el título no es un encabezado, y sigue dentro del aviso", async () => {
+      const { container } = render(
+        <main>
+          <Alert title="Aviso antes del título" description="Qué pasó y qué hacer." headingLevel="none" />
+          <h1>Título de la página</h1>
+        </main>
+      );
+      expect(screen.getAllByRole("heading").map((h) => h.tagName)).toEqual(["H1"]);
+      const aviso = screen.getByRole("alert");
+      const titulo = screen.getByText("Aviso antes del título");
+      expect(aviso).toContainElement(titulo);
+      expect(titulo.tagName).toBe("P");
+      // La misma clase que el encabezado: no cambia de aspecto por dejar de serlo.
+      expect(titulo.className).toContain("title");
+      expect(await axe(container)).toHaveNoViolations();
+    });
   });
 
   /*
