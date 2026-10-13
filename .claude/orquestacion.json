@@ -83,7 +83,7 @@
     },
     "344": {
       "clase": "Construcción",
-      "falta": "punto 2: en main, pero el concilio del 09-10 NO lo ratificó: faltan los seis pasos declarados. El API no se despliega antes. El punto 1 sale con #327 y #329; la issue tiene siete puntos",
+      "falta": "punto 2: API en main local (8008473; suite completa 164 ficheros, 2562 en verde; CONTRA en dos pasadas sin bloqueos). Web en tercera vuelta (worktree-agent-a910183edb07018b2). Falta: mezclar la web, puerta completa, navegador, y producción (0091 → API → web). El punto 1 sale con #327 y #329",
       "criterio": "punto 2: se edita una capacidad desde su fila y la segregación de funciones la impone el código, no el rótulo (concilio del 09-10, L-205)",
       "pasos": [
         {
@@ -159,20 +159,18 @@
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
     "siguiente_libre": "0093",
-    "0090": {
-      "issue": 337,
-      "quien": "agente backend (Claude), por decisión del dueño del 13-10",
-      "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva); sin fichero en ningún árbol"
-    },
     "0091": {
       "issue": 344,
       "quien": "agente backend",
-      "estado": "escrita y sellada en worktree-agent-ad88115936bd0afd8 (ac64a09); sin integrar ni aplicar; ensayo sobre copia de producción NO MEDIDO"
+      "estado": "en main local (merge 8008473, 13-10), re-sellada (24386885…); ensayada sobre copia de producción el 13-10 como vt_migrator: limpia, 77 de 77 recibos, conteos y huellas iguales; aplicada en vt y vt_dev locales; SIN aplicar en producción"
     },
     "0092": {
       "issue": 327,
       "quien": "agente backend",
       "estado": "reservada el 13-10; I-5 e I-6 ratificadas por el dueño ese día: se sella en la rama de #327"
+    },
+    "_liberadas": {
+      "0090": "reservada el 09-10 para #337; liberada el 13-10: la rama de #337 (worktree-agent-ab410f6c3fe493975) no toca db/. El número NO se reutiliza sin reservarlo de nuevo"
     }
   },
   "produccion": {
