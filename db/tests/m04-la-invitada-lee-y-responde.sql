@@ -105,6 +105,31 @@ BEGIN
 END
 $$;
 
+-- Lo mismo, pero dice POR QUÉ se rechazó: 'rechazado <SQLSTATE> <restricción>'.
+-- `intento` llama 'rechazado' a CUALQUIER error, y con eso un caso puede pasar
+-- sin medir lo que dice medir: si la sentencia la tumba otra cosa —un dato del
+-- corpus que cambió, una regla nueva, un error de sintaxis— el veredicto sale
+-- igual de verde (T-1 de #343, 13-10-2026). Donde importa QUÉ barrera rechaza,
+-- se compara el motivo entero.
+CREATE FUNCTION pg_temp.intento_con_motivo(p_sql text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE
+  n             bigint;
+  v_estado      text;
+  v_restriccion text;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+    GET DIAGNOSTICS n = ROW_COUNT;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS v_estado = RETURNED_SQLSTATE, v_restriccion = CONSTRAINT_NAME;
+    RETURN 'rechazado ' || v_estado || ' ' || COALESCE(NULLIF(v_restriccion, ''), '(sin restricción)');
+  END;
+  IF n = 0 THEN RETURN 'cero'; END IF;
+  RETURN 'aceptado';
+END
+$$;
+
 -- Fija quién pregunta. `p_alcance` vacío = sin alcance declarado.
 CREATE FUNCTION pg_temp.soy(p_org text, p_alcance text) RETURNS void
 LANGUAGE plpgsql AS $$
@@ -736,14 +761,33 @@ BEGIN;
   -- Andes cuelga un candidato suyo, en lista corta, del desafío D3 de Agrícola
   -- con la capacidad compartida de UBB, e intenta invitar sobre él.
   SELECT pg_temp.soy(:'ANDES', '');
-  SELECT pg_temp.intento(format(
+  SELECT set_config('vt.inv19_cx', pg_temp.intento_con_motivo(format(
            'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes sobre un desafío ajeno.'', ''en_shortlist'', %L, now(), %L)',
-           :'CX', :'ANDES', :'D3', :'K5', :'MARIA', :'MARIA')) AS "el candidato cruzado (0014 no lo impide; no es veredicto)";
-  SELECT CASE pg_temp.intento(format(
+           :'CX', :'ANDES', :'D3', :'K5', :'MARIA', :'MARIA')), true) AS "el candidato cruzado";
+  -- T-1 (13-10-2026). LA PREMISA, CON VEREDICTO. Hasta ese día el resultado de
+  -- la sentencia de arriba «no era veredicto», y `intento` llamaba 'rechazado'
+  -- a cualquier error de la de abajo: si el candidato no entraba —por lo que
+  -- fuese—, la invitación «no entraba» tampoco, porque no había candidato que
+  -- leer, y INV-19b a INV-19d salían en verde SIN que la clave compuesta de la
+  -- invitación hubiera rechazado nada. Medido: con esa clave vuelta a llana y
+  -- el candidato cruzado impedido por otra vía, la suite daba 89 PASA.
+  SELECT CASE WHEN (SELECT count(*) FROM match_candidate
+                     WHERE id = :'CX' AND organization_id = :'ANDES' AND challenge_id = :'D3'
+                       AND capability_id = :'K5' AND invitable) = 1
+    THEN 'PASA  INV-19h (premisa: el candidato cruzado EXISTE — de Andes, en lista corta, sobre el desafío de Agrícola y con la capacidad de UBB)'
+    ELSE 'FALLA INV-19h (el candidato cruzado no entró [' || current_setting('vt.inv19_cx') || ']: lo que sigue ya no mediría la clave compuesta de la invitación. Si la base impide ahora el candidato cruzado, este caso hay que reescribirlo)' END AS resultado;
+  SELECT set_config('vt.inv19_ix', pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
-           :'IX', :'ANDES', :'CX', :'MARIA'))
-    WHEN 'rechazado' THEN 'PASA  INV-19b (Andes no invita sobre el desafío de Agrícola: la invitación no entra)'
-    ELSE 'FALLA INV-19b (Andes envió una invitación a UBB sobre el desafío de Agrícola)' END AS resultado;
+           :'IX', :'ANDES', :'CX', :'MARIA')), true) AS "la invitación cruzada";
+  -- Y el rechazo tiene que ser POR la clave compuesta: SQLSTATE 23503 (clave
+  -- foránea) y su nombre. Otro error —un candidato que no se lee es 23514— no
+  -- acredita nada.
+  SELECT CASE current_setting('vt.inv19_ix')
+    WHEN 'rechazado 23503 collaboration_invitation_desafio_fkey'
+      THEN 'PASA  INV-19b (Andes no invita sobre el desafío de Agrícola: la invitación la rechaza la clave compuesta, 23503)'
+    WHEN 'aceptado'
+      THEN 'FALLA INV-19b (Andes envió una invitación a UBB sobre el desafío de Agrícola)'
+    ELSE 'FALLA INV-19b (la invitación cruzada no entró, pero NO por la clave compuesta [' || current_setting('vt.inv19_ix') || ']: el caso no mide lo que dice)' END AS resultado;
 
   -- Lo que importa: qué lee UBB después.
   SELECT pg_temp.soy(:'UBB', 'invitacion');
@@ -758,14 +802,23 @@ BEGIN;
   SELECT pg_temp.soy(:'ANDES', '');
   INSERT INTO capability (id, organization_id, subject_type, title, visibility, created_by)
   VALUES (:'K9', :'ANDES', 'organizacion', 'Consultoria de procesos', 'institucional', :'MARIA');
-  SELECT pg_temp.intento(format(
+  SELECT set_config('vt.inv19_cy', pg_temp.intento_con_motivo(format(
            'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes con capacidad propia.'', ''en_shortlist'', %L, now(), %L)',
-           :'CY', :'ANDES', :'D3', :'K9', :'MARIA', :'MARIA')) AS "el candidato cruzado con capacidad propia (no es veredicto)";
-  SELECT CASE pg_temp.intento(format(
+           :'CY', :'ANDES', :'D3', :'K9', :'MARIA', :'MARIA')), true) AS "el candidato cruzado con capacidad propia";
+  SELECT CASE WHEN (SELECT count(*) FROM match_candidate
+                     WHERE id = :'CY' AND organization_id = :'ANDES' AND challenge_id = :'D3'
+                       AND capability_id = :'K9' AND invitable) = 1
+    THEN 'PASA  INV-19i (premisa: el segundo candidato cruzado EXISTE — de Andes, con una capacidad de la propia Andes, sobre el desafío de Agrícola)'
+    ELSE 'FALLA INV-19i (el candidato cruzado con capacidad propia no entró [' || current_setting('vt.inv19_cy') || ']: lo que sigue ya no mediría la clave compuesta)' END AS resultado;
+  SELECT set_config('vt.inv19_iy', pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
-           :'IY', :'ANDES', :'CY', :'MARIA'))
-    WHEN 'rechazado' THEN 'PASA  INV-19e (ni se invita a sí misma sobre el desafío de Agrícola)'
-    ELSE 'FALLA INV-19e (Andes se envió a sí misma una invitación sobre el desafío de Agrícola)' END AS resultado;
+           :'IY', :'ANDES', :'CY', :'MARIA')), true) AS "la invitación a sí misma";
+  SELECT CASE current_setting('vt.inv19_iy')
+    WHEN 'rechazado 23503 collaboration_invitation_desafio_fkey'
+      THEN 'PASA  INV-19e (ni se invita a sí misma sobre el desafío de Agrícola: la rechaza la misma clave compuesta, 23503)'
+    WHEN 'aceptado'
+      THEN 'FALLA INV-19e (Andes se envió a sí misma una invitación sobre el desafío de Agrícola)'
+    ELSE 'FALLA INV-19e (la invitación a sí misma no entró, pero NO por la clave compuesta [' || current_setting('vt.inv19_iy') || ']: el caso no mide lo que dice)' END AS resultado;
   SELECT pg_temp.soy(:'ANDES', 'invitacion');
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D3') = 0
     THEN 'PASA  INV-19f (y con el alcance declarado sigue sin leerlo)'
