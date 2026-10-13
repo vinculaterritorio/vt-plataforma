@@ -601,7 +601,7 @@ export function CapabilitiesSearch({
         headingLevel={2}
         icon={<Wrench aria-hidden="true" focusable="false" />}
         title="Ninguna capacidad coincide con esa búsqueda"
-        description={`Aquí se ven las de tu organización y las que otras han compartido con ${CAPABILITY_SHARED_SCOPE}. Prueba a quitar algún filtro.`}
+        description={`Aquí se ven las de tu institución y las que otras han compartido con ${CAPABILITY_SHARED_SCOPE}. Prueba a quitar algún filtro.`}
       />
     ) : (
       <EmptyState
@@ -828,7 +828,7 @@ export function CapabilitiesSearch({
         <div className={CAMPO_EN_BANDA}>
           <Checkbox
             id="cap-solo-mias"
-            label="Sólo las de mi organización"
+            label="Sólo las de mi institución"
             checked={onlyMine}
             onChange={(e) => setOnlyMine(e.target.checked)}
           />

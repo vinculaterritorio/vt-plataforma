@@ -43,7 +43,7 @@ export default function CapabilitiesPage() {
     return (
       <SinContexto
         titulo="Capacidades"
-        descripcion={`Las capacidades se buscan desde una organización: quién sabe hacer qué en ${CAPABILITY_SHARED_SCOPE}, y con quién puedes contar. Elige el contexto para empezar.`}
+        descripcion={`Las capacidades se buscan desde una institución: quién sabe hacer qué en ${CAPABILITY_SHARED_SCOPE}, y con quién puedes contar. Elige el contexto para empezar.`}
       />
     );
   }

@@ -194,7 +194,7 @@ describe("CapabilitiesSearch", () => {
     render(<CapabilitiesSearch />);
     await screen.findByTestId("cap-c-1");
 
-    fireEvent.click(screen.getByLabelText(/Sólo las de mi organización/i));
+    fireEvent.click(screen.getByLabelText(/Sólo las de mi institución/i));
     await waitFor(() =>
       expect(buscar).toHaveBeenLastCalledWith(
         expect.objectContaining({ onlyMine: true }),
@@ -381,6 +381,33 @@ describe("CapabilitiesSearch", () => {
       expect(regla![1]).toMatch(/color:\s*var\(--vt-sem-text-secondary\)/);
       expect(regla![1]).toMatch(/font-size:\s*var\(--vt-type-caption\)/);
       expect(regla![1]).not.toMatch(/tertiary|\dpx/);
+    });
+  });
+
+  describe('una sola palabra para lo mismo: «institución» (reserva de ui-ux)', () => {
+    // La pantalla ya decía «Institución» en la columna, «De otra institución»,
+    // «Sólo mi institución» y «Reservar a mi institución», y «organización» en
+    // el filtro y en un vacío. Se queda la que usa el resto de la pantalla.
+    //
+    // Lo que NO se tocó: «Organización» como TIPO de sujeto en «De quién»
+    // (organización, unidad o persona). Es otro concepto —de quién es la
+    // capacidad dentro de la institución—, sale de `labels.ts` y refleja el
+    // valor del wire; por eso estas pruebas miran las frases, no el documento.
+    it('el filtro dice «Sólo las de mi institución»', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap() as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
+      await screen.findByTestId('cap-c-1');
+      expect(screen.getByLabelText('Sólo las de mi institución')).toBeDefined();
+      expect(screen.queryByLabelText(/mi organización/i)).toBeNull();
+    });
+
+    it('el vacío con filtros dice «las de tu institución»', async () => {
+      buscar.mockResolvedValue({ capacidades: [], total: 0 });
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
+      await screen.findByText(/Todavía no hay capacidades/);
+      fireEvent.change(screen.getByLabelText(/Buscar/i), { target: { value: 'frío' } });
+      expect(await screen.findByText(/Aquí se ven las de tu institución/)).toBeDefined();
+      expect(screen.queryByText(/tu organización/i)).toBeNull();
     });
   });
 
@@ -1273,7 +1300,7 @@ describe("CapabilitiesSearch", () => {
     it('recorre las filas en orden: Editar, Pedir revisión, Validar o Quitar, y la visibilidad', async () => {
       const { user } = await montar();
       // Se parte del último filtro: lo siguiente es la tabla.
-      screen.getByLabelText(/Sólo las de mi organización/i).focus();
+      screen.getByLabelText(/Sólo las de mi institución/i).focus();
 
       const recorrido: string[] = [];
       for (let i = 0; i < 10; i += 1) {

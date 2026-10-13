@@ -114,7 +114,7 @@ export default function NewCapabilityPage() {
     return (
       <SinContexto
         titulo="Registrar capacidad"
-        descripcion="Una capacidad se registra a nombre de la organización que la tiene. Elige el contexto en el que trabajas antes de darla de alta."
+        descripcion="Una capacidad se registra a nombre de la institución que la tiene. Elige el contexto en el que trabajas antes de darla de alta."
       />
     );
   }
