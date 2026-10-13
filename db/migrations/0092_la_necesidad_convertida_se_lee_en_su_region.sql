@@ -8,9 +8,9 @@
 -- desde que está `converted`, no antes, y sólo dentro de la misma región […]
 -- La ven la universidad y GORE, en listado y en ficha, sólo lectura. El
 -- borrador nunca sale de la empresa», y «el alcance es la región, no un
--- ecosistema». Nacieron interinas; el dueño las ratificó el 13-10-2026, según
--- la orden de sesión de ese día. Al sellar esta migración el asiento de la
--- ratificación todavía no constaba en `gobernanza/`: lo escribe quien integra.
+-- ecosistema». Nacieron interinas; el dueño las ratificó el 13-10-2026
+-- (`gobernanza/DECISIONES_DUENO_2026-10-13.md`, D-13.1). La región sin declarar
+-- sigue sin decisión y queda cerrada por defecto (D-13.4).
 --
 -- Requisitos: VT-M03-RF-008 (P0, confidencialidad), VT-SEC-TEN-001/004
 -- (aislamiento).
@@ -39,8 +39,8 @@
 --
 -- El ROL de quien lee (I-4: rol y tipo atados) no lo puede mirar la base, que
 -- no conoce la membresía: esa mitad vive en el API
--- (`apps/api/src/common/actor.ts`), que sólo declara el alcance para quien
--- lleva el rol de su tipo. Aquí se comprueba el TIPO.
+-- (`apps/api/src/modules/needs/lectura-de-la-region.ts`), que sólo declara el
+-- alcance para una universidad con el rol de su tipo. Aquí se comprueba el TIPO.
 --
 -- ─── LO QUE LA RATIFICACIÓN NO CUBRE, Y QUEDA CERRADO ───────────────────────
 -- Cada punto es una decisión que falta. Se deja la opción más protectora, y
@@ -224,9 +224,9 @@ CREATE POLICY need_convertida_la_lee_la_universidad_de_su_region ON need
 --
 -- Lo que hace instalada está medido en
 -- `db/tests/necesidad-convertida-en-su-region.sql` (327-G), que la crea dentro
--- de su transacción y la deshace. El API ya declara el alcance para un
--- organismo del Estado con `gestor_regional`: el día que la política exista no
--- hay que tocarlo.
+-- de su transacción y la deshace. El API NO declara el alcance para un
+-- organismo del Estado: abrirlo exige las DOS llaves, esta política y la
+-- declaración en `apps/api/src/modules/needs/lectura-de-la-region.ts`.
 -- ---------------------------------------------------------------------------
 
 COMMENT ON TABLE need IS
