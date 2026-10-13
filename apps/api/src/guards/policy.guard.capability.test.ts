@@ -85,6 +85,27 @@ describe("PolicyGuard · capability.create y capability.update (#330)", () => {
         expect(mensajeDe(e)).toMatch(/corresponde a las universidades \(gestor institucional\)/i);
       },
     );
+
+    it.each(["capability.create", "capability.update"])(
+      "%s: el mensaje no manda a pedir el acceso a quien gestiona la organización (L-196)",
+      (policy) => {
+        // Desde L-196 (07-10-2026) ningún rol de organización da membresías:
+        // sólo la administración de la plataforma. «Solicítalo al gestor
+        // institucional de tu organización» era un paso que ya no existe.
+        const r = evaluar(policy, {
+          ...ctxBase,
+          role: "representante_empresarial",
+          organizationKind: "universidad",
+        });
+        expect(r).toBeInstanceOf(ForbiddenException);
+        const mensaje = mensajeDe(r as ForbiddenException);
+        expect(mensaje).not.toMatch(/gestor institucional de tu (organización|institución)/i);
+        expect(mensaje).not.toMatch(/solic[ií]talo/i);
+        expect(mensaje).toMatch(/pídeselo a quien administra la plataforma/i);
+        // Y no da por hecho que quien lee está en una universidad.
+        expect(mensaje).not.toMatch(/tu universidad/i);
+      },
+    );
   });
 
   describe("capability.update", () => {

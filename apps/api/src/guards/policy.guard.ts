@@ -774,9 +774,12 @@ export class PolicyGuard implements CanActivate {
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message:
+            // L-196 (07-10-2026): ningún rol de organización da membresías; sólo
+            // la administración de la plataforma. No se manda a nadie a pedirle
+            // el acceso a quien gestiona su organización.
             "El registro y edición de capacidades corresponde a las universidades (gestor institucional). " +
-            "Si tienes ese rol en tu universidad, cambia a ese contexto desde la barra superior; " +
-            "si no, solicítalo al gestor institucional de tu organización o a quien administra la plataforma.",
+            "Si tienes ese rol en una universidad, cambia a ese contexto desde la barra superior; " +
+            "si no, pídeselo a quien administra la plataforma.",
           correlationId,
         },
       });
