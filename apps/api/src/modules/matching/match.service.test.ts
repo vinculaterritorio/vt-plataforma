@@ -436,6 +436,80 @@ describe("invitaciones (RF-006, RF-007)", () => {
     });
   });
 
+  /*
+   * C-2 del CONTRA (#343, 13-10-2026). Quien invita lee la invitación y luego la
+   * escribe: son dos sentencias, y entre una y otra la invitada puede haber
+   * respondido. La escritura filtraba sólo por `id`, así que la respuesta de la
+   * invitada —estado, hora y nota— quedaba pisada por la que anotaba la otra
+   * parte. La carrera de verdad, contra PostgreSQL, está en
+   * `m04-la-invitada-lee-y-responde-http.test.ts`; aquí se fija la forma.
+   */
+  it("la escritura de quien invita exige que SIGA enviada y en plazo, en la misma sentencia (C-2)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_PROPIA] : null,
+    ));
+    await responderInvitacion(tx, ctx, "inv-1", "aceptada");
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    // No basta con haberlo leído antes: la condición viaja en el UPDATE, y el
+    // plazo lo compara la base, no el reloj de este proceso.
+    expect(upd.sql).toContain("status = 'enviada'");
+    expect(upd.sql).toContain("expires_at > now()");
+  });
+
+  it("si la invitada respondió entre la lectura y la escritura, quien invita recibe 409 y no se anota nada (C-2)", async () => {
+    // Se leyó «enviada» y en plazo; al escribir ya no lo está, y el UPDATE
+    // afecta a cero filas. Antes eso era imposible —se escribía siempre— y la
+    // función seguía adelante con la fila que hubiera.
+    const tx = fakeTx(base((sql) => {
+      if (/UPDATE collaboration_invitation/.test(sql)) return [];
+      if (/collaboration_invitation/.test(sql) && !/audit_event/.test(sql)) return [INVITACION_PROPIA];
+      return null;
+    }));
+    const error = await responderInvitacion(tx, ctx, "inv-1", "aceptada", "Dijeron que sí.").catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_CONFLICT" });
+    // Qué pasó y qué hacer, sin nombres internos.
+    expect(String(error.message)).toMatch(/ya no está pendiente/);
+    expect(String(error.message)).toMatch(/no se cambia/);
+    expect(String(error.message)).toMatch(/Vuelve a cargar/);
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event")), "sin rastro de una respuesta que no se dio").toBe(false);
+  });
+
+  it("y si la que lo impide es la base, también es 409 con esa frase, sin el nombre de la restricción (C-2)", async () => {
+    // La segunda barrera: el disparador de la 0089 no deja que una invitación
+    // quede aceptada o rechazada si no estaba enviada, escriba quien escriba.
+    const tx = fakeTx(base((sql) => {
+      if (/UPDATE collaboration_invitation/.test(sql)) {
+        throw Object.assign(new Error("new row violates…"), {
+          code: "23514",
+          constraint: "collaboration_invitation_solo_se_responde_la_pendiente",
+        });
+      }
+      if (/collaboration_invitation/.test(sql) && !/audit_event/.test(sql)) return [INVITACION_PROPIA];
+      return null;
+    }));
+    const error = await responderInvitacion(tx, ctx, "inv-1", "rechazada").catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_CONFLICT" });
+    expect(String(error.message)).toMatch(/ya no está pendiente/);
+    expect(String(error.message)).not.toContain("collaboration_invitation_");
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
+  });
+
+  it("anotar sobre una invitación que ya tiene respuesta dice qué pasó y qué hacer (C-2)", async () => {
+    // El caso que se ve en la pantalla: la invitada ya respondió y quien invita
+    // intenta registrar otra cosa. Hasta el 13-10-2026 la frase era «Esa
+    // invitación ya no está pendiente.», que dice qué pasó y no qué hacer.
+    for (const status of ["aceptada", "rechazada", "expirada"]) {
+      const tx = fakeTx(base((sql) =>
+        /FROM collaboration_invitation/.test(sql) ? [{ ...INVITACION_PROPIA, status }] : null,
+      ));
+      const error = await responderInvitacion(tx, ctx, "inv-1", "aceptada").catch((e) => e);
+      expect(error, status).toMatchObject({ code: "VT_CONFLICT" });
+      expect(String(error.message), status).toMatch(/ya no está pendiente/);
+      expect(String(error.message), status).toMatch(/Vuelve a cargar/);
+      expect(tx.calls.some((c) => c.sql.includes("UPDATE collaboration_invitation")), status).toBe(false);
+    }
+  });
+
   it("una invitación vencida no se puede aceptar tarde", async () => {
     // Aceptar una invitación caducada es lo mismo que no tener plazo. El estado
     // se decide comparando con `now()` en la base y no con el reloj del proceso.

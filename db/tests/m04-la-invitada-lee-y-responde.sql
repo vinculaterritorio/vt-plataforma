@@ -676,6 +676,45 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
+-- C-2 del CONTRA (#343, 13-10-2026). Hasta entonces el disparador de la 0089
+-- dejaba pasar TODO lo que escribiera la organización que invita, y el API
+-- actualizaba la invitación filtrando sólo por su id: entre que quien invita
+-- leía «enviada» y escribía, la invitada podía haber respondido, y su respuesta
+-- —el estado, la hora y la nota— quedaba pisada. Aquí se ataca la base, que es
+-- la barrera que sigue en pie si el servicio se equivoca.
+\echo 'INV-18 — UNA RESPUESTA YA DADA NO SE REESCRIBE (C-2): tampoco quien invita, ni de expirada a aceptada'
+BEGIN;
+  SELECT pg_temp.soy(:'AGRI', '');
+  -- I4 la RECHAZÓ la invitada con su nota (INV-09c). Quien invita «registra que aceptó».
+  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), response_note = ''La empresa anota que aceptaron.'' WHERE id = %L', :'I4'))
+    WHEN 'rechazado' THEN 'PASA  INV-18a (quien invita no convierte en aceptada la invitación que la invitada rechazó)'
+    ELSE 'FALLA INV-18a (quien invita reescribió como aceptada una invitación que la invitada había rechazado)' END AS resultado;
+  -- I1 la ACEPTÓ la invitada con su nota (INV-09a). Quien invita la anota rechazada.
+  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''rechazada'', responded_at = now(), response_note = ''La empresa anota que rechazaron.'' WHERE id = %L', :'I1'))
+    WHEN 'rechazado' THEN 'PASA  INV-18b (ni en rechazada la que la invitada aceptó)'
+    ELSE 'FALLA INV-18b (quien invita reescribió como rechazada una invitación que la invitada había aceptado)' END AS resultado;
+  -- Sin mover el estado: la nota y la hora son parte de la respuesta.
+  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET response_note = ''Nota reescrita por quien invita.'' WHERE id = %L', :'I4'))
+    WHEN 'rechazado' THEN 'PASA  INV-18c (ni le cambia la nota a una respuesta ya dada)'
+    ELSE 'FALLA INV-18c (quien invita reescribió la nota con que la invitada respondió)' END AS resultado;
+  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET responded_at = now() - interval ''30 days'' WHERE id = %L', :'I1'))
+    WHEN 'rechazado' THEN 'PASA  INV-18d (ni la hora en que se dio)'
+    ELSE 'FALLA INV-18d (quien invita cambió la hora de una respuesta ya dada)' END AS resultado;
+  -- I5 venció y quedó expirada (INV-15b): no la respondió nadie, y ya no se responde.
+  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I5'))
+    WHEN 'rechazado' THEN 'PASA  INV-18e (una expirada no pasa a aceptada: sólo se responde la que está enviada)'
+    ELSE 'FALLA INV-18e (quien invita anotó como aceptada una invitación ya expirada)' END AS resultado;
+  -- Y después de los cinco intentos, las tres filas siguen como estaban.
+  SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
+                     WHERE (id = :'I4' AND status = 'rechazada' AND response_note = 'No tenemos capacidad este año.')
+                        OR (id = :'I1' AND status = 'aceptada'  AND response_note = 'Contamos con cupo este semestre.'
+                            AND responded_at > now() - interval '1 day')
+                        OR (id = :'I5' AND status = 'expirada'  AND responded_at IS NULL)) = 3
+    THEN 'PASA  INV-18f (las dos respuestas siguen como las dio la invitada, con su nota y su hora, y la expirada sigue expirada)'
+    ELSE 'FALLA INV-18f (algún intento de quien invita dejó huella en una respuesta ya dada)' END AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
 -- C-4 del CONTRA (#343, 13-10-2026). `match_candidate.challenge_id` es una clave
 -- foránea LLANA a `challenge (id)` (0014) y la integridad referencial no pasa
 -- por RLS: una organización puede colgar un candidato SUYO del desafío publicado

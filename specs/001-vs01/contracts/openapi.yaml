@@ -4578,7 +4578,9 @@ paths:
       # 0089 (#343). Dos caminos, y el servidor elige por DE QUIÉN es la
       # invitación, nunca por algo del cuerpo:
       #   · es de la organización activa (la que invita): anota la respuesta
-      #     que le dieron por otro medio, como antes de la 0089;
+      #     que le dieron por otro medio, como antes de la 0089, mientras la
+      #     invitación SIGA enviada y en plazo. Una respuesta ya dada no la
+      #     pisa (C-2 de #343, 13-10-2026): 409;
       #   · la RECIBIÓ la organización activa: la responde ella misma, mientras
       #     está enviada y en plazo y el desafío sigue publicado.
       # En los dos el evento CollaborationInvitationAnswered va a la bitácora
@@ -4608,7 +4610,7 @@ paths:
           description: "Invitación inexistente, o que la organización activa ni envió ni recibió, o que recibió y ya no está vigente (la rechazó, expiró o venció su plazo) — VT_NOT_FOUND; los casos no se distinguen. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Ya no está pendiente, o venció, o —para la invitada— el desafío de la invitación ya se cerró — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que INVITA: la invitación ya no está enviada —ya tiene respuesta, la diera la invitada o se anotara antes, o se marcó expirada— o venció su plazo; una respuesta ya dada no se cambia, tampoco si llegó mientras se anotaba (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}

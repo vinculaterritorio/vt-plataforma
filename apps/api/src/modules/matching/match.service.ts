@@ -147,6 +147,23 @@ const CAPACIDAD_RETIRADA =
 
 const YA_NO_ESTA_PENDIENTE = "Esa invitación ya no está pendiente.";
 
+/**
+ * C-2 (#343, 13-10-2026). Lo que recibe la organización que INVITA cuando quiere
+ * anotar una respuesta y la invitación ya no admite ninguna: la respondió la
+ * invitada, ya la anotó otra persona de su organización, o se marcó expirada.
+ * Vale igual si lo ve al leerla que si ocurrió entre su lectura y su escritura.
+ *
+ * Dice qué pasó y qué hacer. Lo segundo depende de cómo quedó, y por eso manda a
+ * mirarlo: tras un rechazo o un vencimiento se puede invitar de nuevo; tras una
+ * aceptación no hace falta (`invitar` lo dice si se intenta).
+ */
+const YA_NO_ADMITE_RESPUESTA =
+  "Esa invitación ya no está pendiente: ya tiene respuesta o venció, y lo que quedó registrado no se cambia. " +
+  "Vuelve a cargar los candidatos del desafío para ver cómo quedó; si no fue aceptada y sigue interesando, " +
+  "envía una invitación nueva.";
+
+const INVITACION_VENCIDA_ENVIADA = "Esa invitación venció. Si sigue interesando, envía una nueva.";
+
 /** 0089, decisión interina B: se responde mientras el desafío sigue publicado. */
 const DESAFIO_YA_NO_ABIERTO =
   "El desafío de esa invitación ya no está abierto: su organización lo cerró y no hay nada que responder.";
@@ -173,6 +190,20 @@ const RECHAZOS_AL_RESPONDER: Readonly<Record<string, Traduccion>> = {
   },
   collaboration_invitation_desafio_abierto: {
     mensaje: DESAFIO_YA_NO_ABIERTO,
+    codigo: ErrorCodes.CONFLICT,
+  },
+};
+
+/**
+ * Lo mismo para la organización que INVITA (C-2). A ella el disparador sólo le
+ * impide una cosa: dejar en `aceptada` o `rechazada` una invitación que no
+ * estaba `enviada`, o cambiarle la hora o la nota a una respuesta ya dada. El
+ * `UPDATE` del servicio ya lo evita con su propia condición; esto es la frase
+ * para quien llegue ahí de todos modos, en vez de un 500.
+ */
+const RECHAZOS_AL_ANOTAR: Readonly<Record<string, Traduccion>> = {
+  collaboration_invitation_solo_se_responde_la_pendiente: {
+    mensaje: YA_NO_ADMITE_RESPUESTA,
     codigo: ErrorCodes.CONFLICT,
   },
 };
@@ -603,7 +634,9 @@ export const invitar = async (
  *
  *   1. La invitación es de la organización del contexto (la que INVITA): anota
  *      la respuesta que le dieron por otro medio. Es lo que había antes de la
- *      0089 y no cambia.
+ *      0089, con un límite desde el 13-10-2026 (C-2): sólo sobre una invitación
+ *      que SIGUE enviada y en plazo. Una respuesta ya dada —la diera la invitada
+ *      o la hubiera anotado ella misma— no se pisa: 409.
  *   2. La invitación la RECIBIÓ la organización del contexto (0089, #343): la
  *      responde ella misma. Declara el alcance de invitación; la base comprueba
  *      que es la invitada, que la invitación está enviada y en plazo y que el
@@ -611,6 +644,14 @@ export const invitar = async (
  *
  * Quien no es ni una ni otra recibe el mismo 404, palabra por palabra, que
  * quien pregunta por una invitación que no existe.
+ *
+ * QUÉ RECIBE UN SEGUNDO INTENTO, que no es lo mismo para las dos y la pantalla
+ * tiene que saberlo:
+ *   · quien invita, sobre una ya respondida o expirada ......... 409
+ *   · la invitada, sobre la que ACEPTÓ (la sigue leyendo) ...... 409
+ *   · la invitada, sobre la que RECHAZÓ, o la que venció ....... 404: dejó de
+ *     leerla al confirmar la respuesta o al pasar el plazo (decisión interina
+ *     A), y para ella es como si no existiera.
  *
  * El rastro va a la bitácora de QUIEN RESPONDE, que es la del contexto: la
  * invitada no escribe en la bitácora de la organización que la invitó. El
@@ -655,31 +696,51 @@ export const responderInvitacion = async (
         // organización invitada (`vt_invitacion_vigente`). La otra mitad
         // —revocar— vive en las membresías; revocar una invitación ya aceptada
         // no tiene ruta: hoy sólo se corta cerrando el desafío.
-        `SELECT *, (expires_at < now()) AS vencida FROM collaboration_invitation WHERE id = $1`,
+        // `<=` y no `<`: es el complemento exacto de la condición con que se
+        // escribe más abajo (`expires_at > now()`), que es la de la base.
+        `SELECT *, (expires_at <= now()) AS vencida FROM collaboration_invitation WHERE id = $1`,
         [invitationId],
       ),
     )[0];
     if (!actual || String(actual.organization_id) !== ctx.organizationId) return null;
-    if (actual.status !== "enviada") throw new DomainError(ErrorCodes.CONFLICT, YA_NO_ESTA_PENDIENTE);
+    if (actual.status !== "enviada") throw new DomainError(ErrorCodes.CONFLICT, YA_NO_ADMITE_RESPUESTA);
     if (actual.vencida === true) {
       // Aceptar una invitación caducada es lo mismo que no tener plazo. La
       // comparación la hace la base, no el reloj de este proceso.
-      throw new DomainError(
-        ErrorCodes.CONFLICT,
-        "Esa invitación venció. Si sigue interesando, envía una nueva.",
-      );
+      throw new DomainError(ErrorCodes.CONFLICT, INVITACION_VENCIDA_ENVIADA);
     }
+    /*
+     * C-2 (#343, 13-10-2026). La escritura lleva la MISMA condición que la
+     * lectura de arriba, en la misma sentencia: sigue enviada y sigue en plazo.
+     * Hasta ese día filtraba sólo por `id`. Leer y escribir son dos sentencias,
+     * y si entre una y otra respondía la invitada —por su propia ruta, en otra
+     * transacción— ésta pisaba su respuesta: el estado, la hora y la nota
+     * (medido contra PostgreSQL en `m04-la-invitada-lee-y-responde-http.test.ts`).
+     * Con READ COMMITTED el `UPDATE` ve lo que la otra transacción confirmó, y
+     * entonces no encuentra fila. Lo que NO hace esto es decidir si esta ruta
+     * debe existir: quien invita sigue pudiendo anotar una respuesta sobre una
+     * invitación pendiente, y eso es del dueño.
+     */
     const fila = rows(
-      await t.query(
-        `UPDATE collaboration_invitation
-            SET status = $2, responded_at = now(), response_note = $3
-          WHERE id = $1
-        RETURNING *`,
-        [invitationId, respuesta, nota ?? null],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `UPDATE collaboration_invitation
+                SET status = $2, responded_at = now(), response_note = $3
+              WHERE id = $1
+                AND status = 'enviada'
+                AND expires_at > now()
+            RETURNING *`,
+            [invitationId, respuesta, nota ?? null],
+          ),
+        RECHAZOS_AL_ANOTAR,
       ),
     )[0];
-    await anotar(t, fila!);
-    return fila!;
+    // Cero filas no es un mensaje, y tampoco una respuesta registrada: ni se
+    // devuelve nada ni se deja rastro en la bitácora.
+    if (!fila) throw new DomainError(ErrorCodes.CONFLICT, YA_NO_ADMITE_RESPUESTA);
+    await anotar(t, fila);
+    return fila;
   });
   if (comoQuienInvita) return comoQuienInvita;
   if (!conOrganizacion(ctx)) noEncontrado("Esa invitación");

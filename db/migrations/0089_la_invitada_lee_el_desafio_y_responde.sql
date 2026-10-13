@@ -120,6 +120,32 @@
 -- se corrige aquí: es de la 0014, por sí solo no abre ninguna lectura, y pide
 -- su propia migración sobre una tabla con historia.
 --
+-- ─── UNA RESPUESTA YA DADA NO SE REESCRIBE (C-2, 13-10-2026) ────────────────
+-- La decisión E abre a la invitada la respuesta de su invitación, y la
+-- organización que invita conserva su ruta de antes para anotar la que le
+-- dieron por otro medio: son dos manos sobre la misma fila. La primera versión
+-- de esta migración (sello 8dc8092c) sólo vigilaba a la invitada. Lo que
+-- escribiera la organización que invita pasaba entero, así que podía dejar en
+-- `aceptada` la invitación que la invitada había rechazado, o cambiarle la nota
+-- y la hora. Medido el 13-10-2026 como `vt_app_runtime` (`INV-18` de la suite,
+-- seis casos en rojo), y por el API cuando la invitada respondía entre la
+-- lectura y la escritura de la otra parte.
+--
+-- Ahora el disparador `collaboration_invitation_la_invitada_solo_responde`
+-- empieza por una regla que NO mira quién escribe: una invitación sólo queda
+-- `aceptada` o `rechazada` si estaba `enviada`, y a una respuesta ya dada no se
+-- le cambia el estado por la otra respuesta, ni la hora, ni la nota.
+--
+-- LO QUE ESA REGLA NO IMPIDE, y se dice: que la organización dueña de la
+-- invitación la saque de `aceptada` o `rechazada` hacia `enviada` o
+-- `expirada`. Eso no escribe una respuesta y ninguna ruta del API lo hace, pero
+-- por SQL deja reabrirla y responderla otra vez en dos sentencias. Si una
+-- invitación aceptada se puede retirar es decisión del dueño (C-7 de #343), y
+-- prohibir aquí esa salida la tomaría por él; dos fixtures de
+-- `apps/api/src/matching-http.test.ts` la usan para simular un vencimiento.
+-- Tampoco se le pide el plazo a la organización que invita: lo comprueba el API
+-- en la misma sentencia con que escribe.
+--
 -- ─── POR QUÉ UN ALCANCE DECLARADO, Y PROPIO ─────────────────────────────────
 -- Como en la 0081: las políticas nuevas sólo se abren si el API declara
 -- `vt.alcance = 'invitacion'` en la transacción. Sin declararlo nada cambia
@@ -171,7 +197,8 @@
 -- tabla. Las funciones son de INVOCADOR. Ninguna tabla nueva: la huella RLS no
 -- cambia. No se toca ninguna política ni función de la 0081, la 0082 o la 0083.
 -- No se retira que la organización que invita anote la respuesta: esa ruta
--- sigue igual, y qué hacer con ella es del dueño.
+-- sigue sobre una invitación pendiente, y qué hacer con ella es del dueño. Lo
+-- único que pierde es pisar una respuesta ya dada (C-2).
 --
 -- ─── CÓMO SE REVIERTE (como dueño de las tablas, en una transacción) ────────
 -- (a) Sólo la decisión, dejando el sello (no pierde datos):
@@ -516,10 +543,13 @@ CREATE TRIGGER collaboration_invitation_sella_a_quien_se_invita
   EXECUTE FUNCTION collaboration_invitation_sella_a_quien_se_invita();
 
 -- ---------------------------------------------------------------------------
--- 5. Decisión E. La invitada sólo responde.
+-- 5. Decisión E. La invitada sólo responde; y nadie reescribe una respuesta.
 --
 -- Qué columnas mueve una escritura no lo puede mirar una política (no ve la
--- fila vieja): lo impone este disparador, como en la 0081.
+-- fila vieja): lo impone este disparador, como en la 0081. Tiene dos partes:
+--   · la primera vale para TODA escritura, sea de quien sea la fila (C-2): una
+--     respuesta ya dada no se reescribe;
+--   · el resto, sólo cuando quien escribe NO es la organización que invita.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION collaboration_invitation_la_invitada_solo_responde()
 RETURNS trigger
@@ -529,9 +559,36 @@ AS $$
 DECLARE
   inquilino uuid := NULLIF(current_setting('vt.organization_id', true), '')::uuid;
 BEGIN
-  -- La organización que invita (o una tarea de mantenimiento sin inquilino, que
-  -- RLS ya deja en cero filas para el rol de la aplicación) sigue bajo las
-  -- reglas de siempre.
+  -- C-2 (13-10-2026). ANTES de mirar quién escribe: UNA RESPUESTA YA DADA NO SE
+  -- REESCRIBE. Una invitación sólo queda `aceptada` o `rechazada` si estaba
+  -- `enviada`; y de una que ya lo está no se mueven ni el estado (a la otra
+  -- respuesta), ni la hora, ni la nota. Vale para la organización que invita,
+  -- para la invitada y para quien escriba sin inquilino.
+  --
+  -- Hasta ese día este disparador dejaba pasar TODO lo que escribiera la
+  -- organización que invita (el `RETURN NEW` de más abajo iba primero), y esa
+  -- organización tiene su propia ruta para anotar respuestas: convertía en
+  -- `aceptada` la invitación que la invitada acababa de rechazar, o le cambiaba
+  -- la nota (medido: `INV-18a` a `INV-18f` en rojo).
+  --
+  -- Las columnas que NO son la respuesta no se miran aquí: una escritura que
+  -- deja la respuesta como estaba pasa, sea de quien sea la fila.
+  IF NEW.status IN ('aceptada', 'rechazada')
+     AND OLD.status IS DISTINCT FROM 'enviada'
+     AND (NEW.status           IS DISTINCT FROM OLD.status
+          OR NEW.responded_at  IS DISTINCT FROM OLD.responded_at
+          OR NEW.response_note IS DISTINCT FROM OLD.response_note) THEN
+    RAISE EXCEPTION
+      'Esa invitación ya no está pendiente: sólo se responde una invitación enviada, y una '
+      'respuesta ya dada no se cambia.'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'collaboration_invitation_solo_se_responde_la_pendiente',
+            TABLE = 'collaboration_invitation';
+  END IF;
+
+  -- En lo demás, la organización que invita (o una tarea de mantenimiento sin
+  -- inquilino, que RLS ya deja en cero filas para el rol de la aplicación)
+  -- sigue bajo las reglas de siempre.
   IF inquilino IS NULL OR OLD.organization_id = inquilino THEN
     RETURN NEW;
   END IF;
@@ -604,10 +661,12 @@ END
 $$;
 
 COMMENT ON FUNCTION collaboration_invitation_la_invitada_solo_responde() IS
-  'Disparador de collaboration_invitation (0089, DECISIÓN INTERINA E): cuando quien escribe no es la '
-  'organización que invita, sólo puede ser la invitada, y sólo pasa una invitación enviada y en '
-  'plazo a aceptada o rechazada, con la hora de la transacción, sobre un desafío publicado, y sin '
-  'tocar ninguna otra columna.';
+  'Disparador de collaboration_invitation (0089). PARA TODA ESCRITURA, la haga quien la haga (C-2 de '
+  '#343): una invitación sólo queda aceptada o rechazada si estaba enviada, y a una respuesta ya '
+  'dada no se le cambia el estado por la otra respuesta, ni la hora, ni la nota. ADEMÁS (DECISIÓN '
+  'INTERINA E), cuando quien escribe no es la organización que invita, sólo puede ser la invitada, '
+  'y sólo pasa una invitación enviada y en plazo a aceptada o rechazada, con la hora de la '
+  'transacción, sobre un desafío publicado, y sin tocar ninguna otra columna.';
 
 -- Por orden alfabético corre ANTES que el del sello: los dos miran la fila
 -- vieja y ninguno depende del otro.
@@ -692,7 +751,9 @@ COMMENT ON TABLE collaboration_invitation IS
   '(0014). Desde la 0089, y sólo si el API declara vt.alcance = invitacion, la organización invitada '
   '(invited_organization_id, sellada por el motor) LEE la suya mientras está vigente y la RESPONDE '
   'mientras está enviada y en plazo (DECISIÓN INTERINA I-10, #343); el disparador '
-  'collaboration_invitation_la_invitada_solo_responde impide que toque nada más.';
+  'collaboration_invitation_la_invitada_solo_responde impide que toque nada más, y que nadie —tampoco '
+  'la organización que invita— reescriba una respuesta ya dada. El desafío de una invitación es '
+  'siempre de la organización que invita (clave compuesta contra challenge).';
 
 COMMENT ON TABLE challenge IS
   'Desafío (VT-ES-0018). RLS forzada: es de su organización (0003). Desde la 0081, y sólo si el '
