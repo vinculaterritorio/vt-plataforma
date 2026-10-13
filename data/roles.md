@@ -182,9 +182,9 @@ Políticas y reglas RLS que cita la matriz:
 | 4 | Empresa | Capacidades | crear | No las crea (se sigue de «Universidad: es la única que las crea») | Las crea: `capability.create` sin conjunto de roles (`G:122`; ruta `capabilities.controller.ts:34`) | brecha #330 |
 | 5 | Empresa | Capacidades | ver | «—» | Ve las suyas y las ajenas con visibilidad `ecosistema` (`G:121`; `0013:151`, `:158`) | TBD · #325-6 |
 | 6 | Empresa | Capacidades | editar | «—» | Edita las de su organización (`G:123`; `capabilities.controller.ts:123`, `:139`) | TBD · #325-6 (qué pasa con las ya creadas); construcción en #330 |
-| 7 | Empresa | Procesos (matches) | crear | «—» | `match.manage` sin conjunto de roles (`G:120`; `matching.controller.ts:86`) | TBD · sin pregunta: ¿quién inicia y gestiona un match? |
-| 8 | Empresa | Procesos (matches) | ver | «—» | Ve los de su organización (`G:119`; `0014:179`) | TBD · #325-7 (la pregunta nombra al gobierno y a la universidad, no a la empresa) |
-| 9 | Empresa | Procesos (matches) | editar | «—» | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 7 | Empresa | Procesos (matches) | crear | «—» | `match.manage` sin conjunto de roles (`G:120`; `matching.controller.ts:86`) | **Decidido 13-10-2026 (L-206, P-33): lo gestiona la Secretaría Técnica, no la empresa.** Brecha: #351 y #353 |
+| 8 | Empresa | Procesos (matches) | ver | «—» | Ve los de su organización (`G:119`; `0014:179`) | **Decidido 13-10-2026 (L-206): la empresa ve la lista corta y las invitaciones de su desafío, sin descartados.** Brecha: #353 |
+| 9 | Empresa | Procesos (matches) | editar | «—» | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | **Decidido 13-10-2026 (L-206, P-33): ver celda 7** |
 | 10 | Empresa | Analítica | crear | «—» | `indicator.record` sin conjunto de roles (`G:118`; `indicators-m10.controller.ts:88`) | TBD · sin pregunta: ¿quién registra mediciones? |
 | 11 | Empresa | Analítica | ver | «—» | Ve los indicadores de su organización y los de plataforma (`G:117`; `0015:195`, `:204`) | TBD · #325-8 |
 | 12 | Empresa | Analítica | editar | «—» | No hay política de edición aparte de `indicator.record` | TBD · sin pregunta: la misma de la celda 10 |
@@ -194,9 +194,9 @@ Políticas y reglas RLS que cita la matriz:
 | 16 | Universidad | Capacidades | crear | «Es la única que las crea» | Las crea, pero no es la única: los otros dos roles también (`G:122`) | brecha #330 (falta la exclusividad) |
 | 17 | Universidad | Capacidades | ver | No lo dice | Ve las suyas y las ajenas con visibilidad `ecosistema` (`G:121`; `0013:151`, `:158`) | TBD · sin pregunta: ¿la universidad ve las capacidades de otras universidades? |
 | 18 | Universidad | Capacidades | editar | No lo dice | Edita las de su organización (`G:123`) | TBD · sin pregunta: ¿quien es la única que crea es también la única que edita? Construcción en #330 |
-| 19 | Universidad | Procesos (matches) | crear | «—» | `match.manage` sin conjunto de roles (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 19 | Universidad | Procesos (matches) | crear | «—» | `match.manage` sin conjunto de roles (`G:120`) | **Decidido 13-10-2026 (L-206, P-33): ver celda 7** |
 | 20 | Universidad | Procesos (matches) | ver | «—» | Ve los que busca su organización; no ve aquéllos donde su capacidad es candidata de otra (`0014:174-179`) | TBD · #325-7 |
-| 21 | Universidad | Procesos (matches) | editar | «—» | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 21 | Universidad | Procesos (matches) | editar | «—» | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | **Decidido 13-10-2026 (L-206, P-33): ver celda 7** |
 | 22 | Universidad | Analítica | crear | «—» | `indicator.record` sin conjunto de roles (`G:118`) | TBD · sin pregunta: la misma de la celda 10 |
 | 23 | Universidad | Analítica | ver | «—» | Ve los indicadores de su organización y los de plataforma (`G:117`; `0015:195`, `:204`) | TBD · #325-8 |
 | 24 | Universidad | Analítica | editar | «—» | No hay política de edición aparte de `indicator.record` | TBD · sin pregunta: la misma de la celda 10 |
@@ -206,9 +206,9 @@ Políticas y reglas RLS que cita la matriz:
 | 28 | Gobierno regional | Capacidades | crear | No las crea (se sigue de «Universidad: es la única que las crea») | `gestor_regional` las crea (`G:122`) | brecha #330 |
 | 29 | Gobierno regional | Capacidades | ver | «Las ve» | Ve las suyas y las ajenas con visibilidad `ecosistema`; las privadas de otra organización, no (`0013:158`). «Ecosistema» hoy es toda la plataforma (#326) | TBD · #325-2 y #325-3: sin el alcance no se puede decir si esto cumple |
 | 30 | Gobierno regional | Capacidades | editar | No lo dice | Edita las de su organización (`G:123`) | TBD · sin pregunta: la misma de la celda 18; construcción en #330 |
-| 31 | Gobierno regional | Procesos (matches) | crear | No lo dice | `match.manage` sin conjunto de roles (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 31 | Gobierno regional | Procesos (matches) | crear | No lo dice | `match.manage` sin conjunto de roles (`G:120`) | **Decidido 13-10-2026 (L-206, P-33): ver celda 7; lo gestiona la Secretaría Técnica (`operador`) y GORE (`estado`, I-2) sólo lee** |
 | 32 | Gobierno regional | Procesos (matches) | ver | «Los ve» | Sólo los de su propia organización: del proceso entre una empresa y una universidad no ve nada (`G:119`; `0014:179`, `:183`) | brecha #331; alcance TBD · #325-7 y #325-3 |
-| 33 | Gobierno regional | Procesos (matches) | editar | No lo dice | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | TBD · sin pregunta: la misma de la celda 7 |
+| 33 | Gobierno regional | Procesos (matches) | editar | No lo dice | `match.manage` sin conjunto de roles, sobre lo de su organización (`G:120`) | **Decidido 13-10-2026 (L-206, P-33): ver celda 7; lo gestiona la Secretaría Técnica (`operador`) y GORE (`estado`, I-2) sólo lee** |
 | 34 | Gobierno regional | Analítica | crear | No lo dice | `indicator.record` sin conjunto de roles (`G:118`) | TBD · sin pregunta: la misma de la celda 10 |
 | 35 | Gobierno regional | Analítica | ver | «Es quien accede a los resultados, la presentación y la visualización de los datos» | Accede como cualquier otra membresía, y sólo a lo de su organización y a lo de plataforma (`G:117`; `0015:195`, `:204`): ni vista del territorio ni acceso reservado | brecha #332; alcance TBD · #325-8 y #325-3 |
 | 36 | Gobierno regional | Analítica | editar | No lo dice | No hay política de edición aparte de `indicator.record` | TBD · sin pregunta: la misma de la celda 10 |
