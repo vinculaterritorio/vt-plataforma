@@ -56,3 +56,15 @@ verify:quick propio: exit0, web2205/129,ui524/26,guiones438 pasan/444 totales (0
 La fuente de código probado por gate es `fba891b0`; `1b2bb8ac` añade el checkpoint documental mientras el gate corría y no cambia archivos de código ni pruebas. `gate.log` conserva el inicio/SHA y el resultado sanitizado. El candado compartido quedó libre al finalizar.
 
 El SHA remoto observado tras `git fetch` es `c207e5aad04984dbc440463323b0608e0e0eefc5`. Respecto a `f2ecad02`, sólo avanzaron `.claude/incidentes.tsv`, `.claude/orquestacion.json` y `gobernanza/LEDGER.md`; se incorporará esa punta antes de integrar y se revisará el delta.
+
+## Cierre de la verificación complementaria
+
+- **Pruebas HTTP enfocadas:** 51/51 en base propia; incluye rechazo con organización/actor/lado exactos y sin auditoría duplicada en la empresa. La cifra histórica de 14 errores 500/23514 pertenece a la cabecera de otra corrida; no se afirmó que fuera ésta.
+- **Navegador:** 13/13, un worker, cero reintentos. Universidad invitada lee el desafío; empresa publica desde la UI, invita a dos universidades distintas y observa la atribución permitida; la invitada acepta y rechaza; no invitada recibe 404; la petición concurrente exacta devuelve 409 y la fila/auditoría se conservan. 390 px y axe critical/serious están en el recorrido. Temas, densidades y teclado global permanecen NO MEDIDO.
+- **verify:quick:** EXIT 0 sobre el código propio: web 2205/129 archivos, UI 524/26, guiones 438/444, cero fallos.
+- **pnpm gate:** EXIT 0 en `fba891b0`: API 2706/2707 (1 omitida) en 169 archivos, web 2205/2205, UI 524/524, landing 14/14, 33 suites SQL, build front correcto y controles estáticos verdes.
+- **Integración:** `integrar-rama.sh --empujar` creó merge limpio `460c44ef7fdd89a9766cb750053b61ab60bbb7ce` sobre `a808a60e`; tipos web/API verdes y suite web 2205/2205. El propio integrador marca las pruebas API como NO MEDIDO; para API se conserva el gate y HTTP medidos arriba. Sin migraciones ni cambios de API de producto en esta rama.
+- **vigilar posterior al push:** `pnpm vigilar` EXIT 0 a las 21:05:18Z: Vercel success para `460c44ef`, portada 307 a `/login`, sesión sin autenticar 401 vía proxy, API `f2ecad02`; entre API y main no cambió código de API; 51 rutas y 93 issues readiness-v1 con `## Evidencia`. El 401 es sólo respuesta sin sesión, no prueba un recorrido autenticado de la invitada. Producción de invitada autenticada: NO MEDIDO. No desplegué API ni ejecuté migraciones de producción. La aplicación 0089/0093 y retención 0092 se atribuyen al registro L-213 de la sesión principal; sus recibos no se consultaron de nuevo aquí.
+- **Project oficial #1:** lectura posterior del ítem #343: `Status=Done`, `Estado=Hecho`. Issue permanece `CLOSED` (cerrada el 2026-10-13 19:23:32Z). No se reabrió: faltaba evidencia, y los criterios medidos no reprodujeron defecto.
+
+El último `vigilar.log` añade la corrida posterior al push. El resultado de integración se confirmó por `git ls-remote origin refs/heads/main` y por el resumen del integrador.

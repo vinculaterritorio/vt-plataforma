@@ -81,3 +81,9 @@ Gate propio completado: EXIT 0 en 9m33.559s, código evaluado `fba891b085b8d98b5
 ## Reanudación sobre origin/main 8f7b38c1
 
 `git fetch origin` encontró merge de PR #354 y tres commits de gobernanza sobre matching, sin cambios de API/web. Integración propia en árbol aparte `F:/Code/VT/.worktrees/integra-20261013-174722-2157`: merge `a1e8c15b` limpio; tipos web pasaron. La suite web del integrador no tiene resultado: coincidió con nuevas suites de #329 observadas en worktree ajeno; se detuvieron únicamente mis procesos Vitest. No se ejecutó push ni pruebas posteriores del script. Solicitud de ventana publicada en #329, comentario `issuecomment-6154953439`. Queda pendiente completar esa medición desde la punta actual, volver a leer origin/main antes del push, integrar cualquier avance y confirmar el Project. No tocar el worktree de #329.
+
+## Estado final de #343 (13-10-2026)
+
+Integración completada por `integrar-rama.sh --empujar`: `origin/main=460c44ef7fdd89a9766cb750053b61ab60bbb7ce`, merge limpio sobre `a808a60e`; suite web 2205/2205 y tipos web/API en verde. `pnpm vigilar` posterior EXIT 0 con Vercel en 460c, API f2ecad02 sin cambios de código API frente a main, 51 rutas y 93 issues con evidencia. Lectura del Project oficial #1: item `PVTI_lAHOEwV7jM4Biv8rzg_LMSk`, Status Done, Estado Hecho. Issue #343 cerrada. El gate y criterios detallados están en RESULTADO.md; API gate 2706/169 (1 omitida), HTTP 51/51, navegador 13/13, verify:quick EXIT 0. Autenticación real de invitada en producción NO MEDIDO; no se desplegó API ni se migró producción.
+
+Pendiente de publicar en #343 el bloque final `## Evidencia`, que referenciará este registro y no alterará el cierre. Después, elegir una sola prioridad desbloqueada sin propietario activo desde Project #1, confirmar alcance con su issue/constructor y continuar el mismo ciclo. La preparación de #348 sigue siendo sólo lectura; no iniciar construcción XL.

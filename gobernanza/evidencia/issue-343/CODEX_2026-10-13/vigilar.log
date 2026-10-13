@@ -50,3 +50,25 @@ api=f2ecad02  main=c207e5aa
 ════ Producción responde y está al día ════
 
 EXIT 0 2026-10-13T20:01:55.140Z
+
+START 2026-10-13T21:05:05.946Z SHA f2c9efab3726d9efd93b826a115f25db9f089163 mode=vigilar
+
+> vinculaterritorio@ vigilar F:\Code\VT-codex-343-evidencia
+> node scripts/vigilar-produccion.mjs
+
+portada=307
+✓ la raíz lleva a entrar (/login)
+sesion=401
+✓ el API responde por el proxy del front
+main=460c44ef7fdd89a9766cb750053b61ab60bbb7ce  vercel=success
+✓ el HEAD de main está desplegado
+commit del API leído de /health
+api=f2ecad02  main=460c44ef
+✓ el API está al día: entre lo desplegado y main no cambió código suyo
+  (main avanzó a 460c44ef, pero sólo fuera de la imagen del API)
+✓ producción sirve las 51 rutas que main declara
+✓ las 93 issues readiness-v1 cerradas traen «## Evidencia»
+
+════ Producción responde y está al día ════
+
+EXIT 0 2026-10-13T21:05:18.773Z
