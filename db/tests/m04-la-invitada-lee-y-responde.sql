@@ -37,6 +37,13 @@
 -- organización escribe con su inquilino, el desafío recorre el grafo de la 0036
 -- y el sello de la invitación lo pone el disparador. Imprime un veredicto por
 -- caso: «PASA …» o «FALLA …». Una sola FALLA, o un ERROR suelto, bloquea.
+--
+-- Y TAMBIÉN BLOQUEA QUE FALTEN VEREDICTOS. La línea de abajo la lee el juez
+-- (`scripts/juzgar-suite-sql.mjs`): con menos «PASA» de los que declara, la
+-- suite está en rojo aunque no haya ninguna FALLA. Hasta el 13-10-2026 esta
+-- suite, cortada a la altura de INV-08, daba verde (Q-4 de #343). Al añadir
+-- casos el número SUBE; no se baja sin decir en el commit qué caso se quitó.
+-- juez: al menos 119 PASA
 
 \set ON_ERROR_STOP on
 -- Los mensajes del motor, en su idioma de origen, sea cual sea el de la

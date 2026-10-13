@@ -28,6 +28,12 @@
 -- Va sin rótulos «=== … ===» a propósito: en una suite de veredictos el juez no
 -- juzga bloques, y un ERROR dentro de uno rotulado no lo vería nadie.
 --
+-- Y BLOQUEA QUE FALTEN VEREDICTOS. La línea de abajo la lee el juez
+-- (`scripts/juzgar-suite-sql.mjs`): con menos «PASA» de los que declara, la
+-- suite está en rojo aunque no haya ninguna FALLA. Al añadir casos el número
+-- SUBE; no se baja sin decir en el commit qué caso se quitó.
+-- juez: al menos 16 PASA
+--
 -- Se ejecuta como `vt_app_runtime` (sin superusuario y sin BYPASSRLS), con el
 -- inquilino de Agrícola, sobre la base con el seed de desarrollo. Todo dentro
 -- de una transacción que se deshace: no deja nada.
