@@ -390,3 +390,99 @@ describe("edición (RF-001/Punto 2, I-13, M2, B5)", () => {
     expect(upd).toBeUndefined();
   });
 });
+
+/**
+ * Concilio del 09-10-2026, objeción de CONTRA. Los cuatro casos de
+ * `capacidades-http.test.ts`, aquí sin base: lo que se mide es la DECISIÓN del
+ * servicio, que con PostgreSQL delante tarda segundos en señalar a su causa.
+ */
+describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
+  const CAP = "11111111-1111-4111-8111-111111111111";
+  const ORG = "aaaaaaaa-0000-4000-8000-00000000000a";
+  const YO = ctx.identityId;
+  const OTRA = "99999999-0000-4000-8000-000000000099";
+  const TERCERA = "88888888-0000-4000-8000-000000000088";
+
+  /** Una capacidad propia con lo que diga `fila`, y las gestoras activas de la universidad. */
+  const conFila = (fila: Record<string, unknown>, gestoras: string[] = [YO, OTRA, TERCERA]) =>
+    fakeTx(
+      base((sql) => {
+        if (/FROM capability\b/.test(sql)) return [{ id: CAP, organization_id: ORG, ...fila }];
+        if (/FROM active_membership\b/.test(sql)) return gestoras.map((g) => ({ vt_identity_id: g }));
+        return null;
+      }),
+    );
+  const escrituras = (tx: ReturnType<typeof fakeTx>) =>
+    tx.calls.filter((c) => /UPDATE capability|INSERT INTO audit_event/.test(c.sql));
+
+  it("1 · quien editó por última vez no valida ni rechaza, aunque no sea la autora", async () => {
+    for (const estado of ["validada", "rechazada"]) {
+      const tx = conFila({ validation_status: "declarada", created_by: OTRA, last_edited_by: YO });
+      await expect(validarCapacidad(tx, ctx, CAP, estado)).rejects.toMatchObject({
+        code: "VT_AUTH_FORBIDDEN",
+        message: expect.stringMatching(/editaste/i),
+      });
+      expect(escrituras(tx), "denegar no escribe").toEqual([]);
+    }
+  });
+
+  it("2 · la autora no revierte un rechazo ajeno, ni con «declarada» ni pidiendo revisión", async () => {
+    for (const estado of ["declarada", "en_revision"]) {
+      const tx = conFila({
+        validation_status: "rechazada",
+        created_by: YO,
+        last_edited_by: YO,
+        validated_by: OTRA,
+        validated_at: new Date().toISOString(),
+      });
+      await expect(validarCapacidad(tx, ctx, CAP, estado)).rejects.toMatchObject({
+        code: "VT_AUTH_FORBIDDEN",
+        message: expect.stringMatching(/rechazo/i),
+      });
+      expect(escrituras(tx)).toEqual([]);
+    }
+  });
+
+  it("3 · la autora no quita el sello de validación que puso otra persona", async () => {
+    for (const estado of ["declarada", "en_revision"]) {
+      const tx = conFila({
+        validation_status: "validada",
+        created_by: YO,
+        last_edited_by: YO,
+        validated_by: OTRA,
+        validated_at: new Date().toISOString(),
+      });
+      await expect(validarCapacidad(tx, ctx, CAP, estado)).rejects.toMatchObject({
+        code: "VT_AUTH_FORBIDDEN",
+        message: expect.stringMatching(/validaci[oó]n/i),
+      });
+      expect(escrituras(tx)).toEqual([]);
+    }
+  });
+
+  it("4 · un PATCH con los mismos valores no escribe ni audita, y la validada sigue sellada", async () => {
+    const tx = conFila({
+      title: "Planta piloto de secado",
+      description: "Secado de fruta a baja temperatura",
+      subject_type: "unidad",
+      subject_person_id: null,
+      subject_unit: "Facultad de Ingeniería",
+      taxonomy_id: null,
+      availability: null,
+      validation_status: "validada",
+      created_by: YO,
+      last_edited_by: YO,
+      validated_by: OTRA,
+      validated_at: new Date().toISOString(),
+    });
+    // Lo que manda la página: los cinco campos, siempre; aquí con espacios de más.
+    await actualizarCapacidad(tx, ctx, CAP, {
+      title: "  Planta piloto de secado ",
+      description: "Secado de fruta a baja temperatura",
+      subjectType: "unidad",
+      subjectUnit: "Facultad de Ingeniería",
+      taxonomyId: null,
+    });
+    expect(escrituras(tx), "ningún valor difiere: no hay nada que escribir").toEqual([]);
+  });
+});

@@ -41,6 +41,13 @@ const SID_UNACH_REVISOR = "5f000000-0000-4000-8000-00000000c007";
 const DIEGO_VT_IDENTITY = "00000000-0000-4000-8000-000000000034";
 const DIEGO_PERSON = "00000000-0000-4000-8000-000000000024";
 const MEMBERSHIP_DIEGO_UNACH = "00000000-0000-4000-8000-000000000017";
+// Una TERCERA gestora de la misma universidad: ni registra ni edita las
+// capacidades de estas pruebas. Sin ella, «quien editó por última vez tampoco
+// valida» se cumpliría con un servicio que no deja validar a nadie.
+const SID_UNACH_TERCERA = "5f000000-0000-4000-8000-00000000c00a";
+const ELENA_VT_IDENTITY = "00000000-0000-4000-8000-000000000035";
+const ELENA_PERSON = "00000000-0000-4000-8000-000000000025";
+const MEMBERSHIP_ELENA_UNACH = "00000000-0000-4000-8000-00000000001a";
 
 const ORG_CORFO_ESTADO = "00000000-0000-4000-8000-000000000061";
 const GESTOR_NO_UNIV_IDENTITY = "00000000-0000-4000-8000-000000000038";
@@ -149,6 +156,23 @@ describe("M02: capacidades por HTTP", () => {
       membershipId: MEMBERSHIP_DIEGO_UNACH,
     });
 
+    await migrador.comoOrg(ORG_UNACH, `
+      INSERT INTO person (id, full_name)
+      VALUES ('${ELENA_PERSON}', 'Elena Tercera')
+      ON CONFLICT (id) DO NOTHING;
+      INSERT INTO vt_identity (id, person_id)
+      VALUES ('${ELENA_VT_IDENTITY}', '${ELENA_PERSON}')
+      ON CONFLICT (id) DO NOTHING;
+      INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
+      VALUES ('${MEMBERSHIP_ELENA_UNACH}', '${ELENA_VT_IDENTITY}', '${ORG_UNACH}', 'gestor_institucional', 'active')
+      ON CONFLICT (id) DO NOTHING;
+    `);
+    await svc.registerFixture(SID_UNACH_TERCERA, {
+      identityId: ELENA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_ELENA_UNACH,
+    });
+
     // A4: Sembrar organización 'estado' e identidad para gestor no universitario
     await migrador.sinTenant(`
       INSERT INTO organization (id, legal_name, kind, comuna_cut)
@@ -229,6 +253,13 @@ describe("M02: capacidades por HTTP", () => {
       DELETE FROM membership WHERE id = '${MEMBERSHIP_DIEGO_UNACH}';
       DELETE FROM vt_identity WHERE id = '${DIEGO_VT_IDENTITY}';
       DELETE FROM person WHERE id = '${DIEGO_PERSON}';
+    `);
+    await migrador.comoOrg(ORG_UNACH, `
+      DELETE FROM vt_session WHERE vt_identity_id = '${ELENA_VT_IDENTITY}';
+      DELETE FROM audit_event WHERE actor_identity = '${ELENA_VT_IDENTITY}';
+      DELETE FROM membership WHERE id = '${MEMBERSHIP_ELENA_UNACH}';
+      DELETE FROM vt_identity WHERE id = '${ELENA_VT_IDENTITY}';
+      DELETE FROM person WHERE id = '${ELENA_PERSON}';
     `);
     await migrador.end();
     await app.close();
@@ -892,6 +923,211 @@ describe("M02: capacidades por HTTP", () => {
         body: JSON.stringify({ title: "Empresa editando" }),
       });
       expect(res.status).toBe(403);
+    });
+  });
+
+  /**
+   * Concilio del 09-10-2026 (acta en `gobernanza/gates/`), objeción de CONTRA:
+   * «el consejo va a ratificar I-13 a I-15 como un control de dos personas que
+   * el código no impone». Estas cuatro pruebas se escribieron ANTES de tocar
+   * el servicio, para fallar sobre el código de ese día.
+   *
+   * Personas: María registra, Diego es otro gestor de la misma universidad y
+   * Elena una tercera que ni registra ni edita. Todas las lecturas de la base
+   * van con el inquilino de la universidad: `capability` y `audit_event`
+   * llevan FORCE ROW LEVEL SECURITY.
+   */
+  describe("#344 punto 2, concilio del 09-10: el control de dos personas lo impone el código", () => {
+    interface Sello {
+      validation_status: string;
+      validated_by: string | null;
+      validated_at: Date | null;
+    }
+    const selloDe = async (id: string): Promise<Sello> =>
+      (
+        await migrador.comoOrg(
+          ORG_UNACH,
+          `SELECT validation_status, validated_by, validated_at FROM capability WHERE id = $1`,
+          [id],
+        )
+      ).rows[0] as Sello;
+
+    const eventosDe = async (id: string) =>
+      (
+        await migrador.comoOrg(
+          ORG_UNACH,
+          `SELECT event_type, actor_identity, detail FROM audit_event
+            WHERE subject_type = 'capability' AND subject_id = $1 ORDER BY id`,
+          [id],
+        )
+      ).rows as { event_type: string; actor_identity: string; detail: Record<string, unknown> }[];
+
+    const dictaminar = (id: string, sid: string, status: string) =>
+      pedir(`/capabilities/${id}/validation`, sid, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+
+    const denegado = async (res: Response, queDice: RegExp) => {
+      expect(res.status).toBe(403);
+      const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+      expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(cuerpo.error.message).toMatch(queDice);
+      // Qué pasó y qué hacer, sin identificadores internos.
+      expect(cuerpo.error.message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+      expect(cuerpo.error.message).not.toMatch(/created_by|validated_by|last_edited_by/);
+    };
+
+    it("1 · quien editó por última vez no valida: otra gestora reescribe la capacidad de la autora y no sella su propio texto", async () => {
+      const deMaria = (await (
+        await crear(SID_UNACH, {
+          subjectType: "organizacion",
+          title: "Laboratorio de suelos",
+          description: "Análisis de suelos agrícolas",
+        })
+      ).json()) as Capacidad;
+
+      // Diego, que no la registró, la reescribe entera.
+      const reescrita = await pedir(`/capabilities/${deMaria.id}`, SID_UNACH_REVISOR, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: "Servicio de consultoría de Diego",
+          description: "Texto que María no escribió",
+          subjectType: "unidad",
+          subjectUnit: "Unidad de Diego",
+          taxonomyId: null,
+        }),
+      });
+      expect(reescrita.status, "editar la capacidad de una colega sí se puede").toBe(200);
+
+      // Y pretende validar —o rechazar— el texto que acaba de escribir él.
+      await denegado(await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada"), /editaste/i);
+      await denegado(await dictaminar(deMaria.id, SID_UNACH_REVISOR, "rechazada"), /editaste/i);
+
+      const trasElIntento = await selloDe(deMaria.id);
+      expect(trasElIntento.validation_status, "el intento no la dejó sellada").toBe("declarada");
+      expect(trasElIntento.validated_by).toBeNull();
+
+      // La autora sigue sin poder: la segregación contra quien registró no se pierde.
+      await denegado(await dictaminar(deMaria.id, SID_UNACH, "validada"), /registraste/i);
+
+      // El lado que debe pasar: una tercera persona, que ni registró ni editó.
+      const porTercera = await dictaminar(deMaria.id, SID_UNACH_TERCERA, "validada");
+      expect(porTercera.status).toBe(200);
+      const sellada = await selloDe(deMaria.id);
+      expect(sellada.validation_status).toBe("validada");
+      expect(sellada.validated_by).toBe(ELENA_VT_IDENTITY);
+    });
+
+    it("2 · la autora no revierte un rechazo ajeno mandando «declarada»", async () => {
+      const mia = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Rechazada por un colega" })
+      ).json()) as Capacidad;
+
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "rechazada")).status).toBe(200);
+      const rechazada = await selloDe(mia.id);
+      expect(rechazada.validation_status).toBe("rechazada");
+      expect(rechazada.validated_by).toBe(DIEGO_VT_IDENTITY);
+
+      // La autora devuelve su capacidad a «declarada» sin haber cambiado nada.
+      await denegado(await dictaminar(mia.id, SID_UNACH, "declarada"), /rechazo/i);
+      // Ni por el rodeo de «pedir revisión», que borraría el mismo sello.
+      await denegado(await dictaminar(mia.id, SID_UNACH, "en_revision"), /rechazo/i);
+
+      const despues = await selloDe(mia.id);
+      expect(despues.validation_status, "el rechazo sigue en pie").toBe("rechazada");
+      expect(despues.validated_by).toBe(DIEGO_VT_IDENTITY);
+      expect(despues.validated_at?.getTime()).toBe(rechazada.validated_at?.getTime());
+
+      // El lado que debe pasar: quien dictaminó sí retira su propio dictamen.
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "declarada")).status).toBe(200);
+      expect((await selloDe(mia.id)).validation_status).toBe("declarada");
+    });
+
+    it("3 · la autora no quita el sello de validación que puso otra persona", async () => {
+      const mia = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Validada por un colega" })
+      ).json()) as Capacidad;
+
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+      const validada = await selloDe(mia.id);
+      expect(validada.validated_by).toBe(DIEGO_VT_IDENTITY);
+
+      // «Quitar validación», pulsado por la autora.
+      await denegado(await dictaminar(mia.id, SID_UNACH, "declarada"), /validaci[oó]n/i);
+      await denegado(await dictaminar(mia.id, SID_UNACH, "en_revision"), /validaci[oó]n/i);
+
+      const despues = await selloDe(mia.id);
+      expect(despues.validation_status, "el sello sigue en pie").toBe("validada");
+      expect(despues.validated_by).toBe(DIEGO_VT_IDENTITY);
+      expect(despues.validated_at?.getTime()).toBe(validada.validated_at?.getTime());
+
+      // El lado que debe pasar: una tercera persona, que podría dictaminar, sí la quita.
+      expect((await dictaminar(mia.id, SID_UNACH_TERCERA, "declarada")).status).toBe(200);
+      const quitada = await selloDe(mia.id);
+      expect(quitada.validation_status).toBe("declarada");
+      expect(quitada.validated_by).toBeNull();
+    });
+
+    it("4 · un PATCH idéntico sobre una validada no anula nada: sigue validada, con su sello y sin evento", async () => {
+      // Los cinco campos que la página de edición envía SIEMPRE, cambie algo o no.
+      const contenido = {
+        title: "Planta piloto de secado",
+        description: "Secado de fruta a baja temperatura",
+        subjectType: "unidad",
+        subjectUnit: "Facultad de Ingeniería",
+        taxonomyId: null,
+      };
+      const mia = (await (await crear(SID_UNACH, contenido)).json()) as Capacidad;
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+      const antes = await selloDe(mia.id);
+      const eventosAntes = await eventosDe(mia.id);
+
+      const identico = await pedir(`/capabilities/${mia.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify(contenido),
+      });
+      expect(identico.status).toBe(200);
+      expect(((await identico.json()) as Capacidad).validationStatus).toBe("validada");
+
+      const despues = await selloDe(mia.id);
+      expect(despues.validation_status, "guardar sin cambiar nada no reinicia el estado").toBe("validada");
+      expect(despues.validated_by).toBe(DIEGO_VT_IDENTITY);
+      expect(despues.validated_at?.getTime()).toBe(antes.validated_at?.getTime());
+      expect(
+        (await eventosDe(mia.id)).map((e) => e.event_type),
+        "no se escribió nada: no hay evento de edición ni de sello anulado",
+      ).toEqual(eventosAntes.map((e) => e.event_type));
+
+      // Tampoco con espacios de más: la página recorta, y otro cliente puede no hacerlo.
+      const conEspacios = await pedir(`/capabilities/${mia.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({ ...contenido, title: `  ${contenido.title}  ` }),
+      });
+      expect(conEspacios.status).toBe(200);
+      expect((await selloDe(mia.id)).validation_status).toBe("validada");
+
+      // El lado contrario, o esto se cumpliría con un servicio que nunca reinicia:
+      // un valor que SÍ difiere anula el sello y lo deja escrito en la bitácora.
+      const distinto = await pedir(`/capabilities/${mia.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({ ...contenido, description: "Secado de fruta y hortalizas" }),
+      });
+      expect(distinto.status).toBe(200);
+      expect(((await distinto.json()) as Capacidad).validationStatus).toBe("declarada");
+      const anulada = await selloDe(mia.id);
+      expect(anulada.validation_status).toBe("declarada");
+      expect(anulada.validated_by).toBeNull();
+      expect(anulada.validated_at).toBeNull();
+
+      const nuevos = (await eventosDe(mia.id)).slice(eventosAntes.length);
+      expect(nuevos.map((e) => e.event_type)).toEqual(["CapabilityUpdated"]);
+      expect(nuevos[0]!.actor_identity).toBe(MARIA_VT_IDENTITY);
+      expect(nuevos[0]!.detail).toMatchObject({
+        code: "sello_anulado",
+        from: "validada",
+        to: "declarada",
+      });
     });
   });
 });
