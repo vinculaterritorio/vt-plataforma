@@ -58,6 +58,16 @@ const PAIRS = [
   ['--vt-sem-text-primary',   '--vt-sem-bg-raised',  4.5, 'texto primario sobre elevado'],
   ['--vt-sem-text-secondary', '--vt-sem-bg-surface', 4.5, 'texto secundario'],
   ['--vt-sem-text-secondary', '--vt-sem-bg-canvas',  4.5, 'texto secundario sobre lienzo (Badge neutral, CU11-3)'],
+  // Texto sobre el fondo HUNDIDO, añadido el 13-10-2026 (H-03 de ui-ux, #343)
+  // con el razonamiento de los de abajo: el fondo se usaba para texto y aquí
+  // sólo estaba medido para el anillo de foco. Sobre hundido van los avisos
+  // que NO pueden quedar ilegibles —«Quién verá tu respuesta», «Quién leerá la
+  // nota», la nota de «Borrador guardado»— y la etiqueta de urgencia de la
+  // bandeja. Cumplían —6.66 y 12.13 en claro, 11.74 y 17.58 en oscuro—, pero
+  // eso sólo se sabía calculándolo a mano. Un par que no se comprueba es un
+  // par que no cumple.
+  ['--vt-sem-text-secondary', '--vt-sem-bg-sunken',  4.5, 'texto secundario sobre hundido (avisos de quién ve qué)'],
+  ['--vt-sem-text-primary',   '--vt-sem-bg-sunken',  4.5, 'texto primario sobre hundido'],
   ['--vt-sem-text-tertiary',  '--vt-sem-bg-surface', 4.5, 'texto terciario (mínimo permitido)'],
   // Los tres pares que FALTABAN, y con ellos el fallo que este guion no vio.
   //
