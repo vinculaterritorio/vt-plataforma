@@ -40,26 +40,34 @@ FROM need n WHERE n.title = 'Necesidad privada de B';
 -- Org A y Org B, arriba, no se tocan. Para medir quién lee y quién escribe una
 -- necesidad AJENA hacen falta los otros tipos de organización y una necesidad
 -- ya CONVERTIDA, que es el estado que más abre (0083). Se siembran en la
--- situación MÁS ABIERTA posible —las cuatro organizaciones declaran la misma
+-- situación MÁS ABIERTA posible —las cinco organizaciones declaran la misma
 -- región— para que lo que `cross-tenant.sql` afirma cerrado lo esté de verdad y
 -- no porque falte un dato.
+--
+-- Org D es la OTRA EMPRESA, y tiene que declarar la región: Org A y Org B no la
+-- declaran, y con ellas «otra empresa no lee» salía en verde aunque la regla
+-- dejara de mirar el tipo de quien lee (mutación de control del 13-10-2026).
 --
 -- Cada persona lleva el rol del tipo de su organización (0085, I-4).
 INSERT INTO organization (legal_name, kind, region) VALUES
   ('Org C',         'empresa',     'Ñuble'),
+  ('Org D',         'empresa',     'Ñuble'),
   ('Universidad U', 'universidad', 'Ñuble'),
   ('Organismo E',   'estado',      'Ñuble'),
   ('Operador O',    'operador',    'Ñuble');
 
-INSERT INTO person (full_name) VALUES ('Persona C'), ('Persona U'), ('Persona E'), ('Persona O');
+INSERT INTO person (full_name) VALUES
+  ('Persona C'), ('Persona D'), ('Persona U'), ('Persona E'), ('Persona O');
 INSERT INTO vt_identity (person_id)
-SELECT id FROM person WHERE full_name IN ('Persona C', 'Persona U', 'Persona E', 'Persona O');
+SELECT id FROM person
+ WHERE full_name IN ('Persona C', 'Persona D', 'Persona U', 'Persona E', 'Persona O');
 
 INSERT INTO membership (vt_identity_id, organization_id, role)
 SELECT i.id, o.id, vt_rol_que_corresponde_al_tipo(o.kind)
 FROM vt_identity i
 JOIN person p ON p.id = i.person_id
 JOIN organization o ON (p.full_name='Persona C' AND o.legal_name='Org C')
+                    OR (p.full_name='Persona D' AND o.legal_name='Org D')
                     OR (p.full_name='Persona U' AND o.legal_name='Universidad U')
                     OR (p.full_name='Persona E' AND o.legal_name='Organismo E')
                     OR (p.full_name='Persona O' AND o.legal_name='Operador O');

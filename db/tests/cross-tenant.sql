@@ -121,8 +121,9 @@ COMMIT;
 -- ratifica.
 --
 -- La partida (`seed-test-tenants.sql`) es la más abierta posible: Org C es una
--- empresa con una necesidad CONVERTIDA y un borrador, y una universidad, un
--- organismo del Estado y un operador declaran SU MISMA región. Los tres
+-- empresa con una necesidad CONVERTIDA y un borrador, y otra empresa (Org D),
+-- una universidad, un organismo del Estado y un operador declaran SU MISMA
+-- región. Org A, la empresa de arriba, no declara ninguna. Los tres
 -- alcances que el API puede declarar son: ninguno, `admisibilidad` (0081, 0083)
 -- y `region` (la propuesta 0092; en una base sin ella es un valor que ninguna
 -- política conoce).
@@ -175,28 +176,30 @@ $$;
 SELECT CASE WHEN pg_temp.ve('Org C', '', 'Necesidad convertida de C') = 1
              AND pg_temp.ve('Org C', '', 'Borrador de C') = 1
              AND (SELECT count(*) FROM organization
-                   WHERE legal_name IN ('Org C', 'Universidad U', 'Organismo E', 'Operador O')
-                     AND lower(btrim(region)) = 'ñuble') = 4
-  THEN 'PASA  327-A0 (Org C lee su convertida y su borrador; las cuatro organizaciones declaran la misma región)'
+                   WHERE legal_name IN ('Org C', 'Org D', 'Universidad U', 'Organismo E', 'Operador O')
+                     AND lower(btrim(region)) = 'ñuble') = 5
+  THEN 'PASA  327-A0 (Org C lee su convertida y su borrador; las cinco organizaciones declaran la misma región)'
   ELSE 'FALLA 327-A0 (la partida de #327 no se sembró)' END AS resultado;
 
 \echo '327-A1 — otra EMPRESA no lee la necesidad convertida de C, declare el alcance que declare'
-SELECT CASE WHEN pg_temp.ve('Org A', a.alcance, 'Necesidad convertida de C') = 0
-  THEN 'PASA  327-A1 empresa ajena, alcance «' || a.alcance || '»: 0 filas'
-  ELSE 'FALLA 327-A1 empresa ajena, alcance «' || a.alcance || '»: leyó la necesidad convertida de otra empresa' END AS resultado
-  FROM (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance);
+SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Necesidad convertida de C') = 0
+  THEN 'PASA  327-A1 ' || o.org || ' (' || o.que || '), alcance «' || a.alcance || '»: 0 filas'
+  ELSE 'FALLA 327-A1 ' || o.org || ' (' || o.que || '), alcance «' || a.alcance || '»: leyó la necesidad convertida de otra empresa' END AS resultado
+  FROM (VALUES ('Org D', 'empresa de la misma región'), ('Org A', 'empresa sin región declarada')) AS o(org, que),
+       (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
+ ORDER BY o.org DESC, a.alcance;
 
 \echo '327-A2 — SIN alcance declarado nadie lee una necesidad ajena, ni convertida ni de su región (listados, exportación, búsqueda, indicadores)'
 SELECT CASE WHEN pg_temp.ve(o.org, '', 'Necesidad convertida de C') = 0
   THEN 'PASA  327-A2 ' || o.org || ' sin alcance: 0 filas'
   ELSE 'FALLA 327-A2 ' || o.org || ' sin alcance: leyó una necesidad ajena' END AS resultado
-  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org A')) AS o(org);
+  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org);
 
 \echo '327-A3 — el BORRADOR no sale de la empresa: ningún otro actor lo lee, con ningún alcance'
 SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Borrador de C') = 0
   THEN 'PASA  327-A3 ' || o.org || ', alcance «' || a.alcance || '»: 0 filas'
   ELSE 'FALLA 327-A3 ' || o.org || ', alcance «' || a.alcance || '»: leyó el borrador de otra organización' END AS resultado
-  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org A')) AS o(org),
+  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org),
        (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
  ORDER BY o.org, a.alcance;
 
@@ -210,7 +213,7 @@ SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'cero' AN
                pg_temp.intento(o.org, a.alcance, $q$UPDATE need SET status = 'draft' WHERE title = 'Necesidad convertida de C'$q$) AS estado,
                pg_temp.intento(o.org, a.alcance, $q$UPDATE need SET organization_id = vt_current_org() WHERE title = 'Necesidad convertida de C'$q$) AS duena,
                pg_temp.intento(o.org, a.alcance, $q$DELETE FROM need WHERE title = 'Necesidad convertida de C'$q$) AS borrado
-          FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org A')) AS o(org),
+          FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org),
                (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)) x
  ORDER BY x.org, x.alcance;
 
@@ -218,7 +221,7 @@ SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'cero' AN
 SELECT CASE pg_temp.intento(o.org, a.alcance, $q$INSERT INTO need (organization_id, created_by, title) VALUES ((SELECT id FROM organization WHERE legal_name = 'Org C'), (SELECT id FROM vt_identity ORDER BY id LIMIT 1), 'Inyectada')$q$)
   WHEN 'rechazado-rls' THEN 'PASA  327-A5 ' || o.org || ', alcance «' || a.alcance || '»: lo rechaza la RLS'
   ELSE 'FALLA 327-A5 ' || o.org || ', alcance «' || a.alcance || '»: creó (o falló por otra causa) una necesidad en Org C' END AS resultado
-  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org A')) AS o(org),
+  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org),
        (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
  ORDER BY o.org, a.alcance;
 
