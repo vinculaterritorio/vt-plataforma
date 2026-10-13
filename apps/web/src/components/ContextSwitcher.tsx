@@ -177,10 +177,17 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             Cargando tus contextos…
           </p>
         )}
+        {/*
+          * Quién da las membresías: la administración de la plataforma, y nadie
+          * más (L-196, decisión del dueño del 07-10-2026). Aquí se mandaba a
+          * pedírsela a «un gestor institucional» en «el mantenedor de su
+          * organización», que ya no puede darla.
+          */}
         {cargados && contexts.length === 0 && !session?.platformAdmin && !error && (
           <p className={styles.emptyHint}>
-            No tienes organizaciones asignadas. Un gestor institucional debe
-            darte una membresía en el mantenedor de su organización.
+            No tienes organizaciones asignadas. Las membresías las da la
+            administración de la plataforma: pídele acceso a la organización
+            con la que trabajas.
           </p>
         )}
         {contexts.map((ctx) => (

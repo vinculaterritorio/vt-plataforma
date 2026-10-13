@@ -48,13 +48,28 @@ export interface VtSession {
   idleExpiresAt: Date;
   absoluteExpiresAt: Date;
   /**
-   * B-04 — la última organización que esta identidad activó, para que al reabrir
-   * la aplicación no haya que volver a elegir contexto.
+   * B-04 y #337 — la última MEMBRESÍA que esta identidad activó, para que al
+   * reabrir la aplicación no haya que volver a elegir contexto.
    *
-   * NO sale de la sesión: sale de `membership.last_organization_id`, columna que
-   * crea la migración 0048. Por eso sobrevive a la rotación del sid —que ocurre
-   * en cada cambio de contexto— y al cierre del navegador. Es `null` mientras la
-   * identidad no haya activado ningún contexto nunca.
+   * Un contexto es una membresía, no una organización: hasta #337 aquí sólo se
+   * decía la organización, y quien tenía dos membresías en la misma volvía con
+   * el rol de la otra sin haberlo elegido.
+   *
+   * NO sale de la sesión: sale de `membership.last_used_at`, que `fijarContexto`
+   * escribe en la fila de la membresía que se activa (columna de la 0048). Por
+   * eso sobrevive a la rotación del sid —que ocurre en cada cambio de contexto—
+   * y al cierre del navegador.
+   *
+   * Es MEMORIA, no permiso: puede ser una membresía que ya no está vigente.
+   * Quien la consuma la contrasta con las membresías activas de la identidad
+   * (`GET /contexts`, `sessionWire`). Es `null` mientras la identidad no haya
+   * activado ningún contexto, y también si no se puede decir cuál fue la última
+   * (ver `ULTIMA_MEMBRESIA_USADA`).
+   */
+  lastMembershipId: string | null;
+  /**
+   * La organización de esa misma membresía: sale de la MISMA fila, así que las
+   * dos son nulas o ninguna lo es.
    */
   lastOrganizationId: string | null;
 }
@@ -106,27 +121,32 @@ function enSegundos(desde: Date, segundos: number): Date {
 // --------------------------------------------------------------------- memoria
 
 /*
- * `lastOrganizationId` NO va en la fila, y por eso se excluye del `Omit`: en la
- * base vive en `membership`, colgada de la IDENTIDAD, no de la sesión. Guardarla
- * aquí dentro haría que se perdiera al rotar el sid —que es lo que ocurre en
- * cada cambio de contexto— y este almacén dejaría de parecerse al de verdad
- * justo en la propiedad que B-04 necesita.
+ * La última membresía usada y su organización NO van en la fila, y por eso se
+ * excluyen del `Omit`: en la base viven en `membership`, colgadas de la
+ * IDENTIDAD, no de la sesión. Guardarlas aquí dentro haría que se perdieran al
+ * rotar el sid —que es lo que ocurre en cada cambio de contexto— y este almacén
+ * dejaría de parecerse al de verdad justo en la propiedad que B-04 necesita.
  */
-interface FilaMemoria extends Omit<VtSession, "sid" | "lastOrganizationId"> {
+interface FilaMemoria extends Omit<VtSession, "sid" | "lastMembershipId" | "lastOrganizationId"> {
   sidHash: string;
   revokedAt: Date | null;
 }
 
 export class InMemorySessionStore implements SessionStore {
   private readonly filas = new Map<string, FilaMemoria>();
-  /** B-04, por identidad: sobrevive a la rotación del sid, igual que en la base. */
-  private readonly ultimaOrganizacion = new Map<string, string>();
+  /**
+   * B-04 y #337, por identidad: sobrevive a la rotación del sid, igual que en
+   * la base. Las dos mitades se guardan juntas porque son la misma membresía.
+   */
+  private readonly ultimoContexto = new Map<string, { membershipId: string; organizationId: string }>();
 
   private conUltima(fila: FilaMemoria, sid: string): VtSession {
+    const ultimo = this.ultimoContexto.get(fila.identityId);
     return {
       ...fila,
       sid,
-      lastOrganizationId: this.ultimaOrganizacion.get(fila.identityId) ?? null,
+      lastMembershipId: ultimo?.membershipId ?? null,
+      lastOrganizationId: ultimo?.organizationId ?? null,
     };
   }
 
@@ -182,8 +202,12 @@ export class InMemorySessionStore implements SessionStore {
     // la empresa de la que se viene.
     fila.organizationKind = contexto.organizationKind ?? null;
     fila.role = contexto.role;
-    // B-04: se recuerda por IDENTIDAD, igual que el UPDATE sobre membership.
-    this.ultimaOrganizacion.set(fila.identityId, contexto.organizationId);
+    // B-04 y #337: se recuerda por IDENTIDAD, igual que el UPDATE sobre
+    // membership, y se recuerda la MEMBRESÍA, no sólo su organización.
+    this.ultimoContexto.set(fila.identityId, {
+      membershipId: contexto.membershipId,
+      organizationId: contexto.organizationId,
+    });
     return this.conUltima(fila, sid);
   }
 
@@ -260,6 +284,7 @@ interface FilaSql {
   last_seen_at: string;
   idle_expires_at: string;
   absolute_expires_at: string;
+  last_membership_id: string | null;
   last_organization_id: string | null;
 }
 
@@ -302,6 +327,73 @@ interface FilaSql {
  */
 const SIN_MEMBRESIA_VIVA = `s.active_membership_id IS NOT NULL AND m.id IS NULL`;
 
+/*
+ * B-04 y #337 — cuál fue la última MEMBRESÍA que usó la identidad de la sesión.
+ *
+ * Hasta el 13-10-2026 esto era una subconsulta escalar que devolvía
+ * `last_organization_id` —la organización— de la fila con el `last_used_at`
+ * más reciente. La fila era la buena y se tiraba la mitad que importa: con dos
+ * membresías en la misma organización, la organización no dice a cuál volver.
+ * Ahora sale la membresía, y su organización de la MISMA fila.
+ *
+ * Se busca por IDENTIDAD y no por la membresía de esta sesión, porque la
+ * pregunta que responde es «¿dónde estaba trabajando esta persona?», y la
+ * respuesta puede estar en otra de sus membresías.
+ *
+ * NO filtra por estado, y es a propósito: una membresía revocada sigue siendo
+ * la última que se usó. Si aquí se saltara, saldría la anterior —otra
+ * membresía, quizá de la misma organización— y la aplicación la abriría sin
+ * que nadie la hubiera elegido, que es el defecto de #337 por otro camino.
+ * Que siga vigente o no lo decide quien consume el dato, contra las
+ * membresías activas.
+ *
+ * «La última» es la ESTRICTAMENTE más reciente: el `NOT EXISTS` exige que
+ * ninguna otra membresía de la identidad tenga una fecha igual o posterior.
+ * Con dos empatadas no hay última y no sale ninguna fila —no se elige una por
+ * su id—. La aplicación no produce empates (cada activación es una transacción
+ * con su `now()`); una carga de datos a mano sí puede. Devuelve una fila o
+ * ninguna, nunca dos: por eso el LATERAL de abajo no multiplica la sesión.
+ *
+ * Sólo cuentan las filas con `last_used_at`: una membresía sin fecha de uso no
+ * se usó, que el servidor sepa.
+ *
+ * Y UNA FECHA FUTURA TAMPOCO ES UN USO (`<= now()`, en los dos lados). La
+ * aplicación escribe `now()`; una fecha posterior sólo llega por una carga a
+ * mano o un reloj mal puesto. Sin este corte esa fila tenía la fecha más alta y
+ * era «la última» usara lo que usara la persona después, hasta que el reloj la
+ * alcanzara: cada ingreso la abría sola en el mismo contexto. Se IGNORA —ni es
+ * candidata ni le quita el puesto a otra— en vez de acotarla a `now()`: acotada
+ * seguiría siendo la más reciente en cada lectura, que es el mismo defecto.
+ * Activar esa membresía la corrige (`fijarContexto` reescribe su fecha).
+ * Lo que este corte NO puede arreglar: cuando el reloj pase esa fecha, la fila
+ * será indistinguible de un uso de verdad. Eso es dato sucio y se limpia en la
+ * base, no aquí.
+ *
+ * La organización se lee de `organization_id` —la de la propia membresía— y no
+ * de `last_organization_id`. En toda fila que escribió la aplicación valen lo
+ * mismo (`fijarContexto` guarda ahí la organización de la membresía que
+ * activa), y leída así las dos mitades no pueden contradecirse.
+ * `last_organization_id` se sigue escribiendo y ya no la lee nadie: retirarla
+ * es una migración aparte, que #337 no necesita.
+ *
+ * Bajo RLS (0075, #263) lee «las propias» de `vt.identity_id`, que los tres
+ * caminos que usan la proyección fijan antes. Si faltara no habría error: con
+ * sólo el inquilino se verían las membresías de UNA organización y «la última»
+ * saldría de entre ésas. `ultima-membresia-http.test.ts` cruza organizaciones
+ * para que eso se ponga rojo.
+ */
+const ULTIMA_MEMBRESIA_USADA = `
+    SELECT mm.id, mm.organization_id
+      FROM membership mm
+     WHERE mm.vt_identity_id = s.vt_identity_id
+       AND mm.last_used_at <= now()
+       AND NOT EXISTS (
+             SELECT 1 FROM membership otra
+              WHERE otra.vt_identity_id = mm.vt_identity_id
+                AND otra.id <> mm.id
+                AND otra.last_used_at <= now()
+                AND otra.last_used_at >= mm.last_used_at)`;
+
 const PROYECCION = `
   s.vt_identity_id,
   CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE s.active_membership_id END AS active_membership_id,
@@ -314,32 +406,21 @@ const PROYECCION = `
   -- nombre. De aquí lo toma el guard para \`need.create\`: una organización que
   -- no es empresa no registra necesidades, tenga el rol que tenga la membresía.
   CASE WHEN ${SIN_MEMBRESIA_VIVA} THEN NULL ELSE o.kind END AS organization_kind,
-  /*
-   * B-04. Se busca por IDENTIDAD y no por la membresía de esta sesión, porque la
-   * pregunta que responde es «¿dónde estaba trabajando esta persona?», y la
-   * respuesta puede estar en otra de sus membresías.
-   *
-   * \`NULLS LAST\` importa: una membresía con \`last_organization_id\` puesto pero
-   * \`last_used_at\` nulo no puede ganarle a una con fecha. Sólo entran las que
-   * tienen organización recordada; el resto no son candidatas.
-   */
-  (SELECT mm.last_organization_id
-     FROM membership mm
-    WHERE mm.vt_identity_id = s.vt_identity_id
-      AND mm.last_organization_id IS NOT NULL
-    ORDER BY mm.last_used_at DESC NULLS LAST
-    LIMIT 1) AS last_organization_id
+  -- B-04 y #337: la última membresía usada y SU organización, de una fila.
+  u.id              AS last_membership_id,
+  u.organization_id AS last_organization_id
   FROM fila s
   JOIN vt_identity i ON i.id = s.vt_identity_id
   JOIN person      p ON p.id = i.person_id
   LEFT JOIN active_membership m ON m.id = s.active_membership_id
-  LEFT JOIN organization      o ON o.id = s.organization_id`;
+  LEFT JOIN organization      o ON o.id = s.organization_id
+  LEFT JOIN LATERAL (${ULTIMA_MEMBRESIA_USADA}) u ON true`;
 
 /*
  * #263 (0075, ADR-077): `membership` ya no se lee sin autoridad. La proyección
- * necesita dos lecturas de membresías —el rol de la activa y la última
- * organización recordada, que puede estar en OTRA de las membresías de la
- * persona— y sin inquilino la única autoridad que las cubre es «las propias»:
+ * necesita dos lecturas de membresías —el rol de la activa y cuál fue la
+ * última que se usó, que puede ser OTRA de las membresías de la persona— y sin
+ * inquilino la única autoridad que las cubre es «las propias»:
  * `vt.identity_id`.
  *
  * La identidad se toma de la PROPIA fila de sesión, por el hash del sid que ya
@@ -487,6 +568,10 @@ export class PostgresSessionStore implements SessionStore {
    * `rotarYFijar` termina AQUÍ. Éste es el único camino por el que un contexto
    * se activa de verdad, así que es donde la memoria tiene que escribirse.
    *
+   * La fecha se escribe en la fila de la MEMBRESÍA que se activa (`id = $2`):
+   * por eso el servidor sabe cuál fue la última membresía, y no sólo en qué
+   * organización (#337, `ULTIMA_MEMBRESIA_USADA`).
+   *
    * Va en la MISMA sentencia, colgando de `fila`: si la sesión no se actualizó
    * —revocada, caducada, sid que no existe— la subconsulta `EXISTS` es falsa y
    * no se recuerda nada. Recordar un contexto que no llegó a activarse haría que
@@ -514,8 +599,9 @@ export class PostgresSessionStore implements SessionStore {
         contexto.organizationId,
       ]);
       // #263: la proyección lee también las OTRAS membresías de la persona
-      // (última organización). Sin esto saldría sólo la del contexto nuevo;
-      // hoy se corrige a mano más abajo, pero no hay por qué depender de eso.
+      // (cuál fue la última usada). Sin esto vería sólo las de la organización
+      // del contexto nuevo; hoy se corrige a mano más abajo, pero no hay por
+      // qué depender de eso.
       await consultar(FIJAR_IDENTIDAD_DE_LA_SESION, [hashHex(sid)]);
       return consultar<FilaSql>(
         `WITH fila AS (
@@ -536,19 +622,23 @@ export class PostgresSessionStore implements SessionStore {
     const fila = filas[0];
     if (!fila) return null;
     /*
-     * `lastOrganizationId` se corrige a mano, y no es cosmético.
+     * La última membresía usada y su organización se corrigen a mano, y no es
+     * cosmético.
      *
      * Todas las subsentencias de una CTE ven el MISMO snapshot, así que la
-     * subconsulta de la proyección no puede ver el UPDATE que `recordada` acaba
-     * de hacer: devolvería la organización ANTERIOR. Una lectura posterior
-     * —otro `GET /session`— sí la ve, porque es otra sentencia.
+     * proyección no puede ver el UPDATE que `recordada` acaba de hacer:
+     * devolvería la membresía ANTERIOR. Una lectura posterior —otro
+     * `GET /session`— sí la ve, porque es otra sentencia.
      *
      * Dejarlo así daría una respuesta que se contradice sola: activas un
      * contexto y la misma respuesta dice que el último usado es otro. Tras esta
-     * sentencia la última organización usada es, por definición, la que se
-     * acaba de activar.
+     * sentencia la última membresía usada es la que se acaba de activar.
      */
-    return { ...this.aSesion(sid, fila), lastOrganizationId: contexto.organizationId };
+    return {
+      ...this.aSesion(sid, fila),
+      lastMembershipId: contexto.membershipId,
+      lastOrganizationId: contexto.organizationId,
+    };
   }
 
   async revocar(sid: string, motivo: MotivoRevocacion): Promise<void> {
@@ -594,6 +684,7 @@ export class PostgresSessionStore implements SessionStore {
       lastSeenAt: new Date(fila.last_seen_at),
       idleExpiresAt: new Date(fila.idle_expires_at),
       absoluteExpiresAt: new Date(fila.absolute_expires_at),
+      lastMembershipId: fila.last_membership_id ?? null,
       lastOrganizationId: fila.last_organization_id ?? null,
     };
   }
