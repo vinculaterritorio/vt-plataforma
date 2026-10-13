@@ -130,7 +130,12 @@ const comoInvitada = (over: Record<string, unknown> = {}) => ({
 const fallo = (status: number, mensaje: string) =>
   Object.assign(new Error(mensaje), { status, code: status === 404 ? 'VT_NOT_FOUND' : 'VT_CONFLICT' });
 
-const NO_EXISTE = 'Ese desafío no existe o no está disponible.';
+// La frase REAL del servidor (`challenge.service.ts`, `noExiste`): la misma,
+// palabra por palabra, para un id inventado y para quien no fue invitada.
+const NO_EXISTE = 'El desafío no existe o no está disponible.';
+
+/** El campo de la nota. Se llama «Nota», no «Nota para {quien invita}». */
+const campoDeNota = (dentroDe: HTMLElement) => within(dentroDe).getByLabelText(/^Nota \(opcional\)/);
 
 beforeEach(() => {
   // jsdom no implementa `<dialog>`: el apaño pone `open` y lleva el foco al
@@ -200,10 +205,47 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
 
     const quien = within(s).getByText('Quién verá tu respuesta:').parentElement!;
     expect(quien.textContent).toMatch(/Agrícola Las Vegas Ltda\., que envió la\s+invitación/);
+    expect(quien.textContent).toMatch(/verá en su\s+desafío si Universidad de Ñuble la aceptó o la\s+rechazó/);
     expect(quien.textContent).toMatch(/las personas de Universidad de Ñuble/);
+    expect(quien.textContent).toMatch(/No se publica\s+en ningún otro lugar/);
     // Y los dos botones lo llevan como descripción.
     expect(aceptar().getAttribute('aria-describedby')).toBe(quien.id);
     expect(rechazar().getAttribute('aria-describedby')).toBe(quien.id);
+  });
+
+  /*
+   * CONTRA, patrón X-01: la pantalla no promete una lectura que el producto no
+   * da. La respuesta sí llega a quien invita (`invitationStatus` de su lista de
+   * candidatos); la NOTA se guarda en su fila pero ninguna ruta se la entrega a
+   * una pantalla. Hasta el 13-10 el campo se llamaba «Nota para Agrícola…» y el
+   * texto decía que la vería.
+   */
+  it('de la NOTA dice la verdad: de quién es el dato, que su pantalla aún no la muestra, y qué hacer', async () => {
+    render(<ChallengeDetailPage />);
+    const s = await seccion();
+
+    const nota = within(s).getByText('Quién leerá la nota:').parentElement!;
+    const texto = (nota.textContent ?? '').replace(/\s+/g, ' ');
+    expect(texto).toContain('queda guardada con la invitación, que pertenece a Agrícola Las Vegas Ltda.');
+    expect(texto).toContain('su pantalla del desafío todavía no la muestra');
+    expect(texto).toContain('díselo también por otro medio');
+    expect(texto).toContain('Las personas de Universidad de Ñuble la leen aquí mientras la invitación siga vigente');
+    // El campo lleva esa explicación como descripción, y su rótulo no promete entrega.
+    expect(campoDeNota(s).getAttribute('aria-describedby') ?? '').toContain(nota.id);
+    expect(s.textContent).not.toMatch(/Nota para/);
+    // Ninguna frase de la sección afirma que quien invita verá la nota. (El
+    // rótulo «Quién leerá la nota:» pregunta; no lo afirma de nadie.)
+    expect((s.textContent ?? '').replace(/\s+/g, ' ')).not.toMatch(
+      /verá (la|tu) nota|junto con (la|tu) nota|recibirá (la|tu) nota/i,
+    );
+  });
+
+  it('«Rechazar…» declara que abre un diálogo, además de los puntos suspensivos', async () => {
+    render(<ChallengeDetailPage />);
+    await seccion();
+    expect(rechazar().getAttribute('aria-haspopup')).toBe('dialog');
+    // «Aceptar» no abre nada: es un clic.
+    expect(aceptar().hasAttribute('aria-haspopup')).toBe(false);
   });
 
   it('una invitación ya aceptada no ofrece responder otra vez', async () => {
@@ -232,7 +274,7 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
     render(<ChallengeDetailPage />);
     const s = await seccion();
 
-    within(s).getByLabelText(/Nota para Agrícola Las Vegas Ltda\./).focus();
+    campoDeNota(s).focus();
     await user.tab();
     expect(document.activeElement).toBe(aceptar());
     await user.tab();
@@ -269,7 +311,7 @@ describe('ficha del desafío · la invitada acepta (0089, #343)', () => {
         receivedInvitations: [invitacion({ status: 'aceptada', respondedAt: '2026-10-09T12:00:00.000Z' })],
       }) as never,
     );
-    await user.type(within(s).getByLabelText(/Nota para/), '  Podemos partir en noviembre.  ');
+    await user.type(campoDeNota(s), '  Podemos partir en noviembre.  ');
     await user.click(aceptar());
 
     // Sin modal: aceptar es un clic. La nota va sin los espacios de los bordes.
@@ -346,9 +388,12 @@ describe('ficha del desafío · la invitada rechaza (0089, #343)', () => {
     await user.click(rechazar());
     const dialogo = await screen.findByRole('dialog');
     // Lo que no se deshace, dicho antes de confirmar.
-    expect(dialogo.textContent).toMatch(/Agrícola Las Vegas Ltda\. verá que Universidad de Ñuble rechazó/);
-    expect(dialogo.textContent).toMatch(/No se puede deshacer desde aquí/);
-    expect(dialogo.textContent).toMatch(/dejará de leerlo/);
+    const dicho = (dialogo.textContent ?? '').replace(/\s+/g, ' ');
+    expect(dicho).toMatch(/Agrícola Las Vegas Ltda\. verá en su desafío que Universidad de Ñuble rechazó/);
+    expect(dicho).toMatch(/No se puede deshacer desde aquí/);
+    expect(dicho).toMatch(/dejará de leerlo/);
+    // Sin nota escrita, el diálogo no habla de ninguna nota.
+    expect(dicho).not.toMatch(/nota/i);
     // El foco entra por lo que no hace daño.
     expect(document.activeElement).toBe(within(dialogo).getByRole('button', { name: 'Cancelar' }));
 
@@ -363,10 +408,15 @@ describe('ficha del desafío · la invitada rechaza (0089, #343)', () => {
     render(<ChallengeDetailPage />);
     const s = await seccion();
 
-    await user.type(within(s).getByLabelText(/Nota para/), 'Sin capacidad este semestre.');
+    await user.type(campoDeNota(s), 'Sin capacidad este semestre.');
     await user.click(rechazar());
     const dialogo = await screen.findByRole('dialog');
-    expect(dialogo.textContent).toMatch(/junto con la nota que escribiste/);
+    // Con nota: dónde queda y quién deja de leerla. No «la verá junto con…».
+    const dicho = (dialogo.textContent ?? '').replace(/\s+/g, ' ');
+    expect(dicho).toContain(
+      'La nota que escribiste queda guardada con la invitación, que pertenece a Agrícola Las Vegas Ltda.: su pantalla todavía no la muestra, y Universidad de Ñuble dejará de poder leerla.',
+    );
+    expect(dicho).not.toMatch(/junto con la nota/);
 
     // Tras rechazar, el servidor ya no entrega la ficha.
     vi.mocked(getChallenge).mockRejectedValue(fallo(404, NO_EXISTE));
@@ -459,12 +509,22 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Ya no puedes leer este desafío' });
     const texto = screen.getByRole('status').textContent ?? '';
     expect(texto).toContain(VENCIDA);
-    expect(texto).toMatch(/Tu respuesta no se registró/);
+    // Lo que se sabe es que ESTE envío no cambió nada.
+    expect(texto).toMatch(/Este envío no se registró\./);
     expect(texto).toMatch(/contacta a Agrícola Las Vegas Ltda\./);
     expect(texto).not.toMatch(/VT_|409|404/);
   });
 
-  it('ya respondida por otra persona (aceptada): lo dice, sin ofrecer responder otra vez', async () => {
+  /*
+   * 409 «ya no está pendiente» y, al releer, la invitación figura ACEPTADA. Dos
+   * casos, y no se dicen igual:
+   *  · se quería aceptar: quedó como se quería —la respondiera otra persona de
+   *    la organización, o un envío propio anterior cuya respuesta se perdió por
+   *    la red—. Decir «tu respuesta no se registró» podría ser falso;
+   *  · se quería rechazar: quedó lo contrario de lo que se pidió, y eso sí se
+   *    dice sin rodeos.
+   */
+  it('ya figura aceptada y se quería ACEPTAR: no afirma que la respuesta no se registró', async () => {
     const user = userEvent.setup();
     vi.mocked(respondInvitation).mockRejectedValue(fallo(409, YA_RESPONDIDA));
     render(<ChallengeDetailPage />);
@@ -477,11 +537,41 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
     await user.click(aceptar());
 
     const aviso = await within(s).findByRole('status');
-    expect(aviso.textContent).toMatch(/ya estaba aceptada: alguien de Universidad de Ñuble respondió antes/);
-    expect(aviso.textContent).toMatch(/Tu respuesta no se registró/);
+    expect(aviso.textContent).toMatch(
+      /ya está aceptada: la respuesta se registró antes de este envío, y Agrícola Las Vegas Ltda\. ya la ve/,
+    );
+    expect(aviso.textContent).toMatch(/No hace falta responder otra vez/);
+    expect(aviso.textContent).not.toMatch(/no se registró/);
     expect(screen.queryByRole('button', { name: 'Aceptar la invitación' })).toBeNull();
     // Y es otro texto que el del plazo vencido.
     expect(aviso.textContent).not.toContain('venció');
+    // Se envió una vez: la pantalla no reintenta por su cuenta.
+    expect(respondInvitation).toHaveBeenCalledTimes(1);
+  });
+
+  it('ya figura aceptada y se quería RECHAZAR: dice que el rechazo no se registró, y con quién hablarlo', async () => {
+    const user = userEvent.setup();
+    vi.mocked(respondInvitation).mockRejectedValue(fallo(409, YA_RESPONDIDA));
+    render(<ChallengeDetailPage />);
+    const s = await seccion();
+    vi.mocked(getChallenge).mockResolvedValue(
+      comoInvitada({
+        receivedInvitations: [invitacion({ status: 'aceptada', respondedAt: '2026-10-08T12:00:00.000Z' })],
+      }) as never,
+    );
+    await user.click(rechazar());
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sí, rechazar la invitación' }),
+    );
+
+    const aviso = await within(s).findByRole('status');
+    expect(aviso.textContent).toMatch(/ya estaba aceptada: alguien de Universidad de Ñuble respondió antes/);
+    expect(aviso.textContent).toMatch(/Tu rechazo no se registró/);
+    expect(aviso.textContent).toMatch(/hay que hablarlo con Agrícola Las Vegas Ltda\./);
+    await waitFor(() => expect(document.activeElement).toBe(aviso));
+    // La confirmación se cerró y ya no hay nada que responder.
+    expect(screen.queryByRole('button', { name: 'Rechazar…' })).toBeNull();
+    expect(respondInvitation).toHaveBeenCalledTimes(1);
   });
 
   it('ya respondida y rechazada por otra persona: la frase del servidor, y que ya no se lee', async () => {
@@ -520,7 +610,7 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
     );
     render(<ChallengeDetailPage />);
     const s = await seccion();
-    await user.type(within(s).getByLabelText(/Nota para/), 'Podemos.');
+    await user.type(campoDeNota(s), 'Podemos.');
     await user.click(aceptar());
 
     const alerta = await within(s).findByRole('alert');
@@ -528,7 +618,7 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
     await waitFor(() => expect(document.activeElement).toBe(alerta));
     // No se releyó: no hubo respuesta del servidor que revalidar.
     expect(getChallenge).toHaveBeenCalledTimes(1);
-    expect((within(s).getByLabelText(/Nota para/) as HTMLTextAreaElement).value).toBe('Podemos.');
+    expect((campoDeNota(s) as HTMLTextAreaElement).value).toBe('Podemos.');
 
     // El reintento es un envío nuevo, y sólo uno.
     vi.mocked(respondInvitation).mockResolvedValueOnce({} as never);
@@ -620,6 +710,100 @@ describe('ficha del desafío · se decide por `access`, no por la lista (0089, #
     expect(screen.queryByTestId('matching')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Aceptar la invitación' })).toBeNull();
   });
+
+  /*
+   * La sesión de este fichero es `gestor_institucional`, un rol que EDITA. Si la
+   * ficha se guiara por el rol y por `ownedByActiveOrganization`, y ese booleano
+   * faltara, la invitada vería matching, financiamiento, proyectos y «Guardar».
+   * `access: "invitation"` basta para cerrarla.
+   */
+  it.each([
+    ['ausente', undefined],
+    ['en `true`, que contradice a `access`', true],
+  ])('CONTRA: `access: invitation` con `ownedByActiveOrganization` %s sigue siendo sólo lectura', async (_caso, valor) => {
+    const { ownedByActiveOrganization: _fuera, ...sinBooleano } = comoInvitada();
+    vi.mocked(getChallenge).mockResolvedValue(
+      (valor === undefined ? sinBooleano : { ...sinBooleano, ownedByActiveOrganization: valor }) as never,
+    );
+    render(<ChallengeDetailPage />);
+    await seccion();
+
+    expect(screen.queryByTestId('ciclo')).toBeNull();
+    expect(screen.queryByTestId('matching')).toBeNull();
+    expect(screen.queryByTestId('m13')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Guardar borrador/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Formular proyecto/ })).toBeNull();
+    expect(screen.getByText('Sólo lectura.')).toBeDefined();
+    expect(getNeed).not.toHaveBeenCalled();
+    for (const nombre of ['Título', 'Objetivo', 'Alcance']) {
+      expect((screen.getByLabelText(nombre) as HTMLInputElement).readOnly).toBe(true);
+    }
+  });
+
+  it('un estado de invitación que no se esperaba se nombra y no ofrece responder', async () => {
+    // El contrato sólo entrega vigentes. Si un día llega una rechazada, se dice
+    // «Rechazada», no el código, y no hay botones.
+    vi.mocked(getChallenge).mockResolvedValue(
+      comoInvitada({ receivedInvitations: [invitacion({ status: 'rechazada' })] }) as never,
+    );
+    render(<ChallengeDetailPage />);
+    const s = await seccion();
+    expect(within(s).getByText('Rechazada')).toBeDefined();
+    expect(within(s).queryByText('rechazada')).toBeNull();
+    expect(within(s).getByText('Esta invitación ya no admite respuesta.')).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Aceptar la invitación' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rechazar…' })).toBeNull();
+  });
+});
+
+/**
+ * El criterio de la issue: «la pantalla deja de decir "Visibilidad: Ecosistema"
+ * si eso no describe quién lo ve: dice quién puede verlo». Y LEARN-056, regla 3:
+ * la política que amplía quién lee (0089) lleva el rótulo de la dueña que lo dice.
+ */
+describe('ficha del desafío · la DUEÑA lee quién puede verlo, con las invitadas (0089, #343)', () => {
+  const dePropio = (over: Record<string, unknown> = {}) => {
+    const { receivedInvitations: _fuera, ...resto } = comoInvitada({
+      ownedByActiveOrganization: true,
+      organizationName: 'Universidad de Ñuble',
+      access: 'owner',
+      ...over,
+    });
+    return resto;
+  };
+  const cabecera = async (desafio: Record<string, unknown>) => {
+    vi.mocked(getChallenge).mockResolvedValue(desafio as never);
+    const { container } = render(<ChallengeDetailPage />);
+    await screen.findByTestId('ciclo');
+    return (container.textContent ?? '').replace(/\s+/g, ' ');
+  };
+
+  it('publicado con dos organizaciones invitadas: las cuenta, y no dice «Ecosistema»', async () => {
+    const texto = await cabecera(
+      dePropio({ visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: 2 } }),
+    );
+    expect(texto).toContain(
+      'Visibilidad: Tu organización, la Secretaría Técnica y 2 organizaciones invitadas a colaborar, que lo leen sin poder cambiarlo. Guardar no publica.',
+    );
+    expect(texto).not.toMatch(/Ecosistema/);
+  });
+
+  it('publicado y sin invitar a nadie: sólo su organización y la Secretaría Técnica', async () => {
+    const texto = await cabecera(
+      dePropio({ visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: 0 } }),
+    );
+    expect(texto).toContain(
+      'Visibilidad: Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo. Guardar no publica.',
+    );
+    expect(texto).not.toMatch(/Ecosistema|invitada/);
+  });
+
+  it('una sola invitada, en singular', async () => {
+    const texto = await cabecera(
+      dePropio({ visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: 1 } }),
+    );
+    expect(texto).toContain('la Secretaría Técnica y 1 organización invitada a colaborar, que lo leen');
+  });
 });
 
 describe('ficha del desafío · quien NO fue invitada (0089, #343)', () => {
@@ -634,5 +818,56 @@ describe('ficha del desafío · quien NO fue invitada (0089, #343)', () => {
     // —ni se dice— si el desafío existe.
     expect(container.textContent).not.toMatch(/invit|plazo|Agrícola|venci|rechaz/i);
     expect(respondInvitation).not.toHaveBeenCalled();
+  });
+
+  it('dice qué pasó y qué hacer: la frase del servidor y una salida que es un enlace de verdad', async () => {
+    vi.mocked(getChallenge).mockRejectedValue(fallo(404, NO_EXISTE));
+    const { container } = render(<ChallengeDetailPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Desafío no disponible' });
+
+    expect(screen.getByText('Vuelve a Desafíos para ver los que tu organización puede leer.')).toBeDefined();
+    const salida = screen.getByRole('link', { name: 'Volver a Desafíos' });
+    expect(salida.tagName).toBe('A');
+    expect(salida.getAttribute('href')).toBe('/challenges');
+    // Ni códigos ni identificadores: sólo la frase.
+    expect(container.textContent).not.toMatch(/VT_|404|ch-77/);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  /*
+   * 404 INDISTINGUIBLE. El servidor entrega la misma respuesta —estado y
+   * frase— a un id inventado y a un desafío que existe y no es para esta
+   * organización; eso lo mide el API (`m04-la-invitada-lee-y-responde-http`).
+   * Lo que se mide AQUÍ es que la pantalla no añade ninguna diferencia propia:
+   * el marcado entero depende sólo de la frase. Lo demás que viaje en el error
+   * (código interno, detalles) no llega al documento.
+   */
+  it('el 404 se pinta igual sea cual sea el resto del error: el marcado sólo depende de la frase', async () => {
+    vi.mocked(getChallenge).mockRejectedValue(fallo(404, NO_EXISTE));
+    const primera = render(<ChallengeDetailPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Desafío no disponible' });
+    const marcado = primera.container.innerHTML;
+    primera.unmount();
+
+    // Mismo estado HTTP y misma frase, con otro código interno en el error:
+    // la pantalla no pinta el código, así que no puede cambiar.
+    vi.mocked(getChallenge).mockRejectedValue(
+      Object.assign(new Error(NO_EXISTE), { status: 404, code: 'OTRO_CODIGO', details: [{ reason: 'x' }] }),
+    );
+    const segunda = render(<ChallengeDetailPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Desafío no disponible' });
+    expect(segunda.container.innerHTML).toBe(marcado);
+  });
+
+  it('sin conexión al abrir: la misma pantalla, con la frase del cliente que dice qué hacer', async () => {
+    const SIN_RED =
+      'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo; lo que no se guardó sigue en pantalla.';
+    vi.mocked(getChallenge).mockRejectedValue(
+      Object.assign(new Error(SIN_RED), { status: 0, code: 'VT_SIN_CONEXION' }),
+    );
+    render(<ChallengeDetailPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Desafío no disponible' });
+    expect(screen.getByRole('alert').textContent).toBe(SIN_RED);
+    expect(screen.getByRole('link', { name: 'Volver a Desafíos' })).toBeDefined();
   });
 });

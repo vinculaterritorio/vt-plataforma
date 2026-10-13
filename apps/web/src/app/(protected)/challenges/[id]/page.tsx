@@ -39,7 +39,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Button, Input, Textarea } from '@vt/ui';
+import { Button, Input, Textarea, buttonLinkProps } from '@vt/ui';
 import {
   challengePriorityLabel,
   getChallenge,
@@ -71,6 +71,8 @@ import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { canEditNeedDraft, canReviewChallenge } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from '../../needs/[id]/page.module.css';
+// Las cinco clases que la hoja compartida dejó de definir: ver la cabecera de la hoja.
+import ficha from './page.module.css';
 
 /** Lo que dijo el servidor al volver a preguntar por la ficha. */
 type Lectura =
@@ -89,6 +91,18 @@ const estadoHttp = (err: unknown): number | undefined =>
  */
 const INVITACION_NO_DISPONIBLE =
   'Esta invitación ya no está disponible: venció su plazo, ya se respondió o se retiró.';
+
+/*
+ * Lo que se sabe cuando el servidor rechaza una respuesta: que ESTE envío no
+ * cambió nada. No se dice «tu respuesta no se registró»: si un envío anterior
+ * salió y su respuesta se perdió por la red, la respuesta SÍ quedó registrada,
+ * y el reintento es justo el que recibe este rechazo.
+ */
+const ENVIO_NO_REGISTRADO = 'Este envío no se registró.';
+
+/** Qué hacer cuando la ficha no se puede leer. La misma frase para todos los casos. */
+const QUE_HACER_SIN_FICHA =
+  'Vuelve a Desafíos para ver los que tu organización puede leer.';
 
 export default function ChallengeDetailPage() {
   const params = useParams() as { id: string };
@@ -153,10 +167,16 @@ export default function ChallengeDetailPage() {
 
   const org = workingOrganization(session);
   const orgName = org?.organizationName ?? 'tu organización';
-  // De otra organización: se lee por haber sido enviado a la revisión de ésta.
-  const ajeno = row !== null && row.ownedByActiveOrganization === false;
   // 0089: se lee por una invitación a colaborar. Lo dice `access`, del servidor.
   const invitada = leidoPorInvitacion(row);
+  /*
+   * De otra organización: no se edita, ni se le ofrece matching, financiamiento
+   * ni proyectos. Basta con UNA de las dos señales del servidor: que no es
+   * propio, o que se lee por invitación. Las dos llegan juntas; si un día
+   * faltara el booleano, `access: "invitation"` no puede dejar la ficha de la
+   * invitada con los controles de la dueña. Falla cerrado.
+   */
+  const ajeno = row !== null && (row.ownedByActiveOrganization === false || invitada);
   // 0081: de otra organización y NO por invitación: se lee para revisarlo.
   const revisa = ajeno && !invitada;
   const presentadoPor = row?.organizationName ?? 'otra organización';
@@ -358,23 +378,33 @@ export default function ChallengeDetailPage() {
       if (lectura.tipo === 'no_lee') {
         setSalida({
           titulo: 'Ya no puedes leer este desafío',
-          texto: `${queDijo} Tu respuesta no se registró. ${orgName} ya no tiene una invitación vigente a este desafío, así que dejó de leerlo. Si crees que es un error, contacta a ${conPunto(invita)}`,
+          texto: `${queDijo} ${ENVIO_NO_REGISTRADO} ${orgName} ya no tiene una invitación vigente a este desafío, así que dejó de leerlo. Si crees que es un error, contacta a ${conPunto(invita)}`,
         });
         return {};
       }
       if (lectura.tipo === 'lee') {
         const ahora = lectura.desafio.receivedInvitations?.find((i) => i.id === invitacion.id);
         if (ahora?.status === 'aceptada') {
+          /*
+           * Ya figura aceptada. Si lo que se quería era aceptar, el resultado
+           * es el que se buscaba —lo respondiera otra persona de la
+           * organización o un envío propio anterior cuya respuesta se perdió—:
+           * no se dice que «no se registró». Si se quería RECHAZAR, sí: quedó
+           * lo contrario de lo que se pidió, y hay que decirlo sin rodeos.
+           */
           return {
-            aviso: `Esta invitación ya estaba aceptada: alguien de ${orgName} respondió antes. Tu respuesta no se registró. Una invitación respondida no se cambia desde aquí; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
+            aviso:
+              respuesta === 'aceptada'
+                ? `Esta invitación ya está aceptada: la respuesta se registró antes de este envío, y ${invita} ya la ve. No hace falta responder otra vez.`
+                : `Esta invitación ya estaba aceptada: alguien de ${orgName} respondió antes. Tu rechazo no se registró. Una invitación respondida no se cambia desde aquí; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
           };
         }
         if (!ahora) {
-          avisarEnLaFicha(`${queDijo} Tu respuesta no se registró.`);
+          avisarEnLaFicha(`${queDijo} ${ENVIO_NO_REGISTRADO}`);
           return {};
         }
       }
-      return { error: `${queDijo} Tu respuesta no se registró.` };
+      return { error: `${queDijo} ${ENVIO_NO_REGISTRADO}` };
     }
 
     // Registrada. Lo que sigue lo dice el servidor al releer.
@@ -442,14 +472,30 @@ export default function ChallengeDetailPage() {
         <p className={styles.notice} role="status">
           {salida.texto}
         </p>
-        <p>
-          <Link href="/challenges">Volver a Desafíos</Link>
-        </p>
+        {/* La única salida de esta pantalla: con forma de botón, que es lo que
+            le da el alto táctil de 44 px bajo 768 px. Sigue siendo un enlace. */}
+        <div className={ficha.actions}>
+          <Link href="/challenges" {...buttonLinkProps({ variant: 'secondary' })}>
+            Volver a Desafíos
+          </Link>
+        </div>
       </div>
     );
   }
 
-  if (error && !row) {
+  /*
+   * NO SE PUEDE LEER, Y NO SE DICE POR QUÉ MÁS DE LO QUE DIJO EL SERVIDOR.
+   *
+   * Una sola pantalla para «no existe» y para «existe y no es para ti»: quien
+   * no fue invitada —o lo fue y su invitación ya no está vigente— recibe del
+   * servidor el mismo 404, palabra por palabra, que quien pregunta por un
+   * identificador inventado, y aquí se pinta igual. Antes había dos ramas con
+   * dos títulos («no disponible» y «no encontrado»); ahora no hay ninguna
+   * diferencia que mirar.
+   *
+   * Dice qué pasó (la frase del servidor) y qué hacer (volver a la lista).
+   */
+  if (!row) {
     return (
       <div className={styles.page}>
         <p className={styles.breadcrumb}>
@@ -457,21 +503,13 @@ export default function ChallengeDetailPage() {
         </p>
         <h1 className={styles.title}>Desafío no disponible</h1>
         <div className={styles.error} role="alert">
-          {error}
+          {error ?? 'El desafío no existe o no está disponible.'}
         </div>
-      </div>
-    );
-  }
-
-  if (!row) {
-    return (
-      <div className={styles.page}>
-        <p className={styles.breadcrumb}>
-          <Link href="/challenges">Desafíos</Link>
-        </p>
-        <h1 className={styles.title}>Desafío no encontrado</h1>
-        <div className={styles.error} role="alert">
-          El desafío no existe o no está disponible.
+        <p className={ficha.caption}>{QUE_HACER_SIN_FICHA}</p>
+        <div className={ficha.actions}>
+          <Link href="/challenges" {...buttonLinkProps({ variant: 'secondary' })}>
+            Volver a Desafíos
+          </Link>
         </div>
       </div>
     );
@@ -486,7 +524,7 @@ export default function ChallengeDetailPage() {
       <h1 className={styles.title}>{row.title || 'Sin título'}</h1>
       {invitada ? (
         /* 0089. Por qué se ve y qué se puede hacer: leer y responder, nada más. */
-        <p className={styles.caption}>
+        <p className={ficha.caption}>
           <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} invitó a{' '}
           {orgName} a colaborar en este desafío. Puedes leer su título, su objetivo
           y su alcance, y responder la invitación. Las demás organizaciones
@@ -495,7 +533,7 @@ export default function ChallengeDetailPage() {
       ) : ajeno ? (
         /* Quién lo ve y por qué, dicho en la ficha: lo lees porque te lo
            enviaron a revisar, y sólo para eso. */
-        <p className={styles.caption}>
+        <p className={ficha.caption}>
           <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} lo envió a
           la revisión de admisibilidad de {conPunto(orgName)} Puedes leerlo, con su
           necesidad de origen y sus documentos, y decidir su admisibilidad.
@@ -503,20 +541,23 @@ export default function ChallengeDetailPage() {
       ) : (
         <>
           {/* Quién lo lee DE VERDAD, no el valor guardado: fuera de borrador
-              también lo lee la Secretaría Técnica, antes y después de decidir. */}
-          <p className={styles.caption}>
+              también lo lee la Secretaría Técnica, antes y después de decidir.
+              Desde la 0089 (#343) lo calcula el servidor (`visibleTo`) y cuenta
+              además las organizaciones invitadas: de un desafío publicado ya
+              no se dice «Ecosistema», que era una etiqueta que nadie consulta. */}
+          <p className={ficha.caption}>
             Visibilidad: <strong>{quienVeElDesafio(row)}</strong>. Guardar no
             publica.
           </p>
           {/* RF-007. La prioridad se nombra aquí en frase aparte y NO pegada al
               estado del breadcrumb: juntarlas en una sola línea las lee como una
               escala única, que es la confusión que el requisito prohíbe. */}
-          <p className={styles.caption}>
+          <p className={ficha.caption}>
             Prioridad: <strong>{challengePriorityLabel(row.priority)}</strong>. No
             depende de la admisibilidad.
           </p>
           {row.needId && (
-            <p className={styles.caption}>
+            <p className={ficha.caption}>
               Origen:{' '}
               <Link href={`/needs/${row.needId}`}>necesidad de origen</Link>
             </p>
@@ -578,9 +619,9 @@ export default function ChallengeDetailPage() {
       <>
       {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
           sentido: «quien puede ayudarme con esto». */}
-      <section className={styles.section} aria-labelledby="matching-titulo">
-        <h2 id="matching-titulo" className={styles.sectionTitle}>Quién puede ayudar</h2>
-        <p className={styles.caption}>
+      <section className={ficha.section} aria-labelledby="matching-titulo">
+        <h2 id="matching-titulo" className={ficha.sectionTitle}>Quién puede ayudar</h2>
+        <p className={ficha.caption}>
           Capacidades de tu institución y de las que otras han compartido con el
           ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
           y ahí queda registrado quién lo decidió.
@@ -588,7 +629,7 @@ export default function ChallengeDetailPage() {
         {row.status === 'published' || row.status === 'closed' ? (
           <ChallengeMatching challengeId={params.id} />
         ) : (
-          <p className={styles.caption}>Envía el desafío a matching desde su ciclo de revisión para proponer capacidades candidatas.</p>
+          <p className={ficha.caption}>Envía el desafío a matching desde su ciclo de revisión para proponer capacidades candidatas.</p>
         )}
       </section>
 
@@ -601,13 +642,13 @@ export default function ChallengeDetailPage() {
           un desafio publicado es justamente el que mas se va a pre-evaluar.
           Colgarla de `locked` habria cumplido el requisito solo mientras nadie
           publicara nada. */}
-      <section className={styles.section} aria-labelledby="financiamiento-titulo">
-        <h2 id="financiamiento-titulo" className={styles.sectionTitle}>Con qué se podría financiar</h2>
+      <section className={ficha.section} aria-labelledby="financiamiento-titulo">
+        <h2 id="financiamiento-titulo" className={ficha.sectionTitle}>Con qué se podría financiar</h2>
         {/* Encuadre, no el P0: la sección lo dice dos veces por su cuenta —en
             su cabecera y en cada fila— y decirlo una tercera aquí lo convierte
             en ruido que se salta al leer. El verbo sí es el del requisito: se
             REGISTRA. */}
-        <p className={styles.caption}>
+        <p className={ficha.caption}>
           Convocatorias del catálogo contra las que se ha estimado si esto
           encaja. Registrar una estimación no pide nada a nadie.
         </p>
@@ -618,8 +659,8 @@ export default function ChallengeDetailPage() {
           servicio aceptaba `challengeId` desde el primer dia y ninguna pantalla
           lo ofrecia, asi que la cadena necesidad -> desafio -> proyecto estaba
           rota para una persona. */}
-      <section className={styles.section} aria-labelledby="proyectos-titulo">
-        <h2 id="proyectos-titulo" className={styles.sectionTitle}>Proyectos</h2>
+      <section className={ficha.section} aria-labelledby="proyectos-titulo">
+        <h2 id="proyectos-titulo" className={ficha.sectionTitle}>Proyectos</h2>
         {derivados === undefined ? (
           <Cargando variante="linea">Cargando los proyectos de este desafío…</Cargando>
         ) : derivados === null ? (
@@ -629,19 +670,19 @@ export default function ChallengeDetailPage() {
             onReintentar={cargarDerivados}
           />
         ) : derivados.length === 0 ? (
-          <p className={styles.caption}>
+          <p className={ficha.caption}>
             Todavía no hay ningún proyecto formulado a partir de este desafío.
           </p>
         ) : (
           <ul>
             {derivados.map((p) => (
-              <li key={p.id} className={styles.caption}>
+              <li key={p.id} className={ficha.caption}>
                 <Link href={`/projects/${p.id}`}>{p.title}</Link>
               </li>
             ))}
           </ul>
         )}
-        <div className={styles.actions}>
+        <div className={ficha.actions}>
           <Button
             variant="secondary"
             loading={creando}
@@ -694,7 +735,7 @@ export default function ChallengeDetailPage() {
         </p>
       )}
 
-      <form className={styles.form} onSubmit={onSave} noValidate>
+      <form className={ficha.form} onSubmit={onSave} noValidate>
         <Input
           id="ch-title"
           label="Título"
@@ -720,27 +761,27 @@ export default function ChallengeDetailPage() {
           onChange={(e) => setScope(e.target.value)}
         />
         {!locked && canEdit && (
-          <div className={styles.actions}>
+          <div className={ficha.actions}>
             <Button type="submit" variant="secondary" loading={saving}>
               Guardar borrador
             </Button>
           </div>
         )}
         {!ajeno && !locked && !canEdit && (
-          <p className={styles.caption}>
+          <p className={ficha.caption}>
             Puedes consultar este desafío. Editar el borrador corresponde a
             quien registra o estructura en esta organización.
           </p>
         )}
         {!ajeno && locked && (
-          <p className={styles.caption}>
+          <p className={ficha.caption}>
             {row.status === 'closed'
               ? 'Este desafío está cerrado: su contenido, su clasificación y su motivo de cierre quedan como estaban.'
               : 'Este desafío ya salió de borrador. Vuelve a ser editable si quien lo revisa pide antecedentes.'}
           </p>
         )}
         {ajeno && (
-          <p className={styles.caption}>
+          <p className={ficha.caption}>
             El título, el objetivo y el alcance son de {presentadoPor}: se leen,
             no se editan desde aquí.
           </p>
