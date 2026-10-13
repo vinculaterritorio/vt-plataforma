@@ -677,10 +677,28 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(JSON.stringify(d)).not.toContain(necesidad);
     expect(JSON.stringify(enLista)).not.toContain(necesidad);
 
-    // Lo que NO cambia, porque es otra decisión (del dueño, 02-10-2026, 0083):
-    // una universidad lee la necesidad CONVERTIDA de una empresa por su propio
-    // camino. La invitación no se lo da ni se lo quita.
-    expect((await pedir(`/needs/${necesidad}`, SID_INVITADA)).status).toBe(200);
+    /*
+     * Y LA NECESIDAD MISMA TAMPOCO SE ABRE por la invitación: la invitada está
+     * leyendo el desafío, y `GET /needs/<id>` le responde lo mismo que una que
+     * no existe.
+     *
+     * Hasta la 0093 (#327, 13-10-2026) esto no se podía medir aquí, y esta
+     * prueba afirmaba lo contrario: una universidad leía la necesidad
+     * CONVERTIDA de cualquier empresa por su propio camino (0083), invitada o
+     * no, y daba 200. Desde la 0093 ese camino exige que las dos organizaciones
+     * DECLAREN región y coincidan (D-13.4: cerrado por defecto), y las del seed
+     * no declaran ninguna. Lo que queda a la vista es que la invitación, por sí
+     * sola, no entrega la necesidad. Quién lee una necesidad ajena, y cuándo, lo
+     * miden las pruebas de #327 (`necesidad-convertida-en-su-region-http.test.ts`).
+     */
+    for (const org of [ORG_AGRICOLA_LAS_VEGAS, ORG_UBB]) {
+      const region = (await migrador.comoOrg<{ region: string | null }>(org, `SELECT region FROM organization WHERE id = $1`, [org]))
+        .rows[0]?.region;
+      expect(region ?? null, "premisa: en el seed ninguna de las dos declara región; si eso cambia, este caso se repiensa").toBeNull();
+    }
+    const laNecesidad = await pedir(`/needs/${necesidad}`, SID_INVITADA);
+    expect(laNecesidad.status).toBe(404);
+    expect(await comparable(laNecesidad)).toEqual(await comparable(await pedir(`/needs/${randomUUID()}`, SID_INVITADA)));
     // La otra empresa no es universidad: ni con el id en la mano.
     expect((await pedir(`/needs/${necesidad}`, SID_OTRA_EMPRESA)).status).toBe(404);
   });
