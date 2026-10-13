@@ -142,7 +142,7 @@ Sólo con el ensayo del paso 3 limpio, y **con el mismo plan que pasó en la cop
 
 Si entre las pendientes está la `0089` o la `0094`, antes se lee «La 0089 y la
 0094 (#343): antes de aplicarlas», más abajo: tiene una consulta previa que debe
-dar cero.
+dar cero, y la 0089 se aplica con poco tráfico.
 
 ### 4.1 · Lo que el migrador puede hacer: `migrar.mjs`, como `vt_migrator`
 
@@ -391,6 +391,52 @@ empiecen en el mismo microsegundo, o filas escritas a mano. Producción tenía *
 invitaciones** el 13-10-2026 a las 18:40 UTC (medido por el supervisor), y con
 cero invitaciones los tres dan cero. Vale la medida del día en que se migre, no
 ésta.
+
+### 2 · El bloqueo de la 0089: con poco tráfico, y se reintenta
+
+La 0089 toma `ACCESS EXCLUSIVE` sobre cuatro tablas —`collaboration_invitation`,
+`match_candidate`, `capability` y `challenge`— con `lock_timeout = '5s'`. Su
+propio comentario dice que el comportamiento bajo carga «no se cambió ni se
+midió». Medido el 13-10-2026 (CONTRA de #343, Q-2; reproducido ese día sobre
+bases desechables sin la 0089):
+
+- **Una transacción ociosa tiene `challenge` ocupada.** La migración aborta a los
+  cinco segundos (5,7 s de reloj) con `ERROR: canceling statement due to lock
+  timeout`, en el `ALTER TABLE challenge NO FORCE ROW LEVEL SECURITY`, y **no
+  deja nada**: ninguna columna, ninguna política, las cuatro tablas con su RLS
+  forzada, ningún recibo. Mientras espera ya tiene tomadas las otras tres: lo que
+  llegue a ellas se encola detrás, hasta esos cinco segundos.
+- **Un interbloqueo con una petición de la aplicación** —una que ya leyó
+  `challenge` y dos segundos y medio después va a `collaboration_invitation`—. A
+  quien PostgreSQL aborta es a **la petición de la persona** (`ERROR: deadlock
+  detected`), y la migración termina (3,6 s de reloj). Esa persona recibe un
+  error y tiene que repetir lo que estaba haciendo.
+
+Por eso:
+
+1. **Con poco tráfico.** No es una recomendación de estilo: el segundo caso le
+   cuesta la petición a una persona.
+2. **Ante `lock timeout`, se reintenta.** La 0089 es una sola transacción: el
+   aborto la deshace entera y no queda recibo, así que `migrar.mjs` la vuelve a
+   listar como pendiente. Se vuelve a correr `migrar.mjs --aplicar`, entero y por
+   el mismo camino —no la migración suelta, ni a mano—, después de mirar qué
+   tenía la tabla ocupada (`pg_stat_activity`, sesiones `idle in transaction`).
+   Es el único caso en que «si `migrar.mjs` se detiene, no se reintenta» (4.1)
+   no aplica, y sólo vale para este error.
+3. **El API se despliega acto seguido** (paso 5). Desde que la 0089 está
+   aplicada, el API anterior responde **500** al responder o anotar una
+   invitación: no escribe las dos columnas (`responded_side`, `responded_by`) que
+   la base exige a toda respuesta. Entre una cosa y otra nadie puede responder
+   una invitación.
+
+La 0094 no tiene nada de esto: es un `CREATE OR REPLACE FUNCTION`, no lee ni toca
+filas y no toma bloqueo sobre ninguna tabla. Exige que la hora de la respuesta
+sea la de la transacción también a quien invita. El API ya escribe
+`responded_at = now()` en la sentencia con que responde —el de #343, por sus dos
+caminos, y el de `main` antes de #343 (`match.service.ts`, leído en el primer
+padre de la mezcla `66ddff12`)—, así que la 0094 no abre ninguna ventana propia;
+qué commit corre el API de producción ese día lo dice `pnpm vigilar`. El bloque
+(5) de la consulta dice, sobre la base que se mire, si la 0094 está aplicada.
 
 ---
 
