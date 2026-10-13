@@ -25,25 +25,46 @@
 -- 0089 se niega a sellarla: SI HAY ALGUNA, LA MIGRACIÓN ABORTA y dice cuáles.
 -- El bloque (4e) las lista antes, para no enterarse en el ensayo.
 --
+-- Y otra se añadió ese mismo día (concilio del 13-10-2026, P8): la 0089 guarda
+-- en cada respuesta DE QUÉ LADO vino y qué persona la registró. A las
+-- invitaciones que ya estén respondidas se lo pone leyendo la bitácora, y SI DE
+-- ALGUNA NO SE PUEDE SABER, LA MIGRACIÓN ABORTA y dice cuáles. El bloque (4f)
+-- las cuenta antes.
+--
 -- EL SELLO VIGENTE DE LA 0089 NO ESTÁ ENSAYADO. HAY QUE REPETIR EL ENSAYO.
---   · El ensayo del runbook que consta (09-10-2026, sobre la copia del respaldo
---     de producción del 08-10, `vt_ensayo_0089`;
---     `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`) se hizo con
---     el sello VIEJO de la migración: 8dc8092c26c553beee576fdfe976f7374039a5e4.
---   · El 13-10-2026 la 0089 cambió antes de aplicarse en ningún sitio (C-4 y
---     C-2 de #343): la clave del desafío pasó a ser compuesta, el relleno
---     aborta ante una invitación cruzada y el disparador de la respuesta tiene
---     una regla más. Su sello vigente es
---     cac63f31fb934ff325fdbf69b6166859b6d3699e, y es OTRA migración: el ensayo
---     anterior no la acredita.
---   · Con el sello vigente sólo se hizo, ese mismo día, aplicarla con `psql`
---     como `vt_migrator` sobre un clon de la copia local llevada a la 0088 (0
---     invitaciones: pasó). Eso NO es el ensayo del runbook: ni pasó por
---     `migrar.mjs`, ni comprobó los propietarios de producción, ni dejó recibo,
---     ni comparó la huella por tabla.
+-- La migración ha tenido tres versiones. Ninguna ha estado en `main`: viven en
+-- la rama de #343, así que ninguna ha podido aplicarse por el camino del
+-- runbook (que la 0089 no esté en producción NO se midió aquí: lo dice el
+-- bloque (5) de esta consulta, corrida allí).
+--   · 8dc8092c26c553beee576fdfe976f7374039a5e4 — la primera. Es la ÚNICA con
+--     el ensayo del runbook (09-10-2026, sobre la copia del respaldo de
+--     producción del 08-10, `vt_ensayo_0089`;
+--     `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`).
+--   · cac63f31fb934ff325fdbf69b6166859b6d3699e — 13-10-2026, C-4 y C-2 de #343:
+--     la clave del desafío pasó a ser compuesta, el relleno aborta ante una
+--     invitación cruzada y una respuesta ya dada no se reescribe. Sin ensayo
+--     del runbook.
+--   · 6b585c545d81779955c6bdc1e1a2698f06471805 — LA VIGENTE. 13-10-2026, P8:
+--     dos columnas más (`responded_side`, `responded_by`), dos CHECK, una clave
+--     a `vt_identity`, el relleno desde la bitácora y el disparador de la
+--     respuesta también al insertar. Es OTRA migración: ningún ensayo anterior
+--     la acredita.
+--   Con el sello vigente se hizo, el 13-10-2026 y sólo en local:
+--     - aplicarla con `scripts/migrar.mjs` (por `psql-como-migrador.mjs`, la
+--       mecánica del runbook) sobre una copia de la `vt` LOCAL, que tenía 77
+--       recibos —la 0091 aplicada y la 0089 no—: «Faltan 1», aplicada,
+--       registrada con ese sello, y «Al día» en la corrida siguiente; mismos
+--       conteos de datos antes y después (0 invitaciones);
+--     - y sobre bases con invitaciones plantadas: atribuye las que la bitácora
+--       dice y aborta nombrando las que no (ver la cabecera de la migración).
+--   Eso NO es el ensayo del runbook: la `vt` local no tiene los propietarios de
+--   producción (allí `schema_migration` es del superusuario), no salió de un
+--   respaldo de producción y no se comparó la huella por tabla.
 --   ANTES DE MIGRAR PRODUCCIÓN: respaldo nuevo → esta consulta → ensayo completo
 --   de `docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` con la 0089 de sello
---   cac63f31… → y sólo entonces la migración.
+--   6b585c54… → y sólo entonces la migración. Y EL API VA DETRÁS, SEGUIDO: entre
+--   una cosa y otra nadie puede responder ni anotar una invitación (el API que
+--   no escribe las dos columnas recibe un 500 en esa ruta; medido).
 --
 -- QUÉ LISTA.
 --   (1) Todas las invitaciones, por su estado real.
@@ -63,16 +84,24 @@
 --             deberían existir desde la 0037;
 --        (4e) invitaciones CRUZADAS —el desafío de su candidato es de otra
 --             organización—: con una sola, la 0089 aborta. Y cuántos
---             candidatos cruzados hay, con o sin invitación.
+--             candidatos cruzados hay, con o sin invitación;
+--        (4f) invitaciones YA RESPONDIDAS: de cuántas dice la bitácora quién
+--             respondió —y de qué lado—, y de cuántas no. Con una sola que no,
+--             la 0089 aborta.
 --   (5) Si la 0089 ya está aplicada: que el sello de cada invitación diga lo
---       mismo que su candidato, y que la clave del desafío sea la compuesta.
+--       mismo que su candidato, que la clave del desafío sea la compuesta, y
+--       que sea la versión que guarda quién respondió, sin ninguna respondida
+--       sin atribuir.
 --
 -- DATOS PERSONALES. Ninguno. Trae nombres de ORGANIZACIONES (personas
--- jurídicas, el directorio) y contadores. No trae quién envió ni quién
--- respondió, ni el mensaje, ni la nota, ni el título de ningún desafío: un
--- título puede ser confidencial y no hace falta para decidir.
+-- jurídicas, el directorio) y contadores. No trae qué PERSONA envió ni qué
+-- persona respondió, ni el mensaje, ni la nota, ni el título de ningún desafío:
+-- un título puede ser confidencial y no hace falta para decidir. De quién
+-- respondió dice sólo el LADO (la organización invitada o la que invita), que
+-- es un código de dos valores.
 --
--- CON QUÉ ROL. Las cuatro tablas llevan RLS forzada: con el rol de la
+-- CON QUÉ ROL. Las cinco tablas que lee (las cuatro de la invitación y, para
+-- el bloque (4f), la bitácora) llevan RLS forzada: con el rol de la
 -- aplicación o con el migrador, sin inquilino fijado, esta consulta devolvería
 -- CERO filas y parecería que no hay invitaciones. Por eso lleva
 -- `SET LOCAL row_security = off`: con un rol que no puede saltarse la RLS
@@ -202,9 +231,9 @@ SELECT count(*) FILTER (WHERE v.cruzada)                                AS invit
                           AND NOT v.a_si_misma)                         AS de_ellas_abririan_un_desafio_ajeno
   FROM :invitaciones;
 \echo '   (debe dar 0 y 0. Si no, antes de migrar hay que decidir qué se hace con cada una: la 0089 no las sella.)'
-\echo '   OJO: el ensayo del runbook que consta (09-10-2026, copia del respaldo del 08-10) se hizo con el sello VIEJO'
-\echo '   de la 0089 (8dc8092c…). El sello vigente (cac63f31…) NO está ensayado: hay que repetir el ensayo del'
-\echo '   runbook de migraciones con esa versión antes de migrar producción.'
+\echo '   OJO: el ensayo del runbook que consta (09-10-2026, copia del respaldo del 08-10) se hizo con el PRIMER sello'
+\echo '   de la 0089 (8dc8092c…). El sello vigente (6b585c54…, el tercero) NO está ensayado: hay que repetir el'
+\echo '   ensayo del runbook de migraciones con esa versión antes de migrar producción.'
 
 \echo '   Y los candidatos cruzados, tengan o no invitación: la 0014 los admite y la 0089 no los toca.'
 SELECT count(*) AS candidatos_sobre_un_desafio_de_otra_organizacion,
@@ -213,6 +242,39 @@ SELECT count(*) AS candidatos_sobre_un_desafio_de_otra_organizacion,
   FROM match_candidate mc
   JOIN challenge d ON d.id = mc.challenge_id
  WHERE d.organization_id <> mc.organization_id;
+
+-- (4f) LA MISMA REGLA con que la 0089 atribuye las que ya están respondidas, en
+-- sólo lectura. Toda respuesta dada por el API deja en su transacción un evento
+-- `CollaborationInvitationAnswered` en la bitácora de la organización que
+-- respondió, a la misma hora que `responded_at`. Se busca EL evento de esa
+-- invitación —misma hora, misma respuesta, y sobre su candidato (el API
+-- anterior a la 0089) o sobre su desafío nombrando su capacidad (desde la
+-- 0089)—: primero en la bitácora de quien invita; si ahí no hay ninguno, en la
+-- de la invitada. Uno solo y firmado por una persona: atribuida. Cualquier otra
+-- cosa: NO SE SABE, y la migración aborta nombrándola.
+--
+-- Quien manda es la migración: esto es su previsión, para no enterarse en el
+-- ensayo. Si un día difieren, la que decide es ella.
+\echo
+\echo '== (4f) Invitaciones YA RESPONDIDAS: ¿dice la bitácora quién respondió? (con una sola que no, la 0089 ABORTA) =='
+\set respondidas '(SELECT v.id, v.invita, v.invitada, v.estado_real, CASE WHEN eq.n = 1 AND eq.firmados = 1 THEN ''quien invita'' WHEN eq.n = 0 AND NOT v.a_si_misma AND ei.n = 1 AND ei.firmados = 1 THEN ''la invitada'' ELSE ''NO SE SABE'' END AS quien_respondio FROM :invitaciones JOIN collaboration_invitation i ON i.id = v.id CROSS JOIN LATERAL (SELECT count(*) AS n, count(e.actor_identity) AS firmados FROM audit_event e WHERE e.organization_id = v.invita_id AND e.event_type = ''CollaborationInvitationAnswered'' AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text))) eq CROSS JOIN LATERAL (SELECT count(*) AS n, count(e.actor_identity) AS firmados FROM audit_event e WHERE e.organization_id = v.invitada_id AND e.event_type = ''CollaborationInvitationAnswered'' AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text))) ei WHERE v.status IN (''aceptada'', ''rechazada'')) AS r'
+
+SELECT r.quien_respondio, r.estado_real, count(*) AS invitaciones
+  FROM :respondidas
+ GROUP BY r.quien_respondio, r.estado_real
+ ORDER BY r.quien_respondio, r.estado_real;
+
+SELECT count(*)                                                   AS respondidas,
+       count(*) FILTER (WHERE r.quien_respondio = 'quien invita') AS las_anoto_quien_invita,
+       count(*) FILTER (WHERE r.quien_respondio = 'la invitada')  AS las_respondio_la_invitada,
+       count(*) FILTER (WHERE r.quien_respondio = 'NO SE SABE')   AS no_se_sabe
+  FROM :respondidas;
+\echo '   (no_se_sabe debe dar 0. Si no, la 0089 aborta: son las de abajo, y hay que decidir cada una antes de migrar.'
+\echo '    No se les inventa un valor: la bitácora no tiene UN evento de esa respuesta, firmado y a su hora.)'
+SELECT r.invita AS quien_invita, r.invitada AS organizacion_invitada, r.estado_real, r.id AS invitation_id
+  FROM :respondidas
+ WHERE r.quien_respondio = 'NO SE SABE'
+ ORDER BY r.invita, r.id;
 
 \echo
 \echo '== (5) ¿Está aplicada la 0089, y su sello dice lo mismo que el candidato? =='
@@ -245,6 +307,27 @@ SELECT CASE WHEN to_regprocedure('public.vt_invitacion_vigente(text, timestamptz
                          AS vigencias_que_esta_consulta_y_la_base_ven_distinto
                   FROM collaboration_invitation i
                   JOIN %s ON v.id = i.id$$, :'invitaciones')
+END \gexec
+
+-- Y QUIÉN RESPONDIÓ (P8). Tres casos: sin la 0089; con una versión ANTERIOR de
+-- la 0089, que no tiene las dos columnas (sólo puede pasar en una base de
+-- prueba: se reconstruye); o con la vigente, y entonces las dos últimas cuentas
+-- deben dar 0 —lo impone un CHECK—.
+SELECT CASE
+  WHEN to_regprocedure('public.vt_invitacion_vigente(text, timestamptz)') IS NULL
+    THEN $$SELECT 'sin la 0089 no hay atribución que contrastar' AS quien_respondio$$
+  WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'collaboration_invitation'
+                      AND column_name = 'responded_side')
+    THEN $$SELECT 'la 0089 de esta base es ANTERIOR a la vigente (sellos 8dc8092c o cac63f31): no guarda quién respondió. No es la que se va a aplicar en producción' AS quien_respondio$$
+  ELSE $$SELECT count(*) FILTER (WHERE status IN ('aceptada', 'rechazada'))      AS respondidas,
+                count(*) FILTER (WHERE responded_side = 'invitada')              AS las_respondio_la_invitada,
+                count(*) FILTER (WHERE responded_side = 'quien_invita')          AS las_anoto_quien_invita,
+                count(*) FILTER (WHERE status IN ('aceptada', 'rechazada')
+                                   AND (responded_side IS NULL OR responded_by IS NULL)) AS respondidas_sin_atribuir,
+                count(*) FILTER (WHERE status NOT IN ('aceptada', 'rechazada')
+                                   AND (responded_side IS NOT NULL OR responded_by IS NOT NULL)) AS sin_responder_con_atribucion
+           FROM collaboration_invitation$$
 END \gexec
 
 ROLLBACK;

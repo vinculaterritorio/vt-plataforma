@@ -20,6 +20,14 @@
 --   D. la invitada lee su invitación, no las de otras organizaciones;
 --   E. la invitada responde: es la única escritura sobre una fila ajena.
 --
+-- Y DESDE EL CONCILIO DEL 13-10-2026 (P8): toda respuesta dice de qué LADO vino
+-- (`responded_side`: invitada o quien_invita) y qué PERSONA la registró
+-- (`responded_by`), y la base lo comprueba contra quien escribe. Por eso todo
+-- caso que responde lo hace como el API: fija la persona de la sesión
+-- (`pg_temp.persona`) y escribe las dos columnas (`pg_temp.responde`). Los
+-- ataques sobre una respuesta ya no se dan por buenos con «algún error»: cada
+-- uno dice qué restricción tiene que rechazarlo (`pg_temp.debe_rechazarlo`).
+--
 -- Requisitos: VT-M04-RF-006, VT-M04-RF-007, VT-IAM-RF-009, VT-M03-RF-008 (P0),
 -- VT-SEC-TEN-001, VT-SEC-TEN-004.
 --
@@ -137,6 +145,41 @@ BEGIN
   PERFORM set_config('vt.organization_id', p_org, true);
   PERFORM set_config('vt.alcance', p_alcance, true);
 END
+$$;
+
+-- Fija la PERSONA de la sesión (`vt.identity_id`), que es de donde la base
+-- saca quién registra una respuesta (P8). Vacío = sin identidad. Dura lo que la
+-- transacción, como el inquilino.
+CREATE FUNCTION pg_temp.persona(p_identidad text) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('vt.identity_id', p_identidad, true);
+END
+$$;
+
+-- La cláusula SET de una respuesta BIEN FORMADA, como la escribe el API: el
+-- estado, la hora de la transacción, de qué lado viene y qué persona la da.
+-- Los ataques de más abajo parten de ella y cambian UNA cosa: así lo que los
+-- rechaza es lo que atacan, y no que les falte quién respondió.
+CREATE FUNCTION pg_temp.responde(p_estado text, p_lado text, p_persona text) RETURNS text
+LANGUAGE sql AS $$
+  SELECT format('status = %L, responded_at = now(), responded_side = %L, responded_by = %L',
+                p_estado, p_lado, p_persona)
+$$;
+
+-- El veredicto de un ataque que el disparador debe rechazar: PASA sólo si lo
+-- rechazó ESA restricción (todas las del disparador son 23514). Si entró, o si
+-- lo tumbó otra cosa, FALLA y dice cuál: es la lección de T-1, aplicada a todos
+-- los ataques sobre la respuesta desde que una respuesta lleva dos columnas más.
+CREATE FUNCTION pg_temp.debe_rechazarlo(p_motivo text, p_restriccion text, p_caso text, p_que text) RETURNS text
+LANGUAGE sql AS $$
+  SELECT CASE
+    WHEN p_motivo = 'rechazado 23514 ' || p_restriccion
+      THEN 'PASA  ' || p_caso || ' (' || p_que || ')'
+    WHEN p_motivo IN ('aceptado', 'cero')
+      THEN 'FALLA ' || p_caso || ' (no lo rechazó nadie [' || p_motivo || '] — debía cumplirse: ' || p_que || ')'
+    ELSE 'FALLA ' || p_caso || ' (se rechazó, pero NO por ' || p_restriccion || ' [' || p_motivo || ']: el caso no mide lo que dice — ' || p_que || ')'
+  END
 $$;
 
 -- Un nodo de la taxonomía común, para clasificar un desafío. Se crea ANTES de
@@ -381,16 +424,24 @@ COMMIT;
 \echo '== Agrícola deja una invitación en cada estado que NO es vigente, y dos aceptadas =='
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
-  INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, sent_at, expires_at, responded_at) VALUES
+  -- I7 e I8 NACEN respondidas, y desde P8 eso también queda atribuido: sólo
+  -- puede decir que las anotó quien invita, con la persona de la sesión.
+  SELECT pg_temp.persona(:'RODRIGO');
+  INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, sent_at, expires_at,
+                                        responded_at, responded_side, responded_by) VALUES
     -- I5: a UnACh sobre D3, enviada y con el plazo VENCIDO, sin materializar.
-    (:'I5',  :'AGRI', :'C31', 'enviada',   :'RODRIGO', now() - interval '20 days', now() - interval '6 days',  NULL),
+    (:'I5',  :'AGRI', :'C31', 'enviada',   :'RODRIGO', now() - interval '20 days', now() - interval '6 days',
+     NULL, NULL, NULL),
     -- I6: a UnACh sobre D2, ya EXPIRADA.
-    (:'I6',  :'AGRI', :'C21', 'expirada',  :'RODRIGO', now() - interval '40 days', now() - interval '26 days', NULL),
+    (:'I6',  :'AGRI', :'C21', 'expirada',  :'RODRIGO', now() - interval '40 days', now() - interval '26 days',
+     NULL, NULL, NULL),
     -- I7: a UBB sobre D2, RECHAZADA (lo anotó quien invita).
-    (:'I7',  :'AGRI', :'C25', 'rechazada', :'RODRIGO', now() - interval '3 days',  now() + interval '11 days', now() - interval '1 day'),
+    (:'I7',  :'AGRI', :'C25', 'rechazada', :'RODRIGO', now() - interval '3 days',  now() + interval '11 days',
+     now() - interval '1 day', 'quien_invita', :'RODRIGO'),
     -- I8: a UnACh sobre D4, ACEPTADA hace tiempo: su plazo ya pasó. Es la ÚNICA
     -- invitación de UnACh a D4, para que el caso mida esta fila y no otra.
-    (:'I8',  :'AGRI', :'C16', 'aceptada',  :'RODRIGO', now() - interval '30 days', now() - interval '16 days', now() - interval '20 days');
+    (:'I8',  :'AGRI', :'C16', 'aceptada',  :'RODRIGO', now() - interval '30 days', now() - interval '16 days',
+     now() - interval '20 days', 'quien_invita', :'RODRIGO');
 COMMIT;
 
 \echo 'INV-08 — QUÉ CIERRA LA LECTURA (decisión A): vencida, expirada y rechazada no leen; aceptada sí, aunque su plazo pasara'
@@ -419,26 +470,33 @@ COMMIT;
 \echo 'INV-09 — RESPONDER, EL LADO QUE DEBE PASAR: la invitada acepta, y la otra rechaza'
 BEGIN;
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
+  SELECT pg_temp.persona(:'MARIA');
+  -- Como responde el API: el estado, la hora, la nota, de qué lado y qué persona.
   WITH respuesta AS (
     UPDATE collaboration_invitation
-       SET status = 'aceptada', responded_at = now(), response_note = 'Contamos con cupo este semestre.'
-     WHERE id = :'I1' RETURNING status, responded_at)
-  SELECT CASE WHEN (SELECT count(*) FROM respuesta WHERE status = 'aceptada' AND responded_at = now()) = 1
-    THEN 'PASA  INV-09a (la invitada ACEPTA su invitación y recibe la fila)'
-    ELSE 'FALLA INV-09a (la invitada no pudo aceptar su invitación)' END AS resultado;
+       SET status = 'aceptada', responded_at = now(), response_note = 'Contamos con cupo este semestre.',
+           responded_side = 'invitada', responded_by = :'MARIA'
+     WHERE id = :'I1' RETURNING status, responded_at, responded_side, responded_by)
+  SELECT CASE WHEN (SELECT count(*) FROM respuesta WHERE status = 'aceptada' AND responded_at = now()
+                       AND responded_side = 'invitada' AND responded_by = :'MARIA') = 1
+    THEN 'PASA  INV-09a (la invitada ACEPTA su invitación y recibe la fila, que dice que respondió ella y qué persona)'
+    ELSE 'FALLA INV-09a (la invitada no pudo aceptar su invitación, o la fila no dice quién respondió)' END AS resultado;
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D1') = 1
     THEN 'PASA  INV-09b (y sigue leyendo el desafío que aceptó)'
     ELSE 'FALLA INV-09b (aceptar le quitó la lectura del desafío)' END AS resultado;
 COMMIT;
 BEGIN;
   SELECT pg_temp.soy(:'UBB', 'invitacion');
+  SELECT pg_temp.persona(:'CARLA');
   WITH respuesta AS (
     UPDATE collaboration_invitation
-       SET status = 'rechazada', responded_at = now(), response_note = 'No tenemos capacidad este año.'
-     WHERE id = :'I4' RETURNING status)
-  SELECT CASE WHEN (SELECT count(*) FROM respuesta WHERE status = 'rechazada') = 1
+       SET status = 'rechazada', responded_at = now(), response_note = 'No tenemos capacidad este año.',
+           responded_side = 'invitada', responded_by = :'CARLA'
+     WHERE id = :'I4' RETURNING status, responded_side, responded_by)
+  SELECT CASE WHEN (SELECT count(*) FROM respuesta WHERE status = 'rechazada'
+                       AND responded_side = 'invitada' AND responded_by = :'CARLA') = 1
     THEN 'PASA  INV-09c (la otra invitada RECHAZA la suya y recibe la fila: la rama de un instante)'
-    ELSE 'FALLA INV-09c (la invitada no pudo rechazar su invitación)' END AS resultado;
+    ELSE 'FALLA INV-09c (la invitada no pudo rechazar su invitación, o la fila no dice quién respondió)' END AS resultado;
 COMMIT;
 BEGIN;
   -- Ya confirmada: lo rechazado deja de leerse.
@@ -450,10 +508,12 @@ BEGIN;
   -- Y la empresa ve las dos respuestas, con su nota y su hora.
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
-                     WHERE (id = :'I1' AND status = 'aceptada'  AND response_note = 'Contamos con cupo este semestre.')
-                        OR (id = :'I4' AND status = 'rechazada' AND response_note = 'No tenemos capacidad este año.')) = 2
-    THEN 'PASA  INV-09e (la empresa que invita lee las dos respuestas, con su nota)'
-    ELSE 'FALLA INV-09e (la empresa no ve la respuesta de la invitada)' END AS resultado;
+                     WHERE (id = :'I1' AND status = 'aceptada'  AND response_note = 'Contamos con cupo este semestre.'
+                            AND responded_side = 'invitada' AND responded_by = :'MARIA')
+                        OR (id = :'I4' AND status = 'rechazada' AND response_note = 'No tenemos capacidad este año.'
+                            AND responded_side = 'invitada' AND responded_by = :'CARLA')) = 2
+    THEN 'PASA  INV-09e (la empresa que invita lee las dos respuestas, con su nota, y que cada una la dio la invitada)'
+    ELSE 'FALLA INV-09e (la empresa no ve la respuesta de la invitada, o no ve que la dio ella)' END AS resultado;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -482,65 +542,108 @@ COMMIT;
 
 \echo 'INV-11 — RESPONDER, LO QUE NO SE PUEDE: sin alcance, la de otra, la vencida, y dos veces'
 BEGIN;
+  -- Las seis son respuestas BIEN FORMADAS —con su lado y su persona, como las
+  -- manda el API—: lo único que las deja en cero filas es que RLS no pone la
+  -- invitación al alcance de quien escribe.
+  SELECT pg_temp.persona(:'MARIA');
   SELECT pg_temp.soy(:'UNACH', '');
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I9'))
+  SELECT CASE pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA') || format(' WHERE id = %L', :'I9'))
     WHEN 'cero' THEN 'PASA  INV-11a (sin declarar el alcance no se responde: 0 filas)'
-    ELSE 'FALLA INV-11a (se respondió una invitación sin declarar el alcance)' END AS resultado;
+    ELSE 'FALLA INV-11a (se respondió una invitación sin declarar el alcance, o no fue RLS quien lo impidió)' END AS resultado;
   SELECT pg_temp.soy(:'UNACH', 'admisibilidad');
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I9'))
+  SELECT CASE pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA') || format(' WHERE id = %L', :'I9'))
     WHEN 'cero' THEN 'PASA  INV-11b (ni con el alcance de admisibilidad)'
-    ELSE 'FALLA INV-11b (el alcance de admisibilidad deja responder invitaciones)' END AS resultado;
+    ELSE 'FALLA INV-11b (el alcance de admisibilidad deja responder invitaciones, o no fue RLS quien lo impidió)' END AS resultado;
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I10'))
+  SELECT CASE pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA') || format(' WHERE id = %L', :'I10'))
     WHEN 'cero' THEN 'PASA  INV-11c (una universidad no responde la invitación de OTRA: 0 filas)'
-    ELSE 'FALLA INV-11c (una organización respondió la invitación de otra)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I5'))
+    ELSE 'FALLA INV-11c (una organización respondió la invitación de otra, o no fue RLS quien lo impidió)' END AS resultado;
+  SELECT CASE pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA') || format(' WHERE id = %L', :'I5'))
     WHEN 'cero' THEN 'PASA  INV-11d (la vencida no se responde: 0 filas)'
-    ELSE 'FALLA INV-11d (se aceptó una invitación con el plazo vencido)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''rechazada'', responded_at = now() WHERE id = %L', :'I1'))
+    ELSE 'FALLA INV-11d (se aceptó una invitación con el plazo vencido, o no fue RLS quien lo impidió)' END AS resultado;
+  SELECT CASE pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('rechazada', 'invitada', :'MARIA') || format(' WHERE id = %L', :'I1'))
     WHEN 'cero' THEN 'PASA  INV-11e (la ya aceptada no se vuelve a responder: 0 filas)'
-    ELSE 'FALLA INV-11e (la invitada cambió una respuesta ya dada)' END AS resultado;
+    ELSE 'FALLA INV-11e (la invitada cambió una respuesta ya dada, o no fue RLS quien lo impidió)' END AS resultado;
   SELECT pg_temp.soy(:'ANDES', 'invitacion');
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I9'))
+  SELECT CASE pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA') || format(' WHERE id = %L', :'I9'))
     WHEN 'cero' THEN 'PASA  INV-11f (otra empresa no responde nada: 0 filas)'
-    ELSE 'FALLA INV-11f (otra empresa respondió una invitación ajena)' END AS resultado;
+    ELSE 'FALLA INV-11f (otra empresa respondió una invitación ajena, o no fue RLS quien lo impidió)' END AS resultado;
 COMMIT;
 
-\echo 'INV-12 — RESPONDER NO ES MODIFICAR: la invitada sólo mueve el estado, la hora y su nota'
+\echo 'INV-12 — RESPONDER NO ES MODIFICAR, NI FIRMAR POR OTRO: la invitada sólo mueve el estado, la hora, su nota y quién respondió, y eso último es ella'
 BEGIN;
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''expirada'' WHERE id = %L', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12a (no la pasa a expirada: sólo acepta o rechaza)'
-    ELSE 'FALLA INV-12a (la invitada marcó su invitación como expirada)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET message = ''Mensaje reescrito'' WHERE id = %L', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12b (no la edita sin responder)'
-    ELSE 'FALLA INV-12b (la invitada editó una invitación que sigue pendiente)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), message = ''Mensaje reescrito'' WHERE id = %L', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12c (no reescribe el mensaje de quien invitó al responder)'
-    ELSE 'FALLA INV-12c (la invitada reescribió el mensaje de la invitación)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), expires_at = now() + interval ''10 years'' WHERE id = %L', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12d (no se alarga el plazo)'
-    ELSE 'FALLA INV-12d (la invitada alargó el plazo de su invitación)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), sent_by = %L WHERE id = %L', :'MARIA', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12e (no cambia quién la envió)'
-    ELSE 'FALLA INV-12e (la invitada cambió el remitente de la invitación)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), organization_id = %L WHERE id = %L', :'UNACH', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12f (no se queda con la invitación: sigue siendo de quien invitó)'
-    ELSE 'FALLA INV-12f (la invitada movió la invitación a su propia organización)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), invited_organization_id = %L WHERE id = %L', :'UBB', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12g (no se la pasa a otra organización)'
-    ELSE 'FALLA INV-12g (la invitada cambió a quién se invitó)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() - interval ''1 day'' WHERE id = %L', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12h (no fecha la respuesta en otro momento)'
-    ELSE 'FALLA INV-12h (la invitada fechó su respuesta en el pasado)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'' WHERE id = %L', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-12i (no responde sin hora)'
-    ELSE 'FALLA INV-12i (la invitada respondió sin dejar la hora)' END AS resultado;
+  SELECT pg_temp.persona(:'MARIA');
+  -- Cada ataque es una respuesta bien formada con UNA cosa cambiada, y PASA
+  -- sólo si lo rechaza la restricción que guarda esa cosa.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''expirada'' WHERE id = %L', :'I9')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-12a',
+           'no la pasa a expirada: sólo acepta o rechaza') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET message = ''Mensaje reescrito'' WHERE id = %L', :'I9')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-12b',
+           'no la edita sin responder') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA')
+                                      || format(', message = ''Mensaje reescrito'' WHERE id = %L', :'I9')),
+           'collaboration_invitation_la_invitada_no_la_modifica', 'INV-12c',
+           'no reescribe el mensaje de quien invitó al responder') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA')
+                                      || format(', expires_at = now() + interval ''10 years'' WHERE id = %L', :'I9')),
+           'collaboration_invitation_la_invitada_no_la_modifica', 'INV-12d',
+           'no se alarga el plazo') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA')
+                                      || format(', sent_by = %L WHERE id = %L', :'MARIA', :'I9')),
+           'collaboration_invitation_la_invitada_no_la_modifica', 'INV-12e',
+           'no cambia quién la envió') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA')
+                                      || format(', organization_id = %L WHERE id = %L', :'UNACH', :'I9')),
+           'collaboration_invitation_destino_sellado', 'INV-12f',
+           'no se queda con la invitación: sigue siendo de quien invitó') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA')
+                                      || format(', invited_organization_id = %L WHERE id = %L', :'UBB', :'I9')),
+           'collaboration_invitation_destino_sellado', 'INV-12g',
+           'no se la pasa a otra organización') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() - interval ''1 day'', responded_side = ''invitada'', responded_by = %L WHERE id = %L', :'MARIA', :'I9')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-12h',
+           'no fecha la respuesta en otro momento') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_side = ''invitada'', responded_by = %L WHERE id = %L', :'MARIA', :'I9')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-12i',
+           'no responde sin hora') AS resultado;
+
+  -- P8. QUIÉN RESPONDE: su lado y su persona, y no los de otro.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I9')),
+           'collaboration_invitation_lado_de_quien_responde', 'INV-12k',
+           'no responde sin decir de qué lado viene la respuesta') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'MARIA') || format(' WHERE id = %L', :'I9')),
+           'collaboration_invitation_lado_de_quien_responde', 'INV-12l',
+           'la invitada no firma como la organización que invita') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'RODRIGO') || format(' WHERE id = %L', :'I9')),
+           'collaboration_invitation_responde_la_persona_de_la_sesion', 'INV-12m',
+           'no responde a nombre de otra persona: la persona es la de la sesión') AS resultado;
+  SELECT pg_temp.persona('');
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'MARIA') || format(' WHERE id = %L', :'I9')),
+           'collaboration_invitation_responde_la_persona_de_la_sesion', 'INV-12n',
+           'sin identidad en la sesión no se responde, aunque la sentencia traiga una') AS resultado;
+  SELECT pg_temp.persona(:'MARIA');
+
   -- Y después de todos los ataques, la invitación sigue intacta.
   SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
                      WHERE id = :'I9' AND status = 'enviada' AND message = 'Mensaje original'
-                       AND responded_at IS NULL AND organization_id = :'AGRI') = 1
-    THEN 'PASA  INV-12j (tras los nueve intentos la invitación sigue como la envió la empresa)'
+                       AND responded_at IS NULL AND responded_side IS NULL AND responded_by IS NULL
+                       AND organization_id = :'AGRI') = 1
+    THEN 'PASA  INV-12j (tras los trece intentos la invitación sigue como la envió la empresa)'
     ELSE 'FALLA INV-12j (algún intento dejó huella en la invitación)' END AS resultado;
 COMMIT;
 
@@ -615,9 +718,11 @@ BEGIN;
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D2') = 0
     THEN 'PASA  INV-14b (la invitada con respuesta pendiente tampoco lo lee)'
     ELSE 'FALLA INV-14b (una invitación pendiente abre un desafío cerrado)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I11'))
-    WHEN 'rechazado' THEN 'PASA  INV-14c (y no acepta una invitación a un desafío que ya se cerró)'
-    ELSE 'FALLA INV-14c (se aceptó una invitación a un desafío cerrado)' END AS resultado;
+  SELECT pg_temp.persona(:'CARLA');
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'CARLA') || format(' WHERE id = %L', :'I11')),
+           'collaboration_invitation_desafio_abierto', 'INV-14c',
+           'y no acepta una invitación a un desafío que ya se cerró') AS resultado;
   -- D1 cerrado no cuenta, D4 lo rechazó: de Agrícola no le queda ninguno legible.
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE organization_id = :'AGRI') = 0
     THEN 'PASA  INV-14d (de la empresa ya no lee ningún desafío)'
@@ -639,12 +744,16 @@ BEGIN;
   SELECT CASE WHEN (SELECT count(*) FROM caducadas WHERE id = :'I5') = 1 AND (SELECT count(*) FROM caducadas) = 1
     THEN 'PASA  INV-15b (materializa la vencida, como hace el API al abrir la pantalla)'
     ELSE 'FALLA INV-15b (la empresa no pudo caducar su invitación vencida, o caducó otras)' END AS resultado;
+  SELECT pg_temp.persona(:'RODRIGO');
   WITH anotada AS (
-    UPDATE collaboration_invitation SET status = 'rechazada', responded_at = now(), response_note = 'Lo dijeron por telefono.'
-     WHERE id = :'I9' RETURNING status)
-  SELECT CASE WHEN (SELECT count(*) FROM anotada WHERE status = 'rechazada') = 1
-    THEN 'PASA  INV-15c (y sigue pudiendo anotar ella la respuesta, como antes de la 0089)'
-    ELSE 'FALLA INV-15c (la empresa ya no puede anotar la respuesta de una invitación suya)' END AS resultado;
+    UPDATE collaboration_invitation
+       SET status = 'rechazada', responded_at = now(), response_note = 'Lo dijeron por telefono.',
+           responded_side = 'quien_invita', responded_by = :'RODRIGO'
+     WHERE id = :'I9' RETURNING status, responded_side, responded_by)
+  SELECT CASE WHEN (SELECT count(*) FROM anotada WHERE status = 'rechazada'
+                       AND responded_side = 'quien_invita' AND responded_by = :'RODRIGO') = 1
+    THEN 'PASA  INV-15c (y sigue pudiendo anotar ella la respuesta, como antes de la 0089: queda escrito que la anotó quien invita, y qué persona)'
+    ELSE 'FALLA INV-15c (la empresa ya no puede anotar la respuesta de una invitación suya, o la fila no dice que la anotó ella)' END AS resultado;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -687,10 +796,16 @@ BEGIN;
   VALUES (:'CU', :'UBB', :'DU', :'K2', 'manual', 'Nuestro propio centro sirve para esto.', 'en_shortlist', :'CARLA', now(), :'CARLA');
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at)
   VALUES (:'IU', :'UBB', :'CU', :'CARLA', now() + interval '14 days');
+  -- Es las dos partes a la vez. El API la lleva por el camino de quien invita,
+  -- y eso es lo que queda escrito.
+  SELECT pg_temp.persona(:'CARLA');
   WITH respuesta AS (
-    UPDATE collaboration_invitation SET status = 'aceptada', responded_at = now() WHERE id = :'IU'
-    RETURNING status, invited_organization_id, organization_id)
-  SELECT CASE WHEN (SELECT count(*) FROM respuesta WHERE status = 'aceptada' AND invited_organization_id = organization_id) = 1
+    UPDATE collaboration_invitation
+       SET status = 'aceptada', responded_at = now(), responded_side = 'quien_invita', responded_by = :'CARLA'
+     WHERE id = :'IU'
+    RETURNING status, invited_organization_id, organization_id, responded_side)
+  SELECT CASE WHEN (SELECT count(*) FROM respuesta WHERE status = 'aceptada' AND invited_organization_id = organization_id
+                       AND responded_side = 'quien_invita') = 1
     THEN 'PASA  INV-17a (invitada y dueña son la misma: responde sin declarar ningún alcance)'
     ELSE 'FALLA INV-17a (una organización no pudo responder la invitación que se hizo a sí misma)' END AS resultado;
   -- Y eso no le abre nada a nadie más.
@@ -710,32 +825,55 @@ COMMIT;
 \echo 'INV-18 — UNA RESPUESTA YA DADA NO SE REESCRIBE (C-2): tampoco quien invita, ni de expirada a aceptada'
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
+  SELECT pg_temp.persona(:'RODRIGO');
+  -- Los intentos son respuestas bien formadas de quien invita —su lado, su
+  -- persona—: lo que los rechaza es que la invitación ya no está enviada.
   -- I4 la RECHAZÓ la invitada con su nota (INV-09c). Quien invita «registra que aceptó».
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), response_note = ''La empresa anota que aceptaron.'' WHERE id = %L', :'I4'))
-    WHEN 'rechazado' THEN 'PASA  INV-18a (quien invita no convierte en aceptada la invitación que la invitada rechazó)'
-    ELSE 'FALLA INV-18a (quien invita reescribió como aceptada una invitación que la invitada había rechazado)' END AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO')
+                                      || format(', response_note = ''La empresa anota que aceptaron.'' WHERE id = %L', :'I4')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-18a',
+           'quien invita no convierte en aceptada la invitación que la invitada rechazó') AS resultado;
   -- I1 la ACEPTÓ la invitada con su nota (INV-09a). Quien invita la anota rechazada.
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''rechazada'', responded_at = now(), response_note = ''La empresa anota que rechazaron.'' WHERE id = %L', :'I1'))
-    WHEN 'rechazado' THEN 'PASA  INV-18b (ni en rechazada la que la invitada aceptó)'
-    ELSE 'FALLA INV-18b (quien invita reescribió como rechazada una invitación que la invitada había aceptado)' END AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('rechazada', 'quien_invita', :'RODRIGO')
+                                      || format(', response_note = ''La empresa anota que rechazaron.'' WHERE id = %L', :'I1')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-18b',
+           'ni en rechazada la que la invitada aceptó') AS resultado;
   -- Sin mover el estado: la nota y la hora son parte de la respuesta.
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET response_note = ''Nota reescrita por quien invita.'' WHERE id = %L', :'I4'))
-    WHEN 'rechazado' THEN 'PASA  INV-18c (ni le cambia la nota a una respuesta ya dada)'
-    ELSE 'FALLA INV-18c (quien invita reescribió la nota con que la invitada respondió)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET responded_at = now() - interval ''30 days'' WHERE id = %L', :'I1'))
-    WHEN 'rechazado' THEN 'PASA  INV-18d (ni la hora en que se dio)'
-    ELSE 'FALLA INV-18d (quien invita cambió la hora de una respuesta ya dada)' END AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET response_note = ''Nota reescrita por quien invita.'' WHERE id = %L', :'I4')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-18c',
+           'ni le cambia la nota a una respuesta ya dada') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET responded_at = now() - interval ''30 days'' WHERE id = %L', :'I1')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-18d',
+           'ni la hora en que se dio') AS resultado;
   -- I5 venció y quedó expirada (INV-15b): no la respondió nadie, y ya no se responde.
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I5'))
-    WHEN 'rechazado' THEN 'PASA  INV-18e (una expirada no pasa a aceptada: sólo se responde la que está enviada)'
-    ELSE 'FALLA INV-18e (quien invita anotó como aceptada una invitación ya expirada)' END AS resultado;
-  -- Y después de los cinco intentos, las tres filas siguen como estaban.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'I5')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-18e',
+           'una expirada no pasa a aceptada: sólo se responde la que está enviada') AS resultado;
+  -- P8. QUIÉN la dio también es parte de la respuesta: quien invita no se la
+  -- apunta a sí misma, ni le cambia la persona.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET responded_side = ''quien_invita'' WHERE id = %L', :'I4')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-18i',
+           'ni cambia de qué lado vino: la que respondió la invitada sigue diciendo «invitada»') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET responded_by = %L WHERE id = %L', :'RODRIGO', :'I4')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-18j',
+           'ni qué persona la registró') AS resultado;
+  -- Y después de los siete intentos, las tres filas siguen como estaban.
   SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
-                     WHERE (id = :'I4' AND status = 'rechazada' AND response_note = 'No tenemos capacidad este año.')
+                     WHERE (id = :'I4' AND status = 'rechazada' AND response_note = 'No tenemos capacidad este año.'
+                            AND responded_side = 'invitada' AND responded_by = :'CARLA')
                         OR (id = :'I1' AND status = 'aceptada'  AND response_note = 'Contamos con cupo este semestre.'
-                            AND responded_at > now() - interval '1 day')
-                        OR (id = :'I5' AND status = 'expirada'  AND responded_at IS NULL)) = 3
-    THEN 'PASA  INV-18f (las dos respuestas siguen como las dio la invitada, con su nota y su hora, y la expirada sigue expirada)'
+                            AND responded_at > now() - interval '1 day'
+                            AND responded_side = 'invitada' AND responded_by = :'MARIA')
+                        OR (id = :'I5' AND status = 'expirada'  AND responded_at IS NULL
+                            AND responded_side IS NULL AND responded_by IS NULL)) = 3
+    THEN 'PASA  INV-18f (las dos respuestas siguen como las dio la invitada, con su nota, su hora y quién respondió, y la expirada sigue expirada)'
     ELSE 'FALLA INV-18f (algún intento de quien invita dejó huella en una respuesta ya dada)' END AS resultado;
 COMMIT;
 
@@ -754,42 +892,55 @@ COMMIT;
 --   · Dos fixtures de `apps/api/src/matching-http.test.ts` usan hoy esa salida
 --     para simular un vencimiento.
 --
--- OJO CON EL COMENTARIO DE LA TABLA. El `COMMENT ON TABLE
--- collaboration_invitation` de la 0089 dice que el disparador impide «que nadie
--- —tampoco la organización que invita— reescriba una respuesta ya dada». Con
--- este límite eso tiene MÁS alcance del que la base impone: lo exacto es lo que
--- dice el comentario de la FUNCIÓN del disparador y la cabecera de la migración
--- («lo que esa regla no impide»). No se corrige aquí porque vive en la 0089
--- sellada (sello cac63f31): va en la migración que traiga la decisión de C-7.
+-- EL COMENTARIO DE LA TABLA YA LO DICE. Hasta la versión de la 0089 con sello
+-- cac63f31, su `COMMENT ON TABLE collaboration_invitation` afirmaba que el
+-- disparador impide «que nadie —tampoco la organización que invita— reescriba
+-- una respuesta ya dada», con MÁS alcance del que la base impone. La versión
+-- siguiente (P8) lo corrigió: dice qué no se cambia y nombra este límite.
+--
+-- Y DESDE P8 EL LÍMITE QUEDA ATRIBUIDO. Reabrir obliga a borrar quién respondió
+-- —el CHECK no deja una enviada con respuesta atribuida—, y la respuesta nueva
+-- sólo puede decir `quien_invita` y la persona de la sesión: la dueña puede
+-- reescribir la historia de esa fila, pero no firmarla como la invitada. El
+-- caso lo comprueba con un paso intermedio que DEBE ser rechazado.
 --
 -- Este caso NO afirma que esté bien. Afirma que HOY es así, para que cambiarlo
 -- sea un acto deliberado: quien lo cierre verá este veredicto en FALLA y tendrá
 -- que actualizarlo junto con aquel comentario. Va en una transacción que se
 -- deshace: no deja nada para los casos que siguen.
-\echo 'INV-18g — LÍMITE CONOCIDO (N-1), espera la decisión de C-7: por SQL la dueña reabre una respondida y la responde otra vez'
+\echo 'INV-18g — LÍMITE CONOCIDO (N-1), espera la decisión de C-7: por SQL la dueña reabre una respondida y la responde otra vez, pero sólo como ella'
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
+  SELECT pg_temp.persona(:'RODRIGO');
   SELECT set_config('vt.inv18g_reabrir', pg_temp.intento_con_motivo(format(
-           'UPDATE collaboration_invitation SET status = ''enviada'', responded_at = NULL, response_note = NULL WHERE id = %L', :'I4')), true)
+           'UPDATE collaboration_invitation SET status = ''enviada'', responded_at = NULL, response_note = NULL, responded_side = NULL, responded_by = NULL WHERE id = %L', :'I4')), true)
          AS "paso 1: de rechazada a enviada";
-  SELECT set_config('vt.inv18g_responder', pg_temp.intento_con_motivo(format(
-           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), response_note = ''La empresa anota que aceptaron.'' WHERE id = %L', :'I4')), true)
-         AS "paso 2: de enviada a aceptada";
+  SELECT set_config('vt.inv18g_como_invitada', pg_temp.intento_con_motivo(
+           'UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'RODRIGO')
+           || format(', response_note = ''La empresa anota que aceptaron.'' WHERE id = %L', :'I4')), true)
+         AS "paso 2: responderla firmando como la invitada";
+  SELECT set_config('vt.inv18g_responder', pg_temp.intento_con_motivo(
+           'UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO')
+           || format(', response_note = ''La empresa anota que aceptaron.'' WHERE id = %L', :'I4')), true)
+         AS "paso 3: responderla como quien invita";
   SELECT CASE WHEN current_setting('vt.inv18g_reabrir') = 'aceptado'
+               AND current_setting('vt.inv18g_como_invitada') = 'rechazado 23514 collaboration_invitation_lado_de_quien_responde'
                AND current_setting('vt.inv18g_responder') = 'aceptado'
                AND (SELECT count(*) FROM collaboration_invitation
                      WHERE id = :'I4' AND status = 'aceptada'
-                       AND response_note = 'La empresa anota que aceptaron.') = 1
-    THEN 'PASA  INV-18g (LÍMITE CONOCIDO, no una regla: en dos sentencias, por SQL, quien invita deja en aceptada la invitación que la invitada rechazó, y su nota desaparece. Por el API no se alcanza. Espera la decisión sobre retirar una invitación aceptada, C-7)'
-    ELSE 'FALLA INV-18g (el límite conocido de N-1 ya no se comporta así [paso 1: ' || current_setting('vt.inv18g_reabrir') || ' · paso 2: ' || current_setting('vt.inv18g_responder') || ']: alguien lo cerró o lo cambió. Actualiza este caso, y el COMMENT ON TABLE de collaboration_invitation, con lo decidido en C-7)' END AS resultado;
+                       AND response_note = 'La empresa anota que aceptaron.'
+                       AND responded_side = 'quien_invita' AND responded_by = :'RODRIGO') = 1
+    THEN 'PASA  INV-18g (LÍMITE CONOCIDO, no una regla: por SQL quien invita reabre la invitación que la invitada rechazó y la deja aceptada, y la nota de la invitada desaparece; pero NO puede firmarla como la invitada: queda escrito que la anotó quien invita, y qué persona. Por el API no se alcanza. Espera la decisión sobre retirar una invitación aceptada, C-7)'
+    ELSE 'FALLA INV-18g (el límite conocido de N-1 ya no se comporta así [paso 1: ' || current_setting('vt.inv18g_reabrir') || ' · paso 2: ' || current_setting('vt.inv18g_como_invitada') || ' · paso 3: ' || current_setting('vt.inv18g_responder') || ']: alguien lo cerró o lo cambió. Actualiza este caso, y el COMMENT ON TABLE de collaboration_invitation, con lo decidido en C-7)' END AS resultado;
 ROLLBACK;
 BEGIN;
   -- Deshecho: la respuesta de la invitada sigue donde estaba para lo que viene.
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
                      WHERE id = :'I4' AND status = 'rechazada'
-                       AND response_note = 'No tenemos capacidad este año.') = 1
-    THEN 'PASA  INV-18h (el caso anterior se deshizo: la invitación sigue rechazada, con la nota de la invitada)'
+                       AND response_note = 'No tenemos capacidad este año.'
+                       AND responded_side = 'invitada' AND responded_by = :'CARLA') = 1
+    THEN 'PASA  INV-18h (el caso anterior se deshizo: la invitación sigue rechazada, con la nota de la invitada y diciendo que respondió ella)'
     ELSE 'FALLA INV-18h (el caso que documenta el límite dejó la invitación cambiada para los casos siguientes)' END AS resultado;
 COMMIT;
 
@@ -884,4 +1035,134 @@ BEGIN;
                AND (SELECT count(*) FROM collaboration_invitation WHERE organization_id <> :'AGRI') = 0
     THEN 'PASA  INV-19g (Agrícola conserva su desafío y no ve invitaciones de nadie más)'
     ELSE 'FALLA INV-19g (el intento de Andes dejó huella en lo de Agrícola)' END AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- P8 del concilio del 13-10-2026. Dos organizaciones pueden dejar una respuesta
+-- en la misma fila —la invitada, que responde la suya, y la que invita, que
+-- anota la que le dieron—, y la fila no decía cuál. Desde esta versión de la
+-- 0089 lo dice (`responded_side`, `responded_by`) y la base lo COMPRUEBA contra
+-- quien escribe. El lado de la invitada está atacado en INV-12k a INV-12n; aquí
+-- va el de quien invita, que es quien tiene además la fila en propiedad.
+--
+-- Lo que esto NO decide: si quien invita debe poder anotar respuestas (C-3),
+-- reinvitar tras un rechazo, o retirar una aceptada (C-7). Sólo queda atribuido.
+\echo 'INV-20 — QUIÉN RESPONDIÓ QUEDA EN LA FILA (P8): quien invita no firma por la invitada, ni nadie por otra persona, ni al nacer la invitación'
+BEGIN;
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT pg_temp.persona(:'RODRIGO');
+  -- I10: de Agrícola a UBB, enviada y en plazo. Su dueña va a anotarle una respuesta.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'RODRIGO') || format(' WHERE id = %L', :'I10')),
+           'collaboration_invitation_lado_de_quien_responde', 'INV-20a',
+           'quien invita no escribe «invitada»: no anota una respuesta haciéndola pasar por la de la otra parte') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() WHERE id = %L', :'I10')),
+           'collaboration_invitation_lado_de_quien_responde', 'INV-20b',
+           'ni la anota sin decir de qué lado viene: una respuesta sin atribuir no entra') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'CARLA') || format(' WHERE id = %L', :'I10')),
+           'collaboration_invitation_responde_la_persona_de_la_sesion', 'INV-20c',
+           'ni a nombre de otra persona: la que la registra es la de la sesión') AS resultado;
+  SELECT pg_temp.persona('');
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'I10')),
+           'collaboration_invitation_responde_la_persona_de_la_sesion', 'INV-20d',
+           'ni sin identidad en la sesión') AS resultado;
+  -- Ni con una identidad INVENTADA, aunque la sesión diga que es ésa y la
+  -- sentencia coincida: la persona es una fila de `vt_identity` (clave foránea).
+  SELECT pg_temp.persona('99999999-9999-4999-8999-999999999999');
+  SELECT set_config('vt.inv20m', pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET '
+                || pg_temp.responde('aceptada', 'quien_invita', '99999999-9999-4999-8999-999999999999')
+                || format(' WHERE id = %L', :'I10')), true) AS "una identidad que no existe";
+  SELECT CASE current_setting('vt.inv20m')
+    WHEN 'rechazado 23503 collaboration_invitation_responded_by_fkey'
+      THEN 'PASA  INV-20m (ni con una identidad que no existe: la persona que responde es una fila de vt_identity)'
+    ELSE 'FALLA INV-20m (entró una respuesta a nombre de una identidad que no existe, o no la rechazó su clave foránea ['
+         || current_setting('vt.inv20m') || '])' END AS resultado;
+  SELECT pg_temp.persona(:'RODRIGO');
+  -- Decir quién respondió sin responder tampoco: las dos columnas van atadas al estado.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I10')),
+           'collaboration_invitation_respuesta_atribuida', 'INV-20e',
+           'una invitación que sigue enviada no lleva escrito quién respondió') AS resultado;
+
+  -- EL LADO QUE DEBE PASAR: la anota como lo que es.
+  WITH anotada AS (
+    UPDATE collaboration_invitation
+       SET status = 'rechazada', responded_at = now(), response_note = 'Lo confirmaron por correo.',
+           responded_side = 'quien_invita', responded_by = :'RODRIGO'
+     WHERE id = :'I10' RETURNING status, responded_side, responded_by)
+  SELECT CASE WHEN (SELECT count(*) FROM anotada WHERE status = 'rechazada'
+                       AND responded_side = 'quien_invita' AND responded_by = :'RODRIGO') = 1
+    THEN 'PASA  INV-20f (y la anota como lo que es: quien invita, con su persona)'
+    ELSE 'FALLA INV-20f (quien invita no pudo anotar una respuesta con su propio lado y su propia persona)' END AS resultado;
+
+  -- Reabrirla dejando escrito quién la respondió, no: al volver a «enviada» la
+  -- atribución se borra con la respuesta, o no se vuelve.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''enviada'', responded_at = NULL, response_note = NULL WHERE id = %L', :'I10')),
+           'collaboration_invitation_respuesta_atribuida', 'INV-20g',
+           'no queda una invitación enviada con una respuesta atribuida colgando') AS resultado;
+
+  -- AL NACER. El INSERT admite una invitación ya respondida desde la 0014, y
+  -- también queda atribuida: sólo a quien la crea.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, ''aceptada'', %L, now() + interval ''14 days'', now(), ''invitada'', %L)',
+             :'AGRI', :'C12', :'RODRIGO', :'RODRIGO')),
+           'collaboration_invitation_lado_de_quien_responde', 'INV-20h',
+           'una invitación no nace «aceptada por la invitada»: quien la crea sólo puede firmar como quien invita') AS resultado;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, ''aceptada'', %L, now() + interval ''14 days'', now(), ''quien_invita'', %L)',
+             :'AGRI', :'C12', :'RODRIGO', :'CARLA')),
+           'collaboration_invitation_responde_la_persona_de_la_sesion', 'INV-20i',
+           'ni nace respondida a nombre de otra persona') AS resultado;
+
+  -- Y tras los ocho intentos queda UNA invitación de ese candidato, con la
+  -- única respuesta que entró y su atribución.
+  SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation WHERE candidate_id = :'C12') = 1
+               AND (SELECT count(*) FROM collaboration_invitation
+                     WHERE id = :'I10' AND status = 'rechazada' AND response_note = 'Lo confirmaron por correo.'
+                       AND responded_side = 'quien_invita' AND responded_by = :'RODRIGO') = 1
+    THEN 'PASA  INV-20j (queda una sola invitación de ese candidato, rechazada, y dice que la anotó quien invita)'
+    ELSE 'FALLA INV-20j (algún intento dejó una invitación de más, o cambió quién respondió)' END AS resultado;
+COMMIT;
+
+-- EL DOMINIO DEL LADO, SIN EL DISPARADOR. En operación normal a `responded_side`
+-- no puede llegar un tercer valor: el disparador sólo deja pasar los dos, y por
+-- eso ningún caso de arriba toca el CHECK `collaboration_invitation_responded_side_check`
+-- (medido: quitarlo dejaba la suite entera en PASA). Pero un disparador no corre
+-- siempre —una restauración con `--disable-triggers`, una carga que lo apague
+-- para rellenar—, y entonces lo único que sigue cerrando el dominio es ese CHECK.
+-- Se mide así: sin el rol de la aplicación (que no puede apagar un disparador),
+-- con ÉSE apagado y en una transacción que se deshace.
+\echo 'INV-20k — con el disparador de la respuesta apagado (una restauración, una carga) el lado sigue siendo uno de dos: lo guarda el CHECK'
+RESET ROLE;
+BEGIN;
+  ALTER TABLE collaboration_invitation DISABLE TRIGGER collaboration_invitation_la_invitada_solo_responde;
+  -- La premisa: el disparador NO corre. Cambiarle el lado a una respondida es
+  -- lo que él rechaza (INV-18i); si aquí entra, es que de verdad está apagado.
+  SELECT set_config('vt.inv20k_premisa', pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET responded_side = ''invitada'' WHERE id = %L', :'I10')), true)
+         AS "premisa: sin el disparador, cambiar a un lado válido entra";
+  SELECT set_config('vt.inv20k_ataque', pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET responded_side = ''otra_parte'' WHERE id = %L', :'I10')), true)
+         AS "el ataque: un lado que no existe";
+  SELECT CASE
+    WHEN current_setting('vt.inv20k_premisa') <> 'aceptado'
+      THEN 'FALLA INV-20k (la premisa no se cumple [' || current_setting('vt.inv20k_premisa') || ']: el disparador no quedó apagado y el caso no mide el CHECK)'
+    WHEN current_setting('vt.inv20k_ataque') = 'rechazado 23514 collaboration_invitation_responded_side_check'
+      THEN 'PASA  INV-20k (sin el disparador, un lado que no es ni invitada ni quien_invita lo rechaza el CHECK)'
+    ELSE 'FALLA INV-20k (sin el disparador entró un lado que no existe, o lo rechazó otra cosa [' || current_setting('vt.inv20k_ataque') || '])' END AS resultado;
+ROLLBACK;
+SET ROLE vt_app_runtime;
+BEGIN;
+  -- Deshecho: el disparador vuelve a estar encendido y la fila como quedó en INV-20j.
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET responded_side = ''invitada'' WHERE id = %L', :'I10')),
+           'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-20l',
+           'el caso anterior se deshizo: el disparador vuelve a rechazar que se cambie el lado de una respondida') AS resultado;
 COMMIT;

@@ -368,8 +368,11 @@ describe("M04: matching por HTTP", () => {
     const conInvitacion = c.find((x) => x.invitationStatus !== null)!;
 
     await migrador.query(
+      // Deshacer una respuesta por SQL borra también quién la dio: desde la 0089
+      // (#343) las dos columnas van atadas al estado por un CHECK.
       `UPDATE collaboration_invitation
           SET status = 'enviada', responded_at = NULL, response_note = NULL,
+              responded_side = NULL, responded_by = NULL,
               sent_at = now() - interval '30 days', expires_at = now() - interval '1 day'
         WHERE candidate_id = $1`,
       [conInvitacion.id],
@@ -402,6 +405,7 @@ describe("M04: matching por HTTP", () => {
     await migrador.query(
       `UPDATE collaboration_invitation
           SET status = 'enviada', responded_at = NULL,
+              responded_side = NULL, responded_by = NULL,
               sent_at = now() - interval '30 days', expires_at = now() - interval '1 day'
         WHERE id = $1`,
       [invitacion.id],
