@@ -16,7 +16,14 @@
 --      con el plazo vencido NO lo está aunque nadie la haya marcado expirada.
 --   B. el desafío se lee mientras está publicado (`published`).
 --
---   abre lectura = vigente Y desafío publicado Y la invitada no es quien invita.
+--   abre lectura = vigente Y desafío publicado Y la invitada no es quien invita
+--                  Y el desafío es de la organización que invita.
+--
+-- Lo último se añadió el 13-10-2026 (C-4 de #343). La 0014 no impide, por SQL,
+-- que una organización cuelgue un candidato suyo del desafío de OTRA; una
+-- invitación sobre ese candidato le abriría ese desafío a la invitada, y la
+-- 0089 se niega a sellarla: SI HAY ALGUNA, LA MIGRACIÓN ABORTA y dice cuáles.
+-- El bloque (4e) las lista antes, para no enterarse en el ensayo.
 --
 -- QUÉ LISTA.
 --   (1) Todas las invitaciones, por su estado real.
@@ -33,9 +40,12 @@
 --        (4c) organizaciones que se invitaron a sí mismas (capacidad propia):
 --             la 0089 no les cambia nada;
 --        (4d) invitaciones a un desafío que no está ni publicado ni cerrado: no
---             deberían existir desde la 0037.
+--             deberían existir desde la 0037;
+--        (4e) invitaciones CRUZADAS —el desafío de su candidato es de otra
+--             organización—: con una sola, la 0089 aborta. Y cuántos
+--             candidatos cruzados hay, con o sin invitación.
 --   (5) Si la 0089 ya está aplicada: que el sello de cada invitación diga lo
---       mismo que su candidato.
+--       mismo que su candidato, y que la clave del desafío sea la compuesta.
 --
 -- DATOS PERSONALES. Ninguno. Trae nombres de ORGANIZACIONES (personas
 -- jurídicas, el directorio) y contadores. No trae quién envió ni quién
@@ -69,7 +79,7 @@ SET LOCAL row_security = off;
 -- como `FROM :invitaciones`. No se crea nada, ni siquiera temporal: una
 -- transacción READ ONLY no deja crear objetos. Las dos reglas interinas (A y B)
 -- están escritas aquí y sólo aquí.
-\set invitaciones '(SELECT i.id, i.status, i.candidate_id, i.organization_id AS invita_id, oq.legal_name AS invita, oq.kind AS tipo_invita, k.organization_id AS invitada_id, oi.legal_name AS invitada, oi.kind AS tipo_invitada, d.id AS desafio_id, d.status AS estado_desafio, k.id AS capacidad_id, k.visibility AS visibilidad_capacidad, (i.organization_id = k.organization_id) AS a_si_misma, (i.status = ''aceptada'' OR (i.status = ''enviada'' AND i.expires_at > now())) AS vigente, (i.status = ''enviada'' AND i.expires_at > now()) AS pendiente, CASE WHEN i.status = ''enviada'' AND i.expires_at <= now() THEN ''enviada, vencida sin marcar'' WHEN i.status = ''enviada'' THEN ''enviada, en plazo'' ELSE i.status END AS estado_real, ((i.status = ''aceptada'' OR (i.status = ''enviada'' AND i.expires_at > now())) AND d.status = ''published'' AND i.organization_id <> k.organization_id) AS abre_lectura FROM collaboration_invitation i JOIN match_candidate mc ON mc.id = i.candidate_id JOIN capability k ON k.id = mc.capability_id JOIN challenge d ON d.id = mc.challenge_id JOIN organization oq ON oq.id = i.organization_id JOIN organization oi ON oi.id = k.organization_id) AS v'
+\set invitaciones '(SELECT i.id, i.status, i.candidate_id, i.organization_id AS invita_id, oq.legal_name AS invita, oq.kind AS tipo_invita, k.organization_id AS invitada_id, oi.legal_name AS invitada, oi.kind AS tipo_invitada, d.id AS desafio_id, d.status AS estado_desafio, k.id AS capacidad_id, k.visibility AS visibilidad_capacidad, (i.organization_id = k.organization_id) AS a_si_misma, (i.status = ''aceptada'' OR (i.status = ''enviada'' AND i.expires_at > now())) AS vigente, (i.status = ''enviada'' AND i.expires_at > now()) AS pendiente, CASE WHEN i.status = ''enviada'' AND i.expires_at <= now() THEN ''enviada, vencida sin marcar'' WHEN i.status = ''enviada'' THEN ''enviada, en plazo'' ELSE i.status END AS estado_real, ((i.status = ''aceptada'' OR (i.status = ''enviada'' AND i.expires_at > now())) AND d.status = ''published'' AND i.organization_id <> k.organization_id AND d.organization_id = i.organization_id) AS abre_lectura, (d.organization_id <> i.organization_id) AS cruzada, od.legal_name AS duena_del_desafio FROM collaboration_invitation i JOIN match_candidate mc ON mc.id = i.candidate_id JOIN capability k ON k.id = mc.capability_id JOIN challenge d ON d.id = mc.challenge_id JOIN organization oq ON oq.id = i.organization_id JOIN organization oi ON oi.id = k.organization_id JOIN organization od ON od.id = d.organization_id) AS v'
 
 \echo
 \echo '== (0) Qué base es =='
@@ -159,6 +169,29 @@ SELECT v.estado_desafio, v.estado_real, v.invita AS organizacion, v.desafio_id, 
  ORDER BY v.estado_desafio, v.id;
 
 \echo
+\echo '== (4e) Invitaciones CRUZADAS: el desafío de su candidato es de OTRA organización (con una sola, la 0089 ABORTA) =='
+SELECT v.invita AS quien_invita, v.duena_del_desafio, v.invitada AS organizacion_invitada,
+       v.estado_real, v.estado_desafio, v.id AS invitation_id
+  FROM :invitaciones
+ WHERE v.cruzada
+ ORDER BY v.invita, v.id;
+
+SELECT count(*) FILTER (WHERE v.cruzada)                                AS invitaciones_cruzadas,
+       count(*) FILTER (WHERE v.cruzada AND v.vigente
+                          AND v.estado_desafio = 'published'
+                          AND NOT v.a_si_misma)                         AS de_ellas_abririan_un_desafio_ajeno
+  FROM :invitaciones;
+\echo '   (debe dar 0 y 0. Si no, antes de migrar hay que decidir qué se hace con cada una: la 0089 no las sella.)'
+
+\echo '   Y los candidatos cruzados, tengan o no invitación: la 0014 los admite y la 0089 no los toca.'
+SELECT count(*) AS candidatos_sobre_un_desafio_de_otra_organizacion,
+       count(DISTINCT mc.organization_id) AS organizaciones_que_los_tienen,
+       count(DISTINCT mc.challenge_id)    AS desafios_ajenos_afectados
+  FROM match_candidate mc
+  JOIN challenge d ON d.id = mc.challenge_id
+ WHERE d.organization_id <> mc.organization_id;
+
+\echo
 \echo '== (5) ¿Está aplicada la 0089, y su sello dice lo mismo que el candidato? =='
 SELECT CASE
          WHEN to_regprocedure('public.vt_invitacion_vigente(text, timestamptz)') IS NULL
@@ -172,7 +205,10 @@ SELECT CASE
        (SELECT count(*) FROM pg_trigger
          WHERE tgname IN ('collaboration_invitation_sella_a_quien_se_invita',
                           'collaboration_invitation_la_invitada_solo_responde')
-           AND tgenabled = 'O' AND NOT tgisinternal) AS disparadores_encendidos_de_2;
+           AND tgenabled = 'O' AND NOT tgisinternal) AS disparadores_encendidos_de_2,
+       -- C-4: con la 0089 la clave del desafío es compuesta, con la organización.
+       coalesce((SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                  WHERE conname = 'collaboration_invitation_desafio_fkey'), 'no existe') AS clave_del_desafio;
 
 -- Sólo si las columnas existen: con `\gexec` para que una base sin la 0089 no
 -- falle al analizar columnas que no tiene. Debe dar 0 en las dos cuentas.
