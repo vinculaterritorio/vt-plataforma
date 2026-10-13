@@ -41,7 +41,7 @@
     },
     "337": {
       "clase": "Construcción",
-      "falta": "el 13-10 no existía la rama agy/337 ni nada en el stash: la toma un agente backend de Claude en su árbol, por orden del dueño de avanzar en paralelo. El encargo a Agy (.claude/encargos/agy-337.md) queda retirado; hay que avisarle",
+      "falta": "sin empezar. El 13-10 no existía la rama agy/337 ni nada en el stash. Se lanzó un agente de Claude y se detuvo a los minutos, sin commits, para respetar el tope de 3 lanes; queda la siguiente en entrar. La 0090 sigue reservada para ella",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -145,8 +145,8 @@
     "siguiente_libre": "0093",
     "0090": {
       "issue": 337,
-      "quien": "agente backend (Claude)",
-      "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva); el 13-10 la toma un agente de Claude: Agy no había abierto agy/337"
+      "quien": "por asignar (era de Agy, que no la empezó)",
+      "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva); sin fichero en ningún árbol"
     },
     "0091": {
       "issue": 344,
@@ -173,5 +173,5 @@
     "pnpm informe (7 commits, 19 ficheros, sólo en worktree-agent-a0c5d387b21c5b64a): ¿se integra o se declara sustituido por el mod consumo?",
     "¿Agy construye #337 en paralelo o espera su turno (orden del concilio: capacidades, #343, #337)?"
   ],
-  "_paralelo": "Orden del dueño del 13-10: no se avanza de una en una. Varias piezas a la vez, cada una en su árbol y con su base; las suites pesadas siguen siendo una a la vez y las corre la sesión principal. Sustituye a P8 del concilio del 09-10 (WIP=1 en construcción)."
+  "_paralelo": "Excepción del dueño SÓLO para la sesión del 13-10: hasta 3 construcciones independientes a la vez, cada una en su árbol y con su base; un solo integrador; una suite pesada a la vez. No cambia P8 del concilio del 09-10 ni ninguna regla permanente."
 }
