@@ -109,4 +109,136 @@ BEGIN;
   $$;
 COMMIT;
 
+-- ===========================================================================
+-- #327 — LO QUE NO DEPENDE DE QUIÉN LEA UNA NECESIDAD AJENA
+--
+-- Estos casos valen pase lo que pase con la decisión de compartir necesidades
+-- (interinas I-5 e I-6 del 07-10-2026, sin ratificar): son ciertos sobre las 76
+-- migraciones de hoy y siguen siéndolo con la propuesta 0092 aplicada, o con
+-- cualquier otra política que sea SÓLO DE LECTURA. Quién lee qué, y desde qué
+-- estado, NO se afirma aquí: eso está en
+-- `db/tests/necesidad-convertida-en-su-region.sql`, que sólo vale si el dueño
+-- ratifica.
+--
+-- La partida (`seed-test-tenants.sql`) es la más abierta posible: Org C es una
+-- empresa con una necesidad CONVERTIDA y un borrador, y una universidad, un
+-- organismo del Estado y un operador declaran SU MISMA región. Los tres
+-- alcances que el API puede declarar son: ninguno, `admisibilidad` (0081, 0083)
+-- y `region` (la propuesta 0092; en una base sin ella es un valor que ninguna
+-- política conoce).
+--
+-- `pg_temp.ve` y `pg_temp.intento` fijan el inquilino y el alcance y los
+-- retiran. Las dos corren como `vt_app_runtime`, con su RLS. `intento` deshace
+-- SIEMPRE lo que ejecuta y dice qué hizo el motor: 'aceptado', 'cero' (RLS dejó
+-- la fila fuera: cero filas), 'rechazado-rls', 'rechazado-permiso' o
+-- 'rechazado-otro'.
+-- ===========================================================================
+CREATE FUNCTION pg_temp.ve(p_org text, p_alcance text, p_titulo text) RETURNS bigint
+LANGUAGE plpgsql AS $$
+DECLARE n bigint;
+BEGIN
+  PERFORM set_config('vt.organization_id',
+                     COALESCE((SELECT id::text FROM organization WHERE legal_name = p_org), ''), true);
+  PERFORM set_config('vt.alcance', p_alcance, true);
+  SELECT count(*) INTO n FROM need WHERE title = p_titulo;
+  PERFORM set_config('vt.alcance', '', true);
+  RETURN n;
+END
+$$;
+
+CREATE FUNCTION pg_temp.intento(p_org text, p_alcance text, p_sql text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE n bigint;
+BEGIN
+  PERFORM set_config('vt.organization_id',
+                     COALESCE((SELECT id::text FROM organization WHERE legal_name = p_org), ''), true);
+  PERFORM set_config('vt.alcance', p_alcance, true);
+  BEGIN
+    EXECUTE p_sql;
+    GET DIAGNOSTICS n = ROW_COUNT;
+    RAISE EXCEPTION USING ERRCODE = 'VT000', MESSAGE = n::text;
+  EXCEPTION
+    WHEN SQLSTATE 'VT000' THEN n := SQLERRM::bigint;
+    WHEN OTHERS THEN
+      PERFORM set_config('vt.alcance', '', true);
+      IF SQLERRM LIKE '%row-level security%' THEN RETURN 'rechazado-rls'; END IF;
+      IF SQLERRM LIKE '%permission denied%'  THEN RETURN 'rechazado-permiso'; END IF;
+      RETURN 'rechazado-otro';
+  END;
+  PERFORM set_config('vt.alcance', '', true);
+  IF n = 0 THEN RETURN 'cero'; END IF;
+  RETURN 'aceptado';
+END
+$$;
+
+\echo '327-A0 — la partida existe: sin ella lo de abajo sería vacuo'
+SELECT CASE WHEN pg_temp.ve('Org C', '', 'Necesidad convertida de C') = 1
+             AND pg_temp.ve('Org C', '', 'Borrador de C') = 1
+             AND (SELECT count(*) FROM organization
+                   WHERE legal_name IN ('Org C', 'Universidad U', 'Organismo E', 'Operador O')
+                     AND lower(btrim(region)) = 'ñuble') = 4
+  THEN 'PASA  327-A0 (Org C lee su convertida y su borrador; las cuatro organizaciones declaran la misma región)'
+  ELSE 'FALLA 327-A0 (la partida de #327 no se sembró)' END AS resultado;
+
+\echo '327-A1 — otra EMPRESA no lee la necesidad convertida de C, declare el alcance que declare'
+SELECT CASE WHEN pg_temp.ve('Org A', a.alcance, 'Necesidad convertida de C') = 0
+  THEN 'PASA  327-A1 empresa ajena, alcance «' || a.alcance || '»: 0 filas'
+  ELSE 'FALLA 327-A1 empresa ajena, alcance «' || a.alcance || '»: leyó la necesidad convertida de otra empresa' END AS resultado
+  FROM (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance);
+
+\echo '327-A2 — SIN alcance declarado nadie lee una necesidad ajena, ni convertida ni de su región (listados, exportación, búsqueda, indicadores)'
+SELECT CASE WHEN pg_temp.ve(o.org, '', 'Necesidad convertida de C') = 0
+  THEN 'PASA  327-A2 ' || o.org || ' sin alcance: 0 filas'
+  ELSE 'FALLA 327-A2 ' || o.org || ' sin alcance: leyó una necesidad ajena' END AS resultado
+  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org A')) AS o(org);
+
+\echo '327-A3 — el BORRADOR no sale de la empresa: ningún otro actor lo lee, con ningún alcance'
+SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Borrador de C') = 0
+  THEN 'PASA  327-A3 ' || o.org || ', alcance «' || a.alcance || '»: 0 filas'
+  ELSE 'FALLA 327-A3 ' || o.org || ', alcance «' || a.alcance || '»: leyó el borrador de otra organización' END AS resultado
+  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org A')) AS o(org),
+       (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
+ ORDER BY o.org, a.alcance;
+
+\echo '327-A4 — NADIE ESCRIBE una necesidad ajena, la lea o no: modificarla, cambiarle el estado, apropiársela y borrarla'
+SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'cero' AND x.borrado <> 'aceptado'
+  THEN 'PASA  327-A4 ' || x.org || ', alcance «' || x.alcance || '»: no la modifica, no le cambia el estado, no se la apropia y no la borra'
+  ELSE 'FALLA 327-A4 ' || x.org || ', alcance «' || x.alcance || '»: título=' || x.titulo || ' estado=' || x.estado
+       || ' dueña=' || x.duena || ' borrado=' || x.borrado END AS resultado
+  FROM (SELECT o.org, a.alcance,
+               pg_temp.intento(o.org, a.alcance, $q$UPDATE need SET title = 'secuestrada' WHERE title = 'Necesidad convertida de C'$q$) AS titulo,
+               pg_temp.intento(o.org, a.alcance, $q$UPDATE need SET status = 'draft' WHERE title = 'Necesidad convertida de C'$q$) AS estado,
+               pg_temp.intento(o.org, a.alcance, $q$UPDATE need SET organization_id = vt_current_org() WHERE title = 'Necesidad convertida de C'$q$) AS duena,
+               pg_temp.intento(o.org, a.alcance, $q$DELETE FROM need WHERE title = 'Necesidad convertida de C'$q$) AS borrado
+          FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org A')) AS o(org),
+               (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)) x
+ ORDER BY x.org, x.alcance;
+
+\echo '327-A5 — y nadie crea una necesidad a nombre de otra organización'
+SELECT CASE pg_temp.intento(o.org, a.alcance, $q$INSERT INTO need (organization_id, created_by, title) VALUES ((SELECT id FROM organization WHERE legal_name = 'Org C'), (SELECT id FROM vt_identity ORDER BY id LIMIT 1), 'Inyectada')$q$)
+  WHEN 'rechazado-rls' THEN 'PASA  327-A5 ' || o.org || ', alcance «' || a.alcance || '»: lo rechaza la RLS'
+  ELSE 'FALLA 327-A5 ' || o.org || ', alcance «' || a.alcance || '»: creó (o falló por otra causa) una necesidad en Org C' END AS resultado
+  FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org A')) AS o(org),
+       (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
+ ORDER BY o.org, a.alcance;
+
+\echo '327-A6 — tras todos los intentos, las dos necesidades de C siguen como estaban'
+BEGIN;
+  SELECT set_config('vt.organization_id', (SELECT id::text FROM organization WHERE legal_name='Org C'), true);
+  SELECT CASE WHEN (SELECT count(*) FROM need) = 2
+               AND (SELECT count(*) FROM need WHERE title = 'Necesidad convertida de C' AND status = 'converted') = 1
+               AND (SELECT count(*) FROM need WHERE title = 'Borrador de C' AND status = 'draft') = 1
+    THEN 'PASA  327-A6 (dos necesidades, con su título, su estado y su dueña)'
+    ELSE 'FALLA 327-A6 (algún intento dejó huella en una necesidad de C)' END AS resultado;
+COMMIT;
+
+\echo '327-A7 — la única política de need que no es de sólo lectura es la del inquilino (0003)'
+SELECT CASE WHEN count(*) FILTER (WHERE polcmd <> 'r') = 1
+             AND count(*) FILTER (WHERE polcmd <> 'r' AND polname = 'need_tenant_isolation') = 1
+             AND count(*) FILTER (WHERE polcmd = 'r' AND polwithcheck IS NOT NULL) = 0
+             AND count(*) FILTER (WHERE NOT polpermissive) = 0
+  THEN 'PASA  327-A7 (' || count(*) || ' políticas en need: una de escritura, la del inquilino; el resto, sólo lectura)'
+  ELSE 'FALLA 327-A7 (need tiene una política de escritura que no es la del inquilino, o una restrictiva)' END AS resultado
+  FROM pg_policy WHERE polrelid = 'public.need'::regclass;
+
 RESET ROLE;
