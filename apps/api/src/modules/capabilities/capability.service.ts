@@ -19,6 +19,11 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { isUuid } from "../../db/membership.repository";
+import {
+  ROLES_QUE_MANTIENEN_CAPACIDADES,
+  impedimentoParaMantenerCapacidades,
+  mensajeDeNoMantenerCapacidades,
+} from "../../common/quien-mantiene-capacidades";
 import { registrarEvento } from "../audit/audit.service";
 
 type Row = Record<string, unknown>;
@@ -155,19 +160,13 @@ const impedimentoParaDictaminar = (fila: Row, yo: string): Impedimento | null =>
 };
 
 /**
- * El rol que registra, edita y dictamina capacidades (#330, I-4). Es el mismo
- * que exige el guard para `capability.create` y `capability.update`
- * (`CAPABILITY_MANAGE_ROLES` en `guards/policy.guard.ts`); aquí sólo se usa
- * para saber si queda alguien más que pueda dictaminar.
- */
-const ROL_QUE_DICTAMINA = "gestor_institucional";
-
-/**
  * Quiénes pueden dictaminar hoy en la universidad del contexto: las
- * identidades con membresía activa y vigente de ese rol. Se filtra por la
- * organización A MANO además de por RLS: la lectura de `membership` tiene más
- * de una política (0075) y con el inquilino puesto también deja ver las de
- * las organizaciones que coejecutan con ésta.
+ * identidades con membresía activa y vigente de un rol que mantiene
+ * capacidades. Qué roles son NO se repite aquí: es la misma lista que usa el
+ * guard (`common/quien-mantiene-capacidades`). Se filtra por la organización A
+ * MANO además de por RLS: la lectura de `membership` tiene más de una política
+ * (0075) y con el inquilino puesto también deja ver las de las organizaciones
+ * que coejecutan con ésta.
  */
 const gestorasDeLaUniversidad = async (t: Tx, ctx: RequestContext): Promise<ReadonlySet<string>> =>
   new Set(
@@ -176,8 +175,8 @@ const gestorasDeLaUniversidad = async (t: Tx, ctx: RequestContext): Promise<Read
         `SELECT DISTINCT vt_identity_id
            FROM active_membership
           WHERE organization_id = $1
-            AND role = $2`,
-        [ctx.organizationId, ROL_QUE_DICTAMINA],
+            AND role = ANY($2::text[])`,
+        [ctx.organizationId, [...ROLES_QUE_MANTIENEN_CAPACIDADES]],
       ),
     )
       .map((f) => f.vt_identity_id)
@@ -291,33 +290,86 @@ const motivoDeNoRetirarDictamen = (
  * esto no lo impide la base: lo impide esta función, y por eso tiene prueba por
  * los dos lados.
  */
-const proyectar = (
-  fila: Row,
-  organizacionActiva: string,
-  identityActiva: string,
-  gestoras: ReadonlySet<string>,
-): CapacidadVisible => {
-  const propia = String(fila.organization_id) === organizacionActiva;
-  // La MISMA decisión que toma `validarCapacidad`: si la pantalla dijera otra
-  // cosa, ofrecería un botón que el servidor niega, o escondería uno que da.
-  // Sobre lo ajeno no hay nada que dictaminar ni motivo que dar.
-  const impedimento = propia ? impedimentoParaDictaminar(fila, String(identityActiva)) : null;
-  const puedeValidar = propia && impedimento === null;
-  // El motivo va AQUÍ y no sólo en el 403: con el botón deshabilitado nadie
-  // llega a provocar el error, así que es el único sitio donde se lee.
-  const motivoNoPuedeValidar = impedimento
-    ? motivoDeNoDictaminar(impedimento, hayOtraQuePuedaDictaminar(fila, gestoras))
-    : null;
+/** Quién mira, con lo que hace falta para decidir qué puede hacer sobre una fila. */
+interface QuienMira {
+  organizacion: string;
+  yo: string;
+  /**
+   * El 403 que el guard le dará a CUALQUIER escritura de capacidades, si su rol
+   * o el tipo de su organización no las mantienen; `null` si sí. Va primero, y
+   * manda sobre todo lo demás.
+   */
+  motivoDeNoMantener: string | null;
+  /** Vacío si no hizo falta consultarlo: ver `proyectarParaQuienMira`. */
+  gestoras: ReadonlySet<string>;
+}
 
-  // Y lo mismo para «Quitar validación»: sólo hay dictamen que retirar si la
-  // capacidad está validada o rechazada.
-  const dictamen = propia && esDictamen(fila.validation_status) ? fila.validation_status : null;
-  const impedimentoRetirar = dictamen
-    ? impedimentoParaRetirarDictamen(fila, String(identityActiva))
-    : null;
-  const puedeRetirarDictamen = dictamen !== null && impedimentoRetirar === null;
-  const motivoNoPuedeRetirarDictamen =
-    dictamen && impedimentoRetirar ? motivoDeNoRetirarDictamen(dictamen, impedimentoRetirar) : null;
+type LoQuePuede = Pick<
+  CapacidadVisible,
+  "puedeValidar" | "motivoNoPuedeValidar" | "puedeRetirarDictamen" | "motivoNoPuedeRetirarDictamen"
+>;
+
+/**
+ * Qué puede hacer quien mira sobre ESTA capacidad, y por qué no.
+ *
+ * Tiene que ser la decisión que tomaría `PATCH /capabilities/:id/validation`,
+ * entera, y esa decisión tiene DOS escalones:
+ *
+ *   1. el guard (`capability.update`): rol y tipo de organización. Si no pasa,
+ *      el servidor responde 403 antes de mirar la fila, da igual quién la
+ *      registró o quién la selló;
+ *   2. `validarCapacidad`: el control de dos personas, sobre la fila.
+ *
+ * Hasta el 13-10-2026 esto sólo miraba el segundo. H-1 del CONTRA: a la
+ * representante de una empresa que había sellado su propia capacidad se le
+ * decía `puedeRetirarDictamen: true` —es su sello—, y el guard le negaba la
+ * escritura; y a un rol que sólo lee dentro de una universidad se le decía
+ * `puedeValidar: true` sobre lo que no había registrado.
+ *
+ * Los motivos van AQUÍ y no sólo en el 403: con el botón deshabilitado nadie
+ * llega a provocar el error, así que es el único sitio donde se leen. Sobre lo
+ * ajeno no hay nada que dictaminar ni motivo que dar.
+ */
+const loQuePuedeQuienMira = (fila: Row, propia: boolean, quien: QuienMira): LoQuePuede => {
+  if (!propia) {
+    return {
+      puedeValidar: false,
+      motivoNoPuedeValidar: null,
+      puedeRetirarDictamen: false,
+      motivoNoPuedeRetirarDictamen: null,
+    };
+  }
+  // Sólo hay dictamen que retirar si la capacidad está validada o rechazada.
+  const dictamen = esDictamen(fila.validation_status) ? fila.validation_status : null;
+
+  // Escalón 1: el guard. El motivo es su misma frase.
+  if (quien.motivoDeNoMantener !== null) {
+    return {
+      puedeValidar: false,
+      motivoNoPuedeValidar: quien.motivoDeNoMantener,
+      puedeRetirarDictamen: false,
+      motivoNoPuedeRetirarDictamen: dictamen ? quien.motivoDeNoMantener : null,
+    };
+  }
+
+  // Escalón 2: el control de dos personas.
+  const impedimento = impedimentoParaDictaminar(fila, quien.yo);
+  const impedimentoRetirar = dictamen ? impedimentoParaRetirarDictamen(fila, quien.yo) : null;
+  return {
+    puedeValidar: impedimento === null,
+    motivoNoPuedeValidar: impedimento
+      ? motivoDeNoDictaminar(impedimento, hayOtraQuePuedaDictaminar(fila, quien.gestoras))
+      : null,
+    puedeRetirarDictamen: dictamen !== null && impedimentoRetirar === null,
+    motivoNoPuedeRetirarDictamen:
+      dictamen && impedimentoRetirar ? motivoDeNoRetirarDictamen(dictamen, impedimentoRetirar) : null,
+  };
+};
+
+const proyectar = (fila: Row, quien: QuienMira): CapacidadVisible => {
+  const propia = String(fila.organization_id) === quien.organizacion;
+  const { puedeValidar, motivoNoPuedeValidar, puedeRetirarDictamen, motivoNoPuedeRetirarDictamen } =
+    loQuePuedeQuienMira(fila, propia, quien);
 
   // `created_by`, `last_edited_by` y `validated_by` NO salen: son personas, y
   // lo que la pantalla necesita saber es qué puede hacer quien mira, no quién
@@ -349,9 +401,16 @@ const proyectar = (
 };
 
 /**
- * Proyecta las filas para quien mira. La lista de gestoras sólo hace falta
- * para redactar un motivo —el de «tiene que hacerlo otra persona»—, así que
- * se consulta UNA vez por petición y sólo si alguna fila propia lo necesita.
+ * Proyecta las filas para quien mira.
+ *
+ * Lo primero es preguntar lo que pregunta el guard —¿este rol, en este tipo de
+ * organización, mantiene capacidades?— con su misma función. Si no, no hay
+ * nada más que decidir ni que consultar: todas sus filas llevan esa frase.
+ *
+ * La lista de gestoras sólo hace falta para redactar un motivo —el de «tiene
+ * que hacerlo otra persona»—, así que se consulta UNA vez por petición y sólo
+ * si alguna fila propia lo necesita. Fuera de una universidad no se consulta
+ * nunca: allí no hay gestoras de las que hablar.
  */
 const proyectarParaQuienMira = async (
   t: Tx,
@@ -360,13 +419,19 @@ const proyectarParaQuienMira = async (
 ): Promise<CapacidadVisible[]> => {
   const organizacion = ctx.organizationId!;
   const yo = String(ctx.identityId);
-  const hayMotivoQueRedactar = filas.some((f) => {
-    if (String(f.organization_id) !== organizacion) return false;
-    const impedimento = impedimentoParaDictaminar(f, yo);
-    return impedimento !== null && impedimento !== "sin_autora";
-  });
+  const noMantiene = impedimentoParaMantenerCapacidades(ctx);
+  const motivoDeNoMantener = noMantiene ? mensajeDeNoMantenerCapacidades(noMantiene) : null;
+
+  const hayMotivoQueRedactar =
+    motivoDeNoMantener === null &&
+    filas.some((f) => {
+      if (String(f.organization_id) !== organizacion) return false;
+      const impedimento = impedimentoParaDictaminar(f, yo);
+      return impedimento !== null && impedimento !== "sin_autora";
+    });
   const gestoras = hayMotivoQueRedactar ? await gestorasDeLaUniversidad(t, ctx) : new Set<string>();
-  return filas.map((f) => proyectar(f, organizacion, yo, gestoras));
+  const quien: QuienMira = { organizacion, yo, motivoDeNoMantener, gestoras };
+  return filas.map((f) => proyectar(f, quien));
 };
 
 /**

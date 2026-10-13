@@ -19,6 +19,10 @@ import {
   VISIBILIDADES,
   TIPOS_DE_SUJETO,
 } from "./capability.service";
+import {
+  impedimentoParaMantenerCapacidades,
+  mensajeDeNoMantenerCapacidades,
+} from "../../common/quien-mantiene-capacidades";
 
 const ctx: RequestContext = {
   requestId: "req-1",
@@ -26,6 +30,9 @@ const ctx: RequestContext = {
   identityId: "31313131-0000-4000-8000-000000000031",
   membershipId: "m-1",
   organizationId: "aaaaaaaa-0000-4000-8000-00000000000a",
+  // Una universidad, que es donde se mantienen capacidades: sin el tipo, la
+  // proyección —igual que el guard— no concede nada (H-1 de #344).
+  organizationKind: "universidad",
   role: "gestor_institucional",
   scope: [],
 };
@@ -548,7 +555,8 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
       const tresMias = filas([{ created_by: YO }, { created_by: YO }, { created_by: YO }]);
       await buscarCapacidades(tresMias, ctx, {});
       expect(consultas(tresMias)).toHaveLength(1);
-      expect(consultas(tresMias)[0]!.params).toEqual([ORG, "gestor_institucional"]);
+      // Los roles salen de la lista que comparte con el guard, no de un literal propio.
+      expect(consultas(tresMias)[0]!.params).toEqual([ORG, ["gestor_institucional"]]);
 
       const ningunaMia = filas([{ created_by: OTRA }, { created_by: null }]);
       await buscarCapacidades(ningunaMia, ctx, {});
@@ -720,6 +728,73 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
     expect(ajena.motivoNoPuedeValidar).toBeNull();
     expect(ajena.puedeRetirarDictamen).toBe(false);
     expect(ajena.motivoNoPuedeRetirarDictamen).toBeNull();
+  });
+
+  /**
+   * H-1 del CONTRA de la segunda vuelta. La proyección decidía sólo por quién
+   * registró, editó y selló; el guard decide además por rol y tipo. Con una
+   * capacidad sellada por su propia autora —el caso real de la empresa— la
+   * pantalla decía «puede quitar» y el servidor respondía 403.
+   */
+  describe("H-1: la proyección no concede lo que el guard niega", () => {
+    const autosellada = {
+      subject_type: "organizacion",
+      title: "Sellada por su autora",
+      validation_status: "validada",
+      created_by: YO,
+      validated_by: YO,
+      validated_at: new Date().toISOString(),
+    };
+    const ver = async (quien: Partial<RequestContext>, fila: Record<string, unknown>) => {
+      const tx = conFila(fila);
+      const dto = (await buscarCapacidades(tx, { ...ctx, ...quien } as RequestContext, {}))[0]!;
+      return { dto, tx };
+    };
+
+    const sinDerecho: { caso: string; quien: Partial<RequestContext> }[] = [
+      { caso: "representante empresarial en una empresa", quien: { role: "representante_empresarial", organizationKind: "empresa" } },
+      { caso: "gestor institucional en una empresa (membresía anterior a la 0085)", quien: { role: "gestor_institucional", organizationKind: "empresa" } },
+      { caso: "gestor regional en un organismo del Estado", quien: { role: "gestor_regional", organizationKind: "estado" } },
+      { caso: "representante empresarial en una universidad", quien: { role: "representante_empresarial", organizationKind: "universidad" } },
+      { caso: "gestor institucional sin tipo resuelto en el contexto", quien: { role: "gestor_institucional", organizationKind: undefined } },
+    ];
+
+    it.each(sinDerecho)("$caso: ni valida ni retira, y el motivo es el 403 del guard", async ({ quien }) => {
+      const impedimento = impedimentoParaMantenerCapacidades({ ...ctx, ...quien } as RequestContext);
+      expect(impedimento, "el caso tiene que ser uno que el guard niega").not.toBeNull();
+      const delGuard = mensajeDeNoMantenerCapacidades(impedimento!);
+
+      const { dto, tx } = await ver(quien, autosellada);
+      expect(dto.ownedByMe).toBe(true);
+      expect(dto.puedeValidar).toBe(false);
+      expect(dto.puedeRetirarDictamen, "aunque el sello sea suyo: el guard no le deja escribir").toBe(false);
+      expect(dto.motivoNoPuedeValidar).toBe(delGuard);
+      expect(dto.motivoNoPuedeRetirarDictamen).toBe(delGuard);
+      // No se le habla de gestoras ni de su universidad, ni se cuenta cuántas hay.
+      expect(dto.motivoNoPuedeValidar).not.toMatch(/tu universidad|gestora|incorpore/i);
+      expect(tx.calls.filter((c) => /FROM active_membership\b/.test(c.sql))).toEqual([]);
+
+      // Sin dictamen que retirar no hay motivo que dar, tampoco aquí.
+      const { dto: declarada } = await ver(quien, { ...autosellada, validation_status: "declarada", validated_by: null, validated_at: null });
+      expect(declarada.puedeRetirarDictamen).toBe(false);
+      expect(declarada.motivoNoPuedeRetirarDictamen).toBeNull();
+      expect(declarada.motivoNoPuedeValidar).toBe(delGuard);
+
+      // Una capacidad que ni registró ni editó ni selló tampoco la valida.
+      const { dto: deOtra } = await ver(quien, { ...autosellada, created_by: OTRA, validated_by: TERCERA });
+      expect(deOtra.puedeValidar).toBe(false);
+      expect(deOtra.puedeRetirarDictamen).toBe(false);
+    });
+
+    it("el lado que debe pasar: gestora institucional en una universidad decide por quién registró, editó y selló", async () => {
+      const { dto: suya } = await ver({}, autosellada);
+      expect(suya.puedeValidar).toBe(false);
+      expect(suya.puedeRetirarDictamen, "su propio sello, en su universidad: sí lo retira").toBe(true);
+
+      const { dto: deOtra } = await ver({}, { ...autosellada, created_by: OTRA, validated_by: TERCERA });
+      expect(deOtra.puedeValidar).toBe(true);
+      expect(deOtra.puedeRetirarDictamen).toBe(true);
+    });
   });
 
   it("4 · un PATCH con los mismos valores no escribe ni audita, y la validada sigue sellada", async () => {

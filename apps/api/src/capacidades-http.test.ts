@@ -1136,6 +1136,134 @@ describe("M02: capacidades por HTTP", () => {
       });
     });
 
+    /**
+     * H-1 del CONTRA de la segunda vuelta (13-10-2026). La proyección decidía
+     * por su cuenta —quién registró, quién editó, quién selló— y el guard decide
+     * además por ROL y TIPO de organización. El contrato dice que
+     * `puedeValidar` «es la misma decisión que toma PATCH»: aquí se mide que lo
+     * sea, comparando el campo con el 403 que de verdad sale.
+     */
+    describe("H-1 · lo que dice la pantalla es lo que decide el guard", () => {
+      const mensajeDel403 = async (res: Response) => {
+        expect(res.status).toBe(403);
+        const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+        expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+        return cuerpo.error.message;
+      };
+
+      it("en una EMPRESA, la autora que selló su propia capacidad no ve «puede quitar»: el guard le niega toda escritura", async () => {
+        // Existen: la copia de producción del 08-10 trae 2 capacidades de una
+        // empresa validadas por quien las registró, congeladas por I-9. La
+        // aplicación ya no deja crearlas: se planta como migrador.
+        const AUTOSELLADA = randomUUID();
+        await migrador.comoOrg(
+          ORG_AGRICOLA_LAS_VEGAS,
+          `INSERT INTO capability (id, organization_id, subject_type, title, validation_status,
+                                   created_by, validated_by, validated_at)
+           VALUES ($1, $2, 'organizacion', 'Sellada por su autora en una empresa', 'validada', $3, $3, now())`,
+          [AUTOSELLADA, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
+        );
+        creadas.push(AUTOSELLADA);
+
+        const res = await pedir(`/capabilities/${AUTOSELLADA}`, SID_AGRICOLA);
+        expect(res.status, "leerla sí puede: es de su organización").toBe(200);
+        const dto = (await res.json()) as Capacidad;
+        expect(dto.ownedByMe).toBe(true);
+        expect(dto.puedeRetirarDictamen, "el guard responde 403 a todo capability.update fuera de una universidad").toBe(false);
+        expect(dto.puedeValidar).toBe(false);
+
+        for (const motivo of [dto.motivoNoPuedeValidar, dto.motivoNoPuedeRetirarDictamen]) {
+          expect(motivo, "si no puede, se le dice por qué").toBeTruthy();
+          // No se le habla como si su organización fuera una universidad con
+          // gestoras: en una empresa el único rol es el suyo (0085), así que
+          // «que la plataforma incorpore a otra persona gestora» no es un paso.
+          expect(motivo).not.toMatch(/tu universidad/i);
+          expect(motivo).not.toMatch(/gestora/i);
+          expect(motivo).not.toMatch(/incorpore/i);
+          expect(motivo).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+        }
+
+        // Y es EXACTAMENTE lo que el servidor contesta si lo intenta.
+        expect(await mensajeDel403(await dictaminar(AUTOSELLADA, SID_AGRICOLA, "declarada"))).toBe(
+          dto.motivoNoPuedeRetirarDictamen,
+        );
+        expect(await mensajeDel403(await dictaminar(AUTOSELLADA, SID_AGRICOLA, "validada"))).toBe(
+          dto.motivoNoPuedeValidar,
+        );
+
+        // En el listado, que es la puerta que usa la pantalla, lo mismo.
+        const lista = (await (
+          await pedir(
+            `/capabilities?onlyMine=true&q=${encodeURIComponent("Sellada por su autora en una empresa")}`,
+            SID_AGRICOLA,
+          )
+        ).json()) as Capacidad[];
+        const enLista = lista.find((c) => c.id === AUTOSELLADA)!;
+        expect(enLista.puedeRetirarDictamen).toBe(false);
+        expect(enLista.puedeValidar).toBe(false);
+        expect(enLista.motivoNoPuedeRetirarDictamen).toBe(dto.motivoNoPuedeRetirarDictamen);
+
+        // La fila sigue como estaba: ni se tocó ni se decide aquí qué hacer con ella.
+        const fila = (
+          await migrador.comoOrg(
+            ORG_AGRICOLA_LAS_VEGAS,
+            `SELECT validation_status, validated_by FROM capability WHERE id = $1`,
+            [AUTOSELLADA],
+          )
+        ).rows[0];
+        expect(fila.validation_status).toBe("validada");
+        expect(fila.validated_by).toBe(RODRIGO_VT_IDENTITY);
+
+        // El otro caso que existe en producción: «gestor institucional» en una
+        // empresa (membresía anterior a la 0085). No registró ni selló esta
+        // capacidad, y aun así no puede validarla: su organización no es una
+        // universidad.
+        const delGestor = (await (
+          await pedir(`/capabilities/${AUTOSELLADA}`, SID_AGRICOLA_GESTOR)
+        ).json()) as Capacidad;
+        expect(delGestor.puedeValidar).toBe(false);
+        expect(delGestor.puedeRetirarDictamen).toBe(false);
+        expect(delGestor.motivoNoPuedeValidar).not.toMatch(/tu universidad|gestora/i);
+        expect(
+          await mensajeDel403(await dictaminar(AUTOSELLADA, SID_AGRICOLA_GESTOR, "rechazada")),
+        ).toBe(delGestor.motivoNoPuedeValidar);
+      });
+
+      it("en una UNIVERSIDAD, un rol que sólo lee no ve «puede validar» ni «puede quitar»", async () => {
+        // María entra aquí con su membresía de representante empresarial en la
+        // universidad (anterior a la 0085): tiene `capability.view` y nada más.
+        const deDiego = (await (
+          await crear(SID_UNACH_REVISOR, { subjectType: "organizacion", title: "Para quien sólo lee" })
+        ).json()) as Capacidad;
+        const vista = async () =>
+          (await (await pedir(`/capabilities/${deDiego.id}`, SID_UNACH_REP)).json()) as Capacidad;
+
+        const declarada = await vista();
+        expect(declarada.ownedByMe).toBe(true);
+        expect(declarada.puedeValidar, "ni la registró ni la editó, pero su rol no dictamina").toBe(false);
+        expect(declarada.puedeRetirarDictamen).toBe(false);
+        expect(declarada.motivoNoPuedeRetirarDictamen, "no hay dictamen: no hay motivo que dar").toBeNull();
+        expect(await mensajeDel403(await dictaminar(deDiego.id, SID_UNACH_REP, "validada"))).toBe(
+          declarada.motivoNoPuedeValidar,
+        );
+
+        expect((await dictaminar(deDiego.id, SID_UNACH_TERCERA, "validada")).status).toBe(200);
+        const validada = await vista();
+        expect(validada.puedeRetirarDictamen).toBe(false);
+        expect(await mensajeDel403(await dictaminar(deDiego.id, SID_UNACH_REP, "declarada"))).toBe(
+          validada.motivoNoPuedeRetirarDictamen,
+        );
+
+        // El lado que debe pasar: con el rol que sí mantiene capacidades, la
+        // misma persona ve lo que le toca por no haberla registrado ni editado.
+        const comoGestora = (await (
+          await pedir(`/capabilities/${deDiego.id}`, SID_UNACH)
+        ).json()) as Capacidad;
+        expect(comoGestora.puedeValidar).toBe(true);
+        expect(comoGestora.puedeRetirarDictamen).toBe(true);
+      });
+    });
+
     it("«Quitar validación» llega decidido del servidor: a cada persona, si puede y por qué no", async () => {
       const mia = (await (
         await crear(SID_UNACH, { subjectType: "organizacion", title: "Para el botón de quitar" })

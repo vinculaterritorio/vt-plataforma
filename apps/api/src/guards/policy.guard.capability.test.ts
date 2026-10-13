@@ -9,8 +9,12 @@ import "reflect-metadata";
 import { describe, it, expect } from "vitest";
 import { ForbiddenException, type ExecutionContext } from "@nestjs/common";
 import type { Reflector } from "@nestjs/core";
-import type { RequestContext } from "@vt/contracts";
+import { TIPOS_DE_ORGANIZACION, type RequestContext } from "@vt/contracts";
 import { PolicyGuard, REQUIRE_POLICY } from "./policy.guard";
+import {
+  impedimentoParaMantenerCapacidades,
+  mensajeDeNoMantenerCapacidades,
+} from "../common/quien-mantiene-capacidades";
 
 const ctxBase: RequestContext = {
   requestId: "r",
@@ -141,6 +145,43 @@ describe("PolicyGuard · capability.create y capability.update (#330)", () => {
         expect(r).toBeInstanceOf(ForbiddenException);
       },
     );
+  });
+
+  describe("una sola fuente para «este rol y tipo mantiene capacidades» (H-1 de #344)", () => {
+    // La proyección de una capacidad le dice a la pantalla qué puede hacer
+    // quien mira, y el contrato afirma que es la decisión de PATCH. Para que lo
+    // sea, el guard y la proyección preguntan a la MISMA función y dicen la
+    // MISMA frase. Si el guard volviera a llevar su propia lista o su propio
+    // texto, esto se pone rojo.
+    const contextos: { nombre: string; ctx: RequestContext }[] = [];
+    for (const role of ["gestor_institucional", "gestor_regional", "representante_empresarial"]) {
+      for (const organizationKind of [...TIPOS_DE_ORGANIZACION, undefined]) {
+        contextos.push({
+          nombre: `${role} en ${organizationKind ?? "(sin tipo)"}`,
+          ctx: { ...ctxBase, role, ...(organizationKind ? { organizationKind } : {}) },
+        });
+      }
+    }
+
+    it.each(contextos)("$nombre: el guard decide y dice lo que la regla compartida", ({ ctx }) => {
+      const impedimento = impedimentoParaMantenerCapacidades(ctx);
+      for (const policy of ["capability.create", "capability.update"]) {
+        const r = evaluar(policy, ctx);
+        if (impedimento === null) {
+          expect(r).toBe(true);
+        } else {
+          expect(r).toBeInstanceOf(ForbiddenException);
+          expect(codigoDe(r as ForbiddenException)).toBe("VT_AUTH_FORBIDDEN");
+          expect(mensajeDe(r as ForbiddenException)).toBe(mensajeDeNoMantenerCapacidades(impedimento));
+        }
+      }
+    });
+
+    it("la tabla tiene los dos lados: hay contextos que pasan y contextos que no", () => {
+      const pasan = contextos.filter((c) => impedimentoParaMantenerCapacidades(c.ctx) === null);
+      expect(pasan.map((c) => c.nombre)).toEqual(["gestor_institucional en universidad"]);
+      expect(contextos.length).toBe(15);
+    });
   });
 
   describe("capability.view no se altera", () => {

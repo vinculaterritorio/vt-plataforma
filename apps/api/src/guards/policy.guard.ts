@@ -34,11 +34,11 @@ import {
   SetMetadata,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { TIPO_QUE_REGISTRA_NECESIDADES, type RequestContext } from "@vt/contracts";
 import {
-  TIPO_QUE_REGISTRA_NECESIDADES,
-  TIPO_QUE_REGISTRA_CAPACIDADES,
-  type RequestContext,
-} from "@vt/contracts";
+  impedimentoParaMantenerCapacidades,
+  mensajeDeNoMantenerCapacidades,
+} from "../common/quien-mantiene-capacidades";
 
 export const REQUIRE_POLICY = "vt:policy";
 
@@ -361,17 +361,16 @@ const NEED_CREATE_ROLES = ["representante_empresarial"] as const;
  */
 const NEED_CREATE_ORGANIZATION_KIND = TIPO_QUE_REGISTRA_NECESIDADES;
 
-/**
+/*
  * `capability.create` y `capability.update` exigen el rol `gestor_institucional`
  * Y que la organización del contexto sea `universidad` — #330, decisión
  * interina I-4 del 07-10-2026 («el permiso se decide con rol y tipo de
- * organización atados»).
+ * organización atados»). Mismo patrón que `need.create` (#333).
  *
- * Mismo patrón que `need.create` (#333): la universidad es la única que crea
- * y edita capacidades (regla del dueño del 05-10-2026).
+ * La lista de roles y el tipo NO se declaran aquí: están en
+ * `common/quien-mantiene-capacidades`, que es de donde los lee también la
+ * proyección de `capability.service` (H-1 de #344).
  */
-const CAPABILITY_MANAGE_ROLES = ["gestor_institucional"] as const;
-const CAPABILITY_ORGANIZATION_KIND = TIPO_QUE_REGISTRA_CAPACIDADES;
 
 /**
  * ¿El contexto es el de una EMPRESA? — para decir la verdad en el 403.
@@ -765,40 +764,21 @@ export class PolicyGuard implements CanActivate {
     }
 
     // #330: capability.create y capability.update exigen gestor_institucional
-    // Y que la organización del contexto sea una universidad (I-4).
-    if (
-      (requiredPolicy === "capability.create" || requiredPolicy === "capability.update") &&
-      !(CAPABILITY_MANAGE_ROLES as readonly string[]).includes(ctx.role)
-    ) {
-      throw new ForbiddenException({
-        error: {
-          code: "VT_AUTH_FORBIDDEN",
-          message:
-            // L-196 (07-10-2026): ningún rol de organización da membresías; sólo
-            // la administración de la plataforma. No se manda a nadie a pedirle
-            // el acceso a quien gestiona su organización.
-            "El registro y edición de capacidades corresponde a las universidades (gestor institucional). " +
-            "Si tienes ese rol en una universidad, cambia a ese contexto desde la barra superior; " +
-            "si no, pídeselo a quien administra la plataforma.",
-          correlationId,
-        },
-      });
-    }
-
-    if (
-      (requiredPolicy === "capability.create" || requiredPolicy === "capability.update") &&
-      ctx.organizationKind !== CAPABILITY_ORGANIZATION_KIND
-    ) {
-      throw new ForbiddenException({
-        error: {
-          code: "VT_AUTH_FORBIDDEN",
-          message:
-            "Las capacidades las registra y mantiene una universidad, y la organización con la que estás trabajando no lo es. " +
-            "Si perteneces a una universidad, cambia a ese contexto desde la barra superior; " +
-            "si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.",
-          correlationId,
-        },
-      });
+    // Y que la organización del contexto sea una universidad (I-4). La regla y
+    // sus dos frases viven en `common/quien-mantiene-capacidades`, porque la
+    // proyección de una capacidad pregunta lo mismo para decirle a la pantalla
+    // qué puede hacer quien mira (H-1 de #344): una sola fuente, un solo texto.
+    if (requiredPolicy === "capability.create" || requiredPolicy === "capability.update") {
+      const impedimento = impedimentoParaMantenerCapacidades(ctx);
+      if (impedimento) {
+        throw new ForbiddenException({
+          error: {
+            code: "VT_AUTH_FORBIDDEN",
+            message: mensajeDeNoMantenerCapacidades(impedimento),
+            correlationId,
+          },
+        });
+      }
     }
 
     return true;
