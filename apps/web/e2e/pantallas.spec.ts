@@ -23,7 +23,7 @@
  *
  * La sesión se acuña por fuera (`sesion.ts`): no se enciende `AUTH_DEV_LOGIN`.
  */
-import { test, expect, type ConsoleMessage, type Request } from "@playwright/test";
+import { test, expect, type ConsoleMessage, type Page, type Request } from "@playwright/test";
 import { URL_WEB } from "./entorno";
 import { entrarComo } from "./sesion";
 
@@ -120,53 +120,104 @@ if (repetidas.length > 0) {
 const RUIDO = [/favicon\.ico/i, /React DevTools/i, /\[HMR\]/i, /Fast Refresh/i];
 const esRuido = (texto: string) => RUIDO.some((r) => r.test(texto));
 
+/**
+ * Abre una pantalla y comprueba los cuatro criterios de «rota» de la cabecera.
+ *
+ * Es el cuerpo que tenía la prueba de la tabla, sacado a una función el
+ * 13-10-2026 sin cambiar una línea, para poder medir igual una pantalla cuya
+ * dirección no se conoce al coleccionar (`/capabilities/[id]/editar`: el
+ * identificador lo da el API dentro de la prueba). `abrir` es la dirección que
+ * se visita; `pantalla.ruta` sigue siendo el nombre que sale en los mensajes.
+ */
+async function comprobarQueMonta(
+  page: Page,
+  pantalla: Pantalla,
+  abrir: string = pantalla.ruta,
+): Promise<void> {
+  const erroresConsola: string[] = [];
+  const peticionesFallidas: string[] = [];
+
+  page.on("console", (mensaje: ConsoleMessage) => {
+    if (mensaje.type() !== "error") return;
+    // El texto de «Failed to load resource» NO lleva la URL dentro: viene en
+    // `location`. Filtrando sólo por texto, el 404 del favicon tumbaba las
+    // diecisiete pantallas y tapaba lo que este spec existe para ver.
+    const origen = mensaje.location()?.url ?? "";
+    if (esRuido(mensaje.text()) || esRuido(origen)) return;
+    erroresConsola.push(`${mensaje.text()} ${origen}`.trim());
+  });
+
+  page.on("response", (respuesta) => {
+    const url = respuesta.url();
+    if (!url.includes("/api/v1")) return;
+    if (respuesta.status() < 400) return;
+    if (pantalla.admite403 && respuesta.status() === 403) return;
+    if (pantalla.admite401 && respuesta.status() === 401) return;
+    peticionesFallidas.push(`${respuesta.status()} ${url}`);
+  });
+
+  page.on("requestfailed", (peticion: Request) => {
+    if (esRuido(peticion.url())) return;
+    peticionesFallidas.push(`sin respuesta ${peticion.url()}`);
+  });
+
+  await page.goto(abrir, { waitUntil: "networkidle" });
+
+  const h1 = page.locator("h1").first();
+  await expect(h1, `${pantalla.ruta}: no pintó ningún h1`).toBeVisible({ timeout: 15_000 });
+  await expect(h1).toHaveText(pantalla.titulo);
+
+  const cuerpo = (await page.locator("body").innerText()).trim();
+  expect(cuerpo, `${pantalla.ruta}: se quedó cargando`).not.toMatch(/^Cargando/i);
+
+  expect(peticionesFallidas, `${pantalla.ruta}: el API respondió con error`).toEqual([]);
+  expect(erroresConsola, `${pantalla.ruta}: errores en consola`).toEqual([]);
+}
+
 test.describe("las pantallas se abren de verdad", () => {
   for (const pantalla of PANTALLAS) {
     test(`${pantalla.ruta} monta sin errores`, async ({ page, context, baseURL }) => {
       if (!pantalla.sinSesion) {
         await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
       }
-
-      const erroresConsola: string[] = [];
-      const peticionesFallidas: string[] = [];
-
-      page.on("console", (mensaje: ConsoleMessage) => {
-        if (mensaje.type() !== "error") return;
-        // El texto de «Failed to load resource» NO lleva la URL dentro: viene en
-        // `location`. Filtrando sólo por texto, el 404 del favicon tumbaba las
-        // diecisiete pantallas y tapaba lo que este spec existe para ver.
-        const origen = mensaje.location()?.url ?? "";
-        if (esRuido(mensaje.text()) || esRuido(origen)) return;
-        erroresConsola.push(`${mensaje.text()} ${origen}`.trim());
-      });
-
-      page.on("response", (respuesta) => {
-        const url = respuesta.url();
-        if (!url.includes("/api/v1")) return;
-        if (respuesta.status() < 400) return;
-        if (pantalla.admite403 && respuesta.status() === 403) return;
-        if (pantalla.admite401 && respuesta.status() === 401) return;
-        peticionesFallidas.push(`${respuesta.status()} ${url}`);
-      });
-
-      page.on("requestfailed", (peticion: Request) => {
-        if (esRuido(peticion.url())) return;
-        peticionesFallidas.push(`sin respuesta ${peticion.url()}`);
-      });
-
-      await page.goto(pantalla.ruta, { waitUntil: "networkidle" });
-
-      const h1 = page.locator("h1").first();
-      await expect(h1, `${pantalla.ruta}: no pintó ningún h1`).toBeVisible({ timeout: 15_000 });
-      await expect(h1).toHaveText(pantalla.titulo);
-
-      const cuerpo = (await page.locator("body").innerText()).trim();
-      expect(cuerpo, `${pantalla.ruta}: se quedó cargando`).not.toMatch(/^Cargando/i);
-
-      expect(peticionesFallidas, `${pantalla.ruta}: el API respondió con error`).toEqual([]);
-      expect(erroresConsola, `${pantalla.ruta}: errores en consola`).toEqual([]);
+      await comprobarQueMonta(page, pantalla);
     });
   }
+
+  /*
+   * La página de edición de una capacidad (#344 punto 2). No cabe en la tabla:
+   * su dirección lleva el identificador de una capacidad que tiene que existir
+   * y ser de quien mira, y eso no se sabe al coleccionar. Se crea por el API,
+   * como Carla —gestora institucional de la UBB, que es una universidad— y se
+   * abre SU página de edición.
+   *
+   * Lo que mide que la tabla no medía de esta pantalla: que monta el FORMULARIO
+   * con los datos de la capacidad, y no una de las tres salidas sin formulario
+   * («no se puede editar», «no se pudo cargar», «la edición no está
+   * disponible»), que tienen el mismo `h1` y pasarían igual.
+   *
+   * ESCRITA EL 13-10-2026 Y NO CORRIDA: las suites de navegador las corre el
+   * supervisor. Comprobado sin correrla: tipos, lint y `playwright test --list`.
+   */
+  test("/capabilities/[id]/editar monta sin errores", async ({ page, context, baseURL }) => {
+    await entrarComo(context, "carla", { baseURL: baseURL ?? URL_WEB });
+    const titulo = `VTQA-PANT-${Date.now().toString(36)} Capacidad para abrir su edición`;
+    const alta = await context.request.post("/api/v1/capabilities", {
+      data: { subjectType: "organizacion", title: titulo },
+    });
+    expect(alta.status(), await alta.text()).toBe(201);
+    const { id } = (await alta.json()) as { id: string };
+
+    await comprobarQueMonta(
+      page,
+      { ruta: "/capabilities/[id]/editar", titulo: /editar capacidad/i },
+      `/capabilities/${id}/editar`,
+    );
+
+    // El formulario, con lo que se acaba de registrar; no una salida sin él.
+    await expect(page.locator("#cap-titulo")).toHaveValue(titulo);
+    await expect(page.getByRole("button", { name: "Guardar cambios" })).toBeVisible();
+  });
 });
 
 /**

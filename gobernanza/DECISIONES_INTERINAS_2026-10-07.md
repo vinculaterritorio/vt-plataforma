@@ -103,3 +103,9 @@ ratificar por el dueño.
 puntaje de una capacidad (hoy «en revisión» puntúa 0,60 frente a 0,30; los
 pesos son P-03), y qué se hace con las 2 capacidades de la empresa que están
 validadas y selladas por su propia autora, congeladas por I-9.
+
+## Ratificadas por el dueño el 13-10-2026
+
+**I-5 e I-6**, en sesión («ratifico I-5 e I-6»). Dejan de ser interinas. Detalle
+y lo que la ratificación no cubre (gobierno regional sin organización `estado`,
+región sin declarar): `gobernanza/DECISIONES_DUENO_2026-10-13.md`. LEDGER L-206.

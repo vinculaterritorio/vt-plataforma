@@ -6,6 +6,7 @@
   "cola": [
     344,
     343,
+    350,
     337,
     327,
     329,
@@ -24,6 +25,11 @@
       "navegador": false,
       "produccion": false
     },
+    "327": {
+      "clase": "Construcción",
+      "falta": "en construcción (agente backend, worktree-agent-a84408df3e8805324). I-5 e I-6 ratificadas el 13-10. Sin decidir: región no declarada (cerrado por defecto) y quién es gobierno regional en los datos",
+      "criterio": "los seis de la issue #327"
+    },
     "330": {
       "clase": "Construcción",
       "falta": "en main y empujada. El permiso por rol y tipo resistió el CONTRA y el concilio. Se cierra junto con el punto 2 de #344: falta el recorrido en navegador y desplegar el API, que el concilio recomienda no hacer hasta cerrar los huecos de #344",
@@ -41,7 +47,7 @@
     },
     "337": {
       "clase": "Construcción",
-      "falta": "el 13-10 no existía la rama agy/337 ni nada en el stash: la toma un agente backend de Claude en su árbol, por orden del dueño de avanzar en paralelo. El encargo a Agy (.claude/encargos/agy-337.md) queda retirado; hay que avisarle",
+      "falta": "asignada a la sesión de Claude por el dueño el 13-10 (D-13.2); en construcción por un agente backend en su árbol (worktree-agent-ab410f6c3fe493975). El encargo a Agy queda retirado",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -77,7 +83,7 @@
     },
     "344": {
       "clase": "Construcción",
-      "falta": "punto 2: en main, pero el concilio del 09-10 NO lo ratificó: faltan los seis pasos declarados. El API no se despliega antes. El punto 1 sale con #327 y #329; la issue tiene siete puntos",
+      "falta": "punto 2: API en main local (8008473; suite completa 164 ficheros, 2562 en verde; CONTRA en dos pasadas sin bloqueos). Web en tercera vuelta (worktree-agent-a910183edb07018b2). Falta: mezclar la web, puerta completa, navegador, y producción (0091 → API → web). El punto 1 sale con #327 y #329",
       "criterio": "punto 2: se edita una capacidad desde su fila y la segregación de funciones la impone el código, no el rótulo (concilio del 09-10, L-205)",
       "pasos": [
         {
@@ -105,6 +111,16 @@
           "hecho": false
         }
       ]
+    },
+    "350": {
+      "clase": "Construcción",
+      "falta": "abierta el 13-10 por instrucción del dueño; sin empezar. Va DESPUÉS de #343 (mismos ficheros: challenges/[id]/page.tsx, challenges.controller.ts, challenge.service.ts, openapi.yaml), o encima de su rama",
+      "capas": true,
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": true,
+      "produccion": false,
+      "criterio": "los siete de la issue #350; 409 o 403 va al concilio; la nota al declarar admisible, interina a proponer"
     }
   },
   "no_tocar": [
@@ -143,20 +159,18 @@
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
     "siguiente_libre": "0093",
-    "0090": {
-      "issue": 337,
-      "quien": "agente backend (Claude)",
-      "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva); el 13-10 la toma un agente de Claude: Agy no había abierto agy/337"
-    },
     "0091": {
       "issue": 344,
       "quien": "agente backend",
-      "estado": "reservada el 09-10 (columna de quién editó por última vez una capacidad; concilio L-205)"
+      "estado": "en main local (merge 8008473, 13-10), re-sellada (24386885…); ensayada sobre copia de producción el 13-10 como vt_migrator: limpia, 77 de 77 recibos, conteos y huellas iguales; aplicada en vt y vt_dev locales; SIN aplicar en producción"
     },
     "0092": {
       "issue": 327,
       "quien": "agente backend",
-      "estado": "reservada el 13-10 (política de sólo lectura sobre need, I-5 e I-6)"
+      "estado": "reservada el 13-10; I-5 e I-6 ratificadas por el dueño ese día: se sella en la rama de #327"
+    },
+    "_liberadas": {
+      "0090": "reservada el 09-10 para #337; liberada el 13-10: la rama de #337 (worktree-agent-ab410f6c3fe493975) no toca db/. El número NO se reutiliza sin reservarlo de nuevo"
     }
   },
   "produccion": {
@@ -173,5 +187,5 @@
     "pnpm informe (7 commits, 19 ficheros, sólo en worktree-agent-a0c5d387b21c5b64a): ¿se integra o se declara sustituido por el mod consumo?",
     "¿Agy construye #337 en paralelo o espera su turno (orden del concilio: capacidades, #343, #337)?"
   ],
-  "_paralelo": "Orden del dueño del 13-10: no se avanza de una en una. Varias piezas a la vez, cada una en su árbol y con su base; las suites pesadas siguen siendo una a la vez y las corre la sesión principal. Sustituye a P8 del concilio del 09-10 (WIP=1 en construcción)."
+  "_paralelo": "Excepción del dueño SÓLO para la sesión del 13-10: hasta 3 construcciones independientes a la vez, cada una en su árbol y con su base; un solo integrador; una suite pesada a la vez. No cambia P8 del concilio del 09-10 ni ninguna regla permanente."
 }

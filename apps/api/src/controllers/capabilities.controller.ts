@@ -118,7 +118,14 @@ export class CapabilitiesController {
     return enTransaccion((tx) => capabilityService.obtenerCapacidad(tx, ctx, id));
   }
 
-  /** #344 (Punto 2): Edición de una capacidad propia desde su fila. */
+  /**
+   * #344 (Punto 2): Edición de una capacidad propia desde su fila.
+   *
+   * La respuesta es la capacidad como quedó MÁS `validacionAnulada`: qué anuló
+   * esta edición (`sello_anulado`, `revision_anulada`) o `null`. Es el único
+   * sitio donde viaja: es un dato de una edición, no de la capacidad, y por eso
+   * no lo traen ni la ficha ni el listado.
+   */
   @Patch(":id")
   @RequirePolicy("capability.update")
   async actualizar(
@@ -129,8 +136,13 @@ export class CapabilitiesController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     return enTransaccion(async (tx) => {
-      await capabilityService.actualizarCapacidad(tx, ctx, id, input ?? {});
-      return capabilityService.obtenerCapacidad(tx, ctx, id);
+      const { validacionAnulada } = await capabilityService.actualizarCapacidad(
+        tx,
+        ctx,
+        id,
+        input ?? {},
+      );
+      return { ...(await capabilityService.obtenerCapacidad(tx, ctx, id)), validacionAnulada };
     });
   }
 

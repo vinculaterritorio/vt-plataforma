@@ -111,7 +111,9 @@ const DESAFIO = {
   title: "Pérdidas de agua en canales de riego",
   objective: "Reducir la pérdida en un 30%",
   scope: "Comuna de San Carlos",
-  status: "admissible",
+  // Publicado: desde #344 (05b2610) la ficha sólo ofrece proponer candidatas
+  // cuando el desafío ya se envió a matching; en `admissible` no hay «Buscar».
+  status: "published",
   visibility: "ecosystem",
   priority: null,
   infoRequest: null,
