@@ -91,6 +91,8 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   "decided_by",
   "granted_by",
   "invitada_por",
+  // 0091: quién escribió por última vez el contenido de una capacidad (#344).
+  "last_edited_by",
   "performed_by",
   "published_by",
   "recorded_by",
