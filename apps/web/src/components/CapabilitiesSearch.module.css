@@ -75,14 +75,52 @@
   gap: var(--vt-space-sm);
 }
 
-/* Vacío no ocupa: sin esto el contenedor dejaría un hueco entre los filtros y
-   la tabla el resto del tiempo. */
-.avisos:empty {
-  display: none;
-}
-
+/*
+ * Vacío no ocupa —sin hijos mide cero— y por eso el margen sólo existe con
+ * algo dentro. NO se oculta con `display: none`: tiene que seguir pudiendo
+ * recibir el foco en el instante en que su contenido cambia (al pulsar
+ * «Actualizar el listado» el aviso de error se va y entra el de estado).
+ */
 .avisos:not(:empty) {
   margin-bottom: var(--vt-space-md);
+}
+
+/*
+ * El fallo de una acción. Mismos tokens de peligro que `FalloDeCarga`
+ * —el par texto/superficie que mide `check:contrast`—, y alineado a la
+ * izquierda: son tres frases y un botón, no un rótulo.
+ */
+.fallo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--vt-space-xs);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+/* Qué pasó: lo primero que se lee. */
+.falloQue {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+  line-height: var(--vt-leading-normal);
+}
+
+/* Por qué y qué hacer. */
+.falloDetalle {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+.fallo > button {
+  margin-top: var(--vt-space-xs);
 }
 
 /* La confirmación de una acción. Con borde lateral además del texto: es un

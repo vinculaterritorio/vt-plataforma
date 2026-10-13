@@ -633,6 +633,127 @@ describe("CapabilitiesSearch", () => {
     });
   });
 
+  describe('cuando una acción falla: qué pasó y qué hacer, sin códigos (#344, criterio 7)', () => {
+    /** El error tal como lo arma `services/api.ts` con la respuesta del API. */
+    const errorDelApi = (mensaje: string, status: number, code: string) =>
+      Object.assign(new Error(mensaje), {
+        code,
+        status,
+        details: [{ field: 'status' }],
+        correlationId: '7f3c2b1a-0000-4000-8000-00000000c0de',
+      });
+
+    it('un 403 muestra qué se intentó, el motivo del servidor con sus palabras, y qué hacer', async () => {
+      // El listado se cargó cuando todavía podía; entretanto alguien validó.
+      vi.mocked(setValidationStatus).mockRejectedValue(
+        errorDelApi(MOTIVO_NO_QUITA_VALIDACION_AJENA, 403, 'VT_AUTH_FORBIDDEN'),
+      );
+      buscar.mockResolvedValue({
+        capacidades: [cap({ id: 'c-1', validationStatus: 'validada', puedeRetirarDictamen: true }) as never],
+        total: 1,
+      });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Quitar validación' }));
+
+      const alerta = await screen.findByRole('alert');
+      const texto = alerta.textContent ?? '';
+      expect(texto).toContain('No se pudo quitar la validación de «Laboratorio de agroindustria».');
+      expect(texto).toContain(MOTIVO_NO_QUITA_VALIDACION_AJENA);
+      expect(texto).toContain('actualízalo para ver cómo quedó');
+      expect(within(alerta).getByRole('button', { name: 'Actualizar el listado' })).toBeDefined();
+      // Nada de lo que viaja con el error y no es para la persona.
+      expect(texto).not.toMatch(/VT_[A-Z_]+/);
+      expect(texto).not.toContain('403');
+      expect(texto).not.toContain('c0de');
+      expect(texto).not.toContain('c-1');
+      // Y la fila no se pinta como si hubiera salido bien.
+      expect(within(screen.getByTestId('cap-c-1')).getByText('Validada')).toBeDefined();
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('si falla compartir, dice cómo quedó: sigue visible sólo para la institución', async () => {
+      vi.mocked(setVisibility).mockRejectedValue(
+        errorDelApi('Esa capacidad no existe o no está disponible.', 404, 'VT_NOT_FOUND'),
+      );
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Compartir con la región' }));
+      const texto = (await screen.findByRole('alert')).textContent ?? '';
+      expect(texto).toContain(
+        'No se pudo compartir «Laboratorio de agroindustria» con la región: sigue visible sólo para tu institución.',
+      );
+      expect(texto).toContain('Esa capacidad no existe o no está disponible.');
+      expect(texto).not.toMatch(/VT_[A-Z_]+|404/);
+    });
+
+    it('si lo lanzado no trae mensaje, al menos dice qué hacer', async () => {
+      vi.mocked(setValidationStatus).mockRejectedValue('boom');
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      const texto = (await screen.findByRole('alert')).textContent ?? '';
+      expect(texto).toContain('No se pudo validar «Laboratorio de agroindustria».');
+      expect(texto).toContain('Inténtalo de nuevo en un momento.');
+      expect(texto).not.toContain('boom');
+    });
+
+    it('«Actualizar el listado» lo vuelve a pedir, quita el error y deja el foco en el aviso', async () => {
+      vi.mocked(setValidationStatus).mockRejectedValue(
+        errorDelApi(MOTIVO_ES_LA_ULTIMA_EDITORA, 403, 'VT_AUTH_FORBIDDEN'),
+      );
+      buscar.mockResolvedValueOnce({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      // Lo que el servidor dice AHORA: ya no puede validarla.
+      buscar.mockResolvedValue({
+        capacidades: [
+          cap({ id: 'c-1', puedeValidar: false, motivoNoPuedeValidar: MOTIVO_ES_LA_ULTIMA_EDITORA }) as never,
+        ],
+        total: 1,
+      });
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      const alerta = await screen.findByRole('alert');
+      const pedidas = buscar.mock.calls.length;
+
+      const actualizar = within(alerta).getByRole('button', { name: 'Actualizar el listado' });
+      actualizar.focus();
+      fireEvent.click(actualizar);
+
+      await waitFor(() =>
+        expect(screen.getByText(/Listado actualizado: cada capacidad aparece como está ahora\./)).toBeDefined(),
+      );
+      expect(buscar.mock.calls.length).toBe(pedidas + 1);
+      expect(screen.queryByRole('alert')).toBeNull();
+      // El botón pulsado ya no existe: el foco está en el aviso, no en <body>.
+      expect(document.activeElement).not.toBe(document.body);
+      expect((document.activeElement as HTMLElement).getAttribute('tabindex')).toBe('-1');
+      // Y la fila refleja lo que el servidor permite ahora.
+      const despues = await screen.findByTestId('cap-c-1');
+      expect(within(despues).queryByRole('button', { name: 'Validar' })).toBeNull();
+      expect(within(despues).getByText(MOTIVO_ES_LA_ULTIMA_EDITORA)).toBeDefined();
+    });
+
+    it('si actualizar también falla, lo dice el fallo de carga y no queda un «actualizando» colgado', async () => {
+      vi.mocked(setValidationStatus).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+      buscar.mockResolvedValueOnce({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      buscar.mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Validar' }));
+      const alerta = await screen.findByRole('alert');
+      fireEvent.click(within(alerta).getByRole('button', { name: 'Actualizar el listado' }));
+
+      await waitFor(() =>
+        expect(screen.getByText('No se pudieron buscar las capacidades.')).toBeDefined(),
+      );
+      expect(screen.queryByText(/Actualizando el listado/)).toBeNull();
+      expect(screen.queryByText(/Listado actualizado/)).toBeNull();
+    });
+  });
+
   describe('mientras una acción espera respuesta, y después', () => {
     it('el botón pulsado dice que sigue en curso sin soltar el foco, y un segundo clic no repite la petición', async () => {
       let responder: (c: never) => void = () => {};

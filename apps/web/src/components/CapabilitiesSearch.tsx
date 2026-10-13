@@ -37,7 +37,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
@@ -62,7 +62,7 @@ import {
 import { InsigniaDeValidacion } from './InsigniaDeValidacion';
 import { ListFilters, CAMPO_EN_BANDA } from './ListFilters';
 import { Cargando } from './Cargando';
-import { FalloDeCarga } from './FalloDeCarga';
+import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import { useAvisoConFoco } from './memberships/useAvisoConFoco';
 import styles from './NeedsList.module.css';
 import propios from './CapabilitiesSearch.module.css';
@@ -198,6 +198,52 @@ function mensajeDeExito(accion: Accion, c: Capability): string {
   }
 }
 
+/**
+ * QUÉ PASÓ cuando la acción falla: qué se intentó, sobre cuál, y —en las de
+ * visibilidad— cómo quedó, que es lo que la persona necesita saber antes que
+ * nada: «¿la están viendo o no?».
+ *
+ * El PORQUÉ no se escribe aquí. Lo trae el servidor, ya redactado para quien
+ * lo lee (el motivo de un 403 es el mismo texto de `motivoNoPuede…`), y
+ * reescribirlo dejaría dos versiones de la misma regla. Lo que nunca se pinta
+ * es lo demás que viaja con el error: ni el código (`VT_AUTH_FORBIDDEN`), ni
+ * el estado HTTP, ni el identificador de correlación.
+ */
+function queNoSePudo(accion: Accion, c: Capability): string {
+  const t = `«${c.title}»`;
+  switch (accion) {
+    case 'pedir-revision':
+      return `No se pudo pedir la revisión de ${t}.`;
+    case 'validar':
+      return `No se pudo validar ${t}.`;
+    case 'quitar-validacion':
+      return `No se pudo quitar la validación de ${t}.`;
+    case 'retirar-rechazo':
+      return `No se pudo retirar el rechazo de ${t}.`;
+    case 'compartir':
+      return `No se pudo compartir ${t} con ${CAPABILITY_SHARED_SCOPE}: sigue visible sólo para tu institución.`;
+    case 'reservar':
+      return `No se pudo reservar ${t} a tu institución: sigue compartida con ${CAPABILITY_SHARED_SCOPE}.`;
+  }
+}
+
+/** Cuando el fallo no trae nada que decir: al menos, qué hacer. */
+const SIN_DETALLE = 'Inténtalo de nuevo en un momento.';
+
+/**
+ * QUÉ HACER, además de lo que diga el servidor. Casi todos los rechazos de
+ * esta pantalla tienen la misma causa de fondo: el listado se cargó antes de
+ * que otra persona tocara la capacidad, y los botones que se ven ya no son
+ * los que tocan. Releerlo lo arregla, y por eso el aviso trae el botón.
+ */
+const QUE_HACER_SI_CAMBIO =
+  'Si otra persona la cambió mientras tenías el listado abierto, actualízalo para ver cómo quedó y qué puedes hacer ahora.';
+
+interface FalloDeAccion {
+  que: string;
+  detalle: string;
+}
+
 /** Cómo se nombra el sujeto de una capacidad, con el recorte de RF-006 dentro. */
 function sujeto(c: Capability): string {
   if (c.subjectType === 'persona') {
@@ -244,7 +290,7 @@ export function CapabilitiesSearch({
    * soltar el foco (`loading`, no `disabled`: #338).
    */
   const [ocupada, setOcupada] = useState<{ id: string; accion: Accion } | null>(null);
-  const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  const [errorAccion, setErrorAccion] = useState<FalloDeAccion | null>(null);
   const [avisoAccion, setAvisoAccion] = useState<string | null>(null);
   /*
    * Después de una acción el foco va al aviso (#255). El botón pulsado puede
@@ -255,6 +301,8 @@ export function CapabilitiesSearch({
   const { avisoRef, enfocarAviso } = useAvisoConFoco<HTMLDivElement>();
   /** La nota de «pedir revisión», que cada botón lleva como descripción. */
   const idNotaRevision = useId();
+  /** La consulta en vuelo la pidió «Actualizar el listado», no un filtro. */
+  const refrescoPedido = useRef(false);
 
   /**
    * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
@@ -273,13 +321,30 @@ export function CapabilitiesSearch({
       setRows((previas) => previas.map((fila) => (fila.id === c.id ? actualizada : fila)));
       setAvisoAccion(mensajeDeExito(accion, actualizada));
     } catch (err) {
-      setErrorAccion(
-        err instanceof Error ? err.message : 'No se pudo aplicar el cambio. Intenta de nuevo.',
-      );
+      // Del error sólo se usa `message`. `code`, `status` y `details` viajan
+      // en el mismo objeto y no son para la persona.
+      setErrorAccion({ que: queNoSePudo(accion, c), detalle: detalleDelFallo(err) ?? SIN_DETALLE });
     } finally {
       setOcupada(null);
       enfocarAviso();
     }
+  };
+
+  /**
+   * Vuelve a pedir el listado: las filas y lo que cada una permite.
+   *
+   * El botón que lo pide vive dentro del aviso de error, que se quita al
+   * pulsarlo: sin llevar el foco a otro sitio caería a `<body>`. Va al mismo
+   * contenedor, que pasa a decir que se está actualizando y, cuando la
+   * consulta vuelve, que ya está (o deja paso al fallo de carga, que se
+   * anuncia solo).
+   */
+  const actualizarListado = () => {
+    refrescoPedido.current = true;
+    setErrorAccion(null);
+    setAvisoAccion('Actualizando el listado…');
+    setIntento((n) => n + 1);
+    enfocarAviso();
   };
 
   const cargarTaxonomia = useCallback(() => {
@@ -312,8 +377,18 @@ export function CapabilitiesSearch({
         setRows(filas.capacidades);
         setTotalCapacidades(filas.total);
         setError(null);
+        if (refrescoPedido.current) {
+          refrescoPedido.current = false;
+          setAvisoAccion('Listado actualizado: cada capacidad aparece como está ahora.');
+        }
       } catch (err) {
         if (!vigente) return;
+        if (refrescoPedido.current) {
+          // No se actualizó: el aviso de «actualizando» no puede quedarse, y lo
+          // que pasó lo dice el fallo de carga de abajo.
+          refrescoPedido.current = false;
+          setAvisoAccion(null);
+        }
         setError(
           err instanceof Error
             ? err.message
@@ -587,8 +662,13 @@ export function CapabilitiesSearch({
         */}
       <div ref={avisoRef} tabIndex={-1} className={propios.avisos}>
         {errorAccion && (
-          <div className={styles.error} role="alert">
-            {errorAccion}
+          <div className={propios.fallo} role="alert">
+            <p className={propios.falloQue}>{errorAccion.que}</p>
+            <p className={propios.falloDetalle}>{errorAccion.detalle}</p>
+            <p className={propios.falloDetalle}>{QUE_HACER_SI_CAMBIO}</p>
+            <Button variant="secondary" size="compact" onClick={actualizarListado}>
+              Actualizar el listado
+            </Button>
           </div>
         )}
         {avisoAccion && (
