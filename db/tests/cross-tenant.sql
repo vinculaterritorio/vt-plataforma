@@ -112,21 +112,20 @@ COMMIT;
 -- ===========================================================================
 -- #327 — LO QUE NO DEPENDE DE QUIÉN LEA UNA NECESIDAD AJENA
 --
--- Estos casos valen pase lo que pase con la decisión de compartir necesidades
--- (interinas I-5 e I-6 del 07-10-2026, sin ratificar): son ciertos sobre las 76
--- migraciones de hoy y siguen siéndolo con la propuesta 0092 aplicada, o con
--- cualquier otra política que sea SÓLO DE LECTURA. Quién lee qué, y desde qué
--- estado, NO se afirma aquí: eso está en
--- `db/tests/necesidad-convertida-en-su-region.sql`, que sólo vale si el dueño
--- ratifica.
+-- Estos casos NO dependen de quién lea una necesidad ajena (decisiones I-5 e
+-- I-6 del 07-10-2026, ratificadas el 13-10-2026): son ciertos sobre las 76
+-- migraciones anteriores y siguen siéndolo con la 0092 aplicada, o con
+-- cualquier otra política que sea SÓLO DE LECTURA. Medido por los dos lados:
+-- 55 PASA sin la 0092 y 55 PASA con ella. Quién lee qué, y desde qué estado, NO
+-- se afirma aquí: eso está en `db/tests/necesidad-convertida-en-su-region.sql`.
 --
 -- La partida (`seed-test-tenants.sql`) es la más abierta posible: Org C es una
 -- empresa con una necesidad CONVERTIDA y un borrador, y otra empresa (Org D),
 -- una universidad, un organismo del Estado y un operador declaran SU MISMA
 -- región. Org A, la empresa de arriba, no declara ninguna. Los tres
 -- alcances que el API puede declarar son: ninguno, `admisibilidad` (0081, 0083)
--- y `region` (la propuesta 0092; en una base sin ella es un valor que ninguna
--- política conoce).
+-- y `region` (0092; en una base sin ella es un valor que ninguna política
+-- conoce).
 --
 -- `pg_temp.ve` y `pg_temp.intento` fijan el inquilino y el alcance y los
 -- retiran. Las dos corren como `vt_app_runtime`, con su RLS. `intento` deshace

@@ -1,26 +1,38 @@
--- necesidad-convertida-en-su-region.sql — suite de la PROPUESTA 0092 (#327).
+-- necesidad-convertida-en-su-region.sql — suite de ATAQUE de la migración 0092 (#327).
 --
--- ╔═══════════════════════════════════════════════════════════════════════════╗
--- ║ ESTA SUITE FIJA POLÍTICA. VALE SÓLO SI EL DUEÑO RATIFICA I-5 E I-6.         ║
--- ╚═══════════════════════════════════════════════════════════════════════════╝
--- Mide quién lee una necesidad ajena, desde qué estado y con qué regla de
--- región, tal como lo deja la migración 0092, que es una propuesta SIN SELLAR
--- (interinas I-5 e I-6 del 07-10-2026, `gobernanza/DECISIONES_INTERINAS_2026-10-07.md`,
--- sin ratificar). Sobre una base sin la 0092 esta suite sale en ROJO: es su
--- prueba de que la propuesta hace algo.
---
--- Lo que NO depende de esa decisión —otra empresa no lee, el borrador no sale,
--- nadie escribe lo ajeno— está en `cross-tenant.sql` (327-A0 a 327-A7) y vale
--- pase lo que pase. Aquí cada veredicto lleva su grupo en el identificador:
---
---   327-B-…   FIJA POLÍTICA: cambia de signo si el dueño decide otra cosa.
---   327-G-…   FIJA POLÍTICA y además depende de la decisión nº 2 (quién es
---             «gobierno regional»): mide una política que la 0092 NO instala;
---             la suite la crea dentro de su transacción y la deshace.
---   327-A-…   NO depende de la política: la escritura sigue denegada también
---             sobre la necesidad que sí se lee.
+-- La universidad lee, con el alcance de región declarado, la necesidad
+-- CONVERTIDA de una empresa de su misma región: decisiones I-5 e I-6 del
+-- 07-10-2026 (`gobernanza/DECISIONES_INTERINAS_2026-10-07.md`), ratificadas por
+-- el dueño el 13-10-2026. Sobre una base sin la 0092 esta suite sale en ROJO.
 --
 -- Requisitos: VT-M03-RF-008 (P0, confidencialidad), VT-SEC-TEN-001/004.
+--
+-- ─── CADA VEREDICTO DICE DE QUÉ CLASE ES ────────────────────────────────────
+--
+--   327-R-…   RATIFICADO. Sale literalmente de I-5 e I-6: se ve desde
+--             `converted`; misma región cuando las dos la declaran; la lee la
+--             universidad; otra empresa no. Vale sin condición.
+--
+--   327-D-…   DECISIÓN QUE FALTA, CERRADA POR DEFECTO. La ratificación no lo
+--             cubre y la 0092 deja la opción más protectora. El veredicto fija
+--             ESE valor por defecto: si el dueño decide abrirlo, cambia de signo
+--             a conciencia, con su migración. Son seis:
+--               D-REG  región sin declarar en una o en las dos → no se lee;
+--               D-OPE  la Secretaría Técnica (`operador`) no entra;
+--               D-GOB  el gobierno regional: su política no está instalada;
+--               D-HIJ  no se abre ninguna tabla hija;
+--               D-EST  estados posteriores a `converted` (archivada) → no;
+--               D-DUE  necesidades convertidas cuya dueña no es empresa → no.
+--
+--   327-G-…   Lo mismo que D-GOB, del otro lado: qué haría la política del
+--             gobierno regional, que la 0092 deja ESCRITA Y SIN EJECUTAR. La
+--             suite la crea dentro de su transacción y la deshace.
+--
+--   327-C-…   CONTRASTE con la 0083, que no es de esta migración.
+--
+--   327-A-…   NO depende de ninguna decisión: la escritura sigue denegada
+--             también sobre la necesidad que sí se lee. (El resto de lo que no
+--             depende está en `cross-tenant.sql`, 327-A0 a 327-A7.)
 --
 -- Todo ocurre en UNA transacción que termina en ROLLBACK. La partida se siembra
 -- como superusuario, con sus propias organizaciones, persona e identidad (no
@@ -37,7 +49,7 @@
 
 \set IDENT  'b3270000-0000-4000-8000-0000000000f1'
 \set PERS   'b3270000-0000-4000-8000-0000000000f0'
--- Organizaciones. La región va entre paréntesis.
+-- Organizaciones.
 \set EMP_N  'b3270000-0000-4000-8000-000000000001'
 \set EMP_N2 'b3270000-0000-4000-8000-000000000002'
 \set EMP_B  'b3270000-0000-4000-8000-000000000003'
@@ -176,162 +188,94 @@ SELECT pg_temp.veredicto(
   (SELECT count(*) FROM need WHERE id IN (:'N_CONV', :'N_BORR', :'N_ESTR', :'N_ARCH', :'N_BIO', :'N_SINR', :'N_UNI')) = 7
   AND (SELECT count(*) FROM organization WHERE id IN (:'EMP_N', :'EMP_N2', :'EMP_B', :'EMP_S', :'UNI_N', :'UNI_N2', :'UNI_S', :'EST_1', :'EST_2', :'EST_B', :'OPE_N')) = 11
   AND (SELECT count(*) FROM file_asset WHERE id = :'DOC') = 1,
-  '327-B-00a', 'la partida existe: 11 organizaciones, 7 necesidades y las hijas de la convertida',
+  '327-00a', 'la partida existe: 11 organizaciones, 7 necesidades y las hijas de la convertida',
   'la partida no se sembró: el resto de la suite sería vacuo') AS resultado;
 
-\echo '327-B-00b — la propuesta 0092 está aplicada en esta base'
+\echo '327-00b — la migración 0092 está aplicada en esta base'
 SELECT pg_temp.veredicto(
   (SELECT count(*) FROM pg_policy
     WHERE polrelid = 'public.need'::regclass
       AND polname = 'need_convertida_la_lee_la_universidad_de_su_region'
       AND polcmd = 'r' AND polpermissive AND polwithcheck IS NULL) = 1
   AND to_regprocedure('public.vt_empresas_cuya_necesidad_convertida_lee(text)') IS NOT NULL,
-  '327-B-00b', 'la política de la 0092 existe: permisiva, sólo de lectura y sin WITH CHECK',
-  'la propuesta 0092 NO está aplicada: esta suite mide esa política y sin ella no vale') AS resultado;
-
-\echo '327-B-00c — y no instala la política del gobierno regional (decisión nº 2: queda cerrada)'
-SELECT pg_temp.veredicto(
-  (SELECT count(*) FROM pg_policy WHERE polname = 'need_convertida_la_lee_el_gobierno_regional') = 0,
-  '327-B-00c', 'no hay política para el gobierno regional',
-  'la política del gobierno regional está instalada: alguien abrió la decisión nº 2') AS resultado;
+  '327-00b', 'la política de la 0092 existe: permisiva, sólo de lectura y sin WITH CHECK',
+  'la migración 0092 NO está aplicada: esta suite mide esa política y sin ella no vale') AS resultado;
 
 SET LOCAL ROLE vt_app_runtime;
 
 -- ===========================================================================
--- DECISIÓN Nº 1 — LA REGIÓN. Los cuatro casos, uno por uno.
+-- RATIFICADO — I-5 e I-6, literal.
 -- ===========================================================================
-\echo '327-B-REG — región declarada o no: los cuatro casos'
+\echo '327-R-REG — misma región cuando las dos la declaran'
 SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_CONV') = 1,
-  '327-B-REG-1', 'AMBAS declaran y es la MISMA: la universidad la lee',
+  '327-R-REG-1', 'AMBAS declaran y es la MISMA: la universidad la lee',
   'ambas declaran la misma región y la universidad no la lee') AS resultado;
 SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_BIO') = 0,
-  '327-B-REG-2', 'AMBAS declaran y es DISTINTA: no se lee',
+  '327-R-REG-2', 'AMBAS declaran y es DISTINTA: no se lee',
   'la universidad leyó una necesidad de otra región') AS resultado;
-SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_SINR') = 0,
-  '327-B-REG-3a', 'UNA sin declarar, la dueña: no se lee',
-  'la dueña no declara región y la necesidad se leyó') AS resultado;
-SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_S', 'region', :'N_CONV') = 0,
-  '327-B-REG-3b', 'UNA sin declarar, quien lee: no se lee',
-  'quien lee no declara región y la necesidad se leyó') AS resultado;
-SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_S', 'region', :'N_SINR') = 0,
-  '327-B-REG-4', 'NINGUNA declara: no se lee',
-  'ninguna declara región y la necesidad se leyó') AS resultado;
 
-\echo '327-B-REG-5/6 — la comparación es la de la 0081 y la 0083 (sin mayúsculas ni espacios de borde); una región en blanco es una región sin declarar'
+\echo '327-R-REG-3 — la comparación es la de la 0081 y la 0083: sin mayúsculas ni espacios de borde'
 SAVEPOINT region_escrita_de_otra_forma;
   RESET ROLE;
   UPDATE organization SET region = '  ÑUBLE ' WHERE id = :'EMP_N';
   SET LOCAL ROLE vt_app_runtime;
   SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_CONV') = 1,
-    '327-B-REG-5', '«  ÑUBLE » y «Ñuble» son la misma región',
+    '327-R-REG-3', '«  ÑUBLE » y «Ñuble» son la misma región',
     'la misma región escrita con otras mayúsculas y espacios no se reconoció') AS resultado;
-  RESET ROLE;
-  UPDATE organization SET region = '   ' WHERE id = :'EMP_N';
-  SET LOCAL ROLE vt_app_runtime;
-  SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_CONV') = 0,
-    '327-B-REG-6', 'una región en blanco cuenta como sin declarar: no se lee',
-    'una región en blanco se tomó como declarada') AS resultado;
 ROLLBACK TO SAVEPOINT region_escrita_de_otra_forma;
 
-\echo '327-B-REG-7 — CONTRASTE: por id y con el alcance de la 0083, la misma universidad SÍ lee aunque no declare región (la 0083 abre en ese caso)'
-SELECT pg_temp.veredicto(
-  pg_temp.ve(:'UNI_S', 'admisibilidad', :'N_CONV') = 1 AND pg_temp.ve(:'UNI_S', 'admisibilidad', :'N_SINR') = 1,
-  '327-B-REG-7', 'con vt.alcance = admisibilidad la universidad sin región lee las dos convertidas: la regla de la 0083 y la de la 0092 difieren',
-  'la 0083 ya no abre cuando falta la región: el contraste que documenta la decisión nº 1 cambió') AS resultado;
-
--- ===========================================================================
--- DESDE QUÉ ESTADO.
--- ===========================================================================
-\echo '327-B-EST — sólo converted'
+\echo '327-R-EST — se ve desde converted, no antes'
 SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', e.need) = e.esperado,
-  '327-B-EST-' || e.n, e.estado || ': ' || CASE e.esperado WHEN 1 THEN 'se lee' ELSE 'no se lee' END,
+  '327-R-EST-' || e.n, e.estado || ': ' || CASE e.esperado WHEN 1 THEN 'se lee' ELSE 'no se lee' END,
   e.estado || ': la universidad ' || CASE e.esperado WHEN 1 THEN 'no la leyó' ELSE 'la leyó' END) AS resultado
   FROM (VALUES (1, 'borrador (draft)',          :'N_BORR'::uuid, 0),
                (2, 'estructurada (structured)', :'N_ESTR'::uuid, 0),
-               (3, 'convertida (converted)',    :'N_CONV'::uuid, 1),
-               (4, 'archivada (archived)',      :'N_ARCH'::uuid, 0)) AS e(n, estado, need, esperado)
+               (3, 'convertida (converted)',    :'N_CONV'::uuid, 1)) AS e(n, estado, need, esperado)
  ORDER BY e.n;
 
-\echo '327-B-EST-5 — si la dueña archiva la convertida, deja de leerse'
-SAVEPOINT se_archiva;
-  SELECT pg_temp.fijar(:'EMP_N', '');
-  UPDATE need SET status = 'archived', updated_at = now() WHERE id = :'N_CONV';
-  SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_CONV') = 0,
-    '327-B-EST-5', 'archivada después de convertida: la universidad deja de leerla',
-    'la universidad sigue leyendo una necesidad que ya no está convertida') AS resultado;
-ROLLBACK TO SAVEPOINT se_archiva;
-
--- ===========================================================================
--- QUIÉN.
--- ===========================================================================
-\echo '327-B-QUI — quién lee la convertida de la empresa de Ñuble con el alcance declarado'
+\echo '327-R-QUI — la lee la universidad; otra empresa, no'
 SELECT pg_temp.veredicto(pg_temp.ve(q.org, 'region', :'N_CONV') = q.esperado,
-  '327-B-QUI-' || q.n, q.quien || ': ' || CASE q.esperado WHEN 1 THEN 'la lee' ELSE 'no la lee' END,
+  '327-R-QUI-' || q.n, q.quien || ': ' || CASE q.esperado WHEN 1 THEN 'la lee' ELSE 'no la lee' END,
   q.quien || ': ' || CASE q.esperado WHEN 1 THEN 'no la leyó' ELSE 'la leyó' END) AS resultado
-  FROM (VALUES (1, 'la universidad de su región',               :'UNI_N'::uuid,  1),
-               (2, 'la otra universidad de su región',          :'UNI_N2'::uuid, 1),
-               (3, 'OTRA EMPRESA de su región',                 :'EMP_N2'::uuid, 0),
-               (4, 'el OPERADOR de su región',                  :'OPE_N'::uuid,  0),
-               (5, 'un ORGANISMO DEL ESTADO de su región',      :'EST_1'::uuid,  0),
-               (6, 'nadie (sin inquilino)',                     NULL::uuid,      0)) AS q(n, quien, org, esperado)
+  FROM (VALUES (1, 'la universidad de su región',      :'UNI_N'::uuid,  1),
+               (2, 'la otra universidad de su región', :'UNI_N2'::uuid, 1),
+               (3, 'OTRA EMPRESA de su región',        :'EMP_N2'::uuid, 0)) AS q(n, quien, org, esperado)
  ORDER BY q.n;
 
-\echo '327-B-QUI-7 — sin declarar el alcance, la universidad no la lee (listados que no lo declaran no cambian)'
-SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', '', :'N_CONV') = 0,
-  '327-B-QUI-7', 'universidad sin alcance: 0 filas',
-  'la universidad leyó la convertida sin declarar el alcance') AS resultado;
-
-\echo '327-B-QUI-8 — sólo las de EMPRESAS: la convertida de otra universidad de su región no se lee'
-SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_UNI') = 0,
-  '327-B-QUI-8', 'la dueña no es empresa: no se comparte',
-  'la universidad leyó la necesidad de otra universidad') AS resultado;
-
-\echo '327-B-QUI-9 — la universidad de Ñuble lee EXACTAMENTE una necesidad ajena, y los demás ninguna'
+\echo '327-R-QUI-4 — y lee EXACTAMENTE una necesidad ajena; la otra empresa, ninguna'
 SELECT pg_temp.veredicto(
   pg_temp.cuenta(q.org, 'region', format('SELECT count(*) FROM need WHERE organization_id <> %L', q.org)) = q.esperado,
-  '327-B-QUI-9' || q.letra, q.quien || ': ' || q.esperado || ' ajena(s)',
+  '327-R-QUI-4' || q.letra, q.quien || ': ' || q.esperado || ' ajena(s)',
   q.quien || ': no lee ' || q.esperado || ' ajena(s)') AS resultado
-  FROM (VALUES ('a', 'universidad de Ñuble',      :'UNI_N'::uuid, 1),
-               ('b', 'universidad sin región',    :'UNI_S'::uuid, 0),
-               ('c', 'otra empresa de Ñuble',     :'EMP_N2'::uuid, 0),
-               ('d', 'operador de Ñuble',         :'OPE_N'::uuid, 0),
-               ('e', 'organismo del Estado',      :'EST_1'::uuid, 0)) AS q(letra, quien, org, esperado)
+  FROM (VALUES ('a', 'universidad de Ñuble',  :'UNI_N'::uuid,  1),
+               ('b', 'otra empresa de Ñuble', :'EMP_N2'::uuid, 0)) AS q(letra, quien, org, esperado)
  ORDER BY q.letra;
 
-\echo '327-B-QUI-10 — los dos alcances NO se suman: con «region» el operador no lee ni lo que la 0081 le abre con «admisibilidad»'
-SAVEPOINT desafio_enviado;
-  SELECT pg_temp.fijar(:'EMP_N', '');
-  UPDATE challenge SET status = 'submitted', updated_at = now() WHERE id = :'DESAF';
-  SELECT pg_temp.veredicto(
-    pg_temp.ve(:'OPE_N', 'admisibilidad', :'N_CONV') = 1 AND pg_temp.ve(:'OPE_N', 'region', :'N_CONV') = 0,
-    '327-B-QUI-10', 'operador con desafío enviado: lee con «admisibilidad» (0081) y no con «region»',
-    'el alcance «region» abrió al operador una lectura de la 0081, o la 0081 dejó de abrirla') AS resultado;
-  SELECT pg_temp.veredicto(
-    pg_temp.cuenta(:'UNI_N', 'region', format('SELECT count(*) FROM challenge WHERE id = %L', :'DESAF')) = 0,
-    '327-B-QUI-11', 'la universidad no lee el desafío, ni enviado',
-    'la universidad leyó el desafío de la empresa') AS resultado;
-ROLLBACK TO SAVEPOINT desafio_enviado;
+\echo '327-R-PLAN — la respuesta cambia con el inquilino y el alcance dentro de UNA transacción (la función es STABLE y va envuelta)'
+SELECT pg_temp.veredicto(
+  (SELECT string_agg(pg_temp.ve(v.org, v.alcance, :'N_CONV')::text, ',' ORDER BY v.n)
+     FROM (VALUES (1, :'UNI_N'::uuid,  'region'),
+                  (2, :'UNI_N'::uuid,  ''),
+                  (3, :'UNI_N'::uuid,  'region'),
+                  (4, :'EMP_N2'::uuid, 'region'),
+                  (5, :'UNI_N2'::uuid, 'region'),
+                  (6, :'EMP_N2'::uuid, ''),
+                  (7, :'UNI_N'::uuid,  'region'),
+                  (8, :'UNI_N'::uuid,  '')) AS v(n, org, alcance)) = '1,0,1,0,1,0,1,0',
+  '327-R-PLAN-1', 'ocho ejecuciones seguidas: 1,0,1,0,1,0,1,0',
+  'la respuesta no siguió al inquilino o al alcance: se reutilizó un resultado anterior') AS resultado;
 
 -- ===========================================================================
--- TABLAS HIJAS — ninguna se abre.
+-- NO DEPENDE DE NINGUNA DECISIÓN.
 -- ===========================================================================
-\echo '327-B-HIJ — la universidad que lee la necesidad no lee ninguna de sus hijas con el alcance «region»'
-SELECT pg_temp.veredicto(pg_temp.cuenta(:'UNI_N', 'region', h.consulta) = 0,
-  '327-B-HIJ-' || h.n, h.tabla || ': 0 filas',
-  h.tabla || ': la universidad leyó filas de la dueña') AS resultado
-  FROM (VALUES
-    (1, 'file_asset (documentos)',  format('SELECT count(*) FROM file_asset WHERE organization_id = %L', :'EMP_N')),
-    (2, 'challenge',                format('SELECT count(*) FROM challenge WHERE organization_id = %L', :'EMP_N')),
-    (3, 'audit_event (bitácora)',   format('SELECT count(*) FROM audit_event WHERE organization_id = %L', :'EMP_N')),
-    (4, 'field_origin',             format('SELECT count(*) FROM field_origin WHERE organization_id = %L', :'EMP_N')),
-    (5, 'ai_suggestion',            format('SELECT count(*) FROM ai_suggestion WHERE organization_id = %L', :'EMP_N')),
-    (6, 'ai_interaction',           format('SELECT count(*) FROM ai_interaction WHERE organization_id = %L', :'EMP_N'))
-  ) AS h(n, tabla, consulta)
- ORDER BY h.n;
+\echo '327-A-ALC — sin declarar el alcance, o sin inquilino, no se lee nada ajeno'
+SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', '', :'N_CONV') = 0,
+  '327-A-ALC-1', 'universidad sin alcance declarado: 0 filas',
+  'la universidad leyó la convertida sin declarar el alcance') AS resultado;
+SELECT pg_temp.veredicto(pg_temp.ve(NULL, 'region', :'N_CONV') = 0,
+  '327-A-ALC-2', 'con el alcance declarado y sin inquilino: 0 filas',
+  'sin inquilino se leyó una necesidad') AS resultado;
 
--- ===========================================================================
--- ESCRITURA — no depende de la política: se mide sobre la necesidad que SÍ se lee.
--- ===========================================================================
 \echo '327-A-ESC — la universidad LEE la convertida y no la escribe'
 SELECT pg_temp.veredicto(pg_temp.intento(:'UNI_N', 'region', e.sentencia) = ANY (e.admitidos),
   '327-A-ESC-' || e.n, e.que,
@@ -376,27 +320,110 @@ SELECT pg_temp.veredicto(
 SET LOCAL ROLE vt_app_runtime;
 
 -- ===========================================================================
--- EL PLAN EN CACHÉ — la misma sentencia, ocho veces, cambiando inquilino y alcance.
+-- DECISIONES QUE FALTAN — CERRADAS POR DEFECTO.
 -- ===========================================================================
-\echo '327-B-PLAN — la respuesta cambia con el inquilino y el alcance dentro de UNA transacción (la función es STABLE y va envuelta)'
+\echo '327-D-REG — DECISIÓN QUE FALTA: región sin declarar en una o en las dos. Por defecto, no se lee'
+SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_SINR') = 0,
+  '327-D-REG-1', 'UNA sin declarar, la dueña: no se lee',
+  'la dueña no declara región y la necesidad se leyó') AS resultado;
+SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_S', 'region', :'N_CONV') = 0,
+  '327-D-REG-2', 'UNA sin declarar, quien lee: no se lee',
+  'quien lee no declara región y la necesidad se leyó') AS resultado;
+SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_S', 'region', :'N_SINR') = 0,
+  '327-D-REG-3', 'NINGUNA declara: no se lee',
+  'ninguna declara región y la necesidad se leyó') AS resultado;
 SELECT pg_temp.veredicto(
-  (SELECT string_agg(pg_temp.ve(v.org, v.alcance, :'N_CONV')::text, ',' ORDER BY v.n)
-     FROM (VALUES (1, :'UNI_N'::uuid,  'region'),
-                  (2, :'UNI_N'::uuid,  ''),
-                  (3, :'UNI_N'::uuid,  'region'),
-                  (4, :'EMP_N2'::uuid, 'region'),
-                  (5, :'UNI_S'::uuid,  'region'),
-                  (6, :'UNI_N2'::uuid, 'region'),
-                  (7, :'OPE_N'::uuid,  'region'),
-                  (8, :'UNI_N'::uuid,  'region')) AS v(n, org, alcance)) = '1,0,1,0,0,1,0,1',
-  '327-B-PLAN-1', 'ocho ejecuciones seguidas: 1,0,1,0,0,1,0,1',
-  'la respuesta no siguió al inquilino o al alcance: se reutilizó un resultado anterior') AS resultado;
+  pg_temp.cuenta(:'UNI_S', 'region', format('SELECT count(*) FROM need WHERE organization_id <> %L', :'UNI_S')) = 0,
+  '327-D-REG-4', 'la universidad sin región no lee ninguna necesidad ajena',
+  'la universidad sin región leyó necesidades ajenas') AS resultado;
+SAVEPOINT region_en_blanco;
+  RESET ROLE;
+  UPDATE organization SET region = '   ' WHERE id = :'EMP_N';
+  SET LOCAL ROLE vt_app_runtime;
+  SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_CONV') = 0,
+    '327-D-REG-5', 'una región en blanco cuenta como sin declarar: no se lee',
+    'una región en blanco se tomó como declarada') AS resultado;
+ROLLBACK TO SAVEPOINT region_en_blanco;
+
+\echo '327-C-REG — CONTRASTE: por id y con el alcance de la 0083, la misma universidad SÍ lee aunque no declare región (la 0083 abre en ese caso)'
+SELECT pg_temp.veredicto(
+  pg_temp.ve(:'UNI_S', 'admisibilidad', :'N_CONV') = 1 AND pg_temp.ve(:'UNI_S', 'admisibilidad', :'N_SINR') = 1,
+  '327-C-REG-1', 'con vt.alcance = admisibilidad la universidad sin región lee las dos convertidas: la regla de la 0083 y la de la 0092 difieren',
+  'la 0083 ya no abre cuando falta la región: el contraste que documenta la decisión cambió') AS resultado;
+
+\echo '327-D-OPE — DECISIÓN QUE FALTA: si la Secretaría Técnica (operador) entra. Por defecto, no'
+SELECT pg_temp.veredicto(pg_temp.ve(:'OPE_N', 'region', :'N_CONV') = 0,
+  '327-D-OPE-1', 'el operador de su región no la lee',
+  'el operador leyó la convertida con el alcance de región') AS resultado;
+SELECT pg_temp.veredicto(
+  pg_temp.cuenta(:'OPE_N', 'region', format('SELECT count(*) FROM need WHERE organization_id <> %L', :'OPE_N')) = 0,
+  '327-D-OPE-2', 'el operador no lee ninguna necesidad ajena con el alcance de región',
+  'el operador leyó necesidades ajenas con el alcance de región') AS resultado;
+SAVEPOINT desafio_enviado;
+  SELECT pg_temp.fijar(:'EMP_N', '');
+  UPDATE challenge SET status = 'submitted', updated_at = now() WHERE id = :'DESAF';
+  SELECT pg_temp.veredicto(
+    pg_temp.ve(:'OPE_N', 'admisibilidad', :'N_CONV') = 1 AND pg_temp.ve(:'OPE_N', 'region', :'N_CONV') = 0,
+    '327-D-OPE-3', 'los dos alcances NO se suman: con un desafío enviado el operador lee con «admisibilidad» (0081) y no con «region»',
+    'el alcance «region» abrió al operador una lectura de la 0081, o la 0081 dejó de abrirla') AS resultado;
+  SELECT pg_temp.veredicto(
+    pg_temp.cuenta(:'UNI_N', 'region', format('SELECT count(*) FROM challenge WHERE id = %L', :'DESAF')) = 0,
+    '327-D-HIJ-0', 'la universidad no lee el desafío nacido de la necesidad, ni enviado',
+    'la universidad leyó el desafío de la empresa') AS resultado;
+ROLLBACK TO SAVEPOINT desafio_enviado;
+
+\echo '327-D-GOB — DECISIÓN QUE FALTA: quién es «gobierno regional» en la base. Por defecto su política NO está instalada y no lee'
+RESET ROLE;
+SELECT pg_temp.veredicto(
+  (SELECT count(*) FROM pg_policy WHERE polname = 'need_convertida_la_lee_el_gobierno_regional') = 0,
+  '327-D-GOB-1', 'no hay política para el gobierno regional',
+  'la política del gobierno regional está instalada: alguien abrió la decisión; esta suite hay que revisarla') AS resultado;
+SET LOCAL ROLE vt_app_runtime;
+SELECT pg_temp.veredicto(
+  pg_temp.ve(g.org, 'region', :'N_CONV') = 0
+  AND pg_temp.cuenta(g.org, 'region', format('SELECT count(*) FROM need WHERE organization_id <> %L', g.org)) = 0,
+  '327-D-GOB-' || g.n, g.quien || ': no lee ninguna necesidad ajena',
+  g.quien || ': leyó una necesidad ajena sin política que lo abra') AS resultado
+  FROM (VALUES (2, 'un organismo del Estado de su región',    :'EST_1'::uuid),
+               (3, 'otro organismo del Estado de su región',  :'EST_2'::uuid),
+               (4, 'un organismo del Estado de otra región',  :'EST_B'::uuid)) AS g(n, quien, org)
+ ORDER BY g.n;
+
+\echo '327-D-HIJ — DECISIÓN QUE FALTA: qué tablas hijas se abren. Por defecto, ninguna'
+SELECT pg_temp.veredicto(pg_temp.cuenta(:'UNI_N', 'region', h.consulta) = 0,
+  '327-D-HIJ-' || h.n, h.tabla || ': 0 filas',
+  h.tabla || ': la universidad leyó filas de la dueña') AS resultado
+  FROM (VALUES
+    (1, 'file_asset (documentos)',  format('SELECT count(*) FROM file_asset WHERE organization_id = %L', :'EMP_N')),
+    (2, 'challenge',                format('SELECT count(*) FROM challenge WHERE organization_id = %L', :'EMP_N')),
+    (3, 'audit_event (bitácora)',   format('SELECT count(*) FROM audit_event WHERE organization_id = %L', :'EMP_N')),
+    (4, 'field_origin',             format('SELECT count(*) FROM field_origin WHERE organization_id = %L', :'EMP_N')),
+    (5, 'ai_suggestion',            format('SELECT count(*) FROM ai_suggestion WHERE organization_id = %L', :'EMP_N')),
+    (6, 'ai_interaction',           format('SELECT count(*) FROM ai_interaction WHERE organization_id = %L', :'EMP_N'))
+  ) AS h(n, tabla, consulta)
+ ORDER BY h.n;
+
+\echo '327-D-EST — DECISIÓN QUE FALTA: qué estados posteriores a converted cuentan. Por defecto, sólo converted'
+SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_ARCH') = 0,
+  '327-D-EST-1', 'archivada (archived): no se lee',
+  'la universidad leyó una necesidad archivada') AS resultado;
+SAVEPOINT se_archiva;
+  SELECT pg_temp.fijar(:'EMP_N', '');
+  UPDATE need SET status = 'archived', updated_at = now() WHERE id = :'N_CONV';
+  SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_CONV') = 0,
+    '327-D-EST-2', 'archivada después de convertida: la universidad deja de leerla',
+    'la universidad sigue leyendo una necesidad que ya no está convertida') AS resultado;
+ROLLBACK TO SAVEPOINT se_archiva;
+
+\echo '327-D-DUE — DECISIÓN QUE FALTA: las convertidas cuya dueña no es una empresa. Por defecto, no se comparten'
+SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_UNI') = 0,
+  '327-D-DUE-1', 'la convertida de otra universidad de su región no se lee',
+  'la universidad leyó la necesidad de otra universidad') AS resultado;
 
 -- ===========================================================================
--- DECISIÓN Nº 2 — EL GOBIERNO REGIONAL.
+-- EL GOBIERNO REGIONAL — qué haría su política, que la 0092 NO instala.
 --
--- La 0092 deja esta política ESCRITA Y SIN EJECUTAR. Aquí se instala dentro de
--- la transacción (que termina en ROLLBACK) para medir qué haría: es la misma
+-- Se instala dentro de la transacción (que termina en ROLLBACK): es la misma
 -- sentencia que el bloque «GOBIERNO REGIONAL» de la migración.
 -- ===========================================================================
 \echo '== Se instala, sólo dentro de esta transacción, la política del gobierno regional =='
@@ -450,6 +477,6 @@ SELECT pg_temp.veredicto(
 \echo '327-G-13 — LO QUE LA BASE NO DISTINGUE: otro organismo del Estado de la región lee exactamente lo mismo'
 SELECT pg_temp.veredicto(pg_temp.ve(:'EST_2', 'region', :'N_CONV') = 1,
   '327-G-13', 'el segundo organismo «estado» también la lee: la base no separa al que observa (GORE) de los que no (I-2: CORFO, SERCOTEC), ni de una Secretaría Técnica dada de alta como «estado»',
-  'la base ya distingue entre organismos del Estado: la decisión nº 2 cambió y esta suite hay que reescribirla') AS resultado;
+  'la base ya distingue entre organismos del Estado: la decisión cambió y esta suite hay que reescribirla') AS resultado;
 
 ROLLBACK;
