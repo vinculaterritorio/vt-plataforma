@@ -189,6 +189,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   /** La fila de escrituras. Nunca rechaza: cada eslabón traga su fallo. */
   const filaDeEscrituras = useRef<Promise<void>>(Promise.resolve());
   const enVuelo = useRef(0);
+  /*
+   * Para quien YA volaba cuando el mundo cambió (H3 del CONTRA de #337). La
+   * auto-activación pregunta por los contextos y, a la vuelta, tiene que saber
+   * dos cosas que su `session` —la del render en que nació— no le dice:
+   *
+   *   · qué fue lo ÚLTIMO que contestó el servidor sobre la sesión;
+   *   · si entre tanto alguien PIDIÓ escribirla, haya vuelto esa petición o no.
+   *     Una activación a mano que todavía vuela no ha cambiado la sesión, y sin
+   *     esta cuenta la del «último» se encolaba detrás de ella y ganaba.
+   *
+   * Son `ref` porque se leen desde una función en vuelo, no desde el render.
+   */
+  const sesionAlDia = useRef<Session | null>(null);
+  const escriturasPedidas = useRef(0);
+
+  /** El único sitio donde se escribe la sesión: estado y `ref`, a la vez. */
+  const fijarSesion = useCallback((data: Session | null) => {
+    sesionAlDia.current = data;
+    setSession(data);
+  }, []);
 
   const empezar = useCallback(() => {
     enVuelo.current += 1;
@@ -225,7 +245,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (epoca.current !== epocaAlSalir) continue;
 
         if (turno === ultimaLectura.current) {
-          setSession(data);
+          fijarSesion(data);
           setError(fallo);
           if (data?.activeContext) {
             // Con un contexto activo, lo que pasó al llegar ya no es noticia.
@@ -238,11 +258,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       terminar();
     }
-  }, [empezar, terminar]);
+  }, [empezar, terminar, fijarSesion]);
 
   /** Mete una escritura en la fila y deja en la sesión lo que el servidor contestó. */
   const escribir = useCallback(
     async (operacion: () => Promise<Session>, mensajeDeFallo: string): Promise<void> => {
+      // Se cuenta al PEDIRLA, antes de esperar turno: quien ya volaba tiene que
+      // enterarse de que hay una elección en camino aunque todavía no haya vuelto.
+      escriturasPedidas.current += 1;
       empezar();
       const anterior = filaDeEscrituras.current;
       const esta = (async () => {
@@ -250,7 +273,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         epoca.current += 1;
         try {
           const data = await operacion();
-          setSession(data);
+          fijarSesion(data);
           setError(null);
           // La persona ya está en un contexto: el aviso de la llegada sobra.
           setUltimoSinAbrir(null);
@@ -273,7 +296,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         terminar();
       }
     },
-    [empezar, terminar],
+    [empezar, terminar, fijarSesion],
   );
 
   const activateContext = useCallback(
@@ -312,12 +335,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    */
   useEffect(() => {
     if (esRutaPublica(pathname)) {
-      setSession(null);
+      fijarSesion(null);
       setLoading(false);
       return;
     }
     refreshSession();
-  }, [refreshSession, pathname]);
+  }, [refreshSession, fijarSesion, pathname]);
 
   /**
    * B-04 y #337: al llegar sin contexto, abrir el ÚLTIMO que la persona usó.
@@ -398,7 +421,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // sesión misma (`ultimoContextoSinAbrir`), sin esperar a nada.
         if (!hayUltimoContextoQueAbrir(session)) return;
 
+        const pedidasAlPreguntar = escriturasPedidas.current;
         const contexts = await getContexts();
+        /*
+         * H3 del CONTRA de #337: lo que era cierto al preguntar puede no serlo
+         * al volver. Mientras la lista volaba la persona pudo elegir OTRO
+         * contexto a mano —el chip de la barra sigue ahí—. Si ya hay contexto,
+         * o si alguien pidió uno y todavía viene de camino, no se activa el
+         * «último»: se encolaría detrás de su elección y la sacaría de ella.
+         * Tampoco se avisa de nada: no falló nada, eligió la persona.
+         */
+        const ahora = sesionAlDia.current;
+        if (!ahora || ahora.activeContext) return;
+        if (escriturasPedidas.current !== pedidasAlPreguntar) return;
+
         const marcadas = contexts.filter((ctx) => ctx.lastUsed === true);
         if (marcadas.length !== 1) {
           // Ninguna: dejó de estar vigente entre una respuesta y la otra.

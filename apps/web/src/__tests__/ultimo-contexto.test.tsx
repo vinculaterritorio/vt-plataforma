@@ -252,6 +252,33 @@ const monta = () =>
     </SessionProvider>,
   );
 
+/**
+ * Un botón que activa un contexto SIN pasar por el selector, fuera del `Shell`
+ * para que exista también mientras la aplicación dice «Abriendo…». Hace falta
+ * para tener una activación a mano y la auto-activación en vuelo a la vez, con
+ * cada respuesta soltada cuando la prueba quiere.
+ */
+function Sonda() {
+  const { activateContext } = useSession();
+  return (
+    <button type="button" onClick={() => void activateContext(REPRESENTANTE.membershipId).catch(() => {})}>
+      elegir representante a mano
+    </button>
+  );
+}
+
+const montaConSonda = () =>
+  render(
+    <SessionProvider>
+      <Sonda />
+      <SessionGuard>
+        <Shell>
+          <Pantalla />
+        </Shell>
+      </SessionGuard>
+    </SessionProvider>,
+  );
+
 const pedidasDe = (prefijo: string) => PEDIDAS.filter((p) => p.startsWith(prefijo));
 const chipConContexto = () => screen.getByRole('button', { name: /^Contexto activo:/ });
 const chipSinContexto = () => screen.getByRole('button', { name: /Todavía no has elegido un contexto/ });
@@ -627,6 +654,84 @@ describe('#337 · perder el contexto a mitad de sesión no abre otro por su cuen
     expect(aviso.textContent).not.toContain('Tu último contexto');
     expect(chipSinContexto()).toBeDefined();
     expect(screen.getByText(ELIGE)).toBeDefined();
+  });
+});
+
+/*
+ * H3 del CONTRA de #337 (venía de antes de #337). La auto-activación pregunta
+ * por los contextos y, cuando llega la lista, activa la marcada. Entre la
+ * pregunta y la respuesta la persona puede elegir OTRO a mano —el chip de la
+ * barra está ahí y sus opciones no se deshabilitan por esa lectura—: al llegar
+ * la lista se encolaba la activación del «último» detrás de la suya, y
+ * terminaba en un contexto que no era el que acababa de elegir.
+ */
+describe('#337 · si la persona elige a mano mientras se abre el último, manda lo que eligió', () => {
+  it('por el selector de la barra, con la lista de la auto-activación en el aire: sólo se activa lo que eligió', async () => {
+    servidor.ultima = GESTORA.membershipId;
+    // Sólo se retiene la PRIMERA lista, la de la auto-activación; la que pide
+    // el selector al abrirse pasa.
+    let retenida = false;
+    servidor.retener = (p) => {
+      if (p !== 'GET /contexts' || retenida) return false;
+      retenida = true;
+      return true;
+    };
+    monta();
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toBe(`${ABRIENDO}…`);
+
+    // Mientras tanto, la persona abre el selector y elige la OTRA.
+    fireEvent.click(chipSinContexto());
+    const dialogo = await waitFor(() => {
+      const d = document.querySelector('dialog');
+      expect(d?.open).toBe(true);
+      return d as HTMLDialogElement;
+    });
+    fireEvent.click(
+      await within(dialogo).findByRole('button', {
+        name: 'Universidad Adventista de Chile, Representante empresarial',
+      }),
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: /como representante_empresarial$/ })).toBeDefined();
+
+    // Y AHORA llega la lista que se pidió antes, con la gestora marcada.
+    await soltar('GET /contexts');
+    await asentar();
+
+    expect(
+      pedidasDe(ACTIVAR),
+      'tras elegir a mano, la auto-activación activó además el «último» y la sacó de lo que eligió',
+    ).toEqual([`${ACTIVAR} ${REPRESENTANTE.membershipId}`]);
+    expect(servidor.activa).toBe(REPRESENTANTE.membershipId);
+    expect(chipConContexto().textContent).toContain(ETIQUETA.representante_empresarial);
+    expect(screen.queryByRole('alert'), 'avisó de un último contexto que nadie quiso abrir').toBeNull();
+  });
+
+  it('y si su activación TODAVÍA vuela cuando llega la lista (la sesión sigue sin contexto), tampoco se encola la otra', async () => {
+    servidor.ultima = GESTORA.membershipId;
+    servidor.retener = (p) => p === 'GET /contexts' || p.startsWith(ACTIVAR);
+    montaConSonda();
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'elegir representante a mano' }));
+    // La lista de la auto-activación y la activación a mano, las dos en el aire.
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(2));
+
+    await soltar('GET /contexts');
+    await asentar();
+    // Lo que se pida a partir de aquí pasa: si se encoló otra activación, saldrá.
+    servidor.retener = null;
+    await soltar(ACTIVAR);
+    await asentar();
+    await asentar();
+
+    expect(
+      pedidasDe(ACTIVAR),
+      'la activación del «último» se encoló detrás de la que eligió la persona y ganó',
+    ).toEqual([`${ACTIVAR} ${REPRESENTANTE.membershipId}`]);
+    expect(servidor.activa).toBe(REPRESENTANTE.membershipId);
+    expect(await screen.findByRole('heading', { level: 1, name: /como representante_empresarial$/ })).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
