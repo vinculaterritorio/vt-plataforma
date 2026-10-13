@@ -90,6 +90,14 @@ export interface ReceivedInvitation {
   expiresAt: string;
   respondedAt: string | null;
   responseNote: string | null;
+  /**
+   * De qué LADO vino la respuesta (0089, #343; concilio del 13-10-2026, P8):
+   * `invited`, la respondió la propia organización invitada; `inviter`, la dejó
+   * anotada la organización que invita. `null` mientras está pendiente. Es un
+   * código de parte, no una persona. Opcional como en el OpenAPI
+   * (`ReceivedInvitation.required` no lo lista): un API anterior no lo manda.
+   */
+  respondedBy?: "invited" | "inviter" | null;
   /** La capacidad PROPIA por la que la invitan. */
   capabilityId: string;
   capabilityTitle: string | null;
