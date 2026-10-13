@@ -1,4 +1,5 @@
--- m04-la-invitada-lee-y-responde.sql — suite de ATAQUE de la migración 0089 (#343).
+-- m04-la-invitada-lee-y-responde.sql — suite de ATAQUE de la migración 0089 (#343)
+-- y de la 0094, que le exige la hora de la respuesta también a quien invita.
 --
 -- El defecto, visto en el navegador el 07-10-2026: una empresa invita a una
 -- universidad a colaborar en su desafío y la universidad no se entera nunca.
@@ -425,7 +426,9 @@ COMMIT;
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
   -- I7 e I8 NACEN respondidas, y desde P8 eso también queda atribuido: sólo
-  -- puede decir que las anotó quien invita, con la persona de la sesión.
+  -- puede decir que las anotó quien invita, con la persona de la sesión. Y
+  -- desde la 0094 (Q-5) con la hora de ESTA transacción: no se fecha una
+  -- respuesta en el pasado, tampoco al insertarla (INV-21d).
   SELECT pg_temp.persona(:'RODRIGO');
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, sent_at, expires_at,
                                         responded_at, responded_side, responded_by) VALUES
@@ -437,11 +440,11 @@ BEGIN;
      NULL, NULL, NULL),
     -- I7: a UBB sobre D2, RECHAZADA (lo anotó quien invita).
     (:'I7',  :'AGRI', :'C25', 'rechazada', :'RODRIGO', now() - interval '3 days',  now() + interval '11 days',
-     now() - interval '1 day', 'quien_invita', :'RODRIGO'),
-    -- I8: a UnACh sobre D4, ACEPTADA hace tiempo: su plazo ya pasó. Es la ÚNICA
+     now(), 'quien_invita', :'RODRIGO'),
+    -- I8: a UnACh sobre D4, ACEPTADA y con su plazo ya pasado. Es la ÚNICA
     -- invitación de UnACh a D4, para que el caso mida esta fila y no otra.
     (:'I8',  :'AGRI', :'C16', 'aceptada',  :'RODRIGO', now() - interval '30 days', now() - interval '16 days',
-     now() - interval '20 days', 'quien_invita', :'RODRIGO');
+     now(), 'quien_invita', :'RODRIGO');
 COMMIT;
 
 \echo 'INV-08 — QUÉ CIERRA LA LECTURA (decisión A): vencida, expirada y rechazada no leen; aceptada sí, aunque su plazo pasara'
@@ -1166,3 +1169,109 @@ BEGIN;
            'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-20l',
            'el caso anterior se deshizo: el disparador vuelve a rechazar que se cambie el lado de una respondida') AS resultado;
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- Q-5 del CONTRA (#343, 13-10-2026). La hora de la respuesta sólo se le exigía a
+-- la invitada. Por SQL, la organización que invita anotaba una respuesta fechada
+-- treinta días atrás —antes de haber enviado la invitación— o en el futuro, y
+-- entraba (medido por el CONTRA sobre la 0089: «aceptado» las dos). La 0089 ya
+-- estaba integrada, así que lo corrige una migración nueva, la 0094: redefine
+-- la función del disparador, y `responded_at` pasa a ser el `now()` de la
+-- transacción para las DOS partes, también en una invitación que nace
+-- respondida. Sobre la 0089 sola estos casos dan 4 FALLA (INV-21a, b, c y d).
+\echo 'INV-21 — LA HORA DE LA RESPUESTA ES LA DE LA TRANSACCIÓN, TAMBIÉN PARA QUIEN INVITA (Q-5): ni atrás, ni adelante, ni sin hora, ni al nacer'
+BEGIN;
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT pg_temp.persona(:'RODRIGO');
+  -- I11: de Agrícola a UBB, enviada y en plazo. Todo lo demás va en regla: su
+  -- lado y su persona. Lo único que cambia es la hora. Cada intento se DESHACE
+  -- después de su veredicto: si uno entrara, no le taparía el sitio al siguiente.
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() - interval ''30 days'', responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I11')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-21a',
+           'quien invita no fecha la respuesta treinta días atrás') AS resultado;
+  ROLLBACK TO ataque;
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() + interval ''30 days'', responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I11')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-21b',
+           'ni en el futuro') AS resultado;
+  ROLLBACK TO ataque;
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''rechazada'', responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I11')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-21c',
+           'ni la anota sin hora: lo rechaza el disparador, antes que el CHECK de la 0014') AS resultado;
+  ROLLBACK TO ataque;
+  -- Y al NACER: si no, bastaría insertarla ya respondida para fecharla cuando se quisiera.
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, ''aceptada'', %L, now() + interval ''14 days'', now() - interval ''30 days'', ''quien_invita'', %L)',
+             :'AGRI', :'C12', :'RODRIGO', :'RODRIGO')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-21d',
+           'ni nace respondida con otra hora que la de su transacción') AS resultado;
+  ROLLBACK TO ataque;
+  -- Tras los cuatro intentos, I11 sigue enviada y C12 con su única invitación.
+  SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
+                     WHERE id = :'I11' AND status = 'enviada' AND responded_at IS NULL
+                       AND responded_side IS NULL AND responded_by IS NULL) = 1
+               AND (SELECT count(*) FROM collaboration_invitation WHERE candidate_id = :'C12') = 1
+    THEN 'PASA  INV-21e (tras los cuatro intentos la invitación sigue enviada, y no nació ninguna de más)'
+    ELSE 'FALLA INV-21e (algún intento de fechar la respuesta dejó huella)' END AS resultado;
+COMMIT;
+
+-- LÍMITE DECLARADO, NO UNA REGLA (Q-5; la cabecera de la 0094 lo dice): a la
+-- organización que invita la base no le pide el PLAZO. Por SQL anota «aceptada»
+-- una invitación enviada que ya venció, y con eso la invitada pasa a leer el
+-- desafío. Por el API no se alcanza: su UPDATE lleva `expires_at > now()`. No
+-- se cierra en esta versión; este caso NO afirma que esté bien: afirma que hoy
+-- es así, para que cambiarlo sea un acto deliberado. Va en una transacción que
+-- se deshace.
+\echo 'INV-21f — LÍMITE DECLARADO (Q-5): por SQL quien invita anota «aceptada» una vencida, y la invitada pasa a leer el desafío'
+\set IV '13430000-0000-4000-8000-0000000000e1'
+BEGIN;
+  SELECT pg_temp.soy(:'UNACH', 'invitacion');
+  SELECT set_config('vt.inv21e_antes', (SELECT count(*)::text FROM challenge WHERE id = :'D3'), true) AS "antes: ¿UnACh lee D3?";
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT pg_temp.persona(:'RODRIGO');
+  -- Una invitación a UnACh sobre D3, enviada hace veinte días y vencida hace seis.
+  INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, sent_at, expires_at)
+  VALUES (:'IV', :'AGRI', :'C31', 'enviada', :'RODRIGO', now() - interval '20 days', now() - interval '6 days');
+  SELECT set_config('vt.inv21e', pg_temp.intento_con_motivo(
+           'UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'IV')), true)
+         AS "quien invita anota aceptada la vencida";
+  SELECT pg_temp.soy(:'UNACH', 'invitacion');
+  SELECT CASE WHEN current_setting('vt.inv21e_antes') = '0'
+               AND current_setting('vt.inv21e') = 'aceptado'
+               AND (SELECT count(*) FROM challenge WHERE id = :'D3') = 1
+    THEN 'PASA  INV-21f (LÍMITE DECLARADO, no una regla: por SQL quien invita anota «aceptada» una invitación vencida, y la invitada, que no la leía, pasa a leer el desafío. Por el API no se alcanza. Queda atribuida a quien invita y con la hora de la transacción)'
+    ELSE 'FALLA INV-21f (el límite declarado de Q-5 ya no se comporta así [antes leía: ' || current_setting('vt.inv21e_antes') || ' · anotar la vencida: ' || current_setting('vt.inv21e') || ']: alguien lo cerró o lo cambió. Actualiza este caso; la 0094 lo declara como límite)' END AS resultado;
+ROLLBACK;
+
+-- LA HORA, SIN EL DISPARADOR. En operación normal una respuesta sin hora la
+-- rechaza el disparador (INV-21c). Si no corre —una restauración, una carga—,
+-- lo que sigue impidiéndola es el CHECK de la 0014,
+-- `collaboration_invitation_respuesta_coherente`. Como en INV-20k: sin el rol
+-- de la aplicación, con ÉSE apagado y en una transacción que se deshace.
+\echo 'INV-21g — con el disparador de la respuesta apagado, una respuesta sin hora la sigue rechazando el CHECK de la 0014'
+RESET ROLE;
+BEGIN;
+  ALTER TABLE collaboration_invitation DISABLE TRIGGER collaboration_invitation_la_invitada_solo_responde;
+  -- La premisa: el disparador NO corre. Una respuesta fechada treinta días
+  -- atrás es lo que él rechaza (INV-21a); si aquí entra, es que está apagado.
+  SELECT set_config('vt.inv21f_premisa', pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() - interval ''30 days'', responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I11')), true)
+         AS "premisa: sin el disparador, la fechada atrás entra";
+  SELECT set_config('vt.inv21f_ataque', pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''rechazada'', responded_at = NULL WHERE id = %L', :'I11')), true)
+         AS "el ataque: respondida y sin hora";
+  SELECT CASE
+    WHEN current_setting('vt.inv21f_premisa') <> 'aceptado'
+      THEN 'FALLA INV-21g (la premisa no se cumple [' || current_setting('vt.inv21f_premisa') || ']: el disparador no quedó apagado y el caso no mide el CHECK)'
+    WHEN current_setting('vt.inv21f_ataque') = 'rechazado 23514 collaboration_invitation_respuesta_coherente'
+      THEN 'PASA  INV-21g (sin el disparador, una invitación respondida sin hora la rechaza el CHECK de la 0014)'
+    ELSE 'FALLA INV-21g (sin el disparador entró una respuesta sin hora, o la rechazó otra cosa [' || current_setting('vt.inv21f_ataque') || '])' END AS resultado;
+ROLLBACK;
+SET ROLE vt_app_runtime;

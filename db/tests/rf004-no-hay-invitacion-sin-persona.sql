@@ -139,7 +139,7 @@ UPDATE collaboration_invitation
    SET status = 'aceptada', responded_side = 'quien_invita',
        responded_by = '00000000-0000-4000-8000-000000000032'
  WHERE id = 'eeee0000-0000-4000-8000-000000000001';
-\echo '     ^ debe fallar por collaboration_invitation_respuesta_coherente'
+\echo '     ^ debe fallar por collaboration_invitation_respuesta_con_su_hora (el disparador, desde la 0094; el CHECK respuesta_coherente de la 0014 queda detrás)'
 ROLLBACK TO i;
 
 \echo ''
