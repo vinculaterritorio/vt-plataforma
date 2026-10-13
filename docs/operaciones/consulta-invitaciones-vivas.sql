@@ -27,22 +27,47 @@
 --
 -- Y otra se añadió ese mismo día (concilio del 13-10-2026, P8): la 0089 guarda
 -- en cada respuesta DE QUÉ LADO vino y qué persona la registró. A las
--- invitaciones que ya estén respondidas se lo pone leyendo la bitácora, y SI DE
--- ALGUNA NO SE PUEDE SABER, LA MIGRACIÓN ABORTA y dice cuáles. El bloque (4f)
--- las cuenta antes.
+-- invitaciones que ya estén respondidas se lo pone leyendo la bitácora, y si de
+-- alguna no encuentra UN evento firmado, LA MIGRACIÓN ABORTA y dice cuáles. El
+-- bloque (4f) las cuenta antes.
 --
--- EL SELLO VIGENTE DE LA 0089 NO ESTÁ ENSAYADO. HAY QUE REPETIR EL ENSAYO.
--- La migración ha tenido SEIS sellos, que son CUATRO versiones de sus
--- sentencias: dos de los sellos sólo cambiaron comentarios (medido sobre el
--- diff de cada par). Ninguna ha estado en `main`: viven en la rama de #343, así
--- que ninguna ha podido aplicarse por el camino del runbook (que la 0089 no
--- esté en producción NO se midió aquí: lo dice el bloque (5) de esta consulta,
--- corrida allí).
+-- PERO NO ABORTA SIEMPRE QUE NO SE SABE (Q-3 del CONTRA de #343, 13-10-2026).
+-- Su cabecera lo afirma —«Si no lo hay, hay más de uno o no lleva persona, NO SE
+-- SABE quién respondió: la migración ABORTA y dice cuáles son»— y hay dos casos
+-- en que, en vez de abortar, ATRIBUYE: un evento en cada una de las dos
+-- bitácoras a la misma hora, y un solo evento para dos invitaciones. La 0089
+-- está integrada y no se edita: la condición se pone aquí. EL BLOQUE (4g) LISTA
+-- ESOS CASOS Y TIENE QUE SALIR VACÍO; con una sola fila no se migra sin decidir
+-- cada una.
+--
+-- DÓNDE ESTÁ CADA COSA (13-10-2026). La 0089 está en `origin/main` (merge
+-- 66ddff12) con el sello c5b92465713222b5cf07a949d4f2abec06427f2a, y ya no
+-- cambia: lo que haya que corregirle va en migraciones posteriores. EN
+-- PRODUCCIÓN ESTÁ APLICADA desde ese día (LEDGER L-213): respaldo, esta misma
+-- consulta como precondición —0 invitaciones, 0 cruzadas, 0 respondidas—,
+-- ensayo sobre una copia con los propietarios de producción y
+-- `--como-produccion`, y `migrar.mjs` como `vt_migrator`; 79 recibos, con la
+-- 0092 retenida. Como se migró con 0 invitaciones, su relleno no atribuyó nada.
+--
+-- LO QUE QUEDA POR APLICAR ES LA 0094
+-- (`0094_la_respuesta_se_fecha_al_responder.sql`, sello
+-- ffebe1179e4ae25e49c7168437cdea8620e58a90): redefine la función del disparador
+-- de la respuesta para exigirle la hora también a quien invita. No lee ni toca
+-- filas y no bloquea ninguna tabla. De ella no consta ensayo del runbook a
+-- 13-10-2026. El bloque (5) dice, sobre la base que se consulte, si la 0089 y
+-- la 0094 están aplicadas.
+--
+-- LOS SELLOS DE LA 0089. Antes de integrarse tuvo SEIS en la rama de #343, que
+-- son CUATRO versiones de sus sentencias: dos de los sellos sólo cambiaron
+-- comentarios (medido sobre el diff de cada par). Una base construida con uno
+-- anterior —sólo puede ser de prueba— no admite `migrar.mjs`: el recibo no
+-- casa, y se reconstruye.
 --   · 1b413d12812dfdd90325cc7a7c85c7f3a31f9b20 — 08-10-2026, la primera.
 --   · 8dc8092c26c553beee576fdfe976f7374039a5e4 — 08-10-2026. Las mismas
---     sentencias; cambió la cabecera. Es la ÚNICA con el ensayo del runbook
---     (09-10-2026, sobre la copia del respaldo de producción del 08-10,
---     `vt_ensayo_0089`; `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`).
+--     sentencias; cambió la cabecera. Tuvo un ensayo del runbook (09-10-2026,
+--     sobre la copia del respaldo de producción del 08-10, `vt_ensayo_0089`;
+--     `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`), que no
+--     vale para las versiones siguientes.
 --   · 60f64d35127afbaa51dacf1dbfa9b2734b525b19 — 13-10-2026, C-4 de #343: la
 --     clave del desafío pasó a ser compuesta y el relleno aborta ante una
 --     invitación cruzada. Vivió diez minutos.
@@ -53,33 +78,39 @@
 --     columnas más (`responded_side`, `responded_by`), dos CHECK, una clave a
 --     `vt_identity`, el relleno desde la bitácora y el disparador de la
 --     respuesta también al insertar. Vivió media hora y no salió de la rama.
---   · c5b92465713222b5cf07a949d4f2abec06427f2a — LA VIGENTE. Las MISMAS
+--   · c5b92465713222b5cf07a949d4f2abec06427f2a — LA VIGENTE: la de `origin/main`
+--     y la que está aplicada en producción (L-213, con su ensayo). Las MISMAS
 --     sentencias que la anterior: cambian sólo comentarios de la cabecera (cita
---     el acta del concilio, que la anterior daba por no escrita, y dice con
---     exactitud qué pasa con los bloqueos). Es otro sello, y el recibo que
---     deje en una base será éste.
---   Ningún ensayo del runbook acredita las cuatro últimas.
---   Con el sello vigente se hizo, el 13-10-2026 y sólo en local, con la rama ya
---   mezclada con `origin/main` (80 migraciones: 0089, 0091, 0092 y 0093):
---     - aplicarla con `scripts/migrar.mjs --como-produccion` (por
+--     el acta del concilio, que la anterior daba por no escrita, y habla de los
+--     bloqueos).
+--   Con el sello vigente y la 0094 se midió además, el 13-10-2026 y sólo en
+--   local (81 migraciones en el árbol):
+--     - aplicarlas con `scripts/migrar.mjs --como-produccion` (por
 --       `psql-como-migrador.mjs`, la mecánica del runbook) sobre una copia de
 --       la `vt` LOCAL, que tenía 77 recibos —la 0091 aplicada y la 0089 no—:
---       «Faltan 2» (0089 y 0093) y «1 retenida» (0092); aplicó la 0089 DESPUÉS
---       de la 0091 ya aplicada, y la 0093; dejó el recibo con ese sello; «Al
---       día salvo 1 retenida» en la corrida siguiente; mismos conteos de datos
---       antes y después (0 invitaciones);
---     - sin `--como-produccion`: aplica las tres (0089, 0092, 0093), 80 recibos;
---     - y sobre bases con invitaciones plantadas: atribuye las que la bitácora
---       dice y aborta nombrando las que no, sin dejar recibo ni aplicar la
---       0093 que venía detrás (ver la cabecera de la migración).
---   Eso NO es el ensayo del runbook: la `vt` local no tiene los propietarios de
---   producción (allí `schema_migration` es del superusuario), no salió de un
---   respaldo de producción y no se comparó la huella por tabla.
---   ANTES DE MIGRAR PRODUCCIÓN: respaldo nuevo → esta consulta → ensayo completo
---   de `docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` con la 0089 de sello
---   c5b92465… → y sólo entonces la migración. Y EL API VA DETRÁS, SEGUIDO: entre
---   una cosa y otra nadie puede responder ni anotar una invitación (el API que
---   no escribe las dos columnas recibe un 500 en esa ruta; medido).
+--       «Faltan 3» (0089, 0093 y 0094) y «1 retenida» (0092); las aplicó en ese
+--       orden, la 0089 DESPUÉS de la 0091 ya aplicada, y dejó los recibos con
+--       esos sellos (80 recibos; 0 invitaciones antes y después);
+--     - sobre una base con las 80 de `origin/main`: «Faltan 1» (la 0094), la
+--       aplica, «Al día»;
+--     - y la 0089 sobre bases con invitaciones plantadas: atribuye las que
+--       tienen UN evento, aborta nombrando las que no tienen ninguno, tienen
+--       dos en la misma bitácora o no llevan persona —sin dejar recibo ni
+--       aplicar lo que venía detrás—, y ATRIBUYE SIN ABORTAR en los dos casos
+--       del bloque (4g).
+--   Eso último NO es un ensayo del runbook: la `vt` local no tiene los
+--   propietarios de producción (allí `schema_migration` es del superusuario) y
+--   no salió de un respaldo de producción.
+--   SOBRE UNA BASE CON DATOS QUE AÚN NO TENGA LA 0089 (una restauración de un
+--   respaldo anterior al 13-10-2026, una copia de ensayo): respaldo → esta
+--   consulta, con (4e), el «no se sabe» de (4f) y (4g) a cero → y sólo entonces
+--   la migración, con poco tráfico (ver en el runbook «La 0089 y la 0094»). Y
+--   EL API VA DETRÁS, SEGUIDO: entre una cosa y otra nadie puede responder ni
+--   anotar una invitación (un API que no escribe las dos columnas recibe un 500
+--   en esa ruta; medido).
+--   SOBRE UNA BASE QUE YA LA TIENE, como la producción de hoy: (4g) sirve para
+--   mirar hacia atrás —lista las mismas respuestas, ya atribuidas—, y (5)
+--   contrasta el sello de cada invitación y dice si falta la 0094.
 --
 -- QUÉ LISTA.
 --   (1) Todas las invitaciones, por su estado real.
@@ -102,11 +133,16 @@
 --             candidatos cruzados hay, con o sin invitación;
 --        (4f) invitaciones YA RESPONDIDAS: de cuántas dice la bitácora quién
 --             respondió —y de qué lado—, y de cuántas no. Con una sola que no,
---             la 0089 aborta.
+--             la 0089 aborta;
+--        (4g) las respondidas a las que la 0089 les pondría un lado y una
+--             persona SIN PODER SABERLOS, y sin abortar: con evento en las dos
+--             bitácoras a la misma hora, o que comparten un solo evento. Tiene
+--             que salir vacío: con una sola, no se migra sin decidirla.
 --   (5) Si la 0089 ya está aplicada: que el sello de cada invitación diga lo
 --       mismo que su candidato, que la clave del desafío sea la compuesta, y
 --       que sea la versión que guarda quién respondió, sin ninguna respondida
---       sin atribuir.
+--       sin atribuir. Y si está la 0094: que la hora de la respuesta se le
+--       exija a las dos partes.
 --
 -- DATOS PERSONALES. Ninguno. Trae nombres de ORGANIZACIONES (personas
 -- jurídicas, el directorio) y contadores. No trae qué PERSONA envió ni qué
@@ -246,9 +282,8 @@ SELECT count(*) FILTER (WHERE v.cruzada)                                AS invit
                           AND NOT v.a_si_misma)                         AS de_ellas_abririan_un_desafio_ajeno
   FROM :invitaciones;
 \echo '   (debe dar 0 y 0. Si no, antes de migrar hay que decidir qué se hace con cada una: la 0089 no las sella.)'
-\echo '   OJO: el ensayo del runbook que consta (09-10-2026, copia del respaldo del 08-10) se hizo con el SEGUNDO sello'
-\echo '   de la 0089 (8dc8092c…). El sello vigente (c5b92465…, el sexto) NO está ensayado: hay que repetir el'
-\echo '   ensayo del runbook de migraciones con esa versión antes de migrar producción.'
+\echo '   La 0089 vigente (sello c5b92465…) se ensayó y se aplicó en producción el 13-10-2026, con 0 invitaciones (L-213).'
+\echo '   Este bloque importa en una base que AÚN NO la tenga; en una que ya la tiene debe dar 0 y 0 igualmente.'
 
 \echo '   Y los candidatos cruzados, tengan o no invitación: la 0014 los admite y la 0089 no los toca.'
 SELECT count(*) AS candidatos_sobre_un_desafio_de_otra_organizacion,
@@ -270,9 +305,14 @@ SELECT count(*) AS candidatos_sobre_un_desafio_de_otra_organizacion,
 --
 -- Quien manda es la migración: esto es su previsión, para no enterarse en el
 -- ensayo. Si un día difieren, la que decide es ella.
+--
+-- OJO (Q-3 de #343): «uno solo» se mira bitácora por bitácora y fila por fila.
+-- Por eso hay dos casos en que esta regla —y la migración— dicen «quien
+-- invita» de una respuesta que en realidad no se sabe de quién es. Los lista
+-- el bloque (4g), y ahí NO deben aparecer.
 \echo
 \echo '== (4f) Invitaciones YA RESPONDIDAS: ¿dice la bitácora quién respondió? (con una sola que no, la 0089 ABORTA) =='
-\set respondidas '(SELECT v.id, v.invita, v.invitada, v.estado_real, CASE WHEN eq.n = 1 AND eq.firmados = 1 THEN ''quien invita'' WHEN eq.n = 0 AND NOT v.a_si_misma AND ei.n = 1 AND ei.firmados = 1 THEN ''la invitada'' ELSE ''NO SE SABE'' END AS quien_respondio FROM :invitaciones JOIN collaboration_invitation i ON i.id = v.id CROSS JOIN LATERAL (SELECT count(*) AS n, count(e.actor_identity) AS firmados FROM audit_event e WHERE e.organization_id = v.invita_id AND e.event_type = ''CollaborationInvitationAnswered'' AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text))) eq CROSS JOIN LATERAL (SELECT count(*) AS n, count(e.actor_identity) AS firmados FROM audit_event e WHERE e.organization_id = v.invitada_id AND e.event_type = ''CollaborationInvitationAnswered'' AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text))) ei WHERE v.status IN (''aceptada'', ''rechazada'')) AS r'
+\set respondidas '(SELECT v.id, v.invita, v.invitada, v.estado_real, v.a_si_misma, eq.n AS en_quien_invita, ei.n AS en_la_invitada, CASE WHEN eq.n = 1 AND eq.firmados = 1 THEN ''quien invita'' WHEN eq.n = 0 AND NOT v.a_si_misma AND ei.n = 1 AND ei.firmados = 1 THEN ''la invitada'' ELSE ''NO SE SABE'' END AS quien_respondio FROM :invitaciones JOIN collaboration_invitation i ON i.id = v.id CROSS JOIN LATERAL (SELECT count(*) AS n, count(e.actor_identity) AS firmados FROM audit_event e WHERE e.organization_id = v.invita_id AND e.event_type = ''CollaborationInvitationAnswered'' AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text))) eq CROSS JOIN LATERAL (SELECT count(*) AS n, count(e.actor_identity) AS firmados FROM audit_event e WHERE e.organization_id = v.invitada_id AND e.event_type = ''CollaborationInvitationAnswered'' AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text))) ei WHERE v.status IN (''aceptada'', ''rechazada'')) AS r'
 
 SELECT r.quien_respondio, r.estado_real, count(*) AS invitaciones
   FROM :respondidas
@@ -290,6 +330,55 @@ SELECT r.invita AS quien_invita, r.invitada AS organizacion_invitada, r.estado_r
   FROM :respondidas
  WHERE r.quien_respondio = 'NO SE SABE'
  ORDER BY r.invita, r.id;
+
+-- (4g) LO QUE LA 0089 ATRIBUIRÍA SIN PODER SABERLO (Q-3 del CONTRA de #343,
+-- 13-10-2026). La cabecera de la 0089 dice, de una respuesta ya dada: «Si no lo
+-- hay, hay más de uno o no lleva persona, NO SE SABE quién respondió: la
+-- migración ABORTA y dice cuáles son». NO ES ASÍ EN DOS CASOS, medidos sobre el
+-- sello c5b92465 con invitaciones plantadas:
+--
+--   1. La respuesta tiene un evento en la bitácora de quien invita Y otro en la
+--      de la invitada, a la misma hora. La migración mira primero la de quien
+--      invita; si ahí hay uno solo y firmado, pone «quien_invita» y NO mira la
+--      otra. Son dos eventos para una respuesta: no se sabe cuál es el suyo.
+--   2. Dos invitaciones respondidas del mismo candidato, a la misma hora y con
+--      la misma respuesta, y UN solo evento. La migración va fila por fila: cada
+--      una encuentra «su» evento, y las dos quedan atribuidas al mismo.
+--
+-- La 0089 está integrada y no se edita, así que la condición se pone AQUÍ, antes
+-- de migrar: los dos listados de abajo tienen que salir VACÍOS. Con una sola
+-- fila NO SE MIGRA sin decidir cada una —de qué lado vino, qué persona, y con
+-- qué respaldo—, porque la migración no va a detenerse por ella. Por el API no
+-- se llega a ninguno de los dos casos: cada respuesta es una transacción, de un
+-- lado, con su evento. Hacen falta dos transacciones que arranquen en el mismo
+-- microsegundo, o filas escritas a mano.
+--
+-- SOBRE UNA BASE QUE YA TIENE LA 0089 los listados salen igual —la bitácora no
+-- cambia—, pero entonces esas respuestas YA están atribuidas: lo que haya ahí es
+-- para revisar, no para prevenir. Producción se migró con 0 invitaciones
+-- (L-213), así que allí el relleno no atribuyó nada.
+\echo
+\echo '== (4g) Respondidas que la 0089 ATRIBUIRÍA SIN PODER SABERLO: los dos listados deben salir VACÍOS =='
+\echo '   (4g-1) con evento en las DOS bitácoras —la de quien invita y la de la invitada— a la misma hora:'
+SELECT r.invita AS quien_invita, r.invitada AS organizacion_invitada, r.estado_real,
+       r.en_quien_invita AS eventos_en_quien_invita, r.en_la_invitada AS eventos_en_la_invitada,
+       r.quien_respondio AS lo_que_haria_la_0089, r.id AS invitation_id
+  FROM :respondidas
+ WHERE NOT r.a_si_misma AND r.en_quien_invita >= 1 AND r.en_la_invitada >= 1
+ ORDER BY r.invita, r.id;
+
+\echo '   (4g-2) eventos de la bitácora que servirían a MÁS DE UNA invitación respondida:'
+\set eventos_compartidos '(SELECT o.legal_name AS bitacora_de, e.occurred_at AS a_la_hora, e.detail ->> ''disposition'' AS respuesta, count(*) AS invitaciones_a_las_que_sirve, string_agg(v.id::text, '', '' ORDER BY v.id) AS invitation_ids FROM audit_event e JOIN organization o ON o.id = e.organization_id JOIN :invitaciones ON (e.organization_id = v.invita_id OR e.organization_id = v.invitada_id) JOIN collaboration_invitation i ON i.id = v.id WHERE e.event_type = ''CollaborationInvitationAnswered'' AND v.status IN (''aceptada'', ''rechazada'') AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text)) GROUP BY e.id, o.legal_name, e.occurred_at, e.detail ->> ''disposition'' HAVING count(*) > 1) AS x'
+SELECT x.bitacora_de, x.a_la_hora, x.respuesta, x.invitaciones_a_las_que_sirve, x.invitation_ids
+  FROM :eventos_compartidos
+ ORDER BY x.bitacora_de, x.a_la_hora;
+
+SELECT (SELECT count(*) FROM :respondidas
+         WHERE NOT r.a_si_misma AND r.en_quien_invita >= 1 AND r.en_la_invitada >= 1) AS respondidas_con_evento_en_las_dos_bitacoras,
+       (SELECT count(*) FROM :eventos_compartidos)                                  AS eventos_que_sirven_a_mas_de_una_invitacion;
+\echo '   (deben dar 0 y 0. Si no: la 0089 NO aborta por éstas —su cabecera dice que sí—, les pone un lado y una persona'
+\echo '    que no se saben. En una base SIN la 0089: no se migra sin decidir cada una. En una que YA la tiene: son'
+\echo '    atribuciones que hay que revisar. Ver el runbook de migraciones, «La 0089 y la 0094».)'
 
 \echo
 \echo '== (5) ¿Está aplicada la 0089, y su sello dice lo mismo que el candidato? =='
@@ -344,5 +433,20 @@ SELECT CASE
                                    AND (responded_side IS NOT NULL OR responded_by IS NOT NULL)) AS sin_responder_con_atribucion
            FROM collaboration_invitation$$
 END \gexec
+
+-- Y LA 0094 (Q-5): ¿la función del disparador exige la hora de la respuesta a
+-- las DOS partes? La comprobación está dos veces en la función de la 0094 (en
+-- la invitación que nace respondida y al responder) y una sola en la de la
+-- 0089, que sólo se la pedía a la invitada.
+SELECT CASE
+         WHEN f.veces IS NULL THEN 'no existe la función del disparador de la respuesta: la 0089 no está aplicada'
+         WHEN f.veces = 2 THEN 'la 0094 ESTÁ aplicada: la hora de la respuesta se le exige a las dos partes'
+         WHEN f.veces = 1 THEN 'la 0094 NO está aplicada: la hora sólo se le exige a la invitada; quien invita puede fechar su anotación (por SQL)'
+         ELSE 'la función no es la de la 0089 ni la de la 0094 (' || f.veces || ' comprobaciones de la hora): hay que mirarla'
+       END AS hora_de_la_respuesta
+  FROM (SELECT (SELECT (length(p.prosrc) - length(replace(p.prosrc, r.regla, ''))) / length(r.regla)
+                  FROM pg_proc p
+                 WHERE p.oid = to_regprocedure('public.collaboration_invitation_la_invitada_solo_responde()')) AS veces
+          FROM (SELECT 'IF NEW.responded_at IS DISTINCT FROM now() THEN'::text AS regla) r) f;
 
 ROLLBACK;

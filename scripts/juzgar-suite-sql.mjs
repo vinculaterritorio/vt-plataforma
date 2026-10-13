@@ -65,6 +65,33 @@
  * entrada para usarlo a mano.
  * ────────────────────────────────────────────────────────────────────────────
  *
+ * ─── CUÁNTOS VEREDICTOS TENÍA QUE HABER (#343, 13-10-2026) ──────────────────
+ *
+ * Contar «PASA» y «FALLA» dice cuántos veredictos SALIERON, no cuántos tenían
+ * que salir. Medido por el CONTRA de #343: `m04-la-invitada-lee-y-responde.sql`
+ * cortada a media suite —sin la mitad de sus casos— daba «N PASA, 0 FALLA»,
+ * exit 0. Una suite que pierde casos se lee igual que una que los pasa todos.
+ *
+ * Por eso una suite puede DECLARAR su mínimo, con una línea de comentario en su
+ * cabecera que este juez lee del archivo:
+ *
+ *     -- juez: al menos 119 PASA
+ *
+ * Con esa línea, menos «PASA» de los declarados es un problema aunque no haya
+ * ninguna FALLA; y la suite se juzga por sus veredictos aunque no imprima
+ * ninguno (cero veredictos son cero de N, no «una suite de bloques»).
+ *
+ *   · Es un MÍNIMO: más «PASA» de los declarados no es un fallo. Que el número
+ *     no se quede atrás al añadir casos lo vigila, para las suites que lo
+ *     declaran, `scripts/pruebas/juzgar-suite-sql.test.mjs`.
+ *   · Va en la CABECERA, antes de la primera sentencia: al final del archivo,
+ *     una suite cortada la perdería junto con los casos que protege.
+ *   · Una declaración que no se entiende, repetida, fuera de la cabecera o con
+ *     un mínimo de cero es un problema, no un comentario más: mal escrita no
+ *     protegería nada y nadie lo vería.
+ *   · SIN la línea este juez se comporta exactamente como antes.
+ * ────────────────────────────────────────────────────────────────────────────
+ *
  * Uso:  psql … -f - < db/tests/m12-….sql 2>&1 | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql
  * Sale 0 si la suite pasa, 1 si no.
  */
@@ -152,6 +179,45 @@ for (const bloque of bloques) {
 
 const paraLinea = (n) => bloques.find((b) => n >= b.desde && n < b.hasta);
 
+// ── El mínimo declarado sale del ARCHIVO, y de su cabecera ───────────────────
+// (Por qué existe: «CUÁNTOS VEREDICTOS TENÍA QUE HABER», arriba.)
+const DECLARACION = /^\s*--\s*juez\s*:\s*(.*?)\s*$/i;
+const MINIMO_DE_PASA = /^al menos (\d+) PASA$/;
+const FORMA = "«-- juez: al menos N PASA»";
+/** La primera línea que no es ni un comentario ni un blanco: ahí acaba la cabecera. */
+const primeraSentencia = lineasSql.findIndex((linea) => linea.trim() !== "" && !/^\s*--/.test(linea));
+const problemasDeDeclaracion = [];
+const minimos = [];
+lineasSql.forEach((linea, i) => {
+  const m = DECLARACION.exec(linea);
+  if (!m) return;
+  const minimo = MINIMO_DE_PASA.exec(m[1]);
+  if (!minimo) {
+    problemasDeDeclaracion.push(
+      `línea ${i + 1}: declaración para el juez que no se entiende — «${linea.trim()}» (la que se lee es ${FORMA})`,
+    );
+  } else if (Number(minimo[1]) < 1) {
+    problemasDeDeclaracion.push(`línea ${i + 1}: un mínimo de ${minimo[1]} PASA no protege nada`);
+  } else if (primeraSentencia !== -1 && i > primeraSentencia) {
+    problemasDeDeclaracion.push(
+      `línea ${i + 1}: la declaración del mínimo va en la cabecera, antes de la primera sentencia ` +
+        `(línea ${primeraSentencia + 1}): más abajo, una suite cortada la perdería`,
+    );
+  } else {
+    minimos.push(Number(minimo[1]));
+  }
+});
+if (minimos.length > 1) {
+  problemasDeDeclaracion.push(`declara su mínimo ${minimos.length} veces (${minimos.join(", ")}): tiene que ser una`);
+}
+/**
+ * `null` = la suite no declara nada y se juzga como siempre. Si declaró algo y
+ * lo declaró mal, `declara` sigue siendo cierto: una suite que QUISO un mínimo
+ * no vuelve a juzgarse por bloques porque la línea tenga una errata.
+ */
+const minimoDeclarado = minimos.length === 1 ? minimos[0] : null;
+const declara = minimos.length > 0 || problemasDeDeclaracion.length > 0;
+
 // ── Las señales salen de la SALIDA ───────────────────────────────────────────
 let texto = "";
 process.stdin.setEncoding("utf8");
@@ -206,13 +272,36 @@ process.stdin.on("end", () => {
     }
   }
 
-  const problemas = [...erroresSueltos.map((e) => `error fuera de todo bloque — ${e}`)];
+  const problemas = [
+    ...problemasDeDeclaracion,
+    ...erroresSueltos.map((e) => `error fuera de todo bloque — ${e}`),
+  ];
 
-  // Camino 1: la suite imprime veredictos (cross-tenant.sql).
-  if (veredictosBien > 0 || veredictosMal.length > 0) {
+  // Camino 1: la suite imprime veredictos (cross-tenant.sql), o declara cuántos
+  // tenía que imprimir. Lo segundo aunque no haya impreso NINGUNO: cero
+  // veredictos en una suite que declara N son cero de N.
+  if (veredictosBien > 0 || veredictosMal.length > 0 || declara) {
     problemas.push(...veredictosMal);
-    if (veredictosBien === 0) problemas.push("imprimió veredictos y ninguno fue PASA");
-    return informar(problemas, `${veredictosBien} PASA, ${veredictosMal.length} FALLA`);
+    // Se compara el TOTAL de veredictos, no sólo los PASA: un caso que salió
+    // FALLA no «falta», ya está entre los problemas. Lo que este control añade
+    // es el caso que no salió de ninguna de las dos formas. (Con menos PASA que
+    // el mínimo y el total completo hay por fuerza alguna FALLA: rojo igual.)
+    const veredictos = veredictosBien + veredictosMal.length;
+    if (minimoDeclarado !== null && veredictos < minimoDeclarado) {
+      problemas.push(
+        `declara al menos ${minimoDeclarado} PASA y sólo salieron ${veredictos} veredicto(s): ` +
+          `faltan ${minimoDeclarado - veredictos} — la suite no corrió entera o perdió casos`,
+      );
+    } else if (veredictosBien === 0) {
+      problemas.push(
+        veredictosMal.length > 0 ? "imprimió veredictos y ninguno fue PASA" : "no imprimió ni un veredicto",
+      );
+    }
+    return informar(
+      problemas,
+      `${veredictosBien} PASA, ${veredictosMal.length} FALLA` +
+        (minimoDeclarado !== null ? ` · mínimo declarado ${minimoDeclarado}` : ""),
+    );
   }
 
   // Camino 2: la suite rotula bloques (las otras nueve).

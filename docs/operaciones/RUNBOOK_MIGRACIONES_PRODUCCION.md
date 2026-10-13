@@ -140,6 +140,11 @@ conteos del punto 7.
 
 Sólo con el ensayo del paso 3 limpio, y **con el mismo plan que pasó en la copia**.
 
+Si entre las pendientes está la `0089` o la `0094`, antes se lee «La 0089 y la
+0094 (#343)», más abajo. La 0094 no pide nada. La 0089, sobre una base que aún
+no la tenga, lleva una consulta previa que debe dar cero y se aplica con poco
+tráfico.
+
 ### 4.1 · Lo que el migrador puede hacer: `migrar.mjs`, como `vt_migrator`
 
 ```bash
@@ -321,6 +326,149 @@ mismos objetos, el orden importa y hay que decidirlo antes, no en producción.
 La `0093`, que es posterior, no depende de ella y se aplica sin ella; las dos
 dejan el mismo esquema en cualquier orden (medido en local sobre bases
 desechables; el ensayo sobre copia de producción, NO MEDIDO).
+
+---
+
+## La 0089 y la 0094 (#343)
+
+> Añadido el 13-10-2026. `0089_la_invitada_lee_el_desafio_y_responde.sql` está en
+> `origin/main` con el sello `c5b92465713222b5cf07a949d4f2abec06427f2a` y **no se
+> edita**. Lo que su CONTRA encontró después va aquí, o en una migración
+> posterior: `0094_la_respuesta_se_fecha_al_responder.sql` (sello
+> `ffebe1179e4ae25e49c7168437cdea8620e58a90`).
+
+**Dónde está producción (13-10-2026, L-213).** La 0089 y la 0093 **están
+aplicadas**: respaldo de las 19:50 UTC, ensayo previo sobre una copia con los
+propietarios de producción y `--como-produccion`, `migrar.mjs` como
+`vt_migrator`, 79 recibos (la 0092 retenida, sin recibo), y el API desplegado
+detrás (`f2ecad0`). Se migró con **0 invitaciones**: el relleno de la 0089 no
+tuvo nada que atribuir, así que lo del apartado 2 no pudo darse allí.
+
+**Queda por aplicar la 0094.**
+
+### 1 · La 0094: lo que falta
+
+Es un `CREATE OR REPLACE FUNCTION` del disparador de la respuesta: exige que la
+hora de una respuesta sea la de su transacción **también a quien invita** (por
+SQL, hasta ella, la organización que invita podía fechar su anotación treinta
+días atrás o en el futuro; Q-5 del CONTRA).
+
+- **No lee ni toca filas y no toma bloqueo sobre ninguna tabla.** No tiene el
+  riesgo de espera ni de interbloqueo de la 0089, ni condición sobre los datos.
+- **Exige que la 0089 vigente esté aplicada**, y lo comprueba: sin ella, o sobre
+  una 0089 anterior a la que guarda quién respondió, aborta con su mensaje y no
+  deja nada. Termina con una postcondición sobre el catálogo que también aborta.
+- **No abre ninguna ventana con el API.** El API ya escribe
+  `responded_at = now()` en la sentencia con que responde —el de #343, por sus
+  dos caminos, y el de `main` antes de #343 (`match.service.ts`, leído en el
+  primer padre de la mezcla `66ddff12`)—. Medido con las dos suites HTTP de
+  matching sobre una base con la 0094: 51 de 51, igual que sin ella. No hay que
+  desplegar nada por ella.
+- La aplica `migrar.mjs`, sin nada a mano. Sobre una base con las 80 migraciones
+  de `origin/main`: «Faltan 1», la aplica, «Al día» (medido en local). **El
+  ensayo del paso 3 con la 0094 no consta a 13-10-2026**: el de L-213 fue de la
+  0089 y la 0093.
+- Para saber si está aplicada en la base que se mire: el bloque (5) de
+  `docs/operaciones/consulta-invitaciones-vivas.sql` («la 0094 ESTÁ aplicada» /
+  «NO está aplicada»).
+
+Lo que la 0094 **no** cierra, y su cabecera lo dice: a quien invita la base
+sigue sin pedirle el plazo. Por SQL puede anotar «aceptada» una invitación ya
+vencida, y con eso la invitada pasa a leer el desafío. Por el API no se alcanza.
+Queda declarado, a la espera de la decisión sobre esa ruta (#357).
+
+### 2 · La 0089 sobre una base que todavía no la tiene
+
+Vale para lo que no es la producción de hoy: una restauración de un respaldo
+anterior al 13-10-2026, una copia de ensayo, cualquier base con datos que aún
+no la tenga. Dos cosas que la migración no dice bien de sí misma.
+
+**a) Antes: la consulta de invitaciones, con tres cosas a cero.**
+
+```bash
+ssh vt-pg 'psql -X "${DATABASE_URL%/*}/vt" -f -' < docs/operaciones/consulta-invitaciones-vivas.sql
+```
+
+Es de sólo lectura (una transacción `READ ONLY` que termina en `ROLLBACK`). Se
+corre el día que se migra, después del respaldo:
+
+| Bloque | Qué cuenta | Si no da cero |
+|---|---|---|
+| (4e) | invitaciones cruzadas: el desafío de su candidato es de otra organización | la 0089 **aborta** y las nombra |
+| (4f), columna `no_se_sabe` | respondidas sin UN evento firmado en la bitácora, a su hora | la 0089 **aborta** y las nombra |
+| (4g), sus dos cuentas | respondidas con evento en las **dos** bitácoras a la misma hora; y eventos que servirían a **más de una** invitación | la 0089 **no aborta: atribuye** |
+
+**La cabecera de la 0089 afirma que los casos de (4g) abortan, y no es así.**
+Dice, textual:
+
+> «Si no lo hay, hay más de uno o no lleva persona, NO SE SABE quién respondió:
+> la migración ABORTA y dice cuáles son.»
+
+Medido el 13-10-2026 sobre el sello `c5b92465` (CONTRA de #343, Q-3; vuelto a
+medir ese día), en una base sin la 0089 con nueve invitaciones respondidas
+plantadas:
+
+- **Un evento en la bitácora de quien invita y otro en la de la invitada, a la
+  misma hora.** La migración mira primero la de quien invita; encuentra uno solo
+  y firmado, atribuye `quien_invita` y **no mira la otra**. Son dos eventos para
+  una respuesta: no se sabe cuál es el suyo.
+- **Dos invitaciones respondidas del mismo candidato, a la misma hora y con la
+  misma respuesta, y un solo evento.** La migración va fila por fila: cada una
+  encuentra «su» evento y las dos quedan atribuidas al mismo, con la misma
+  persona.
+
+En los otros tres casos plantados —sin evento, con dos en la misma bitácora, con
+el evento sin persona— sí abortó, nombrándolas, y no dejó nada aplicado. Y las
+tres bien formadas quedaron como decía su evento.
+
+**Con una sola fila en (4g) no se migra sin decidir cada una** —de qué lado vino,
+qué persona la registró y con qué respaldo—, porque la migración no se va a
+detener por ella y lo que deje escrito no se distingue después de un dato bueno.
+No se «arregla» editando la 0089, y tampoco borrando el evento que estorba: la
+bitácora no se toca.
+
+Por el API no se llega a ninguno de los dos casos: cada respuesta es una
+transacción, de un solo lado, con su evento. Hacen falta dos transacciones que
+empiecen en el mismo microsegundo, o filas escritas a mano. Producción se migró
+con 0 invitaciones (L-213): allí no hubo nada que atribuir. Sobre una base ya
+migrada, (4g) sigue sirviendo para mirar hacia atrás: lista lo mismo.
+
+**b) El bloqueo: con poco tráfico, y se reintenta.**
+
+La 0089 toma `ACCESS EXCLUSIVE` sobre cuatro tablas —`collaboration_invitation`,
+`match_candidate`, `capability` y `challenge`— con `lock_timeout = '5s'`. Su
+propio comentario dice que el comportamiento bajo carga «no se cambió ni se
+midió». Medido el 13-10-2026 (CONTRA de #343, Q-2; reproducido ese día sobre
+bases desechables sin la 0089):
+
+- **Una transacción ociosa tiene `challenge` ocupada.** La migración aborta a los
+  cinco segundos (5,7 s de reloj) con `ERROR: canceling statement due to lock
+  timeout`, en el `ALTER TABLE challenge NO FORCE ROW LEVEL SECURITY`, y **no
+  deja nada**: ninguna columna, ninguna política, las cuatro tablas con su RLS
+  forzada, ningún recibo. Mientras espera ya tiene tomadas las otras tres: lo que
+  llegue a ellas se encola detrás, hasta esos cinco segundos.
+- **Un interbloqueo con una petición de la aplicación** —una que ya leyó
+  `challenge` y dos segundos y medio después va a `collaboration_invitation`—. A
+  quien PostgreSQL aborta es a **la petición de la persona** (`ERROR: deadlock
+  detected`), y la migración termina (3,6 s de reloj). Esa persona recibe un
+  error y tiene que repetir lo que estaba haciendo.
+
+Por eso:
+
+1. **Con poco tráfico**, y mirando antes que no haya transacciones ociosas
+   (`pg_stat_activity`, `idle in transaction`). No es una recomendación de
+   estilo: el segundo caso le cuesta la petición a una persona.
+2. **Ante `lock timeout`, se reintenta.** La 0089 es una sola transacción: el
+   aborto la deshace entera y no queda recibo, así que `migrar.mjs` la vuelve a
+   listar como pendiente. Se vuelve a correr `migrar.mjs --aplicar`, entero y por
+   el mismo camino —no la migración suelta, ni a mano—, después de mirar qué
+   tenía la tabla ocupada. Es el único caso en que «si `migrar.mjs` se detiene,
+   no se reintenta» (4.1) no aplica, y sólo vale para este error.
+3. **El API se despliega acto seguido** (paso 5). Desde que la 0089 está
+   aplicada, un API anterior a #343 responde **500** al responder o anotar una
+   invitación: no escribe las dos columnas (`responded_side`, `responded_by`) que
+   la base exige a toda respuesta. Entre una cosa y otra nadie puede responder
+   una invitación.
 
 ---
 
