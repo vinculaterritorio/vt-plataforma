@@ -6,6 +6,7 @@
   "cola": [
     344,
     343,
+    350,
     337,
     327,
     329,
@@ -110,6 +111,16 @@
           "hecho": false
         }
       ]
+    },
+    "350": {
+      "clase": "Construcción",
+      "falta": "abierta el 13-10 por instrucción del dueño; sin empezar. Va DESPUÉS de #343 (mismos ficheros: challenges/[id]/page.tsx, challenges.controller.ts, challenge.service.ts, openapi.yaml), o encima de su rama",
+      "capas": true,
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": true,
+      "produccion": false,
+      "criterio": "los siete de la issue #350; 409 o 403 va al concilio; la nota al declarar admisible, interina a proponer"
     }
   },
   "no_tocar": [
