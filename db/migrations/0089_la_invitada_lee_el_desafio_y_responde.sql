@@ -169,11 +169,20 @@
 --
 -- Origen documental de las dos: VT-M04-RF-007 (aceptación, rechazo o
 -- expiración) y VT-SEC-AUD-001 (trazabilidad: actor y fecha de cada hecho), por
--- la decisión del concilio del 13-10-2026 (P8, cinco de cinco: integrar no se
--- bloquea, pero cerrar #343 exige que la fila guarde quién respondió), tal como
--- llegó en el encargo de construcción de esta vuelta. AL SELLAR ESTA VERSIÓN EL
--- ACTA DE ESE CONCILIO NO ESTÁ EN `gobernanza/gates/` [VACÍO: la escribe quien
--- preside]; si al escribirla la decisión difiere, manda el acta.
+-- la decisión del concilio del 13-10-2026, P8, cinco de cinco:
+--   · `gobernanza/gates/CONCILIO_2026-10-13_ACTA.md`: «La fila de la invitación
+--     no guarda quién respondió y eso no se reconstruye después. Cerrar exige
+--     esa atribución (columna nueva) o la decisión del dueño. CONTRA:
+--     producción tiene 0 invitaciones, así que la columna entra en la 0089
+--     antes de aplicarla»;
+--   · `gobernanza/DECISIONES_DUENO_2026-10-13.md`, entre las decisiones del
+--     concilio A RATIFICAR por el dueño: «La invitación guarda quién respondió
+--     (de qué lado y qué persona), dentro de la 0089 antes de aplicarla».
+-- (La versión de esta migración con sello 6b585c54 decía aquí que el acta no
+-- estaba en el repositorio. Se afirmó sin poder afirmarse: el acta estaba
+-- escrita y mezclada desde las 14:26 —commit 414433e8; aquel sello es de las
+-- 15:03—, y quien selló miró su rama y el `main` local sin traer el remoto. Se
+-- corrige con este sello.)
 --
 -- Las escribe el API al responder, como `reviewed_by` en la 0081, y el motor las
 -- COMPRUEBA en el mismo disparador que guarda la respuesta:
@@ -201,7 +210,9 @@
 -- para esta versión), y las dos bases locales compartidas, `vt` y `vt_dev`,
 -- tenían 0 el 13-10-2026 (medido, sólo lectura). Puede haberlas en bases de
 -- prueba, y podría haberlas en producción si alguien invita y anota con el API
--- anterior antes de migrar. De ésas no se inventa nada: el dato EXISTE, y está
+-- anterior antes de migrar. El acta dice que quién respondió «no se reconstruye
+-- después», y de la FILA es así; pero cuando la respuesta pasó por el API quedó
+-- además en otro sitio. De ésas no se inventa nada: el dato EXISTE, y está
 -- en la bitácora. Toda respuesta dada por el API escribe en la misma
 -- transacción un evento `CollaborationInvitationAnswered` en la bitácora de la
 -- organización que respondió, con la persona como actor; y como `responded_at`
@@ -342,8 +353,20 @@
 
 BEGIN;
 
--- ALTER TABLE y CREATE POLICY toman ACCESS EXCLUSIVE. Si alguien tiene una de
--- las tablas ocupada, se falla pronto en vez de encolar a toda la aplicación.
+-- ALTER TABLE y CREATE POLICY toman ACCESS EXCLUSIVE sobre cuatro tablas
+-- (`collaboration_invitation`, `match_candidate`, `capability`, `challenge`).
+-- Cada espera está acotada: si alguien tiene una ocupada más de cinco segundos,
+-- la migración aborta y no queda nada aplicado.
+--
+-- LO QUE ESTO NO EVITA, y se dice porque este comentario decía «se falla pronto
+-- en vez de encolar a toda la aplicación», y no es exacto: MIENTRAS espera,
+-- lo que llegue a esa tabla se encola detrás, hasta cinco segundos por tabla;
+-- y si entra en un interbloqueo con una transacción de la aplicación —una que
+-- ya tocó `challenge` y luego va a `collaboration_invitation`, por ejemplo—,
+-- a quien PostgreSQL aborta puede ser a ella. Eso se midió el 13-10-2026 para
+-- la 0091, que por eso bajó su espera a la mitad de `deadlock_timeout`. AQUÍ NO
+-- SE CAMBIÓ NI SE MIDIÓ: se aplica con poco tráfico, y queda como hallazgo de
+-- #343 para quien decida si esta migración adopta la espera de la 0091.
 SET LOCAL lock_timeout = '5s';
 -- El cable trampa de LEARN-061: una lectura que la RLS filtraría da error en
 -- vez de cero filas.

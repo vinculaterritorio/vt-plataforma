@@ -32,37 +32,52 @@
 -- las cuenta antes.
 --
 -- EL SELLO VIGENTE DE LA 0089 NO ESTÁ ENSAYADO. HAY QUE REPETIR EL ENSAYO.
--- La migración ha tenido tres versiones. Ninguna ha estado en `main`: viven en
--- la rama de #343, así que ninguna ha podido aplicarse por el camino del
--- runbook (que la 0089 no esté en producción NO se midió aquí: lo dice el
--- bloque (5) de esta consulta, corrida allí).
---   · 8dc8092c26c553beee576fdfe976f7374039a5e4 — la primera. Es la ÚNICA con
---     el ensayo del runbook (09-10-2026, sobre la copia del respaldo de
---     producción del 08-10, `vt_ensayo_0089`;
---     `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`).
---   · cac63f31fb934ff325fdbf69b6166859b6d3699e — 13-10-2026, C-4 y C-2 de #343:
---     la clave del desafío pasó a ser compuesta, el relleno aborta ante una
---     invitación cruzada y una respuesta ya dada no se reescribe. Sin ensayo
---     del runbook.
---   · 6b585c545d81779955c6bdc1e1a2698f06471805 — LA VIGENTE. 13-10-2026, P8:
---     dos columnas más (`responded_side`, `responded_by`), dos CHECK, una clave
---     a `vt_identity`, el relleno desde la bitácora y el disparador de la
---     respuesta también al insertar. Es OTRA migración: ningún ensayo anterior
---     la acredita.
---   Con el sello vigente se hizo, el 13-10-2026 y sólo en local:
---     - aplicarla con `scripts/migrar.mjs` (por `psql-como-migrador.mjs`, la
---       mecánica del runbook) sobre una copia de la `vt` LOCAL, que tenía 77
---       recibos —la 0091 aplicada y la 0089 no—: «Faltan 1», aplicada,
---       registrada con ese sello, y «Al día» en la corrida siguiente; mismos
---       conteos de datos antes y después (0 invitaciones);
+-- La migración ha tenido SEIS sellos, que son CUATRO versiones de sus
+-- sentencias: dos de los sellos sólo cambiaron comentarios (medido sobre el
+-- diff de cada par). Ninguna ha estado en `main`: viven en la rama de #343, así
+-- que ninguna ha podido aplicarse por el camino del runbook (que la 0089 no
+-- esté en producción NO se midió aquí: lo dice el bloque (5) de esta consulta,
+-- corrida allí).
+--   · 1b413d12812dfdd90325cc7a7c85c7f3a31f9b20 — 08-10-2026, la primera.
+--   · 8dc8092c26c553beee576fdfe976f7374039a5e4 — 08-10-2026. Las mismas
+--     sentencias; cambió la cabecera. Es la ÚNICA con el ensayo del runbook
+--     (09-10-2026, sobre la copia del respaldo de producción del 08-10,
+--     `vt_ensayo_0089`; `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`).
+--   · 60f64d35127afbaa51dacf1dbfa9b2734b525b19 — 13-10-2026, C-4 de #343: la
+--     clave del desafío pasó a ser compuesta y el relleno aborta ante una
+--     invitación cruzada. Vivió diez minutos.
+--   · cac63f31fb934ff325fdbf69b6166859b6d3699e — 13-10-2026, además C-2: una
+--     respuesta ya dada no se reescribe. Es la que estuvo en
+--     `origin/claude/343` hasta la tarde del 13-10.
+--   · 6b585c545d81779955c6bdc1e1a2698f06471805 — 13-10-2026, además P8: dos
+--     columnas más (`responded_side`, `responded_by`), dos CHECK, una clave a
+--     `vt_identity`, el relleno desde la bitácora y el disparador de la
+--     respuesta también al insertar. Vivió media hora y no salió de la rama.
+--   · c5b92465713222b5cf07a949d4f2abec06427f2a — LA VIGENTE. Las MISMAS
+--     sentencias que la anterior: cambian sólo comentarios de la cabecera (cita
+--     el acta del concilio, que la anterior daba por no escrita, y dice con
+--     exactitud qué pasa con los bloqueos). Es otro sello, y el recibo que
+--     deje en una base será éste.
+--   Ningún ensayo del runbook acredita las cuatro últimas.
+--   Con el sello vigente se hizo, el 13-10-2026 y sólo en local, con la rama ya
+--   mezclada con `origin/main` (80 migraciones: 0089, 0091, 0092 y 0093):
+--     - aplicarla con `scripts/migrar.mjs --como-produccion` (por
+--       `psql-como-migrador.mjs`, la mecánica del runbook) sobre una copia de
+--       la `vt` LOCAL, que tenía 77 recibos —la 0091 aplicada y la 0089 no—:
+--       «Faltan 2» (0089 y 0093) y «1 retenida» (0092); aplicó la 0089 DESPUÉS
+--       de la 0091 ya aplicada, y la 0093; dejó el recibo con ese sello; «Al
+--       día salvo 1 retenida» en la corrida siguiente; mismos conteos de datos
+--       antes y después (0 invitaciones);
+--     - sin `--como-produccion`: aplica las tres (0089, 0092, 0093), 80 recibos;
 --     - y sobre bases con invitaciones plantadas: atribuye las que la bitácora
---       dice y aborta nombrando las que no (ver la cabecera de la migración).
+--       dice y aborta nombrando las que no, sin dejar recibo ni aplicar la
+--       0093 que venía detrás (ver la cabecera de la migración).
 --   Eso NO es el ensayo del runbook: la `vt` local no tiene los propietarios de
 --   producción (allí `schema_migration` es del superusuario), no salió de un
 --   respaldo de producción y no se comparó la huella por tabla.
 --   ANTES DE MIGRAR PRODUCCIÓN: respaldo nuevo → esta consulta → ensayo completo
 --   de `docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` con la 0089 de sello
---   6b585c54… → y sólo entonces la migración. Y EL API VA DETRÁS, SEGUIDO: entre
+--   c5b92465… → y sólo entonces la migración. Y EL API VA DETRÁS, SEGUIDO: entre
 --   una cosa y otra nadie puede responder ni anotar una invitación (el API que
 --   no escribe las dos columnas recibe un 500 en esa ruta; medido).
 --
@@ -231,8 +246,8 @@ SELECT count(*) FILTER (WHERE v.cruzada)                                AS invit
                           AND NOT v.a_si_misma)                         AS de_ellas_abririan_un_desafio_ajeno
   FROM :invitaciones;
 \echo '   (debe dar 0 y 0. Si no, antes de migrar hay que decidir qué se hace con cada una: la 0089 no las sella.)'
-\echo '   OJO: el ensayo del runbook que consta (09-10-2026, copia del respaldo del 08-10) se hizo con el PRIMER sello'
-\echo '   de la 0089 (8dc8092c…). El sello vigente (6b585c54…, el tercero) NO está ensayado: hay que repetir el'
+\echo '   OJO: el ensayo del runbook que consta (09-10-2026, copia del respaldo del 08-10) se hizo con el SEGUNDO sello'
+\echo '   de la 0089 (8dc8092c…). El sello vigente (c5b92465…, el sexto) NO está ensayado: hay que repetir el'
 \echo '   ensayo del runbook de migraciones con esa versión antes de migrar producción.'
 
 \echo '   Y los candidatos cruzados, tengan o no invitación: la 0014 los admite y la 0089 no los toca.'
@@ -319,7 +334,7 @@ SELECT CASE
   WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'public' AND table_name = 'collaboration_invitation'
                       AND column_name = 'responded_side')
-    THEN $$SELECT 'la 0089 de esta base es ANTERIOR a la vigente (sellos 8dc8092c o cac63f31): no guarda quién respondió. No es la que se va a aplicar en producción' AS quien_respondio$$
+    THEN $$SELECT 'la 0089 de esta base es ANTERIOR a «quién respondió» (sellos 8dc8092c o cac63f31): no guarda de qué lado vino cada respuesta. No es la que se va a aplicar en producción' AS quien_respondio$$
   ELSE $$SELECT count(*) FILTER (WHERE status IN ('aceptada', 'rechazada'))      AS respondidas,
                 count(*) FILTER (WHERE responded_side = 'invitada')              AS las_respondio_la_invitada,
                 count(*) FILTER (WHERE responded_side = 'quien_invita')          AS las_anoto_quien_invita,
