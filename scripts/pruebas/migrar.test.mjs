@@ -10,6 +10,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   problemas,
   pendientes,
@@ -17,6 +20,10 @@ import {
   selloDeBlob,
   coincideConSello,
   entornoDe,
+  leerRetenidas,
+  respetaRetenidas,
+  problemasDeRetenidas,
+  plan,
 } from "../migrar.mjs";
 
 /**
@@ -195,4 +202,138 @@ test("sin contraseña en la URL no se inventa una vacía", () => {
   // buscar en ~/.pgpass y en el resto del entorno.
   const e = entornoDe("postgres://usuario@servidor/base");
   assert.equal("PGPASSWORD" in e, false);
+});
+
+// ───────────────────────────────────────────── Migraciones retenidas (#327)
+//
+// El juicio, con mapas sintéticos. Que el guion ENTERO no le mande a la base la
+// retenida se prueba aparte, en `migrar-retenidas.test.mjs`.
+
+const RETENIDA_B = { archivo: "0002_b.sql", motivo: "espera la web", libera: "al integrar la web" };
+
+test("leerRetenidas: tres campos separados por « · »; comentarios y líneas vacías se saltan", () => {
+  const { retenidas, defectos } = leerRetenidas(
+    "# cabecera\n\n0002_b.sql · espera la web · al integrar la web\r\n  0003_c.sql  ·  otro motivo  ·  otra condición  \n",
+  );
+  assert.deepEqual(defectos, []);
+  assert.deepEqual(retenidas, [
+    RETENIDA_B,
+    { archivo: "0003_c.sql", motivo: "otro motivo", libera: "otra condición" },
+  ]);
+});
+
+test("leerRetenidas: el tercer campo puede llevar más «·» dentro", () => {
+  const { retenidas, defectos } = leerRetenidas("0002_b.sql · motivo · se retira · en el mismo commit\n");
+  assert.deepEqual(defectos, []);
+  assert.equal(retenidas[0].libera, "se retira · en el mismo commit");
+});
+
+test("leerRetenidas: sin motivo o sin qué la libera es un defecto, y dice la línea", () => {
+  const { retenidas, defectos } = leerRetenidas("# c\n0002_b.sql\n0003_c.sql · motivo\n0001_a.sql ·  · condición\n");
+  assert.deepEqual(retenidas, []);
+  assert.equal(defectos.length, 3);
+  assert.match(defectos[0], /^línea 2:/);
+  assert.match(defectos[1], /^línea 3:/);
+  assert.match(defectos[2], /^línea 4:/);
+});
+
+test("leerRetenidas: la misma migración dos veces es un defecto", () => {
+  const { retenidas, defectos } = leerRetenidas("0002_b.sql · a · b\n0002_b.sql · c · d\n");
+  assert.equal(retenidas.length, 1);
+  assert.match(defectos[0], /línea 2: 0002_b\.sql está retenida dos veces/);
+});
+
+test("un fichero de retenidas vacío, o de sólo comentarios, no retiene nada", () => {
+  assert.deepEqual(leerRetenidas(""), { retenidas: [], defectos: [] });
+  assert.deepEqual(leerRetenidas("# sólo comentarios\n\n"), { retenidas: [], defectos: [] });
+});
+
+test("las retenidas se respetan en producción, y en una copia sólo si se pide", () => {
+  assert.equal(respetaRetenidas({ destino: "produccion", comoProduccion: false }), true);
+  assert.equal(respetaRetenidas({ destino: "copia:vt_ensayo", comoProduccion: false }), false);
+  assert.equal(respetaRetenidas({ destino: "", comoProduccion: false }), false);
+  assert.equal(respetaRetenidas({ destino: "copia:vt_ensayo", comoProduccion: true }), true);
+  // Nada que se le parezca vale por producción, ni por una copia.
+  assert.equal(respetaRetenidas({ destino: "Produccion", comoProduccion: false }), false);
+  assert.equal(respetaRetenidas({ destino: "produccion ", comoProduccion: false }), false);
+});
+
+test("el plan, donde se respetan: la retenida se salta y las posteriores se aplican — el hueco", () => {
+  const p = plan({ enDisco: DISCO, aplicadas: new Map([["0001_a.sql", selloDeBlob(A)]]), retenidas: [RETENIDA_B], respeta: true });
+  assert.deepEqual(p.aplicar, ["0003_c.sql"]);
+  assert.deepEqual(p.saltadas, [RETENIDA_B]);
+  assert.deepEqual(p.retenidasAqui, []);
+});
+
+test("el plan, donde NO se respetan: se aplican todas, y se sabe cuáles están retenidas en producción", () => {
+  const p = plan({ enDisco: DISCO, aplicadas: new Map([["0001_a.sql", selloDeBlob(A)]]), retenidas: [RETENIDA_B], respeta: false });
+  assert.deepEqual(p.aplicar, ["0002_b.sql", "0003_c.sql"]);
+  assert.deepEqual(p.saltadas, []);
+  assert.deepEqual(p.retenidasAqui, [RETENIDA_B]);
+});
+
+test("el plan: con todo lo demás aplicado, sólo queda la retenida, y no hay nada que aplicar", () => {
+  const aplicadas = new Map([["0001_a.sql", selloDeBlob(A)], ["0003_c.sql", selloDeBlob(C)]]);
+  const p = plan({ enDisco: DISCO, aplicadas, retenidas: [RETENIDA_B], respeta: true });
+  assert.deepEqual(p.aplicar, []);
+  assert.deepEqual(p.saltadas, [RETENIDA_B]);
+});
+
+test("el plan: sin retenidas es exactamente `pendientes`", () => {
+  const p = plan({ enDisco: DISCO, aplicadas: APLICADAS, retenidas: [], respeta: true });
+  assert.deepEqual(p.aplicar, pendientes({ enDisco: DISCO, aplicadas: APLICADAS }));
+  assert.deepEqual(p.saltadas, []);
+});
+
+test("rojo: retener una migración que NO existe, se respeten o no", () => {
+  const fantasma = { archivo: "0002_bb.sql", motivo: "m", libera: "l" };
+  for (const respeta of [true, false]) {
+    const malos = problemasDeRetenidas({ retenidas: [fantasma], defectos: [], enDisco: DISCO, aplicadas: APLICADAS, respeta });
+    assert.equal(malos.length, 1);
+    assert.match(malos[0], /0002_bb\.sql, que NO existe/);
+  }
+});
+
+test("rojo: retener una YA APLICADA, donde se respetan; donde no, estar aplicada es lo normal", () => {
+  const args = { retenidas: [RETENIDA_B], defectos: [], enDisco: DISCO, aplicadas: APLICADAS };
+  const malos = problemasDeRetenidas({ ...args, respeta: true });
+  assert.equal(malos.length, 1);
+  assert.match(malos[0], /0002_b\.sql, que YA está aplicada/);
+  assert.deepEqual(problemasDeRetenidas({ ...args, respeta: false }), []);
+});
+
+test("los defectos de forma del fichero salen como problemas, todos", () => {
+  const { retenidas, defectos } = leerRetenidas("0002_b.sql\n0003_c.sql · motivo\n");
+  const malos = problemasDeRetenidas({ retenidas, defectos, enDisco: DISCO, aplicadas: new Map(), respeta: true });
+  assert.equal(malos.length, 2);
+  assert.match(malos[0], /^RETENIDAS\.txt, línea 1/);
+});
+
+test("el lado que pasa: una retenida que existe y no está aplicada no es ningún problema", () => {
+  const malos = problemasDeRetenidas({
+    retenidas: [{ archivo: "0003_c.sql", motivo: "m", libera: "l" }],
+    defectos: [],
+    enDisco: DISCO,
+    aplicadas: APLICADAS,
+    respeta: true,
+  });
+  assert.deepEqual(malos, []);
+});
+
+// ─────────────────────────────── El fichero DEL REPOSITORIO, que sí puede romperse
+//
+// Lo de arriba mide el juicio. Esto mide el fichero de verdad, que es lo que
+// alguien edita a mano: `migrar.mjs` lo rechazaría, pero al migrar producción,
+// que es el peor momento para enterarse. Aquí se pone rojo antes, en `pnpm
+// verify` y en la puerta.
+
+test("db/migrations/RETENIDAS.txt está bien formado y sólo nombra migraciones que existen", () => {
+  const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "db", "migrations");
+  const fichero = join(dir, "RETENIDAS.txt");
+  if (!existsSync(fichero)) return; // sin fichero no hay nada retenido: es válido
+  const { retenidas, defectos } = leerRetenidas(readFileSync(fichero, "utf8"));
+  assert.deepEqual(defectos, [], "RETENIDAS.txt tiene líneas mal formadas");
+  const enDisco = new Set(readdirSync(dir).filter((a) => a.endsWith(".sql")));
+  const fantasmas = retenidas.map((r) => r.archivo).filter((a) => !enDisco.has(a));
+  assert.deepEqual(fantasmas, [], "RETENIDAS.txt nombra migraciones que no existen: no retendrían nada");
 });

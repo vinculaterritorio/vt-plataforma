@@ -70,6 +70,9 @@ const ANTECEDENTES = "Falta el volumen anual de fruta y quién es la contraparte
 const MOTIVO = "No corresponde al territorio del piloto de la Secretaría Técnica.";
 const NOMBRE_ST = "Secretaría Técnica Ñuble";
 const NOMBRE_AGRICOLA = "Agrícola Las Vegas Ltda.";
+/** La región que el recorrido declara para la empresa y las universidades (0093). */
+const REGION_DEL_RECORRIDO = `Región del recorrido ${MARCA}`;
+const CON_REGION_DECLARADA = [ORG_AGRICOLA_LAS_VEGAS, ORG_UBB, ORG_UNACH];
 
 interface Desafio {
   id: string;
@@ -115,6 +118,8 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
   let editora: string;
   let membresiaEditora: string;
   let membresiaOtraEmpresa: string;
+  /** Lo que las organizaciones del corpus tenían en `region` antes del recorrido. */
+  let regionesDeAntes: Array<{ id: string; region: string | null }> = [];
 
   let necesidad: string;
   let documento: string;
@@ -165,6 +170,23 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
 
   beforeAll(async () => {
     migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
+
+    // 0093 (decisión del dueño D-13.4, 13-10-2026): la lectura de la 0083 exige
+    // que las DOS organizaciones declaren la misma región; sin declarar, cerrado.
+    // El corpus no declara ninguna, así que el recorrido la declara aquí para la
+    // empresa y las dos universidades, y `afterAll` repone lo que había. La
+    // Secretaría Técnica queda sin región: la 0081 no cambió y sigue leyendo.
+    // El lado «sin declarar» lo mide `necesidad-convertida-en-su-region-http`.
+    regionesDeAntes = (
+      await migrador.sinTenant<{ id: string; region: string | null }>(
+        `SELECT id, region FROM organization WHERE id = ANY($1::uuid[])`,
+        [CON_REGION_DECLARADA],
+      )
+    ).rows;
+    await migrador.sinTenant(`UPDATE organization SET region = $2 WHERE id = ANY($1::uuid[])`, [
+      CON_REGION_DECLARADA,
+      REGION_DEL_RECORRIDO,
+    ]);
 
     persona = (
       await migrador.sinTenant<{ id: string }>(
@@ -254,6 +276,9 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
 
   afterAll(async () => {
     const ag = ORG_AGRICOLA_LAS_VEGAS;
+    for (const { id, region } of regionesDeAntes) {
+      await migrador.sinTenant(`UPDATE organization SET region = $2 WHERE id = $1`, [id, region]);
+    }
     await migrador.comoOrg(ag, `DELETE FROM file_asset WHERE file_name LIKE $1`, [`${MARCA}%`]);
     await migrador.comoOrg(ag, `DELETE FROM challenge WHERE title LIKE $1`, [`${MARCA}%`]);
     await migrador.comoOrg(ag, `DELETE FROM field_origin WHERE subject_id IN (SELECT id FROM need WHERE title LIKE $1)`, [
@@ -381,11 +406,17 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
         expect((await pedir(`/needs/${necesidad}/documents/${d}/content`, sid)).status).toBe(404);
       }
 
-      // Lo que no declara el alcance no trae nada ajeno: lista, búsqueda,
-      // exportación, sugerencias de IA y bitácora.
+      // El listado: desde #327 (I-5, migración 0092) la universidad de la misma
+      // región —aquí declarada para las tres, ver `beforeAll`— lista la
+      // CONVERTIDA de la empresa, en sólo lectura. Y de la empresa, nada más:
+      // ni el borrador, ni la estructurada, ni la archivada.
       const lista = await pedir("/needs?limit=200", sid);
       expect(lista.status).toBe(200);
-      expect(await lista.text(), "GET /needs no lista necesidades ajenas").not.toContain(MARCA);
+      const deLaEmpresa = (await json<Necesidad[]>(lista)).filter((n) => n.title.startsWith(MARCA));
+      expect(deLaEmpresa.map((n) => n.id), "GET /needs trae de la empresa sólo la convertida").toEqual([necesidad]);
+      expect(deLaEmpresa[0]!.ownedByActiveOrganization).toBe(false);
+      // Lo que no declara ningún alcance de lectura ajena no trae nada: búsqueda,
+      // exportación, sugerencias de IA y bitácora.
       const busqueda = await pedir(`/search?q=${encodeURIComponent(MARCA)}`, sid);
       expect(busqueda.status).toBe(200);
       expect(await busqueda.text(), "la búsqueda no encuentra lo ajeno").not.toContain(necesidad);

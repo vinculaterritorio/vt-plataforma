@@ -1,0 +1,132 @@
+/**
+ * El predicado de actor (#327; lo reutiliza #332): rol y tipo ATADOS (I-4).
+ *
+ * No toca la base. Lo que mide es que cada actor se reconoce por los DOS datos,
+ * que ninguna combinación suelta lo activa, y —lo que más importa para quien lo
+ * reutilice— que el gobierno regional y la Secretaría Técnica, que llevan el
+ * MISMO rol, sólo se separan por el tipo de organización.
+ *
+ * Este fichero NO depende de la decisión de compartir necesidades (I-5, I-6):
+ * vale pase lo que pase.
+ */
+import { describe, it, expect } from "vitest";
+import {
+  ROL_POR_TIPO_DE_ORGANIZACION,
+  TIPOS_DE_ORGANIZACION,
+  type RequestContext,
+} from "@vt/contracts";
+import { esEmpresa, esGobiernoRegional, esSecretariaTecnica, esUniversidad } from "./actor";
+import { leeNecesidadesConvertidasDeSuRegion } from "../modules/needs/lectura-de-la-region";
+
+const ROLES = ["representante_empresarial", "gestor_institucional", "gestor_regional"] as const;
+
+const ctx = (over: Partial<RequestContext>): RequestContext => ({
+  requestId: "r",
+  correlationId: "c",
+  identityId: "00000000-0000-4000-8000-0000000000aa",
+  membershipId: "00000000-0000-4000-8000-0000000000bb",
+  organizationId: "00000000-0000-4000-8000-0000000000cc",
+  role: "",
+  scope: [],
+  ...over,
+});
+
+const PREDICADOS = {
+  empresa: esEmpresa,
+  universidad: esUniversidad,
+  operador: esSecretariaTecnica,
+  estado: esGobiernoRegional,
+} as const;
+
+describe("common/actor — el predicado de actor, en un solo sitio", () => {
+  it("cada actor se reconoce con el rol de SU tipo, y sólo uno de los cuatro predicados responde", () => {
+    for (const tipo of TIPOS_DE_ORGANIZACION) {
+      const c = ctx({ organizationKind: tipo, role: ROL_POR_TIPO_DE_ORGANIZACION[tipo] });
+      const verdaderos = Object.entries(PREDICADOS)
+        .filter(([, es]) => es(c))
+        .map(([nombre]) => nombre);
+      expect(verdaderos, `${tipo} con ${c.role}`).toEqual([tipo]);
+    }
+  });
+
+  it("un rol que NO es el de su tipo no es ningún actor: las 8 combinaciones cruzadas responden falso", () => {
+    let cruzadas = 0;
+    for (const tipo of TIPOS_DE_ORGANIZACION) {
+      for (const rol of ROLES) {
+        if (rol === ROL_POR_TIPO_DE_ORGANIZACION[tipo]) continue;
+        cruzadas += 1;
+        const c = ctx({ organizationKind: tipo, role: rol });
+        for (const [nombre, es] of Object.entries(PREDICADOS)) {
+          expect(es(c), `${nombre} con ${tipo} + ${rol}`).toBe(false);
+        }
+      }
+    }
+    // 4 tipos × 3 roles − las 4 que encajan.
+    expect(cruzadas).toBe(8);
+  });
+
+  it("gobierno regional y Secretaría Técnica llevan el MISMO rol: sólo el tipo los separa", () => {
+    const enEstado = ctx({ organizationKind: "estado", role: "gestor_regional" });
+    const enOperador = ctx({ organizationKind: "operador", role: "gestor_regional" });
+    expect(enEstado.role).toBe(enOperador.role);
+    expect(esGobiernoRegional(enEstado)).toBe(true);
+    expect(esSecretariaTecnica(enEstado)).toBe(false);
+    expect(esGobiernoRegional(enOperador)).toBe(false);
+    expect(esSecretariaTecnica(enOperador)).toBe(true);
+  });
+
+  it("sin tipo, sin organización o sin membresía no es nadie (la ausencia no autoriza)", () => {
+    const base = { organizationKind: "estado", role: "gestor_regional" } as const;
+    expect(esGobiernoRegional(ctx(base))).toBe(true);
+    const sinTipo = ctx({ role: "gestor_regional" });
+    expect(sinTipo.organizationKind).toBeUndefined();
+    expect(esGobiernoRegional(sinTipo)).toBe(false);
+    expect(esGobiernoRegional(ctx({ ...base, organizationId: "" }))).toBe(false);
+    expect(esGobiernoRegional(ctx({ ...base, membershipId: "" }))).toBe(false);
+    expect(esGobiernoRegional(ctx({ ...base, organizationKind: "ESTADO" }))).toBe(false);
+    expect(esUniversidad(ctx({ organizationKind: "universidad", role: "gestor_institucional", membershipId: "" }))).toBe(false);
+  });
+
+  it("administrar la plataforma no convierte a nadie en actor: es otro eje que el rol", () => {
+    const c = ctx({ platformAdmin: true, organizationId: "", membershipId: "", role: "" });
+    for (const es of Object.values(PREDICADOS)) expect(es(c)).toBe(false);
+  });
+});
+
+describe("modules/needs/lectura-de-la-region — quién declara el alcance de región", () => {
+  /*
+   * C-3 del CONTRA (13-10-2026). El dueño ratificó que lee la universidad; QUIÉN
+   * es «gobierno regional» lo dejó sin decidir (D-13.4 y la nota de
+   * `gobernanza/DECISIONES_DUENO_2026-10-13.md`). Declarar el alcance para una
+   * organización `estado` con `gestor_regional` era poner la mitad del API de
+   * una decisión que no se ha tomado, con un predicado que llama gobierno
+   * regional a CORFO, a SERCOTEC y a la Secretaría Técnica dada de alta como
+   * `estado`. Hasta que se decida, el API no lo declara para nadie más.
+   */
+  it("lo declara SÓLO la universidad con el rol de su tipo; un organismo del Estado con gestor regional, NO", () => {
+    const declara = (tipo: string, rol: string) =>
+      leeNecesidadesConvertidasDeSuRegion(ctx({ organizationKind: tipo, role: rol }));
+    expect(declara("universidad", "gestor_institucional")).toBe(true);
+    expect(declara("estado", "gestor_regional"), "gobierno regional: decisión que falta").toBe(false);
+    expect(declara("empresa", "representante_empresarial")).toBe(false);
+    expect(declara("operador", "gestor_regional")).toBe(false);
+  });
+
+  it("y nadie con un rol que no es el de su tipo: de las 12 combinaciones, sólo 1 lo declara", () => {
+    const queDeclaran: string[] = [];
+    for (const tipo of TIPOS_DE_ORGANIZACION) {
+      for (const rol of ROLES) {
+        if (leeNecesidadesConvertidasDeSuRegion(ctx({ organizationKind: tipo, role: rol }))) {
+          queDeclaran.push(`${tipo}+${rol}`);
+        }
+      }
+    }
+    expect(queDeclaran).toEqual(["universidad+gestor_institucional"]);
+  });
+
+  it("`esGobiernoRegional` existe y responde, pero no abre nada: no es la respuesta de quien lee", () => {
+    const enEstado = ctx({ organizationKind: "estado", role: "gestor_regional" });
+    expect(esGobiernoRegional(enEstado)).toBe(true);
+    expect(leeNecesidadesConvertidasDeSuRegion(enEstado)).toBe(false);
+  });
+});
