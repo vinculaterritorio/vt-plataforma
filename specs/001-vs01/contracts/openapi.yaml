@@ -6705,7 +6705,7 @@ components:
       required: [id, title, status, visibility, createdAt, version]
       properties:
         id: {type: string, format: uuid}
-        needId: {type: string, format: uuid, nullable: true, description: Vínculo trazable (VT-M03-RF-002); null si creación directa (VT-M03-RF-003)}
+        needId: {type: string, format: uuid, nullable: true, description: "Vínculo trazable (VT-M03-RF-002); null si creación directa (VT-M03-RF-003). SIEMPRE null cuando access = invitation: la invitación no entrega la necesidad de origen (decisión interina C de la 0089; C-5 de #343), así que para la invitada null no significa «creación directa»"}
         title: {type: string}
         objective: {type: string, nullable: true}
         scope: {type: string, nullable: true}

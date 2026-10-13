@@ -590,11 +590,28 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     }
   });
 
-  it("la necesidad de origen la lee por la 0083 (es una universidad), no por la invitación", async () => {
-    // Decisión del dueño del 02-10-2026, anterior a esto y sin tocar: una
-    // universidad lee la necesidad CONVERTIDA de una empresa.
+  it("la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)", async () => {
+    // D1 nació de una necesidad, y eso es de la dueña: ella sí recibe el vínculo.
+    expect((await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_EMPRESA))).needId).toBe(necesidad);
+    // Y quien revisa su admisibilidad también: la 0081 le abre esa necesidad.
+    expect((await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_ST))).needId).toBe(necesidad);
+
+    // La invitada, no. Decisión interina C: «lo necesario para responder» es el
+    // desafío y su invitación. Hasta el 13-10-2026 el identificador de la
+    // necesidad viajaba igual, y esta prueba lo daba por bueno.
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
-    expect(d.needId).toBe(necesidad);
+    expect(d.access).toBe("invitation");
+    expect(d.needId).toBeNull();
+    const enLista = (await invitados(SID_INVITADA)).filas.find((x) => x.id === d1);
+    expect(enLista?.access).toBe("invitation");
+    expect(enLista?.needId).toBeNull();
+    // Ni en ese campo ni en ningún otro del cuerpo.
+    expect(JSON.stringify(d)).not.toContain(necesidad);
+    expect(JSON.stringify(enLista)).not.toContain(necesidad);
+
+    // Lo que NO cambia, porque es otra decisión (del dueño, 02-10-2026, 0083):
+    // una universidad lee la necesidad CONVERTIDA de una empresa por su propio
+    // camino. La invitación no se lo da ni se lo quita.
     expect((await pedir(`/needs/${necesidad}`, SID_INVITADA)).status).toBe(200);
     // La otra empresa no es universidad: ni con el id en la mano.
     expect((await pedir(`/needs/${necesidad}`, SID_OTRA_EMPRESA)).status).toBe(404);

@@ -119,6 +119,13 @@ function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
    * recibe lo que hace falta para responder —título, objetivo, alcance, estado y
    * quién lo presenta—. La prioridad, lo que pidió la revisión de admisibilidad,
    * cuándo se revisó y el cierre son gestión interna de la dueña: van en `null`.
+   *
+   * Y la NECESIDAD DE ORIGEN tampoco (C-5 de #343, 13-10-2026): la decisión
+   * interina C dice que la invitación no la abre, pero su identificador viajaba
+   * igual en `needId`. A la dueña le sirve para volver a su necesidad y a quien
+   * revisa la 0081 se la abre; a la invitada sólo le decía de qué fila ajena
+   * salió el desafío. Una universidad sigue leyendo la necesidad convertida por
+   * la 0083, por su propio camino: eso no lo da ni lo quita la invitación.
    */
   const soloParaLaDuenaYQuienRevisa = <T>(valor: T): T | null => (porInvitacion ? null : valor);
   return {
@@ -133,7 +140,7 @@ function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
     organizationName: fila.organization_name ?? null,
     ownedByActiveOrganization: propio,
     access,
-    needId: fila.need_id ?? null,
+    needId: soloParaLaDuenaYQuienRevisa(fila.need_id ?? null),
     title: fila.title,
     objective: fila.objective ?? null,
     scope: fila.scope ?? null,
