@@ -117,6 +117,20 @@ export interface Challenge {
   access?: ChallengeAccess;
   visibleTo?: ChallengeVisibleTo;
   /**
+   * #350. Quien mira puede decidir la admisibilidad en
+   * `POST /challenges/{id}/actions/review`: el desafío está `submitted`, lo lee
+   * como dueña o por el alcance de revisión, su rol revisa y NO es quien lo
+   * creó. Lo calcula el servidor; la pantalla decide con esto si ofrece los
+   * controles, no con una lista de roles. Opcional por lo mismo que `access`.
+   */
+  puedeDecidirAdmisibilidad?: boolean;
+  /**
+   * Qué pasó y qué hacer cuando hay una decisión pendiente y quien mira no
+   * puede tomarla: el mismo texto del 403. `null` si puede, y también si no
+   * hay nada que decidir (no está `submitted`, o se lee por invitación).
+   */
+  motivoNoPuedeDecidirAdmisibilidad?: string | null;
+  /**
    * Presente SÓLO cuando `access` es `invitation`. Con `owner` y
    * `admissibility_review` el campo no viaja: no llega como lista vacía.
    */

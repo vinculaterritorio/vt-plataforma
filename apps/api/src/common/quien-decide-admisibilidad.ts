@@ -7,10 +7,12 @@
  * una vez el mismo sistema, y tiene que contestar lo mismo con las mismas
  * palabras:
  *
- *   · `registrarRevision` (`challenge.service`), antes de escribir la decisión;
+ *   · `PolicyGuard`, antes de dejar pasar `challenge.review`: el ROL;
+ *   · `registrarRevision` (`challenge.service`), antes de escribir la decisión:
+ *     la IDENTIDAD;
  *   · la ficha del desafío (`comoDesafio`, `challenges.controller`), que le dice
  *     a la pantalla si quien mira puede decidir, para que no ofrezca un botón
- *     que el servidor va a negar.
+ *     que el servidor va a negar: `puedeDecidirAdmisibilidad` y su motivo.
  *
  * ──────────────────────────────────────────────────────── LA REGLA DE IDENTIDAD
  *
@@ -49,6 +51,23 @@ export const MENSAJE_DE_AUTORREVISION =
   "La tiene que decidir otra persona de la Secretaría Técnica. " +
   "No necesitas hacer nada más: mientras el desafío esté en revisión, espera esa decisión.";
 
+/**
+ * La mitad «rol» de la regla (P-05, decidido el 06-09-2026): gestor regional
+ * —la Secretaría Técnica— y gestor institucional. `representante_empresarial`
+ * no: sería admitir lo que su empresa presenta. Por qué estos dos, y qué
+ * organización revisa lo de otra, está escrito en `policy.guard.ts` y en la
+ * 0081; aquí sólo vive el conjunto, para que el guard y la ficha lean el mismo.
+ */
+export const ROLES_QUE_REVISAN_ADMISIBILIDAD: readonly string[] = ["gestor_regional", "gestor_institucional"];
+
+/** El 403 del guard cuando el rol del contexto no revisa. La ficha lo repite como motivo. */
+export const mensajeDeRolQueNoRevisaAdmisibilidad = (
+  ctx: Pick<RequestContext, "organizationKind">,
+): string =>
+  ctx.organizationKind === "empresa"
+    ? "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. Envíalo a revisión y espera su respuesta."
+    : "La revisión de admisibilidad corresponde a quien gestiona, no a quien registra el desafío.";
+
 /** ¿Creó esta identidad el desafío? Sin constancia de quién lo creó, no. */
 export const esLaAutoraDelDesafio = (
   fila: Fila,
@@ -57,3 +76,59 @@ export const esLaAutoraDelDesafio = (
   fila.created_by !== null &&
   fila.created_by !== undefined &&
   String(fila.created_by) === String(quien.identityId);
+
+/** Por qué lee el desafío la organización del contexto (`access` en el contrato). */
+export type AccesoAlDesafio = "owner" | "admissibility_review" | "invitation";
+
+/** El par que lleva la ficha. Nombres y forma, los de `puedeValidar` en capacidades. */
+export interface LoQuePuedeDecidir {
+  puedeDecidirAdmisibilidad: boolean;
+  /**
+   * Qué pasó y qué hacer, cuando hay una decisión pendiente y quien mira no
+   * puede tomarla. `null` si puede, y `null` también cuando no hay nada que
+   * decidir (el desafío no está en revisión, o se lee por invitación): ahí no
+   * hay motivo que dar, igual que en capacidades sobre lo ajeno.
+   */
+  motivoNoPuedeDecidirAdmisibilidad: string | null;
+}
+
+const NADA_QUE_DECIDIR: LoQuePuedeDecidir = {
+  puedeDecidirAdmisibilidad: false,
+  motivoNoPuedeDecidirAdmisibilidad: null,
+};
+
+/**
+ * Si quien mira puede decidir la admisibilidad de ESTE desafío, y por qué no.
+ *
+ * Tiene que ser la decisión que tomaría `POST /challenges/:id/actions/review`,
+ * y en su mismo orden cuando hay algo que decidir:
+ *
+ *   0. ¿hay algo que decidir? Sólo sobre un desafío `submitted`, y sólo para
+ *      quien lo lee como dueña o por el alcance de revisión. La invitada (0089)
+ *      no decide nada: en esa ruta el desafío ni existe para ella. Y sin
+ *      membresía (act-as de plataforma, que sólo consulta) tampoco;
+ *   1. el guard (`challenge.review`): el rol. Responde antes de mirar la fila,
+ *      así que para quien además es la autora manda este motivo;
+ *   2. el servicio: quien creó el desafío no lo decide.
+ *
+ * `true` no promete el 2xx: entre la lectura y la pulsación otra persona puede
+ * haber decidido, y el servidor responde entonces 409. Lo que sí promete es
+ * que, si es `false`, el servidor lo va a negar.
+ */
+export const loQuePuedeDecidirQuienMira = (
+  fila: Fila,
+  ctx: Pick<RequestContext, "identityId" | "role" | "organizationKind" | "membershipId">,
+  acceso: AccesoAlDesafio,
+): LoQuePuedeDecidir => {
+  if (acceso === "invitation" || fila.status !== "submitted" || !ctx.membershipId) return NADA_QUE_DECIDIR;
+  if (!ROLES_QUE_REVISAN_ADMISIBILIDAD.includes(ctx.role)) {
+    return {
+      puedeDecidirAdmisibilidad: false,
+      motivoNoPuedeDecidirAdmisibilidad: mensajeDeRolQueNoRevisaAdmisibilidad(ctx),
+    };
+  }
+  if (esLaAutoraDelDesafio(fila, ctx)) {
+    return { puedeDecidirAdmisibilidad: false, motivoNoPuedeDecidirAdmisibilidad: MENSAJE_DE_AUTORREVISION };
+  }
+  return { puedeDecidirAdmisibilidad: true, motivoNoPuedeDecidirAdmisibilidad: null };
+};
