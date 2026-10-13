@@ -316,11 +316,15 @@ retirada— y se comprueba lo de siempre: que pasa de una vez, los recibos y los
 conteos de datos. Si la migración retenida y las que se le adelantaron tocan los
 mismos objetos, el orden importa y hay que decidirlo antes, no en producción.
 
-**Hoy (13-10-2026).** Está retenida la
-`0092_la_necesidad_convertida_se_lee_en_su_region.sql`: espera la web de #329.
-La `0093`, que es posterior, no depende de ella y se aplica sin ella; las dos
-dejan el mismo esquema en cualquier orden (medido en local sobre bases
-desechables; el ensayo sobre copia de producción, NO MEDIDO).
+**Hoy (13-10-2026).** No hay ninguna retenida. Lo estuvo la
+`0092_la_necesidad_convertida_se_lee_en_su_region.sql`, que esperaba la web de
+#329: su línea se retiró en el commit que trae esa web. **Retirar la línea no la
+aplica**: en producción la `0092` sigue sin aplicar hasta la próxima migración,
+que necesita su orden y, antes, el ensayo del párrafo anterior. La `0093`, que es
+posterior y ya está en producción, no depende de ella; las dos dejan el mismo
+esquema en cualquier orden (medido en local sobre bases desechables; el ensayo
+sobre copia de producción con la `0092` aplicada después de la `0093`, NO
+MEDIDO).
 
 ---
 

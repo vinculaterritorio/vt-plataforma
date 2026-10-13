@@ -1,0 +1,419 @@
+/**
+ * Una UNIVERSIDAD lee la necesidad CONVERTIDA de una empresa de su región, en
+ * un navegador — #329 (la web de #327, migraciones 0092 y 0093).
+ *
+ * El defecto: `/needs` y `/needs/[id]` estaban hechas para una sola situación,
+ * «la necesidad es de mi organización». Desde #327 el API le sirve a una
+ * universidad las convertidas de las empresas de su misma región, y esas
+ * pantallas las habrían mostrado como propias: sin decir de quién eran, con
+ * «solo tu organización» al lado, y con el formulario, el asistente de IA y la
+ * conversión ofrecidos sobre texto ajeno.
+ *
+ * Las pruebas de componente montan lista y ficha con datos inventados. Aquí se
+ * recorre con sesión, API y RLS de verdad:
+ *
+ *  · la UNIVERSIDAD lista la convertida de la empresa: la fila dice de qué
+ *    organización es, con texto; el borrador de la misma empresa NO aparece;
+ *  · abre la ficha: sólo lectura estricta —sin edición, sin asistente de IA,
+ *    sin conversión, sin documentos, sin historial— y sin pedirle al API nada
+ *    de eso;
+ *  · la EMPRESA, dueña, ve la misma fila como suya;
+ *  · la base queda como estaba: nadie escribió la necesidad ni llamó a la IA.
+ *
+ * Cada cosa se contrasta contra la base con `oraculo.ts`: preguntarle al API si
+ * hizo lo que dijo es un oráculo circular.
+ *
+ * LA SIEMBRA. La semilla local (`db/seed-dev.sql`) no declara región en ninguna
+ * organización, y la regla de la 0092 exige que la declaren LAS DOS y que sea
+ * la misma. Tocar la región de las organizaciones de la semilla cambiaría lo
+ * que ven los demás specs (un fallo a medias la dejaría puesta), así que este
+ * fichero siembra las suyas: una empresa y una universidad con la misma región,
+ * de texto único por corrida, una persona en cada una con el rol de su tipo
+ * (I-4, #333), y dos necesidades de la empresa. Las necesidades NO se insertan
+ * por SQL: las registra y convierte la empresa por el API, con su sesión, que
+ * es el camino que pasa por los disparadores y sella lo que haya que sellar.
+ *
+ * ESCRITA EL 13-10-2026 Y NO EJECUTADA: quien la escribió tenía prohibido
+ * correr `pnpm e2e` (otra sesión usaba los puertos 3100/3101). Lo que se
+ * contrastó leyendo, y sólo eso:
+ *  · `entrarComo`, `acunarSid` y `Forastera` (`sesion.ts`); `consultar`, `valor`
+ *    y `lit` (`oraculo.ts`); `sembrarPersona` (`administracion.ts`); `analizar`
+ *    y `comoTexto` (`axe.ts`) existen con las firmas que aquí se usan;
+ *  · `INSERT INTO organization (legal_name, kind, region)` es el que usa
+ *    `apps/api/src/pruebas/partida-de-region.ts`, y el orden de borrado es el
+ *    de su `limpiar`;
+ *  · los textos que se esperan son los que la pantalla pinta hoy.
+ * NO se contrastó contra un navegador: selectores, tiempos de espera, que el
+ * API acepte el alta y la conversión tal como van escritas y que la limpieza
+ * no tropiece con una clave foránea siguen sin medir. La primera corrida lo
+ * dice. Está en `testMatch`, así que `playwright test --list` lo colecciona.
+ */
+import { test, expect, request, type APIRequestContext, type Page } from "@playwright/test";
+import { acunarSid, entrarComo, type Forastera } from "./sesion";
+import { consultar, lit, valor } from "./oraculo";
+import { sembrarPersona, type Sembrada } from "./administracion";
+import { analizar, comoTexto } from "./axe";
+import { URL_WEB } from "./entorno";
+
+const MARCA = `n329-${Date.now().toString(36)}`;
+/** Texto libre y único: sólo estas dos organizaciones comparten esta región. */
+const REGION = `Región de prueba ${MARCA}`;
+const NOMBRE_EMPRESA = `${MARCA} Agrícola del Itata SpA`;
+const NOMBRE_UNIVERSIDAD = `${MARCA} Universidad de prueba`;
+const TITULO_CONVERTIDA = `${MARCA} pérdida de fruta en poscosecha`;
+const TITULO_BORRADOR = `${MARCA} borrador que no debe verse`;
+const DESCRIPCION = "Se pierde fruta por falta de frío entre el predio y el packing.";
+
+let empresa: string;
+let universidad: string;
+let creadora: Sembrada;
+let lectora: Sembrada;
+let sesionEmpresa: Forastera;
+let sesionUniversidad: Forastera;
+let convertida: string;
+let borrador: string;
+/** Lo que la base decía de la convertida antes de que nadie la mirase. */
+let huellaAntes: string;
+
+function insertar(sql: string, queEs: string): string {
+  const r = consultar(`WITH nueva AS (${sql}) SELECT id FROM nueva`);
+  expect(r.ok, `no se pudo crear ${queEs}: ${r.ultima}`).toBe(true);
+  expect(r.ultima, `${queEs} no devolvió un id: ${r.todo}`).toMatch(/^[0-9a-f-]{36}$/);
+  return r.ultima.trim();
+}
+
+/** Versión, estado y fecha de la necesidad: si alguien la escribe, cambia. */
+const huellaDe = (id: string) =>
+  valor(`select version || '|' || status || '|' || updated_at from need where id = ${lit(id)}`);
+
+/** Cuántas interacciones de IA tiene registradas una organización. */
+const interaccionesDeIa = (org: string) =>
+  valor(`select count(*)::text from ai_interaction where organization_id = ${lit(org)}`);
+
+async function crearPorElApi(api: APIRequestContext, titulo: string): Promise<string> {
+  const alta = await api.post("/api/v1/needs", { data: { title: titulo, description: DESCRIPCION } });
+  expect(alta.status(), `alta de «${titulo}»: ${await alta.text()}`).toBe(201);
+  return ((await alta.json()) as { id: string }).id;
+}
+
+test.beforeAll(async () => {
+  empresa = insertar(
+    `INSERT INTO organization (legal_name, kind, region)
+     VALUES (${lit(NOMBRE_EMPRESA)}, 'empresa', ${lit(REGION)}) RETURNING id`,
+    "la empresa",
+  );
+  universidad = insertar(
+    `INSERT INTO organization (legal_name, kind, region)
+     VALUES (${lit(NOMBRE_UNIVERSIDAD)}, 'universidad', ${lit(REGION)}) RETURNING id`,
+    "la universidad",
+  );
+  // Rol y tipo atados (I-4): representante en la empresa, gestora en la universidad.
+  creadora = sembrarPersona(`${MARCA} Creadora Apellido`, {
+    organizationId: empresa,
+    role: "representante_empresarial",
+  });
+  lectora = sembrarPersona(`${MARCA} Lectora Apellido`, {
+    organizationId: universidad,
+    role: "gestor_institucional",
+  });
+  sesionEmpresa = {
+    identityId: creadora.identidad,
+    organizationId: empresa,
+    role: "representante_empresarial",
+    nombre: creadora.nombre,
+  };
+  sesionUniversidad = {
+    identityId: lectora.identidad,
+    organizationId: universidad,
+    role: "gestor_institucional",
+    nombre: lectora.nombre,
+  };
+
+  // La empresa registra dos necesidades y convierte una, por el API y con su sesión.
+  const api = await request.newContext({
+    baseURL: URL_WEB,
+    extraHTTPHeaders: { cookie: `vt_sid=${acunarSid(sesionEmpresa)}` },
+  });
+  try {
+    borrador = await crearPorElApi(api, TITULO_BORRADOR);
+    convertida = await crearPorElApi(api, TITULO_CONVERTIDA);
+    const conversion = await api.post(`/api/v1/needs/${convertida}/actions/convert`, {
+      data: {
+        title: `${MARCA} desafío`,
+        objective: "reducir la pérdida de fruta",
+        scope: "packing, temporada 2027",
+      },
+    });
+    expect(conversion.status(), `conversión: ${await conversion.text()}`).toBe(201);
+  } finally {
+    await api.dispose();
+  }
+
+  expect(valor(`select status from need where id = ${lit(convertida)}`), "la partida").toBe("converted");
+  expect(valor(`select status from need where id = ${lit(borrador)}`), "la partida").toBe("draft");
+  // Las dos declaran la MISMA región: sin eso la 0092 no abre nada.
+  expect(
+    valor(
+      `select count(distinct region)::text || '/' || count(*)::text from organization
+        where id in (${lit(empresa)}, ${lit(universidad)}) and region is not null`,
+    ),
+    "las dos organizaciones no comparten una región declarada",
+  ).toBe("1/2");
+  huellaAntes = huellaDe(convertida);
+});
+
+/** Lo que este fichero dejó en la base, tabla por tabla; «nada» si nada. */
+function rastro(): string {
+  const orgs = `${lit(empresa ?? "")}, ${lit(universidad ?? "")}`;
+  const marca = lit(`${MARCA}%`);
+  return valor(
+    `select coalesce(nullif(string_agg(tabla || '=' || n, ', ' order by tabla), ''), 'nada') from (
+       select 'organization' as tabla, count(*) as n from organization where legal_name like ${marca}
+       union all select 'need', count(*) from need where organization_id::text in (${orgs})
+       union all select 'challenge', count(*) from challenge where organization_id::text in (${orgs})
+       union all select 'audit_event', count(*) from audit_event where organization_id::text in (${orgs})
+       union all select 'membership', count(*) from membership where organization_id::text in (${orgs})
+       union all select 'person', count(*) from person where full_name like ${marca}
+     ) q where n > 0`,
+  );
+}
+
+/**
+ * LIMPIEZA SIN RASTRO, mismo molde que `m04-invitada.spec.ts`: todo en UN
+ * `psql -c` —una transacción: o se va entero o no se toca nada—, con `valor`,
+ * que lanza con el error de la base; después se CUENTA lo que quedó y se lanza
+ * si no es cero. El orden es el de `limpiar` en
+ * `apps/api/src/pruebas/partida-de-region.ts`. Sólo borra lo de las dos
+ * organizaciones que creó este fichero, en la base de la suite; la semilla no
+ * se toca.
+ */
+test.afterAll(() => {
+  if (!empresa || !universidad) return;
+  const orgs = `${lit(empresa)}, ${lit(universidad)}`;
+  const identidades = [creadora, lectora]
+    .filter(Boolean)
+    .map((s) => lit(s.identidad))
+    .join(", ");
+  const personas = [creadora, lectora]
+    .filter(Boolean)
+    .map((s) => lit(s.persona))
+    .join(", ");
+  valor(
+    `delete from ai_suggestion where organization_id::text in (${orgs});
+     delete from ai_interaction where organization_id::text in (${orgs});
+     delete from field_origin where organization_id::text in (${orgs});
+     delete from file_asset where organization_id::text in (${orgs});
+     delete from challenge where organization_id::text in (${orgs});
+     delete from need where organization_id::text in (${orgs});
+     delete from audit_event where organization_id::text in (${orgs});
+     delete from idempotency_record where organization_id::text in (${orgs});
+     delete from auth_event where vt_identity_id::text in (${identidades || "''"})
+        or actor_identity::text in (${identidades || "''"});
+     delete from vt_session where vt_identity_id::text in (${identidades || "''"});
+     delete from membership where organization_id::text in (${orgs});
+     delete from vt_identity where id::text in (${identidades || "''"});
+     delete from person where id::text in (${personas || "''"});
+     delete from organization where id::text in (${orgs});
+     select 'retirado';`,
+  );
+  const quedan = rastro();
+  if (quedan !== "nada") {
+    throw new Error(`needs-ajena-en-su-region dejó filas en la base (marca ${MARCA}): ${quedan}`);
+  }
+});
+
+/** Todo lo que la página le pide al API mientras dura lo que se le pase. */
+function vigilarElApi(page: Page): { pedidas: string[]; fallidas: string[] } {
+  const pedidas: string[] = [];
+  const fallidas: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/v1")) pedidas.push(`${r.method()} ${new URL(r.url()).pathname}`);
+  });
+  page.on("response", (r) => {
+    if (r.url().includes("/api/v1") && r.status() >= 400) {
+      fallidas.push(`${r.status()} ${r.request().method()} ${r.url()}`);
+    }
+  });
+  return { pedidas, fallidas };
+}
+
+/** La fila de la tabla de necesidades que lleva ese título. */
+const filaDe = (page: Page, titulo: string) =>
+  page.getByRole("table", { name: "Necesidades" }).getByRole("row").filter({ hasText: titulo });
+
+/** Lo que la ficha de una necesidad que no es propia NO puede ofrecer. */
+async function esSoloLecturaEstricta(page: Page): Promise<void> {
+  // Edición.
+  await expect(page.getByRole("textbox", { name: "Título" })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: /Descripción/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /guardar|adjuntar/i })).toHaveCount(0);
+  // Asistente de IA: ni el paso, ni su botón, ni «Aplicar».
+  await expect(page.getByText(/Paso 1|Paso 2|Paso 3/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /asistente|aplicar|descartar/i })).toHaveCount(0);
+  // Conversión, y el desafío que nació de ella.
+  await expect(page.getByRole("button", { name: /convert/i })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /continuar en el desafío/i })).toHaveCount(0);
+  // Documentos e historial.
+  await expect(page.getByRole("button", { name: /descargar/i })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Documentos" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Historial" })).toHaveCount(0);
+  // Dentro del bloque de lectura no hay nada que enfocar.
+  const bloque = page.getByRole("region", { name: "Lo que se registró" });
+  await expect(bloque).toBeVisible();
+  await expect(bloque.locator("a, button, input, textarea, select, [tabindex]")).toHaveCount(0);
+}
+
+test.describe("#329 · una universidad lee la necesidad convertida de una empresa de su región", () => {
+  test("el listado dice de qué organización es cada fila, con texto, y no la presenta como propia", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrarComo(context, sesionUniversidad);
+    const { fallidas } = vigilarElApi(page);
+    await page.goto("/needs", { waitUntil: "networkidle" });
+
+    // La bajada dice quién ve qué, y ya no «todas las de {organización}».
+    const cabecera = page.locator("header").filter({ has: page.getByRole("heading", { level: 1, name: "Necesidades" }) });
+    await expect(cabecera).toContainText("Cada fila dice de qué organización es");
+    await expect(cabecera).not.toContainText("Se ven sólo dentro de la organización");
+
+    const fila = filaDe(page, TITULO_CONVERTIDA);
+    await expect(fila).toHaveCount(1);
+    await expect(fila).toContainText(NOMBRE_EMPRESA);
+    await expect(fila).toContainText("Otra organización");
+    await expect(fila).toContainText("sólo lectura");
+    await expect(fila).not.toContainText("Tu organización");
+    await expect(fila).toContainText("Su organización; desde la tuya se lee sin poder cambiarla");
+    await expect(fila).not.toContainText("solo tu organización");
+
+    // El borrador de la misma empresa no llega: sólo desde `converted`.
+    await expect(filaDe(page, TITULO_BORRADOR)).toHaveCount(0);
+
+    // El recuento no se presenta como de la universidad.
+    await expect(page.getByText(/necesidad(es)?, contando las de otras organizaciones/)).toBeVisible();
+    await expect(page.getByText(/necesidades registradas/i)).toHaveCount(0);
+    // Una universidad no registra necesidades (I-4).
+    await expect(page.getByRole("link", { name: /Registrar/ })).toHaveCount(0);
+
+    expect(fallidas, "el listado pidió algo que el API le negó").toEqual([]);
+    const infracciones = await analizar(page);
+    expect(infracciones, comoTexto("/needs (universidad, 1440)", infracciones)).toEqual([]);
+  });
+
+  test("la ficha es sólo lectura estricta: sin edición, sin IA, sin conversión, sin documentos, y sin pedírselos al API", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrarComo(context, sesionUniversidad);
+    await page.goto("/needs", { waitUntil: "networkidle" });
+
+    const { pedidas, fallidas } = vigilarElApi(page);
+    // Se llega con el teclado: el título de la fila es un enlace real.
+    const enlace = filaDe(page, TITULO_CONVERTIDA).getByRole("link", { name: TITULO_CONVERTIDA });
+    await enlace.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL((url) => url.pathname === `/needs/${convertida}`);
+    await page.waitForLoadState("networkidle");
+
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(TITULO_CONVERTIDA);
+    const cabecera = page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
+    await expect(cabecera).toContainText("Sólo lectura.");
+    await expect(cabecera).toContainText(`La registró ${NOMBRE_EMPRESA}.`);
+    await expect(cabecera).toContainText(`Desde ${NOMBRE_UNIVERSIDAD} se puede leer; no se puede modificar.`);
+    await expect(cabecera).not.toContainText("Guardar no publica");
+    // Se lee entera.
+    await expect(page.getByRole("region", { name: "Lo que se registró" })).toContainText(DESCRIPCION);
+
+    await esSoloLecturaEstricta(page);
+
+    // Lo que no se muestra tampoco se pide.
+    const prohibidas = pedidas.filter(
+      (p) =>
+        p.includes("/documents") ||
+        p.includes("/suggestions") ||
+        p.includes("/audit") ||
+        p.includes("structure-with-ai") ||
+        p.includes("/challenges") ||
+        !p.startsWith("GET "),
+    );
+    expect(prohibidas, "la ficha ajena pidió lo que no muestra, o escribió").toEqual([]);
+    expect(fallidas, "la ficha ajena pidió algo que el API le negó").toEqual([]);
+
+    const infracciones = await analizar(page);
+    expect(infracciones, comoTexto("/needs/[id] (universidad, 1440)", infracciones)).toEqual([]);
+  });
+
+  test("a 390 px: la tarjeta de la fila dice de quién es, nada desborda, y la ficha sigue siendo sólo lectura", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await entrarComo(context, sesionUniversidad);
+    await page.goto("/needs", { waitUntil: "networkidle" });
+
+    const fila = filaDe(page, TITULO_CONVERTIDA);
+    await expect(fila).toContainText(NOMBRE_EMPRESA);
+    await expect(fila).toContainText("Otra organización");
+    await expect(fila).toContainText("sólo lectura");
+    // El destino táctil del título: al menos 44 px de alto bajo 768.
+    const caja = await fila.getByRole("link", { name: TITULO_CONVERTIDA }).boundingBox();
+    expect(caja?.height ?? 0, "alto del enlace de título en móvil").toBeGreaterThanOrEqual(44);
+    const desborda = () =>
+      page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await desborda(), "desbordamiento horizontal en /needs a 390").toBeLessThanOrEqual(0);
+    let infracciones = await analizar(page);
+    expect(infracciones, comoTexto("/needs (universidad, 390)", infracciones)).toEqual([]);
+
+    await page.goto(`/needs/${convertida}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(TITULO_CONVERTIDA);
+    await esSoloLecturaEstricta(page);
+    expect(await desborda(), "desbordamiento horizontal en la ficha a 390").toBeLessThanOrEqual(0);
+    infracciones = await analizar(page);
+    expect(infracciones, comoTexto("/needs/[id] (universidad, 390)", infracciones)).toEqual([]);
+  });
+
+  test("la universidad no abre lo que no lista: el borrador de la empresa es «no disponible»", async ({
+    page,
+    context,
+  }) => {
+    await entrarComo(context, sesionUniversidad);
+    await page.goto(`/needs/${borrador}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("heading", { level: 1, name: "Necesidad no disponible" })).toBeVisible();
+    await expect(page.getByText(TITULO_BORRADOR)).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Título" })).toHaveCount(0);
+  });
+
+  test("para la dueña no cambia: ve sus dos necesidades como suyas", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await entrarComo(context, sesionEmpresa);
+    await page.goto("/needs", { waitUntil: "networkidle" });
+
+    for (const titulo of [TITULO_CONVERTIDA, TITULO_BORRADOR]) {
+      const fila = filaDe(page, titulo);
+      await expect(fila).toContainText(NOMBRE_EMPRESA);
+      await expect(fila).toContainText("Tu organización");
+      await expect(fila).not.toContainText("Otra organización");
+    }
+    // Todas propias: el recuento no habla de otras organizaciones.
+    await expect(page.getByText(/contando las de otras organizaciones/)).toHaveCount(0);
+
+    // Y su borrador se sigue trabajando: el formulario está.
+    await page.goto(`/needs/${borrador}`, { waitUntil: "networkidle" });
+    await expect(page.getByRole("textbox", { name: "Título" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Guardar borrador" })).toBeVisible();
+  });
+
+  test("después de todo, la base dice que nadie escribió la necesidad ni llamó a la IA desde la universidad", () => {
+    expect(huellaDe(convertida), "la necesidad convertida cambió").toBe(huellaAntes);
+    expect(interaccionesDeIa(universidad), "la universidad tiene interacciones de IA").toBe("0");
+    expect(
+      valor(
+        `select count(*)::text from audit_event
+          where subject_id::text = ${lit(convertida)} and actor_identity::text = ${lit(lectora.identidad)}`,
+      ),
+      "la lectora dejó eventos de negocio sobre la necesidad ajena",
+    ).toBe("0");
+  });
+});

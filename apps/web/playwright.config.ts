@@ -106,6 +106,11 @@ export default defineConfig({
     // NO_CORREN, así que la guardia de specs declarados estaba en rojo y nadie
     // la había corrido (C-1 del CONTRA, 13-10-2026).
     "**/m04-invitada.spec.ts",
+    // #329: una universidad lee la necesidad convertida de una empresa de su
+    // región (la web de #327). Siembra sus dos organizaciones con la misma
+    // región —la semilla no declara ninguna— y las retira. Escrito el 13-10 y
+    // NO EJECUTADO: quien lo escribió tenía prohibido correr la suite.
+    "**/needs-ajena-en-su-region.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
