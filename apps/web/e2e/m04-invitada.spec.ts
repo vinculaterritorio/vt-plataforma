@@ -35,6 +35,28 @@
  *  · los textos que se esperan son los que la pantalla pinta hoy.
  * NO se contrastó contra un navegador: selectores, tiempos de espera y que el
  * `<dialog>` nativo se comporte como se espera siguen sin medir.
+ *
+ * SEGUNDA REVISIÓN, 13-10-2026 (C-1 del CONTRA). Este spec NO SE COLECCIONABA:
+ * no estaba en `testMatch` de `playwright.config.ts` ni en NO_CORREN, así que
+ * lo de arriba describía un fichero que Playwright no veía. Ya está en
+ * `testMatch` (`playwright test --list`: 8 pruebas aquí, 312 en 35 ficheros).
+ * Sigue sin ejecutarse. La siembra se releyó contra los disparadores, uno por
+ * uno, con el oráculo tal como es —`postgres`, sin inquilino fijado—:
+ *  · 0036 `challenge_ciclo_de_vida`: las tres aristas son del grafo
+ *    (draft→submitted→admissible→published), una por sentencia; el envío lleva
+ *    objetivo y alcance, y la admisibilidad su `reviewed_at` nuevo;
+ *  · 0081 `challenge_quien_revisa_solo_decide`: sin inquilino devuelve la fila
+ *    sin más (`inquilino IS NULL`), así que no exige `vt.identity_id`;
+ *  · 0082 `challenge_sella_el_envio`: pone `submitted_at` en el envío; por eso
+ *    la dueña verá a la Secretaría Técnica entre quienes lo leen;
+ *  · 0085: sus disparadores son de `membership`, `need` y `organization`; aquí
+ *    no se inserta ninguna de las tres;
+ *  · 0089, sello: lee `match_candidate` y `capability`; el superusuario no pasa
+ *    por RLS, así que las encuentra. Clave compuesta
+ *    `(challenge_id, organization_id)` (C-4): candidato, desafío e invitación
+ *    son los tres de Agrícola, así que entra.
+ * Lo que la lectura NO puede dar: que `psql` acepte cada sentencia tal como
+ * está escrita. Eso lo dice la primera corrida.
  */
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
@@ -279,7 +301,10 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     expect(valor(`SELECT response_note FROM collaboration_invitation WHERE id=${lit(invitacion)}`)).toBe(
       "Podemos partir en noviembre.",
     );
-    await expect(bloque.getByRole("status")).toContainText(/Invitación aceptada/);
+    // Acotado por su texto: `getByRole("status")` a secas falla en modo estricto
+    // si el bloque llega a tener otra región de estado. Hoy no la tiene —la
+    // insignia de la web es un <span> sin `role`—, y así no depende de eso.
+    await expect(bloque.getByRole("status").filter({ hasText: /Invitación aceptada/ })).toBeVisible();
     await expect(bloque).toContainText("Aceptada");
     await expect(bloque.getByRole("button", { name: "Aceptar la invitación" })).toHaveCount(0);
 
