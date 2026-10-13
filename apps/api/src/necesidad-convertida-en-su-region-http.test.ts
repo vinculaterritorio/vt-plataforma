@@ -1,11 +1,12 @@
 /**
- * #327 — quién LEE una necesidad ajena, por HTTP (migración 0092).
+ * #327 — quién LEE una necesidad ajena, por HTTP (migraciones 0092 y 0093).
  *
  * La universidad lista y abre la necesidad CONVERTIDA de una empresa de su
  * misma región: decisiones I-5 e I-6 del 07-10-2026
  * (`gobernanza/DECISIONES_INTERINAS_2026-10-07.md`), ratificadas por el dueño el
- * 13-10-2026. Necesita la 0092 aplicada; sin ella sale en ROJO, empezando por
- * la primera prueba, que lo dice. Lo que no depende de quién lea está en
+ * 13-10-2026. Necesita la 0092 aplicada (el listado) y la 0093 (la ficha exige
+ * región declarada); sin ellas sale en ROJO, y la primera prueba de cada bloque
+ * lo dice. Lo que no depende de quién lea está en
  * `necesidad-ajena-invariantes-http.test.ts`.
  *
  * ─────────────────────────────────────────── CADA PRUEBA DICE DE QUÉ CLASE ES
@@ -20,8 +21,17 @@
  *      declarar, la Secretaría Técnica, el gobierno regional, los estados
  *      posteriores a `converted`, las tablas hijas y los campos que viajan.
  *
- *   C  CONTRASTE con lo que ya hacía la 0083 por ficha, que no es de esta
- *      migración y que con ella queda a la vista.
+ *   F  LA FICHA EXIGE REGIÓN DECLARADA (migración 0093; decisión del dueño
+ *      D-13.4 del 13-10-2026: región no declarada, acceso cerrado por defecto).
+ *      Hasta la 0093 la ficha de la 0083 abría cuando alguna de las dos
+ *      organizaciones no declaraba región, y esto era un contraste («se abre lo
+ *      que no se lista»). Ahora la ficha dice lo mismo que el listado: el MISMO
+ *      404 que una necesidad inexistente, y tampoco sus documentos ni su
+ *      historial. Sin la 0093 estas pruebas salen en rojo.
+ *
+ *   C  CONTRASTE con lo que sigue haciendo la 0083 por ficha y no es de estas
+ *      migraciones: no ata rol y tipo, y entrega el texto original y los
+ *      documentos.
  *
  * El GOBIERNO REGIONAL no se mide aquí del lado «sí». La 0092 deja su política
  * escrita y sin ejecutar, y qué haría instalada lo mide
@@ -78,8 +88,9 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
   let convertida: string;
   let documento: string;
   let desafio: string;
-  /** La convertida de la empresa que NO declara región. */
+  /** La convertida de la empresa que NO declara región, y su documento. */
   let convertidaSinRegion: string;
+  let documentoSinRegion: string;
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -169,6 +180,13 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
     await migrador.comoOrg(p.org.empresa, `UPDATE need SET status = 'archived' WHERE id = $1`, [archivada]);
 
     convertidaSinRegion = await crear(p.sid.empresaSinRegion, `${MARCA} ${PALABRA} convertida sin región`);
+    const docSinRegion = await enviar(`/needs/${convertidaSinRegion}/documents`, p.sid.empresaSinRegion, {
+      fileName: `${MARCA}-sin-region.txt`,
+      mimeType: "text/plain",
+      contentBase64: Buffer.from(DOC_TEXTO, "utf8").toString("base64"),
+    });
+    expect(docSinRegion.status, await docSinRegion.clone().text()).toBe(201);
+    documentoSinRegion = (await json<{ id: string }>(docSinRegion)).id;
     await convertir(p.sid.empresaSinRegion, convertidaSinRegion, `${MARCA} desafío sin región`);
   });
 
@@ -358,14 +376,80 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
     });
   });
 
-  // ═════════════════════════════════════════════════════════ C · CONTRASTES
-  describe("C · contrastes con lo que ya hacía la 0083 por ficha (no es de esta migración)", () => {
-    it("C1 · dos reglas de región: la universidad SIN región no lista la convertida (0092) y sí la abre por ficha (0083)", async () => {
-      expect((await listado("universidadSinRegion")).ids).not.toContain(convertida);
-      const porFicha = await pedir(`/needs/${convertida}`, p.sid.universidadSinRegion);
-      expect(porFicha.status, "la 0083 abre cuando alguna de las dos no declara región").toBe(200);
+  // ══════════════════════════ F · LA FICHA EXIGE REGIÓN DECLARADA (0093)
+  describe("F · la ficha exige región declarada, como el listado (0093; decisión del dueño D-13.4)", () => {
+    /**
+     * Las cuatro puertas POR ID de una necesidad, cerradas: la ficha responde el
+     * MISMO 404 que una necesidad que no existe (el cuerpo entero, salvo la
+     * correlación), y ni la lista de sus documentos, ni la descarga de uno, ni
+     * su historial se abren.
+     */
+    const cerradaPorId = async (id: string, doc: string, actor: Actor | SesionExtra, quien: string) => {
+      const sid = p.sid[actor];
+      await esElMismo404(id, sid, quien);
+      expect((await pedir(`/needs/${id}/documents`, sid)).status, `${quien}: lista de documentos`).toBe(404);
+      expect((await pedir(`/needs/${id}/documents/${doc}/content`, sid)).status, `${quien}: descarga`).toBe(404);
+      expect((await pedir(`/audit/need/${id}`, sid)).status, `${quien}: historial`).toBe(404);
+      expect((await listado(actor)).ids, `${quien}: tampoco la lista`).not.toContain(id);
+    };
+
+    it("la migración 0093 está aplicada en esta base", async () => {
+      const criterio = await migrador.sinTenant<{ hay: boolean }>(
+        `SELECT to_regprocedure('public.vt_misma_region_declarada(text,text)') IS NOT NULL AS hay`,
+      );
+      expect(
+        criterio.rows[0]?.hay,
+        "la migración 0093 NO está aplicada en esta base: sin ella la ficha abre con la región sin declarar.",
+      ).toBe(true);
     });
 
+    it("F1 · AMBAS declaran y es la MISMA: abre la ficha, lista su documento y lo descarga", async () => {
+      const sid = p.sid.universidad;
+      expect((await pedir(`/needs/${convertida}`, sid)).status).toBe(200);
+      const docs = await json<Array<{ id: string }>>(await pedir(`/needs/${convertida}/documents`, sid));
+      expect(docs.map((d) => d.id)).toEqual([documento]);
+      const bytes = await pedir(`/needs/${convertida}/documents/${documento}/content`, sid);
+      expect(bytes.status).toBe(200);
+      expect(await bytes.text()).toBe(DOC_TEXTO);
+    });
+
+    it("F2 · AMBAS declaran y es DISTINTA: el mismo 404 que una inexistente, sin documentos ni historial", async () => {
+      await cerradaPorId(convertida, documento, "universidadDeOtraRegion", "universidad de otra región");
+    });
+
+    it("F3 · QUIEN LEE no declara región: el mismo 404 que una inexistente, sin documentos ni historial", async () => {
+      await cerradaPorId(convertida, documento, "universidadSinRegion", "universidad sin región");
+    });
+
+    it("F4 · LA DUEÑA no declara región: el mismo 404 que una inexistente, sin documentos ni historial", async () => {
+      await cerradaPorId(convertidaSinRegion, documentoSinRegion, "universidad", "empresa sin región");
+    });
+
+    it("F5 · NINGUNA declara región: el mismo 404 que una inexistente, sin documentos ni historial", async () => {
+      await cerradaPorId(convertidaSinRegion, documentoSinRegion, "universidadSinRegion", "ninguna declara");
+    });
+
+    it("F6 · las DOS con la región EN BLANCO: el mismo 404 (la 0083 las contaba como la misma región)", async () => {
+      const lasDos = [p.org.universidadSinRegion, p.org.empresaSinRegion];
+      await migrador.sinTenant(`UPDATE organization SET region = '  ' WHERE id = ANY($1::uuid[])`, [lasDos]);
+      try {
+        await cerradaPorId(convertidaSinRegion, documentoSinRegion, "universidadSinRegion", "las dos en blanco");
+      } finally {
+        await migrador.sinTenant(`UPDATE organization SET region = NULL WHERE id = ANY($1::uuid[])`, [lasDos]);
+      }
+    });
+
+    it("F7 · y la dueña sigue leyendo lo suyo, declare o no región", async () => {
+      expect((await pedir(`/needs/${convertidaSinRegion}`, p.sid.empresaSinRegion)).status).toBe(200);
+      const docs = await json<Array<{ id: string }>>(
+        await pedir(`/needs/${convertidaSinRegion}/documents`, p.sid.empresaSinRegion),
+      );
+      expect(docs.map((d) => d.id)).toEqual([documentoSinRegion]);
+    });
+  });
+
+  // ═════════════════════════════════════════════════════════ C · CONTRASTES
+  describe("C · contrastes con lo que sigue haciendo la 0083 por ficha (no es de estas migraciones)", () => {
     it("C2 · por ficha la 0083 mira sólo el TIPO: en la universidad, quien lleva un rol que no es el de su tipo la abre aunque no la liste", async () => {
       expect((await listado("universidadConRolAjeno")).ids).not.toContain(convertida);
       const porFicha = await pedir(`/needs/${convertida}`, p.sid.universidadConRolAjeno);

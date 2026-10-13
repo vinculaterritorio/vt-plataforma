@@ -7,7 +7,9 @@
 --
 -- Desde ADM-15 ataca además la migración 0083 (DECISIÓN DEL DUEÑO del
 -- 02-10-2026): una universidad lee la necesidad CONVERTIDA de una empresa y sus
--- documentos, y nada más.
+-- documentos, y nada más. Desde la 0093 (decisión del dueño D-13.4, 13-10-2026)
+-- sólo si las DOS organizaciones declaran la misma región: por eso la partida
+-- de la 0083 la declara, y ADM-18 mide también el lado «sin declarar».
 --
 -- Requisitos: VT-M03-RF-004, VT-M03-RF-005, VT-M03-RF-008 (P0), VT-SEC-TEN-001,
 -- VT-SEC-TEN-004, VT-SEC-AUD-001.
@@ -383,6 +385,14 @@ COMMIT;
 
 \echo '== Partida de la 0083: Agrícola convierte una necesidad (su desafío queda en BORRADOR) y tiene otra estructurada y otra archivada; una universidad tiene una convertida =='
 BEGIN;
+  -- 0093 (decisión del dueño D-13.4, 13-10-2026): la lectura de la 0083 exige
+  -- que las DOS organizaciones declaren la misma región; sin declarar, cerrado.
+  -- El seed de desarrollo no declara ninguna, así que la partida la declara
+  -- aquí: para la universidad que lee y para la empresa, y también para la
+  -- universidad dueña de N4, para que ADM-15f siga midiendo que lo que la deja
+  -- fuera es no ser empresa y no la región. La 0081 (ADM-01 a ADM-14) no cambia:
+  -- quien revisa sigue leyendo con la región sin declarar.
+  UPDATE organization SET region = 'Biobío' WHERE id IN (:'UBB', :'AGRI', :'UNACH');
   SELECT set_config('vt.organization_id', :'AGRI', true);
   INSERT INTO need (id, organization_id, created_by, title, status) VALUES
     (:'N3', :'AGRI', :'RODRIGO', 'Necesidad convertida',   'converted'),
@@ -502,7 +512,7 @@ BEGIN;
     ELSE 'FALLA ADM-17c (la Secretaría Técnica leyó una necesidad convertida sin envío vigente)' END AS resultado;
 COMMIT;
 
-\echo 'ADM-18 — 0083: con regiones distintas y no nulas la universidad no lee; con la misma, sí'
+\echo 'ADM-18 — 0083 y 0093: con regiones distintas la universidad no lee; con la misma, sí; sin declarar o en blanco, no'
 BEGIN;
   UPDATE organization SET region = 'Biobío' WHERE id = :'UBB';
   UPDATE organization SET region = 'Ñuble'  WHERE id = :'AGRI';
@@ -518,6 +528,25 @@ BEGIN;
                 AND (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 1
     THEN 'PASA  ADM-18b (misma región: lee la convertida y su documento)'
     ELSE 'FALLA ADM-18b (misma región y no lee la convertida)' END AS resultado;
+  -- 0093: sin región declarada en una, en las dos, o con las dos en blanco, la
+  -- universidad ya no lee (la 0083 abría en los tres casos). El detalle, caso a
+  -- caso, está en `la-ficha-exige-region-declarada.sql`.
+  UPDATE organization SET region = NULL WHERE id = :'AGRI';
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI')
+                 + (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 0
+    THEN 'PASA  ADM-18c (0093: la dueña no declara región: 0 filas)'
+    ELSE 'FALLA ADM-18c (la universidad leyó la necesidad de una empresa que no declara región)' END AS resultado;
+  UPDATE organization SET region = 'Biobío' WHERE id = :'AGRI';
+  UPDATE organization SET region = NULL WHERE id = :'UBB';
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI')
+                 + (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 0
+    THEN 'PASA  ADM-18d (0093: quien lee no declara región: 0 filas)'
+    ELSE 'FALLA ADM-18d (una universidad que no declara región leyó una necesidad ajena)' END AS resultado;
+  UPDATE organization SET region = '  ' WHERE id IN (:'UBB', :'AGRI');
+  SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI')
+                 + (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 0
+    THEN 'PASA  ADM-18e (0093: las dos con la región en blanco: 0 filas)'
+    ELSE 'FALLA ADM-18e (dos regiones en blanco se tomaron por la misma)' END AS resultado;
 ROLLBACK;
 
 \echo 'ADM-19 — 0083: si la necesidad deja de estar convertida, la universidad deja de leerla'

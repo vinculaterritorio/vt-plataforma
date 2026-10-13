@@ -574,7 +574,10 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
  * Desde la 0083 (DECISIÓN DEL DUEÑO del 02-10-2026) el mismo alcance abre una
  * segunda lectura, que decide la base y no este archivo: una universidad lee
  * la necesidad CONVERTIDA de una empresa, aunque su desafío siga en borrador.
- * En `draft`, `structured` o `archived`, o para otra empresa, sigue el 404.
+ * En `draft`, `structured` o `archived`, o para otra empresa, sigue el 404. Y
+ * desde la 0093 (decisión del dueño D-13.4, 13-10-2026) también cuando alguna de
+ * las dos organizaciones no declara región, o declaran regiones distintas: la
+ * ficha exige lo mismo que el listado.
  *
  * Devuelve además el nombre de la organización dueña, para que la pantalla
  * diga de quién es lo que se está leyendo, y el desafío nacido de la necesidad

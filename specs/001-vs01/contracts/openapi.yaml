@@ -352,12 +352,13 @@ paths:
         sólo lectura (ownedByActiveOrganization = false): es el origen de un
         desafío con envío vigente a la revisión de admisibilidad de la
         organización activa (0081, 0082); o está converted, es de una empresa y
-        la lee una universidad (0083). #327 no añade ninguna lectura por id: un
-        organismo del Estado no lee ninguna necesidad ajena (quién es «gobierno
-        regional» es una decisión que falta). En cualquier otro caso —borrador,
-        estructurada, archivada, otra empresa, y para la universidad otra región
-        cuando las dos la declaran— la respuesta es el mismo 404, con el mismo
-        cuerpo, que el de una necesidad que no existe.
+        la lee una universidad de su misma región, declarada por las dos
+        organizaciones (0083, 0093). Un organismo del Estado no lee ninguna
+        necesidad ajena (quién es «gobierno regional» es una decisión que
+        falta). En cualquier otro caso —borrador, estructurada, archivada, otra
+        empresa, y para la universidad otra región o la región sin declarar en
+        alguna de las dos— la respuesta es el mismo 404, con el mismo cuerpo,
+        que el de una necesidad que no existe.
       responses:
         "200": {description: Detalle, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}

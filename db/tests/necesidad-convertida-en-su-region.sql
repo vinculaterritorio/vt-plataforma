@@ -29,7 +29,10 @@
 --             gobierno regional, que la 0092 deja ESCRITA Y SIN EJECUTAR. La
 --             suite la crea dentro de su transacción y la deshace.
 --
---   327-C-…   CONTRASTE con la 0083, que no es de esta migración.
+--   327-C-…   La FICHA (0083, que no es de esta migración). Era un contraste:
+--             por id la universidad leía aunque no se declarara región. Desde
+--             la 0093 la ficha dice lo mismo que el listado, y este veredicto
+--             lo afirma.
 --
 --   327-A-…   NO depende de ninguna decisión: la escritura sigue denegada
 --             también sobre la necesidad que sí se lee. (El resto de lo que no
@@ -386,11 +389,18 @@ SAVEPOINT region_con_otro_nombre;
     '«Región de Ñuble» y «Ñuble» se tomaron por la misma región: la comparación ya no es la de la 0081 y la 0083') AS resultado;
 ROLLBACK TO SAVEPOINT region_con_otro_nombre;
 
-\echo '327-C-REG — CONTRASTE: por id y con el alcance de la 0083, la misma universidad SÍ lee aunque no declare región (la 0083 abre en ese caso)'
+-- Hasta la 0093 este veredicto era un CONTRASTE: por id, con el alcance de la
+-- ficha, la universidad sin región SÍ leía las dos convertidas (la 0083 abría
+-- cuando faltaba la región). El dueño decidió que la región no declarada es
+-- acceso cerrado por defecto (D-13.4) y la 0093 llevó esa regla a la ficha.
+-- Todos los casos de la ficha, uno a uno, están en
+-- `db/tests/la-ficha-exige-region-declarada.sql`.
+\echo '327-C-REG — por id, con el alcance de la ficha (0083 + 0093), la universidad que no declara región TAMPOCO lee: la ficha y el listado dicen lo mismo'
 SELECT pg_temp.veredicto(
-  pg_temp.ve(:'UNI_S', 'admisibilidad', :'N_CONV') = 1 AND pg_temp.ve(:'UNI_S', 'admisibilidad', :'N_SINR') = 1,
-  '327-C-REG-1', 'con vt.alcance = admisibilidad la universidad sin región lee las dos convertidas: la regla de la 0083 y la de la 0092 difieren',
-  'la 0083 ya no abre cuando falta la región: el contraste que documenta la decisión cambió') AS resultado;
+  pg_temp.ve(:'UNI_S', 'admisibilidad', :'N_CONV') = 0 AND pg_temp.ve(:'UNI_S', 'admisibilidad', :'N_SINR') = 0
+  AND pg_temp.ve(:'UNI_N', 'admisibilidad', :'N_SINR') = 0 AND pg_temp.ve(:'UNI_N', 'admisibilidad', :'N_CONV') = 1,
+  '327-C-REG-1', 'con vt.alcance = admisibilidad: sin región en quien lee o en la dueña, 0; con la misma región declarada por las dos, 1',
+  'por ficha se sigue leyendo con la región sin declarar (¿falta la 0093?), o dejó de leerse con la misma región declarada') AS resultado;
 
 \echo '327-D-OPE — DECISIÓN QUE FALTA: si la Secretaría Técnica (operador) entra. Por defecto, no'
 SELECT pg_temp.veredicto(pg_temp.ve(:'OPE_N', 'region', :'N_CONV') = 0,
