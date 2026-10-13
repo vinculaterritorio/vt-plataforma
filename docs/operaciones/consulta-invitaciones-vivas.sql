@@ -53,9 +53,11 @@
 -- (`0094_la_respuesta_se_fecha_al_responder.sql`, sello
 -- ffebe1179e4ae25e49c7168437cdea8620e58a90): redefine la función del disparador
 -- de la respuesta para exigirle la hora también a quien invita. No lee ni toca
--- filas y no bloquea ninguna tabla. De ella no consta ensayo del runbook a
--- 13-10-2026. El bloque (5) dice, sobre la base que se consulte, si la 0089 y
--- la 0094 están aplicadas.
+-- filas y no bloquea ninguna tabla. Su ensayo del runbook lo corrió el
+-- supervisor el 13-10-2026, sobre una copia del respaldo de las 22:21 UTC con
+-- `--como-produccion`: «Faltan 1», 80 recibos. El bloque (5) dice, sobre la
+-- base que se consulte, si la 0089 y la 0094 están aplicadas; es también lo que
+-- se mira después de revertirla (runbook, «Cómo se revierte la 0094»).
 --
 -- LOS SELLOS DE LA 0089. Antes de integrarse tuvo SEIS en la rama de #343, que
 -- son CUATRO versiones de sus sentencias: dos de los sellos sólo cambiaron
