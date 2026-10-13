@@ -559,7 +559,37 @@ describe("CapabilitiesSearch", () => {
   });
 
   describe('pedir revisión tiene control en pantalla, y dice que no es validar (I-15)', () => {
-    const NOTA = /Pedir revisión no es validar: deja la capacidad «En revisión» para que la valide otra persona gestora de tu universidad, distinta de quien la registró y de quien editó su contenido por última vez\./;
+    const NOTA = /Pedir revisión no es validar: deja la capacidad «En revisión» a la espera de que la valide una persona de tu organización que pueda hacerlo\. Si no puedes validarla tú, su fila dice por qué y quién tiene que hacerlo\./;
+    /*
+     * Lo que la web NO dice con palabras propias: la regla de quién valida es
+     * del servidor y llega redactada en cada fila. Hasta el 13-10-2026 la nota
+     * y dos ramas del aviso la repetían, y decían «tu universidad».
+     */
+    const REGLA_CON_PALABRAS_PROPIAS = /universidad|gestor|registr|edit[oó]/i;
+
+    it('la nota no enuncia la regla ni nombra el tipo de organización: remite a la fila', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      render(<CapabilitiesSearch canManage={true} />);
+      await screen.findByTestId('cap-c-1');
+      const nota = screen.getByText(NOTA);
+      expect(nota.textContent).not.toMatch(REGLA_CON_PALABRAS_PROPIAS);
+    });
+
+    it('si el servidor dice que no puede y no da motivo, el aviso no inventa la regla', async () => {
+      buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+      vi.mocked(setValidationStatus).mockResolvedValue(
+        cap({ id: 'c-1', validationStatus: 'en_revision', puedeValidar: false, motivoNoPuedeValidar: null }) as never,
+      );
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+      fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
+      const aviso = await screen.findByRole('status');
+      expect(aviso.textContent).toBe(
+        'Se pidió la revisión de «Laboratorio de agroindustria». Todavía no está validada: queda «En revisión». ' +
+          'Tiene que validarla una persona de tu organización que pueda hacerlo.',
+      );
+      expect(aviso.textContent).not.toMatch(REGLA_CON_PALABRAS_PROPIAS);
+    });
 
     it('la autora puede pedir revisión de lo suyo, aunque no pueda validarlo', async () => {
       buscar.mockResolvedValue({
@@ -632,12 +662,16 @@ describe("CapabilitiesSearch", () => {
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: 'Pedir revisión' }));
       const aviso = await screen.findByRole('status');
-      expect(aviso.textContent).toMatch(/Todavía no está validada.*Puedes validarla tú/);
+      expect(aviso.textContent).toBe(
+        'Se pidió la revisión de «Laboratorio de agroindustria». Todavía no está validada: queda «En revisión». ' +
+          'Puedes validarla tú desde su fila.',
+      );
+      expect(aviso.textContent).not.toMatch(REGLA_CON_PALABRAS_PROPIAS);
       // Y el botón de validar sigue en la fila.
       expect(within(screen.getByTestId('cap-c-1')).getByRole('button', { name: 'Validar' })).toBeDefined();
     });
 
-    it('el botón lleva como descripción accesible que pedir revisión no es validar, y quién validará', async () => {
+    it('el botón lleva como descripción accesible que pedir revisión no es validar, y dónde se lee quién validará', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} />);
       const fila = await screen.findByTestId('cap-c-1');

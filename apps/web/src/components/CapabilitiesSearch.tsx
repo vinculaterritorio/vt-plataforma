@@ -81,16 +81,27 @@ type Accion =
  *
  * El API dejaba pasar una capacidad de «declarada» a «en revisión» desde el
  * 09-10 y ninguna pantalla lo ofrecía: la interina no tenía control. Es un
- * acto abierto a cualquier persona gestora de la universidad, también a quien
- * registró la capacidad, porque no es un dictamen: no sella nada.
+ * acto abierto a cualquier persona que gestione capacidades en la
+ * organización, también a quien registró la capacidad, porque no es un
+ * dictamen: no sella nada.
  *
  * Justo por eso hay que decirlo. El botón está al lado de «Validar» y quien lo
- * pulsa sobre lo suyo podría creer que ya está: la nota dice qué hace y quién
- * tiene que validarla, y cada botón la lleva como descripción accesible.
+ * pulsa sobre lo suyo podría creer que ya está: la nota dice qué hace, y cada
+ * botón la lleva como descripción accesible.
+ *
+ * QUIÉN la validará NO lo enuncia esta nota con palabras propias. La regla
+ * —ni quien la registró ni quien la editó por última vez, y qué pasa si no
+ * queda nadie más— es del servidor, que la manda redactada en cada fila
+ * (`motivoNoPuedeValidar`) y la va a seguir cambiando. Hasta el 13-10-2026
+ * esta frase la repetía, y decía «tu universidad»: dos versiones de la misma
+ * regla, y una de ellas fijada al tipo de organización de hoy. Lo que queda
+ * vale para cualquier organización que el servidor deje gestionar, y remite a
+ * la fila, que es donde está la respuesta de verdad.
  */
 const QUE_ES_PEDIR_REVISION =
-  'Pedir revisión no es validar: deja la capacidad «En revisión» para que la valide otra persona ' +
-  'gestora de tu universidad, distinta de quien la registró y de quien editó su contenido por última vez.';
+  'Pedir revisión no es validar: deja la capacidad «En revisión» a la espera de que la valide una ' +
+  'persona de tu organización que pueda hacerlo. Si no puedes validarla tú, su fila dice por qué y ' +
+  'quién tiene que hacerlo.';
 
 /**
  * El control de validación de una fila propia: un botón, o el motivo por el
@@ -192,10 +203,12 @@ function mensajeDeExito(accion: Accion, c: Capability): string {
       if (c.puedeValidar === false && c.motivoNoPuedeValidar?.trim()) {
         return `${hecho} ${c.motivoNoPuedeValidar.trim()}`;
       }
+      // Sin motivo del servidor no se enuncia la regla con palabras propias:
+      // sólo lo que esta fila permite a quien mira.
       if (c.puedeValidar === true) {
-        return `${hecho} Puedes validarla tú, u otra persona gestora de tu universidad que no la haya registrado ni editado por última vez.`;
+        return `${hecho} Puedes validarla tú desde su fila.`;
       }
-      return `${hecho} Tiene que validarla una persona gestora de tu universidad.`;
+      return `${hecho} Tiene que validarla una persona de tu organización que pueda hacerlo.`;
     }
     case 'validar':
       return `${t} quedó validada.`;
