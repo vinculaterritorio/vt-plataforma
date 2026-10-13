@@ -348,4 +348,56 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
       },
     );
   });
+
+  // ─────────────────────────────────── la nota al declarar admisible no se guarda
+  /*
+   * Concilio del 13-10-2026, punto 4: con «admisible» la nota NO se guarda. No
+   * hay columna para ella —`info_request` es de «antecedentes» y
+   * `closure_reason` del cierre— y `audit_event.detail` no admite texto libre
+   * (data/privacidad.md §2, lista blanca de la 0040). Esto lo fija: si un día
+   * se decide guardarla, tiene que ser con su columna y a propósito, no porque
+   * el texto se cuele por una rama.
+   */
+  describe("la nota enviada con «admisible»", () => {
+    const NOTA_AL_ADMITIR = `${MARCA} observación que nadie debe encontrar guardada`;
+
+    it("no se persiste en ningún sitio: ni en el desafío, ni en la respuesta, ni en la bitácora", async () => {
+      const id = await crearEnviado("enviado con nota al admitir");
+      const res = await revisar(id, SID_MARIA_ST, "admisible", NOTA_AL_ADMITIR);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const texto = await res.text();
+      expect(JSON.parse(texto).status).toBe("admissible");
+      expect(texto).not.toContain(NOTA_AL_ADMITIR);
+
+      // La fila entera, columna por columna, sin elegir cuáles mirar.
+      const fila = (
+        await migrador.comoOrg<{ entera: string; info_request: string | null; closure_reason: string | null }>(
+          ORG_ANDES_SPA,
+          `SELECT row_to_json(c)::text AS entera, c.info_request, c.closure_reason FROM challenge c WHERE c.id = $1`,
+          [id],
+        )
+      ).rows[0]!;
+      expect(fila.info_request).toBeNull();
+      expect(fila.closure_reason).toBeNull();
+      expect(fila.entera).not.toContain(NOTA_AL_ADMITIR);
+
+      // La bitácora de la dueña y la de quien decidió: ninguna fila la lleva.
+      for (const organizacion of [ORG_ANDES_SPA, ORG_ST_NUBLE]) {
+        const conLaNota = await migrador.comoOrg<{ n: number }>(
+          organizacion,
+          `SELECT count(*)::int AS n FROM audit_event a WHERE row_to_json(a)::text LIKE '%' || $1 || '%'`,
+          [NOTA_AL_ADMITIR],
+        );
+        expect(conLaNota.rows[0]!.n, `bitácora de ${organizacion}`).toBe(0);
+      }
+      // Y el evento de la decisión existe: lo de arriba no pasa por «no hay eventos».
+      expect(await decisionesAnotadas(id)).toEqual(["ChallengeAdmitted"]);
+
+      // Lo que lee después cada lado tampoco la trae.
+      for (const sid of [SID_AUTORA_EMPRESA, SID_MARIA_ST]) {
+        expect(await (await pedir(`/challenges/${id}`, sid)).text()).not.toContain(NOTA_AL_ADMITIR);
+        expect(await (await pedir(`/audit/challenge/${id}`, sid)).text()).not.toContain(NOTA_AL_ADMITIR);
+      }
+    });
+  });
 });
