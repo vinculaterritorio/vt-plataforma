@@ -11,7 +11,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { camposCambiados, hayCambios } from '@/lib/cambios-de-capacidad';
 import {
@@ -31,10 +31,29 @@ import {
 } from '@/services/labels';
 import { canManageCapabilities } from '@/services/roles';
 import { PageHeader } from '@/components/PageHeader';
-import styles from '../../../../needs/new/page.module.css';
+import { EnlaceAccion } from '@/components/EnlaceAccion';
+// La hoja del formulario de capacidades, no la de otra pantalla: ver su cabecera.
+import styles from '../../formulario.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
+
+/**
+ * La salida de vuelta al listado, donde no hay formulario que pintar. Es un
+ * enlace de verdad —navega— y su flecha es un icono, no el carácter «←»: un
+ * glifo lo dibuja la fuente del sistema, y un lector de pantalla lo lee
+ * («flecha hacia la izquierda») delante del texto.
+ */
+function VolverAlListado() {
+  return (
+    <p className={styles.volver}>
+      <EnlaceAccion href="/capabilities" variante="secundario">
+        <ArrowLeft className={styles.iconoDeEnlace} aria-hidden="true" focusable="false" />
+        Volver a capacidades
+      </EnlaceAccion>
+    </p>
+  );
+}
 
 export default function EditCapabilityPage() {
   const params = useParams();
@@ -129,11 +148,7 @@ export default function EditCapabilityPage() {
           titulo="Editar capacidad"
           bajada={errorCarga || 'La capacidad no existe o no está disponible.'}
         />
-        <p className={styles.header}>
-          <Link href="/capabilities" className={styles.subtitle}>
-            ← Volver a capacidades
-          </Link>
-        </p>
+        <VolverAlListado />
       </div>
     );
   }
@@ -147,11 +162,7 @@ export default function EditCapabilityPage() {
           titulo="Editar capacidad"
           bajada="No tienes permisos para editar esta capacidad."
         />
-        <p className={styles.header}>
-          <Link href="/capabilities" className={styles.subtitle}>
-            ← Volver a capacidades
-          </Link>
-        </p>
+        <VolverAlListado />
       </div>
     );
   }
@@ -217,22 +228,29 @@ export default function EditCapabilityPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Editar capacidad`}</p>
-        <h1 className={styles.title}>Editar capacidad</h1>
-        <p className={styles.subtitle}>
-          {capacidad.visibility === 'ecosistema'
+      {/*
+        * La cabecera del sistema, como el listado. La línea de sitio decía
+        * «Universidad · Editar capacidad», que repite el `<h1>` de debajo.
+        *
+        * La bajada dice QUIÉN VE la capacidad: guardar no es publicar, y lo que
+        * se guarde aquí lo verá quien ya la veía, ni más ni menos.
+        */}
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Editar capacidad"
+        bajada={
+          capacidad.visibility === 'ecosistema'
             ? `Esta capacidad está compartida con ${CAPABILITY_SHARED_SCOPE}: cualquier cambio que guardes se reflejará de inmediato para las demás instituciones.`
-            : `Esta capacidad es visible sólo para ${conPunto(org.organizationName)} Compartirla con ${CAPABILITY_SHARED_SCOPE} es un paso aparte desde el listado.`}
+            : `Esta capacidad es visible sólo para ${conPunto(org.organizationName)} Compartirla con ${CAPABILITY_SHARED_SCOPE} es un paso aparte desde el listado.`
+        }
+      />
+      {(capacidad.validationStatus === 'validada' ||
+        capacidad.validationStatus === 'rechazada') && (
+        <p className={styles.hint}>
+          Nota: Al modificar una capacidad {capacidad.validationStatus}, volverá al
+          estado «declarada» para ser validada nuevamente.
         </p>
-        {(capacidad.validationStatus === 'validada' ||
-          capacidad.validationStatus === 'rechazada') && (
-          <p className={styles.subtitle} style={{ marginTop: 'var(--vt-space-xs)' }}>
-            Nota: Al modificar una capacidad {capacidad.validationStatus}, volverá al
-            estado «declarada» para ser validada nuevamente.
-          </p>
-        )}
-      </div>
+      )}
 
       {error && (
         <div className={styles.error} role="alert">
@@ -322,15 +340,18 @@ export default function EditCapabilityPage() {
           * que conserva el foco.
           */}
         {sinCambios && (
-          <p className={styles.hint} role="status">
+          <p className={styles.estado} role="status">
             No cambiaste ningún dato, así que no se guardó nada: la capacidad sigue como estaba.
           </p>
         )}
 
-        <div className={styles.actions} style={{ display: 'flex', gap: 'var(--vt-space-md)' }}>
-          <Button type="button" variant="tertiary" onClick={() => router.push('/capabilities')}>
+        <div className={styles.actions}>
+          {/* Cancelar NAVEGA: es un enlace, no un botón con `router.push`. Se
+              abre en otra pestaña y el lector de pantalla lo anuncia como lo
+              que es. */}
+          <EnlaceAccion href="/capabilities" variante="secundario">
             Cancelar
-          </Button>
+          </EnlaceAccion>
           {/* `loading` y no `disabled`: el botón que guarda no suelta el foco (#338). */}
           <Button type="submit" loading={saving}>
             {saving ? 'Guardando…' : 'Guardar cambios'}

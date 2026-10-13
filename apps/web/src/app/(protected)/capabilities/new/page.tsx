@@ -27,7 +27,8 @@ import {
 } from '@/services/labels';
 import { canManageCapabilities, seConoceElTipo, TIPO_SIN_COMPROBAR } from '@/services/roles';
 import { PageHeader } from '@/components/PageHeader';
-import styles from '../../needs/new/page.module.css';
+// La hoja del formulario de capacidades, no la de otra pantalla: ver su cabecera.
+import styles from '../formulario.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga } from '@/components/FalloDeCarga';
@@ -135,15 +136,24 @@ export default function NewCapabilityPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <p className={styles.breadcrumb}>{`${org.organizationName} · Registrar capacidad`}</p>
-        <h1 className={styles.title}>Registrar capacidad</h1>
-        <p className={styles.subtitle}>
-          Queda como <strong>declarada</strong> y visible sólo para{' '}
-          {conPunto(org.organizationName)} Validarla y compartirla con{' '}
-          {CAPABILITY_SHARED_SCOPE} son pasos aparte.
-        </p>
-      </div>
+      {/*
+        * La cabecera del sistema, la misma de la rama sin permiso de más
+        * arriba. La línea de sitio decía «Universidad · Registrar capacidad»,
+        * que repite el `<h1>`.
+        *
+        * La bajada dice quién la verá: guardar no es publicar.
+        */}
+      <PageHeader
+        organizacion={org.organizationName}
+        titulo="Registrar capacidad"
+        bajada={
+          <>
+            Queda como <strong>declarada</strong> y visible sólo para{' '}
+            {conPunto(org.organizationName)} Validarla y compartirla con{' '}
+            {CAPABILITY_SHARED_SCOPE} son pasos aparte.
+          </>
+        }
+      />
 
       {error && (
         <div className={styles.error} role="alert">

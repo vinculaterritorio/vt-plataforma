@@ -314,5 +314,19 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
       ).toBeDefined();
     });
     expect(screen.queryByLabelText('Título')).toBeNull();
+    // La salida es un enlace de verdad, y su nombre no lleva un glifo delante:
+    // antes era «← Volver a capacidades», que un lector de pantalla lee con la
+    // flecha incluida.
+    const volver = screen.getByRole('link', { name: 'Volver a capacidades' });
+    expect(volver.getAttribute('href')).toBe('/capabilities');
+    expect(volver.textContent).toBe('Volver a capacidades');
+    expect(volver.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('«Cancelar» navega: es un enlace al listado, no un botón', async () => {
+    render(<EditCapabilityPage />);
+    await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+    expect(screen.getByRole('link', { name: 'Cancelar' }).getAttribute('href')).toBe('/capabilities');
+    expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
   });
 });
