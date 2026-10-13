@@ -538,7 +538,7 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
 
     const aviso = await within(s).findByRole('status');
     expect(aviso.textContent).toMatch(
-      /ya está aceptada: la respuesta se registró antes de este envío, y Agrícola Las Vegas Ltda\. ya la ve/,
+      /ya figura como aceptada: la respuesta se registró antes de este envío, y Agrícola Las Vegas Ltda\. ya la ve/,
     );
     expect(aviso.textContent).toMatch(/No hace falta responder otra vez/);
     expect(aviso.textContent).not.toMatch(/no se registró/);
@@ -565,7 +565,10 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
     );
 
     const aviso = await within(s).findByRole('status');
-    expect(aviso.textContent).toMatch(/ya estaba aceptada: alguien de Universidad de Ñuble respondió antes/);
+    expect(aviso.textContent).toMatch(/ya figuraba como aceptada: la respuesta se registró antes de este envío/);
+    // C-3: no se sabe quién la aceptó —la fila no lo guarda, y quien invita
+    // también puede anotar una respuesta—, así que no se le atribuye a nadie.
+    expect(aviso.textContent).not.toMatch(/alguien de|Universidad de Ñuble (aceptó|respondió)/);
     expect(aviso.textContent).toMatch(/Tu rechazo no se registró/);
     expect(aviso.textContent).toMatch(/hay que hablarlo con Agrícola Las Vegas Ltda\./);
     await waitFor(() => expect(document.activeElement).toBe(aviso));
@@ -750,7 +753,7 @@ describe('ficha del desafío · se decide por `access`, no por la lista (0089, #
     const s = await seccion();
     expect(within(s).getByText('Rechazada')).toBeDefined();
     expect(within(s).queryByText('rechazada')).toBeNull();
-    expect(within(s).getByText('Esta invitación ya no admite respuesta.')).toBeDefined();
+    expect(within(s).getByText('Figura como rechazada. Esta invitación ya no admite respuesta.')).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Aceptar la invitación' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Rechazar…' })).toBeNull();
   });

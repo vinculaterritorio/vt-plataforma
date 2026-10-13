@@ -114,7 +114,65 @@ describe('InvitacionesRecibidas · qué pinta', () => {
 
   it('aceptada sin nota lo dice', () => {
     montar([invitacion({ status: 'aceptada', respondedAt: '2026-10-05T12:00:00.000Z' })]);
-    expect(screen.getByText('Se respondió sin nota.')).toBeDefined();
+    expect(screen.getByText('La respuesta se registró sin nota.')).toBeDefined();
+  });
+
+  /*
+   * C-3 del CONTRA (13-10-2026). La fila de la invitación no guarda QUIÉN
+   * respondió, y hay dos manos sobre ella: la invitada responde desde esta
+   * ficha y la organización que invita conserva su ruta para anotar la
+   * respuesta que le dieron. Lo que figura como aceptado pudo escribirlo
+   * cualquiera de las dos, y la nota también. Hasta ese día la pantalla decía
+   * «Universidad de Ñuble aceptó esta invitación» y «Nota de tu organización»:
+   * le atribuía a la invitada un compromiso que quizá no tomó.
+   */
+  describe('una invitación ya aceptada no dice quién respondió ni de quién es la nota (C-3)', () => {
+    const aceptadaConNota = () =>
+      montar([
+        invitacion({
+          status: 'aceptada',
+          respondedAt: '2026-10-05T12:00:00.000Z',
+          responseNote: 'Contamos con equipo disponible.',
+        }),
+      ]);
+    const dicho = () =>
+      (screen.getByRole('region', { name: 'La invitación de tu organización' }).textContent ?? '').replace(
+        /\s+/g,
+        ' ',
+      );
+
+    it('dice lo que consta: figura como aceptada, cuándo se registró y qué nota lleva', () => {
+      aceptadaConNota();
+      expect(dicho()).toContain('Figura como aceptada, y Agrícola Las Vegas Ltda. lo ve así en su desafío.');
+      expect(screen.getByText('Respuesta registrada')).toBeDefined();
+      expect(screen.getByText('Nota registrada con la respuesta')).toBeDefined();
+      expect(screen.getByText('Contamos con equipo disponible.')).toBeDefined();
+    });
+
+    it('no afirma que la aceptó la organización invitada, ni nadie', () => {
+      aceptadaConNota();
+      // Ni la organización como sujeto de «aceptó»/«respondió», ni la segunda persona.
+      expect(dicho()).not.toMatch(/Universidad de Ñuble (aceptó|respondió|la aceptó)/);
+      expect(dicho()).not.toMatch(/tu organización (aceptó|respondió|la aceptó)/i);
+      expect(dicho()).not.toMatch(/\b(aceptaste|respondiste|aceptamos)\b/i);
+      // Tampoco se le atribuye a quien invita.
+      expect(dicho()).not.toMatch(/Agrícola Las Vegas Ltda\. (aceptó|respondió|registró)/);
+    });
+
+    it('no dice de quién es la nota', () => {
+      aceptadaConNota();
+      expect(dicho()).not.toMatch(/Nota de (tu organización|Universidad de Ñuble|Agrícola)/);
+      expect(dicho()).not.toMatch(/(tu|su) nota/i);
+    });
+
+    it('dice con quién aclararlo si la organización no la respondió', () => {
+      aceptadaConNota();
+      expect(dicho()).toContain(
+        'si tu organización no la respondió, consúltalo con Agrícola Las Vegas Ltda.',
+      );
+      // El nombre ya termina en punto: no se duplica.
+      expect(dicho()).not.toContain('Ltda..');
+    });
   });
 
   it('varias: el encabezado va en plural y cada una tiene su campo, con ids distintos', () => {

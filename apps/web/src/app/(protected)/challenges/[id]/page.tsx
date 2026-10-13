@@ -387,16 +387,22 @@ export default function ChallengeDetailPage() {
         if (ahora?.status === 'aceptada') {
           /*
            * Ya figura aceptada. Si lo que se quería era aceptar, el resultado
-           * es el que se buscaba —lo respondiera otra persona de la
-           * organización o un envío propio anterior cuya respuesta se perdió—:
-           * no se dice que «no se registró». Si se quería RECHAZAR, sí: quedó
-           * lo contrario de lo que se pidió, y hay que decirlo sin rodeos.
+           * es el que se buscaba —la registrara quien la registrara, o un envío
+           * propio anterior cuya respuesta se perdió—: no se dice que «no se
+           * registró». Si se quería RECHAZAR, sí: quedó lo contrario de lo que
+           * se pidió, y hay que decirlo sin rodeos.
+           *
+           * NO SE DICE QUIÉN LA ACEPTÓ (C-3). Hasta el 13-10-2026 esto decía
+           * «alguien de {tu organización} respondió antes». No se sabe: la fila
+           * no guarda quién respondió, y la organización que invita también
+           * puede anotar una respuesta sobre una invitación pendiente. Se dice
+           * lo que consta —figura aceptada— y con quién aclararlo.
            */
           return {
             aviso:
               respuesta === 'aceptada'
-                ? `Esta invitación ya está aceptada: la respuesta se registró antes de este envío, y ${invita} ya la ve. No hace falta responder otra vez.`
-                : `Esta invitación ya estaba aceptada: alguien de ${orgName} respondió antes. Tu rechazo no se registró. Una invitación respondida no se cambia desde aquí; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
+                ? `Esta invitación ya figura como aceptada: la respuesta se registró antes de este envío, y ${invita} ya la ve. No hace falta responder otra vez.`
+                : `Esta invitación ya figuraba como aceptada: la respuesta se registró antes de este envío. Tu rechazo no se registró. Una respuesta registrada no se cambia desde aquí; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
           };
         }
         if (!ahora) {

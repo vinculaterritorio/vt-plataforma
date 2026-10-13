@@ -45,6 +45,25 @@
  * en `MatchCandidate` —API y contrato— y pintarlos en `ChallengeMatching`. El
  * día que exista, este texto vuelve a ser la frase corta.
  *
+ * ─────────────────────────────────────────── NO SE DICE QUIÉN RESPONDIÓ (C-3)
+ *
+ * Una invitación ya respondida se pinta como «Figura como aceptada», con su
+ * «Respuesta registrada» y su «Nota registrada con la respuesta». No «{tu
+ * organización} aceptó» ni «Nota de tu organización», que es lo que decía
+ * hasta el 13-10-2026. Dos hechos del API lo impiden:
+ *  · la fila no guarda QUIÉN respondió: `status`, `responded_at` y
+ *    `response_note`, sin persona ni organización;
+ *  · hay dos manos sobre ella. La invitada responde desde esta ficha, y la
+ *    organización que invita conserva su ruta para anotar la respuesta que le
+ *    dieron por otro medio (`ChallengeMatching`, sobre una invitación todavía
+ *    pendiente). Lo que aquí figura como aceptado pudo escribirlo cualquiera de
+ *    las dos, y la nota también.
+ * Atribuírselo a la invitada sería afirmar un compromiso que quizá su
+ * organización no tomó. Se dice lo que consta, y con quién aclararlo.
+ *
+ * Si la organización que invita debe conservar esa ruta es decisión del dueño;
+ * no se toca desde aquí.
+ *
  * ─────────────────────────────────────────────── ACEPTAR Y RECHAZAR NO PESAN IGUAL
  *
  * Aceptar es un clic. Rechazar no se deshace desde aquí y puede dejar a la
@@ -76,7 +95,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Textarea } from '@vt/ui';
 import type { ReceivedInvitationStatus } from '@vt/contracts';
 import type { ReceivedInvitation } from '@/services/challenges';
-import { receivedInvitationStatusLabel } from '@/services/labels';
+import { conPunto, receivedInvitationStatusLabel } from '@/services/labels';
 import type { RespuestaAInvitacion } from '@/services/matching';
 import { Badge } from './Badge';
 import { ConfirmarRechazoDeInvitacion } from './ConfirmarRechazoDeInvitacion';
@@ -170,6 +189,10 @@ function Invitacion({
   }, [resultado]);
 
   const pendiente = invitacion.status === 'enviada';
+  // El contrato sólo entrega `enviada` y `aceptada` (las vigentes). Aquí se lee
+  // como texto a propósito: si un servidor más nuevo manda otro estado, se
+  // nombra y no se ofrece responder, en vez de caer en la rama de «aceptada».
+  const estado: string = invitacion.status;
   const capacidad = invitacion.capabilityTitle?.trim() || 'Una capacidad de tu organización (sin título)';
 
   async function responder(respuesta: RespuestaAInvitacion) {
@@ -222,9 +245,10 @@ function Invitacion({
             {invitacion.message?.trim() ? invitacion.message : 'No escribió ningún mensaje.'}
           </dd>
         </div>
+        {/* NO SE DICE QUIÉN RESPONDIÓ NI DE QUIÉN ES LA NOTA: ver la cabecera. */}
         {!pendiente && invitacion.respondedAt && (
           <div className={styles.dato}>
-            <dt>Respondida</dt>
+            <dt>Respuesta registrada</dt>
             <dd>
               <Fecha iso={invitacion.respondedAt} />
             </dd>
@@ -232,9 +256,11 @@ function Invitacion({
         )}
         {!pendiente && (
           <div className={styles.dato}>
-            <dt>Nota de tu organización</dt>
+            <dt>Nota registrada con la respuesta</dt>
             <dd className={styles.textoLibre}>
-              {invitacion.responseNote?.trim() ? invitacion.responseNote : 'Se respondió sin nota.'}
+              {invitacion.responseNote?.trim()
+                ? invitacion.responseNote
+                : 'La respuesta se registró sin nota.'}
             </dd>
           </div>
         )}
@@ -325,9 +351,11 @@ function Invitacion({
         </form>
       ) : (
         <p className={styles.nota}>
-          {invitacion.status === 'aceptada'
-            ? `${organizacion} aceptó esta invitación y ${invita} lo ve. Sigues leyendo el desafío mientras esté publicado. No queda nada que responder aquí.`
-            : 'Esta invitación ya no admite respuesta.'}
+          {estado === 'aceptada'
+            ? `Figura como aceptada, y ${invita} lo ve así en su desafío. Sigues leyendo el desafío mientras esté publicado. No queda nada que responder aquí; si tu organización no la respondió, consúltalo con ${conPunto(invita)}`
+            : estado === 'rechazada'
+              ? 'Figura como rechazada. Esta invitación ya no admite respuesta.'
+              : 'Esta invitación ya no admite respuesta.'}
         </p>
       )}
     </li>
