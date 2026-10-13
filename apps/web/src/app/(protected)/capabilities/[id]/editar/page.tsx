@@ -411,14 +411,18 @@ export default function EditCapabilityPage() {
        * se pasan sólo para el caso en que el servidor NO dice nada (campo
        * ausente): ahí no se anuncia «guardada» a secas si el estado cambió.
        */
-      dejarAvisoAlVolver({
-        tipo: tipoDeAviso(guardada?.validacionAnulada, {
-          antes: capacidad!.validationStatus,
-          despues: guardada?.validationStatus,
-        }),
-        titulo: typeof guardada?.title === 'string' ? guardada.title : title.trim(),
-        compartida: (guardada?.visibility ?? capacidad!.visibility) === 'ecosistema',
-      });
+      dejarAvisoAlVolver(
+        {
+          tipo: tipoDeAviso(guardada?.validacionAnulada, {
+            antes: capacidad!.validationStatus,
+            despues: guardada?.validationStatus,
+          }),
+          titulo: typeof guardada?.title === 'string' ? guardada.title : title.trim(),
+          compartida: (guardada?.visibility ?? capacidad!.visibility) === 'ecosistema',
+        },
+        // El aviso es de ESTE contexto: sólo lo recoge quien llegue con él.
+        org!.membershipId,
+      );
       router.push('/capabilities');
     } catch (err) {
       // Un 404 no es de ningún campo, diga lo que diga `details`.

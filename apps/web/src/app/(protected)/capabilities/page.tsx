@@ -77,7 +77,9 @@ export default function CapabilitiesPage() {
           ) : undefined
         }
       />
-      <CapabilitiesSearch canManage={puedeGestionar} />
+      {/* La membresía, para que el listado sólo recoja el aviso que se dejó
+          desde ESTE contexto al guardar o registrar una capacidad. */}
+      <CapabilitiesSearch canManage={puedeGestionar} membershipId={org.membershipId} />
     </div>
   );
 }

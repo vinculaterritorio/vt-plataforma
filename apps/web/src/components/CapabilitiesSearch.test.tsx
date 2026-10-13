@@ -119,7 +119,7 @@ beforeEach(() => {
   vi.mocked(setVisibility).mockReset();
   taxonomia.mockResolvedValue([]);
   // El aviso «al volver de editar» es de un solo uso; se vacía entre pruebas.
-  recogerAvisoAlVolver();
+  recogerAvisoAlVolver(null);
 
   proto.showModal = vi.fn(function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
@@ -265,7 +265,7 @@ describe("CapabilitiesSearch", () => {
 
     async function montar() {
       buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-a');
     }
 
@@ -317,7 +317,7 @@ describe("CapabilitiesSearch", () => {
   describe('el título de la fila es texto, y no promete un destino que no existe (gate de UI)', () => {
     it('no es un enlace ni un botón, y no lleva la clase del enlace de título de los listados', async () => {
       buscar.mockResolvedValue({ capacidades: [cap() as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       const titulo = within(fila).getByText('Laboratorio de agroindustria');
       expect(titulo.tagName).toBe('SPAN');
@@ -355,7 +355,7 @@ describe("CapabilitiesSearch", () => {
       vi.mocked(setVisibility).mockResolvedValue(
         cap({ id: 'c-1', visibility: 'ecosistema' }) as never,
       );
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
 
       fireEvent.click(within(fila).getByRole('button', { name: /^Compartir con la región «/ }));
@@ -401,7 +401,7 @@ describe("CapabilitiesSearch", () => {
     vi.mocked(setValidationStatus).mockResolvedValue(
       cap({ id: 'c-1', validationStatus: 'validada', visibility: 'institucional' }) as never,
     );
-    render(<CapabilitiesSearch canManage={true} />);
+    render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
     const fila = await screen.findByTestId('cap-c-1');
     fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
     const aviso = await screen.findByRole('status');
@@ -428,7 +428,7 @@ describe("CapabilitiesSearch", () => {
     /** Una sola fila propia, con quien gestiona mirando. */
     async function filaCon(over: Record<string, unknown>) {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1', ...over }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       return screen.findByTestId('cap-c-1');
     }
     const botones = (fila: HTMLElement) =>
@@ -561,7 +561,7 @@ describe("CapabilitiesSearch", () => {
         capacidades: casos.map((c, i) => cap({ id: `c-${i}`, ...c }) as never),
         total: casos.length,
       });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-0');
       for (let i = 0; i < casos.length; i += 1) {
         const fila = screen.getByTestId(`cap-c-${i}`);
@@ -589,7 +589,7 @@ describe("CapabilitiesSearch", () => {
         const fila = cap({ id: 'c-1', ...over }) as Record<string, unknown>;
         for (const campo of campos) delete fila[campo];
         buscar.mockResolvedValue({ capacidades: [fila as never], total: 1 });
-        render(<CapabilitiesSearch canManage={true} />);
+        render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
         return screen.findByTestId('cap-c-1');
       }
 
@@ -661,7 +661,7 @@ describe("CapabilitiesSearch", () => {
         ],
         total: 1,
       });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       expect(within(fila).queryAllByRole('button')).toHaveLength(0);
       expect(within(fila).queryAllByRole('link')).toHaveLength(0);
@@ -680,7 +680,7 @@ describe("CapabilitiesSearch", () => {
 
     it('la nota no enuncia la regla ni nombra el tipo de organización: remite a la fila', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-1');
       const nota = screen.getByText(NOTA);
       expect(nota.textContent).not.toMatch(REGLA_CON_PALABRAS_PROPIAS);
@@ -691,7 +691,7 @@ describe("CapabilitiesSearch", () => {
       vi.mocked(setValidationStatus).mockResolvedValue(
         cap({ id: 'c-1', validationStatus: 'en_revision', puedeValidar: false, motivoNoPuedeValidar: null }) as never,
       );
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       const aviso = await screen.findByRole('status');
@@ -717,7 +717,7 @@ describe("CapabilitiesSearch", () => {
           motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA,
         }) as never,
       );
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       // Un botón de verdad, no una fila clicable ni un enlace.
       const pedir = within(fila).getByRole('button', { name: /^Pedir revisión «/ });
@@ -755,7 +755,7 @@ describe("CapabilitiesSearch", () => {
           motivoNoPuedeValidar: MOTIVO_UNA_SOLA_GESTORA,
         }) as never,
       );
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       const aviso = await screen.findByRole('status');
@@ -769,7 +769,7 @@ describe("CapabilitiesSearch", () => {
       vi.mocked(setValidationStatus).mockResolvedValue(
         cap({ id: 'c-1', validationStatus: 'en_revision', puedeValidar: true }) as never,
       );
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       const aviso = await screen.findByRole('status');
@@ -784,7 +784,7 @@ describe("CapabilitiesSearch", () => {
 
     it('el botón lleva como descripción accesible que pedir revisión no es validar, y dónde se lee quién validará', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       const pedir = within(fila).getByRole('button', { name: /^Pedir revisión «/ });
       const nota = document.getElementById(pedir.getAttribute('aria-describedby') ?? '');
@@ -800,7 +800,7 @@ describe("CapabilitiesSearch", () => {
           capacidades: [cap({ id: 'c-1', validationStatus, puedeRetirarDictamen: true }) as never],
           total: 1,
         });
-        render(<CapabilitiesSearch canManage={true} />);
+        render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
         const fila = await screen.findByTestId('cap-c-1');
         expect(within(fila).queryByRole('button', { name: /^Pedir revisión «/ })).toBeNull();
         // Sin botón que la necesite, la nota no ocupa la pantalla.
@@ -821,7 +821,7 @@ describe("CapabilitiesSearch", () => {
         capacidades: [cap({ id: 'c-1', ownedByMe: false }) as never],
         total: 1,
       });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       expect(within(fila).queryByRole('button', { name: /^Pedir revisión «/ })).toBeNull();
       expect(screen.queryByText(NOTA)).toBeNull();
@@ -847,7 +847,7 @@ describe("CapabilitiesSearch", () => {
         capacidades: [cap({ id: 'c-1', validationStatus: 'validada', puedeRetirarDictamen: true }) as never],
         total: 1,
       });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Quitar validación «/ }));
 
@@ -872,7 +872,7 @@ describe("CapabilitiesSearch", () => {
         errorDelApi('Esa capacidad no existe o no está disponible.', 404, 'VT_NOT_FOUND'),
       );
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Compartir con la región «/ }));
       const texto = (await screen.findByRole('alert')).textContent ?? '';
@@ -886,7 +886,7 @@ describe("CapabilitiesSearch", () => {
     it('si lo lanzado no trae mensaje, al menos dice qué hacer', async () => {
       vi.mocked(setValidationStatus).mockRejectedValue('boom');
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
       const texto = (await screen.findByRole('alert')).textContent ?? '';
@@ -907,7 +907,7 @@ describe("CapabilitiesSearch", () => {
         ],
         total: 1,
       });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
       const alerta = await screen.findByRole('alert');
@@ -935,7 +935,7 @@ describe("CapabilitiesSearch", () => {
       vi.mocked(setValidationStatus).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
       buscar.mockResolvedValueOnce({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       buscar.mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
       const alerta = await screen.findByRole('alert');
@@ -954,8 +954,8 @@ describe("CapabilitiesSearch", () => {
     /** Monta el listado como si se llegara de la página de edición con ese aviso. */
     async function volverCon(aviso: Parameters<typeof dejarAvisoAlVolver>[0]) {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      dejarAvisoAlVolver(aviso);
-      const montado = render(<CapabilitiesSearch canManage={true} />);
+      dejarAvisoAlVolver(aviso, 'm-1');
+      const montado = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-1');
       return montado;
     }
@@ -1033,9 +1033,53 @@ describe("CapabilitiesSearch", () => {
       expect(aviso.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     });
 
+    describe('el aviso es del contexto que lo dejó (H-4 del CONTRA)', () => {
+      const AVISO = { tipo: 'sello_anulado' as const, titulo: 'Laboratorio de suelos', compartida: false };
+
+      it('si se llega con OTRA membresía —se cambió de contexto tras guardar— no se pinta', async () => {
+        buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+        dejarAvisoAlVolver(AVISO, 'm-de-la-universidad');
+        render(<CapabilitiesSearch canManage={true} membershipId="m-de-la-secretaria" />);
+        await screen.findByTestId('cap-c-1');
+        expect(avisoAlVolver()).toBeNull();
+        // Ni el título de una capacidad que desde aquí quizá ni se ve.
+        expect(document.body.textContent).not.toContain('Laboratorio de suelos');
+        // Y el foco no se movió a un aviso que no existe.
+        expect(document.activeElement).toBe(document.body);
+      });
+
+      it('y no reaparece al volver al contexto que lo dejó: se descartó', async () => {
+        buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+        dejarAvisoAlVolver(AVISO, 'm-de-la-universidad');
+        const ajeno = render(<CapabilitiesSearch canManage={true} membershipId="m-de-la-secretaria" />);
+        await screen.findByTestId('cap-c-1');
+        ajeno.unmount();
+
+        render(<CapabilitiesSearch canManage={true} membershipId="m-de-la-universidad" />);
+        await screen.findByTestId('cap-c-1');
+        expect(avisoAlVolver()).toBeNull();
+      });
+
+      it('sin saber con qué membresía se llega, no se pinta', async () => {
+        buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+        dejarAvisoAlVolver(AVISO, 'm-de-la-universidad');
+        render(<CapabilitiesSearch canManage />);
+        await screen.findByTestId('cap-c-1');
+        expect(avisoAlVolver()).toBeNull();
+      });
+
+      it('con la misma membresía, sí', async () => {
+        buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
+        dejarAvisoAlVolver(AVISO, 'm-de-la-universidad');
+        render(<CapabilitiesSearch canManage={true} membershipId="m-de-la-universidad" />);
+        await screen.findByTestId('cap-c-1');
+        expect(avisoAlVolver()).not.toBeNull();
+      });
+    });
+
     it('sin venir de editar no hay aviso', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-1');
       expect(avisoAlVolver()).toBeNull();
     });
@@ -1046,7 +1090,7 @@ describe("CapabilitiesSearch", () => {
       primera.unmount();
 
       // La recarga: el listado se monta de nuevo, sin pasar por la edición.
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-1');
       expect(avisoAlVolver()).toBeNull();
     });
@@ -1061,7 +1105,7 @@ describe("CapabilitiesSearch", () => {
 
     it('sin aviso que leer, el foco no se mueve al montar', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-1');
       expect(document.activeElement).toBe(document.body);
     });
@@ -1080,8 +1124,8 @@ describe("CapabilitiesSearch", () => {
 
     it('lo ve también quien llega mientras la lista todavía carga', async () => {
       buscar.mockReturnValue(new Promise(() => {}) as never);
-      dejarAvisoAlVolver({ tipo: 'revision_anulada', titulo: 'Laboratorio de suelos', compartida: false });
-      render(<CapabilitiesSearch canManage={true} />);
+      dejarAvisoAlVolver({ tipo: 'revision_anulada', titulo: 'Laboratorio de suelos', compartida: false }, 'm-1');
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await waitFor(() => expect(avisoAlVolver()).not.toBeNull());
       expect(screen.getByText('Buscando capacidades…')).toBeDefined();
     });
@@ -1108,7 +1152,7 @@ describe("CapabilitiesSearch", () => {
     async function montar() {
       buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
       const user = userEvent.setup();
-      const montado = render(<CapabilitiesSearch canManage={true} />);
+      const montado = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-todo');
       return { user, ...montado };
     }
@@ -1225,7 +1269,7 @@ describe("CapabilitiesSearch", () => {
 
     it('el listado con todas las acciones a la vista, los cuatro estados, un motivo y la nota', async () => {
       buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
-      const { container } = render(<CapabilitiesSearch canManage={true} />);
+      const { container } = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-todo');
       // Lo que se está midiendo está de verdad en pantalla.
       expect(screen.getAllByRole('button', { name: /^Validar «/ })).toHaveLength(2);
@@ -1241,8 +1285,8 @@ describe("CapabilitiesSearch", () => {
       ['de guardado', { tipo: 'guardada' as const, titulo: 'A · con todo', compartida: true }],
     ])('con el aviso %s al volver de editar', async (_cual, aviso) => {
       buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
-      dejarAvisoAlVolver(aviso);
-      const { container } = render(<CapabilitiesSearch canManage={true} />);
+      dejarAvisoAlVolver(aviso, 'm-1');
+      const { container } = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByTestId('cap-c-todo');
       expect(container.querySelector('[data-aviso-al-volver]')).not.toBeNull();
       expect(await axe(container)).toHaveNoViolations();
@@ -1253,7 +1297,7 @@ describe("CapabilitiesSearch", () => {
         cap({ id: 'c-todo', title: 'A · con todo', validationStatus: 'en_revision' }) as never,
       );
       buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
-      const { container } = render(<CapabilitiesSearch canManage={true} />);
+      const { container } = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-todo');
       fireEvent.click(within(fila).getByRole('button', { name: /^Pedir revisión «/ }));
       await screen.findByText(/Se pidió la revisión/);
@@ -1263,7 +1307,7 @@ describe("CapabilitiesSearch", () => {
     it('con el aviso de una acción que falló, y su botón', async () => {
       vi.mocked(setValidationStatus).mockRejectedValue(new Error(MOTIVO_ES_LA_AUTORA));
       buscar.mockResolvedValue({ capacidades: FILAS as never, total: FILAS.length });
-      const { container } = render(<CapabilitiesSearch canManage={true} />);
+      const { container } = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-todo');
       fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
       await screen.findByRole('alert');
@@ -1273,13 +1317,13 @@ describe("CapabilitiesSearch", () => {
 
     it('vacío, y con el fallo de carga', async () => {
       buscar.mockResolvedValueOnce({ capacidades: [], total: 0 });
-      const vacio = render(<CapabilitiesSearch canManage={true} />);
+      const vacio = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByText(/Todavía no hay capacidades/);
       expect(await axe(vacio.container)).toHaveNoViolations();
       vacio.unmount();
 
       buscar.mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
-      const roto = render(<CapabilitiesSearch canManage={true} />);
+      const roto = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       await screen.findByText('No se pudieron buscar las capacidades.');
       expect(await axe(roto.container)).toHaveNoViolations();
     });
@@ -1294,7 +1338,7 @@ describe("CapabilitiesSearch", () => {
         }) as never,
       );
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       const validar = within(fila).getByRole('button', { name: /^Validar «/ });
       validar.focus();
@@ -1323,7 +1367,7 @@ describe("CapabilitiesSearch", () => {
         cap({ id: 'c-1', validationStatus: 'validada', puedeRetirarDictamen: true }) as never,
       );
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       const validar = within(fila).getByRole('button', { name: /^Validar «/ });
       validar.focus();
@@ -1340,7 +1384,7 @@ describe("CapabilitiesSearch", () => {
     it('si la acción falla, el foco también va al aviso, que es donde se lee el error', async () => {
       vi.mocked(setValidationStatus).mockRejectedValue(new Error(MOTIVO_ES_LA_AUTORA));
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
+      render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
       const fila = await screen.findByTestId('cap-c-1');
       fireEvent.click(within(fila).getByRole('button', { name: /^Validar «/ }));
 
@@ -1366,7 +1410,7 @@ describe("CapabilitiesSearch", () => {
       ],
       total: 1,
     });
-    render(<CapabilitiesSearch canManage={true} />);
+    render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
     const fila = await screen.findByTestId('cap-c-1');
     const enlace = within(fila).getByRole('link', { name: /^Editar «/ });
     expect(enlace.getAttribute('href')).toBe('/capabilities/c-1/editar');
@@ -1380,7 +1424,7 @@ describe("CapabilitiesSearch", () => {
     delete delApiAnterior.puedeValidar;
     delete delApiAnterior.motivoNoPuedeValidar;
     buscar.mockResolvedValue({ capacidades: [delApiAnterior as never], total: 1 });
-    render(<CapabilitiesSearch canManage={true} />);
+    render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
     const fila = await screen.findByTestId('cap-c-1');
     expect(within(fila).queryByRole('link', { name: /^Editar «/ })).toBeNull();
     // Tampoco «Pedir revisión» ni «Validar»: ese API no sabe quién puede

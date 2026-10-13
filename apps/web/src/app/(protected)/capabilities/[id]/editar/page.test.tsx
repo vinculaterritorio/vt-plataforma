@@ -85,7 +85,7 @@ beforeEach(() => {
   push.mockReset();
   // El aviso que deja un guardado es de un solo uso; se vacía entre pruebas
   // para que el de una no lo recoja la siguiente.
-  recogerAvisoAlVolver();
+  recogerAvisoAlVolver(null);
   vi.mocked(getCapability).mockReset().mockResolvedValue(mockCapacidad());
   vi.mocked(updateCapability).mockReset().mockResolvedValue(mockCapacidad());
   vi.mocked(listTaxonomy).mockReset().mockResolvedValue([]);
@@ -308,7 +308,7 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
       await user.type(screen.getByLabelText('Descripción'), ' y más');
       await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
       await waitFor(() => expect(push).toHaveBeenCalledWith('/capabilities'));
-      return recogerAvisoAlVolver();
+      return recogerAvisoAlVolver('m-1');
     }
 
     it('`sello_anulado`: lo deja dicho tal cual', async () => {
@@ -394,13 +394,28 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
       ).toEqual({ tipo: 'guardada', titulo: 'Título como quedó', compartida: true });
     });
 
+    it('el aviso se deja a nombre de la membresía del contexto activo: con otra no se recoge (H-4)', async () => {
+      vi.mocked(updateCapability).mockResolvedValue({
+        ...mockCapacidad(),
+        validacionAnulada: 'sello_anulado',
+      } as never);
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/capabilities'));
+      // La sesión de la prueba trabaja con la membresía `m-1`.
+      expect(recogerAvisoAlVolver('m-de-otro-contexto')).toBeNull();
+    });
+
     it('guardar sin cambios no deja ningún aviso: no se guardó nada', async () => {
       const user = userEvent.setup();
       render(<EditCapabilityPage />);
       await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
       await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
       await screen.findByRole('status');
-      expect(recogerAvisoAlVolver()).toBeNull();
+      expect(recogerAvisoAlVolver('m-1')).toBeNull();
     });
 
     it('si guardar falla no deja ningún aviso', async () => {
@@ -411,7 +426,7 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
       await user.type(screen.getByLabelText('Descripción'), ' y más');
       await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
       await screen.findByRole('alert');
-      expect(recogerAvisoAlVolver()).toBeNull();
+      expect(recogerAvisoAlVolver('m-1')).toBeNull();
     });
   });
 

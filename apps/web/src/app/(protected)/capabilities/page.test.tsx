@@ -62,6 +62,11 @@ describe('Capacidades · a quién se le ofrece registrar y gestionar (#330)', ()
     expect(enlaceRegistrar).not.toBeNull();
   });
 
+  it('le pasa al listado la membresía del contexto activo: con ella recoge sólo el aviso de ESTE contexto (H-4)', () => {
+    renderPagina();
+    expect(propsDeLaBusqueda.ultimas!.membershipId).toBe('m-1');
+  });
+
   it.each(['empresa', 'operador', 'estado'])(
     'el MISMO rol en una organización de tipo %s: no ofrece registrar y canManage=false',
     (tipo) => {

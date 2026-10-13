@@ -177,11 +177,15 @@ export default function NewCapabilityPage() {
       });
       // Lo que el listado tiene que decir al llegar: se registró, cómo queda y
       // quién la ve. Antes se volvía sin decir nada.
-      dejarAvisoAlVolver({
-        tipo: 'registrada',
-        titulo: typeof creada?.title === 'string' ? creada.title : title.trim(),
-        compartida: false,
-      });
+      dejarAvisoAlVolver(
+        {
+          tipo: 'registrada',
+          titulo: typeof creada?.title === 'string' ? creada.title : title.trim(),
+          compartida: false,
+        },
+        // El aviso es de ESTE contexto: sólo lo recoge quien llegue con él.
+        org!.membershipId,
+      );
       router.push('/capabilities');
     } catch (err) {
       const campo = campoQueSenalaElServidor(err);

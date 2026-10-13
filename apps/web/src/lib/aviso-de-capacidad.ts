@@ -35,8 +35,9 @@
  * después en otra visita. Sin almacenamiento (modo privado estricto) cae a
  * memoria, que basta para la navegación normal.
  *
- * Lo que se guarda es el título de una capacidad de la propia organización y
- * dos códigos. Ni personas ni identificadores.
+ * Lo que se guarda es el título de una capacidad de la propia organización,
+ * dos códigos y la membresía con la que se guardó (ver más abajo por qué).
+ * Ni nombres de personas ni el identificador de la capacidad.
  */
 import type { ValidacionAnulada } from '@/services/capabilities';
 
@@ -122,9 +123,27 @@ export function tipoDeAviso(
   return 'guardada';
 }
 
-/** Lo deja la página de edición justo antes de volver al listado. */
-export function dejarAvisoAlVolver(aviso: AvisoAlVolver): void {
-  const crudo = JSON.stringify({ ...aviso, en: Date.now() });
+/**
+ * EL AVISO TIENE DUEÑO: la membresía con la que se guardó (H-4 del CONTRA
+ * sobre `21d76c7`).
+ *
+ * `sessionStorage` es de la pestaña, no del contexto. Sin dueño, quien
+ * guardaba una capacidad en una universidad y cambiaba de contexto antes de
+ * que el listado se montara —o entraba otra persona en la misma pestaña
+ * dentro de la vigencia— leía en el listado de OTRA organización «Se anuló la
+ * validación de «…»», con el título de una capacidad que desde ahí quizá ni
+ * se ve. Cambiar de contexto no hereda nada de la vista anterior (ADR-026).
+ *
+ * Se guarda el `membershipId` del contexto activo —el mismo que el servidor
+ * pone en la sesión; no un dato de persona— y sólo lo recoge quien llega con
+ * ESA membresía. No es una barrera de seguridad: lo que hay en el
+ * almacenamiento lo puede leer quien tenga la pestaña. Es para no pintar el
+ * aviso de un contexto en la pantalla de otro.
+ */
+
+/** Lo deja la página de edición (o la de alta) justo antes de volver al listado. */
+export function dejarAvisoAlVolver(aviso: AvisoAlVolver, membershipId: string): void {
+  const crudo = JSON.stringify({ ...aviso, de: membershipId, en: Date.now() });
   enMemoria = crudo;
   try {
     window.sessionStorage.setItem(CLAVE, crudo);
@@ -134,10 +153,12 @@ export function dejarAvisoAlVolver(aviso: AvisoAlVolver): void {
 }
 
 /**
- * Lo recoge el listado al montarse. Lee y BORRA: la siguiente lectura —una
- * recarga, otra visita— no encuentra nada.
+ * Lo recoge el listado al montarse, diciendo con qué membresía llega. Lee y
+ * BORRA siempre: la siguiente lectura —una recarga, otra visita— no encuentra
+ * nada, sea de quien sea. Si el aviso es de otra membresía, o no se sabe con
+ * cuál se llega, se descarta: no se guarda «para cuando vuelva».
  */
-export function recogerAvisoAlVolver(): AvisoAlVolver | null {
+export function recogerAvisoAlVolver(membershipId: string | null | undefined): AvisoAlVolver | null {
   let crudo = enMemoria;
   enMemoria = null;
   try {
@@ -156,7 +177,9 @@ export function recogerAvisoAlVolver(): AvisoAlVolver | null {
     return null;
   }
   if (typeof leido !== 'object' || leido === null) return null;
-  const { tipo, titulo, compartida, en } = leido as Record<string, unknown>;
+  const { tipo, titulo, compartida, en, de } = leido as Record<string, unknown>;
+  // De otra membresía, sin dueño, o sin saber quién llega: no es para esta pantalla.
+  if (typeof de !== 'string' || de === '' || de !== membershipId) return null;
   if (typeof tipo !== 'string' || !(TIPOS as readonly string[]).includes(tipo)) return null;
   if (typeof titulo !== 'string' || titulo.trim() === '') return null;
   if (typeof en !== 'number' || Date.now() - en > VIGENCIA_MS || en > Date.now() + VIGENCIA_MS) {

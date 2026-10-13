@@ -50,7 +50,7 @@ beforeEach(() => {
   sesion.organizationKind = 'universidad';
   push.mockReset();
   // El aviso que deja un registro es de un solo uso; se vacía entre pruebas.
-  recogerAvisoAlVolver();
+  recogerAvisoAlVolver(null);
   vi.mocked(createCapability).mockReset().mockResolvedValue({ id: 'cap-1' } as never);
   vi.mocked(listTaxonomy).mockReset().mockResolvedValue([]);
 });
@@ -295,11 +295,19 @@ describe('/capabilities/new · lo que «Editar capacidad» ya había corregido (
       vi.mocked(createCapability).mockResolvedValue({ id: 'cap-9', title: 'Laboratorio de suelos' } as never);
       await registrarCon('  Laboratorio de suelos  ');
       await waitFor(() => expect(push).toHaveBeenCalledWith('/capabilities'));
-      expect(recogerAvisoAlVolver()).toEqual({
+      expect(recogerAvisoAlVolver('m-1')).toEqual({
         tipo: 'registrada',
         titulo: 'Laboratorio de suelos',
         compartida: false,
       });
+    });
+
+    it('el aviso se deja a nombre de la membresía del contexto activo: con otra no se recoge (H-4)', async () => {
+      vi.mocked(createCapability).mockResolvedValue({ id: 'cap-9', title: 'Laboratorio de suelos' } as never);
+      await registrarCon();
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/capabilities'));
+      // La sesión de la prueba trabaja con la membresía `m-1`.
+      expect(recogerAvisoAlVolver('m-de-otro-contexto')).toBeNull();
     });
 
     it('si registrar falla no deja ningún aviso ni navega', async () => {
@@ -307,7 +315,7 @@ describe('/capabilities/new · lo que «Editar capacidad» ya había corregido (
       await registrarCon();
       await screen.findByRole('alert');
       expect(push).not.toHaveBeenCalled();
-      expect(recogerAvisoAlVolver()).toBeNull();
+      expect(recogerAvisoAlVolver('m-1')).toBeNull();
     });
   });
 

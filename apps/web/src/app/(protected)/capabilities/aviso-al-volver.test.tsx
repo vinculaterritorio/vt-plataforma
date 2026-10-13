@@ -105,7 +105,7 @@ async function editarYGuardar(validacionAnulada: 'sello_anulado' | 'revision_anu
 /** Monta el listado, que es adonde lleva `router.push('/capabilities')`. */
 async function abrirElListado(fila: Capability) {
   vi.mocked(searchCapabilities).mockResolvedValue({ capacidades: [fila], total: 1 });
-  const listado = render(<CapabilitiesSearch canManage={true} />);
+  const listado = render(<CapabilitiesSearch canManage={true} membershipId="m-1" />);
   await screen.findByTestId('cap-cap-1');
   return listado;
 }
@@ -115,7 +115,7 @@ beforeEach(() => {
   vi.mocked(getCapability).mockReset();
   vi.mocked(updateCapability).mockReset();
   vi.mocked(searchCapabilities).mockReset();
-  recogerAvisoAlVolver();
+  recogerAvisoAlVolver(null);
 });
 
 describe('editar una capacidad y volver al listado', () => {

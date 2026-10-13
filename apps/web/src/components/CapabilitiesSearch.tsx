@@ -378,10 +378,18 @@ function sujeto(c: Capability): string {
 
 export interface CapabilitiesSearchProps {
   canManage?: boolean;
+  /**
+   * La membresía del contexto activo. Sólo sirve para recoger el aviso que
+   * dejó la página de edición o la de alta: es de quien lo dejó, y con otra
+   * membresía —o sin saber cuál— no se pinta (`lib/aviso-de-capacidad.ts`).
+   * No es una autoridad: lo que se ve y se puede hacer lo decide el servidor.
+   */
+  membershipId?: string;
 }
 
 export function CapabilitiesSearch({
   canManage = false,
+  membershipId,
 }: CapabilitiesSearchProps = {}) {
 
   const [rows, setRows] = useState<Capability[]>([]);
@@ -428,13 +436,15 @@ export function CapabilitiesSearch({
     // Sólo se escribe el estado si HAY aviso: en desarrollo React ejecuta el
     // efecto dos veces, y la segunda —que ya no encuentra nada— no debe
     // borrar lo que puso la primera.
-    const aviso = recogerAvisoAlVolver();
+    // Con qué membresía se llega: un aviso dejado desde otro contexto no es
+    // para esta pantalla, y se descarta.
+    const aviso = recogerAvisoAlVolver(membershipId);
     if (!aviso) return;
     setAvisoAlVolver(aviso);
     // Se llega desde otra página: el foco va al aviso, que es lo primero que
     // hay que leer y lo que un lector de pantalla no anunciaría por sí solo.
     enfocarAviso();
-  }, [enfocarAviso]);
+  }, [enfocarAviso, membershipId]);
 
   /**
    * Se sustituye la fila con lo que devuelve el API, no con lo que se pidió: la
