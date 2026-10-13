@@ -140,8 +140,26 @@ const noEncontrada = (): never => {
  * escriben esa columna, y tiene que seguir así: si un cambio de visibilidad la
  * moviera, borraría quién escribió el texto y esa persona podría validarlo.
  *
- * Lo que este control NO ve, dicho para que nadie lo dé por cubierto: sólo
- * recuerda a la ÚLTIMA editora. Quien editó antes que ella no queda impedida.
+ * ─────────────────────────────── LÍMITES CONOCIDOS, SIN DECISIÓN DEL DUEÑO
+ *
+ * Lo que este control NO impide, dicho para que nadie lo dé por cubierto. Los
+ * dos casos los señaló el CONTRA (13-10-2026), no se han decidido, y cada uno
+ * tiene una prueba que DOCUMENTA lo que pasa hoy («límites conocidos, sin
+ * decisión», en `capacidades-http.test.ts`). No se corrigen aquí: cerrarlos es
+ * una regla de producto.
+ *
+ *   · H-9 — sólo se recuerda a la ÚLTIMA editora. A registra, B reescribe el
+ *     texto, C cambia un campo menor: la última editora es C, y B valida un
+ *     texto que es suyo. Hacen falta tres personas, y las dos ediciones quedan
+ *     en la bitácora con quién firmó cada una. Cerrarlo pide recordar a TODAS
+ *     las que editaron desde el último dictamen, o qué campo tocó cada una.
+ *
+ *   · H-2 — la autora no puede desdecir un rechazo sin tocar el texto, pero
+ *     con dos ediciones (cambiar algo y devolverlo) el MISMO texto rechazado
+ *     vuelve a `declarada`: cada edición difiere de la anterior, así que I-13
+ *     se cumple en las dos. Lo único que lo delata es la bitácora, donde queda
+ *     el `sello_anulado` con `from: rechazada`. Cerrarlo pide comparar con el
+ *     texto que se dictaminó, que hoy no se guarda.
  */
 type Impedimento = "sin_autora" | "es_la_autora" | "es_la_ultima_editora";
 

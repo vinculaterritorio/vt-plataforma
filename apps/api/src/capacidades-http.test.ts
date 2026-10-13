@@ -1745,6 +1745,92 @@ describe("M02: capacidades por HTTP", () => {
       expect(lista.every((c) => !("validacionAnulada" in c))).toBe(true);
     });
 
+    /**
+     * LÍMITES CONOCIDOS, SIN DECISIÓN. Estas dos pruebas NO afirman que el
+     * comportamiento sea el deseado: dejan escrito lo que el control de dos
+     * personas hace HOY en dos casos que el CONTRA señaló (H-2 y H-9) y que
+     * nadie ha decidido cerrar. Son del dueño. Si se decide otra cosa, estas
+     * pruebas se pondrán rojas y habrá que cambiarlas a conciencia: es para lo
+     * que están.
+     */
+    describe("límites conocidos, sin decisión (H-2 y H-9 del CONTRA)", () => {
+      it("LÍMITE CONOCIDO (H-2) · la autora edita su rechazada y la devuelve al mismo texto: queda «declarada»", async () => {
+        const original = {
+          title: "Texto que fue rechazado",
+          description: "Tal cual lo vio quien lo rechazó",
+          subjectType: "organizacion",
+          subjectUnit: null,
+          taxonomyId: null,
+        };
+        const mia = (await (await crear(SID_UNACH, original)).json()) as Capacidad;
+        expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "rechazada")).status).toBe(200);
+
+        // No puede desdecir el rechazo sin tocar el texto: eso sí está cerrado.
+        await denegado(await dictaminar(mia.id, SID_UNACH, "declarada"), /rechazo/i);
+
+        // Pero con dos ediciones —cambiar algo y devolverlo— el MISMO texto que
+        // se rechazó vuelve a estar «declarada», y puede pedir su revisión.
+        const editar = (cuerpo: Record<string, unknown>) =>
+          pedir(`/capabilities/${mia.id}`, SID_UNACH, { method: "PATCH", body: JSON.stringify(cuerpo) });
+        expect((await editar({ ...original, description: "Un cambio cualquiera" })).status).toBe(200);
+        expect((await editar(original)).status).toBe(200);
+
+        const hoy = await selloDe(mia.id);
+        expect(hoy.validation_status, "LO QUE PASA HOY: el rechazo ya no figura en la fila").toBe("declarada");
+        expect(hoy.validated_by).toBeNull();
+        const comoQuedo = (await (await pedir(`/capabilities/${mia.id}`, SID_UNACH)).json()) as Capacidad & {
+          description: string | null;
+        };
+        expect(comoQuedo.title).toBe(original.title);
+        expect(comoQuedo.description).toBe(original.description);
+        expect((await dictaminar(mia.id, SID_UNACH, "en_revision")).status).toBe(200);
+
+        // Lo que SÍ queda, y es lo único que hoy lo delata: la bitácora guarda
+        // que hubo un rechazo y que una edición de la autora lo anuló.
+        const anulaciones = (await eventosDe(mia.id)).filter((e) => e.detail.code === "sello_anulado");
+        expect(anulaciones).toHaveLength(1);
+        expect(anulaciones[0]!.detail).toMatchObject({ from: "rechazada", to: "declarada" });
+        expect(anulaciones[0]!.actor_identity).toBe(MARIA_VT_IDENTITY);
+        // Y sigue sin poder validarla ella.
+        await denegado(await dictaminar(mia.id, SID_UNACH, "validada"), /registraste/i);
+      });
+
+      it("LÍMITE CONOCIDO (H-9) · A registra, B la reescribe, C toca un campo menor, y B valida su propio texto", async () => {
+        const deMaria = (await (
+          await crear(SID_UNACH, {
+            subjectType: "organizacion",
+            title: "Registrada por A",
+            description: "Texto de A",
+          })
+        ).json()) as Capacidad;
+        const editar = (sid: string, cuerpo: Record<string, unknown>) =>
+          pedir(`/capabilities/${deMaria.id}`, sid, { method: "PATCH", body: JSON.stringify(cuerpo) });
+
+        // B (Diego) la reescribe entera: mientras sea la última editora, no valida.
+        expect(
+          (await editar(SID_UNACH_REVISOR, { title: "Reescrita por B", description: "Texto de B" })).status,
+        ).toBe(200);
+        await denegado(await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada"), /editaste/i);
+
+        // C (Elena) cambia sólo la disponibilidad. Ahora la última editora es C.
+        expect((await editar(SID_UNACH_TERCERA, { availability: "Los martes" })).status).toBe(200);
+        expect(await ultimaEditoraDe(deMaria.id)).toBe(ELENA_VT_IDENTITY);
+
+        // LO QUE PASA HOY: sólo se recuerda a la ÚLTIMA editora, así que B
+        // valida un título y una descripción que escribió B.
+        const validada = await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada");
+        expect(validada.status, "LO QUE PASA HOY: B sella su propio texto").toBe(200);
+        const fila = await selloDe(deMaria.id);
+        expect(fila.validation_status).toBe("validada");
+        expect(fila.validated_by).toBe(DIEGO_VT_IDENTITY);
+
+        // Lo que sí aguanta: hacen falta TRES personas, y la bitácora guarda
+        // las dos ediciones con quién firmó cada una.
+        const ediciones = (await eventosDe(deMaria.id)).filter((e) => e.event_type === "CapabilityUpdated");
+        expect(ediciones.map((e) => e.actor_identity)).toEqual([DIEGO_VT_IDENTITY, ELENA_VT_IDENTITY]);
+      });
+    });
+
     it("I-13 también desde «en revisión»: un cambio real la devuelve a declarada; uno idéntico, no", async () => {
       const contenido = {
         title: "Asesoría en riego tecnificado",
