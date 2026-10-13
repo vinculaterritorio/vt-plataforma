@@ -383,10 +383,10 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
     expect(await suya.text()).toContain(convertida);
   });
 
-  it("A5b · el alcance de región lo declara UN solo módulo, y sólo el servicio de necesidades lo usa", () => {
-    // Las fuentes del API que no son pruebas, leídas una vez: ruta relativa → texto.
+  /** Todo `.ts` de `apps/api/src`, leído una vez: ruta relativa → texto. */
+  const todoElCodigoDelApi = (): Map<string, string> => {
     const raiz = join(__dirname);
-    const fuentes = new Map<string, string>();
+    const archivos = new Map<string, string>();
     const recorrer = (dir: string) => {
       // Las tres rutas salen de __dirname y de lo que devuelve el propio
       // directorio de fuentes: no hay entrada externa.
@@ -396,13 +396,19 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
         // eslint-disable-next-line security/detect-non-literal-fs-filename
         if (statSync(ruta).isDirectory()) {
           if (nombre !== "node_modules") recorrer(ruta);
-        } else if (nombre.endsWith(".ts") && !nombre.endsWith(".test.ts")) {
+        } else if (nombre.endsWith(".ts")) {
           // eslint-disable-next-line security/detect-non-literal-fs-filename
-          fuentes.set(ruta.slice(raiz.length + 1).replace(/\\/g, "/"), readFileSync(ruta, "utf8"));
+          archivos.set(ruta.slice(raiz.length + 1).replace(/\\/g, "/"), readFileSync(ruta, "utf8"));
         }
       }
     };
     recorrer(raiz);
+    return archivos;
+  };
+
+  it("A5b · el alcance de región lo declara UN solo módulo, y sólo el servicio de necesidades lo usa", () => {
+    // Las fuentes del API que no son pruebas.
+    const fuentes = new Map([...todoElCodigoDelApi()].filter(([ruta]) => !ruta.endsWith(".test.ts")));
     const lasQue = (patron: RegExp) =>
       [...fuentes].filter(([, texto]) => patron.test(texto)).map(([ruta]) => ruta).sort();
 
@@ -419,5 +425,29 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
     // Y quién la PIDE al listar: sólo el listado de necesidades. La exportación no.
     expect(lasQue(/conLasDeLaRegion\s*:\s*true/)).toEqual(["controllers/needs.controller.ts"]);
     expect(fuentes.size, "se recorrieron las fuentes del API").toBeGreaterThan(100);
+  });
+
+  /*
+   * Ninguna prueba del API deja una política de RLS instalada (hallazgo C-2 del
+   * CONTRA, 13-10-2026). Una primera versión de las pruebas de #327 creaba la
+   * política del gobierno regional en `beforeAll` y la borraba en `afterAll`,
+   * con sentencias confirmadas sobre la base de `DATABASE_MIGRATION_URL`: si el
+   * proceso moría entre las dos, la lectura quedaba ABIERTA en una base que
+   * puede ser compartida, y tomaba un bloqueo exclusivo sobre `need` sin tope.
+   * Qué haría una política que no está instalada se mide en `db/tests`, dentro
+   * de una transacción que termina en ROLLBACK.
+   *
+   * Mira también los ficheros de prueba y los ayudantes de `pruebas/`: es ahí
+   * donde estaba. El patrón exige la palabra de la sentencia seguida de
+   * «POLICY»; este texto no lo cumple a propósito.
+   */
+  it("A5c · ninguna fuente NI PRUEBA del API crea, cambia o borra una política de RLS", () => {
+    const todo = todoElCodigoDelApi();
+    const conSentenciaDePolitica = [...todo]
+      .filter(([, texto]) => /\b(CREATE|DROP|ALTER)\s+POLICY\b/i.test(texto))
+      .map(([ruta]) => ruta)
+      .sort();
+    expect(conSentenciaDePolitica).toEqual([]);
+    expect([...todo.keys()].some((ruta) => ruta.endsWith(".test.ts")), "se recorrieron también las pruebas").toBe(true);
   });
 });

@@ -23,14 +23,16 @@
  *   C  CONTRASTE con lo que ya hacía la 0083 por ficha, que no es de esta
  *      migración y que con ella queda a la vista.
  *
- *   G  El GOBIERNO REGIONAL, del otro lado de su D: la 0092 deja su política
- *      escrita y sin ejecutar. El bloque G la instala mientras dura, mide qué
- *      haría y la retira.
+ * El GOBIERNO REGIONAL no se mide aquí del lado «sí». La 0092 deja su política
+ * escrita y sin ejecutar, y qué haría instalada lo mide
+ * `db/tests/necesidad-convertida-en-su-region.sql` (327-G) dentro de una
+ * transacción que termina en ROLLBACK. Este fichero NO crea ni borra políticas:
+ * ninguna prueba del API deja DDL confirmado en la base (hallazgo C-2 del
+ * CONTRA; lo vigila A5c de `necesidad-ajena-invariantes-http.test.ts`). Aquí
+ * sólo se afirma el lado cerrado: un organismo del Estado no lista ni abre nada.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -44,20 +46,11 @@ import {
   type PartidaDeRegion,
   type SesionExtra,
 } from "./pruebas/partida-de-region";
-import {
-  CREAR_POLITICA_DEL_GOBIERNO_REGIONAL,
-  instalarPoliticaDelGobiernoRegional,
-  politicaDelGobiernoRegionalInstalada,
-} from "./pruebas/politica-del-gobierno-regional";
 
 const MARCA = `a327p-${Date.now().toString(36)}`;
 const PALABRA = "cribado";
 const DOC_TEXTO = "Antecedentes de la necesidad: volumen anual.";
 const INEXISTENTE = "00000000-0000-4000-8000-0000000000ff";
-const MIGRACION = join(
-  __dirname,
-  "../../../db/migrations/0092_la_necesidad_convertida_se_lee_en_su_region.sql",
-);
 
 interface Necesidad {
   id: string;
@@ -169,6 +162,32 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
     }
   });
 
+  /** Sólo LEE el catálogo: las políticas de `need`, por nombre. */
+  const politicasDeNeed = async (): Promise<string[]> =>
+    (
+      await migrador.sinTenant<{ polname: string }>(
+        `SELECT polname FROM pg_policy WHERE polrelid = 'public.need'::regclass ORDER BY polname`,
+      )
+    ).rows.map((f) => f.polname);
+  /**
+   * Sólo LEE el catálogo: las políticas —de cualquier tabla— que nombran al
+   * gobierno regional o que llaman a la regla de la 0092 con un tipo de lector
+   * que no es `universidad`. Vacío es lo correcto mientras falte la decisión.
+   */
+  const politicasQueAbrenAOtroTipo = async (): Promise<string[]> =>
+    (
+      await migrador.sinTenant<{ nombre: string }>(
+        `SELECT polrelid::regclass::text || '.' || polname AS nombre
+           FROM pg_policy
+          WHERE polname LIKE '%gobierno%'
+             OR (pg_get_expr(polqual, polrelid) LIKE '%vt_empresas_cuya_necesidad_convertida_lee(%'
+                 AND pg_get_expr(polqual, polrelid) NOT LIKE '%vt_empresas_cuya_necesidad_convertida_lee(''universidad''%')
+          ORDER BY 1`,
+      )
+    ).rows.map((f) => f.nombre);
+  /** Las políticas de `need` al empezar: la última prueba comprueba que son las mismas al terminar. */
+  let politicasAlEmpezar: string[];
+
   it("la migración 0092 está aplicada en esta base", async () => {
     const politica = await migrador.sinTenant<{ polcmd: string; sin_check: boolean }>(
       `SELECT polcmd, polwithcheck IS NULL AS sin_check FROM pg_policy
@@ -179,6 +198,7 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
       politica.rows,
       "la migración 0092 NO está aplicada en esta base: este fichero mide esa política y sin ella no vale.",
     ).toEqual([{ polcmd: "r", sin_check: true }]);
+    politicasAlEmpezar = await politicasDeNeed();
   });
 
   // ══════════════════════════════════════════════════════════ R · RATIFICADO
@@ -295,8 +315,8 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
       await esElMismo404(convertida, p.sid.operador, "operador");
     });
 
-    it("D3 · el GOBIERNO REGIONAL: su política no está instalada, y un organismo del Estado ni la lista ni la abre", async () => {
-      expect(await politicaDelGobiernoRegionalInstalada(migrador), "alguien abrió esta decisión").toBe(false);
+    it("D3 · el GOBIERNO REGIONAL: ninguna política lo abre, y un organismo del Estado ni la lista ni la abre", async () => {
+      expect(await politicasQueAbrenAOtroTipo(), "alguien abrió esta decisión en la base").toEqual([]);
       for (const actor of ["organismoDelEstado", "otroOrganismoDelEstado"] as const) {
         expect(deLaPartida((await listado(actor)).ids), `${actor} lista`).toEqual([]);
         await esElMismo404(convertida, p.sid[actor], actor);
@@ -342,104 +362,15 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
     });
   });
 
-  // ═══════════════════════════════════════════════════ G · GOBIERNO REGIONAL
-  describe("G · el gobierno regional (decisión que falta): su política, instalada sólo mientras dura este bloque", () => {
-    let retirar: () => Promise<void>;
-
-    beforeAll(async () => {
-      retirar = await instalarPoliticaDelGobiernoRegional(migrador);
-    });
-    afterAll(async () => {
-      await retirar?.();
-    });
-
-    it("G0 · la sentencia que instala la prueba es la que la migración deja escrita y sin ejecutar", () => {
-      const normal = (s: string) => s.replace(/\s+/g, " ").trim();
-      const lineas = readFileSync(MIGRACION, "utf8").split(/\r?\n/);
-      const desde = lineas.findIndex((l) =>
-        l.includes("--   CREATE POLICY need_convertida_la_lee_el_gobierno_regional ON need"),
-      );
-      expect(desde, "la migración ya no trae el bloque comentado del gobierno regional").toBeGreaterThan(0);
-      const hasta = lineas.findIndex((l, i) => i > desde && /^--\s+\);\s*$/.test(l));
-      const enLaMigracion = lineas
-        .slice(desde, hasta + 1)
-        .map((l) => l.replace(/^--/, ""))
-        .join("\n");
-      expect(normal(enLaMigracion)).toBe(normal(CREAR_POLITICA_DEL_GOBIERNO_REGIONAL));
-    });
-
-    it("G1 · el organismo del Estado de la región lista la convertida de la empresa, como ajena", async () => {
-      expect(await politicaDelGobiernoRegionalInstalada(migrador)).toBe(true);
-      const { filas, total, ids } = await listado("organismoDelEstado");
-      expect(deLaPartida(ids)).toEqual([convertida]);
-      const fila = filas.find((n) => n.id === convertida)!;
-      expect(fila.ownedByActiveOrganization).toBe(false);
-      expect(fila.organizationName).toBe(p.nombre.empresa);
-      expect(total).toBe(1);
-    });
-
-    it("G2 · la abre por ficha en sólo lectura: sin texto original (decisión que falta: qué campos viajan), sin desafío y sin origen de los campos", async () => {
-      const res = await pedir(`/needs/${convertida}`, p.sid.organismoDelEstado);
-      expect(res.status, await res.clone().text()).toBe(200);
-      const crudo = await res.text();
-      const ficha = JSON.parse(crudo) as Necesidad;
-      expect(ficha.ownedByActiveOrganization).toBe(false);
-      expect(ficha.organizationName).toBe(p.nombre.empresa);
-      expect(ficha.originalText, "el texto original no viaja en la lectura que #327 añade").toBeNull();
-      expect(ficha.challengeId).toBeNull();
-      expect(ficha.fieldOrigins).toEqual({});
-      expect(crudo).not.toContain(p.creadora.identidad);
-      expect(crudo).not.toContain(p.creadora.nombre);
-      expect(crudo).not.toContain(p.org.empresa);
-      // La dueña sí conserva su texto original: sólo se calla en la lectura ajena.
-      const propia = await json<Necesidad>(await pedir(`/needs/${convertida}`, p.sid.empresa));
-      expect(typeof propia.originalText).toBe("string");
-    });
-
-    it("G3 · y nada más: ni documentos, ni historial, ni otros estados, ni la de una empresa sin región", async () => {
-      const sid = p.sid.organismoDelEstado;
-      expect((await pedir(`/needs/${convertida}/documents`, sid)).status, "documentos").toBe(404);
-      expect((await pedir(`/needs/${convertida}/documents/${documento}/content`, sid)).status).toBe(404);
-      expect((await pedir(`/audit/need/${convertida}`, sid)).status, "historial").toBe(404);
-      for (const id of [borrador, estructurada, archivada, convertidaSinRegion]) {
-        expect((await pedir(`/needs/${id}`, sid)).status, id).toBe(404);
-      }
-      const csv = await pedir("/exports/needs.csv", sid);
-      expect(csv.status).toBe(200);
-      expect(await csv.text(), "la exportación del organismo del Estado").not.toContain(MARCA);
-    });
-
-    it("G4 · no escribe (I-12): el rol se lo niega antes de mirar la necesidad", async () => {
-      const sid = p.sid.organismoDelEstado;
-      expect((await enviar(`/needs/${convertida}`, sid, { title: "Reescrita" }, "PATCH")).status).toBe(403);
-      expect((await enviar(`/needs/${convertida}/actions/structure-with-ai`, sid)).status).toBe(403);
-      expect((await enviar(`/needs/${convertida}/actions/convert`, sid, { title: "x" })).status).toBe(403);
-      expect((await enviar("/needs", sid, { title: "Una del organismo" })).status).toBe(403);
-      const n = await json<Necesidad>(await pedir(`/needs/${convertida}`, p.sid.empresa));
-      expect(n.title).toBe(`${MARCA} ${PALABRA} convertida`);
-    });
-
-    it("G5 · LO QUE LA BASE NO DISTINGUE: otro organismo del Estado de la región lee exactamente lo mismo", async () => {
-      expect(deLaPartida((await listado("otroOrganismoDelEstado")).ids)).toEqual([convertida]);
-      expect((await pedir(`/needs/${convertida}`, p.sid.otroOrganismoDelEstado)).status).toBe(200);
-    });
-
-    it("G6 · con esa política el operador y la otra empresa siguen sin leerla", async () => {
-      for (const actor of ["operador", "otraEmpresa"] as const) {
-        expect(deLaPartida((await listado(actor)).ids), actor).toEqual([]);
-        expect((await pedir(`/needs/${convertida}`, p.sid[actor])).status, actor).toBe(404);
-      }
-    });
-  });
-
-  it("la política del gobierno regional NO quedó instalada al terminar el bloque G", async () => {
-    expect(await politicaDelGobiernoRegionalInstalada(migrador)).toBe(false);
-    expect(deLaPartida((await listado("organismoDelEstado")).ids)).toEqual([]);
-  });
-
   it("D4b · ESTADOS POSTERIORES: si la dueña archiva la convertida, la universidad deja de listarla y de abrirla", async () => {
     await migrador.comoOrg(p.org.empresa, `UPDATE need SET status = 'archived' WHERE id = $1`, [convertida]);
     expect((await listado("universidad")).ids).not.toContain(convertida);
     expect((await pedir(`/needs/${convertida}`, p.sid.universidad)).status).toBe(404);
+  });
+
+  it("este fichero no tocó las políticas: `need` tiene al terminar las mismas que al empezar, y ninguna abre al gobierno regional", async () => {
+    expect(politicasAlEmpezar, "la primera prueba no llegó a leerlas").toBeDefined();
+    expect(await politicasDeNeed()).toEqual(politicasAlEmpezar);
+    expect(await politicasQueAbrenAOtroTipo()).toEqual([]);
   });
 });
