@@ -14,9 +14,11 @@
  *
  *  · la UNIVERSIDAD lista la convertida de la empresa: la fila dice de qué
  *    organización es, con texto; el borrador de la misma empresa NO aparece;
- *  · abre la ficha: sólo lectura estricta —sin edición, sin asistente de IA,
- *    sin conversión, sin documentos, sin historial— y sin pedirle al API nada
- *    de eso;
+ *  · abre la ficha: sólo lectura —sin edición, sin asistente de IA, sin
+ *    conversión, sin historial— y sin pedirle al API nada de eso; sus
+ *    documentos se listan y se descargan, sin subir ni borrar (concilio del
+ *    13-10-2026, D1), y del texto original dice que no se comparte (D2,
+ *    interina: el API manda `originalText: null` a quien lee por región);
  *  · la EMPRESA, dueña, ve la misma fila como suya;
  *  · la base queda como estaba: nadie escribió la necesidad ni llamó a la IA.
  *
@@ -32,6 +34,9 @@
  * (I-4, #333), y dos necesidades de la empresa. Las necesidades NO se insertan
  * por SQL: las registra y convierte la empresa por el API, con su sesión, que
  * es el camino que pasa por los disparadores y sella lo que haya que sellar.
+ *
+ * Revisada el mismo día tras la segunda ronda del concilio (D1 y D2); sigue sin
+ * ejecutarse.
  *
  * ESCRITA EL 13-10-2026 Y NO EJECUTADA: quien la escribió tenía prohibido
  * correr `pnpm e2e` (otra sesión usaba los puertos 3100/3101). Lo que se
@@ -63,6 +68,8 @@ const NOMBRE_UNIVERSIDAD = `${MARCA} Universidad de prueba`;
 const TITULO_CONVERTIDA = `${MARCA} pérdida de fruta en poscosecha`;
 const TITULO_BORRADOR = `${MARCA} borrador que no debe verse`;
 const DESCRIPCION = "Se pierde fruta por falta de frío entre el predio y el packing.";
+const NOMBRE_DOCUMENTO = `${MARCA}-antecedentes.txt`;
+const TEXTO_DOCUMENTO = "Antecedentes de la necesidad: volumen anual.";
 
 let empresa: string;
 let universidad: string;
@@ -137,6 +144,16 @@ test.beforeAll(async () => {
   try {
     borrador = await crearPorElApi(api, TITULO_BORRADOR);
     convertida = await crearPorElApi(api, TITULO_CONVERTIDA);
+    // Un documento, adjuntado por la dueña antes de convertir: es lo que la
+    // universidad tiene que poder listar y descargar, y no subir ni borrar.
+    const adjunto = await api.post(`/api/v1/needs/${convertida}/documents`, {
+      data: {
+        fileName: NOMBRE_DOCUMENTO,
+        mimeType: "text/plain",
+        contentBase64: Buffer.from(TEXTO_DOCUMENTO, "utf8").toString("base64"),
+      },
+    });
+    expect(adjunto.status(), `adjunto: ${await adjunto.text()}`).toBe(201);
     const conversion = await api.post(`/api/v1/needs/${convertida}/actions/convert`, {
       data: {
         title: `${MARCA} desafío`,
@@ -241,26 +258,30 @@ function vigilarElApi(page: Page): { pedidas: string[]; fallidas: string[] } {
 const filaDe = (page: Page, titulo: string) =>
   page.getByRole("table", { name: "Necesidades" }).getByRole("row").filter({ hasText: titulo });
 
-/** Lo que la ficha de una necesidad que no es propia NO puede ofrecer. */
-async function esSoloLecturaEstricta(page: Page): Promise<void> {
-  // Edición.
+/** Lo que la ficha de una necesidad ajena ofrece —leer y descargar— y lo que no. */
+async function esSoloLectura(page: Page): Promise<void> {
+  // Edición; y de documentos, ni subir ni borrar.
   await expect(page.getByRole("textbox", { name: "Título" })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: /Descripción/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /guardar|adjuntar/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /guardar|adjuntar|subir|quitar|eliminar|borrar/i })).toHaveCount(0);
   // Asistente de IA: ni el paso, ni su botón, ni «Aplicar».
   await expect(page.getByText(/Paso 1|Paso 2|Paso 3/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /asistente|aplicar|descartar/i })).toHaveCount(0);
   // Conversión, y el desafío que nació de ella.
   await expect(page.getByRole("button", { name: /convert/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /continuar en el desafío/i })).toHaveCount(0);
-  // Documentos e historial.
-  await expect(page.getByRole("button", { name: /descargar/i })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Documentos" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Historial" })).toHaveCount(0);
-  // Dentro del bloque de lectura no hay nada que enfocar.
+  // Dentro del bloque de lectura lo ÚNICO accionable es la descarga (D1).
   const bloque = page.getByRole("region", { name: "Lo que se registró" });
   await expect(bloque).toBeVisible();
-  await expect(bloque.locator("a, button, input, textarea, select, [tabindex]")).toHaveCount(0);
+  await expect(bloque.getByRole("heading", { name: "Documentos" })).toBeVisible();
+  await expect(bloque.getByRole("button", { name: `Descargar ${NOMBRE_DOCUMENTO}` })).toBeVisible();
+  await expect(bloque.locator("button")).toHaveCount(1);
+  await expect(bloque.locator('a, input, textarea, select, [tabindex], input[type="file"]')).toHaveCount(0);
+  // D2: el texto original no se comparte, y se dice.
+  await expect(bloque).toContainText(
+    "El texto original no se comparte: lo ve sólo la organización que registró la necesidad.",
+  );
 }
 
 test.describe("#329 · una universidad lee la necesidad convertida de una empresa de su región", () => {
@@ -301,7 +322,7 @@ test.describe("#329 · una universidad lee la necesidad convertida de una empres
     expect(infracciones, comoTexto("/needs (universidad, 1440)", infracciones)).toEqual([]);
   });
 
-  test("la ficha es sólo lectura estricta: sin edición, sin IA, sin conversión, sin documentos, y sin pedírselos al API", async ({
+  test("la ficha es sólo lectura: sin edición, sin IA ni conversión; sus documentos se descargan y no se suben, y no pide al API lo que no muestra", async ({
     page,
     context,
   }) => {
@@ -322,16 +343,42 @@ test.describe("#329 · una universidad lee la necesidad convertida de una empres
     await expect(cabecera).toContainText("Sólo lectura.");
     await expect(cabecera).toContainText(`La registró ${NOMBRE_EMPRESA}.`);
     await expect(cabecera).toContainText(`Desde ${NOMBRE_UNIVERSIDAD} se puede leer; no se puede modificar.`);
+    await expect(cabecera).toContainText("Sus documentos se pueden descargar.");
     await expect(cabecera).not.toContainText("Guardar no publica");
     // Se lee entera.
     await expect(page.getByRole("region", { name: "Lo que se registró" })).toContainText(DESCRIPCION);
 
-    await esSoloLecturaEstricta(page);
+    await esSoloLectura(page);
 
-    // Lo que no se muestra tampoco se pide.
+    // El API le mandó el texto original nulo: se afirma el valor, no sólo la pantalla.
+    const leida = await page.request.get(`/api/v1/needs/${convertida}`);
+    expect(leida.status()).toBe(200);
+    const cuerpo = (await leida.json()) as { originalText: unknown; fieldOrigins: unknown };
+    expect(cuerpo.originalText, "originalText para quien lee por región").toBeNull();
+    expect(cuerpo.fieldOrigins, "fieldOrigins para quien lee por región").toEqual({});
+
+    // La descarga funciona, con el teclado, y trae los bytes de la dueña.
+    const boton = page.getByRole("button", { name: `Descargar ${NOMBRE_DOCUMENTO}` });
+    await boton.focus();
+    const [bytes] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes(`/needs/${convertida}/documents/`) && r.url().endsWith("/content")),
+      page.keyboard.press("Enter"),
+    ]);
+    expect(bytes.status(), "descarga del documento ajeno").toBe(200);
+
+    // Subir no: la pantalla no lo ofrece y el API lo niega igual.
+    const intruso = await page.request.post(`/api/v1/needs/${convertida}/documents`, {
+      data: { fileName: `${MARCA}-intruso.txt`, mimeType: "text/plain", contentBase64: "eA==" },
+    });
+    expect(intruso.status(), "subir un documento a una necesidad ajena").toBe(404);
+    expect(
+      valor(`select count(*)::text from file_asset where need_id = ${lit(convertida)}`),
+      "la necesidad ajena tiene más documentos que el de su dueña",
+    ).toBe("1");
+
+    // Lo que no se muestra tampoco se pide. Los documentos sí: sólo por GET.
     const prohibidas = pedidas.filter(
       (p) =>
-        p.includes("/documents") ||
         p.includes("/suggestions") ||
         p.includes("/audit") ||
         p.includes("structure-with-ai") ||
@@ -368,7 +415,10 @@ test.describe("#329 · una universidad lee la necesidad convertida de una empres
 
     await page.goto(`/needs/${convertida}`, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1 })).toContainText(TITULO_CONVERTIDA);
-    await esSoloLecturaEstricta(page);
+    await esSoloLectura(page);
+    // El botón de descarga, bajo 768 px: destino táctil de al menos 44 px.
+    const descarga = await page.getByRole("button", { name: `Descargar ${NOMBRE_DOCUMENTO}` }).boundingBox();
+    expect(descarga?.height ?? 0, "alto del botón de descarga en móvil").toBeGreaterThanOrEqual(44);
     expect(await desborda(), "desbordamiento horizontal en la ficha a 390").toBeLessThanOrEqual(0);
     infracciones = await analizar(page);
     expect(infracciones, comoTexto("/needs/[id] (universidad, 390)", infracciones)).toEqual([]);
