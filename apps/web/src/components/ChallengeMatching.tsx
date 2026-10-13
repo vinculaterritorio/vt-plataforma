@@ -270,13 +270,25 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   </Button>
                 )}
 
-                {/* La respuesta la REGISTRA quien invitó, y no la organización
-                    invitada: RLS aísla por la organización que busca (0014), así
-                    que la invitada no ve esta invitación por ninguna pantalla
-                    todavía. La respuesta llega por fuera —correo, teléfono— y
-                    aquí queda con fecha. Sin esto la invitación se quedaba en
-                    «enviada» hasta vencer, y la cadena hasta el proyecto no se
-                    podía recorrer entera. */}
+                {/* LA OTRA VÍA DE RESPUESTA: quien invita ANOTA la que le dieron.
+
+                    Desde la 0089 (#343) la organización invitada ve su
+                    invitación —en «Mi trabajo», en su lista de desafíos y en
+                    la ficha— y la responde ella misma. Estos dos botones son
+                    la vía que había antes y que se conserva: quien invita deja
+                    anotada la respuesta que le dieron por otro medio (correo,
+                    teléfono), mientras la invitación sigue enviada y en plazo.
+                    Sobre una ya respondida el servidor contesta 409 y no la
+                    pisa.
+
+                    Hasta el 13-10-2026 este comentario decía que la invitada
+                    «no ve esta invitación por ninguna pantalla todavía» y que
+                    la respuesta sólo podía llegar por fuera. Dejó de ser
+                    verdad con #343 (W-2 del CONTRA).
+
+                    Si quien invita debe conservar esta vía es una decisión
+                    abierta (C-3 de #343): desde aquí ni se quita ni se da por
+                    buena. */}
                 {c.invitationId && c.invitationStatus === 'enviada' && (
                   <>
                     <Button
