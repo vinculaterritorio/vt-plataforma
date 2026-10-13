@@ -323,6 +323,239 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
     expect(volver.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
   });
 
+  describe('cuando guardar falla: qué pasó y qué hacer, y sólo se marca el campo que se sabe (criterio 7)', () => {
+    /** El error tal como lo arma `services/api.ts` con la respuesta del API. */
+    const errorDelApi = (
+      mensaje: string,
+      status: number,
+      code: string,
+      details: Array<Record<string, string>> = [],
+    ) =>
+      Object.assign(new Error(mensaje), {
+        code,
+        status,
+        details,
+        correlationId: '7f3c2b1a-0000-4000-8000-00000000c0de',
+      });
+    /** El 403 del guard, tal como lo escribe el API desde `0f6bb68`. Es un ejemplo: la página no lo conoce. */
+    const MOTIVO_DEL_GUARD =
+      'El registro y edición de capacidades corresponde a las universidades (gestor institucional). ' +
+      'Si tienes ese rol en una universidad, cambia a ese contexto desde la barra superior; ' +
+      'si no, pídeselo a quien administra la plataforma.';
+
+    const marcados = () =>
+      Array.from(document.querySelectorAll('[aria-invalid="true"]')).map((el) => el.id);
+
+    /** Abre la página, cambia la descripción y pulsa «Guardar cambios». */
+    async function guardarConFallo(error: unknown) {
+      vi.mocked(updateCapability).mockRejectedValue(error);
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      return { user, alerta: await screen.findByRole('alert') };
+    }
+
+    it('un 403 NO marca el título: dice qué pasó, el motivo del servidor y qué hacer', async () => {
+      const { alerta } = await guardarConFallo(errorDelApi(MOTIVO_DEL_GUARD, 403, 'VT_AUTH_FORBIDDEN'));
+      const texto = alerta.textContent ?? '';
+      expect(texto).toContain('No se guardaron los cambios.');
+      expect(texto).toContain(MOTIVO_DEL_GUARD);
+      expect(texto).toContain('Lo que escribiste sigue en los campos');
+      expect(texto).toContain('vuelve al listado para ver cómo quedó');
+      // Ningún campo es el culpable.
+      expect(marcados()).toEqual([]);
+      // Nada de lo que viaja con el error y no es para la persona.
+      expect(texto).not.toMatch(/VT_[A-Z_]+/);
+      expect(texto).not.toContain('403');
+      expect(texto).not.toContain('c0de');
+      expect(texto).not.toContain('cap-1');
+    });
+
+    it('el foco va al aviso, no al título: está arriba y el botón pulsado abajo', async () => {
+      const { alerta } = await guardarConFallo(errorDelApi(MOTIVO_DEL_GUARD, 403, 'VT_AUTH_FORBIDDEN'));
+      await waitFor(() => expect(document.activeElement).toBe(alerta));
+      expect(alerta.getAttribute('tabindex')).toBe('-1');
+      expect(document.activeElement).not.toBe(screen.getByLabelText('Título'));
+    });
+
+    it('lo escrito sigue en los campos y se puede volver a guardar', async () => {
+      const { user } = await guardarConFallo(errorDelApi(MOTIVO_DEL_GUARD, 403, 'VT_AUTH_FORBIDDEN'));
+      expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toBe(
+        'Prototipado rápido y corte láser y más',
+      );
+      vi.mocked(updateCapability).mockResolvedValue(mockCapacidad());
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      await waitFor(() => expect(push).toHaveBeenCalledWith('/capabilities'));
+      expect(updateCapability).toHaveBeenCalledTimes(2);
+    });
+
+    it('un fallo de red tampoco marca ningún campo, y dice qué hacer', async () => {
+      const { alerta } = await guardarConFallo(
+        errorDelApi(
+          'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo; lo que no se guardó sigue en pantalla.',
+          0,
+          'VT_SIN_CONEXION',
+        ),
+      );
+      expect(alerta.textContent).toContain('No se guardaron los cambios.');
+      expect(alerta.textContent).toContain('Revisa tu conexión e inténtalo de nuevo');
+      expect(alerta.textContent).not.toContain('VT_SIN_CONEXION');
+      expect(marcados()).toEqual([]);
+    });
+
+    it('si lo lanzado no trae mensaje, al menos dice qué hacer', async () => {
+      const { alerta } = await guardarConFallo('boom');
+      expect(alerta.textContent).toContain('No se guardaron los cambios.');
+      expect(alerta.textContent).toContain('Inténtalo de nuevo en un momento.');
+      expect(alerta.textContent).not.toContain('boom');
+      expect(marcados()).toEqual([]);
+    });
+
+    it('un 400 que señala el título marca SÓLO el título, y le lleva el foco', async () => {
+      const { alerta } = await guardarConFallo(
+        errorDelApi('El título de la capacidad no puede superar los 300 caracteres.', 400, 'VT_VALIDATION_FAILED', [
+          { field: 'title' },
+        ]),
+      );
+      expect(alerta.textContent).toBe('El título de la capacidad no puede superar los 300 caracteres.');
+      expect(marcados()).toEqual(['cap-titulo']);
+      expect(document.activeElement).toBe(screen.getByLabelText('Título'));
+    });
+
+    it('un 400 que señala la descripción marca la descripción, no el título', async () => {
+      await guardarConFallo(
+        errorDelApi('La descripción de la capacidad no puede superar los 5000 caracteres.', 400, 'VT_VALIDATION_FAILED', [
+          { field: 'description' },
+        ]),
+      );
+      expect(marcados()).toEqual(['cap-descripcion']);
+      expect(document.activeElement).toBe(screen.getByLabelText('Descripción'));
+    });
+
+    it('un 400 que no señala ningún campo no adivina cuál: ninguno marcado, foco al aviso', async () => {
+      // Hoy `capability.service.ts` no manda `details`: el mensaje nombra el
+      // problema, pero la página no sabe de qué campo es y no lo inventa.
+      const { alerta } = await guardarConFallo(
+        errorDelApi('Esa categoría de la taxonomía no existe.', 400, 'VT_VALIDATION_FAILED'),
+      );
+      expect(alerta.textContent).toContain('Esa categoría de la taxonomía no existe.');
+      expect(marcados()).toEqual([]);
+      await waitFor(() => expect(document.activeElement).toBe(alerta));
+    });
+
+    it('un campo que el servidor señala y no está en pantalla no rompe: foco al aviso', async () => {
+      // La unidad sólo existe en el formulario si el tipo es «unidad».
+      const { alerta } = await guardarConFallo(
+        errorDelApi('El nombre de la unidad no puede superar los 255 caracteres.', 400, 'VT_VALIDATION_FAILED', [
+          { field: 'subjectUnit' },
+        ]),
+      );
+      expect(marcados()).toEqual([]);
+      await waitFor(() => expect(document.activeElement).toBe(alerta));
+    });
+
+    it('corregir el campo rechazado le quita la marca y el aviso', async () => {
+      const { user } = await guardarConFallo(
+        errorDelApi('La capacidad necesita un título.', 400, 'VT_VALIDATION_FAILED', [{ field: 'title' }]),
+      );
+      await user.type(screen.getByLabelText('Título'), ' corregido');
+      expect(marcados()).toEqual([]);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('escribir NO retira un fallo que no era de un campo: sigue hasta el siguiente intento', async () => {
+      const { user } = await guardarConFallo(errorDelApi(MOTIVO_DEL_GUARD, 403, 'VT_AUTH_FORBIDDEN'));
+      await user.type(screen.getByLabelText('Título'), ' x');
+      expect(screen.getByRole('alert').textContent).toContain(MOTIVO_DEL_GUARD);
+    });
+
+    it('lo que valida la propia página marca su campo: sin unidad, la unidad y no el título', async () => {
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.selectOptions(screen.getByLabelText('¿De quién es la capacidad?'), 'unidad');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      expect(screen.getByRole('alert').textContent).toBe(
+        'Una capacidad de unidad necesita el nombre de la unidad.',
+      );
+      expect(marcados()).toEqual(['cap-unidad']);
+      expect(document.activeElement).toBe(screen.getByLabelText('Nombre de la unidad'));
+      expect(updateCapability).not.toHaveBeenCalled();
+    });
+
+    it('sin título, se marca el título', async () => {
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.clear(screen.getByLabelText('Título'));
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+      expect(marcados()).toEqual(['cap-titulo']);
+    });
+  });
+
+  describe('cuando la capacidad no se puede leer', () => {
+    it('un fallo de lectura lo dice, con el detalle, y «Reintentar» la vuelve a pedir', async () => {
+      vi.mocked(getCapability)
+        .mockReset()
+        .mockRejectedValueOnce(
+          Object.assign(new Error('El servidor no pudo atender la solicitud en este momento.'), {
+            status: 503,
+            code: 'VT_INTERNAL',
+          }),
+        )
+        .mockResolvedValue(mockCapacidad());
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+
+      const alerta = await screen.findByRole('alert');
+      expect(alerta.textContent).toContain('No se pudo cargar la capacidad.');
+      expect(alerta.textContent).toContain('El servidor no pudo atender la solicitud');
+      expect(document.body.textContent).not.toMatch(/VT_INTERNAL|503/);
+      // No se pinta un formulario vacío como si la capacidad no tuviera datos.
+      expect(screen.queryByLabelText('Título')).toBeNull();
+      expect(screen.getByRole('link', { name: 'Volver a capacidades' })).toBeDefined();
+
+      await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      expect(getCapability).toHaveBeenCalledTimes(2);
+    });
+
+    it('si el servidor dice que no existe, no ofrece reintentar: la salida es volver al listado', async () => {
+      vi.mocked(getCapability)
+        .mockReset()
+        .mockRejectedValue(
+          Object.assign(new Error('Esa capacidad no existe o no está disponible.'), {
+            status: 404,
+            code: 'VT_NOT_FOUND',
+          }),
+        );
+      render(<EditCapabilityPage />);
+      const alerta = await screen.findByRole('alert');
+      expect(alerta.textContent).toContain('Esa capacidad no existe o no está disponible.');
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Volver a capacidades' }).getAttribute('href')).toBe(
+        '/capabilities',
+      );
+      expect(document.body.textContent).not.toMatch(/VT_NOT_FOUND|404/);
+    });
+
+    it('mientras carga lo dice como estado, y dice qué', () => {
+      vi.mocked(getCapability).mockReset().mockReturnValue(new Promise(() => {}));
+      render(<EditCapabilityPage />);
+      expect(screen.getByRole('status').textContent).toBe('Cargando la capacidad…');
+    });
+
+    it('sin identificador en la dirección no se queda cargando para siempre', () => {
+      params.id = '';
+      render(<EditCapabilityPage />);
+      expect(screen.getByText('La capacidad no existe o no está disponible.')).toBeDefined();
+      expect(getCapability).not.toHaveBeenCalled();
+    });
+  });
+
   it('«Cancelar» navega: es un enlace al listado, no un botón', async () => {
     render(<EditCapabilityPage />);
     await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());

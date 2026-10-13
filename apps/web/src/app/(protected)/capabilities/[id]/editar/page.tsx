@@ -9,7 +9,7 @@
 
 'use client';
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
@@ -36,7 +36,66 @@ import { EnlaceAccion } from '@/components/EnlaceAccion';
 import styles from '../../formulario.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
-import { FalloDeCarga } from '@/components/FalloDeCarga';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { useAvisoConFoco } from '@/components/memberships/useAvisoConFoco';
+
+/** Los campos del formulario, con el nombre que les da el API. */
+const CAMPOS = ['title', 'subjectUnit', 'description', 'taxonomyId', 'subjectType'] as const;
+type Campo = (typeof CAMPOS)[number];
+
+/** El `id` del control de cada campo: adónde va el foco si lo rechazan. */
+const ID_DE_CAMPO: Record<Campo, string> = {
+  title: 'cap-titulo',
+  subjectUnit: 'cap-unidad',
+  description: 'cap-descripcion',
+  taxonomyId: 'cap-categoria',
+  subjectType: 'cap-tipo',
+};
+
+/**
+ * LO QUE SE LEE CUANDO GUARDAR FALLA (#344 punto 2, criterio 7).
+ *
+ * Hasta el 13-10-2026 cualquier error marcaba el TÍTULO como inválido y le
+ * llevaba el foco: un 403 («no puedes editar esto») o un fallo de red se leían
+ * como «tu título está mal». Un campo sólo se marca si se sabe que es él:
+ *
+ *  · `campo` puesto: lo dijo esta página al validar (título o unidad vacíos)
+ *    o lo señaló el servidor en `error.details[].field`. Se marca ESE campo
+ *    con `aria-invalid` y recibe el foco.
+ *  · `campo` en `null`: el fallo no es de ningún campo, o no se sabe de cuál.
+ *    No se marca ninguno; el foco va al aviso, que dice qué pasó, el motivo
+ *    del servidor con sus palabras y qué hacer.
+ *
+ * Del error sólo se usa `message` y, para saber el campo, `details[].field`.
+ * El código (`VT_AUTH_FORBIDDEN`), el estado HTTP y el identificador de
+ * correlación viajan en el mismo objeto y no son para la persona.
+ */
+interface FalloAlGuardar {
+  que: string;
+  /** El motivo del servidor, cuando el fallo no es de un campo. */
+  detalle?: string;
+  campo: Campo | null;
+}
+
+const NO_SE_GUARDO = 'No se guardaron los cambios.';
+const SIN_DETALLE = 'Inténtalo de nuevo en un momento.';
+/** Además de lo que diga el servidor: qué pasó con lo escrito y por dónde seguir. */
+const QUE_HACER =
+  'Lo que escribiste sigue en los campos, así que puedes volver a intentarlo. ' +
+  'Si la capacidad cambió o ya no está disponible, vuelve al listado para ver cómo quedó.';
+
+/** El campo que el servidor señala como rechazado, si señala uno que esta página tiene. */
+function campoQueSenalaElServidor(err: unknown): Campo | null {
+  const detalles = (err as { details?: unknown } | null)?.details;
+  if (!Array.isArray(detalles)) return null;
+  for (const detalle of detalles) {
+    const campo = (detalle as { field?: unknown } | null)?.field;
+    if (typeof campo === 'string' && (CAMPOS as readonly string[]).includes(campo)) {
+      return campo as Campo;
+    }
+  }
+  return null;
+}
 
 /**
  * La salida de vuelta al listado, donde no hay formulario que pintar. Es un
@@ -61,12 +120,16 @@ export default function EditCapabilityPage() {
   const id = typeof params?.id === 'string' ? params.id : '';
 
   const { session, loading: sessionLoading } = useSession();
-  const titleRef = useRef<HTMLInputElement>(null);
-  const unitRef = useRef<HTMLInputElement>(null);
 
   const [capacidad, setCapacidad] = useState<Capability | null>(null);
-  const [cargandoCapacidad, setCargandoCapacidad] = useState(true);
-  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  // Sin identificador en la dirección no hay nada que pedir: no se queda
+  // «cargando» para siempre, cae en «no existe o no está disponible».
+  const [cargandoCapacidad, setCargandoCapacidad] = useState(id !== '');
+  /** La lectura falló. `reintentable` es falso cuando el servidor dice que no existe. */
+  const [falloDeCarga, setFalloDeCarga] = useState<{
+    detalle: string | null;
+    reintentable: boolean;
+  } | null>(null);
 
   const [subjectType, setSubjectType] = useState('organizacion');
   const [title, setTitle] = useState('');
@@ -75,21 +138,42 @@ export default function EditCapabilityPage() {
   const [taxonomyId, setTaxonomyId] = useState('');
   const [taxonomia, setTaxonomia] = useState<TaxonomyNode[] | null>([]);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<FalloAlGuardar | null>(null);
   /** Se pulsó «Guardar cambios» sin haber cambiado nada: no se guardó nada. */
   const [sinCambios, setSinCambios] = useState(false);
+  /*
+   * El aviso de un fallo que no es de ningún campo recibe el foco: está arriba
+   * del formulario y el botón pulsado abajo, así que sin esto quedaba fuera de
+   * la vista (#289). Contador y no el texto: dos fallos seguidos iguales —dos
+   * intentos sin red— tienen que volver a traer el foco los dos.
+   */
+  const { avisoRef: falloRef, enfocarAviso: enfocarFallo } = useAvisoConFoco<HTMLDivElement>();
 
   /**
    * Tocar un campo retira el «no cambiaste nada»: deja de ser cierto en cuanto
    * se escribe, y un aviso que sigue ahí después se lee como el resultado del
-   * siguiente intento.
+   * siguiente intento. Y retira la marca de un campo rechazado: se está
+   * corrigiendo. Un fallo que no era de un campo se queda hasta el siguiente
+   * intento: escribir no lo arregla.
    */
   const alEditar =
     <T,>(poner: (valor: T) => void) =>
     (valor: T) => {
       setSinCambios(false);
+      setFallo((previo) => (previo?.campo ? null : previo));
       poner(valor);
     };
+
+  /**
+   * Lleva el foco al campo rechazado. Sin campo conocido —o si el servidor
+   * señala uno que ahora mismo no está en pantalla, como la unidad de una
+   * capacidad que no es de unidad— va al aviso, que siempre está.
+   */
+  const enfocarDondeSeLee = (campo: Campo | null) => {
+    const destino = campo ? document.getElementById(ID_DE_CAMPO[campo]) : null;
+    if (destino) destino.focus();
+    else enfocarFallo();
+  };
 
   const cargarTaxonomia = useCallback(() => {
     void listTaxonomy()
@@ -100,7 +184,7 @@ export default function EditCapabilityPage() {
   const cargarCapacidad = useCallback(() => {
     if (!id) return;
     setCargandoCapacidad(true);
-    setErrorCarga(null);
+    setFalloDeCarga(null);
     void getCapability(id)
       .then((c) => {
         setCapacidad(c);
@@ -112,11 +196,12 @@ export default function EditCapabilityPage() {
         setCargandoCapacidad(false);
       })
       .catch((err) => {
-        setErrorCarga(
-          err instanceof Error
-            ? err.message
-            : 'No se pudo cargar la capacidad. Intenta nuevamente.',
-        );
+        setFalloDeCarga({
+          detalle: detalleDelFallo(err),
+          // Si no existe o no es visible, volver a pedirla no cambia nada. El
+          // estado HTTP sólo decide si se ofrece «Reintentar»; no se pinta.
+          reintentable: (err as { status?: unknown } | null)?.status !== 404,
+        });
         setCargandoCapacidad(false);
       });
   }, [id]);
@@ -127,7 +212,7 @@ export default function EditCapabilityPage() {
   }, [cargarTaxonomia, cargarCapacidad]);
 
   if ((sessionLoading && !session) || cargandoCapacidad) {
-    return <Cargando />;
+    return <Cargando>Cargando la capacidad…</Cargando>;
   }
 
   const org = workingOrganization(session);
@@ -140,14 +225,21 @@ export default function EditCapabilityPage() {
     );
   }
 
-  if (errorCarga || !capacidad) {
+  if (falloDeCarga || !capacidad) {
     return (
       <div className={styles.page}>
-        <PageHeader
-          organizacion={org.organizationName}
-          titulo="Editar capacidad"
-          bajada={errorCarga || 'La capacidad no existe o no está disponible.'}
-        />
+        <PageHeader organizacion={org.organizationName} titulo="Editar capacidad" />
+        {/* «No se pudo leer» no es «no existe»: cada uno dice lo suyo, y el
+            primero deja volver a intentarlo. */}
+        {falloDeCarga ? (
+          <FalloDeCarga
+            que="No se pudo cargar la capacidad."
+            detalle={falloDeCarga.detalle}
+            onReintentar={falloDeCarga.reintentable ? cargarCapacidad : undefined}
+          />
+        ) : (
+          <p className={styles.hint}>La capacidad no existe o no está disponible.</p>
+        )}
         <VolverAlListado />
       </div>
     );
@@ -168,22 +260,27 @@ export default function EditCapabilityPage() {
   }
 
   const esDePersona = capacidad.subjectType === 'persona';
+  /** `aria-invalid` sólo en el campo que se sabe rechazado; en los demás, nada. */
+  const invalido = (campo: Campo) => (fallo?.campo === campo ? true : undefined);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     // Un envío que no pase por el botón (Enter repetido) no escribe dos veces.
     if (saving) return;
-    const tituloLimpio = title.trim();
-    if (!tituloLimpio) {
+    // Lo que esta página sabe sin preguntar: aquí el campo se conoce seguro.
+    if (!title.trim()) {
       setSinCambios(false);
-      setError('La capacidad necesita un título.');
-      titleRef.current?.focus();
+      setFallo({ que: 'La capacidad necesita un título.', campo: 'title' });
+      enfocarDondeSeLee('title');
       return;
     }
     if (subjectType === 'unidad' && !subjectUnit.trim()) {
       setSinCambios(false);
-      setError('Una capacidad de unidad necesita el nombre de la unidad.');
-      unitRef.current?.focus();
+      setFallo({
+        que: 'Una capacidad de unidad necesita el nombre de la unidad.',
+        campo: 'subjectUnit',
+      });
+      enfocarDondeSeLee('subjectUnit');
       return;
     }
 
@@ -200,29 +297,30 @@ export default function EditCapabilityPage() {
       taxonomyId,
     });
     if (!hayCambios(cambios)) {
-      setError(null);
+      setFallo(null);
       setSinCambios(true);
       return;
     }
 
     setSaving(true);
-    setError(null);
+    setFallo(null);
     setSinCambios(false);
     try {
       await updateCapability(id, cambios);
       router.push('/capabilities');
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo guardar la capacidad. Intenta nuevamente.',
+      const campo = campoQueSenalaElServidor(err);
+      const mensaje = detalleDelFallo(err);
+      setFallo(
+        campo
+          ? // El servidor dice qué campo: su mensaje ya es el del campo.
+            { que: mensaje ?? NO_SE_GUARDO, campo }
+          : // No es de un campo (403, red, la capacidad ya no está) o no se
+            // sabe de cuál: qué pasó, por qué y qué hacer, sin marcar ninguno.
+            { que: NO_SE_GUARDO, detalle: mensaje ?? SIN_DETALLE, campo: null },
       );
       setSaving(false);
-      if (subjectType === 'unidad' && !subjectUnit.trim()) {
-        unitRef.current?.focus();
-      } else {
-        titleRef.current?.focus();
-      }
+      enfocarDondeSeLee(campo);
     }
   }
 
@@ -252,9 +350,15 @@ export default function EditCapabilityPage() {
         </p>
       )}
 
-      {error && (
-        <div className={styles.error} role="alert">
-          {error}
+      {/*
+        * Enfocable por programa (`tabIndex={-1}`, fuera del orden de
+        * tabulación): cuando el fallo no es de un campo, el foco viene aquí.
+        */}
+      {fallo && (
+        <div ref={falloRef} tabIndex={-1} role="alert" className={styles.error}>
+          <p className={styles.errorQue}>{fallo.que}</p>
+          {fallo.detalle && <p className={styles.errorDetalle}>{fallo.detalle}</p>}
+          {!fallo.campo && <p className={styles.errorDetalle}>{QUE_HACER}</p>}
         </div>
       )}
 
@@ -266,6 +370,7 @@ export default function EditCapabilityPage() {
             id="cap-tipo"
             label="¿De quién es la capacidad?"
             value={subjectType}
+            aria-invalid={invalido('subjectType')}
             onChange={(e) => alEditar(setSubjectType)(e.target.value)}
             options={CAPABILITY_SUBJECT_TYPES.filter((t) => t !== 'persona').map((t) => ({
               value: t,
@@ -281,27 +386,21 @@ export default function EditCapabilityPage() {
         {subjectType === 'unidad' && !esDePersona && (
           <Input
             id="cap-unidad"
-            ref={unitRef}
             required
             label="Nombre de la unidad"
             value={subjectUnit}
-            aria-invalid={error && !subjectUnit.trim() ? true : undefined}
+            aria-invalid={invalido('subjectUnit')}
             onChange={(e) => alEditar(setSubjectUnit)(e.target.value)}
           />
         )}
 
         <Input
           id="cap-titulo"
-          ref={titleRef}
           required
           label="Título"
           value={title}
           maxLength={300}
-          aria-invalid={
-            error && (subjectType !== 'unidad' || Boolean(subjectUnit.trim()) || !title.trim())
-              ? true
-              : undefined
-          }
+          aria-invalid={invalido('title')}
           onChange={(e) => alEditar(setTitle)(e.target.value)}
         />
 
@@ -310,6 +409,7 @@ export default function EditCapabilityPage() {
           label="Descripción"
           value={description}
           rows={4}
+          aria-invalid={invalido('description')}
           onChange={(e) => alEditar(setDescription)(e.target.value)}
         />
 
@@ -326,6 +426,7 @@ export default function EditCapabilityPage() {
             id="cap-categoria"
             label="Categoría"
             value={taxonomyId}
+            aria-invalid={invalido('taxonomyId')}
             onChange={(e) => alEditar(setTaxonomyId)(e.target.value)}
             options={[
               { value: '', label: 'Sin clasificar' },

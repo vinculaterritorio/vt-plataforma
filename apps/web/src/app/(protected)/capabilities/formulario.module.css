@@ -65,9 +65,10 @@
   gap: var(--vt-space-sm);
 }
 
-/* Donde no hay formulario que pintar: la salida de vuelta al listado. */
+/* Donde no hay formulario que pintar: la salida de vuelta al listado, bajo lo
+   que explique por qué no lo hay. */
 .volver {
-  margin: 0;
+  margin: var(--vt-space-lg) 0 0;
 }
 
 /*
@@ -80,8 +81,15 @@
   height: 1.2em;
 }
 
-/* El error de validación o de guardado, sobre el formulario. */
+/*
+ * El error de validación o de guardado, sobre el formulario. El par
+ * texto/superficie de peligro es el que mide `check:contrast`; el borde
+ * lateral grueso lo distingue sin depender del color.
+ */
 .error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
   margin: 0 0 var(--vt-space-xl);
   padding: var(--vt-space-md) var(--vt-space-lg);
   background: var(--vt-sem-fb-danger-surface);
@@ -91,4 +99,17 @@
   color: var(--vt-sem-fb-danger-text);
   font-size: var(--vt-type-ui);
   line-height: var(--vt-leading-normal);
+}
+
+/* Qué pasó: lo primero que se lee. */
+.errorQue {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+}
+
+/* Por qué —con las palabras del servidor— y qué hacer. */
+.errorDetalle {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
 }
