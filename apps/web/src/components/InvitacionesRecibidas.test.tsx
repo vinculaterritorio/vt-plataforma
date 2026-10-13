@@ -1,0 +1,392 @@
+/**
+ * `InvitacionesRecibidas`, a solas — 0089, #343.
+ *
+ * La ficha (`challenges/[id]/page.invitada.test.tsx`) mide qué pasa DESPUÉS de
+ * responder: releer, explicar que ya no se lee. Aquí se mide el componente sin
+ * la ficha alrededor, que es lo que pide la definición de terminado: `axe` sin
+ * violaciones en cada estado y un recorrido completo por teclado, sin ratón.
+ *
+ * `onResponder` es un doble: lo que devuelve es lo que el componente tiene que
+ * pintar junto a los botones.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
+import type { ReceivedInvitation } from '@/services/challenges';
+import { InvitacionesRecibidas, type ResultadoDeResponder } from './InvitacionesRecibidas';
+
+expect.extend(toHaveNoViolations);
+
+const invitacion = (over: Partial<ReceivedInvitation> = {}): ReceivedInvitation => ({
+  id: 'inv-1',
+  status: 'enviada',
+  message: 'Nos interesa su laboratorio de poscosecha.',
+  sentAt: '2026-10-01T15:00:00.000Z',
+  expiresAt: '2026-10-20T15:00:00.000Z',
+  respondedAt: null,
+  responseNote: null,
+  capabilityId: 'cap-9',
+  capabilityTitle: 'Laboratorio de poscosecha',
+  ...over,
+});
+
+type Responder = (
+  _invitacion: ReceivedInvitation,
+  _respuesta: 'aceptada' | 'rechazada',
+  _nota: string | undefined,
+) => Promise<ResultadoDeResponder>;
+
+const onResponder = vi.fn<Responder>();
+
+function montar(invitaciones: ReceivedInvitation[] = [invitacion()]) {
+  return render(
+    <InvitacionesRecibidas
+      invitaciones={invitaciones}
+      tituloDelDesafio="Pérdidas de agua en canales de riego"
+      invita="Agrícola Las Vegas Ltda."
+      organizacion="Universidad de Ñuble"
+      onResponder={onResponder}
+    />,
+  );
+}
+
+beforeEach(() => {
+  // jsdom no implementa `<dialog>`. El apaño pone `open` y lleva el foco al
+  // primer botón; no emula la vuelta del foco ni el fondo inerte, que sólo ve
+  // un navegador (`e2e/dialogo.spec.ts`).
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.open = true;
+    this.querySelector<HTMLElement>('button')?.focus();
+  };
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.open = false;
+  };
+  onResponder.mockReset().mockResolvedValue({});
+});
+
+const nota = () => screen.getByLabelText(/^Nota \(opcional\)/) as HTMLTextAreaElement;
+const aceptar = () => screen.getByRole('button', { name: 'Aceptar la invitación' });
+const rechazar = () => screen.getByRole('button', { name: 'Rechazar…' });
+
+describe('InvitacionesRecibidas · qué pinta', () => {
+  it('una invitación por responder: estado en palabra, capacidad, plazo, mensaje y los dos botones', () => {
+    montar();
+    const s = screen.getByRole('region', { name: 'La invitación de tu organización' });
+    expect(within(s).getByText('Por responder')).toBeDefined();
+    expect(within(s).getByText('Laboratorio de poscosecha')).toBeDefined();
+    expect(within(s).getByText('Nos interesa su laboratorio de poscosecha.')).toBeDefined();
+    expect(within(s).getByText('Se puede responder hasta')).toBeDefined();
+    // Dos fechas, cada una con su valor de máquina.
+    const fechas = [...s.querySelectorAll('time')].map((t) => t.getAttribute('datetime'));
+    expect(fechas).toEqual(['2026-10-20T15:00:00.000Z', '2026-10-01T15:00:00.000Z']);
+    expect(aceptar()).toBeDefined();
+    expect(rechazar()).toBeDefined();
+  });
+
+  it('sin mensaje ni título de capacidad lo dice, no deja el dato en blanco', () => {
+    montar([invitacion({ message: '   ', capabilityTitle: null })]);
+    expect(screen.getByText('No escribió ningún mensaje.')).toBeDefined();
+    expect(screen.getByText('Una capacidad de tu organización (sin título)')).toBeDefined();
+  });
+
+  it('una fecha que no se puede leer se pinta tal cual, no como «Invalid Date»', () => {
+    montar([invitacion({ expiresAt: 'sin-fecha' })]);
+    expect(screen.getByText('sin-fecha')).toBeDefined();
+    expect(screen.queryByText(/Invalid Date/)).toBeNull();
+  });
+
+  it('aceptada: sin campo ni botones, con cuándo se respondió y la nota', () => {
+    montar([
+      invitacion({
+        status: 'aceptada',
+        respondedAt: '2026-10-05T12:00:00.000Z',
+        responseNote: 'Contamos con equipo disponible.',
+      }),
+    ]);
+    expect(screen.getByText('Aceptada')).toBeDefined();
+    expect(screen.getByText('El plazo para responder era')).toBeDefined();
+    expect(screen.getByText('Contamos con equipo disponible.')).toBeDefined();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText(/No queda nada que responder aquí/)).toBeDefined();
+  });
+
+  it('aceptada sin nota lo dice', () => {
+    montar([invitacion({ status: 'aceptada', respondedAt: '2026-10-05T12:00:00.000Z' })]);
+    expect(screen.getByText('Se respondió sin nota.')).toBeDefined();
+  });
+
+  it('varias: el encabezado va en plural y cada una tiene su campo, con ids distintos', () => {
+    montar([invitacion(), invitacion({ id: 'inv-2', capabilityTitle: 'Planta piloto' })]);
+    const s = screen.getByRole('region', { name: 'Las invitaciones de tu organización' });
+    expect(within(s).getAllByRole('listitem')).toHaveLength(2);
+    const campos = screen.getAllByLabelText(/^Nota \(opcional\)/);
+    expect(campos).toHaveLength(2);
+    expect(campos[0]!.id).not.toBe(campos[1]!.id);
+  });
+
+  it('sin ninguna —no debería ocurrir— lo dice y no ofrece nada', () => {
+    montar([]);
+    const s = screen.getByRole('region', { name: 'La invitación de tu organización' });
+    expect(s.textContent).toMatch(/no envió ninguna invitación vigente/);
+    expect(s.textContent).toMatch(/consulta a Agrícola Las Vegas Ltda\./);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('InvitacionesRecibidas · responder', () => {
+  it('aceptar es un clic: manda la invitación, la respuesta y la nota sin los espacios de los bordes', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.type(nota(), '  Podemos partir en noviembre.  ');
+    await user.click(aceptar());
+
+    expect(onResponder).toHaveBeenCalledTimes(1);
+    const [inv, respuesta, texto] = onResponder.mock.calls[0]!;
+    expect(inv.id).toBe('inv-1');
+    expect(respuesta).toBe('aceptada');
+    expect(texto).toBe('Podemos partir en noviembre.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('una nota sólo de espacios no viaja como cadena vacía', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.type(nota(), '    ');
+    await user.click(aceptar());
+    expect(onResponder.mock.calls[0]![2]).toBeUndefined();
+  });
+
+  it('mientras se envía: la nota en sólo lectura, «Aceptar» ocupado y «Rechazar…» deshabilitado', async () => {
+    const user = userEvent.setup();
+    let soltar: (_r: ResultadoDeResponder) => void = () => {};
+    onResponder.mockReturnValue(
+      new Promise((resolver) => {
+        soltar = resolver;
+      }),
+    );
+    montar();
+    await user.click(aceptar());
+
+    expect(nota().readOnly).toBe(true);
+    expect(aceptar().getAttribute('aria-busy')).toBe('true');
+    expect((rechazar() as HTMLButtonElement).disabled).toBe(true);
+    // Un segundo clic, y otro con el teclado, no envían otra vez.
+    await user.click(aceptar());
+    aceptar().focus();
+    await user.keyboard('{Enter}');
+    expect(onResponder).toHaveBeenCalledTimes(1);
+
+    soltar({});
+    await waitFor(() => expect(nota().readOnly).toBe(false));
+  });
+
+  it('si no se registró: el error con el foco, como alerta, y lo escrito sigue ahí', async () => {
+    const user = userEvent.setup();
+    onResponder.mockResolvedValue({ error: 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.' });
+    montar();
+    await user.type(nota(), 'Podemos.');
+    await user.click(aceptar());
+
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toBe('No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.');
+    await waitFor(() => expect(document.activeElement).toBe(alerta));
+    expect(nota().value).toBe('Podemos.');
+    // Y se puede volver a intentar: los botones siguen ahí y sueltos.
+    expect(aceptar().hasAttribute('aria-busy')).toBe(false);
+    expect((rechazar() as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('si salió bien: el aviso con el foco, como estado, y la nota se vacía', async () => {
+    const user = userEvent.setup();
+    onResponder.mockResolvedValue({ aviso: 'Invitación aceptada.' });
+    montar();
+    await user.type(nota(), 'Podemos.');
+    await user.click(aceptar());
+
+    const aviso = await screen.findByRole('status');
+    expect(aviso.textContent).toBe('Invitación aceptada.');
+    await waitFor(() => expect(document.activeElement).toBe(aviso));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(nota().value).toBe('');
+  });
+
+  it('un error nuevo sustituye al aviso anterior: no conviven dos mensajes', async () => {
+    const user = userEvent.setup();
+    onResponder.mockResolvedValueOnce({ error: 'Falló.' }).mockResolvedValueOnce({ aviso: 'Hecho.' });
+    montar();
+    await user.click(aceptar());
+    await screen.findByRole('alert');
+    await user.click(aceptar());
+    expect((await screen.findByRole('status')).textContent).toBe('Hecho.');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('rechazar no envía: abre la confirmación; confirmar sí, y con la nota', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.type(nota(), 'Sin capacidad este semestre.');
+    await user.click(rechazar());
+    expect(onResponder).not.toHaveBeenCalled();
+
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo.textContent).toMatch(/La nota que escribiste queda guardada con la invitación/);
+    await user.click(within(dialogo).getByRole('button', { name: 'Sí, rechazar la invitación' }));
+
+    expect(onResponder).toHaveBeenCalledTimes(1);
+    expect(onResponder.mock.calls[0]![1]).toBe('rechazada');
+    expect(onResponder.mock.calls[0]![2]).toBe('Sin capacidad este semestre.');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('con dos invitaciones, responder una no toca la otra', async () => {
+    const user = userEvent.setup();
+    montar([invitacion(), invitacion({ id: 'inv-2', capabilityTitle: 'Planta piloto' })]);
+    const [primera, segunda] = screen.getAllByRole('listitem');
+    await user.type(within(segunda!).getByLabelText(/^Nota \(opcional\)/), 'Sólo la segunda.');
+    await user.click(within(segunda!).getByRole('button', { name: 'Aceptar la invitación' }));
+
+    expect(onResponder).toHaveBeenCalledTimes(1);
+    expect(onResponder.mock.calls[0]![0].id).toBe('inv-2');
+    expect((within(primera!).getByLabelText(/^Nota \(opcional\)/) as HTMLTextAreaElement).value).toBe('');
+  });
+});
+
+describe('InvitacionesRecibidas · recorrido por teclado, sin ratón', () => {
+  it('Tab sigue el orden visual: nota → «Aceptar» → «Rechazar…»', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.tab();
+    expect(document.activeElement).toBe(nota());
+    await user.tab();
+    expect(document.activeElement).toBe(aceptar());
+    await user.tab();
+    expect(document.activeElement).toBe(rechazar());
+    // Y de vuelta.
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(aceptar());
+  });
+
+  it('Intro en la nota no responde por nadie: añade un renglón', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.tab();
+    await user.keyboard('Primera{Enter}Segunda');
+    expect(nota().value).toBe('Primera\nSegunda');
+    expect(onResponder).not.toHaveBeenCalled();
+  });
+
+  it('aceptar entero con el teclado: escribir, Tab e Intro; el foco acaba en lo que pasó', async () => {
+    const user = userEvent.setup();
+    onResponder.mockResolvedValue({ aviso: 'Invitación aceptada.' });
+    montar();
+    await user.tab();
+    await user.keyboard('Podemos.');
+    await user.tab();
+    await user.keyboard('{Enter}');
+
+    expect(onResponder).toHaveBeenCalledTimes(1);
+    expect(onResponder.mock.calls[0]![1]).toBe('aceptada');
+    const aviso = await screen.findByRole('status');
+    await waitFor(() => expect(document.activeElement).toBe(aviso));
+  });
+
+  it('«Aceptar» también se activa con Espacio', async () => {
+    const user = userEvent.setup();
+    montar();
+    aceptar().focus();
+    await user.keyboard(' ');
+    expect(onResponder).toHaveBeenCalledTimes(1);
+  });
+
+  it('rechazar entero con el teclado: Espacio abre, el foco entra en «Cancelar», Tab e Intro confirman', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement).toBe(rechazar());
+    await user.keyboard(' ');
+
+    const dialogo = await screen.findByRole('dialog');
+    const cancelar = within(dialogo).getByRole('button', { name: 'Cancelar' });
+    const confirmar = within(dialogo).getByRole('button', { name: 'Sí, rechazar la invitación' });
+    // Entra por lo que no hace daño.
+    expect(document.activeElement).toBe(cancelar);
+    expect(onResponder).not.toHaveBeenCalled();
+
+    await user.tab();
+    expect(document.activeElement).toBe(confirmar);
+    await user.keyboard('{Enter}');
+    expect(onResponder).toHaveBeenCalledTimes(1);
+    expect(onResponder.mock.calls[0]![1]).toBe('rechazada');
+  });
+
+  it('arrepentirse con el teclado: Intro en «Cancelar» no envía y el foco vuelve a «Rechazar…»', async () => {
+    const user = userEvent.setup();
+    montar();
+    rechazar().focus();
+    await user.keyboard('{Enter}');
+    const dialogo = await screen.findByRole('dialog');
+    expect(document.activeElement).toBe(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onResponder).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(rechazar());
+  });
+
+  it('Escape —la petición de cierre del navegador— cancela sin enviar y devuelve el foco', async () => {
+    const user = userEvent.setup();
+    montar();
+    await user.click(rechazar());
+    const dialogo = await screen.findByRole('dialog');
+    // jsdom no convierte Escape en `cancel`; un navegador sí. Se entrega el
+    // evento que el navegador entregaría.
+    fireEvent(dialogo, new Event('cancel', { cancelable: true }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onResponder).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(rechazar());
+  });
+});
+
+describe('InvitacionesRecibidas · axe', () => {
+  it('sin violaciones por responder, con la confirmación abierta y con un error a la vista', async () => {
+    const user = userEvent.setup();
+    onResponder.mockResolvedValueOnce({ error: 'No se pudo enviar la respuesta. Inténtalo de nuevo.' });
+    const { container } = montar();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(aceptar());
+    await screen.findByRole('alert');
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(rechazar());
+    await screen.findByRole('dialog');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('sin violaciones aceptada, con el aviso a la vista, con varias y sin ninguna', async () => {
+    const user = userEvent.setup();
+    const aceptada = montar([
+      invitacion({ status: 'aceptada', respondedAt: '2026-10-05T12:00:00.000Z', responseNote: 'De acuerdo.' }),
+    ]);
+    expect(await axe(aceptada.container)).toHaveNoViolations();
+    aceptada.unmount();
+
+    onResponder.mockResolvedValueOnce({ aviso: 'Invitación aceptada.' });
+    const conAviso = montar();
+    await user.click(aceptar());
+    await screen.findByRole('status');
+    expect(await axe(conAviso.container)).toHaveNoViolations();
+    conAviso.unmount();
+
+    const varias = montar([invitacion(), invitacion({ id: 'inv-2', capabilityTitle: 'Planta piloto' })]);
+    expect(await axe(varias.container)).toHaveNoViolations();
+    varias.unmount();
+
+    expect(await axe(montar([]).container)).toHaveNoViolations();
+  });
+});

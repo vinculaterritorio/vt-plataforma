@@ -4,6 +4,20 @@
  * Es un modal porque es el caso para el que el sistema admite uno (CLAUDE.md):
  * confirmar lo que no se deshace. Aceptar NO pasa por aquí.
  *
+ * Úsalo cuando la organización INVITADA va a rechazar una invitación que
+ * recibió: es lo único que monta `InvitacionesRecibidas`. No lo uses para
+ * aceptar (es un clic, y se puede leer después), ni para la respuesta que
+ * anota quien INVITA en `ChallengeMatching` (ésa es su propia fila y no le
+ * quita nada), ni como confirmación genérica: el texto promete cosas concretas
+ * de este acto, que son las de abajo.
+ *
+ * Teclado: al abrir, el foco entra en «Cancelar», lo que no hace daño; Tab va
+ * a «Sí, rechazar la invitación»; Escape cancela; al cerrar, el foco vuelve a
+ * «Rechazar…». Bajo 768 px los dos botones se apilan a todo el ancho.
+ * Pruebas: `ConfirmarRechazoDeInvitacion.test.tsx` (axe y teclado). El foco
+ * que entra y el fondo inerte del `<dialog>` nativo sólo los ve un navegador
+ * (`e2e/dialogo.spec.ts` y `e2e/m04-invitada.spec.ts`): jsdom no los emula.
+ *
  * QUÉ PROMETE ESTE TEXTO, contrastado con `responderInvitacion` de
  * `apps/api/src/modules/matching/match.service.ts` y con el contrato
  * (`ReceivedInvitation`, `getChallenge`) el 09-10-2026:
@@ -13,8 +27,14 @@
  *  · una invitación rechazada deja de ser vigente y deja de abrirle el desafío
  *    a la invitada (404), salvo que tenga OTRA invitación vigente al mismo
  *    desafío. Por eso el texto dice «si no tiene otra»;
- *  · la respuesta y la nota quedan en la invitación, que es de la organización
- *    que invita: ésa las lee.
+ *  · la RESPUESTA llega a la organización que invita: es el
+ *    `invitationStatus` de su lista de candidatos, y su pantalla lo pinta;
+ *  · la NOTA queda en la invitación, que es una fila de la organización que
+ *    invita, pero ninguna ruta se la entrega a una pantalla (recontrastado el
+ *    13-10-2026: `MatchCandidate` no trae `responseNote`). Y la invitada deja
+ *    de leerla al rechazar, porque una rechazada ya no es vigente. Hasta el
+ *    13-10 este texto decía «verá… junto con la nota que escribiste», que no
+ *    ocurre. Ver QUIÉN LEE LA NOTA en `InvitacionesRecibidas.tsx`.
  *
  * Misma construcción y misma hoja que `ConfirmarCierreDeProyecto` (#229): foco
  * en «Cancelar» al abrir, en el título mientras se envía, y sincronía con el
@@ -34,7 +54,7 @@ export interface ConfirmarRechazoDeInvitacionProps {
   invita: string;
   /** La organización activa, a nombre de la cual se responde. */
   organizacion: string;
-  /** Si se escribió una nota: el texto dice que también se envía. */
+  /** Si se escribió una nota: el texto dice dónde queda y quién deja de leerla. */
   conNota: boolean;
   enviando?: boolean;
   onConfirmar: () => void;
@@ -101,8 +121,8 @@ export function ConfirmarRechazoDeInvitacion({
 
       <div className={css.contenido}>
         <p id={descId} className={css.mensaje}>
-          Al confirmar, {invita} verá que {organizacion} rechazó su invitación
-          {conNota ? ', junto con la nota que escribiste' : ''}.
+          Al confirmar, {invita} verá en su desafío que {organizacion} rechazó su
+          invitación.
         </p>
         <div className={css.advertencia}>
           <TriangleAlert className={css.icono} aria-hidden="true" focusable="false" />
@@ -112,6 +132,13 @@ export function ConfirmarRechazoDeInvitacion({
               Si {organizacion} no tiene otra invitación vigente a este desafío,
               dejará de leerlo.
             </li>
+            {conNota && (
+              <li>
+                La nota que escribiste queda guardada con la invitación, que
+                pertenece a {invita}: su pantalla todavía no la muestra, y{' '}
+                {organizacion} dejará de poder leerla.
+              </li>
+            )}
           </ul>
         </div>
       </div>

@@ -20,7 +20,30 @@
  * ─────────────────────────────────────────────────── GUARDAR ≠ PUBLICAR
  *
  * Responder comparte algo con otra organización. Antes de los botones se dice
- * en texto quién va a leer la respuesta y la nota.
+ * en texto quién va a leer la respuesta y quién la nota, que NO son lo mismo.
+ *
+ * ─────────────────────────────────────────────────── QUIÉN LEE LA NOTA
+ *
+ * Contrastado con el API y el contrato el 13-10-2026 (#343):
+ *  · la RESPUESTA (aceptada o rechazada) sí llega a quien invita: es el
+ *    `invitationStatus` de su lista de candidatos, y su pantalla lo pinta;
+ *  · la NOTA se guarda en `collaboration_invitation.response_note`, una fila
+ *    de la organización que invita: el dato es suyo (RLS se la deja leer y
+ *    `inventario-organizacion.ts` clasifica la tabla como servida en su copia
+ *    de datos; que esa copia la entregue de punta a punta NO se midió aquí).
+ *    Pero NINGUNA ruta se la entrega a una pantalla: `MatchCandidate` no trae
+ *    `responseNote` y no hay `GET` de invitaciones;
+ *  · la invitada la relee en esta ficha (`receivedInvitations[].responseNote`)
+ *    sólo mientras su invitación siga vigente: si rechaza, deja de leerla.
+ *
+ * Por eso el campo se llama «Nota» y no «Nota para {quien invita}», y el texto
+ * dice que esa pantalla todavía no la muestra. Prometer «la verá» haría que
+ * alguien diera por comunicado algo que no llegó.
+ *
+ * TBD (decisión de producto, no de esta pantalla): ¿se le entrega la nota a
+ * quien invita? Hace falta `invitationResponseNote` (y `invitationRespondedAt`)
+ * en `MatchCandidate` —API y contrato— y pintarlos en `ChallengeMatching`. El
+ * día que exista, este texto vuelve a ser la frase corta.
  *
  * ─────────────────────────────────────────────── ACEPTAR Y RECHAZAR NO PESAN IGUAL
  *
@@ -29,12 +52,31 @@
  *
  * Un envío a la vez: el candado es un `ref`, no el estado, porque dos clics
  * del mismo gesto llegan antes de que React vuelva a pintar.
+ *
+ * ─────────────────────────────────────────────── CÓMO SE COMPORTA, DECLARADO
+ *
+ * Estados: el bloque no tiene estados propios de puntero; los de sus controles
+ * (rest, hover, active, focus-visible, disabled, loading, readonly) son los de
+ * `Button` y `Textarea` de @vt/ui. Mientras se envía, la nota queda en sólo
+ * lectura, el botón pulsado en `loading` y el otro deshabilitado.
+ * Anchos: a 1440 y a 1024 cada dato va en dos columnas (rótulo y valor) dentro
+ * de una tarjeta de dos medidas de formulario como máximo; bajo 768 px (390)
+ * va en una columna y los dos botones se apilan a todo el ancho, con el alto
+ * táctil de 44 px de `Button`.
+ * Densidad y tema: sólo tokens semánticos y de espaciado; el alto de los
+ * controles sigue la densidad activa por `Button` y `Textarea`.
+ * Teclado: nota → «Aceptar» → «Rechazar…», en el orden en que se ven. Tras
+ * responder, el foco va a la frase que dice qué pasó.
+ * Pruebas: `InvitacionesRecibidas.test.tsx` (axe y teclado, a solas) y
+ * `challenges/[id]/page.invitada.test.tsx` (montado en la ficha).
  */
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Textarea } from '@vt/ui';
+import type { ReceivedInvitationStatus } from '@vt/contracts';
 import type { ReceivedInvitation } from '@/services/challenges';
+import { receivedInvitationStatusLabel } from '@/services/labels';
 import type { RespuestaAInvitacion } from '@/services/matching';
 import { Badge } from './Badge';
 import { ConfirmarRechazoDeInvitacion } from './ConfirmarRechazoDeInvitacion';
@@ -68,10 +110,22 @@ interface Props {
   ) => Promise<ResultadoDeResponder>;
 }
 
-const ESTADO: Record<string, { texto: string; tono: 'warning' | 'success' }> = {
-  enviada: { texto: 'Por responder', tono: 'warning' },
-  aceptada: { texto: 'Aceptada', tono: 'success' },
+/**
+ * El tono de la insignia. El NOMBRE del estado no vive aquí: sale de
+ * `receivedInvitationStatusLabel`, el mismo que usa el listado, para que las
+ * dos pantallas digan lo mismo de la misma invitación.
+ *
+ * Tipado con los estados del contrato: si `@vt/contracts` añade uno a
+ * `ReceivedInvitationStatus`, esto deja de compilar hasta que tenga tono. Lo
+ * que el contrato no entrega (una rechazada o vencida) cae al tono neutro y se
+ * nombra igual, sin pintar su código.
+ */
+const TONO: Record<ReceivedInvitationStatus, 'warning' | 'success'> = {
+  enviada: 'warning',
+  aceptada: 'success',
 };
+const tonoDe = (estado: string): 'warning' | 'success' | 'archived' =>
+  (TONO as Record<string, 'warning' | 'success' | undefined>)[estado] ?? 'archived';
 
 /** Día y hora, en castellano de Chile. El valor de máquina va en `dateTime`. */
 function Fecha({ iso }: { iso: string }) {
@@ -116,7 +170,6 @@ function Invitacion({
   }, [resultado]);
 
   const pendiente = invitacion.status === 'enviada';
-  const estado = ESTADO[invitacion.status] ?? { texto: invitacion.status, tono: 'warning' as const };
   const capacidad = invitacion.capabilityTitle?.trim() || 'Una capacidad de tu organización (sin título)';
 
   async function responder(respuesta: RespuestaAInvitacion) {
@@ -141,7 +194,9 @@ function Invitacion({
     <li className={styles.invitacion}>
       <p className={styles.estado}>
         <span className={styles.etiqueta}>Estado de la invitación:</span>{' '}
-        <Badge status={estado.tono}>{estado.texto}</Badge>
+        <Badge status={tonoDe(invitacion.status)}>
+          {receivedInvitationStatusLabel(invitacion.status)}
+        </Badge>
       </p>
 
       <dl className={styles.datos}>
@@ -203,19 +258,30 @@ function Invitacion({
           // Intro en un campo no responde por nadie: se responde con un botón.
           onSubmit={(e) => e.preventDefault()}
         >
+          {/* «Nota», no «Nota para {invita}»: el rótulo no promete una entrega
+              que hoy no ocurre. Ver QUIÉN LEE LA NOTA en la cabecera. */}
           <Textarea
             id={`${base}-nota`}
-            label={`Nota para ${invita} (opcional)`}
+            label="Nota (opcional)"
             rows={3}
             value={nota}
             readOnly={enviando !== null}
+            aria-describedby={`${base}-nota-quien`}
             onChange={(e) => setNota(e.target.value)}
           />
+          <p id={`${base}-nota-quien`} className={styles.quienLoVe}>
+            <strong>Quién leerá la nota:</strong> queda guardada con la
+            invitación, que pertenece a {invita}: es dato de esa organización,
+            aunque su pantalla del desafío todavía no la muestra. Si necesitas que
+            la lea, díselo también por otro medio. Las personas de {organizacion}{' '}
+            la leen aquí mientras la invitación siga vigente.
+          </p>
           {/* Guardar ≠ publicar: quién lee lo que se va a enviar, antes de enviarlo. */}
           <p id={`${base}-quien`} className={styles.quienLoVe}>
             <strong>Quién verá tu respuesta:</strong> {invita}, que envió la
-            invitación, y las personas de {organizacion}. La respuesta y la nota no
-            se publican en ningún otro lugar.
+            invitación, verá en su desafío si {organizacion} la aceptó o la
+            rechazó. También la ven las personas de {organizacion}. No se publica
+            en ningún otro lugar.
           </p>
           <div className={styles.acciones}>
             <Button
@@ -233,6 +299,9 @@ function Invitacion({
               type="button"
               variant="secondary"
               aria-describedby={`${base}-quien`}
+              // Los puntos suspensivos dicen a la vista que falta un paso; esto
+              // se lo dice a quien no los ve: abre un diálogo, no rechaza.
+              aria-haspopup="dialog"
               disabled={enviando !== null}
               onClick={() => setConfirmando(true)}
             >
