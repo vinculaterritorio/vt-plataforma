@@ -116,6 +116,24 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
   /** Las necesidades de la partida (de cualquiera de las dos empresas dueñas) que ve un actor. */
   const deLaPartida = (ids: string[]) =>
     ids.filter((id) => [borrador, estructurada, archivada, convertida, convertidaSinRegion].includes(id)).sort();
+  /**
+   * Lo que un actor lista de la partida — Y que el total que el listado ANUNCIA
+   * es el de las filas que ENTREGA (C-5 del CONTRA, 13-10-2026).
+   *
+   * Mirar sólo los ids de la página no basta para quien no lee: `X-Total-Count`
+   * sale de otra consulta, y si ésa contara con un alcance más ancho que la
+   * página, el número diría cuántas necesidades ajenas hay sin enseñar ninguna.
+   * Las organizaciones de la partida son nuevas y caben en una página, así que
+   * aquí «total» y «filas de la página» tienen que ser el mismo número.
+   */
+  const listaDeLaPartida = async (actor: Actor | SesionExtra, quien: string = actor) => {
+    const { ids, filas, total } = await listado(actor);
+    expect(
+      total,
+      `${quien}: X-Total-Count anuncia ${total} y la página trae ${filas.length} — el total cuenta filas que no entrega`,
+    ).toBe(filas.length);
+    return deLaPartida(ids);
+  };
   /** El 404 de una necesidad es, salvo la correlación, el de una que no existe. */
   const esElMismo404 = async (id: string, sid: string, quien: string) => {
     const res = await pedir(`/needs/${id}`, sid);
@@ -250,12 +268,12 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
     });
 
     it("R5 · otra EMPRESA no: ni la lista ni la abre", async () => {
-      expect(deLaPartida((await listado("otraEmpresa")).ids)).toEqual([]);
+      expect(await listaDeLaPartida("otraEmpresa")).toEqual([]);
       await esElMismo404(convertida, p.sid.otraEmpresa, "otra empresa");
     });
 
     it("R6 · ROL Y TIPO ATADOS (I-4): en la universidad, un rol que no es el de su tipo no lista nada ajeno", async () => {
-      expect(deLaPartida((await listado("universidadConRolAjeno")).ids)).toEqual([]);
+      expect(await listaDeLaPartida("universidadConRolAjeno")).toEqual([]);
     });
 
     it("R7 · EN LISTADO Y EN FICHA: lo que la universidad lista lo puede abrir, en sólo lectura y sin el desafío", async () => {
@@ -304,24 +322,23 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
   // ═══════════════════════════════════ D · DECISIONES QUE FALTAN, CERRADAS
   describe("D · decisiones que faltan: cerradas por defecto", () => {
     it("D1 · REGIÓN SIN DECLARAR en una o en las dos: no se lista", async () => {
-      // Quien lee no declara.
-      expect(deLaPartida((await listado("universidadSinRegion")).ids), "quien lee no declara").toEqual([]);
-      // La dueña no declara: la universidad de la región R sólo ve `convertida`.
-      expect((await listado("universidad")).ids, "la dueña no declara").not.toContain(convertidaSinRegion);
-      expect((await listado("universidadDeOtraRegion")).ids).not.toContain(convertidaSinRegion);
-      // Ninguna declara.
-      expect((await listado("universidadSinRegion")).ids, "ninguna declara").not.toContain(convertidaSinRegion);
+      // Quien lee no declara (y con la empresa sin región, ninguna declara): nada.
+      expect(await listaDeLaPartida("universidadSinRegion", "quien lee no declara")).toEqual([]);
+      // La dueña no declara: la universidad de la región R sólo ve `convertida`,
+      // no la de la empresa sin región; y la de otra región, ninguna de las dos.
+      expect(await listaDeLaPartida("universidad", "la dueña no declara")).toEqual([convertida]);
+      expect(await listaDeLaPartida("universidadDeOtraRegion", "la dueña no declara, otra región")).toEqual([]);
     });
 
     it("D2 · la SECRETARÍA TÉCNICA (`operador`) no entra: ni la lista ni la abre", async () => {
-      expect(deLaPartida((await listado("operador")).ids)).toEqual([]);
+      expect(await listaDeLaPartida("operador")).toEqual([]);
       await esElMismo404(convertida, p.sid.operador, "operador");
     });
 
     it("D3 · el GOBIERNO REGIONAL: ninguna política lo abre, y un organismo del Estado ni la lista ni la abre", async () => {
       expect(await politicasQueAbrenAOtroTipo(), "alguien abrió esta decisión en la base").toEqual([]);
       for (const actor of ["organismoDelEstado", "otroOrganismoDelEstado"] as const) {
-        expect(deLaPartida((await listado(actor)).ids), `${actor} lista`).toEqual([]);
+        expect(await listaDeLaPartida(actor), `${actor} lista`).toEqual([]);
         await esElMismo404(convertida, p.sid[actor], actor);
       }
     });
