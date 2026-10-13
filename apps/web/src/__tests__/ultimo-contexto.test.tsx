@@ -88,7 +88,33 @@ const { servidor, PEDIDAS, MONTAJES, ruta, enrutador } = vi.hoisted(() => {
     organizationKind: 'operador',
     role: 'gestor_regional',
   };
-  const TODAS = [GESTORA, REPRESENTANTE, SECRETARIA];
+  // Rodrigo: OTRA persona, con su propia membresía. Está para «cerraron la
+  // sesión y entró otra persona en este mismo navegador» (N3 del CONTRA).
+  const DE_RODRIGO: Contexto = {
+    membershipId: 'm-agricola-rodrigo',
+    organizationId: 'org-agricola',
+    organizationName: 'Agrícola Las Vegas Ltda.',
+    organizationKind: 'empresa',
+    role: 'representante_empresarial',
+  };
+  const TODAS = [GESTORA, REPRESENTANTE, SECRETARIA, DE_RODRIGO];
+
+  /** De quién es la sesión: una membresía es de UNA identidad. */
+  interface Persona {
+    identityId: string;
+    displayName: string;
+    membresias: string[];
+  }
+  const MARIA: Persona = {
+    identityId: 'id-maria',
+    displayName: 'María Fuentes',
+    membresias: [GESTORA.membershipId, REPRESENTANTE.membershipId, SECRETARIA.membershipId],
+  };
+  const RODRIGO: Persona = {
+    identityId: 'id-rodrigo',
+    displayName: 'Rodrigo Pérez',
+    membresias: [DE_RODRIGO.membershipId],
+  };
 
   interface Fallo {
     status: number;
@@ -105,8 +131,17 @@ const { servidor, PEDIDAS, MONTAJES, ruta, enrutador } = vi.hoisted(() => {
     GESTORA,
     REPRESENTANTE,
     SECRETARIA,
+    DE_RODRIGO,
+    MARIA,
+    RODRIGO,
+    /**
+     * De quién es la sesión que hay tras la cookie. Cambiarla es lo que pasa
+     * cuando, en OTRA pestaña, se cierra la sesión y entra otra persona: esta
+     * pestaña sigue abierta y su próxima lectura trae a alguien distinto.
+     */
+    persona: MARIA as Persona,
     /** En qué orden lista el servidor los contextos. */
-    orden: [SECRETARIA, GESTORA, REPRESENTANTE] as Contexto[],
+    orden: [SECRETARIA, GESTORA, REPRESENTANTE, DE_RODRIGO] as Contexto[],
     /** Las membresías que HOY están activas: quitar una es revocarla. */
     vigentes: new Set<string>(),
     /** La membresía activa EN EL SERVIDOR. */
@@ -119,6 +154,8 @@ const { servidor, PEDIDAS, MONTAJES, ruta, enrutador } = vi.hoisted(() => {
     marcar: null as ((membershipId: string) => boolean) | null,
     /** Con qué falla activar; `null` = el servidor decide por sí mismo. */
     falloAlActivar: null as Fallo | null,
+    /** Con qué falla listar los contextos; `null` = contesta la lista. */
+    falloAlListar: null as Fallo | null,
     /**
      * Algo que pasa en el servidor JUSTO DESPUÉS de contestar una petición:
      * la respuesta ya salió con el estado de antes, y la siguiente ve el de
@@ -128,16 +165,19 @@ const { servidor, PEDIDAS, MONTAJES, ruta, enrutador } = vi.hoisted(() => {
     retener: null as ((peticion: string) => boolean) | null,
     retenidas: [] as Array<{ peticion: string; soltar: () => void }>,
 
+    /** Las membresías vigentes DE QUIEN TIENE LA SESIÓN: las de otra persona no existen para ella. */
     contextos(): Contexto[] {
-      return servidor.orden.filter((c) => servidor.vigentes.has(c.membershipId));
+      return servidor.orden.filter(
+        (c) => servidor.vigentes.has(c.membershipId) && servidor.persona.membresias.includes(c.membershipId),
+      );
     },
 
     sesion() {
       const lista = servidor.contextos();
       const recordada = TODAS.find((c) => c.membershipId === servidor.ultima);
       const base = {
-        identityId: 'id-maria',
-        displayName: 'María Fuentes',
+        identityId: servidor.persona.identityId,
+        displayName: servidor.persona.displayName,
         platformAdmin: false,
         availableContexts: lista.length,
         activeContext: lista.find((c) => c.membershipId === servidor.activa) ?? null,
@@ -173,6 +213,9 @@ const { servidor, PEDIDAS, MONTAJES, ruta, enrutador } = vi.hoisted(() => {
       return servidor.entregar(`GET ${rutaPedida}`, () => {
         if (rutaPedida === '/session') return servidor.sesion();
         if (rutaPedida === '/contexts') {
+          if (servidor.falloAlListar) {
+            return fallar('El servidor no pudo atender la solicitud en este momento.', servidor.falloAlListar);
+          }
           return servidor.contextos().map((c) => ({
             ...c,
             lastUsed: servidor.apiAnteriorA337
@@ -193,8 +236,9 @@ const { servidor, PEDIDAS, MONTAJES, ruta, enrutador } = vi.hoisted(() => {
         if (servidor.falloAlActivar) {
           return fallar('El servidor no pudo atender la solicitud en este momento.', servidor.falloAlActivar);
         }
-        // El servidor revalida SIEMPRE: una membresía que no está vigente no se abre.
-        if (!servidor.vigentes.has(pedida)) {
+        // El servidor revalida SIEMPRE, contra las membresías vigentes de quien
+        // tiene la sesión (ADR-026): ni una que ya no vale, ni una de otra persona.
+        if (!servidor.contextos().some((c) => c.membershipId === pedida)) {
           return fallar('Ese contexto ya no está disponible para ti. Elige otro.', {
             status: 403,
             code: 'VT_CONTEXT_INVALID',
@@ -228,7 +272,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(ruta.parametros),
 }));
 
-const { GESTORA, REPRESENTANTE, SECRETARIA } = servidor;
+const { GESTORA, REPRESENTANTE, SECRETARIA, DE_RODRIGO, MARIA, RODRIGO } = servidor;
 const ETIQUETA: Record<string, string> = {
   gestor_institucional: 'Gestor institucional',
   representante_empresarial: 'Representante empresarial',
@@ -346,13 +390,20 @@ beforeEach(() => {
   ruta.actual = '/mi-trabajo';
   ruta.parametros = '';
   ruta.reemplazos.length = 0;
-  servidor.orden = [SECRETARIA, GESTORA, REPRESENTANTE];
-  servidor.vigentes = new Set([GESTORA.membershipId, REPRESENTANTE.membershipId, SECRETARIA.membershipId]);
+  servidor.persona = MARIA;
+  servidor.orden = [SECRETARIA, GESTORA, REPRESENTANTE, DE_RODRIGO];
+  servidor.vigentes = new Set([
+    GESTORA.membershipId,
+    REPRESENTANTE.membershipId,
+    SECRETARIA.membershipId,
+    DE_RODRIGO.membershipId,
+  ]);
   servidor.activa = null;
   servidor.ultima = null;
   servidor.apiAnteriorA337 = false;
   servidor.marcar = null;
   servidor.falloAlActivar = null;
+  servidor.falloAlListar = null;
   servidor.despuesDe = null;
   servidor.retener = null;
   servidor.retenidas = [];
@@ -687,6 +738,213 @@ describe('#337 · perder el contexto a mitad de sesión no abre otro por su cuen
     expect(aviso.textContent).not.toContain('Tu último contexto');
     expect(chipSinContexto()).toBeDefined();
     expect(screen.getByText(ELIGE)).toBeDefined();
+  });
+});
+
+/*
+ * N3 del CONTRA de #337. «El contexto en el que estabas ya no está disponible:
+ * la membresía con la que estabas trabajando dejó de estar vigente» es una
+ * frase sobre UNA persona. Lo que la pestaña recordaba —que tuvo un contexto—
+ * no decía DE QUIÉN: si en otra pestaña se cerraba la sesión y entraba otra
+ * persona, a ésta se le decía que había perdido una membresía que nunca tuvo.
+ *
+ * Todo lo que la pestaña sabe de una llegada es de una identidad: que tuvo
+ * contexto, que ya se intentó abrir el último, cómo terminó ese intento. Si la
+ * sesión que llega es de otra identidad, es una LLEGADA: vale la regla de quien
+ * llega, y nada de lo que le pasó a la anterior.
+ *
+ * El servidor de mentira cambia de persona entre dos lecturas, que es lo que
+ * ve una pestaña que se quedó abierta.
+ */
+describe('#337 · si en la pestaña entra OTRA persona es una llegada, no un contexto perdido', () => {
+  const PERDIDO = 'El contexto en el que estabas';
+
+  /** En otra pestaña cierran la sesión y entra otra persona, sin contexto. */
+  const entraOtraPersona = (persona: typeof MARIA, ultima: string | null) => {
+    servidor.persona = persona;
+    servidor.activa = null;
+    servidor.ultima = ultima;
+  };
+  /** Esta pestaña vuelve a estar delante y revalida la sesión. */
+  const volverALaPestana = async () => {
+    const lecturas = pedidasDe('GET /session').length;
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(pedidasDe('GET /session')).toHaveLength(lecturas + 1));
+  };
+  const esLaPestanaDe = (persona: typeof MARIA) =>
+    screen.findByRole('link', { name: `Cuenta de ${persona.displayName}` });
+
+  it('la anterior tenía contexto y la que entra nunca activó ninguno: no se le dice que perdió «el suyo»', async () => {
+    servidor.activa = GESTORA.membershipId;
+    servidor.ultima = GESTORA.membershipId;
+    monta();
+    expect(await screen.findByRole('heading', { level: 1, name: /como gestor_institucional$/ })).toBeDefined();
+
+    const perdido = vigilar(PERDIDO);
+    entraOtraPersona(RODRIGO, null);
+    await volverALaPestana();
+    expect(await esLaPestanaDe(RODRIGO)).toBeDefined();
+    await asentar();
+    perdido.parar();
+
+    expect(
+      perdido.veces(),
+      'a quien acaba de entrar se le dijo que la membresía con la que trabajaba dejó de estar vigente',
+    ).toBe(0);
+    // Nunca activó un contexto: no ha perdido nada, sólo elige.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(ELIGE)).toBeDefined();
+    expect(chipSinContexto()).toBeDefined();
+    expect(pedidasDe(ACTIVAR)).toEqual([]);
+  });
+
+  it('y si la que entra tiene un último contexto disponible, se le abre EL SUYO: es una llegada', async () => {
+    servidor.activa = GESTORA.membershipId;
+    servidor.ultima = GESTORA.membershipId;
+    monta();
+    expect(await screen.findByRole('heading', { level: 1, name: /como gestor_institucional$/ })).toBeDefined();
+
+    const perdido = vigilar(PERDIDO);
+    entraOtraPersona(RODRIGO, DE_RODRIGO.membershipId);
+    await volverALaPestana();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Trabajando en Agrícola Las Vegas Ltda. como representante_empresarial',
+      }),
+    ).toBeDefined();
+    perdido.parar();
+    expect(await esLaPestanaDe(RODRIGO)).toBeDefined();
+    // La que el servidor marca para ÉL; ninguna de María.
+    expect(pedidasDe(ACTIVAR)).toEqual([`${ACTIVAR} ${DE_RODRIGO.membershipId}`]);
+    expect(perdido.veces()).toBe(0);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  /*
+   * El candado de la auto-activación también es de quien llegó. Aquí María
+   * llegó SIN contexto y la aplicación le abrió el último: el candado quedó
+   * cerrado. Si no se repone para la persona que entra después, a ésta no se
+   * le abre nada, y a la del caso de arriba —donde María llegó CON contexto y
+   * el candado seguía abierto— sí: lo mismo visto desde fuera, dos resultados.
+   */
+  it('también si a la anterior ya se le había abierto el último: el intento de una no gasta el de la otra', async () => {
+    servidor.ultima = GESTORA.membershipId;
+    monta();
+    expect(await screen.findByRole('heading', { level: 1, name: /como gestor_institucional$/ })).toBeDefined();
+    expect(pedidasDe(ACTIVAR)).toEqual([`${ACTIVAR} ${GESTORA.membershipId}`]);
+
+    entraOtraPersona(RODRIGO, DE_RODRIGO.membershipId);
+    servidor.retener = (p) => p.startsWith(ACTIVAR);
+    await volverALaPestana();
+
+    // Mientras se le abre, se le dice eso —y no «elige»—: que el intento de
+    // María hubiera TERMINADO tampoco cuenta para él.
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+    await asentar();
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toBe(`${ABRIENDO}…`);
+    expect(screen.queryByText(ELIGE), 'pide elegir a mano mientras la aplicación elige sola').toBeNull();
+
+    await soltar(ACTIVAR);
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Trabajando en Agrícola Las Vegas Ltda. como representante_empresarial',
+      }),
+    ).toBeDefined();
+    expect(pedidasDe(ACTIVAR)).toEqual([
+      `${ACTIVAR} ${GESTORA.membershipId}`,
+      `${ACTIVAR} ${DE_RODRIGO.membershipId}`,
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('el aviso de la llegada de una no se le enseña a la otra: «no pudimos abrir tu último contexto» era de María', async () => {
+    servidor.ultima = GESTORA.membershipId;
+    servidor.falloAlActivar = { status: 503 };
+    monta();
+    expect((await screen.findByRole('alert')).textContent).toContain('No pudimos abrir tu último contexto');
+
+    // María no elige nada. Entra Rodrigo, que nunca activó un contexto.
+    servidor.falloAlActivar = null;
+    entraOtraPersona(RODRIGO, null);
+    await volverALaPestana();
+    expect(await esLaPestanaDe(RODRIGO)).toBeDefined();
+    await asentar();
+
+    expect(
+      screen.queryByRole('alert'),
+      'a quien acaba de entrar se le enseñó el aviso de un intento que no fue suyo',
+    ).toBeNull();
+    expect(screen.getByText(ELIGE)).toBeDefined();
+    // El único intento fue el de María.
+    expect(pedidasDe(ACTIVAR)).toEqual([`${ACTIVAR} ${GESTORA.membershipId}`]);
+  });
+
+  /*
+   * Y lo que YA volaba para la anterior. La lista de contextos de María se
+   * pidió con su sesión y llega cuando la pestaña ya es de Rodrigo. Lo que esa
+   * lista diga —o que falle— no es de él: ni se activa la membresía que marca
+   * (el servidor la rechazaría, y se le diría «tu último contexto ya no está
+   * disponible»), ni se le avisa de su fallo.
+   */
+  it.each([
+    { como: 'llega bien, con la de María marcada', fallo: null },
+    { como: 'llega con un fallo', fallo: { status: 503 } },
+  ])('la lista que se pidió para la anterior $como: a la que entró ni se le activa nada ni se le avisa', async ({ fallo }) => {
+    servidor.ultima = GESTORA.membershipId;
+    servidor.falloAlListar = fallo;
+    servidor.retener = (p) => p === 'GET /contexts';
+    monta();
+    // La auto-activación de María preguntó por sus contextos, y ahí se queda.
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+    servidor.falloAlListar = null;
+
+    entraOtraPersona(RODRIGO, null);
+    await volverALaPestana();
+    expect(await esLaPestanaDe(RODRIGO)).toBeDefined();
+
+    await soltar('GET /contexts');
+    await asentar();
+
+    expect(
+      pedidasDe(ACTIVAR),
+      'se mandó a activar, con la sesión de otra persona, la membresía que marcaba una lista vieja',
+    ).toEqual([]);
+    expect(screen.queryByRole('alert'), 'se le avisó de algo que le pasó a la sesión anterior').toBeNull();
+    expect(screen.getByText(ELIGE)).toBeDefined();
+  });
+
+  it('y esa lista vieja tampoco corta el «Abriendo…» de la que entró, que sigue abriendo el suyo', async () => {
+    servidor.ultima = GESTORA.membershipId;
+    servidor.retener = (p) => p === 'GET /contexts';
+    monta();
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+
+    entraOtraPersona(RODRIGO, DE_RODRIGO.membershipId);
+    await volverALaPestana();
+    // Dos listas en el aire: la de María y la de Rodrigo.
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(2));
+
+    // Llega la de María. La de Rodrigo sigue volando: se le está abriendo el suyo.
+    await soltar('GET /contexts');
+    await asentar();
+    expect(within(screen.getByRole('main')).getByRole('status').textContent).toBe(`${ABRIENDO}…`);
+    expect(screen.queryByText(ELIGE), 'pide elegir a mano mientras la aplicación elige sola').toBeNull();
+    expect(pedidasDe(ACTIVAR)).toEqual([]);
+
+    await soltar('GET /contexts');
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Trabajando en Agrícola Las Vegas Ltda. como representante_empresarial',
+      }),
+    ).toBeDefined();
+    expect(pedidasDe(ACTIVAR)).toEqual([`${ACTIVAR} ${DE_RODRIGO.membershipId}`]);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
