@@ -21,17 +21,56 @@
  * corpus tal cual. Eso no es un defecto de esta prueba: es la decisión 4-bis de
  * `gobernanza/DECISIONES_PENDIENTES_2026-09-05.md`, y aquí queda demostrada por
  * los dos lados —María no puede admitir lo suyo; la segunda gestora sí—.
+ *
+ * ─── #350: la autora ya no llega al rechazo, y el rechazo es otro ───────────
+ * Hasta el 13-10-2026 este fichero pulsaba «Declarar admisible» como la autora
+ * y esperaba leer el rechazo del motor. Eso medía un defecto: a quien creó el
+ * desafío se le ofrecían los tres botones, y el de «inadmisible» ni siquiera
+ * era rechazado —la rama no escribía `reviewed_by` y el CHECK no la veía—.
+ * Ahora el servidor dice en la ficha quién puede decidir
+ * (`puedeDecidirAdmisibilidad`) y niega los tres resultados con 403 antes de
+ * escribir. El caso se parte en dos, porque son dos cosas:
+ *
+ *   (a) la PANTALLA: la autora no tiene los controles y lee por qué;
+ *   (b) el API, sin pantalla: con su sesión, 403 en los TRES resultados, y la
+ *       base sigue igual. Sin (b), esconder los botones bastaría para pasar.
+ *
+ * María sirve para los dos contextos: creó el desafío en la UnACh y es además
+ * gestora regional de la Secretaría Técnica de Ñuble, que es quien lo revisa
+ * desde fuera (0081). La regla va por IDENTIDAD, no por organización.
  */
+import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, type Forastera } from "./sesion";
 import { consultar } from "./oraculo";
 
 const ORG_UNACH = "00000000-0000-4000-8000-000000000001";
+/** Secretaría Técnica Ñuble: `operador`, misma comuna que la UnACh en el seed. */
+const ORG_ST_NUBLE = "00000000-0000-4000-8000-000000000002";
 const MARIA = "00000000-0000-4000-8000-000000000031";
 const MARCA = `m03e2e-${Date.now().toString(36)}`;
 
 /** La segunda gestora de UnACh, creada por esta prueba y borrada al final. */
 let segundaGestora: Forastera;
+/**
+ * Otra gestora regional de la Secretaría Técnica, también de esta prueba: en el
+ * seed la única es María, que es la autora. Sin ella no hay lado positivo desde
+ * fuera, y «nadie puede» pasaría por «la autora no puede».
+ */
+let otraRegional: Forastera;
+
+/** El motivo que el servidor le da a la autora, por su principio. */
+const MOTIVO_AUTORA = /lo creaste tú, y quien crea un desafío no decide su admisibilidad/i;
+
+const LOS_TRES_BOTONES = [/declarar admisible/i, /pedir antecedentes/i, /declarar inadmisible/i];
+
+/** Ni el campo de la nota ni ninguno de los tres botones de la decisión. */
+async function esperaSinControlesDeDecision(page: Page): Promise<void> {
+  for (const nombre of LOS_TRES_BOTONES) {
+    await expect(page.getByRole("button", { name: nombre })).toHaveCount(0);
+  }
+  await expect(page.getByLabel(/qué falta, o por qué no es admisible/i)).toHaveCount(0);
+}
 
 /**
  * Un INSERT que devuelve el id. Envuelto en un CTE a propósito: con
@@ -67,9 +106,10 @@ function nuevoDesafio(titulo: string): string {
 /** El aviso de error de la ficha, sea cual sea el bloque que lo pinte. */
 const avisoDeError = (page: Page) => page.locator("main").getByRole("alert");
 
-test.beforeAll(() => {
+/** Una persona nueva con una membresía, de esta prueba; devuelve su identidad. */
+function nuevaPersonaCon(nombre: string, organizacion: string, rol: string): string {
   const persona = insertarDevolviendoId(
-    `INSERT INTO person (full_name) VALUES ('${MARCA} Segunda Gestora') RETURNING id`,
+    `INSERT INTO person (full_name) VALUES ('${MARCA} ${nombre}') RETURNING id`,
     "la persona",
   );
   const identidad = insertarDevolviendoId(
@@ -78,22 +118,36 @@ test.beforeAll(() => {
   );
   insertarDevolviendoId(
     `INSERT INTO membership (vt_identity_id, organization_id, role)
-     VALUES ('${identidad}', '${ORG_UNACH}', 'gestor_institucional') RETURNING id`,
+     VALUES ('${identidad}', '${organizacion}', '${rol}') RETURNING id`,
     "la membresía",
   );
+  return identidad;
+}
 
+test.beforeAll(() => {
   segundaGestora = {
-    identityId: identidad,
+    identityId: nuevaPersonaCon("Segunda Gestora", ORG_UNACH, "gestor_institucional"),
     organizationId: ORG_UNACH,
     nombre: "la segunda gestora de UnACh",
+  };
+  otraRegional = {
+    identityId: nuevaPersonaCon("Otra Regional", ORG_ST_NUBLE, "gestor_regional"),
+    organizationId: ORG_ST_NUBLE,
+    role: "gestor_regional",
+    nombre: "la otra gestora regional de la Secretaría Técnica",
   };
 });
 
 test.afterAll(() => {
   // En este orden: los desafíos primero, que referencian a la identidad.
   consultar(`DELETE FROM challenge WHERE title LIKE '${MARCA}%'`);
-  consultar(`DELETE FROM membership WHERE vt_identity_id = '${segundaGestora.identityId}'`);
-  consultar(`DELETE FROM vt_identity WHERE id = '${segundaGestora.identityId}'`);
+  // Las dos forasteras; si el `beforeAll` falló a medias, la que no llegó a
+  // existir no se intenta borrar.
+  for (const forastera of [segundaGestora, otraRegional]) {
+    if (!forastera) continue;
+    consultar(`DELETE FROM membership WHERE vt_identity_id = '${forastera.identityId}'`);
+    consultar(`DELETE FROM vt_identity WHERE id = '${forastera.identityId}'`);
+  }
   consultar(`DELETE FROM person WHERE full_name LIKE '${MARCA}%'`);
 });
 
@@ -143,22 +197,120 @@ test.describe("M03 · el ciclo del desafío, pulsando los botones", () => {
     await expect(page.getByText(/enviado a revisión de admisibilidad/i).first()).toBeVisible();
   });
 
-  test("quien lo creó NO puede declararlo admisible, y la pantalla lo dice", async ({
+  test("(a) pantalla · la autora, como Secretaría Técnica, NO tiene los botones y lee por qué", async ({
     page,
     context,
   }) => {
-    // El control vive en el motor y va por identidad. Lo que se mide aquí es
-    // que el rechazo LLEGA a la pantalla: un 400 que se pierde por el camino
-    // deja a quien pulsa mirando un botón que no hace nada.
-    const id = nuevoDesafio(`${MARCA} autorrevisión`);
+    // #350. María creó el desafío en la UnACh y lo abre como gestora regional
+    // de la Secretaría Técnica, que es quien lo revisa. Su rol revisa; ella no
+    // puede, porque lo creó. La pantalla no le ofrece la decisión y se lo dice
+    // con el texto del servidor, en un aviso y no en un error: no hizo nada mal.
+    const id = nuevoDesafio(`${MARCA} autora en la ST`);
+    consultar(`UPDATE challenge SET status='submitted' WHERE id='${id}'`);
+    await entrarComo(context, "mariaRegional");
+    await page.goto(`/challenges/${id}`, { waitUntil: "networkidle" });
+
+    // Lo lee: si no, «no hay botones» lo cumpliría un 404.
+    await expect(page.locator("h1").first()).toContainText(MARCA);
+    await esperaSinControlesDeDecision(page);
+    await expect(
+      page.locator("main").getByRole("status").filter({ hasText: MOTIVO_AUTORA }),
+    ).toBeVisible();
+    await expect(avisoDeError(page)).toHaveCount(0);
+    // Ni arriba se le promete lo que abajo se le explica que no es suyo.
+    await expect(page.locator("main")).not.toContainText(/aquí decides su admisibilidad/i);
+    expect(enLaBase(id, "status")).toBe("submitted");
+  });
+
+  test("(a) pantalla · y en su propia organización, como gestora, tampoco", async ({
+    page,
+    context,
+  }) => {
+    // El caso que este fichero medía antes pulsando el botón: María, gestora
+    // institucional de la UnACh, sobre lo que ella misma creó.
+    const id = nuevoDesafio(`${MARCA} autora en casa`);
     consultar(`UPDATE challenge SET status='submitted' WHERE id='${id}'`);
     await entrarComo(context, "maria");
     await page.goto(`/challenges/${id}`, { waitUntil: "networkidle" });
 
+    await expect(page.locator("h1").first()).toContainText(MARCA);
+    await esperaSinControlesDeDecision(page);
+    const aviso = page.locator("main").getByRole("status").filter({ hasText: MOTIVO_AUTORA });
+    await expect(aviso).toBeVisible();
+    // Un solo aviso, el de «en revisión», con el motivo dentro.
+    await expect(aviso).toContainText(/en revisión por la secretaría técnica/i);
+    expect(enLaBase(id, "status")).toBe("submitted");
+  });
+
+  test("(b) API · con la sesión de la autora, 403 en los TRES resultados y la base no se mueve", async ({
+    page,
+    context,
+  }) => {
+    // Sin pantalla: que no haya botones no puede ser lo único que la detenga.
+    // «inadmisible» es el que importa —hasta #350 respondía 200 y cerraba el
+    // desafío, que es terminal—, y por eso van los tres y no sólo «admisible».
+    const id = nuevoDesafio(`${MARCA} autora por el API`);
+    consultar(`UPDATE challenge SET status='submitted' WHERE id='${id}'`);
+    const NOTA = "Falta el volumen anual de fruta de la temporada.";
+    const cuerpos = [
+      { outcome: "admisible" },
+      { outcome: "antecedentes", note: NOTA },
+      { outcome: "inadmisible", note: NOTA },
+    ];
+
+    // Por los dos contextos de María: la regla va por identidad.
+    for (const quien of ["mariaRegional", "maria"] as const) {
+      await context.clearCookies();
+      await entrarComo(context, quien);
+      for (const cuerpo of cuerpos) {
+        const respuesta = await page.request.post(`/api/v1/challenges/${id}/actions/review`, {
+          data: cuerpo,
+          headers: { "Idempotency-Key": randomUUID() },
+        });
+        const queFue = `${quien} · ${cuerpo.outcome}: ${await respuesta.text()}`;
+        expect(respuesta.status(), queFue).toBe(403);
+        const error = (await respuesta.json())?.error;
+        expect(error?.code, queFue).toBe("VT_AUTH_FORBIDDEN");
+        expect(String(error?.message ?? ""), queFue).toMatch(MOTIVO_AUTORA);
+        // Contra la base, después de CADA intento: ni estado, ni constancia de
+        // revisión, ni motivo de cierre, ni solicitud de antecedentes.
+        expect(
+          enLaBase(
+            id,
+            "status || '|' || coalesce(reviewed_by::text, '') || '|' || coalesce(closure_reason, '') || '|' || coalesce(info_request, '')",
+          ),
+          queFue,
+        ).toBe("submitted|||");
+      }
+    }
+  });
+
+  test("otra gestora regional de la Secretaría Técnica sí lo declara admisible", async ({
+    page,
+    context,
+  }) => {
+    // El lado positivo desde fuera: otra persona, mismo rol y misma
+    // organización que la autora en (a). Si tampoco pudiera, (a) no mediría la
+    // regla de autoría sino una revisión rota para todos.
+    const id = nuevoDesafio(`${MARCA} admisible desde la ST`);
+    consultar(`UPDATE challenge SET status='submitted' WHERE id='${id}'`);
+    await entrarComo(context, otraRegional);
+    await page.goto(`/challenges/${id}`, { waitUntil: "networkidle" });
+
+    await expect(page.locator("h1").first()).toContainText(MARCA);
+    for (const nombre of LOS_TRES_BOTONES) {
+      await expect(page.getByRole("button", { name: nombre })).toBeVisible();
+    }
+    await expect(page.locator("main")).not.toContainText(MOTIVO_AUTORA);
+
     await page.getByRole("button", { name: /declarar admisible/i }).click();
 
-    await expect(avisoDeError(page)).toContainText(/no la puede hacer quien creó el desafío/i);
-    expect(enLaBase(id, "status"), "el estado cambió pese al rechazo").toBe("submitted");
+    await expect.poll(() => enLaBase(id, "status"), { timeout: 15_000 }).toBe("admissible");
+    expect(enLaBase(id, "reviewed_by"), "admisible sin constancia de quién revisó").toBe(
+      otraRegional.identityId,
+    );
+    // Decidido: la ficha deja de ofrecer la decisión.
+    await esperaSinControlesDeDecision(page);
   });
 
   test("la segunda gestora sí lo declara admisible", async ({ page, context }) => {

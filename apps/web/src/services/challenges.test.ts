@@ -7,7 +7,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { apiClient } from './api';
-import { leidoPorInvitacion, listInvitedChallenges, TOPE_DEL_LISTADO } from './challenges';
+import {
+  leidoPorInvitacion,
+  listInvitedChallenges,
+  reviewChallenge,
+  TOPE_DEL_LISTADO,
+} from './challenges';
 
 vi.mock('./api', () => ({ apiClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 
@@ -96,5 +101,34 @@ describe('listInvitedChallenges', () => {
   it('el fallo se propaga: «no se pudo leer» no se convierte en «no te han invitado»', async () => {
     vi.mocked(apiClient.get).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
     await expect(listInvitedChallenges()).rejects.toThrow('No se pudo conectar con el servidor.');
+  });
+});
+
+describe('reviewChallenge · qué viaja en el cuerpo (#350)', () => {
+  const RUTA = '/challenges/ch-1/actions/review';
+  /** El cuerpo como sale por la red: `JSON.stringify` es lo que hace el cliente. */
+  const cuerpoEnviado = () => JSON.stringify(vi.mocked(apiClient.post).mock.calls[0]![1]);
+
+  it('declarar admisible envía sólo el resultado: ni nota, ni cadena vacía', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue(desafio({ status: 'admissible' }));
+    await reviewChallenge('ch-1', 'admisible');
+    expect(apiClient.post).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(apiClient.post).mock.calls[0]![0]).toBe(RUTA);
+    // La nota no se guarda con «admisible» (concilio del 13-10-2026): la
+    // pantalla no la manda, y esto fija el cuerpo exacto.
+    expect(cuerpoEnviado()).toBe('{"outcome":"admisible"}');
+  });
+
+  it('el otro lado: pedir antecedentes y declarar inadmisible sí llevan la nota', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue(desafio({ status: 'draft' }));
+    await reviewChallenge('ch-1', 'antecedentes', 'Falta el volumen anual de fruta.');
+    expect(cuerpoEnviado()).toBe(
+      '{"outcome":"antecedentes","note":"Falta el volumen anual de fruta."}',
+    );
+    vi.mocked(apiClient.post).mockClear();
+    await reviewChallenge('ch-1', 'inadmisible', 'No corresponde al territorio del piloto.');
+    expect(cuerpoEnviado()).toBe(
+      '{"outcome":"inadmisible","note":"No corresponde al territorio del piloto."}',
+    );
   });
 });

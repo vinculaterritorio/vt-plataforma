@@ -4719,7 +4719,7 @@ paths:
       tags: [challenges]
       operationId: reviewChallenge
       summary: "Registrar el resultado de la revisión (P-05: la hace otra identidad)"
-      description: "admisible → 'admissible'; antecedentes → vuelve a 'draft' con infoRequest; inadmisible → 'closed' con closureReason. Quien creó el desafío no puede revisarlo (CHECK challenge_revision_no_es_autorrevision, por identidad). Desde 0081 (decisión del dueño ratificada el 07-10-2026) también decide la organización que revisa la admisibilidad de lo que otra le envió (kind = operador; misma región si ambas la declaran): sólo sobre un desafío 'submitted' (si ya se decidió, 409), y el evento queda en el historial de la organización dueña con detail.reviewerOrganizationId."
+      description: "admisible → 'admissible'; antecedentes → vuelve a 'draft' con infoRequest; inadmisible → 'closed' con closureReason. Quien creó el desafío no decide su admisibilidad, con ninguno de los tres resultados: 403 VT_AUTH_FORBIDDEN, comprobado por identidad antes de escribir y después del 404 de visibilidad (#350, concilio del 13-10-2026; el CHECK challenge_revision_no_es_autorrevision queda de segunda barrera). Si quien mira puede decidir lo dice la ficha: Challenge.puedeDecidirAdmisibilidad. Con admisible, note se ignora: no se guarda en ningún sitio. Desde 0081 (decisión del dueño ratificada el 07-10-2026) también decide la organización que revisa la admisibilidad de lo que otra le envió (kind = operador; misma región si ambas la declaran): sólo sobre un desafío 'submitted' (si ya se decidió, 409), y el evento queda en el historial de la organización dueña con detail.reviewerOrganizationId."
       x-vt-policy: challenge.review
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -4731,13 +4731,13 @@ paths:
               required: [outcome]
               properties:
                 outcome: {type: string, enum: [admisible, antecedentes, inadmisible]}
-                note: {type: string, description: Obligatoria (>= 10 tras recortar) salvo en 'admisible', nullable: true}
+                note: {type: string, description: "Obligatoria (>= 10 tras recortar) salvo en 'admisible'. Con 'admisible' se ignora: no se guarda", nullable: true}
       responses:
         "200":
           description: Desafío tras la revisión; audita ChallengeAdmitted / ChallengeInfoRequested / ChallengeRejected
           content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}
         "400":
-          description: "outcome fuera del catálogo, nota < 10 cuando hace falta, o autorrevisión — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "outcome fuera del catálogo o nota < 10 cuando hace falta — VT_VALIDATION_FAILED. También: Idempotency-Key malformada. La autorrevisión ya no responde 400: es 403 (#350)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.challenge.review"}
@@ -6463,7 +6463,7 @@ components:
       description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `challenge.export` (gestor_institucional, gestor_regional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.challenge.review:
-      description: Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `challenge.review` (gestor_regional, gestor_institucional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN.
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no está entre los que tienen `challenge.review` (gestor_regional, gestor_institucional) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN. O quien pide es quien creó el desafío (#350): VT_AUTH_FORBIDDEN, sea cual sea el resultado que envíe y actúe con la organización que actúe; el mensaje es el mismo texto de Challenge.motivoNoPuedeDecidirAdmisibilidad"
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.challenge.view:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `challenge.view` no distingue roles: basta una membresía activa. En act-as de plataforma se permite (lectura)."
@@ -6822,6 +6822,40 @@ components:
           readOnly: true
           enum: [owner, admissibility_review, invitation]
           description: "Por qué lee este desafío la organización activa. owner: es suyo. admissibility_review: se lo enviaron a revisar (0081): lee y decide en actions/review. invitation: la invitaron a colaborar (0089): sólo lee, y responde su invitación en /collaboration-invitations/{id}/actions/respond"
+        # #350 (concilio del 13-10-2026). El par lo devuelve `comoDesafio` en
+        # TODAS las respuestas de /challenges, como `access` y `visibleTo`, y por
+        # lo mismo que ellos no está en `required`: POST
+        # /needs/{id}/actions/convert arma su Challenge aparte y no lo trae.
+        # Nombres y forma, los de puedeValidar / motivoNoPuedeValidar en
+        # Capability. De quién creó el desafío no viaja nada.
+        puedeDecidirAdmisibilidad:
+          type: boolean
+          readOnly: true
+          description: >-
+            Quien mira puede decidir la admisibilidad de este desafío en POST
+            /challenges/{id}/actions/review. Es la misma decisión que toma esa
+            operación, calculada en el servidor con la sesión. true sólo si se
+            cumplen las cuatro: el desafío está submitted; se lee como dueña o
+            por el alcance de revisión (access owner o admissibility_review, no
+            invitation); el rol del contexto tiene challenge.review
+            (gestor_regional o gestor_institucional); y quien mira no es quien
+            creó el desafío. La última va por identidad, no por organización:
+            vale igual si actúa como la Secretaría Técnica. true no promete el
+            2xx: si otra persona decide antes, la operación responde 409. La
+            interfaz decide con este campo si ofrece los controles de decisión;
+            no con una lista de roles.
+        motivoNoPuedeDecidirAdmisibilidad:
+          type: string
+          nullable: true
+          readOnly: true
+          description: >-
+            Texto para la persona, qué pasó y qué hacer, cuando hay una decisión
+            pendiente (el desafío está submitted) y quien mira no puede tomarla.
+            Es el mismo texto del 403 que recibiría: el del guard si su rol no
+            revisa, o el del servicio si creó el desafío (si se dan las dos,
+            el del rol, que es el que responde antes). null si puede decidir, y
+            null también cuando no hay nada que decidir: el desafío no está
+            submitted o se lee por invitación.
         visibleTo:
           type: object
           readOnly: true

@@ -193,9 +193,20 @@ export default function ChallengeDetailPage() {
   const presentadoPor = row?.organizationName ?? 'otra organización';
   // Editar es de la dueña: el rol no basta si el desafío es de otra organización.
   const canEdit = canEditNeedDraft(org?.role) && !ajeno;
-  // `challenge.review` es otra policy del guard, con otro conjunto de roles.
-  // Solo el rol: `policy.guard.ts:364` exige CHALLENGE_REVIEW_ROLES.
-  const canReview = canReviewChallenge(org?.role);
+  /*
+   * #350 (concilio del 13-10-2026). Quién DECIDE la admisibilidad ya no sale
+   * de aquí: lo dice el servidor en `row.puedeDecidirAdmisibilidad`, que
+   * <ChallengeLifecycle> lee del desafío y sólo acepta como `true` explícito.
+   * Hasta ese día esta línea era `canReview` y encendía los tres botones con el
+   * rol solo; el rol no sabe quién creó el desafío, y a la autora se le
+   * ofrecía una decisión que no es suya.
+   *
+   * Lo que queda es el ROL, y sólo elige qué se le dice a quien mira: el
+   * motivo del servidor se muestra a quien su rol revisa, no a la empresa.
+   */
+  const rolRevisa = canReviewChallenge(org?.role);
+  /** Hay una decisión pendiente y el servidor dijo que quien mira puede tomarla. */
+  const decide = row?.status === 'submitted' && row.puedeDecidirAdmisibilidad === true;
   const locked = row !== null && row.status !== 'draft';
   const fieldsReadOnly = locked || !canEdit;
   /*
@@ -656,8 +667,13 @@ export default function ChallengeDetailPage() {
            enviaron a revisar, y sólo para eso. */
         <p className={ficha.caption}>
           <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} lo envió a
-          la revisión de admisibilidad de {conPunto(orgName)} Puedes leerlo, con su
-          necesidad de origen y sus documentos, y decidir su admisibilidad.
+          la revisión de admisibilidad de {conPunto(orgName)}{' '}
+          {/* «Y decidir» sólo si hay algo que decidir y el servidor dijo que
+              quien mira puede (#350): a quien creó el desafío no se le promete
+              arriba lo que el ciclo le explica abajo que no es suyo. */}
+          {row.status === 'submitted' && !decide
+            ? 'Puedes leerlo, con su necesidad de origen y sus documentos.'
+            : 'Puedes leerlo, con su necesidad de origen y sus documentos, y decidir su admisibilidad.'}
         </p>
       ) : (
         <>
@@ -711,8 +727,11 @@ export default function ChallengeDetailPage() {
         <ChallengeLifecycle
           challenge={row}
           canAct={canEdit}
-          canReview={canReview}
+          canReview={rolRevisa}
           onChanged={setRow}
+          // #350. Tras un 409 a una decisión —otra persona decidió antes— el
+          // ciclo pide releer: lo que se ofrece después lo dice el servidor.
+          onRecargar={reload}
           revisionExterna={ajeno ? { presentadoPor: row.organizationName ?? null } : null}
         />
       )}

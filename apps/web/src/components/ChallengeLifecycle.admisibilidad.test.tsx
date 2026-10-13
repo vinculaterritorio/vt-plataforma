@@ -96,11 +96,21 @@ const comoEmpresa = async (c: Challenge) => {
   return vista;
 };
 
-/** La Secretaría Técnica: no escribe lo ajeno, revisa, y el desafío es de otra organización. */
+/**
+ * La Secretaría Técnica: no escribe lo ajeno, revisa, y el desafío es de otra organización.
+ *
+ * #350. Que pueda DECIDIR lo dice el servidor (`puedeDecidirAdmisibilidad`), no
+ * el rol: el doble lo trae como lo entregaría el API a quien revisa y no creó
+ * el desafío —`true` sólo mientras está en revisión—.
+ */
 const comoRevisora = (c: Challenge, onChanged = vi.fn(), canReview = true) =>
   render(
     <ChallengeLifecycle
-      challenge={{ ...c, ownedByActiveOrganization: false }}
+      challenge={{
+        puedeDecidirAdmisibilidad: canReview && c.status === 'submitted',
+        ...c,
+        ownedByActiveOrganization: false,
+      }}
       canAct={false}
       canReview={canReview}
       onChanged={onChanged}
