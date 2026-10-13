@@ -33,7 +33,7 @@
  * anuncia a la empresa y lo que el API sirve—; no se suben ni se borran. De una
  * «sin confirmar» no se piden: no se sabe con qué alcance se leería. D2
  * (interina): a quien lee por región el API le manda `originalText: null`, y
- * la ficha dice que el texto original no se comparte.
+ * la ficha dice que aquí no se muestra, sin afirmar por qué.
  */
 
 /*

@@ -17,7 +17,7 @@
  *  · abre la ficha: sólo lectura —sin edición, sin asistente de IA, sin
  *    conversión, sin historial— y sin pedirle al API nada de eso; sus
  *    documentos se listan y se descargan, sin subir ni borrar (concilio del
- *    13-10-2026, D1), y del texto original dice que no se comparte (D2,
+ *    13-10-2026, D1), y del texto original dice que aquí no se muestra (D2,
  *    interina: el API manda `originalText: null` a quien lee por región);
  *  · la EMPRESA, dueña, ve la misma fila como suya;
  *  · la base queda como estaba: nadie escribió la necesidad ni llamó a la IA.
@@ -278,10 +278,8 @@ async function esSoloLectura(page: Page): Promise<void> {
   await expect(bloque.getByRole("button", { name: `Descargar ${NOMBRE_DOCUMENTO}` })).toBeVisible();
   await expect(bloque.locator("button")).toHaveCount(1);
   await expect(bloque.locator('a, input, textarea, select, [tabindex], input[type="file"]')).toHaveCount(0);
-  // D2: el texto original no se comparte, y se dice.
-  await expect(bloque).toContainText(
-    "El texto original no se comparte: lo ve sólo la organización que registró la necesidad.",
-  );
+  // D2: el texto original llega nulo, y la ficha dice que aquí no se muestra.
+  await expect(bloque).toContainText("Aquí no se muestra el texto con el que se registró la necesidad.");
 }
 
 test.describe("#329 · una universidad lee la necesidad convertida de una empresa de su región", () => {

@@ -19,7 +19,8 @@
  *
  * Segunda ronda del concilio. D1: los documentos de una necesidad AJENA se
  * listan y se descargan, y no se suben ni se borran. D2 (interina): el API
- * manda `originalText: null` a quien lee por región, y la ficha lo DICE.
+ * manda `originalText: null` a quien lee por región, y la ficha dice que aquí
+ * no se muestra (texto neutro: `null` también es «no tiene texto original»).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -200,7 +201,7 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     await esSoloLectura({ documentos: true });
   });
 
-  it('AJENA con `originalText: null` (lo que manda el API a quien lee por región): dice que no se comparte', async () => {
+  it('AJENA con `originalText: null` (lo que manda el API a quien lee por región): dice que aquí no se muestra', async () => {
     vi.mocked(getNeed).mockResolvedValue({
       ...base,
       status: 'converted',
@@ -212,14 +213,14 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     await screen.findByRole('heading', { level: 1, name: 'Riego tecnificado' });
     const texto = textoDe(container);
     expect(texto).toContain('Texto con el que se registró');
-    expect(texto).toContain(
-      'El texto original no se comparte: lo ve sólo la organización que registró la necesidad.',
-    );
+    expect(texto).toContain('Aquí no se muestra el texto con el que se registró la necesidad.');
+    // Neutro (H4): no afirma que exista ni que alguien más lo vea.
+    expect(texto).not.toMatch(/no se comparte|lo ve sólo/i);
     // Ni un hueco ni un «sin texto», que se leería como que la empresa no escribió nada.
     expect(texto).not.toMatch(/sin texto|no hay texto/i);
   });
 
-  it('AJENA con texto original (quien revisa la admisibilidad lo recibe): lo muestra, y no dice que no se comparte', async () => {
+  it('AJENA con texto original (quien revisa la admisibilidad lo recibe): lo muestra, y no pone el aviso', async () => {
     vi.mocked(getNeed).mockResolvedValue({
       ...base,
       status: 'converted',
@@ -231,7 +232,7 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     await screen.findByRole('heading', { level: 1, name: 'Riego tecnificado' });
     const texto = textoDe(container);
     expect(texto).toContain('se nos pudre la fruta');
-    expect(texto).not.toMatch(/no se comparte/);
+    expect(texto).not.toMatch(/no se muestra/);
   });
 
   it('AJENA: si los documentos no se pueden leer, lo dice y deja reintentar; no lo disfraza de «no tiene»', async () => {
@@ -260,8 +261,8 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     expect(texto).toMatch(/Recarga la página/);
     expect(texto).not.toMatch(/La registró/);
     expect(texto).toContain('Los productores pierden agua por riego tendido.');
-    // Sin confirmar no se afirma tampoco que el original «no se comparte».
-    expect(texto).not.toMatch(/no se comparte/);
+    // Sin confirmar tampoco se pone el aviso del texto original.
+    expect(texto).not.toMatch(/no se muestra/);
     await esSoloLectura({ documentos: false });
   });
 

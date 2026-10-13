@@ -34,7 +34,11 @@
  *         necesidad «sin confirmar») no se pinta ni el encabezado.
  *       · D2, interina — a quien lee por región el API le manda
  *         `originalText: null`. No se deja un hueco ni se dice «sin texto»: se
- *         DICE que el texto original no se comparte.
+ *         dice que aquí no se muestra. El texto es NEUTRO a propósito (H4 del
+ *         CONTRA): `null` es también lo que recibe quien revisa la
+ *         admisibilidad cuando la necesidad de verdad no tiene texto original,
+ *         y el contrato de `Need` no dice por qué se lee. «No se comparte»
+ *         sería falso en ese caso; «aquí no se muestra» es cierto en los dos.
  */
 
 'use client';
@@ -89,8 +93,9 @@ export function NecesidadEnLectura(props: Props) {
   /*
    * #329, D2. En la ficha de una necesidad AJENA el API manda el texto original
    * nulo a quien lee por región. `null` exacto y `false` exacto: lo dice el
-   * contrato, no una suposición. En el modo `origen` no aplica: quien revisa la
-   * admisibilidad sí lo recibe.
+   * contrato, no una suposición. La pantalla no sabe si es nulo porque no se
+   * comparte o porque no existe, así que no afirma ninguna de las dos cosas.
+   * En el modo `origen` no se pinta: ahí nunca se pintó un original ausente.
    */
   const originalNoCompartido =
     enFicha && need.ownedByActiveOrganization === false && need.originalText === null;
@@ -145,10 +150,7 @@ export function NecesidadEnLectura(props: Props) {
         {originalNoCompartido && (
           <>
             <dt>Texto con el que se registró</dt>
-            <dd>
-              El texto original no se comparte: lo ve sólo la organización que registró la
-              necesidad.
-            </dd>
+            <dd>Aquí no se muestra el texto con el que se registró la necesidad.</dd>
           </>
         )}
       </dl>

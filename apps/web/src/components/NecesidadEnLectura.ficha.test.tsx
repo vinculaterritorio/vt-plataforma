@@ -9,8 +9,8 @@
  *  · D1 — los documentos de una necesidad ajena se listan y se descargan; no se
  *    suben ni se borran. Sin la propiedad `documentos` (la necesidad «sin
  *    confirmar») no se pinta ni el encabezado.
- *  · D2, interina — con `originalText: null` en una ajena, el bloque DICE que
- *    el texto original no se comparte.
+ *  · D2, interina — con `originalText: null` en una ajena, el bloque dice que
+ *    aquí no se muestra el texto original (neutro: vale también si no existe).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -92,15 +92,16 @@ describe('#329 · NecesidadEnLectura, modo «ficha»', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('D2 · `originalText: null` en una ajena: dice que el texto original no se comparte', () => {
+  it('D2 · `originalText: null` en una ajena: dice que aquí no se muestra, sin afirmar por qué', () => {
     const { container } = render(<NecesidadEnLectura modo="ficha" need={need} />);
     expect(screen.getByText('Texto con el que se registró')).toBeDefined();
     expect(
-      screen.getByText(
-        'El texto original no se comparte: lo ve sólo la organización que registró la necesidad.',
-      ),
+      screen.getByText('Aquí no se muestra el texto con el que se registró la necesidad.'),
     ).toBeDefined();
     expect(container.textContent).not.toMatch(/sin texto/i);
+    // H4 del CONTRA: `null` es también «no tiene texto original» para quien
+    // revisa la admisibilidad. No se afirma por qué falta ni quién lo ve.
+    expect(container.textContent).not.toMatch(/no se comparte|lo ve sólo/i);
   });
 
   it('D2 · si el texto original SÍ llega (quien revisa la admisibilidad), se muestra y no se dice que no se comparte', () => {
@@ -108,21 +109,21 @@ describe('#329 · NecesidadEnLectura, modo «ficha»', () => {
       <NecesidadEnLectura modo="ficha" need={{ ...need, originalText: 'se nos pudre la fruta' }} />,
     );
     expect(screen.getByText('se nos pudre la fruta')).toBeDefined();
-    expect(container.textContent).not.toMatch(/no se comparte/);
+    expect(container.textContent).not.toMatch(/no se muestra/);
   });
 
   it('D2 · no lo afirma de lo que no se sabe ajeno: sin el campo del contrato, calla', () => {
     const sinCampo = { ...need } as Need;
     delete sinCampo.ownedByActiveOrganization;
     const { container } = render(<NecesidadEnLectura modo="ficha" need={sinCampo} />);
-    expect(container.textContent).not.toMatch(/no se comparte/);
+    expect(container.textContent).not.toMatch(/no se muestra/);
   });
 
   it('D2 · en el modo «origen» (ficha del desafío) no aplica: quien revisa recibe el texto', () => {
     const { container } = render(
       <NecesidadEnLectura need={need} documentos={[]} onReintentarDocumentos={vi.fn()} />,
     );
-    expect(container.textContent).not.toMatch(/no se comparte/);
+    expect(container.textContent).not.toMatch(/no se muestra/);
   });
 
   it('pasa axe con documentos, sin ellos y con el aviso del texto original', async () => {
