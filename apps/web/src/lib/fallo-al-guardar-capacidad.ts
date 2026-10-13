@@ -39,6 +39,8 @@ export interface FalloAlGuardar {
   que: string;
   /** El motivo del servidor, cuando el fallo no es de un campo. */
   detalle?: string;
+  /** Qué hacer, cuando no vale el consejo general de la página (reintentar). */
+  queHacer?: string;
   campo: Campo | null;
 }
 

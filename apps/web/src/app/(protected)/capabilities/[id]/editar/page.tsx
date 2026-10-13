@@ -19,6 +19,7 @@ import {
   ID_DE_CAMPO,
   SIN_DETALLE,
   campoQueSenalaElServidor,
+  estadoHttp,
   type Campo,
   type FalloAlGuardar,
 } from '@/lib/fallo-al-guardar-capacidad';
@@ -56,6 +57,38 @@ const NO_SE_GUARDO = 'No se guardaron los cambios.';
 const QUE_HACER =
   'Lo que escribiste sigue en los campos, así que puedes volver a intentarlo. ' +
   'Si la capacidad cambió o ya no está disponible, vuelve al listado para ver cómo quedó.';
+
+/**
+ * UN 404 AL GUARDAR NO SE EXPLICA CON LAS PALABRAS DEL SERVIDOR (H-2 del
+ * CONTRA sobre `21d76c7`). Es el único error del que no se pinta el mensaje:
+ * puede ser dos cosas, y el servidor sólo sabe redactar bien una.
+ *
+ *  · La capacidad ya no existe o dejó de ser de esta institución: «Esa
+ *    capacidad no existe o no está disponible».
+ *  · El API que responde no tiene la ruta de editar (la web puede ir
+ *    desplegada por delante): «Esa dirección no existe en el API. Revisa la
+ *    ruta y vuelve a intentarlo», que le habla a quien programa, no a quien
+ *    edita, y le pide revisar algo que no puede ver.
+ *
+ * La página no distingue una de otra —el código es el mismo—, así que dice lo
+ * que es cierto en las dos y qué hacer. Reintentar no sirve en ninguna.
+ */
+const YA_NO_SE_PUEDE_EDITAR =
+  'Esta capacidad ya no se puede editar desde aquí: puede que ya no exista, o que la edición todavía no esté disponible.';
+const QUE_HACER_SI_NO_ESTA =
+  'Vuelve al listado para ver si sigue ahí y qué se puede hacer con ella. ' +
+  'Lo que escribiste sigue en los campos, por si quieres copiarlo antes de salir.';
+
+/**
+ * EL API QUE RESPONDE NO SABE EDITAR (H-2). `puedeValidar` viene en cada
+ * capacidad desde el mismo API que trae `PATCH /capabilities/{id}`; uno
+ * anterior no lo manda. El listado ya no ofrece «Editar» en ese caso, pero a
+ * esta página se llega también por la dirección: pintaba el formulario entero
+ * y el guardado fallaba siempre. No se ofrece lo que no se puede confirmar.
+ */
+const EDICION_NO_DISPONIBLE =
+  'La edición de capacidades todavía no está disponible: el servidor aún no la ofrece. ' +
+  'No se ha cambiado nada. Vuelve al listado; cuando esté disponible, el enlace «Editar» aparecerá en la fila de la capacidad.';
 
 /**
  * QUÉ SE PIERDE AL GUARDAR UN CAMBIO, dicho ANTES de guardarlo (I-13, tal como
@@ -305,6 +338,19 @@ export default function EditCapabilityPage() {
     );
   }
 
+  if (typeof capacidad.puedeValidar !== 'boolean') {
+    return (
+      <div className={styles.page}>
+        <PageHeader
+          organizacion={org.organizationName}
+          titulo="Editar capacidad"
+          bajada={EDICION_NO_DISPONIBLE}
+        />
+        <VolverAlListado />
+      </div>
+    );
+  }
+
   const esDePersona = capacidad.subjectType === 'persona';
   // Con comprobación de clave propia: `QUE_ANULA_GUARDAR['toString']` existe
   // por herencia y no es un aviso.
@@ -375,15 +421,25 @@ export default function EditCapabilityPage() {
       });
       router.push('/capabilities');
     } catch (err) {
-      const campo = campoQueSenalaElServidor(err);
+      // Un 404 no es de ningún campo, diga lo que diga `details`.
+      const noEsta = estadoHttp(err) === 404;
+      const campo = noEsta ? null : campoQueSenalaElServidor(err);
       const mensaje = detalleDelFallo(err);
       setFallo(
-        campo
-          ? // El servidor dice qué campo: su mensaje ya es el del campo.
-            { que: mensaje ?? NO_SE_GUARDO, campo }
-          : // No es de un campo (403, red, la capacidad ya no está) o no se
-            // sabe de cuál: qué pasó, por qué y qué hacer, sin marcar ninguno.
-            { que: NO_SE_GUARDO, detalle: mensaje ?? SIN_DETALLE, campo: null },
+        noEsta
+          ? // Sin el mensaje del servidor: ver `YA_NO_SE_PUEDE_EDITAR`.
+            {
+              que: NO_SE_GUARDO,
+              detalle: YA_NO_SE_PUEDE_EDITAR,
+              queHacer: QUE_HACER_SI_NO_ESTA,
+              campo: null,
+            }
+          : campo
+            ? // El servidor dice qué campo: su mensaje ya es el del campo.
+              { que: mensaje ?? NO_SE_GUARDO, campo }
+            : // No es de un campo (403, red) o no se sabe de cuál: qué pasó,
+              // por qué y qué hacer, sin marcar ninguno.
+              { que: NO_SE_GUARDO, detalle: mensaje ?? SIN_DETALLE, campo: null },
       );
       setSaving(false);
       enfocarDondeSeLee(campo);
@@ -433,7 +489,7 @@ export default function EditCapabilityPage() {
         <div ref={falloRef} tabIndex={-1} role="alert" className={styles.error}>
           <p className={styles.errorQue}>{fallo.que}</p>
           {fallo.detalle && <p className={styles.errorDetalle}>{fallo.detalle}</p>}
-          {!fallo.campo && <p className={styles.errorDetalle}>{QUE_HACER}</p>}
+          {!fallo.campo && <p className={styles.errorDetalle}>{fallo.queHacer ?? QUE_HACER}</p>}
         </div>
       )}
 

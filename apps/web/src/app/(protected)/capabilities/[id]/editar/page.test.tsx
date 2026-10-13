@@ -731,6 +731,74 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
     });
   });
 
+  describe('contra un API que no sabe editar (H-2 del CONTRA)', () => {
+    /** La capacidad tal como la manda un API anterior a `PATCH /capabilities/{id}`. */
+    const delApiAnterior = () => {
+      const c = mockCapacidad() as unknown as Record<string, unknown>;
+      delete c.puedeValidar;
+      delete c.motivoNoPuedeValidar;
+      delete c.puedeRetirarDictamen;
+      delete c.motivoNoPuedeRetirarDictamen;
+      return c as unknown as Capability;
+    };
+
+    it('si la capacidad no trae `puedeValidar`, no pinta el formulario: dice que la edición aún no está disponible', async () => {
+      // El listado ya no ofrece «Editar» en ese caso, pero aquí se llega
+      // también escribiendo la dirección: salía el formulario entero y el
+      // guardado fallaba siempre.
+      vi.mocked(getCapability).mockResolvedValue(delApiAnterior());
+      render(<EditCapabilityPage />);
+      expect(
+        await screen.findByText(/La edición de capacidades todavía no está disponible: el servidor aún no la ofrece\./),
+      ).toBeDefined();
+      expect(screen.getByText(/No se ha cambiado nada\./)).toBeDefined();
+      expect(screen.queryByLabelText('Título')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Volver a capacidades' }).getAttribute('href')).toBe(
+        '/capabilities',
+      );
+      expect(updateCapability).not.toHaveBeenCalled();
+    });
+
+    it('axe sin violaciones en ese estado', async () => {
+      vi.mocked(getCapability).mockResolvedValue(delApiAnterior());
+      const { container } = render(<EditCapabilityPage />);
+      await screen.findByText(/todavía no está disponible/);
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it.each([
+      // Lo que responde el API cuando la ruta no existe (`app.module.ts`).
+      ['la ruta no existe', 'Esa dirección no existe en el API. Revisa la ruta y vuelve a intentarlo.'],
+      // Lo que responde cuando la capacidad ya no está.
+      ['la capacidad ya no está', 'Esa capacidad no existe o no está disponible.'],
+    ])('un 404 al guardar (%s) no pinta el mensaje del servidor: dice qué pasó y qué hacer', async (_caso, delServidor) => {
+      vi.mocked(updateCapability).mockRejectedValue(
+        Object.assign(new Error(delServidor), { status: 404, code: 'VT_NOT_FOUND', details: [{ field: 'title' }] }),
+      );
+      const user = userEvent.setup();
+      render(<EditCapabilityPage />);
+      await waitFor(() => expect(screen.getByLabelText('Título')).toBeDefined());
+      await user.type(screen.getByLabelText('Descripción'), ' y más');
+      await user.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+
+      const alerta = await screen.findByRole('alert');
+      const texto = alerta.textContent ?? '';
+      expect(texto).toContain('No se guardaron los cambios.');
+      expect(texto).toContain('Esta capacidad ya no se puede editar desde aquí');
+      expect(texto).toContain('Vuelve al listado para ver si sigue ahí');
+      expect(texto).toContain('por si quieres copiarlo antes de salir');
+      // Ni «la dirección», ni «la ruta», ni el consejo de reintentar.
+      expect(texto).not.toMatch(/dirección|ruta|API|volver a intentarlo/);
+      expect(texto).not.toMatch(/VT_[A-Z_]+|404/);
+      // Un 404 no es de ningún campo, diga lo que diga `details`.
+      expect(document.querySelectorAll('[aria-invalid="true"]').length).toBe(0);
+      await waitFor(() => expect(document.activeElement).toBe(alerta));
+      // Lo escrito sigue ahí, para poder copiarlo.
+      expect((screen.getByLabelText('Descripción') as HTMLTextAreaElement).value).toContain(' y más');
+    });
+  });
+
   describe('cuando la capacidad no se puede leer', () => {
     it('un fallo de lectura lo dice, con el detalle, y «Reintentar» la vuelve a pedir', async () => {
       vi.mocked(getCapability)
