@@ -70,3 +70,10 @@ RESULTADO.md (dictamen en elaboración),base.log,http.log,e2e.log,quick.log,gate
 ## Resultado al reanudar (2026-10-13)
 
 Gate propio completado: EXIT 0 en 9m33.559s, código evaluado `fba891b085b8d98b53ae0402986b1fd40df44702`; cifras y límites en RESULTADO.md y gate.log. El baseline L-213 de otra sesión en f2ecad02 coincide en conteos, no se atribuye a Codex. `origin/main` consultado tras fetch = `c207e5aad04984dbc440463323b0608e0e0eefc5`, delta sólo incidentes/orquestación/LEDGER. Candado libre. Pendiente: registrar gate, refrescar e integrar con `integrar-rama`, sin paso de modificar el árbol principal ajeno; publicar evidencia final y confirmar por lectura issue/Project. Vigilar productivo sigue limitado: no autenticación real medida aquí.
+
+## Estado de integración coordinada (13-10-2026, 20:35Z)
+
+- `origin/main` leído: `c207e5aad04984dbc440463323b0608e0e0eefc5` (sin avance desde el gate).
+- La rama local `agy/343-verif` tiene sólo `apps/web/src/components/CoberturaTerritorial.test.tsx`, sin solapar los dos archivos de prueba de esta entrega. Su script `integrar-rama.sh` se observó activo; no se tocó ni su proceso ni su worktree. El registro operativo mantiene un único integrador.
+- Primera corrida propia, sobre c207e5aa: merge limpio y `tsc` web verde; al detectar vitest activo en el árbol principal se interrumpió antes de terminar la medición. Segunda corrida propia se interrumpió durante instalación al observar el integrador de Agy; no llegó a vitest ni al push. Ninguna corrida equivale a verificación de integración completa. No se empujó nada.
+- Se publicó coordinación en comentarios de #343 (`issuecomment-6154623148`, `issuecomment-6154662164`). No hay respuesta humana en el último corte. Al terminar Agy, consultar origin/main; si cambió, integrar sobre esa punta y volver a medir. Si sigue c207e5aa, ejecutar el flujo único de integrar-rama completo. Sólo después actualizar Proyecto y verificar SHA/cierre.
