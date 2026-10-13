@@ -160,6 +160,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * en el render, y tiene que valer en el mismo render en que llega la sesión
    * sin contexto. Se enciende junto con `setSession`, en la misma tanda, y sólo
    * se apaga si la pestaña pasa a ser de otra identidad (abajo).
+   *
+   * RECARGAR ES LLEGAR (N2 del CONTRA; decisión abierta, va al concilio). Esto
+   * es memoria de la PESTAÑA y no sobrevive a una recarga. Quien perdió su
+   * contexto y ve «no abrimos otro por ti», si pulsa F5 LLEGA: la sesión viene
+   * sin contexto, el servidor ofrece como último el que usó en otra sesión, y
+   * se le abre. Hoy es así a propósito —no hay dónde recordar entre cargas que
+   * ese contexto se perdió sin guardarlo fuera de la pestaña o sin que lo diga
+   * el servidor— y está fijado en `__tests__/ultimo-contexto.test.tsx` («N2 ·
+   * recargar es llegar»), para que cambiarlo sea una decisión y no un descuido.
    */
   const [tuvoContexto, setTuvoContexto] = useState(false);
   /*

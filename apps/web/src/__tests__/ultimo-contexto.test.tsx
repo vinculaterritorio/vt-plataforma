@@ -739,6 +739,49 @@ describe('#337 · perder el contexto a mitad de sesión no abre otro por su cuen
     expect(chipSinContexto()).toBeDefined();
     expect(screen.getByText(ELIGE)).toBeDefined();
   });
+
+  /*
+   * N2 del CONTRA de #337 — SE ESCRIBE, NO SE CAMBIA. «Recargar es llegar».
+   *
+   * La prueba de arriba dice que la pestaña que pierde su contexto no pasa sola
+   * a otro. Eso lo sabe la PESTAÑA (`tuvoContexto`), y una recarga la deja sin
+   * memoria: al cargar de nuevo la sesión llega sin contexto, el servidor
+   * ofrece como último el que la persona usó en otra sesión, y se le abre. El
+   * aviso «no abrimos otro por ti» vale, por tanto, hasta el F5.
+   *
+   * Es el comportamiento de HOY, y esta prueba lo FIJA para que cambiarlo sea
+   * una decisión y no un accidente. Si debe seguir así lo decide el concilio.
+   * La alternativa —recordar entre cargas que ese contexto se perdió y no
+   * abrir otro— necesita memoria fuera de la pestaña, o que lo diga el
+   * servidor, y no se construye sin esa decisión.
+   */
+  it('N2 · recargar es llegar: tras perder su contexto, un F5 SÍ abre el último que usó en otra sesión', async () => {
+    servidor.activa = GESTORA.membershipId;
+    servidor.ultima = REPRESENTANTE.membershipId;
+    const pestana = monta();
+    expect(await screen.findByRole('heading', { level: 1, name: /como gestor_institucional$/ })).toBeDefined();
+
+    servidor.vigentes.delete(GESTORA.membershipId);
+    servidor.activa = null;
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const aviso = await screen.findByRole('alert');
+    await asentar();
+    expect(aviso.textContent).toContain('El contexto en el que estabas ya no está disponible');
+    expect(aviso.textContent).toContain('no abrimos otro por ti');
+    expect(pedidasDe(ACTIVAR), 'antes de recargar no se abre nada: eso es H2').toEqual([]);
+
+    // F5: la pestaña empieza de cero. Que tuvo un contexto y lo perdió no lo
+    // recuerda nadie: ni ella, ni el servidor.
+    pestana.unmount();
+    monta();
+
+    expect(await screen.findByRole('heading', { level: 1, name: /como representante_empresarial$/ })).toBeDefined();
+    expect(pedidasDe(ACTIVAR)).toEqual([`${ACTIVAR} ${REPRESENTANTE.membershipId}`]);
+    expect(servidor.activa).toBe(REPRESENTANTE.membershipId);
+    expect(screen.queryByRole('alert'), 'tras recargar no queda rastro del aviso').toBeNull();
+  });
 });
 
 /*
