@@ -20,10 +20,14 @@
  *
  * QUÉ PROMETE ESTE TEXTO, contrastado con `responderInvitacion` de
  * `apps/api/src/modules/matching/match.service.ts` y con el contrato
- * (`ReceivedInvitation`, `getChallenge`) el 09-10-2026:
- *  · la invitada sólo responde una invitación `enviada`; una vez rechazada, un
- *    segundo intento da 409 «ya no está pendiente»: no hay ruta para retirar el
- *    rechazo;
+ * (`ReceivedInvitation`, `getChallenge`, `respondCollaborationInvitation`) el
+ * 09-10-2026 y otra vez el 13-10-2026:
+ *  · la invitada sólo responde una invitación `enviada`. Una vez rechazada DEJA
+ *    DE LEERLA, así que un segundo intento suyo recibe **404**, con el mismo
+ *    cuerpo que una invitación inventada; no 409, como decía este comentario
+ *    hasta el 13-10 (C-9). El 409 es de la que ACEPTÓ, que sí sigue leyendo.
+ *    No hay ruta para deshacer el rechazo, ni —del otro lado— para retirar una
+ *    invitación: lo único que la corta es que venza o que se cierre el desafío;
  *  · una invitación rechazada deja de ser vigente y deja de abrirle el desafío
  *    a la invitada (404), salvo que tenga OTRA invitación vigente al mismo
  *    desafío. Por eso el texto dice «si no tiene otra»;

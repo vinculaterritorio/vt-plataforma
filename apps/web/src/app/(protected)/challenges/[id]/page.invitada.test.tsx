@@ -107,8 +107,9 @@ const comoInvitada = (over: Record<string, unknown> = {}) => ({
   scope: 'Comuna de San Carlos',
   status: 'published',
   visibility: 'ecosystem',
-  // Le llega, pero la necesidad no es suya: no se pide ni se enlaza.
-  needId: 'need-1',
+  // SIEMPRE `null` para la invitada (C-5 de #343, decisión interina C de la
+  // 0089): la invitación no entrega la necesidad de origen, ni su id.
+  needId: null,
   priority: null,
   infoRequest: null,
   infoRequestedAt: null,
@@ -189,7 +190,7 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
     expect(screen.queryByRole('button', { name: /Formular proyecto/ })).toBeNull();
     expect(screen.queryByText(/Prioridad:/)).toBeNull();
     expect(screen.queryByRole('link', { name: /necesidad de origen/ })).toBeNull();
-    // El `needId` viaja, pero pedir la necesidad daría un 404.
+    // A la invitada el `needId` le llega `null`: no hay necesidad que pedir.
     expect(getNeed).not.toHaveBeenCalled();
     expect(listNeedDocuments).not.toHaveBeenCalled();
 
@@ -493,14 +494,28 @@ describe('ficha del desafío · la invitada rechaza (0089, #343)', () => {
   });
 });
 
+/*
+ * QUÉ RECIBE LA INVITADA AL RESPONDER. Las frases y los estados son los del
+ * API (`responderInvitacion`, `match.service.ts`) y los del contrato, releídos
+ * el 13-10-2026 (C-9):
+ *
+ *   · 404 «Esa invitación no existe o no está disponible.» — la que ya figura
+ *     RECHAZADA y la que VENCIÓ: dejó de leerlas, y recibe el cuerpo de una
+ *     inventada. Hasta ese día estas pruebas simulaban ahí un 409, que el API
+ *     no da: fijaban una imagen falsa del servidor.
+ *   · 409 «Esa invitación ya no está pendiente.» — la que ya figura ACEPTADA.
+ *   · 409 «El desafío de esa invitación ya no está abierto…» — el desafío se
+ *     cerró con la ficha abierta.
+ */
 describe('ficha del desafío · responder falla (0089, #343)', () => {
-  const VENCIDA =
-    'Esa invitación venció y ya no se puede responder. Si sigue interesando, pide a la organización que la envió que te invite de nuevo.';
+  const NO_EXISTE_LA_INVITACION = 'Esa invitación no existe o no está disponible.';
+  const DESAFIO_CERRADO =
+    'El desafío de esa invitación ya no está abierto: su organización lo cerró y no hay nada que responder.';
   const YA_RESPONDIDA = 'Esa invitación ya no está pendiente.';
 
-  it('plazo vencido: la frase del servidor, y que ya no se lee', async () => {
+  it('el desafío se cerró con la ficha abierta (409): la frase del servidor, y que ya no se lee', async () => {
     const user = userEvent.setup();
-    vi.mocked(respondInvitation).mockRejectedValue(fallo(409, VENCIDA));
+    vi.mocked(respondInvitation).mockRejectedValue(fallo(409, DESAFIO_CERRADO));
     render(<ChallengeDetailPage />);
     await seccion();
     vi.mocked(getChallenge).mockRejectedValue(fallo(404, NO_EXISTE));
@@ -508,19 +523,23 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Ya no puedes leer este desafío' });
     const texto = screen.getByRole('status').textContent ?? '';
-    expect(texto).toContain(VENCIDA);
+    expect(texto).toContain(DESAFIO_CERRADO);
     // Lo que se sabe es que ESTE envío no cambió nada.
     expect(texto).toMatch(/Este envío no se registró\./);
+    expect(texto).toMatch(/Universidad de Ñuble dejó de leer este desafío\./);
     expect(texto).toMatch(/contacta a Agrícola Las Vegas Ltda\./);
     expect(texto).not.toMatch(/VT_|409|404/);
+    // Con el desafío cerrado la invitación puede seguir enviada y en plazo: no
+    // se afirma que «ya no tiene una invitación vigente».
+    expect(texto).not.toMatch(/invitación vigente/);
   });
 
   /*
    * 409 «ya no está pendiente» y, al releer, la invitación figura ACEPTADA. Dos
    * casos, y no se dicen igual:
-   *  · se quería aceptar: quedó como se quería —la respondiera otra persona de
-   *    la organización, o un envío propio anterior cuya respuesta se perdió por
-   *    la red—. Decir «tu respuesta no se registró» podría ser falso;
+   *  · se quería aceptar: quedó como se quería —la registrara quien la
+   *    registrara, o un envío propio anterior cuya respuesta se perdió por la
+   *    red—. Decir «tu respuesta no se registró» podría ser falso;
    *  · se quería rechazar: quedó lo contrario de lo que se pidió, y eso sí se
    *    dice sin rodeos.
    */
@@ -577,32 +596,48 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
     expect(respondInvitation).toHaveBeenCalledTimes(1);
   });
 
-  it('ya respondida y rechazada por otra persona: la frase del servidor, y que ya no se lee', async () => {
+  /*
+   * 404 al responder: la invitación venció, o ya figura rechazada (la rechazó
+   * otra persona de la organización, o lo anotó quien invita). El servidor
+   * entrega el cuerpo de una inventada y no dice cuál de las dos fue.
+   */
+  it('venció o ya figura rechazada (404): no adivina cuál fue, enumera las dos, y no nombra lo que no existe', async () => {
     const user = userEvent.setup();
-    vi.mocked(respondInvitation).mockRejectedValue(fallo(409, YA_RESPONDIDA));
+    vi.mocked(respondInvitation).mockRejectedValue(fallo(404, NO_EXISTE_LA_INVITACION));
     render(<ChallengeDetailPage />);
     await seccion();
     vi.mocked(getChallenge).mockRejectedValue(fallo(404, NO_EXISTE));
     await user.click(aceptar());
 
     await screen.findByRole('heading', { level: 1, name: 'Ya no puedes leer este desafío' });
-    expect(screen.getByRole('status').textContent).toContain(YA_RESPONDIDA);
+    const texto = screen.getByRole('status').textContent ?? '';
+    expect(texto).toContain(
+      'Esta invitación ya no está disponible: venció su plazo o ya se registró un rechazo.',
+    );
+    expect(texto).toMatch(/Este envío no se registró\./);
+    // «Se retiró» nombraba algo que no existe: ninguna ruta retira una invitación.
+    expect(texto).not.toMatch(/retir/i);
+    // La frase cruda del 404 no se pinta: diría «no existe» de algo que se acaba de leer.
+    expect(texto).not.toContain(NO_EXISTE_LA_INVITACION);
+    expect(texto).not.toMatch(/VT_|409|404/);
   });
 
-  it('404 al responder: no adivina cuál fue el caso, los enumera', async () => {
+  it('lo mismo al RECHAZAR una que ya venció (404): la confirmación se cierra y lo explica', async () => {
     const user = userEvent.setup();
-    vi.mocked(respondInvitation).mockRejectedValue(
-      fallo(404, 'Esa invitación no existe o no está disponible.'),
-    );
+    vi.mocked(respondInvitation).mockRejectedValue(fallo(404, NO_EXISTE_LA_INVITACION));
     render(<ChallengeDetailPage />);
     await seccion();
     vi.mocked(getChallenge).mockRejectedValue(fallo(404, NO_EXISTE));
-    await user.click(aceptar());
-
-    await screen.findByRole('heading', { level: 1, name: 'Ya no puedes leer este desafío' });
-    expect(screen.getByRole('status').textContent).toMatch(
-      /ya no está disponible: venció su plazo, ya se respondió o se retiró/,
+    await user.click(rechazar());
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sí, rechazar la invitación' }),
     );
+
+    const titulo = await screen.findByRole('heading', { level: 1, name: 'Ya no puedes leer este desafío' });
+    await waitFor(() => expect(document.activeElement).toBe(titulo));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/venció su plazo o ya se registró un rechazo/);
+    expect(respondInvitation).toHaveBeenCalledTimes(1);
   });
 
   it('sin conexión: el error junto a los botones, lo escrito sigue ahí y se puede reintentar', async () => {
@@ -632,7 +667,7 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
 
   it('axe sin violaciones en la pantalla que explica que ya no se lee', async () => {
     const user = userEvent.setup();
-    vi.mocked(respondInvitation).mockRejectedValue(fallo(409, VENCIDA));
+    vi.mocked(respondInvitation).mockRejectedValue(fallo(404, NO_EXISTE_LA_INVITACION));
     const { container } = render(<ChallengeDetailPage />);
     await seccion();
     vi.mocked(getChallenge).mockRejectedValue(fallo(404, NO_EXISTE));
@@ -680,6 +715,8 @@ describe('ficha del desafío · se decide por `access`, no por la lista (0089, #
         access: 'admissibility_review',
         status: 'submitted',
         visibility: 'private',
+        // A quien REVISA sí le llega: lee la necesidad de origen (0081).
+        needId: 'need-1',
         visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: null },
       }) as never,
     );
@@ -741,6 +778,22 @@ describe('ficha del desafío · se decide por `access`, no por la lista (0089, #
     for (const nombre of ['Título', 'Objetivo', 'Alcance']) {
       expect((screen.getByLabelText(nombre) as HTMLInputElement).readOnly).toBe(true);
     }
+  });
+
+  /*
+   * C-5. El API de hoy manda `needId: null` a la invitada. Uno anterior —la web
+   * se despliega antes que él— sí mandaba el identificador. La ficha no pide
+   * nada con él ni lo enlaza: la condición es «quien revisa», no «hay needId».
+   */
+  it('CONTRA: si un API anterior a C-5 manda `needId` a la invitada, no se pide la necesidad ni se enlaza', async () => {
+    vi.mocked(getChallenge).mockResolvedValue(comoInvitada({ needId: 'need-1' }) as never);
+    render(<ChallengeDetailPage />);
+    await seccion();
+
+    expect(getNeed).not.toHaveBeenCalled();
+    expect(listNeedDocuments).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: /necesidad de origen/ })).toBeNull();
+    expect(document.querySelector('a[href*="need-1"]')).toBeNull();
   });
 
   it('un estado de invitación que no se esperaba se nombra y no ofrece responder', async () => {

@@ -202,6 +202,36 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     await waitFor(() => expect(responder).toHaveBeenCalledWith("inv-1", "aceptada"));
   });
 
+  /*
+   * C-2 de #343 (13-10-2026). Desde que la invitada responde por su cuenta, quien
+   * invita puede pulsar «Registrar que aceptó» sobre una invitación que su
+   * pantalla todavía pinta «enviada» y que ya tiene respuesta. El API no la
+   * pisa: contesta 409 con una frase que dice qué pasó y qué hacer. Aquí sólo
+   * se fija que esa frase llega a la persona TAL CUAL: esta pantalla no la
+   * traduce ni la sustituye por una suya. El componente no cambió.
+   */
+  it("si la invitación ya tenía respuesta, el 409 del servidor se pinta tal cual", async () => {
+    const YA_NO_ADMITE_RESPUESTA =
+      "Esa invitación ya no está pendiente: ya tiene respuesta o venció, y lo que quedó registrado no se cambia. " +
+      "Vuelve a cargar los candidatos del desafío para ver cómo quedó; si no fue aceptada y sigue interesando, " +
+      "envía una invitación nueva.";
+    candidatos.mockResolvedValue([invitado("enviada") as never]);
+    responder.mockRejectedValue(
+      Object.assign(new Error(YA_NO_ADMITE_RESPUESTA), { status: 409, code: "VT_CONFLICT" }),
+    );
+
+    render(<ChallengeMatching challengeId="ch-1" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    fireEvent.click(within(fila).getByRole("button", { name: /aceptó/i }));
+
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toBe(YA_NO_ADMITE_RESPUESTA);
+    // Ni el código ni el estado HTTP: sólo la frase.
+    expect(alerta.textContent).not.toMatch(/VT_|409/);
+    // Y no se anuncia un éxito que no hubo.
+    expect(screen.queryByText("Registrada la aceptación.")).toBeNull();
+  });
+
   it("una invitación ya respondida no se vuelve a responder", async () => {
     // El otro lado: sin él, lo anterior se cumpliría ofreciendo los botones
     // siempre, y se pediría al API una respuesta que contesta 409.

@@ -85,12 +85,22 @@ const estadoHttp = (err: unknown): number | undefined =>
   (err as { status?: number } | null)?.status;
 
 /*
- * Responder una invitación que ya no se puede leer da 404, y el 404 no dice
- * cuál de los casos fue (el contrato no los distingue a propósito). La pantalla
- * tampoco adivina: enumera.
+ * QUÉ RECIBE LA INVITADA AL RESPONDER, según `responderInvitacion` del API y
+ * el contrato (`respondCollaborationInvitation`), releídos el 13-10-2026:
+ *
+ *   · 404, con el cuerpo de una invitación inventada: la que ya figura
+ *     RECHAZADA y la que VENCIÓ. Dejó de leerlas, y para ella es como si no
+ *     existieran. El 404 no dice cuál de las dos fue —el contrato no las
+ *     distingue a propósito—, así que la pantalla tampoco adivina: enumera.
+ *   · 409, con la frase del servidor: la que ya figura ACEPTADA (la sigue
+ *     leyendo), o el desafío de la invitación se cerró.
+ *
+ * Hasta el 13-10 (C-9) este comentario y el de más abajo decían 409 tras
+ * rechazar, y la frase visible terminaba en «…o se retiró». Retirar una
+ * invitación no existe: ninguna ruta lo hace. No se nombra lo que no hay.
  */
 const INVITACION_NO_DISPONIBLE =
-  'Esta invitación ya no está disponible: venció su plazo, ya se respondió o se retiró.';
+  'Esta invitación ya no está disponible: venció su plazo o ya se registró un rechazo.';
 
 /*
  * Lo que se sabe cuando el servidor rechaza una respuesta: que ESTE envío no
@@ -192,8 +202,18 @@ export default function ChallengeDetailPage() {
    * NO es un borrador: devuelto con antecedentes, vuelve a ser sólo de su
    * organización y pedirla daría un 404.
    */
-  // Y sólo quien REVISA: a la invitada el `needId` le llega, pero la necesidad
-  // no es suya ni se le comparte, y pedirla daría un 404.
+  /*
+   * Y sólo quien REVISA. A la invitada `needId` le llega SIEMPRE `null` (C-5 de
+   * #343, decisión interina C de la 0089): la invitación no entrega la
+   * necesidad de origen, ni su identificador. Para ella `null` no significa
+   * «creación directa». Hasta el 13-10 este comentario decía que el `needId` le
+   * llegaba y que pedir la necesidad daría un 404; era verdad de la primera
+   * versión del API y dejó de serlo.
+   *
+   * `revisa` se queda en la condición aunque hoy bastaría con el `null`: un API
+   * anterior a C-5 —la web se despliega antes que él— sí mandaría el
+   * identificador, y la ficha de la invitada no debe pedir nada con él.
+   */
   const needDeOrigen = revisa && row?.needId && row.status !== 'draft' ? row.needId : null;
 
   const reload = useCallback(async () => {
@@ -363,8 +383,9 @@ export default function ChallengeDetailPage() {
       await respondInvitation(invitacion.id, respuesta, nota);
     } catch (err) {
       const estado = estadoHttp(err);
-      // 409 trae la frase del servidor, que distingue «ya no está pendiente»,
-      // «venció» y «el desafío se cerró». El 404 no distingue, y se enumera.
+      // 409 trae la frase del servidor: la invitación ya figura aceptada, o el
+      // desafío se cerró. 404 es la que venció o ya figura rechazada: no dice
+      // cuál, y se enumera. Ver INVITACION_NO_DISPONIBLE.
       const queDijo =
         estado === 404
           ? INVITACION_NO_DISPONIBLE
@@ -376,9 +397,12 @@ export default function ChallengeDetailPage() {
       // La invitación cambió por debajo: se relee para saber dónde quedó.
       const lectura = await revalidar();
       if (lectura.tipo === 'no_lee') {
+        // El porqué lo trae `queDijo`. No se añade «ya no tiene una invitación
+        // vigente»: cuando lo que pasó es que el desafío se cerró (409), la
+        // invitación puede seguir enviada y en plazo, y la frase sería falsa.
         setSalida({
           titulo: 'Ya no puedes leer este desafío',
-          texto: `${queDijo} ${ENVIO_NO_REGISTRADO} ${orgName} ya no tiene una invitación vigente a este desafío, así que dejó de leerlo. Si crees que es un error, contacta a ${conPunto(invita)}`,
+          texto: `${queDijo} ${ENVIO_NO_REGISTRADO} ${orgName} dejó de leer este desafío. Si crees que es un error, contacta a ${conPunto(invita)}`,
         });
         return {};
       }
