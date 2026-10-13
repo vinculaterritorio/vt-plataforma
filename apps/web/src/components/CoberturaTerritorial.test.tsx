@@ -80,6 +80,10 @@ describe('CoberturaTerritorial', () => {
 
     render(<CoberturaTerritorial />);
     await screen.findByRole('button', { name: 'Guardar cobertura' });
+    // El botón existe antes de que llegue el catálogo de nombres. Guardar en
+    // ese hueco pinta los códigos («16101, 16») y, con la máquina cargada, la
+    // prueba caía por reloj. Este texto sólo aparece con el catálogo listo.
+    await screen.findByText(/no apareces cuando alguien busca en su comuna/i);
     fireEvent.click(screen.getByRole('button', { name: 'Guardar cobertura' }));
 
     await waitFor(() =>
