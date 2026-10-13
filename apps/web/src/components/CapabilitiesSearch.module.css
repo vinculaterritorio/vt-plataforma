@@ -25,6 +25,24 @@
 }
 
 /*
+ * LO QUE ACOMPAÑA AL DATO PRINCIPAL DE UNA CELDA: la categoría junto al
+ * título, «De otra institución» junto al nombre, y QUIÉN LA VE junto al
+ * estado («Sólo mi institución» o «Compartida con la región»).
+ *
+ * Usaba `.visibility` de la hoja común de listados, que es texto TERCIARIO a
+ * 12 px. Terciario es para lo que se puede no leer, y ninguna de las tres
+ * cosas lo es: quién ve una capacidad es justo lo que hay que saber antes de
+ * pulsar «Compartir», y que una fila sea de otra institución es por qué no
+ * tiene controles. Secundario, y con el tamaño de la escala.
+ *
+ * El par texto secundario / superficie lo mide `check:contrast`.
+ */
+.datoDeFila {
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+}
+
+/*
  * Los controles de una fila propia. Antes iban separados por espacios en
  * blanco dentro del JSX (`{' '}`), que no es un espaciado: no se alinea, no
  * salta de línea con criterio y en la tarjeta de móvil dejaba los botones

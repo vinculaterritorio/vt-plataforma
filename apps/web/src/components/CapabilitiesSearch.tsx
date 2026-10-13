@@ -673,7 +673,7 @@ export function CapabilitiesSearch({
                       puede hacer con ella son los controles de su fila). */}
                   <span className={propios.tituloDeFila}>{c.title}</span>
                   {c.taxonomyLabel && (
-                    <span className={styles.visibility}> · {c.taxonomyLabel}</span>
+                    <span className={propios.datoDeFila}> · {c.taxonomyLabel}</span>
                   )}
                 </td>
                 <td data-label="De quién">{sujeto(c)}</td>
@@ -682,13 +682,13 @@ export function CapabilitiesSearch({
                   {/* Se marca la ajena, y la propia lleva su nombre igual: en una
                       lista mezclada la ausencia de etiqueta no comunica nada. */}
                   {!c.ownedByMe && (
-                    <span className={styles.visibility}> · De otra institución</span>
+                    <span className={propios.datoDeFila}> · De otra institución</span>
                   )}
                 </td>
                 <td data-label="Validación">
                   <InsigniaDeValidacion estado={c.validationStatus} />
                   {c.ownedByMe && (
-                    <span className={styles.visibility}>
+                    <span className={propios.datoDeFila} data-quien-la-ve="">
                       {' '}
                       · {capabilityVisibilityLabel(c.visibility)}
                     </span>

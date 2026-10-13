@@ -343,6 +343,47 @@ describe("CapabilitiesSearch", () => {
     });
   });
 
+  describe('quién la ve se lee en la fila, y no en texto terciario (reserva de ui-ux)', () => {
+    it.each([
+      ['institucional', 'Sólo mi institución'],
+      ['ecosistema', 'Compartida con la región'],
+    ])('una capacidad propia «%s» lo dice junto a su estado, con la clase de dato de fila', async (visibility, etiqueta) => {
+      buscar.mockResolvedValue({ capacidades: [cap({ visibility }) as never], total: 1 });
+      render(<CapabilitiesSearch />);
+      const fila = await screen.findByTestId('cap-c-1');
+      const quien = fila.querySelector('[data-quien-la-ve]') as HTMLElement;
+      expect(quien.textContent).toContain(etiqueta);
+      expect(quien.className).toMatch(/datoDeFila/);
+      // `.visibility` es el terciario a 12 px de la hoja común de listados.
+      expect(quien.className).not.toMatch(/visibility/);
+    });
+
+    it('«De otra institución» y la categoría van con la misma clase', async () => {
+      buscar.mockResolvedValue({
+        capacidades: [cap({ ownedByMe: false, taxonomyLabel: 'Agroindustria' }) as never],
+        total: 1,
+      });
+      render(<CapabilitiesSearch />);
+      const fila = await screen.findByTestId('cap-c-1');
+      expect(within(fila).getByText(/De otra institución/).className).toMatch(/datoDeFila/);
+      expect(within(fila).getByText(/Agroindustria/).className).toMatch(/datoDeFila/);
+      // De una ajena no se dice quién la ve: si se ve aquí, es que está compartida.
+      expect(fila.querySelector('[data-quien-la-ve]')).toBeNull();
+    });
+
+    it('la regla usa texto secundario y un tamaño de la escala, no píxeles', () => {
+      const css = readFileSync(resolve(__dirname, 'CapabilitiesSearch.module.css'), 'utf8').replace(
+        /\/\*[\s\S]*?\*\//g,
+        '',
+      );
+      const regla = /\.datoDeFila\s*\{([^}]*)\}/.exec(css);
+      expect(regla).not.toBeNull();
+      expect(regla![1]).toMatch(/color:\s*var\(--vt-sem-text-secondary\)/);
+      expect(regla![1]).toMatch(/font-size:\s*var\(--vt-type-caption\)/);
+      expect(regla![1]).not.toMatch(/tertiary|\dpx/);
+    });
+  });
+
   describe('«la región», no «el ecosistema» (I-6)', () => {
     // El valor del wire sigue siendo `ecosistema`; lo que cambia es lo que se
     // le dice a la persona. Ninguna de estas frases dice «sólo la región»: la
