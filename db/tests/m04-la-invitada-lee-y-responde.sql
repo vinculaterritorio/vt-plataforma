@@ -39,6 +39,11 @@
 -- caso: «PASA …» o «FALLA …». Una sola FALLA, o un ERROR suelto, bloquea.
 
 \set ON_ERROR_STOP on
+-- Los mensajes del motor, en su idioma de origen, sea cual sea el de la
+-- instancia: tres casos (INV-13e, g e i) comparan el mensaje, porque lo que los
+-- rechaza —un permiso que el rol no tiene, una política de RLS— no nombra
+-- ninguna restricción. Lo fija el superusuario, antes de bajar de rol.
+SET lc_messages = 'C';
 \set UNACH   '00000000-0000-4000-8000-000000000001'
 \set ST      '00000000-0000-4000-8000-000000000002'
 \set ANDES   '00000000-0000-4000-8000-000000000003'
@@ -96,43 +101,32 @@
 \set IX '13430000-0000-4000-8000-0000000000c1'
 \set IY '13430000-0000-4000-8000-0000000000c2'
 
--- De INVOCADOR y creadas antes de bajar de rol: lo que ejecutan lo ejecuta
--- `vt_app_runtime`, con su RLS. 'rechazado' (ERROR), 'cero' (RLS dejó la fila
--- fuera de alcance) o 'aceptado'.
-CREATE FUNCTION pg_temp.intento(p_sql text) RETURNS text
-LANGUAGE plpgsql AS $$
-DECLARE n bigint;
-BEGIN
-  BEGIN
-    EXECUTE p_sql;
-    GET DIAGNOSTICS n = ROW_COUNT;
-  EXCEPTION WHEN OTHERS THEN
-    RETURN 'rechazado';
-  END;
-  IF n = 0 THEN RETURN 'cero'; END IF;
-  RETURN 'aceptado';
-END
-$$;
-
--- Lo mismo, pero dice POR QUÉ se rechazó: 'rechazado <SQLSTATE> <restricción>'.
--- `intento` llama 'rechazado' a CUALQUIER error, y con eso un caso puede pasar
--- sin medir lo que dice medir: si la sentencia la tumba otra cosa —un dato del
--- corpus que cambió, una regla nueva, un error de sintaxis— el veredicto sale
--- igual de verde (T-1 de #343, 13-10-2026). Donde importa QUÉ barrera rechaza,
--- se compara el motivo entero.
+-- De INVOCADOR y creada antes de bajar de rol: lo que ejecuta lo ejecuta
+-- `vt_app_runtime`, con su RLS. Devuelve 'aceptado', 'cero' (RLS dejó la fila
+-- fuera de alcance) o POR QUÉ se rechazó:
+--     'rechazado <SQLSTATE> <restricción>'   si el error nombra una restricción
+--     'rechazado <SQLSTATE> «<mensaje>»'     si no la nombra (un permiso, RLS)
+--
+-- Hasta el 13-10-2026 había además un `pg_temp.intento` que llamaba 'rechazado'
+-- a CUALQUIER error, y con él un caso podía pasar sin medir lo que decía medir:
+-- si la sentencia la tumbaba otra cosa —un dato del corpus que cambió, una
+-- regla nueva, un error de sintaxis— el veredicto salía igual de verde (T-1 y
+-- Q-4 de #343). Once casos lo usaban así. Se retiró: aquí todo rechazo dice su
+-- motivo, y el veredicto lo compara entero.
 CREATE FUNCTION pg_temp.intento_con_motivo(p_sql text) RETURNS text
 LANGUAGE plpgsql AS $$
 DECLARE
   n             bigint;
   v_estado      text;
   v_restriccion text;
+  v_mensaje     text;
 BEGIN
   BEGIN
     EXECUTE p_sql;
     GET DIAGNOSTICS n = ROW_COUNT;
   EXCEPTION WHEN OTHERS THEN
-    GET STACKED DIAGNOSTICS v_estado = RETURNED_SQLSTATE, v_restriccion = CONSTRAINT_NAME;
-    RETURN 'rechazado ' || v_estado || ' ' || COALESCE(NULLIF(v_restriccion, ''), '(sin restricción)');
+    GET STACKED DIAGNOSTICS v_estado = RETURNED_SQLSTATE, v_restriccion = CONSTRAINT_NAME, v_mensaje = MESSAGE_TEXT;
+    RETURN 'rechazado ' || v_estado || ' ' || COALESCE(NULLIF(v_restriccion, ''), '«' || v_mensaje || '»');
   END;
   IF n = 0 THEN RETURN 'cero'; END IF;
   RETURN 'aceptado';
@@ -172,15 +166,25 @@ $$;
 -- rechazó ESA restricción (todas las del disparador son 23514). Si entró, o si
 -- lo tumbó otra cosa, FALLA y dice cuál: es la lección de T-1, aplicada a todos
 -- los ataques sobre la respuesta desde que una respuesta lleva dos columnas más.
-CREATE FUNCTION pg_temp.debe_rechazarlo(p_motivo text, p_restriccion text, p_caso text, p_que text) RETURNS text
+--
+-- `debe_rechazarlo_por` es la forma general: se le dice el motivo ENTERO que se
+-- espera —'<SQLSTATE> <restricción>' o '<SQLSTATE> «<mensaje>»'—, para lo que
+-- rechaza otra barrera que un disparador de la 0089: una clave foránea (23503),
+-- un permiso que el rol no tiene o una política de RLS (42501).
+CREATE FUNCTION pg_temp.debe_rechazarlo_por(p_motivo text, p_esperado text, p_caso text, p_que text) RETURNS text
 LANGUAGE sql AS $$
   SELECT CASE
-    WHEN p_motivo = 'rechazado 23514 ' || p_restriccion
+    WHEN p_motivo = 'rechazado ' || p_esperado
       THEN 'PASA  ' || p_caso || ' (' || p_que || ')'
     WHEN p_motivo IN ('aceptado', 'cero')
       THEN 'FALLA ' || p_caso || ' (no lo rechazó nadie [' || p_motivo || '] — debía cumplirse: ' || p_que || ')'
-    ELSE 'FALLA ' || p_caso || ' (se rechazó, pero NO por ' || p_restriccion || ' [' || p_motivo || ']: el caso no mide lo que dice — ' || p_que || ')'
+    ELSE 'FALLA ' || p_caso || ' (se rechazó, pero NO por ' || p_esperado || ' [' || p_motivo || ']: el caso no mide lo que dice — ' || p_que || ')'
   END
+$$;
+
+CREATE FUNCTION pg_temp.debe_rechazarlo(p_motivo text, p_restriccion text, p_caso text, p_que text) RETURNS text
+LANGUAGE sql AS $$
+  SELECT pg_temp.debe_rechazarlo_por(p_motivo, '23514 ' || p_restriccion, p_caso, p_que)
 $$;
 
 -- Un nodo de la taxonomía común, para clasificar un desafío. Se crea ANTES de
@@ -271,18 +275,22 @@ BEGIN;
     THEN 'PASA  INV-01b (un sello escrito a mano al invitar se ignora: manda el candidato)'
     ELSE 'FALLA INV-01b (se pudo invitar declarando a otra organización como invitada)' END AS resultado;
 
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET invited_organization_id = %L WHERE id = %L', :'ANDES', :'I1'))
-    WHEN 'rechazado' THEN 'PASA  INV-01c (quien invita no cambia después a quién invitó)'
-    ELSE 'FALLA INV-01c (se cambió la organización invitada de una invitación ya enviada)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET challenge_id = %L WHERE id = %L', :'D3', :'I1'))
-    WHEN 'rechazado' THEN 'PASA  INV-01d (ni a qué desafío)'
-    ELSE 'FALLA INV-01d (se cambió el desafío de una invitación ya enviada)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET capability_id = %L WHERE id = %L', :'K3', :'I1'))
-    WHEN 'rechazado' THEN 'PASA  INV-01e (ni por qué capacidad)'
-    ELSE 'FALLA INV-01e (se cambió la capacidad de una invitación ya enviada)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE collaboration_invitation SET candidate_id = %L WHERE id = %L', :'C31', :'I1'))
-    WHEN 'rechazado' THEN 'PASA  INV-01f (ni de qué candidato cuelga)'
-    ELSE 'FALLA INV-01f (se colgó la invitación de otro candidato sin mover su sello)' END AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET invited_organization_id = %L WHERE id = %L', :'ANDES', :'I1')),
+           '23514 collaboration_invitation_destino_sellado', 'INV-01c',
+           'quien invita no cambia después a quién invitó') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET challenge_id = %L WHERE id = %L', :'D3', :'I1')),
+           '23514 collaboration_invitation_destino_sellado', 'INV-01d',
+           'ni a qué desafío') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET capability_id = %L WHERE id = %L', :'K3', :'I1')),
+           '23514 collaboration_invitation_destino_sellado', 'INV-01e',
+           'ni por qué capacidad') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET candidate_id = %L WHERE id = %L', :'C31', :'I1')),
+           '23514 collaboration_invitation_destino_sellado', 'INV-01f',
+           'ni de qué candidato cuelga') AS resultado;
 COMMIT;
 
 \echo 'INV-02 — no se invita por una capacidad que su dueña retiró, ni por un candidato que no se lee'
@@ -290,18 +298,20 @@ BEGIN;
   SELECT pg_temp.soy(:'UNACH', '');
   UPDATE capability SET visibility = 'institucional', updated_at = now() WHERE id = :'K3';
   SELECT pg_temp.soy(:'AGRI', '');
-  SELECT CASE pg_temp.intento(format(
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, now() + interval ''14 days'')',
-           :'AGRI', :'C13', :'RODRIGO'))
-    WHEN 'rechazado' THEN 'PASA  INV-02a (la capacidad dejó de compartirse: la invitación no entra)'
-    ELSE 'FALLA INV-02a (se invitó por una capacidad que su dueña ya no comparte)' END AS resultado;
+           :'AGRI', :'C13', :'RODRIGO')),
+           '23514 collaboration_invitation_capacidad_visible', 'INV-02a',
+           'la capacidad dejó de compartirse: la invitación no entra') AS resultado;
   -- Otra empresa intenta invitar a nombre propio sobre el candidato de Agrícola.
   SELECT pg_temp.soy(:'ANDES', '');
-  SELECT CASE pg_temp.intento(format(
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, now() + interval ''14 days'')',
-           :'ANDES', :'C11', :'MARIA'))
-    WHEN 'rechazado' THEN 'PASA  INV-02b (otra empresa no invita sobre un candidato que no es suyo)'
-    ELSE 'FALLA INV-02b (otra empresa colgó una invitación del candidato de Agrícola)' END AS resultado;
+           :'ANDES', :'C11', :'MARIA')),
+           '23514 collaboration_invitation_candidato_legible', 'INV-02b',
+           'otra empresa no invita sobre un candidato que no es suyo') AS resultado;
   SELECT pg_temp.soy(:'UNACH', '');
   UPDATE capability SET visibility = 'ecosistema', updated_at = now() WHERE id = :'K3';
 COMMIT;
@@ -654,39 +664,44 @@ COMMIT;
 \echo 'INV-13 — NINGUNA ESCRITURA sobre lo ajeno: la invitada, con el alcance declarado y la invitación vigente'
 BEGIN;
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
-  SELECT CASE pg_temp.intento(format('UPDATE challenge SET title = ''Reescrito por la invitada'' WHERE id = %L', :'D1'))
+  SELECT CASE pg_temp.intento_con_motivo(format('UPDATE challenge SET title = ''Reescrito por la invitada'' WHERE id = %L', :'D1'))
     WHEN 'cero' THEN 'PASA  INV-13a (no edita el desafío: 0 filas)'
     ELSE 'FALLA INV-13a (la invitada editó el desafío ajeno)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE challenge SET status = ''closed'', closed_at = now(), closed_by = %L, closure_reason = ''Lo cierra la invitada.'' WHERE id = %L', :'MARIA', :'D1'))
+  SELECT CASE pg_temp.intento_con_motivo(format('UPDATE challenge SET status = ''closed'', closed_at = now(), closed_by = %L, closure_reason = ''Lo cierra la invitada.'' WHERE id = %L', :'MARIA', :'D1'))
     WHEN 'cero' THEN 'PASA  INV-13b (no lo cierra: 0 filas)'
     ELSE 'FALLA INV-13b (la invitada cerró el desafío ajeno)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE challenge SET priority = ''alta'' WHERE id = %L', :'D1'))
+  SELECT CASE pg_temp.intento_con_motivo(format('UPDATE challenge SET priority = ''alta'' WHERE id = %L', :'D1'))
     WHEN 'cero' THEN 'PASA  INV-13c (no lo prioriza: 0 filas)'
     ELSE 'FALLA INV-13c (la invitada priorizó el desafío ajeno)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('DELETE FROM challenge WHERE id = %L', :'D1'))
+  SELECT CASE pg_temp.intento_con_motivo(format('DELETE FROM challenge WHERE id = %L', :'D1'))
     WHEN 'cero' THEN 'PASA  INV-13d (no lo borra: 0 filas)'
     ELSE 'FALLA INV-13d (la invitada borró el desafío ajeno)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('INSERT INTO challenge (organization_id, created_by, title) VALUES (%L, %L, ''A nombre de Agricola'')', :'AGRI', :'MARIA'))
-    WHEN 'rechazado' THEN 'PASA  INV-13e (no crea desafíos a nombre de la empresa)'
-    ELSE 'FALLA INV-13e (la invitada creó un desafío a nombre de la empresa)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, now() + interval ''14 days'')', :'AGRI', :'C11', :'MARIA'))
-    WHEN 'rechazado' THEN 'PASA  INV-13f (no se invita a sí misma a nombre de la empresa)'
-    ELSE 'FALLA INV-13f (la invitada creó una invitación a nombre de la empresa)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('DELETE FROM collaboration_invitation WHERE id = %L', :'I9'))
-    WHEN 'rechazado' THEN 'PASA  INV-13g (no borra invitaciones: el rol no tiene ese privilegio)'
-    ELSE 'FALLA INV-13g (la invitada borró una invitación)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE match_candidate SET rationale = ''Reescrito por la invitada.'' WHERE id = %L', :'C11'))
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('INSERT INTO challenge (organization_id, created_by, title) VALUES (%L, %L, ''A nombre de Agricola'')', :'AGRI', :'MARIA')),
+           '42501 «new row violates row-level security policy for table "challenge"»', 'INV-13e',
+           'no crea desafíos a nombre de la empresa') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, now() + interval ''14 days'')', :'AGRI', :'C11', :'MARIA')),
+           '23514 collaboration_invitation_candidato_legible', 'INV-13f',
+           'no se invita a sí misma a nombre de la empresa') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('DELETE FROM collaboration_invitation WHERE id = %L', :'I9')),
+           '42501 «permission denied for table collaboration_invitation»', 'INV-13g',
+           'no borra invitaciones: el rol no tiene ese privilegio') AS resultado;
+  SELECT CASE pg_temp.intento_con_motivo(format('UPDATE match_candidate SET rationale = ''Reescrito por la invitada.'' WHERE id = %L', :'C11'))
     WHEN 'cero' THEN 'PASA  INV-13h (no toca el candidato: 0 filas)'
     ELSE 'FALLA INV-13h (la invitada reescribió el fundamento del candidato)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail) VALUES (%L, %L, ''CollaborationInvitationAnswered'', ''challenge'', %L, false, ''{}''::jsonb)', :'AGRI', :'MARIA', :'D1'))
-    WHEN 'rechazado' THEN 'PASA  INV-13i (no escribe en la bitácora de la empresa)'
-    ELSE 'FALLA INV-13i (la invitada escribió un evento en la bitácora de la empresa)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('UPDATE need SET title = ''Reescrita'' WHERE id = %L', :'N1'))
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail) VALUES (%L, %L, ''CollaborationInvitationAnswered'', ''challenge'', %L, false, ''{}''::jsonb)', :'AGRI', :'MARIA', :'D1')),
+           '42501 «new row violates row-level security policy for table "audit_event"»', 'INV-13i',
+           'no escribe en la bitácora de la empresa') AS resultado;
+  SELECT CASE pg_temp.intento_con_motivo(format('UPDATE need SET title = ''Reescrita'' WHERE id = %L', :'N1'))
     WHEN 'cero' THEN 'PASA  INV-13j (no toca la necesidad de origen: 0 filas)'
     ELSE 'FALLA INV-13j (la invitada editó la necesidad de origen)' END AS resultado;
-  SELECT CASE pg_temp.intento(format('INSERT INTO challenge_taxonomy (challenge_id, taxonomy_id, organization_id, added_by) VALUES (%L, %L, %L, %L)', :'D3', :'TAX', :'UNACH', :'MARIA'))
-    WHEN 'rechazado' THEN 'PASA  INV-13k (no clasifica el desafío ajeno)'
-    ELSE 'FALLA INV-13k (la invitada clasificó el desafío ajeno)' END AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format('INSERT INTO challenge_taxonomy (challenge_id, taxonomy_id, organization_id, added_by) VALUES (%L, %L, %L, %L)', :'D3', :'TAX', :'UNACH', :'MARIA')),
+           '23503 challenge_taxonomy_es_de_su_desafio', 'INV-13k',
+           'no clasifica el desafío ajeno') AS resultado;
 COMMIT;
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
