@@ -311,6 +311,51 @@ describe("M03: el ciclo del desafío por HTTP", () => {
       expect(cuerpo.error?.message).not.toMatch(/constraint|violates/i);
     });
 
+    /*
+     * H4 del CONTRA de #350. La prueba de arriba y las de
+     * `m03-autorrevision-de-admisibilidad-http` medían a la autora como
+     * Secretaría Técnica (desafío AJENO) y, en su propia organización, sólo
+     * «admisible» —que además cubre el CHECK de la 0036—. Con la comprobación
+     * movida dentro de `if (ajeno)` la suite seguía en verde, y la autora con
+     * rol que revisa en SU organización cerraba su desafío como inadmisible.
+     * Aquí María es gestora institucional de la UnACh y el desafío es suyo.
+     */
+    it.each(["admisible", "antecedentes", "inadmisible"])(
+      "la autora con rol que revisa en SU PROPIA organización no decide «%s»: 403 y la fila sigue en revisión",
+      async (outcome) => {
+        const d = await crear();
+        expect((await accion(d.id, "submit")).status).toBe(200);
+        const res = await accion(d.id, "review", { outcome, note: ANTECEDENTES }, SID_MARIA);
+        expect(res.status, await res.clone().text()).toBe(403);
+        expect((await json<Envelope>(res)).error?.code).toBe("VT_AUTH_FORBIDDEN");
+
+        const fila = (
+          await migrador.query<{
+            status: string;
+            reviewed_by: string | null;
+            closed_by: string | null;
+            closure_reason: string | null;
+            info_request: string | null;
+          }>(`SELECT status, reviewed_by, closed_by, closure_reason, info_request FROM challenge WHERE id = $1`, [
+            d.id,
+          ])
+        ).rows[0]!;
+        expect(fila).toEqual({
+          status: "submitted",
+          reviewed_by: null,
+          closed_by: null,
+          closure_reason: null,
+          info_request: null,
+        });
+        const decisiones = await migrador.query(
+          `SELECT 1 FROM audit_event WHERE subject_id = $1
+              AND event_type IN ('ChallengeAdmitted', 'ChallengeInfoRequested', 'ChallengeRejected')`,
+          [d.id],
+        );
+        expect(decisiones.rowCount).toBe(0);
+      },
+    );
+
     it("otra persona de la misma organización sí", async () => {
       const d = await hastaAdmisible();
       const leido = await json<Desafio>(await pedir(`/challenges/${d.id}`, SID_MARIA));
