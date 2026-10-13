@@ -1252,6 +1252,67 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect((await ok<Desafio>(await pedir(`/challenges/${d2}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
   });
 
+  // ───── N-2: el candidato cruzado estorba a la dueña. Comportamiento actual, SIN arreglar
+  it("ASÍ ESTÁ HOY (N-2, sin arreglar): el candidato que otra empresa colgó de este desafío le impide a la dueña proponer esa capacidad, y su lista no lo muestra", async () => {
+    /*
+     * ESTO NO ES UNA REGLA: es una MEDICIÓN de lo que hace el API el 13-10-2026.
+     *
+     * C-4 cerró lo grave: el candidato cruzado ya no abre el desafío a nadie.
+     * Pero el candidato SIGUE EXISTIENDO —la 0014 lo admite por SQL— y cuenta
+     * para la restricción «una capacidad se propone una vez por desafío»
+     * (`match_candidate_unico`), que no mira de quién es la fila. La dueña no lo
+     * ve, porque RLS sólo le enseña sus candidatos; la búsqueda le OFRECE esa
+     * capacidad como disponible; y cuando la propone el motor la rechaza por
+     * una fila de otra organización, con la frase «ya está propuesta».
+     *
+     * Arreglarlo pide que el candidato sea de la organización dueña del desafío
+     * —clave compuesta en `match_candidate`—: una migración nueva sobre una
+     * tabla con historia, y contar antes en producción. No va en #343. Quien lo
+     * arregle verá esta prueba en rojo y la cambiará por la que diga que el
+     * candidato cruzado ya no entra.
+     */
+    // La premisa, comprobada: el candidato cruzado del caso anterior sigue ahí,
+    // es de la OTRA empresa y cuelga de D2 con la capacidad de UnACh.
+    const cruzados = await migrador.comoOrg<{ id: string }>(
+      ORG_ANDES_SPA,
+      `SELECT id FROM match_candidate WHERE challenge_id = $1 AND capability_id = $2 AND organization_id = $3`,
+      [d2, capNoInvitada, ORG_ANDES_SPA],
+    );
+    expect(cruzados.rowCount, "sin el candidato cruzado esta prueba no mide nada").toBe(1);
+
+    // La dueña NO lo tiene en su lista de candidatos de D2…
+    const antes = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_EMPRESA));
+    expect(antes.map((c) => c.id)).not.toContain(cruzados.rows[0]!.id);
+    expect(antes.map((c) => c.capabilityId)).not.toContain(capNoInvitada);
+    // …y la búsqueda de compatibles le OFRECE esa capacidad: para ella no está propuesta.
+    const compatibles = await ok<Array<{ capabilityId: string }>>(
+      await pedir(`/challenges/${d2}/compatible-capabilities?q=${encodeURIComponent(MARCA)}`, SID_EMPRESA),
+    );
+    expect(compatibles.map((c) => c.capabilityId)).toContain(capNoInvitada);
+
+    // La propone, por la ruta de verdad y con todo en regla.
+    const res = await enviar(`/challenges/${d2}/candidates`, SID_EMPRESA, {
+      capabilityId: capNoInvitada,
+      origin: "manual",
+      rationale: FUNDAMENTO,
+    });
+    // HOY: 409, con una frase que habla de algo que ella no puede ver.
+    expect(res.status, await res.clone().text()).toBe(409);
+    const cuerpo = await json<Envelope>(res);
+    expect(cuerpo.error?.code).toBe("VT_CONFLICT");
+    expect(cuerpo.error?.message).toBe("Esa capacidad ya está propuesta para este desafío.");
+
+    // «Ya está propuesta», y su lista sigue igual que antes: sin ella.
+    const despues = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_EMPRESA));
+    expect(despues.map((c) => c.id).sort()).toEqual(antes.map((c) => c.id).sort());
+    expect(despues.map((c) => c.capabilityId)).not.toContain(capNoInvitada);
+    // Y sigue saliendo entre las compatibles: puede intentarlo otra vez, con el mismo resultado.
+    const otraVez = await ok<Array<{ capabilityId: string }>>(
+      await pedir(`/challenges/${d2}/compatible-capabilities?q=${encodeURIComponent(MARCA)}`, SID_EMPRESA),
+    );
+    expect(otraVez.map((c) => c.capabilityId)).toContain(capNoInvitada);
+  });
+
   // ───────────────────────────────────────────── lo que NO cambia para quien invita
   it("la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO", async () => {
     d4 = (await publicar(`${MARCA} logística de despacho`)).id;
