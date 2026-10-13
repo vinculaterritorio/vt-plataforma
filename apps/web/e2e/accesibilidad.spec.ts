@@ -150,6 +150,66 @@ test.describe("accesibilidad · WCAG 2.2 AA sobre la página armada", () => {
     });
   }
 
+  /*
+   * La página de edición de una capacidad (#344 punto 2). No cabe en PANTALLAS:
+   * su dirección lleva el identificador de una capacidad que tiene que existir
+   * y ser de quien mira, y eso no se sabe al coleccionar. Se crea por el API
+   * como María —gestora institucional de la UnACh— y se mide SU página de
+   * edición, con el formulario delante.
+   *
+   * Se mide recién registrada: declarada, con el formulario y sin el aviso de
+   * anulación. El estado «validada» —que añade ese aviso, un `role="note"` con
+   * icono— NO se mide aquí: hace falta una segunda gestora que la valide, y
+   * eso es sembrar una persona dentro de una prueba de accesibilidad. Lo
+   * recorre `m02-capacidades.spec.ts`, sin axe; con axe sólo está medido en
+   * jsdom (`editar/page.test.tsx`).
+   *
+   * ─── AVISO: este tope NO está medido ────────────────────────────────────
+   * Como el de "/" más abajo, el `0` sale del requisito y no de una corrida:
+   * la prueba se escribió el 13-10-2026 y no se ha corrido (las suites de
+   * navegador las corre el supervisor). Lo que sí está medido es `jest-axe`
+   * sobre la página en jsdom, que no ve ni el contraste ni la maqueta. Si la
+   * primera corrida sale roja, lo roto es la página; el tope no se sube para
+   * que pase.
+   */
+  test("/capabilities/[id]/editar no empeora", async ({ page, context }) => {
+    const tope = 0;
+    await entrarComo(context, "maria");
+    const alta = await context.request.post("/api/v1/capabilities", {
+      data: {
+        subjectType: "organizacion",
+        title: `VTQA-ACC-${Date.now().toString(36)} Capacidad para medir su edición`,
+        description: "Una descripción, para que el formulario tenga contenido.",
+      },
+    });
+    expect(alta.status(), await alta.text()).toBe(201);
+    const { id } = (await alta.json()) as { id: string };
+    const ruta = `/capabilities/${id}/editar`;
+
+    await page.goto(ruta, { waitUntil: "networkidle" });
+    await expect(page.locator("h1").first()).toBeVisible({ timeout: 15_000 });
+    // El formulario, no una de las salidas sin él: «no se puede editar», «no se
+    // pudo cargar» y «la edición no está disponible» tienen el mismo h1, y
+    // medirlas aquí sería medir otra pantalla en verde.
+    await expect(page.locator("#cap-titulo")).toBeVisible();
+    // La tabla de arriba lo comprueba para las demás en «exactamente un h1».
+    expect(await page.locator("h1").count(), `${ruta}: un solo h1`).toBe(1);
+
+    const infracciones = await analizar(page);
+    const criticas = infracciones.filter((v) => v.impact === "critical");
+
+    expect(
+      criticas.map((v) => v.id),
+      `${ruta} tiene una infracción CRÍTICA: eso no es deuda, es una pantalla ` +
+        `que alguien no puede usar.\n${comoTexto(ruta, criticas)}`,
+    ).toEqual([]);
+
+    expect(
+      infracciones.length,
+      `${ruta} empeoró en accesibilidad (tope ${tope}).\n` + comoTexto(ruta, infracciones),
+    ).toBeLessThanOrEqual(tope);
+  });
+
   for (const publica of PUBLICAS) {
     test(`${publica.ruta} no empeora`, async ({ page, baseURL }) => {
       await page.goto(publica.ruta, { waitUntil: "networkidle" });

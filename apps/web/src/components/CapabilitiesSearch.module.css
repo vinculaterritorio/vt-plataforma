@@ -1,0 +1,254 @@
+/**
+ * CapabilitiesSearch — lo que es propio de la fila de una capacidad. La tabla,
+ * los filtros y el aviso de lista cortada siguen saliendo de la hoja común de
+ * listados (`NeedsList.module.css`).
+ *
+ * Sólo tokens semánticos y de escala. Cero literales de color, cero `--vt-p-*`.
+ */
+
+/*
+ * EL TÍTULO DE LA FILA ES TEXTO, NO UN ENLACE.
+ *
+ * Usaba `.titleLink` de la hoja común de listados, que está escrita para el
+ * enlace del título de una necesidad: al pasar por encima se ponía azul y
+ * subrayado, y en móvil medía 44 px de alto como un objetivo táctil. Pero aquí
+ * es un `<span>`: no lleva a ningún sitio. Prometía con la forma un destino
+ * que no existe —se pulsaba y no pasaba nada— y gastaba 44 px por tarjeta en
+ * algo que no se pulsa.
+ *
+ * Lo que conserva es lo que lo hace título: texto primario y peso 600. Sin
+ * hover, sin `min-height` y sin `cursor`: nada que diga «tócame».
+ */
+.tituloDeFila {
+  color: var(--vt-sem-text-primary);
+  font-weight: 600;
+}
+
+/*
+ * LO QUE ACOMPAÑA AL DATO PRINCIPAL DE UNA CELDA: la categoría junto al
+ * título, «De otra institución» junto al nombre, y QUIÉN LA VE junto al
+ * estado («Sólo mi institución» o «Compartida con la región»).
+ *
+ * Usaba `.visibility` de la hoja común de listados, que es texto TERCIARIO a
+ * 12 px. Terciario es para lo que se puede no leer, y ninguna de las tres
+ * cosas lo es: quién ve una capacidad es justo lo que hay que saber antes de
+ * pulsar «Compartir», y que una fila sea de otra institución es por qué no
+ * tiene controles. Secundario, y con el tamaño de la escala.
+ *
+ * El par texto secundario / superficie lo mide `check:contrast`.
+ */
+.datoDeFila {
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+}
+
+/*
+ * Los controles de una fila propia. Antes iban separados por espacios en
+ * blanco dentro del JSX (`{' '}`), que no es un espaciado: no se alinea, no
+ * salta de línea con criterio y en la tarjeta de móvil dejaba los botones
+ * pegados unos a otros.
+ */
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-xs) var(--vt-space-sm);
+}
+
+/*
+ * Por qué NO hay botón: el motivo que da el servidor, en el sitio donde iría
+ * el control. Ocupa la línea entera para no quedar como una etiqueta más entre
+ * dos botones.
+ *
+ * Secundario y no terciario: terciario es para lo que se puede no leer, y esto
+ * dice qué puede hacer la persona con la capacidad. El par
+ * texto secundario / superficie lo mide `check:contrast`.
+ */
+.motivo {
+  flex: 1 1 100%;
+  max-width: var(--vt-measure-form);
+  margin: 0;
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-caption);
+  line-height: var(--vt-leading-normal);
+}
+
+/*
+ * Qué es «pedir revisión», sobre la tabla y mientras haya un botón que lo
+ * ofrezca. Es una explicación de apoyo, no un aviso: borde lateral e icono
+ * para separarla del texto corrido sin depender del color, y texto
+ * secundario, que es el par que mide `check:contrast`.
+ */
+.nota {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-sm);
+  max-width: var(--vt-measure-prose);
+  margin: 0 0 var(--vt-space-md);
+  padding-inline-start: var(--vt-space-md);
+  border-inline-start: var(--vt-border-thick) solid var(--vt-sem-border-control);
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+/* En `em`: sigue al texto de la nota. El margen lo baja a la primera línea. */
+.notaIcono {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  margin-top: 0.2em;
+}
+
+/*
+ * Dónde caen el aviso y el error de una acción. Recibe el foco por programa
+ * después de cada acción (`tabindex="-1"`): el anillo de foco es el del
+ * sistema y no se toca.
+ */
+.avisos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+/*
+ * Vacío no ocupa —sin hijos mide cero— y por eso el margen sólo existe con
+ * algo dentro. NO se oculta con `display: none`: tiene que seguir pudiendo
+ * recibir el foco en el instante en que su contenido cambia (al pulsar
+ * «Actualizar el listado» el aviso de error se va y entra el de estado).
+ */
+.avisos:not(:empty) {
+  margin-bottom: var(--vt-space-md);
+}
+
+/*
+ * El fallo de una acción. Mismos tokens de peligro que `FalloDeCarga`
+ * —el par texto/superficie que mide `check:contrast`—, y alineado a la
+ * izquierda: son tres frases y un botón, no un rótulo.
+ */
+.fallo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--vt-space-xs);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-danger-text);
+}
+
+/* Qué pasó: lo primero que se lee. */
+.falloQue {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+  line-height: var(--vt-leading-normal);
+}
+
+/* Por qué y qué hacer. */
+.falloDetalle {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+.fallo > button {
+  margin-top: var(--vt-space-xs);
+}
+
+/*
+ * Lo que se lee al volver de editar. Dos aspectos, uno por cosa que puede
+ * haber pasado, y un solo tono cada uno:
+ *
+ *   .alVolverAnulo    la edición anuló una validación, un rechazo o una
+ *                     revisión pedida → advertencia
+ *   .alVolverGuardo   se guardó sin anular nada → éxito
+ *
+ * No es texto secundario: lleva icono, borde lateral grueso y título en
+ * negrita además del color. Los dos pares texto/superficie son los que mide
+ * `check:contrast` («feedback advertencia», «feedback éxito»).
+ */
+.alVolverAnulo,
+.alVolverGuardo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  border: var(--vt-border-hair) solid transparent;
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-md);
+}
+
+.alVolverAnulo {
+  background: var(--vt-sem-fb-warning-surface);
+  border-color: var(--vt-sem-fb-warning-border);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.alVolverGuardo {
+  background: var(--vt-sem-fb-success-surface);
+  border-color: var(--vt-sem-fb-success-border);
+  color: var(--vt-sem-fb-success-text);
+}
+
+/* En `em` sobre el cuerpo del aviso; el margen lo baja a la línea del título. */
+.alVolverIcono {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  margin-top: 0.1em;
+}
+
+.alVolverCuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+.alVolverTitulo {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+  line-height: var(--vt-leading-normal);
+}
+
+.alVolverTexto {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+/*
+ * Una acción que todavía no ha terminado («Actualizando el listado…»). Misma
+ * caja que `.hecho`, en NEUTRO: no se sabe aún cómo acaba, y pintarla de
+ * verde era anunciar un éxito que podía no llegar. Texto primario sobre
+ * superficie, que es un par que mide `check:contrast`.
+ */
+.enCurso {
+  margin: 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border-inline-start: var(--vt-border-thick) solid var(--vt-sem-border-control);
+  background: var(--vt-sem-bg-surface);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-text-primary);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+/* La confirmación de una acción. Con borde lateral además del texto: es un
+   resultado, no una línea más de la lista. */
+.hecho {
+  margin: 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  border-inline-start: var(--vt-border-thick) solid var(--vt-sem-fb-success-border);
+  background: var(--vt-sem-fb-success-surface);
+  border-radius: var(--vt-radius-sm);
+  color: var(--vt-sem-fb-success-text);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}

@@ -1,0 +1,164 @@
+/**
+ * El formulario de una capacidad: «Registrar capacidad» y «Editar capacidad».
+ *
+ * POR QUÉ EXISTE. Las dos páginas importaban `needs/new/page.module.css`, y de
+ * las clases que usaban, cuatro no estaban en esa hoja: `.form`, `.hint`,
+ * `.actions` y `.breadcrumb`. Un módulo CSS devuelve `undefined` para una
+ * clase que no define y no falla: el formulario salía sin separación entre
+ * campos, y la página de edición lo remendaba con `style` en línea. Además
+ * colgaban de la hoja de OTRA pantalla, que puede cambiar sin saber que
+ * alguien más la usa.
+ *
+ * Que eso no vuelva a pasar lo vigila `formulario-clases.test.ts`: cruza las
+ * clases que usa cada página con las que esta hoja define.
+ *
+ * Sólo tokens semánticos y de escala. Cero literales de color, cero `--vt-p-*`.
+ * La cabecera (sitio, título y bajada) no está aquí: es `PageHeader`.
+ */
+
+/* La misma columna que el formulario de necesidades: dos medidas de formulario. */
+.page {
+  width: 100%;
+  max-width: calc(var(--vt-measure-form) * 2);
+}
+
+/* Mismo ritmo que `NeedForm`: un campo, un hueco. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xl);
+}
+
+/*
+ * Una explicación dentro del formulario (por qué no se registra a una persona
+ * desde aquí, por qué el sujeto no se puede cambiar). Secundario y no
+ * terciario: se puede leer deprisa, pero dice algo que la persona necesita.
+ */
+.hint {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+  color: var(--vt-sem-text-secondary);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+/*
+ * El resultado de pulsar «Guardar» cuando no había nada que guardar. No es un
+ * error —nada falló— y por eso no lleva los colores de peligro; el borde
+ * lateral lo separa del texto corrido sin depender del color.
+ */
+.estado {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+  padding-inline-start: var(--vt-space-md);
+  border-inline-start: var(--vt-border-thick) solid var(--vt-sem-border-control);
+  color: var(--vt-sem-text-primary);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+/*
+ * La advertencia de lo que se pierde al guardar un cambio (una validación, un
+ * rechazo, una revisión pedida). NO es texto secundario: es lo que la persona
+ * tiene que saber antes de tocar un campo. Tres portadores además del color:
+ * el icono, el borde lateral grueso y el título en negrita. El par
+ * texto/superficie de advertencia es el que mide `check:contrast`.
+ */
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-md);
+  margin: 0 0 var(--vt-space-xl);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+/* En `em` sobre el cuerpo del aviso; el margen lo baja a la línea del título. */
+.avisoIcono {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+  margin-top: 0.1em;
+}
+
+.avisoCuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  min-width: 0;
+}
+
+.avisoTitulo {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+  line-height: var(--vt-leading-normal);
+}
+
+.avisoTexto {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+/* Los botones del pie. Saltan de línea en móvil en vez de encogerse. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-sm);
+}
+
+/* Donde no hay formulario que pintar: la salida de vuelta al listado, bajo lo
+   que explique por qué no lo hay. */
+.volver {
+  margin: var(--vt-space-lg) 0 0;
+}
+
+/*
+ * El icono de un enlace con aspecto de botón. En `em`: sigue al texto del
+ * enlace y no fija un tamaño propio. Hereda el color.
+ */
+.iconoDeEnlace {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+
+/*
+ * El error de validación o de guardado, sobre el formulario. El par
+ * texto/superficie de peligro es el que mide `check:contrast`; el borde
+ * lateral grueso lo distingue sin depender del color.
+ */
+.error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  margin: 0 0 var(--vt-space-xl);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-danger-text);
+  font-size: var(--vt-type-ui);
+  line-height: var(--vt-leading-normal);
+}
+
+/* Qué pasó: lo primero que se lee. */
+.errorQue {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+}
+
+/* Por qué —con las palabras del servidor— y qué hacer. */
+.errorDetalle {
+  max-width: var(--vt-measure-prose);
+  margin: 0;
+}
