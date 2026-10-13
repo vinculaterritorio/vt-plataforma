@@ -158,10 +158,39 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    *
    * Estado y no `ref`: lo leen `eligiendoContexto` y el aviso, que se DERIVAN
    * en el render, y tiene que valer en el mismo render en que llega la sesión
-   * sin contexto. Se enciende junto con `setSession`, en la misma tanda, y no
-   * se apaga: es de la pestaña, no de la sesión.
+   * sin contexto. Se enciende junto con `setSession`, en la misma tanda, y sólo
+   * se apaga si la pestaña pasa a ser de otra identidad (abajo).
+   *
+   * RECARGAR ES LLEGAR (N2 del CONTRA; decisión abierta, va al concilio). Esto
+   * es memoria de la PESTAÑA y no sobrevive a una recarga. Quien perdió su
+   * contexto y ve «no abrimos otro por ti», si pulsa F5 LLEGA: la sesión viene
+   * sin contexto, el servidor ofrece como último el que usó en otra sesión, y
+   * se le abre. Hoy es así a propósito —no hay dónde recordar entre cargas que
+   * ese contexto se perdió sin guardarlo fuera de la pestaña o sin que lo diga
+   * el servidor— y está fijado en `__tests__/ultimo-contexto.test.tsx` («N2 ·
+   * recargar es llegar»), para que cambiarlo sea una decisión y no un descuido.
    */
   const [tuvoContexto, setTuvoContexto] = useState(false);
+  /*
+   * DE QUIÉN es la llegada que esta pestaña recuerda (N3 del CONTRA de #337).
+   *
+   * Los cuatro de arriba —el candado, cómo terminó el intento, el aviso y si
+   * tuvo contexto— cuentan lo que le pasó a UNA persona al llegar, y ninguno
+   * decía a cuál. La pestaña sobrevive a la sesión: si en otra pestaña del
+   * mismo navegador se cierra la sesión y entra otra persona, la siguiente
+   * lectura de ésta trae a alguien distinto, y se le decía «el contexto en el
+   * que estabas ya no está disponible: la membresía con la que estabas
+   * trabajando dejó de estar vigente». Nunca estuvo en ninguno.
+   *
+   * La identidad —no la persona— porque las membresías, y con ellas «el último
+   * contexto», son de la identidad (`membership.vt_identity_id`).
+   *
+   * Cuando la sesión que llega es de OTRA identidad es una LLEGADA, entera: se
+   * olvida todo lo de la anterior y vale la regla de quien llega, incluida la
+   * de abrirle SU último contexto. Se guarda la última identidad VISTA, no la
+   * de la sesión de ahora, para que un 401 de por medio no la borre.
+   */
+  const identidadDeLaLlegada = useRef<string | null>(null);
 
   /*
    * ────────────── LA SESIÓN ES DEL SERVIDOR: QUIÉN PUEDE ESCRIBIRLA, Y CUÁNDO (#321)
@@ -212,17 +241,51 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * dos cosas que su `session` —la del render en que nació— no le dice:
    *
    *   · qué fue lo ÚLTIMO que contestó el servidor sobre la sesión;
-   *   · si entre tanto alguien PIDIÓ escribirla, haya vuelto esa petición o no.
-   *     Una activación a mano que todavía vuela no ha cambiado la sesión, y sin
-   *     esta cuenta la del «último» se encolaba detrás de ella y ganaba.
+   *   · si la persona INTENTÓ elegir a mano, haya vuelto su petición o no. Una
+   *     activación a mano que todavía vuela no ha cambiado la sesión, y sin
+   *     saberlo la del «último» se encolaba detrás de ella y ganaba.
    *
    * Son `ref` porque se leen desde una función en vuelo, no desde el render.
    */
   const sesionAlDia = useRef<Session | null>(null);
-  const escriturasPedidas = useRef(0);
+  /*
+   * ¿Intentó la persona elegir a mano en ESTA llegada? (H3 y N6 del CONTRA)
+   *
+   * REGLA: cualquier intento de elegir a mano, salga bien o mal, cancela la
+   * auto-activación de esa llegada. Quien eligió —o lo intentó— ya está
+   * decidiendo; abrirle después «el último» es decidir por ella.
+   *
+   * Hasta el 13-10-2026 esto era una cuenta de escrituras pedidas, que la
+   * auto-activación comparaba con la que había AL PREGUNTAR por los contextos.
+   * Sólo veía lo que pasaba mientras la lista volaba. Un intento ANTERIOR
+   * —cuando el efecto todavía no había arrancado: otra lectura de la sesión en
+   * vuelo, o la persona en `/contexto`, donde decide la pantalla— ya estaba
+   * dentro de esa línea base; y si además había fallado, la sesión seguía sin
+   * contexto y el efecto abría «el último» después (N6).
+   *
+   * No cuenta la activación que manda la propia auto-activación: por eso ella
+   * usa `activar` y lo que se expone a las pantallas es `activateContext`.
+   */
+  const eligioAMano = useRef(false);
 
-  /** El único sitio donde se escribe la sesión: estado y `ref`, a la vez. */
+  /**
+   * El único sitio donde se escribe la sesión: estado y `ref`, a la vez. Y por
+   * eso el único donde se ve entrar a OTRA identidad (`identidadDeLaLlegada`).
+   */
   const fijarSesion = useCallback((data: Session | null) => {
+    if (data) {
+      const anterior = identidadDeLaLlegada.current;
+      identidadDeLaLlegada.current = data.identityId;
+      if (anterior !== null && anterior !== data.identityId) {
+        // Llegada nueva. Va en la misma tanda que `setSession`: no hay ningún
+        // render con la sesión de una persona y la memoria de la otra.
+        autoActivacionIntentada.current = false;
+        eligioAMano.current = false;
+        setAutoActivacionResuelta(false);
+        setUltimoSinAbrir(null);
+        setTuvoContexto(false);
+      }
+    }
     sesionAlDia.current = data;
     setSession(data);
   }, []);
@@ -280,9 +343,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   /** Mete una escritura en la fila y deja en la sesión lo que el servidor contestó. */
   const escribir = useCallback(
     async (operacion: () => Promise<Session>, mensajeDeFallo: string): Promise<void> => {
-      // Se cuenta al PEDIRLA, antes de esperar turno: quien ya volaba tiene que
-      // enterarse de que hay una elección en camino aunque todavía no haya vuelto.
-      escriturasPedidas.current += 1;
       empezar();
       const anterior = filaDeEscrituras.current;
       const esta = (async () => {
@@ -316,7 +376,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [empezar, terminar, fijarSesion],
   );
 
-  const activateContext = useCallback(
+  /** Activa una membresía, la pida quien la pida. La auto-activación usa ÉSTA. */
+  const activar = useCallback(
     async (membershipId: string) => {
       // Activar rota el sid: las peticiones que ya volaban con la cookie
       // anterior van a recibir 401, y ese 401 no es una sesion caducada. La
@@ -332,10 +393,38 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [escribir],
   );
 
+  /**
+   * Alguien de fuera del proveedor —la persona en el selector, o la pantalla
+   * `/contexto`, que decide por su cuenta— toma la decisión del contexto (N6).
+   * Se apunta AL PEDIRLO, antes de saber cómo sale, y deja la auto-activación
+   * de esta llegada cancelada de las tres maneras en que alguien la mira:
+   *
+   *   · el candado cerrado: si el efecto todavía no arrancó, ya no arranca;
+   *   · `eligioAMano`: si ya vuela, a la vuelta de la lista no activa nada;
+   *   · resuelta: la pantalla no dice «Abriendo tu último contexto…», que
+   *     sería falso —nadie lo está abriendo— y, con el candado cerrado, no
+   *     dejaría de decirlo nunca.
+   */
+  const tomaLaDecision = useCallback(() => {
+    autoActivacionIntentada.current = true;
+    eligioAMano.current = true;
+    setAutoActivacionResuelta(true);
+  }, []);
+
+  const activateContext = useCallback(
+    async (membershipId: string) => {
+      tomaLaDecision();
+      await activar(membershipId);
+    },
+    [activar, tomaLaDecision],
+  );
+
   const actAsOrganization = useCallback(
-    (organizationId: string) =>
-      escribir(() => actAsOrganizationApi(organizationId), 'Failed to act as organization'),
-    [escribir],
+    async (organizationId: string) => {
+      tomaLaDecision();
+      await escribir(() => actAsOrganizationApi(organizationId), 'Failed to act as organization');
+    },
+    [escribir, tomaLaDecision],
   );
 
   // Load session on mount
@@ -394,6 +483,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * contexto a alguien en mitad de su trabajo sin que lo pida es justo lo que
    * #337 vino a quitar; se le dice qué pasó y elige.
    *
+   * ───────────────────────────────── NI SI LA PERSONA YA INTENTÓ ELEGIR A MANO
+   *
+   * Cualquier intento de elegir a mano, salga bien o mal, cancela la
+   * auto-activación de esa llegada: antes de que arranque, o mientras vuela
+   * (`eligioAMano`, `tomaLaDecision`). Quien intentó abrir un contexto y no
+   * pudo no quiere que la aplicación le abra otro.
+   *
    * ─────────────────────────── SALVO EN LA PANTALLA QUE ELIGE CONTEXTO
    *
    * `/contexto` activa por su cuenta: si sólo hay una membresía la enciende
@@ -435,32 +531,43 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     autoActivacionIntentada.current = true;
 
     const autoActivate = async () => {
+      /*
+       * Este intento es de QUIEN LLEGÓ (N3). Si mientras vuela la pestaña pasa
+       * a ser de otra identidad, lo que traiga ya no es de nadie que esté
+       * aquí: ni se activa la membresía que marcaba su lista —iría con la
+       * sesión de otra persona, el servidor la rechazaría y se le diría «tu
+       * último contexto ya no está disponible»—, ni se le avisa de su fallo, ni
+       * se da por resuelta una llegada que es de la otra y tiene su propio
+       * intento.
+       */
+      const deQuien = session.identityId;
+      const sigueSiendoSuLlegada = () => identidadDeLaLlegada.current === deQuien;
       try {
         // Sin último contexto, o con uno que ya no está disponible, no hay
         // nada que abrir. Lo segundo se le dice a la persona; sale de la
         // sesión misma (`ultimoContextoSinAbrir`), sin esperar a nada.
         if (!hayUltimoContextoQueAbrir(session)) return;
 
-        const pedidasAlPreguntar = escriturasPedidas.current;
         const contexts = await getContexts();
+        if (!sigueSiendoSuLlegada()) return;
         /*
          * H3 del CONTRA de #337: lo que era cierto al preguntar puede no serlo
          * al volver. Mientras la lista volaba la persona pudo elegir OTRO
          * contexto a mano —el chip de la barra sigue ahí—. Si ya hay contexto,
-         * o si alguien pidió uno y todavía viene de camino, no se activa el
-         * «último»: se encolaría detrás de su elección y la sacaría de ella.
-         * Tampoco se avisa de nada: no falló nada, eligió la persona.
+         * o si lo intentó y todavía viene de camino, no se activa el «último»:
+         * se encolaría detrás de su elección y la sacaría de ella. Tampoco se
+         * avisa de nada: no falló nada, eligió la persona.
          *
          * Las dos comprobaciones hacen falta, y cada una tapa un camino que la
          * otra no ve (medido quitándolas de una en una):
          *   · la sesión al día: el contexto ya está, lo eligiera aquí o llegara
          *     por una lectura —lo activó en otra pestaña—;
-         *   · la cuenta de escrituras: lo eligió aquí y su activación todavía
-         *     vuela, así que la sesión sigue sin contexto.
+         *   · `eligioAMano`: lo eligió aquí y su activación todavía vuela, así
+         *     que la sesión sigue sin contexto.
          */
         const ahora = sesionAlDia.current;
         if (!ahora || ahora.activeContext) return;
-        if (escriturasPedidas.current !== pedidasAlPreguntar) return;
+        if (eligioAMano.current) return;
 
         const marcadas = contexts.filter((ctx) => ctx.lastUsed === true);
         if (marcadas.length !== 1) {
@@ -470,23 +577,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        await activateContext(marcadas[0]!.membershipId);
+        // `activar`, no `activateContext`: ésta la pide la aplicación, no la persona.
+        await activar(marcadas[0]!.membershipId);
       } catch (err) {
         // El servidor la revalida al activar: si en ese instante ya no vale,
         // responde VT_CONTEXT_INVALID. Cualquier otro fallo es «no se pudo».
         // En los dos casos la persona elige a mano, y se le dice por qué.
-        setUltimoSinAbrir(
-          (err as { code?: string } | null)?.code === 'VT_CONTEXT_INVALID'
-            ? 'ya-no-disponible'
-            : 'no-se-pudo-abrir',
-        );
+        if (sigueSiendoSuLlegada()) {
+          setUltimoSinAbrir(
+            (err as { code?: string } | null)?.code === 'VT_CONTEXT_INVALID'
+              ? 'ya-no-disponible'
+              : 'no-se-pudo-abrir',
+          );
+        }
       } finally {
-        setAutoActivacionResuelta(true);
+        if (sigueSiendoSuLlegada()) setAutoActivacionResuelta(true);
       }
     };
 
     autoActivate();
-  }, [session, loading, activateContext, pathname, tuvoContexto]);
+  }, [session, loading, activar, pathname, tuvoContexto]);
 
   /**
    * Revalidar al volver a la pestaña. Una sesión puede caducar o revocarse mientras

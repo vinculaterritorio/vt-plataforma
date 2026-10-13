@@ -434,4 +434,67 @@ describe("#337 · el servidor recuerda la última MEMBRESÍA y la dice", () => {
     );
     expect(fecha.rows[0]?.en_el_futuro, "activar no reescribió la fecha adelantada").toBe(false);
   });
+
+  it("un uso real ANTIGUO y otra membresía con fecha FUTURA: la futura se ignora y gana la antigua, que es la que se usó", async () => {
+    /*
+     * N7 del CONTRA de #337 — se ESCRIBE lo que el código hace hoy; no se cambia.
+     *
+     * Una fecha de último uso posterior a `now()` es DATO SUCIO, no un uso: la
+     * aplicación sólo escribe `now()`, así que llega por una carga a mano o por
+     * un reloj adelantado. La regla la IGNORA —esa fila cuenta como si no
+     * tuviera fecha— y no invalida a las demás: la última membresía es la más
+     * reciente de las que SÍ se usaron, por antiguo que sea ese uso.
+     *
+     * La alternativa sería que un dato sucio dejara a la persona sin «última»
+     * hasta que alguien lo limpie. Se descarta: pierde su contexto de siempre
+     * por una fila que ella no escribió, y no gana nada a cambio.
+     *
+     * La prueba de arriba mira el otro orden —la fecha futura estaba antes y el
+     * uso real llega después, con la hora de ahora—. Ésta, que un uso de hace
+     * tres meses le gana igual: no es «la más cercana a hoy», es «la última que
+     * pasó».
+     */
+    await olvidar(MARIA_VT_IDENTITY);
+
+    // El uso real, por el camino de verdad; y después se envejece tres meses.
+    await usar(MEMBERSHIP_MARIA_ST_NUBLE);
+    const envejecida = await migrador.comoOrg(
+      ORG_ST_NUBLE,
+      `UPDATE membership SET last_used_at = last_used_at - interval '90 days' WHERE id = $1`,
+      [MEMBERSHIP_MARIA_ST_NUBLE],
+    );
+    expect(envejecida.rowCount, "el uso antiguo no quedó escrito: el fixture no hizo nada").toBe(1);
+
+    // El dato sucio: OTRA membresía, con fecha de mañana.
+    const adelantada = await migrador.comoOrg(
+      ORG_UNACH,
+      `UPDATE membership
+          SET last_organization_id = organization_id, last_used_at = now() + interval '1 day'
+        WHERE id = $1`,
+      [MEMBERSHIP_MARIA_UNACH],
+    );
+    expect(adelantada.rowCount, "la fecha futura no quedó escrita: el fixture no hizo nada").toBe(1);
+
+    // El fixture es el que se dice: una en el pasado lejano, la otra en el futuro.
+    const antigua = await migrador.comoOrg<{ hace_mas_de_80_dias: boolean }>(
+      ORG_ST_NUBLE,
+      `SELECT last_used_at < now() - interval '80 days' AS hace_mas_de_80_dias FROM membership WHERE id = $1`,
+      [MEMBERSHIP_MARIA_ST_NUBLE],
+    );
+    expect(antigua.rows[0]?.hace_mas_de_80_dias).toBe(true);
+    const futura = await migrador.comoOrg<{ en_el_futuro: boolean }>(
+      ORG_UNACH,
+      `SELECT last_used_at > now() AS en_el_futuro FROM membership WHERE id = $1`,
+      [MEMBERSHIP_MARIA_UNACH],
+    );
+    expect(futura.rows[0]?.en_el_futuro).toBe(true);
+
+    const { sesion: s, marcadas } = await volver();
+    expect(s.lastMembershipId, "la fecha futura le ganó a la única membresía que se usó de verdad").toBe(
+      MEMBERSHIP_MARIA_ST_NUBLE,
+    );
+    expect(s.lastMembershipAvailable).toBe(true);
+    expect(s.lastOrganizationId).toBe(ORG_ST_NUBLE);
+    expect(marcadas, "se marcó la del dato sucio, o ninguna").toEqual([MEMBERSHIP_MARIA_ST_NUBLE]);
+  });
 });

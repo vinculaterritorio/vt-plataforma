@@ -71,11 +71,18 @@ export function AvisoDeIngreso() {
       {codigos.map((codigo) => {
         const aviso = AVISOS[codigo]!;
         return (
+          /*
+           * `headingLevel="none"` (N5 del CONTRA de #337): este aviso va ANTES
+           * del `<h1>` de la página. Con un `h2` quedaba un encabezado por
+           * delante del título de la pantalla, colgando de nada. Su título se
+           * pinta igual, como párrafo, y el aviso se anuncia entero por su
+           * `role`. Es la misma regla que `AvisoDeUltimoContexto`.
+           */
           <Alert
             key={codigo}
             variant="warning"
             role="alert"
-            headingLevel={2}
+            headingLevel="none"
             title={aviso.titulo}
             description={aviso.mensaje}
             dismissible

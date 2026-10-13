@@ -55,9 +55,44 @@
  * contraseña en `PGPASSWORD`. Pasar la URL completa como argumento la dejaría en la
  * lista de procesos, que en Linux puede leer cualquiera desde `/proc`.
  *
+ * ──────────────────────────────────────────────── MIGRACIONES RETENIDAS (#327)
+ *
+ * Una migración puede estar escrita, sellada y en `main` y NO deber aplicarse
+ * todavía en producción: la 0092 abre un listado que la web aún no sabe pintar.
+ * Que eso estuviera escrito en un documento no era un control: este guion
+ * aplicaba, en orden, TODO lo que no tuviera recibo.
+ *
+ * `db/migrations/RETENIDAS.txt` es la lista, versionada: una línea por
+ * migración, `fichero · motivo · qué la libera`. Y la regla:
+ *
+ *   · En PRODUCCIÓN (`VT_DESTINO=produccion`, que es como se migra allá: ver
+ *     `docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md`) una migración
+ *     retenida NO se aplica. Se salta nombrándola, con su motivo, y las
+ *     posteriores que no lo están SÍ se aplican: el hueco se admite. El ensayo
+ *     las lista como «retenida». Al terminar no dice «Al día» a secas: dice
+ *     «Al día salvo N retenida(s)». La salida sigue siendo 0.
+ *   · En cualquier OTRO destino —una base local, la copia del ensayo, la
+ *     puerta— se aplican todas, para que el esquema se siga construyendo
+ *     entero. Con `--como-produccion` una copia se trata como producción: es lo
+ *     que pide el runbook, «aplicar en la copia exactamente como se piensa
+ *     aplicar en producción».
+ *   · No hay forma de aplicar una retenida en producción desde aquí. Se libera
+ *     retirando su línea, en un commit.
+ *
+ * El fichero no puede nombrar una migración que no existe (un nombre mal
+ * escrito no retendría nada, y nadie lo notaría) ni, donde se respetan, una que
+ * ya esté aplicada (retenerla no la deshace). Las dos cosas paran el guion
+ * antes de tocar la base.
+ *
+ * LO QUE ESTO NO CUBRE: `VT_DESTINO` lo declara quien ejecuta. El único camino
+ * que hoy llega a producción —`scripts/psql-como-migrador.mjs`, por `ssh
+ * vt-pg`— lo exige, así que no se olvida; pero quien aplique una migración a
+ * mano (runbook, 4.2) no pasa por aquí. Una retenida no se aplica a mano.
+ *
  * Uso:
  *   DATABASE_MIGRATION_URL=postgres://… node scripts/migrar.mjs            (ensayo)
  *   DATABASE_MIGRATION_URL=postgres://… node scripts/migrar.mjs --aplicar
+ *   … node scripts/migrar.mjs [--aplicar] --como-produccion   (una copia, con las retenidas saltadas)
  */
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -68,6 +103,7 @@ import { fileURLToPath } from "node:url";
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DIR = join(RAIZ, "db", "migrations");
 const SELLOS = join(DIR, "SELLOS.txt");
+const RETENIDAS = join(DIR, "RETENIDAS.txt");
 
 /**
  * El sello: el identificador que git le daría al contenido de un archivo.
@@ -180,6 +216,108 @@ export function pendientes({ enDisco, aplicadas }) {
   return [...enDisco.keys()].filter((a) => !aplicadas.has(a)).sort();
 }
 
+// ─────────────────────────────────────────────────────── Migraciones retenidas
+
+/**
+ * El separador de los tres campos de una línea de `RETENIDAS.txt`: «·», el punto
+ * medio (U+00B7). Por su código y no como literal: que este fichero se guarde
+ * con otra codificación no puede cambiar con qué se parte la línea.
+ */
+const SEPARADOR_DE_RETENIDAS = String.fromCharCode(0xb7);
+
+/**
+ * `RETENIDAS.txt` → las migraciones retenidas y los defectos de FORMA del
+ * fichero. Pura, y por eso se prueba.
+ *
+ * Una línea por migración: `fichero · motivo · qué la libera`. Los tres campos
+ * son obligatorios: una retención sin motivo, o sin decir qué la levanta, es una
+ * migración que se queda fuera para siempre sin que nadie sepa por qué. El
+ * tercer campo puede llevar más «·» dentro. Líneas vacías y las que empiezan
+ * por `#` se saltan.
+ *
+ * No lanza: devuelve los defectos para que quien llama los diga TODOS juntos,
+ * con los demás problemas, antes de tocar la base.
+ */
+export function leerRetenidas(texto) {
+  const retenidas = [];
+  const defectos = [];
+  texto.split(/\r?\n/).forEach((cruda, i) => {
+    const t = cruda.trim();
+    if (t === "" || t.startsWith("#")) return;
+    const [archivo = "", motivo = "", ...resto] = t.split(SEPARADOR_DE_RETENIDAS).map((p) => p.trim());
+    const libera = resto.join(` ${SEPARADOR_DE_RETENIDAS} `).trim();
+    if (!archivo || !motivo || !libera) {
+      defectos.push(
+        `línea ${i + 1}: se esperan tres campos separados por « ${SEPARADOR_DE_RETENIDAS} » ` +
+          `—fichero ${SEPARADOR_DE_RETENIDAS} motivo ${SEPARADOR_DE_RETENIDAS} qué la libera— y falta alguno`,
+      );
+      return;
+    }
+    if (retenidas.some((r) => r.archivo === archivo)) {
+      defectos.push(`línea ${i + 1}: ${archivo} está retenida dos veces`);
+      return;
+    }
+    retenidas.push({ archivo, motivo, libera });
+  });
+  return { retenidas, defectos };
+}
+
+/**
+ * ¿En este destino se respetan las retenidas?
+ *
+ * En producción, siempre. En cualquier otro, sólo si se pide tratarlo como
+ * producción (`--como-produccion`): el ensayo sobre la copia. Sin eso, una base
+ * local, la copia o la puerta las aplican todas.
+ */
+export function respetaRetenidas({ destino, comoProduccion }) {
+  return destino === "produccion" || comoProduccion === true;
+}
+
+/**
+ * Lo que `RETENIDAS.txt` tiene mal. Sale ROJO y no se toca la base.
+ *
+ * Que nombre una migración que NO existe es un error en CUALQUIER destino: el
+ * fichero está mal lo lea quien lo lea, y un nombre mal escrito no retiene
+ * nada. Que nombre una YA APLICADA sólo es un error donde las retenidas se
+ * respetan: en una base local se aplican todas, así que ahí estarlo es lo normal.
+ */
+export function problemasDeRetenidas({ retenidas, defectos, enDisco, aplicadas, respeta }) {
+  const malos = defectos.map((d) => `RETENIDAS.txt, ${d}.`);
+  for (const r of retenidas) {
+    if (!enDisco.has(r.archivo)) {
+      malos.push(
+        `RETENIDAS.txt retiene ${r.archivo}, que NO existe en db/migrations. Un nombre ` +
+          `mal escrito no retiene nada: la migración de verdad se aplicaría. Corrige el nombre o retira la línea.`,
+      );
+      continue;
+    }
+    if (respeta && aplicadas.has(r.archivo)) {
+      malos.push(
+        `RETENIDAS.txt retiene ${r.archivo}, que YA está aplicada en este destino. ` +
+          `Retenerla no la deshace. Si ya puede estar aplicada, retira la línea; si se aplicó ` +
+          `por error, hay que decidirlo a mano.`,
+      );
+    }
+  }
+  return malos;
+}
+
+/**
+ * El plan: qué se aplica y qué se salta. Pura.
+ *
+ * Donde las retenidas se respetan, las que faltan y están retenidas pasan a
+ * `saltadas` y el resto se aplica en su orden: el hueco se admite. Donde no,
+ * se aplican todas, y `retenidasAqui` dice cuáles de las que se van a aplicar
+ * están retenidas en producción, para que se vea.
+ */
+export function plan({ enDisco, aplicadas, retenidas, respeta }) {
+  const faltan = pendientes({ enDisco, aplicadas });
+  const porArchivo = new Map(retenidas.map((r) => [r.archivo, r]));
+  const lasRetenidas = faltan.filter((a) => porArchivo.has(a)).map((a) => porArchivo.get(a));
+  if (!respeta) return { aplicar: faltan, saltadas: [], retenidasAqui: lasRetenidas };
+  return { aplicar: faltan.filter((a) => !porArchivo.has(a)), saltadas: lasRetenidas, retenidasAqui: [] };
+}
+
 // ─────────────────────────────────────────────────────── Hablar con la base
 
 /** Parte la URL en lo que `psql` espera por entorno. La contraseña no va en argv. */
@@ -259,6 +397,13 @@ function principal() {
   const aplicar = process.argv.includes("--aplicar");
   const sellos = leerSellos(readFileSync(SELLOS, "utf8"));
 
+  // Las retenidas (#327). Sin fichero no hay ninguna: es el caso de siempre.
+  const destino = (process.env.VT_DESTINO ?? "").trim();
+  const respeta = respetaRetenidas({ destino, comoProduccion: process.argv.includes("--como-produccion") });
+  const { retenidas, defectos } = existsSync(RETENIDAS)
+    ? leerRetenidas(readFileSync(RETENIDAS, "utf8"))
+    : { retenidas: [], defectos: [] };
+
   const enDisco = new Map();
   for (const archivo of readdirSync(DIR).filter((a) => a.endsWith(".sql")).sort()) {
     // El CONTENIDO, no un sello precalculado: la comparación admite dos formas.
@@ -290,7 +435,10 @@ function principal() {
     }
   }
 
-  const malos = problemas({ enDisco, sellos, aplicadas });
+  const malos = [
+    ...problemas({ enDisco, sellos, aplicadas }),
+    ...problemasDeRetenidas({ retenidas, defectos, enDisco, aplicadas, respeta }),
+  ];
   console.log(
     `${enDisco.size} migraciones en disco · ${aplicadas.size} ya aplicadas en ` +
       `${entorno.PGDATABASE} (${entorno.PGHOST}:${entorno.PGPORT}).`,
@@ -302,14 +450,34 @@ function principal() {
     process.exit(1);
   }
 
-  const faltan = pendientes({ enDisco, aplicadas });
+  const { aplicar: faltan, saltadas, retenidasAqui } = plan({ enDisco, aplicadas, retenidas, respeta });
+  const decirSaltadas = () => {
+    for (const r of saltadas) console.log(`  ⏸ retenida: ${r.archivo} — ${r.motivo}. La libera: ${r.libera}.`);
+  };
+
   if (faltan.length === 0) {
-    console.log("✓ Al día: no falta ninguna.");
+    if (saltadas.length === 0) {
+      console.log("✓ Al día: no falta ninguna.");
+    } else {
+      console.log(`✓ Al día salvo ${saltadas.length} retenida(s), que en este destino NO se aplican:`);
+      decirSaltadas();
+    }
     return;
   }
 
   console.log(`\nFaltan ${faltan.length}, en este orden:`);
   for (const a of faltan) console.log(`  · ${a}`);
+  if (saltadas.length > 0) {
+    console.log(`\nY ${saltadas.length} retenida(s), que en este destino NO se aplican:`);
+    decirSaltadas();
+  }
+  if (retenidasAqui.length > 0) {
+    console.log(
+      `\nDe ésas, ${retenidasAqui.length} está(n) retenida(s) en producción y AQUÍ se aplica(n), ` +
+        `porque este destino no es producción: ${retenidasAqui.map((r) => r.archivo).join(", ")}. ` +
+        `Para ensayar el plan de producción, --como-produccion.`,
+    );
+  }
 
   if (!aplicar) {
     console.log(
@@ -380,6 +548,10 @@ function principal() {
   }
 
   console.log(`\n✓ ${aplicadasAhora} migración(es) aplicada(s) y registrada(s).`);
+  if (saltadas.length > 0) {
+    console.log(`✓ Al día salvo ${saltadas.length} retenida(s), que NO se aplicaron:`);
+    decirSaltadas();
+  }
   console.log(
     "  Esto NO dice que el esquema esté bien: dice que se aplicó lo que faltaba. " +
       "Quien juzga el esquema es la puerta (`pnpm gate`), y corre contra una base vacía.",
