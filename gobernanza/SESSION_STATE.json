@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-13 (L-212 · #343 integrada en origin/main: 0089 sellada c5b92465, API y web; abierta #355)",
+  "actualizado": "2026-10-13 (L-213 · producción en f2ecad0: 0089 y 0093 aplicadas, API desplegado; en curso cc/343-relleno con la 0094)",
   "rama": "main",
-  "sha": "66ddff124621395798726c7fb3482726d37243f6",
+  "sha": "f2ecad02a2aaa50e36c3f974128369f9753ffa39",
   "pr": null,
-  "modulo_en_curso": "#343 integrada a origin/main (merge 66ddff12 desde claude/343 4f60c9ce). Tipos 6/6 verde, Vitest web 97/97, 80 migraciones selladas y sin cambios, retenidas 12/12. #327 y #337 integradas previamente. Pendiente: decisión del dueño sobre #355 (gobierno regional).",
-  "fase_actual": "Medido el 13-10-2026: #343, #337, #330 y #344 integradas en origin/main. 80 migraciones en repositorio, 0089 sellada c5b92465, 0092 retenida en RETENIDAS.txt, 0093 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
+  "modulo_en_curso": "Único encargo activo (WIP=1): rama cc/343-relleno — migración 0094 (la respuesta a una invitación se fecha al responder), falsos verdes de las suites SQL rf004 y m04, recuento mínimo del juez y párrafos del runbook sobre la 0089. Sin integrar. #343 cerrada (L-212) y medida después con puerta y e2e (L-213).",
+  "fase_actual": "Medido el 13-10-2026 sobre f2ecad0: pnpm gate «Todo pasa» (API 2706 en verde y 1 omitida en 169 ficheros; web 2205 en 129; ui 524; 33 suites SQL; 80 migraciones sobre base vacía) y pnpm e2e m04-invitada.spec.ts 13 de 13. NO MEDIDO: pnpm verify completo, la suite e2e completa y un recorrido con sesión real en producción.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "Producción: base en la 0088 y API en 37b8883d; la web corre e72f9b05 (Vercel success) con la solución de #337 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
+  "estado_fase": "Producción (pnpm vigilar salida 0, 13-10): web y API sirven el código de f2ecad0; origin/main va un commit por delante, c207e5a, que sólo trae gobernanza (LEDGER L-213, orquestación, incidentes) y no cambia nada desplegable. Base con 79 recibos: 0089 (sello c5b92465) y 0093 aplicadas con autorización del dueño en sesión; la 0092 RETENIDA hasta #329. La 0094 no está autorizada en producción: necesita su propia orden.",
   "fuentes": [
     "gobernanza/LEDGER.md",
     "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -21,19 +21,21 @@
     "propietario": "vinculaterritorio",
     "proyecto_numero": 1,
     "proyecto_id": "PVT_kwHOEwV7jM4Biv8r",
-    "items_observados": 304,
-    "evidencia": "Medición en vivo 2026-10-13 (Project 1: 293 Done, 5 In Progress, 6 Todo; 12 abiertas en repo)",
+    "items_observados": 314,
+    "evidencia": "Medición en vivo 2026-10-13 (Project 1: 298 Done, 4 In progress, 12 Todo; 15 abiertas en repo)",
     "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso",
-    "items_detalle": "304 ítems: 293 Done (#337 incluido), 5 In progress (#5, #314, #330, #335, #344), 6 Todo (#327, #329, #331, #332, #343, #348). Total issues abiertas en repo: 12 (incluye épica #307).",
+    "items_detalle": "314 ítems: 298 Done, 4 In progress, 12 Todo. Abiertas en el repositorio, 15: #5, #307, #314, #329, #331, #332, #335, #348, #350, #351, #352, #353, #355, #357, #358.",
     "issues": {
-      "total": 211,
-      "abiertas": 12,
-      "cerradas": 199
+      "total": 225,
+      "abiertas": 15,
+      "cerradas": 210
     }
   },
   "hallazgos_verificados": [
+    "2026-10-13 (L-213): producción en f2ecad0. Migraciones 0089 y 0093 aplicadas como vt_migrator tras respaldo (sha256 973476da…) y ensayo sobre copia con los propietarios de producción; 79 recibos; 0092 retenida. API desplegado; pnpm vigilar salida 0. pnpm gate «Todo pasa» y pnpm e2e m04-invitada.spec.ts 13 de 13 sobre f2ecad0.",
+    "2026-10-13: #327 (merge aca619e4), #356 (merge 400922b9) y #343 (merge 66ddff12, más el e2e en 8cf3a7ce) están en origin/main y cerradas con evidencia. Abiertas por ellas: #355, #357 y #358.",
     "2026-10-13: #337 integrada en origin/main (e72f9b053c295fe67568c744014ff3d2fca9c18a) mediante integrar-rama (--empujar). Verificación e2e en navegador Chromium (e2e/auto-activate-last-context.spec.ts) con oráculo de base de datos pasando 6/6 (1.2m). Verificación HTTP API (15/15), componentes y contexto (45/45), @vt/ui (524/524), tsc limpio en web/api/ui, openapi válido. Vercel desplegado en e72f9b05. Issue #337 cerrada con bloque ## Evidencia (check-cierres 93/93) y tarjeta en Project 1 actualizada a Done / Hecho (L-208).",
-    "2026-10-13: #327 implementado en worktree-agent-a84408df3e8805324 (cb9b8b1e, migración 0092), pero NO integrado a main. Decisiones de región no declarada y GORE en datos abiertas. #329 y #331 continúan bloqueadas técnicamente.",
+    "[SUPERADO el 13-10 por L-210: #327 se integró en aca619e4] 2026-10-13: #327 implementado en worktree-agent-a84408df3e8805324 (cb9b8b1e, migración 0092), pero NO integrado a main. Decisiones de región no declarada y GORE en datos abiertas. #329 y #331 continúan bloqueadas técnicamente.",
     "2026-10-13: Tablero GitHub Project 1 reconciliado: 304 ítems totales (293 Done, 5 In Progress, 6 Todo). 12 issues abiertas en el repositorio.",
     "2026-10-02: pnpm verify sobre 698c4c5 exit 0, 16 de 16 pasos (medido por el supervisor; este encargo no lo corre).",
     "2026-10-02: node scripts/vigilar-produccion.mjs exit 0: api=e0afd123 main=e0afd123, vercel=success, 52 rutas servidas, 37 cierres readiness-v1 con «## Evidencia». «main» ahí es origin/main.",
@@ -758,6 +760,18 @@
           "pnpm e2e en limpio sin medir: dos sesiones corriendo suites a la vez.",
           "Decisiones abiertas: #281, #283, P-27 (#14)."
         ]
+      }
+    },
+    {
+      "historico": true,
+      "fecha": "2026-10-13",
+      "nota": "Cabecera anterior, reemplazada por L-213 porque afirmaba cosas que dejaron de ser ciertas (producción en la 0088 y API en 37b8883d; despliegues no autorizados; gate y e2e NO MEDIDO; #327 sin integrar).",
+      "cabecera_anterior": {
+        "actualizado": "2026-10-13 (L-212 · #343 integrada en origin/main: 0089 sellada c5b92465, API y web; abierta #355)",
+        "sha": "66ddff124621395798726c7fb3482726d37243f6",
+        "modulo_en_curso": "#343 integrada a origin/main (merge 66ddff12 desde claude/343 4f60c9ce). Tipos 6/6 verde, Vitest web 97/97, 80 migraciones selladas y sin cambios, retenidas 12/12. #327 y #337 integradas previamente. Pendiente: decisión del dueño sobre #355 (gobierno regional).",
+        "fase_actual": "Medido el 13-10-2026: #343, #337, #330 y #344 integradas en origin/main. 80 migraciones en repositorio, 0089 sellada c5b92465, 0092 retenida en RETENIDAS.txt, 0093 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
+        "estado_fase": "Producción: base en la 0088 y API en 37b8883d; la web corre e72f9b05 (Vercel success) con la solución de #337 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO."
       }
     }
   ],
