@@ -213,7 +213,11 @@ function Invitados({
                     {(ch.receivedInvitations ?? []).length === 0
                       ? 'Abre la ficha para ver tu invitación'
                       : (ch.receivedInvitations ?? []).map((inv) => (
-                          <span key={inv.id} className={styles.presentadoPor}>
+                          /* Con el peso de un dato, no el de una acotación: en
+                             qué está la invitación y hasta cuándo se responde
+                             es LO que dice esta columna. Iba en la clase de la
+                             línea «presentado por» (12,5 px, secundario). */
+                          <span key={inv.id} className={propios.invitacionEstado}>
                             <EstadoDeInvitacion inv={inv} />
                           </span>
                         ))}

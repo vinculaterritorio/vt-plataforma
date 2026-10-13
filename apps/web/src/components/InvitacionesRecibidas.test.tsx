@@ -74,6 +74,9 @@ describe('InvitacionesRecibidas · qué pinta', () => {
     montar();
     const s = screen.getByRole('region', { name: 'La invitación de tu organización' });
     expect(within(s).getByText('Por responder')).toBeDefined();
+    // El rótulo dice qué es el dato: una capacidad de la propia organización.
+    expect(within(s).getByText('Capacidad por la que te invitan').tagName).toBe('DT');
+    expect(within(s).queryByText('Te invitan por')).toBeNull();
     expect(within(s).getByText('Laboratorio de poscosecha')).toBeDefined();
     expect(within(s).getByText('Nos interesa su laboratorio de poscosecha.')).toBeDefined();
     expect(within(s).getByText('Se puede responder hasta')).toBeDefined();

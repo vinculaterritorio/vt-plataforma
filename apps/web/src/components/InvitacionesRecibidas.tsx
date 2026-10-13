@@ -244,7 +244,10 @@ function Invitacion({
 
       <dl className={styles.datos}>
         <div className={styles.dato}>
-          <dt>Te invitan por</dt>
+          {/* «Te invitan por» se leía incompleto: ¿por qué medio, por qué
+              motivo? Lo que va debajo es una capacidad de la propia
+              organización, y el rótulo lo dice. */}
+          <dt>Capacidad por la que te invitan</dt>
           <dd>{capacidad}</dd>
         </div>
         <div className={styles.dato}>

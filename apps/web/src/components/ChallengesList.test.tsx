@@ -502,6 +502,12 @@ describe('lista de desafíos · a los que invitaron a esta organización (0089, 
       'Por responder hasta el 20 de octubre de 2026 · por «Laboratorio de poscosecha»',
     );
     expect(invitacion.querySelector('time')!.getAttribute('datetime')).toBe('2026-10-20T15:00:00.000Z');
+    // Con el peso de un dato: su clase propia, no la de la acotación «presentado
+    // por» (12,5 px y secundario), que es la que llevaba. Que la clase exista
+    // en la hoja lo mide `challenges/[id]/page.clases.test.ts`.
+    const dato = invitacion.querySelector('span')!;
+    expect(dato.className).toContain('invitacionEstado');
+    expect(dato.className).not.toContain('presentadoPor');
 
     // Y NO se mezcla con los propios: la tabla de arriba sigue teniendo sólo el suyo.
     const propios = screen.getByRole('table', { name: 'Desafíos' });
