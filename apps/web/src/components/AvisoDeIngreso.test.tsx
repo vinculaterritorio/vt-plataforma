@@ -7,7 +7,7 @@
  * alerta, operable por teclado, y sin reflejar nada que no esté en la lista.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { Shell } from './Shell';
@@ -92,6 +92,40 @@ describe('AvisoDeIngreso (#253)', () => {
     const { container } = pintar();
     await screen.findByRole('alert');
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  /*
+   * N5 del CONTRA de #337. El aviso va ANTES del contenido de la página, y con
+   * `headingLevel={2}` ponía un <h2> por delante del <h1>: el primer encabezado
+   * de <main> era el del aviso, y quien recorre la página por encabezados
+   * llegaba al aviso antes que al título de lo que estaba viendo. Un aviso
+   * suelto en la cáscara no es una sección del documento: su título va como
+   * párrafo (`headingLevel="none"`), igual que el del último contexto. Que es
+   * un aviso lo dice `role="alert"`; que el título es el título, la negrita.
+   */
+  it.each([
+    { caso: 'un aviso', ruta: '/mi-trabajo?aviso=VT_INVITATION_NOT_APPLIED', alertas: 1 },
+    {
+      caso: 'dos avisos',
+      ruta: '/mi-trabajo?aviso=VT_PLATFORM_GRANT_NOT_APPLIED&aviso=VT_INVITATION_NOT_APPLIED',
+      alertas: 2,
+    },
+  ])('con $caso, el primer encabezado de <main> es el h1 de la página y el aviso no añade ninguno', async ({ ruta, alertas }) => {
+    ir(ruta);
+    pintar();
+    await screen.findAllByRole('alert');
+    expect(screen.getAllByRole('alert')).toHaveLength(alertas);
+
+    const encabezados = within(screen.getByRole('main')).getAllByRole('heading');
+    expect(
+      encabezados.map((e) => `${e.tagName} · ${e.textContent}`),
+      'hay un encabezado por delante del h1 de la página',
+    ).toEqual(['H1 · Mi trabajo']);
+    // El título no se pierde: sigue siendo lo primero que dice cada aviso.
+    for (const alerta of screen.getAllByRole('alert')) {
+      expect(within(alerta).queryByRole('heading')).toBeNull();
+      expect(alerta.textContent).toMatch(/^No pudimos /);
+    }
   });
 
   it('#267: con aviso=VT_PLATFORM_GRANT_NOT_APPLIED dice qué pasó con el permiso y qué hacer', async () => {

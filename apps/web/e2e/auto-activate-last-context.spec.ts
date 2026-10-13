@@ -49,7 +49,7 @@ import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { entrarComo, SEMILLA, type Forastera } from "./sesion";
 import { URL_WEB } from "./entorno";
 import { valor, lit } from "./oraculo";
-import { sembrarPersona, retirarSembradas, type Sembrada } from "./administracion";
+import { sembrarPersona, retirarSinRastro, type Sembrada } from "./administracion";
 import { analizar, comoTexto } from "./axe";
 
 const UNACH = SEMILLA.maria.organizationId;
@@ -213,8 +213,16 @@ test.beforeAll(() => {
   ).toBe("2");
 });
 
+/*
+ * S2 del CONTRA de #337. La persona de este spec ENTRA y activa contextos, así
+ * que la bitácora tiene filas suyas. Con `retirarSembradas` —de mejor esfuerzo,
+ * y callada— el borrado de su identidad chocaba con esas filas y nadie lo
+ * decía: quedaba en la base, con su identidad y sus eventos, a la vista de los
+ * specs que corren después. `retirarSinRastro` borra antes lo que cuelga de
+ * ella, y LANZA si queda algo: este `afterAll` falla si el spec deja rastro.
+ */
 test.afterAll(() => {
-  retirarSembradas(persona);
+  retirarSinRastro(persona);
 });
 
 test.describe("#337 · quien nunca activó un contexto", () => {
@@ -339,11 +347,19 @@ test.describe("#337 · si la última membresía ya no está vigente no se abre n
         "dijo «Abriendo tu último contexto…» y no abrió ninguno: la frase era falsa",
       ).toEqual([]);
 
-      // El aviso no empeora la accesibilidad de la pantalla: se mide con él y
-      // sin él, sobre el mismo estado.
+      /*
+       * Con el aviso a la vista, ninguna infracción `critical` NI `serious`
+       * (S4 del CONTRA de #337). Para axe son «serious» un contraste que no
+       * llega, un control sin nombre accesible o un `aria-*` mal puesto: justo
+       * lo que un aviso nuevo puede traer. Mirar sólo `critical` los dejaba
+       * pasar. La otra mitad —que con el aviso no haya MÁS infracciones que
+       * sin él, del impacto que sean— la mide la prueba siguiente.
+       */
       const conAviso = await analizar(page);
       expect(
-        conAviso.filter((v) => v.impact === "critical").map((v) => v.id),
+        conAviso
+          .filter((v) => v.impact === "critical" || v.impact === "serious")
+          .map((v) => `${v.impact} · ${v.id}`),
         comoTexto("/mi-trabajo con el aviso", conAviso),
       ).toEqual([]);
 

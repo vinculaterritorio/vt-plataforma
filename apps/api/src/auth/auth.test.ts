@@ -492,6 +492,22 @@ describe("CODE-05 · flujo /auth/login → /auth/callback", () => {
       expect(mensaje).toMatch(/[a-z]/);
     }
   });
+
+  /*
+   * L-196 (decisión del dueño, 07-10-2026): ningún rol de organización da
+   * membresías ni resuelve vinculaciones; sólo la administración de la
+   * plataforma. Estos dos mensajes mandaban a quien administraba la institución
+   * (N4 del CONTRA de #337). Su espejo en la web está en
+   * `apps/web/src/app/auth/callback/page.tsx` y `app/login/motivos.ts`.
+   */
+  it("a quien le falta la membresía o la vinculación se le manda a la administración de la plataforma (L-196)", () => {
+    for (const codigo of ["VT_AUTH_NO_MEMBERSHIP", "VT_AUTH_LINK_PENDING"] as const) {
+      expect(MENSAJE_DE_FALLO[codigo], codigo).toContain("quien administra la plataforma");
+    }
+    for (const [codigo, mensaje] of Object.entries(MENSAJE_DE_FALLO)) {
+      expect(mensaje, codigo).not.toMatch(/administra tu instituci[oó]n|gestor de tu organizaci[oó]n/i);
+    }
+  });
 });
 
 // ------------------------------------------------------------------ privacidad

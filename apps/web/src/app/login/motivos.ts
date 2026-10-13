@@ -42,15 +42,22 @@ export const MOTIVOS: Record<string, { titulo: string; mensaje: string }> = {
     mensaje:
       'Vuelve a intentarlo desde aquí. Si vuelve a pasar, avisa a quien administra tu institución.',
   },
+  /*
+   * Los dos de abajo mandan a la administración de la PLATAFORMA. Desde L-196
+   * (decisión del dueño, 07-10-2026) ningún rol de organización da membresías
+   * ni resuelve vinculaciones, así que mandar a la persona a su institución era
+   * mandarla a alguien que no puede hacerlo (N4 del CONTRA de #337). Lo vigila
+   * `__tests__/quien-da-acceso.test.ts` en todo el árbol.
+   */
   VT_AUTH_LINK_PENDING: {
     titulo: 'Tu cuenta necesita revisión',
     mensaje:
-      'Coincide con una identidad que ya existe. Escribe a quien administra tu institución para completar la vinculación.',
+      'Coincide con una identidad que ya existe. Escribe a quien administra la plataforma para completar la vinculación.',
   },
   VT_AUTH_NO_MEMBERSHIP: {
     titulo: 'Todavía no perteneces a ninguna organización',
     mensaje:
-      'Tu cuenta es válida, pero nadie te ha dado acceso aún. Pídeselo a quien administra tu institución.',
+      'Tu cuenta es válida, pero nadie te ha dado acceso aún. Pídeselo a quien administra la plataforma.',
   },
   /**
    * Los dos de abajo entraron el 16-09-2026, cuando los fallos del callback
