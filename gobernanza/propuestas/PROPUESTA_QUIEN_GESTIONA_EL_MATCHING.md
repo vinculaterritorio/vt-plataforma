@@ -1,7 +1,7 @@
 # Brief para el dueño — ¿quién inicia y gestiona el matching de un desafío?
 
 **Fecha:** 13-10-2026 · **Estado:** **DECIDIDO por el dueño el 13-10-2026** (ver §11). Registrado
-como L-206 y P-33; issues #351, #352 y #353 abiertas. Sin construir. En el PR #354, sin mezclar.
+como L-214 y P-33; issues #351, #352 y #353 abiertas. Sin construir. En el PR #354, sin mezclar.
 **Clase (CLAUDE.md, «Operación del backlog»):** Decisión. El agente prepara el brief y se detiene.
 **Relacionadas:** P-32 (#325, pregunta 7), #343, #331, I-10 (`DECISIONES_INTERINAS_2026-10-07.md`),
 `data/roles.md` §8.4 celda 7.
@@ -224,7 +224,7 @@ aditivo va aparte, y el corte de la API y la reescritura de la prueba del flujo 
 **juntos** en #353, porque una sin la otra deja la puerta en rojo.
 
 Suma: **XL** partido en tres issues L/M más #343. Orden: #343 → #351 → #352 → #353. Detalle del
-registro: `gobernanza/DECISIONES_DUENO_2026-10-13.md` (L-206, P-33).
+registro: `gobernanza/DECISIONES_DUENO_2026-10-13.md` (L-214, P-33).
 
 **Siguiente paso, que espera orden del dueño:** mezclar el PR #354 (despliega la web) y tomar las
 issues. Ninguna está tomada.
