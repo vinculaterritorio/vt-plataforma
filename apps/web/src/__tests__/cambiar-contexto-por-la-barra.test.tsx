@@ -200,6 +200,32 @@ async function activarPorLaBarra(opcion: RegExp) {
   await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
 }
 
+/*
+ * ADÓNDE QUEDÓ EL FOCO se mira cuando el foco ya llegó (13-10-2026, #337).
+ *
+ * Al ELEGIR una opción, el selector se cierra desde la continuación de una
+ * promesa —`await activateContext(…)` y después `onClose()`—, fuera de todo
+ * `act`. El diálogo sale del DOM en el commit, y el foco lo devuelve un EFECTO
+ * que corre después: la limpieza del selector y, de red, el del `Shell`. El
+ * `waitFor` de arriba vuelve en cuanto el diálogo desaparece, así que afirmar
+ * el foco en la línea siguiente era mirar en el hueco: unas veces el efecto ya
+ * había corrido y otras no.
+ *
+ * Medido instrumentando estas pruebas: al instante `BODY`, 50 ms después
+ * `CHIP`. De ahí los rojos intermitentes de este fichero —a solas pasa; en una
+ * corrida con más ficheros cae una de las tres pruebas de foco, cada vez una
+ * distinta—. Cerrar con el botón «Cerrar» no tiene el hueco: ese clic va
+ * dentro de un `act`, que corre los efectos antes de volver.
+ *
+ * No se relaja lo que se afirma: el foco tiene que ACABAR donde se dice, y si
+ * se queda en <body> o va a otro sitio esto agota el tiempo y falla. Es el
+ * patrón que ya usaba la prueba de `/memberships`, más abajo.
+ */
+const elFocoQuedaEn = (destino: () => HTMLElement) =>
+  waitFor(() =>
+    expect(document.activeElement, 'el foco cayó a <body>, o no llegó adonde debía').toBe(destino()),
+  );
+
 describe('#321 · María pasa de la universidad a la Secretaría Técnica por la barra', () => {
   it('/needs: sale un GET /needs NUEVO y la necesidad de la universidad deja de estar en pantalla', async () => {
     monta(<NeedsPage />);
@@ -242,8 +268,8 @@ describe('#321 · María pasa de la universidad a la Secretaría Técnica por la
 
     await activarPorLaBarra(/Secretaría Técnica de Ñuble/);
 
+    await elFocoQuedaEn(chip);
     expect(document.activeElement, 'el foco cayó a <body>').not.toBe(document.body);
-    expect(document.activeElement).toBe(chip());
   });
 
   /*
@@ -257,8 +283,8 @@ describe('#321 · María pasa de la universidad a la Secretaría Técnica por la
 
     await activarPorLaBarra(/Secretaría Técnica de Ñuble/);
 
+    await elFocoQuedaEn(chip);
     expect(document.activeElement, 'el foco cayó a <body>').not.toBe(document.body);
-    expect(document.activeElement).toBe(chip());
   });
 
   it('cerrar el selector sin elegir (botón «Cerrar») también devuelve el foco al chip', async () => {
@@ -297,7 +323,7 @@ describe('#321 · María pasa de la universidad a la Secretaría Técnica por la
     fireEvent.click(await within(dialogo).findByRole('button', { name: /Secretaría Técnica de Ñuble/ }));
     await waitFor(() => expect(document.querySelector('dialog')).toBeNull());
 
-    expect(document.activeElement).toBe(screen.getByRole('main'));
+    await elFocoQuedaEn(() => screen.getByRole('main'));
   });
 
   it('volver a la universidad vuelve a pedir y la necesidad reaparece: no se queda con el vacío de la Secretaría', async () => {
