@@ -126,7 +126,7 @@ test('con el mínimo declarado, la suite cortada se pone roja y dice cuántos fa
   assert.equal(
     r.texto,
     'suite.sql: 2 PASA, 0 FALLA · mínimo declarado 3 — 1 problema(s)\n' +
-      '    · declara al menos 3 PASA y sólo salieron 2 veredicto(s): faltan 1 — la suite no corrió entera o perdió casos\n',
+      '    · declara al menos 3 PASA y sólo salieron 2 veredicto(s) distintos: faltan 1 — la suite no corrió entera o perdió casos\n',
   );
 });
 
@@ -145,7 +145,7 @@ test('con el mínimo declarado, no imprimir ni un veredicto es rojo aunque los b
   const conLinea = juzgar({ suite: '-- juez: al menos 2 PASA\n' + cuerpo, salida, errores });
   assert.equal(conLinea.codigo, 1);
   assert.match(conLinea.texto, /^suite\.sql: 0 PASA, 0 FALLA · mínimo declarado 2 — 1 problema\(s\)\n/);
-  assert.match(conLinea.texto, /declara al menos 2 PASA y sólo salieron 0 veredicto\(s\): faltan 2/);
+  assert.match(conLinea.texto, /declara al menos 2 PASA y sólo salieron 0 veredicto\(s\) distintos: faltan 2/);
 });
 
 test('es un mínimo: más PASA de los declarados no es un fallo', () => {
@@ -174,6 +174,77 @@ test('con el mínimo cumplido, un ERROR suelto sigue siendo rojo', () => {
   });
   assert.equal(r.codigo, 1);
   assert.match(r.texto, /error fuera de todo bloque — línea 5: algo se rompió/);
+});
+
+// ── Se cuentan casos, no líneas (segundo CONTRA, H-3) ───────────────────────
+// Medido sobre la suite de verdad: sin INV-21b y con el veredicto de otro caso
+// repetido, seguían saliendo N líneas «PASA» y el mínimo se daba por cumplido.
+
+test('perder un caso y repetir el veredicto de otro no completa el mínimo', () => {
+  const r = juzgar({
+    suite: suiteDeVeredictos(DECLARA_TRES),
+    salida: filas('PASA  C-1 (uno)', 'PASA  C-1 (uno)', 'PASA  C-3 (tres)'),
+  });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3 — 2 problema(s)\n' +
+      '    · el veredicto de «C-1» salió 2 veces: cada caso se juzga una vez, y repetido no completa el mínimo\n' +
+      '    · declara al menos 3 PASA y sólo salieron 2 veredicto(s) distintos: faltan 1 — la suite no corrió entera o perdió casos\n',
+  );
+});
+
+test('el mismo veredicto tres veces son un caso, no tres', () => {
+  const r = juzgar({
+    suite: suiteDeVeredictos(DECLARA_TRES),
+    salida: filas('PASA  C-1 (uno)', 'PASA  C-1 (uno)', 'PASA  C-1 (uno)'),
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /el veredicto de «C-1» salió 3 veces/);
+  assert.match(r.texto, /sólo salieron 1 veredicto\(s\) distintos: faltan 2/);
+});
+
+test('una consulta que devuelve tres filas con el mismo veredicto no vale por tres casos', () => {
+  const salida = '    resultado\n-----------------\n PASA  C-1 (uno)\n PASA  C-1 (uno)\n PASA  C-1 (uno)\n(3 rows)\n';
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /el veredicto de «C-1» salió 3 veces/);
+});
+
+test('un caso repetido es un problema aunque la suite llegue al mínimo', () => {
+  const r = juzgar({
+    suite: suiteDeVeredictos('-- juez: al menos 2 PASA\n'),
+    salida: filas('PASA  C-1 (uno)', 'PASA  C-1 (uno)', 'PASA  C-2 (dos)', 'PASA  C-3 (tres)'),
+  });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 4 PASA, 0 FALLA · mínimo declarado 2 — 1 problema(s)\n' +
+      '    · el veredicto de «C-1» salió 2 veces: cada caso se juzga una vez, y repetido no completa el mínimo\n',
+  );
+});
+
+test('un caso que sale PASA y también FALLA se cuenta una vez, y es dos problemas: la FALLA y la repetición', () => {
+  const r = juzgar({
+    suite: suiteDeVeredictos(DECLARA_TRES),
+    salida: filas('PASA  C-1 (uno)', 'FALLA C-1 (uno)', 'PASA  C-2 (dos)', 'PASA  C-3 (tres)'),
+  });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 3 PASA, 1 FALLA · mínimo declarado 3 — 2 problema(s)\n' +
+      '    · FALLA C-1 (uno)\n' +
+      '    · el veredicto de «C-1» salió 2 veces: cada caso se juzga una vez, y repetido no completa el mínimo\n',
+  );
+});
+
+test('sin declaración, un veredicto repetido se juzga como siempre: por líneas', () => {
+  const r = juzgar({
+    suite: suiteDeVeredictos(),
+    salida: filas('PASA  C-1 (uno)', 'PASA  C-1 (uno)', 'PASA  C-1 (uno)'),
+  });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA\n');
+  assert.equal(r.codigo, 0);
 });
 
 // ── Una declaración mal escrita no protege nada, y tiene que verse ──────────
@@ -287,6 +358,9 @@ for (const { nombre, texto } of queDeclaran) {
 
     const corta = juzgar({ suite: texto, salida: unoMenos });
     assert.equal(corta.codigo, 1);
-    assert.match(corta.texto, new RegExp(`declara al menos ${n} PASA y sólo salieron ${n - 1} veredicto\\(s\\): faltan 1`));
+    assert.match(
+      corta.texto,
+      new RegExp(`declara al menos ${n} PASA y sólo salieron ${n - 1} veredicto\\(s\\) distintos: faltan 1`),
+    );
   });
 }
