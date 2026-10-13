@@ -266,6 +266,51 @@ describe("#343 · el detalle cerrado de la respuesta a una invitación", () => {
     expect(llamadas.some((s) => s.includes("INSERT INTO audit_event"))).toBe(false);
   });
 
+  /*
+   * P8 (concilio del 13-10-2026). El evento dice además DE QUÉ LADO vino la
+   * respuesta: `invited` (la organización invitada) o `inviter` (la que invita
+   * la anotó). Son los dos códigos que publica el API. No es una persona: quién
+   * firma ya está en `actor_identity`.
+   */
+  it("P8 · EL LADO QUE DEBE PASAR: el lado de la respuesta, con sus dos códigos", () => {
+    for (const respondedBy of ["invited", "inviter"]) {
+      expect(
+        () => validarDetalle({ subjectId: DESAFIO, disposition: "aceptada", capabilityId: CAPACIDAD, respondedBy }, EVENTO),
+        respondedBy,
+      ).not.toThrow();
+    }
+    // Y se sirve al leer.
+    expect(
+      detalleParaLeer(EVENTO, { subjectId: DESAFIO, disposition: "rechazada", capabilityId: CAPACIDAD, respondedBy: "invited" }),
+    ).toEqual({ subjectId: DESAFIO, disposition: "rechazada", capabilityId: CAPACIDAD, respondedBy: "invited" });
+  });
+
+  it("P8 · EL LADO QUE DEBE CAER: en `respondedBy` no entra una persona, ni el vocabulario de la columna, ni otra cosa", () => {
+    for (const respondedBy of [
+      // Una persona: ni su identificador ni su nombre. El lado es un código.
+      "00000000-0000-4000-8000-000000000031",
+      "MariaSoto",
+      // El vocabulario de la COLUMNA no es el del API: aquí va el del API.
+      "invitada",
+      "quien_invita",
+      // Ni una organización, ni un tercer lado, ni algo que no es texto.
+      DESAFIO,
+      "ambas",
+      "INVITED",
+      true,
+      1,
+    ]) {
+      expect(
+        () => validarDetalle({ subjectId: DESAFIO, disposition: "aceptada", capabilityId: CAPACIDAD, respondedBy }, EVENTO),
+        JSON.stringify(respondedBy),
+      ).toThrow();
+    }
+    // Y de una fila que lo trajera mal escrito, al leer no sale.
+    expect(
+      detalleParaLeer(EVENTO, { subjectId: DESAFIO, disposition: "aceptada", respondedBy: "MariaSoto" }),
+    ).toEqual({ subjectId: DESAFIO, disposition: "aceptada" });
+  });
+
   it("detalleParaLeer: de una fila anterior a la 0089 sale la respuesta, y el sujeto si era un uuid", () => {
     // Antes de la 0089 el evento llevaba el id del CANDIDATO como sujeto. Es un
     // uuid: sale. Lo que no sale es lo que hoy no se dejaría escribir.

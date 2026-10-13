@@ -84,6 +84,8 @@ interface InvitacionRecibida {
   expiresAt: string;
   respondedAt: string | null;
   responseNote: string | null;
+  /** P8: de qué LADO vino la respuesta. `invited` | `inviter` | null. */
+  respondedBy: string | null;
   capabilityId: string;
   capabilityTitle: string | null;
 }
@@ -115,12 +117,14 @@ interface Invitacion {
   status: string;
   respondedAt: string | null;
   responseNote: string | null;
+  respondedBy: string | null;
 }
 interface Candidato {
   id: string;
   capabilityId: string;
   invitationId: string | null;
   invitationStatus: string | null;
+  invitationRespondedBy: string | null;
 }
 interface Pendiente {
   tipo: string;
@@ -311,6 +315,34 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       )
     ).rows[0]!;
     return { status: f.status, nota: f.response_note, hora: f.responded_at?.toISOString() ?? null };
+  };
+
+  /**
+   * QUIÉN respondió, según la FILA (P8, concilio del 13-10-2026): de qué lado y
+   * qué persona. Es lo que el API escribe y la base comprueba; por el API sólo
+   * sale el lado.
+   */
+  const quienRespondio = async (invitacionId: string) => {
+    const f = (
+      await migrador.query<{ responded_side: string | null; responded_by: string | null }>(
+        `SELECT responded_side, responded_by FROM collaboration_invitation WHERE id = $1`,
+        [invitacionId],
+      )
+    ).rows[0]!;
+    return { lado: f.responded_side, persona: f.responded_by };
+  };
+
+  /**
+   * Una respuesta del API no lleva a NINGUNA persona de las dos organizaciones:
+   * ni su identificador, ni una clave que la nombre. Se mira el TEXTO entero y
+   * no un campo: si mañana la persona se colara por otra clave, una aserción
+   * sobre `respondedBy` no se enteraría.
+   */
+  const sinPersonas = (cuerpo: unknown, donde: string) => {
+    const texto = JSON.stringify(cuerpo);
+    expect(texto, `${donde}: la persona de la invitada`).not.toContain(CARLA_VT_IDENTITY);
+    expect(texto, `${donde}: la persona de quien invita`).not.toContain(RODRIGO_VT_IDENTITY);
+    expect(texto, `${donde}: la columna`).not.toMatch(/responded_by|respondedById|respondedByIdentity|responded_side/);
   };
 
   /** El contexto de la persona de la empresa, como lo resuelve el servidor de su sesión. */
@@ -751,6 +783,11 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     // tampoco en la respuesta de esta ruta.
     expect(r).not.toHaveProperty("candidateId");
     expect(JSON.stringify(r)).not.toContain(candInvitada);
+    // P8. QUIÉN respondió: el lado. Para la invitada que responde, `invited`.
+    expect(r.respondedBy).toBe("invited");
+    sinPersonas(r, "la respuesta de responder, para la invitada");
+    // Y en la fila queda escrito: su lado y la persona de SU sesión.
+    expect(await quienRespondio(invitacion)).toEqual({ lado: "invitada", persona: CARLA_VT_IDENTITY });
   });
 
   it("…y queda RASTRO EN LA BITÁCORA de quien respondió: quién, qué y sobre qué, sin la nota", async () => {
@@ -760,8 +797,14 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(e.organization_id).toBe(ORG_UBB);
     expect(e.actor_identity).toBe(CARLA_VT_IDENTITY);
     expect(e.subject_type).toBe("challenge");
-    // Sólo ids y códigos: el desafío, qué se respondió y por qué capacidad.
-    expect(e.detail).toEqual({ subjectId: d1, disposition: "aceptada", capabilityId: capInvitada });
+    // Sólo ids y códigos: el desafío, qué se respondió, por qué capacidad y de
+    // qué lado vino la respuesta (P8). La persona es quien firma el evento.
+    expect(e.detail).toEqual({
+      subjectId: d1,
+      disposition: "aceptada",
+      capabilityId: capInvitada,
+      respondedBy: "invited",
+    });
     expect(JSON.stringify(e.detail)).not.toContain("cupo");
     // La invitada NO escribió en la bitácora de la empresa.
     expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d1)).toEqual([]);
@@ -772,6 +815,12 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
     expect(d.receivedInvitations![0]!.status).toBe("aceptada");
     expect(d.receivedInvitations![0]!.responseNote).toBe(NOTA);
+    // P8. Al releer su invitación, la invitada ve que la respondió ELLA.
+    expect(d.receivedInvitations![0]!.respondedBy).toBe("invited");
+    sinPersonas(d, "la ficha, para la invitada");
+    const lista = await invitados(SID_INVITADA);
+    expect(lista.filas.find((x) => x.id === d1)?.receivedInvitations?.[0]?.respondedBy).toBe("invited");
+    sinPersonas(lista.filas, "la lista por invitación");
     expect((await invitados(SID_INVITADA)).filas.map((x) => x.id)).toEqual([d1]);
 
     const otraVez = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_INVITADA, {
@@ -786,6 +835,11 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     const candidatos = await ok<Candidato[]>(await pedir(`/challenges/${d1}/candidates`, SID_EMPRESA));
     expect(candidatos.find((c) => c.id === candInvitada)?.invitationStatus).toBe("aceptada");
     expect(candidatos.find((c) => c.id === candNoInvitada)?.invitationId).toBeNull();
+    // P8. Y QUIÉN la respondió: la organización invitada. Es el mismo código
+    // que recibe la invitada; la persona que respondió no le llega a la empresa.
+    expect(candidatos.find((c) => c.id === candInvitada)?.invitationRespondedBy).toBe("invited");
+    expect(candidatos.find((c) => c.id === candNoInvitada)?.invitationRespondedBy).toBeNull();
+    sinPersonas(candidatos, "la lista de candidatos, para quien invita");
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_EMPRESA));
     expect(d.visibleTo.invitedOrganizations).toBe(1);
   });
@@ -859,12 +913,19 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     // Las dos filas siguen como las dejó la invitada: estado, hora y nota.
     expect(await respuestaGuardada(invitacionD2)).toEqual(rechazada);
     expect(await respuestaGuardada(invitacion)).toEqual(aceptada);
+    // Y QUIÉN las dio (P8): el intento de la empresa no se las apunta a ella.
+    for (const id of [invitacionD2, invitacion]) {
+      expect(await quienRespondio(id), id).toEqual({ lado: "invitada", persona: CARLA_VT_IDENTITY });
+    }
     // La empresa no dejó rastro de una respuesta que no dio…
     expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d2)).toEqual([]);
     expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d1)).toEqual([]);
     // …y sigue viendo lo que respondió la invitada, y la invitada lo suyo.
     const candidatosD2 = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_EMPRESA));
     expect(candidatosD2.map((c) => c.invitationStatus)).toEqual(["rechazada"]);
+    expect(candidatosD2.map((c) => c.invitationRespondedBy), "la rechazó la invitada, y así lo ve la empresa").toEqual([
+      "invited",
+    ]);
     expect((await pedir(`/challenges/${d2}`, SID_INVITADA)).status).toBe(404);
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
     expect(d.receivedInvitations![0]).toMatchObject({ status: "aceptada", responseNote: NOTA });
@@ -897,6 +958,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
 
       // La respuesta que vale es la de la invitada, entera.
       expect(await respuestaGuardada(inv)).toMatchObject({ status: "rechazada", nota: NOTA_DE_RECHAZO });
+      expect(await quienRespondio(inv)).toEqual({ lado: "invitada", persona: CARLA_VT_IDENTITY });
       expect((await respuestasEnBitacora(ORG_UBB, desafio)).map((e) => e.detail.disposition)).toEqual(["rechazada"]);
       expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, desafio)).toEqual([]);
     } finally {
@@ -933,7 +995,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   });
 
   // ──────── A-1: reinvitar y anotar. Comportamiento actual, decisión pendiente (C-3/C-7)
-  it("ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva", async () => {
+  it("ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)", async () => {
     /*
      * ESTO NO ES UNA REGLA: es una MEDICIÓN de lo que hace el API el 13-10-2026,
      * escrita para que la decisión del dueño tenga de dónde partir y para que
@@ -948,6 +1010,13 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
      * una invitación ACEPTADA, a leer otra vez el desafío, y con una nota que no
      * escribió. Si esa segunda ruta debe existir es C-3; si lo aceptado se puede
      * retirar, C-7.
+     *
+     * LO QUE CAMBIÓ CON P8 (concilio del 13-10-2026), y NO es una decisión sobre
+     * lo anterior: sigue pasando, pero ya no es indistinguible. La fila guarda
+     * de qué lado vino cada respuesta, y el API se lo dice a las DOS partes:
+     * la invitación nueva dice `inviter`, la que la invitada rechazó dice
+     * `invited`. La invitada, al releer, ve que esa «aceptada» la registró
+     * quien invita, no ella.
      */
     const desafio = (await publicar(`${MARCA} reinvitar y anotar`)).id;
     try {
@@ -980,12 +1049,19 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
         }),
       );
       expect(anotada.status).toBe("aceptada");
+      // P8. A quien la anota se le dice lo que es: la registró quien invita.
+      expect(anotada.respondedBy).toBe("inviter");
+      sinPersonas(anotada, "la respuesta de responder, para quien invita");
 
       // ── QUÉ QUEDA GUARDADO
       // La invitación que la invitada rechazó, INTACTA: estado, hora y nota (C-2).
       expect(await respuestaGuardada(primera)).toEqual(rechazada);
       // La nueva, ACEPTADA, con la nota de la empresa.
       expect(await respuestaGuardada(segunda)).toMatchObject({ status: "aceptada", nota: NOTA_DE_QUIEN_INVITA });
+      // Y QUIÉN dio cada una (P8): el rechazo, la invitada y su persona; la
+      // «aceptada», quien invita y la suya. Ninguna de las dos firma por la otra.
+      expect(await quienRespondio(primera)).toEqual({ lado: "invitada", persona: CARLA_VT_IDENTITY });
+      expect(await quienRespondio(segunda)).toEqual({ lado: "quien_invita", persona: RODRIGO_VT_IDENTITY });
 
       // ── QUÉ VE LA DUEÑA
       // Su lista enseña la ÚLTIMA invitación del candidato: «aceptada». El
@@ -993,6 +1069,10 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       const candidatos = await ok<Candidato[]>(await pedir(`/challenges/${desafio}/candidates`, SID_EMPRESA));
       expect(candidatos).toHaveLength(1);
       expect(candidatos[0]).toMatchObject({ id: candidato, invitationId: segunda, invitationStatus: "aceptada" });
+      // P8. Pero su lista ya no la deja pasar por una aceptación de la otra
+      // parte: dice que esa respuesta la registró la propia empresa.
+      expect(candidatos[0]!.invitationRespondedBy).toBe("inviter");
+      sinPersonas(candidatos, "la lista de candidatos, para quien invita");
       // Y cuenta a la invitada entre quienes leen el desafío por invitación.
       expect((await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(1);
 
@@ -1005,6 +1085,13 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       // ACEPTADA y con una nota que ella no escribió.
       expect(ficha.receivedInvitations!.map((i) => i.id)).toEqual([segunda]);
       expect(ficha.receivedInvitations![0]).toMatchObject({ status: "aceptada", responseNote: NOTA_DE_QUIEN_INVITA });
+      // P8. LO QUE AHORA PUEDE VER: que esa respuesta NO la dio ella. La
+      // invitación figura aceptada, y dice que la registró quien invita.
+      expect(ficha.receivedInvitations![0]!.respondedBy).toBe("inviter");
+      // Sabe de qué lado vino; no qué persona de la empresa lo anotó.
+      sinPersonas(ficha, "la ficha, para la invitada");
+      const enSuLista = (await invitados(SID_INVITADA)).filas.find((x) => x.id === desafio);
+      expect(enSuLista?.receivedInvitations?.[0]?.respondedBy).toBe("inviter");
       // No le queda nada que responder: ni está en su bandeja ni puede rechazarla.
       expect(await enBandeja(SID_INVITADA, segunda)).toBeUndefined();
       const tarde = await enviar(`/collaboration-invitations/${segunda}/actions/respond`, SID_INVITADA, {
@@ -1019,10 +1106,14 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       // La de la invitada: su rechazo, y nada más. La de la empresa: una
       // «aceptada», con la persona de la empresa como actor. Las dos son
       // ciertas, y juntas no cuentan la misma historia.
-      expect((await respuestasEnBitacora(ORG_UBB, desafio)).map((e) => e.detail.disposition)).toEqual(["rechazada"]);
+      const deLaInvitada = await respuestasEnBitacora(ORG_UBB, desafio);
+      expect(deLaInvitada.map((e) => e.detail.disposition)).toEqual(["rechazada"]);
+      expect(deLaInvitada[0]!.detail.respondedBy).toBe("invited");
       const deLaEmpresa = await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, desafio);
       expect(deLaEmpresa.map((e) => e.detail.disposition)).toEqual(["aceptada"]);
       expect(deLaEmpresa[0]!.actor_identity).toBe(RODRIGO_VT_IDENTITY);
+      // P8. Y cada evento dice de qué lado es la respuesta que registra.
+      expect(deLaEmpresa[0]!.detail.respondedBy).toBe("inviter");
     } finally {
       // La invitada deja de leer este desafío: las pruebas que siguen cuentan
       // los que lee por invitación.
@@ -1327,16 +1418,101 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(r.status).toBe("rechazada");
     // A quien invita sí le llega el candidato: es suyo.
     expect(r.candidateId).toBe(candidato);
+    // P8. Y queda dicho QUIÉN la registró: quien invita, con la persona de su
+    // sesión. Por el API, sólo el lado.
+    expect(r.respondedBy).toBe("inviter");
+    sinPersonas(r, "la respuesta de responder, para quien invita");
+    expect(await quienRespondio(inv.id)).toEqual({ lado: "quien_invita", persona: RODRIGO_VT_IDENTITY });
+    const suLista = await ok<Candidato[]>(await pedir(`/challenges/${d4}/candidates`, SID_EMPRESA));
+    expect(suLista.find((c) => c.id === candidato)).toMatchObject({
+      invitationStatus: "rechazada",
+      invitationRespondedBy: "inviter",
+    });
     // El evento cae en la bitácora de la EMPRESA, que es quien respondió, y su
     // sujeto es el desafío. Hasta la 0089 era el id del candidato.
     const eventos = await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d4);
     expect(eventos).toHaveLength(1);
     expect(eventos[0]!.actor_identity).toBe(RODRIGO_VT_IDENTITY);
-    expect(eventos[0]!.detail).toEqual({ subjectId: d4, disposition: "rechazada", capabilityId: capInvitada });
+    expect(eventos[0]!.detail).toEqual({
+      subjectId: d4,
+      disposition: "rechazada",
+      capabilityId: capInvitada,
+      respondedBy: "inviter",
+    });
     expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, candidato)).toEqual([]);
     expect(await respuestasEnBitacora(ORG_UBB, d4)).toEqual([]);
     // Y al anotarla rechazada, la invitada deja de leer.
     expect((await pedir(`/challenges/${d4}`, SID_INVITADA)).status).toBe(404);
+  });
+
+  it("el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)", async () => {
+    /*
+     * ADR-026 aplicado a la respuesta: de qué lado viene lo decide el servidor
+     * por DE QUIÉN es la invitación y quién es la organización de la sesión, y
+     * la persona es la de la sesión. Un cuerpo que diga otra cosa no cambia
+     * nada. Y si el servidor se equivocara, la base no dejaría entrar la fila
+     * (`db/tests/m04-la-invitada-lee-y-responde.sql`, INV-12k…n e INV-20).
+     */
+    const desafio = (await publicar(`${MARCA} firmar por otro`)).id;
+    try {
+      const candidato = await enListaCorta(desafio, capInvitada);
+
+      // QUIEN INVITA anota, y su cuerpo dice que respondió la invitada, con la
+      // persona de la invitada.
+      const una = (await invitar(candidato)).id;
+      const anotada = await ok<Invitacion>(
+        await enviar(`/collaboration-invitations/${una}/actions/respond`, SID_EMPRESA, {
+          response: "rechazada",
+          respondedBy: "invited",
+          respondedSide: "invitada",
+          responded_side: "invitada",
+          respondedById: CARLA_VT_IDENTITY,
+          responded_by: CARLA_VT_IDENTITY,
+        }),
+      );
+      expect(anotada.respondedBy).toBe("inviter");
+      expect(await quienRespondio(una)).toEqual({ lado: "quien_invita", persona: RODRIGO_VT_IDENTITY });
+
+      // LA INVITADA responde otra, y su cuerpo dice que la anotó quien invita,
+      // con la persona de quien invita.
+      const otra = (await invitar(candidato)).id;
+      const respondida = await ok<Invitacion>(
+        await enviar(`/collaboration-invitations/${otra}/actions/respond`, SID_INVITADA, {
+          response: "aceptada",
+          respondedBy: "inviter",
+          respondedSide: "quien_invita",
+          responded_side: "quien_invita",
+          respondedById: RODRIGO_VT_IDENTITY,
+          responded_by: RODRIGO_VT_IDENTITY,
+        }),
+      );
+      expect(respondida.respondedBy).toBe("invited");
+      expect(await quienRespondio(otra)).toEqual({ lado: "invitada", persona: CARLA_VT_IDENTITY });
+
+      // Y las dos partes leen lo mismo de la última: la respondió la invitada.
+      const candidatos = await ok<Candidato[]>(await pedir(`/challenges/${desafio}/candidates`, SID_EMPRESA));
+      expect(candidatos[0]).toMatchObject({ invitationId: otra, invitationStatus: "aceptada", invitationRespondedBy: "invited" });
+      const ficha = await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_INVITADA));
+      expect(ficha.receivedInvitations!.map((i) => [i.id, i.status, i.respondedBy])).toEqual([[otra, "aceptada", "invited"]]);
+    } finally {
+      await enviar(`/challenges/${desafio}/actions/close`, SID_EMPRESA, { reason: "Fin del caso de firmar por otro." });
+    }
+  });
+
+  it("una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)", async () => {
+    const desafio = (await publicar(`${MARCA} pendiente sin lado`)).id;
+    try {
+      const candidato = await enListaCorta(desafio, capInvitada);
+      const enviada = await invitar(candidato);
+      expect(enviada.respondedBy).toBeNull();
+      expect(await quienRespondio(enviada.id)).toEqual({ lado: null, persona: null });
+      const candidatos = await ok<Candidato[]>(await pedir(`/challenges/${desafio}/candidates`, SID_EMPRESA));
+      expect(candidatos[0]).toMatchObject({ invitationStatus: "enviada", invitationRespondedBy: null });
+      const ficha = await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_INVITADA));
+      expect(ficha.receivedInvitations![0]).toMatchObject({ status: "enviada", respondedBy: null });
+    } finally {
+      await enviar(`/challenges/${desafio}/actions/close`, SID_EMPRESA, { reason: "Fin del caso de la pendiente." });
+    }
   });
 
   it("no se invita por una capacidad que su dueña dejó de compartir: 409 con qué hacer, no un 500", async () => {

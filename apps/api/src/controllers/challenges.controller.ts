@@ -66,6 +66,7 @@ import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { RequirePolicy } from "../guards/policy.guard";
+import { ladoDeLaRespuesta } from "../common/lado-de-la-respuesta";
 
 type Fila = Record<string, unknown>;
 
@@ -97,6 +98,14 @@ const comoInvitacionRecibida = (f: Fila) => ({
   expiresAt: f.expires_at,
   respondedAt: f.responded_at ?? null,
   responseNote: f.response_note ?? null,
+  /*
+   * QUIÉN la respondió, como LADO (P8, concilio del 13-10-2026): `invited` si
+   * fue su propia organización, `inviter` si la organización que invita dejó
+   * anotada una respuesta. La invitada tiene que poder verlo: una invitación
+   * puede figurarle «aceptada» sin que nadie de su organización la haya
+   * aceptado. `null` mientras está pendiente. La persona no viaja.
+   */
+  respondedBy: ladoDeLaRespuesta(f.responded_side),
   // Por cuál de sus capacidades la invitan: es dato de la propia invitada.
   capabilityId: f.capability_id,
   capabilityTitle: f.capability_title ?? null,

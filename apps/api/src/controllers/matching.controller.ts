@@ -22,6 +22,7 @@ import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
 import { IdDeRuta, ES_UUID } from "../common/uuid";
+import { ladoDeLaRespuesta } from "../common/lado-de-la-respuesta";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 
 type Row = Record<string, unknown>;
@@ -46,6 +47,14 @@ const comoCandidato = (f: Row) => ({
   invitationId: f.invitation_id ?? null,
   invitationStatus: f.invitation_status ?? null,
   invitationExpiresAt: f.invitation_expires_at ?? null,
+  /*
+   * De qué LADO vino la respuesta de esa invitación (P8, concilio del
+   * 13-10-2026): `invited` si la respondió la organización invitada, `inviter`
+   * si la anotó la propia. `null` mientras no hay respuesta. Sin esto, una
+   * invitación «aceptada» no decía si la aceptó la otra parte o si alguien de
+   * casa lo dejó anotado. Es un código: la persona no viaja.
+   */
+  invitationRespondedBy: ladoDeLaRespuesta(f.invitation_responded_side),
   createdAt: f.created_at,
 });
 
@@ -58,6 +67,8 @@ const comoInvitacion = (f: Row) => ({
   expiresAt: f.expires_at,
   respondedAt: f.responded_at ?? null,
   responseNote: f.response_note ?? null,
+  // De qué lado vino la respuesta; la persona (`responded_by`) NO sale.
+  respondedBy: ladoDeLaRespuesta(f.responded_side),
 });
 
 /**
@@ -75,6 +86,8 @@ const comoInvitacionRespondidaPorLaInvitada = (f: Row) => ({
   expiresAt: f.expires_at,
   respondedAt: f.responded_at ?? null,
   responseNote: f.response_note ?? null,
+  // El mismo código que recibe quien invita: aquí será siempre `invited`.
+  respondedBy: ladoDeLaRespuesta(f.responded_side),
 });
 
 @Controller("challenges")

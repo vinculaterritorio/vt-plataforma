@@ -4602,7 +4602,16 @@ paths:
       #     está enviada y en plazo y el desafío sigue publicado.
       # En los dos el evento CollaborationInvitationAnswered va a la bitácora
       # de la organización que responde, con el desafío como sujeto y, en
-      # detail, sólo disposition y capabilityId. La nota vive en responseNote.
+      # detail, sólo disposition, capabilityId y respondedBy. La nota vive en
+      # responseNote.
+      #
+      # QUIÉN RESPONDIÓ QUEDA ESCRITO (concilio del 13-10-2026, P8). La
+      # invitación guarda de qué LADO vino la respuesta y qué persona la
+      # registró, y la base lo comprueba contra quien escribe: ninguna de las
+      # dos organizaciones firma por la otra. Por el API sale sólo el lado
+      # (respondedBy: invited | inviter), a las dos partes; la persona no sale
+      # por ninguna ruta. Si quien invita debe poder anotar respuestas sigue
+      # sin decidir (C-3 de #343): la ruta se conserva, y ahora se distingue.
       summary: "Responder una invitación: la organización invitada responde la que recibió (0089), o la que invita anota la respuesta que le dieron"
       x-vt-policy: match.manage
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
@@ -7395,6 +7404,11 @@ components:
         invitationId: {type: string, format: uuid, nullable: true}
         invitationStatus: {type: string, enum: [enviada, aceptada, rechazada, expirada], nullable: true}
         invitationExpiresAt: {type: string, format: date-time, nullable: true}
+        invitationRespondedBy:
+          type: string
+          enum: [invited, inviter]
+          nullable: true
+          description: "De qué LADO vino la respuesta de esa invitación (0089, #343; concilio del 13-10-2026). invited: la respondió la organización invitada, por su ruta. inviter: la organización que invita —la que lee este listado— dejó anotada la respuesta que le dieron por otro medio. null mientras la invitación no tiene respuesta (enviada o expirada), o si el candidato no tiene invitación. Una invitación aceptada con inviter NO es una aceptación de la otra parte. Es un código de parte, no una persona: quién la registró no viaja"
         createdAt: {type: string, format: date-time}
     CollaborationInvitation:
       type: object
@@ -7410,6 +7424,11 @@ components:
         expiresAt: {type: string, format: date-time}
         respondedAt: {type: string, format: date-time, nullable: true}
         responseNote: {type: string, nullable: true}
+        respondedBy:
+          type: string
+          enum: [invited, inviter]
+          nullable: true
+          description: "De qué LADO vino la respuesta (0089, #343; concilio del 13-10-2026). invited: respondió la organización invitada. inviter: la anotó la organización que invita. null mientras no hay respuesta (en actions/invite, siempre). En actions/respond es el lado de quien llama: inviter cuando anota quien invita, invited cuando responde la invitada. Es un código de parte, no una persona: el identificador y el nombre de quien la registró no salen por el API"
     # 0089 (#343). Lo que la organización INVITADA lee de su invitación. No
     # lleva el candidato ni quién la envió: el candidato —con su fundamento y su
     # puntaje— es de la organización que busca (0014, I-10), y la invitada no lo
@@ -7425,6 +7444,11 @@ components:
         expiresAt: {type: string, format: date-time, description: "Hasta cuándo se puede responder: un INSTANTE. El día que le corresponde es el de la zona del negocio, America/Santiago —el mismo que trae plazo en /work-queue—; la pantalla que lo pinte tiene que hacerlo en esa zona, no en la del navegador ni en UTC, para decir el mismo día que la bandeja (#343)"}
         respondedAt: {type: string, format: date-time, nullable: true}
         responseNote: {type: string, nullable: true}
+        respondedBy:
+          type: string
+          enum: [invited, inviter]
+          nullable: true
+          description: "QUIÉN respondió esta invitación, como LADO (0089, #343; concilio del 13-10-2026). invited: la respondió la propia organización, la invitada. inviter: la organización que invita dejó anotada una respuesta; ocurre cuando la respuesta se le dio por otro medio, y la pantalla tiene que poder decirlo, porque la invitación figura aceptada sin que nadie de la organización invitada la haya aceptado aquí. null mientras está pendiente (status = enviada). Es un código de parte, no una persona"
         capabilityId: {type: string, format: uuid, description: "La capacidad PROPIA por la que la invitan"}
         capabilityTitle: {type: string, nullable: true}
     IndicatorDefinition:

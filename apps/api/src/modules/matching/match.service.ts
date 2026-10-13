@@ -22,12 +22,13 @@ import {
   MIN_FUNDAMENTO_CANDIDATO,
   MIN_MOTIVO_DESCARTE_CANDIDATO,
 } from "@vt/contracts";
-import { withInvitationContext, withTenantContext, type Tx } from "@vt/auth";
+import { withIdentityContext, withInvitationContext, withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { traducirRestricciones, type Traduccion } from "../../common/errores-pg";
 import { validarCampoDeTexto } from "../../common/sanitize";
 import { ES_UUID } from "../../common/uuid";
 import { diaEnChileSQL } from "../../common/fecha";
+import { LADO_EN_LA_BASE, ladoDeLaRespuesta } from "../../common/lado-de-la-respuesta";
 import { TOPE_DEL_LISTADO } from "../../listado/tope";
 
 type Row = Record<string, unknown>;
@@ -63,9 +64,13 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
  * (`comoDesafio`): RLS decide qué FILAS, el API decide qué CAMPOS.
  */
 
-/** Lo que una invitada lee de SU invitación. Ni el candidato ni quién la envió. */
+/**
+ * Lo que una invitada lee de SU invitación. Ni el candidato ni quién la envió.
+ * De quién la respondió, sólo el LADO (`responded_side`): la persona
+ * (`responded_by`) no se trae, para que no pueda salir.
+ */
 const INVITACION_RECIBIDA = `SELECT i.id, i.challenge_id, i.status, i.message, i.sent_at, i.expires_at,
-            i.responded_at, i.response_note, i.capability_id, k.title AS capability_title
+            i.responded_at, i.response_note, i.responded_side, i.capability_id, k.title AS capability_title
        FROM collaboration_invitation i
        LEFT JOIN capability k ON k.id = i.capability_id`;
 
@@ -173,6 +178,22 @@ const INVITACION_VENCIDA_RECIBIDA =
   "que la envió que te invite de nuevo.";
 
 /**
+ * P8 (concilio del 13-10-2026). Toda respuesta queda a nombre de la persona de
+ * la sesión, y la base no la acepta sin ella. Una sesión de verdad siempre trae
+ * persona; esto es la frase para quien llegue sin una, en vez de un 500.
+ */
+const SIN_PERSONA_EN_LA_SESION =
+  "No se pudo registrar la respuesta porque tu sesión no identifica a una persona. " +
+  "Vuelve a iniciar sesión e inténtalo de nuevo.";
+
+const SIN_PERSONA: Readonly<Record<string, Traduccion>> = {
+  collaboration_invitation_responde_la_persona_de_la_sesion: {
+    mensaje: SIN_PERSONA_EN_LA_SESION,
+    codigo: ErrorCodes.AUTH_REQUIRED,
+  },
+};
+
+/**
  * Lo que el disparador `collaboration_invitation_la_invitada_solo_responde`
  * (0089) puede rechazar, con la frase que le corresponde. El servicio lo
  * comprueba antes; esto cubre la carrera entre leer y escribir, y a quien
@@ -192,6 +213,7 @@ const RECHAZOS_AL_RESPONDER: Readonly<Record<string, Traduccion>> = {
     mensaje: DESAFIO_YA_NO_ABIERTO,
     codigo: ErrorCodes.CONFLICT,
   },
+  ...SIN_PERSONA,
 };
 
 /**
@@ -206,6 +228,45 @@ const RECHAZOS_AL_ANOTAR: Readonly<Record<string, Traduccion>> = {
     mensaje: YA_NO_ADMITE_RESPUESTA,
     codigo: ErrorCodes.CONFLICT,
   },
+  ...SIN_PERSONA,
+};
+
+/**
+ * La persona de la sesión, o `null` si el contexto no trae un uuid. Con `null`
+ * la base rechaza la respuesta (`…responde_la_persona_de_la_sesion`) y sale la
+ * frase de arriba; con un texto que no fuera un uuid, PostgreSQL reventaría al
+ * convertirlo (22P02) y saldría un 500.
+ */
+const personaDeLaSesion = (ctx: RequestContext): string | null => {
+  const identidad = String(ctx.identityId ?? "");
+  return ES_UUID.test(identidad) ? identidad : null;
+};
+
+/**
+ * Escribe una respuesta con la persona de la sesión fijada en la transacción
+ * (`vt.identity_id`): es contra lo que el disparador de la 0089 contrasta
+ * `responded_by`, igual que `reviewed_by` en la decisión de admisibilidad
+ * (0081). Sale SIEMPRE de la sesión, nunca del cuerpo de la petición (ADR-026).
+ *
+ * Al terminar se RETIRA, como los alcances: con la identidad puesta la base
+ * abre además a esa persona sus membresías en otras organizaciones (0075), y lo
+ * que el controlador componga después en la misma transacción no tiene por qué
+ * heredarlo. Si `fn` lanza, la transacción se deshace entera.
+ *
+ * Se retira a VACÍO, no al valor anterior: hoy nadie fija la identidad antes de
+ * llamar a `responderInvitacion` (el controlador abre la transacción sólo para
+ * esto). Si un día se compone dentro de otra operación que la necesite puesta,
+ * esto se la quita, y habrá que devolverle la suya.
+ */
+const conLaPersonaDeLaSesion = async <T>(
+  t: Tx,
+  ctx: RequestContext,
+  fn: (t: Tx, persona: string | null) => Promise<T>,
+): Promise<T> => {
+  const persona = personaDeLaSesion(ctx);
+  const resultado = await withIdentityContext(t, persona ?? "", (tt) => fn(tt, persona));
+  await t.query("SELECT set_config('vt.identity_id', '', true) AS _id_set");
+  return resultado;
 };
 
 /**
@@ -655,8 +716,21 @@ export const invitar = async (
  *
  * El rastro va a la bitácora de QUIEN RESPONDE, que es la del contexto: la
  * invitada no escribe en la bitácora de la organización que la invitó. El
- * evento nombra el desafío y la capacidad por la que se invitó; la nota que
- * escribe la persona vive en `response_note`, no en la bitácora.
+ * evento nombra el desafío, la capacidad por la que se invitó y de qué lado
+ * vino la respuesta; la nota que escribe la persona vive en `response_note`,
+ * no en la bitácora.
+ *
+ * QUIÉN RESPONDIÓ QUEDA EN LA FILA (concilio del 13-10-2026, P8). Los dos
+ * caminos escriben de qué LADO vino la respuesta (`responded_side`:
+ * `quien_invita` el primero, `invitada` el segundo) y qué PERSONA la registró
+ * (`responded_by`, la de la sesión). La base comprueba las dos cosas contra
+ * quien escribe: ninguna organización firma por la otra, ni nadie por otra
+ * persona. Una organización que se invitó a sí misma entra por el primer
+ * camino, y eso es lo que queda escrito.
+ *
+ * Lo que esto NO decide: si quien invita debe poder anotar una respuesta (C-3),
+ * reinvitar tras un rechazo o retirar una aceptada (C-7). Siguen como estaban;
+ * ahora queda dicho quién hizo cada cosa.
  */
 export const responderInvitacion = async (
   tx: Tx,
@@ -682,7 +756,13 @@ export const responderInvitacion = async (
       // 'challenge'`: la invitación no sabía de qué desafío era, y el evento no
       // aparecía en el historial de ninguno. Ahora la fila lo trae sellado.
       subjectId: String(fila.challenge_id),
-      detail: { disposition: respuesta, capabilityId: String(fila.capability_id) },
+      detail: {
+        disposition: respuesta,
+        capabilityId: String(fila.capability_id),
+        // De qué lado vino, tal como QUEDÓ en la fila (lo devuelve el UPDATE):
+        // no lo que este código cree haber escrito.
+        respondedBy: ladoDeLaRespuesta(fila.responded_side),
+      },
     });
 
   // 1. Es de mi organización: el camino de siempre.
@@ -722,18 +802,21 @@ export const responderInvitacion = async (
      * invitación pendiente, y eso es del dueño.
      */
     const fila = rows(
-      await traducirRestricciones(
-        () =>
-          t.query(
-            `UPDATE collaboration_invitation
-                SET status = $2, responded_at = now(), response_note = $3
-              WHERE id = $1
-                AND status = 'enviada'
-                AND expires_at > now()
-            RETURNING *`,
-            [invitationId, respuesta, nota ?? null],
-          ),
-        RECHAZOS_AL_ANOTAR,
+      await conLaPersonaDeLaSesion(t, ctx, (tt, persona) =>
+        traducirRestricciones(
+          () =>
+            tt.query(
+              `UPDATE collaboration_invitation
+                  SET status = $2, responded_at = now(), response_note = $3,
+                      responded_side = $4, responded_by = $5
+                WHERE id = $1
+                  AND status = 'enviada'
+                  AND expires_at > now()
+              RETURNING *`,
+              [invitationId, respuesta, nota ?? null, LADO_EN_LA_BASE.quienInvita, persona],
+            ),
+          RECHAZOS_AL_ANOTAR,
+        ),
       ),
     )[0];
     // Cero filas no es un mensaje, y tampoco una respuesta registrada: ni se
@@ -770,16 +853,19 @@ export const responderInvitacion = async (
     }
 
     const fila = rows(
-      await traducirRestricciones(
-        () =>
-          t.query(
-            `UPDATE collaboration_invitation
-                SET status = $2, responded_at = now(), response_note = $3
-              WHERE id = $1
-            RETURNING *`,
-            [invitationId, respuesta, nota ?? null],
-          ),
-        RECHAZOS_AL_RESPONDER,
+      await conLaPersonaDeLaSesion(t, ctx, (tt, persona) =>
+        traducirRestricciones(
+          () =>
+            tt.query(
+              `UPDATE collaboration_invitation
+                  SET status = $2, responded_at = now(), response_note = $3,
+                      responded_side = $4, responded_by = $5
+                WHERE id = $1
+              RETURNING *`,
+              [invitationId, respuesta, nota ?? null, LADO_EN_LA_BASE.invitada, persona],
+            ),
+          RECHAZOS_AL_RESPONDER,
+        ),
       ),
     )[0];
     // La base sólo deja escribir sobre una invitación enviada y en plazo; fuera
@@ -832,16 +918,21 @@ export const listarCandidatos = async (
     // del candidato como key de React, así que el mismo candidato aparecía dos
     // veces y la consola avisaba «two children with the same key». Manda la
     // última enviada, que es la única que sigue significando algo.
+    //
+    // De quién la respondió se trae el LADO (`responded_side`), no la persona:
+    // si la invitación figura aceptada, la pantalla tiene que poder decir si la
+    // aceptó la organización invitada o si lo anotó la propia (P8, 13-10-2026).
     return rows(
       await t.query(
         `SELECT mc.*, c.title AS capability_title, c.subject_type, o.legal_name,
                 i.id AS invitation_id, i.status AS invitation_status,
-                i.expires_at AS invitation_expires_at
+                i.expires_at AS invitation_expires_at,
+                i.responded_side AS invitation_responded_side
            FROM match_candidate mc
            JOIN capability c   ON c.id = mc.capability_id
            JOIN organization o ON o.id = c.organization_id
            LEFT JOIN LATERAL (
-                  SELECT ci.id, ci.status, ci.expires_at
+                  SELECT ci.id, ci.status, ci.expires_at, ci.responded_side
                     FROM collaboration_invitation ci
                    WHERE ci.candidate_id = mc.id
                    ORDER BY ci.sent_at DESC, ci.id DESC

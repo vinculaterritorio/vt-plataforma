@@ -352,7 +352,55 @@ describe("M04: matching por HTTP", () => {
       { method: "POST", body: JSON.stringify({ response: "aceptada" }) },
     );
     expect(resp.status).toBe(200);
-    expect(((await resp.json()) as { respondedAt: string }).respondedAt).toBeTruthy();
+    const respondida = (await resp.json()) as { respondedAt: string; respondedBy: string | null };
+    expect(respondida.respondedAt).toBeTruthy();
+    // P8 (#343, concilio del 13-10-2026). La respuesta queda ATRIBUIDA: la anotó
+    // quien invita —UnACh, que es quien llama—, con la persona de su sesión. Por
+    // el API sale el lado; la persona, sólo en la fila.
+    expect(respondida.respondedBy).toBe("inviter");
+    expect(JSON.stringify(respondida)).not.toContain(MARIA_VT_IDENTITY);
+    const autoria = (
+      await migrador.query(
+        `SELECT responded_side, responded_by FROM collaboration_invitation WHERE id = $1`,
+        [invitacion.id],
+      )
+    ).rows[0] as { responded_side: string; responded_by: string };
+    expect(autoria, "sale del contexto, no del cuerpo").toEqual({
+      responded_side: "quien_invita",
+      responded_by: MARIA_VT_IDENTITY,
+    });
+  });
+
+  it("la copia de la organización dice de qué lado vino cada respuesta, y NO qué persona la registró (P8)", async () => {
+    /*
+     * `GET /mi-organizacion/datos` entrega las invitaciones que la organización
+     * envió, columna a columna. Desde la 0089 la fila guarda qué persona
+     * registró la respuesta, y cuando respondió la organización invitada esa
+     * persona es de OTRA organización: la columna se excluye, y se declara.
+     */
+    const res = await pedir("/mi-organizacion/datos", SID_UNACH);
+    expect(res.status, await res.clone().text()).toBe(200);
+    const archivo = (await res.json()) as {
+      datos: Record<string, Record<string, unknown>[]>;
+      columnasExcluidas: { tabla: string; columna: string; motivo: string }[];
+    };
+    const invitaciones = archivo.datos.collaboration_invitation ?? [];
+    const respondidas = invitaciones.filter((i) => i.status === "aceptada" || i.status === "rechazada");
+    expect(respondidas.length, "sin una invitación respondida esta prueba no mide nada").toBeGreaterThan(0);
+    for (const i of respondidas) {
+      expect(i.responded_side, "el lado sí viaja").toBe("quien_invita");
+    }
+    for (const i of invitaciones) {
+      expect(i, "la persona no viaja, respondida o no").not.toHaveProperty("responded_by");
+    }
+    // Las demás columnas de la fila siguen saliendo: no se entrega de menos.
+    expect(Object.keys(respondidas[0]!)).toEqual(
+      expect.arrayContaining(["id", "status", "sent_by", "responded_at", "responded_side", "invited_organization_id"]),
+    );
+    const declarada = archivo.columnasExcluidas.find(
+      (c) => c.tabla === "collaboration_invitation" && c.columna === "responded_by",
+    );
+    expect(declarada?.motivo, "la exclusión se declara, con su motivo").toMatch(/persona/);
   });
 
   it("el matching de otra organizacion no se ve ni se toca (RLS)", async () => {

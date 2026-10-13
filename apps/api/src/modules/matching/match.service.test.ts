@@ -393,9 +393,12 @@ describe("invitaciones (RF-006, RF-007)", () => {
     // 'challenge'`, así que no aparecía en el historial de ningún desafío. Y la
     // nota es texto de una persona: vive en `response_note`, nunca en `detail`.
     const NOTA = "Contamos con cupo este semestre; coordinar con el laboratorio.";
-    const tx = fakeTx(base((sql) =>
-      /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_PROPIA] : null,
-    ));
+    // El UPDATE devuelve la fila como quedó, con el lado que se escribió: el
+    // evento lo toma de ahí.
+    const tx = fakeTx(base((sql) => {
+      if (/UPDATE collaboration_invitation/.test(sql)) return [{ ...INVITACION_PROPIA, responded_side: "quien_invita" }];
+      return /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_PROPIA] : null;
+    }));
     await responderInvitacion(tx, ctx, "inv-1", "rechazada", NOTA);
 
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
@@ -406,10 +409,13 @@ describe("invitaciones (RF-006, RF-007)", () => {
     expect(evento.params, "sujeto: el desafío").toContain(DESAFIO_SELLADO);
     expect(evento.params, "y no el candidato").not.toContain(INVITACION_PROPIA.candidate_id);
     const detalle = JSON.parse(String(evento.params.find((p) => typeof p === "string" && p.startsWith("{"))));
+    // El detalle ENTERO: qué se respondió, por qué capacidad y de qué lado. Ni
+    // la nota ni la persona (que ya es quien firma el evento).
     expect(detalle).toEqual({
       subjectId: DESAFIO_SELLADO,
       disposition: "rechazada",
       capabilityId: CAPACIDAD_SELLADA,
+      respondedBy: "inviter",
     });
     expect(JSON.stringify(evento.params), "la nota no llega a la bitácora").not.toContain("cupo");
   });
@@ -746,6 +752,142 @@ describe("la organización invitada (0089, #343)", () => {
     expect(error).toMatchObject({ code: "VT_CONFLICT" });
     expect(String(error.message)).not.toContain("collaboration_invitation_");
     expect(String(error.message)).toMatch(/ya no está abierto/);
+  });
+
+  /*
+   * ─────────────── QUIÉN RESPONDIÓ QUEDA EN LA FILA (P8, concilio del 13-10-2026)
+   *
+   * Dos organizaciones pueden dejar una respuesta en la misma invitación, y la
+   * fila no decía cuál. Aquí se fija lo que escribe el servicio: de qué LADO y
+   * qué PERSONA, y de dónde sale cada cosa. Que la base lo COMPRUEBE contra
+   * quien escribe —que nadie firme por otro— se mide con PostgreSQL, en
+   * `db/tests/m04-la-invitada-lee-y-responde.sql` (INV-12k…n, INV-20) y en
+   * `m04-la-invitada-lee-y-responde-http.test.ts`.
+   */
+  const MARIA = "00000000-0000-4000-8000-000000000031";
+  const conPersona = (c: RequestContext): RequestContext => ({ ...c, identityId: MARIA });
+
+  /** Un doble que devuelve lo que el UPDATE escribe, como hace `RETURNING *`. */
+  const txQueDevuelveLoEscrito = (leida: Record<string, unknown>, propia: boolean) => {
+    const calls: Call[] = [];
+    return {
+      calls,
+      query(sql: string, params: unknown[] = []) {
+        calls.push({ sql, params });
+        if (/UPDATE collaboration_invitation/.test(sql)) {
+          return Promise.resolve([{ ...leida, status: params[1], responded_side: params[3], responded_by: params[4] }]);
+        }
+        if (/FROM collaboration_invitation WHERE id/.test(sql)) return Promise.resolve(propia ? [leida] : []);
+        if (/FROM collaboration_invitation i/.test(sql)) return Promise.resolve(propia ? [] : [leida]);
+        return Promise.resolve([{ id: "x" }]);
+      },
+    };
+  };
+  const detalleDelEvento = (tx: { calls: Call[] }) => {
+    const evento = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    return JSON.parse(String(evento.params.find((p) => typeof p === "string" && p.startsWith("{"))));
+  };
+
+  it("quien INVITA anota: escribe «quien_invita» y la persona de la sesión, y el evento dice inviter (P8)", async () => {
+    const tx = txQueDevuelveLoEscrito(INVITACION_PROPIA, true);
+    const fila = await responderInvitacion(tx, conPersona(ctx), "inv-1", "aceptada", "Dijeron que sí.");
+
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    expect(upd.sql).toContain("responded_side = $4");
+    expect(upd.sql).toContain("responded_by = $5");
+    expect(upd.params).toEqual(["inv-1", "aceptada", "Dijeron que sí.", "quien_invita", MARIA]);
+    expect(fila.responded_side).toBe("quien_invita");
+    expect(detalleDelEvento(tx).respondedBy).toBe("inviter");
+  });
+
+  it("la INVITADA responde: escribe «invitada» y la persona de la sesión, y el evento dice invited (P8)", async () => {
+    const tx = txQueDevuelveLoEscrito(recibida, false);
+    const fila = await responderInvitacion(tx, conPersona(invitada), INVITACION, "rechazada");
+
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    expect(upd.params).toEqual([INVITACION, "rechazada", null, "invitada", MARIA]);
+    expect(fila.responded_side).toBe("invitada");
+    expect(detalleDelEvento(tx)).toEqual({
+      subjectId: DESAFIO_SELLADO,
+      disposition: "rechazada",
+      capabilityId: CAPACIDAD_SELLADA,
+      respondedBy: "invited",
+    });
+  });
+
+  it("la persona se fija en la transacción ANTES de escribir y se retira después, en los dos caminos (P8)", async () => {
+    // La base contrasta `responded_by` con `vt.identity_id`: sin fijarla, no
+    // deja responder. Y se retira al terminar, como los alcances: con ella
+    // puesta la base abre además a esa persona sus membresías en otras
+    // organizaciones (0075), y lo que venga después no tiene por qué heredarlo.
+    for (const [nombre, tx, contexto, id] of [
+      ["quien invita", txQueDevuelveLoEscrito(INVITACION_PROPIA, true), conPersona(ctx), "inv-1"],
+      ["la invitada", txQueDevuelveLoEscrito(recibida, false), conPersona(invitada), INVITACION],
+    ] as const) {
+      await responderInvitacion(tx, contexto, id, "aceptada");
+      const marcas = tx.calls
+        .map((c, i) => ({ i, c }))
+        .filter(({ c }) => c.sql.includes("vt.identity_id"));
+      expect(marcas.map(({ c }) => c.params[0] ?? "retirada"), nombre).toEqual([MARIA, "retirada"]);
+      const escritura = tx.calls.findIndex((c) => c.sql.includes("UPDATE collaboration_invitation"));
+      expect(marcas[0]!.i, nombre).toBeLessThan(escritura);
+      expect(marcas[1]!.i, nombre).toBeGreaterThan(escritura);
+      expect(marcas[1]!.c.sql, nombre).toContain("set_config('vt.identity_id', ''");
+    }
+  });
+
+  it("sin una persona en la sesión no se manda un texto cualquiera a la base, y lo que ella rechaza sale como 401 con qué hacer (P8)", async () => {
+    // `identityId` no es un uuid (el `ctx` de este archivo trae «id-maria»):
+    // se escribe NULL y se fija la identidad vacía, en vez de un texto que
+    // PostgreSQL no puede convertir (22P02 → 500). La base rechaza la respuesta
+    // por su restricción, y esa restricción tiene frase.
+    for (const [nombre, leida, contexto, id, propia] of [
+      ["quien invita", INVITACION_PROPIA, ctx, "inv-1", true],
+      ["la invitada", recibida, invitada, INVITACION, false],
+    ] as const) {
+      const calls: Call[] = [];
+      const tx = {
+        calls,
+        query(sql: string, params: unknown[] = []) {
+          calls.push({ sql, params });
+          if (/UPDATE collaboration_invitation/.test(sql)) {
+            return Promise.reject(
+              Object.assign(new Error("La respuesta a una invitación la registra la persona de la sesión…"), {
+                code: "23514",
+                constraint: "collaboration_invitation_responde_la_persona_de_la_sesion",
+              }),
+            );
+          }
+          if (/FROM collaboration_invitation WHERE id/.test(sql)) return Promise.resolve(propia ? [leida] : []);
+          if (/FROM collaboration_invitation i/.test(sql)) return Promise.resolve(propia ? [] : [leida]);
+          return Promise.resolve([{ id: "x" }]);
+        },
+      };
+      const error = await responderInvitacion(tx, contexto, id, "aceptada").catch((e) => e);
+      expect(error, nombre).toMatchObject({ code: "VT_AUTH_REQUIRED" });
+      expect(String(error.message), nombre).toMatch(/no identifica a una persona/);
+      expect(String(error.message), nombre).toMatch(/Vuelve a iniciar sesión/);
+      expect(String(error.message), nombre).not.toContain("collaboration_invitation_");
+
+      const identidad = calls.find((c) => c.sql.includes("vt.identity_id"))!;
+      expect(identidad.params, nombre).toEqual([""]);
+      const upd = calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+      expect(upd.params[4], nombre).toBeNull();
+      expect(calls.some((c) => c.sql.includes("INSERT INTO audit_event")), nombre).toBe(false);
+    }
+  });
+
+  it("lo que la invitada lee de su invitación trae el lado y NO la persona (P8)", async () => {
+    const tx = fakeTx((sql) => {
+      if (/FROM challenge c/.test(sql)) return [{ id: DESAFIO_SELLADO, organization_id: ORG_QUE_INVITA }];
+      if (/FROM collaboration_invitation i/.test(sql)) return [{ ...recibida, challenge_id: DESAFIO_SELLADO }];
+      return [{ id: "x" }];
+    });
+    await leerDesafioComoInvitada(tx, invitada, DESAFIO_SELLADO);
+    const lectura = tx.calls.find((c) => /FROM collaboration_invitation i/.test(c.sql))!;
+    expect(lectura.sql).toContain("i.responded_side");
+    expect(lectura.sql, "la persona ni se trae").not.toContain("responded_by");
+    expect(lectura.sql, "ni la fila entera").not.toMatch(/SELECT\s+i\.\*/);
   });
 
   it("leer un desafío como invitada aparta los propios y no consulta candidatos", async () => {

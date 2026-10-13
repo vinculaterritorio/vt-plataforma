@@ -43,6 +43,7 @@
  * espacios, así que un objeto dentro sería la puerta trasera del contrato.
  */
 import { DomainError, ErrorCodes } from "@vt/contracts";
+import { LADOS_DE_LA_RESPUESTA } from "../common/lado-de-la-respuesta";
 
 /**
  * Identificador o código estable: sin espacios, sin arroba, y CORTO.
@@ -75,6 +76,13 @@ export const CLAVES_DE_DETALLE = new Set([
   // clave su historial no podría decir qué organización lo revisó. Es un uuid de
   // organización, no de persona; la base exige que sea el inquilino que escribe.
   "reviewerOrganizationId",
+  // DE QUÉ LADO vino la respuesta a una invitación de colaboración (0089, #343,
+  // concilio del 13-10-2026): `invited` (respondió la organización invitada) o
+  // `inviter` (la organización que invita anotó la que le dieron). Es un código
+  // de dos valores, el mismo que publica el API; no nombra a ninguna persona
+  // —quién firma el evento ya está en `actor_identity`—. Sólo lo admite
+  // `CollaborationInvitationAnswered`, con su vocabulario cerrado.
+  "respondedBy",
   // Qué pasó, en códigos.
   "disposition", "outcomeCode", "reason", "code", "status", "role", "origin",
   "priority", "previous", "from", "to", "format", "depth", "kind", "result", "gapId",
@@ -144,16 +152,25 @@ const TRANSICION_DE_DESAFIO: Readonly<Record<string, Regla>> = {
  * de esta familia: quien responde puede escribir una nota, y la nota vive en su
  * columna (`collaboration_invitation.response_note`). Desde la 0089 la escribe
  * además OTRA organización —la invitada—, así que con más razón el detalle es
- * cerrado: qué se respondió y por qué capacidad se invitó, y nada más. El
- * desafío va en `subject_id`.
+ * cerrado: qué se respondió, por qué capacidad se invitó y DE QUÉ LADO vino la
+ * respuesta, y nada más. El desafío va en `subject_id`.
+ *
+ * El lado (`respondedBy`, concilio del 13-10-2026) hace falta porque las dos
+ * organizaciones pueden dejar una respuesta en la misma invitación: la invitada,
+ * que responde la suya, y la que invita, que anota la que le dieron. El evento
+ * vive en la bitácora de quien respondió, así que su organización ya dice el
+ * lado… salvo para quien lee UN evento suelto sin saber quién invitaba a quién.
+ * Son dos códigos, los mismos que publica el API (`common/lado-de-la-respuesta`).
  */
 const RESPUESTAS_A_UNA_INVITACION = new Set(["aceptada", "rechazada"]);
 const esRespuestaAUnaInvitacion: Regla = (v) => typeof v === "string" && RESPUESTAS_A_UNA_INVITACION.has(v);
+const esLadoDeLaRespuesta: Regla = (v) => typeof v === "string" && (LADOS_DE_LA_RESPUESTA as readonly string[]).includes(v);
 
 const RESPUESTA_A_UNA_INVITACION: Readonly<Record<string, Regla>> = {
   subjectId: esUuid,
   disposition: esRespuestaAUnaInvitacion,
   capabilityId: esUuid,
+  respondedBy: esLadoDeLaRespuesta,
 };
 
 export const DETALLE_CERRADO: Readonly<Record<string, Readonly<Record<string, Regla>>>> = {
