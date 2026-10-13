@@ -17,6 +17,7 @@ import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/
 import { ES_UUID } from "../needs/need.service";
 import { validarCamposDeTexto } from "../../common/sanitize";
 import { MotivoDeConflicto, motivoDeConflicto } from "../../common/motivo-de-conflicto";
+import { MENSAJE_DE_AUTORREVISION, esLaAutoraDelDesafio } from "../../common/quien-decide-admisibilidad";
 
 /*
  * VT-AI-02-001 (P0): «el agente de admisibilidad no adopta por sí solo rechazos
@@ -335,9 +336,9 @@ const POR_RESTRICCION: Record<string, string> = {
   challenge_cierre_coherente:
     `Cerrar un desafío exige un motivo de al menos ${MIN_MOTIVO_DESAFIO} caracteres: es lo que ` +
     `queda en el historial explicando por qué se cerró.`,
-  challenge_revision_no_es_autorrevision:
-    "La revisión de admisibilidad no la puede hacer quien creó el desafío. La hace otra " +
-    "persona: de tu organización o de la Secretaría Técnica.",
+  // Segunda barrera (#350): `registrarRevision` lo rechaza antes con un 403 y
+  // este mismo texto. Si el CHECK llega a dispararse, que diga lo mismo.
+  challenge_revision_no_es_autorrevision: MENSAJE_DE_AUTORREVISION,
   challenge_admisible_lleva_revision:
     "Un desafío admisible conserva constancia de quién lo revisó y cuándo; esa constancia no " +
     "se puede borrar.",
@@ -485,6 +486,13 @@ export const enviarARevision = async (tx: Tx, ctx: RequestContext, id: string): 
  *
  * `reviewed_by` sale de la sesión y nunca del cuerpo: si viniera del cliente,
  * el CHECK de autorrevisión se esquivaría mandando el id de otra persona.
+ *
+ * Y quien creó el desafío no lo decide (#350, concilio del 13-10-2026): se
+ * comprueba aquí, antes de escribir y para los TRES resultados. El CHECK de la
+ * 0036 sólo mira `reviewed_by`, y «inadmisible» escribe `closed_by`: sin esta
+ * comprobación la autora cerraba su propio desafío desde el contexto de la
+ * Secretaría Técnica. Va DESPUÉS de `exigirDesafio`: a quien no puede ver el
+ * desafío se le responde el 404 de siempre, no un 403 que confirme que existe.
  */
 export const registrarRevision = async (
   tx: Tx,
@@ -515,6 +523,10 @@ export const registrarRevision = async (
       }
 
       const antes = await exigirDesafio(t, id);
+
+      if (esLaAutoraDelDesafio(antes, ctx)) {
+        throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_DE_AUTORREVISION);
+      }
 
       /*
        * Cuando decide OTRA organización, dos cosas cambian y ninguna es una

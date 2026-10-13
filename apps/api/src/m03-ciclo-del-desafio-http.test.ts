@@ -300,9 +300,14 @@ describe("M03: el ciclo del desafío por HTTP", () => {
       const d = await crear();
       await accion(d.id, "submit");
       const res = await accion(d.id, "review", { outcome: "admisible" }, SID_MARIA);
-      expect(res.status).toBe(400);
+      // #350 (concilio del 13-10-2026): 403, no 400. El cuerpo enviado es
+      // válido; lo que no puede es decidir ella. Lo comprueba el servicio antes
+      // de escribir, y el CHECK de la 0036 queda de segunda barrera.
+      expect(res.status).toBe(403);
       const cuerpo = await json<Envelope>(res);
-      expect(cuerpo.error?.message).toMatch(/no la puede hacer quien creó el desafío/);
+      expect(cuerpo.error?.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(cuerpo.error?.message).toMatch(/lo creaste tú/);
+      expect(cuerpo.error?.message).toMatch(/otra persona/);
       expect(cuerpo.error?.message).not.toMatch(/constraint|violates/i);
     });
 
