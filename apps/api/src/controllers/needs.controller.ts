@@ -45,7 +45,6 @@ import {
   type AgenteConfigurado,
 } from "../modules/ai";
 import { RequirePolicy } from "../guards/policy.guard";
-import { esGobiernoRegional } from "../common/actor";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import {
   marcarOrigen,
@@ -415,25 +414,13 @@ export class NeedsController {
     // Un campo sin fila de origen es un dato que existía antes de que esto se
     // registrara: se dice «desconocido» en vez de suponer que lo escribió una
     // persona, que es la suposición cómoda y la que el requisito quiere evitar.
-    const propia = String(fila.organization_id) === String(ctx.organizationId);
     return {
       ...comoNecesidad(fila),
-      /*
-       * #327, DECISIÓN QUE FALTA: qué campos viajan en una lectura ajena. I-5 e
-       * I-6 no lo dicen, y lo dudoso queda cerrado: la lectura por ficha que
-       * #327 AÑADE —la del gobierno regional, hoy cerrada además en la base— no
-       * entrega el texto original, que es lo que escribió una persona de la
-       * empresa antes de estructurar. NO cambia lo que ya había: la universidad
-       * (0083) y quien revisa la admisibilidad (0081) lo siguen recibiendo por
-       * ficha, como hasta hoy; igualarlo es del dueño. En el listado no va para
-       * nadie, ni propio ni ajeno.
-       */
-      ...(!propia && esGobiernoRegional(ctx) ? { originalText: null } : {}),
       fieldOrigins: origenes,
       // 0081. De quién es y si es de la organización del contexto: la pantalla
       // la muestra en sólo lectura cuando no lo es. El `organizationId` no viaja.
       organizationName: fila.organization_name ?? null,
-      ownedByActiveOrganization: propia,
+      ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
       // El desafío nacido de esta necesidad, si quien lee puede verlo. La
       // universidad que lee una necesidad convertida (0083) no ve el desafío:
       // aquí le llega null y la ficha no enlaza.

@@ -9,25 +9,28 @@
  *
  * ──────────────────────────────────────────── DOS LLAVES, Y LAS DOS HACEN FALTA
  *
- *   1. El API declara el alcance sólo para quien es universidad o gobierno
- *      regional CON EL ROL DE SU TIPO (I-4; `common/actor.ts`). La base no
- *      conoce el rol de la membresía: esta mitad sólo puede vivir aquí.
+ *   1. El API declara el alcance sólo para una UNIVERSIDAD CON EL ROL DE SU TIPO
+ *      (I-4; `common/actor.ts`). La base no conoce el rol de la membresía: esta
+ *      mitad sólo puede vivir aquí.
  *   2. La base comprueba por su cuenta el tipo de la organización, la región de
  *      las dos, el tipo de la dueña y el estado de la necesidad
  *      (`vt_empresas_cuya_necesidad_convertida_lee`). Declarar el alcance desde
  *      una empresa o un operador da cero filas ajenas.
  *
- * Para el GOBIERNO REGIONAL la primera llave está puesta y la segunda no: la
- * 0092 deja su política escrita y sin ejecutar (decisión que falta; el motivo,
- * medido, está en `common/actor.ts`). Hasta que una migración nueva la instale,
- * declarar el alcance desde un organismo del Estado da lo mismo que no
- * declararlo; el día que exista, este archivo no hay que tocarlo.
+ * El GOBIERNO REGIONAL tiene las DOS llaves quitadas (C-3 del CONTRA,
+ * 13-10-2026). La ratificación de I-5 dice que lo lee «GORE», pero QUIÉN es
+ * gobierno regional en los datos quedó sin decidir
+ * (`gobernanza/DECISIONES_DUENO_2026-10-13.md`), y `esGobiernoRegional`
+ * —organización `estado` con `gestor_regional`— llamaría así a CORFO, a
+ * SERCOTEC y a una Secretaría Técnica dada de alta como `estado`. Ni este
+ * archivo declara el alcance para un organismo del Estado ni la 0092 instala su
+ * política. Abrirlo, el día que se decida, es tocar los dos sitios a conciencia.
  *
  * ──────────────────────────────────────────────────── QUIÉN LO DECLARA, Y NO
  *
- * Lo declaran dos lecturas, y sólo ésas: el listado `GET /needs` y, para el
- * gobierno regional, la ficha `GET /needs/{id}`. La ficha de una universidad
- * sigue por el alcance de la 0083, que ya la abría por id.
+ * Lo declara UNA lectura: el listado `GET /needs`. La ficha `GET /needs/{id}`
+ * no lo declara para nadie: sigue por el alcance de admisibilidad, que es el de
+ * la 0081 y la 0083 (la universidad ya abría por id la necesidad convertida).
  *
  * NO lo declaran, y por eso no traen nada ajeno: la exportación en CSV (que usa
  * el mismo `listarNecesidades`, sin la opción), la búsqueda, los indicadores,
@@ -52,7 +55,7 @@
  */
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
-import { esGobiernoRegional, esUniversidad } from "../../common/actor";
+import { esUniversidad } from "../../common/actor";
 
 /** El valor que la 0092 compara. Si cambia aquí, cambia en la migración. */
 export const ALCANCE_DE_REGION = "region";
@@ -60,12 +63,13 @@ export const ALCANCE_DE_REGION = "region";
 /**
  * ¿Declara el API el alcance de región para esta sesión?
  *
- * Universidad o gobierno regional, cada uno con el rol de su tipo. La empresa
- * y la Secretaría Técnica, no. Una membresía cuyo rol no es el de su tipo
- * (anterior a la 0085), tampoco.
+ * SÓLO una universidad con el rol de su tipo (`gestor_institucional`). La
+ * empresa y la Secretaría Técnica, no. Un organismo del Estado, tampoco: quién
+ * es «gobierno regional» está sin decidir (ver arriba). Una membresía cuyo rol
+ * no es el de su tipo (anterior a la 0085), tampoco.
  */
 export const leeNecesidadesConvertidasDeSuRegion = (ctx: RequestContext): boolean =>
-  esUniversidad(ctx) || esGobiernoRegional(ctx);
+  esUniversidad(ctx);
 
 /**
  * Ejecuta `fn` con el inquilino fijado y el alcance de región declarado, y lo

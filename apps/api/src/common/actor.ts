@@ -38,9 +38,22 @@
  * la Secretaría Técnica y `esSecretariaTecnica` no responde `true` para nadie.
  * Es un defecto del dato, no del predicado, y corregirlo es del dueño.
  *
- * El predicado NO abre nada por sí solo. La base es la segunda barrera y mira
- * el tipo por su cuenta; la migración 0092 (#327) deja CERRADA la lectura del
- * gobierno regional justo por lo de arriba, como decisión que falta.
+ * ─────────────────────────────────── NO SE USA PARA ABRIR NADA, Y HOY NO SE USA
+ *
+ * `esGobiernoRegional` NO DEBE USARSE PARA ABRIR NADA —ni una lectura, ni un
+ * alcance, ni una pantalla— hasta que el dueño decida quién es «gobierno
+ * regional» en los datos (`gobernanza/DECISIONES_DUENO_2026-10-13.md`: sin
+ * decidir). Es condición NECESARIA, no suficiente: lo que falta —la «relación
+ * de observación» de I-2— no existe en el modelo, y sin ella el predicado dice
+ * que sí a quien no debe.
+ *
+ * Desde el 13-10-2026 (C-3 del CONTRA de #327) NO TIENE NINGÚN LLAMADOR en el
+ * código del API: sólo lo ejercita su prueba (`common/actor.test.ts`). Queda
+ * escrito, con este aviso, porque #332 pidió el predicado en un solo sitio para
+ * no reinventarlo con el mismo defecto; quien lo llame por primera vez tiene
+ * que traer la decisión y decir aquí cuál fue. La lectura de necesidades por
+ * región la decide `modules/needs/lectura-de-la-region.ts`, y sólo para la
+ * universidad; la 0092 tampoco instala la política del gobierno regional.
  */
 import { rolCorrespondeAlTipo, type RequestContext, type TipoDeOrganizacion } from "@vt/contracts";
 
@@ -61,7 +74,9 @@ export const esUniversidad = (ctx: RequestContext): boolean => conElRolDeSuTipo(
 export const esSecretariaTecnica = (ctx: RequestContext): boolean => conElRolDeSuTipo(ctx, "operador");
 
 /**
- * `estado` + `gestor_regional`. Ver arriba lo que NO distingue: es condición
- * necesaria para ser el gobierno regional, no suficiente.
+ * `estado` + `gestor_regional`. NO USAR PARA ABRIR NADA hasta que el dueño
+ * decida quién es gobierno regional: responde `true` también para CORFO,
+ * SERCOTEC y una Secretaría Técnica dada de alta como `estado`. Sin llamadores
+ * en el código del API (ver la cabecera).
  */
 export const esGobiernoRegional = (ctx: RequestContext): boolean => conElRolDeSuTipo(ctx, "estado");

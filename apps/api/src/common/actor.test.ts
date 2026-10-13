@@ -94,16 +94,25 @@ describe("common/actor — el predicado de actor, en un solo sitio", () => {
 });
 
 describe("modules/needs/lectura-de-la-region — quién declara el alcance de región", () => {
-  it("lo declaran la universidad y el gobierno regional con el rol de su tipo; la empresa y la Secretaría Técnica, no", () => {
+  /*
+   * C-3 del CONTRA (13-10-2026). El dueño ratificó que lee la universidad; QUIÉN
+   * es «gobierno regional» lo dejó sin decidir (D-13.4 y la nota de
+   * `gobernanza/DECISIONES_DUENO_2026-10-13.md`). Declarar el alcance para una
+   * organización `estado` con `gestor_regional` era poner la mitad del API de
+   * una decisión que no se ha tomado, con un predicado que llama gobierno
+   * regional a CORFO, a SERCOTEC y a la Secretaría Técnica dada de alta como
+   * `estado`. Hasta que se decida, el API no lo declara para nadie más.
+   */
+  it("lo declara SÓLO la universidad con el rol de su tipo; un organismo del Estado con gestor regional, NO", () => {
     const declara = (tipo: string, rol: string) =>
       leeNecesidadesConvertidasDeSuRegion(ctx({ organizationKind: tipo, role: rol }));
     expect(declara("universidad", "gestor_institucional")).toBe(true);
-    expect(declara("estado", "gestor_regional")).toBe(true);
+    expect(declara("estado", "gestor_regional"), "gobierno regional: decisión que falta").toBe(false);
     expect(declara("empresa", "representante_empresarial")).toBe(false);
     expect(declara("operador", "gestor_regional")).toBe(false);
   });
 
-  it("y nadie con un rol que no es el de su tipo: de las 12 combinaciones, sólo 2 lo declaran", () => {
+  it("y nadie con un rol que no es el de su tipo: de las 12 combinaciones, sólo 1 lo declara", () => {
     const queDeclaran: string[] = [];
     for (const tipo of TIPOS_DE_ORGANIZACION) {
       for (const rol of ROLES) {
@@ -112,6 +121,12 @@ describe("modules/needs/lectura-de-la-region — quién declara el alcance de re
         }
       }
     }
-    expect(queDeclaran.sort()).toEqual(["estado+gestor_regional", "universidad+gestor_institucional"]);
+    expect(queDeclaran).toEqual(["universidad+gestor_institucional"]);
+  });
+
+  it("`esGobiernoRegional` existe y responde, pero no abre nada: no es la respuesta de quien lee", () => {
+    const enEstado = ctx({ organizationKind: "estado", role: "gestor_regional" });
+    expect(esGobiernoRegional(enEstado)).toBe(true);
+    expect(leeNecesidadesConvertidasDeSuRegion(enEstado)).toBe(false);
   });
 });

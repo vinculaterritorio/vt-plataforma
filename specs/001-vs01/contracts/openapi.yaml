@@ -348,17 +348,16 @@ paths:
       operationId: getNeed
       summary: Detalle (404 si no existe o no es visible — política B3 §33)
       description: >-
-        Una necesidad de otra organización se lee sólo en tres casos, siempre en
+        Una necesidad de otra organización se lee sólo en dos casos, siempre en
         sólo lectura (ownedByActiveOrganization = false): es el origen de un
         desafío con envío vigente a la revisión de admisibilidad de la
-        organización activa (0081, 0082); está converted, es de una empresa y
-        la lee una universidad (0083); o —sólo si una migración posterior
-        instala su política, que la 0092 deja escrita y sin ejecutar como
-        decisión que falta— está converted, es de una empresa de la misma
-        región y la lee un organismo del Estado con gestor regional (#327). En
-        cualquier otro caso —borrador, estructurada, archivada, otra empresa,
-        otra región— la respuesta es el mismo 404, con el mismo cuerpo, que el
-        de una necesidad que no existe.
+        organización activa (0081, 0082); o está converted, es de una empresa y
+        la lee una universidad (0083). #327 no añade ninguna lectura por id: un
+        organismo del Estado no lee ninguna necesidad ajena (quién es «gobierno
+        regional» es una decisión que falta). En cualquier otro caso —borrador,
+        estructurada, archivada, otra empresa, y para la universidad otra región
+        cuando las dos la declaran— la respuesta es el mismo 404, con el mismo
+        cuerpo, que el de una necesidad que no existe.
       responses:
         "200": {description: Detalle, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -6671,7 +6670,7 @@ components:
         id: {type: string, format: uuid}
         title: {type: string}
         description: {type: string}
-        originalText: {type: string, nullable: true, readOnly: true, description: "Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001). SÓLO en respuestas de UNA necesidad; GET /needs (listado) no lo lleva, ni propio ni ajeno. En GET /needs/{id} llega a la dueña y a las lecturas ajenas de las migraciones 0081 y 0083; va en null en la lectura por región de un organismo del Estado (#327: qué campos viajan en una lectura ajena es una decisión que falta, y lo dudoso queda cerrado)"}
+        originalText: {type: string, nullable: true, readOnly: true, description: "Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001). SÓLO en respuestas de UNA necesidad; GET /needs (listado) no lo lleva, ni propio ni ajeno. En GET /needs/{id} llega a la dueña y a las lecturas ajenas de las migraciones 0081 y 0083, como antes de #327 (si debe seguir viajando en una lectura ajena es una decisión que falta)"}
         territory: {type: string, nullable: true, description: "Texto que se muestra. Con comuna es el nombre oficial (igual a communeName); sin ella, el texto libre de las necesidades anteriores a #296."}
         communeCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna, o null si la necesidad no tiene comuna (#296)."}
         communeName: {type: string, nullable: true, readOnly: true, description: "Nombre oficial de la comuna, derivado del catálogo a partir de communeCut; null sin comuna."}

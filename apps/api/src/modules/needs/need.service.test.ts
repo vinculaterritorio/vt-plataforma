@@ -16,7 +16,9 @@ import {
   guardarBorrador,
   convertirEnDesafio,
   listarNecesidades,
+  contarNecesidades,
   obtenerNecesidad,
+  obtenerNecesidadParaLeer,
   auditar,
 } from "./need.service";
 
@@ -400,5 +402,80 @@ describe("auditar", () => {
     });
     const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
     expect(ins.params[0]).toBe("org-A");
+  });
+});
+
+/**
+ * T8 — qué ALCANCE declara cada lectura de necesidades (#327).
+ *
+ * `vt.alcance` es lo que abre, en la base, las lecturas de lo ajeno: declararlo
+ * de más es pedir una lectura más ancha de la que la ruta necesita. Aquí se
+ * mira, con el Tx falso, qué valores de `vt.alcance` fija cada función y para
+ * quién. Qué DEVUELVE la base con cada uno lo miden las suites de `db/tests` y
+ * las pruebas HTTP.
+ *
+ *   · La FICHA declara `admisibilidad` (0081, 0083) para cualquiera, también
+ *     para un organismo del Estado, y NUNCA `region`: la lectura por región de
+ *     un organismo del Estado no está decidida (C-3 del CONTRA, 13-10-2026).
+ *   · El LISTADO declara `region` sólo si la ruta lo pide Y quien pregunta es
+ *     una universidad con el rol de su tipo.
+ */
+describe("#327 — qué alcance declara cada lectura", () => {
+  const de = (organizationKind: string, role: string): RequestContext => ({
+    ...ctx,
+    organizationId: "00000000-0000-4000-8000-0000000000c1",
+    membershipId: "00000000-0000-4000-8000-0000000000c2",
+    organizationKind,
+    role,
+  });
+  /** Los valores NO vacíos de `vt.alcance` que la función fijó, en orden. */
+  const alcancesDeclarados = (tx: ReturnType<typeof fakeTx>): string[] =>
+    tx.calls
+      .filter((c) => c.sql.includes("set_config('vt.alcance'"))
+      .map((c) => (c.sql.includes("'admisibilidad'") ? "admisibilidad" : String(c.params[0] ?? "")))
+      .filter((valor) => valor !== "");
+
+  const ACTORES: ReadonlyArray<[string, string]> = [
+    ["empresa", "representante_empresarial"],
+    ["universidad", "gestor_institucional"],
+    ["operador", "gestor_regional"],
+    ["estado", "gestor_regional"],
+  ];
+
+  it("T8a: la ficha declara `admisibilidad` para los cuatro actores y nunca `region`", async () => {
+    for (const [tipo, rol] of ACTORES) {
+      const tx = fakeTx((sql) => (sql.includes("FROM need n") ? [needRow()] : []));
+      await obtenerNecesidadParaLeer(tx, de(tipo, rol), NEED_ID);
+      expect(alcancesDeclarados(tx), `${tipo} + ${rol}`).toEqual(["admisibilidad"]);
+    }
+  });
+
+  it("T8b: el listado, con la opción, declara `region` sólo para la universidad con el rol de su tipo", async () => {
+    const declarados: Record<string, string[]> = {};
+    for (const [tipo, rol] of [...ACTORES, ["universidad", "representante_empresarial"] as [string, string]]) {
+      const txPagina = fakeTx((sql) => (sql.includes("FROM need") ? [needRow()] : []));
+      await listarNecesidades(txPagina, de(tipo, rol), {}, { conLasDeLaRegion: true });
+      const txTotal = fakeTx((sql) => (sql.includes("FROM need") ? [{ n: "1" }] : []));
+      await contarNecesidades(txTotal, de(tipo, rol), {}, { conLasDeLaRegion: true });
+      // La página y el total declaran lo mismo: si no, contarían filas distintas.
+      expect(alcancesDeclarados(txTotal), `${tipo} + ${rol}: el total`).toEqual(alcancesDeclarados(txPagina));
+      declarados[`${tipo}+${rol}`] = alcancesDeclarados(txPagina);
+    }
+    expect(declarados).toEqual({
+      "empresa+representante_empresarial": [],
+      "universidad+gestor_institucional": ["region"],
+      "operador+gestor_regional": [],
+      "estado+gestor_regional": [],
+      "universidad+representante_empresarial": [],
+    });
+  });
+
+  it("T8c: sin la opción —la exportación— nadie declara nada, tampoco la universidad", async () => {
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? [needRow()] : []));
+    await listarNecesidades(tx, de("universidad", "gestor_institucional"));
+    expect(alcancesDeclarados(tx)).toEqual([]);
+    const txTotal = fakeTx((sql) => (sql.includes("FROM need") ? [{ n: "1" }] : []));
+    await contarNecesidades(txTotal, de("universidad", "gestor_institucional"));
+    expect(alcancesDeclarados(txTotal)).toEqual([]);
   });
 });

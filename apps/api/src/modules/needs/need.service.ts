@@ -19,7 +19,6 @@ import { RESTRICCION_NECESIDAD_DE_EMPRESA } from "../../common/rol-y-tipo";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
-import { esGobiernoRegional } from "../../common/actor";
 import { conLecturaDeLaRegion, leeNecesidadesConvertidasDeSuRegion } from "./lectura-de-la-region";
 
 type Row = Record<string, unknown>;
@@ -580,22 +579,16 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
  * la 0083 no toca, así que a la universidad le llega nulo (no ve el borrador
  * ni el enviado) y a quien revisa sólo el que tiene envío vigente.
  *
- * #327. Para el GOBIERNO REGIONAL (organización `estado` con
- * `gestor_regional`, `common/actor.ts`) la ficha declara el alcance de REGIÓN
- * en vez del de admisibilidad. No pierde nada con el cambio: el de
- * admisibilidad no le abre nada a un organismo del Estado (lo mide
- * `db/tests/actores-publicos-aislamiento.sql`, ACT-05). Y no gana nada todavía:
- * la política que le abriría la necesidad convertida está escrita y SIN
- * instalar en la 0092 (decisión que falta), así que hoy una necesidad ajena le
- * sigue respondiendo el 404 de siempre. La universidad no pasa por aquí: su
- * ficha sigue por la 0083.
+ * #327 NO cambia esta función: la ficha no declara el alcance de región para
+ * nadie. La lectura por región de un organismo del Estado no está decidida
+ * (C-3 del CONTRA, 13-10-2026), y lo mide `need.service.test.ts`, T8a.
  */
 export const obtenerNecesidadParaLeer = async (
   tx: Tx,
   ctx: RequestContext,
   id: string,
 ): Promise<Row> =>
-  (esGobiernoRegional(ctx) ? conLecturaDeLaRegion : withAdmissibilityReviewContext)(tx, ctx, async (t) => {
+  withAdmissibilityReviewContext(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
     const need = rows(
       await t.query(
