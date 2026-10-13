@@ -1,0 +1,34 @@
+
+START 2026-10-13T19:55:44.110Z SHA f2ecad02a2aaa50e36c3f974128369f9753ffa39 mode=quick
+Adaptación local temporal: SESSION_STATE.rama = rama propia; se restaura al salir.
+
+> vinculaterritorio@ verify:quick F:\Code\VT-codex-343-evidencia
+> node scripts/correr-bash.mjs scripts/verify.sh --rapido
+
+════ Verificación rápida ════
+
+▸ estado de sesión vigente          ok
+▸ lint (api·web·ui)                ok
+▸ tipos (api·web)                   ok
+▸ fronteras (ADR-001)                ok
+▸ un solo .env                       ok
+▸ caminos simulados                  ok
+▸ contraste AA                       ok
+▸ tokens existen                     ok
+▸ memoria de aprendizaje             ok
+▸ pruebas de los guiones             ok
+    │ ℹ tests 444
+    │ ℹ pass 438
+    │ ℹ fail 0
+▸ tests · web                       ok
+    │ Test Files  129 passed (129)
+    │ Tests  2205 passed (2205)
+▸ tests · ui                        ok
+    │ Test Files  26 passed (26)
+    │ Tests  524 passed (524)
+
+════ Rápida: todo pasa ════
+     No se han corrido: auditoría de dependencias, tests de la API, builds,
+     contrato OpenAPI, suites SQL ni navegador. Eso es «pnpm verify».
+
+EXIT 0 2026-10-13T19:58:34.741Z

@@ -1,0 +1,51 @@
+# #343 — verificación independiente del cierre (13-10-2026)
+
+Sesión Codex 343-evidencia-20261013. Worktree propio F:/Code/VT-codex-343-evidencia. Base integrada evaluada: f2ecad02a2aaa50e36c3f974128369f9753ffa39, descendiente del merge de PR #349 (66ddff124621395798726c7fb3482726d37243f6).
+
+Project oficial confirmado por API: PVT_kwHOEwV7jM4Biv8r, nº 1 de vinculaterritorio, URL real https://github.com/users/vinculaterritorio/projects/1. organization(login:vinculaterritorio) devuelve NOT_FOUND; no se creó tablero alternativo. Ítem #343: PVTI_lAHOEwV7jM4Biv8rzg_LMSk, Status Done; al inicio Estado En curso (desfase). Issue cerrada. Alcance publicado y coordinación solicitada en #343/#350.
+
+## Criterios medidos
+
+- Invitada encuentra pendiente, abre desafío sólo lectura: HTTP y navegador.
+- Aceptar/rechazar invitaciones distintas: 51/51 HTTP (dos ficheros) y 13/13 navegador, cero reintentos. Auditoría reforzada exige organization_id, actor_identity, subject_type y detail exactos, sin evento en empresa cuando responde la invitada.
+- No invitada: 404 indistinguible por HTTP y pantalla no disponible sin insinuar invitación.
+- Empresa lee estado y lado permitido, sin identidad personal: HTTP y navegador; no se amplió exposición.
+- Visibilidad describe lectores reales: navegador ficha/listado; sin Ecosistema como promesa de alcance.
+- Punta a punta: desafío admisible sembrado, empresa PUBLICA con Enviar a matching por UI; propone/lista corta/invita; universidad responde; empresa relee atribución.
+- Concurrencia: petición concreta exige 409, fila se refresca sin recargar página; respuesta original y auditoría intactas.
+
+## Comparación con evidencia anterior
+
+EVIDENCIA_2026-10-13.md informa 17 fallos/34 verdes con API anterior contra 0089 final y luego 51/51. La cabecera de 0089 informa otro contexto de 14 errores 500/23514. No se igualan esas cifras ni se afirma haber reejecutado el API antiguo. En este corte final: 51/51, no 500/23514. La cobertura nueva añade oráculos estrictos, no cambia implementación de producto ni el número de casos. Navegador anterior publicado: 8/8 sobre rama previa; este corte final: 13/13 y publicación UI, 409 de red y auditoría exacta.
+
+## Entorno y comandos
+
+.env raíz F:/Code/VT/.env cargado en memoria por node --env-file; no copiado ni otro .env. Runner externo temporal vt-codex343-run.mjs deriva host/puerto/clave de DATABASE_URL; descubre PostgreSQL por docker compose ps. Base propia vt_e2e_codex343_20261013 (80 migraciones,73 tablas,80 recibos), puertos propios 33140/33141/33142; ninguna base/servicio ajeno reconstruido. Candado común F:/Code/VT/.vt-suite.lock; suites en serie. Logs URI sanitizados.
+
+Comandos efectivos en raíz propia:
+- node scripts/candado-suite.mjs codex343-base -- node scripts/e2e.mjs --solo-base
+- node scripts/candado-suite.mjs codex343-http -- node <pnpm-cli> --dir apps/api exec vitest run src/m04-la-invitada-lee-y-responde-http.test.ts src/matching-http.test.ts
+- node scripts/candado-suite.mjs codex343-navegador -- node scripts/e2e.mjs --sin-reconstruir e2e/m04-invitada.spec.ts
+
+## Vigía y producción
+
+vigilar.log: exit1. API 3f0fcdaf vs main f2ecad02; 20 archivos API sin desplegar. Vercel success del HEAD; portada307, sesión401; 51 rutas servidas; 93 cierres con Evidencia.
+Clasificación: comprobación sha-api FALLA por desfase, causa operativa = despliegue pendiente de autorización específica. No es aprobación de producción. 0089/0092/0093 no se aplicaron ni se desplegó API por esta sesión. Aplicación efectiva de migraciones de producción: NO MEDIDO aquí.
+
+## Concilio
+
+SPEC: criterios actuales #343, S-004/S-008/S-009; VT-M04-RF-006/007, VT-SEC-AUD-001 y aislamiento.
+CODE: sólo refuerzo de pruebas y evidencia; HTTP/navegador ejecutados por orquestador.
+REVIEW backend: el API final escribe lado/identidad exigidos por trigger, preserva privacidad; tipos TS ReceivedInvitation omiten respondedBy aunque OpenAPI lo declara y web extiende tipo (brecha preexistente, no fallo funcional demostrado; no se toman contratos activos de #350).
+BI: linaje desde sesión, nota fuera auditoría, conteo de lectores operativo y distinto de KPI; sin identidad personal en respuesta.
+Frontend/UI-UX: no diff de interfaz de producto; validación limitada a controles existentes. 390px/axe crítico-grave cubiertos; temas/densidades y teclado global NO MEDIDO. Espaciado literal preexistente de ChallengeMatching no corregido fuera de alcance.
+CONTRA textual: «Un desafío publicado por SQL y un aviso que parezca conflicto podían dar falso verde. El refuerzo exige publicar por pantalla, HTTP409 de la petición exacta y evento con actor/lado correctos para aceptar y rechazar». QA revisó diff en sólo lectura; orquestador ejecutó.
+
+No defecto de producto reproducido. No se reabre artificialmente la issue. Producción no acreditada. Dictamen independiente no sustituye Agy.
+## Avance concurrente y baseline recuperado
+
+Mientras esta medición corría, origin/main avanzó a c207e5aa (sólo .claude/incidentes.tsv, .claude/orquestacion.json y LEDGER). L-213 aporta baseline EJECUTADO POR LA SESIÓN PRINCIPAL sobre f2ecad02: gate todo pasa,33 suites SQL,API2706+1 omitida/169 ficheros,web2205/129,ui524/26,landing14/3,build; e2e13/13. No lo confundimos con ejecución propia ni repetimos el baseline sin necesidad.
+
+Vigilar posterior propio: exit0; API f2ecad02, main c207e5aa, Vercel success y sin cambio de código API entre ambos. El desfase inicial es HISTÓRICO, resuelto por despliegue de otra sesión. L-213 informa respaldo, ensayo y aplicación de0089/0093 con79 recibos y0092 retenida. Sus recibos SQL de producción NO se reejecutaron aquí; recorrido autenticado real de producción NO MEDIDO.
+
+verify:quick propio: exit0, web2205/129,ui524/26,guiones438 pasan/444 totales (0 fallos). Para el check de sesión, se adaptó temporalmente sólo SESSION_STATE.rama a la rama propia y se restauró exactamente al finalizar; no se debilitó el guard ni se publicará metadata de worktree como estado main.

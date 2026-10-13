@@ -1,0 +1,858 @@
+
+START 2026-10-13T19:53:09.764Z SHA f2ecad02a2aaa50e36c3f974128369f9753ffa39 mode=http
+
+ RUN  v3.2.7 F:/Code/VT-codex-343-evidencia/apps/api
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: development
+
+(node:41800) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»
+{"timestamp":"2026-10-13T19:53:14.328Z","correlationId":"dfbfb8a5-49e5-4e1f-aaa9-56575b00ec6b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs","status":201,"latencyMs":23,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»
+{"timestamp":"2026-10-13T19:53:14.610Z","correlationId":"ae2e5410-e9be-4437-8796-9d925dee1a0b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/:id/documents","status":201,"latencyMs":18,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»
+{"timestamp":"2026-10-13T19:53:14.649Z","correlationId":"b5fdd327-d756-42cc-ac25-52441e8372a7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/needs/:id/actions/convert","status":201,"latencyMs":19,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»
+{"timestamp":"2026-10-13T19:53:14.705Z","correlationId":"26d2fedc-96a8-483f-815e-1c84f0391191","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":20,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»
+{"timestamp":"2026-10-13T19:53:14.767Z","correlationId":"f13e8b8b-2b2d-4263-92ec-2817a0ce95d9","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":17,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»
+{"timestamp":"2026-10-13T19:53:14.825Z","correlationId":"b164174c-5c32-4eda-9c9f-a076c179dc62","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»
+{"timestamp":"2026-10-13T19:53:14.889Z","correlationId":"eabb2146-47b9-4be0-91bf-9addbc68edd2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"PATCH","endpoint":"/api/v1/challenges/:id/priority","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > un BORRADOR sólo lo lee su organización: visibleTo lo dice
+{"timestamp":"2026-10-13T19:53:14.957Z","correlationId":"92f4d113-007c-4e57-a1fe-d50d81ba7db2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > un BORRADOR sólo lo lee su organización: visibleTo lo dice
+{"timestamp":"2026-10-13T19:53:15.030Z","correlationId":"406d6fc2-7a20-41e2-a736-1149fea959dc","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":15,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa pone en lista corta la capacidad de DOS universidades, y todavía no invita a ninguna
+{"timestamp":"2026-10-13T19:53:15.108Z","correlationId":"10bce19e-d80d-42f4-8d29-ae17d404b1ca","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa pone en lista corta la capacidad de DOS universidades, y todavía no invita a ninguna
+{"timestamp":"2026-10-13T19:53:15.139Z","correlationId":"4b304262-59d4-42cc-93e8-1fee8b324ddb","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa pone en lista corta la capacidad de DOS universidades, y todavía no invita a ninguna
+{"timestamp":"2026-10-13T19:53:15.166Z","correlationId":"137717f5-c1fa-4682-8094-2261ec4aa2db","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa pone en lista corta la capacidad de DOS universidades, y todavía no invita a ninguna
+{"timestamp":"2026-10-13T19:53:15.185Z","correlationId":"48657521-a77d-4f6d-b244-00f496bfe603","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ANTES de invitar: candidata y en lista corta, la universidad no lee el desafío por ninguna ruta
+{"timestamp":"2026-10-13T19:53:15.219Z","correlationId":"4775151f-8f1e-469d-b139-df0e0f1b6799","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":9,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ANTES de invitar: candidata y en lista corta, la universidad no lee el desafío por ninguna ruta
+{"timestamp":"2026-10-13T19:53:15.284Z","correlationId":"bdc1ee57-aed9-4735-8c6c-920b6fa85ee8","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ANTES de invitar: candidata y en lista corta, la universidad no lee el desafío por ninguna ruta
+{"timestamp":"2026-10-13T19:53:15.358Z","correlationId":"f3a9e5a1-6411-4dee-9451-b4b370217d7d","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":18,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ANTES de invitar: candidata y en lista corta, la universidad no lee el desafío por ninguna ruta
+{"timestamp":"2026-10-13T19:53:15.424Z","correlationId":"48f47474-962c-44a7-879c-99a2504243fa","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":9,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ANTES de invitar: candidata y en lista corta, la universidad no lee el desafío por ninguna ruta
+{"timestamp":"2026-10-13T19:53:15.493Z","correlationId":"047aa0b3-4a82-4a68-b47d-6832c4461563","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ANTES de invitar: candidata y en lista corta, la universidad no lee el desafío por ninguna ruta
+{"timestamp":"2026-10-13T19:53:15.571Z","correlationId":"9bb5e1ef-7a09-4859-aeb8-e4e5c5dc7c6b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa invita a UNA de las dos, con un mensaje
+{"timestamp":"2026-10-13T19:53:15.647Z","correlationId":"b1622ed8-8bd3-40f5-96f7-72bac961e4bd","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":16,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa invita a UNA de las dos, con un mensaje
+{"timestamp":"2026-10-13T19:53:15.670Z","correlationId":"362d5846-ba3b-4f0f-ab8b-e7923b8921bb","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la INVITADA ve la invitación en su bandeja, con el plazo y adónde lleva
+{"timestamp":"2026-10-13T19:53:15.793Z","correlationId":"6dd1ced7-37d1-4aa2-b4db-4cf432c0cc8b","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":41,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y LEE el desafío: lo necesario para responder, recortado, con su invitación
+{"timestamp":"2026-10-13T19:53:15.863Z","correlationId":"5a92d56a-005b-4152-a03e-ea8a31b3f72e","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":18,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y lo encuentra en su lista de desafíos por invitación, no mezclado con los propios
+{"timestamp":"2026-10-13T19:53:15.892Z","correlationId":"3223cd84-d353-4fea-a404-98bd72fad283","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y lo encuentra en su lista de desafíos por invitación, no mezclado con los propios
+{"timestamp":"2026-10-13T19:53:16.047Z","correlationId":"ae0493d1-a778-488c-84fe-02418a445ef1","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y lo encuentra en su lista de desafíos por invitación, no mezclado con los propios
+{"timestamp":"2026-10-13T19:53:16.059Z","correlationId":"338c4f8d-497b-4de6-8779-38a3a46813d8","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":400,"latencyMs":0,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …Y NADA MÁS: ni candidatos, ni compatibles, ni clasificación, ni historial
+{"timestamp":"2026-10-13T19:53:16.075Z","correlationId":"c0e34a95-1fc1-43f9-b726-104778c31781","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":404,"latencyMs":4,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …Y NADA MÁS: ni candidatos, ni compatibles, ni clasificación, ni historial
+{"timestamp":"2026-10-13T19:53:16.095Z","correlationId":"25d87776-b998-4c2f-90c5-a86cd795171a","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id/compatible-capabilities","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …Y NADA MÁS: ni candidatos, ni compatibles, ni clasificación, ni historial
+{"timestamp":"2026-10-13T19:53:16.196Z","correlationId":"396eb225-5391-48ca-8706-7e4eed105c01","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id/taxonomies","status":404,"latencyMs":3,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …Y NADA MÁS: ni candidatos, ni compatibles, ni clasificación, ni historial
+{"timestamp":"2026-10-13T19:53:16.219Z","correlationId":"7d8c93b7-4d09-4546-a824-ad352fc1ac2a","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/audit/:subjectType/:subjectId","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)
+{"timestamp":"2026-10-13T19:53:16.328Z","correlationId":"91e2761a-52cf-4051-be4a-0e2a67999785","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)
+{"timestamp":"2026-10-13T19:53:16.431Z","correlationId":"8d655e00-4b9b-41be-9f9b-1b929c207397","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)
+{"timestamp":"2026-10-13T19:53:16.542Z","correlationId":"abffd669-9543-4f38-87cc-56097528fbaf","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)
+{"timestamp":"2026-10-13T19:53:16.659Z","correlationId":"63036a57-fcc9-418f-81ec-c8b0fbdeeb8e","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)
+{"timestamp":"2026-10-13T19:53:16.686Z","correlationId":"f2b275ad-1e61-4fe6-84d8-aaf716ccf930","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/needs/:id","status":404,"latencyMs":7,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)
+{"timestamp":"2026-10-13T19:53:16.717Z","correlationId":"49447024-07b2-42a0-ac34-954b6d96a30e","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/needs/:id","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)
+{"timestamp":"2026-10-13T19:53:16.736Z","correlationId":"dd228fa0-a5a6-4a2d-a677-01c8cbe143c7","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"GET","endpoint":"/api/v1/needs/:id","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.750Z","correlationId":"849c0c55-123c-4ad8-8c9b-17490397c90e","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"PATCH","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":4,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.765Z","correlationId":"2d634292-fffa-4c85-a693-02d287f6c565","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":404,"latencyMs":3,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.781Z","correlationId":"c0adc3bb-8435-4842-81ea-57e30cc6d5ac","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":404,"latencyMs":4,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.814Z","correlationId":"b3d62530-6c61-47f4-99ee-099522e0aed5","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":404,"latencyMs":3,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.834Z","correlationId":"7c9b7cab-25e2-446e-9cd7-5c83b63f790a","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":404,"latencyMs":3,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.848Z","correlationId":"884b96df-5e1a-4218-b15d-0223ff28ae85","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"PATCH","endpoint":"/api/v1/challenges/:id/priority","status":404,"latencyMs":3,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.866Z","correlationId":"bcff6abe-a447-48eb-a0d0-d911b5bfc1a3","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":404,"latencyMs":4,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.899Z","correlationId":"c1aaa8ce-7506-4b09-a0e5-afc36716a80c","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":404,"latencyMs":2,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.931Z","correlationId":"0b79de5f-c6d5-4cdb-b7b6-69de7d5977b3","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/discard","status":404,"latencyMs":4,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.965Z","correlationId":"80849ae7-14ed-4479-b848-6e5355afa370","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":404,"latencyMs":9,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.985Z","correlationId":"16ae412a-4832-48d6-8526-747ebeab1ca4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404
+{"timestamp":"2026-10-13T19:53:16.998Z","correlationId":"06356b0a-d234-4bed-a8cb-5f8781c01b3f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.038Z","correlationId":"0019575e-0fd7-442c-8240-94009f8f43d1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":8,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.069Z","correlationId":"da884545-5406-492a-8b12-8281a119fa26","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":6,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.087Z","correlationId":"1c409fca-407b-4efb-baf7-09fe054796ac","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":7,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.123Z","correlationId":"9b33e263-832c-42cc-aaba-f660f7ebd46a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.145Z","correlationId":"8912804a-aaae-429c-8171-47e4d0659de1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.171Z","correlationId":"a08b9139-87ab-48f6-ac2a-e1e8656a3b08","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.188Z","correlationId":"33079adc-d7c5-473c-b527-6876efdd297d","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":6,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.224Z","correlationId":"f8809e72-c6c3-4188-bba1-67a294a92da0","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":8,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.254Z","correlationId":"d0d9f678-75fa-443a-b495-52402b839da9","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.288Z","correlationId":"35c15d17-4f9c-40be-ba5f-69a822140c58","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe
+{"timestamp":"2026-10-13T19:53:17.316Z","correlationId":"cade08f6-95f7-49cb-9ede-dc5b09597a32","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y ninguna de las dos responde la invitación de otra: 404, igual que una que no existe
+{"timestamp":"2026-10-13T19:53:17.336Z","correlationId":"1fc88727-a6e2-46e1-9dee-881d0a1539bc","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":6,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y ninguna de las dos responde la invitación de otra: 404, igual que una que no existe
+{"timestamp":"2026-10-13T19:53:17.370Z","correlationId":"d1661668-a917-4753-a1d2-54905ac51d3b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y ninguna de las dos responde la invitación de otra: 404, igual que una que no existe
+{"timestamp":"2026-10-13T19:53:17.402Z","correlationId":"56595cae-fb9b-4ba2-be12-78b3ae8d6864","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y ninguna de las dos responde la invitación de otra: 404, igual que una que no existe
+{"timestamp":"2026-10-13T19:53:17.419Z","correlationId":"5fe672a4-839b-48e7-8877-b70ff3c39626","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":6,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y ninguna de las dos responde la invitación de otra: 404, igual que una que no existe
+{"timestamp":"2026-10-13T19:53:17.433Z","correlationId":"c5f607da-8aab-42c2-a157-0cabf2081c3b","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …y ninguna de las dos responde la invitación de otra: 404, igual que una que no existe
+{"timestamp":"2026-10-13T19:53:17.455Z","correlationId":"703bea87-362e-45bc-81e0-a549330833e3","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > quien revisa la admisibilidad lo sigue leyendo por SU camino, y sin saber a quién se invitó
+{"timestamp":"2026-10-13T19:53:17.487Z","correlationId":"0e1be58d-9ac1-47fc-b11f-ab0e8861f653","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > quien revisa la admisibilidad lo sigue leyendo por SU camino, y sin saber a quién se invitó
+{"timestamp":"2026-10-13T19:53:17.519Z","correlationId":"6425e8da-02f7-4495-9db1-f82957e59f00","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > quien revisa la admisibilidad lo sigue leyendo por SU camino, y sin saber a quién se invitó
+{"timestamp":"2026-10-13T19:53:17.541Z","correlationId":"913985e9-cee3-4d95-8c65-b16625cdaa82","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > responder con algo que no es una respuesta, o con una nota que no es texto, es 400 y no toca nada
+{"timestamp":"2026-10-13T19:53:17.574Z","correlationId":"7c7ed23d-0a82-4c60-a196-5754068e275b","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":400,"latencyMs":3,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > responder con algo que no es una respuesta, o con una nota que no es texto, es 400 y no toca nada
+{"timestamp":"2026-10-13T19:53:17.604Z","correlationId":"246f1082-a339-4372-a988-050f335d798e","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":400,"latencyMs":2,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > responder con algo que no es una respuesta, o con una nota que no es texto, es 400 y no toca nada
+{"timestamp":"2026-10-13T19:53:17.621Z","correlationId":"9a027126-ba37-4f1a-9fbc-03fbdaccc7ad","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":400,"latencyMs":3,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la INVITADA ACEPTA su invitación, con una nota
+{"timestamp":"2026-10-13T19:53:17.655Z","correlationId":"e3eca147-577b-4767-b844-5581b10c4b40","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":18,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > tras aceptar: sale de la bandeja, sigue leyendo el desafío y no puede responder otra vez
+{"timestamp":"2026-10-13T19:53:17.707Z","correlationId":"aeeef6fc-53a5-4d2b-aea2-616d350026c6","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":19,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > tras aceptar: sale de la bandeja, sigue leyendo el desafío y no puede responder otra vez
+{"timestamp":"2026-10-13T19:53:17.746Z","correlationId":"2b572fbe-d5ed-4439-a401-54b3ae48aed9","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > tras aceptar: sale de la bandeja, sigue leyendo el desafío y no puede responder otra vez
+{"timestamp":"2026-10-13T19:53:17.772Z","correlationId":"e9dd0a59-496e-459a-a439-c5bc790aec90","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > tras aceptar: sale de la bandeja, sigue leyendo el desafío y no puede responder otra vez
+{"timestamp":"2026-10-13T19:53:17.803Z","correlationId":"51d0347d-17df-4673-86f7-19c8e23c83b3","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > tras aceptar: sale de la bandeja, sigue leyendo el desafío y no puede responder otra vez
+{"timestamp":"2026-10-13T19:53:17.831Z","correlationId":"cb8d1d96-d40d-4268-836d-b9c64f3b2f55","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":409,"latencyMs":7,"errorCode":"VT_CONFLICT"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa ve la respuesta en su lista de candidatos, y que sigue abierto a una organización
+{"timestamp":"2026-10-13T19:53:17.869Z","correlationId":"d3386ade-1a27-4519-b5eb-bc8ed1df4739","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":5,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa ve la respuesta en su lista de candidatos, y que sigue abierto a una organización
+{"timestamp":"2026-10-13T19:53:17.901Z","correlationId":"a59cbec7-be4e-4dae-b7ff-ae9f82c83a27","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:17.918Z","correlationId":"97d901dd-f8b6-49d0-b24e-6ecdb82f26ba","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:17.953Z","correlationId":"28af9627-e185-4147-8378-e509d113b6ed","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:17.993Z","correlationId":"7f4607b2-61bc-4487-b2d6-13f910029773","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.028Z","correlationId":"32a40b0b-8661-422e-882b-ed987cf2d471","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":16,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.060Z","correlationId":"72f89c0d-6898-4cad-8781-da607dfc96b2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.086Z","correlationId":"2300898c-07ab-4190-b668-b76fe541439a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.118Z","correlationId":"3ecceac7-d0f1-4c8b-a202-797f87b593d0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.159Z","correlationId":"985ebe3e-e74c-4cf7-abe5-d9c4fc206fbc","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.195Z","correlationId":"619342e6-6481-41dd-a39f-856bd1463ae2","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.233Z","correlationId":"64602dfe-bd60-44b1-bf84-5eab74cf4c8f","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.253Z","correlationId":"3032e4fb-d0d2-4b82-a6f7-51127dac054e","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":8,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.274Z","correlationId":"2d3e3490-94d8-4074-b46d-496af910379d","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":10,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.291Z","correlationId":"186b77b2-ef64-4aab-92a6-12801ba7b435","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.322Z","correlationId":"e6e76d8d-383c-46c9-a97d-38e78d441148","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.347Z","correlationId":"6479dcaf-ce29-46f1-988d-140858257a0f","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.367Z","correlationId":"8c630bbb-847f-4530-82fe-1f36140880cc","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta
+{"timestamp":"2026-10-13T19:53:18.406Z","correlationId":"2014f424-4189-4f47-80c5-72705c4f812a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > quien INVITA no pisa la respuesta que ya dio la invitada: 409 con qué hacer, y la fila conserva estado, hora y nota
+{"timestamp":"2026-10-13T19:53:18.437Z","correlationId":"a1114a85-2328-491c-83c4-c2a94a57d0c0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":409,"latencyMs":6,"errorCode":"VT_CONFLICT"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > quien INVITA no pisa la respuesta que ya dio la invitada: 409 con qué hacer, y la fila conserva estado, hora y nota
+{"timestamp":"2026-10-13T19:53:18.464Z","correlationId":"715c30bd-42fc-4c73-88b6-fdbf24252f76","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":409,"latencyMs":4,"errorCode":"VT_CONFLICT"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > quien INVITA no pisa la respuesta que ya dio la invitada: 409 con qué hacer, y la fila conserva estado, hora y nota
+{"timestamp":"2026-10-13T19:53:18.530Z","correlationId":"5840c58e-ddaa-40bc-8882-499f89e50fd4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":20,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > quien INVITA no pisa la respuesta que ya dio la invitada: 409 con qué hacer, y la fila conserva estado, hora y nota
+{"timestamp":"2026-10-13T19:53:18.562Z","correlationId":"4cbd2927-f98d-42a0-847b-bd8967530485","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":11,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > quien INVITA no pisa la respuesta que ya dio la invitada: 409 con qué hacer, y la fila conserva estado, hora y nota
+{"timestamp":"2026-10-13T19:53:18.588Z","correlationId":"905be56a-8d85-44bb-9eac-88bf51fcf0c7","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.622Z","correlationId":"c32aa0d8-155a-46ae-8a3c-4c5b33f6abd7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.651Z","correlationId":"ee0949e3-31b1-4508-bdab-30a703e28f03","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.683Z","correlationId":"5b5ab2f3-778d-4141-9b93-f2355dba72af","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.710Z","correlationId":"e5b994cc-d174-49e6-a429-ee416ff28499","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.742Z","correlationId":"1a3f71db-0676-4059-866f-51fae988d9a4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.774Z","correlationId":"99a43c85-52bc-4873-aa1f-c0ffa40ac0dd","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.798Z","correlationId":"2209362f-310f-4359-b370-5cb58248f2bd","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.862Z","correlationId":"bd642a3d-8c6b-4f50-8d53-a8ad375b6e34","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":26,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)
+{"timestamp":"2026-10-13T19:53:18.910Z","correlationId":"77559d1f-e3c4-4d8d-8c2f-0e16370ea4b7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni anota una respuesta sobre una invitación que venció entre su lectura y su escritura
+{"timestamp":"2026-10-13T19:53:18.952Z","correlationId":"db2ce84f-a809-42bb-a6f8-fd7fb2cc9906","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni anota una respuesta sobre una invitación que venció entre su lectura y su escritura
+{"timestamp":"2026-10-13T19:53:18.985Z","correlationId":"92c8c408-1eb1-45c1-9694-9141fbb038a5","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni anota una respuesta sobre una invitación que venció entre su lectura y su escritura
+{"timestamp":"2026-10-13T19:53:19.005Z","correlationId":"2d0bca7a-2cbf-45fc-963e-9a7d2b160cda","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni anota una respuesta sobre una invitación que venció entre su lectura y su escritura
+{"timestamp":"2026-10-13T19:53:19.052Z","correlationId":"af56ef93-5519-4ae5-877d-9955109c177a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni anota una respuesta sobre una invitación que venció entre su lectura y su escritura
+{"timestamp":"2026-10-13T19:53:19.087Z","correlationId":"3c063231-0096-42e1-ac65-828289a28ec7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni anota una respuesta sobre una invitación que venció entre su lectura y su escritura
+{"timestamp":"2026-10-13T19:53:19.105Z","correlationId":"776d920b-a2b2-4686-8384-5a0bb005b8c2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni anota una respuesta sobre una invitación que venció entre su lectura y su escritura
+{"timestamp":"2026-10-13T19:53:19.147Z","correlationId":"db78969b-f430-4f3f-bd44-c5db1b65ee8f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > …ni anota una respuesta sobre una invitación que venció entre su lectura y su escritura
+{"timestamp":"2026-10-13T19:53:19.186Z","correlationId":"53868769-e140-4e86-b376-086598a476b4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.202Z","correlationId":"ed134b78-ed8c-4fdc-bf55-73bbca9f10b8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.224Z","correlationId":"3b3f8e1c-2b2e-4507-81c8-931636b3d409","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.251Z","correlationId":"f884edf6-edfa-405b-9857-8ff9f2a6e882","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.279Z","correlationId":"6fdbbd33-f65b-4be2-960a-916f68763a65","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.304Z","correlationId":"6f4ad74f-47a6-4f49-94bc-d0248d99b466","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.333Z","correlationId":"d4d0f794-0ac3-4f42-b8d5-9f5cdba07b9a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.352Z","correlationId":"1989ce85-bcbd-4bee-8e0a-a468b075bdf9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.376Z","correlationId":"7f10c010-b2ef-4365-85ce-e0ba5e01ce0c","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.402Z","correlationId":"599ae90f-fd1d-4353-9afa-d1b39e2a3bf4","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":6,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.428Z","correlationId":"fdb9185c-7487-4926-ab6f-0389800e2bd3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.453Z","correlationId":"373b3107-cb17-4b9b-b69d-cae60498dc25","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":15,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.485Z","correlationId":"f39b578e-2bd7-4b86-b76a-4d5255808ee9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.537Z","correlationId":"3fd81d6d-bb0f-4bf8-a068-03f0e1bdd2f6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.563Z","correlationId":"849ed414-5b94-4ced-8c9f-2135a8bf8ce4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.620Z","correlationId":"463f15e7-c742-4619-a704-7ff6d33c0540","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":35,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.664Z","correlationId":"fc389faa-4f87-431c-8a80-4bd25842f18c","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":15,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.698Z","correlationId":"2f298a9c-4172-455b-ad57-062ada69bbed","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":15,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.737Z","correlationId":"3e813b74-cfcf-4546-acf5-39130bcaa9e0","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":20,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.835Z","correlationId":"b19f2ac3-02ca-4b3e-8fac-0a6e8b5cca5a","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":409,"latencyMs":22,"errorCode":"VT_CONFLICT"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)
+{"timestamp":"2026-10-13T19:53:19.880Z","correlationId":"b44aba98-83cf-4901-bf57-5c7442e23bc5","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":16,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:19.906Z","correlationId":"6bc5dd3e-258f-432a-b72c-898c013b6657","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:19.954Z","correlationId":"0849555f-0e57-4378-ac39-4cbfb02fc3f9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":15,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:19.992Z","correlationId":"85f69e91-1639-480a-91c0-a8f63f7b5218","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":19,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:20.040Z","correlationId":"38c198bd-b40f-4b58-adf9-77063ddd228e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":17,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:20.081Z","correlationId":"6f056dd1-64e0-4109-b8f3-113d8a84f139","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:20.108Z","correlationId":"94877d89-be62-4d91-9fc1-624477339cc9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:20.140Z","correlationId":"0e91c49a-ebdd-4912-bc50-dd528a6badf9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:20.190Z","correlationId":"e9c24c38-bc29-4d05-8c41-0443feae6801","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:20.224Z","correlationId":"9891da17-6c97-4a3b-ad66-a34c631f5163","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha
+{"timestamp":"2026-10-13T19:53:20.254Z","correlationId":"44c0b658-f2ba-4d7b-984a-ce38821eeb25","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.283Z","correlationId":"d26f52f8-b261-4040-b4b8-85b5ab2e5e96","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":15,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.310Z","correlationId":"cb9abca5-a820-4e22-b5d4-37763a611901","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.341Z","correlationId":"3e793265-c3cd-4ff3-9087-eef77039c86e","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.375Z","correlationId":"6608caa7-4e9a-4b2a-88e0-cfc36a09c047","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.402Z","correlationId":"b01d8ea9-f516-4b2c-b0c0-25e80f5c184d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.432Z","correlationId":"a4274042-6c16-4b5d-bb4e-42a2f8942b53","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.464Z","correlationId":"2f31e3a5-b0e7-4fc7-9265-26513eab74db","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.505Z","correlationId":"1a596fde-9bf0-4ee3-a2aa-65cb980722c9","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.570Z","correlationId":"4016f353-1222-4779-8229-d6a451fc2c37","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":10,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.588Z","correlationId":"960aa3d2-52d2-4dfc-bffa-768c70f22e9b","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":10,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.629Z","correlationId":"74f43bf6-72e5-4ca9-8bae-c0c7feb17b11","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.668Z","correlationId":"271721e4-4ca2-4af3-85e9-87b76ed5c578","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.701Z","correlationId":"40b7fea2-fecd-4bc5-858d-fb3abcfaa7cc","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":10,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.722Z","correlationId":"3625cc5c-40fa-4272-97b4-331980626f28","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":404,"latencyMs":8,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.764Z","correlationId":"43b8bc20-8614-4a93-8514-94b41ca2b284","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.783Z","correlationId":"02515d0d-1f6a-4b19-b6c8-118055464b8d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/collaboration-invitations/actions/expire-overdue","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.829Z","correlationId":"a4664269-6cb4-4671-91e6-ee38214cf8f9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir
+{"timestamp":"2026-10-13T19:53:20.884Z","correlationId":"481aa0cd-4f0f-4ca6-af4e-62b10180b3f6","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:20.944Z","correlationId":"a13d938e-a6a8-4a05-bb52-a8d9d311b6ad","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":18,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:20.974Z","correlationId":"420ac06a-836b-40ad-a030-789b022200e2","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":15,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:20.993Z","correlationId":"474dbfb0-6d76-4ad0-a738-4e2dc27f3fae","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":9,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:21.012Z","correlationId":"55c458a6-fbbf-4e1b-a829-ed8baad95e1b","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":10,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:21.045Z","correlationId":"36ed6b6c-0145-47e8-b1d8-4bfdd6eb6438","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":8,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:21.075Z","correlationId":"42528352-a731-44a9-9256-d765ba10bbe7","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:21.110Z","correlationId":"ae019ebe-e8e7-4d55-8c0a-e77999522a2d","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:21.138Z","correlationId":"c6360981-75e0-4540-83bd-fbb0a0093140","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":409,"latencyMs":5,"errorCode":"VT_CONFLICT"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la empresa CIERRA el desafío: quien aceptó deja de leerlo, y la pendiente ya no se responde
+{"timestamp":"2026-10-13T19:53:21.170Z","correlationId":"c23d042f-e72d-417f-b901-82356cf06eb8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.205Z","correlationId":"00f6528a-9db8-4044-9590-a6886bbb2ae9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.256Z","correlationId":"4c72d334-bda7-4a89-91da-316a6f097d8d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.287Z","correlationId":"6014fb14-ccdb-4638-b6f0-20f8807881ee","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.327Z","correlationId":"ee8048b5-94e7-4b3a-837a-eb2a9d807c04","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.352Z","correlationId":"438a47ec-39da-4a5f-b0dc-6ec7cae7068e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.390Z","correlationId":"13c36716-c58c-4192-972a-8985d817385d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.438Z","correlationId":"e50ca073-c7a8-4ad6-a83a-a6f7bdef648d","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":20,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.476Z","correlationId":"67b74a76-df61-423e-9e9d-69fe5bc65957","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.496Z","correlationId":"21409634-5091-4aa8-bedd-01667a670974","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.520Z","correlationId":"13e9cf53-94bd-489d-b8ca-b351779ad157","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.542Z","correlationId":"2847e77c-4709-4918-9cc7-852cb13113de","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.572Z","correlationId":"34c5cb47-5ced-4463-8ba6-9272b4af05b3","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.601Z","correlationId":"a04b6892-7245-4025-aa78-c5bf5d16b38e","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.622Z","correlationId":"cdaf4206-b91f-4d41-9fb0-550ae678a6e0","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación
+{"timestamp":"2026-10-13T19:53:21.654Z","correlationId":"7a84e373-d5c2-4123-ae39-483e4dc377ab","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404
+{"timestamp":"2026-10-13T19:53:21.669Z","correlationId":"1b8dd256-9cb0-478e-8a71-95f6a638e4c1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":7,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404
+{"timestamp":"2026-10-13T19:53:21.704Z","correlationId":"9cb19bc1-2b9a-4eff-94df-abdc45db609d","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":404,"latencyMs":7,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404
+{"timestamp":"2026-10-13T19:53:21.718Z","correlationId":"a1e7ec2e-f141-4512-89b9-8bbe28a91aa5","organizationId":"00000000-0000-4000-8000-000000000003","userId":"14ef0845-e71c-4515-9905-055416828880","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":404,"latencyMs":3,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404
+{"timestamp":"2026-10-13T19:53:21.755Z","correlationId":"ab82a106-242b-407f-9bc9-339f33952a42","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":6,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404
+{"timestamp":"2026-10-13T19:53:21.805Z","correlationId":"c445b45b-4570-4b15-b74c-8c2bf91380e0","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404
+{"timestamp":"2026-10-13T19:53:21.867Z","correlationId":"130b1c35-19b6-4269-9975-448d90c5eabc","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/work-queue","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404
+{"timestamp":"2026-10-13T19:53:21.910Z","correlationId":"91bc3828-4a3a-463a-b67a-d4eb89871f21","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (N-2, sin arreglar): el candidato que otra empresa colgó de este desafío le impide a la dueña proponer esa capacidad, y su lista no lo muestra
+{"timestamp":"2026-10-13T19:53:21.932Z","correlationId":"d91701a1-cca6-46bc-b9c1-6185e58a348a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":4,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (N-2, sin arreglar): el candidato que otra empresa colgó de este desafío le impide a la dueña proponer esa capacidad, y su lista no lo muestra
+{"timestamp":"2026-10-13T19:53:21.952Z","correlationId":"f4341b42-212d-457a-8199-ed9db3257a15","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/compatible-capabilities","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (N-2, sin arreglar): el candidato que otra empresa colgó de este desafío le impide a la dueña proponer esa capacidad, y su lista no lo muestra
+{"timestamp":"2026-10-13T19:53:22.014Z","correlationId":"f43cbaab-e714-4e3b-8cbd-87f1f6f00875","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":409,"latencyMs":9,"errorCode":"VT_CONFLICT"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (N-2, sin arreglar): el candidato que otra empresa colgó de este desafío le impide a la dueña proponer esa capacidad, y su lista no lo muestra
+{"timestamp":"2026-10-13T19:53:22.033Z","correlationId":"445a03e4-2bc9-4cc2-ab77-ddb9f642fd68","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":5,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (N-2, sin arreglar): el candidato que otra empresa colgó de este desafío le impide a la dueña proponer esa capacidad, y su lista no lo muestra
+{"timestamp":"2026-10-13T19:53:22.049Z","correlationId":"835e005e-d7e7-482e-b1c1-1fc36d862b1f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/compatible-capabilities","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.069Z","correlationId":"4a73dfd2-719c-40ad-abe6-8f4f42f1f7aa","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.091Z","correlationId":"24ae6300-6f16-476d-98f1-cd9fc20132cd","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.136Z","correlationId":"380bec3c-ae87-4263-9168-94ad52f4136d","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":21,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.167Z","correlationId":"c641f7a5-6d4f-4df8-b3f5-1864d0d7c778","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":17,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.188Z","correlationId":"a1be6a6b-d36a-42c9-af64-61000d1cb5c3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.248Z","correlationId":"fc3f58b9-95e5-45f6-b40e-365e0cbded8e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.276Z","correlationId":"af8c4082-5213-4c26-814d-6321c97bd6f1","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.308Z","correlationId":"8c82ea9c-897f-49bf-8473-441a1c1d3aa8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.336Z","correlationId":"0e58b51f-185a-4ae4-888f-459e79a3b94a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO
+{"timestamp":"2026-10-13T19:53:22.373Z","correlationId":"f6626476-5089-4ecb-b1ef-3d9fd2ab3adc","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":404,"latencyMs":10,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.411Z","correlationId":"ea664e1c-0830-44fd-b035-6ab125806b82","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.442Z","correlationId":"36c3b573-6771-4b67-904d-d860d65593cf","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.478Z","correlationId":"2d896e12-c420-4a67-b642-005948edcdd9","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.512Z","correlationId":"69b9618e-61cf-4bec-8d4b-6a9fe44bb8df","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":14,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.543Z","correlationId":"b0e69825-8d19-499c-b706-195a4892cda0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.572Z","correlationId":"0bb87439-7f78-4fb3-a961-5f9aec0b111f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.607Z","correlationId":"51e2787b-5f54-49c9-9aa4-3b1f307cb0d6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":11,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.642Z","correlationId":"e1b2606b-1668-497a-8450-fe3fc0b940c6","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.678Z","correlationId":"d03ec0b6-08fb-4ebd-bc26-9b35ef346148","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":16,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.725Z","correlationId":"496b7b74-670b-4899-9bab-64865371c865","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":27,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.764Z","correlationId":"14191768-7588-4dad-b2f5-4e9c220b05f3","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.786Z","correlationId":"ca3d08c3-095f-4141-bc62-531b4acd4970","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)
+{"timestamp":"2026-10-13T19:53:22.823Z","correlationId":"1777561b-434d-480d-b000-76e03127efee","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:22.854Z","correlationId":"2a12e63b-d334-442c-8327-852a5d43f61b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:22.888Z","correlationId":"cea9f617-665d-492e-a53a-cbf14303aa8f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/submit","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:22.911Z","correlationId":"3d5915b5-e33b-48a6-9d8f-fe3e63c1ba6b","organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/actions/review","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:22.941Z","correlationId":"db32a3fa-c7fd-475d-9db9-0e9251101523","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/send-to-matching","status":200,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:22.972Z","correlationId":"862de1e7-6e52-48eb-85de-7a800bd78719","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:22.988Z","correlationId":"76c1982d-375b-4167-815a-89302691b18c","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:23.026Z","correlationId":"71d15276-faed-48f0-ba9c-8506e97484a8","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:23.049Z","correlationId":"badba0fe-0356-454a-af9b-abc7848fda00","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":5,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:23.069Z","correlationId":"99424ca7-25e6-46e6-bab5-96286e8119dc","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/challenges/:id","status":200,"latencyMs":9,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > una invitación PENDIENTE no dice quién respondió: null para las dos partes (P8)
+{"timestamp":"2026-10-13T19:53:23.104Z","correlationId":"938d2a9f-9432-434e-aa98-4d512abe03d4","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/actions/close","status":200,"latencyMs":24,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > no se invita por una capacidad que su dueña dejó de compartir: 409 con qué hacer, no un 500
+{"timestamp":"2026-10-13T19:53:23.143Z","correlationId":"70a2c927-8bd6-4c93-896c-aeca270bc284","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":10,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > no se invita por una capacidad que su dueña dejó de compartir: 409 con qué hacer, no un 500
+{"timestamp":"2026-10-13T19:53:23.172Z","correlationId":"8563588e-c29e-4f6d-a8ed-3a086ee17a23","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/m04-la-invitada-lee-y-responde-http.test.ts > M04: la organización invitada lee el desafío y responde su invitación > no se invita por una capacidad que su dueña dejó de compartir: 409 con qué hacer, no un 500
+{"timestamp":"2026-10-13T19:53:23.201Z","correlationId":"d61830af-c0ef-48df-8068-807973f80d22","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":409,"latencyMs":4,"errorCode":"VT_CONFLICT"}
+
+ ✓ src/m04-la-invitada-lee-y-responde-http.test.ts (34 tests) 9229ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > la empresa publica su desafío: la respuesta dice QUIÉN lo lee, no «ecosystem»  663ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > ANTES de invitar: candidata y en lista corta, la universidad no lee el desafío por ninguna ruta  385ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)  515ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe  311ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > RECHAZAR cierra la lectura: ni la ficha, ni la lista, ni la bandeja, ni una segunda respuesta  505ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > …ni aunque la invitada responda ENTRE la lectura y la escritura de quien invita (la carrera)  333ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva — y la invitada, al releer, ve que la registró quien invita (P8)  694ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha  374ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > CADUCAR cierra la lectura aunque nadie la haya marcado como expirada; reinvitar la vuelve a abrir  630ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > ASÍ ESTÁ HOY (C-6, sin decidir): quien revisa la admisibilidad y además es invitada lee la ficha como revisora, sin su invitación  483ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > la que invita sigue pudiendo anotar la respuesta, y su rastro nombra el DESAFÍO  324ms
+   ✓ M04: la organización invitada lee el desafío y responde su invitación > el LADO y la PERSONA no vienen del cuerpo de la petición: cada parte firma por sí misma aunque mande otra cosa (P8)  451ms
+stdout | src/matching-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: development
+
+(node:7796) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+stdout | src/matching-http.test.ts > M04: matching por HTTP > busca capacidades compatibles y encuentra la compartida, no la reservada (RF-001)
+{"timestamp":"2026-10-13T19:53:25.295Z","correlationId":"e9e4bae9-08dc-48bb-adee-df3e6c5f5127","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/compatible-capabilities","status":200,"latencyMs":29,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > «%» en el texto es un carácter, no un comodín
+{"timestamp":"2026-10-13T19:53:25.662Z","correlationId":"43a8bca4-72fa-4c4b-be74-8c1effb80243","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/compatible-capabilities","status":200,"latencyMs":11,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > el orden es estable entre dos búsquedas idénticas (desempate por id)
+{"timestamp":"2026-10-13T19:53:25.695Z","correlationId":"a9b486b2-3b1f-4f56-ac32-07195bf5a3c6","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/compatible-capabilities","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > el orden es estable entre dos búsquedas idénticas (desempate por id)
+{"timestamp":"2026-10-13T19:53:25.792Z","correlationId":"577f9acc-8d4a-4817-8cbb-75acd93c9b4b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/compatible-capabilities","status":200,"latencyMs":24,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una capacidad que no se ve no se puede proponer (la FK la aceptaria)
+{"timestamp":"2026-10-13T19:53:25.847Z","correlationId":"5303f69e-93db-4bc0-9f12-f4b27ae51f04","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":404,"latencyMs":11,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > el candidato de la IA nace propuesto y NO invitable (RF-002, RF-004)
+{"timestamp":"2026-10-13T19:53:25.961Z","correlationId":"c5315424-cd07-4852-bb6d-b2ab72f32e29","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":53,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > invitar sin lista corta es 409, y la base lo rechazaria igual (RF-004, P0)
+{"timestamp":"2026-10-13T19:53:26.029Z","correlationId":"ebc9516e-1a0a-4c2f-982d-8349e0010d0b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":17,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > invitar sin lista corta es 409, y la base lo rechazaria igual (RF-004, P0)
+{"timestamp":"2026-10-13T19:53:26.083Z","correlationId":"2f9a247c-9e86-4bee-9d65-95fe7afb8b37","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":409,"latencyMs":5,"errorCode":"VT_CONFLICT"}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > con lista corta se invita, y queda quien decidio y cuando (RF-005, RF-006)
+{"timestamp":"2026-10-13T19:53:26.161Z","correlationId":"fbcd54d4-56b7-4ce6-ae23-93b2ac7ee898","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":9,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > con lista corta se invita, y queda quien decidio y cuando (RF-005, RF-006)
+{"timestamp":"2026-10-13T19:53:26.188Z","correlationId":"12e87706-0fa1-4fed-b480-6f2184a50219","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":13,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > con lista corta se invita, y queda quien decidio y cuando (RF-005, RF-006)
+{"timestamp":"2026-10-13T19:53:26.305Z","correlationId":"a9b83b74-0066-4a65-8808-9cb23238b3ac","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":21,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > con lista corta se invita, y queda quien decidio y cuando (RF-005, RF-006)
+{"timestamp":"2026-10-13T19:53:26.343Z","correlationId":"dada37fd-5795-4060-b4ff-6244a0d3b04b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":200,"latencyMs":17,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > la copia de la organización dice de qué lado vino cada respuesta, y NO qué persona la registró (P8)
+{"timestamp":"2026-10-13T19:53:26.529Z","correlationId":"3ae4e5d6-e04c-4350-878d-c4b5a037079a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mi-organizacion/datos","status":200,"latencyMs":163,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > el matching de otra organizacion no se ve ni se toca (RLS)
+{"timestamp":"2026-10-13T19:53:26.585Z","correlationId":"3594fa70-7bf7-4c48-bc3a-ebfc1631ea26","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > caducar marca las vencidas sin sellar respuesta (RF-007)
+{"timestamp":"2026-10-13T19:53:26.616Z","correlationId":"7df331b9-f3b7-498a-8fee-cba27349b8a3","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":6,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > caducar marca las vencidas sin sellar respuesta (RF-007)
+{"timestamp":"2026-10-13T19:53:26.652Z","correlationId":"83cfdaa0-56cd-4fa2-9bb4-dfbb92688b66","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/collaboration-invitations/actions/expire-overdue","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitacion vencida no se acepta tarde (RF-007)
+{"timestamp":"2026-10-13T19:53:26.703Z","correlationId":"6a937009-ed14-48e5-a8e1-3deb71cc7328","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/collaboration-invitations/:id/actions/respond","status":409,"latencyMs":6,"errorCode":"VT_CONFLICT"}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > la segunda invitación seguida es 409 y el candidato sigue saliendo UNA vez
+{"timestamp":"2026-10-13T19:53:26.817Z","correlationId":"ad05ec91-3421-4a10-a9cb-aa33c9f44488","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":14,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > la segunda invitación seguida es 409 y el candidato sigue saliendo UNA vez
+{"timestamp":"2026-10-13T19:53:26.845Z","correlationId":"77470508-58c9-4577-aa01-17c1d5bfa3f3","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":15,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > la segunda invitación seguida es 409 y el candidato sigue saliendo UNA vez
+{"timestamp":"2026-10-13T19:53:26.881Z","correlationId":"710ac037-25f0-4453-a95f-ff6a81f7d690","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":16,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > la segunda invitación seguida es 409 y el candidato sigue saliendo UNA vez
+{"timestamp":"2026-10-13T19:53:26.905Z","correlationId":"5e4835f3-cb52-46b1-86bd-b2b7b7cea122","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":409,"latencyMs":7,"errorCode":"VT_CONFLICT"}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > la segunda invitación seguida es 409 y el candidato sigue saliendo UNA vez
+{"timestamp":"2026-10-13T19:53:26.956Z","correlationId":"a2694c9f-6727-4bdd-9783-476c1cffc8a5","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":8,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > y con la anterior ya vencida SÍ se puede volver a invitar (RF-010)
+{"timestamp":"2026-10-13T19:53:27.037Z","correlationId":"8081fc4b-e5b9-4f41-962e-1763ee35929f","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":33,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > y con la anterior ya vencida SÍ se puede volver a invitar (RF-010)
+{"timestamp":"2026-10-13T19:53:27.125Z","correlationId":"c50d25d5-7124-40cc-9ddc-bb309f2963e5","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/shortlist","status":200,"latencyMs":12,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > y con la anterior ya vencida SÍ se puede volver a invitar (RF-010)
+{"timestamp":"2026-10-13T19:53:27.158Z","correlationId":"a19e23c9-aaf0-4af3-bdba-88f453c33701","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":13,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > y con la anterior ya vencida SÍ se puede volver a invitar (RF-010)
+{"timestamp":"2026-10-13T19:53:27.197Z","correlationId":"a81737f3-0f26-46cb-bae4-754b45e89186","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/invite","status":201,"latencyMs":16,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > y con la anterior ya vencida SÍ se puede volver a invitar (RF-010)
+{"timestamp":"2026-10-13T19:53:27.222Z","correlationId":"edc95750-c515-4371-9598-4e9e15f0e342","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/challenges/:id/candidates","status":200,"latencyMs":7,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > una invitación en curso no se duplica > descartar a quien ya se invitó es 409, no un 500 con la restricción dentro
+{"timestamp":"2026-10-13T19:53:27.316Z","correlationId":"deb65986-d436-422f-9a17-26b7a98a1698","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/discard","status":409,"latencyMs":9,"errorCode":"VT_CONFLICT"}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > descartar un candidato propuesto deja el motivo escrito y lo saca de lo invitable (RF-003)
+{"timestamp":"2026-10-13T19:53:27.360Z","correlationId":"6756ae87-395a-4f2e-942c-ec078824344d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":201,"latencyMs":13,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > descartar un candidato propuesto deja el motivo escrito y lo saca de lo invitable (RF-003)
+{"timestamp":"2026-10-13T19:53:27.398Z","correlationId":"c74d85f8-d7b3-4cd8-92c9-591223d3dbdc","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/discard","status":404,"latencyMs":5,"errorCode":"VT_NOT_FOUND"}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > descartar un candidato propuesto deja el motivo escrito y lo saca de lo invitable (RF-003)
+{"timestamp":"2026-10-13T19:53:27.464Z","correlationId":"b375f867-770c-471d-9abb-57a9a96a69a9","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/discard","status":200,"latencyMs":16,"errorCode":null}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > un fundamento de relleno es 400 (RF-003)
+{"timestamp":"2026-10-13T19:53:27.548Z","correlationId":"55d21161-50d0-479b-8669-57c4932dba68","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/challenges/:id/candidates","status":400,"latencyMs":3,"errorCode":"VT_VALIDATION_FAILED"}
+
+stdout | src/matching-http.test.ts > M04: matching por HTTP > #280: descartar pide el mismo mínimo que la pantalla, no sólo «no vacío»
+{"timestamp":"2026-10-13T19:53:27.574Z","correlationId":"0aa9200c-803a-46bd-b57a-d969545659a1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/match-candidates/:id/actions/discard","status":400,"latencyMs":4,"errorCode":"VT_VALIDATION_FAILED"}
+
+ ✓ src/matching-http.test.ts (17 tests) 2598ms
+   ✓ M04: matching por HTTP > busca capacidades compatibles y encuentra la compartida, no la reservada (RF-001)  401ms
+
+ Test Files  2 passed (2)
+      Tests  51 passed (51)
+   Start at  16:53:10
+   Duration  16.82s (transform 1.05s, setup 459ms, collect 3.92s, tests 11.83s, environment 0ms, prepare 257ms)
+
+
+EXIT 0 2026-10-13T19:53:27.955Z
