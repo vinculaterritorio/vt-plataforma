@@ -93,3 +93,13 @@ describe('Capacidades · a quién se le ofrece registrar y gestionar (#330)', ()
     expect(enlaceRegistrar).toBeNull();
   });
 });
+
+describe('Capacidades · con quién se comparte, dicho a la persona (I-6)', () => {
+  it('la cabecera dice «la región», no «el ecosistema»', () => {
+    renderPagina();
+    expect(
+      screen.getByText(/las que otras han compartido con la región/i),
+    ).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/ecosistema/i);
+  });
+});

@@ -10,6 +10,7 @@ import {
   searchCapabilities,
   listTaxonomy,
   setValidationStatus,
+  setVisibility,
   updateCapability,
 } from "@/services/capabilities";
 
@@ -75,6 +76,10 @@ beforeEach(() => {
   buscar.mockReset();
   taxonomia.mockReset();
   actualizar.mockReset();
+  // Sin esto la respuesta de una prueba servía a la siguiente: un botón que no
+  // debía llamar a nada «funcionaba» con el doble que dejó la anterior.
+  vi.mocked(setValidationStatus).mockReset();
+  vi.mocked(setVisibility).mockReset();
   taxonomia.mockResolvedValue([]);
 
   proto.showModal = vi.fn(function (this: HTMLDialogElement) {
@@ -204,6 +209,52 @@ describe("CapabilitiesSearch", () => {
     expect(insignias.map((i) => i.getAttribute('data-estado'))).toEqual(estados);
     expect(new Set(insignias.map((i) => i.className)).size).toBe(4);
     expect(new Set(insignias.map((i) => i.querySelector('svg')!.innerHTML)).size).toBe(4);
+  });
+
+  describe('«la región», no «el ecosistema» (I-6)', () => {
+    // El valor del wire sigue siendo `ecosistema`; lo que cambia es lo que se
+    // le dice a la persona. Ninguna de estas frases dice «sólo la región»: la
+    // base no limita por región (ver `CAPABILITY_SHARED_SCOPE`).
+    it('la etiqueta, el botón y el aviso de compartir dicen «la región»', async () => {
+      buscar.mockResolvedValue({
+        capacidades: [cap({ id: 'c-1', visibility: 'institucional' }) as never],
+        total: 1,
+      });
+      vi.mocked(setVisibility).mockResolvedValue(
+        cap({ id: 'c-1', visibility: 'ecosistema' }) as never,
+      );
+      render(<CapabilitiesSearch canManage={true} />);
+      const fila = await screen.findByTestId('cap-c-1');
+
+      fireEvent.click(within(fila).getByRole('button', { name: 'Compartir con la región' }));
+      const aviso = await screen.findByRole('status');
+      expect(aviso.textContent).toContain('Capacidad compartida con la región.');
+      expect(setVisibility).toHaveBeenCalledWith('c-1', 'ecosistema');
+
+      const despues = screen.getByTestId('cap-c-1');
+      expect(within(despues).getByText(/Compartida con la región/)).toBeDefined();
+      expect(within(despues).getByRole('button', { name: 'Reservar a mi institución' })).toBeDefined();
+      expect(document.body.textContent).not.toMatch(/ecosistema/i);
+    });
+
+    it.each([
+      ['quien gestiona', true, /compartirla con la región es un paso aparte/i],
+      ['quien sólo consulta', false, /ni compartido capacidades con la región/i],
+    ])('el vacío sin filtros, para %s', async (_quien, canManage, frase) => {
+      buscar.mockResolvedValue({ capacidades: [], total: 0 });
+      render(<CapabilitiesSearch canManage={canManage} />);
+      expect(await screen.findByText(frase)).toBeDefined();
+      expect(document.body.textContent).not.toMatch(/ecosistema/i);
+    });
+
+    it('el vacío con filtros', async () => {
+      buscar.mockResolvedValue({ capacidades: [], total: 0 });
+      render(<CapabilitiesSearch />);
+      await screen.findByText(/Todavía no hay capacidades/);
+      fireEvent.change(screen.getByLabelText(/Buscar/i), { target: { value: 'frío' } });
+      expect(await screen.findByText(/han compartido con la región/i)).toBeDefined();
+      expect(document.body.textContent).not.toMatch(/ecosistema/i);
+    });
   });
 
   it('validar y compartir anuncian el cambio con role="status" (#345)', async () => {

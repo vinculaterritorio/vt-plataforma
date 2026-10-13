@@ -23,6 +23,7 @@ import {
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import {
+  CAPABILITY_SHARED_SCOPE,
   CAPABILITY_SUBJECT_TYPES,
   capabilitySubjectLabel,
   conPunto,
@@ -189,8 +190,8 @@ export default function EditCapabilityPage() {
         <h1 className={styles.title}>Editar capacidad</h1>
         <p className={styles.subtitle}>
           {capacidad.visibility === 'ecosistema'
-            ? 'Esta capacidad está compartida con el ecosistema: cualquier cambio que guardes se reflejará de inmediato para las demás instituciones.'
-            : `Esta capacidad es visible sólo para ${conPunto(org.organizationName)} Compartirla con el ecosistema es un paso aparte desde el listado.`}
+            ? `Esta capacidad está compartida con ${CAPABILITY_SHARED_SCOPE}: cualquier cambio que guardes se reflejará de inmediato para las demás instituciones.`
+            : `Esta capacidad es visible sólo para ${conPunto(org.organizationName)} Compartirla con ${CAPABILITY_SHARED_SCOPE} es un paso aparte desde el listado.`}
         </p>
         {(capacidad.validationStatus === 'validada' ||
           capacidad.validationStatus === 'rechazada') && (

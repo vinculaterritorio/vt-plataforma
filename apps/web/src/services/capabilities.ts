@@ -125,7 +125,12 @@ export function setValidationStatus(id: string, status: string): Promise<Capabil
   return apiClient.patch<Capability>(`/capabilities/${id}/validation`, { status });
 }
 
-/** RF-007. Compartir con el ecosistema es un acto explícito, no un default. */
+/**
+ * RF-007. Compartir es un acto explícito, no un default.
+ *
+ * El valor del wire es `ecosistema`; a la persona se le dice «la región»
+ * (I-6, `CAPABILITY_SHARED_SCOPE` en `labels.ts`).
+ */
 export function setVisibility(id: string, visibility: string): Promise<Capability> {
   return apiClient.patch<Capability>(`/capabilities/${id}/visibility`, { visibility });
 }

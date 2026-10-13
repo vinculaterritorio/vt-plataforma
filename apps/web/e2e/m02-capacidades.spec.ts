@@ -26,8 +26,9 @@ import { entrarComo } from "./sesion";
 
 const API = "/api/v1";
 /**
- * Prefijo reconocible: estos datos QUEDAN en `vt`, que es compartido, y
- * algunos quedan compartidos con el ecosistema, así que los ve todo el mundo.
+ * Prefijo reconocible: estos datos QUEDAN en la base de la corrida, y algunos
+ * quedan compartidos (`visibility = 'ecosistema'`), así que los ve toda
+ * organización de la plataforma.
  * Para retirarlos:
  *
  *   docker exec vt_postgres psql -U postgres -d vt \
@@ -88,11 +89,14 @@ test.describe("M02: capacidades en el navegador", () => {
     await expect(fila).toContainText("Validada");
 
     // ── Compartir ──────────────────────────────────────────────────────────
-    // «Compartida» y no /ecosistema/i: el propio botón dice «Compartir con el
-    // ecosistema», así que una expresión laxa se cumpliría sin haber cambiado
+    // «Compartida» y no /región/i: el propio botón dice «Compartir con la
+    // región», así que una expresión laxa se cumpliría sin haber cambiado
     // nada. Lo que tiene que cambiar es la ETIQUETA de visibilidad.
+    //
+    // «La región» y no «el ecosistema» desde el 13-10-2026 (I-6): el valor del
+    // wire sigue siendo `ecosistema`, y por eso el PATCH de más abajo no cambia.
     await fila.getByRole("button", { name: /^Compartir/i }).click();
-    await expect(fila).toContainText("Compartida con el ecosistema");
+    await expect(fila).toContainText("Compartida con la región");
 
     // ── Y desde otra institución ───────────────────────────────────────────
     const ctxCarla = await browser.newContext();

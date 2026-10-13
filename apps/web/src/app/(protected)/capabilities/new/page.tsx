@@ -3,7 +3,7 @@
  *
  * Nace `declarada` y visible sólo para su institución: los dos son DEFAULT del
  * DDL y no se ofrecen aquí. Que una capacidad se estrene validada, o compartida
- * con el ecosistema, tienen que ser actos aparte y de alguien.
+ * con la región (I-6), tienen que ser actos aparte y de alguien.
  *
  * Las capacidades de PERSONA no se registran desde este formulario, y no es un
  * olvido: el nombre de una persona es CL-2 y su afiliación laboral se deduce de
@@ -19,7 +19,12 @@ import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { createCapability, listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
-import { CAPABILITY_SUBJECT_TYPES, capabilitySubjectLabel, conPunto } from '@/services/labels';
+import {
+  CAPABILITY_SHARED_SCOPE,
+  CAPABILITY_SUBJECT_TYPES,
+  capabilitySubjectLabel,
+  conPunto,
+} from '@/services/labels';
 import { canManageCapabilities, seConoceElTipo, TIPO_SIN_COMPROBAR } from '@/services/roles';
 import { PageHeader } from '@/components/PageHeader';
 import styles from '../../needs/new/page.module.css';
@@ -135,8 +140,8 @@ export default function NewCapabilityPage() {
         <h1 className={styles.title}>Registrar capacidad</h1>
         <p className={styles.subtitle}>
           Queda como <strong>declarada</strong> y visible sólo para{' '}
-          {conPunto(org.organizationName)} Validarla y compartirla con el ecosistema son
-          pasos aparte.
+          {conPunto(org.organizationName)} Validarla y compartirla con{' '}
+          {CAPABILITY_SHARED_SCOPE} son pasos aparte.
         </p>
       </div>
 

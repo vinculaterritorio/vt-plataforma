@@ -146,7 +146,8 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
     });
   });
 
-  it('informa en texto visible sobre la visibilidad de ecosistema (M8)', async () => {
+  it('informa en texto visible de que está compartida, y dice «la región», no «el ecosistema» (M8, I-6)', async () => {
+    // `ecosistema` es el valor del wire; a la persona se le dice «la región».
     vi.mocked(getCapability).mockResolvedValue(
       mockCapacidad({ visibility: 'ecosistema' }),
     );
@@ -155,8 +156,20 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
       expect(screen.getByLabelText('Título')).toBeDefined();
     });
     expect(
-      screen.getByText(/Esta capacidad está compartida con el ecosistema/i),
+      screen.getByText(/Esta capacidad está compartida con la región/i),
     ).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/ecosistema/i);
+  });
+
+  it('reservada a la institución: lo dice, y nombra el paso de compartir como «la región» (I-6)', async () => {
+    render(<EditCapabilityPage />);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Título')).toBeDefined();
+    });
+    expect(
+      screen.getByText(/visible sólo para Universidad del Biobío\. Compartirla con la región es un paso aparte/i),
+    ).toBeDefined();
+    expect(document.body.textContent).not.toMatch(/ecosistema/i);
   });
 
   it('informa en texto visible sobre el reseteo de validada a declarada (I-13)', async () => {

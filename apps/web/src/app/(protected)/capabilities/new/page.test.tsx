@@ -56,6 +56,16 @@ describe('/capabilities/new · autorización (#330)', () => {
     expect(screen.queryByText(/El registro de capacidades corresponde a las universidades/)).toBeNull();
   });
 
+  it('dice quién la verá al registrarla, y nombra el paso de compartir como «la región» (I-6)', () => {
+    // Guardar no es publicar: nace visible sólo para la institución. Y el
+    // alcance de compartir es la región, no «el ecosistema».
+    const { container } = render(<NewCapabilityPage />);
+    const texto = container.textContent ?? '';
+    expect(texto).toMatch(/visible sólo para Universidad del Biobío\./);
+    expect(texto).toMatch(/Validarla y compartirla con la región son pasos aparte\./);
+    expect(texto).not.toMatch(/ecosistema/i);
+  });
+
   it.each(['empresa', 'operador', 'estado'])(
     'gestor institucional en una organización de tipo %s: no ve el formulario y recibe aviso',
     (tipo) => {

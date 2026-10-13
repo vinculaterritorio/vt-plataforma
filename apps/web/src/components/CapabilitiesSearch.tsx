@@ -34,6 +34,7 @@ import {
   type TaxonomyNode,
 } from '@/services/capabilities';
 import {
+  CAPABILITY_SHARED_SCOPE,
   CAPABILITY_VALIDATION_STATUSES,
   CAPABILITY_SUBJECT_TYPES,
   capabilityValidationLabel,
@@ -189,7 +190,7 @@ export function CapabilitiesSearch({
         headingLevel={2}
         icon={<Wrench aria-hidden="true" focusable="false" />}
         title="Ninguna capacidad coincide con esa búsqueda"
-        description="Sólo se ven las de tu organización y las que otras han compartido con el ecosistema. Prueba a quitar algún filtro."
+        description={`Aquí se ven las de tu organización y las que otras han compartido con ${CAPABILITY_SHARED_SCOPE}. Prueba a quitar algún filtro.`}
       />
     ) : (
       <EmptyState
@@ -198,8 +199,8 @@ export function CapabilitiesSearch({
         title="Todavía no hay capacidades registradas"
         description={
           canManage
-            ? 'Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para ti; compartirla con el ecosistema es un paso aparte.'
-            : 'Las instituciones todavía no han registrado ni compartido capacidades con el ecosistema.'
+            ? `Registra lo que tu institución sabe hacer con «Registrar una capacidad», arriba. Nace visible sólo para tu institución; compartirla con ${CAPABILITY_SHARED_SCOPE} es un paso aparte.`
+            : `Las instituciones todavía no han registrado ni compartido capacidades con ${CAPABILITY_SHARED_SCOPE}.`
         }
       />
     );
@@ -310,13 +311,13 @@ export function CapabilitiesSearch({
                                 ),
                               c.visibility === 'ecosistema'
                                 ? 'Capacidad reservada a tu institución.'
-                                : 'Capacidad compartida con el ecosistema.',
+                                : `Capacidad compartida con ${CAPABILITY_SHARED_SCOPE}.`,
                             )
                           }
                         >
                           {c.visibility === 'ecosistema'
                             ? 'Reservar a mi institución'
-                            : 'Compartir con el ecosistema'}
+                            : `Compartir con ${CAPABILITY_SHARED_SCOPE}`}
                         </Button>
                       </>
                     )}
