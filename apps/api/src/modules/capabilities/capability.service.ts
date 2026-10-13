@@ -895,11 +895,29 @@ export const CODIGO_DE_ANULACION = {
   en_revision: "revision_anulada",
 } as const;
 export type EstadoAnulable = keyof typeof CODIGO_DE_ANULACION;
+export type CodigoDeAnulacion = (typeof CODIGO_DE_ANULACION)[EstadoAnulable];
 
 const estadoQueSeAnula = (estado: unknown): EstadoAnulable | null =>
   Object.prototype.hasOwnProperty.call(CODIGO_DE_ANULACION, String(estado))
     ? (String(estado) as EstadoAnulable)
     : null;
+
+/**
+ * Lo que devuelve una edición: la fila como quedó y QUÉ ANULÓ.
+ *
+ * `validacionAnulada` es el mismo código que se escribe en la bitácora, o
+ * `null` si la edición no anuló nada (era `declarada`, o no difería ningún
+ * valor y no se escribió). Sale en la respuesta de `PATCH /capabilities/:id`
+ * para que la pantalla pueda decir «tu edición anuló la validación» sin
+ * deducirlo: comparando el estado que cargó con el que recibe no lo ve cuando
+ * alguien valida entre la carga y el guardado —los dos son `declarada`—, que es
+ * justo cuando la persona menos se lo espera. Sólo el servidor, con la fila
+ * bloqueada, sabe qué había.
+ */
+export interface EdicionDeCapacidad {
+  fila: Row;
+  validacionAnulada: CodigoDeAnulacion | null;
+}
 
 /**
  * #344 (Punto 2): Edición de una capacidad propia desde su fila.
@@ -911,7 +929,7 @@ export const actualizarCapacidad = async (
   ctx: RequestContext,
   id: string,
   input: CapacidadEdicionInput,
-): Promise<Row> =>
+): Promise<EdicionDeCapacidad> =>
   withTenantContext(tx, ctx, async (t) => {
     // M6: Lectura con FOR UPDATE dentro de la transacción
     const previa = await exigirPropia(t, ctx, id, true);
@@ -927,7 +945,7 @@ export const actualizarCapacidad = async (
     ] as const;
     const algunoPresente = campos.some((k) => input[k] !== undefined);
     if (!algunoPresente) {
-      return previa;
+      return { fila: previa, validacionAnulada: null };
     }
 
     let nuevoTitulo: string = String(previa.title ?? "");
@@ -1046,7 +1064,7 @@ export const actualizarCapacidad = async (
       uuidComparable(nuevaTaxonomia) !== uuidComparable(previa.taxonomy_id) ||
       comparable(nuevaDisponibilidad) !== comparable(previa.availability);
     if (!difiere) {
-      return previa;
+      return { fila: previa, validacionAnulada: null };
     }
 
     /*
@@ -1100,7 +1118,8 @@ export const actualizarCapacidad = async (
         ? { detail: { code: CODIGO_DE_ANULACION[anulado], from: anulado, to: "declarada" } }
         : {}),
     });
-    return fila!;
+    // El MISMO código que acaba de quedar en la bitácora, no uno recalculado.
+    return { fila: fila!, validacionAnulada: anulado ? CODIGO_DE_ANULACION[anulado] : null };
   });
 
 /** RF-007. Compartir con el ecosistema es un acto explícito, no un default. */

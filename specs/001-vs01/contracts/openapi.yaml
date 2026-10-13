@@ -4184,7 +4184,12 @@ paths:
                 availability: {type: string, nullable: true}
       responses:
         "200":
-          description: Capacidad actualizada
+          description: >-
+            Capacidad como quedó, con validacionAnulada: qué anuló esta edición
+            (sello_anulado, revision_anulada) o null. Un cambio real deja la
+            capacidad declarada y sin sello, y audita CapabilityUpdated; si
+            ningún valor difiere no se escribe ni se audita nada y la capacidad
+            vuelve tal como estaba (I-13, concilio del 09-10-2026).
           content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
         "400":
           description: Datos inválidos — VT_VALIDATION_FAILED
@@ -7269,6 +7274,19 @@ components:
           type: string
           nullable: true
           description: Texto para la persona cuando hay un dictamen y quien mira no puede retirarlo, el mismo del 403 que recibiría; null en cualquier otro caso
+        validacionAnulada:
+          type: string
+          enum: [sello_anulado, revision_anulada]
+          nullable: true
+          description: >-
+            SÓLO en la respuesta de PATCH /capabilities/{id}; ni la ficha ni el
+            listado lo traen. Qué anuló esa edición, con el mismo código que
+            queda en la bitácora (CapabilityUpdated, detail.code):
+            sello_anulado si la capacidad estaba validada o rechazada,
+            revision_anulada si estaba en_revision, y null si no anuló nada
+            (estaba declarada, o no difería ningún valor y no se escribió). No
+            se deduce comparando validationStatus antes y después: si alguien
+            valida entre la carga y el guardado, los dos son declarada.
         createdAt: {type: string, format: date-time}
     MatchCandidate:
       type: object

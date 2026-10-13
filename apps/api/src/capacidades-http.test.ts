@@ -1628,6 +1628,85 @@ describe("M02: capacidades por HTTP", () => {
       }
     });
 
+    /**
+     * El campo que la web necesita para decir, al volver al listado, que su
+     * edición anuló un sello. Sin él lo deducía comparando el estado que cargó
+     * con el que recibe, y eso falla justo cuando más importa: si alguien valida
+     * entre la carga y el guardado, los dos estados son «declarada» y el sello
+     * que se anuló no se ve.
+     */
+    it("la respuesta de editar dice qué anuló —el mismo código de la bitácora—, y sólo la de editar", async () => {
+      type Editada = Capacidad & { validacionAnulada?: string | null };
+      const editar = async (id: string, sid: string, cuerpo: Record<string, unknown>) => {
+        const res = await pedir(`/capabilities/${id}`, sid, {
+          method: "PATCH",
+          body: JSON.stringify(cuerpo),
+        });
+        expect(res.status).toBe(200);
+        return (await res.json()) as Editada;
+      };
+      const ultimoCodigoEnBitacora = async (id: string) =>
+        (await eventosDe(id)).filter((e) => e.event_type === "CapabilityUpdated").at(-1)?.detail.code;
+
+      const mia = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Para el aviso de anulación" })
+      ).json()) as Editada;
+      expect("validacionAnulada" in mia, "registrar no es editar: el campo no viaja").toBe(false);
+
+      // Editar una declarada no anula nada.
+      const sinNadaQueAnular = await editar(mia.id, SID_UNACH, { description: "Primera versión" });
+      expect(sinNadaQueAnular.validacionAnulada).toBeNull();
+
+      // Validada, y un PATCH con los mismos valores: no se escribió nada.
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+      const identico = await editar(mia.id, SID_UNACH, { description: "Primera versión" });
+      expect(identico.validationStatus).toBe("validada");
+      expect(identico.validacionAnulada).toBeNull();
+
+      // Un valor que difiere sobre la validada: sello anulado.
+      const sobreValidada = await editar(mia.id, SID_UNACH, { description: "Segunda versión" });
+      expect(sobreValidada.validationStatus).toBe("declarada");
+      expect(sobreValidada.validacionAnulada).toBe("sello_anulado");
+      expect(await ultimoCodigoEnBitacora(mia.id), "es el código que quedó en la bitácora").toBe(
+        sobreValidada.validacionAnulada,
+      );
+
+      // Sobre una rechazada, lo mismo.
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "rechazada")).status).toBe(200);
+      const sobreRechazada = await editar(mia.id, SID_UNACH, { description: "Tercera versión" });
+      expect(sobreRechazada.validacionAnulada).toBe("sello_anulado");
+
+      // Sobre una en revisión: no había sello, había una revisión pedida.
+      expect((await dictaminar(mia.id, SID_UNACH, "en_revision")).status).toBe(200);
+      const sobreEnRevision = await editar(mia.id, SID_UNACH, { description: "Cuarta versión" });
+      expect(sobreEnRevision.validationStatus).toBe("declarada");
+      expect(sobreEnRevision.validacionAnulada).toBe("revision_anulada");
+      expect(await ultimoCodigoEnBitacora(mia.id)).toBe("revision_anulada");
+
+      // EL CASO PARA EL QUE EXISTE. La autora abre la página con la capacidad
+      // «declarada»; mientras edita, otra gestora la valida; la autora guarda.
+      // Antes y después ve «declarada», y aun así su edición anuló un sello.
+      const loQueCargo = (await (await pedir(`/capabilities/${mia.id}`, SID_UNACH)).json()) as Editada;
+      expect(loQueCargo.validationStatus).toBe("declarada");
+      expect("validacionAnulada" in loQueCargo, "leer tampoco lo trae").toBe(false);
+      expect((await dictaminar(mia.id, SID_UNACH_TERCERA, "validada")).status).toBe(200);
+      const alGuardar = await editar(mia.id, SID_UNACH, { description: "Quinta versión" });
+      expect(alGuardar.validationStatus, "comparando estados no se nota nada").toBe(
+        loQueCargo.validationStatus,
+      );
+      expect(alGuardar.validacionAnulada, "y el servidor sí lo dice").toBe("sello_anulado");
+
+      // Ni el listado lo trae: es un dato de UNA edición, no de la capacidad.
+      const lista = (await (
+        await pedir(
+          `/capabilities?onlyMine=true&q=${encodeURIComponent("Para el aviso de anulación")}`,
+          SID_UNACH,
+        )
+      ).json()) as Editada[];
+      expect(lista.length).toBeGreaterThan(0);
+      expect(lista.every((c) => !("validacionAnulada" in c))).toBe(true);
+    });
+
     it("I-13 también desde «en revisión»: un cambio real la devuelve a declarada; uno idéntico, no", async () => {
       const contenido = {
         title: "Asesoría en riego tecnificado",

@@ -452,10 +452,42 @@ describe("edición (RF-001/Punto 2, I-13, M2, B5)", () => {
         : null,
     ));
     const r = await actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {});
-    expect(r.title).toBe("Capacidad intacta");
+    expect(r.fila.title).toBe("Capacidad intacta");
+    expect(r.validacionAnulada, "no escribió nada: no anuló nada").toBeNull();
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"));
     expect(upd).toBeUndefined();
   });
+
+  it.each([
+    { previo: "validada", cambia: true, esperado: "sello_anulado" },
+    { previo: "rechazada", cambia: true, esperado: "sello_anulado" },
+    { previo: "en_revision", cambia: true, esperado: "revision_anulada" },
+    { previo: "declarada", cambia: true, esperado: null },
+    { previo: "validada", cambia: false, esperado: null },
+    { previo: "en_revision", cambia: false, esperado: null },
+  ])(
+    "editar devuelve qué anuló: sobre una $previo, cambia=$cambia → $esperado, igual que el código de la bitácora",
+    async ({ previo, cambia, esperado }) => {
+      const tx = fakeTx(base((sql) =>
+        /FROM capability\b/.test(sql)
+          ? [{
+              id: "11111111-1111-4111-8111-111111111111",
+              organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+              title: "Título original",
+              subject_type: "organizacion",
+              validation_status: previo,
+            }]
+          : null,
+      ));
+      const r = await actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {
+        title: cambia ? "Título modificado" : "Título original",
+      });
+      expect(r.validacionAnulada).toBe(esperado);
+      const ev = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"));
+      const enBitacora = ev ? (JSON.parse(String(ev.params[6])) as { code?: string }).code ?? null : null;
+      expect(enBitacora, "lo que se le dice a la pantalla es lo que queda escrito").toBe(esperado);
+    },
+  );
 });
 
 /**
