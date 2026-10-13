@@ -450,6 +450,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
          * o si alguien pidió uno y todavía viene de camino, no se activa el
          * «último»: se encolaría detrás de su elección y la sacaría de ella.
          * Tampoco se avisa de nada: no falló nada, eligió la persona.
+         *
+         * Las dos comprobaciones hacen falta, y cada una tapa un camino que la
+         * otra no ve (medido quitándolas de una en una):
+         *   · la sesión al día: el contexto ya está, lo eligiera aquí o llegara
+         *     por una lectura —lo activó en otra pestaña—;
+         *   · la cuenta de escrituras: lo eligió aquí y su activación todavía
+         *     vuela, así que la sesión sigue sin contexto.
          */
         const ahora = sesionAlDia.current;
         if (!ahora || ahora.activeContext) return;

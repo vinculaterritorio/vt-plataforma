@@ -766,6 +766,44 @@ describe('#337 · si la persona elige a mano mientras se abre el último, manda 
     expect(await screen.findByRole('heading', { level: 1, name: /como representante_empresarial$/ })).toBeDefined();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  /*
+   * El tercer camino: el contexto no lo elige ESTA pestaña sino otra del mismo
+   * navegador —comparten cookie—, y aquí llega por una LECTURA de la sesión, no
+   * por una escritura. Nadie pidió nada en esta pestaña, así que la cuenta de
+   * escrituras no se mueve: lo que lo para es mirar la sesión al día.
+   */
+  it('y si el contexto llega por OTRA pestaña mientras la lista vuela, tampoco se pisa', async () => {
+    servidor.ultima = GESTORA.membershipId;
+    let retenida = false;
+    servidor.retener = (p) => {
+      if (p !== 'GET /contexts' || retenida) return false;
+      retenida = true;
+      return true;
+    };
+    monta();
+    await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
+
+    // En otra pestaña la persona activa la representante: el servidor ya está ahí.
+    servidor.activa = REPRESENTANTE.membershipId;
+    servidor.ultima = REPRESENTANTE.membershipId;
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: /como representante_empresarial$/ })).toBeDefined();
+
+    // Llega la lista vieja, la que se pidió antes, con la gestora marcada.
+    await soltar('GET /contexts');
+    await asentar();
+
+    expect(
+      pedidasDe(ACTIVAR),
+      'esta pestaña activó el «último» de una lista vieja encima del contexto que ya tenía la sesión',
+    ).toEqual([]);
+    expect(servidor.activa).toBe(REPRESENTANTE.membershipId);
+    expect(chipConContexto().textContent).toContain(ETIQUETA.representante_empresarial);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
 
 /*
