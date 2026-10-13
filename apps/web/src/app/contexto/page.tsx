@@ -17,6 +17,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from '@/contexts/SessionContext';
 import { getContexts, type ContextOption } from '@/services/session';
 import { conPunto } from '@/services/labels';
+import { getRoleLabel } from '@/services/roles';
 import styles from './page.module.css';
 
 // El respaldo es /mi-trabajo, no '/': con la OPCION 1 del merge '/' es la landing
@@ -149,8 +150,16 @@ function Contexto() {
                   disabled={activando !== null}
                 >
                   <span className={styles.org}>{contexto.organizationName}</span>
+                  {/*
+                    * La ETIQUETA del catálogo, no el identificador (#337). Esto
+                    * pintaba `contexto.role` a pelo: «representante_empresarial».
+                    * Es el mismo defecto que ya se corrigió en el chip de la
+                    * barra (`TopBar`) y en el selector, y aquí pesa más: quien
+                    * tiene dos membresías en la misma organización sólo las
+                    * distingue por el rol, y ésta es la pantalla donde elige.
+                    */}
                   <span className={styles.rol}>
-                    {contexto.role}
+                    {getRoleLabel(contexto.role)}
                     {contexto.ecosystemName ? ` · ${contexto.ecosystemName}` : ''}
                   </span>
                   {activando === contexto.membershipId && (
