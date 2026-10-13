@@ -100,9 +100,15 @@ function Contexto() {
       <main className={styles.pagina}>
         <div className={styles.tarjeta}>
           <h1 className={styles.titulo}>Todavía no perteneces a ninguna organización</h1>
+          {/*
+            * «A quien administra la plataforma», no «tu institución» (L-196,
+            * decisión del dueño del 07-10-2026): ningún rol de organización da
+            * membresías, así que mandar a pedírsela a la institución era mandar
+            * a alguien que ya no puede darla.
+            */}
           <p className={styles.lead}>
             Tu cuenta es válida, pero nadie te ha dado acceso a una organización todavía.
-            Pídeselo a quien administra tu institución; en cuanto la membresía exista,
+            Pídeselo a quien administra la plataforma; en cuanto la membresía exista,
             aparecerá aquí.
           </p>
         </div>
