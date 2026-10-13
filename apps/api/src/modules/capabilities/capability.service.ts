@@ -107,6 +107,64 @@ const noEncontrada = (): never => {
 };
 
 /**
+ * EL CONTROL DE DOS PERSONAS (#344 punto 2; interinas I-14 e I-15 tal como las
+ * dejó el concilio del 09-10-2026).
+ *
+ * Validar o rechazar una capacidad es un dictamen sobre un texto, y no lo da
+ * quien escribió ese texto. «Quien lo escribió» son dos personas posibles:
+ *
+ *   · quien REGISTRÓ la capacidad (`created_by`), y
+ *   · quien EDITÓ su contenido por última vez (`last_edited_by`, 0091).
+ *
+ * Hasta el 13-10-2026 sólo se miraba la primera: otra gestora de la misma
+ * universidad podía reescribir entera la capacidad de una colega y validar su
+ * propio texto (objeción de CONTRA en el acta; prueba 1 de
+ * `capacidades-http.test.ts`).
+ *
+ * `last_edited_by` es NULL en una fila que el API anterior a la 0091 insertó y
+ * nadie ha editado después: se lee como «el contenido es de quien la
+ * registró». Validar, rechazar, pedir revisión y cambiar la visibilidad NO
+ * escriben esa columna, y tiene que seguir así: si un cambio de visibilidad la
+ * moviera, borraría quién escribió el texto y esa persona podría validarlo.
+ *
+ * Lo que este control NO ve, dicho para que nadie lo dé por cubierto: sólo
+ * recuerda a la ÚLTIMA editora. Quien editó antes que ella no queda impedida.
+ */
+type Impedimento = "sin_autora" | "es_la_autora" | "es_la_ultima_editora";
+
+const ultimaEditora = (fila: Row): string | null => {
+  if (fila.last_edited_by) return String(fila.last_edited_by);
+  return fila.created_by ? String(fila.created_by) : null;
+};
+
+/** Por qué `yo` no puede validar ni rechazar esta capacidad; `null` si puede. */
+const impedimentoParaDictaminar = (fila: Row, yo: string): Impedimento | null => {
+  // I-14: sin autora no hay contra quién comprobar que valida otra persona.
+  if (!fila.created_by) return "sin_autora";
+  if (String(fila.created_by) === yo) return "es_la_autora";
+  if (ultimaEditora(fila) === yo) return "es_la_ultima_editora";
+  return null;
+};
+
+/** Qué pasó y qué hacer, sin jerga ni identificadores (CLAUDE.md, reglas de producto). */
+const motivoDeNoDictaminar = (impedimento: Impedimento): string => {
+  switch (impedimento) {
+    case "sin_autora":
+      return "No consta quién registró la capacidad. Debe resolverlo la administración de la plataforma.";
+    case "es_la_autora":
+      return (
+        "No puedes validar ni rechazar una capacidad que registraste tú. " +
+        "Tiene que hacerlo otra persona gestora de tu universidad."
+      );
+    case "es_la_ultima_editora":
+      return (
+        "No puedes validar ni rechazar una capacidad cuyo contenido editaste tú por última vez. " +
+        "Tiene que hacerlo otra persona gestora de tu universidad."
+      );
+  }
+};
+
+/**
  * RF-006, el control del módulo. `person.full_name` es CL-2 y `membership.*`
  * revela afiliación laboral (`data/privacidad.md`), así que una capacidad de
  * persona vista desde otra organización diría «esta persona identificada trabaja
@@ -125,26 +183,19 @@ const noEncontrada = (): never => {
 const proyectar = (
   fila: Row,
   organizacionActiva: string,
-  identityActiva?: string,
+  identityActiva: string,
 ): CapacidadVisible => {
   const propia = String(fila.organization_id) === organizacionActiva;
-  let puedeValidar = false;
-  let motivoNoPuedeValidar: string | null = null;
-  if (propia) {
-    if (!fila.created_by) {
-      puedeValidar = false;
-      motivoNoPuedeValidar =
-        "No consta quién registró la capacidad. Debe resolverlo la administración de la plataforma.";
-    } else if (identityActiva && String(fila.created_by) === String(identityActiva)) {
-      puedeValidar = false;
-      motivoNoPuedeValidar =
-        "No puedes validar una capacidad que registraste tú misma (segregación de funciones).";
-    } else {
-      puedeValidar = true;
-      motivoNoPuedeValidar = null;
-    }
-  }
+  // La MISMA decisión que toma `validarCapacidad`: si la pantalla dijera otra
+  // cosa, ofrecería un botón que el servidor niega, o escondería uno que da.
+  // Sobre lo ajeno no hay nada que dictaminar ni motivo que dar.
+  const impedimento = propia ? impedimentoParaDictaminar(fila, String(identityActiva)) : null;
+  const puedeValidar = propia && impedimento === null;
+  const motivoNoPuedeValidar = impedimento ? motivoDeNoDictaminar(impedimento) : null;
 
+  // `created_by`, `last_edited_by` y `validated_by` NO salen: son personas, y
+  // lo que la pantalla necesita saber es qué puede hacer quien mira, no quién
+  // hizo qué (eso lo sirve la bitácora, a quien administra).
   return {
     id: String(fila.id),
     organizationId: String(fila.organization_id),
@@ -264,12 +315,13 @@ export const crearCapacidad = async (
       if (!existe) validacion("Esa categoría de la taxonomía no existe.");
     }
 
+    // Quien registra escribió el contenido: es también su última editora (0091).
     const fila = rows(
       await t.query(
         `INSERT INTO capability
-           (organization_id, created_by, subject_type, subject_person_id, subject_unit,
+           (organization_id, created_by, last_edited_by, subject_type, subject_person_id, subject_unit,
             title, description, taxonomy_id, availability)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9)
          RETURNING *`,
         [
           ctx.organizationId, // de ctx, nunca del input
@@ -462,22 +514,13 @@ export const validarCapacidad = async (
     }
     const cap = await exigirPropia(t, ctx, id);
 
+    const yo = String(ctx.identityId);
     const sella = estado === "validada" || estado === "rechazada";
     if (sella) {
-      // I-14: Una capacidad sin autor no se valida desde la aplicación: 403
-      if (!cap.created_by) {
-        prohibido(
-          "No consta quién registró la capacidad. Debe resolverlo la administración de la plataforma.",
-        );
-      }
-
-      // Segregación de funciones (maker-checker, #344 punto 2, I-15, M4): quien registró
-      // la capacidad no puede dictaminar su validación (403 VT_AUTH_FORBIDDEN).
-      if (String(cap.created_by) === String(ctx.identityId)) {
-        prohibido(
-          "No puedes validar una capacidad que registraste tú misma (segregación de funciones).",
-        );
-      }
+      // Validar o rechazar es dictaminar: ni quien la registró ni quien editó
+      // su contenido por última vez (403), ni nadie si no consta autora (I-14).
+      const impedimento = impedimentoParaDictaminar(cap, yo);
+      if (impedimento) prohibido(motivoDeNoDictaminar(impedimento));
     }
 
     const fila = rows(
@@ -708,6 +751,7 @@ export const actualizarCapacidad = async (
                 validation_status = 'declarada',
                 validated_at = NULL,
                 validated_by = NULL,
+                last_edited_by = $9,
                 updated_at = now()
           WHERE id = $1
         RETURNING *`,
@@ -720,6 +764,10 @@ export const actualizarCapacidad = async (
           nuevaUnidad,
           nuevaTaxonomia,
           nuevaDisponibilidad,
+          // Quien cambia un valor pasa a ser quien escribió el contenido, y ya
+          // no lo dictamina. Sólo aquí y al registrar: ver el control de dos
+          // personas, arriba.
+          ctx.identityId,
         ],
       ),
     )[0];

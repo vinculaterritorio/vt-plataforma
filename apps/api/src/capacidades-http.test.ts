@@ -411,7 +411,9 @@ describe("M02: capacidades por HTTP", () => {
     expect(resAuto.status).toBe(403);
     const errAuto = (await resAuto.json()) as { error: { code: string; message: string } };
     expect(errAuto.error.code).toBe("VT_AUTH_FORBIDDEN");
-    expect(errAuto.error.message).toMatch(/segregación de funciones/i);
+    // Qué pasó y qué hacer, en palabras de quien lo lee: no la jerga del control.
+    expect(errAuto.error.message).toMatch(/registraste tú/i);
+    expect(errAuto.error.message).toMatch(/otra persona gestora/i);
 
     // Otro gestor institucional de la misma universidad sí puede validarla
     const res = await pedir(`/capabilities/${mia.id}/validation`, SID_UNACH_REVISOR, {
@@ -865,7 +867,7 @@ describe("M02: capacidades por HTTP", () => {
       expect(resAutora.status).toBe(200);
       const dtoAutora = (await resAutora.json()) as Capacidad;
       expect(dtoAutora.puedeValidar).toBe(false);
-      expect(dtoAutora.motivoNoPuedeValidar).toMatch(/segregación de funciones/i);
+      expect(dtoAutora.motivoNoPuedeValidar).toMatch(/registraste tú/i);
       expect(dtoAutora.createdBy).toBeUndefined();
 
       // Lectura por otro gestor institucional (Diego)
@@ -1128,6 +1130,80 @@ describe("M02: capacidades por HTTP", () => {
         from: "validada",
         to: "declarada",
       });
+    });
+
+    const ultimaEditoraDe = async (id: string): Promise<string | null> =>
+      (
+        await migrador.comoOrg(ORG_UNACH, `SELECT last_edited_by FROM capability WHERE id = $1`, [id])
+      ).rows[0].last_edited_by as string | null;
+
+    it("quién escribió el contenido sólo lo mueven registrar y editar de verdad: ni la visibilidad, ni un dictamen, ni guardar sin cambios", async () => {
+      const contenido = {
+        title: "Ensayos de materiales",
+        description: "Ensayos de tracción y compresión",
+        subjectType: "organizacion",
+        subjectUnit: null,
+        taxonomyId: null,
+      };
+      const deMaria = (await (await crear(SID_UNACH, contenido)).json()) as Capacidad;
+      expect(await ultimaEditoraDe(deMaria.id), "quien registra escribió el contenido").toBe(
+        MARIA_VT_IDENTITY,
+      );
+
+      // Elena guarda sin cambiar nada: no pasa a ser editora, y sigue pudiendo validar.
+      const sinCambios = await pedir(`/capabilities/${deMaria.id}`, SID_UNACH_TERCERA, {
+        method: "PATCH",
+        body: JSON.stringify(contenido),
+      });
+      expect(sinCambios.status).toBe(200);
+      expect(await ultimaEditoraDe(deMaria.id)).toBe(MARIA_VT_IDENTITY);
+
+      // Diego cambia un valor: ahora el texto es suyo.
+      const editada = await pedir(`/capabilities/${deMaria.id}`, SID_UNACH_REVISOR, {
+        method: "PATCH",
+        body: JSON.stringify({ ...contenido, description: "Ensayos destructivos y no destructivos" }),
+      });
+      expect(editada.status).toBe(200);
+      expect(await ultimaEditoraDe(deMaria.id)).toBe(DIEGO_VT_IDENTITY);
+
+      // Lo que NO puede blanquearlo. Si un cambio de visibilidad moviera la
+      // columna, borraría que el texto es de Diego y Diego podría validarlo.
+      const visibilidad = await pedir(`/capabilities/${deMaria.id}/visibility`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({ visibility: "ecosistema" }),
+      });
+      expect(visibilidad.status).toBe(200);
+      expect((await dictaminar(deMaria.id, SID_UNACH_TERCERA, "rechazada")).status).toBe(200);
+      expect((await dictaminar(deMaria.id, SID_UNACH_TERCERA, "declarada")).status).toBe(200);
+      expect((await dictaminar(deMaria.id, SID_UNACH, "en_revision")).status).toBe(200);
+      expect(await ultimaEditoraDe(deMaria.id), "sigue siendo de quien lo escribió").toBe(
+        DIEGO_VT_IDENTITY,
+      );
+      await denegado(await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada"), /editaste/i);
+
+      // Y la pantalla dice lo mismo que el servidor, a cada persona lo suyo,
+      // sin decirle a nadie quién registró ni quién editó.
+      const vista = async (sid: string) =>
+        (await (await pedir(`/capabilities/${deMaria.id}`, sid)).json()) as Capacidad & {
+          lastEditedBy?: string;
+          validatedBy?: string;
+        };
+      const deDiego = await vista(SID_UNACH_REVISOR);
+      expect(deDiego.puedeValidar).toBe(false);
+      expect(deDiego.motivoNoPuedeValidar).toMatch(/editaste/i);
+      const deLaAutora = await vista(SID_UNACH);
+      expect(deLaAutora.puedeValidar).toBe(false);
+      expect(deLaAutora.motivoNoPuedeValidar).toMatch(/registraste/i);
+      const deElena = await vista(SID_UNACH_TERCERA);
+      expect(deElena.puedeValidar).toBe(true);
+      expect(deElena.motivoNoPuedeValidar).toBeNull();
+      for (const dto of [deDiego, deLaAutora, deElena]) {
+        expect(dto.lastEditedBy).toBeUndefined();
+        expect(dto.createdBy).toBeUndefined();
+        expect(dto.validatedBy).toBeUndefined();
+        expect(JSON.stringify(dto)).not.toContain(DIEGO_VT_IDENTITY);
+        expect(JSON.stringify(dto)).not.toContain(MARIA_VT_IDENTITY);
+      }
     });
 
     it("I-13 también desde «en revisión»: un cambio real la devuelve a declarada; uno idéntico, no", async () => {

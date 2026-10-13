@@ -245,11 +245,11 @@ describe("validación (RF-005)", () => {
     ));
     await expect(validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "validada")).rejects.toMatchObject({
       code: "VT_AUTH_FORBIDDEN",
-      message: expect.stringMatching(/segregación de funciones/i),
+      message: expect.stringMatching(/registraste tú/i),
     });
     await expect(validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "rechazada")).rejects.toMatchObject({
       code: "VT_AUTH_FORBIDDEN",
-      message: expect.stringMatching(/segregación de funciones/i),
+      message: expect.stringMatching(/registraste tú/i),
     });
   });
 
@@ -476,6 +476,56 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
         message: expect.stringMatching(/editaste/i),
       });
       expect(escrituras(tx), "denegar no escribe").toEqual([]);
+    }
+  });
+
+  it("quien registró sigue impedida aunque después editara otra persona", async () => {
+    const tx = conFila({ validation_status: "declarada", created_by: YO, last_edited_by: OTRA });
+    await expect(validarCapacidad(tx, ctx, CAP, "validada")).rejects.toMatchObject({
+      code: "VT_AUTH_FORBIDDEN",
+      message: expect.stringMatching(/registraste tú/i),
+    });
+  });
+
+  it("una tercera persona, que ni registró ni editó, sí valida", async () => {
+    const tx = conFila({ validation_status: "declarada", created_by: OTRA, last_edited_by: TERCERA });
+    await expect(validarCapacidad(tx, ctx, CAP, "validada")).resolves.toBeDefined();
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
+    expect(upd.params).toContain(YO);
+  });
+
+  it("sin last_edited_by (fila anterior a la 0091) se segrega contra quien registró", async () => {
+    const ajena = conFila({ validation_status: "declarada", created_by: OTRA, last_edited_by: null });
+    await expect(validarCapacidad(ajena, ctx, CAP, "validada")).resolves.toBeDefined();
+    const mia = conFila({ validation_status: "declarada", created_by: YO, last_edited_by: null });
+    await expect(validarCapacidad(mia, ctx, CAP, "validada")).rejects.toMatchObject({
+      code: "VT_AUTH_FORBIDDEN",
+    });
+  });
+
+  it("registrar y editar de verdad escriben last_edited_by; validar y cambiar la visibilidad, no", async () => {
+    const alta = fakeTx(base());
+    await crearCapacidad(alta, ctx, { subjectType: "organizacion", title: "Algo" });
+    const ins = alta.calls.find((c) => c.sql.includes("INSERT INTO capability"))!;
+    expect(ins.sql).toMatch(/created_by, last_edited_by/);
+    expect(ins.sql).toMatch(/VALUES \(\$1, \$2, \$2,/);
+    expect(ins.params[1]).toBe(YO);
+
+    const edicion = conFila({ title: "Antes", subject_type: "organizacion", created_by: OTRA, last_edited_by: OTRA });
+    await actualizarCapacidad(edicion, ctx, CAP, { title: "Después" });
+    const upd = edicion.calls.find((c) => c.sql.includes("UPDATE capability"))!;
+    expect(upd.sql).toContain("last_edited_by = $9");
+    expect(upd.params[8]).toBe(YO);
+
+    // Las dos escrituras que NO son de contenido. Si una de ellas tocara la
+    // columna, borraría quién escribió el texto y esa persona podría validarlo.
+    const dictamen = conFila({ validation_status: "declarada", created_by: OTRA, last_edited_by: TERCERA });
+    await validarCapacidad(dictamen, ctx, CAP, "validada");
+    const visibilidad = conFila({ created_by: OTRA, last_edited_by: TERCERA });
+    await cambiarVisibilidad(visibilidad, ctx, CAP, "ecosistema");
+    for (const tx of [dictamen, visibilidad]) {
+      const sql = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!.sql;
+      expect(sql).not.toContain("last_edited_by");
     }
   });
 
