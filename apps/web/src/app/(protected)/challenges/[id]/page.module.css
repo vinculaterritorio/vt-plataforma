@@ -1,0 +1,87 @@
+/**
+ * Ficha de desafío — las cinco clases que la ficha usa y la hoja compartida
+ * dejó de definir.
+ *
+ * QUÉ PASABA. Esta ficha toma `.page`, `.breadcrumb`, `.title`, `.error` y
+ * `.notice` de `needs/[id]/page.module.css`, y tomaba de ahí también
+ * `.caption`, `.form`, `.actions`, `.section` y `.sectionTitle`. El commit
+ * `3838c15` (01-10-2026) rehízo la ficha de la necesidad en una columna y
+ * retiró esas cinco de la hoja. Con CSS Modules una clase que no existe es
+ * `undefined`: el elemento sale sin clase, y ni `tsc` ni una prueba de
+ * componente lo notan. La ficha llevaba desde entonces sus párrafos de ayuda,
+ * sus secciones, su formulario y sus filas de botones con el estilo por
+ * defecto del navegador. Se vio el 13-10-2026 al revisar #343, leyendo la
+ * hoja; NO se ha mirado en un navegador.
+ *
+ * QUÉ SE HACE AQUÍ. Vuelven las cinco, sólo para esta ficha, con lo mismo que
+ * decían antes de `3838c15` y los tamaños por token en vez de en píxeles. Se
+ * añaden dos cosas, y sólo dos: la separación entre bloques (`margin-top`;
+ * antes las tarjetas de sección quedaban pegadas una a otra) y el ancho de
+ * lectura del texto de apoyo (`--vt-measure-prose`), para que a 1440 una frase
+ * larga no cruce la pantalla entera.
+ *
+ * QUÉ NO. El defecto no es sólo de esta ficha. Medido el 13-10-2026 sobre los
+ * 103 `.tsx` de `src` que no son pruebas, con la regla de
+ * `page.clases.test.ts`: fuera de esta pantalla quedan 46 usos de clases que su
+ * hoja no define, en 13 ficheros (proyectos, organizaciones, administración,
+ * indicadores, unidades, capacidades y el listado de necesidades) y contra
+ * cuatro hojas. No se tocan desde #343: es un arreglo aparte.
+ *
+ * Sólo tokens: cero literales de color, cero `--vt-p-*`, espaciado por nombre.
+ * Nada se anima. Una sola columna a 1440, 1024 y 390: no hay nada que
+ * recolocar, y bajo 768 px los botones se apilan a todo el ancho (el alto
+ * táctil de 44 px lo da `Button` de @vt/ui).
+ */
+
+/* Texto de apoyo: quién lo ve, por qué es sólo lectura, qué falta. Secundario
+   sobre el lienzo y sobre la superficie de una sección: los dos pares están en
+   `check:contrast`. */
+.caption {
+  margin: 0 0 var(--vt-space-md);
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+  margin-top: var(--vt-space-xl);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-sm);
+}
+
+/* Cada sección es una superficie con borde: se ve dónde empieza y dónde acaba. */
+.section {
+  margin-top: var(--vt-space-xl);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  box-shadow: var(--vt-sem-elev-raised);
+}
+
+.sectionTitle {
+  margin: 0 0 var(--vt-space-md);
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 767px) {
+  .section {
+    padding: var(--vt-space-md);
+  }
+
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

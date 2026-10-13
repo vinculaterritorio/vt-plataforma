@@ -19,6 +19,7 @@ import { RESTRICCION_NECESIDAD_DE_EMPRESA } from "../../common/rol-y-tipo";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
+import { conLecturaDeLaRegion } from "./lectura-de-la-region";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -436,10 +437,39 @@ const condicionesDeListado = (filtros: FiltrosDeListado) => {
   return { donde: condiciones.length > 0 ? ` WHERE ${condiciones.join(" AND ")}` : "", params };
 };
 
+/**
+ * Con qué alcance se LISTA — #327; decisiones I-5 e I-6, ratificadas el 13-10-2026.
+ *
+ * Por defecto, el de siempre: sólo lo de la organización del contexto. Con
+ * `conLasDeLaRegion` el listado declara además el alcance de región
+ * (`lectura-de-la-region.ts`), y la base le suma las necesidades CONVERTIDAS de
+ * empresas de la misma región, si quien pregunta es una universidad con el rol
+ * de su tipo (migración 0092).
+ *
+ * Es una OPCIÓN y no el comportamiento de `listarNecesidades` a secas, a
+ * propósito: la exportación en CSV llama a esta misma función
+ * (`exports.controller.ts`), y una exportación jamás se lleva datos de otra
+ * organización (`data/privacidad.md` §2.4). Quien no la pide no cambia de
+ * alcance. Hoy la pide un solo sitio: `GET /needs`.
+ */
+export interface OpcionesDeListado {
+  conLasDeLaRegion?: boolean;
+}
+
+/**
+ * El inquilino a secas, o la lectura de la región. QUIÉN recibe de verdad el
+ * alcance no se decide aquí: lo comprueba `conLecturaDeLaRegion` por dentro
+ * (rol y tipo atados), para que no dependa de quien la llame (C-6 del CONTRA).
+ * Aquí sólo se mira si la ruta lo pidió.
+ */
+const contextoDelListado = (opciones: OpcionesDeListado) =>
+  opciones.conLasDeLaRegion === true ? conLecturaDeLaRegion : withTenantContext;
+
 export const listarNecesidades = async (
   tx: Tx,
   ctx: RequestContext,
   filtros: FiltrosDeListado = {},
+  opciones: OpcionesDeListado = {},
 ): Promise<Row[]> => {
   const { donde, params } = condicionesDeListado(filtros);
 
@@ -452,7 +482,7 @@ export const listarNecesidades = async (
   params.push(filtros.desplazamiento ?? 0);
   const desplazamiento = `$${params.length}`;
 
-  return withTenantContext(tx, ctx, async (t) => {
+  return contextoDelListado(opciones)(tx, ctx, async (t) => {
     /*
      * Un CUT bien formado que el catálogo no tiene es un **400**, no una lista
      * vacía: la lista vacía se lee «no hay necesidades en esa comuna» y esconde
@@ -469,9 +499,14 @@ export const listarNecesidades = async (
         // La página se corta DENTRO (filtros, orden y tope sobre `need`) y la
         // comuna se une después: así el WHERE compartido con `contarNecesidades`
         // no necesita alias y el catálogo se consulta sólo para las filas que salen.
-        `SELECT ${CON_COMUNA}
+        //
+        // #327: el nombre de la organización DUEÑA, para que el listado diga de
+        // quién es cada fila. `organization` es el directorio y no lleva RLS;
+        // qué filas de `need` salen lo sigue decidiendo sólo su política.
+        `SELECT ${CON_COMUNA}, o.legal_name AS organization_name
            FROM (SELECT * FROM need${donde} ORDER BY updated_at DESC, id DESC LIMIT ${limite} OFFSET ${desplazamiento}) n
            ${UNIR_COMUNA}
+           JOIN organization o ON o.id = n.organization_id
           ORDER BY n.updated_at DESC, n.id DESC`,
         params,
       ),
@@ -496,9 +531,12 @@ export const contarNecesidades = async (
   tx: Tx,
   ctx: RequestContext,
   filtros: FiltrosDeListado = {},
+  // El MISMO alcance que la página: si no, el total contaría unas filas y la
+  // página enseñaría otras (#327).
+  opciones: OpcionesDeListado = {},
 ): Promise<number> => {
   const { donde, params } = condicionesDeListado(filtros);
-  return withTenantContext(tx, ctx, async (t) => {
+  return contextoDelListado(opciones)(tx, ctx, async (t) => {
     const fila = rows(
       await t.query(`SELECT count(*)::text AS n FROM need${donde}`, params),
     )[0] as { n: string } | undefined;
@@ -536,13 +574,20 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
  * Desde la 0083 (DECISIÓN DEL DUEÑO del 02-10-2026) el mismo alcance abre una
  * segunda lectura, que decide la base y no este archivo: una universidad lee
  * la necesidad CONVERTIDA de una empresa, aunque su desafío siga en borrador.
- * En `draft`, `structured` o `archived`, o para otra empresa, sigue el 404.
+ * En `draft`, `structured` o `archived`, o para otra empresa, sigue el 404. Y
+ * desde la 0093 (decisión del dueño D-13.4, 13-10-2026) también cuando alguna de
+ * las dos organizaciones no declara región, o declaran regiones distintas: la
+ * ficha exige lo mismo que el listado.
  *
  * Devuelve además el nombre de la organización dueña, para que la pantalla
  * diga de quién es lo que se está leyendo, y el desafío nacido de la necesidad
  * SI quien lee puede verlo: la subconsulta pasa por la RLS de `challenge`, que
  * la 0083 no toca, así que a la universidad le llega nulo (no ve el borrador
  * ni el enviado) y a quien revisa sólo el que tiene envío vigente.
+ *
+ * #327 NO cambia esta función: la ficha no declara el alcance de región para
+ * nadie. La lectura por región de un organismo del Estado no está decidida
+ * (C-3 del CONTRA, 13-10-2026), y lo mide `need.service.test.ts`, T8a.
  */
 export const obtenerNecesidadParaLeer = async (
   tx: Tx,

@@ -57,6 +57,18 @@ const PAIRS = [
   ['--vt-sem-text-primary',   '--vt-sem-bg-canvas',  4.5, 'texto primario sobre lienzo'],
   ['--vt-sem-text-primary',   '--vt-sem-bg-raised',  4.5, 'texto primario sobre elevado'],
   ['--vt-sem-text-secondary', '--vt-sem-bg-surface', 4.5, 'texto secundario'],
+  // Texto sobre el fondo HUNDIDO, añadido el 13-10-2026 (H-03 de ui-ux, #343),
+  // a la vez que en `scripts/check-contrast.mjs`, que es la puerta: sobre
+  // hundido van los avisos de quién ve qué, y aquí el fondo sólo estaba medido
+  // para el anillo de foco. Un par que no se comprueba es un par que no cumple.
+  //
+  // OJO: este guion NO es hoy un espejo fiel de la puerta. Tras estos dos pares
+  // mide 22 por tema y la puerta 28: le faltan los seis que la puerta ganó
+  // después (secundario, terciario y enlace sobre lienzo, terciario sobre
+  // elevado, y los dos de la entrada activa de la navegación). No se añaden
+  // desde #343; está dicho en la entrega.
+  ['--vt-sem-text-secondary', '--vt-sem-bg-sunken',  4.5, 'texto secundario sobre hundido (avisos de quién ve qué)'],
+  ['--vt-sem-text-primary',   '--vt-sem-bg-sunken',  4.5, 'texto primario sobre hundido'],
   ['--vt-sem-text-tertiary',  '--vt-sem-bg-surface', 4.5, 'texto terciario (mínimo permitido)'],
   ['--vt-sem-text-link',      '--vt-sem-bg-surface', 4.5, 'enlace'],
   ['--vt-sem-int-on-fill',    '--vt-sem-int-rest',   4.5, 'etiqueta sobre relleno interactivo'],

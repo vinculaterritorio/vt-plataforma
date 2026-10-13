@@ -106,7 +106,6 @@ export const SIN_PANTALLA = new Map([
   ["GET /auth/logout", "#314 · cierre de sesión por navegación: el front cierra con POST /auth/logout; ésta no la llama nadie"],
   ["GET /auth/status", "#314 · estado de la sesión: el front lee GET /session; ésta no la llama nadie"],
   // M02 capacidades y taxonomía
-  ["GET /capabilities/:id", "#314 · ficha de una capacidad: servicio sin llamador, getCapability()"],
   ["POST /capability-taxonomy", "#314 · crear una categoría de la taxonomía: el front no la llama"],
   ["PATCH /capability-taxonomy/:id/parent", "#314 · mover una categoría de la taxonomía: el front no la llama"],
   // M10 indicadores
@@ -135,13 +134,6 @@ export const SIN_PANTALLA = new Map([
   ["PATCH /funding/instruments/:id", "#314 · editar un instrumento de financiamiento: el front no la llama"],
   // M07 reuniones
   ["POST /meetings/:id/participants", "#314 · sumar un participante a una reunión: servicio sin llamador, addParticipant()"],
-  // Incidentes de seguridad (Ley 21.719): la pantalla los lista y no deja operar
-  ["POST /admin/incidents", "#314 · registrar un incidente de seguridad: el front no la llama"],
-  ["POST /admin/incidents/:id/actions/set-status", "#314 · cambiar el estado de un incidente: el front no la llama"],
-  [
-    "POST /admin/incidents/:id/actions/decide-notification",
-    "#314 · decidir la notificación regulatoria de un incidente: el front no la llama",
-  ],
 ]);
 
 /**

@@ -36,6 +36,7 @@ import {
   matchOriginLabel,
   invitationStatusLabel,
 } from '@/services/labels';
+import { ladoDichoAQuienInvita, ladoQueRespondio } from '@/services/ladoDeLaRespuesta';
 import { Badge } from './Badge';
 import { ListaCortada } from './ListaCortada';
 import { ListFilters } from './ListFilters';
@@ -49,6 +50,30 @@ import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
+
+/**
+ * De qué lado vino la respuesta de la invitación de un candidato, dicho detrás
+ * de su estado (P8 del concilio del 13-10-2026, #343): «invitación aceptada,
+ * respondida por la organización invitada» o «…, anotada por quien invita (la
+ * organización invitada no la respondió en la plataforma)».
+ *
+ * Hasta ese día «aceptada» se leía igual en los dos casos, y una respuesta que
+ * la propia organización dejó anotada pasaba por una aceptación de la otra
+ * parte. Va en TEXTO, en la misma línea; no se añade color ni insignia.
+ *
+ * Sólo sobre una invitación con respuesta. Sin el dato (`null`, un API
+ * anterior, un código que esta web no conoce) no se dice nada.
+ */
+const CON_RESPUESTA: readonly string[] = ['aceptada', 'rechazada'];
+function deQueLadoVino(c: MatchCandidate): string {
+  if (!c.invitationStatus || !CON_RESPUESTA.includes(c.invitationStatus)) return '';
+  const lado = ladoDichoAQuienInvita(ladoQueRespondio(c.invitationRespondedBy));
+  return lado ? `, ${lado}` : '';
+}
+
+/** El estado HTTP que el cliente dejó en el error, si lo dejó. */
+const estadoHttp = (err: unknown): number | undefined =>
+  (err as { status?: number } | null)?.status;
 
 /**
  * Una invitación cerrada sin acuerdo. Volver a invitar entonces es RF-010
@@ -134,6 +159,28 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
       // El mensaje del API explica la regla —«ponlo primero en la lista
       // corta»— mejor de lo que puede hacerlo esta pantalla.
       setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
+      /*
+       * W-1 del CONTRA (#343). Un 409 dice que lo que esta lista enseña ya no
+       * es verdad: la invitada respondió por su cuenta, la invitación venció,
+       * o el candidato ya tenía una en curso. Se vuelve a pedir, para que la
+       * fila deje de ofrecer una acción que el servidor ya no admite. Hasta el
+       * 13-10-2026 la frase del servidor pedía «vuelve a cargar los
+       * candidatos» y la pantalla no daba con qué: había que recargar la
+       * página entera.
+       *
+       * Sólo con 409. Con cualquier otro fallo (sin red, 5xx, un dato mal
+       * escrito) la lista sigue siendo lo último que se supo, y releerla no
+       * arregla nada.
+       *
+       * Si la relectura falla, se queda lo que había: lo que hay que leer es
+       * la frase de la acción, no un segundo error que la tape.
+       */
+      if (estadoHttp(err) === 409) {
+        // La nota de un rechazo que ya no se puede registrar se cierra con él.
+        setRechazando(null);
+        setNotaRechazo('');
+        await recargar().catch(() => undefined);
+      }
     } finally {
       setEnVuelo(false);
     }
@@ -193,7 +240,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   {c.shortlistedAt ? ` · en lista corta desde ${fecha(c.shortlistedAt)}` : ''}
                   {c.discardedReason ? ` · ${c.discardedReason}` : ''}
                   {c.invitationStatus
-                    ? ` · invitación ${invitationStatusLabel(c.invitationStatus)}`
+                    ? ` · invitación ${invitationStatusLabel(c.invitationStatus)}${deQueLadoVino(c)}`
                     : ''}
                 </span>
               </span>
@@ -244,13 +291,25 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   </Button>
                 )}
 
-                {/* La respuesta la REGISTRA quien invitó, y no la organización
-                    invitada: RLS aísla por la organización que busca (0014), así
-                    que la invitada no ve esta invitación por ninguna pantalla
-                    todavía. La respuesta llega por fuera —correo, teléfono— y
-                    aquí queda con fecha. Sin esto la invitación se quedaba en
-                    «enviada» hasta vencer, y la cadena hasta el proyecto no se
-                    podía recorrer entera. */}
+                {/* LA OTRA VÍA DE RESPUESTA: quien invita ANOTA la que le dieron.
+
+                    Desde la 0089 (#343) la organización invitada ve su
+                    invitación —en «Mi trabajo», en su lista de desafíos y en
+                    la ficha— y la responde ella misma. Estos dos botones son
+                    la vía que había antes y que se conserva: quien invita deja
+                    anotada la respuesta que le dieron por otro medio (correo,
+                    teléfono), mientras la invitación sigue enviada y en plazo.
+                    Sobre una ya respondida el servidor contesta 409 y no la
+                    pisa.
+
+                    Hasta el 13-10-2026 este comentario decía que la invitada
+                    «no ve esta invitación por ninguna pantalla todavía» y que
+                    la respuesta sólo podía llegar por fuera. Dejó de ser
+                    verdad con #343 (W-2 del CONTRA).
+
+                    Si quien invita debe conservar esta vía es una decisión
+                    abierta (C-3 de #343): desde aquí ni se quita ni se da por
+                    buena. */}
                 {c.invitationId && c.invitationStatus === 'enviada' && (
                   <>
                     <Button
@@ -369,7 +428,37 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                     size="compact"
                     value={notaRechazo}
                     onChange={(e) => setNotaRechazo(e.target.value)}
+                    aria-describedby={`rechazo-${c.id}-quien`}
                   />
+                  {/* GUARDAR ≠ PUBLICAR (Q-1 del CONTRA, 13-10-2026): junto al
+                      campo, quién leerá lo que se escriba. Hasta ese día no se
+                      decía nada.
+
+                      Se dice lo que HOY pasa, leído del API y de la 0089:
+                      · queda en `collaboration_invitation.response_note`, fila
+                        de esta organización, y sale en la descarga de sus datos;
+                      · ninguna pantalla la muestra: `MatchCandidate` no la trae;
+                      · la invitada NO la lee: lee su invitación sólo mientras
+                        está vigente (política
+                        `collaboration_invitation_la_lee_la_invitada`), y una
+                        rechazada no lo está.
+
+                      OJO si un día se ofrece nota al registrar una ACEPTACIÓN
+                      (el API ya la admite): ésa la invitada SÍ la lee en su
+                      ficha, y este texto no vale para ese campo.
+
+                      Quién debe leerla es la decisión abierta #357; aquí no se
+                      decide, se dice. */}
+                  {/* <span>, no <p>: el contenedor es un <span> —el formulario en
+                      línea de la fila— y dentro no cabe un párrafo. Es un ítem
+                      de un flex en columna, así que ocupa su renglón igual. */}
+                  <span id={`rechazo-${c.id}-quien`} className={propio.quienLoVe}>
+                    <strong>Quién leerá esta nota:</strong> las personas de tu
+                    organización, y hoy sólo en la descarga de sus datos: ninguna
+                    pantalla la muestra.{' '}
+                    {c.organizationName?.trim() || 'La organización invitada'} no la
+                    leerá: con el rechazo registrado deja de ver esta invitación.
+                  </span>
                   <Button
                     variant="secondary"
                     disabled={enVuelo}

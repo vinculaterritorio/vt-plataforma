@@ -275,7 +275,7 @@ paths:
       summary: Membresías activas y vigentes del usuario (vista active_membership)
       responses:
         "200":
-          description: Lista de contextos disponibles; nunca incluye revocadas como utilizables
+          description: "Lista de contextos disponibles; nunca incluye revocadas como utilizables. Orden estable: organización, rol, id. La última membresía que la identidad activó, si sigue vigente, viene con lastUsed true (#337)"
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/ContextOption"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -299,14 +299,28 @@ paths:
     get:
       tags: [needs]
       operationId: listNeeds
-      summary: Necesidades del contexto activo (RLS; solo tenant propio)
+      summary: "Necesidades del contexto activo y, para una universidad, las convertidas de empresas de su misma región (#327; ownedByActiveOrganization = false)"
+      description: >-
+        Cada fila dice de quién es (organizationName) y si es de la organización
+        del contexto (ownedByActiveOrganization). Para una empresa y para la
+        Secretaría Técnica todas son propias. Una universidad —con el rol de su
+        tipo, gestor institucional— recibe además las necesidades en estado
+        converted de las empresas de su misma región, en sólo lectura
+        (decisiones I-5 e I-6, ratificadas el 13-10-2026; migración 0092): la
+        región es organization.region y tienen que declararla las dos
+        organizaciones. Los filtros valen igual para las ajenas. Sigue cerrado
+        por defecto, como decisión que falta: la región sin declarar en una o
+        en las dos, la lectura de un organismo del Estado (gobierno regional),
+        la de la Secretaría Técnica y los estados posteriores a converted. La
+        exportación (/exports/needs.csv), la búsqueda y la bandeja no traen
+        ninguna ajena.
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [draft, structured, converted, archived]}}
         - {name: q, in: query, schema: {type: string}, description: Búsqueda por título}
         - {name: communeCut, in: query, schema: {type: string, pattern: "^[0-9]{5}$"}, description: "Sólo las de esa comuna, por su CUT (#296)"}
         - {name: territorio, in: query, schema: {type: string, enum: [comuna, texto, ninguno]}, description: "comuna = con código; texto = texto libre sin conciliar; ninguno = no se indicó (#296)"}
       responses:
-        "200": {description: Lista, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Need"}}}}}
+        "200": {description: "Lista. Propias y, para quien corresponde, ajenas: se distinguen por ownedByActiveOrganization. Nunca lleva originalText", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Need"}}}}}
         "400": {description: "status o territorio fuera del catálogo, o communeCut mal formado o que no está en el catálogo de comunas (details[0].field) — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.view"}
@@ -333,6 +347,18 @@ paths:
       tags: [needs]
       operationId: getNeed
       summary: Detalle (404 si no existe o no es visible — política B3 §33)
+      description: >-
+        Una necesidad de otra organización se lee sólo en dos casos, siempre en
+        sólo lectura (ownedByActiveOrganization = false): es el origen de un
+        desafío con envío vigente a la revisión de admisibilidad de la
+        organización activa (0081, 0082); o está converted, es de una empresa y
+        la lee una universidad de su misma región, declarada por las dos
+        organizaciones (0083, 0093). Un organismo del Estado no lee ninguna
+        necesidad ajena (quién es «gobierno regional» es una decisión que
+        falta). En cualquier otro caso —borrador, estructurada, archivada, otra
+        empresa, y para la universidad otra región o la región sin declarar en
+        alguna de las dos— la respuesta es el mismo 404, con el mismo cuerpo,
+        que el de una necesidad que no existe.
       responses:
         "200": {description: Detalle, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -486,12 +512,19 @@ paths:
     get:
       tags: [challenges]
       operationId: listChallenges
-      summary: "Desafíos del contexto activo, más los que otra organización envió a su revisión de admisibilidad (0081; ownedByActiveOrganization = false)"
+      summary: "Desafíos del contexto activo, más los que otra organización envió a su revisión de admisibilidad (0081; access = admissibility_review). Con scope=invited, los de otra organización a los que la activa tiene una invitación vigente (0089; access = invitation)"
       # Desde #285 (H-71-10) manda X-Total-Count como el resto de los listados;
       # antes aceptaba limit/offset y callaba el total.
       parameters:
         - {$ref: "#/components/parameters/Limit"}
         - {$ref: "#/components/parameters/Offset"}
+        # 0089 (#343). Son DOS listas y no una: cada una se lee con su alcance, y
+        # el total de la cabecera es el de la lista que se pidió.
+        - name: scope
+          in: query
+          required: false
+          schema: {type: string, enum: [invited]}
+          description: "Ausente: los desafíos de la organización activa y los que revisa. `invited`: sólo los de OTRA organización a los que la activa fue invitada, con la invitación vigente (aceptada, o enviada y en plazo) y el desafío publicado; cada uno trae sus receivedInvitations. DECISIÓN INTERINA del 08-10-2026 (I-10)"
       responses:
         "200":
           description: Página de desafíos que RLS deja ver, más recientes primero
@@ -500,6 +533,9 @@ paths:
             X-Limit: {$ref: "#/components/headers/XLimit"}
             X-Offset: {$ref: "#/components/headers/XOffset"}
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Challenge"}}}}
+        "400":
+          description: "scope con un valor que no es `invited` — VT_VALIDATION_FAILED"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.challenge.view"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -529,11 +565,17 @@ paths:
     get:
       tags: [challenges]
       operationId: getChallenge
+      # 0089 (#343): la ficha tiene tres lectores —la dueña, quien revisa su
+      # admisibilidad (0081) y la organización invitada con invitación vigente
+      # mientras el desafío está publicado—. `access` dice por cuál se leyó.
+      summary: "Un desafío: el propio, el que se revisa (0081) o aquél al que la organización activa fue invitada (0089). La invitada lo recibe recortado y con sus receivedInvitations"
       responses:
-        "200": {description: Detalle con need de origen, content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
+        "200": {description: "Detalle con need de origen. Leído por invitación: priority, infoRequest, infoRequestedAt, reviewedAt, closedAt y closureReason van en null", content: {application/json: {schema: {$ref: "#/components/schemas/Challenge"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.challenge.view"}
-        "404": {$ref: "#/components/responses/NotFound"}
+        "404":
+          description: "Inexistente, o no es de la organización activa, ni lo revisa, ni fue invitada a él con una invitación vigente y el desafío publicado — VT_NOT_FOUND. Los casos no se distinguen entre sí"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
     patch:
       tags: [challenges]
@@ -4184,7 +4226,12 @@ paths:
                 availability: {type: string, nullable: true}
       responses:
         "200":
-          description: Capacidad actualizada
+          description: >-
+            Capacidad como quedó, con validacionAnulada: qué anuló esta edición
+            (sello_anulado, revision_anulada) o null. Un cambio real deja la
+            capacidad declarada y sin sello, y audita CapabilityUpdated; si
+            ningún valor difiere no se escribe ni se audita nada y la capacidad
+            vuelve tal como estaba (I-13, concilio del 09-10-2026).
           content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
         "400":
           description: Datos inválidos — VT_VALIDATION_FAILED
@@ -4203,6 +4250,16 @@ paths:
       tags: [capabilities]
       operationId: setCapabilityValidation
       summary: Cambiar el estado de validación de una capacidad propia
+      description: >-
+        Control de dos personas (#344, interinas I-14 e I-15 del concilio del
+        09-10-2026). Validar o rechazar es un dictamen: no lo da quien registró
+        la capacidad ni quien editó su contenido por última vez, y sin autora
+        no se da desde la aplicación. Devolver una validada o rechazada a
+        declarada o a en_revision retira ese dictamen: lo hace quien podría
+        darlo, o quien lo puso. Entre declarada y en_revision no hay dictamen:
+        «pedir revisión» está abierto a cualquier gestora de la universidad,
+        también a la autora. Lo que puede hacer quien mira llega en
+        puedeValidar y puedeRetirarDictamen de la propia capacidad.
       x-vt-policy: capability.update
       requestBody:
         required: true
@@ -4220,7 +4277,9 @@ paths:
           description: Estado fuera del catálogo — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden.capability.update"}
+        "403":
+          description: "Lo lanza el servicio, con un mensaje que dice qué pasó y qué hacer — VT_AUTH_FORBIDDEN: quien pide validar o rechazar registró la capacidad o editó su contenido por última vez; no consta quién la registró (I-14); o quien pide devolverla a declarada o a en_revision no puede retirar el dictamen que otra persona puso. Del guard: sin contexto de organización activo — VT_CONTEXT_INVALID; el rol del contexto no es gestor_institucional o la organización no es una universidad (I-4, #330) — VT_AUTH_FORBIDDEN; en act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Capacidad inexistente, ajena o con id malformado — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -4549,7 +4608,7 @@ paths:
           description: Candidato inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "El candidato no está en la lista corta, o ya tiene una invitación en curso — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "El candidato no está en la lista corta, ya tiene una invitación en curso, o su capacidad dejó de estar compartida con la organización (0089: no se invita por una capacidad retirada) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -4559,7 +4618,27 @@ paths:
     post:
       tags: [matching]
       operationId: respondCollaborationInvitation
-      summary: Registrar la respuesta a una invitación
+      # 0089 (#343). Dos caminos, y el servidor elige por DE QUIÉN es la
+      # invitación, nunca por algo del cuerpo:
+      #   · es de la organización activa (la que invita): anota la respuesta
+      #     que le dieron por otro medio, como antes de la 0089, mientras la
+      #     invitación SIGA enviada y en plazo. Una respuesta ya dada no la
+      #     pisa (C-2 de #343, 13-10-2026): 409;
+      #   · la RECIBIÓ la organización activa: la responde ella misma, mientras
+      #     está enviada y en plazo y el desafío sigue publicado.
+      # En los dos el evento CollaborationInvitationAnswered va a la bitácora
+      # de la organización que responde, con el desafío como sujeto y, en
+      # detail, sólo disposition, capabilityId y respondedBy. La nota vive en
+      # responseNote.
+      #
+      # QUIÉN RESPONDIÓ QUEDA ESCRITO (concilio del 13-10-2026, P8). La
+      # invitación guarda de qué LADO vino la respuesta y qué persona la
+      # registró, y la base lo comprueba contra quien escribe: ninguna de las
+      # dos organizaciones firma por la otra. Por el API sale sólo el lado
+      # (respondedBy: invited | inviter), a las dos partes; la persona no sale
+      # por ninguna ruta. Si quien invita debe poder anotar respuestas sigue
+      # sin decidir (C-3 de #343): la ruta se conserva, y ahora se distingue.
+      summary: "Responder una invitación: la organización invitada responde la que recibió (0089), o la que invita anota la respuesta que le dieron"
       x-vt-policy: match.manage
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -4575,15 +4654,15 @@ paths:
           description: Invitación respondida
           content: {application/json: {schema: {$ref: "#/components/schemas/CollaborationInvitation"}}}
         "400":
-          description: "Respuesta fuera de aceptada/rechazada — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Respuesta fuera de aceptada/rechazada, o note que no es texto — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Invitación inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: "Invitación inexistente, o que la organización activa ni envió ni recibió, o que recibió y ya no está vigente (la rechazó, expiró o venció su plazo) — VT_NOT_FOUND; los casos no se distinguen. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Ya no está pendiente, o venció — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que INVITA: la invitación ya no está enviada —ya tiene respuesta, la diera la invitada o se anotara antes, o se marcó expirada— o venció su plazo; una respuesta ya dada no se cambia, tampoco si llegó mientras se anotaba (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -5070,7 +5149,7 @@ paths:
     get:
       tags: [work-queue]
       operationId: getWorkQueue
-      summary: "Bandeja: pendientes de desafíos, proyectos, reuniones y convenios, por urgencia"
+      summary: "Bandeja: pendientes de desafíos, invitaciones recibidas, proyectos, reuniones y convenios, por urgencia"
       x-vt-policy: need.view
       responses:
         "200":
@@ -5087,14 +5166,20 @@ paths:
                       type: object
                       required: [tipo, id, titulo, estado, siguienteAccion, plazo, urgencia]
                       properties:
-                        tipo: {type: string, enum: [challenge, project, meeting_agreement, agreement]}
+                        # collaboration_invitation (0089, #343): una invitación a
+                        # colaborar que la organización activa RECIBIÓ y todavía
+                        # no respondió. `id` es el de la invitación —con él se
+                        # responde—, `titulo` el del desafío, `plazo` el día en
+                        # que vence y `desafioId` la ficha a la que lleva.
+                        tipo: {type: string, enum: [challenge, project, meeting_agreement, agreement, collaboration_invitation]}
                         id: {type: string, format: uuid}
                         titulo: {type: string}
                         estado: {type: string}
                         siguienteAccion: {type: string}
-                        plazo: {type: string, format: date, nullable: true}
+                        plazo: {type: string, format: date, nullable: true, description: "Fecha límite como DÍA de calendario (AAAA-MM-DD); null si no tiene. En tipo collaboration_invitation es el día en que vence la invitación en la zona del negocio, America/Santiago, y no el día UTC de su expiresAt: una que vence a las 22:30 de Chile lleva ese día aunque en UTC ya sea el siguiente (#343). Es un día, no un instante: no se pasa por un objeto de fecha con huso"}
                         urgencia: {type: string, enum: [atrasado, por_vencer, sin_plazo]}
-                        organizacion: {type: string, nullable: true, description: "Sólo en desafíos: nombre de la organización que lo presenta cuando NO es la activa (enviado a su revisión de admisibilidad, 0081); null si es propio"}
+                        organizacion: {type: string, nullable: true, description: "Nombre de la organización que lo presenta cuando NO es la activa: un desafío enviado a su revisión de admisibilidad (0081) o una invitación a colaborar que le enviaron (0089). null o ausente si es propio"}
+                        desafioId: {type: string, format: uuid, description: "SÓLO en tipo collaboration_invitation: el desafío al que invitan. La ficha del pendiente es GET /challenges/{desafioId}"}
                   resumen:
                     type: object
                     required: [total, atrasados, porVencer]
@@ -6585,7 +6670,28 @@ components:
             - {$ref: "#/components/schemas/ContextOption"}
           nullable: true
           description: "null cuando la sesión está autenticada pero todavía no hay contexto activo"
-        lastOrganizationId: {type: string, format: uuid, nullable: true, description: "B-04 — última org usada por este usuario en esta sesión"}
+        lastOrganizationId: {type: string, format: uuid, nullable: true, description: "B-04 — organización de la última membresía que esta identidad activó (la de lastMembershipId: las dos son null o ninguna lo es). Se recuerda por identidad, no por sesión: sobrevive a volver a entrar. Sola no dice a qué contexto volver —puede haber dos membresías en la misma organización—: para eso está lastMembershipId. Sólo en GET /session"}
+        lastMembershipId:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            La última membresía que esta identidad activó (#337), siga o no
+            vigente. Es memoria, no permiso: no autoriza nada ni dice que se
+            pueda abrir. null si nunca activó un contexto, o si el servidor no
+            puede decir cuál fue la última (dos con la misma fecha de uso: no
+            adivina). La decide el servidor por la identidad de la sesión;
+            ningún parámetro del cliente la cambia (ADR-026). Sólo en GET
+            /session.
+        lastMembershipAvailable:
+          type: boolean
+          description: >-
+            true sólo si lastMembershipId es HOY una membresía activa y vigente
+            de la identidad, es decir, si está en GET /contexts, donde sale con
+            lastUsed true (#337). false si no hay última membresía, o si la que
+            hubo fue revocada, suspendida o venció: entonces la interfaz no
+            abre ningún contexto por su cuenta —tampoco otro de la misma
+            organización— y pide elegir. Sólo en GET /session.
         availableContexts:
           type: integer
           minimum: 0
@@ -6625,7 +6731,15 @@ components:
         role: {type: string}
         ecosystemId: {type: string, format: uuid, nullable: true, description: Brecha B-01 — opcional hasta que exista la entidad}
         ecosystemName: {type: string, nullable: true}
-        lastUsed: {type: boolean, description: Brecha B-04}
+        lastUsed:
+          type: boolean
+          description: >-
+            Brecha B-04, #337. Sólo en GET /contexts: true en la opción que es
+            la última membresía que la identidad activó. Como mucho UNA opción
+            lo lleva en true, y NINGUNA si nunca activó un contexto o si esa
+            membresía ya no está vigente (no aparece en la lista, y no se marca
+            otra en su lugar). Lo decide el servidor; la interfaz abre sola la
+            marcada y, si no hay ninguna, pide elegir.
     NeedDraftInput:
       type: object
       properties:
@@ -6645,7 +6759,7 @@ components:
         id: {type: string, format: uuid}
         title: {type: string}
         description: {type: string}
-        originalText: {type: string, nullable: true, readOnly: true, description: Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001)}
+        originalText: {type: string, nullable: true, readOnly: true, description: "Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001). SÓLO en respuestas de UNA necesidad; GET /needs (listado) no lo lleva, ni propio ni ajeno. En GET /needs/{id} llega a la dueña y a las lecturas ajenas de las migraciones 0081 y 0083, como antes de #327 (si debe seguir viajando en una lectura ajena es una decisión que falta)"}
         territory: {type: string, nullable: true, description: "Texto que se muestra. Con comuna es el nombre oficial (igual a communeName); sin ella, el texto libre de las necesidades anteriores a #296."}
         communeCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna, o null si la necesidad no tiene comuna (#296)."}
         communeName: {type: string, nullable: true, readOnly: true, description: "Nombre oficial de la comuna, derivado del catálogo a partir de communeCut; null sin comuna."}
@@ -6656,8 +6770,8 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
-        organizationName: {type: string, nullable: true, readOnly: true, description: "SÓLO en GET /needs/{id}: nombre de la organización dueña de la necesidad (0081)"}
-        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "SÓLO en GET /needs/{id}: false cuando la necesidad es de otra organización y se lee por ser el origen de un desafío enviado a la revisión de admisibilidad de la organización activa, o —0083, decisión del dueño del 02-10-2026— por estar converted, ser de una empresa y leerla una universidad; en ese caso es de sólo lectura"}
+        organizationName: {type: string, nullable: true, readOnly: true, description: "En GET /needs y GET /needs/{id}: nombre de la organización dueña de la necesidad (0081; en el listado desde #327). Es una persona jurídica: de quien creó la necesidad no viaja nada, ni su identificador ni su nombre, y el id de la organización tampoco. Las respuestas de escritura (POST, PATCH, apply-suggestion) no lo llevan: sólo escribe la dueña"}
+        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "En GET /needs y GET /needs/{id}: true cuando la necesidad es de la organización del contexto; false cuando es de otra y se lee —en sólo lectura: toda escritura sobre ella responde 404 o 403— por uno de estos motivos. En el listado (#327, migración 0092): está converted, es de una empresa de la misma región y la lee una universidad. Por id además: es el origen de un desafío con envío vigente a la revisión de admisibilidad de la organización activa (0081), o está converted, es de una empresa y la lee una universidad (0083, decisión del dueño del 02-10-2026). La interfaz decide con este campo qué ofrecer; no con una lista de roles. Las respuestas de escritura no lo llevan"}
         challengeId: {type: string, format: uuid, nullable: true, readOnly: true, description: "SÓLO en GET /needs/{id}: el desafío nacido de esta necesidad, si quien lee puede verlo. Null si no hay o si quien lee no puede verlo (la universidad que lee una necesidad convertida no ve su desafío)."}
         challengeStatus: {type: string, nullable: true, readOnly: true, enum: [draft, submitted, admissible, published, closed], description: "SÓLO en GET /needs/{id}: estado de ese desafío; null cuando challengeId es null"}
     ChallengeDraftInput:
@@ -6672,12 +6786,12 @@ components:
       required: [id, title, status, visibility, createdAt, version]
       properties:
         id: {type: string, format: uuid}
-        needId: {type: string, format: uuid, nullable: true, description: Vínculo trazable (VT-M03-RF-002); null si creación directa (VT-M03-RF-003)}
+        needId: {type: string, format: uuid, nullable: true, description: "Vínculo trazable (VT-M03-RF-002); null si creación directa (VT-M03-RF-003). SIEMPRE null cuando access = invitation: la invitación no entrega la necesidad de origen (decisión interina C de la 0089; C-5 de #343), así que para la invitada null no significa «creación directa»"}
         title: {type: string}
         objective: {type: string, nullable: true}
         scope: {type: string, nullable: true}
         status: {type: string, enum: [draft, submitted, admissible, published, closed], description: "Desde 0036 (06-09-2026) los cinco son alcanzables por las acciones de /challenges/{id}/actions/*. Antes decía «Solo draft es alcanzable en VS-01»"}
-        visibility: {type: string, enum: [private, ecosystem, public]}
+        visibility: {type: string, enum: [private, ecosystem, public], description: "El valor guardado. NO dice quién lo lee: enviar a matching lo pone en ecosystem y ninguna política de la base consulta la columna. Quién lo lee de verdad está en visibleTo (#343); la pantalla pinta ése"}
         # Los nueve campos siguientes los devuelve `comoDesafio`
         # (controllers/challenges.controller.ts) en TODAS las respuestas de
         # desafío desde 0036; el esquema no los tenía (#71, 29-09-2026).
@@ -6695,7 +6809,33 @@ components:
         # desafío con la organización que revisa su admisibilidad, así que un
         # desafío leído puede ser de otra organización.
         organizationName: {type: string, nullable: true, readOnly: true, description: "Nombre de la organización que presenta el desafío"}
-        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "false cuando el desafío es de otra organización y se lee por haber sido enviado a la revisión de admisibilidad de la organización activa: sólo se puede leer y decidir (actions/review)"}
+        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "false cuando el desafío es de otra organización. Por qué se lee entonces lo dice access"}
+        # 0089 (#343, DECISIÓN INTERINA I-10 del 08-10-2026). `access` y
+        # `visibleTo` los devuelve `comoDesafio` en TODAS las respuestas de
+        # /challenges. No están en `required` porque POST
+        # /needs/{id}/actions/convert arma su Challenge aparte y no los trae: ahí
+        # el desafío acaba de nacer en borrador y sólo lo lee su organización.
+        # `receivedInvitations` tampoco está en `required`, por otro motivo: sólo
+        # viaja cuando access = invitation.
+        access:
+          type: string
+          readOnly: true
+          enum: [owner, admissibility_review, invitation]
+          description: "Por qué lee este desafío la organización activa. owner: es suyo. admissibility_review: se lo enviaron a revisar (0081): lee y decide en actions/review. invitation: la invitaron a colaborar (0089): sólo lee, y responde su invitación en /collaboration-invitations/{id}/actions/respond"
+        visibleTo:
+          type: object
+          readOnly: true
+          description: "QUIÉN PUEDE LEER el desafío en este momento, calculado de lo que la base deja pasar y no de la etiqueta visibility. Es lo que la pantalla tiene que decir (#343)"
+          required: [owner, admissibilityReviewer, invitedOrganizations]
+          properties:
+            owner: {type: boolean, enum: [true], description: "Su organización lo lee siempre"}
+            admissibilityReviewer: {type: boolean, description: "true si lo lee además la organización que revisa su admisibilidad: tiene un envío vigente (0082: no es borrador y fue enviado a revisión sin haber vuelto a borrador)"}
+            invitedOrganizations: {type: integer, minimum: 0, nullable: true, description: "A cuántas organizaciones les abre el desafío una invitación vigente (aceptada, o enviada y en plazo) mientras está publicado; 0 si a ninguna o si no está publicado. Sólo se informa a la dueña: null cuando access no es owner, que significa «no se informa», no «ninguna»"}
+        receivedInvitations:
+          type: array
+          readOnly: true
+          description: "Las invitaciones VIGENTES que la organización activa recibió a este desafío. PRESENTE SÓLO cuando access = invitation; con owner y admissibility_review el campo no viaja (no llega como lista vacía). Quien lo consuma decide por access, no por la longitud de la lista"
+          items: {$ref: "#/components/schemas/ReceivedInvitation"}
     AiSuggestions:
       type: object
       required: [suggestions]
@@ -7224,11 +7364,52 @@ components:
         ownedByMe: {type: boolean}
         puedeValidar:
           type: boolean
-          description: Indica si el usuario activo puede dictaminar validación sobre esta capacidad
+          description: >-
+            Quien mira puede validar o rechazar esta capacidad. Es la misma
+            decisión que toma PATCH /capabilities/{id}/validation, con sus dos
+            escalones. Primero el del guard: false si el rol del contexto no es
+            gestor_institucional o su organización no es una universidad
+            (capability.update, I-4). Después el del servicio: false si la
+            registró, si editó su contenido por última vez o si no consta quién
+            la registró. Y false si la capacidad es de otra organización.
         motivoNoPuedeValidar:
           type: string
           nullable: true
-          description: Motivo visible si no puede validar (segregación de funciones o sin autor)
+          description: >-
+            Texto para la persona, qué pasó y qué hacer, cuando puedeValidar es
+            false sobre una capacidad propia; null si puede o si es ajena. Es el
+            mismo texto del 403 que recibiría: el del guard si su rol o el tipo
+            de su organización no mantienen capacidades, o el del servicio. Si
+            en la universidad no queda otra gestora que pueda validarla, dice
+            ese paso: que la administración de la plataforma incorpore a otra
+            (concilio del 09-10-2026, P3b).
+        puedeRetirarDictamen:
+          type: boolean
+          description: >-
+            La capacidad está validada o rechazada y quien mira puede devolverla
+            a declarada o a en_revision («Quitar validación»): quien podría
+            validarla, o quien puso ese dictamen, y siempre que su rol y el tipo
+            de su organización mantengan capacidades (fuera de una universidad
+            es false aunque el dictamen sea suyo: el guard niega la escritura).
+            false también cuando no hay dictamen que retirar o la capacidad es
+            ajena.
+        motivoNoPuedeRetirarDictamen:
+          type: string
+          nullable: true
+          description: Texto para la persona cuando hay un dictamen y quien mira no puede retirarlo, el mismo del 403 que recibiría; null en cualquier otro caso
+        validacionAnulada:
+          type: string
+          enum: [sello_anulado, revision_anulada]
+          nullable: true
+          description: >-
+            SÓLO en la respuesta de PATCH /capabilities/{id}; ni la ficha ni el
+            listado lo traen. Qué anuló esa edición, con el mismo código que
+            queda en la bitácora (CapabilityUpdated, detail.code):
+            sello_anulado si la capacidad estaba validada o rechazada,
+            revision_anulada si estaba en_revision, y null si no anuló nada
+            (estaba declarada, o no difería ningún valor y no se escribió). No
+            se deduce comparando validationStatus antes y después: si alguien
+            valida entre la carga y el guardado, los dos son declarada.
         createdAt: {type: string, format: date-time}
     MatchCandidate:
       type: object
@@ -7249,19 +7430,53 @@ components:
         invitationId: {type: string, format: uuid, nullable: true}
         invitationStatus: {type: string, enum: [enviada, aceptada, rechazada, expirada], nullable: true}
         invitationExpiresAt: {type: string, format: date-time, nullable: true}
+        invitationRespondedBy:
+          type: string
+          enum: [invited, inviter]
+          nullable: true
+          description: "De qué LADO vino la respuesta de esa invitación (0089, #343; concilio del 13-10-2026). invited: la respondió la organización invitada, por su ruta. inviter: la organización que invita —la que lee este listado— dejó anotada la respuesta que le dieron por otro medio. null mientras la invitación no tiene respuesta (enviada o expirada), o si el candidato no tiene invitación. Una invitación aceptada con inviter NO es una aceptación de la otra parte. Es un código de parte, no una persona: quién la registró no viaja"
         createdAt: {type: string, format: date-time}
     CollaborationInvitation:
       type: object
-      required: [id, candidateId, status, sentAt, expiresAt]
+      # `candidateId` salió de `required` con la 0089 (#343): lo recibe siempre
+      # la organización que INVITA, y nunca la invitada cuando responde.
+      required: [id, status, sentAt, expiresAt]
       properties:
         id: {type: string, format: uuid}
-        candidateId: {type: string, format: uuid}
+        candidateId: {type: string, format: uuid, description: "El candidato del que cuelga la invitación. Presente para la organización que invita (en actions/invite siempre; en actions/respond cuando es ella quien anota la respuesta). AUSENTE cuando quien responde es la organización invitada: el candidato es de quien busca y la invitada no recibe ni su identificador"}
         status: {type: string, enum: [enviada, aceptada, rechazada, expirada]}
         message: {type: string, nullable: true}
         sentAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
         respondedAt: {type: string, format: date-time, nullable: true}
         responseNote: {type: string, nullable: true}
+        respondedBy:
+          type: string
+          enum: [invited, inviter]
+          nullable: true
+          description: "De qué LADO vino la respuesta (0089, #343; concilio del 13-10-2026). invited: respondió la organización invitada. inviter: la anotó la organización que invita. null mientras no hay respuesta (en actions/invite, siempre). En actions/respond es el lado de quien llama: inviter cuando anota quien invita, invited cuando responde la invitada. Es un código de parte, no una persona: el identificador y el nombre de quien la registró no salen por el API"
+    # 0089 (#343). Lo que la organización INVITADA lee de su invitación. No
+    # lleva el candidato ni quién la envió: el candidato —con su fundamento y su
+    # puntaje— es de la organización que busca (0014, I-10), y la invitada no lo
+    # lee por ninguna ruta.
+    ReceivedInvitation:
+      type: object
+      required: [id, status, sentAt, expiresAt, capabilityId]
+      properties:
+        id: {type: string, format: uuid, description: "Con él se responde: POST /collaboration-invitations/{id}/actions/respond"}
+        status: {type: string, enum: [enviada, aceptada], description: "Sólo las vigentes: enviada (y en plazo: se puede responder) o aceptada. Una rechazada, expirada o vencida deja de leerse"}
+        message: {type: string, nullable: true, description: "Lo que escribió quien invita"}
+        sentAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time, description: "Hasta cuándo se puede responder: un INSTANTE. El día que le corresponde es el de la zona del negocio, America/Santiago —el mismo que trae plazo en /work-queue—; la pantalla que lo pinte tiene que hacerlo en esa zona, no en la del navegador ni en UTC, para decir el mismo día que la bandeja (#343)"}
+        respondedAt: {type: string, format: date-time, nullable: true}
+        responseNote: {type: string, nullable: true}
+        respondedBy:
+          type: string
+          enum: [invited, inviter]
+          nullable: true
+          description: "QUIÉN respondió esta invitación, como LADO (0089, #343; concilio del 13-10-2026). invited: la respondió la propia organización, la invitada. inviter: la organización que invita dejó anotada una respuesta; ocurre cuando la respuesta se le dio por otro medio, y la pantalla tiene que poder decirlo, porque la invitación figura aceptada sin que nadie de la organización invitada la haya aceptado aquí. null mientras está pendiente (status = enviada). Es un código de parte, no una persona"
+        capabilityId: {type: string, format: uuid, description: "La capacidad PROPIA por la que la invitan"}
+        capabilityTitle: {type: string, nullable: true}
     IndicatorDefinition:
       type: object
       required: [code, name, unit, scopeLevel, status]

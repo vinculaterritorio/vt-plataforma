@@ -104,6 +104,30 @@
   color: var(--vt-sem-text-link);
 }
 
+/*
+ * H-01 de ui-ux (#343). Bajo 768 px el título de un pendiente es un destino
+ * táctil autónomo: 44 px de alto, que es el mínimo del sistema en móvil.
+ *
+ * `--vt-density-control` y no el número: `tokens.css` lo fija en 44px bajo
+ * 768 px para TODA densidad («Móvil: densidad forzada a comfortable y objetivos
+ * táctiles de 44px»), así que aquí dentro vale 44 px siempre, y sigue al
+ * sistema si un día cambia.
+ *
+ * QUÉ CUBRÍA YA, y por qué se escribe igual. `globals.css` da ese mismo alto a
+ * todo enlace que sea el hijo ÚNICO de su párrafo (`p > a:only-child`), y este
+ * lo es, así que leído en el código ya llegaba a 44 px. Pero eso dependía de
+ * que nadie metiera un segundo elemento en el párrafo del título. Escrito
+ * aquí, el alto es del componente y no de su marcado. Ni lo de antes ni esto
+ * se ha medido en un navegador.
+ */
+@media (max-width: 767px) {
+  .titulo a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--vt-density-control);
+  }
+}
+
 .siguiente {
   margin: 0;
   font-size: 13.5px;

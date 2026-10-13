@@ -31,6 +31,13 @@
  * aparecen aquí, con el nombre de quien los presenta (`organizacion`). Es el
  * pendiente que hacía falta para que la operación base se pudiera completar.
  *
+ * Y desde la 0089 (#343) hay una segunda, por lo mismo: las INVITACIONES a
+ * colaborar que esta organización recibió y todavía no respondió. Hasta
+ * entonces la invitada no se enteraba nunca: la empresa invitaba, la pantalla
+ * decía «Invitación enviada» y a la universidad su bandeja le decía «No hay
+ * nada pendiente». Es el quinto tipo, y éste sí tiene estado de espera y fecha:
+ * `enviada`, con el plazo de la invitación.
+ *
  * Y es la bandeja de la ORGANIZACIÓN, no de la persona: RLS acota al tenant, y
  * repartir por persona exige una asignación que hoy sólo existe en los acuerdos
  * de reunión. Está dicho aquí para que no se confunda con un descuido.
@@ -47,6 +54,7 @@ import {
   type Pendiente,
 } from "../bandeja/pendiente";
 import * as desafios from "../modules/challenges/challenge.service";
+import * as invitaciones from "../modules/matching/match.service";
 import * as proyectos from "../modules/projects/project.service";
 import * as reuniones from "../modules/meetings/meeting.service";
 import * as convenios from "../modules/agreements/agreement.service";
@@ -75,12 +83,16 @@ export class BandejaController {
       // hasta que la función lo retira. Intercalado con las otras tres, las
       // demás consultas correrían con un alcance que no es el suyo.
       const deDesafios = await desafios.pendientes(tx, ctx);
+      // Las invitaciones recibidas (0089), también ANTES y solas, y DESPUÉS de
+      // los desafíos y no a la vez: declaran otro alcance —el de invitación—, el
+      // GUC lleva un solo valor y cada función retira el suyo al terminar.
+      const deInvitaciones = await invitaciones.pendientes(tx, ctx);
       const partes = await Promise.all([
         proyectos.pendientes(tx, ctx),
         reuniones.pendientes(tx, ctx),
         convenios.pendientes(tx, ctx),
       ]);
-      return [deDesafios, ...partes].flat() as SinUrgencia[];
+      return [deDesafios, deInvitaciones, ...partes].flat() as SinUrgencia[];
     });
 
     const items = ordenarPendientes(

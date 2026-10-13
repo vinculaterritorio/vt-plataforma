@@ -123,3 +123,41 @@ export async function withAdmissibilityReviewContext<T>(
     return resultado;
   });
 }
+
+/**
+ * Declara el alcance de INVITACIÓN RECIBIDA para la transacción — 0089, #343.
+ *
+ * Invitar a una organización a colaborar en un desafío es un acto explícito de
+ * su dueña, con sello humano (la lista corta, RF-004). Las políticas de la 0089
+ * sólo se abren si la transacción declara `vt.alcance = 'invitacion'`: con él,
+ * la organización INVITADA lee su invitación mientras está vigente y el desafío
+ * mientras está publicado, y puede responder su invitación. Sin él ve lo mismo
+ * que cualquier otra, sólo lo suyo: los listados, la exportación, los
+ * indicadores y la copia de la organización no cambian de alcance.
+ *
+ * No es un interruptor: la base comprueba que el inquilino sea la organización
+ * que la invitación nombra (`invited_organization_id`, sellada por el motor) y
+ * que la invitación esté vigente (DECISIÓN INTERINA del 08-10-2026, I-10:
+ * aceptada, o enviada y en plazo). Declararlo desde una organización que nadie
+ * invitó da cero filas ajenas.
+ *
+ * Es un alcance DISTINTO del de admisibilidad y no se combinan: el GUC lleva un
+ * solo valor. Una operación que necesite los dos hace dos lecturas, cada una
+ * con el suyo.
+ *
+ * El alcance se RETIRA al terminar `fn`, igual que el de admisibilidad y por lo
+ * mismo. NO se llama dentro de un `Promise.all` con otras consultas de la misma
+ * transacción.
+ */
+export async function withInvitationContext<T>(
+  tx: Tx,
+  ctx: RequestContext,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return withTenantContext(tx, ctx, async (t) => {
+    await t.query("SELECT set_config('vt.alcance', 'invitacion', true) AS _ctx_set");
+    const resultado = await fn(t);
+    await t.query("SELECT set_config('vt.alcance', '', true) AS _ctx_set");
+    return resultado;
+  });
+}

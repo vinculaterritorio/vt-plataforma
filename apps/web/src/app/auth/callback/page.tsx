@@ -17,6 +17,10 @@ import styles from './page.module.css';
 /**
  * Espejo de los mensajes del BFF (auth.service.ts). Dicen qué pasó y qué hacer, sin
  * nombrar servicios ni códigos internos a la persona.
+ *
+ * La vinculación y el acceso se piden a la administración de la PLATAFORMA: desde
+ * L-196 (decisión del dueño, 07-10-2026) ningún rol de organización los da (N4
+ * del CONTRA de #337). Lo vigila `__tests__/quien-da-acceso.test.ts`.
  */
 const MENSAJES: Record<string, string> = {
   VT_AUTH_STATE_INVALID:
@@ -24,9 +28,9 @@ const MENSAJES: Record<string, string> = {
   VT_AUTH_FAILED:
     'No pudimos verificar tus credenciales. Vuelve a la pantalla de acceso e inténtalo otra vez.',
   VT_AUTH_LINK_PENDING:
-    'Tu cuenta coincide con una identidad existente y necesita revisión de un administrador. Escribe a quien administra tu institución para completar la vinculación.',
+    'Tu cuenta coincide con una identidad existente y necesita revisión de un administrador. Escribe a quien administra la plataforma para completar la vinculación.',
   VT_AUTH_NO_MEMBERSHIP:
-    'Tu cuenta es válida pero todavía no pertenece a ninguna organización de la plataforma. Pide a quien administra tu institución que te dé acceso.',
+    'Tu cuenta es válida pero todavía no pertenece a ninguna organización de la plataforma. Pide a quien administra la plataforma que te dé acceso.',
   VT_AUTH_PROVIDER_ERROR:
     'El acceso no se completó. Vuelve a la pantalla de acceso e inténtalo otra vez.',
 };

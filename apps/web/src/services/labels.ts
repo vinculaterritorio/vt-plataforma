@@ -3,6 +3,8 @@
  * Visibilidad ecosystem/public: se nombra el valor, no se ofrece «Compartible con ST» (P-05).
  */
 
+import type { ChallengeVisibleTo } from "@vt/contracts";
+
 export const NEED_STATUS_LABEL: Record<string, string> = {
   draft: "Borrador",
   structured: "Estructurada",
@@ -58,15 +60,89 @@ export function visibilityLabel(visibility: string): string {
  * valor guardado; estas funciones dicen quién lo lee de verdad.
  */
 
-/** Quién lee un desafío de la organización activa, según su estado. */
-export function quienVeElDesafio(desafio: { status: string; visibility: string }): string {
+/*
+ * ─────────────────────── Y DESDE LA 0089, LO DICE EL SERVIDOR (#343)
+ *
+ * Enviar a matching pone `visibility = 'ecosystem'`, y ninguna política de la
+ * base consulta esa columna: es una etiqueta. La ficha de la dueña decía
+ * «Visibilidad: Ecosistema» de un desafío que leían su organización, la
+ * Secretaría Técnica y, desde la 0089, las organizaciones que invitó. Ni «el
+ * ecosistema» lo leía, ni la frase nombraba a quien sí.
+ *
+ * El API entrega ahora `visibleTo`: quién puede leerlo EN ESTE MOMENTO,
+ * calculado de lo que la base deja pasar. Cuando viene, manda sobre la
+ * etiqueta. Cuando no viene —un API anterior a la 0089, que es lo que hay en
+ * producción mientras la web se despliega antes que él— se dice lo de antes.
+ *
+ * LEARN-056, regla 3: cada política que amplía quién lee lleva, en el mismo
+ * cambio, el rótulo de la pantalla de la dueña que lo dice.
+ */
+
+/** Lo que hace falta de un desafío para decir quién lo lee. */
+export interface LecturaDeDesafio {
+  status: string;
+  visibility: string;
+  /** Quién lo lee ahora, según el servidor (0089). Ausente con un API anterior. */
+  visibleTo?: ChallengeVisibleTo;
+}
+
+const ST_REVISA = "Tu organización y la Secretaría Técnica, que revisa su admisibilidad";
+const ST_LEE = "Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo";
+
+/** «1 organización invitada» o «3 organizaciones invitadas», sin «(s)». */
+function organizacionesInvitadas(cuantas: number): string {
+  return cuantas === 1
+    ? "1 organización invitada a colaborar"
+    : `${cuantas} organizaciones invitadas a colaborar`;
+}
+
+/** Quién lee un desafío PROPIO, con lo que calculó el servidor. */
+function quienLoLeeSegunElServidor(status: string, lectores: ChallengeVisibleTo): string {
+  // `null` es «no se informa», y a la dueña siempre se le informa: aquí es 0.
+  const invitadas = lectores.invitedOrganizations ?? 0;
+  if (invitadas === 0) {
+    // Sólo su organización: el mismo texto que un borrador, diga lo que diga
+    // la etiqueta guardada.
+    if (!lectores.admissibilityReviewer) return visibilityLabel("private");
+    return status === "submitted" ? ST_REVISA : ST_LEE;
+  }
+  const quienes = organizacionesInvitadas(invitadas);
+  if (lectores.admissibilityReviewer) {
+    return `Tu organización, la Secretaría Técnica y ${quienes}, que lo leen sin poder cambiarlo`;
+  }
+  return `Tu organización y ${quienes}, que lo ${invitadas === 1 ? "lee" : "leen"} sin poder cambiarlo`;
+}
+
+/** Quién lee un desafío de la organización activa. */
+export function quienVeElDesafio(desafio: LecturaDeDesafio): string {
+  if (desafio.visibleTo) return quienLoLeeSegunElServidor(desafio.status, desafio.visibleTo);
+  // Sin `visibleTo`: la regla anterior a la 0089, por estado.
   if (desafio.visibility !== "private" || desafio.status === "draft") {
     return visibilityLabel(desafio.visibility);
   }
-  if (desafio.status === "submitted") {
-    return "Tu organización y la Secretaría Técnica, que revisa su admisibilidad";
+  return desafio.status === "submitted" ? ST_REVISA : ST_LEE;
+}
+
+/**
+ * Quién lee un desafío de OTRA organización que la activa lee para revisar su
+ * admisibilidad (0081). «Privada» a secas sería falso: lo ve su organización
+ * y, porque lo envió a revisión, también ésta.
+ *
+ * A quien lee desde fuera el servidor no le dice a cuántas se invitó
+ * (`invitedOrganizations: null`, «no se informa»): a quién más se invitó es
+ * información de la dueña. Por eso aquí no hay número. Sí se dice la regla,
+ * que es pública: mientras el desafío está publicado lo leen además las
+ * organizaciones que su dueña invite (decisión interina B de la 0089; si
+ * cambia, cambia esta frase).
+ */
+export function quienVeElDesafioAjeno(desafio: LecturaDeDesafio): string {
+  const conQuienRevisa = "Su organización y quien revisa su admisibilidad";
+  if (desafio.visibleTo) {
+    return desafio.status === "published"
+      ? "Su organización, quien revisa su admisibilidad y las organizaciones que invite a colaborar"
+      : conQuienRevisa;
   }
-  return "Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo";
+  return desafio.visibility === "private" ? conQuienRevisa : visibilityLabel(desafio.visibility);
 }
 
 /**
@@ -151,6 +227,21 @@ const AUDIT_LABEL: Record<string, string> = {
   ChallengePrioritized: "Prioridad fijada",
   ChallengeClassified: "Clasificación añadida",
   ChallengeUnclassified: "Clasificación retirada",
+  // M04 · matching. Los cinco llevan el DESAFÍO como sujeto, así que salen en
+  // su historial, y ninguno tenía etiqueta: la dueña leía
+  // «CollaborationInvitationSent» entre «Enviado a matching» y «Cerrado». El
+  // quinto llegó a ese historial con la 0089 (#343): hasta entonces su sujeto
+  // era el id del candidato y no aparecía en el de ningún desafío. Un test lee
+  // los eventType de `match.service.ts` y exige etiqueta para cada uno.
+  //
+  // «Propuesta» y «pasada a la lista corta» son dos actos (RF-004, P0): la
+  // etiqueta no los junta. «A colaborar», porque «Invitación enviada» a secas
+  // ya es la de una membresía.
+  MatchCandidateProposed: "Capacidad propuesta como candidata",
+  MatchCandidateShortlisted: "Candidata pasada a la lista corta",
+  MatchCandidateDiscarded: "Candidata descartada",
+  CollaborationInvitationSent: "Invitación a colaborar enviada",
+  CollaborationInvitationAnswered: "Invitación a colaborar respondida",
   NeedCreated: "Necesidad creada",
   NeedUpdated: "Borrador guardado",
   Created: "Creada",
@@ -370,9 +461,32 @@ export function capabilitySubjectLabel(tipo: string): string {
  */
 export const CAPABILITY_VISIBILITIES = ["institucional", "ecosistema"] as const;
 
+/**
+ * CON QUIÉN SE COMPARTE UNA CAPACIDAD, DICHO A LA PERSONA: «la región».
+ *
+ * Interina I-6 (07-10-2026, revisada por el concilio el 09-10, P4): «el
+ * alcance es la región, no un "ecosistema"». La entidad ecosistema no existe
+ * —`organization.ecosystem_id` no tiene tabla detrás— y la palabra no le dice
+ * nada a quien lee. El valor del wire sigue siendo `ecosistema`: es el del
+ * CHECK de la base (0013) y cambiarlo es del API, no de esta pantalla.
+ *
+ * Va en UNA constante para que la decisión se deshaga en un sitio si el dueño
+ * no la ratifica: las frases de capacidades la toman de aquí.
+ *
+ * LO QUE ESTA PALABRA NO GARANTIZA, medido el 13-10-2026: la base NO limita
+ * por región. `capability_ecosistema_lectura` (`0013_capacidades.sql`) deja
+ * leer una capacidad compartida a CUALQUIER otra organización de la
+ * plataforma, sea de la región que sea. Por eso ninguna frase dice «sólo la
+ * región»: dice con quién se comparte, no promete que nadie más la vea.
+ * Mientras todas las organizaciones sean de una misma región las dos cosas
+ * coinciden; el día que entre una de otra, o se añade el límite en la base o
+ * esta palabra deja de ser cierta. Esa decisión no es de la web.
+ */
+export const CAPABILITY_SHARED_SCOPE = "la región";
+
 export const CAPABILITY_VISIBILITY_LABEL: Record<string, string> = {
   institucional: "Sólo mi institución",
-  ecosistema: "Compartida con el ecosistema",
+  ecosistema: `Compartida con ${CAPABILITY_SHARED_SCOPE}`,
 };
 
 export function capabilityVisibilityLabel(v: string): string {
@@ -413,6 +527,44 @@ const INVITATION_STATUS_LABEL: Record<string, string> = {
 
 export function invitationStatusLabel(estado: string): string {
   return INVITATION_STATUS_LABEL[estado] ?? estado;
+}
+
+/**
+ * En qué está una invitación que la organización RECIBIÓ (0089, #343). No es
+ * el mapa de arriba: aquél va en minúscula dentro de una frase de quien
+ * invita («invitación enviada»), y a la invitada «enviada» no le dice qué
+ * hacer; a ella le dice que está «Por responder».
+ *
+ * El contrato sólo le entrega las vigentes (`ReceivedInvitationStatus`:
+ * enviada y aceptada). Las otras dos están nombradas por si un día llega una
+ * que dejó de serlo: se dice con una palabra, no con el código.
+ *
+ * Y UNO QUE NO ESTÉ AQUÍ TAMPOCO PINTA SU CÓDIGO (H-04 de ui-ux, #343). Las
+ * demás funciones de este fichero devuelven el valor crudo cuando no lo
+ * conocen (`?? estado`); ésta no. Hasta el 13-10-2026 hacía lo mismo, mientras
+ * dos comentarios —en `InvitacionesRecibidas` y en `ChallengesList`— afirmaban
+ * que un estado inesperado «se nombra, sin pintar su código»: era verdad de
+ * los cuatro de arriba y falso de un quinto. Aquí va dentro de una insignia,
+ * junto a un botón de responder: «retirada» o «RETIRED» a secas es un
+ * identificador interno en pantalla. Se dice que no se reconoce.
+ */
+const RECEIVED_INVITATION_STATUS_LABEL: Record<string, string> = {
+  enviada: "Por responder",
+  aceptada: "Aceptada",
+  rechazada: "Rechazada",
+  expirada: "Vencida",
+};
+
+/** Lo que se pinta de un estado de invitación recibida que este mapa no conoce. */
+export const ESTADO_DE_INVITACION_NO_RECONOCIDO = "Estado no reconocido";
+
+export function receivedInvitationStatusLabel(estado: string): string {
+  // Sólo las claves PROPIAS del mapa. Con `mapa[estado] ?? …` a secas, un
+  // estado llamado «constructor» o «toString» devolvería la función que el
+  // objeto hereda, que no es nula, y eso no es un texto.
+  return Object.prototype.hasOwnProperty.call(RECEIVED_INVITATION_STATUS_LABEL, estado)
+    ? RECEIVED_INVITATION_STATUS_LABEL[estado]!
+    : ESTADO_DE_INVITACION_NO_RECONOCIDO;
 }
 
 /**

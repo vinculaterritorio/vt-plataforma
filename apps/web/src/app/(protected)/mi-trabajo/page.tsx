@@ -54,12 +54,14 @@ export default function HomePage() {
       <div className={styles.page}>
         {/* Sin `organizacion`: no hay contexto, y PageHeader omite la linea
             de sitio en vez de inventar un alcance que la pantalla no tiene. */}
+        {/* Quien asigna membresías es la administración de la plataforma, no «un
+            gestor» (L-196, decisión del dueño del 07-10-2026). */}
         <PageHeader
           titulo="Mi trabajo"
           bajada={
             session.platformAdmin
               ? 'Elige una organización con «Elegir contexto». Actuar no inventa un rol de membresía.'
-              : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, un gestor debe asignarte una membresía.'
+              : 'Para comenzar, elige un contexto con el botón «Elegir contexto» de la barra superior. Si acabas de ingresar con Google y no ves organizaciones, la administración de la plataforma debe asignarte una membresía.'
           }
         />
         <EmptyState

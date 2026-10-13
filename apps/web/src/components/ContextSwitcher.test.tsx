@@ -105,6 +105,23 @@ describe('ContextSwitcher · carga de contextos', () => {
     expect(screen.queryByText('Cargando tus contextos…')).toBeNull();
   });
 
+  /*
+   * L-196 (decisión del dueño, 07-10-2026): ningún rol de organización da
+   * membresías; sólo la administración de la plataforma. Este texto mandaba a
+   * pedírsela a «un gestor institucional» en «el mantenedor de su
+   * organización», que ya no puede darla (#337, H10 del CONTRA).
+   */
+  it('a quien no tiene ninguna le dice quién da las membresías: la administración de la plataforma', async () => {
+    render(<ContextSwitcher onClose={() => {}} />);
+    await act(async () => {
+      resolver([]);
+    });
+    const vacio = screen.getByText(VACIO);
+    expect(vacio.textContent).toContain('la administración de la plataforma');
+    expect(vacio.textContent, 'sigue mandando a pedírsela a un gestor').not.toMatch(/gestor/i);
+    expect(vacio.textContent).not.toContain('mantenedor');
+  });
+
   it('si la carga falla, dice el error y no «no tienes» ni «cargando»', async () => {
     render(<ContextSwitcher onClose={() => {}} />);
     await act(async () => {

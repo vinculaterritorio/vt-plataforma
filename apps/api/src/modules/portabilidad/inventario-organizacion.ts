@@ -114,7 +114,28 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
   { tabla: "capability", sirve: true, orden: "created_at, id" },
   { tabla: "challenge", sirve: true, orden: "created_at, id" },
   { tabla: "challenge_taxonomy", sirve: true, orden: "challenge_id" },
-  { tabla: "collaboration_invitation", sirve: true, orden: "sent_at, id" },
+  // Las invitaciones que la organización ENVIÓ (la fila es de quien invita).
+  // Desde la 0089 (#343) cada respuesta dice de qué lado vino y qué persona la
+  // registró. El LADO sale (`responded_side`); la PERSONA no: cuando respondió la
+  // organización invitada, es una persona de otra organización.
+  {
+    tabla: "collaboration_invitation",
+    sirve: true,
+    orden: "sent_at, id",
+    sinColumnas: [
+      {
+        columna: "responded_by",
+        motivo:
+          "La identidad de la persona que registró la respuesta a la invitación. Cuando " +
+          "respondió la organización invitada, esa persona es de OTRA organización, y la " +
+          "copia de ésta no es por donde sale: a las dos partes sólo se les dice de qué " +
+          "lado vino la respuesta, y eso sí va en la fila (`responded_side`: invitada o " +
+          "quien_invita). Cuando la respuesta la anotó la propia organización, quién fue " +
+          "está en su bitácora (`audit_event`, evento CollaborationInvitationAnswered), " +
+          "que sí viaja en este archivo.",
+      },
+    ],
+  },
   { tabla: "deliverable", sirve: true, orden: "created_at, id" },
   { tabla: "field_origin", sirve: true, orden: "subject_type, subject_id, field" },
   // La FICHA de cada documento: nombre, tipo, tamaño, quién y cuándo. El

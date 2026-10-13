@@ -161,17 +161,37 @@ export const contarDesafios = async (
   );
 
 /**
+ * El 404 de este módulo, para quien compone esta lectura con otra y tiene que
+ * terminar diciendo lo mismo, palabra por palabra (B3 §33).
+ */
+export const desafioNoEncontrado = (): never => noExiste();
+
+/**
+ * Buscar UN desafío: el propio, o el que otra organización envió a la revisión
+ * de admisibilidad de ésta. `null` si no hay tal cosa para este contexto.
+ *
+ * Existe aparte de `obtenerDesafio` desde la 0089 (#343): la ficha de un
+ * desafío tiene un tercer lector, la organización INVITADA, que se lee con
+ * otro alcance y en otro módulo. El controlador prueba éste primero y, si no
+ * hay fila, el otro; sólo si ninguno responde sale el 404. Un módulo no importa
+ * el interior de otro (ADR-001), así que la composición no puede vivir aquí.
+ */
+export const buscarDesafio = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row | null> =>
+  withAdmissibilityReviewContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) return null;
+    return rows(await t.query(`${CON_ORGANIZACION} WHERE c.id = $1`, [id]))[0] ?? null;
+  });
+
+/**
  * Leer UN desafío. Declara el alcance de revisión: quien revisa la
  * admisibilidad abre aquí el desafío que le enviaron. Un borrador ajeno, o un
  * desafío de una organización que ésta no revisa, sigue siendo el mismo 404.
  */
-export const obtenerDesafio = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> =>
-  withAdmissibilityReviewContext(tx, ctx, async (t) => {
-    if (!ES_UUID.test(id)) noExiste();
-    const challenge = rows(await t.query(`${CON_ORGANIZACION} WHERE c.id = $1`, [id]))[0];
-    if (!challenge) noExiste();
-    return challenge!;
-  });
+export const obtenerDesafio = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> => {
+  const challenge = await buscarDesafio(tx, ctx, id);
+  if (!challenge) noExiste();
+  return challenge!;
+};
 
 export const editarBorrador = async (tx: Tx, ctx: RequestContext, id: string, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {

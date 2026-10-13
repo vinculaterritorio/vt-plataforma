@@ -1,0 +1,70 @@
+/**
+ * Lista de desafíos — sólo lo que añade la sección de invitados (0089, #343).
+ * La tabla, el enlace de título y la línea «presentado por» siguen saliendo de
+ * `NeedsList.module.css`, como en la lista de propios. Sólo tokens semánticos.
+ *
+ * CÓMO SE COMPORTA A CADA ANCHO, dicho aquí porque casi todo se hereda de la
+ * hoja de la tabla y desde este fichero no se veía:
+ *
+ *   1440 y 1024   la sección va debajo de la tabla de propios, a todo el ancho.
+ *                 Su tabla tiene tres columnas —título, estado del desafío y
+ *                 «Tu invitación»— y la nota de encima se queda en la medida
+ *                 de lectura.
+ *   390           bajo 768 px la tabla deja de ser tabla: `NeedsList.module.css`
+ *                 esconde la cabecera y apila cada fila en una tarjeta, con el
+ *                 rótulo de cada dato escrito encima (`data-label`). El enlace
+ *                 del título pasa a ser un objetivo táctil de 44 px. El
+ *                 encabezado de la sección y su nota ocupan el ancho y parten
+ *                 línea; nada tiene ancho fijo, así que no hay desbordamiento
+ *                 horizontal. Si la invitada tiene varias invitaciones al
+ *                 mismo desafío, van una debajo de otra dentro de la tarjeta.
+ *
+ * Nada de esto se ha medido en un navegador: está leído en las dos hojas.
+ */
+
+.invitados {
+  width: 100%;
+  margin-top: var(--vt-space-2xl);
+}
+
+.invitadosTitulo {
+  margin: 0 0 var(--vt-space-xs);
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.invitadosNota {
+  margin: 0 0 var(--vt-space-md);
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+/*
+ * En qué está la invitación y hasta cuándo se responde. Es el DATO de la
+ * columna «Tu invitación», y va con el peso de un dato: el tamaño de la tabla
+ * y el color primario. Hasta el 13-10-2026 usaba la clase de la línea
+ * «presentado por» —12,5 px y secundario—, que es la de una acotación bajo el
+ * título, y el plazo quedaba como lo menos visible de la fila.
+ *
+ * En bloque, para que varias invitaciones al mismo desafío no se peguen en una
+ * sola línea.
+ */
+.invitacionEstado {
+  display: block;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+.invitacionEstado + .invitacionEstado {
+  margin-top: var(--vt-space-xs);
+}
+
+/* Bajo 768 px la sección se acerca a la lista de arriba: en una columna, dos
+   niveles de espacio seguidos separan más de lo que agrupan. */
+@media (max-width: 767px) {
+  .invitados {
+    margin-top: var(--vt-space-xl);
+  }
+}

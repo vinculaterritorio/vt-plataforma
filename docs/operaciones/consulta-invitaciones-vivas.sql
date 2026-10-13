@@ -1,0 +1,348 @@
+-- consulta-invitaciones-vivas.sql — #343, decisión interina I-10 (migración 0089)
+--
+-- SÓLO LECTURA. No escribe, no corrige y no borra nada: una transacción
+-- READ ONLY que termina en ROLLBACK. Se puede correr en producción.
+--
+-- PARA QUÉ. La 0089, con el API que la usa, abre a la organización INVITADA la
+-- lectura del desafío al que la invitaron y de su invitación, y le deja
+-- responderla. Eso vale también para las invitaciones que YA EXISTEN: en
+-- cuanto se despliega el API, cada invitación vigente a un desafío publicado
+-- le abre ese desafío a una organización que hasta hoy no lo leía. Esta
+-- consulta dice cuántas son y a quién, ANTES de migrar y de desplegar.
+--
+-- LA REGLA QUE SE MIDE (decisiones interinas del 08-10-2026, a ratificar):
+--
+--   A. vigente = aceptada, o enviada con el plazo en el futuro. Una enviada
+--      con el plazo vencido NO lo está aunque nadie la haya marcado expirada.
+--   B. el desafío se lee mientras está publicado (`published`).
+--
+--   abre lectura = vigente Y desafío publicado Y la invitada no es quien invita
+--                  Y el desafío es de la organización que invita.
+--
+-- Lo último se añadió el 13-10-2026 (C-4 de #343). La 0014 no impide, por SQL,
+-- que una organización cuelgue un candidato suyo del desafío de OTRA; una
+-- invitación sobre ese candidato le abriría ese desafío a la invitada, y la
+-- 0089 se niega a sellarla: SI HAY ALGUNA, LA MIGRACIÓN ABORTA y dice cuáles.
+-- El bloque (4e) las lista antes, para no enterarse en el ensayo.
+--
+-- Y otra se añadió ese mismo día (concilio del 13-10-2026, P8): la 0089 guarda
+-- en cada respuesta DE QUÉ LADO vino y qué persona la registró. A las
+-- invitaciones que ya estén respondidas se lo pone leyendo la bitácora, y SI DE
+-- ALGUNA NO SE PUEDE SABER, LA MIGRACIÓN ABORTA y dice cuáles. El bloque (4f)
+-- las cuenta antes.
+--
+-- EL SELLO VIGENTE DE LA 0089 NO ESTÁ ENSAYADO. HAY QUE REPETIR EL ENSAYO.
+-- La migración ha tenido SEIS sellos, que son CUATRO versiones de sus
+-- sentencias: dos de los sellos sólo cambiaron comentarios (medido sobre el
+-- diff de cada par). Ninguna ha estado en `main`: viven en la rama de #343, así
+-- que ninguna ha podido aplicarse por el camino del runbook (que la 0089 no
+-- esté en producción NO se midió aquí: lo dice el bloque (5) de esta consulta,
+-- corrida allí).
+--   · 1b413d12812dfdd90325cc7a7c85c7f3a31f9b20 — 08-10-2026, la primera.
+--   · 8dc8092c26c553beee576fdfe976f7374039a5e4 — 08-10-2026. Las mismas
+--     sentencias; cambió la cabecera. Es la ÚNICA con el ensayo del runbook
+--     (09-10-2026, sobre la copia del respaldo de producción del 08-10,
+--     `vt_ensayo_0089`; `gobernanza/evidencia/issue-242/CIERRE_JORNADA_2026-10-09.md`).
+--   · 60f64d35127afbaa51dacf1dbfa9b2734b525b19 — 13-10-2026, C-4 de #343: la
+--     clave del desafío pasó a ser compuesta y el relleno aborta ante una
+--     invitación cruzada. Vivió diez minutos.
+--   · cac63f31fb934ff325fdbf69b6166859b6d3699e — 13-10-2026, además C-2: una
+--     respuesta ya dada no se reescribe. Es la que estuvo en
+--     `origin/claude/343` hasta la tarde del 13-10.
+--   · 6b585c545d81779955c6bdc1e1a2698f06471805 — 13-10-2026, además P8: dos
+--     columnas más (`responded_side`, `responded_by`), dos CHECK, una clave a
+--     `vt_identity`, el relleno desde la bitácora y el disparador de la
+--     respuesta también al insertar. Vivió media hora y no salió de la rama.
+--   · c5b92465713222b5cf07a949d4f2abec06427f2a — LA VIGENTE. Las MISMAS
+--     sentencias que la anterior: cambian sólo comentarios de la cabecera (cita
+--     el acta del concilio, que la anterior daba por no escrita, y dice con
+--     exactitud qué pasa con los bloqueos). Es otro sello, y el recibo que
+--     deje en una base será éste.
+--   Ningún ensayo del runbook acredita las cuatro últimas.
+--   Con el sello vigente se hizo, el 13-10-2026 y sólo en local, con la rama ya
+--   mezclada con `origin/main` (80 migraciones: 0089, 0091, 0092 y 0093):
+--     - aplicarla con `scripts/migrar.mjs --como-produccion` (por
+--       `psql-como-migrador.mjs`, la mecánica del runbook) sobre una copia de
+--       la `vt` LOCAL, que tenía 77 recibos —la 0091 aplicada y la 0089 no—:
+--       «Faltan 2» (0089 y 0093) y «1 retenida» (0092); aplicó la 0089 DESPUÉS
+--       de la 0091 ya aplicada, y la 0093; dejó el recibo con ese sello; «Al
+--       día salvo 1 retenida» en la corrida siguiente; mismos conteos de datos
+--       antes y después (0 invitaciones);
+--     - sin `--como-produccion`: aplica las tres (0089, 0092, 0093), 80 recibos;
+--     - y sobre bases con invitaciones plantadas: atribuye las que la bitácora
+--       dice y aborta nombrando las que no, sin dejar recibo ni aplicar la
+--       0093 que venía detrás (ver la cabecera de la migración).
+--   Eso NO es el ensayo del runbook: la `vt` local no tiene los propietarios de
+--   producción (allí `schema_migration` es del superusuario), no salió de un
+--   respaldo de producción y no se comparó la huella por tabla.
+--   ANTES DE MIGRAR PRODUCCIÓN: respaldo nuevo → esta consulta → ensayo completo
+--   de `docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md` con la 0089 de sello
+--   c5b92465… → y sólo entonces la migración. Y EL API VA DETRÁS, SEGUIDO: entre
+--   una cosa y otra nadie puede responder ni anotar una invitación (el API que
+--   no escribe las dos columnas recibe un 500 en esa ruta; medido).
+--
+-- QUÉ LISTA.
+--   (1) Todas las invitaciones, por su estado real.
+--   (2) Las vigentes, por tipo de quien invita, tipo de la invitada y estado
+--       del desafío, y cuántas de ellas abren lectura.
+--   (3) QUÉ SE ABRE: cuántas invitaciones, cuántos desafíos y cuántas
+--       organizaciones; y, por organización invitada, cuántos desafíos pasaría
+--       a leer y cuántas invitaciones le aparecerían pendientes en «Mi trabajo».
+--   (4) Lo que conviene mirar antes de desplegar:
+--        (4a) invitadas que NO son una universidad (I-9: las capacidades de
+--             quien no es universidad quedan congeladas);
+--        (4b) invitaciones vigentes cuya capacidad su dueña ya dejó de
+--             compartir: con la 0089 ya no se podría invitar por ella;
+--        (4c) organizaciones que se invitaron a sí mismas (capacidad propia):
+--             la 0089 no les cambia nada;
+--        (4d) invitaciones a un desafío que no está ni publicado ni cerrado: no
+--             deberían existir desde la 0037;
+--        (4e) invitaciones CRUZADAS —el desafío de su candidato es de otra
+--             organización—: con una sola, la 0089 aborta. Y cuántos
+--             candidatos cruzados hay, con o sin invitación;
+--        (4f) invitaciones YA RESPONDIDAS: de cuántas dice la bitácora quién
+--             respondió —y de qué lado—, y de cuántas no. Con una sola que no,
+--             la 0089 aborta.
+--   (5) Si la 0089 ya está aplicada: que el sello de cada invitación diga lo
+--       mismo que su candidato, que la clave del desafío sea la compuesta, y
+--       que sea la versión que guarda quién respondió, sin ninguna respondida
+--       sin atribuir.
+--
+-- DATOS PERSONALES. Ninguno. Trae nombres de ORGANIZACIONES (personas
+-- jurídicas, el directorio) y contadores. No trae qué PERSONA envió ni qué
+-- persona respondió, ni el mensaje, ni la nota, ni el título de ningún desafío:
+-- un título puede ser confidencial y no hace falta para decidir. De quién
+-- respondió dice sólo el LADO (la organización invitada o la que invita), que
+-- es un código de dos valores.
+--
+-- CON QUÉ ROL. Las cinco tablas que lee (las cuatro de la invitación y, para
+-- el bloque (4f), la bitácora) llevan RLS forzada: con el rol de la
+-- aplicación o con el migrador, sin inquilino fijado, esta consulta devolvería
+-- CERO filas y parecería que no hay invitaciones. Por eso lleva
+-- `SET LOCAL row_security = off`: con un rol que no puede saltarse la RLS
+-- FALLA («query would be affected by row-level security policy») en vez de
+-- callar. Hay que correrla como superusuario:
+--
+--   local:       docker exec -i vt_postgres psql -X -U postgres -d vt \
+--                  -f - < docs/operaciones/consulta-invitaciones-vivas.sql
+--   producción:  ssh vt-pg 'psql -X "${DATABASE_URL%/*}/vt" -f -' \
+--                  < docs/operaciones/consulta-invitaciones-vivas.sql
+--
+-- NO DEPENDE DE LA 0089. La organización invitada se deduce aquí por el
+-- candidato y su capacidad, así que sirve para medir una base ANTES de
+-- migrarla. Si la 0089 ya está aplicada, el último bloque contrasta su sello.
+
+\set ON_ERROR_STOP on
+\pset pager off
+
+BEGIN TRANSACTION READ ONLY;
+SET LOCAL row_security = off;
+
+-- Cada invitación con lo que hace falta saber de ella, en UN sitio de este
+-- archivo: una variable de psql con la consulta escrita, que cada bloque usa
+-- como `FROM :invitaciones`. No se crea nada, ni siquiera temporal: una
+-- transacción READ ONLY no deja crear objetos. Las dos reglas interinas (A y B)
+-- están escritas aquí y sólo aquí.
+\set invitaciones '(SELECT i.id, i.status, i.candidate_id, i.organization_id AS invita_id, oq.legal_name AS invita, oq.kind AS tipo_invita, k.organization_id AS invitada_id, oi.legal_name AS invitada, oi.kind AS tipo_invitada, d.id AS desafio_id, d.status AS estado_desafio, k.id AS capacidad_id, k.visibility AS visibilidad_capacidad, (i.organization_id = k.organization_id) AS a_si_misma, (i.status = ''aceptada'' OR (i.status = ''enviada'' AND i.expires_at > now())) AS vigente, (i.status = ''enviada'' AND i.expires_at > now()) AS pendiente, CASE WHEN i.status = ''enviada'' AND i.expires_at <= now() THEN ''enviada, vencida sin marcar'' WHEN i.status = ''enviada'' THEN ''enviada, en plazo'' ELSE i.status END AS estado_real, ((i.status = ''aceptada'' OR (i.status = ''enviada'' AND i.expires_at > now())) AND d.status = ''published'' AND i.organization_id <> k.organization_id AND d.organization_id = i.organization_id) AS abre_lectura, (d.organization_id <> i.organization_id) AS cruzada, od.legal_name AS duena_del_desafio FROM collaboration_invitation i JOIN match_candidate mc ON mc.id = i.candidate_id JOIN capability k ON k.id = mc.capability_id JOIN challenge d ON d.id = mc.challenge_id JOIN organization oq ON oq.id = i.organization_id JOIN organization oi ON oi.id = k.organization_id JOIN organization od ON od.id = d.organization_id) AS v'
+
+\echo
+\echo '== (0) Qué base es =='
+SELECT current_database() AS base,
+       coalesce(inet_server_addr()::text, 'socket local') AS servidor,
+       inet_server_port() AS puerto,
+       current_user AS rol,
+       now() AS medido_el;
+
+\echo
+\echo '== (1) Todas las invitaciones, por su estado real =='
+SELECT v.estado_real,
+       count(*)                                  AS invitaciones,
+       count(*) FILTER (WHERE v.vigente)         AS vigentes,
+       count(*) FILTER (WHERE v.abre_lectura)    AS abren_lectura
+  FROM :invitaciones
+ GROUP BY v.estado_real
+ ORDER BY v.estado_real;
+
+SELECT count(*) AS invitaciones_en_total,
+       (SELECT count(*) FROM collaboration_invitation) AS filas_en_la_tabla
+  FROM :invitaciones;
+\echo '   (si los dos números difieren, hay invitaciones cuyo candidato, capacidad o desafío no se encuentra)'
+
+\echo
+\echo '== (2) Las VIGENTES: quién invita, a qué tipo de organización y en qué estado está el desafío =='
+SELECT v.tipo_invita, v.tipo_invitada, v.estado_desafio, v.estado_real,
+       count(*)                               AS invitaciones,
+       count(*) FILTER (WHERE v.abre_lectura) AS abren_lectura
+  FROM :invitaciones
+ WHERE v.vigente
+ GROUP BY v.tipo_invita, v.tipo_invitada, v.estado_desafio, v.estado_real
+ ORDER BY v.tipo_invita, v.tipo_invitada, v.estado_desafio, v.estado_real;
+
+\echo
+\echo '== (3) QUÉ SE ABRE al desplegar el API con la 0089 =='
+SELECT count(*)                       AS invitaciones_que_abren_lectura,
+       count(DISTINCT v.desafio_id)   AS desafios_que_gana_un_lector,
+       count(DISTINCT v.invitada_id)  AS organizaciones_que_pasan_a_leer,
+       count(DISTINCT v.invita_id)    AS organizaciones_cuyo_desafio_se_abre
+  FROM :invitaciones
+ WHERE v.abre_lectura;
+
+\echo '   Por organización invitada: cuántos desafíos pasaría a leer, de cuántas organizaciones,'
+\echo '   y cuántas invitaciones le aparecerían pendientes de responder en «Mi trabajo».'
+SELECT v.invitada                                              AS organizacion_invitada,
+       v.tipo_invitada                                         AS tipo,
+       count(DISTINCT v.desafio_id)                            AS desafios_que_leeria,
+       count(DISTINCT v.invita_id)                             AS de_cuantas_organizaciones,
+       count(*) FILTER (WHERE v.pendiente)                     AS pendientes_en_mi_trabajo,
+       count(*) FILTER (WHERE v.status = 'aceptada')           AS ya_aceptadas
+  FROM :invitaciones
+ WHERE v.abre_lectura
+ GROUP BY v.invitada, v.tipo_invitada
+ ORDER BY v.tipo_invitada, v.invitada;
+
+\echo
+\echo '== (4a) Invitadas que NO son una universidad, entre las que abren lectura (I-9) =='
+SELECT v.tipo_invitada, v.invitada AS organizacion_invitada, v.tipo_invita, v.invita AS la_invita,
+       count(*) AS invitaciones
+  FROM :invitaciones
+ WHERE v.abre_lectura AND v.tipo_invitada <> 'universidad'
+ GROUP BY v.tipo_invitada, v.invitada, v.tipo_invita, v.invita
+ ORDER BY v.tipo_invitada, v.invitada;
+
+\echo
+\echo '== (4b) Vigentes cuya capacidad su dueña ya NO comparte (con la 0089 ya no se podría invitar por ella) =='
+SELECT v.invitada AS organizacion_invitada, v.invita AS la_invita, v.estado_real, v.estado_desafio,
+       v.visibilidad_capacidad, v.abre_lectura, v.id AS invitation_id
+  FROM :invitaciones
+ WHERE v.vigente AND NOT v.a_si_misma AND v.visibilidad_capacidad <> 'ecosistema'
+ ORDER BY v.invitada, v.id;
+
+\echo
+\echo '== (4c) Organizaciones que se invitaron a sí mismas (capacidad propia): la 0089 no les cambia nada =='
+SELECT v.invita AS organizacion, v.tipo_invita AS tipo, v.estado_real, count(*) AS invitaciones
+  FROM :invitaciones
+ WHERE v.a_si_misma
+ GROUP BY v.invita, v.tipo_invita, v.estado_real
+ ORDER BY v.invita, v.estado_real;
+
+\echo
+\echo '== (4d) Invitaciones a un desafío que no está ni publicado ni cerrado (no deberían existir desde la 0037) =='
+SELECT v.estado_desafio, v.estado_real, v.invita AS organizacion, v.desafio_id, v.id AS invitation_id
+  FROM :invitaciones
+ WHERE v.estado_desafio NOT IN ('published', 'closed')
+ ORDER BY v.estado_desafio, v.id;
+
+\echo
+\echo '== (4e) Invitaciones CRUZADAS: el desafío de su candidato es de OTRA organización (con una sola, la 0089 ABORTA) =='
+SELECT v.invita AS quien_invita, v.duena_del_desafio, v.invitada AS organizacion_invitada,
+       v.estado_real, v.estado_desafio, v.id AS invitation_id
+  FROM :invitaciones
+ WHERE v.cruzada
+ ORDER BY v.invita, v.id;
+
+SELECT count(*) FILTER (WHERE v.cruzada)                                AS invitaciones_cruzadas,
+       count(*) FILTER (WHERE v.cruzada AND v.vigente
+                          AND v.estado_desafio = 'published'
+                          AND NOT v.a_si_misma)                         AS de_ellas_abririan_un_desafio_ajeno
+  FROM :invitaciones;
+\echo '   (debe dar 0 y 0. Si no, antes de migrar hay que decidir qué se hace con cada una: la 0089 no las sella.)'
+\echo '   OJO: el ensayo del runbook que consta (09-10-2026, copia del respaldo del 08-10) se hizo con el SEGUNDO sello'
+\echo '   de la 0089 (8dc8092c…). El sello vigente (c5b92465…, el sexto) NO está ensayado: hay que repetir el'
+\echo '   ensayo del runbook de migraciones con esa versión antes de migrar producción.'
+
+\echo '   Y los candidatos cruzados, tengan o no invitación: la 0014 los admite y la 0089 no los toca.'
+SELECT count(*) AS candidatos_sobre_un_desafio_de_otra_organizacion,
+       count(DISTINCT mc.organization_id) AS organizaciones_que_los_tienen,
+       count(DISTINCT mc.challenge_id)    AS desafios_ajenos_afectados
+  FROM match_candidate mc
+  JOIN challenge d ON d.id = mc.challenge_id
+ WHERE d.organization_id <> mc.organization_id;
+
+-- (4f) LA MISMA REGLA con que la 0089 atribuye las que ya están respondidas, en
+-- sólo lectura. Toda respuesta dada por el API deja en su transacción un evento
+-- `CollaborationInvitationAnswered` en la bitácora de la organización que
+-- respondió, a la misma hora que `responded_at`. Se busca EL evento de esa
+-- invitación —misma hora, misma respuesta, y sobre su candidato (el API
+-- anterior a la 0089) o sobre su desafío nombrando su capacidad (desde la
+-- 0089)—: primero en la bitácora de quien invita; si ahí no hay ninguno, en la
+-- de la invitada. Uno solo y firmado por una persona: atribuida. Cualquier otra
+-- cosa: NO SE SABE, y la migración aborta nombrándola.
+--
+-- Quien manda es la migración: esto es su previsión, para no enterarse en el
+-- ensayo. Si un día difieren, la que decide es ella.
+\echo
+\echo '== (4f) Invitaciones YA RESPONDIDAS: ¿dice la bitácora quién respondió? (con una sola que no, la 0089 ABORTA) =='
+\set respondidas '(SELECT v.id, v.invita, v.invitada, v.estado_real, CASE WHEN eq.n = 1 AND eq.firmados = 1 THEN ''quien invita'' WHEN eq.n = 0 AND NOT v.a_si_misma AND ei.n = 1 AND ei.firmados = 1 THEN ''la invitada'' ELSE ''NO SE SABE'' END AS quien_respondio FROM :invitaciones JOIN collaboration_invitation i ON i.id = v.id CROSS JOIN LATERAL (SELECT count(*) AS n, count(e.actor_identity) AS firmados FROM audit_event e WHERE e.organization_id = v.invita_id AND e.event_type = ''CollaborationInvitationAnswered'' AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text))) eq CROSS JOIN LATERAL (SELECT count(*) AS n, count(e.actor_identity) AS firmados FROM audit_event e WHERE e.organization_id = v.invitada_id AND e.event_type = ''CollaborationInvitationAnswered'' AND e.occurred_at = i.responded_at AND e.detail ->> ''disposition'' = i.status AND (e.subject_id = v.candidate_id OR (e.subject_id = v.desafio_id AND e.detail ->> ''capabilityId'' = v.capacidad_id::text))) ei WHERE v.status IN (''aceptada'', ''rechazada'')) AS r'
+
+SELECT r.quien_respondio, r.estado_real, count(*) AS invitaciones
+  FROM :respondidas
+ GROUP BY r.quien_respondio, r.estado_real
+ ORDER BY r.quien_respondio, r.estado_real;
+
+SELECT count(*)                                                   AS respondidas,
+       count(*) FILTER (WHERE r.quien_respondio = 'quien invita') AS las_anoto_quien_invita,
+       count(*) FILTER (WHERE r.quien_respondio = 'la invitada')  AS las_respondio_la_invitada,
+       count(*) FILTER (WHERE r.quien_respondio = 'NO SE SABE')   AS no_se_sabe
+  FROM :respondidas;
+\echo '   (no_se_sabe debe dar 0. Si no, la 0089 aborta: son las de abajo, y hay que decidir cada una antes de migrar.'
+\echo '    No se les inventa un valor: la bitácora no tiene UN evento de esa respuesta, firmado y a su hora.)'
+SELECT r.invita AS quien_invita, r.invitada AS organizacion_invitada, r.estado_real, r.id AS invitation_id
+  FROM :respondidas
+ WHERE r.quien_respondio = 'NO SE SABE'
+ ORDER BY r.invita, r.id;
+
+\echo
+\echo '== (5) ¿Está aplicada la 0089, y su sello dice lo mismo que el candidato? =='
+SELECT CASE
+         WHEN to_regprocedure('public.vt_invitacion_vigente(text, timestamptz)') IS NULL
+           THEN 'la 0089 NO está aplicada en esta base: la invitada todavía no lee nada'
+         ELSE 'la 0089 está aplicada'
+       END AS migracion,
+       (SELECT count(*) FROM pg_policy
+         WHERE polname IN ('challenge_lo_lee_la_organizacion_invitada',
+                           'collaboration_invitation_la_lee_la_invitada',
+                           'collaboration_invitation_la_responde_la_invitada')) AS politicas_de_3,
+       (SELECT count(*) FROM pg_trigger
+         WHERE tgname IN ('collaboration_invitation_sella_a_quien_se_invita',
+                          'collaboration_invitation_la_invitada_solo_responde')
+           AND tgenabled = 'O' AND NOT tgisinternal) AS disparadores_encendidos_de_2,
+       -- C-4: con la 0089 la clave del desafío es compuesta, con la organización.
+       coalesce((SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                  WHERE conname = 'collaboration_invitation_desafio_fkey'), 'no existe') AS clave_del_desafio;
+
+-- Sólo si las columnas existen: con `\gexec` para que una base sin la 0089 no
+-- falle al analizar columnas que no tiene. Debe dar 0 en las dos cuentas.
+SELECT CASE WHEN to_regprocedure('public.vt_invitacion_vigente(text, timestamptz)') IS NULL
+  THEN $$SELECT 'sin la 0089 no hay sello que contrastar' AS sello$$
+  ELSE format($$SELECT count(*) FILTER (WHERE i.invited_organization_id IS DISTINCT FROM v.invitada_id
+                                           OR i.challenge_id            IS DISTINCT FROM v.desafio_id
+                                           OR i.capability_id           IS DISTINCT FROM v.capacidad_id)
+                         AS sellos_que_no_coinciden_con_su_candidato,
+                       count(*) FILTER (WHERE v.vigente IS DISTINCT FROM public.vt_invitacion_vigente(i.status, i.expires_at))
+                         AS vigencias_que_esta_consulta_y_la_base_ven_distinto
+                  FROM collaboration_invitation i
+                  JOIN %s ON v.id = i.id$$, :'invitaciones')
+END \gexec
+
+-- Y QUIÉN RESPONDIÓ (P8). Tres casos: sin la 0089; con una versión ANTERIOR de
+-- la 0089, que no tiene las dos columnas (sólo puede pasar en una base de
+-- prueba: se reconstruye); o con la vigente, y entonces las dos últimas cuentas
+-- deben dar 0 —lo impone un CHECK—.
+SELECT CASE
+  WHEN to_regprocedure('public.vt_invitacion_vigente(text, timestamptz)') IS NULL
+    THEN $$SELECT 'sin la 0089 no hay atribución que contrastar' AS quien_respondio$$
+  WHEN NOT EXISTS (SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'collaboration_invitation'
+                      AND column_name = 'responded_side')
+    THEN $$SELECT 'la 0089 de esta base es ANTERIOR a «quién respondió» (sellos 8dc8092c o cac63f31): no guarda de qué lado vino cada respuesta. No es la que se va a aplicar en producción' AS quien_respondio$$
+  ELSE $$SELECT count(*) FILTER (WHERE status IN ('aceptada', 'rechazada'))      AS respondidas,
+                count(*) FILTER (WHERE responded_side = 'invitada')              AS las_respondio_la_invitada,
+                count(*) FILTER (WHERE responded_side = 'quien_invita')          AS las_anoto_quien_invita,
+                count(*) FILTER (WHERE status IN ('aceptada', 'rechazada')
+                                   AND (responded_side IS NULL OR responded_by IS NULL)) AS respondidas_sin_atribuir,
+                count(*) FILTER (WHERE status NOT IN ('aceptada', 'rechazada')
+                                   AND (responded_side IS NOT NULL OR responded_by IS NOT NULL)) AS sin_responder_con_atribucion
+           FROM collaboration_invitation$$
+END \gexec
+
+ROLLBACK;

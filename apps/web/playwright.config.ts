@@ -28,7 +28,7 @@ const REUTILIZAR = process.env.VT_E2E_REUTILIZAR === "1";
  * Esta lista es la mitad de un par: la otra es NO_CORREN en
  * `src/__tests__/specs-declarados.test.ts`, que se ejecuta en `pnpm test` y exige
  * que TODO `*.spec.ts` bajo `e2e/` —a cualquier profundidad desde #234— esté en
- * una de las dos. Hoy (29-09): 45 archivos = 30 aquí + 15 allí. Un spec nuevo que no
+ * una de las dos. Hoy (13-10): 49 archivos = 35 aquí + 14 allí. Un spec nuevo que no
  * entre en ninguna pone eso en rojo, también dentro de una subcarpeta.
  *
  * Del merge con origin/main (07-09-2026) NO entra ni un patrón nuevo. Los del
@@ -91,11 +91,21 @@ export default defineConfig({
     // #321: respuestas tardías al cambiar de contexto, ida y vuelta rápida y
     // el arranque con auto-activación, con la red retenida por `page.route`.
     "**/contexto-respuestas-tardias.spec.ts",
+    // #337: al volver se abre la última MEMBRESÍA, y si ya no está vigente
+    // no se abre ninguna. Estaba en NO_CORREN (cookie inventada y un motivo
+    // que dejó de ser cierto) y se reescribió sobre `sesion.ts`.
+    "**/auto-activate-last-context.spec.ts",
     // #342: quien administra una organizacion es la plataforma con membresia
     // en ella; la gestora ve en solo lectura. `admin-memberships` estaba en
     // NO_CORREN (cookies inventadas) y se reescribio sobre `sesion.ts`.
     "**/admin-memberships.spec.ts",
     "**/quien-administra.spec.ts",
+    // #343: la organización invitada lee el desafío y responde; la que no fue
+    // invitada recibe el 404 de siempre; la dueña lee quién lo ve. Se escribió
+    // el 09-10 y estuvo cuatro días SIN COLECCIONARSE: no estaba aquí ni en
+    // NO_CORREN, así que la guardia de specs declarados estaba en rojo y nadie
+    // la había corrido (C-1 del CONTRA, 13-10-2026).
+    "**/m04-invitada.spec.ts",
   ],
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

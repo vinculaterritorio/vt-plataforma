@@ -32,8 +32,40 @@ export interface Capability {
   visibility: string;
   availability: string | null;
   ownedByMe: boolean;
+  /*
+   * QUÉ PUEDE HACER QUIEN MIRA — lo decide el servidor, fila a fila.
+   *
+   * Los cuatro campos son la MISMA decisión que toma
+   * `PATCH /capabilities/{id}/validation`, y los motivos son el mismo texto de
+   * su 403: la pantalla no vuelve a calcular quién registró ni quién editó,
+   * porque esos datos son personas y no viajan (concilio del 09-10-2026,
+   * I-14 e I-15).
+   *
+   * Son OPCIONALES a propósito: un API anterior no los manda, y la web puede
+   * desplegarse por delante de él (P5 de la misma acta). `undefined` significa
+   * «este servidor no sabe quién puede», y la pantalla no ofrece lo que no
+   * puede confirmar: el botón sólo sale con un `true` explícito.
+   *
+   * Desde el 13-10-2026 son `false` también cuando el rol o el tipo de
+   * organización de quien mira no mantienen capacidades; el motivo es entonces
+   * la frase del guard. La pantalla no distingue un caso de otro: pinta el
+   * motivo que llegue.
+   */
+  /**
+   * Quien mira puede validar o rechazar. `false` si la registró, si editó su
+   * contenido por última vez, si no consta quién la registró o si es ajena.
+   */
   puedeValidar?: boolean;
+  /** Qué pasó y qué hacer cuando `puedeValidar` es `false` sobre una propia. */
   motivoNoPuedeValidar?: string | null;
+  /**
+   * La capacidad está validada o rechazada y quien mira puede devolverla a
+   * «declarada» («Quitar validación»). `false` también cuando no hay dictamen
+   * que retirar: entonces el motivo es `null`.
+   */
+  puedeRetirarDictamen?: boolean;
+  /** Qué pasó y qué hacer cuando hay un dictamen y quien mira no puede retirarlo. */
+  motivoNoPuedeRetirarDictamen?: string | null;
   createdAt: string;
 }
 
@@ -98,7 +130,12 @@ export function setValidationStatus(id: string, status: string): Promise<Capabil
   return apiClient.patch<Capability>(`/capabilities/${id}/validation`, { status });
 }
 
-/** RF-007. Compartir con el ecosistema es un acto explícito, no un default. */
+/**
+ * RF-007. Compartir es un acto explícito, no un default.
+ *
+ * El valor del wire es `ecosistema`; a la persona se le dice «la región»
+ * (I-6, `CAPABILITY_SHARED_SCOPE` en `labels.ts`).
+ */
 export function setVisibility(id: string, visibility: string): Promise<Capability> {
   return apiClient.patch<Capability>(`/capabilities/${id}/visibility`, { visibility });
 }
@@ -116,10 +153,40 @@ export interface UpdateCapabilityInput {
   availability?: string | null;
 }
 
-/** #344 (Punto 2): Edición de una capacidad propia desde su fila. */
+/**
+ * Qué anuló una edición, con el mismo código que queda en la bitácora
+ * (`CapabilityUpdated`, `detail.code`):
+ *
+ *   sello_anulado     la capacidad estaba validada o rechazada
+ *   revision_anulada  estaba en revisión
+ */
+export type ValidacionAnulada = 'sello_anulado' | 'revision_anulada';
+
+/**
+ * La respuesta de `PATCH /capabilities/{id}`: la capacidad como quedó, MÁS
+ * qué anuló esa edición. `validacionAnulada` sólo viaja aquí —ni la ficha ni
+ * el listado lo traen—: es un dato de una edición, no de la capacidad.
+ *
+ * `null` es «no anuló nada» (estaba declarada, o no difería ningún valor y no
+ * se escribió). Es opcional porque un API anterior no lo manda; `undefined`
+ * NO es «anuló» ni se suple comparando `validationStatus` antes y después: si
+ * alguien valida entre la carga y el guardado, los dos son «declarada».
+ */
+export interface CapabilityUpdated extends Capability {
+  validacionAnulada?: ValidacionAnulada | null;
+}
+
+/**
+ * #344 (Punto 2): Edición de una capacidad propia desde su fila.
+ *
+ * Un cambio real devuelve la capacidad a «declarada» y anula el sello o la
+ * revisión que tuviera (I-13); un PATCH sin diferencias responde 200 con la
+ * capacidad intacta. Se le pasa sólo lo que cambió: `camposCambiados`, en
+ * `lib/cambios-de-capacidad.ts`. Qué anuló lo dice la propia respuesta.
+ */
 export function updateCapability(
   id: string,
   input: UpdateCapabilityInput,
-): Promise<Capability> {
-  return apiClient.patch<Capability>(`/capabilities/${id}`, input);
+): Promise<CapabilityUpdated> {
+  return apiClient.patch<CapabilityUpdated>(`/capabilities/${id}`, input);
 }

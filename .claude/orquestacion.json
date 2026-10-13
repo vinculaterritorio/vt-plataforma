@@ -4,10 +4,8 @@
     "codex": "sin tokens desde el 08-10-2026 (lo dijo el dueño); su trabajo de #314 grupo 1 está confirmado en codex/314-incidentes y en rescate/codex-314-20261008"
   },
   "cola": [
-    344,
     343,
-    337,
-    327,
+    350,
     329,
     331,
     332,
@@ -23,31 +21,6 @@
       "diagnostico": false,
       "navegador": false,
       "produccion": false
-    },
-    "330": {
-      "clase": "Construcción",
-      "falta": "en main y empujada. El permiso por rol y tipo resistió el CONTRA y el concilio. Se cierra junto con el punto 2 de #344: falta el recorrido en navegador y desplegar el API, que el concilio recomienda no hacer hasta cerrar los huecos de #344",
-      "capas": true,
-      "sensible": true,
-      "diagnostico": false,
-      "navegador": false,
-      "produccion": false,
-      "criterio": "los cuatro de la issue #330",
-      "archivos": [
-        "apps/api/src/guards/policy.guard.ts (sólo capacidades)",
-        "apps/web/src/app/(protected)/capabilities/",
-        "apps/web/src/services/roles.ts"
-      ]
-    },
-    "337": {
-      "clase": "Construcción",
-      "falta": "el 13-10 no existía la rama agy/337 ni nada en el stash: la toma un agente backend de Claude en su árbol, por orden del dueño de avanzar en paralelo. El encargo a Agy (.claude/encargos/agy-337.md) queda retirado; hay que avisarle",
-      "capas": true,
-      "sensible": true,
-      "diagnostico": false,
-      "navegador": true,
-      "produccion": false,
-      "criterio": "los de la issue #337"
     },
     "343": {
       "criterio": "la universidad invitada a un desafío lo ve y puede responder; quien no fue invitada sigue sin verlo (404 indistinguible)",
@@ -75,36 +48,15 @@
       ],
       "falta": "pasos 1 y 2 hechos (2 con reserva: sin corrida completa del API sin rojos de reloj). Paso 3 A MEDIAS: la web está en un commit WIP (dc25f79, origin/claude/343), con tipos en 0 y 101 pruebas enfocadas en verde; falta revisarla contra los ocho criterios del encargo, lint, suite completa de la web, axe y teclado, y navegador. Después: CONTRA, integrar, pnpm verify, y producción con autorización específica"
     },
-    "344": {
+    "350": {
       "clase": "Construcción",
-      "falta": "punto 2: en main, pero el concilio del 09-10 NO lo ratificó: faltan los seis pasos declarados. El API no se despliega antes. El punto 1 sale con #327 y #329; la issue tiene siete puntos",
-      "criterio": "punto 2: se edita una capacidad desde su fila y la segregación de funciones la impone el código, no el rótulo (concilio del 09-10, L-205)",
-      "pasos": [
-        {
-          "paso": "Pruebas que hoy fallan: otra gestora edita la capacidad de A y la valida; la autora manda declarada sobre su rechazada; la autora quita un sello ajeno; PATCH idéntico sobre una validada (agente backend, en su árbol)",
-          "hecho": false
-        },
-        {
-          "paso": "API: comparar valores, reiniciar también desde en_revision, detail con código de sello anulado, quién editó por última vez (migración 0091) y segregar contra ello, bloqueo de fila al validar, mensajes de I-14 e I-15",
-          "hecho": false
-        },
-        {
-          "paso": "Re-medir: suite completa del API en base limpia y ensayo de la 0091 sobre copia de producción",
-          "hecho": false
-        },
-        {
-          "paso": "Web: control de pedir revisión, aviso al volver al listado, insignias distinguibles, región en vez de ecosistema, Quitar validación según el servidor (agente frontend, con el checklist de ui-ux)",
-          "hecho": false
-        },
-        {
-          "paso": "CONTRA en sólo lectura ANTES de mezclar, y recorrido en navegador a 1440 y 390",
-          "hecho": false
-        },
-        {
-          "paso": "Concilio: recomendación al dueño sobre desplegar el API; producción con su autorización; cierre con evidencia",
-          "hecho": false
-        }
-      ]
+      "falta": "abierta el 13-10 por instrucción del dueño; sin empezar. Va DESPUÉS de #343 (mismos ficheros: challenges/[id]/page.tsx, challenges.controller.ts, challenge.service.ts, openapi.yaml), o encima de su rama",
+      "capas": true,
+      "sensible": true,
+      "diagnostico": false,
+      "navegador": true,
+      "produccion": false,
+      "criterio": "los siete de la issue #350; 409 o 403 va al concilio; la nota al declarar admisible, interina a proponer"
     }
   },
   "no_tocar": [
@@ -139,29 +91,39 @@
     "0089": {
       "issue": 343,
       "quien": "agente backend",
-      "estado": "escrita y sellada en origin/claude/343; ensayada sobre copia de producción el 09-10; sin integrar ni aplicar",
+      "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0093",
-    "0090": {
-      "issue": 337,
-      "quien": "agente backend (Claude)",
-      "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva); el 13-10 la toma un agente de Claude: Agy no había abierto agy/337"
-    },
+    "siguiente_libre": "0095",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
-      "estado": "reservada el 09-10 (columna de quién editó por última vez una capacidad; concilio L-205)"
+      "estado": "en main y aplicada en producción (13-10-2026, 77 de 77 recibos, L-209)"
     },
     "0092": {
       "issue": 327,
       "quien": "agente backend",
-      "estado": "reservada el 13-10 (política de sólo lectura sobre need, I-5 e I-6)"
+      "estado": "en main (13-10), sellada; RETENIDA en producción hasta que #329 esté integrada (db/migrations/RETENIDAS.txt); ensayada sobre copia de producción",
+      "fichero": "0092_la_necesidad_convertida_se_lee_en_su_region.sql"
+    },
+    "_liberadas": {
+      "0090": "reservada el 09-10 para #337; liberada el 13-10: la rama de #337 (worktree-agent-ab410f6c3fe493975) no toca db/. El número NO se reutiliza sin reservarlo de nuevo"
+    },
+    "0093": {
+      "issue": 327,
+      "quien": "agente backend",
+      "estado": "en main (13-10) y aplicada en producción (13-10-2026, 79 recibos, L-213)",
+      "fichero": "0093_la_ficha_exige_region_declarada.sql"
+    },
+    "0094": {
+      "issue": 343,
+      "quien": "agente backend",
+      "estado": "reservada el 13-10 (Q-5 del CONTRA: la respuesta se fecha al responder); rama cc/343-relleno, sin integrar"
     }
   },
   "produccion": {
     "salud": "https://plataforma.vinculaterritorio.cl/api/v1/health",
-    "retenido": "El API no se despliega por recomendación del concilio del 09-10 (L-205, P5): faltan los huecos de segregación de #344 y el recorrido en navegador. La diferencia con origin/main son 9 ficheros de capacidades. Lo autoriza el dueño."
+    "retenido": "Desde el 13-10 (L-213) producción corre f2ecad0 en web y API, con 79 recibos. Sólo queda sin aplicar la 0092, RETENIDA hasta que #329 esté integrada (db/migrations/RETENIDAS.txt)."
   },
   "herramientas": {
     "gh": "scripts/gh-vt.ps1",
@@ -173,5 +135,5 @@
     "pnpm informe (7 commits, 19 ficheros, sólo en worktree-agent-a0c5d387b21c5b64a): ¿se integra o se declara sustituido por el mod consumo?",
     "¿Agy construye #337 en paralelo o espera su turno (orden del concilio: capacidades, #343, #337)?"
   ],
-  "_paralelo": "Orden del dueño del 13-10: no se avanza de una en una. Varias piezas a la vez, cada una en su árbol y con su base; las suites pesadas siguen siendo una a la vez y las corre la sesión principal. Sustituye a P8 del concilio del 09-10 (WIP=1 en construcción)."
+  "_paralelo": "Excepción del dueño SÓLO para la sesión del 13-10: hasta 3 construcciones independientes a la vez, cada una en su árbol y con su base; un solo integrador; una suite pesada a la vez. No cambia P8 del concilio del 09-10 ni ninguna regla permanente."
 }

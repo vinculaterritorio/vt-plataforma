@@ -125,9 +125,13 @@ stack de Docker (se llama igual que la de producción: confirma host y puerto).
    hallazgo**. Se decide cómo se aplicará en producción (paso 4), se rehace la
    copia desde el respaldo y se ensaya otra vez con el plan corregido, hasta que
    el plan entero pase de una sola vez.
-7. El ensayo termina cuando, en la copia: `migrar.mjs` dice «Al día», los recibos
-   son tantos como ficheros hay en `db/migrations`, y los conteos de datos son los
-   de antes (organizaciones, personas, membresías, necesidades).
+7. El ensayo termina cuando, en la copia: `migrar.mjs` dice «Al día» —o «Al día
+   salvo N retenida(s)», si las hay—, los recibos son tantos como ficheros hay en
+   `db/migrations` **menos las retenidas**, y los conteos de datos son los de
+   antes (organizaciones, personas, membresías, necesidades).
+
+Si `db/migrations/RETENIDAS.txt` retiene alguna migración, el punto 5 se corre
+con `--como-produccion`: ver «Migraciones retenidas», más abajo.
 
 Qué se guarda como evidencia: la salida del punto 3, la del punto 5 y los
 conteos del punto 7.
@@ -215,8 +219,9 @@ Así se hizo el 01-10 (L-171): **0072 a mano como superusuario con su recibo**, 
 ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -tA' <<'SQL'
 SELECT count(*) FROM schema_migration;
 SQL
-git ls-files 'db/migrations/*.sql' | wc -l          # deben coincidir
-DATABASE_MIGRATION_URL=<…> node scripts/migrar.mjs   # debe decir «Al día: no falta ninguna»
+git ls-files 'db/migrations/*.sql' | wc -l          # deben coincidir, menos las retenidas
+grep -cvE '^\s*(#|$)' db/migrations/RETENIDAS.txt   # cuántas hay retenidas
+DATABASE_MIGRATION_URL=<…> node scripts/migrar.mjs   # debe decir «Al día: no falta ninguna», o «Al día salvo N retenida(s)» con las de ese fichero
 ```
 
 El 01-10 dio 66 de 66. Más las comprobaciones propias de lo que se migró (aquel
@@ -257,7 +262,65 @@ local tiene commits sin empujar, «al día» no los incluye.
 
 Un asiento en `gobernanza/LEDGER.md` con: quién dio la orden, el nombre y el
 sha256 del respaldo, qué se aplicó a mano y qué con `migrar.mjs`, los recibos
-(N de N), la salida de `pnpm vigilar` y lo NO MEDIDO.
+(N de N, y cuáles quedaron retenidas), la salida de `pnpm vigilar` y lo NO
+MEDIDO.
+
+---
+
+## Migraciones retenidas
+
+> Añadido el 13-10-2026 (#327). Antes, que una migración no debía aplicarse
+> todavía estaba escrito en un documento, y `migrar.mjs` aplicaba, en orden,
+> todo lo que no tuviera recibo. Una condición escrita no es un control.
+
+**Qué es.** Una migración puede estar sellada y en `main` y no deber aplicarse
+aún en producción, porque depende de algo que todavía no está desplegado.
+`db/migrations/RETENIDAS.txt` es la lista, una línea por migración:
+
+```
+<fichero>.sql · <motivo> · <qué la libera>
+```
+
+**Qué hace `migrar.mjs`.** En producción (`VT_DESTINO=produccion`) una migración
+retenida **no se aplica**: se salta nombrándola con su motivo, y las posteriores
+que no están retenidas **sí** se aplican (queda un hueco en la numeración). El
+ensayo sin `--aplicar` la lista como «retenida». Al terminar dice «Al día salvo N
+retenida(s)», y sale con 0. En cualquier otro destino —una base local, la
+puerta— se aplican todas.
+
+Se niega a seguir, sin tocar la base, si el fichero nombra una migración que no
+existe (un nombre mal escrito no retendría nada) o una que ya está aplicada en
+producción (retenerla no la deshace).
+
+**El ensayo del paso 3, con retenidas.** La copia se trata como producción con
+`--como-produccion`; sin eso, por ser una copia, las aplicaría todas y el ensayo
+no sería el plan de producción:
+
+```bash
+VT_DESTINO=copia:<base> DATABASE_MIGRATION_URL=postgresql://vt_migrator@local.invalid/<base> node scripts/migrar.mjs --como-produccion            # ensayo: lista
+VT_DESTINO=copia:<base> DATABASE_MIGRATION_URL=postgresql://vt_migrator@local.invalid/<base> node scripts/migrar.mjs --como-produccion --aplicar
+```
+
+**Cómo se libera una.** Retirando su línea de `RETENIDAS.txt`, en el mismo
+commit que integra aquello que esperaba. No hay otra forma: ni una opción de
+`migrar.mjs`, ni aplicarla a mano por el paso 4.2. **Una retenida no se aplica a
+mano.**
+
+**Antes de liberarla, otro ensayo: con la retenida aplicada.** Al liberarse, la
+migración se aplica **después** de otras de número mayor que ya están en
+producción: fuera del orden en que la puerta construye el esquema. Hay que
+comprobar que el resultado es el mismo. Sobre una copia fiel de producción (la
+del paso 3, con las posteriores ya aplicadas y la retenida no), se aplica la
+retenida —`migrar.mjs --aplicar` sin `--como-produccion`, o con la línea ya
+retirada— y se comprueba lo de siempre: que pasa de una vez, los recibos y los
+conteos de datos. Si la migración retenida y las que se le adelantaron tocan los
+mismos objetos, el orden importa y hay que decidirlo antes, no en producción.
+
+**Hoy (13-10-2026).** Está retenida la
+`0092_la_necesidad_convertida_se_lee_en_su_region.sql`: espera la web de #329.
+La `0093`, que es posterior, no depende de ella y se aplica sin ella; las dos
+dejan el mismo esquema en cualquier orden (medido en local sobre bases
+desechables; el ensayo sobre copia de producción, NO MEDIDO).
 
 ---
 

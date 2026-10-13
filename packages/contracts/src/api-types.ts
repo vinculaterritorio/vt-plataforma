@@ -47,6 +47,54 @@ export interface NeedDraftInput {
   expectedVersion?: number;
 }
 
+/**
+ * Por qué lee un desafío la organización activa — 0089, #343.
+ *   owner                 es suyo;
+ *   admissibility_review  se lo enviaron a revisar (0081): lee y decide;
+ *   invitation            la invitaron a colaborar (0089): lee y responde.
+ */
+export type ChallengeAccess = "owner" | "admissibility_review" | "invitation";
+
+/**
+ * Quién puede LEER un desafío en este momento, calculado de lo que la base deja
+ * pasar. Es lo que la pantalla tiene que decir en vez de `visibility`, que es el
+ * valor guardado y ninguna política consulta (#343).
+ */
+export interface ChallengeVisibleTo {
+  /** Su organización lo lee siempre. */
+  owner: true;
+  /** Lo lee además quien revisa su admisibilidad: tiene un envío vigente (0082). */
+  admissibilityReviewer: boolean;
+  /**
+   * A cuántas organizaciones les abre el desafío una invitación vigente mientras
+   * está publicado. `null` cuando quien lee no es la dueña: «no se informa», no
+   * «ninguna».
+   */
+  invitedOrganizations: number | null;
+}
+
+/** Estados en que la invitada sigue leyendo su invitación (DECISIÓN INTERINA, I-10). */
+export type ReceivedInvitationStatus = "enviada" | "aceptada";
+
+/**
+ * Lo que la organización INVITADA lee de su invitación (0089). Sin el candidato
+ * ni quién la envió: el candidato es de la organización que busca.
+ */
+export interface ReceivedInvitation {
+  /** Con él se responde: POST /collaboration-invitations/{id}/actions/respond. */
+  id: string;
+  status: ReceivedInvitationStatus;
+  message: string | null;
+  sentAt: string;
+  /** Hasta cuándo se puede responder. */
+  expiresAt: string;
+  respondedAt: string | null;
+  responseNote: string | null;
+  /** La capacidad PROPIA por la que la invitan. */
+  capabilityId: string;
+  capabilityTitle: string | null;
+}
+
 export interface Challenge {
   id: string;
   needId: string | null;
@@ -54,11 +102,25 @@ export interface Challenge {
   objective: string | null;
   scope: string | null;
   status: ChallengeStatus;
+  /** El valor guardado. NO dice quién lo lee: para eso está `visibleTo`. */
   visibility: Visibility;
   createdAt: string;
   updatedAt: string;
   /** B-06: versión para validación optimista (precondición esperada en PATCH). */
   version: number;
+  /*
+   * 0089 (#343). `access` y `visibleTo` van en todas las respuestas de
+   * /challenges. Son opcionales aquí porque POST /needs/{id}/actions/convert
+   * arma su Challenge aparte y no los trae: ahí el desafío acaba de nacer en
+   * borrador y sólo lo lee su organización.
+   */
+  access?: ChallengeAccess;
+  visibleTo?: ChallengeVisibleTo;
+  /**
+   * Presente SÓLO cuando `access` es `invitation`. Con `owner` y
+   * `admissibility_review` el campo no viaja: no llega como lista vacía.
+   */
+  receivedInvitations?: ReceivedInvitation[];
 }
 
 export interface ChallengeDraftInput {

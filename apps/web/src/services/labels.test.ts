@@ -5,9 +5,41 @@ import {
   lecturaDeQuienRevisa,
   needStatusLabel,
   quienVeElDesafio,
+  quienVeElDesafioAjeno,
   quienVeLaNecesidad,
+  receivedInvitationStatusLabel,
   visibilityLabel,
 } from "./labels";
+
+/*
+ * H-04 de ui-ux (#343). El estado de una invitación RECIBIDA se pinta en una
+ * insignia junto al botón de responder. Las demás etiquetas de este fichero
+ * devuelven el valor crudo cuando no lo conocen; ésta no puede.
+ */
+describe("estado de una invitación recibida", () => {
+  it("las dos que el contrato entrega se dicen como lo que hay que hacer con ellas", () => {
+    expect(receivedInvitationStatusLabel("enviada")).toBe("Por responder");
+    expect(receivedInvitationStatusLabel("aceptada")).toBe("Aceptada");
+  });
+
+  it("las dos que no entrega también tienen nombre, por si un día llegan", () => {
+    expect(receivedInvitationStatusLabel("rechazada")).toBe("Rechazada");
+    expect(receivedInvitationStatusLabel("expirada")).toBe("Vencida");
+  });
+
+  it("un estado que no conoce NO se pinta con su código: se dice que no se reconoce", () => {
+    for (const crudo of ["retirada", "RETIRED", "withdrawn", "en_revision", "", "42"]) {
+      expect(receivedInvitationStatusLabel(crudo), crudo).toBe("Estado no reconocido");
+    }
+  });
+
+  it("ni cae en una propiedad heredada del objeto: «constructor» no es un estado", () => {
+    // El mapa es un objeto: sin cuidado, `mapa["constructor"]` es una función.
+    for (const heredada of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      expect(receivedInvitationStatusLabel(heredada), heredada).toBe("Estado no reconocido");
+    }
+  });
+});
 
 describe("etiquetas de producto", () => {
   it("traduce estados de need sin inventar ids", () => {
@@ -49,8 +81,155 @@ describe("etiquetas de producto", () => {
       }
     });
 
-    it("publicado nombra su visibilidad, como antes", () => {
+    it("sin `visibleTo` (un API anterior a la 0089) un publicado nombra el valor guardado, como antes", () => {
       expect(quienVeElDesafio({ status: "published", visibility: "ecosystem" })).toBe("Ecosistema");
+    });
+  });
+
+  /*
+   * 0089 (#343). El criterio de la issue: la pantalla deja de decir
+   * «Visibilidad: Ecosistema» y dice quién puede verlo. Enviar a matching pone
+   * `visibility = 'ecosystem'` y ninguna política consulta esa columna; quién
+   * lo lee lo calcula el servidor y viaja en `visibleTo`.
+   */
+  describe("quién ve un desafío propio, cuando lo dice el servidor (visibleTo)", () => {
+    const publicado = (visibleTo: {
+      owner: true;
+      admissibilityReviewer: boolean;
+      invitedOrganizations: number | null;
+    }) => quienVeElDesafio({ status: "published", visibility: "ecosystem", visibleTo });
+
+    it("publicado y sin invitadas: su organización y la Secretaría Técnica, no «Ecosistema»", () => {
+      const texto = publicado({ owner: true, admissibilityReviewer: true, invitedOrganizations: 0 });
+      expect(texto).toBe("Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo");
+      expect(texto).not.toMatch(/ecosistema/i);
+    });
+
+    it("con una invitada lo dice en singular, y con varias en plural", () => {
+      expect(publicado({ owner: true, admissibilityReviewer: true, invitedOrganizations: 1 })).toBe(
+        "Tu organización, la Secretaría Técnica y 1 organización invitada a colaborar, que lo leen sin poder cambiarlo",
+      );
+      expect(publicado({ owner: true, admissibilityReviewer: true, invitedOrganizations: 3 })).toBe(
+        "Tu organización, la Secretaría Técnica y 3 organizaciones invitadas a colaborar, que lo leen sin poder cambiarlo",
+      );
+    });
+
+    it("invitadas sin quien revise: el verbo concuerda con cuántas son", () => {
+      expect(publicado({ owner: true, admissibilityReviewer: false, invitedOrganizations: 1 })).toBe(
+        "Tu organización y 1 organización invitada a colaborar, que lo lee sin poder cambiarlo",
+      );
+      expect(publicado({ owner: true, admissibilityReviewer: false, invitedOrganizations: 2 })).toBe(
+        "Tu organización y 2 organizaciones invitadas a colaborar, que lo leen sin poder cambiarlo",
+      );
+    });
+
+    it("si sólo lo lee su organización lo dice así, diga lo que diga la etiqueta guardada", () => {
+      expect(publicado({ owner: true, admissibilityReviewer: false, invitedOrganizations: 0 })).toBe(
+        "Privada · solo tu organización",
+      );
+    });
+
+    it("`null` no es un número: a la dueña no se le afirma ninguna invitada", () => {
+      // `null` es «no se informa» y sólo llega a quien lee desde fuera. Si un
+      // día le llegara a la dueña, no se inventa una cifra.
+      expect(publicado({ owner: true, admissibilityReviewer: true, invitedOrganizations: null })).toBe(
+        "Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo",
+      );
+    });
+
+    it("enviado a revisión: manda `visibleTo`, y dice que la Secretaría Técnica lo está revisando", () => {
+      expect(
+        quienVeElDesafio({
+          status: "submitted",
+          visibility: "private",
+          visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: 0 },
+        }),
+      ).toBe("Tu organización y la Secretaría Técnica, que revisa su admisibilidad");
+    });
+
+    it("un borrador sigue siendo sólo de su organización, también con `visibleTo`", () => {
+      expect(
+        quienVeElDesafio({
+          status: "draft",
+          visibility: "private",
+          visibleTo: { owner: true, admissibilityReviewer: false, invitedOrganizations: 0 },
+        }),
+      ).toBe("Privada · solo tu organización");
+    });
+  });
+
+  describe("quién ve un desafío de OTRA organización que ésta revisa", () => {
+    const ajeno = { owner: true as const, admissibilityReviewer: true, invitedOrganizations: null };
+
+    it("enviado a su revisión: su organización y quien revisa, sin cifra de invitadas", () => {
+      const texto = quienVeElDesafioAjeno({ status: "submitted", visibility: "private", visibleTo: ajeno });
+      expect(texto).toBe("Su organización y quien revisa su admisibilidad");
+      expect(texto).not.toMatch(/\d/);
+    });
+
+    it("publicado: nombra la regla —las que su dueña invite— y no afirma cuántas, que no se le informa", () => {
+      const texto = quienVeElDesafioAjeno({ status: "published", visibility: "ecosystem", visibleTo: ajeno });
+      expect(texto).toBe(
+        "Su organización, quien revisa su admisibilidad y las organizaciones que invite a colaborar",
+      );
+      expect(texto).not.toMatch(/ecosistema|\d/i);
+    });
+
+    it("cerrado: las invitadas dejan de leerlo, y no se las nombra", () => {
+      expect(quienVeElDesafioAjeno({ status: "closed", visibility: "ecosystem", visibleTo: ajeno })).toBe(
+        "Su organización y quien revisa su admisibilidad",
+      );
+    });
+
+    it("sin `visibleTo` (un API anterior a la 0089): lo de antes", () => {
+      expect(quienVeElDesafioAjeno({ status: "submitted", visibility: "private" })).toBe(
+        "Su organización y quien revisa su admisibilidad",
+      );
+      expect(quienVeElDesafioAjeno({ status: "published", visibility: "ecosystem" })).toBe("Ecosistema");
+    });
+  });
+
+  /*
+   * M04. Los eventos de matching llevan el desafío como sujeto y salen en su
+   * historial. Ninguno tenía etiqueta, y el de la respuesta a una invitación
+   * llegó a ese historial con la 0089 (#343). Misma guarda que la de proyectos
+   * (`labels-projects.test.ts`): no es una lista escrita a mano —ésa se queda
+   * vieja el día que alguien añade un evento—, se leen los `eventType` del
+   * servicio del API.
+   */
+  describe("etiquetas de eventos de matching", () => {
+    it("traduce TODOS los eventos que el API emite desde match.service.ts", async () => {
+      // Desde process.cwd(): vitest corre con apps/web como directorio de
+      // trabajo, y bajo jsdom la url del módulo no es de esquema file.
+      const { readFileSync } = await import("node:fs");
+      const { resolve } = await import("node:path");
+      const fuente = readFileSync(
+        resolve(process.cwd(), "../api/src/modules/matching/match.service.ts"),
+        "utf8",
+      );
+      const emitidos = [...new Set([...fuente.matchAll(/eventType:\s*"([A-Za-z]+)"/g)].map((m) => m[1]!))];
+
+      // Cinco el 13-10-2026. Si el fichero se mueve o deja de emitir, falla en
+      // vez de pasar sin haber leído nada.
+      expect(emitidos.length, "no se leyó ningún evento: revisa la ruta").toBeGreaterThanOrEqual(5);
+      expect(emitidos).toContain("CollaborationInvitationAnswered");
+      for (const evento of emitidos) {
+        expect(auditEventLabel(evento), evento).not.toBe(evento);
+        // Ni el identificador ni nada que lo parezca: una etiqueta es una frase.
+        expect(auditEventLabel(evento), evento).toMatch(/\s/);
+      }
+    });
+
+    it("proponer y pasar a la lista corta no se llaman igual: son dos actos (RF-004)", () => {
+      expect(auditEventLabel("MatchCandidateProposed")).not.toBe(
+        auditEventLabel("MatchCandidateShortlisted"),
+      );
+    });
+
+    it("la invitación a colaborar no se confunde con la invitación a una membresía", () => {
+      expect(auditEventLabel("CollaborationInvitationSent")).toBe("Invitación a colaborar enviada");
+      expect(auditEventLabel("CollaborationInvitationSent")).not.toBe(auditEventLabel("MembershipInvited"));
+      expect(auditEventLabel("CollaborationInvitationAnswered")).toBe("Invitación a colaborar respondida");
     });
   });
 

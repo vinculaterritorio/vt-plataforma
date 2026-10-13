@@ -19,7 +19,9 @@ vi.mock('@/services/challenges', async () => {
   const real = await vi.importActual<typeof import('@/services/challenges')>(
     '@/services/challenges',
   );
-  return { ...real, listChallenges: vi.fn() };
+  // 0089: la lista pide además los desafíos a los que la organización fue
+  // invitada. Aquí ninguna: lo que se mide es el vacío de los propios.
+  return { ...real, listChallenges: vi.fn(), listInvitedChallenges: vi.fn(async () => []) };
 });
 vi.mock('next/link', () => ({
   default: ({ href, children, ...resto }: { href: string; children: React.ReactNode }) => (

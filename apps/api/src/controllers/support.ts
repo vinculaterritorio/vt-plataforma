@@ -54,8 +54,16 @@ export async function domainCtx(req: Request): Promise<RequestContext> {
   return { ...ctx, identityId: resolved.vtIdentityId };
 }
 
-/** Wire GET /session (y equivalentes): platformAdmin lo emite el servidor. */
-export async function sessionWire(ctx: RequestContext) {
+/**
+ * Wire GET /session (y equivalentes): platformAdmin lo emite el servidor.
+ *
+ * `ultimaMembresiaId` (#337) es la última membresía que la identidad activó,
+ * tal como la recuerda el almacén de sesión; puede no estar ya vigente. Aquí
+ * se contrasta con la MISMA lista de membresías activas de la que sale
+ * `availableContexts`, así que las dos cifras de una respuesta no pueden
+ * contradecirse: nunca «cero contextos» con un último contexto disponible.
+ */
+export async function sessionWire(ctx: RequestContext, ultimaMembresiaId: string | null = null) {
   const identity = await resolveIdentity(ctx.identityId);
   const activeMemberships = identity
     ? await listActiveMemberships(identity.vtIdentityId)
@@ -89,6 +97,9 @@ export async function sessionWire(ctx: RequestContext) {
           kind: acting.kind,
         }
       : null,
+    lastMembershipAvailable:
+      ultimaMembresiaId !== null &&
+      activeMemberships.some((m) => m.membershipId === ultimaMembresiaId),
   };
 }
 

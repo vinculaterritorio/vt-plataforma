@@ -140,3 +140,83 @@ export function retirarSembradas(...sembradas: Array<Sembrada | undefined>): voi
     `DELETE FROM person WHERE id IN (${vivas.map((s) => `'${s.persona}'`).join(", ")})`,
   );
 }
+
+/**
+ * Lo que queda en la base de quienes sembró la prueba, tabla por tabla; cadena
+ * vacía si no queda nada. Mira a la persona, su identidad y lo que cuelga de
+ * ella por haber entrado y actuado: membresías, sesiones y los eventos que firmó.
+ */
+export function rastroDe(...sembradas: Array<Sembrada | undefined>): string {
+  const vivas = sembradas.filter((s): s is Sembrada => Boolean(s));
+  if (vivas.length === 0) return "";
+  const identidades = vivas.map((s) => lit(s.identidad)).join(", ");
+  const personas = vivas.map((s) => lit(s.persona)).join(", ");
+  return valor(
+    `select coalesce(string_agg(tabla || '=' || n, ', ' order by tabla), '') from (
+       select 'person' as tabla, count(*) as n from person where id in (${personas})
+       union all select 'vt_identity', count(*) from vt_identity where id in (${identidades})
+       union all select 'membership', count(*) from membership where vt_identity_id in (${identidades})
+       union all select 'vt_session', count(*) from vt_session where vt_identity_id in (${identidades})
+       union all select 'audit_event', count(*) from audit_event where actor_identity in (${identidades})
+       union all select 'auth_event', count(*) from auth_event
+                  where vt_identity_id in (${identidades}) or actor_identity in (${identidades})
+       union all select 'platform_admin', count(*) from platform_admin where vt_identity_id in (${identidades})
+     ) q where n > 0`,
+  );
+}
+
+/**
+ * Retira a quienes sembró la prueba SIN DEJAR NADA, y lanza si queda algo
+ * (S2 del CONTRA de #337).
+ *
+ * `retirarSembradas` es de mejor esfuerzo, y calla: sus `DELETE` van por
+ * `consultar`, que no lanza. En cuanto la persona sembrada HIZO algo —entrar,
+ * activar un contexto— la bitácora tiene filas suyas
+ * (`audit_event.actor_identity`), el `DELETE FROM vt_identity` choca con esa
+ * clave foránea, nadie se entera, y la persona se queda en la base con su
+ * identidad y sus eventos hasta que `vt_e2e` se reconstruye. Mientras tanto la
+ * ven los specs que corren después: una fila más en el directorio de personas.
+ *
+ * Ésta borra PRIMERO lo que cuelga de la identidad y después a ella. Todo va en
+ * UN `psql -c`, que el servidor ejecuta como una sola transacción —o se va
+ * entera o no se toca nada—, y con `valor`, que lanza con el error de la base:
+ * si algo más cuelga de ella, el error nombra la clave foránea que lo impide.
+ * Después CUENTA lo que quedó y lanza si no es cero. Un `afterAll` que la llama
+ * falla si la prueba dejó rastro.
+ *
+ * Borra filas de `audit_event` y `auth_event`, y `retirarSembradas` dice, con
+ * razón, que la bitácora no se reescribe para dejar limpia una prueba. Aquí sí
+ * se borran, y sólo por esto: son las filas cuyo ACTOR es la identidad que la
+ * prueba creó, en la base de la suite, que nace y muere con cada corrida. No es
+ * la bitácora de nadie.
+ *
+ * Úsala cuando la persona sembrada sólo actuó SOBRE SÍ MISMA (entró, cambió de
+ * contexto). NO sirve tal cual para una administradora que otorgó, revocó o
+ * sustituyó membresías de otras personas: lo que firmó cuelga de su identidad
+ * por más sitios (`membership_substitution.performed_by`,
+ * `membership_pendiente.invitada_por`…), y aquí eso hace fallar el borrado —a
+ * propósito— en vez de dejarlo a medias. Por eso los specs que siembran
+ * administradoras siguen con `retirarSembradas`.
+ */
+export function retirarSinRastro(...sembradas: Array<Sembrada | undefined>): void {
+  const vivas = sembradas.filter((s): s is Sembrada => Boolean(s));
+  if (vivas.length === 0) return;
+  const identidades = vivas.map((s) => lit(s.identidad)).join(", ");
+  const personas = vivas.map((s) => lit(s.persona)).join(", ");
+
+  valor(
+    `delete from platform_admin where vt_identity_id in (${identidades});
+     delete from audit_event where actor_identity in (${identidades});
+     delete from auth_event where vt_identity_id in (${identidades}) or actor_identity in (${identidades});
+     delete from vt_session where vt_identity_id in (${identidades});
+     delete from membership where vt_identity_id in (${identidades});
+     delete from vt_identity where id in (${identidades});
+     delete from person where id in (${personas});
+     select 'retiradas';`,
+  );
+
+  const quedan = rastroDe(...vivas);
+  if (quedan !== "") {
+    throw new Error(`la prueba dejó filas de quienes sembró (${vivas.map((s) => s.nombre).join(", ")}): ${quedan}`);
+  }
+}

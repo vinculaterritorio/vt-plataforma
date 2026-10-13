@@ -77,7 +77,7 @@ test("la cookie: se niega a leerla de dentro del repositorio", () => {
 
 test("la cookie: tolera lo que deja el Bloc de notas y nunca devuelve una vacía", () => {
   const leer = (texto) => leerCookie({ VT_SID_FILE: FUERA }, { leer: () => texto, raiz: RAIZ });
-  assert.equal(leer("﻿abc-123\r\n").sid, "abc-123");
+  assert.equal(leer("\uFEFFabc-123\r\n").sid, "abc-123");
   assert.equal(leer("vt_sid=abc-123; Path=/; HttpOnly").sid, "abc-123");
   assert.match(leer("   \r\n").error, /falta la cookie/);
   assert.match(leer("abc 123").error, /espacios/);

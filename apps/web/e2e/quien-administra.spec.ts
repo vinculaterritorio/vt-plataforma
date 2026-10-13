@@ -76,6 +76,8 @@ test.describe("#346 · con `platform_admin` vacía, ninguna pantalla ofrece el p
       expect(adminsDePlataforma(), "platform_admin no está vacía al empezar").toBe("0");
 
       await entrarComo(context, persona);
+      // Ocho pantallas en una sola prueba: el reloj va con la lista.
+      test.setTimeout(PANTALLAS.length * 15_000 + 30_000);
       for (const ruta of PANTALLAS) {
         await page.goto(ruta, { waitUntil: "networkidle" });
         // Que la pantalla se pintó: sin esto, las ausencias de abajo también se

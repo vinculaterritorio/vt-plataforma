@@ -123,18 +123,32 @@ VALUES ('00000000-0000-4000-8000-000000000004',
 \echo '     ^ debe fallar por collaboration_invitation_vence_despues'
 ROLLBACK TO h;
 
+-- Desde la 0089 (#343, concilio del 13-10-2026) una respuesta dice además de
+-- qué LADO vino y qué PERSONA la registró, y eso lo comprueba un disparador
+-- ANTES de que el motor mire los CHECK. Para que (i) siga midiendo lo que dice
+-- —la fecha— la respuesta va bien formada en todo lo demás: la persona de la
+-- sesión, su lado (quien invita: la invitación es de esta organización) y ella
+-- misma como quien la registra. Sin eso (i) seguiría «fallando», pero por otra
+-- regla, y (j) dejaría de pasar sin que nadie lo viera: no llevaba expectativa.
+SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000032', true);
+
 \echo ''
 \echo '=== (i) aceptar sin fecha de respuesta ==='
 SAVEPOINT i;
-UPDATE collaboration_invitation SET status = 'aceptada'
+UPDATE collaboration_invitation
+   SET status = 'aceptada', responded_side = 'quien_invita',
+       responded_by = '00000000-0000-4000-8000-000000000032'
  WHERE id = 'eeee0000-0000-4000-8000-000000000001';
 \echo '     ^ debe fallar por collaboration_invitation_respuesta_coherente'
 ROLLBACK TO i;
 
 \echo ''
 \echo '=== (j) y aceptar CON fecha si pasa ==='
-UPDATE collaboration_invitation SET status = 'aceptada', responded_at = now()
+UPDATE collaboration_invitation
+   SET status = 'aceptada', responded_at = now(), responded_side = 'quien_invita',
+       responded_by = '00000000-0000-4000-8000-000000000032'
  WHERE id = 'eeee0000-0000-4000-8000-000000000001';
+\echo '     ^ debe pasar: con su fecha, su lado y su persona, la respuesta entra'
 SELECT status AS aceptada FROM collaboration_invitation
  WHERE id = 'eeee0000-0000-4000-8000-000000000001';
 

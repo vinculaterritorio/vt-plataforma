@@ -26,6 +26,7 @@ import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { isUuid } from "../../db/membership.repository";
 import { exigirIdDelCuerpo } from "../../common/uuid";
+import { ZONA_HORARIA, diaEnChile, diaEnChileSQL } from "../../common/fecha";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -112,51 +113,14 @@ export const dia = (v: unknown): string | null => {
 /**
  * ------------------------------------------------------ EL DÍA ES EL DE CHILE
  *
- * El servidor corre en UTC y quien mira la pantalla está en Chile. Entre las
- * 20:00 y la medianoche el día UTC ya es el siguiente, así que `vencido` se
- * calculaba contra mañana: TODAS las noches, durante horas, un convenio que
- * valía «hasta hoy» se mostraba «Vencido». Medido el 05-09-2026.
- *
- * La zona es del dominio y no del despliegue: la institución es chilena y sus
- * convenios vencen a la medianoche de Chile aunque el proceso se mude de
- * región. Por eso es una constante aquí y no `TZ` del entorno, que cambiaría el
- * resultado del negocio al cambiar de servidor.
- *
- * Y no se resta un número fijo de horas: Chile alterna UTC-3 y UTC-4, así que
- * cualquier desfase escrito a mano acierta medio año.
+ * La zona del negocio y las dos funciones que dan «qué día es en Chile» —una
+ * para el proceso y otra para PostgreSQL— nacieron aquí (defecto del
+ * 05-09-2026: de noche, un convenio que valía «hasta hoy» salía «Vencido»).
+ * Desde el 13-10-2026 viven en `common/fecha.ts`, con su explicación entera,
+ * porque el plazo de una invitación las necesita y un módulo no importa el
+ * interior de otro. Se siguen exportando desde aquí con los mismos nombres.
  */
-export const ZONA_HORARIA = "America/Santiago";
-
-const PARTES_DEL_DIA = new Intl.DateTimeFormat("en-CA", {
-  timeZone: ZONA_HORARIA,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** El día de calendario que es en Chile en ese instante, como `YYYY-MM-DD`. */
-export const diaEnChile = (instante: Date): string => {
-  // `formatToParts` y no `format()`: el formato de `en-CA` es ISO hoy, pero
-  // depende de los datos de la ICU, y un `05/09/2026` silencioso rompería toda
-  // comparación de cadenas de este archivo sin dar error.
-  const p = Object.fromEntries(
-    PARTES_DEL_DIA.formatToParts(instante).map((x) => [x.type, x.value]),
-  );
-  return `${p.year}-${p.month}-${p.day}`;
-};
-
-/**
- * El mismo día, calculado por PostgreSQL. `porVencer` compara en la base —dos
- * relojes distintos harían que la lista cambiara según qué servidor
- * respondiera— pero la base corre en UTC, así que `CURRENT_DATE` traía el
- * defecto de arriba a la consulta.
- *
- * El instante es un parámetro para que una prueba pueda pinchar uno de la
- * franja mala; en producción entra `now()` y el reloj sigue siendo el de la
- * base.
- */
-export const diaEnChileSQL = (instante: string = "now()"): string =>
-  `((${instante}) AT TIME ZONE '${ZONA_HORARIA}')::date`;
+export { ZONA_HORARIA, diaEnChile, diaEnChileSQL };
 
 /**
  * RF-006. El reloj entra como argumento y no se lee dentro: un test que

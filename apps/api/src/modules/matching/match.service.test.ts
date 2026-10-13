@@ -22,6 +22,9 @@ import {
   invitar,
   responderInvitacion,
   caducarVencidas,
+  leerDesafioComoInvitada,
+  contarOrganizacionesInvitadas,
+  pendientes,
   ORIGENES,
   ESTADOS_DE_CANDIDATO,
   ESTADOS_DE_INVITACION,
@@ -73,6 +76,23 @@ const base = (over: (sql: string) => unknown[] | null = () => null) => (sql: str
 };
 
 const FUNDAMENTO = "Tiene planta de frío a 40 km del predio y experiencia en berries.";
+
+/*
+ * 0089 (#343). Una invitación trae sellados el desafío y la capacidad por la que
+ * se invitó, y el evento de la respuesta los nombra: tienen que tener forma de
+ * uuid, que es lo que el detalle cerrado de ese evento admite.
+ */
+const DESAFIO_SELLADO = "d3430000-0000-4000-8000-000000000001";
+const CAPACIDAD_SELLADA = "e3430000-0000-4000-8000-000000000001";
+const INVITACION_PROPIA = {
+  id: "inv-1",
+  organization_id: "org-A",
+  candidate_id: "cand-1",
+  status: "enviada",
+  challenge_id: DESAFIO_SELLADO,
+  capability_id: CAPACIDAD_SELLADA,
+  invited_organization_id: "org-B",
+};
 
 describe("proponer candidato (RF-002, RF-003)", () => {
   it("el fundamento es obligatorio y no puede ser un relleno", async () => {
@@ -320,6 +340,31 @@ describe("invitaciones (RF-006, RF-007)", () => {
     expect(consulta.sql).toContain("expires_at > now()");
   });
 
+  it("un candidato colgado del desafío de OTRA organización no sirve para invitar: 404, no un 500 (C-4)", async () => {
+    // Por el API no se propone un candidato sobre un desafío que no se lee, pero
+    // la 0014 lo admite por SQL. La invitación sobre él le abriría ese desafío a
+    // la invitada, y la base la rechaza con la clave compuesta de la 0089. Sin
+    // traducir sale como error del driver —un 500 con el nombre de la
+    // restricción dentro—; traducido, es el 404 de lo ajeno, palabra por palabra.
+    const tx = fakeTx(base((sql) => {
+      if (/FROM match_candidate/.test(sql)) return [enShortlist];
+      if (/INSERT INTO collaboration_invitation/.test(sql)) {
+        throw Object.assign(new Error("insert or update on table … violates foreign key constraint"), {
+          code: "23503",
+          constraint: "collaboration_invitation_desafio_fkey",
+        });
+      }
+      return null;
+    }));
+    const error = await invitar(tx, ctx, "cand-1", {}).catch((e) => e);
+    expect(error).toMatchObject({
+      code: "VT_NOT_FOUND",
+      message: "Ese candidato no existe o no está disponible.",
+    });
+    expect(String(error.message)).not.toContain("collaboration_invitation_");
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event")), "y no deja rastro de un envío").toBe(false);
+  });
+
   it("una vigencia de cero o negativa es 400", async () => {
     for (const dias of [0, -1]) {
       const tx = fakeTx(base((sql) =>
@@ -332,15 +377,58 @@ describe("invitaciones (RF-006, RF-007)", () => {
   });
 
   it("responder sella la fecha, que el CHECK exige", async () => {
+    // Desde la 0089 la fila trae sellados el desafío y la capacidad: el doble
+    // tiene que traerlos también, porque el evento se arma con ellos.
     const tx = fakeTx(base((sql) =>
-      /FROM collaboration_invitation/.test(sql)
-        ? [{ id: "inv-1", organization_id: "org-A", status: "enviada" }]
-        : null,
+      /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_PROPIA] : null,
     ));
     await responderInvitacion(tx, ctx, "inv-1", "aceptada");
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
     expect(upd.sql).toContain("responded_at");
     expect(upd.params).toContain("aceptada");
+  });
+
+  it("el rastro de la respuesta nombra el DESAFÍO, no el candidato, y no lleva la nota", async () => {
+    // Hasta la 0089 el evento llevaba el id del candidato bajo `subject_type =
+    // 'challenge'`, así que no aparecía en el historial de ningún desafío. Y la
+    // nota es texto de una persona: vive en `response_note`, nunca en `detail`.
+    const NOTA = "Contamos con cupo este semestre; coordinar con el laboratorio.";
+    // El UPDATE devuelve la fila como quedó, con el lado que se escribió: el
+    // evento lo toma de ahí.
+    const tx = fakeTx(base((sql) => {
+      if (/UPDATE collaboration_invitation/.test(sql)) return [{ ...INVITACION_PROPIA, responded_side: "quien_invita" }];
+      return /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_PROPIA] : null;
+    }));
+    await responderInvitacion(tx, ctx, "inv-1", "rechazada", NOTA);
+
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    expect(upd.params, "la nota sí va a su columna").toContain(NOTA);
+
+    const evento = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    expect(evento.params).toContain("CollaborationInvitationAnswered");
+    expect(evento.params, "sujeto: el desafío").toContain(DESAFIO_SELLADO);
+    expect(evento.params, "y no el candidato").not.toContain(INVITACION_PROPIA.candidate_id);
+    const detalle = JSON.parse(String(evento.params.find((p) => typeof p === "string" && p.startsWith("{"))));
+    // El detalle ENTERO: qué se respondió, por qué capacidad y de qué lado. Ni
+    // la nota ni la persona (que ya es quien firma el evento).
+    expect(detalle).toEqual({
+      subjectId: DESAFIO_SELLADO,
+      disposition: "rechazada",
+      capabilityId: CAPACIDAD_SELLADA,
+      respondedBy: "inviter",
+    });
+    expect(JSON.stringify(evento.params), "la nota no llega a la bitácora").not.toContain("cupo");
+  });
+
+  it("una nota que no es texto es 400, y no se escribe nada", async () => {
+    // `note` como lista llegaba a `pg` y se guardaba como literal de arreglo (#219).
+    const tx = fakeTx(base((sql) =>
+      /collaboration_invitation/.test(sql) ? [INVITACION_PROPIA] : null,
+    ));
+    await expect(
+      responderInvitacion(tx, ctx, "inv-1", "aceptada", ["a", "b"] as unknown as string),
+    ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED" });
+    expect(tx.calls, "ni siquiera consulta").toHaveLength(0);
   });
 
   it("una invitación ya respondida no se responde otra vez", async () => {
@@ -352,6 +440,80 @@ describe("invitaciones (RF-006, RF-007)", () => {
     await expect(responderInvitacion(tx, ctx, "inv-1", "rechazada")).rejects.toMatchObject({
       code: "VT_CONFLICT",
     });
+  });
+
+  /*
+   * C-2 del CONTRA (#343, 13-10-2026). Quien invita lee la invitación y luego la
+   * escribe: son dos sentencias, y entre una y otra la invitada puede haber
+   * respondido. La escritura filtraba sólo por `id`, así que la respuesta de la
+   * invitada —estado, hora y nota— quedaba pisada por la que anotaba la otra
+   * parte. La carrera de verdad, contra PostgreSQL, está en
+   * `m04-la-invitada-lee-y-responde-http.test.ts`; aquí se fija la forma.
+   */
+  it("la escritura de quien invita exige que SIGA enviada y en plazo, en la misma sentencia (C-2)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_PROPIA] : null,
+    ));
+    await responderInvitacion(tx, ctx, "inv-1", "aceptada");
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    // No basta con haberlo leído antes: la condición viaja en el UPDATE, y el
+    // plazo lo compara la base, no el reloj de este proceso.
+    expect(upd.sql).toContain("status = 'enviada'");
+    expect(upd.sql).toContain("expires_at > now()");
+  });
+
+  it("si la invitada respondió entre la lectura y la escritura, quien invita recibe 409 y no se anota nada (C-2)", async () => {
+    // Se leyó «enviada» y en plazo; al escribir ya no lo está, y el UPDATE
+    // afecta a cero filas. Antes eso era imposible —se escribía siempre— y la
+    // función seguía adelante con la fila que hubiera.
+    const tx = fakeTx(base((sql) => {
+      if (/UPDATE collaboration_invitation/.test(sql)) return [];
+      if (/collaboration_invitation/.test(sql) && !/audit_event/.test(sql)) return [INVITACION_PROPIA];
+      return null;
+    }));
+    const error = await responderInvitacion(tx, ctx, "inv-1", "aceptada", "Dijeron que sí.").catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_CONFLICT" });
+    // Qué pasó y qué hacer, sin nombres internos.
+    expect(String(error.message)).toMatch(/ya no está pendiente/);
+    expect(String(error.message)).toMatch(/no se cambia/);
+    expect(String(error.message)).toMatch(/Vuelve a cargar/);
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event")), "sin rastro de una respuesta que no se dio").toBe(false);
+  });
+
+  it("y si la que lo impide es la base, también es 409 con esa frase, sin el nombre de la restricción (C-2)", async () => {
+    // La segunda barrera: el disparador de la 0089 no deja que una invitación
+    // quede aceptada o rechazada si no estaba enviada, escriba quien escriba.
+    const tx = fakeTx(base((sql) => {
+      if (/UPDATE collaboration_invitation/.test(sql)) {
+        throw Object.assign(new Error("new row violates…"), {
+          code: "23514",
+          constraint: "collaboration_invitation_solo_se_responde_la_pendiente",
+        });
+      }
+      if (/collaboration_invitation/.test(sql) && !/audit_event/.test(sql)) return [INVITACION_PROPIA];
+      return null;
+    }));
+    const error = await responderInvitacion(tx, ctx, "inv-1", "rechazada").catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_CONFLICT" });
+    expect(String(error.message)).toMatch(/ya no está pendiente/);
+    expect(String(error.message)).not.toContain("collaboration_invitation_");
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
+  });
+
+  it("anotar sobre una invitación que ya tiene respuesta dice qué pasó y qué hacer (C-2)", async () => {
+    // El caso que se ve en la pantalla: la invitada ya respondió y quien invita
+    // intenta registrar otra cosa. Hasta el 13-10-2026 la frase era «Esa
+    // invitación ya no está pendiente.», que dice qué pasó y no qué hacer.
+    for (const status of ["aceptada", "rechazada", "expirada"]) {
+      const tx = fakeTx(base((sql) =>
+        /FROM collaboration_invitation/.test(sql) ? [{ ...INVITACION_PROPIA, status }] : null,
+      ));
+      const error = await responderInvitacion(tx, ctx, "inv-1", "aceptada").catch((e) => e);
+      expect(error, status).toMatchObject({ code: "VT_CONFLICT" });
+      expect(String(error.message), status).toMatch(/ya no está pendiente/);
+      expect(String(error.message), status).toMatch(/Vuelve a cargar/);
+      expect(tx.calls.some((c) => c.sql.includes("UPDATE collaboration_invitation")), status).toBe(false);
+    }
   });
 
   it("una invitación vencida no se puede aceptar tarde", async () => {
@@ -447,5 +609,378 @@ describe("buscarCompatibles con Score de Compatibilidad Territorial (0.00 a 1.00
     const llamada = tx.calls.find((c) => /FROM capability c/.test(c.sql))!;
     expect(llamada.sql).toContain("c.title ILIKE $3 ESCAPE '\\'");
     expect(llamada.params[2]).toBe("%frio\\%%");
+  });
+});
+
+/*
+ * ─────────────────────────────────── La organización INVITADA (0089, #343)
+ *
+ * Lo que se fija aquí es lo que sólo se ve desde el servicio: QUÉ operaciones
+ * declaran el alcance de invitación y cuándo lo retiran. Que la base abra o no
+ * las filas se mide con PostgreSQL de verdad, en
+ * `db/tests/m04-la-invitada-lee-y-responde.sql` y en
+ * `m04-la-invitada-lee-y-responde-http.test.ts`.
+ */
+describe("la organización invitada (0089, #343)", () => {
+  const ORG_INVITADA = "00000000-0000-4000-8000-000000000001";
+  const ORG_QUE_INVITA = "00000000-0000-4000-8000-000000000004";
+  const INVITACION = "13430000-0000-4000-8000-000000000001";
+  const invitada: RequestContext = { ...ctx, organizationId: ORG_INVITADA };
+
+  const recibida = {
+    id: INVITACION,
+    organization_id: ORG_QUE_INVITA,
+    invited_organization_id: ORG_INVITADA,
+    candidate_id: "cand-1",
+    status: "enviada",
+    vencida: false,
+    challenge_status: "published",
+    challenge_id: DESAFIO_SELLADO,
+    capability_id: CAPACIDAD_SELLADA,
+  };
+
+  /** Cuándo se declaró y cuándo se retiró el alcance, en orden. */
+  const alcances = (tx: ReturnType<typeof fakeTx>) =>
+    tx.calls
+      .map((c, i) => ({ i, sql: c.sql }))
+      .filter((c) => c.sql.includes("vt.alcance"))
+      .map((c) => ({ i: c.i, valor: /'invitacion'/.test(c.sql) ? "invitacion" : "retirado" }));
+
+  /**
+   * La invitación no es de la organización del contexto: la primera lectura
+   * (por inquilino) no la trae, y la segunda (con el alcance) sí.
+   */
+  const comoInvitada = (fila: Record<string, unknown> | null) => (sql: string) => {
+    if (/FROM collaboration_invitation WHERE id/.test(sql)) return [];
+    if (/FROM collaboration_invitation i/.test(sql)) return fila ? [fila] : [];
+    if (/UPDATE collaboration_invitation/.test(sql)) return fila ? [{ ...fila, status: "aceptada" }] : [];
+    return [{ id: "x" }];
+  };
+
+  it("responder lo ajeno declara el alcance de invitación, y sólo en ese camino", async () => {
+    const tx = fakeTx(comoInvitada(recibida));
+    await responderInvitacion(tx, invitada, INVITACION, "aceptada", "De acuerdo.");
+
+    const marcas = alcances(tx);
+    expect(marcas.map((m) => m.valor)).toEqual(["invitacion", "retirado"]);
+    const [puesto, retirado] = marcas as [{ i: number }, { i: number }];
+    const idx = (trozo: string) => tx.calls.findIndex((c) => c.sql.includes(trozo));
+    // La lectura por inquilino va ANTES de declarar nada.
+    expect(idx("FROM collaboration_invitation WHERE id")).toBeLessThan(puesto.i);
+    // La lectura como invitada, la escritura y el evento van DENTRO.
+    for (const trozo of ["FROM collaboration_invitation i", "UPDATE collaboration_invitation", "INSERT INTO audit_event"]) {
+      expect(idx(trozo), trozo).toBeGreaterThan(puesto.i);
+      expect(idx(trozo), trozo).toBeLessThan(retirado.i);
+    }
+  });
+
+  it("la que invita NO declara el alcance para anotar la respuesta de una invitación suya", async () => {
+    const tx = fakeTx(base((sql) =>
+      /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_PROPIA] : null,
+    ));
+    await responderInvitacion(tx, ctx, "inv-1", "aceptada");
+    expect(alcances(tx)).toEqual([]);
+  });
+
+  it("la invitada se busca por la organización del CONTEXTO, nunca por algo del cliente", async () => {
+    const tx = fakeTx(comoInvitada(recibida));
+    await responderInvitacion(tx, invitada, INVITACION, "rechazada");
+    const lectura = tx.calls.find((c) => c.sql.includes("FROM collaboration_invitation i"))!;
+    expect(lectura.sql).toContain("i.invited_organization_id = $2");
+    expect(lectura.params).toEqual([INVITACION, ORG_INVITADA]);
+    // Y el evento cae en la bitácora de quien responde: la invitada.
+    const evento = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    expect(evento.params[0]).toBe(ORG_INVITADA);
+    expect(evento.params).not.toContain(ORG_QUE_INVITA);
+  });
+
+  it("ni propia ni recibida: el mismo 404, y sin escribir nada", async () => {
+    const tx = fakeTx(comoInvitada(null));
+    await expect(responderInvitacion(tx, invitada, INVITACION, "aceptada")).rejects.toMatchObject({
+      code: "VT_NOT_FOUND",
+      message: "Esa invitación no existe o no está disponible.",
+    });
+    expect(tx.calls.some((c) => c.sql.includes("UPDATE collaboration_invitation"))).toBe(false);
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
+  });
+
+  it("una recibida ya respondida, o de un desafío que se cerró, es 409 y dice cuál de las dos", async () => {
+    const yaRespondida = fakeTx(comoInvitada({ ...recibida, status: "aceptada" }));
+    await expect(responderInvitacion(yaRespondida, invitada, INVITACION, "rechazada")).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+      message: expect.stringMatching(/ya no está pendiente/),
+    });
+    // Un desafío cerrado ya no se lee: el LEFT JOIN trae el estado en nulo.
+    const cerrado = fakeTx(comoInvitada({ ...recibida, challenge_status: null }));
+    await expect(responderInvitacion(cerrado, invitada, INVITACION, "aceptada")).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+      message: expect.stringMatching(/ya no está abierto/),
+    });
+    for (const tx of [yaRespondida, cerrado]) {
+      expect(tx.calls.some((c) => c.sql.includes("UPDATE collaboration_invitation"))).toBe(false);
+    }
+  });
+
+  it("si la base no deja escribir (cero filas), es 409 y no un 200 vacío ni un evento", async () => {
+    // Otra respuesta llegó antes, o venció entre leer y escribir: el UPDATE no
+    // falla, afecta a cero filas. Cero filas no es un mensaje.
+    const tx = fakeTx((sql) => {
+      if (/FROM collaboration_invitation WHERE id/.test(sql)) return [];
+      if (/FROM collaboration_invitation i/.test(sql)) return [recibida];
+      if (/UPDATE collaboration_invitation/.test(sql)) return [];
+      return [{ id: "x" }];
+    });
+    await expect(responderInvitacion(tx, invitada, INVITACION, "aceptada")).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+    });
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
+  });
+
+  it("lo que rechaza el disparador de la 0089 sale traducido, sin el nombre de la restricción", async () => {
+    const tx = fakeTx((sql) => {
+      if (/FROM collaboration_invitation WHERE id/.test(sql)) return [];
+      if (/FROM collaboration_invitation i/.test(sql)) return [recibida];
+      if (/UPDATE collaboration_invitation/.test(sql)) {
+        throw Object.assign(new Error("new row violates…"), {
+          code: "23514",
+          constraint: "collaboration_invitation_desafio_abierto",
+        });
+      }
+      return [{ id: "x" }];
+    });
+    const error = await responderInvitacion(tx, invitada, INVITACION, "aceptada").catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_CONFLICT" });
+    expect(String(error.message)).not.toContain("collaboration_invitation_");
+    expect(String(error.message)).toMatch(/ya no está abierto/);
+  });
+
+  /*
+   * ─────────────── QUIÉN RESPONDIÓ QUEDA EN LA FILA (P8, concilio del 13-10-2026)
+   *
+   * Dos organizaciones pueden dejar una respuesta en la misma invitación, y la
+   * fila no decía cuál. Aquí se fija lo que escribe el servicio: de qué LADO y
+   * qué PERSONA, y de dónde sale cada cosa. Que la base lo COMPRUEBE contra
+   * quien escribe —que nadie firme por otro— se mide con PostgreSQL, en
+   * `db/tests/m04-la-invitada-lee-y-responde.sql` (INV-12k…n, INV-20) y en
+   * `m04-la-invitada-lee-y-responde-http.test.ts`.
+   */
+  const MARIA = "00000000-0000-4000-8000-000000000031";
+  const conPersona = (c: RequestContext): RequestContext => ({ ...c, identityId: MARIA });
+
+  /** Un doble que devuelve lo que el UPDATE escribe, como hace `RETURNING *`. */
+  const txQueDevuelveLoEscrito = (leida: Record<string, unknown>, propia: boolean) => {
+    const calls: Call[] = [];
+    return {
+      calls,
+      query(sql: string, params: unknown[] = []) {
+        calls.push({ sql, params });
+        if (/UPDATE collaboration_invitation/.test(sql)) {
+          return Promise.resolve([{ ...leida, status: params[1], responded_side: params[3], responded_by: params[4] }]);
+        }
+        if (/FROM collaboration_invitation WHERE id/.test(sql)) return Promise.resolve(propia ? [leida] : []);
+        if (/FROM collaboration_invitation i/.test(sql)) return Promise.resolve(propia ? [] : [leida]);
+        return Promise.resolve([{ id: "x" }]);
+      },
+    };
+  };
+  const detalleDelEvento = (tx: { calls: Call[] }) => {
+    const evento = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    return JSON.parse(String(evento.params.find((p) => typeof p === "string" && p.startsWith("{"))));
+  };
+
+  it("quien INVITA anota: escribe «quien_invita» y la persona de la sesión, y el evento dice inviter (P8)", async () => {
+    const tx = txQueDevuelveLoEscrito(INVITACION_PROPIA, true);
+    const fila = await responderInvitacion(tx, conPersona(ctx), "inv-1", "aceptada", "Dijeron que sí.");
+
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    expect(upd.sql).toContain("responded_side = $4");
+    expect(upd.sql).toContain("responded_by = $5");
+    expect(upd.params).toEqual(["inv-1", "aceptada", "Dijeron que sí.", "quien_invita", MARIA]);
+    expect(fila.responded_side).toBe("quien_invita");
+    expect(detalleDelEvento(tx).respondedBy).toBe("inviter");
+  });
+
+  it("la INVITADA responde: escribe «invitada» y la persona de la sesión, y el evento dice invited (P8)", async () => {
+    const tx = txQueDevuelveLoEscrito(recibida, false);
+    const fila = await responderInvitacion(tx, conPersona(invitada), INVITACION, "rechazada");
+
+    const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    expect(upd.params).toEqual([INVITACION, "rechazada", null, "invitada", MARIA]);
+    expect(fila.responded_side).toBe("invitada");
+    expect(detalleDelEvento(tx)).toEqual({
+      subjectId: DESAFIO_SELLADO,
+      disposition: "rechazada",
+      capabilityId: CAPACIDAD_SELLADA,
+      respondedBy: "invited",
+    });
+  });
+
+  it("la persona se fija en la transacción ANTES de escribir y se retira después, en los dos caminos (P8)", async () => {
+    // La base contrasta `responded_by` con `vt.identity_id`: sin fijarla, no
+    // deja responder. Y se retira al terminar, como los alcances: con ella
+    // puesta la base abre además a esa persona sus membresías en otras
+    // organizaciones (0075), y lo que venga después no tiene por qué heredarlo.
+    for (const [nombre, tx, contexto, id] of [
+      ["quien invita", txQueDevuelveLoEscrito(INVITACION_PROPIA, true), conPersona(ctx), "inv-1"],
+      ["la invitada", txQueDevuelveLoEscrito(recibida, false), conPersona(invitada), INVITACION],
+    ] as const) {
+      await responderInvitacion(tx, contexto, id, "aceptada");
+      const marcas = tx.calls
+        .map((c, i) => ({ i, c }))
+        .filter(({ c }) => c.sql.includes("vt.identity_id"));
+      expect(marcas.map(({ c }) => c.params[0] ?? "retirada"), nombre).toEqual([MARIA, "retirada"]);
+      const escritura = tx.calls.findIndex((c) => c.sql.includes("UPDATE collaboration_invitation"));
+      expect(marcas[0]!.i, nombre).toBeLessThan(escritura);
+      expect(marcas[1]!.i, nombre).toBeGreaterThan(escritura);
+      expect(marcas[1]!.c.sql, nombre).toContain("set_config('vt.identity_id', ''");
+    }
+  });
+
+  it("sin una persona en la sesión no se manda un texto cualquiera a la base, y lo que ella rechaza sale como 401 con qué hacer (P8)", async () => {
+    // `identityId` no es un uuid (el `ctx` de este archivo trae «id-maria»):
+    // se escribe NULL y se fija la identidad vacía, en vez de un texto que
+    // PostgreSQL no puede convertir (22P02 → 500). La base rechaza la respuesta
+    // por su restricción, y esa restricción tiene frase.
+    for (const [nombre, leida, contexto, id, propia] of [
+      ["quien invita", INVITACION_PROPIA, ctx, "inv-1", true],
+      ["la invitada", recibida, invitada, INVITACION, false],
+    ] as const) {
+      const calls: Call[] = [];
+      const tx = {
+        calls,
+        query(sql: string, params: unknown[] = []) {
+          calls.push({ sql, params });
+          if (/UPDATE collaboration_invitation/.test(sql)) {
+            return Promise.reject(
+              Object.assign(new Error("La respuesta a una invitación la registra la persona de la sesión…"), {
+                code: "23514",
+                constraint: "collaboration_invitation_responde_la_persona_de_la_sesion",
+              }),
+            );
+          }
+          if (/FROM collaboration_invitation WHERE id/.test(sql)) return Promise.resolve(propia ? [leida] : []);
+          if (/FROM collaboration_invitation i/.test(sql)) return Promise.resolve(propia ? [] : [leida]);
+          return Promise.resolve([{ id: "x" }]);
+        },
+      };
+      const error = await responderInvitacion(tx, contexto, id, "aceptada").catch((e) => e);
+      expect(error, nombre).toMatchObject({ code: "VT_AUTH_REQUIRED" });
+      expect(String(error.message), nombre).toMatch(/no identifica a una persona/);
+      expect(String(error.message), nombre).toMatch(/Vuelve a iniciar sesión/);
+      expect(String(error.message), nombre).not.toContain("collaboration_invitation_");
+
+      const identidad = calls.find((c) => c.sql.includes("vt.identity_id"))!;
+      expect(identidad.params, nombre).toEqual([""]);
+      const upd = calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+      expect(upd.params[4], nombre).toBeNull();
+      expect(calls.some((c) => c.sql.includes("INSERT INTO audit_event")), nombre).toBe(false);
+    }
+  });
+
+  it("lo que la invitada lee de su invitación trae el lado y NO la persona (P8)", async () => {
+    const tx = fakeTx((sql) => {
+      if (/FROM challenge c/.test(sql)) return [{ id: DESAFIO_SELLADO, organization_id: ORG_QUE_INVITA }];
+      if (/FROM collaboration_invitation i/.test(sql)) return [{ ...recibida, challenge_id: DESAFIO_SELLADO }];
+      return [{ id: "x" }];
+    });
+    await leerDesafioComoInvitada(tx, invitada, DESAFIO_SELLADO);
+    const lectura = tx.calls.find((c) => /FROM collaboration_invitation i/.test(c.sql))!;
+    expect(lectura.sql).toContain("i.responded_side");
+    expect(lectura.sql, "la persona ni se trae").not.toContain("responded_by");
+    expect(lectura.sql, "ni la fila entera").not.toMatch(/SELECT\s+i\.\*/);
+  });
+
+  it("leer un desafío como invitada aparta los propios y no consulta candidatos", async () => {
+    const tx = fakeTx((sql) => {
+      if (/FROM challenge c/.test(sql)) return [{ id: DESAFIO_SELLADO, organization_id: ORG_QUE_INVITA }];
+      if (/FROM collaboration_invitation i/.test(sql)) return [{ ...recibida, challenge_id: DESAFIO_SELLADO }];
+      return [{ id: "x" }];
+    });
+    const leido = await leerDesafioComoInvitada(tx, invitada, DESAFIO_SELLADO);
+    expect(leido?.invitaciones).toHaveLength(1);
+    expect(alcances(tx).map((m) => m.valor)).toEqual(["invitacion", "retirado"]);
+    const lectura = tx.calls.find((c) => /FROM challenge c/.test(c.sql))!;
+    expect(lectura.sql).toContain("c.organization_id <> $2");
+    expect(tx.calls.some((c) => /match_candidate/.test(c.sql)), "la invitada no lee candidatos").toBe(false);
+  });
+
+  it("un id mal escrito, o un contexto sin organización, no llega a la base", async () => {
+    const tx = fakeTx(() => [{ id: "x" }]);
+    expect(await leerDesafioComoInvitada(tx, invitada, "no-es-un-uuid")).toBeNull();
+    expect(await leerDesafioComoInvitada(tx, { ...invitada, organizationId: "" }, DESAFIO_SELLADO)).toBeNull();
+    expect(await pendientes(tx, { ...invitada, organizationId: "" })).toEqual([]);
+    expect(tx.calls).toHaveLength(0);
+  });
+
+  it("el pendiente de la bandeja es la invitación, lleva su plazo y enlaza al desafío", async () => {
+    // El día del plazo lo trae YA CALCULADO la base (`plazo_dia`): ver la prueba
+    // siguiente. Aquí no viaja ningún instante que este proceso pueda convertir.
+    const tx = fakeTx((sql) =>
+      /FROM collaboration_invitation i/.test(sql)
+        ? [{ id: INVITACION, plazo_dia: "2026-10-22", challenge_id: DESAFIO_SELLADO, title: "Frío en poscosecha", organization_name: "Agrícola Las Vegas Ltda." }]
+        : [{ id: "x" }],
+    );
+    const items = await pendientes(tx, invitada);
+    expect(items).toEqual([
+      {
+        tipo: "collaboration_invitation",
+        id: INVITACION,
+        titulo: "Frío en poscosecha",
+        estado: "enviada",
+        siguienteAccion: expect.stringMatching(/Responder la invitación de Agrícola Las Vegas Ltda\./),
+        plazo: "2026-10-22",
+        organizacion: "Agrícola Las Vegas Ltda.",
+        desafioId: DESAFIO_SELLADO,
+      },
+    ]);
+    const consulta = tx.calls.find((c) => /FROM collaboration_invitation i/.test(c.sql))!;
+    // Pendiente = enviada y en plazo; el reloj es el de la base.
+    expect(consulta.sql).toContain("i.status = 'enviada'");
+    expect(consulta.sql).toContain("i.expires_at > now()");
+    expect(alcances(tx).map((m) => m.valor)).toEqual(["invitacion", "retirado"]);
+  });
+
+  it("el plazo de una invitación es el DÍA DE CHILE en que vence, y lo calcula la base: no el huso de este proceso", async () => {
+    /*
+     * `expires_at` es un INSTANTE, no un día. Hasta el 13-10-2026 el plazo de la
+     * bandeja salía de `comoDia(expires_at)`, que lee las partes LOCALES del
+     * proceso —está hecha para columnas `date`—. El servidor de producción corre
+     * en UTC: una invitación que vence a las 22:30 de Chile salía en la bandeja
+     * con el día SIGUIENTE, y la ficha —que pinta el instante— con el de Chile.
+     *
+     * En una máquina con el huso de Chile ese defecto no se ve, y por eso esta
+     * prueba no depende del huso: la base entrega el día ya calculado, y aquí se
+     * comprueba que el servicio lo pide en la zona del negocio y que devuelve
+     * ESE día, sin que viaje ningún instante que convertir.
+     */
+    const tx = fakeTx((sql) =>
+      /FROM collaboration_invitation i/.test(sql)
+        ? [{ id: INVITACION, plazo_dia: "2026-06-14", challenge_id: DESAFIO_SELLADO, title: "Frío en poscosecha", organization_name: "Agrícola Las Vegas Ltda." }]
+        : [{ id: "x" }],
+    );
+    const [item] = await pendientes(tx, invitada);
+    expect(item!.plazo).toBe("2026-06-14");
+
+    const consulta = tx.calls.find((c) => /FROM collaboration_invitation i/.test(c.sql))!;
+    // La zona es la del negocio, la misma constante que usan los convenios, y
+    // la conversión la hace PostgreSQL sobre la columna.
+    expect(consulta.sql).toContain("(i.expires_at) AT TIME ZONE 'America/Santiago'");
+    expect(consulta.sql).toContain("AS plazo_dia");
+    // Y no se le pide a la base el instante suelto: no hay nada que este proceso
+    // pueda volver a convertir con su propio huso.
+    expect(consulta.sql).not.toMatch(/SELECT[^;]*\bi\.expires_at\s*,/);
+  });
+
+  it("el contador de la dueña usa la regla de vigencia de la BASE y corre sin alcance", async () => {
+    const tx = fakeTx((sql) =>
+      /FROM collaboration_invitation i/.test(sql) ? [{ challenge_id: DESAFIO_SELLADO, n: 2 }] : [{ id: "x" }],
+    );
+    const porDesafio = await contarOrganizacionesInvitadas(tx, invitada, [DESAFIO_SELLADO, "no-es-un-uuid"]);
+    expect(porDesafio.get(DESAFIO_SELLADO)).toBe(2);
+    const consulta = tx.calls.find((c) => /FROM collaboration_invitation i/.test(c.sql))!;
+    expect(consulta.sql).toContain("vt_invitacion_vigente(i.status, i.expires_at)");
+    expect(consulta.sql).toContain("c.status = 'published'");
+    expect(consulta.params[0], "el id mal escrito no viaja").toEqual([DESAFIO_SELLADO]);
+    expect(alcances(tx)).toEqual([]);
   });
 });
