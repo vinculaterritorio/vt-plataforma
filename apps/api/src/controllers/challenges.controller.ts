@@ -218,6 +218,15 @@ function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
     sentToMatchingAt: fila.sent_to_matching_at ?? null,
     closedAt: soloParaLaDuenaYQuienRevisa(fila.closed_at ?? null),
     closureReason: soloParaLaDuenaYQuienRevisa(fila.closure_reason ?? null),
+    /*
+     * #350, E1. CÓMO se cerró, para que la pantalla no llame «inadmisible» a lo
+     * que su organización retiró estando en revisión: `withdrawn_from_review`,
+     * `inadmissible` o `closed`. Sale del evento de cierre de la bitácora
+     * (`challenge.service`, `comoSeCerro`). `null` si no está cerrado, y `null`
+     * también —«no se informa»— para quien no lee el historial de la dueña:
+     * quien revisa desde otra organización y la invitada.
+     */
+    closedAs: fila.status === "closed" ? soloParaLaDuenaYQuienRevisa(fila.closed_as ?? null) : null,
     createdAt: fila.created_at,
     updatedAt: fila.updated_at,
     /*

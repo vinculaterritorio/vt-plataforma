@@ -60,7 +60,7 @@ let segundaGestora: Forastera;
 let otraRegional: Forastera;
 
 /** El motivo que el servidor le da a la autora, por su principio. */
-const MOTIVO_AUTORA = /lo creaste tú, y quien crea un desafío no decide su admisibilidad/i;
+const MOTIVO_AUTORA = /quien registró la necesidad o el desafío no decide su admisibilidad/i;
 
 const LOS_TRES_BOTONES = [/declarar admisible/i, /pedir antecedentes/i, /declarar inadmisible/i];
 
@@ -138,17 +138,60 @@ test.beforeAll(() => {
   };
 });
 
+/**
+ * Un borrado de la limpieza, AFIRMADO (H5 del CONTRA de #350). Antes la
+ * limpieza llamaba a `consultar` y tiraba la respuesta: las personas sembradas
+ * tienen sesiones (`vt_session`) y eventos (`audit_event.actor_identity`) que
+ * las referencian, el DELETE de `membership` y el de `vt_identity` fallaban por
+ * la clave foránea, nadie lo veía y las filas se quedaban en la base.
+ */
+function borrar(sql: string, queEs: string): void {
+  const r = consultar(sql);
+  expect(r.ok, `la limpieza no pudo borrar ${queEs}: ${r.ultima}`).toBe(true);
+}
+
+/** Cuántas filas quedan; la limpieza termina afirmando que ninguna. */
+function quedan(sql: string, queEs: string): void {
+  const r = consultar(sql);
+  expect(r.ok, `el oráculo falló al contar ${queEs}: ${r.ultima}`).toBe(true);
+  expect(r.ultima.trim(), `quedaron ${queEs} de esta prueba`).toBe("0");
+}
+
 test.afterAll(() => {
-  // En este orden: los desafíos primero, que referencian a la identidad.
-  consultar(`DELETE FROM challenge WHERE title LIKE '${MARCA}%'`);
-  // Las dos forasteras; si el `beforeAll` falló a medias, la que no llegó a
-  // existir no se intenta borrar.
-  for (const forastera of [segundaGestora, otraRegional]) {
-    if (!forastera) continue;
-    consultar(`DELETE FROM membership WHERE vt_identity_id = '${forastera.identityId}'`);
-    consultar(`DELETE FROM vt_identity WHERE id = '${forastera.identityId}'`);
-  }
-  consultar(`DELETE FROM person WHERE full_name LIKE '${MARCA}%'`);
+  const DESAFIOS = `SELECT id FROM challenge WHERE title LIKE '${MARCA}%'`;
+  // Las forasteras que llegaron a existir: si el `beforeAll` falló a medias,
+  // la que no se creó no se intenta borrar.
+  const sembradas = [segundaGestora, otraRegional].filter(Boolean).map((f) => `'${f.identityId}'`);
+  const DE_LAS_SEMBRADAS = sembradas.length > 0 ? `IN (${sembradas.join(", ")})` : "IS NULL AND false";
+
+  /*
+   * El orden lo dictan las claves foráneas, de la hoja a la raíz:
+   *   1. la bitácora de los desafíos de esta prueba (por sujeto), y la que
+   *      dejaron las sembradas como actoras en cualquier otro sujeto;
+   *   2. los desafíos, que referencian a la identidad (created_by, reviewed_by,
+   *      closed_by);
+   *   3. las sesiones de las sembradas, que referencian a la identidad Y a la
+   *      membresía: van antes que las dos;
+   *   4. membresía → identidad → persona.
+   */
+  borrar(
+    `DELETE FROM audit_event WHERE subject_type = 'challenge' AND subject_id IN (${DESAFIOS})`,
+    "la bitácora de los desafíos",
+  );
+  borrar(`DELETE FROM audit_event WHERE actor_identity ${DE_LAS_SEMBRADAS}`, "la bitácora de las sembradas");
+  borrar(`DELETE FROM challenge WHERE title LIKE '${MARCA}%'`, "los desafíos");
+  borrar(`DELETE FROM vt_session WHERE vt_identity_id ${DE_LAS_SEMBRADAS}`, "las sesiones de las sembradas");
+  borrar(`DELETE FROM membership WHERE vt_identity_id ${DE_LAS_SEMBRADAS}`, "las membresías de las sembradas");
+  borrar(`DELETE FROM vt_identity WHERE id ${DE_LAS_SEMBRADAS}`, "las identidades de las sembradas");
+  borrar(`DELETE FROM person WHERE full_name LIKE '${MARCA}%'`, "las personas");
+
+  // Y que «funcionó» no sea sólo «no dio error»: no queda nada.
+  quedan(`SELECT count(*) FROM challenge WHERE title LIKE '${MARCA}%'`, "desafíos");
+  quedan(`SELECT count(*) FROM person WHERE full_name LIKE '${MARCA}%'`, "personas");
+  quedan(`SELECT count(*) FROM vt_identity WHERE id ${DE_LAS_SEMBRADAS}`, "identidades");
+  quedan(`SELECT count(*) FROM membership WHERE vt_identity_id ${DE_LAS_SEMBRADAS}`, "membresías");
+  quedan(`SELECT count(*) FROM vt_session WHERE vt_identity_id ${DE_LAS_SEMBRADAS}`, "sesiones");
+  quedan(`SELECT count(*) FROM audit_event WHERE actor_identity ${DE_LAS_SEMBRADAS}`, "eventos de bitácora");
 });
 
 test.describe("M03 · el ciclo del desafío, pulsando los botones", () => {

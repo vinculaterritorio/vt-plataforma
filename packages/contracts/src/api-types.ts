@@ -117,6 +117,9 @@ export interface ReceivedInvitation {
   capabilityTitle: string | null;
 }
 
+/** Cómo se cerró un desafío (#350, E1). Ver `Challenge.closedAs`. */
+export type ChallengeClosedAs = "withdrawn_from_review" | "inadmissible" | "closed";
+
 export interface Challenge {
   id: string;
   needId: string | null;
@@ -141,8 +144,8 @@ export interface Challenge {
   /**
    * #350. Quien mira puede decidir la admisibilidad en
    * `POST /challenges/{id}/actions/review`: el desafío está `submitted`, lo lee
-   * como dueña o por el alcance de revisión, su rol revisa y NO es quien lo
-   * creó. Lo calcula el servidor; la pantalla decide con esto si ofrece los
+   * como dueña o por el alcance de revisión, su rol revisa y NO lo presentó
+   * (ni creó el desafío ni registró su necesidad de origen). Lo calcula el servidor; la pantalla decide con esto si ofrece los
    * controles, no con una lista de roles. Opcional por lo mismo que `access`.
    */
   puedeDecidirAdmisibilidad?: boolean;
@@ -152,6 +155,15 @@ export interface Challenge {
    * hay nada que decidir (no está `submitted`, o se lee por invitación).
    */
   motivoNoPuedeDecidirAdmisibilidad?: string | null;
+  /**
+   * #350, E1. CÓMO se cerró, calculado en el servidor del evento de cierre:
+   * `withdrawn_from_review` (su organización lo cerró estando en revisión: lo
+   * retiró), `inadmissible` (lo declaró quien revisa) o `closed` (cualquier
+   * otro cierre). `null` si no está cerrado, y `null` también —«no se
+   * informa»— para quien no lee el historial de la dueña. La pantalla sólo dice
+   * «inadmisible» con `inadmissible`.
+   */
+  closedAs?: ChallengeClosedAs | null;
   /**
    * Presente SÓLO cuando `access` es `invitation`. Con `owner` y
    * `admissibility_review` el campo no viaja: no llega como lista vacía.

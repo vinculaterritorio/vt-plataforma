@@ -17,7 +17,7 @@ import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/
 import { ES_UUID } from "../needs/need.service";
 import { validarCamposDeTexto } from "../../common/sanitize";
 import { MotivoDeConflicto, motivoDeConflicto } from "../../common/motivo-de-conflicto";
-import { MENSAJE_DE_AUTORREVISION, esLaAutoraDelDesafio } from "../../common/quien-decide-admisibilidad";
+import { MENSAJE_DE_AUTORREVISION, presentoLoQueSeRevisa } from "../../common/quien-decide-admisibilidad";
 
 /*
  * VT-AI-02-001 (P0): «el agente de admisibilidad no adopta por sí solo rechazos
@@ -78,10 +78,63 @@ const mandado = (input: object, clave: string): boolean =>
  * organización.
  */
 
-/** Las columnas del desafío más el nombre de la organización que lo presenta. */
-const CON_ORGANIZACION = `SELECT c.*, o.legal_name AS organization_name
+/**
+ * CÓMO SE CERRÓ un desafío (#350, E1 — concilio del 13-10-2026). La
+ * organización dueña puede cerrar su desafío mientras está en revisión: es
+ * retirar lo propio. Pero esa fila queda igual que la de un desafío declarado
+ * inadmisible —`closed`, `closed_by`, `closure_reason`— y ninguna columna las
+ * distingue. Lo que las distingue ya está escrito, en la bitácora: el evento
+ * del cierre y el estado desde el que se cerró (`detail.from`, VT-BPM-002).
+ *
+ *   inadmissible           `ChallengeRejected`: lo decidió quien revisa;
+ *   withdrawn_from_review  `ChallengeClosed` desde `submitted`: lo retiró su
+ *                          organización estando en revisión;
+ *   closed                 cualquier otro `ChallengeClosed`.
+ *
+ * Sin migración: es una lectura. `closed` es terminal (0036), así que hay a lo
+ * sumo un evento de cierre; el ORDER BY es por si una fila anterior a esa regla
+ * tuviera dos. `audit_event` lleva RLS por inquilino: quien lee el desafío
+ * desde OTRA organización (el alcance de revisión) no ve el historial de la
+ * dueña, la subconsulta no trae fila y el dato sale NULL, que el contrato
+ * declara como «no se informa». Nunca sale «inadmisible» por omisión.
+ */
+function comoSeCerro(idDelDesafio: string, organizacionDuena: string): string {
+  return `(SELECT CASE WHEN a.event_type = 'ChallengeRejected' THEN 'inadmissible'
+                       WHEN a.detail->>'from' = 'submitted' THEN 'withdrawn_from_review'
+                       ELSE 'closed' END
+             FROM audit_event a
+            WHERE a.organization_id = ${organizacionDuena}
+              AND a.subject_type = 'challenge'
+              AND a.subject_id = ${idDelDesafio}
+              AND a.event_type IN ('ChallengeClosed', 'ChallengeRejected')
+            ORDER BY a.occurred_at DESC, a.id DESC
+            LIMIT 1)`;
+}
+
+/**
+ * Las columnas del desafío, el nombre de la organización que lo presenta y, de
+ * su necesidad de origen, lo que hace falta para saber quién decide la
+ * admisibilidad (#350, E2): si la necesidad se pudo LEER en este contexto y
+ * quién la registró. `need` lleva RLS forzada: un LEFT JOIN sin fila es «no la
+ * leo», y por eso `need_legible` va aparte de `need_created_by` —un nulo solo
+ * no distinguiría «no hay necesidad» de «no me la dejan ver»—. Ninguna de las
+ * dos columnas sale hacia el cliente.
+ */
+const CON_ORGANIZACION = `SELECT c.*, o.legal_name AS organization_name,
+          (n.id IS NOT NULL) AS need_legible, n.created_by AS need_created_by,
+          CASE WHEN c.status = 'closed' THEN ${comoSeCerro("c.id", "c.organization_id")} END AS closed_as
      FROM challenge c
-     JOIN organization o ON o.id = c.organization_id`;
+     JOIN organization o ON o.id = c.organization_id
+     LEFT JOIN need n ON n.id = c.need_id`;
+
+/** Lo mismo que trae `CON_ORGANIZACION` de la necesidad de origen, para una fila ya leída o recién escrita. */
+const conNecesidadDeOrigen = async (t: Tx, fila: Row): Promise<Row> => {
+  if (fila.need_id === null || fila.need_id === undefined) {
+    return { ...fila, need_legible: false, need_created_by: null };
+  }
+  const necesidad = rows(await t.query(`SELECT created_by FROM need WHERE id = $1`, [fila.need_id]))[0];
+  return { ...fila, need_legible: necesidad !== undefined, need_created_by: necesidad?.created_by ?? null };
+};
 
 /**
  * Añade a una fila recién escrita el nombre de su organización. `organization`
@@ -92,7 +145,17 @@ const conOrganizacion = async (t: Tx, fila: Row): Promise<Row> => {
   const org = rows(
     await t.query(`SELECT legal_name FROM organization WHERE id = $1`, [fila.organization_id]),
   )[0];
-  return { ...fila, organization_name: org?.legal_name ?? null };
+  // E1. Se lee DESPUÉS de anotar el evento, en la misma transacción: la
+  // respuesta de «cerrar» ya dice cómo se cerró.
+  const cierre =
+    fila.status === "closed"
+      ? rows(await t.query(`SELECT ${comoSeCerro("$1", "$2")} AS closed_as`, [fila.id, fila.organization_id]))[0]
+      : undefined;
+  return {
+    ...(await conNecesidadDeOrigen(t, fila)),
+    organization_name: org?.legal_name ?? null,
+    closed_as: cierre?.closed_as ?? null,
+  };
 };
 
 /** ¿Es de otra organización que la del contexto? Sólo puede serlo bajo el alcance de revisión. */
@@ -487,7 +550,8 @@ export const enviarARevision = async (tx: Tx, ctx: RequestContext, id: string): 
  * `reviewed_by` sale de la sesión y nunca del cuerpo: si viniera del cliente,
  * el CHECK de autorrevisión se esquivaría mandando el id de otra persona.
  *
- * Y quien creó el desafío no lo decide (#350, concilio del 13-10-2026): se
+ * Y quien presentó no lo decide (#350, concilio del 13-10-2026): ni quien creó
+ * el desafío ni quien registró su necesidad de origen (E2). Se
  * comprueba aquí, antes de escribir y para los TRES resultados. El CHECK de la
  * 0036 sólo mira `reviewed_by`, y «inadmisible» escribe `closed_by`: sin esta
  * comprobación la autora cerraba su propio desafío desde el contexto de la
@@ -524,7 +588,9 @@ export const registrarRevision = async (
 
       const antes = await exigirDesafio(t, id);
 
-      if (esLaAutoraDelDesafio(antes, ctx)) {
+      // La necesidad de origen se lee en este mismo alcance (0081/0082). Si
+      // tiene y no se deja leer, se niega: `presentoLoQueSeRevisa` falla cerrado.
+      if (presentoLoQueSeRevisa(await conNecesidadDeOrigen(t, antes), ctx)) {
         throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_DE_AUTORREVISION);
       }
 

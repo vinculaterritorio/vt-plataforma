@@ -149,6 +149,15 @@ const NOTA_REVISION = 'ch-nota-revision-minimo';
 const NOTA_CIERRE = 'ch-motivo-cierre-minimo';
 const NOTA_ENVIO = 'ch-envio-quien-lo-ve';
 const NOTA_ADMISIBLE = 'ch-nota-no-se-guarda';
+const NOTA_RETIRO = 'ch-retiro-de-la-revision';
+
+/**
+ * #350, E1 (concilio del 13-10-2026). Cerrar un desafío propio que está en
+ * revisión es RETIRARLO, y la fila queda igual que la de uno declarado
+ * inadmisible. Lo que la pantalla dice sale de `closedAs`, que calcula el
+ * servidor, y sólo de su valor explícito.
+ */
+const RETIRADO = 'Retirado por su organización';
 
 /** Los eventos que cierran un desafío: el cierre y la inadmisibilidad. */
 const EVENTOS_DE_CIERRE = ['ChallengeClosed', 'ChallengeRejected'];
@@ -285,6 +294,8 @@ export function ChallengeLifecycle({
   }, [challenge.id, challenge.status]);
 
   const cerrado = challenge.status === 'closed';
+  /** E1. Lo retiró su organización estando en revisión: lo dice el servidor. */
+  const retirado = cerrado && challenge.closedAs === 'withdrawn_from_review';
   const externa = revisionExterna !== null;
   const presentadoPor = revisionExterna?.presentadoPor ?? 'la organización que lo presenta';
   /** Se puede operar el ciclo: ni cerrado, ni sin permiso, ni siendo de otra organización. */
@@ -513,7 +524,7 @@ export function ChallengeLifecycle({
         {cerrado && challenge.closureReason && (
           <p className={styles.aviso} role="status">
             <strong className={styles.avisoTitulo}>
-              Cerrado
+              {retirado ? RETIRADO : 'Cerrado'}
               {challenge.closedAt &&
                 ` el ${new Date(challenge.closedAt).toLocaleDateString('es-CL')}`}
             </strong>
@@ -676,6 +687,15 @@ export function ChallengeLifecycle({
 
         {puedeObrar && (
           <>
+            {/* E1. En revisión, cerrar es retirar: se dice ANTES de pulsar, en
+                texto, y el botón lo lleva como descripción. */}
+            {enRevision && (
+              <p id={NOTA_RETIRO} className={styles.explicacion}>
+                Este desafío está en revisión. Si lo cierras ahora, lo retiras
+                de la revisión de la Secretaría Técnica, que ya no decidirá su
+                admisibilidad. Un desafío cerrado no se reabre.
+              </p>
+            )}
             <Textarea
               id="ch-motivo-cierre"
               required
@@ -690,7 +710,7 @@ export function ChallengeLifecycle({
               <NotaDelMinimo
                 id={NOTA_CIERRE}
                 minimo={MIN_MOTIVO_DESAFIO}
-                para="cerrar el desafío"
+                para={enRevision ? 'retirarlo de la revisión y cerrarlo' : 'cerrar el desafío'}
               />
             )}
             <div className={styles.acciones}>
@@ -698,12 +718,20 @@ export function ChallengeLifecycle({
                 variant="tertiary"
                 loading={ocupado === 'close'}
                 disabled={motivoCorto}
-                aria-describedby={motivoCorto ? NOTA_CIERRE : undefined}
+                aria-describedby={
+                  [enRevision ? NOTA_RETIRO : null, motivoCorto ? NOTA_CIERRE : null]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
                 onClick={() =>
-                  ejecutar('close', () => closeChallenge(id, motivo.trim()), 'Desafío cerrado.')
+                  ejecutar(
+                    'close',
+                    () => closeChallenge(id, motivo.trim()),
+                    enRevision ? 'Desafío retirado de la revisión y cerrado.' : 'Desafío cerrado.',
+                  )
                 }
               >
-                Cerrar desafío
+                {enRevision ? 'Retirar de la revisión y cerrar' : 'Cerrar desafío'}
               </Button>
             </div>
           </>
@@ -889,7 +917,12 @@ export function ChallengeLifecycle({
               return (
                 <li key={`${evento.occurredAt}-${i}`} className={styles.evento}>
                   <span className={styles.eventoNombre}>
-                    {auditEventLabel(evento.eventType)}
+                    {/* E1. El cierre de un desafío retirado no se llama
+                        «Cerrado» a secas, que se confunde con el otro cierre
+                        desde revisión. `closed` es terminal: hay un solo evento. */}
+                    {retirado && evento.eventType === 'ChallengeClosed'
+                      ? `${RETIRADO} y cerrado`
+                      : auditEventLabel(evento.eventType)}
                   </span>
                   <span className={styles.eventoFecha}>
                     {new Date(evento.occurredAt).toLocaleString('es-CL')}

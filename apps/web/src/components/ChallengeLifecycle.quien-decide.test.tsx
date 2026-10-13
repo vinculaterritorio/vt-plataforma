@@ -58,7 +58,7 @@ const EMPRESA = 'Agrícola Las Vegas Ltda.';
 
 /** El texto del servidor para la autora, literal (`quien-decide-admisibilidad.ts`). */
 const MOTIVO_AUTORA =
-  'Este desafío lo creaste tú, y quien crea un desafío no decide su admisibilidad. La tiene que decidir otra persona de la Secretaría Técnica. No necesitas hacer nada más: mientras el desafío esté en revisión, espera esa decisión.';
+  'Quien registró la necesidad o el desafío no decide su admisibilidad. La tiene que decidir otra persona de la Secretaría Técnica. No necesitas hacer nada más: mientras el desafío esté en revisión, espera esa decisión.';
 
 /** Un motivo de ROL, como el que el guard le daría a quien no revisa. */
 const MOTIVO_DE_ROL =
@@ -226,10 +226,10 @@ describe('#350 · 2 · la autora lee el motivo del servidor y no tiene controles
 
   it('el otro lado: quien SÍ puede no lee ningún motivo', async () => {
     const { container, unmount } = await enLaDuena(desafio(PUEDE));
-    expect(texto(container)).not.toContain('lo creaste tú');
+    expect(texto(container)).not.toContain('no decide su admisibilidad');
     unmount();
     const fuera = desdeFuera(desafio(PUEDE));
-    expect(texto(fuera.container)).not.toContain('lo creaste tú');
+    expect(texto(fuera.container)).not.toContain('no decide su admisibilidad');
     expect(texto(fuera.container)).toContain('Aquí decides su admisibilidad');
   });
 
@@ -238,7 +238,7 @@ describe('#350 · 2 · la autora lee el motivo del servidor y no tiene controles
       desafio({ ...AUTORA, status: 'admissible' }),
       { canReview: true },
     );
-    expect(texto(container)).not.toContain('lo creaste tú');
+    expect(texto(container)).not.toContain('no decide su admisibilidad');
   });
 });
 

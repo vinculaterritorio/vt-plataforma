@@ -77,6 +77,14 @@ export interface Challenge {
    */
   motivoNoPuedeDecidirAdmisibilidad?: string | null;
   /**
+   * #350, E1. CÓMO se cerró, dicho por el servidor: `withdrawn_from_review` (su
+   * organización lo cerró estando en revisión: lo retiró), `inadmissible` (lo
+   * declaró quien revisa) o `closed`. `null` o ausente: no está cerrado, o no
+   * se informa. La pantalla dice «Retirado por su organización» sólo con el
+   * primero, EXPLÍCITO; con cualquier otra cosa dice «Cerrado» a secas.
+   */
+  closedAs?: 'withdrawn_from_review' | 'inadmissible' | 'closed' | null;
+  /**
    * Las invitaciones vigentes que la organización activa RECIBIÓ a este
    * desafío. Sólo viaja con `access === "invitation"`; para la dueña y para
    * quien revisa viene AUSENTE, no `[]`. Se decide por `access`, nunca por la

@@ -43,6 +43,7 @@ import {
   ORG_ST_NUBLE,
   ORG_UBB,
   ORG_ANDES_SPA,
+  ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
@@ -58,6 +59,19 @@ const SID_MARIA_ST = "c3500000-0000-4000-8000-00000000a003";
 const SID_CARLA = "c3500000-0000-4000-8000-00000000a004";
 /** Otra representante de la empresa: no es la autora y su rol no revisa. */
 const SID_COLEGA_EMPRESA = "c3500000-0000-4000-8000-00000000a005";
+/** Quien REGISTRÓ LA NECESIDAD de origen (E2), actuando como Secretaría Técnica. No creó el desafío. */
+const SID_REGISTRADORA_ST = "c3500000-0000-4000-8000-00000000a006";
+
+/** El texto único del 403 y del motivo de la ficha (E2): no dice quién ni qué hizo. */
+const QUIEN_PRESENTA_NO_DECIDE =
+  "Quien registró la necesidad o el desafío no decide su admisibilidad. " +
+  "La tiene que decidir otra persona de la Secretaría Técnica. " +
+  "No necesitas hacer nada más: mientras el desafío esté en revisión, espera esa decisión.";
+
+/** El motivo de rol que la ficha da en una empresa sobre un desafío ya enviado (H7). */
+const MOTIVO_DE_ROL_EN_LA_FICHA =
+  "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. " +
+  "Este desafío ya está en revisión: espera su respuesta.";
 
 const MARCA = `auto-${Date.now().toString(36)}`;
 const NOTA = "Falta el volumen anual de fruta y quién es la contraparte técnica.";
@@ -105,6 +119,10 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
   let personaColega: string;
   let colega: string;
   let membresiaColega: string;
+  let personaRegistradora: string;
+  let registradora: string;
+  let membresiaRegistradoraEmpresa: string;
+  let membresiaRegistradoraSt: string;
 
   /** Un desafío `submitted` de la autora por cada resultado de la revisión. */
   const enviados = {} as Record<Resultado, string>;
@@ -191,6 +209,9 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
     membresiaAutoraSt = await altaDeMembresia(autora, ORG_ST_NUBLE, "gestor_regional");
     ({ persona: personaColega, identidad: colega } = await altaDePersona("Colega"));
     membresiaColega = await altaDeMembresia(colega, ORG_ANDES_SPA, "representante_empresarial");
+    ({ persona: personaRegistradora, identidad: registradora } = await altaDePersona("Registradora"));
+    membresiaRegistradoraEmpresa = await altaDeMembresia(registradora, ORG_ANDES_SPA, "representante_empresarial");
+    membresiaRegistradoraSt = await altaDeMembresia(registradora, ORG_ST_NUBLE, "gestor_regional");
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
@@ -236,6 +257,14 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
       role: "representante_empresarial",
     });
 
+    await svc.registerFixture(SID_REGISTRADORA_ST, {
+      identityId: registradora,
+      displayName: `${MARCA} Registradora`,
+      organizationId: ORG_ST_NUBLE,
+      membershipId: membresiaRegistradoraSt,
+      role: "gestor_regional",
+    });
+
     for (const resultado of RESULTADOS) {
       enviados[resultado] = await crearEnviado(`enviado para ${resultado}`);
     }
@@ -251,13 +280,30 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
           AND subject_id NOT IN (SELECT id FROM challenge)`,
       [ORG_ANDES_SPA],
     );
-    await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = ANY($1::uuid[])`, [[autora, colega]]);
-    await migrador.comoOrg(ORG_ST_NUBLE, `DELETE FROM membership WHERE id = $1`, [membresiaAutoraSt]);
-    await migrador.comoOrg(ORG_ANDES_SPA, `DELETE FROM membership WHERE id = ANY($1::uuid[])`, [
-      [membresiaAutoraEmpresa, membresiaColega],
+    // Las necesidades de origen de E2, después de sus desafíos (la FK) y con su rastro.
+    for (const organizacion of [ORG_ANDES_SPA, ORG_AGRICOLA_LAS_VEGAS]) {
+      await migrador.comoOrg(organizacion, `DELETE FROM need WHERE title LIKE $1`, [`${MARCA}%`]);
+      await migrador.comoOrg(
+        organizacion,
+        `DELETE FROM audit_event WHERE organization_id = $1
+            AND subject_type = 'need'
+            AND subject_id NOT IN (SELECT id FROM need)`,
+        [organizacion],
+      );
+    }
+    await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = ANY($1::uuid[])`, [
+      [autora, colega, registradora],
     ]);
-    await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = ANY($1::uuid[])`, [[autora, colega]]);
-    await migrador.sinTenant(`DELETE FROM person WHERE id = ANY($1::uuid[])`, [[personaAutora, personaColega]]);
+    await migrador.comoOrg(ORG_ST_NUBLE, `DELETE FROM membership WHERE id = ANY($1::uuid[])`, [
+      [membresiaAutoraSt, membresiaRegistradoraSt],
+    ]);
+    await migrador.comoOrg(ORG_ANDES_SPA, `DELETE FROM membership WHERE id = ANY($1::uuid[])`, [
+      [membresiaAutoraEmpresa, membresiaColega, membresiaRegistradoraEmpresa],
+    ]);
+    await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = ANY($1::uuid[])`, [[autora, colega, registradora]]);
+    await migrador.sinTenant(`DELETE FROM person WHERE id = ANY($1::uuid[])`, [
+      [personaAutora, personaColega, personaRegistradora],
+    ]);
     await migrador.end();
     await app.close();
     await closePool();
@@ -285,7 +331,7 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
         const cuerpo = await json<Envelope>(res);
         expect(cuerpo.error?.code).toBe("VT_AUTH_FORBIDDEN");
         // Qué pasó y qué hacer, para quien YA actúa como Secretaría Técnica.
-        expect(cuerpo.error?.message).toMatch(/lo creaste tú/i);
+        expect(cuerpo.error?.message).toBe(QUIEN_PRESENTA_NO_DECIDE);
         expect(cuerpo.error?.message).toMatch(/otra persona/i);
         expect(cuerpo.error?.message).not.toMatch(/de tu organización o de la Secretaría Técnica/);
         // Sin nombres de restricción, de tabla ni de columna.
@@ -388,7 +434,7 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
       expect(d.status).toBe("submitted");
       expect(d.access).toBe("admissibility_review");
       expect(d.puedeDecidirAdmisibilidad).toBe(false);
-      expect(d.motivoNoPuedeDecidirAdmisibilidad).toMatch(/lo creaste tú/i);
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(QUIEN_PRESENTA_NO_DECIDE);
       expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(await negativa(enRevision, SID_AUTORA_ST));
     });
 
@@ -399,20 +445,26 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
       expect(d.motivoNoPuedeDecidirAdmisibilidad).toBeNull();
     });
 
-    it("un rol que no revisa, sin ser la autora: no puede, y el motivo es el 403 del guard", async () => {
+    it("un rol que no revisa, sin ser la autora: no puede, y el motivo es el del rol, dicho para un desafío ya enviado (H7)", async () => {
       const d = await ficha(enRevision, SID_COLEGA_EMPRESA);
       expect(d.access).toBe("owner");
       expect(d.puedeDecidirAdmisibilidad).toBe(false);
       const motivo = d.motivoNoPuedeDecidirAdmisibilidad;
-      expect(motivo).toBe(await negativa(enRevision, SID_COLEGA_EMPRESA));
-      // No es la autora: no se le dice que lo creó ella.
-      expect(motivo).not.toMatch(/lo creaste tú/i);
+      expect(motivo).toBe(MOTIVO_DE_ROL_EN_LA_FICHA);
+      // El 403 del guard, para quien lo intenta, sigue siendo el suyo; los dos
+      // empiezan igual y sólo la ficha deja de mandar a enviar lo ya enviado.
+      const delGuard = await negativa(enRevision, SID_COLEGA_EMPRESA);
+      expect(delGuard).toMatch(/Envíalo a revisión/);
+      expect(motivo!.split(". ")[0]).toBe(delGuard.split(". ")[0]);
+      // No presentó nada: su motivo es el del rol, no el de quien presenta.
+      expect(motivo).not.toBe(QUIEN_PRESENTA_NO_DECIDE);
     });
 
     it("la autora en su propia empresa: manda el rol, igual que en el servidor (el guard responde antes)", async () => {
       const d = await ficha(enRevision, SID_AUTORA_EMPRESA);
       expect(d.puedeDecidirAdmisibilidad).toBe(false);
-      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(await negativa(enRevision, SID_AUTORA_EMPRESA));
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(MOTIVO_DE_ROL_EN_LA_FICHA);
+      expect(await negativa(enRevision, SID_AUTORA_EMPRESA)).not.toBe(QUIEN_PRESENTA_NO_DECIDE);
     });
 
     it("la lista lleva el mismo par que la ficha", async () => {
@@ -467,6 +519,214 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
       const res = await pedir(`/challenges/${enRevision}`, SID_CARLA);
       expect(res.status).toBe(404);
       expect(await res.text()).not.toMatch(/puedeDecidirAdmisibilidad/);
+    });
+  });
+
+  // ──────────────────── E2: también quien registró la necesidad de origen
+  /*
+   * Concilio del 13-10-2026, tercera ronda, 5 de 5 (interina): «quien presenta
+   * no decide» alcanza a quien REGISTRÓ LA NECESIDAD DE ORIGEN, no sólo a quien
+   * creó el desafío. Aquí la registradora registra la necesidad como la
+   * empresa, su COLEGA la convierte en desafío y lo envía, y la registradora
+   * cambia de contexto a la Secretaría Técnica. Antes de E2 decidía: el
+   * desafío no lo creó ella.
+   */
+  describe("E2 · quien registró la necesidad de origen tampoco decide", () => {
+    /** Un desafío `submitted` por cada resultado, nacido de una necesidad de la registradora. */
+    const deNecesidad = {} as Record<Resultado, string>;
+    /** Otro, para la ficha. */
+    let paraLaFicha: string;
+    /** Un desafío de la empresa cuya necesidad de origen quien revisa NO puede leer. */
+    let conNecesidadIlegible: string;
+
+    const TEXTOS = {
+      objective: "reducir la pérdida de fruta antes del despacho",
+      scope: "packing de Chillán, temporada 2027",
+    };
+    const altaDeNecesidad = async (organizacion: string, quien: string, nombre: string) =>
+      (
+        await migrador.comoOrg<{ id: string }>(
+          organizacion,
+          `INSERT INTO need (organization_id, created_by, title, description)
+           VALUES ($1, $2, $3, 'pérdida de fruta antes del despacho') RETURNING id`,
+          [organizacion, quien, `${MARCA} necesidad ${nombre}`],
+        )
+      ).rows[0]!.id;
+    /** La colega convierte la necesidad de la registradora y envía el desafío. */
+    const convertidoYEnviado = async (nombre: string) => {
+      const necesidad = await altaDeNecesidad(ORG_ANDES_SPA, registradora, nombre);
+      const res = await enviar(`/needs/${necesidad}/actions/convert`, SID_COLEGA_EMPRESA, {
+        title: `${MARCA} de necesidad ${nombre}`,
+        ...TEXTOS,
+      });
+      expect(res.status, await res.clone().text()).toBe(201);
+      const id = (await json<Desafio>(res)).id;
+      const envio = await enviar(`/challenges/${id}/actions/submit`, SID_COLEGA_EMPRESA);
+      expect(envio.status, await envio.clone().text()).toBe(200);
+      return id;
+    };
+    const origen = async (id: string) =>
+      (
+        await migrador.comoOrg<{ created_by: string; need_id: string | null }>(
+          ORG_ANDES_SPA,
+          `SELECT created_by, need_id FROM challenge WHERE id = $1`,
+          [id],
+        )
+      ).rows[0]!;
+
+    beforeAll(async () => {
+      for (const resultado of RESULTADOS) deNecesidad[resultado] = await convertidoYEnviado(`para ${resultado}`);
+      paraLaFicha = await convertidoYEnviado("para la ficha");
+
+      // La necesidad es de OTRA empresa: la política de la 0081/0082 sólo
+      // abre a quien revisa la necesidad de un desafío de la MISMA organización
+      // que la necesidad. La FK no lo impide; la lectura sí.
+      const ajena = await altaDeNecesidad(ORG_AGRICOLA_LAS_VEGAS, CARLA_VT_IDENTITY, "que quien revisa no lee");
+      const res = await enviar("/challenges", SID_COLEGA_EMPRESA, {
+        title: `${MARCA} con necesidad ilegible`,
+        ...TEXTOS,
+      });
+      expect(res.status, await res.clone().text()).toBe(201);
+      conNecesidadIlegible = (await json<Desafio>(res)).id;
+      await migrador.comoOrg(ORG_ANDES_SPA, `UPDATE challenge SET need_id = $2 WHERE id = $1`, [
+        conNecesidadIlegible,
+        ajena,
+      ]);
+      const envio = await enviar(`/challenges/${conNecesidadIlegible}/actions/submit`, SID_COLEGA_EMPRESA);
+      expect(envio.status, await envio.clone().text()).toBe(200);
+    });
+
+    it("la premisa: el desafío lo creó la colega, viene de una necesidad, y la registradora lo lee como Secretaría Técnica", async () => {
+      for (const id of [...Object.values(deNecesidad), paraLaFicha]) {
+        const fila = await origen(id);
+        expect(fila.created_by).toBe(colega);
+        expect(fila.need_id).not.toBeNull();
+        const res = await pedir(`/challenges/${id}`, SID_REGISTRADORA_ST);
+        expect(res.status, await res.clone().text()).toBe(200);
+        expect((await json<Desafio>(res)).status).toBe("submitted");
+      }
+    });
+
+    it.each(RESULTADOS)(
+      "quien registró la necesidad y NO creó el desafío no decide «%s»: 403 y la fila sigue en revisión",
+      async (resultado) => {
+        const id = deNecesidad[resultado];
+        const res = await revisar(id, SID_REGISTRADORA_ST, resultado);
+        expect(res.status, await res.clone().text()).toBe(403);
+        const cuerpo = await json<Envelope>(res);
+        expect(cuerpo.error?.code).toBe("VT_AUTH_FORBIDDEN");
+        expect(cuerpo.error?.message).toBe(QUIEN_PRESENTA_NO_DECIDE);
+
+        const fila = await enLaBase(id);
+        expect(fila.status).toBe("submitted");
+        expect(fila.reviewed_by).toBeNull();
+        expect(fila.closed_by).toBeNull();
+        expect(fila.closure_reason).toBeNull();
+        expect(fila.info_request).toBeNull();
+        expect(await decisionesAnotadas(id)).toEqual([]);
+      },
+    );
+
+    it("en la ficha y en la lista: `false`, con el mismo texto del 403, y sin identificadores de persona", async () => {
+      const res = await pedir(`/challenges/${paraLaFicha}`, SID_REGISTRADORA_ST);
+      const texto = await res.text();
+      const d = JSON.parse(texto) as Desafio;
+      expect(d.puedeDecidirAdmisibilidad).toBe(false);
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(QUIEN_PRESENTA_NO_DECIDE);
+      expect(texto).not.toMatch(/created_?by|need_?legible/i);
+      expect(texto).not.toContain(registradora);
+      expect(texto).not.toContain(colega);
+
+      const lista = await (await pedir("/challenges?limit=200", SID_REGISTRADORA_ST)).text();
+      expect(lista).not.toMatch(/created_?by|need_?legible/i);
+      const enLista = (JSON.parse(lista) as Desafio[]).find((x) => x.id === paraLaFicha);
+      expect(enLista?.puedeDecidirAdmisibilidad).toBe(false);
+      expect(enLista?.motivoNoPuedeDecidirAdmisibilidad).toBe(QUIEN_PRESENTA_NO_DECIDE);
+    });
+
+    it("a quien convirtió la necesidad, en su empresa, le sigue mandando el motivo del rol", async () => {
+      const d = await json<Desafio>(await pedir(`/challenges/${paraLaFicha}`, SID_COLEGA_EMPRESA));
+      expect(d.puedeDecidirAdmisibilidad).toBe(false);
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBeTypeOf("string");
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).not.toBe(QUIEN_PRESENTA_NO_DECIDE);
+    });
+
+    it.each(RESULTADOS)("una tercera persona gestora regional SÍ decide «%s»", async (resultado) => {
+      const id = deNecesidad[resultado];
+      const antes = await json<Desafio>(await pedir(`/challenges/${id}`, SID_MARIA_ST));
+      expect(antes.puedeDecidirAdmisibilidad).toBe(true);
+      expect(antes.motivoNoPuedeDecidirAdmisibilidad).toBeNull();
+      const res = await revisar(id, SID_MARIA_ST, resultado);
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect((await enLaBase(id)).status).toBe(ESTADO_TRAS[resultado]);
+    });
+
+    it("falla cerrado: si quien revisa no puede leer la necesidad de origen, no decide, aunque no haya presentado nada", async () => {
+      // La premisa, por las rutas de verdad: María lee el desafío y NO su necesidad.
+      const d = (await json<Desafio>(await pedir(`/challenges/${conNecesidadIlegible}`, SID_MARIA_ST))) as Desafio & {
+        needId: string | null;
+      };
+      expect(d.status).toBe("submitted");
+      expect(d.access).toBe("admissibility_review");
+      expect(d.needId).not.toBeNull();
+      expect((await pedir(`/needs/${d.needId}`, SID_MARIA_ST)).status).toBe(404);
+
+      expect(d.puedeDecidirAdmisibilidad).toBe(false);
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(QUIEN_PRESENTA_NO_DECIDE);
+      for (const resultado of RESULTADOS) {
+        const res = await revisar(conNecesidadIlegible, SID_MARIA_ST, resultado);
+        expect(res.status, `${resultado}: ${await res.clone().text()}`).toBe(403);
+        expect((await json<Envelope>(res)).error?.message).toBe(QUIEN_PRESENTA_NO_DECIDE);
+        expect((await enLaBase(conNecesidadIlegible)).status).toBe("submitted");
+      }
+      expect(await decisionesAnotadas(conNecesidadIlegible)).toEqual([]);
+    });
+  });
+
+  // ───────────────────────── E1: cómo se cerró, entre dos organizaciones
+  /*
+   * `closedAs` sale del historial de la organización DUEÑA, y quien revisa
+   * desde otra organización no lo lee (RLS de `audit_event`). Para ella el dato
+   * va en `null` —«no se informa»—: nunca «inadmisible» por omisión, y tampoco
+   * cuando fue ella quien lo declaró. El recorrido dentro de una sola
+   * organización está en `m03-ciclo-del-desafio-http`.
+   */
+  describe("E1 · closedAs, leído por la dueña y por quien revisa desde fuera", () => {
+    type ConCierre = Desafio & { closedAs?: string | null };
+
+    it("la empresa retira de la revisión su desafío: ella lee `withdrawn_from_review`; la Secretaría Técnica, `null` y nada de «inadmisible»", async () => {
+      const id = await crearEnviado("enviado y retirado");
+      const res = await enviar(`/challenges/${id}/actions/close`, SID_AUTORA_EMPRESA, {
+        reason: "La empresa retiró el encargo por cambio de temporada.",
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect((await json<ConCierre>(res)).closedAs).toBe("withdrawn_from_review");
+      for (const sid of [SID_AUTORA_EMPRESA, SID_COLEGA_EMPRESA]) {
+        expect((await json<ConCierre>(await pedir(`/challenges/${id}`, sid))).closedAs).toBe("withdrawn_from_review");
+      }
+
+      const desdeFuera = await pedir(`/challenges/${id}`, SID_MARIA_ST);
+      expect(desdeFuera.status, await desdeFuera.clone().text()).toBe(200);
+      const texto = await desdeFuera.text();
+      const d = JSON.parse(texto) as ConCierre;
+      expect(d.status).toBe("closed");
+      expect(d.access).toBe("admissibility_review");
+      expect(d.closedAs).toBeNull();
+      expect(texto).not.toMatch(/inadmis|rejected/i);
+      // Y no quedó ningún evento de decisión: nadie lo declaró inadmisible.
+      expect(await decisionesAnotadas(id)).toEqual([]);
+    });
+
+    it("la Secretaría Técnica lo declara inadmisible: la empresa lee `inadmissible`", async () => {
+      const id = await crearEnviado("enviado y declarado inadmisible");
+      const res = await revisar(id, SID_MARIA_ST, "inadmisible");
+      expect(res.status, await res.clone().text()).toBe(200);
+      // A quien decide desde fuera no se le informa: no lee el historial ajeno.
+      expect((await json<ConCierre>(res)).closedAs).toBeNull();
+      expect((await json<ConCierre>(await pedir(`/challenges/${id}`, SID_MARIA_ST))).closedAs).toBeNull();
+      expect((await json<ConCierre>(await pedir(`/challenges/${id}`, SID_AUTORA_EMPRESA))).closedAs).toBe(
+        "inadmissible",
+      );
     });
   });
 
