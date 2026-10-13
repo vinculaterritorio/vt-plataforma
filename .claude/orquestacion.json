@@ -4,10 +4,8 @@
     "codex": "sin tokens desde el 08-10-2026 (lo dijo el dueño); su trabajo de #314 grupo 1 está confirmado en codex/314-incidentes y en rescate/codex-314-20261008"
   },
   "cola": [
-    344,
     343,
     350,
-    337,
     327,
     329,
     331,
@@ -29,31 +27,6 @@
       "clase": "Construcción",
       "falta": "en construcción (agente backend, worktree-agent-a84408df3e8805324). I-5 e I-6 ratificadas el 13-10. Sin decidir: región no declarada (cerrado por defecto) y quién es gobierno regional en los datos",
       "criterio": "los seis de la issue #327"
-    },
-    "330": {
-      "clase": "Construcción",
-      "falta": "en main y empujada. El permiso por rol y tipo resistió el CONTRA y el concilio. Se cierra junto con el punto 2 de #344: falta el recorrido en navegador y desplegar el API, que el concilio recomienda no hacer hasta cerrar los huecos de #344",
-      "capas": true,
-      "sensible": true,
-      "diagnostico": false,
-      "navegador": false,
-      "produccion": false,
-      "criterio": "los cuatro de la issue #330",
-      "archivos": [
-        "apps/api/src/guards/policy.guard.ts (sólo capacidades)",
-        "apps/web/src/app/(protected)/capabilities/",
-        "apps/web/src/services/roles.ts"
-      ]
-    },
-    "337": {
-      "clase": "Construcción",
-      "falta": "asignada a la sesión de Claude por el dueño el 13-10 (D-13.2); en construcción por un agente backend en su árbol (worktree-agent-ab410f6c3fe493975). El encargo a Agy queda retirado",
-      "capas": true,
-      "sensible": true,
-      "diagnostico": false,
-      "navegador": true,
-      "produccion": false,
-      "criterio": "los de la issue #337"
     },
     "343": {
       "criterio": "la universidad invitada a un desafío lo ve y puede responder; quien no fue invitada sigue sin verlo (404 indistinguible)",
@@ -80,37 +53,6 @@
         }
       ],
       "falta": "pasos 1 y 2 hechos (2 con reserva: sin corrida completa del API sin rojos de reloj). Paso 3 A MEDIAS: la web está en un commit WIP (dc25f79, origin/claude/343), con tipos en 0 y 101 pruebas enfocadas en verde; falta revisarla contra los ocho criterios del encargo, lint, suite completa de la web, axe y teclado, y navegador. Después: CONTRA, integrar, pnpm verify, y producción con autorización específica"
-    },
-    "344": {
-      "clase": "Construcción",
-      "falta": "punto 2: API en main local (8008473; suite completa 164 ficheros, 2562 en verde; CONTRA en dos pasadas sin bloqueos). Web en tercera vuelta (worktree-agent-a910183edb07018b2). Falta: mezclar la web, puerta completa, navegador, y producción (0091 → API → web). El punto 1 sale con #327 y #329",
-      "criterio": "punto 2: se edita una capacidad desde su fila y la segregación de funciones la impone el código, no el rótulo (concilio del 09-10, L-205)",
-      "pasos": [
-        {
-          "paso": "Pruebas que hoy fallan: otra gestora edita la capacidad de A y la valida; la autora manda declarada sobre su rechazada; la autora quita un sello ajeno; PATCH idéntico sobre una validada (agente backend, en su árbol)",
-          "hecho": false
-        },
-        {
-          "paso": "API: comparar valores, reiniciar también desde en_revision, detail con código de sello anulado, quién editó por última vez (migración 0091) y segregar contra ello, bloqueo de fila al validar, mensajes de I-14 e I-15",
-          "hecho": false
-        },
-        {
-          "paso": "Re-medir: suite completa del API en base limpia y ensayo de la 0091 sobre copia de producción",
-          "hecho": false
-        },
-        {
-          "paso": "Web: control de pedir revisión, aviso al volver al listado, insignias distinguibles, región en vez de ecosistema, Quitar validación según el servidor (agente frontend, con el checklist de ui-ux)",
-          "hecho": false
-        },
-        {
-          "paso": "CONTRA en sólo lectura ANTES de mezclar, y recorrido en navegador a 1440 y 390",
-          "hecho": false
-        },
-        {
-          "paso": "Concilio: recomendación al dueño sobre desplegar el API; producción con su autorización; cierre con evidencia",
-          "hecho": false
-        }
-      ]
     },
     "350": {
       "clase": "Construcción",
@@ -162,7 +104,7 @@
     "0091": {
       "issue": 344,
       "quien": "agente backend",
-      "estado": "en main local (merge 8008473, 13-10), re-sellada (24386885…); ensayada sobre copia de producción el 13-10 como vt_migrator: limpia, 77 de 77 recibos, conteos y huellas iguales; aplicada en vt y vt_dev locales; SIN aplicar en producción"
+      "estado": "en main y aplicada en producción (13-10-2026, 77 de 77 recibos, L-209)"
     },
     "0092": {
       "issue": 327,
@@ -175,7 +117,7 @@
   },
   "produccion": {
     "salud": "https://plataforma.vinculaterritorio.cl/api/v1/health",
-    "retenido": "El API no se despliega por recomendación del concilio del 09-10 (L-205, P5): faltan los huecos de segregación de #344 y el recorrido en navegador. La diferencia con origin/main son 9 ficheros de capacidades. Lo autoriza el dueño."
+    "retenido": "Nada retenido: API y web en d4df3eb desde el 13-10 (L-209). Las siguientes migraciones (0089 de #343, 0092 de #327) no están aplicadas en producción."
   },
   "herramientas": {
     "gh": "scripts/gh-vt.ps1",
