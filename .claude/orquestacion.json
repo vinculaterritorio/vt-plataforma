@@ -41,7 +41,7 @@
     },
     "337": {
       "clase": "Construcción",
-      "falta": "en construcción por Agy en agy/337 (desde main) desde el 09-10, con .claude/encargos/agy-337.md. Al entregar: re-medir sobre su SHA, verify:quick y suite completa del API si toca API o contrato, e integrar en la misma sesión",
+      "falta": "el 13-10 no existía la rama agy/337 ni nada en el stash: la toma un agente backend de Claude en su árbol, por orden del dueño de avanzar en paralelo. El encargo a Agy (.claude/encargos/agy-337.md) queda retirado; hay que avisarle",
       "capas": true,
       "sensible": true,
       "diagnostico": false,
@@ -142,16 +142,21 @@
       "estado": "escrita y sellada en origin/claude/343; ensayada sobre copia de producción el 09-10; sin integrar ni aplicar",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0092",
+    "siguiente_libre": "0093",
     "0090": {
       "issue": 337,
-      "quien": "Agy",
-      "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva)"
+      "quien": "agente backend (Claude)",
+      "estado": "reservada el 09-10 para #337 (sólo si necesita columna nueva); el 13-10 la toma un agente de Claude: Agy no había abierto agy/337"
     },
     "0091": {
       "issue": 344,
       "quien": "agente backend",
       "estado": "reservada el 09-10 (columna de quién editó por última vez una capacidad; concilio L-205)"
+    },
+    "0092": {
+      "issue": 327,
+      "quien": "agente backend",
+      "estado": "reservada el 13-10 (política de sólo lectura sobre need, I-5 e I-6)"
     }
   },
   "produccion": {
@@ -167,5 +172,6 @@
     "Con las ramas del 02-10 y el stash ya clasificados (CIERRE_JORNADA_2026-10-09.md §11): ¿se convierten en etiquetas rescate/ y se retiran, o se dejan?",
     "pnpm informe (7 commits, 19 ficheros, sólo en worktree-agent-a0c5d387b21c5b64a): ¿se integra o se declara sustituido por el mod consumo?",
     "¿Agy construye #337 en paralelo o espera su turno (orden del concilio: capacidades, #343, #337)?"
-  ]
+  ],
+  "_paralelo": "Orden del dueño del 13-10: no se avanza de una en una. Varias piezas a la vez, cada una en su árbol y con su base; las suites pesadas siguen siendo una a la vez y las corre la sesión principal. Sustituye a P8 del concilio del 09-10 (WIP=1 en construcción)."
 }
