@@ -440,15 +440,92 @@ describe('/capabilities/[id]/editar · accesibilidad y flujo (#344, I-16)', () =
     });
   });
 
+  describe('cuando no se puede editar, dice por qué y qué hacer (gate de UI)', () => {
+    // Decía «No tienes permisos para editar esta capacidad.» en todos los
+    // casos: ni por qué, ni qué hacer, y falso cuando la capacidad es ajena.
+    const noOfreceElFormulario = () => {
+      expect(screen.queryByLabelText('Título')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Guardar cambios' })).toBeNull();
+      expect(screen.getByRole('link', { name: 'Volver a capacidades' })).toBeDefined();
+      expect(document.body.textContent).not.toMatch(/No tienes permisos/);
+    };
+
+    it('la capacidad es de otra institución: lo dice, la nombra, y dice desde dónde se edita', async () => {
+      vi.mocked(getCapability).mockResolvedValue(
+        mockCapacidad({ ownedByMe: false, organizationName: 'Universidad Adventista de Chile' }),
+      );
+      render(<EditCapabilityPage />);
+      expect(
+        await screen.findByText(
+          /Esta capacidad es de otra institución \(Universidad Adventista de Chile\), y sólo se edita desde ella\./,
+        ),
+      ).toBeDefined();
+      expect(screen.getByText(/Desde Universidad del Biobío puedes consultarla en el listado/)).toBeDefined();
+      expect(screen.getByText(/cambia a ese contexto desde la barra superior/)).toBeDefined();
+      noOfreceElFormulario();
+    });
+
+    it('si el API no dice de quién es, no inventa un nombre', async () => {
+      vi.mocked(getCapability).mockResolvedValue(
+        mockCapacidad({ ownedByMe: false, organizationName: null }),
+      );
+      render(<EditCapabilityPage />);
+      expect(
+        await screen.findByText(/Esta capacidad es de otra institución, y sólo se edita desde ella\./),
+      ).toBeDefined();
+    });
+
+    it('un rol que no mantiene capacidades: lo dice, y que desde aquí se consultan', async () => {
+      sesion.role = 'gestor_regional';
+      render(<EditCapabilityPage />);
+      expect(
+        await screen.findByText(
+          /Las capacidades las registran y mantienen las universidades \(gestor institucional\)\. Desde este contexto puedes consultarlas en el listado, no cambiarlas\./,
+        ),
+      ).toBeDefined();
+      noOfreceElFormulario();
+    });
+
+    it.each(['empresa', 'operador', 'estado'])(
+      'gestor institucional en una organización de tipo %s: dice que no es una universidad y qué hacer',
+      async (tipo) => {
+        sesion.organizationKind = tipo;
+        render(<EditCapabilityPage />);
+        expect(
+          await screen.findByText(
+            /Las capacidades las registra y mantiene una universidad, y Universidad del Biobío no lo es\./,
+          ),
+        ).toBeDefined();
+        expect(screen.getByText(/pídeselo a quien administra la plataforma/)).toBeDefined();
+        noOfreceElFormulario();
+      },
+    );
+
+    it('si no se sabe el tipo de la organización, dice eso y no otra cosa', async () => {
+      sesion.organizationKind = undefined;
+      render(<EditCapabilityPage />);
+      expect(
+        await screen.findByText(/No se pudo comprobar el tipo de organización\. Recarga la página\./),
+      ).toBeDefined();
+      noOfreceElFormulario();
+    });
+
+    it('el rol manda sobre la propiedad: sin rol, no se le dice «es de otra institución»', async () => {
+      sesion.role = 'representante_empresarial';
+      vi.mocked(getCapability).mockResolvedValue(mockCapacidad({ ownedByMe: false }));
+      render(<EditCapabilityPage />);
+      await screen.findByText(/Las capacidades las registran y mantienen las universidades/);
+      expect(document.body.textContent).not.toMatch(/es de otra institución/);
+    });
+  });
+
   it('bloquea edición si la capacidad no es propia (ownedByMe: false)', async () => {
     vi.mocked(getCapability).mockResolvedValue(
       mockCapacidad({ ownedByMe: false }),
     );
     render(<EditCapabilityPage />);
     await waitFor(() => {
-      expect(
-        screen.getByText('No tienes permisos para editar esta capacidad.'),
-      ).toBeDefined();
+      expect(screen.getByText(/Esta capacidad es de otra institución/)).toBeDefined();
     });
     expect(screen.queryByLabelText('Título')).toBeNull();
     // La salida es un enlace de verdad, y su nombre no lleva un glifo delante:

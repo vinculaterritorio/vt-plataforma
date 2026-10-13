@@ -23,14 +23,14 @@ import {
   type TaxonomyNode,
 } from '@/services/capabilities';
 import { useSession } from '@/contexts/SessionContext';
-import { workingOrganization } from '@/services/session';
+import { workingOrganization, type ContextOption } from '@/services/session';
 import {
   CAPABILITY_SHARED_SCOPE,
   CAPABILITY_SUBJECT_TYPES,
   capabilitySubjectLabel,
   conPunto,
 } from '@/services/labels';
-import { canManageCapabilities } from '@/services/roles';
+import { canManageCapabilities, seConoceElTipo, TIPO_SIN_COMPROBAR } from '@/services/roles';
 import { PageHeader } from '@/components/PageHeader';
 import { EnlaceAccion } from '@/components/EnlaceAccion';
 // La hoja del formulario de capacidades, no la de otra pantalla: ver su cabecera.
@@ -136,6 +136,53 @@ const QUE_ANULA_GUARDAR: Record<string, { titulo: string; texto: string }> = {
 
 /** Lo que vale para los tres: guardar sin diferencias no escribe nada. */
 const GUARDAR_SIN_CAMBIOS_NO_ANULA = 'Guardar sin cambiar nada no la toca.';
+
+/**
+ * POR QUÉ no se puede editar esta capacidad, y QUÉ HACER. Decía «No tienes
+ * permisos para editar esta capacidad.», que no dice ni lo uno ni lo otro, y
+ * que además era falso en la mitad de los casos: a quien abre la capacidad de
+ * otra institución no le falta un permiso, esa capacidad no es de su casa.
+ *
+ * Son dos cosas distintas, y se dice cuál:
+ *
+ *  · QUIEN MIRA no mantiene capacidades desde este contexto (el rol, o el tipo
+ *    de la organización). Mismos tres casos, con las mismas salidas, que
+ *    «Registrar capacidad» (`new/page.tsx`): el tipo sin comprobar, el rol de
+ *    universidad fuera de una, y cualquier otro rol.
+ *  · LA CAPACIDAD es de otra institución: se ve y no se toca. El API responde
+ *    404 a quien lo intente.
+ *
+ * El rol va primero: quien no mantiene capacidades tampoco editaría una suya.
+ */
+function porQueNoSeEdita(
+  org: ContextOption,
+  capacidad: Capability,
+  puedeGestionar: boolean,
+): string {
+  if (!puedeGestionar) {
+    if (org.role !== 'gestor_institucional') {
+      return (
+        'Las capacidades las registran y mantienen las universidades (gestor institucional). ' +
+        'Desde este contexto puedes consultarlas en el listado, no cambiarlas. ' +
+        'Si tienes ese rol en una universidad, cambia a ese contexto desde la barra superior.'
+      );
+    }
+    if (!seConoceElTipo(org.organizationKind)) {
+      return `${TIPO_SIN_COMPROBAR} Las capacidades las mantiene una universidad, y hasta saber si ${org.organizationName} lo es no se puede editar desde aquí.`;
+    }
+    return (
+      `Las capacidades las registra y mantiene una universidad, y ${org.organizationName} no lo es. ` +
+      'Si perteneces a una universidad, cambia a ese contexto desde la barra superior; ' +
+      'si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.'
+    );
+  }
+  const deQuien = capacidad.organizationName ? ` (${capacidad.organizationName})` : '';
+  return (
+    `Esta capacidad es de otra institución${deQuien}, y sólo se edita desde ella. ` +
+    `Desde ${org.organizationName} puedes consultarla en el listado; ` +
+    'si también trabajas en esa institución, cambia a ese contexto desde la barra superior.'
+  );
+}
 
 /**
  * La salida de vuelta al listado, donde no hay formulario que pintar. Es un
@@ -292,7 +339,7 @@ export default function EditCapabilityPage() {
         <PageHeader
           organizacion={org.organizationName}
           titulo="Editar capacidad"
-          bajada="No tienes permisos para editar esta capacidad."
+          bajada={porQueNoSeEdita(org, capacidad, puedeGestionar)}
         />
         <VolverAlListado />
       </div>
