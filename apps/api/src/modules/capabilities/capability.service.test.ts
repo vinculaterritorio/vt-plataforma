@@ -19,6 +19,10 @@ import {
   VISIBILIDADES,
   TIPOS_DE_SUJETO,
 } from "./capability.service";
+import {
+  impedimentoParaMantenerCapacidades,
+  mensajeDeNoMantenerCapacidades,
+} from "../../common/quien-mantiene-capacidades";
 
 const ctx: RequestContext = {
   requestId: "req-1",
@@ -26,6 +30,9 @@ const ctx: RequestContext = {
   identityId: "31313131-0000-4000-8000-000000000031",
   membershipId: "m-1",
   organizationId: "aaaaaaaa-0000-4000-8000-00000000000a",
+  // Una universidad, que es donde se mantienen capacidades: sin el tipo, la
+  // proyección —igual que el guard— no concede nada (H-1 de #344).
+  organizationKind: "universidad",
   role: "gestor_institucional",
   scope: [],
 };
@@ -445,10 +452,42 @@ describe("edición (RF-001/Punto 2, I-13, M2, B5)", () => {
         : null,
     ));
     const r = await actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {});
-    expect(r.title).toBe("Capacidad intacta");
+    expect(r.fila.title).toBe("Capacidad intacta");
+    expect(r.validacionAnulada, "no escribió nada: no anuló nada").toBeNull();
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"));
     expect(upd).toBeUndefined();
   });
+
+  it.each([
+    { previo: "validada", cambia: true, esperado: "sello_anulado" },
+    { previo: "rechazada", cambia: true, esperado: "sello_anulado" },
+    { previo: "en_revision", cambia: true, esperado: "revision_anulada" },
+    { previo: "declarada", cambia: true, esperado: null },
+    { previo: "validada", cambia: false, esperado: null },
+    { previo: "en_revision", cambia: false, esperado: null },
+  ])(
+    "editar devuelve qué anuló: sobre una $previo, cambia=$cambia → $esperado, igual que el código de la bitácora",
+    async ({ previo, cambia, esperado }) => {
+      const tx = fakeTx(base((sql) =>
+        /FROM capability\b/.test(sql)
+          ? [{
+              id: "11111111-1111-4111-8111-111111111111",
+              organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+              title: "Título original",
+              subject_type: "organizacion",
+              validation_status: previo,
+            }]
+          : null,
+      ));
+      const r = await actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {
+        title: cambia ? "Título modificado" : "Título original",
+      });
+      expect(r.validacionAnulada).toBe(esperado);
+      const ev = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"));
+      const enBitacora = ev ? (JSON.parse(String(ev.params[6])) as { code?: string }).code ?? null : null;
+      expect(enBitacora, "lo que se le dice a la pantalla es lo que queda escrito").toBe(esperado);
+    },
+  );
 });
 
 /**
@@ -548,7 +587,8 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
       const tresMias = filas([{ created_by: YO }, { created_by: YO }, { created_by: YO }]);
       await buscarCapacidades(tresMias, ctx, {});
       expect(consultas(tresMias)).toHaveLength(1);
-      expect(consultas(tresMias)[0]!.params).toEqual([ORG, "gestor_institucional"]);
+      // Los roles salen de la lista que comparte con el guard, no de un literal propio.
+      expect(consultas(tresMias)[0]!.params).toEqual([ORG, ["gestor_institucional"]]);
 
       const ningunaMia = filas([{ created_by: OTRA }, { created_by: null }]);
       await buscarCapacidades(ningunaMia, ctx, {});
@@ -682,6 +722,104 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
     });
   });
 
+  /**
+   * H-10 del CONTRA de la segunda vuelta: dos mensajes mandaban a alguien que
+   * tampoco puede. Aquí se mide el texto de `motivoDeNoRetirarDictamen` con las
+   * filas del hallazgo, por las dos puertas por las que sale: el 403 de
+   * `validarCapacidad` y el motivo de la proyección, que tienen que coincidir.
+   */
+  describe("H-10: quién puede quitar el dictamen, dicho sin mandar a quien tampoco puede", () => {
+    const AUTORA = OTRA;
+    const VALIDADORA = TERCERA;
+    const CUARTA = "77777777-0000-4000-8000-000000000077";
+
+    /** El mismo mensaje por el 403 y por la pantalla; si difieren, falla aquí. */
+    const mensajeAlQuitar = async (fila: Record<string, unknown>, gestoras: string[]) => {
+      const completa = { subject_type: "organizacion", title: "T", validated_at: new Date().toISOString(), ...fila };
+      const delError = (
+        (await validarCapacidad(conFila(completa, gestoras), ctx, CAP, "declarada").catch(
+          (e: Error) => e,
+        )) as Error
+      ).message;
+      const dto = (await buscarCapacidades(conFila(completa, gestoras), ctx, {}))[0]!;
+      expect(dto.puedeRetirarDictamen).toBe(false);
+      expect(dto.motivoNoPuedeRetirarDictamen, "la pantalla y el 403 dicen lo mismo").toBe(delError);
+      expect(delError).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+      return delError;
+    };
+
+    // (a) A registró, YO edité por última vez, C validó.
+    const editadaPorMi = { validation_status: "validada", created_by: AUTORA, last_edited_by: YO, validated_by: VALIDADORA };
+
+    it("(a) autora A, editora yo, validadora C y nadie más: sólo se nombra a quien la validó", async () => {
+      const mensaje = await mensajeAlQuitar(editadaPorMi, [AUTORA, YO, VALIDADORA]);
+      expect(mensaje).toMatch(/editaste tú por última vez/i);
+      expect(mensaje).toMatch(/puede quitarla quien la validó\./i);
+      // La única «otra persona gestora» es la autora, que tampoco puede.
+      expect(mensaje).not.toMatch(/otra persona gestora/i);
+      expect(mensaje).not.toMatch(/persona gestora que no/i);
+      // Y el paso que siempre existe.
+      expect(mensaje).toMatch(/edítala/i);
+    });
+
+    it("(a) con una cuarta gestora que ni registró ni editó: también se la nombra, y se dice cuál", async () => {
+      const mensaje = await mensajeAlQuitar(editadaPorMi, [AUTORA, YO, VALIDADORA, CUARTA]);
+      expect(mensaje).toMatch(/quien la validó, o una persona gestora que no la haya registrado ni editado/i);
+    });
+
+    it("(a) si quien la validó ya no es gestora y no queda nadie más: se dice, y queda el paso de editar", async () => {
+      const mensaje = await mensajeAlQuitar(editadaPorMi, [AUTORA, YO]);
+      expect(mensaje).toMatch(/no queda en tu universidad nadie que pueda quitarla/i);
+      expect(mensaje).not.toMatch(/quien la validó/i);
+      expect(mensaje).toMatch(/edítala/i);
+    });
+
+    it("(a) lo mismo con un rechazo: quién puede retirarlo, y que corregir el contenido la devuelve a declarada", async () => {
+      const rechazada = { ...editadaPorMi, validation_status: "rechazada" };
+      const mensaje = await mensajeAlQuitar(rechazada, [AUTORA, YO, VALIDADORA]);
+      expect(mensaje).toMatch(/rechazo/i);
+      expect(mensaje).toMatch(/puede retirarlo quien la rechazó\./i);
+      expect(mensaje).not.toMatch(/otra persona gestora/i);
+      // No se promete que «otra persona gestora podrá validarla»: con dos
+      // gestoras, después de que edite la segunda no queda quien valide.
+      expect(mensaje).not.toMatch(/podrá validarla/i);
+      expect(mensaje).toMatch(/vuelve a «declarada»/i);
+    });
+
+    // (b) No consta quién la registró; C la validó; pregunta otra gestora.
+    const sinAutora = { validation_status: "validada", created_by: null, last_edited_by: null, validated_by: VALIDADORA };
+
+    it("(b) sin autora: no se dice «sólo puede quitarla quien la puso», porque editarla también la anula", async () => {
+      const mensaje = await mensajeAlQuitar(sinAutora, [YO, VALIDADORA]);
+      expect(mensaje).toMatch(/no consta quién registró/i);
+      expect(mensaje).not.toMatch(/sólo puede/i);
+      expect(mensaje).toMatch(/puede quitarla quien la validó/i);
+      expect(mensaje).toMatch(/edítala/i);
+      expect(mensaje).toMatch(/vuelve a «declarada»/i);
+    });
+
+    it("(b) sin autora y sin que quien la validó siga de gestora: queda sólo el paso de editar", async () => {
+      const mensaje = await mensajeAlQuitar(sinAutora, [YO]);
+      expect(mensaje).not.toMatch(/quien la validó/i);
+      expect(mensaje).not.toMatch(/sólo puede/i);
+      expect(mensaje).toMatch(/edítala/i);
+    });
+
+    it("(b) sin autora, sobre un rechazo: tampoco promete que después se pueda validar (I-14)", async () => {
+      const mensaje = await mensajeAlQuitar({ ...sinAutora, validation_status: "rechazada" }, [YO, VALIDADORA]);
+      expect(mensaje).toMatch(/rechazo/i);
+      expect(mensaje).not.toMatch(/sólo puede/i);
+      expect(mensaje).not.toMatch(/podrá validarla|validarla de nuevo/i);
+    });
+
+    it("el paso de editar existe de verdad: un cambio real sobre una validada sin autora la deja declarada", async () => {
+      const tx = conFila({ ...sinAutora, title: "Antes", subject_type: "organizacion" });
+      await actualizarCapacidad(tx, ctx, CAP, { title: "Después" });
+      const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
+      expect(upd.sql).toContain("validation_status = 'declarada'");
+    });
+  });
+
   it("entre declarada y en_revision no hay dictamen: la autora pide revisión y la retira", async () => {
     const mia = { created_by: YO, last_edited_by: YO };
     await expect(
@@ -720,6 +858,73 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
     expect(ajena.motivoNoPuedeValidar).toBeNull();
     expect(ajena.puedeRetirarDictamen).toBe(false);
     expect(ajena.motivoNoPuedeRetirarDictamen).toBeNull();
+  });
+
+  /**
+   * H-1 del CONTRA de la segunda vuelta. La proyección decidía sólo por quién
+   * registró, editó y selló; el guard decide además por rol y tipo. Con una
+   * capacidad sellada por su propia autora —el caso real de la empresa— la
+   * pantalla decía «puede quitar» y el servidor respondía 403.
+   */
+  describe("H-1: la proyección no concede lo que el guard niega", () => {
+    const autosellada = {
+      subject_type: "organizacion",
+      title: "Sellada por su autora",
+      validation_status: "validada",
+      created_by: YO,
+      validated_by: YO,
+      validated_at: new Date().toISOString(),
+    };
+    const ver = async (quien: Partial<RequestContext>, fila: Record<string, unknown>) => {
+      const tx = conFila(fila);
+      const dto = (await buscarCapacidades(tx, { ...ctx, ...quien } as RequestContext, {}))[0]!;
+      return { dto, tx };
+    };
+
+    const sinDerecho: { caso: string; quien: Partial<RequestContext> }[] = [
+      { caso: "representante empresarial en una empresa", quien: { role: "representante_empresarial", organizationKind: "empresa" } },
+      { caso: "gestor institucional en una empresa (membresía anterior a la 0085)", quien: { role: "gestor_institucional", organizationKind: "empresa" } },
+      { caso: "gestor regional en un organismo del Estado", quien: { role: "gestor_regional", organizationKind: "estado" } },
+      { caso: "representante empresarial en una universidad", quien: { role: "representante_empresarial", organizationKind: "universidad" } },
+      { caso: "gestor institucional sin tipo resuelto en el contexto", quien: { role: "gestor_institucional", organizationKind: undefined } },
+    ];
+
+    it.each(sinDerecho)("$caso: ni valida ni retira, y el motivo es el 403 del guard", async ({ quien }) => {
+      const impedimento = impedimentoParaMantenerCapacidades({ ...ctx, ...quien } as RequestContext);
+      expect(impedimento, "el caso tiene que ser uno que el guard niega").not.toBeNull();
+      const delGuard = mensajeDeNoMantenerCapacidades(impedimento!);
+
+      const { dto, tx } = await ver(quien, autosellada);
+      expect(dto.ownedByMe).toBe(true);
+      expect(dto.puedeValidar).toBe(false);
+      expect(dto.puedeRetirarDictamen, "aunque el sello sea suyo: el guard no le deja escribir").toBe(false);
+      expect(dto.motivoNoPuedeValidar).toBe(delGuard);
+      expect(dto.motivoNoPuedeRetirarDictamen).toBe(delGuard);
+      // No se le habla de gestoras ni de su universidad, ni se cuenta cuántas hay.
+      expect(dto.motivoNoPuedeValidar).not.toMatch(/tu universidad|gestora|incorpore/i);
+      expect(tx.calls.filter((c) => /FROM active_membership\b/.test(c.sql))).toEqual([]);
+
+      // Sin dictamen que retirar no hay motivo que dar, tampoco aquí.
+      const { dto: declarada } = await ver(quien, { ...autosellada, validation_status: "declarada", validated_by: null, validated_at: null });
+      expect(declarada.puedeRetirarDictamen).toBe(false);
+      expect(declarada.motivoNoPuedeRetirarDictamen).toBeNull();
+      expect(declarada.motivoNoPuedeValidar).toBe(delGuard);
+
+      // Una capacidad que ni registró ni editó ni selló tampoco la valida.
+      const { dto: deOtra } = await ver(quien, { ...autosellada, created_by: OTRA, validated_by: TERCERA });
+      expect(deOtra.puedeValidar).toBe(false);
+      expect(deOtra.puedeRetirarDictamen).toBe(false);
+    });
+
+    it("el lado que debe pasar: gestora institucional en una universidad decide por quién registró, editó y selló", async () => {
+      const { dto: suya } = await ver({}, autosellada);
+      expect(suya.puedeValidar).toBe(false);
+      expect(suya.puedeRetirarDictamen, "su propio sello, en su universidad: sí lo retira").toBe(true);
+
+      const { dto: deOtra } = await ver({}, { ...autosellada, created_by: OTRA, validated_by: TERCERA });
+      expect(deOtra.puedeValidar).toBe(true);
+      expect(deOtra.puedeRetirarDictamen).toBe(true);
+    });
   });
 
   it("4 · un PATCH con los mismos valores no escribe ni audita, y la validada sigue sellada", async () => {

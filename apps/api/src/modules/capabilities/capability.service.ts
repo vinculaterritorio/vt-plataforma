@@ -19,6 +19,11 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { isUuid } from "../../db/membership.repository";
+import {
+  ROLES_QUE_MANTIENEN_CAPACIDADES,
+  impedimentoParaMantenerCapacidades,
+  mensajeDeNoMantenerCapacidades,
+} from "../../common/quien-mantiene-capacidades";
 import { registrarEvento } from "../audit/audit.service";
 
 type Row = Record<string, unknown>;
@@ -135,8 +140,26 @@ const noEncontrada = (): never => {
  * escriben esa columna, y tiene que seguir así: si un cambio de visibilidad la
  * moviera, borraría quién escribió el texto y esa persona podría validarlo.
  *
- * Lo que este control NO ve, dicho para que nadie lo dé por cubierto: sólo
- * recuerda a la ÚLTIMA editora. Quien editó antes que ella no queda impedida.
+ * ─────────────────────────────── LÍMITES CONOCIDOS, SIN DECISIÓN DEL DUEÑO
+ *
+ * Lo que este control NO impide, dicho para que nadie lo dé por cubierto. Los
+ * dos casos los señaló el CONTRA (13-10-2026), no se han decidido, y cada uno
+ * tiene una prueba que DOCUMENTA lo que pasa hoy («límites conocidos, sin
+ * decisión», en `capacidades-http.test.ts`). No se corrigen aquí: cerrarlos es
+ * una regla de producto.
+ *
+ *   · H-9 — sólo se recuerda a la ÚLTIMA editora. A registra, B reescribe el
+ *     texto, C cambia un campo menor: la última editora es C, y B valida un
+ *     texto que es suyo. Hacen falta tres personas, y las dos ediciones quedan
+ *     en la bitácora con quién firmó cada una. Cerrarlo pide recordar a TODAS
+ *     las que editaron desde el último dictamen, o qué campo tocó cada una.
+ *
+ *   · H-2 — la autora no puede desdecir un rechazo sin tocar el texto, pero
+ *     con dos ediciones (cambiar algo y devolverlo) el MISMO texto rechazado
+ *     vuelve a `declarada`: cada edición difiere de la anterior, así que I-13
+ *     se cumple en las dos. Lo único que lo delata es la bitácora, donde queda
+ *     el `sello_anulado` con `from: rechazada`. Cerrarlo pide comparar con el
+ *     texto que se dictaminó, que hoy no se guarda.
  */
 type Impedimento = "sin_autora" | "es_la_autora" | "es_la_ultima_editora";
 
@@ -155,19 +178,13 @@ const impedimentoParaDictaminar = (fila: Row, yo: string): Impedimento | null =>
 };
 
 /**
- * El rol que registra, edita y dictamina capacidades (#330, I-4). Es el mismo
- * que exige el guard para `capability.create` y `capability.update`
- * (`CAPABILITY_MANAGE_ROLES` en `guards/policy.guard.ts`); aquí sólo se usa
- * para saber si queda alguien más que pueda dictaminar.
- */
-const ROL_QUE_DICTAMINA = "gestor_institucional";
-
-/**
  * Quiénes pueden dictaminar hoy en la universidad del contexto: las
- * identidades con membresía activa y vigente de ese rol. Se filtra por la
- * organización A MANO además de por RLS: la lectura de `membership` tiene más
- * de una política (0075) y con el inquilino puesto también deja ver las de
- * las organizaciones que coejecutan con ésta.
+ * identidades con membresía activa y vigente de un rol que mantiene
+ * capacidades. Qué roles son NO se repite aquí: es la misma lista que usa el
+ * guard (`common/quien-mantiene-capacidades`). Se filtra por la organización A
+ * MANO además de por RLS: la lectura de `membership` tiene más de una política
+ * (0075) y con el inquilino puesto también deja ver las de las organizaciones
+ * que coejecutan con ésta.
  */
 const gestorasDeLaUniversidad = async (t: Tx, ctx: RequestContext): Promise<ReadonlySet<string>> =>
   new Set(
@@ -176,8 +193,8 @@ const gestorasDeLaUniversidad = async (t: Tx, ctx: RequestContext): Promise<Read
         `SELECT DISTINCT vt_identity_id
            FROM active_membership
           WHERE organization_id = $1
-            AND role = $2`,
-        [ctx.organizationId, ROL_QUE_DICTAMINA],
+            AND role = ANY($2::text[])`,
+        [ctx.organizationId, [...ROLES_QUE_MANTIENEN_CAPACIDADES]],
       ),
     )
       .map((f) => f.vt_identity_id)
@@ -254,25 +271,86 @@ const impedimentoParaRetirarDictamen = (fila: Row, yo: string): Impedimento | nu
   return impedimentoParaDictaminar(fila, yo);
 };
 
+/**
+ * Quién queda, entre las gestoras de la universidad, que pueda retirar este
+ * dictamen —además de quien pregunta, que no puede—. Se pregunta para no mandar
+ * a nadie a quien tampoco puede (H-10 del CONTRA): «que la quite otra persona
+ * gestora» era mentira cuando la única otra era la autora.
+ *
+ *   · `quienDictamino`: sigue siendo gestora activa. Puede haber dejado de
+ *     serlo, y entonces nombrarla es mandar a una puerta cerrada.
+ *   · `otra`: alguien que no la registró, no la editó por última vez ni la
+ *     selló. Sin autora no hay «otra»: sólo retira quien dictaminó (I-14).
+ */
+const quienPuedeRetirarElDictamen = (
+  fila: Row,
+  gestoras: ReadonlySet<string>,
+): { quienDictamino: boolean; otra: boolean } => {
+  const autora = fila.created_by ? String(fila.created_by) : null;
+  const editora = ultimaEditora(fila);
+  const selladora = fila.validated_by ? String(fila.validated_by) : null;
+  let otra = false;
+  if (autora !== null) {
+    for (const gestora of gestoras) {
+      if (gestora !== autora && gestora !== editora && gestora !== selladora) {
+        otra = true;
+        break;
+      }
+    }
+  }
+  return { quienDictamino: selladora !== null && gestoras.has(selladora), otra };
+};
+
+/**
+ * Qué pasó y un paso que EXISTA. Dos correcciones del CONTRA (H-10):
+ *
+ *   (a) decía «puede quitarla quien la validó u otra persona gestora de tu
+ *       universidad» a la última editora de una capacidad que otra registró:
+ *       la única «otra» era la autora, que tampoco puede. Ahora se nombra sólo
+ *       a quien de verdad puede, y si no queda nadie, se dice;
+ *   (b) sin autora decía «sólo puede quitarla quien la puso», y no es verdad:
+ *       cualquier gestora la devuelve a «declarada» editando su contenido.
+ *
+ * El paso que siempre existe es ése: un cambio real anula el dictamen (I-13).
+ * No se promete lo que venga después: que «otra persona podrá validarla»
+ * depende de cuántas gestoras queden, y sin autora no se valida (I-14).
+ */
 const motivoDeNoRetirarDictamen = (
   dictamen: "validada" | "rechazada",
   impedimento: Impedimento,
+  quien: { quienDictamino: boolean; otra: boolean },
 ): string => {
+  const esValidacion = dictamen === "validada";
+  const nombres: string[] = [];
+  if (quien.quienDictamino) nombres.push(esValidacion ? "quien la validó" : "quien la rechazó");
+  if (quien.otra) nombres.push("una persona gestora que no la haya registrado ni editado por última vez");
+  const verbo = esValidacion ? "Puede quitarla" : "Puede retirarlo";
+  const quienPuede =
+    nombres.length > 0
+      ? `${verbo} ${nombres.join(", o ")}.`
+      : esValidacion
+        ? "Hoy no queda en tu universidad nadie que pueda quitarla."
+        : "Hoy no queda en tu universidad nadie que pueda retirarlo.";
+  const editar = esValidacion
+    ? "Si lo que cambió es el contenido, edítala: al guardar un cambio vuelve a «declarada»."
+    : "Si corriges su contenido, edítala y guárdala: con un cambio vuelve a «declarada».";
+
   if (impedimento === "sin_autora") {
-    return dictamen === "validada"
-      ? "No consta quién registró esta capacidad, así que su validación sólo puede quitarla quien la puso."
-      : "No consta quién registró esta capacidad, así que su rechazo sólo puede retirarlo quien lo puso.";
+    const quePaso = esValidacion
+      ? "No consta quién registró esta capacidad, así que no se puede comprobar que quite su validación una persona distinta de quien la escribió."
+      : "No consta quién registró esta capacidad, así que no se puede comprobar que retire su rechazo una persona distinta de quien la escribió.";
+    // Sin autora no se nombra a «nadie»: el paso de editar basta y existe.
+    return quien.quienDictamino ? `${quePaso} ${quienPuede} ${editar}` : `${quePaso} ${editar}`;
   }
+
   const deQuien =
     impedimento === "es_la_autora"
       ? "una capacidad que registraste tú"
       : "una capacidad cuyo contenido editaste tú por última vez";
-  return dictamen === "validada"
-    ? `No puedes quitar la validación que otra persona puso a ${deQuien}. ` +
-        "Puede quitarla quien la validó u otra persona gestora de tu universidad. " +
-        "Si lo que cambió es el contenido, edítala: al guardar un cambio vuelve a «declarada»."
-    : `No puedes revertir el rechazo que otra persona puso a ${deQuien}. ` +
-        "Corrige su contenido y guárdala: con un cambio vuelve a «declarada» y otra persona gestora podrá validarla.";
+  const quePaso = esValidacion
+    ? `No puedes quitar la validación que otra persona puso a ${deQuien}.`
+    : `No puedes revertir el rechazo que otra persona puso a ${deQuien}.`;
+  return `${quePaso} ${quienPuede} ${editar}`;
 };
 
 /**
@@ -291,33 +369,105 @@ const motivoDeNoRetirarDictamen = (
  * esto no lo impide la base: lo impide esta función, y por eso tiene prueba por
  * los dos lados.
  */
-const proyectar = (
-  fila: Row,
-  organizacionActiva: string,
-  identityActiva: string,
-  gestoras: ReadonlySet<string>,
-): CapacidadVisible => {
-  const propia = String(fila.organization_id) === organizacionActiva;
-  // La MISMA decisión que toma `validarCapacidad`: si la pantalla dijera otra
-  // cosa, ofrecería un botón que el servidor niega, o escondería uno que da.
-  // Sobre lo ajeno no hay nada que dictaminar ni motivo que dar.
-  const impedimento = propia ? impedimentoParaDictaminar(fila, String(identityActiva)) : null;
-  const puedeValidar = propia && impedimento === null;
-  // El motivo va AQUÍ y no sólo en el 403: con el botón deshabilitado nadie
-  // llega a provocar el error, así que es el único sitio donde se lee.
-  const motivoNoPuedeValidar = impedimento
-    ? motivoDeNoDictaminar(impedimento, hayOtraQuePuedaDictaminar(fila, gestoras))
-    : null;
+/** Quién mira, con lo que hace falta para decidir qué puede hacer sobre una fila. */
+interface QuienMira {
+  organizacion: string;
+  yo: string;
+  /**
+   * El 403 que el guard le dará a CUALQUIER escritura de capacidades, si su rol
+   * o el tipo de su organización no las mantienen; `null` si sí. Va primero, y
+   * manda sobre todo lo demás.
+   */
+  motivoDeNoMantener: string | null;
+  /** Vacío si no hizo falta consultarlo: ver `proyectarParaQuienMira`. */
+  gestoras: ReadonlySet<string>;
+}
 
-  // Y lo mismo para «Quitar validación»: sólo hay dictamen que retirar si la
-  // capacidad está validada o rechazada.
-  const dictamen = propia && esDictamen(fila.validation_status) ? fila.validation_status : null;
-  const impedimentoRetirar = dictamen
-    ? impedimentoParaRetirarDictamen(fila, String(identityActiva))
-    : null;
-  const puedeRetirarDictamen = dictamen !== null && impedimentoRetirar === null;
-  const motivoNoPuedeRetirarDictamen =
-    dictamen && impedimentoRetirar ? motivoDeNoRetirarDictamen(dictamen, impedimentoRetirar) : null;
+type LoQuePuede = Pick<
+  CapacidadVisible,
+  "puedeValidar" | "motivoNoPuedeValidar" | "puedeRetirarDictamen" | "motivoNoPuedeRetirarDictamen"
+>;
+
+/**
+ * Qué puede hacer quien mira sobre ESTA capacidad, y por qué no.
+ *
+ * Tiene que ser la decisión que tomaría `PATCH /capabilities/:id/validation`,
+ * entera, y esa decisión tiene DOS escalones:
+ *
+ *   1. el guard (`capability.update`): rol y tipo de organización. Si no pasa,
+ *      el servidor responde 403 antes de mirar la fila, da igual quién la
+ *      registró o quién la selló;
+ *   2. `validarCapacidad`: el control de dos personas, sobre la fila.
+ *
+ * Hasta el 13-10-2026 esto sólo miraba el segundo. H-1 del CONTRA: a la
+ * representante de una empresa que había sellado su propia capacidad se le
+ * decía `puedeRetirarDictamen: true` —es su sello—, y el guard le negaba la
+ * escritura; y a un rol que sólo lee dentro de una universidad se le decía
+ * `puedeValidar: true` sobre lo que no había registrado.
+ *
+ * Los motivos van AQUÍ y no sólo en el 403: con el botón deshabilitado nadie
+ * llega a provocar el error, así que es el único sitio donde se leen. Sobre lo
+ * ajeno no hay nada que dictaminar ni motivo que dar.
+ */
+const loQuePuedeQuienMira = (fila: Row, propia: boolean, quien: QuienMira): LoQuePuede => {
+  if (!propia) {
+    return {
+      puedeValidar: false,
+      motivoNoPuedeValidar: null,
+      puedeRetirarDictamen: false,
+      motivoNoPuedeRetirarDictamen: null,
+    };
+  }
+  // Sólo hay dictamen que retirar si la capacidad está validada o rechazada.
+  const dictamen = esDictamen(fila.validation_status) ? fila.validation_status : null;
+
+  // Escalón 1: el guard. El motivo es su misma frase.
+  if (quien.motivoDeNoMantener !== null) {
+    return {
+      puedeValidar: false,
+      motivoNoPuedeValidar: quien.motivoDeNoMantener,
+      puedeRetirarDictamen: false,
+      motivoNoPuedeRetirarDictamen: dictamen ? quien.motivoDeNoMantener : null,
+    };
+  }
+
+  // Escalón 2: el control de dos personas.
+  const impedimento = impedimentoParaDictaminar(fila, quien.yo);
+  const impedimentoRetirar = dictamen ? impedimentoParaRetirarDictamen(fila, quien.yo) : null;
+  return {
+    puedeValidar: impedimento === null,
+    motivoNoPuedeValidar: impedimento
+      ? motivoDeNoDictaminar(impedimento, hayOtraQuePuedaDictaminar(fila, quien.gestoras))
+      : null,
+    puedeRetirarDictamen: dictamen !== null && impedimentoRetirar === null,
+    motivoNoPuedeRetirarDictamen:
+      dictamen && impedimentoRetirar
+        ? motivoDeNoRetirarDictamen(
+            dictamen,
+            impedimentoRetirar,
+            quienPuedeRetirarElDictamen(fila, quien.gestoras),
+          )
+        : null,
+  };
+};
+
+/**
+ * ¿Hay que saber quién más es gestora para redactar el motivo de esta fila?
+ * Sí cuando quien mira no puede dictaminar por haberla registrado o editado
+ * («tiene que hacerlo otra persona», o no queda otra: P3b), y sí cuando no
+ * puede retirar un dictamen (a quién se nombra: H-10). El de «sin autora» al
+ * validar no nombra a nadie.
+ */
+const elMotivoNombraAOtras = (fila: Row, yo: string): boolean => {
+  const impedimento = impedimentoParaDictaminar(fila, yo);
+  if (impedimento !== null && impedimento !== "sin_autora") return true;
+  return esDictamen(fila.validation_status) && impedimentoParaRetirarDictamen(fila, yo) !== null;
+};
+
+const proyectar = (fila: Row, quien: QuienMira): CapacidadVisible => {
+  const propia = String(fila.organization_id) === quien.organizacion;
+  const { puedeValidar, motivoNoPuedeValidar, puedeRetirarDictamen, motivoNoPuedeRetirarDictamen } =
+    loQuePuedeQuienMira(fila, propia, quien);
 
   // `created_by`, `last_edited_by` y `validated_by` NO salen: son personas, y
   // lo que la pantalla necesita saber es qué puede hacer quien mira, no quién
@@ -349,9 +499,16 @@ const proyectar = (
 };
 
 /**
- * Proyecta las filas para quien mira. La lista de gestoras sólo hace falta
- * para redactar un motivo —el de «tiene que hacerlo otra persona»—, así que
- * se consulta UNA vez por petición y sólo si alguna fila propia lo necesita.
+ * Proyecta las filas para quien mira.
+ *
+ * Lo primero es preguntar lo que pregunta el guard —¿este rol, en este tipo de
+ * organización, mantiene capacidades?— con su misma función. Si no, no hay
+ * nada más que decidir ni que consultar: todas sus filas llevan esa frase.
+ *
+ * La lista de gestoras sólo hace falta para redactar un motivo —el de «tiene
+ * que hacerlo otra persona»—, así que se consulta UNA vez por petición y sólo
+ * si alguna fila propia lo necesita. Fuera de una universidad no se consulta
+ * nunca: allí no hay gestoras de las que hablar.
  */
 const proyectarParaQuienMira = async (
   t: Tx,
@@ -360,13 +517,15 @@ const proyectarParaQuienMira = async (
 ): Promise<CapacidadVisible[]> => {
   const organizacion = ctx.organizationId!;
   const yo = String(ctx.identityId);
-  const hayMotivoQueRedactar = filas.some((f) => {
-    if (String(f.organization_id) !== organizacion) return false;
-    const impedimento = impedimentoParaDictaminar(f, yo);
-    return impedimento !== null && impedimento !== "sin_autora";
-  });
+  const noMantiene = impedimentoParaMantenerCapacidades(ctx);
+  const motivoDeNoMantener = noMantiene ? mensajeDeNoMantenerCapacidades(noMantiene) : null;
+
+  const hayMotivoQueRedactar =
+    motivoDeNoMantener === null &&
+    filas.some((f) => String(f.organization_id) === organizacion && elMotivoNombraAOtras(f, yo));
   const gestoras = hayMotivoQueRedactar ? await gestorasDeLaUniversidad(t, ctx) : new Set<string>();
-  return filas.map((f) => proyectar(f, organizacion, yo, gestoras));
+  const quien: QuienMira = { organizacion, yo, motivoDeNoMantener, gestoras };
+  return filas.map((f) => proyectar(f, quien));
 };
 
 /**
@@ -689,7 +848,15 @@ export const validarCapacidad = async (
       // `declarada` o `en_revision` sobre una validada o rechazada: se borra el
       // sello de quien dictaminó. Lo retira quien podría darlo, o quien lo puso.
       const impedimento = impedimentoParaRetirarDictamen(cap, yo);
-      if (impedimento) prohibido(motivoDeNoRetirarDictamen(cap.validation_status, impedimento));
+      if (impedimento) {
+        prohibido(
+          motivoDeNoRetirarDictamen(
+            cap.validation_status,
+            impedimento,
+            quienPuedeRetirarElDictamen(cap, await gestorasDeLaUniversidad(t, ctx)),
+          ),
+        );
+      }
     }
 
     const fila = rows(
@@ -746,11 +913,29 @@ export const CODIGO_DE_ANULACION = {
   en_revision: "revision_anulada",
 } as const;
 export type EstadoAnulable = keyof typeof CODIGO_DE_ANULACION;
+export type CodigoDeAnulacion = (typeof CODIGO_DE_ANULACION)[EstadoAnulable];
 
 const estadoQueSeAnula = (estado: unknown): EstadoAnulable | null =>
   Object.prototype.hasOwnProperty.call(CODIGO_DE_ANULACION, String(estado))
     ? (String(estado) as EstadoAnulable)
     : null;
+
+/**
+ * Lo que devuelve una edición: la fila como quedó y QUÉ ANULÓ.
+ *
+ * `validacionAnulada` es el mismo código que se escribe en la bitácora, o
+ * `null` si la edición no anuló nada (era `declarada`, o no difería ningún
+ * valor y no se escribió). Sale en la respuesta de `PATCH /capabilities/:id`
+ * para que la pantalla pueda decir «tu edición anuló la validación» sin
+ * deducirlo: comparando el estado que cargó con el que recibe no lo ve cuando
+ * alguien valida entre la carga y el guardado —los dos son `declarada`—, que es
+ * justo cuando la persona menos se lo espera. Sólo el servidor, con la fila
+ * bloqueada, sabe qué había.
+ */
+export interface EdicionDeCapacidad {
+  fila: Row;
+  validacionAnulada: CodigoDeAnulacion | null;
+}
 
 /**
  * #344 (Punto 2): Edición de una capacidad propia desde su fila.
@@ -762,7 +947,7 @@ export const actualizarCapacidad = async (
   ctx: RequestContext,
   id: string,
   input: CapacidadEdicionInput,
-): Promise<Row> =>
+): Promise<EdicionDeCapacidad> =>
   withTenantContext(tx, ctx, async (t) => {
     // M6: Lectura con FOR UPDATE dentro de la transacción
     const previa = await exigirPropia(t, ctx, id, true);
@@ -778,7 +963,7 @@ export const actualizarCapacidad = async (
     ] as const;
     const algunoPresente = campos.some((k) => input[k] !== undefined);
     if (!algunoPresente) {
-      return previa;
+      return { fila: previa, validacionAnulada: null };
     }
 
     let nuevoTitulo: string = String(previa.title ?? "");
@@ -897,7 +1082,7 @@ export const actualizarCapacidad = async (
       uuidComparable(nuevaTaxonomia) !== uuidComparable(previa.taxonomy_id) ||
       comparable(nuevaDisponibilidad) !== comparable(previa.availability);
     if (!difiere) {
-      return previa;
+      return { fila: previa, validacionAnulada: null };
     }
 
     /*
@@ -951,7 +1136,8 @@ export const actualizarCapacidad = async (
         ? { detail: { code: CODIGO_DE_ANULACION[anulado], from: anulado, to: "declarada" } }
         : {}),
     });
-    return fila!;
+    // El MISMO código que acaba de quedar en la bitácora, no uno recalculado.
+    return { fila: fila!, validacionAnulada: anulado ? CODIGO_DE_ANULACION[anulado] : null };
   });
 
 /** RF-007. Compartir con el ecosistema es un acto explícito, no un default. */

@@ -1136,6 +1136,134 @@ describe("M02: capacidades por HTTP", () => {
       });
     });
 
+    /**
+     * H-1 del CONTRA de la segunda vuelta (13-10-2026). La proyección decidía
+     * por su cuenta —quién registró, quién editó, quién selló— y el guard decide
+     * además por ROL y TIPO de organización. El contrato dice que
+     * `puedeValidar` «es la misma decisión que toma PATCH»: aquí se mide que lo
+     * sea, comparando el campo con el 403 que de verdad sale.
+     */
+    describe("H-1 · lo que dice la pantalla es lo que decide el guard", () => {
+      const mensajeDel403 = async (res: Response) => {
+        expect(res.status).toBe(403);
+        const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+        expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+        return cuerpo.error.message;
+      };
+
+      it("en una EMPRESA, la autora que selló su propia capacidad no ve «puede quitar»: el guard le niega toda escritura", async () => {
+        // Existen: la copia de producción del 08-10 trae 2 capacidades de una
+        // empresa validadas por quien las registró, congeladas por I-9. La
+        // aplicación ya no deja crearlas: se planta como migrador.
+        const AUTOSELLADA = randomUUID();
+        await migrador.comoOrg(
+          ORG_AGRICOLA_LAS_VEGAS,
+          `INSERT INTO capability (id, organization_id, subject_type, title, validation_status,
+                                   created_by, validated_by, validated_at)
+           VALUES ($1, $2, 'organizacion', 'Sellada por su autora en una empresa', 'validada', $3, $3, now())`,
+          [AUTOSELLADA, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
+        );
+        creadas.push(AUTOSELLADA);
+
+        const res = await pedir(`/capabilities/${AUTOSELLADA}`, SID_AGRICOLA);
+        expect(res.status, "leerla sí puede: es de su organización").toBe(200);
+        const dto = (await res.json()) as Capacidad;
+        expect(dto.ownedByMe).toBe(true);
+        expect(dto.puedeRetirarDictamen, "el guard responde 403 a todo capability.update fuera de una universidad").toBe(false);
+        expect(dto.puedeValidar).toBe(false);
+
+        for (const motivo of [dto.motivoNoPuedeValidar, dto.motivoNoPuedeRetirarDictamen]) {
+          expect(motivo, "si no puede, se le dice por qué").toBeTruthy();
+          // No se le habla como si su organización fuera una universidad con
+          // gestoras: en una empresa el único rol es el suyo (0085), así que
+          // «que la plataforma incorpore a otra persona gestora» no es un paso.
+          expect(motivo).not.toMatch(/tu universidad/i);
+          expect(motivo).not.toMatch(/gestora/i);
+          expect(motivo).not.toMatch(/incorpore/i);
+          expect(motivo).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+        }
+
+        // Y es EXACTAMENTE lo que el servidor contesta si lo intenta.
+        expect(await mensajeDel403(await dictaminar(AUTOSELLADA, SID_AGRICOLA, "declarada"))).toBe(
+          dto.motivoNoPuedeRetirarDictamen,
+        );
+        expect(await mensajeDel403(await dictaminar(AUTOSELLADA, SID_AGRICOLA, "validada"))).toBe(
+          dto.motivoNoPuedeValidar,
+        );
+
+        // En el listado, que es la puerta que usa la pantalla, lo mismo.
+        const lista = (await (
+          await pedir(
+            `/capabilities?onlyMine=true&q=${encodeURIComponent("Sellada por su autora en una empresa")}`,
+            SID_AGRICOLA,
+          )
+        ).json()) as Capacidad[];
+        const enLista = lista.find((c) => c.id === AUTOSELLADA)!;
+        expect(enLista.puedeRetirarDictamen).toBe(false);
+        expect(enLista.puedeValidar).toBe(false);
+        expect(enLista.motivoNoPuedeRetirarDictamen).toBe(dto.motivoNoPuedeRetirarDictamen);
+
+        // La fila sigue como estaba: ni se tocó ni se decide aquí qué hacer con ella.
+        const fila = (
+          await migrador.comoOrg(
+            ORG_AGRICOLA_LAS_VEGAS,
+            `SELECT validation_status, validated_by FROM capability WHERE id = $1`,
+            [AUTOSELLADA],
+          )
+        ).rows[0];
+        expect(fila.validation_status).toBe("validada");
+        expect(fila.validated_by).toBe(RODRIGO_VT_IDENTITY);
+
+        // El otro caso que existe en producción: «gestor institucional» en una
+        // empresa (membresía anterior a la 0085). No registró ni selló esta
+        // capacidad, y aun así no puede validarla: su organización no es una
+        // universidad.
+        const delGestor = (await (
+          await pedir(`/capabilities/${AUTOSELLADA}`, SID_AGRICOLA_GESTOR)
+        ).json()) as Capacidad;
+        expect(delGestor.puedeValidar).toBe(false);
+        expect(delGestor.puedeRetirarDictamen).toBe(false);
+        expect(delGestor.motivoNoPuedeValidar).not.toMatch(/tu universidad|gestora/i);
+        expect(
+          await mensajeDel403(await dictaminar(AUTOSELLADA, SID_AGRICOLA_GESTOR, "rechazada")),
+        ).toBe(delGestor.motivoNoPuedeValidar);
+      });
+
+      it("en una UNIVERSIDAD, un rol que sólo lee no ve «puede validar» ni «puede quitar»", async () => {
+        // María entra aquí con su membresía de representante empresarial en la
+        // universidad (anterior a la 0085): tiene `capability.view` y nada más.
+        const deDiego = (await (
+          await crear(SID_UNACH_REVISOR, { subjectType: "organizacion", title: "Para quien sólo lee" })
+        ).json()) as Capacidad;
+        const vista = async () =>
+          (await (await pedir(`/capabilities/${deDiego.id}`, SID_UNACH_REP)).json()) as Capacidad;
+
+        const declarada = await vista();
+        expect(declarada.ownedByMe).toBe(true);
+        expect(declarada.puedeValidar, "ni la registró ni la editó, pero su rol no dictamina").toBe(false);
+        expect(declarada.puedeRetirarDictamen).toBe(false);
+        expect(declarada.motivoNoPuedeRetirarDictamen, "no hay dictamen: no hay motivo que dar").toBeNull();
+        expect(await mensajeDel403(await dictaminar(deDiego.id, SID_UNACH_REP, "validada"))).toBe(
+          declarada.motivoNoPuedeValidar,
+        );
+
+        expect((await dictaminar(deDiego.id, SID_UNACH_TERCERA, "validada")).status).toBe(200);
+        const validada = await vista();
+        expect(validada.puedeRetirarDictamen).toBe(false);
+        expect(await mensajeDel403(await dictaminar(deDiego.id, SID_UNACH_REP, "declarada"))).toBe(
+          validada.motivoNoPuedeRetirarDictamen,
+        );
+
+        // El lado que debe pasar: con el rol que sí mantiene capacidades, la
+        // misma persona ve lo que le toca por no haberla registrado ni editado.
+        const comoGestora = (await (
+          await pedir(`/capabilities/${deDiego.id}`, SID_UNACH)
+        ).json()) as Capacidad;
+        expect(comoGestora.puedeValidar).toBe(true);
+        expect(comoGestora.puedeRetirarDictamen).toBe(true);
+      });
+    });
+
     it("«Quitar validación» llega decidido del servidor: a cada persona, si puede y por qué no", async () => {
       const mia = (await (
         await crear(SID_UNACH, { subjectType: "organizacion", title: "Para el botón de quitar" })
@@ -1182,6 +1310,112 @@ describe("M02: capacidades por HTTP", () => {
       expect(enLista.motivoNoPuedeRetirarDictamen).toBe(deLaAutora.motivoNoPuedeRetirarDictamen);
     });
 
+    /**
+     * Una universidad PROPIA de la prueba, con exactamente `n` gestoras y una
+     * sesión para cada una. Se retira entera al terminar.
+     *
+     * No se usa una del seed: los mensajes que se miden dependen de CUÁNTAS
+     * gestoras hay, y cuántas le quedan a una del seed depende de lo que otras
+     * suites hayan dejado. Cada DELETE va con su inquilino: sin él, bajo RLS
+     * forzada borra cero filas y no avisa.
+     */
+    const conUniversidadPropia = async (
+      n: number,
+      cuerpo: (sids: string[]) => Promise<void>,
+    ): Promise<void> => {
+      const org = randomUUID();
+      const gente = Array.from({ length: n }, () => ({
+        persona: randomUUID(),
+        identidad: randomUUID(),
+        membresia: randomUUID(),
+        sid: randomUUID(),
+      }));
+      await migrador.sinTenant(
+        `INSERT INTO organization (id, legal_name, kind, comuna_cut) VALUES ($1, $2, 'universidad', '16101')`,
+        [org, `Universidad de prueba ${org.slice(0, 8)}`],
+      );
+      try {
+        for (const [i, g] of gente.entries()) {
+          await migrador.sinTenant(`INSERT INTO person (id, full_name) VALUES ($1, $2)`, [
+            g.persona,
+            `Gestora de prueba ${i + 1}`,
+          ]);
+          await migrador.sinTenant(`INSERT INTO vt_identity (id, person_id) VALUES ($1, $2)`, [
+            g.identidad,
+            g.persona,
+          ]);
+          await migrador.comoOrg(
+            org,
+            `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
+             VALUES ($1, $2, $3, 'gestor_institucional', 'active')`,
+            [g.membresia, g.identidad, org],
+          );
+          await app.get(SessionService).registerFixture(g.sid, {
+            identityId: g.identidad,
+            organizationId: org,
+            membershipId: g.membresia,
+          });
+        }
+        await cuerpo(gente.map((g) => g.sid));
+      } finally {
+        await migrador.comoOrg(org, `DELETE FROM capability WHERE organization_id = $1`, [org]);
+        await migrador.comoOrg(org, `DELETE FROM audit_event WHERE organization_id = $1`, [org]);
+        for (const g of gente) {
+          await migrador.comoOrg(org, `DELETE FROM vt_session WHERE vt_identity_id = $1`, [g.identidad]);
+          await migrador.comoOrg(org, `DELETE FROM membership WHERE id = $1`, [g.membresia]);
+          await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [g.identidad]);
+          await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [g.persona]);
+        }
+        await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [org]);
+      }
+    };
+
+    const registrarEn = async (sid: string, title: string) =>
+      (await (
+        await pedir("/capabilities", sid, {
+          method: "POST",
+          body: JSON.stringify({ subjectType: "organizacion", title }),
+        })
+      ).json()) as Capacidad;
+
+    it("H-10 · a la última editora no se la manda a «otra persona gestora» cuando la única otra es la autora", async () => {
+      // Tres gestoras y ninguna más: A registra, B la edita, C la valida. Quien
+      // puede quitar esa validación es C. Decirle a B «u otra persona gestora»
+      // era mandarla a A, que tampoco puede.
+      await conUniversidadPropia(3, async ([sidA, sidB, sidC]) => {
+        const deA = await registrarEn(sidA!, "Registrada, editada y validada por tres");
+        expect(
+          (
+            await pedir(`/capabilities/${deA.id}`, sidB!, {
+              method: "PATCH",
+              body: JSON.stringify({ description: "Editada por B" }),
+            })
+          ).status,
+        ).toBe(200);
+        expect((await dictaminar(deA.id, sidC!, "validada")).status).toBe(200);
+
+        const negado = await dictaminar(deA.id, sidB!, "declarada");
+        expect(negado.status).toBe(403);
+        const mensaje = ((await negado.json()) as { error: { message: string } }).error.message;
+        expect(mensaje).toMatch(/editaste tú por última vez/i);
+        expect(mensaje).toMatch(/puede quitarla quien la validó\./i);
+        expect(mensaje).not.toMatch(/otra persona gestora|persona gestora que no/i);
+        expect(mensaje).toMatch(/edítala/i);
+
+        // La pantalla le dice lo mismo, antes de que lo intente.
+        const deB = (await (await pedir(`/capabilities/${deA.id}`, sidB!)).json()) as Capacidad;
+        expect(deB.puedeRetirarDictamen).toBe(false);
+        expect(deB.motivoNoPuedeRetirarDictamen).toBe(mensaje);
+        // A la autora, igual: tampoco se la manda a B.
+        const deLaAutora = (await (await pedir(`/capabilities/${deA.id}`, sidA!)).json()) as Capacidad;
+        expect(deLaAutora.motivoNoPuedeRetirarDictamen).toMatch(/registraste tú/i);
+        expect(deLaAutora.motivoNoPuedeRetirarDictamen).toMatch(/puede quitarla quien la validó\./i);
+
+        // Y el paso que se les ofrece existe: quien la validó sí la quita.
+        expect((await dictaminar(deA.id, sidC!, "declarada")).status).toBe(200);
+      });
+    });
+
     it("una fila anterior al control, sellada por su propia autora: ella puede quitarse esa validación, no volver a dársela", async () => {
       // Existen: en la copia de producción del 08-10 hay 2 capacidades validadas
       // por quien las registró. La aplicación ya no deja crearlas, así que se
@@ -1209,44 +1443,8 @@ describe("M02: capacidades por HTTP", () => {
     });
 
     it("P3b · con una sola gestora el motivo dice el paso real: que la plataforma incorpore a otra", async () => {
-      /*
-       * Una universidad PROPIA de esta prueba, con una sola gestora. No se usa
-       * una del seed: cuántas gestoras le quedan a ésa depende de lo que otras
-       * suites hayan dejado, y el mensaje que se mide depende de ese número.
-       */
-      const ORG_SOLA = randomUUID();
-      const PERSONA = randomUUID();
-      const IDENTIDAD = randomUUID();
-      const MEMBRESIA = randomUUID();
-      const SID_SOLA = randomUUID();
-      await migrador.sinTenant(
-        `INSERT INTO organization (id, legal_name, kind, comuna_cut) VALUES ($1, $2, 'universidad', '16101')`,
-        [ORG_SOLA, `Universidad de una gestora ${ORG_SOLA.slice(0, 8)}`],
-      );
-      try {
-        await migrador.sinTenant(`INSERT INTO person (id, full_name) VALUES ($1, 'Única Gestora')`, [PERSONA]);
-        await migrador.sinTenant(`INSERT INTO vt_identity (id, person_id) VALUES ($1, $2)`, [
-          IDENTIDAD,
-          PERSONA,
-        ]);
-        await migrador.comoOrg(
-          ORG_SOLA,
-          `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
-           VALUES ($1, $2, $3, 'gestor_institucional', 'active')`,
-          [MEMBRESIA, IDENTIDAD, ORG_SOLA],
-        );
-        await app.get(SessionService).registerFixture(SID_SOLA, {
-          identityId: IDENTIDAD,
-          organizationId: ORG_SOLA,
-          membershipId: MEMBRESIA,
-        });
-
-        const suya = (await (
-          await pedir("/capabilities", SID_SOLA, {
-            method: "POST",
-            body: JSON.stringify({ subjectType: "organizacion", title: "De una universidad con una gestora" }),
-          })
-        ).json()) as Capacidad;
+      await conUniversidadPropia(1, async ([sidUnica]) => {
+        const suya = await registrarEn(sidUnica!, "De una universidad con una gestora");
         expect(suya.puedeValidar).toBe(false);
         expect(suya.motivoNoPuedeValidar).toMatch(/registraste tú/i);
         expect(suya.motivoNoPuedeValidar).toMatch(/no tiene otra persona gestora que pueda/i);
@@ -1254,23 +1452,14 @@ describe("M02: capacidades por HTTP", () => {
         expect(suya.motivoNoPuedeValidar).toMatch(/queda sin validar/i);
 
         // El 403 dice lo mismo que la pantalla.
-        const negado = await dictaminar(suya.id, SID_SOLA, "validada");
+        const negado = await dictaminar(suya.id, sidUnica!, "validada");
         expect(negado.status).toBe(403);
         expect(((await negado.json()) as { error: { message: string } }).error.message).toBe(
           suya.motivoNoPuedeValidar,
         );
         // Y sigue pudiendo pedir revisión (I-15): quedar sin validar no es quedar bloqueada.
-        expect((await dictaminar(suya.id, SID_SOLA, "en_revision")).status).toBe(200);
-      } finally {
-        // Cada tabla con su inquilino: sin él, un DELETE bajo RLS forzada borra cero filas.
-        await migrador.comoOrg(ORG_SOLA, `DELETE FROM capability WHERE organization_id = $1`, [ORG_SOLA]);
-        await migrador.comoOrg(ORG_SOLA, `DELETE FROM audit_event WHERE organization_id = $1`, [ORG_SOLA]);
-        await migrador.comoOrg(ORG_SOLA, `DELETE FROM vt_session WHERE vt_identity_id = $1`, [IDENTIDAD]);
-        await migrador.comoOrg(ORG_SOLA, `DELETE FROM membership WHERE id = $1`, [MEMBRESIA]);
-        await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [IDENTIDAD]);
-        await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [PERSONA]);
-        await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [ORG_SOLA]);
-      }
+        expect((await dictaminar(suya.id, sidUnica!, "en_revision")).status).toBe(200);
+      });
 
       // El lado contrario: donde sí hay más gestoras, no se manda a nadie a la plataforma.
       const deMaria = (await (
@@ -1319,14 +1508,31 @@ describe("M02: capacidades por HTTP", () => {
        *
        * La edición en curso se imita con una transacción abierta que hace las
        * mismas escrituras que `actualizarCapacidad` y no confirma hasta que la
-       * petición de validar está esperando un bloqueo (`pg_locks`).
+       * petición de validar está esperando SU bloqueo.
+       *
+       * «Su» bloqueo, y no cualquiera (H-3 del CONTRA): la primera versión
+       * preguntaba `SELECT 1 FROM pg_locks WHERE NOT granted`, que se cumple
+       * con cualquier espera de cualquier base del clúster —otra corrida, un
+       * autovacuum—, y entonces la prueba confirmaba la edición antes de que la
+       * validación hubiera llegado a la fila: verde sin haber medido la carrera.
+       * Ahora se exige a la vez:
+       *   · que la espera sea por la TRANSACCIÓN de la edición (`transactionid`
+       *     = su xid: así se espera una fila que otro tiene tomada);
+       *   · que quien espera esté en ESTA base (`datname = current_database()`);
+       *   · y que lo que espera sea una consulta sobre `capability`.
+       * El texto de la consulta ajena sólo lo ve quien comparte usuario con esa
+       * sesión, así que se mira con la conexión del API (`DATABASE_URL`), no
+       * con la del migrador. Si en algún entorno no se viera, la prueba se
+       * pondría ROJA («no llegó a esperar»), nunca verde.
        */
       const deMaria = (await (
         await crear(SID_UNACH, { subjectType: "organizacion", title: "Para la carrera" })
       ).json()) as Capacidad;
 
       const edicion = new Client({ connectionString: URL_MIGRADOR });
+      const vigia = new Client({ connectionString: process.env.DATABASE_URL! });
       await edicion.connect();
+      await vigia.connect();
       try {
         await edicion.query("BEGIN");
         await edicion.query("SELECT set_config('vt.organization_id', $1, true)", [ORG_UNACH]);
@@ -1336,19 +1542,39 @@ describe("M02: capacidades por HTTP", () => {
           [deMaria.id, DIEGO_VT_IDENTITY],
         );
         expect(tocadas.rowCount, "la edición en curso tiene que tener la fila tomada").toBe(1);
+        const xidDeLaEdicion = (
+          await edicion.query(`SELECT pg_current_xact_id()::xid::text AS xid`)
+        ).rows[0].xid as string;
 
         const validando = dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada");
 
-        // Hasta que la petición esté de verdad esperando a la edición.
-        let esperando = false;
-        for (let i = 0; i < 100 && !esperando; i += 1) {
+        // Hasta que la petición esté de verdad esperando a ESTA edición.
+        let enEspera: { pid: number; query: string } | undefined;
+        for (let i = 0; i < 100 && !enEspera; i += 1) {
           await new Promise((r) => setTimeout(r, 50));
-          esperando =
-            (await migrador.sinTenant(`SELECT 1 FROM pg_locks WHERE NOT granted LIMIT 1`)).rows
-              .length > 0;
+          enEspera = (
+            await vigia.query(
+              `SELECT a.pid, a.query
+                 FROM pg_locks l
+                 JOIN pg_stat_activity a ON a.pid = l.pid
+                WHERE NOT l.granted
+                  AND l.locktype = 'transactionid'
+                  AND l.transactionid::text = $1
+                  AND a.datname = current_database()
+                  AND a.pid <> pg_backend_pid()
+                  AND a.query ~* '\\mcapability\\M'`,
+              [xidDeLaEdicion],
+            )
+          ).rows[0] as { pid: number; query: string } | undefined;
         }
-        expect(esperando, "la validación no llegó a esperar: la prueba no mediría la carrera").toBe(
-          true,
+        expect(
+          enEspera,
+          "la validación no llegó a esperar a la edición: la prueba no mediría la carrera",
+        ).toBeDefined();
+        // Y lo que espera es la LECTURA, no la escritura: si quien esperase
+        // fuese el UPDATE, el control ya habría pasado con la fila de antes.
+        expect(enEspera!.query, "espera la lectura con bloqueo, antes de decidir").toMatch(
+          /SELECT \* FROM capability WHERE id = \$1 FOR UPDATE/,
         );
 
         await edicion.query("COMMIT");
@@ -1356,6 +1582,7 @@ describe("M02: capacidades por HTTP", () => {
       } finally {
         await edicion.query("ROLLBACK").catch(() => undefined);
         await edicion.end();
+        await vigia.end();
       }
 
       const fila = await selloDe(deMaria.id);
@@ -1437,6 +1664,171 @@ describe("M02: capacidades por HTTP", () => {
         expect(JSON.stringify(dto)).not.toContain(DIEGO_VT_IDENTITY);
         expect(JSON.stringify(dto)).not.toContain(MARIA_VT_IDENTITY);
       }
+    });
+
+    /**
+     * El campo que la web necesita para decir, al volver al listado, que su
+     * edición anuló un sello. Sin él lo deducía comparando el estado que cargó
+     * con el que recibe, y eso falla justo cuando más importa: si alguien valida
+     * entre la carga y el guardado, los dos estados son «declarada» y el sello
+     * que se anuló no se ve.
+     */
+    it("la respuesta de editar dice qué anuló —el mismo código de la bitácora—, y sólo la de editar", async () => {
+      type Editada = Capacidad & { validacionAnulada?: string | null };
+      const editar = async (id: string, sid: string, cuerpo: Record<string, unknown>) => {
+        const res = await pedir(`/capabilities/${id}`, sid, {
+          method: "PATCH",
+          body: JSON.stringify(cuerpo),
+        });
+        expect(res.status).toBe(200);
+        return (await res.json()) as Editada;
+      };
+      const ultimoCodigoEnBitacora = async (id: string) =>
+        (await eventosDe(id)).filter((e) => e.event_type === "CapabilityUpdated").at(-1)?.detail.code;
+
+      const mia = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "Para el aviso de anulación" })
+      ).json()) as Editada;
+      expect("validacionAnulada" in mia, "registrar no es editar: el campo no viaja").toBe(false);
+
+      // Editar una declarada no anula nada.
+      const sinNadaQueAnular = await editar(mia.id, SID_UNACH, { description: "Primera versión" });
+      expect(sinNadaQueAnular.validacionAnulada).toBeNull();
+
+      // Validada, y un PATCH con los mismos valores: no se escribió nada.
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "validada")).status).toBe(200);
+      const identico = await editar(mia.id, SID_UNACH, { description: "Primera versión" });
+      expect(identico.validationStatus).toBe("validada");
+      expect(identico.validacionAnulada).toBeNull();
+
+      // Un valor que difiere sobre la validada: sello anulado.
+      const sobreValidada = await editar(mia.id, SID_UNACH, { description: "Segunda versión" });
+      expect(sobreValidada.validationStatus).toBe("declarada");
+      expect(sobreValidada.validacionAnulada).toBe("sello_anulado");
+      expect(await ultimoCodigoEnBitacora(mia.id), "es el código que quedó en la bitácora").toBe(
+        sobreValidada.validacionAnulada,
+      );
+
+      // Sobre una rechazada, lo mismo.
+      expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "rechazada")).status).toBe(200);
+      const sobreRechazada = await editar(mia.id, SID_UNACH, { description: "Tercera versión" });
+      expect(sobreRechazada.validacionAnulada).toBe("sello_anulado");
+
+      // Sobre una en revisión: no había sello, había una revisión pedida.
+      expect((await dictaminar(mia.id, SID_UNACH, "en_revision")).status).toBe(200);
+      const sobreEnRevision = await editar(mia.id, SID_UNACH, { description: "Cuarta versión" });
+      expect(sobreEnRevision.validationStatus).toBe("declarada");
+      expect(sobreEnRevision.validacionAnulada).toBe("revision_anulada");
+      expect(await ultimoCodigoEnBitacora(mia.id)).toBe("revision_anulada");
+
+      // EL CASO PARA EL QUE EXISTE. La autora abre la página con la capacidad
+      // «declarada»; mientras edita, otra gestora la valida; la autora guarda.
+      // Antes y después ve «declarada», y aun así su edición anuló un sello.
+      const loQueCargo = (await (await pedir(`/capabilities/${mia.id}`, SID_UNACH)).json()) as Editada;
+      expect(loQueCargo.validationStatus).toBe("declarada");
+      expect("validacionAnulada" in loQueCargo, "leer tampoco lo trae").toBe(false);
+      expect((await dictaminar(mia.id, SID_UNACH_TERCERA, "validada")).status).toBe(200);
+      const alGuardar = await editar(mia.id, SID_UNACH, { description: "Quinta versión" });
+      expect(alGuardar.validationStatus, "comparando estados no se nota nada").toBe(
+        loQueCargo.validationStatus,
+      );
+      expect(alGuardar.validacionAnulada, "y el servidor sí lo dice").toBe("sello_anulado");
+
+      // Ni el listado lo trae: es un dato de UNA edición, no de la capacidad.
+      const lista = (await (
+        await pedir(
+          `/capabilities?onlyMine=true&q=${encodeURIComponent("Para el aviso de anulación")}`,
+          SID_UNACH,
+        )
+      ).json()) as Editada[];
+      expect(lista.length).toBeGreaterThan(0);
+      expect(lista.every((c) => !("validacionAnulada" in c))).toBe(true);
+    });
+
+    /**
+     * LÍMITES CONOCIDOS, SIN DECISIÓN. Estas dos pruebas NO afirman que el
+     * comportamiento sea el deseado: dejan escrito lo que el control de dos
+     * personas hace HOY en dos casos que el CONTRA señaló (H-2 y H-9) y que
+     * nadie ha decidido cerrar. Son del dueño. Si se decide otra cosa, estas
+     * pruebas se pondrán rojas y habrá que cambiarlas a conciencia: es para lo
+     * que están.
+     */
+    describe("límites conocidos, sin decisión (H-2 y H-9 del CONTRA)", () => {
+      it("LÍMITE CONOCIDO (H-2) · la autora edita su rechazada y la devuelve al mismo texto: queda «declarada»", async () => {
+        const original = {
+          title: "Texto que fue rechazado",
+          description: "Tal cual lo vio quien lo rechazó",
+          subjectType: "organizacion",
+          subjectUnit: null,
+          taxonomyId: null,
+        };
+        const mia = (await (await crear(SID_UNACH, original)).json()) as Capacidad;
+        expect((await dictaminar(mia.id, SID_UNACH_REVISOR, "rechazada")).status).toBe(200);
+
+        // No puede desdecir el rechazo sin tocar el texto: eso sí está cerrado.
+        await denegado(await dictaminar(mia.id, SID_UNACH, "declarada"), /rechazo/i);
+
+        // Pero con dos ediciones —cambiar algo y devolverlo— el MISMO texto que
+        // se rechazó vuelve a estar «declarada», y puede pedir su revisión.
+        const editar = (cuerpo: Record<string, unknown>) =>
+          pedir(`/capabilities/${mia.id}`, SID_UNACH, { method: "PATCH", body: JSON.stringify(cuerpo) });
+        expect((await editar({ ...original, description: "Un cambio cualquiera" })).status).toBe(200);
+        expect((await editar(original)).status).toBe(200);
+
+        const hoy = await selloDe(mia.id);
+        expect(hoy.validation_status, "LO QUE PASA HOY: el rechazo ya no figura en la fila").toBe("declarada");
+        expect(hoy.validated_by).toBeNull();
+        const comoQuedo = (await (await pedir(`/capabilities/${mia.id}`, SID_UNACH)).json()) as Capacidad & {
+          description: string | null;
+        };
+        expect(comoQuedo.title).toBe(original.title);
+        expect(comoQuedo.description).toBe(original.description);
+        expect((await dictaminar(mia.id, SID_UNACH, "en_revision")).status).toBe(200);
+
+        // Lo que SÍ queda, y es lo único que hoy lo delata: la bitácora guarda
+        // que hubo un rechazo y que una edición de la autora lo anuló.
+        const anulaciones = (await eventosDe(mia.id)).filter((e) => e.detail.code === "sello_anulado");
+        expect(anulaciones).toHaveLength(1);
+        expect(anulaciones[0]!.detail).toMatchObject({ from: "rechazada", to: "declarada" });
+        expect(anulaciones[0]!.actor_identity).toBe(MARIA_VT_IDENTITY);
+        // Y sigue sin poder validarla ella.
+        await denegado(await dictaminar(mia.id, SID_UNACH, "validada"), /registraste/i);
+      });
+
+      it("LÍMITE CONOCIDO (H-9) · A registra, B la reescribe, C toca un campo menor, y B valida su propio texto", async () => {
+        const deMaria = (await (
+          await crear(SID_UNACH, {
+            subjectType: "organizacion",
+            title: "Registrada por A",
+            description: "Texto de A",
+          })
+        ).json()) as Capacidad;
+        const editar = (sid: string, cuerpo: Record<string, unknown>) =>
+          pedir(`/capabilities/${deMaria.id}`, sid, { method: "PATCH", body: JSON.stringify(cuerpo) });
+
+        // B (Diego) la reescribe entera: mientras sea la última editora, no valida.
+        expect(
+          (await editar(SID_UNACH_REVISOR, { title: "Reescrita por B", description: "Texto de B" })).status,
+        ).toBe(200);
+        await denegado(await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada"), /editaste/i);
+
+        // C (Elena) cambia sólo la disponibilidad. Ahora la última editora es C.
+        expect((await editar(SID_UNACH_TERCERA, { availability: "Los martes" })).status).toBe(200);
+        expect(await ultimaEditoraDe(deMaria.id)).toBe(ELENA_VT_IDENTITY);
+
+        // LO QUE PASA HOY: sólo se recuerda a la ÚLTIMA editora, así que B
+        // valida un título y una descripción que escribió B.
+        const validada = await dictaminar(deMaria.id, SID_UNACH_REVISOR, "validada");
+        expect(validada.status, "LO QUE PASA HOY: B sella su propio texto").toBe(200);
+        const fila = await selloDe(deMaria.id);
+        expect(fila.validation_status).toBe("validada");
+        expect(fila.validated_by).toBe(DIEGO_VT_IDENTITY);
+
+        // Lo que sí aguanta: hacen falta TRES personas, y la bitácora guarda
+        // las dos ediciones con quién firmó cada una.
+        const ediciones = (await eventosDe(deMaria.id)).filter((e) => e.event_type === "CapabilityUpdated");
+        expect(ediciones.map((e) => e.actor_identity)).toEqual([DIEGO_VT_IDENTITY, ELENA_VT_IDENTITY]);
+      });
     });
 
     it("I-13 también desde «en revisión»: un cambio real la devuelve a declarada; uno idéntico, no", async () => {
