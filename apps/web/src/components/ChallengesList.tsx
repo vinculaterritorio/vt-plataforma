@@ -49,6 +49,7 @@ import {
   receivedInvitationStatusLabel,
 } from '@/services/labels';
 import { getRoleLabel, ROLES_QUE_CONVIERTEN_NECESIDADES } from '@/services/roles';
+import { diaDeInstante } from '@/lib/fechaLegible';
 import { Badge } from './Badge';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
@@ -97,18 +98,38 @@ const COLUMNAS_DE_DESAFIOS: Record<ColumnaDeDesafios, ColumnaOrdenable<Challenge
 /** «Representante empresarial o Gestor institucional», con las etiquetas del catálogo. */
 const QUIEN_CONVIERTE = ROLES_QUE_CONVIERTEN_NECESIDADES.map(getRoleLabel).join(' o ');
 
+/** La fecha corta de la columna «Creado»: muchas, para comparar a ojo. */
 const DIA: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric' };
 const dia = (iso: string) => new Date(iso).toLocaleDateString('es-CL', DIA);
 
 /**
  * En qué está una invitación recibida, en una frase. El estado lo dice el
  * servidor; aquí no se calcula si venció: una vencida ya no llega.
+ *
+ * H-02 (#343). El plazo NO usa la fecha corta de arriba: es una fecha contra la
+ * que hay que actuar, y se escribe igual —y dice el mismo día— que en «Mi
+ * trabajo» y en la ficha. `expiresAt` es un instante: su día es el de la zona
+ * del negocio, no el del navegador (`lib/fechaLegible.ts`). El valor de máquina
+ * va en `dateTime`.
  */
-function estadoDeInvitacion(inv: ReceivedInvitation): string {
+function EstadoDeInvitacion({ inv }: { inv: ReceivedInvitation }) {
   const por = inv.capabilityTitle?.trim() ? ` · por «${inv.capabilityTitle.trim()}»` : '';
-  if (inv.status === 'enviada') return `Por responder hasta el ${dia(inv.expiresAt)}${por}`;
+  if (inv.status === 'enviada') {
+    return (
+      <>
+        Por responder hasta el{' '}
+        <time dateTime={inv.expiresAt}>{diaDeInstante(inv.expiresAt) ?? inv.expiresAt}</time>
+        {por}
+      </>
+    );
+  }
   // El nombre del estado, no su código: también el de uno que no se esperaba.
-  return `${receivedInvitationStatusLabel(inv.status)}${por}`;
+  return (
+    <>
+      {receivedInvitationStatusLabel(inv.status)}
+      {por}
+    </>
+  );
 }
 
 /** El vacío de la segunda lista, dicho con palabras. */
@@ -191,7 +212,7 @@ function Invitados({
                       ? 'Abre la ficha para ver tu invitación'
                       : (ch.receivedInvitations ?? []).map((inv) => (
                           <span key={inv.id} className={styles.presentadoPor}>
-                            {estadoDeInvitacion(inv)}
+                            <EstadoDeInvitacion inv={inv} />
                           </span>
                         ))}
                   </td>

@@ -95,6 +95,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Textarea } from '@vt/ui';
 import type { ReceivedInvitationStatus } from '@vt/contracts';
 import type { ReceivedInvitation } from '@/services/challenges';
+import { diaDeInstante, diaYHoraDeInstante } from '@/lib/fechaLegible';
 import { conPunto, receivedInvitationStatusLabel } from '@/services/labels';
 import type { RespuestaAInvitacion } from '@/services/matching';
 import { Badge } from './Badge';
@@ -146,14 +147,32 @@ const TONO: Record<ReceivedInvitationStatus, 'warning' | 'success'> = {
 const tonoDe = (estado: string): 'warning' | 'success' | 'archived' =>
   (TONO as Record<string, 'warning' | 'success' | undefined>)[estado] ?? 'archived';
 
-/** Día y hora, en castellano de Chile. El valor de máquina va en `dateTime`. */
-function Fecha({ iso }: { iso: string }) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return <span>{iso}</span>;
+/**
+ * Una fecha de la invitación, escrita para leerse. El valor de máquina va sólo
+ * en `dateTime`.
+ *
+ * H-02 (#343). El día es el de la ZONA DEL NEGOCIO, no el del navegador: es el
+ * mismo que dice «Mi trabajo» (`plazo`, que el API calcula en America/Santiago)
+ * y el mismo que dice el listado. Hasta el 13-10-2026 esto era
+ * `toLocaleString('es-CL')` a secas, que usa la zona de quien mira: una
+ * invitación que vence a las 22:30 de Chile se leía «21 de octubre» desde
+ * Madrid y «20 de octubre» en la bandeja.
+ *
+ * `conHora` es para el plazo mientras se puede responder: ahí el día solo no
+ * basta. Va en 24 h y dice de dónde es la hora, porque no es la del reloj de
+ * quien la lee si está fuera de Chile. Las demás fechas son de constancia —
+ * cuándo se envió, cuándo se registró la respuesta— y llevan el día.
+ */
+function Fecha({ iso, conHora = false }: { iso: string; conHora?: boolean }) {
+  const texto = conHora ? diaYHoraDeInstante(iso) : diaDeInstante(iso);
+  // Lo que no es una fecha se pinta tal cual y sin <time>: un `dateTime` que no
+  // es una fecha le miente a la máquina.
+  if (!texto) return <span>{iso}</span>;
   return (
-    <time dateTime={iso}>
-      {d.toLocaleString('es-CL', { dateStyle: 'long', timeStyle: 'short' })}
-    </time>
+    <>
+      <time dateTime={iso}>{texto}</time>
+      {conHora && ' (hora de Chile)'}
+    </>
   );
 }
 
@@ -230,7 +249,7 @@ function Invitacion({
         <div className={styles.dato}>
           <dt>{pendiente ? 'Se puede responder hasta' : 'El plazo para responder era'}</dt>
           <dd>
-            <Fecha iso={invitacion.expiresAt} />
+            <Fecha iso={invitacion.expiresAt} conHora={pendiente} />
           </dd>
         </div>
         <div className={styles.dato}>

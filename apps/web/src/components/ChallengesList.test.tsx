@@ -497,7 +497,11 @@ describe('lista de desafíos · a los que invitaron a esta organización (0089, 
     const invitacion = within(tabla)
       .getAllByRole('cell')
       .find((c) => c.getAttribute('data-label') === 'Tu invitación')!;
-    expect(invitacion.textContent).toMatch(/^Por responder hasta el \d{2}-10-2026 · por «Laboratorio de poscosecha»$/);
+    // H-02: el plazo escrito para leerse, con la fecha de máquina sólo en `dateTime`.
+    expect(invitacion.textContent).toBe(
+      'Por responder hasta el 20 de octubre de 2026 · por «Laboratorio de poscosecha»',
+    );
+    expect(invitacion.querySelector('time')!.getAttribute('datetime')).toBe('2026-10-20T15:00:00.000Z');
 
     // Y NO se mezcla con los propios: la tabla de arriba sigue teniendo sólo el suyo.
     const propios = screen.getByRole('table', { name: 'Desafíos' });

@@ -39,8 +39,8 @@
  * SEGUNDA REVISIÓN, 13-10-2026 (C-1 del CONTRA). Este spec NO SE COLECCIONABA:
  * no estaba en `testMatch` de `playwright.config.ts` ni en NO_CORREN, así que
  * lo de arriba describía un fichero que Playwright no veía. Ya está en
- * `testMatch` (`playwright test --list`: 8 pruebas aquí, 312 en 35 ficheros).
- * Sigue sin ejecutarse. La siembra se releyó contra los disparadores, uno por
+ * `testMatch`, y `playwright test --list` lista sus pruebas (8 ese día; 9 desde
+ * la del plazo, H-02). Sigue sin ejecutarse. La siembra se releyó contra los disparadores, uno por
  * uno, con el oráculo tal como es —`postgres`, sin inquilino fijado—:
  *  · 0036 `challenge_ciclo_de_vida`: las tres aristas son del grafo
  *    (draft→submitted→admissible→published), una por sentencia; el envío lleva
@@ -86,8 +86,34 @@ function ejecutar(sql: string, queEs: string): void {
 
 let capacidad: string;
 
+/**
+ * Cómo escribe la pantalla un día, y sólo un día: «20 de octubre de 2026»
+ * (`lib/fechaLegible.ts`). Las expresiones de más abajo que lo esperan dentro
+ * de una frase van escritas enteras y literales, no compuestas con ésta: el
+ * lint del paquete tiene su tope de avisos agotado, y una expresión regular
+ * armada en tiempo de ejecución sería el sexto.
+ */
+const UN_DIA_LEGIBLE = /^\d{1,2} de [a-záéíóúñ]+ de \d{4}$/;
+
+/** El plazo por defecto de una invitación sembrada: dos semanas, como el del API. */
+const EN_DOS_SEMANAS = "now() + interval '14 days'";
+
+/**
+ * Dentro de dos semanas, a las 22:30 de CHILE. A esa hora el instante cae, en
+ * UTC, en el día siguiente (Chile va en UTC-3 o UTC-4): es la franja en que una
+ * pantalla que pinte el instante en UTC —o en la zona de otro navegador— dice
+ * un día distinto del que el API manda en `plazo`. SQL escrito aquí: no entra
+ * ningún valor de fuera.
+ */
+const A_LAS_22_30_DE_CHILE =
+  "((date_trunc('day', now() AT TIME ZONE 'America/Santiago') + interval '14 days 22 hours 30 minutes')" +
+  " AT TIME ZONE 'America/Santiago')";
+
 /** Un desafío de Agrícola publicado, con UnACh invitada. Devuelve los dos ids. */
-function desafioConInvitacion(titulo: string): { desafio: string; invitacion: string } {
+function desafioConInvitacion(
+  titulo: string,
+  vence: string = EN_DOS_SEMANAS,
+): { desafio: string; invitacion: string } {
   const desafio = insertar(
     `INSERT INTO challenge (organization_id, created_by, title, objective, scope)
      VALUES (${lit(AGRICOLA)}::uuid, ${lit(RODRIGO)}::uuid, ${lit(titulo)},
@@ -119,7 +145,7 @@ function desafioConInvitacion(titulo: string): { desafio: string; invitacion: st
   const invitacion = insertar(
     `INSERT INTO collaboration_invitation (organization_id, candidate_id, message, sent_by, expires_at)
      VALUES (${lit(AGRICOLA)}::uuid, ${lit(candidato)}::uuid, ${lit(MENSAJE)}, ${lit(RODRIGO)}::uuid,
-             now() + interval '14 days')
+             ${vence})
      RETURNING id`,
     "la invitación",
   );
@@ -180,7 +206,9 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     const pendiente = page.getByRole("listitem").filter({ hasText: titulo });
     await expect(pendiente).toContainText("Invitación a colaborar");
     await expect(pendiente).toContainText(/Te invita\s+Agrícola/);
-    await expect(pendiente).toContainText(/Responder hasta el \d{4}-\d{2}-\d{2}/);
+    // H-02: el plazo escrito para leerse; la fecha de máquina va en `datetime`.
+    await expect(pendiente).toContainText(/Responder hasta el \d{1,2} de [a-záéíóúñ]+ de \d{4}/);
+    await expect(pendiente.locator("time")).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
 
     const fallidas = vigilarElApi(page);
     await pendiente.getByRole("link", { name: titulo }).click();
@@ -205,7 +233,7 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     const fila = tabla.getByRole("row").filter({ hasText: titulo });
     await expect(fila).toContainText(/Invitación de Agrícola/);
     await expect(fila).toContainText("No es de tu organización");
-    await expect(fila).toContainText(/Por responder hasta el/);
+    await expect(fila).toContainText(/Por responder hasta el \d{1,2} de [a-záéíóúñ]+ de \d{4}/);
   });
 
   test("la ficha de la invitada es sólo lectura: su invitación, y nada de la dueña", async ({
@@ -342,5 +370,71 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     await page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { level: 1, name: "Desafío no disponible" })).toBeVisible();
     await expect(page.locator("main")).not.toContainText(titulo);
+  });
+});
+
+/**
+ * H-02 de ui-ux (#343). El plazo de una invitación dice el MISMO día en las
+ * tres pantallas, y es el de Chile, mire quien mire.
+ *
+ * Aquí va con el API de verdad, que es lo que las pruebas de componente no
+ * tienen: `plazo` de /work-queue lo calcula el servidor (el día en
+ * America/Santiago) y `expiresAt` lo formatea el navegador. Si uno de los dos
+ * usa otra zona, las pantallas se contradicen.
+ *
+ * El NAVEGADOR va en Tokio a propósito. La máquina de quien desarrolla está en
+ * Chile, y ahí una pantalla que usara la zona del navegador diría lo mismo que
+ * una que fija la del negocio: la prueba pasaría sin medir nada.
+ */
+test.describe("M04 · el plazo de la invitación dice el mismo día en las tres pantallas (H-02, #343)", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+
+  test("vence a las 22:30 de Chile: «Mi trabajo», «Desafíos» y la ficha dicen ese día, con el navegador en Tokio", async ({
+    page,
+    context,
+  }) => {
+    const titulo = `${MARCA} mismo dia`;
+    const { desafio, invitacion } = desafioConInvitacion(titulo, A_LAS_22_30_DE_CHILE);
+
+    // El oráculo: qué día es ese instante en Chile, y qué día es en UTC.
+    const deLaInvitacion = `FROM collaboration_invitation WHERE id=${lit(invitacion)}`;
+    const diaDeChile = valor(`SELECT to_char(expires_at AT TIME ZONE 'America/Santiago', 'YYYY-MM-DD') ${deLaInvitacion}`);
+    const diaUtc = valor(`SELECT to_char(expires_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') ${deLaInvitacion}`);
+    expect(
+      valor(`SELECT to_char(expires_at AT TIME ZONE 'America/Santiago', 'HH24:MI') ${deLaInvitacion}`),
+      "la siembra no dejó la invitación venciendo a las 22:30 de Chile",
+    ).toBe("22:30");
+    expect(diaUtc, "a las 22:30 de Chile el día UTC tiene que ser ya el siguiente: si no, esto no mide nada").not.toBe(
+      diaDeChile,
+    );
+
+    await entrarComo(context, "maria");
+
+    // 1. «Mi trabajo»: el valor de máquina es el día de Chile, y el texto se lee.
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+    const enLaBandeja = page.getByRole("listitem").filter({ hasText: titulo }).locator("time");
+    await expect(enLaBandeja).toHaveAttribute("datetime", diaDeChile);
+    const elDia = ((await enLaBandeja.textContent()) ?? "").trim();
+    expect(elDia, "la bandeja no escribe el plazo para leerse").toMatch(UN_DIA_LEGIBLE);
+
+    // 2. «Desafíos»: las mismas palabras.
+    await page.goto("/challenges", { waitUntil: "networkidle" });
+    const enElListado = page
+      .getByRole("table", { name: "Desafíos a los que invitaron a tu organización" })
+      .getByRole("row")
+      .filter({ hasText: titulo })
+      .locator("time");
+    await expect(enElListado).toHaveText(elDia);
+
+    // 3. La ficha: el mismo día, y la hora de Chile, no la de Tokio.
+    await page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+    const enLaFicha = page
+      .getByRole("region", { name: "La invitación de tu organización" })
+      .locator("time")
+      .first();
+    await expect(enLaFicha).toHaveText(`${elDia}, 22:30`);
+    await expect(page.getByRole("region", { name: "La invitación de tu organización" })).toContainText(
+      "(hora de Chile)",
+    );
   });
 });

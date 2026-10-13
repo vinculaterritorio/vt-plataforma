@@ -32,6 +32,7 @@ import {
   type Bandeja,
   type Pendiente,
 } from "@/services/bandeja";
+import { diaDeCalendario } from "@/lib/fechaLegible";
 import styles from "./WorkQueue.module.css";
 import { Cargando } from './Cargando';
 
@@ -52,7 +53,13 @@ function Fila({ p }: { p: Pendiente }) {
             {/* 0089: en una invitación el plazo es hasta cuándo se responde, y
                 se dice así: «Plazo» a secas se leería como el del desafío. */}
             {esInvitacion ? 'Responder hasta el ' : 'Plazo: '}
-            <time dateTime={p.plazo}>{p.plazo}</time>
+            {/* H-02 (#343). `plazo` es un DÍA de calendario («2026-10-20»), no
+                un instante: se escribe para leerse y sin pasarlo por un huso.
+                La fecha de máquina va sólo en `dateTime`. Es el mismo día, y
+                la misma frase, que el listado y la ficha sacan de `expiresAt`
+                en la zona del negocio (`lib/fechaLegible.ts`). Si lo que
+                llega no es un día, se pinta tal cual antes que nada. */}
+            <time dateTime={p.plazo}>{diaDeCalendario(p.plazo) ?? p.plazo}</time>
           </span>
         )}
       </div>

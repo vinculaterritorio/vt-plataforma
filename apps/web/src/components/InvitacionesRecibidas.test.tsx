@@ -84,6 +84,37 @@ describe('InvitacionesRecibidas · qué pinta', () => {
     expect(rechazar()).toBeDefined();
   });
 
+  /*
+   * H-02 (#343). Vence a las 22:30 de Chile, que en UTC es la 01:30 del día
+   * siguiente. La ficha dice el día de Chile —el mismo que la bandeja y el
+   * listado— y, mientras se puede responder, la hora y de dónde es.
+   */
+  it('el plazo, mientras se puede responder: día y hora de Chile, y el ISO sólo en dateTime', () => {
+    montar([invitacion({ expiresAt: '2026-10-21T01:30:00.000Z' })]);
+    const plazo = screen.getByText('Se puede responder hasta').parentElement!;
+    expect(plazo.querySelector('dd')!.textContent).toBe('20 de octubre de 2026, 22:30 (hora de Chile)');
+    const hora = plazo.querySelector('time')!;
+    expect(hora.textContent).toBe('20 de octubre de 2026, 22:30');
+    expect(hora.getAttribute('datetime')).toBe('2026-10-21T01:30:00.000Z');
+    // Ni el día UTC ni la fecha de máquina en el texto.
+    expect(plazo.textContent).not.toMatch(/21 de octubre|\d{4}-\d{2}-\d{2}/);
+  });
+
+  it('las fechas de constancia llevan el día, sin hora: cuándo se envió, y el plazo ya respondido', () => {
+    montar([
+      invitacion({
+        status: 'aceptada',
+        sentAt: '2026-10-07T02:10:00.000Z', // 23:10 del 6 en Chile
+        expiresAt: '2026-10-21T01:30:00.000Z',
+        respondedAt: '2026-10-09T01:00:00.000Z', // 22:00 del 8 en Chile
+      }),
+    ]);
+    const dato = (rotulo: string) => screen.getByText(rotulo).parentElement!.querySelector('dd')!.textContent;
+    expect(dato('Enviada')).toBe('6 de octubre de 2026');
+    expect(dato('El plazo para responder era')).toBe('20 de octubre de 2026');
+    expect(dato('Respuesta registrada')).toBe('8 de octubre de 2026');
+  });
+
   it('sin mensaje ni título de capacidad lo dice, no deja el dato en blanco', () => {
     montar([invitacion({ message: '   ', capabilityTitle: null })]);
     expect(screen.getByText('No escribió ningún mensaje.')).toBeDefined();
