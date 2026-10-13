@@ -469,16 +469,60 @@ describe("CapabilitiesSearch", () => {
       ).toBeDefined();
     });
 
-    it('un API anterior no manda `puedeRetirarDictamen`: «Quitar validación» sigue ofrecido', async () => {
-      // `undefined` no es `false`: ese servidor no aplica la regla, y esconder
-      // el botón sería quitar algo que sí da (la web puede ir por delante, P5).
-      const delApiAnterior = cap({ id: 'c-1', validationStatus: 'validada' }) as Record<string, unknown>;
-      delete delApiAnterior.puedeRetirarDictamen;
-      delete delApiAnterior.motivoNoPuedeRetirarDictamen;
-      buscar.mockResolvedValue({ capacidades: [delApiAnterior as never], total: 1 });
-      render(<CapabilitiesSearch canManage={true} />);
-      const fila = await screen.findByTestId('cap-c-1');
-      expect(within(fila).getByRole('button', { name: 'Quitar validación' })).toBeDefined();
+    describe('si el servidor no dice si se puede, no se ofrece (campo ausente)', () => {
+      // `undefined` es un API que no sabe quién puede dictaminar. Hasta el
+      // 13-10-2026 la web lo leía como «se puede»: el botón salía, y sobre un
+      // API anterior la autora validaba lo suyo.
+      /** Una fila propia tal como la mandaría un API sin esos campos. */
+      async function filaSin(campos: string[], over: Record<string, unknown>) {
+        const fila = cap({ id: 'c-1', ...over }) as Record<string, unknown>;
+        for (const campo of campos) delete fila[campo];
+        buscar.mockResolvedValue({ capacidades: [fila as never], total: 1 });
+        render(<CapabilitiesSearch canManage={true} />);
+        return screen.findByTestId('cap-c-1');
+      }
+
+      it.each(['validada', 'rechazada'])(
+        'una «%s» sin `puedeRetirarDictamen`: ni botón de retirar ni motivo',
+        async (validationStatus) => {
+          const fila = await filaSin(['puedeRetirarDictamen', 'motivoNoPuedeRetirarDictamen'], {
+            validationStatus,
+            puedeValidar: true,
+          });
+          expect(
+            within(fila).queryByRole('button', { name: /Quitar validación|Retirar rechazo|Validar/ }),
+          ).toBeNull();
+          // Tampoco se inventa un motivo: el servidor no dijo que no.
+          expect(fila.querySelector('[data-motivo]')).toBeNull();
+        },
+      );
+
+      it.each(['declarada', 'en_revision'])(
+        'una «%s» sin `puedeValidar`: ni «Validar» ni motivo',
+        async (validationStatus) => {
+          const fila = await filaSin(['puedeValidar', 'motivoNoPuedeValidar'], { validationStatus });
+          expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+          expect(fila.querySelector('[data-motivo]')).toBeNull();
+        },
+      );
+
+      it('cada botón mira SU campo: `puedeRetirarDictamen: true` no responde por «Validar»', async () => {
+        // (El caso inverso —`puedeValidar: true` sobre una validada sin el otro
+        // campo— es el primero de arriba.)
+        const fila = await filaSin(['puedeValidar', 'motivoNoPuedeValidar'], {
+          validationStatus: 'declarada',
+          puedeRetirarDictamen: true,
+        });
+        expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+      });
+
+      it('lo que no es un dictamen —cambiar la visibilidad— sigue a mano', async () => {
+        const fila = await filaSin(
+          ['puedeValidar', 'motivoNoPuedeValidar', 'puedeRetirarDictamen', 'motivoNoPuedeRetirarDictamen'],
+          {},
+        );
+        expect(botones(fila)).toEqual(['Compartir con la región']);
+      });
     });
 
     it('sin el permiso por rol no hay ni botón ni motivo, diga lo que diga la fila', async () => {
@@ -858,8 +902,13 @@ describe("CapabilitiesSearch", () => {
     render(<CapabilitiesSearch canManage={true} />);
     const fila = await screen.findByTestId('cap-c-1');
     expect(within(fila).queryByRole('link', { name: 'Editar' })).toBeNull();
-    // Lo que el API anterior sí sabe hacer sigue ofrecido.
-    expect(within(fila).getByRole('button', { name: 'Validar' })).toBeTruthy();
+    // Tampoco «Pedir revisión» ni «Validar»: ese API no sabe quién puede
+    // dictaminar, y una revisión pedida ahí no la validaría nadie desde aquí.
+    expect(within(fila).queryByRole('button', { name: 'Pedir revisión' })).toBeNull();
+    expect(within(fila).queryByRole('button', { name: 'Validar' })).toBeNull();
+    expect(screen.queryByText(/Pedir revisión no es validar/)).toBeNull();
+    // Lo que el API anterior sí sabe hacer y no es un dictamen sigue ofrecido.
+    expect(within(fila).getByRole('button', { name: 'Compartir con la región' })).toBeTruthy();
   });
 });
 

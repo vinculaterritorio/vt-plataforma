@@ -117,10 +117,18 @@ const SIN_MOTIVO =
  *   validada                → «Quitar validación», si `puedeRetirarDictamen`
  *   rechazada               → «Retirar rechazo», si `puedeRetirarDictamen`
  *
- * SÓLO un `false` explícito retira el botón. `undefined` es un API anterior,
- * que no manda el campo porque no aplica la regla: ahí el botón funciona y
- * quitarlo sería esconder algo que el servidor sí da (la web puede ir
- * desplegada por delante del API, concilio del 09-10-2026, P5).
+ * EL BOTÓN SÓLO SALE CON UN `true` EXPLÍCITO. Tres respuestas, tres cosas:
+ *
+ *   true       → el botón
+ *   false      → sin botón, y el motivo del servidor en su sitio
+ *   undefined  → nada: ni botón ni motivo
+ *
+ * `undefined` es un API que no manda el campo, o sea uno que no sabe quién
+ * puede dictaminar. La web no ofrece lo que no puede confirmar: hasta el
+ * 13-10-2026 lo trataba como «se puede», y eso es justo el hueco —la autora
+ * validando lo suyo— que el campo vino a cerrar. La web puede ir desplegada
+ * por delante del API (concilio del 09-10-2026, P5); mientras dure ese
+ * desfase, validar desde la pantalla no se ofrece.
  *
  * «Rechazar» no tiene botón, a propósito: el API lo admite, pero rechazar sin
  * decir por qué no le sirve a quien registró la capacidad, y el contrato no
@@ -128,18 +136,22 @@ const SIN_MOTIVO =
  */
 function controlDeValidacion(c: Capability): ControlDeValidacion | null {
   if (c.validationStatus === 'validada' || c.validationStatus === 'rechazada') {
+    if (c.puedeRetirarDictamen === true) {
+      return c.validationStatus === 'validada'
+        ? { accion: 'quitar-validacion', rotulo: 'Quitar validación' }
+        : { accion: 'retirar-rechazo', rotulo: 'Retirar rechazo' };
+    }
     if (c.puedeRetirarDictamen === false) {
       return { motivo: c.motivoNoPuedeRetirarDictamen?.trim() || SIN_MOTIVO };
     }
-    return c.validationStatus === 'validada'
-      ? { accion: 'quitar-validacion', rotulo: 'Quitar validación' }
-      : { accion: 'retirar-rechazo', rotulo: 'Retirar rechazo' };
+    return null;
   }
   if (c.validationStatus === 'declarada' || c.validationStatus === 'en_revision') {
+    if (c.puedeValidar === true) return { accion: 'validar', rotulo: 'Validar' };
     if (c.puedeValidar === false) {
       return { motivo: c.motivoNoPuedeValidar?.trim() || SIN_MOTIVO };
     }
-    return { accion: 'validar', rotulo: 'Validar' };
+    return null;
   }
   // Un estado que esta pantalla no conoce: no se ofrece nada sobre él.
   return null;
@@ -449,7 +461,11 @@ export function CapabilitiesSearch({
     // La nota sólo está mientras haya un botón que la necesite: una capacidad
     // propia y «declarada», vista por quien gestiona.
     const hayRevisionQuePedir =
-      canManage && rows.some((c) => c.ownedByMe && c.validationStatus === 'declarada');
+      canManage &&
+      rows.some(
+        (c) =>
+          c.ownedByMe && c.validationStatus === 'declarada' && typeof c.puedeValidar === 'boolean',
+      );
     cuerpo = (
       <>
       <ListaCortada mostradas={rows.length} total={totalCapacidades} tope={TOPE_DEL_LISTADO} />
@@ -472,10 +488,12 @@ export function CapabilitiesSearch({
         <tbody>
           {rows.map((c) => {
             /*
-             * «Editar» sólo se ofrece si el API que responde sabe editar. El API que
-             * trae `PATCH /capabilities/:id` es el mismo que manda `puedeValidar`
-             * en cada fila; uno anterior no manda el campo y el guardado fallaría
-             * siempre. Lo que se puede hacer llega del servidor (concilio del
+             * «Editar» y «Pedir revisión» sólo se ofrecen si el API que responde
+             * los conoce. El API que trae `PATCH /capabilities/:id` y el control
+             * de dos personas es el mismo que manda `puedeValidar` en cada fila;
+             * uno anterior no manda el campo: el guardado fallaría siempre, y
+             * una revisión pedida ahí no la podría validar nadie desde la
+             * pantalla. Lo que se puede hacer llega del servidor (concilio del
              * 09-10-2026, P5): la web puede desplegarse antes que el API sin
              * ofrecer una acción rota.
              */
@@ -529,7 +547,7 @@ export function CapabilitiesSearch({
                         )}
                         {/* Abierto a cualquier persona gestora, también a
                             quien la registró: no es un dictamen (I-15). */}
-                        {c.validationStatus === 'declarada' && (
+                        {apiSabeEditar && c.validationStatus === 'declarada' && (
                           <Button
                             variant="secondary"
                             size="compact"

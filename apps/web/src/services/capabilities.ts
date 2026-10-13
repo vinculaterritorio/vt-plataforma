@@ -43,8 +43,13 @@ export interface Capability {
    *
    * Son OPCIONALES a propósito: un API anterior no los manda, y la web puede
    * desplegarse por delante de él (P5 de la misma acta). `undefined` significa
-   * «este servidor no aplica esa regla»; sólo un `false` explícito retira un
-   * control.
+   * «este servidor no sabe quién puede», y la pantalla no ofrece lo que no
+   * puede confirmar: el botón sólo sale con un `true` explícito.
+   *
+   * Desde el 13-10-2026 son `false` también cuando el rol o el tipo de
+   * organización de quien mira no mantienen capacidades; el motivo es entonces
+   * la frase del guard. La pantalla no distingue un caso de otro: pinta el
+   * motivo que llegue.
    */
   /**
    * Quien mira puede validar o rechazar. `false` si la registró, si editó su
