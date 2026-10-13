@@ -166,7 +166,7 @@ describe('la empresa · después de enviar', () => {
     expect(screen.queryByRole('button', { name: /declarar inadmisible/i })).toBeNull();
     expect(screen.queryByLabelText(/qué falta, o por qué no es admisible/i)).toBeNull();
     // Lo que SÍ es suyo sigue ahí: retirar su propio desafío.
-    expect(screen.getByRole('button', { name: /cerrar desafío/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Retirar de la revisión y cerrar' })).toBeDefined();
   });
 
   it('devuelto con antecedentes: lee qué se pidió y quién lo pidió, y puede reenviar', async () => {
@@ -233,7 +233,7 @@ describe('la Secretaría Técnica · decide la admisibilidad y nada más', () =>
 
   it('lo que es de la dueña NO se muestra: cierre, envío, prioridad, clasificación, historial', () => {
     comoRevisora(desafio({ status: 'submitted' }));
-    expect(screen.queryByRole('button', { name: /cerrar desafío/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /cerrar desafío|retirar de la revisión/i })).toBeNull();
     expect(screen.queryByLabelText(/motivo del cierre/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /enviar a revisión/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /enviar a matching/i })).toBeNull();

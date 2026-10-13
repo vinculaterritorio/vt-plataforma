@@ -418,7 +418,7 @@ describe('quien sólo consulta ve el estado pero no lo mueve', () => {
   it('sin permiso de escritura no hay botones del ciclo ni prioridad editable', async () => {
     await pintar(desafio({ status: 'submitted' }), false);
     expect(screen.queryByRole('button', { name: /declarar admisible/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /cerrar desafío/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /cerrar desafío|retirar de la revisión/i })).toBeNull();
     expect(selectDePrioridad().disabled).toBe(true);
     expect(screen.getByText(/corresponde a quien registra o estructura/i)).toBeDefined();
   });
