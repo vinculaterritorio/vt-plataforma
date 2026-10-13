@@ -32,8 +32,35 @@ export interface Capability {
   visibility: string;
   availability: string | null;
   ownedByMe: boolean;
+  /*
+   * QUÉ PUEDE HACER QUIEN MIRA — lo decide el servidor, fila a fila.
+   *
+   * Los cuatro campos son la MISMA decisión que toma
+   * `PATCH /capabilities/{id}/validation`, y los motivos son el mismo texto de
+   * su 403: la pantalla no vuelve a calcular quién registró ni quién editó,
+   * porque esos datos son personas y no viajan (concilio del 09-10-2026,
+   * I-14 e I-15).
+   *
+   * Son OPCIONALES a propósito: un API anterior no los manda, y la web puede
+   * desplegarse por delante de él (P5 de la misma acta). `undefined` significa
+   * «este servidor no aplica esa regla»; sólo un `false` explícito retira un
+   * control.
+   */
+  /**
+   * Quien mira puede validar o rechazar. `false` si la registró, si editó su
+   * contenido por última vez, si no consta quién la registró o si es ajena.
+   */
   puedeValidar?: boolean;
+  /** Qué pasó y qué hacer cuando `puedeValidar` es `false` sobre una propia. */
   motivoNoPuedeValidar?: string | null;
+  /**
+   * La capacidad está validada o rechazada y quien mira puede devolverla a
+   * «declarada» («Quitar validación»). `false` también cuando no hay dictamen
+   * que retirar: entonces el motivo es `null`.
+   */
+  puedeRetirarDictamen?: boolean;
+  /** Qué pasó y qué hacer cuando hay un dictamen y quien mira no puede retirarlo. */
+  motivoNoPuedeRetirarDictamen?: string | null;
   createdAt: string;
 }
 

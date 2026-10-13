@@ -54,9 +54,22 @@ const cap = (over: Record<string, unknown> = {}) => ({
   ownedByMe: true,
   puedeValidar: true,
   motivoNoPuedeValidar: null,
+  // Declarada: no hay dictamen que retirar, y entonces el motivo es `null`.
+  puedeRetirarDictamen: false,
+  motivoNoPuedeRetirarDictamen: null,
   createdAt: "2026-09-05T00:00:00.000Z",
   ...over,
 });
+
+/*
+ * Los motivos son los del servidor, letra por letra (`capability.service.ts`,
+ * `motivoDeNoDictaminar` y `motivoDeNoRetirarDictamen`): el contrato dice que
+ * son el mismo texto del 403. Hasta el 13-10-2026 este fichero usaba una frase
+ * que el servidor ya no escribe («…(segregación de funciones).»).
+ */
+const MOTIVO_ES_LA_AUTORA =
+  "No puedes validar ni rechazar una capacidad que registraste tú. " +
+  "Tiene que hacerlo otra persona gestora de tu universidad.";
 
 beforeEach(() => {
   buscar.mockReset();
@@ -201,13 +214,13 @@ describe("CapabilitiesSearch", () => {
     expect(within(fila).queryByRole('button', { name: /reservar|compartir/i })).toBeNull();
   });
 
-  it('quien registró la capacidad no puede validarla ella misma (segregación de funciones, #344 Punto 2, M5)', async () => {
+  it('quien registró la capacidad no puede validarla ella misma (#344 Punto 2, M5)', async () => {
     buscar.mockResolvedValue({
       capacidades: [
         cap({
           id: 'c-propia',
           puedeValidar: false,
-          motivoNoPuedeValidar: 'No puedes validar una capacidad que registraste tú misma (segregación de funciones).',
+          motivoNoPuedeValidar: MOTIVO_ES_LA_AUTORA,
           validationStatus: 'declarada',
           visibility: 'institucional',
         }) as never,
@@ -218,7 +231,7 @@ describe("CapabilitiesSearch", () => {
     const fila = await screen.findByTestId('cap-c-propia');
     const botonValidar = within(fila).getByRole('button', { name: 'Validar' });
     expect(botonValidar).toHaveProperty('disabled', true);
-    expect(within(fila).getByText(/segregación de funciones/i)).toBeDefined();
+    expect(within(fila).getByText(MOTIVO_ES_LA_AUTORA)).toBeDefined();
   });
 
   it('editar capacidad desde su fila ofrece enlace a la página de edición (I-16, #344 Punto 2)', async () => {

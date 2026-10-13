@@ -71,6 +71,8 @@ const mockCapacidad = (over: Partial<Capability> = {}): Capability => ({
   ownedByMe: true,
   puedeValidar: true,
   motivoNoPuedeValidar: null,
+  puedeRetirarDictamen: false,
+  motivoNoPuedeRetirarDictamen: null,
   ...over,
 });
 
