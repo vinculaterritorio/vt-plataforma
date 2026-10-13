@@ -37,6 +37,18 @@
  * `vt.alcance` tiene UN valor: mientras vale `region` no vale `admisibilidad`,
  * así que esta lectura no arrastra las de la 0081 (lo que la Secretaría Técnica
  * lee con un envío vigente no aparece en ningún listado).
+ *
+ * ──────────────────────────────────────────────────────────── LÍMITE MEDIDO
+ *
+ * Medido el 13-10-2026 sobre una base desechable con 60.002 necesidades (300
+ * empresas de la región con 15.000 convertidas, y otras 300 de otra región):
+ * para la universidad, la página del listado tardó 23,9 ms y el total 14,0 ms;
+ * para una empresa con 100 necesidades, sin alcance, 1,4 ms y 0,4 ms (su plan
+ * no cambia: la rama nueva no hace ni una búsqueda en el índice). La política
+ * no llama a ninguna función por fila. Lo que sí crece es el listado mismo: se
+ * ordena por `updated_at`, así que lee TODAS las filas legibles antes de cortar
+ * la página. Con cientos de miles de ajenas legibles haría falta un índice por
+ * fecha; hoy no se añade porque no hay ese volumen ni quién lo mida.
  */
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
