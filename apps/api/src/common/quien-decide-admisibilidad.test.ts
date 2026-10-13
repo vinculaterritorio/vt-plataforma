@@ -13,6 +13,7 @@ import {
   esLaAutoraDelDesafio,
   loQuePuedeDecidirQuienMira,
   mensajeDeRolQueNoRevisaAdmisibilidad,
+  motivoDeRolEnLaFicha,
   presentoLoQueSeRevisa,
 } from "./quien-decide-admisibilidad";
 
@@ -59,14 +60,35 @@ describe("quién decide la admisibilidad de un desafío (#350)", () => {
     }
   });
 
-  it("un rol que no revisa: el motivo es el del guard, también si además es la autora", () => {
+  it("un rol que no revisa: el motivo es el del rol, también si además es la autora", () => {
     for (const identityId of [AUTORA, OTRA]) {
       const empresa = quien({ identityId, role: "representante_empresarial", organizationKind: "empresa" });
       expect(loQuePuedeDecidirQuienMira(fila(), empresa, "owner")).toEqual({
         puedeDecidirAdmisibilidad: false,
-        motivoNoPuedeDecidirAdmisibilidad: mensajeDeRolQueNoRevisaAdmisibilidad(empresa),
+        motivoNoPuedeDecidirAdmisibilidad: motivoDeRolEnLaFicha(empresa),
       });
+      // Fuera de la empresa la frase del guard ya es cierta con el desafío enviado: es la misma.
+      const gestora = quien({ identityId, role: "otro_rol", organizationKind: "universidad" });
+      expect(loQuePuedeDecidirQuienMira(fila(), gestora, "owner").motivoNoPuedeDecidirAdmisibilidad).toBe(
+        mensajeDeRolQueNoRevisaAdmisibilidad(gestora),
+      );
     }
+  });
+
+  it("H7: el motivo de rol de la ficha no manda a enviar a revisión un desafío que ya está enviado", () => {
+    // La ficha sólo da motivo sobre un desafío `submitted`: «Envíalo a revisión» ahí es falso.
+    const empresa = { organizationKind: "empresa" };
+    expect(motivoDeRolEnLaFicha(empresa)).toBe(
+      "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. " +
+        "Este desafío ya está en revisión: espera su respuesta.",
+    );
+    for (const organizationKind of ["empresa", "universidad", "operador", "estado"]) {
+      expect(motivoDeRolEnLaFicha({ organizationKind })).not.toMatch(/env[ií]alo/i);
+    }
+    // El 403 del guard, para quien INTENTA la acción, no cambia.
+    expect(mensajeDeRolQueNoRevisaAdmisibilidad(empresa)).toBe(
+      "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. Envíalo a revisión y espera su respuesta.",
+    );
     // Las dos frases del guard son distintas y ninguna es la de la autora.
     const enEmpresa = mensajeDeRolQueNoRevisaAdmisibilidad({ organizationKind: "empresa" });
     const fuera = mensajeDeRolQueNoRevisaAdmisibilidad({ organizationKind: "universidad" });

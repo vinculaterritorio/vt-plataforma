@@ -6875,9 +6875,12 @@ components:
           description: >-
             Texto para la persona, qué pasó y qué hacer, cuando hay una decisión
             pendiente (el desafío está submitted) y quien mira no puede tomarla.
-            Es el mismo texto del 403 que recibiría: el del guard si su rol no
-            revisa, o el del servicio si presentó (si se dan las dos, el del
-            rol, que es el que responde antes). El del servicio es un texto
+            Dice lo mismo que el 403 que recibiría: el motivo de rol si su rol
+            no revisa, o el del servicio si presentó (si se dan las dos, el del
+            rol, que es el que responde antes). El de rol comparte la primera
+            frase con el 403 del guard y, en una empresa, no repite su «Envíalo
+            a revisión»: el desafío ya está enviado, y dice que espere la
+            respuesta. El del servicio es un texto
             único, que empieza por «Quien registró la necesidad o el desafío no
             decide su admisibilidad.»: no nombra a la persona ni distingue si
             creó el desafío o registró la necesidad. null si puede decidir, y

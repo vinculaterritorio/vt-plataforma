@@ -68,6 +68,11 @@ const QUIEN_PRESENTA_NO_DECIDE =
   "La tiene que decidir otra persona de la Secretaría Técnica. " +
   "No necesitas hacer nada más: mientras el desafío esté en revisión, espera esa decisión.";
 
+/** El motivo de rol que la ficha da en una empresa sobre un desafío ya enviado (H7). */
+const MOTIVO_DE_ROL_EN_LA_FICHA =
+  "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. " +
+  "Este desafío ya está en revisión: espera su respuesta.";
+
 const MARCA = `auto-${Date.now().toString(36)}`;
 const NOTA = "Falta el volumen anual de fruta y quién es la contraparte técnica.";
 
@@ -440,12 +445,17 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
       expect(d.motivoNoPuedeDecidirAdmisibilidad).toBeNull();
     });
 
-    it("un rol que no revisa, sin ser la autora: no puede, y el motivo es el 403 del guard", async () => {
+    it("un rol que no revisa, sin ser la autora: no puede, y el motivo es el del rol, dicho para un desafío ya enviado (H7)", async () => {
       const d = await ficha(enRevision, SID_COLEGA_EMPRESA);
       expect(d.access).toBe("owner");
       expect(d.puedeDecidirAdmisibilidad).toBe(false);
       const motivo = d.motivoNoPuedeDecidirAdmisibilidad;
-      expect(motivo).toBe(await negativa(enRevision, SID_COLEGA_EMPRESA));
+      expect(motivo).toBe(MOTIVO_DE_ROL_EN_LA_FICHA);
+      // El 403 del guard, para quien lo intenta, sigue siendo el suyo; los dos
+      // empiezan igual y sólo la ficha deja de mandar a enviar lo ya enviado.
+      const delGuard = await negativa(enRevision, SID_COLEGA_EMPRESA);
+      expect(delGuard).toMatch(/Envíalo a revisión/);
+      expect(motivo!.split(". ")[0]).toBe(delGuard.split(". ")[0]);
       // No presentó nada: su motivo es el del rol, no el de quien presenta.
       expect(motivo).not.toBe(QUIEN_PRESENTA_NO_DECIDE);
     });
@@ -453,7 +463,8 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
     it("la autora en su propia empresa: manda el rol, igual que en el servidor (el guard responde antes)", async () => {
       const d = await ficha(enRevision, SID_AUTORA_EMPRESA);
       expect(d.puedeDecidirAdmisibilidad).toBe(false);
-      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(await negativa(enRevision, SID_AUTORA_EMPRESA));
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(MOTIVO_DE_ROL_EN_LA_FICHA);
+      expect(await negativa(enRevision, SID_AUTORA_EMPRESA)).not.toBe(QUIEN_PRESENTA_NO_DECIDE);
     });
 
     it("la lista lleva el mismo par que la ficha", async () => {

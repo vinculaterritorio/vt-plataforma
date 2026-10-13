@@ -81,13 +81,27 @@ export const MENSAJE_DE_AUTORREVISION =
  */
 export const ROLES_QUE_REVISAN_ADMISIBILIDAD: readonly string[] = ["gestor_regional", "gestor_institucional"];
 
-/** El 403 del guard cuando el rol del contexto no revisa. La ficha lo repite como motivo. */
+/** El 403 del guard cuando el rol del contexto no revisa. La ficha da el suyo: `motivoDeRolEnLaFicha`. */
 export const mensajeDeRolQueNoRevisaAdmisibilidad = (
   ctx: Pick<RequestContext, "organizationKind">,
 ): string =>
   ctx.organizationKind === "empresa"
     ? "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. Envíalo a revisión y espera su respuesta."
     : "La revisión de admisibilidad corresponde a quien gestiona, no a quien registra el desafío.";
+
+/**
+ * El motivo de ROL que lleva la ficha (H7 del CONTRA de #350). La ficha sólo da
+ * motivo sobre un desafío `submitted`, y ahí la frase del guard para la empresa
+ * —«Envíalo a revisión y espera su respuesta»— pide hacer lo que ya está
+ * hecho. La primera frase es la misma; cambia lo que hay que hacer, que es
+ * esperar. El 403 del guard, para quien INTENTA la acción, no se toca: responde
+ * antes de mirar la fila y no sabe en qué estado está el desafío.
+ */
+export const motivoDeRolEnLaFicha = (ctx: Pick<RequestContext, "organizationKind">): string =>
+  ctx.organizationKind === "empresa"
+    ? "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. " +
+      "Este desafío ya está en revisión: espera su respuesta."
+    : mensajeDeRolQueNoRevisaAdmisibilidad(ctx);
 
 /** ¿Creó esta identidad el desafío? Sin constancia de quién lo creó, no. */
 export const esLaAutoraDelDesafio = (
@@ -152,7 +166,8 @@ const NADA_QUE_DECIDIR: LoQuePuedeDecidir = {
  *      no decide nada: en esa ruta el desafío ni existe para ella. Y sin
  *      membresía (act-as de plataforma, que sólo consulta) tampoco;
  *   1. el guard (`challenge.review`): el rol. Responde antes de mirar la fila,
- *      así que para quien además es la autora manda este motivo;
+ *      así que para quien además es la autora manda este motivo. La ficha lo
+ *      dice con `motivoDeRolEnLaFicha`, que no manda a enviar lo ya enviado;
  *   2. el servicio: quien presentó —creó el desafío o registró su necesidad
  *      de origen— no lo decide (`presentoLoQueSeRevisa`).
  *
@@ -169,7 +184,7 @@ export const loQuePuedeDecidirQuienMira = (
   if (!ROLES_QUE_REVISAN_ADMISIBILIDAD.includes(ctx.role)) {
     return {
       puedeDecidirAdmisibilidad: false,
-      motivoNoPuedeDecidirAdmisibilidad: mensajeDeRolQueNoRevisaAdmisibilidad(ctx),
+      motivoNoPuedeDecidirAdmisibilidad: motivoDeRolEnLaFicha(ctx),
     };
   }
   if (presentoLoQueSeRevisa(fila, ctx)) {
