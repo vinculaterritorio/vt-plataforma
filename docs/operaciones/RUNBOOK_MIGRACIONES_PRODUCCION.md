@@ -140,6 +140,10 @@ conteos del punto 7.
 
 Sólo con el ensayo del paso 3 limpio, y **con el mismo plan que pasó en la copia**.
 
+Si entre las pendientes está la `0089` o la `0094`, antes se lee «La 0089 y la
+0094 (#343): antes de aplicarlas», más abajo: tiene una consulta previa que debe
+dar cero.
+
 ### 4.1 · Lo que el migrador puede hacer: `migrar.mjs`, como `vt_migrator`
 
 ```bash
@@ -321,6 +325,72 @@ mismos objetos, el orden importa y hay que decidirlo antes, no en producción.
 La `0093`, que es posterior, no depende de ella y se aplica sin ella; las dos
 dejan el mismo esquema en cualquier orden (medido en local sobre bases
 desechables; el ensayo sobre copia de producción, NO MEDIDO).
+
+---
+
+## La 0089 y la 0094 (#343): antes de aplicarlas
+
+> Añadido el 13-10-2026. `0089_la_invitada_lee_el_desafio_y_responde.sql` está en
+> `origin/main` con el sello `c5b92465713222b5cf07a949d4f2abec06427f2a` y **no se
+> edita**. Lo que su CONTRA encontró después va aquí, como condición previa, o en
+> una migración posterior: `0094_la_respuesta_se_fecha_al_responder.sql` (sello
+> `ffebe1179e4ae25e49c7168437cdea8620e58a90`).
+
+**Orden:** 0089 → 0094 → API, seguido. Las aplica `migrar.mjs` en el orden de
+siempre (entre las dos irá la 0093, si falta); ninguna va a mano. **El ensayo del
+paso 3 con estos dos sellos no consta a 13-10-2026**: el único que hay de la 0089
+se hizo el 09-10 con su segundo sello (`8dc8092c…`), cuatro versiones atrás.
+
+### 1 · Precondición: la consulta de invitaciones, con tres cosas a cero
+
+```bash
+ssh vt-pg 'psql -X "${DATABASE_URL%/*}/vt" -f -' < docs/operaciones/consulta-invitaciones-vivas.sql
+```
+
+Es de sólo lectura (una transacción `READ ONLY` que termina en `ROLLBACK`). Se
+corre **el día que se migra**, después del respaldo:
+
+| Bloque | Qué cuenta | Si no da cero |
+|---|---|---|
+| (4e) | invitaciones cruzadas: el desafío de su candidato es de otra organización | la 0089 **aborta** y las nombra |
+| (4f), columna `no_se_sabe` | respondidas sin UN evento firmado en la bitácora, a su hora | la 0089 **aborta** y las nombra |
+| (4g), sus dos cuentas | respondidas con evento en las **dos** bitácoras a la misma hora; y eventos que servirían a **más de una** invitación | la 0089 **no aborta: atribuye** |
+
+**La cabecera de la 0089 afirma que los casos de (4g) abortan, y no es así.**
+Dice, textual:
+
+> «Si no lo hay, hay más de uno o no lleva persona, NO SE SABE quién respondió:
+> la migración ABORTA y dice cuáles son.»
+
+Medido el 13-10-2026 sobre el sello `c5b92465` (CONTRA de #343, Q-3; vuelto a
+medir ese día), en una base sin la 0089 con nueve invitaciones respondidas
+plantadas:
+
+- **Un evento en la bitácora de quien invita y otro en la de la invitada, a la
+  misma hora.** La migración mira primero la de quien invita; encuentra uno solo
+  y firmado, atribuye `quien_invita` y **no mira la otra**. Son dos eventos para
+  una respuesta: no se sabe cuál es el suyo.
+- **Dos invitaciones respondidas del mismo candidato, a la misma hora y con la
+  misma respuesta, y un solo evento.** La migración va fila por fila: cada una
+  encuentra «su» evento y las dos quedan atribuidas al mismo, con la misma
+  persona.
+
+En los otros tres casos plantados —sin evento, con dos en la misma bitácora, con
+el evento sin persona— sí abortó, nombrándolas, y no dejó nada aplicado. Y las
+tres bien formadas quedaron como decía su evento.
+
+**Con una sola fila en (4g) no se migra sin decidir cada una** —de qué lado vino,
+qué persona la registró y con qué respaldo—, porque la migración no se va a
+detener por ella y lo que deje escrito no se distingue después de un dato bueno.
+No se «arregla» editando la 0089, y tampoco borrando el evento que estorba: la
+bitácora no se toca.
+
+Por el API no se llega a ninguno de los dos casos: cada respuesta es una
+transacción, de un solo lado, con su evento. Hacen falta dos transacciones que
+empiecen en el mismo microsegundo, o filas escritas a mano. Producción tenía **0
+invitaciones** el 13-10-2026 a las 18:40 UTC (medido por el supervisor), y con
+cero invitaciones los tres dan cero. Vale la medida del día en que se migre, no
+ésta.
 
 ---
 
