@@ -275,7 +275,7 @@ paths:
       summary: Membresías activas y vigentes del usuario (vista active_membership)
       responses:
         "200":
-          description: Lista de contextos disponibles; nunca incluye revocadas como utilizables
+          description: "Lista de contextos disponibles; nunca incluye revocadas como utilizables. Orden estable: organización, rol, id. La última membresía que la identidad activó, si sigue vigente, viene con lastUsed true (#337)"
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/ContextOption"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -4200,7 +4200,12 @@ paths:
                 availability: {type: string, nullable: true}
       responses:
         "200":
-          description: Capacidad actualizada
+          description: >-
+            Capacidad como quedó, con validacionAnulada: qué anuló esta edición
+            (sello_anulado, revision_anulada) o null. Un cambio real deja la
+            capacidad declarada y sin sello, y audita CapabilityUpdated; si
+            ningún valor difiere no se escribe ni se audita nada y la capacidad
+            vuelve tal como estaba (I-13, concilio del 09-10-2026).
           content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
         "400":
           description: Datos inválidos — VT_VALIDATION_FAILED
@@ -4219,6 +4224,16 @@ paths:
       tags: [capabilities]
       operationId: setCapabilityValidation
       summary: Cambiar el estado de validación de una capacidad propia
+      description: >-
+        Control de dos personas (#344, interinas I-14 e I-15 del concilio del
+        09-10-2026). Validar o rechazar es un dictamen: no lo da quien registró
+        la capacidad ni quien editó su contenido por última vez, y sin autora
+        no se da desde la aplicación. Devolver una validada o rechazada a
+        declarada o a en_revision retira ese dictamen: lo hace quien podría
+        darlo, o quien lo puso. Entre declarada y en_revision no hay dictamen:
+        «pedir revisión» está abierto a cualquier gestora de la universidad,
+        también a la autora. Lo que puede hacer quien mira llega en
+        puedeValidar y puedeRetirarDictamen de la propia capacidad.
       x-vt-policy: capability.update
       requestBody:
         required: true
@@ -4236,7 +4251,9 @@ paths:
           description: Estado fuera del catálogo — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden.capability.update"}
+        "403":
+          description: "Lo lanza el servicio, con un mensaje que dice qué pasó y qué hacer — VT_AUTH_FORBIDDEN: quien pide validar o rechazar registró la capacidad o editó su contenido por última vez; no consta quién la registró (I-14); o quien pide devolverla a declarada o a en_revision no puede retirar el dictamen que otra persona puso. Del guard: sin contexto de organización activo — VT_CONTEXT_INVALID; el rol del contexto no es gestor_institucional o la organización no es una universidad (I-4, #330) — VT_AUTH_FORBIDDEN; en act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Capacidad inexistente, ajena o con id malformado — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -6618,7 +6635,28 @@ components:
             - {$ref: "#/components/schemas/ContextOption"}
           nullable: true
           description: "null cuando la sesión está autenticada pero todavía no hay contexto activo"
-        lastOrganizationId: {type: string, format: uuid, nullable: true, description: "B-04 — última org usada por este usuario en esta sesión"}
+        lastOrganizationId: {type: string, format: uuid, nullable: true, description: "B-04 — organización de la última membresía que esta identidad activó (la de lastMembershipId: las dos son null o ninguna lo es). Se recuerda por identidad, no por sesión: sobrevive a volver a entrar. Sola no dice a qué contexto volver —puede haber dos membresías en la misma organización—: para eso está lastMembershipId. Sólo en GET /session"}
+        lastMembershipId:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            La última membresía que esta identidad activó (#337), siga o no
+            vigente. Es memoria, no permiso: no autoriza nada ni dice que se
+            pueda abrir. null si nunca activó un contexto, o si el servidor no
+            puede decir cuál fue la última (dos con la misma fecha de uso: no
+            adivina). La decide el servidor por la identidad de la sesión;
+            ningún parámetro del cliente la cambia (ADR-026). Sólo en GET
+            /session.
+        lastMembershipAvailable:
+          type: boolean
+          description: >-
+            true sólo si lastMembershipId es HOY una membresía activa y vigente
+            de la identidad, es decir, si está en GET /contexts, donde sale con
+            lastUsed true (#337). false si no hay última membresía, o si la que
+            hubo fue revocada, suspendida o venció: entonces la interfaz no
+            abre ningún contexto por su cuenta —tampoco otro de la misma
+            organización— y pide elegir. Sólo en GET /session.
         availableContexts:
           type: integer
           minimum: 0
@@ -6658,7 +6696,15 @@ components:
         role: {type: string}
         ecosystemId: {type: string, format: uuid, nullable: true, description: Brecha B-01 — opcional hasta que exista la entidad}
         ecosystemName: {type: string, nullable: true}
-        lastUsed: {type: boolean, description: Brecha B-04}
+        lastUsed:
+          type: boolean
+          description: >-
+            Brecha B-04, #337. Sólo en GET /contexts: true en la opción que es
+            la última membresía que la identidad activó. Como mucho UNA opción
+            lo lleva en true, y NINGUNA si nunca activó un contexto o si esa
+            membresía ya no está vigente (no aparece en la lista, y no se marca
+            otra en su lugar). Lo decide el servidor; la interfaz abre sola la
+            marcada y, si no hay ninguna, pide elegir.
     NeedDraftInput:
       type: object
       properties:
@@ -7283,11 +7329,52 @@ components:
         ownedByMe: {type: boolean}
         puedeValidar:
           type: boolean
-          description: Indica si el usuario activo puede dictaminar validación sobre esta capacidad
+          description: >-
+            Quien mira puede validar o rechazar esta capacidad. Es la misma
+            decisión que toma PATCH /capabilities/{id}/validation, con sus dos
+            escalones. Primero el del guard: false si el rol del contexto no es
+            gestor_institucional o su organización no es una universidad
+            (capability.update, I-4). Después el del servicio: false si la
+            registró, si editó su contenido por última vez o si no consta quién
+            la registró. Y false si la capacidad es de otra organización.
         motivoNoPuedeValidar:
           type: string
           nullable: true
-          description: Motivo visible si no puede validar (segregación de funciones o sin autor)
+          description: >-
+            Texto para la persona, qué pasó y qué hacer, cuando puedeValidar es
+            false sobre una capacidad propia; null si puede o si es ajena. Es el
+            mismo texto del 403 que recibiría: el del guard si su rol o el tipo
+            de su organización no mantienen capacidades, o el del servicio. Si
+            en la universidad no queda otra gestora que pueda validarla, dice
+            ese paso: que la administración de la plataforma incorpore a otra
+            (concilio del 09-10-2026, P3b).
+        puedeRetirarDictamen:
+          type: boolean
+          description: >-
+            La capacidad está validada o rechazada y quien mira puede devolverla
+            a declarada o a en_revision («Quitar validación»): quien podría
+            validarla, o quien puso ese dictamen, y siempre que su rol y el tipo
+            de su organización mantengan capacidades (fuera de una universidad
+            es false aunque el dictamen sea suyo: el guard niega la escritura).
+            false también cuando no hay dictamen que retirar o la capacidad es
+            ajena.
+        motivoNoPuedeRetirarDictamen:
+          type: string
+          nullable: true
+          description: Texto para la persona cuando hay un dictamen y quien mira no puede retirarlo, el mismo del 403 que recibiría; null en cualquier otro caso
+        validacionAnulada:
+          type: string
+          enum: [sello_anulado, revision_anulada]
+          nullable: true
+          description: >-
+            SÓLO en la respuesta de PATCH /capabilities/{id}; ni la ficha ni el
+            listado lo traen. Qué anuló esa edición, con el mismo código que
+            queda en la bitácora (CapabilityUpdated, detail.code):
+            sello_anulado si la capacidad estaba validada o rechazada,
+            revision_anulada si estaba en_revision, y null si no anuló nada
+            (estaba declarada, o no difería ningún valor y no se escribió). No
+            se deduce comparando validationStatus antes y después: si alguien
+            valida entre la carga y el guardado, los dos son declarada.
         createdAt: {type: string, format: date-time}
     MatchCandidate:
       type: object

@@ -1,7 +1,10 @@
 /**
  * Capacidades — M02. Busca en la organización propia Y en lo que otras han
- * compartido con el ecosistema: es la única pantalla del sistema que cruza el
+ * compartido con la región: es la única pantalla del sistema que cruza el
  * tenant a propósito.
+ *
+ * «La región» y no «el ecosistema» (I-6): ver `CAPABILITY_SHARED_SCOPE` en
+ * `services/labels.ts`, que también dice lo que esa palabra no garantiza.
  */
 
 'use client';
@@ -11,6 +14,7 @@ import { EnlaceAccion } from '@/components/EnlaceAccion';
 import { PageHeader } from '@/components/PageHeader';
 import { SinContexto } from '@/components/SinContexto';
 import { useSession } from '@/contexts/SessionContext';
+import { CAPABILITY_SHARED_SCOPE } from '@/services/labels';
 import { canManageCapabilities } from '@/services/roles';
 import { workingOrganization } from '@/services/session';
 import styles from './page.module.css';
@@ -39,7 +43,7 @@ export default function CapabilitiesPage() {
     return (
       <SinContexto
         titulo="Capacidades"
-        descripcion="Las capacidades se buscan desde una organización: quién sabe hacer qué en el ecosistema, y con quién puedes contar. Elige el contexto para empezar."
+        descripcion={`Las capacidades se buscan desde una institución: quién sabe hacer qué en ${CAPABILITY_SHARED_SCOPE}, y con quién puedes contar. Elige el contexto para empezar.`}
       />
     );
   }
@@ -64,7 +68,7 @@ export default function CapabilitiesPage() {
       <PageHeader
         organizacion={org.organizationName}
         titulo="Capacidades"
-        bajada="Lo que cada institución sabe hacer. Aquí se ven las tuyas y las que otras han compartido con el ecosistema; el nombre de una persona de otra institución no se muestra."
+        bajada={`Lo que cada institución sabe hacer. Aquí se ven las tuyas y las que otras han compartido con ${CAPABILITY_SHARED_SCOPE}; el nombre de una persona de otra institución no se muestra.`}
         accion={
           puedeGestionar ? (
             <EnlaceAccion href="/capabilities/new" variante="secundario">
@@ -73,7 +77,9 @@ export default function CapabilitiesPage() {
           ) : undefined
         }
       />
-      <CapabilitiesSearch canManage={puedeGestionar} />
+      {/* La membresía, para que el listado sólo recoja el aviso que se dejó
+          desde ESTE contexto al guardar o registrar una capacidad. */}
+      <CapabilitiesSearch canManage={puedeGestionar} membershipId={org.membershipId} />
     </div>
   );
 }

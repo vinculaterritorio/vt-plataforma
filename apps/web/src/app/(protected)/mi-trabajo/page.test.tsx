@@ -117,6 +117,18 @@ afterEach(() => vi.unstubAllGlobals());
 describe('Mi trabajo — sin contexto activo', () => {
   beforeEach(() => sesion.mockReturnValue(SIN_CONTEXTO as never));
 
+  /*
+   * L-196 (decisión del dueño, 07-10-2026): ningún rol de organización da
+   * membresías; sólo la administración de la plataforma. La bajada decía «un
+   * gestor debe asignarte una membresía» (#337, H10 del CONTRA).
+   */
+  it('a quien no ve organizaciones le dice quién asigna las membresías: la administración de la plataforma', () => {
+    render(<HomePage />);
+    const principal = document.body.textContent ?? '';
+    expect(principal).toContain('la administración de la plataforma debe asignarte una membresía');
+    expect(principal, 'sigue diciendo que la membresía la da un gestor').not.toMatch(/un gestor debe/i);
+  });
+
   it('«Elegir contexto» es un enlace de verdad, no un botón que navega', async () => {
     render(<HomePage />);
     const salida = await screen.findByRole('link', { name: 'Elegir contexto' });

@@ -75,7 +75,8 @@ test("el resumen dice cuántos hay y cuántos van atrasados", async ({ page, con
 
   // «No hay nada pendiente» y una lista en blanco NO son lo mismo: lo segundo se
   // lee como «esto no cargó». Con la siembra de arriba, aquí hay al menos uno.
-  await expect(page.getByText(/pendiente\(s\).*atrasado\(s\).*por vencer/i)).toBeVisible();
+  // El resumen concuerda en número desde #345 (68e17f0): «1 pendiente», «3 pendientes».
+  await expect(page.getByText(/\d+ pendientes? · \d+ atrasados? · \d+ por vencer/i)).toBeVisible();
 });
 
 test("«Pendientes» y la lista de abajo se distinguen: no se leen como una contradicción", async ({

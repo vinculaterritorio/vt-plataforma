@@ -461,9 +461,32 @@ export function capabilitySubjectLabel(tipo: string): string {
  */
 export const CAPABILITY_VISIBILITIES = ["institucional", "ecosistema"] as const;
 
+/**
+ * CON QUIÉN SE COMPARTE UNA CAPACIDAD, DICHO A LA PERSONA: «la región».
+ *
+ * Interina I-6 (07-10-2026, revisada por el concilio el 09-10, P4): «el
+ * alcance es la región, no un "ecosistema"». La entidad ecosistema no existe
+ * —`organization.ecosystem_id` no tiene tabla detrás— y la palabra no le dice
+ * nada a quien lee. El valor del wire sigue siendo `ecosistema`: es el del
+ * CHECK de la base (0013) y cambiarlo es del API, no de esta pantalla.
+ *
+ * Va en UNA constante para que la decisión se deshaga en un sitio si el dueño
+ * no la ratifica: las frases de capacidades la toman de aquí.
+ *
+ * LO QUE ESTA PALABRA NO GARANTIZA, medido el 13-10-2026: la base NO limita
+ * por región. `capability_ecosistema_lectura` (`0013_capacidades.sql`) deja
+ * leer una capacidad compartida a CUALQUIER otra organización de la
+ * plataforma, sea de la región que sea. Por eso ninguna frase dice «sólo la
+ * región»: dice con quién se comparte, no promete que nadie más la vea.
+ * Mientras todas las organizaciones sean de una misma región las dos cosas
+ * coinciden; el día que entre una de otra, o se añade el límite en la base o
+ * esta palabra deja de ser cierta. Esa decisión no es de la web.
+ */
+export const CAPABILITY_SHARED_SCOPE = "la región";
+
 export const CAPABILITY_VISIBILITY_LABEL: Record<string, string> = {
   institucional: "Sólo mi institución",
-  ecosistema: "Compartida con el ecosistema",
+  ecosistema: `Compartida con ${CAPABILITY_SHARED_SCOPE}`,
 };
 
 export function capabilityVisibilityLabel(v: string): string {

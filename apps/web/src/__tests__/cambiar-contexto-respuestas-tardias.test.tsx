@@ -67,20 +67,28 @@ const { servidor, PEDIDAS } = vi.hoisted(() => {
     CONTEXTOS,
     /** La membresía activa EN EL SERVIDOR: de ella sale todo lo que responde. */
     activa: 'm-unach-gestora' as string | null,
-    /** B-04: la organización del último contexto usado, si la sesión llega sin ninguno. */
-    ultimaOrganizacion: null as string | null,
+    /**
+     * B-04 y #337: la última MEMBRESÍA que el servidor recuerda. Puede no estar
+     * ya entre las de la persona. La actualiza cada activación, como el de verdad.
+     */
+    ultimaMembresia: null as string | null,
     /** Qué peticiones se retienen, y las que ya están retenidas. */
     retener: null as ((peticion: string) => boolean) | null,
     retenidas: [] as Retenida[],
 
     sesion() {
+      const ultima = servidor.ultimaMembresia;
+      const vigente = CONTEXTOS.find((c) => c.membershipId === ultima);
       return {
         identityId: 'id-maria',
         displayName: 'María Fuentes',
         platformAdmin: false,
         availableContexts: CONTEXTOS.length,
         activeContext: CONTEXTOS.find((c) => c.membershipId === servidor.activa) ?? null,
-        ...(servidor.ultimaOrganizacion ? { lastOrganizationId: servidor.ultimaOrganizacion } : {}),
+        // #337: cuál fue la última membresía, y si sigue entre las activas.
+        lastMembershipId: ultima,
+        lastOrganizationId: ultima ? (vigente?.organizationId ?? 'org-que-ya-no-tiene') : null,
+        lastMembershipAvailable: Boolean(vigente),
       };
     },
     necesidades() {
@@ -108,7 +116,9 @@ const { servidor, PEDIDAS } = vi.hoisted(() => {
     get(ruta: string): Promise<unknown> {
       return servidor.entregar(`GET ${ruta}`, () => {
         if (ruta === '/session') return servidor.sesion();
-        if (ruta === '/contexts') return CONTEXTOS;
+        if (ruta === '/contexts') {
+          return CONTEXTOS.map((c) => ({ ...c, lastUsed: c.membershipId === servidor.ultimaMembresia }));
+        }
         if (ruta.startsWith('/search?')) {
           const items = servidor.necesidades().map((n) => ({
             tipo: 'need',
@@ -136,6 +146,7 @@ const { servidor, PEDIDAS } = vi.hoisted(() => {
       return servidor.entregar(`POST ${ruta} ${cuerpo?.membershipId ?? ''}`.trim(), () => {
         if (ruta === '/contexts/actions/activate') {
           servidor.activa = cuerpo!.membershipId!;
+          servidor.ultimaMembresia = cuerpo!.membershipId!;
           return servidor.sesion();
         }
         return {};
@@ -169,7 +180,7 @@ const focusDeVerdad = HTMLElement.prototype.focus;
 beforeEach(() => {
   PEDIDAS.length = 0;
   servidor.activa = 'm-unach-gestora';
-  servidor.ultimaOrganizacion = null;
+  servidor.ultimaMembresia = null;
   servidor.retener = null;
   servidor.retenidas = [];
   // El mismo modal inerte que en `cambiar-contexto-por-la-barra.test.tsx`.
@@ -470,7 +481,7 @@ describe('#321 · arranque sin contexto: la sesión se auto-activa en el último
 
   it('mientras la auto-activación vuela NO se pinta «Elige un contexto…», y el contenido se monta UNA vez', async () => {
     servidor.activa = null;
-    servidor.ultimaOrganizacion = 'org-unach';
+    servidor.ultimaMembresia = 'm-unach-gestora';
     servidor.retener = (p) => p.startsWith('POST /contexts/actions/activate');
     monta(<NeedsPage />);
 
@@ -500,7 +511,7 @@ describe('#321 · arranque sin contexto: la sesión se auto-activa en el último
 
   it('si el último contexto ya no está entre los suyos, ENTONCES sí se le pide elegir', async () => {
     servidor.activa = null;
-    servidor.ultimaOrganizacion = 'org-que-ya-no-tiene';
+    servidor.ultimaMembresia = 'm-que-ya-no-tiene';
     monta(<NeedsPage />);
 
     expect(await screen.findByText(ELIGE)).toBeDefined();
@@ -510,7 +521,7 @@ describe('#321 · arranque sin contexto: la sesión se auto-activa en el último
 
   it('si la auto-activación falla, la pantalla no se queda cargando: se le pide elegir', async () => {
     servidor.activa = null;
-    servidor.ultimaOrganizacion = 'org-unach';
+    servidor.ultimaMembresia = 'm-unach-gestora';
     servidor.retener = (p) => p.startsWith('POST /contexts/actions/activate');
     monta(<NeedsPage />);
     await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
