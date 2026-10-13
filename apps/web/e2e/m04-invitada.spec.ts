@@ -23,6 +23,18 @@
  * ESCRITA EL 09-10-2026 Y NO EJECUTADA: quien la escribió tenía prohibido
  * correr `pnpm e2e`. La primera corrida es la que dice si la siembra pasa los
  * disparadores tal como está escrita.
+ *
+ * REVISADA EL 13-10-2026, Y SIGUE SIN EJECUTARSE (las suites pesadas las corre
+ * el supervisor, una a la vez). Lo que se contrastó leyendo, y sólo eso:
+ *  · `entrarComo`, `SEMILLA.maria|rodrigo|carla`, `consultar`, `valor` y `lit`
+ *    existen en `sesion.ts` y `oraculo.ts` con las firmas que aquí se usan;
+ *  · la siembra repite, sentencia por sentencia, la de
+ *    `db/tests/m04-la-invitada-lee-y-responde.sql` (desafío → submitted →
+ *    admissible → published, candidato en lista corta, invitación sin nombrar a
+ *    quién); el sello `submitted_at` lo pone el disparador de la 0082;
+ *  · los textos que se esperan son los que la pantalla pinta hoy.
+ * NO se contrastó contra un navegador: selectores, tiempos de espera y que el
+ * `<dialog>` nativo se comporte como se espera siguen sin medir.
  */
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
@@ -187,6 +199,10 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     await expect(invitacion).toContainText(CAPACIDAD);
     await expect(invitacion).toContainText(MENSAJE);
     await expect(invitacion).toContainText("Quién verá tu respuesta:");
+    // De la nota se dice la verdad: quien invita aún no tiene pantalla que la muestre.
+    await expect(invitacion).toContainText("Quién leerá la nota:");
+    await expect(invitacion).toContainText(/todavía no la muestra/);
+    await expect(invitacion.getByLabel(/Nota \(opcional\)/)).toBeVisible();
     await expect(page.getByText("Sólo lectura.")).toBeVisible();
 
     for (const nombre of [/guardar borrador/i, /cerrar desafío/i, /enviar a/i, /formular proyecto/i, /declarar/i]) {
@@ -223,6 +239,27 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     await expect(page.getByRole("heading", { name: "Quién puede ayudar" })).toBeVisible();
     await expect(page.getByRole("region", { name: /invitación de tu organización/i })).toHaveCount(0);
     await expect(page.getByText("Sólo lectura.")).toHaveCount(0);
+
+    // El criterio de la issue: la ficha dice QUIÉN lo ve —con la organización
+    // invitada, que el servidor cuenta en `visibleTo`— y deja de decir
+    // «Ecosistema», que es la etiqueta guardada y ninguna política consulta.
+    const visibilidad = page.getByText(/^Visibilidad:/);
+    await expect(visibilidad).toContainText(/1 organización invitada a colaborar/);
+    await expect(visibilidad).not.toContainText(/Ecosistema/);
+  });
+
+  test("la dueña lo ve igual en «Desafíos»: quién puede verlo, no «Ecosistema»", async ({
+    page,
+    context,
+  }) => {
+    const titulo = `${MARCA} visible para`;
+    desafioConInvitacion(titulo);
+    await entrarComo(context, "rodrigo");
+    await page.goto("/challenges", { waitUntil: "networkidle" });
+
+    const fila = page.getByRole("table", { name: "Desafíos", exact: true }).getByRole("row").filter({ hasText: titulo });
+    await expect(fila).toContainText(/1 organización invitada a colaborar/);
+    await expect(fila).not.toContainText(/Ecosistema/);
   });
 
   test("aceptar: un clic, queda en la base con su nota y la invitada sigue leyendo", async ({
@@ -235,7 +272,7 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     await page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
 
     const bloque = page.getByRole("region", { name: "La invitación de tu organización" });
-    await bloque.getByLabel(/Nota para/).fill("Podemos partir en noviembre.");
+    await bloque.getByLabel(/Nota \(opcional\)/).fill("Podemos partir en noviembre.");
     await bloque.getByRole("button", { name: "Aceptar la invitación" }).click();
 
     await expect.poll(() => estadoDe(invitacion), { timeout: 15_000 }).toBe("aceptada");
