@@ -50,7 +50,8 @@ expect.extend(toHaveNoViolations);
 beforeEach(() => {
   vi.mocked(listChallenges).mockReset();
   // 0089 (#343). Por defecto, ninguna invitación: las pruebas de arriba miden
-  // la lista de propios, y sin invitaciones la segunda sección no se pinta.
+  // la lista de propios. Sin invitaciones la segunda sección no trae tabla:
+  // sólo dice, en una línea, que no hay.
   vi.mocked(listInvitedChallenges).mockReset().mockResolvedValue([]);
 });
 
@@ -368,6 +369,88 @@ describe('lista de desafíos · enviados a la revisión de esta organización (0
   });
 });
 
+/**
+ * 0089 (#343), criterio de la issue: la pantalla deja de decir «Ecosistema» de
+ * un desafío publicado y dice quién puede verlo. Enviar a matching pone
+ * `visibility = 'ecosystem'` y ninguna política consulta esa columna; quién lo
+ * lee lo calcula el servidor (`visibleTo`).
+ */
+describe('lista de desafíos · «Quién puede verlo» lo dice el servidor (0089, #343)', () => {
+  const celdaDe = (titulo: string) => {
+    const filaDe = screen
+      .getAllByRole('row')
+      .slice(1)
+      .find((r) => within(r).queryByRole('link', { name: titulo }))!;
+    return within(filaDe)
+      .getAllByRole('cell')
+      .find((c) => c.getAttribute('data-label') === 'Quién puede verlo')!.textContent;
+  };
+
+  it('un publicado propio nombra a quién lo lee, con las organizaciones invitadas, y no dice «Ecosistema»', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([
+      fila({
+        id: 'ch-0',
+        title: 'Publicado sin invitar',
+        status: 'published',
+        visibility: 'ecosystem',
+        ownedByActiveOrganization: true,
+        access: 'owner',
+        visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: 0 },
+      }),
+      fila({
+        id: 'ch-2',
+        title: 'Publicado con dos invitadas',
+        status: 'published',
+        visibility: 'ecosystem',
+        ownedByActiveOrganization: true,
+        access: 'owner',
+        visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: 2 },
+      }),
+    ]);
+    const { container } = render(<ChallengesList />);
+    await screen.findByRole('table', { name: 'Desafíos' });
+
+    expect(celdaDe('Publicado sin invitar')).toBe(
+      'Tu organización y la Secretaría Técnica, que lo lee sin poder cambiarlo',
+    );
+    expect(celdaDe('Publicado con dos invitadas')).toBe(
+      'Tu organización, la Secretaría Técnica y 2 organizaciones invitadas a colaborar, que lo leen sin poder cambiarlo',
+    );
+    expect(container.textContent).not.toMatch(/Ecosistema/);
+  });
+
+  it('el que se revisa desde fuera, ya publicado: la regla, sin la cifra que no se le informa', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([
+      fila({
+        id: 'ch-ajeno',
+        title: 'Frío en poscosecha',
+        status: 'published',
+        visibility: 'ecosystem',
+        organizationName: 'Agrícola Las Vegas Ltda.',
+        ownedByActiveOrganization: false,
+        access: 'admissibility_review',
+        visibleTo: { owner: true, admissibilityReviewer: true, invitedOrganizations: null },
+      }),
+    ]);
+    const { container } = render(<ChallengesList />);
+    await screen.findByRole('table', { name: 'Desafíos' });
+
+    expect(celdaDe('Frío en poscosecha')).toBe(
+      'Su organización, quien revisa su admisibilidad y las organizaciones que invite a colaborar',
+    );
+    expect(container.textContent).not.toMatch(/Ecosistema/);
+  });
+
+  it('sin `visibleTo` —un API anterior a la 0089— sigue diciendo lo de antes, sin romperse', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([
+      fila({ id: 'ch-v', title: 'De un API viejo', status: 'published', visibility: 'ecosystem' }),
+    ]);
+    render(<ChallengesList />);
+    await screen.findByRole('table', { name: 'Desafíos' });
+    expect(celdaDe('De un API viejo')).toBe('Ecosistema');
+  });
+});
+
 describe('lista de desafíos · a los que invitaron a esta organización (0089, #343)', () => {
   const invitado = (over: Partial<Challenge> = {}): Challenge =>
     fila({
@@ -457,6 +540,80 @@ describe('lista de desafíos · a los que invitaron a esta organización (0089, 
     expect(screen.getByRole('heading', { name: 'No hay desafíos en esta organización' })).toBeDefined();
     expect(screen.queryByRole('heading', { name: /invitaron/ })).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  const SIN_INVITACIONES =
+    'Tu organización no tiene invitaciones vigentes a colaborar en desafíos de otra organización.';
+
+  it('CON propios y sin invitaciones: el vacío se dice en texto, bajo su encabezado, y no hay segunda tabla', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([fila({ id: 'ch-1', title: 'Propio' })]);
+    render(<ChallengesList />);
+
+    expect(await screen.findByText(SIN_INVITACIONES)).toBeDefined();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Desafíos a los que invitaron a tu organización' }),
+    ).toBeDefined();
+    // Sólo la tabla de propios: el vacío no se pinta como una tabla sin filas.
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Cargando las invitaciones a colaborar…')).toBeNull();
+  });
+
+  it('los tres estados de la lista de invitados son tres textos distintos: cargando, no se pudo y no tiene', async () => {
+    const user = userEvent.setup();
+    vi.mocked(listChallenges).mockResolvedValue([fila({ id: 'ch-1', title: 'Propio' })]);
+    let fallar: (_e: Error) => void = () => {};
+    vi.mocked(listInvitedChallenges).mockReturnValueOnce(
+      new Promise((_resolver, rechazar) => {
+        fallar = rechazar;
+      }),
+    );
+    render(<ChallengesList />);
+
+    // 1. Todavía no se sabe.
+    expect(await screen.findByText('Cargando las invitaciones a colaborar…')).toBeDefined();
+    expect(screen.queryByText(SIN_INVITACIONES)).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    // 2. No se pudo leer: ni «cargando» ni «no tiene».
+    fallar(new Error('El servidor no pudo atender la solicitud.'));
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.textContent).toContain('No se pudieron cargar los desafíos a los que invitaron');
+    expect(screen.queryByText(SIN_INVITACIONES)).toBeNull();
+    expect(screen.queryByText('Cargando las invitaciones a colaborar…')).toBeNull();
+
+    // 3. Respondió vacía: ni «cargando» ni «no se pudo».
+    await user.click(screen.getByRole('button', { name: /Reintentar/ }));
+    expect(await screen.findByText(SIN_INVITACIONES)).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('si los PROPIOS fallan y no hay invitaciones, se dicen las dos cosas', async () => {
+    vi.mocked(listChallenges).mockRejectedValue(new Error('No se pudo conectar con el servidor.'));
+    render(<ChallengesList />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('No se pudo conectar con el servidor.');
+    expect(await screen.findByText(SIN_INVITACIONES)).toBeDefined();
+  });
+
+  it('un estado de invitación que no se esperaba se nombra, no se pinta su código', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    const [inv] = invitado().receivedInvitations!;
+    vi.mocked(listInvitedChallenges).mockResolvedValue([
+      // El contrato sólo entrega vigentes; si un día llega otra, no sale «expirada».
+      invitado({ receivedInvitations: [{ ...inv!, status: 'expirada' as never }] }),
+    ]);
+    render(<ChallengesList />);
+    const tabla = await tablaDeInvitados();
+    expect(within(tabla).getByText('Vencida · por «Laboratorio de poscosecha»')).toBeDefined();
+    expect(within(tabla).queryByText(/expirada/)).toBeNull();
+  });
+
+  it('pasa axe con propios y el vacío de invitaciones dicho en texto', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([fila({ id: 'ch-1', title: 'Propio' })]);
+    const { container } = render(<ChallengesList />);
+    await screen.findByText(SIN_INVITACIONES);
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('si las invitaciones FALLAN no se dice «no hay»: se dice que no se pudo, con los propios a la vista, y se reintenta', async () => {

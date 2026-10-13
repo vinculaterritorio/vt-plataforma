@@ -18,7 +18,11 @@
  *
  * Cada lista tiene sus tres estados (#310, #311): cargando, falló y respondió.
  * Que falle la de invitaciones no tapa los desafíos propios, y no se pinta
- * como «no te han invitado»: se dice que no se pudo leer.
+ * como «no te han invitado»: se dice que no se pudo leer. Y cuando respondió
+ * vacía también se dice, con otra frase: «no tiene invitaciones vigentes».
+ *
+ * Qué fila es «invitada» lo decide `access`, que pone el servidor
+ * (`listInvitedChallenges`), no la ruta que se pidió.
  */
 
 'use client';
@@ -38,7 +42,12 @@ import {
   type ReceivedInvitation,
 } from '@/services/challenges';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
-import { challengeStatusLabel, quienVeElDesafio, visibilityLabel } from '@/services/labels';
+import {
+  challengeStatusLabel,
+  quienVeElDesafio,
+  quienVeElDesafioAjeno,
+  receivedInvitationStatusLabel,
+} from '@/services/labels';
 import { getRoleLabel, ROLES_QUE_CONVIERTEN_NECESIDADES } from '@/services/roles';
 import { Badge } from './Badge';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
@@ -98,26 +107,40 @@ const dia = (iso: string) => new Date(iso).toLocaleDateString('es-CL', DIA);
 function estadoDeInvitacion(inv: ReceivedInvitation): string {
   const por = inv.capabilityTitle?.trim() ? ` · por «${inv.capabilityTitle.trim()}»` : '';
   if (inv.status === 'enviada') return `Por responder hasta el ${dia(inv.expiresAt)}${por}`;
-  if (inv.status === 'aceptada') return `Aceptada${por}`;
-  return `${inv.status}${por}`;
+  // El nombre del estado, no su código: también el de uno que no se esperaba.
+  return `${receivedInvitationStatusLabel(inv.status)}${por}`;
 }
+
+/** El vacío de la segunda lista, dicho con palabras. */
+const SIN_INVITACIONES =
+  'Tu organización no tiene invitaciones vigentes a colaborar en desafíos de otra organización.';
 
 /**
  * Los desafíos de otra organización a los que ésta fue invitada (0089).
  * `undefined` = todavía no se sabe; `null` = no se pudo leer; una lista
  * —aunque venga vacía— es una respuesta.
+ *
+ * Los tres estados se dicen en texto, y son tres textos distintos: «cargando»,
+ * «no se pudo» y «no tiene». El vacío no es una sección que desaparece: una
+ * región que anuncia «Cargando las invitaciones…» y después no dice nada deja
+ * a quien la escuchó sin saber cómo terminó.
+ *
+ * @param decirVacio `false` sólo cuando el vacío de la lista ENTERA ya lo dice
+ *   («no tiene desafíos propios ni invitaciones»): repetirlo debajo sobra.
  */
 function Invitados({
   filas,
   detalle,
   onReintentar,
+  decirVacio,
 }: {
   filas: Challenge[] | null | undefined;
   detalle: string | null;
   onReintentar: () => void;
+  decirVacio: boolean;
 }) {
-  // Sin invitaciones no hay sección: lo dice el vacío de la lista entera.
-  if (filas !== undefined && filas !== null && filas.length === 0) return null;
+  const vacia = filas !== undefined && filas !== null && filas.length === 0;
+  if (vacia && !decirVacio) return null;
   return (
     <section className={propios.invitados} aria-labelledby="desafios-invitados-titulo">
       <h2 id="desafios-invitados-titulo" className={propios.invitadosTitulo}>Desafíos a los que invitaron a tu organización</h2>
@@ -129,6 +152,8 @@ function Invitados({
           detalle={detalle}
           onReintentar={onReintentar}
         />
+      ) : vacia ? (
+        <p className={propios.invitadosNota}>{SIN_INVITACIONES}</p>
       ) : (
         <>
           <p className={propios.invitadosNota}>
@@ -243,8 +268,13 @@ export function ChallengesList({
     return <Cargando>Cargando desafíos…</Cargando>;
   }
 
-  const seccionDeInvitados = (
-    <Invitados filas={invitados} detalle={falloDeInvitados} onReintentar={cargarInvitados} />
+  const seccionDeInvitados = (decirVacio: boolean) => (
+    <Invitados
+      filas={invitados}
+      detalle={falloDeInvitados}
+      onReintentar={cargarInvitados}
+      decirVacio={decirVacio}
+    />
   );
 
   if (error) {
@@ -253,7 +283,9 @@ export function ChallengesList({
         <div className={styles.error} role="alert">
           {error}
         </div>
-        {seccionDeInvitados}
+        {/* Los propios no se pudieron leer: de las invitaciones se dice lo que
+            se sabe, también si no hay ninguna. */}
+        {seccionDeInvitados(true)}
       </>
     );
   }
@@ -308,7 +340,8 @@ export function ChallengesList({
           </Link>
         ) : null}
       </EmptyState>
-      {seccionDeInvitados}
+      {/* Con las dos listas vacías ya lo dijo el vacío de arriba. */}
+      {seccionDeInvitados(false)}
       </>
     );
   }
@@ -388,10 +421,11 @@ export function ChallengesList({
                 {/* Y de uno propio también, en cuanto deja de ser borrador: la
                     Secretaría Técnica lo lee desde que se envía y lo sigue
                     leyendo después de decidir. */}
+                {/* 0089 (#343): quién lo lee lo calcula el servidor (`visibleTo`),
+                    con las organizaciones invitadas. «Ecosistema» era la etiqueta
+                    guardada, que ninguna política consulta. */}
                 {ch.ownedByActiveOrganization === false
-                  ? ch.visibility === 'private'
-                    ? 'Su organización y quien revisa su admisibilidad'
-                    : visibilityLabel(ch.visibility)
+                  ? quienVeElDesafioAjeno(ch)
                   : quienVeElDesafio(ch)}
               </td>
             </tr>
@@ -399,7 +433,7 @@ export function ChallengesList({
         </tbody>
       </table>
     </div>
-    {seccionDeInvitados}
+    {seccionDeInvitados(true)}
     </>
   );
 }
