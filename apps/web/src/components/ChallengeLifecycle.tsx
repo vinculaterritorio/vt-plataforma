@@ -123,6 +123,13 @@ interface Props {
    */
   onChanged: (_actualizado: Challenge) => void;
   /**
+   * Vuelve a leer la ficha del servidor (#350). Se llama cuando una decisión de
+   * admisibilidad recibe un 409: otra persona decidió antes, y lo que esta
+   * pantalla tiene delante ya no es verdad. No recibe ni devuelve el desafío:
+   * la ficha lo relee y lo entrega por `challenge`, como siempre.
+   */
+  onRecargar?: () => Promise<unknown>;
+  /**
    * El desafío es de OTRA organización y se está leyendo porque ésta lo envió a
    * la revisión de admisibilidad de la organización activa. Con esto puesto el
    * componente es sólo la revisión: no pide la clasificación ni el historial
@@ -240,6 +247,7 @@ export function ChallengeLifecycle({
   canAct,
   canReview,
   onChanged,
+  onRecargar,
   revisionExterna = null,
 }: Props) {
   /**
@@ -263,6 +271,18 @@ export function ChallengeLifecycle({
   const [error, setError] = useState<string | null>(null);
   const [mensajeAccion, setMensajeAccion] = useState<string | null>(null);
   const avisoAccionRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  /**
+   * #350. El servidor respondió 409 a una decisión: otra persona decidió antes.
+   * Los controles dejan de ofrecerse EN EL ACTO y sin depender de la relectura,
+   * que puede fallar: un segundo intento sobre algo ya decidido sólo puede dar
+   * otro 409. Vuelve a `false` cuando el estado que se lee cambia, que es
+   * cuando el servidor vuelve a decir qué se puede hacer.
+   */
+  const [decididoPorOtra, setDecididoPorOtra] = useState(false);
+  useEffect(() => {
+    setDecididoPorOtra(false);
+  }, [challenge.id, challenge.status]);
 
   const cerrado = challenge.status === 'closed';
   const externa = revisionExterna !== null;
@@ -274,13 +294,14 @@ export function ChallengeLifecycle({
    * #350. Decidir la admisibilidad: lo dice el servidor, y sólo vale `true`
    * EXPLÍCITO. Ni el rol ni la ausencia del campo encienden nada.
    */
-  const puedeRevisar = challenge.puedeDecidirAdmisibilidad === true && !cerrado;
+  const puedeRevisar =
+    challenge.puedeDecidirAdmisibilidad === true && !cerrado && !decididoPorOtra;
   /**
    * Por qué no puede, con las palabras del servidor. Sólo para quien su rol
    * revisa, y sólo mientras hay algo que decidir.
    */
   const motivoDelServidor =
-    enRevision && !puedeRevisar && canReview
+    enRevision && !puedeRevisar && canReview && !decididoPorOtra
       ? (challenge.motivoNoPuedeDecidirAdmisibilidad ?? '').trim() || null
       : null;
   /**
@@ -289,7 +310,8 @@ export function ChallengeLifecycle({
    * él). No se ofrecen los controles —falla cerrado— y se dice, en vez de
    * dejar la pantalla muda.
    */
-  const sinConfirmar = enRevision && !puedeRevisar && canReview && motivoDelServidor === null;
+  const sinConfirmar =
+    enRevision && !puedeRevisar && canReview && motivoDelServidor === null && !decididoPorOtra;
   const id = challenge.id;
 
   const recargarApoyo = useCallback(async () => {
@@ -327,7 +349,12 @@ export function ChallengeLifecycle({
    * error anterior y se refresca. Sin esto, el mensaje de un fallo anterior se
    * queda en pantalla al lado de una acción que sí funcionó.
    */
-  const ejecutar = async (nombre: string, fn: () => Promise<Challenge>, mensaje?: string) => {
+  const ejecutar = async (
+    nombre: string,
+    fn: () => Promise<Challenge>,
+    mensaje?: string,
+    esDecision = false,
+  ) => {
     setOcupado(nombre);
     setError(null);
     try {
@@ -346,6 +373,21 @@ export function ChallengeLifecycle({
           ? err.message
           : 'No se pudo completar la acción. Intenta de nuevo.',
       );
+      /*
+       * #350. Un 409 a una DECISIÓN de admisibilidad: el desafío ya no espera
+       * revisión —otra persona decidió antes—. El mensaje del servidor se
+       * queda, los controles se retiran y la ficha se relee. Si la relectura
+       * falla no se añade otro error: lo que hay que saber ya está dicho, y los
+       * controles no vuelven. El foco va al mensaje: el botón que lo tenía
+       * desaparece y no puede caer en <body>.
+       */
+      if (esDecision && (err as { status?: number } | null)?.status === 409) {
+        setDecididoPorOtra(true);
+        if (onRecargar) await onRecargar().catch(() => undefined);
+        setTimeout(() => {
+          errorRef.current?.focus();
+        }, 0);
+      }
     } finally {
       setOcupado(null);
     }
@@ -544,6 +586,7 @@ export function ChallengeLifecycle({
                     // sólo `{"outcome":"admisible"}`.
                     () => reviewChallenge(id, 'admisible'),
                     'Desafío declarado admisible.',
+                    true,
                   )
                 }
               >
@@ -559,6 +602,7 @@ export function ChallengeLifecycle({
                     'antecedentes',
                     () => reviewChallenge(id, 'antecedentes', nota.trim()),
                     'Se solicitaron antecedentes adicionales.',
+                    true,
                   )
                 }
               >
@@ -574,6 +618,7 @@ export function ChallengeLifecycle({
                     'inadmisible',
                     () => reviewChallenge(id, 'inadmisible', nota.trim()),
                     'Desafío declarado inadmisible.',
+                    true,
                   )
                 }
               >
@@ -688,7 +733,7 @@ export function ChallengeLifecycle({
         )}
 
         {error && (
-          <p className={styles.error} role="alert">
+          <p className={styles.error} role="alert" tabIndex={-1} ref={errorRef}>
             {error}
           </p>
         )}

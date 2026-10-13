@@ -729,6 +729,9 @@ export default function ChallengeDetailPage() {
           canAct={canEdit}
           canReview={rolRevisa}
           onChanged={setRow}
+          // #350. Tras un 409 a una decisión —otra persona decidió antes— el
+          // ciclo pide releer: lo que se ofrece después lo dice el servidor.
+          onRecargar={reload}
           revisionExterna={ajeno ? { presentadoPor: row.organizationName ?? null } : null}
         />
       )}
