@@ -35,8 +35,11 @@ import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+import type { RequestContext } from "@vt/contracts";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
+import { enTransaccion } from "./db/pool";
+import { conLecturaDeLaRegion } from "./modules/needs/lectura-de-la-region";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import {
@@ -359,6 +362,109 @@ describe("#327 · la necesidad convertida se lee en su región (migración 0092)
       expect(docs.map((d) => d.id), "los documentos los abre la 0083, por id").toEqual([documento]);
       const fila = (await listado("universidad")).filas.find((n) => n.id === convertida)!;
       expect(Object.keys(fila)).not.toContain("originalText");
+    });
+  });
+
+  // ═════════════════════════════════════════ L · LA LLAVE DEL API, POR DENTRO
+  /*
+   * C-6 del CONTRA (13-10-2026). `conLecturaDeLaRegion` es exportada: cualquiera
+   * puede llamarla. Estas pruebas la llaman DIRECTAMENTE, sin pasar por la ruta
+   * ni por el servicio, con el pool de la aplicación (`vt_app_runtime`) y la
+   * base de verdad. Miden dos cosas que la base sola no puede dar:
+   *
+   *   · que declara el alcance sólo para la universidad con el rol de su tipo
+   *     —la base conoce el tipo, no el rol: en la universidad, con un rol que
+   *     no es el suyo, la política abriría la lectura si alguien se la pide—;
+   *   · que al terminar deja el alcance que había, y no uno vacío.
+   */
+  describe("L · la llave del API vive dentro de conLecturaDeLaRegion", () => {
+    const contextoDe = (actor: Actor, tipo: string, rol: string): RequestContext => ({
+      requestId: "prueba-327",
+      correlationId: "prueba-327",
+      identityId: p.lectora.identidad,
+      membershipId: "00000000-0000-4000-8000-0000000000bb",
+      organizationId: p.org[actor],
+      organizationKind: tipo,
+      role: rol,
+      scope: [],
+    });
+    /** Cuántas necesidades ajenas ve esa sesión, y qué alcance tenía puesto al leer. */
+    const leerCon = (ctx: RequestContext) =>
+      enTransaccion((tx) =>
+        conLecturaDeLaRegion(tx, ctx, async (t) => {
+          const filas = (await t.query(
+            `SELECT (SELECT count(*)::int FROM need WHERE organization_id <> $1) AS ajenas,
+                    coalesce(current_setting('vt.alcance', true), '') AS alcance`,
+            [ctx.organizationId],
+          )) as Array<{ ajenas: number; alcance: string }>;
+          return filas[0]!;
+        }),
+      );
+    const alcance = async (tx: { query(sql: string): Promise<unknown> }): Promise<string> =>
+      ((await tx.query("SELECT coalesce(current_setting('vt.alcance', true), '') AS alcance")) as Array<{
+        alcance: string;
+      }>)[0]!.alcance;
+
+    it("L1 · universidad con el rol de su tipo: declara el alcance y lee la convertida de su región", async () => {
+      expect(await leerCon(contextoDe("universidad", "universidad", "gestor_institucional"))).toEqual({
+        ajenas: 1,
+        alcance: "region",
+      });
+    });
+
+    it("L2 · universidad con un rol que NO es el de su tipo: no declara nada y lee cero ajenas", async () => {
+      expect(await leerCon(contextoDe("universidad", "universidad", "representante_empresarial"))).toEqual({
+        ajenas: 0,
+        alcance: "",
+      });
+      expect(await leerCon(contextoDe("universidad", "universidad", "gestor_regional"))).toEqual({
+        ajenas: 0,
+        alcance: "",
+      });
+    });
+
+    it("L3 · organismo del Estado, empresa y operador, cada uno con su rol: no declara nada para ninguno", async () => {
+      const casos: Array<[Actor, string, string]> = [
+        ["organismoDelEstado", "estado", "gestor_regional"],
+        ["otraEmpresa", "empresa", "representante_empresarial"],
+        ["operador", "operador", "gestor_regional"],
+      ];
+      for (const [actor, tipo, rol] of casos) {
+        expect(await leerCon(contextoDe(actor, tipo, rol)), actor).toEqual({ ajenas: 0, alcance: "" });
+      }
+    });
+
+    it("L4 · al terminar RESTAURA el alcance que había: dentro de «admisibilidad» vuelve a «admisibilidad»", async () => {
+      const ctx = contextoDe("universidad", "universidad", "gestor_institucional");
+      const visto = await enTransaccion(async (tx) => {
+        await tx.query("SELECT set_config('vt.alcance', 'admisibilidad', true)");
+        const dentro = await conLecturaDeLaRegion(tx, ctx, (t) => alcance(t));
+        return { dentro, despues: await alcance(tx) };
+      });
+      expect(visto).toEqual({ dentro: "region", despues: "admisibilidad" });
+      // Y sin alcance previo, lo deja como estaba: vacío.
+      const sinPrevio = await enTransaccion(async (tx) => {
+        const dentro = await conLecturaDeLaRegion(tx, ctx, (t) => alcance(t));
+        return { dentro, despues: await alcance(tx) };
+      });
+      expect(sinPrevio).toEqual({ dentro: "region", despues: "" });
+    });
+
+    it("L5 · si `fn` lanza sin que falle la base y quien llama sigue en la transacción, el alcance no se queda puesto", async () => {
+      const ctx = contextoDe("universidad", "universidad", "gestor_institucional");
+      const visto = await enTransaccion(async (tx) => {
+        const error = await conLecturaDeLaRegion(tx, ctx, async () => {
+          throw new Error("un 400 de validación");
+        }).catch((e: Error) => e.message);
+        // La transacción sigue viva y el inquilino sigue siendo la universidad.
+        const ajenas = (
+          (await tx.query("SELECT count(*)::int AS n FROM need WHERE organization_id <> $1", [
+            ctx.organizationId,
+          ])) as Array<{ n: number }>
+        )[0]!.n;
+        return { error, despues: await alcance(tx), ajenas };
+      });
+      expect(visto).toEqual({ error: "un 400 de validación", despues: "", ajenas: 0 });
     });
   });
 

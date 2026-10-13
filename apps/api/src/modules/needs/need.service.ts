@@ -19,7 +19,7 @@ import { RESTRICCION_NECESIDAD_DE_EMPRESA } from "../../common/rol-y-tipo";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
-import { conLecturaDeLaRegion, leeNecesidadesConvertidasDeSuRegion } from "./lectura-de-la-region";
+import { conLecturaDeLaRegion } from "./lectura-de-la-region";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -456,11 +456,14 @@ export interface OpcionesDeListado {
   conLasDeLaRegion?: boolean;
 }
 
-/** El inquilino a secas, o el inquilino con el alcance de región declarado. */
-const contextoDelListado = (ctx: RequestContext, opciones: OpcionesDeListado) =>
-  opciones.conLasDeLaRegion === true && leeNecesidadesConvertidasDeSuRegion(ctx)
-    ? conLecturaDeLaRegion
-    : withTenantContext;
+/**
+ * El inquilino a secas, o la lectura de la región. QUIÉN recibe de verdad el
+ * alcance no se decide aquí: lo comprueba `conLecturaDeLaRegion` por dentro
+ * (rol y tipo atados), para que no dependa de quien la llame (C-6 del CONTRA).
+ * Aquí sólo se mira si la ruta lo pidió.
+ */
+const contextoDelListado = (opciones: OpcionesDeListado) =>
+  opciones.conLasDeLaRegion === true ? conLecturaDeLaRegion : withTenantContext;
 
 export const listarNecesidades = async (
   tx: Tx,
@@ -479,7 +482,7 @@ export const listarNecesidades = async (
   params.push(filtros.desplazamiento ?? 0);
   const desplazamiento = `$${params.length}`;
 
-  return contextoDelListado(ctx, opciones)(tx, ctx, async (t) => {
+  return contextoDelListado(opciones)(tx, ctx, async (t) => {
     /*
      * Un CUT bien formado que el catálogo no tiene es un **400**, no una lista
      * vacía: la lista vacía se lee «no hay necesidades en esa comuna» y esconde
@@ -533,7 +536,7 @@ export const contarNecesidades = async (
   opciones: OpcionesDeListado = {},
 ): Promise<number> => {
   const { donde, params } = condicionesDeListado(filtros);
-  return contextoDelListado(ctx, opciones)(tx, ctx, async (t) => {
+  return contextoDelListado(opciones)(tx, ctx, async (t) => {
     const fila = rows(
       await t.query(`SELECT count(*)::text AS n FROM need${donde}`, params),
     )[0] as { n: string } | undefined;

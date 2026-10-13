@@ -11,7 +11,9 @@
  *
  *   1. El API declara el alcance sólo para una UNIVERSIDAD CON EL ROL DE SU TIPO
  *      (I-4; `common/actor.ts`). La base no conoce el rol de la membresía: esta
- *      mitad sólo puede vivir aquí.
+ *      mitad sólo puede vivir aquí. Y vive DENTRO de `conLecturaDeLaRegion`, no
+ *      en quien la llama (C-6 del CONTRA, 13-10-2026): llamarla desde otro sitio
+ *      con una sesión que no es la de quien lee no declara nada.
  *   2. La base comprueba por su cuenta el tipo de la organización, la región de
  *      las dos, el tipo de la dueña y el estado de la necesidad
  *      (`vt_empresas_cuya_necesidad_convertida_lee`). Declarar el alcance desde
@@ -71,11 +73,41 @@ export const ALCANCE_DE_REGION = "region";
 export const leeNecesidadesConvertidasDeSuRegion = (ctx: RequestContext): boolean =>
   esUniversidad(ctx);
 
+/** El valor de `vt.alcance` de la transacción, leído de lo que devuelve `Tx.query`. */
+const alcanceLeido = (resultado: unknown): string => {
+  const filas = Array.isArray(resultado)
+    ? resultado
+    : ((resultado as { rows?: unknown[] } | null)?.rows ?? []);
+  const valor = (filas[0] as { alcance?: unknown } | undefined)?.alcance;
+  return typeof valor === "string" ? valor : "";
+};
+
 /**
- * Ejecuta `fn` con el inquilino fijado y el alcance de región declarado, y lo
- * RETIRA al terminar: los GUC locales duran toda la transacción, y lo que venga
- * después en la misma no debe heredar una lectura más ancha que la suya. Si
- * `fn` lanza, la transacción se deshace entera y no hay nada que retirar.
+ * Ejecuta `fn` con el inquilino fijado y, SÓLO SI LA SESIÓN ES DE QUIEN LEE, con
+ * el alcance de región declarado.
+ *
+ * LA LLAVE VA AQUÍ DENTRO (C-6 del CONTRA, 13-10-2026). Esta función es
+ * exportada, y hasta ese día declaraba el alcance para quien fuera: que sólo lo
+ * pidiera una universidad con el rol de su tipo dependía de que CADA llamador
+ * lo comprobara antes. La base no puede suplirlo —conoce el tipo de la
+ * organización, no el rol de la membresía—, así que con un llamador descuidado
+ * una membresía de universidad con un rol que no es el de su tipo habría leído
+ * lo ajeno. Ahora la comprueba ella (`leeNecesidadesConvertidasDeSuRegion`,
+ * rol y tipo atados, I-4): para cualquier otra sesión es `withTenantContext` a
+ * secas y `vt.alcance` no se toca.
+ *
+ * Al terminar RESTAURA el alcance que había, no lo deja vacío: los GUC locales
+ * duran toda la transacción, y si alguien llama a esto dentro de otro alcance
+ * (el de admisibilidad, por ejemplo), lo que venga después en la misma
+ * transacción tiene que seguir con el que tenía, ni más ancho ni más estrecho.
+ *
+ * También lo restaura SI `fn` LANZA. Cuando lo que falló fue la base, la
+ * transacción está abortada y se deshace entera: restaurar ni puede ni hace
+ * falta. Pero `fn` también lanza sin que falle la base —el 400 de un CUT que no
+ * está en el catálogo, en el listado—, y ahí la transacción sigue viva: quien
+ * capture ese error y siga en ella no debe quedarse con el alcance puesto. Que
+ * hoy nadie lo haga (`enTransaccion` deshace) es otra cosa que dependería del
+ * llamador.
  *
  * No se llama dentro de un `Promise.all` con otras consultas de la misma
  * transacción: se intercalarían con el alcance puesto.
@@ -85,10 +117,26 @@ export async function conLecturaDeLaRegion<T>(
   ctx: RequestContext,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
+  if (!leeNecesidadesConvertidasDeSuRegion(ctx)) return withTenantContext(tx, ctx, fn);
   return withTenantContext(tx, ctx, async (t) => {
-    await t.query("SELECT set_config('vt.alcance', $1, true) AS _ctx_set", [ALCANCE_DE_REGION]);
-    const resultado = await fn(t);
-    await t.query("SELECT set_config('vt.alcance', '', true) AS _ctx_set");
+    const fijar = (alcance: string) =>
+      t.query("SELECT set_config('vt.alcance', $1, true) AS _ctx_set", [alcance]);
+    const anterior = alcanceLeido(
+      await t.query("SELECT current_setting('vt.alcance', true) AS alcance"),
+    );
+    await fijar(ALCANCE_DE_REGION);
+    let resultado: T;
+    try {
+      resultado = await fn(t);
+    } catch (error) {
+      try {
+        await fijar(anterior);
+      } catch {
+        // Transacción abortada por la base: se deshace entera, alcance incluido.
+      }
+      throw error;
+    }
+    await fijar(anterior);
     return resultado;
   });
 }

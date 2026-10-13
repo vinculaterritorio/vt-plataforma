@@ -21,6 +21,7 @@ import {
   obtenerNecesidadParaLeer,
   auditar,
 } from "./need.service";
+import { conLecturaDeLaRegion } from "./lectura-de-la-region";
 
 const ctx: RequestContext = {
   requestId: "req-1",
@@ -477,5 +478,58 @@ describe("#327 — qué alcance declara cada lectura", () => {
     const txTotal = fakeTx((sql) => (sql.includes("FROM need") ? [{ n: "1" }] : []));
     await contarNecesidades(txTotal, de("universidad", "gestor_institucional"));
     expect(alcancesDeclarados(txTotal)).toEqual([]);
+  });
+
+  /*
+   * C-6 del CONTRA (13-10-2026): la llave del API vive DENTRO de
+   * `conLecturaDeLaRegion`. Es exportada; si sólo la comprobara quien la llama,
+   * un llamador nuevo y descuidado declararía el alcance para una membresía de
+   * universidad con un rol que no es el suyo, y a ésa la base SÍ le abre (conoce
+   * el tipo, no el rol). Con la base de verdad lo mide
+   * `necesidad-convertida-en-su-region-http.test.ts`, bloque L.
+   */
+  it("T8d: `conLecturaDeLaRegion`, llamada directamente, no toca el alcance si la sesión no es la de quien lee", async () => {
+    const SIN_LLAVE: ReadonlyArray<[string, string]> = [
+      ["universidad", "representante_empresarial"],
+      ["universidad", "gestor_regional"],
+      ["estado", "gestor_regional"],
+      ["empresa", "representante_empresarial"],
+      ["operador", "gestor_regional"],
+    ];
+    for (const [tipo, rol] of SIN_LLAVE) {
+      const tx = fakeTx(() => []);
+      expect(await conLecturaDeLaRegion(tx, de(tipo, rol), async () => "leído")).toBe("leído");
+      expect(
+        tx.calls.filter((c) => c.sql.includes("vt.alcance")).map((c) => c.sql),
+        `${tipo} + ${rol}`,
+      ).toEqual([]);
+      // El inquilino sí se fija: sigue siendo una lectura de lo propio.
+      expect(tx.calls[0]!.sql, `${tipo} + ${rol}`).toContain("set_config('vt.organization_id'");
+    }
+  });
+
+  it("T8e: y para quien lee, al terminar RESTAURA el alcance que había — también si `fn` lanza", async () => {
+    const universidad = de("universidad", "gestor_institucional");
+    const dentroDe = (previo: string | null) =>
+      fakeTx((sql) => (sql.includes("current_setting('vt.alcance'") ? [{ alcance: previo }] : []));
+    const fijados = (tx: ReturnType<typeof fakeTx>) =>
+      tx.calls.filter((c) => c.sql.includes("set_config('vt.alcance'")).map((c) => c.params[0]);
+
+    const enAdmisibilidad = dentroDe("admisibilidad");
+    await conLecturaDeLaRegion(enAdmisibilidad, universidad, async () => "leído");
+    expect(fijados(enAdmisibilidad)).toEqual(["region", "admisibilidad"]);
+
+    // Sin alcance previo (la base responde NULL) vuelve a vacío.
+    const sinPrevio = dentroDe(null);
+    await conLecturaDeLaRegion(sinPrevio, universidad, async () => "leído");
+    expect(fijados(sinPrevio)).toEqual(["region", ""]);
+
+    const queLanza = dentroDe("admisibilidad");
+    await expect(
+      conLecturaDeLaRegion(queLanza, universidad, async () => {
+        throw new Error("un 400 de validación");
+      }),
+    ).rejects.toThrow("un 400 de validación");
+    expect(fijados(queLanza)).toEqual(["region", "admisibilidad"]);
   });
 });
