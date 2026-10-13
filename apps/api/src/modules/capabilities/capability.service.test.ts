@@ -347,9 +347,62 @@ describe("edición (RF-001/Punto 2, I-13, M2, B5)", () => {
     const sel = tx.calls.find((c) => c.sql.includes("FOR UPDATE"))!;
     expect(sel).toBeDefined();
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
-    expect(upd.sql).toContain("validation_status = CASE");
-    expect(upd.sql).toContain("WHEN validation_status IN ('validada', 'rechazada') THEN 'declarada'");
-    expect(upd.sql).toContain("WHEN validation_status IN ('validada', 'rechazada') THEN NULL");
+    expect(upd.sql).toContain("validation_status = 'declarada'");
+    expect(upd.sql).toContain("validated_at = NULL");
+    expect(upd.sql).toContain("validated_by = NULL");
+  });
+
+  it.each([
+    { previo: "validada", codigo: "sello_anulado" },
+    { previo: "rechazada", codigo: "sello_anulado" },
+    { previo: "en_revision", codigo: "revision_anulada" },
+  ])(
+    "un cambio real sobre una $previo deja en la bitácora el código $codigo, y sólo códigos (I-13)",
+    async ({ previo, codigo }) => {
+      const tx = fakeTx(base((sql) =>
+        /FROM capability\b/.test(sql)
+          ? [{
+              id: "11111111-1111-4111-8111-111111111111",
+              organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+              title: "Título original",
+              subject_type: "organizacion",
+              validation_status: previo,
+            }]
+          : null,
+      ));
+      await actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {
+        title: "Título modificado",
+      });
+      const ev = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+      expect(ev.params[2]).toBe("CapabilityUpdated");
+      expect(JSON.parse(String(ev.params[6]))).toEqual({
+        subjectId: "11111111-1111-4111-8111-111111111111",
+        code: codigo,
+        from: previo,
+        to: "declarada",
+      });
+    },
+  );
+
+  it("editar una declarada no anula nada: el evento no lleva código (I-13)", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM capability\b/.test(sql)
+        ? [{
+            id: "11111111-1111-4111-8111-111111111111",
+            organization_id: "aaaaaaaa-0000-4000-8000-00000000000a",
+            title: "Título original",
+            subject_type: "organizacion",
+            validation_status: "declarada",
+          }]
+        : null,
+    ));
+    await actualizarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", {
+      title: "Título modificado",
+    });
+    const ev = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    expect(JSON.parse(String(ev.params[6]))).toEqual({
+      subjectId: "11111111-1111-4111-8111-111111111111",
+    });
   });
 
   it("PATCH subjectType: 'persona' sobre capacidad no-persona da 400 VT_VALIDATION_FAILED (M2)", async () => {

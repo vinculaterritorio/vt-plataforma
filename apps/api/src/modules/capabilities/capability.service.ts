@@ -503,6 +503,44 @@ export const validarCapacidad = async (
   });
 
 /**
+ * El valor de un campo de texto tal como se compara: recortado, y vacío es
+ * «no hay». Sirve para los dos lados —lo que llega y lo que ya estaba— porque
+ * `crearCapacidad` guarda la descripción sin recortar: comparar el valor
+ * recortado contra el guardado daría por distinto lo que nadie cambió.
+ */
+const comparable = (valor: unknown): string | null => {
+  if (valor === null || valor === undefined) return null;
+  const texto = String(valor).trim();
+  return texto ? texto : null;
+};
+
+/** Un uuid se compara sin mayúsculas: la base lo devuelve en minúsculas. */
+const uuidComparable = (valor: unknown): string | null => comparable(valor)?.toLowerCase() ?? null;
+
+/**
+ * Qué deja atrás una edición que cambia de verdad el contenido (I-13, tal como
+ * la dejó el concilio del 09-10-2026). El código va a `audit_event.detail`:
+ * es lo único que conserva que hubo un sello y que se anuló, porque la fila
+ * vuelve a `declarada` sin rastro (`data/privacidad.md` §2.2: códigos, no texto).
+ *
+ *   validada | rechazada → `sello_anulado`     había firma de alguien sobre un
+ *                                              texto que ya no es el que vio
+ *   en_revision          → `revision_anulada`  se había pedido revisión de otro
+ *                                              texto; no había sello que anular
+ */
+export const CODIGO_DE_ANULACION = {
+  validada: "sello_anulado",
+  rechazada: "sello_anulado",
+  en_revision: "revision_anulada",
+} as const;
+export type EstadoAnulable = keyof typeof CODIGO_DE_ANULACION;
+
+const estadoQueSeAnula = (estado: unknown): EstadoAnulable | null =>
+  Object.prototype.hasOwnProperty.call(CODIGO_DE_ANULACION, String(estado))
+    ? (String(estado) as EstadoAnulable)
+    : null;
+
+/**
  * #344 (Punto 2): Edición de una capacidad propia desde su fila.
  * Permite cambiar título, descripción, tipo de sujeto (organización/unidad), unidad,
  * categoría de taxonomía y disponibilidad.
@@ -625,8 +663,38 @@ export const actualizarCapacidad = async (
       nuevaDisponibilidad = (input.availability && input.availability.trim()) ? input.availability.trim() : null;
     }
 
-    // I-13: Editar el contenido de una capacidad validada o rechazada la devuelve
-    // a declarada y limpia validated_at y validated_by.
+    /*
+     * ¿Difiere de verdad algún valor? (I-13, concilio del 09-10-2026, P1.)
+     *
+     * La página de edición envía SIEMPRE sus cinco campos, cambie algo o no.
+     * Hasta hoy bastaba con que un campo viniera para reiniciar el estado: abrir
+     * una capacidad validada y pulsar «Guardar» le quitaba el sello. Se compara
+     * valor a valor, ya normalizado por los dos lados, y si ninguno difiere no
+     * se escribe NADA —ni la fila ni la bitácora—, igual que con `PATCH {}`:
+     * guardar sin cambiar nada no es editar.
+     *
+     * La fila está bloqueada desde `exigirPropia(…, true)`: lo que se compara
+     * es lo que hay, no lo que había cuando alguien abrió la página.
+     */
+    const difiere =
+      comparable(nuevoTitulo) !== comparable(previa.title) ||
+      comparable(nuevaDescripcion) !== comparable(previa.description) ||
+      String(nuevoTipo) !== String(previa.subject_type) ||
+      uuidComparable(nuevaPersonaId) !== uuidComparable(previa.subject_person_id) ||
+      comparable(nuevaUnidad) !== comparable(previa.subject_unit) ||
+      uuidComparable(nuevaTaxonomia) !== uuidComparable(previa.taxonomy_id) ||
+      comparable(nuevaDisponibilidad) !== comparable(previa.availability);
+    if (!difiere) {
+      return previa;
+    }
+
+    /*
+     * Un cambio real deja la capacidad `declarada` y sin sello, venga de donde
+     * venga: de `validada` o `rechazada` (la firma era sobre otro texto) y
+     * también de `en_revision` (la revisión se pidió sobre otro texto).
+     * `capability_validacion_coherente` exige que estado y sello vayan juntos.
+     */
+    const anulado = estadoQueSeAnula(previa.validation_status);
     const fila = rows(
       await t.query(
         `UPDATE capability
@@ -637,18 +705,9 @@ export const actualizarCapacidad = async (
                 subject_unit = $6,
                 taxonomy_id = $7,
                 availability = $8,
-                validation_status = CASE
-                  WHEN validation_status IN ('validada', 'rechazada') THEN 'declarada'
-                  ELSE validation_status
-                END,
-                validated_at = CASE
-                  WHEN validation_status IN ('validada', 'rechazada') THEN NULL
-                  ELSE validated_at
-                END,
-                validated_by = CASE
-                  WHEN validation_status IN ('validada', 'rechazada') THEN NULL
-                  ELSE validated_by
-                END,
+                validation_status = 'declarada',
+                validated_at = NULL,
+                validated_by = NULL,
                 updated_at = now()
           WHERE id = $1
         RETURNING *`,
@@ -669,6 +728,11 @@ export const actualizarCapacidad = async (
       eventType: "CapabilityUpdated",
       subjectType: "capability",
       subjectId: id,
+      // Sólo códigos: de qué estado salió y por qué. Quién y cuándo ya los lleva
+      // el evento; quién había sellado está en su `CapabilityValidationChanged`.
+      ...(anulado
+        ? { detail: { code: CODIGO_DE_ANULACION[anulado], from: anulado, to: "declarada" } }
+        : {}),
     });
     return fila!;
   });

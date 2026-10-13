@@ -1129,5 +1129,44 @@ describe("M02: capacidades por HTTP", () => {
         to: "declarada",
       });
     });
+
+    it("I-13 también desde «en revisión»: un cambio real la devuelve a declarada; uno idéntico, no", async () => {
+      const contenido = {
+        title: "Asesoría en riego tecnificado",
+        description: "Diseño de sistemas de riego",
+        subjectType: "organizacion",
+        subjectUnit: null,
+        taxonomyId: null,
+      };
+      const mia = (await (await crear(SID_UNACH, contenido)).json()) as Capacidad;
+      // La autora pide revisión (I-15).
+      expect((await dictaminar(mia.id, SID_UNACH, "en_revision")).status).toBe(200);
+      const eventosAntes = await eventosDe(mia.id);
+
+      const identico = await pedir(`/capabilities/${mia.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify(contenido),
+      });
+      expect(identico.status).toBe(200);
+      expect((await selloDe(mia.id)).validation_status, "la revisión pedida sigue pedida").toBe(
+        "en_revision",
+      );
+      expect(await eventosDe(mia.id)).toHaveLength(eventosAntes.length);
+
+      // La revisión se pidió sobre un texto; si el texto cambia, hay que pedirla otra vez.
+      const distinto = await pedir(`/capabilities/${mia.id}`, SID_UNACH, {
+        method: "PATCH",
+        body: JSON.stringify({ ...contenido, title: "Asesoría en riego y drenaje" }),
+      });
+      expect(distinto.status).toBe(200);
+      expect((await selloDe(mia.id)).validation_status).toBe("declarada");
+      const nuevos = (await eventosDe(mia.id)).slice(eventosAntes.length);
+      expect(nuevos.map((e) => e.event_type)).toEqual(["CapabilityUpdated"]);
+      expect(nuevos[0]!.detail).toMatchObject({
+        code: "revision_anulada",
+        from: "en_revision",
+        to: "declarada",
+      });
+    });
   });
 });
