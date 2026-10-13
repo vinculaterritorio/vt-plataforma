@@ -47,7 +47,10 @@ export class SessionController {
     // cuestan hasta cuatro consultas por GET /session, que antes no tocaba la
     // base en absoluto. Se aceptan para no tener dos formas del wire de sesión
     // conviviendo con la que ya usan los demás controladores.
-    const wire = await sessionWire(ctx);
+    //
+    // #337: de aquí sale también `lastMembershipAvailable`, calculado contra
+    // esa misma lista de membresías activas.
+    const wire = await sessionWire(ctx, sesion.lastMembershipId);
 
     return {
       ...wire,
@@ -95,6 +98,21 @@ export class SessionController {
        * revocarse entre medias.
        */
       lastOrganizationId: sesion.lastOrganizationId,
+      /*
+       * #337. La organización no basta: con dos membresías en la misma, la
+       * pantalla tomaba «la primera de esa organización» y la persona volvía
+       * con un rol que no eligió. Un contexto es una membresía, y el servidor
+       * dice CUÁL fue la última.
+       *
+       * Igual que `lastOrganizationId`, es memoria y no permiso: puede ser una
+       * membresía revocada, suspendida o vencida. Por eso va con
+       * `lastMembershipAvailable` (en `wire`), que dice si sigue entre las
+       * activas de la identidad. La pantalla lo necesita en ESTA respuesta para
+       * no anunciar «Abriendo tu último contexto…» cuando no se va a abrir
+       * ninguno; la que marca cuál abrir es `GET /contexts` (`lastUsed`), y la
+       * que lo abre —revalidándolo— es `POST /contexts/actions/activate`.
+       */
+      lastMembershipId: sesion.lastMembershipId,
     };
   }
 }

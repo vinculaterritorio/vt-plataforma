@@ -28,7 +28,7 @@
  */
 import { Controller, Get, Post, Body, Req, Res, BadRequestException, ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { Request, Response } from "express";
-import { sessionStore } from "../auth/session.store";
+import { sessionStore, type VtSession } from "../auth/session.store";
 import { hayBaseDeDatos } from "../db/pool";
 import { cookieDeSesion } from "../auth/cookies";
 import { registrarAuthEvent } from "../auth/auth.events";
@@ -75,14 +75,34 @@ function exigirSesion(req: Request): { identityId: string; sid: string } {
  * Membresías utilizables. Con base de datos sale de la vista `active_membership`
  * (S-003), que por definición no devuelve revocadas ni fuera de vigencia: la regla
  * vive en el esquema y no se reimplementa aquí. Sin base, ninguna.
+ *
+ * `ultimaMembresiaId` (#337) es la última membresía que la identidad activó,
+ * tal como la recuerda el servidor (`VtSession.lastMembershipId`): la opción
+ * que coincide sale con `lastUsed: true`. Como mucho una, porque es un id; y
+ * NINGUNA si esa membresía ya no está vigente, porque entonces no está en la
+ * lista. No se marca «otra de la misma organización» en su lugar: hasta el
+ * 13-10-2026 esto mandaba `lastUsed: false` en todas, el cliente buscaba por
+ * organización y abría la primera que encontraba.
  */
-async function membresiasVigentes(identityId: string) {
+async function membresiasVigentes(identityId: string, ultimaMembresiaId: string | null = null) {
   if (!hayBaseDeDatos()) return [];
 
   // #263 (0075, ADR-077): sin inquilino, `membership` sólo deja ver las filas
   // de `vt.identity_id`. `identityId` es el de la sesión (o, sólo con
   // AUTH_DEV_LOGIN, el dueño de la membresía pedida): nunca un dato del cuerpo.
   if (!/^[0-9a-f-]{36}$/i.test(identityId)) return [];
+  /*
+   * `ORDER BY o.legal_name, m.role, m.id`, y los dos últimos no sobran (#337).
+   *
+   * Con el nombre de la organización a secas, dos membresías en la MISMA
+   * organización salían en el orden en que estuvieran en el montón, y activar
+   * una reescribe su fila (`last_used_at`), que puede cambiar de sitio. Medido
+   * el 13-10-2026 sobre una base recién sembrada: tras usar la …011 la lista
+   * daba [..., …016, …011] y tras usar la …016, [..., …011, …016] —«la
+   * primera de esa organización» era justo la que NO se acababa de usar—; en la
+   * corrida siguiente, sobre la misma base, no se movió. Un orden que depende
+   * del montón no es un orden: el selector no puede barajarse solo.
+   */
   const filas = (await withTx((tx) =>
     withIdentityContext(tx, identityId, (t) =>
       t.query(
@@ -91,7 +111,7 @@ async function membresiasVigentes(identityId: string) {
            FROM active_membership m
            JOIN organization o ON o.id = m.organization_id
           WHERE m.vt_identity_id = $1
-          ORDER BY o.legal_name`,
+          ORDER BY o.legal_name, m.role, m.id`,
         [identityId],
       ),
     ),
@@ -113,7 +133,7 @@ async function membresiasVigentes(identityId: string) {
     role: fila.role,
     ecosystemId: null,
     ecosystemName: null,
-    lastUsed: false,
+    lastUsed: ultimaMembresiaId !== null && fila.membership_id === ultimaMembresiaId,
     status: "active",
   }));
 }
@@ -123,7 +143,11 @@ export class ContextController {
   @Get()
   async listContexts(@Req() req: Request) {
     const { identityId } = exigirSesion(req);
-    const membresias = await membresiasVigentes(identityId);
+    // #337: cuál fue la última la dice la sesión que el middleware acaba de
+    // leer de la base, por la identidad de la cookie. Ni la query ni una
+    // cabecera: el cliente no declara cuál fue su último contexto (ADR-026).
+    const sesion: VtSession | undefined = (req as any).session;
+    const membresias = await membresiasVigentes(identityId, sesion?.lastMembershipId ?? null);
     return membresias.map(({ status, ...contexto }) => contexto);
   }
 
