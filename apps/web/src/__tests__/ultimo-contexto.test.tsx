@@ -323,10 +323,17 @@ function vigilar(texto: string) {
   const observador = new MutationObserver(mirar);
   observador.observe(document.body, { childList: true, subtree: true, characterData: true });
   return {
+    /** Para afirmar «nunca»: lo que apuntó el observador, MÁS una mirada ahora. */
     veces: () => {
       mirar();
       return veces;
     },
+    /**
+     * Sólo lo que apuntó el OBSERVADOR, sin mirar ahora. Es lo que valida al
+     * propio vigía: con la mirada de `veces()` un observador muerto pasaría
+     * igual el control positivo, porque la frase sigue en pantalla.
+     */
+    apuntadas: () => veces,
     parar: () => observador.disconnect(),
   };
 }
@@ -406,10 +413,19 @@ describe('#337 · se abre la membresía que el servidor marca, no «la primera d
   it('mientras lo abre lo dice, no pide elegir, y el contenido se monta UNA vez y ya con su contexto', async () => {
     servidor.ultima = REPRESENTANTE.membershipId;
     servidor.retener = (p) => p.startsWith(ACTIVAR);
+    // Control positivo del vigía (H6 del CONTRA): las pruebas de más abajo lo
+    // usan para afirmar que la frase NO se pintó nunca. Aquí SÍ se pinta, y si
+    // el vigía no la apunta es que no ve, y aquellos «cero» no dicen nada.
+    const abriendo = vigilar(ABRIENDO);
     monta();
 
     await waitFor(() => expect(servidor.retenidas).toHaveLength(1));
     await asentar();
+    abriendo.parar();
+    expect(
+      abriendo.apuntadas(),
+      'el observador no apuntó una frase que está en pantalla: los «nunca» de este fichero no miden',
+    ).toBeGreaterThan(0);
     expect(within(screen.getByRole('main')).getByRole('status').textContent).toBe(`${ABRIENDO}…`);
     expect(screen.queryByText(ELIGE), 'pide elegir a mano mientras la aplicación elige sola').toBeNull();
     expect(MONTAJES, 'el contenido se montó antes de tener contexto').toEqual([]);

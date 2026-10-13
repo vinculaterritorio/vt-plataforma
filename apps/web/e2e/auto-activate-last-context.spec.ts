@@ -166,6 +166,13 @@ function apuntarActivaciones(page: Page) {
 /**
  * Vigila `<main>` desde antes de que exista y apunta si un texto aparece. Una
  * aserción al final sólo dice cómo quedó; esto dice si en algún momento se vio.
+ *
+ * UN VIGÍA QUE SÓLO SE USA PARA AFIRMAR «NUNCA» NO PRUEBA NADA (H6 del CONTRA
+ * de #337): una lista vacía sale igual si el texto no se pintó que si el vigía
+ * no ve —el selector de `<main>` cambió, el guion no se inyectó, el texto se
+ * reescribió—. Por eso los casos «vuelve como…» lo usan al revés: ahí el texto
+ * SÍ tiene que verse, y se exige que el vigía lo haya apuntado. Si ese control
+ * se pone rojo, los «nunca» de los demás casos dejaron de medir.
  */
 async function vigilarTexto(context: BrowserContext, texto: string) {
   await context.addInitScript((buscado) => {
@@ -253,12 +260,21 @@ test.describe("#337 · con dos membresías en la misma organización se vuelve a
         "las dos membresías tenían que estar entre las opciones",
       ).toEqual([usada.id, otra.id].sort());
 
+      // El mismo vigía que en los casos «nunca», aquí donde SÍ debe verse.
+      await vigilarTexto(context, ABRIENDO);
       const activaciones = apuntarActivaciones(page);
       await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
 
       await expect(chip(page)).toContainText(NOMBRE_UNACH);
       await expect(chip(page)).toContainText(usada.etiqueta);
       await expect(chip(page)).not.toContainText(otra.etiqueta);
+      // Control positivo del vigía: mientras se abría, la pantalla lo dijo, y
+      // el vigía lo apuntó. Sin esto, un `[]` en los otros casos no dice nada.
+      expect(
+        (await apariciones(page)).length,
+        "se abrió el último contexto y el vigía no vio «Abriendo tu último contexto…»: " +
+          "o la pantalla ya no lo dice, o el vigía dejó de ver y los «nunca» de este spec no miden",
+      ).toBeGreaterThan(0);
       // La barra puede decir una cosa y el servidor otra: se le pregunta a él.
       expect(await contextoDelServidor(page)).toMatchObject({ membershipId: usada.id, role: usada.role });
       // UNA activación, y de ESA membresía: ni la otra, ni las dos.
