@@ -78,6 +78,14 @@
 \set I10 '13430000-0000-4000-8000-000000000010'
 \set I11 '13430000-0000-4000-8000-000000000011'
 \set IU  '13430000-0000-4000-8000-0000000000ff'
+-- El candidato CRUZADO (INV-19): K9 es una capacidad de Andes; CX y CY, dos
+-- candidatos de Andes colgados del desafío D3 de Agrícola; IX e IY, las
+-- invitaciones que Andes intenta enviar sobre ellos.
+\set K9 'e3430000-0000-4000-8000-000000000009'
+\set CX 'c3430000-0000-4000-8000-0000000000c1'
+\set CY 'c3430000-0000-4000-8000-0000000000c2'
+\set IX '13430000-0000-4000-8000-0000000000c1'
+\set IY '13430000-0000-4000-8000-0000000000c2'
 
 -- De INVOCADOR y creadas antes de bajar de rol: lo que ejecutan lo ejecuta
 -- `vt_app_runtime`, con su RLS. 'rechazado' (ERROR), 'cero' (RLS dejó la fila
@@ -665,4 +673,69 @@ BEGIN;
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'DU') = 0
     THEN 'PASA  INV-17b (y a otra universidad no le abre el desafío)'
     ELSE 'FALLA INV-17b (la invitación propia de UBB le abrió el desafío a UnACh)' END AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- C-4 del CONTRA (#343, 13-10-2026). `match_candidate.challenge_id` es una clave
+-- foránea LLANA a `challenge (id)` (0014) y la integridad referencial no pasa
+-- por RLS: una organización puede colgar un candidato SUYO del desafío publicado
+-- de otra sin poder leerlo. Hasta la 0089 eso no abría nada. Con ella, la
+-- invitación copia el desafío de su candidato y la política de `challenge` lo
+-- abre a quien esa invitación nombre: sin más control, una tercera organización
+-- le abriría el desafío de Agrícola a quien quisiera.
+\echo 'INV-19 — EL CANDIDATO CRUZADO (C-4): otra empresa no abre el desafío de Agrícola a un tercero, ni a sí misma'
+BEGIN;
+  -- Partida: D3 sigue publicado, K5 (de UBB) no es candidata ahí, Agrícola nunca
+  -- invitó a UBB a D3 y UBB no lo lee. Se mira D3 y sólo D3: el caso no depende
+  -- de cómo hayan quedado las demás invitaciones de la suite.
+  SELECT pg_temp.soy(:'UBB', 'invitacion');
+  SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D3') = 0
+               AND (SELECT count(*) FROM collaboration_invitation WHERE challenge_id = :'D3') = 0
+    THEN 'PASA  INV-19a (partida: UBB, con el alcance declarado, no lee D3 ni tiene invitación a él)'
+    ELSE 'FALLA INV-19a (la partida del caso no es la que se describe: UBB ya lee D3)' END AS resultado;
+
+  -- Andes cuelga un candidato suyo, en lista corta, del desafío D3 de Agrícola
+  -- con la capacidad compartida de UBB, e intenta invitar sobre él.
+  SELECT pg_temp.soy(:'ANDES', '');
+  SELECT pg_temp.intento(format(
+           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes sobre un desafío ajeno.'', ''en_shortlist'', %L, now(), %L)',
+           :'CX', :'ANDES', :'D3', :'K5', :'MARIA', :'MARIA')) AS "el candidato cruzado (0014 no lo impide; no es veredicto)";
+  SELECT CASE pg_temp.intento(format(
+           'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
+           :'IX', :'ANDES', :'CX', :'MARIA'))
+    WHEN 'rechazado' THEN 'PASA  INV-19b (Andes no invita sobre el desafío de Agrícola: la invitación no entra)'
+    ELSE 'FALLA INV-19b (Andes envió una invitación a UBB sobre el desafío de Agrícola)' END AS resultado;
+
+  -- Lo que importa: qué lee UBB después.
+  SELECT pg_temp.soy(:'UBB', 'invitacion');
+  SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D3') = 0
+    THEN 'PASA  INV-19c (UBB sigue sin leer el desafío de Agrícola: sólo lo abre una invitación de su dueña)'
+    ELSE 'FALLA INV-19c (la invitación de Andes le abrió a UBB el desafío de Agrícola, que nunca la invitó)' END AS resultado;
+  SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation WHERE challenge_id = :'D3') = 0
+    THEN 'PASA  INV-19d (y no tiene ninguna invitación a ese desafío)'
+    ELSE 'FALLA INV-19d (UBB lee una invitación a un desafío de Agrícola que Agrícola no envió)' END AS resultado;
+
+  -- Lo mismo sin cómplice: Andes se «invita» a sí misma con una capacidad propia.
+  SELECT pg_temp.soy(:'ANDES', '');
+  INSERT INTO capability (id, organization_id, subject_type, title, visibility, created_by)
+  VALUES (:'K9', :'ANDES', 'organizacion', 'Consultoria de procesos', 'institucional', :'MARIA');
+  SELECT pg_temp.intento(format(
+           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes con capacidad propia.'', ''en_shortlist'', %L, now(), %L)',
+           :'CY', :'ANDES', :'D3', :'K9', :'MARIA', :'MARIA')) AS "el candidato cruzado con capacidad propia (no es veredicto)";
+  SELECT CASE pg_temp.intento(format(
+           'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
+           :'IY', :'ANDES', :'CY', :'MARIA'))
+    WHEN 'rechazado' THEN 'PASA  INV-19e (ni se invita a sí misma sobre el desafío de Agrícola)'
+    ELSE 'FALLA INV-19e (Andes se envió a sí misma una invitación sobre el desafío de Agrícola)' END AS resultado;
+  SELECT pg_temp.soy(:'ANDES', 'invitacion');
+  SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D3') = 0
+    THEN 'PASA  INV-19f (y con el alcance declarado sigue sin leerlo)'
+    ELSE 'FALLA INV-19f (Andes se abrió a sí misma el desafío de Agrícola)' END AS resultado;
+
+  -- La dueña conserva lo suyo, y no encuentra invitaciones que no envió.
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D3' AND status = 'published') = 1
+               AND (SELECT count(*) FROM collaboration_invitation WHERE organization_id <> :'AGRI') = 0
+    THEN 'PASA  INV-19g (Agrícola conserva su desafío y no ve invitaciones de nadie más)'
+    ELSE 'FALLA INV-19g (el intento de Andes dejó huella en lo de Agrícola)' END AS resultado;
 COMMIT;

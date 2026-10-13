@@ -340,6 +340,31 @@ describe("invitaciones (RF-006, RF-007)", () => {
     expect(consulta.sql).toContain("expires_at > now()");
   });
 
+  it("un candidato colgado del desafío de OTRA organización no sirve para invitar: 404, no un 500 (C-4)", async () => {
+    // Por el API no se propone un candidato sobre un desafío que no se lee, pero
+    // la 0014 lo admite por SQL. La invitación sobre él le abriría ese desafío a
+    // la invitada, y la base la rechaza con la clave compuesta de la 0089. Sin
+    // traducir sale como error del driver —un 500 con el nombre de la
+    // restricción dentro—; traducido, es el 404 de lo ajeno, palabra por palabra.
+    const tx = fakeTx(base((sql) => {
+      if (/FROM match_candidate/.test(sql)) return [enShortlist];
+      if (/INSERT INTO collaboration_invitation/.test(sql)) {
+        throw Object.assign(new Error("insert or update on table … violates foreign key constraint"), {
+          code: "23503",
+          constraint: "collaboration_invitation_desafio_fkey",
+        });
+      }
+      return null;
+    }));
+    const error = await invitar(tx, ctx, "cand-1", {}).catch((e) => e);
+    expect(error).toMatchObject({
+      code: "VT_NOT_FOUND",
+      message: "Ese candidato no existe o no está disponible.",
+    });
+    expect(String(error.message)).not.toContain("collaboration_invitation_");
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event")), "y no deja rastro de un envío").toBe(false);
+  });
+
   it("una vigencia de cero o negativa es 400", async () => {
     for (const dias of [0, -1]) {
       const tx = fakeTx(base((sql) =>

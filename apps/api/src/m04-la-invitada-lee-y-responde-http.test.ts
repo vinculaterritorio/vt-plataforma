@@ -344,6 +344,17 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
 
   afterAll(async () => {
     const ag = ORG_AGRICOLA_LAS_VEGAS;
+    // C-4. El candidato que la otra empresa colgó de un desafío de ésta —y, si
+    // la base la hubiera dejado entrar, su invitación— es de ELLA: se borra con
+    // su inquilino. Con el de la dueña no se ve, y el borrado del desafío
+    // tropezaría con él.
+    await migrador.comoOrg(
+      ORG_ANDES_SPA,
+      `DELETE FROM collaboration_invitation
+        WHERE candidate_id IN (SELECT id FROM match_candidate WHERE challenge_id = ANY ($1::uuid[]))`,
+      [desafios],
+    );
+    await migrador.comoOrg(ORG_ANDES_SPA, `DELETE FROM match_candidate WHERE challenge_id = ANY ($1::uuid[])`, [desafios]);
     // En el orden de las claves: la invitación cuelga del candidato, el
     // candidato del desafío y de la capacidad.
     await migrador.comoOrg(ag, `DELETE FROM collaboration_invitation WHERE challenge_id = ANY ($1::uuid[])`, [desafios]);
@@ -357,8 +368,11 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     for (const org of [ORG_UBB, ORG_UNACH]) {
       await migrador.comoOrg(org, `DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
     }
-    // La bitácora de las dos organizaciones que escribieron sobre estos desafíos.
-    for (const org of [ag, ORG_UBB]) {
+    // La bitácora de las organizaciones que escribieron sobre estos desafíos. La
+    // de la otra empresa sólo tendría algo si la invitación cruzada de C-4
+    // hubiera entrado: se limpia igual, para que un rojo no deje residuo que
+    // después impida borrar su identidad.
+    for (const org of [ag, ORG_UBB, ORG_ANDES_SPA]) {
       await migrador.comoOrg(
         org,
         `DELETE FROM audit_event
@@ -742,6 +756,54 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(cerrado.status).toBe("closed");
     expect(cerrado.closureReason).toBe("Ya encontramos con quién trabajar.");
     expect(cerrado.visibleTo).toEqual({ owner: true, admissibilityReviewer: true, invitedOrganizations: 0 });
+  });
+
+  // ─────────────────────────────── C-4 del CONTRA: el candidato cruzado (13-10-2026)
+  it("OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404", async () => {
+    // La 0014 no impide, por SQL, que una organización cuelgue un candidato SUYO
+    // del desafío publicado de otra: la clave foránea es llana y la integridad
+    // referencial no pasa por RLS. Con la primera versión de la 0089 la
+    // invitación sobre ese candidato quedaba sellada con el desafío AJENO, y la
+    // invitada lo leía sin que su dueña la hubiera invitado nunca.
+    //
+    // D2 sigue publicado y a UnACh nadie la invitó a él.
+    expect((await pedir(`/challenges/${d2}`, SID_NO_INVITADA)).status).toBe(404);
+    const cruzado = (
+      await migrador.comoOrg<{ id: string }>(
+        ORG_ANDES_SPA,
+        `INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, status,
+                                      shortlisted_by, shortlisted_at, created_by)
+         VALUES ($1, $2, $3, 'manual', $4, 'en_shortlist', $5, now(), $5) RETURNING id`,
+        [ORG_ANDES_SPA, d2, capNoInvitada, FUNDAMENTO, identidadOtraEmpresa],
+      )
+    ).rows[0]!.id;
+
+    // La otra empresa invita por la ruta de verdad, con un rol que invita.
+    const res = await enviar(`/match-candidates/${cruzado}/actions/invite`, SID_OTRA_EMPRESA, { message: MENSAJE });
+    expect(res.status, await res.clone().text()).toBe(404);
+    const cuerpo = await json<Envelope>(res);
+    expect(cuerpo.error?.code).toBe("VT_NOT_FOUND");
+    // La misma frase que un candidato que no existe: no confirma que el desafío exista.
+    const inexistente = await json<Envelope>(
+      await enviar(`/match-candidates/${randomUUID()}/actions/invite`, SID_OTRA_EMPRESA, {}),
+    );
+    expect(cuerpo.error?.message).toBe(inexistente.error?.message);
+    // Ni el nombre de la restricción ni el de la tabla salen al cliente.
+    expect(JSON.stringify(cuerpo)).not.toContain("collaboration_invitation");
+
+    // No quedó invitación, y UnACh sigue sin leer el desafío por ninguna ruta.
+    const dejadas = await migrador.comoOrg(
+      ORG_ANDES_SPA,
+      `SELECT 1 FROM collaboration_invitation WHERE candidate_id = $1`,
+      [cruzado],
+    );
+    expect(dejadas.rowCount, "la invitación cruzada entró en la base").toBe(0);
+    expect((await pedir(`/challenges/${d2}`, SID_NO_INVITADA)).status).toBe(404);
+    expect((await invitados(SID_NO_INVITADA)).filas.map((x) => x.id)).not.toContain(d2);
+    const bandeja = await ok<{ items: Pendiente[] }>(await pedir("/work-queue", SID_NO_INVITADA));
+    expect(bandeja.items.filter((p) => p.desafioId === d2)).toEqual([]);
+    // Y la dueña no ve cambiar quién lo lee.
+    expect((await ok<Desafio>(await pedir(`/challenges/${d2}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
   });
 
   // ───────────────────────────────────────────── lo que NO cambia para quien invita

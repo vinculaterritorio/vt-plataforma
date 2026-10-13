@@ -129,8 +129,11 @@ const validacion = (mensaje: string): never => {
   throw new DomainError(ErrorCodes.VALIDATION_FAILED, mensaje);
 };
 
+/** La frase del 404, en un solo sitio: lo ajeno y lo inexistente dicen lo mismo. */
+const fraseDeNoEncontrado = (que: string): string => `${que} no existe o no está disponible.`;
+
 const noEncontrado = (que: string): never => {
-  throw new DomainError(ErrorCodes.NOT_FOUND, `${que} no existe o no está disponible.`);
+  throw new DomainError(ErrorCodes.NOT_FOUND, fraseDeNoEncontrado(que));
 };
 
 /** 0037: sólo se recomienda sobre un desafío que alguien envió a matching. */
@@ -565,6 +568,20 @@ export const invitar = async (
           collaboration_invitation_capacidad_visible: {
             mensaje: CAPACIDAD_RETIRADA,
             codigo: ErrorCodes.CONFLICT,
+          },
+          /*
+           * C-4 (#343, 13-10-2026). El desafío de una invitación es de la
+           * organización que invita, y lo impone la base con una clave
+           * compuesta. Por las rutas del API no se llega aquí: un candidato se
+           * propone sobre un desafío que la organización lee. Llega quien tenga
+           * un candidato colgado del desafío de OTRA —la 0014 lo admite por
+           * SQL—, y la invitación sobre él le abriría ese desafío a la invitada.
+           * Es lo ajeno, y lo ajeno responde 404 con la frase de siempre: ni un
+           * 500, ni una frase que confirme que ese desafío existe.
+           */
+          collaboration_invitation_desafio_fkey: {
+            mensaje: fraseDeNoEncontrado("Ese candidato"),
+            codigo: ErrorCodes.NOT_FOUND,
           },
         },
       ),

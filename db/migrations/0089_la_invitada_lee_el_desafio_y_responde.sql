@@ -99,6 +99,27 @@
 -- invitación se RECHAZA con un mensaje: no se invita por una capacidad
 -- retirada. Falla cerrado; antes de la 0089 esa invitación entraba.
 --
+-- ─── EL DESAFÍO DE UNA INVITACIÓN ES DE QUIEN INVITA (C-4, 13-10-2026) ──────
+-- El sello copia el desafío del CANDIDATO, y `match_candidate.challenge_id` es
+-- una clave llana a `challenge (id)` (0014): la integridad referencial no pasa
+-- por RLS, así que una organización puede colgar un candidato suyo del desafío
+-- publicado de otra sin poder leerlo. Hasta esta migración eso no abría nada.
+-- Con ella sí: la invitación sobre ese candidato quedaba sellada con el desafío
+-- AJENO, y la política de `challenge` se lo abría a la organización invitada.
+-- Medido el 13-10-2026 sobre la primera versión de esta migración (sello
+-- 8dc8092c), como `vt_app_runtime`: Andes cuelga un candidato del desafío de
+-- Agrícola con la capacidad compartida de UBB, invita, y UBB lee el desafío de
+-- Agrícola, que nunca la invitó (`INV-19c` de la suite, en rojo).
+--
+-- Lo cierra la clave `collaboration_invitation_desafio_fkey`, que ahora es
+-- COMPUESTA: `(challenge_id, organization_id) → challenge (id, organization_id)`.
+-- La invitación cruzada no entra, la escriba quien la escriba, y el relleno de
+-- abajo se niega a sellar una que ya exista. Se corrigió aquí y no en una
+-- migración nueva porque ésta no se había aplicado en ninguna base que no fuera
+-- desechable (LEARN-039). Que `match_candidate` admita el candidato cruzado NO
+-- se corrige aquí: es de la 0014, por sí solo no abre ninguna lectura, y pide
+-- su propia migración sobre una tabla con historia.
+--
 -- ─── POR QUÉ UN ALCANCE DECLARADO, Y PROPIO ─────────────────────────────────
 -- Como en la 0081: las políticas nuevas sólo se abren si el API declara
 -- `vt.alcance = 'invitacion'` en la transacción. Sin declararlo nada cambia
@@ -225,7 +246,9 @@ COMMENT ON COLUMN collaboration_invitation.invited_organization_id IS
   'INTERINA I-10; VT-M04-RF-006).';
 COMMENT ON COLUMN collaboration_invitation.challenge_id IS
   'El desafío al que se invita: el del candidato. Copia sellada por el motor; evita que la política '
-  'de lectura de challenge tenga que atravesar match_candidate, que la invitada no lee (0089).';
+  'de lectura de challenge tenga que atravesar match_candidate, que la invitada no lee (0089). Es '
+  'siempre de la organización que invita: lo impone la clave compuesta '
+  'collaboration_invitation_desafio_fkey, contra challenge (id, organization_id).';
 COMMENT ON COLUMN collaboration_invitation.capability_id IS
   'La capacidad por la que se invita: la del candidato. Copia sellada por el motor; le dice a la '
   'invitada cuál de sus capacidades motivó la invitación sin abrirle match_candidate (0089).';
@@ -256,6 +279,7 @@ DO $recuento$
 DECLARE
   sin_sello text;
   huerfanas text;
+  cruzadas  text;
 BEGIN
   SELECT string_agg(i.id::text, ', ' ORDER BY i.id) INTO sin_sello
     FROM collaboration_invitation i
@@ -274,6 +298,18 @@ BEGIN
     RAISE EXCEPTION '0089: hay invitaciones selladas contra una organización, un desafío o una capacidad que no existe: %',
       huerfanas;
   END IF;
+
+  -- C-4. Una invitación cuyo candidato cuelga del desafío de OTRA organización
+  -- (0014 no lo impide). Sellarla abriría ese desafío a quien ella nombra: no
+  -- se sella. La clave de abajo la rechazaría igual; aquí se dice cuáles son.
+  SELECT string_agg(i.id::text, ', ' ORDER BY i.id) INTO cruzadas
+    FROM collaboration_invitation i
+   WHERE NOT EXISTS (SELECT 1 FROM challenge d
+                      WHERE d.id = i.challenge_id AND d.organization_id = i.organization_id);
+  IF cruzadas IS NOT NULL THEN
+    RAISE EXCEPTION '0089: hay invitaciones sobre un desafío que no es de la organización que invita (su candidato cuelga de un desafío ajeno): %. Sellarlas abriría ese desafío a la organización que nombran.',
+      cruzadas;
+  END IF;
 END
 $recuento$;
 
@@ -290,10 +326,17 @@ ALTER TABLE collaboration_invitation
   ADD CONSTRAINT collaboration_invitation_invitada_fkey
   FOREIGN KEY (invited_organization_id) REFERENCES organization (id);
 
+-- C-4. COMPUESTA, con la organización: el desafío de una invitación es de la
+-- organización que invita, y lo impone el motor. Es la técnica de la 0036
+-- (`challenge_taxonomy_es_de_su_desafio`, contra el mismo índice único
+-- `challenge_id_organizacion_unico`). Con la clave llana `(challenge_id)` que
+-- esta migración llevaba al principio, una tercera organización colgaba un
+-- candidato suyo del desafío publicado de otra, invitaba sobre él y la política
+-- de `challenge` se lo abría a la invitada (medido el 13-10-2026, INV-19c).
 ALTER TABLE collaboration_invitation DROP CONSTRAINT IF EXISTS collaboration_invitation_desafio_fkey;
 ALTER TABLE collaboration_invitation
   ADD CONSTRAINT collaboration_invitation_desafio_fkey
-  FOREIGN KEY (challenge_id) REFERENCES challenge (id);
+  FOREIGN KEY (challenge_id, organization_id) REFERENCES challenge (id, organization_id);
 
 ALTER TABLE collaboration_invitation DROP CONSTRAINT IF EXISTS collaboration_invitation_capacidad_fkey;
 ALTER TABLE collaboration_invitation
@@ -365,7 +408,10 @@ COMMENT ON FUNCTION vt_organizacion_invitada() IS
 -- Decisiones A y D. Los desafíos AJENOS a los que el inquilino tiene una
 -- invitación vigente. La condición va escrita aquí entera y no confiada a la
 -- RLS de `collaboration_invitation` (que además la aplica el motor): la función
--- dice por sí sola qué autoriza.
+-- dice por sí sola qué autoriza. Lo que NO comprueba es de quién es el desafío
+-- de cada invitación: que es de la organización que la envió lo impone la clave
+-- compuesta `collaboration_invitation_desafio_fkey` (C-4), y esta función
+-- descansa en ella.
 CREATE OR REPLACE FUNCTION vt_desafios_con_invitacion_vigente() RETURNS uuid[]
 LANGUAGE sql
 STABLE
@@ -613,13 +659,21 @@ CREATE POLICY collaboration_invitation_la_responde_la_invitada ON collaboration_
 --
 -- TRES CONDICIONES DE ESTA MIGRACIÓN SON REDUNDANTES, y se dice porque la suite
 -- `db/tests/m04-la-invitada-lee-y-responde.sql` no puede acreditarlas por
--- separado (medido el 08-10-2026: quitar cada una la deja en 76 PASA):
+-- separado (medido el 08-10-2026 y otra vez el 13-10-2026: quitar cada una
+-- deja la suite sin ninguna FALLA):
 --   · `sent_to_matching_at IS NOT NULL`, aquí: el CHECK `challenge_matching_sellado`
 --     (0036) ya impide una fila publicada sin sello. Se conserva por si ese
 --     CHECK se retira un día.
 --   · `organization_id <> invited_organization_id`, en
---     `vt_desafios_con_invitacion_vigente()`: lo propio ya se lee por la
---     política del inquilino.
+--     `vt_desafios_con_invitacion_vigente()`. ES REDUNDANTE SÓLO DESDE EL
+--     13-10-2026, y por la clave compuesta de C-4: el desafío de una invitación
+--     es de quien invita, así que una invitación que una organización se hace
+--     a sí misma sólo nombra un desafío propio, que ya lee por la política del
+--     inquilino. Mientras la clave fue llana NO lo era, aunque esta cabecera lo
+--     dijera: con un candidato colgado del desafío de otra, a una organización
+--     le bastaba invitarse a sí misma para leerlo, y esta condición era lo
+--     único que lo impedía (medido: quitarla ponía `INV-19f` en rojo). Se
+--     conserva como segunda barrera de esa lectura.
 --   · el estado final y la hora en el WITH CHECK de la respuesta: los comprueba
 --     además el disparador, que es el que la suite acredita.
 -- Las demás condiciones tienen cada una su mutación en rojo.
@@ -689,6 +743,26 @@ BEGIN
                        'collaboration_invitation_capacidad_fkey');
   IF n <> 3 THEN
     RAISE EXCEPTION '0089: faltan claves foráneas del sello en collaboration_invitation; hay %', n;
+  END IF;
+  -- C-4. La del desafío es COMPUESTA, con la organización, en los dos lados y
+  -- en ese orden. Con la clave llana una invitación podía nombrar el desafío de
+  -- otra organización, y la política de más abajo se lo abría a la invitada.
+  SELECT count(*) INTO n
+    FROM pg_constraint k
+   WHERE k.conrelid = 'public.collaboration_invitation'::regclass
+     AND k.conname = 'collaboration_invitation_desafio_fkey'
+     AND k.contype = 'f'
+     AND k.confrelid = 'public.challenge'::regclass
+     AND (SELECT array_agg(a.attname::text ORDER BY u.ord)
+            FROM unnest(k.conkey) WITH ORDINALITY AS u(attnum, ord)
+            JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.attnum)
+         = ARRAY['challenge_id', 'organization_id']
+     AND (SELECT array_agg(a.attname::text ORDER BY u.ord)
+            FROM unnest(k.confkey) WITH ORDINALITY AS u(attnum, ord)
+            JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = u.attnum)
+         = ARRAY['id', 'organization_id'];
+  IF n <> 1 THEN
+    RAISE EXCEPTION '0089: collaboration_invitation_desafio_fkey debería ser (challenge_id, organization_id) contra challenge (id, organization_id): el desafío de una invitación es de quien invita';
   END IF;
 
   -- La regla de vigencia, caso por caso.
