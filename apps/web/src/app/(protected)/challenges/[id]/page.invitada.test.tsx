@@ -833,8 +833,12 @@ describe('ficha del desafío · se decide por `access`, no por la lista (0089, #
     await waitFor(() =>
       expect(screen.getByTestId('ciclo').getAttribute('data-presentado-por')).toBe('Agrícola Las Vegas Ltda.'),
     );
-    // Quien revisa SÍ lee la necesidad de origen: eso no cambió.
-    expect(getNeed).toHaveBeenCalledWith('need-1');
+    // Quien revisa SÍ lee la necesidad de origen: eso no cambió. Se ESPERA: la
+    // petición sale de un efecto que corre después de pintar el ciclo, y
+    // afirmarlo en el mismo instante era una carrera. Con la máquina cargada
+    // falló en la suite completa del 13-10-2026 («Number of calls: 0»), y a
+    // solas pasaba 3 de 3.
+    await waitFor(() => expect(getNeed).toHaveBeenCalledWith('need-1'));
     expect(screen.getByText('Sólo lectura.').parentElement?.textContent).toMatch(/revisión de admisibilidad/);
     expect(screen.queryByRole('region', { name: /invitaci/i })).toBeNull();
   });
