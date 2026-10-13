@@ -67,3 +67,6 @@ Resolver evidencia incompleta #343, corregir defectos si aparecen, verificar, in
 ## Archivos de evidencia
 
 RESULTADO.md (dictamen en elaboración),base.log,http.log,e2e.log,quick.log,gate.log,vigilar.log (dos corridas). No inventariar otra vez ni reconstruir solución integrada.
+## Resultado al reanudar (2026-10-13)
+
+Gate propio completado: EXIT 0 en 9m33.559s, código evaluado `fba891b085b8d98b53ae0402986b1fd40df44702`; cifras y límites en RESULTADO.md y gate.log. El baseline L-213 de otra sesión en f2ecad02 coincide en conteos, no se atribuye a Codex. `origin/main` consultado tras fetch = `c207e5aad04984dbc440463323b0608e0e0eefc5`, delta sólo incidentes/orquestación/LEDGER. Candado libre. Pendiente: registrar gate, refrescar e integrar con `integrar-rama`, sin paso de modificar el árbol principal ajeno; publicar evidencia final y confirmar por lectura issue/Project. Vigilar productivo sigue limitado: no autenticación real medida aquí.
