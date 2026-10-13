@@ -38,7 +38,9 @@
 -- El más protector que se puede sostener con evidencia, en este orden:
 --
 --   1. quien firmó el ÚLTIMO evento `CapabilityUpdated` de esa capacidad en la
---      bitácora de su organización, si hay alguno;
+--      bitácora de su organización, si hay alguno. El último ESCRITO: por
+--      `audit_event.id`, no por `occurred_at`, que es la hora en que empezó la
+--      transacción y puede dejar al revés dos ediciones solapadas;
 --   2. si no hay ninguno, quien la registró (`created_by`): nadie más ha
 --      editado su contenido desde la aplicación;
 --   3. si tampoco consta quién la registró, queda NULL. Esa fila ya no se
@@ -75,7 +77,8 @@
 --   · si la tiene (un stack local levantado desde un `main` anterior), una
 --     edición hecha en ese intervalo NO mueve la columna y quien editó podría
 --     validar hasta que el API nuevo arranque. Volver a ejecutar esta
---     migración no lo repara: sólo rellena donde falta. Se evita recreando el
+--     migración no lo repara —sólo rellena donde falta—, pero lo DETECTA: su
+--     verificación aborta nombrando esas capacidades. Se evita recreando el
 --     contenedor del API tras integrar.
 --
 -- ─── LEARN-061 / #339 ───────────────────────────────────────────────────────
@@ -87,9 +90,15 @@
 -- un bloqueo exclusivo que dura hasta el COMMIT, y un ROLLBACK la deshace. El
 -- bloqueo alcanza a `audit_event`, donde escribe casi toda la aplicación: son
 -- milisegundos, y con `lock_timeout` la migración falla pronto en vez de
--- encolar a nadie. Antes de añadir la clave cuenta, con identificadores, lo
--- que el relleno dejó sin sellar y lo que la clave rechazaría. `convalidated`
--- no se usa como evidencia.
+-- encolar a nadie. Antes de añadir la clave VERIFICA el valor de cada
+-- capacidad contra la bitácora —no sólo que no quedó nulo—, por un camino
+-- distinto del que usó el relleno, y cuenta lo que la clave rechazaría; las dos
+-- cosas con identificadores. `convalidated` no se usa como evidencia.
+--
+-- El relleno y la verificación tienen prueba en la puerta:
+-- `db/tests/m02-quien-edito-por-ultima-vez.sql` los ejecuta, copiados tal
+-- cual, sobre filas plantadas (con una y dos ediciones, sin autora, con eventos
+-- de otra organización y de otro tipo, con un valor ya escrito).
 --
 -- ─── LO QUE NO SE HACE ──────────────────────────────────────────────────────
 -- Ni política RLS nueva ni cambio en las dos de `capability` (0013): abrir una
@@ -111,7 +120,9 @@
 -- `created_by`.
 --
 -- Idempotente: ADD COLUMN IF NOT EXISTS, DROP CONSTRAINT IF EXISTS antes del
--- alta, y el relleno sólo escribe donde falta el valor.
+-- alta, y el relleno sólo escribe donde falta el valor. Una segunda pasada no
+-- pisa nada; si encuentra un valor ya escrito que contradice la bitácora, la
+-- verificación aborta y no cambia nada.
 -- =============================================================================
 
 BEGIN;
@@ -165,50 +176,88 @@ COMMENT ON COLUMN capability.last_edited_by IS
 ALTER TABLE capability  NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE audit_event NO FORCE ROW LEVEL SECURITY;
 
+-- Las dos piezas que siguen —el relleno y su verificación— van entre marcas
+-- porque `db/tests/m02-quien-edito-por-ultima-vez.sql` las lleva COPIADAS y las
+-- ejecuta sobre filas plantadas: una suite de la puerta entra por la entrada
+-- estándar y no puede leer este archivo. Que la copia sea idéntica lo comprueba
+-- `scripts/pruebas/relleno-0091-es-el-de-la-migracion.test.mjs`. Esta migración
+-- no se edita una vez aplicada; lo que esa prueba vigila es la copia.
+
 -- Las capacidades que ya existen. Sólo se escribe donde falta el valor y hay
 -- uno que poner: una fila sin autora y sin ediciones se queda como está.
+--
+-- «La última edición» es la última ESCRITA: se ordena por `audit_event.id`, no
+-- por `occurred_at`. `occurred_at` es `now()`, la hora en que EMPEZÓ la
+-- transacción, y dos ediciones solapadas de la misma capacidad pueden quedar al
+-- revés: gana la fila quien toma el bloqueo, no quien empezó antes. El `id` se
+-- reparte al insertar el evento, con la fila ya bloqueada, así que sigue el
+-- orden real en que se escribió el contenido.
+-- >>> 0091:relleno
 UPDATE capability c
    SET last_edited_by = r.quien
   FROM (
-        SELECT k.id,
-               COALESCE(
-                 (SELECT e.actor_identity
-                    FROM audit_event e
-                   WHERE e.organization_id = k.organization_id
-                     AND e.subject_type = 'capability'
-                     AND e.subject_id = k.id
-                     AND e.event_type = 'CapabilityUpdated'
-                     AND e.actor_identity IS NOT NULL
-                   ORDER BY e.occurred_at DESC, e.id DESC
-                   LIMIT 1),
-                 k.created_by
-               ) AS quien
+        SELECT k.id, COALESCE(u.actor_identity, k.created_by) AS quien
           FROM capability k
+          LEFT JOIN (
+                SELECT DISTINCT ON (e.organization_id, e.subject_id)
+                       e.organization_id, e.subject_id, e.actor_identity
+                  FROM audit_event e
+                 WHERE e.subject_type = 'capability'
+                   AND e.event_type = 'CapabilityUpdated'
+                   AND e.actor_identity IS NOT NULL
+                 ORDER BY e.organization_id, e.subject_id, e.id DESC
+               ) u ON u.organization_id = k.organization_id
+                  AND u.subject_id = k.id
          WHERE k.last_edited_by IS NULL
        ) r
  WHERE r.id = c.id
    AND r.quien IS NOT NULL;
+-- <<< 0091:relleno
 
--- Lo que el relleno no pudo sellar y lo que la clave de abajo rechazaría, CON
--- IDENTIFICADORES. No corrige nada: aborta y dice qué mirar.
-DO $recuento$
+-- La verificación: el VALOR, contra la bitácora, y no sólo «no quedó nulo».
+--
+-- De TODA capacidad, no sólo de las recién rellenadas: `last_edited_by` es
+-- quien firmó su última edición en la bitácora de su organización y, si no
+-- consta ninguna, quien la registró (o NULL si tampoco consta). Es cierto tras
+-- el relleno y sigue siéndolo con el API que acompaña a esta migración, que
+-- escribe la columna y el evento en la misma transacción. Si deja de serlo es
+-- que alguien editó sin mover la columna —un API anterior, después de aplicar
+-- esto— y entonces quien reescribió el texto podría validarlo: se aborta y se
+-- dice cuáles, con identificadores.
+--
+-- Se calcula por OTRO camino que el relleno (el mayor `id` y su fila, en vez de
+-- DISTINCT ON), para que un error en uno no lo repita el otro. No corrige
+-- nada. Y lo que la clave de abajo rechazaría, también con identificadores.
+-- >>> 0091:verificacion
+DO $verificacion$
 DECLARE
-  sin_sello text;
+  cuantas   bigint;
+  muestra   text;
   huerfanas text;
 BEGIN
-  SELECT string_agg(c.id::text, ', ' ORDER BY c.id) INTO sin_sello
-    FROM capability c
-   WHERE c.last_edited_by IS NULL
-     AND (c.created_by IS NOT NULL
-          OR EXISTS (SELECT 1 FROM audit_event e
-                      WHERE e.organization_id = c.organization_id
-                        AND e.subject_type = 'capability'
-                        AND e.subject_id = c.id
-                        AND e.event_type = 'CapabilityUpdated'
-                        AND e.actor_identity IS NOT NULL));
-  IF sin_sello IS NOT NULL THEN
-    RAISE EXCEPTION '0091: hay capacidades con autora o con ediciones en la bitácora que quedaron sin last_edited_by: %',
-      sin_sello;
+  WITH ultima AS (
+         SELECT e.organization_id, e.subject_id, max(e.id) AS evento
+           FROM audit_event e
+          WHERE e.subject_type = 'capability'
+            AND e.event_type = 'CapabilityUpdated'
+            AND e.actor_identity IS NOT NULL
+          GROUP BY e.organization_id, e.subject_id
+       ),
+       malas AS (
+         SELECT c.id
+           FROM capability c
+           LEFT JOIN ultima u ON u.organization_id = c.organization_id
+                             AND u.subject_id = c.id
+           LEFT JOIN audit_event e ON e.id = u.evento
+          WHERE c.last_edited_by IS DISTINCT FROM COALESCE(e.actor_identity, c.created_by)
+       )
+  SELECT (SELECT count(*) FROM malas),
+         (SELECT string_agg(m.id::text, ', ' ORDER BY m.id)
+            FROM (SELECT id FROM malas ORDER BY id LIMIT 20) m)
+    INTO cuantas, muestra;
+  IF cuantas > 0 THEN
+    RAISE EXCEPTION '0091: % capacidad(es) con un last_edited_by que no es quien firmó su última edición en la bitácora ni, a falta de ediciones, quien la registró (hasta 20): %',
+      cuantas, muestra;
   END IF;
 
   SELECT string_agg(c.id::text, ', ' ORDER BY c.id) INTO huerfanas
@@ -219,7 +268,8 @@ BEGIN
     RAISE EXCEPTION '0091: hay capacidades cuyo last_edited_by no es una identidad que exista: %', huerfanas;
   END IF;
 END
-$recuento$;
+$verificacion$;
+-- <<< 0091:verificacion
 
 -- La clave, dentro de la ventana: su validación es una consulta, y con la
 -- tabla forzada no vería las filas.
