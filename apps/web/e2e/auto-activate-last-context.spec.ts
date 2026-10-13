@@ -347,11 +347,19 @@ test.describe("#337 · si la última membresía ya no está vigente no se abre n
         "dijo «Abriendo tu último contexto…» y no abrió ninguno: la frase era falsa",
       ).toEqual([]);
 
-      // El aviso no empeora la accesibilidad de la pantalla: se mide con él y
-      // sin él, sobre el mismo estado.
+      /*
+       * Con el aviso a la vista, ninguna infracción `critical` NI `serious`
+       * (S4 del CONTRA de #337). Para axe son «serious» un contraste que no
+       * llega, un control sin nombre accesible o un `aria-*` mal puesto: justo
+       * lo que un aviso nuevo puede traer. Mirar sólo `critical` los dejaba
+       * pasar. La otra mitad —que con el aviso no haya MÁS infracciones que
+       * sin él, del impacto que sean— la mide la prueba siguiente.
+       */
       const conAviso = await analizar(page);
       expect(
-        conAviso.filter((v) => v.impact === "critical").map((v) => v.id),
+        conAviso
+          .filter((v) => v.impact === "critical" || v.impact === "serious")
+          .map((v) => `${v.impact} · ${v.id}`),
         comoTexto("/mi-trabajo con el aviso", conAviso),
       ).toEqual([]);
 
