@@ -690,6 +690,104 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
     });
   });
 
+  /**
+   * H-10 del CONTRA de la segunda vuelta: dos mensajes mandaban a alguien que
+   * tampoco puede. Aquí se mide el texto de `motivoDeNoRetirarDictamen` con las
+   * filas del hallazgo, por las dos puertas por las que sale: el 403 de
+   * `validarCapacidad` y el motivo de la proyección, que tienen que coincidir.
+   */
+  describe("H-10: quién puede quitar el dictamen, dicho sin mandar a quien tampoco puede", () => {
+    const AUTORA = OTRA;
+    const VALIDADORA = TERCERA;
+    const CUARTA = "77777777-0000-4000-8000-000000000077";
+
+    /** El mismo mensaje por el 403 y por la pantalla; si difieren, falla aquí. */
+    const mensajeAlQuitar = async (fila: Record<string, unknown>, gestoras: string[]) => {
+      const completa = { subject_type: "organizacion", title: "T", validated_at: new Date().toISOString(), ...fila };
+      const delError = (
+        (await validarCapacidad(conFila(completa, gestoras), ctx, CAP, "declarada").catch(
+          (e: Error) => e,
+        )) as Error
+      ).message;
+      const dto = (await buscarCapacidades(conFila(completa, gestoras), ctx, {}))[0]!;
+      expect(dto.puedeRetirarDictamen).toBe(false);
+      expect(dto.motivoNoPuedeRetirarDictamen, "la pantalla y el 403 dicen lo mismo").toBe(delError);
+      expect(delError).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+      return delError;
+    };
+
+    // (a) A registró, YO edité por última vez, C validó.
+    const editadaPorMi = { validation_status: "validada", created_by: AUTORA, last_edited_by: YO, validated_by: VALIDADORA };
+
+    it("(a) autora A, editora yo, validadora C y nadie más: sólo se nombra a quien la validó", async () => {
+      const mensaje = await mensajeAlQuitar(editadaPorMi, [AUTORA, YO, VALIDADORA]);
+      expect(mensaje).toMatch(/editaste tú por última vez/i);
+      expect(mensaje).toMatch(/puede quitarla quien la validó\./i);
+      // La única «otra persona gestora» es la autora, que tampoco puede.
+      expect(mensaje).not.toMatch(/otra persona gestora/i);
+      expect(mensaje).not.toMatch(/persona gestora que no/i);
+      // Y el paso que siempre existe.
+      expect(mensaje).toMatch(/edítala/i);
+    });
+
+    it("(a) con una cuarta gestora que ni registró ni editó: también se la nombra, y se dice cuál", async () => {
+      const mensaje = await mensajeAlQuitar(editadaPorMi, [AUTORA, YO, VALIDADORA, CUARTA]);
+      expect(mensaje).toMatch(/quien la validó, o una persona gestora que no la haya registrado ni editado/i);
+    });
+
+    it("(a) si quien la validó ya no es gestora y no queda nadie más: se dice, y queda el paso de editar", async () => {
+      const mensaje = await mensajeAlQuitar(editadaPorMi, [AUTORA, YO]);
+      expect(mensaje).toMatch(/no queda en tu universidad nadie que pueda quitarla/i);
+      expect(mensaje).not.toMatch(/quien la validó/i);
+      expect(mensaje).toMatch(/edítala/i);
+    });
+
+    it("(a) lo mismo con un rechazo: quién puede retirarlo, y que corregir el contenido la devuelve a declarada", async () => {
+      const rechazada = { ...editadaPorMi, validation_status: "rechazada" };
+      const mensaje = await mensajeAlQuitar(rechazada, [AUTORA, YO, VALIDADORA]);
+      expect(mensaje).toMatch(/rechazo/i);
+      expect(mensaje).toMatch(/puede retirarlo quien la rechazó\./i);
+      expect(mensaje).not.toMatch(/otra persona gestora/i);
+      // No se promete que «otra persona gestora podrá validarla»: con dos
+      // gestoras, después de que edite la segunda no queda quien valide.
+      expect(mensaje).not.toMatch(/podrá validarla/i);
+      expect(mensaje).toMatch(/vuelve a «declarada»/i);
+    });
+
+    // (b) No consta quién la registró; C la validó; pregunta otra gestora.
+    const sinAutora = { validation_status: "validada", created_by: null, last_edited_by: null, validated_by: VALIDADORA };
+
+    it("(b) sin autora: no se dice «sólo puede quitarla quien la puso», porque editarla también la anula", async () => {
+      const mensaje = await mensajeAlQuitar(sinAutora, [YO, VALIDADORA]);
+      expect(mensaje).toMatch(/no consta quién registró/i);
+      expect(mensaje).not.toMatch(/sólo puede/i);
+      expect(mensaje).toMatch(/puede quitarla quien la validó/i);
+      expect(mensaje).toMatch(/edítala/i);
+      expect(mensaje).toMatch(/vuelve a «declarada»/i);
+    });
+
+    it("(b) sin autora y sin que quien la validó siga de gestora: queda sólo el paso de editar", async () => {
+      const mensaje = await mensajeAlQuitar(sinAutora, [YO]);
+      expect(mensaje).not.toMatch(/quien la validó/i);
+      expect(mensaje).not.toMatch(/sólo puede/i);
+      expect(mensaje).toMatch(/edítala/i);
+    });
+
+    it("(b) sin autora, sobre un rechazo: tampoco promete que después se pueda validar (I-14)", async () => {
+      const mensaje = await mensajeAlQuitar({ ...sinAutora, validation_status: "rechazada" }, [YO, VALIDADORA]);
+      expect(mensaje).toMatch(/rechazo/i);
+      expect(mensaje).not.toMatch(/sólo puede/i);
+      expect(mensaje).not.toMatch(/podrá validarla|validarla de nuevo/i);
+    });
+
+    it("el paso de editar existe de verdad: un cambio real sobre una validada sin autora la deja declarada", async () => {
+      const tx = conFila({ ...sinAutora, title: "Antes", subject_type: "organizacion" });
+      await actualizarCapacidad(tx, ctx, CAP, { title: "Después" });
+      const upd = tx.calls.find((c) => c.sql.includes("UPDATE capability"))!;
+      expect(upd.sql).toContain("validation_status = 'declarada'");
+    });
+  });
+
   it("entre declarada y en_revision no hay dictamen: la autora pide revisión y la retira", async () => {
     const mia = { created_by: YO, last_edited_by: YO };
     await expect(

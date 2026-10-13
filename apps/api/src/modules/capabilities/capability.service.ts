@@ -253,25 +253,86 @@ const impedimentoParaRetirarDictamen = (fila: Row, yo: string): Impedimento | nu
   return impedimentoParaDictaminar(fila, yo);
 };
 
+/**
+ * Quién queda, entre las gestoras de la universidad, que pueda retirar este
+ * dictamen —además de quien pregunta, que no puede—. Se pregunta para no mandar
+ * a nadie a quien tampoco puede (H-10 del CONTRA): «que la quite otra persona
+ * gestora» era mentira cuando la única otra era la autora.
+ *
+ *   · `quienDictamino`: sigue siendo gestora activa. Puede haber dejado de
+ *     serlo, y entonces nombrarla es mandar a una puerta cerrada.
+ *   · `otra`: alguien que no la registró, no la editó por última vez ni la
+ *     selló. Sin autora no hay «otra»: sólo retira quien dictaminó (I-14).
+ */
+const quienPuedeRetirarElDictamen = (
+  fila: Row,
+  gestoras: ReadonlySet<string>,
+): { quienDictamino: boolean; otra: boolean } => {
+  const autora = fila.created_by ? String(fila.created_by) : null;
+  const editora = ultimaEditora(fila);
+  const selladora = fila.validated_by ? String(fila.validated_by) : null;
+  let otra = false;
+  if (autora !== null) {
+    for (const gestora of gestoras) {
+      if (gestora !== autora && gestora !== editora && gestora !== selladora) {
+        otra = true;
+        break;
+      }
+    }
+  }
+  return { quienDictamino: selladora !== null && gestoras.has(selladora), otra };
+};
+
+/**
+ * Qué pasó y un paso que EXISTA. Dos correcciones del CONTRA (H-10):
+ *
+ *   (a) decía «puede quitarla quien la validó u otra persona gestora de tu
+ *       universidad» a la última editora de una capacidad que otra registró:
+ *       la única «otra» era la autora, que tampoco puede. Ahora se nombra sólo
+ *       a quien de verdad puede, y si no queda nadie, se dice;
+ *   (b) sin autora decía «sólo puede quitarla quien la puso», y no es verdad:
+ *       cualquier gestora la devuelve a «declarada» editando su contenido.
+ *
+ * El paso que siempre existe es ése: un cambio real anula el dictamen (I-13).
+ * No se promete lo que venga después: que «otra persona podrá validarla»
+ * depende de cuántas gestoras queden, y sin autora no se valida (I-14).
+ */
 const motivoDeNoRetirarDictamen = (
   dictamen: "validada" | "rechazada",
   impedimento: Impedimento,
+  quien: { quienDictamino: boolean; otra: boolean },
 ): string => {
+  const esValidacion = dictamen === "validada";
+  const nombres: string[] = [];
+  if (quien.quienDictamino) nombres.push(esValidacion ? "quien la validó" : "quien la rechazó");
+  if (quien.otra) nombres.push("una persona gestora que no la haya registrado ni editado por última vez");
+  const verbo = esValidacion ? "Puede quitarla" : "Puede retirarlo";
+  const quienPuede =
+    nombres.length > 0
+      ? `${verbo} ${nombres.join(", o ")}.`
+      : esValidacion
+        ? "Hoy no queda en tu universidad nadie que pueda quitarla."
+        : "Hoy no queda en tu universidad nadie que pueda retirarlo.";
+  const editar = esValidacion
+    ? "Si lo que cambió es el contenido, edítala: al guardar un cambio vuelve a «declarada»."
+    : "Si corriges su contenido, edítala y guárdala: con un cambio vuelve a «declarada».";
+
   if (impedimento === "sin_autora") {
-    return dictamen === "validada"
-      ? "No consta quién registró esta capacidad, así que su validación sólo puede quitarla quien la puso."
-      : "No consta quién registró esta capacidad, así que su rechazo sólo puede retirarlo quien lo puso.";
+    const quePaso = esValidacion
+      ? "No consta quién registró esta capacidad, así que no se puede comprobar que quite su validación una persona distinta de quien la escribió."
+      : "No consta quién registró esta capacidad, así que no se puede comprobar que retire su rechazo una persona distinta de quien la escribió.";
+    // Sin autora no se nombra a «nadie»: el paso de editar basta y existe.
+    return quien.quienDictamino ? `${quePaso} ${quienPuede} ${editar}` : `${quePaso} ${editar}`;
   }
+
   const deQuien =
     impedimento === "es_la_autora"
       ? "una capacidad que registraste tú"
       : "una capacidad cuyo contenido editaste tú por última vez";
-  return dictamen === "validada"
-    ? `No puedes quitar la validación que otra persona puso a ${deQuien}. ` +
-        "Puede quitarla quien la validó u otra persona gestora de tu universidad. " +
-        "Si lo que cambió es el contenido, edítala: al guardar un cambio vuelve a «declarada»."
-    : `No puedes revertir el rechazo que otra persona puso a ${deQuien}. ` +
-        "Corrige su contenido y guárdala: con un cambio vuelve a «declarada» y otra persona gestora podrá validarla.";
+  const quePaso = esValidacion
+    ? `No puedes quitar la validación que otra persona puso a ${deQuien}.`
+    : `No puedes revertir el rechazo que otra persona puso a ${deQuien}.`;
+  return `${quePaso} ${quienPuede} ${editar}`;
 };
 
 /**
@@ -362,8 +423,27 @@ const loQuePuedeQuienMira = (fila: Row, propia: boolean, quien: QuienMira): LoQu
       : null,
     puedeRetirarDictamen: dictamen !== null && impedimentoRetirar === null,
     motivoNoPuedeRetirarDictamen:
-      dictamen && impedimentoRetirar ? motivoDeNoRetirarDictamen(dictamen, impedimentoRetirar) : null,
+      dictamen && impedimentoRetirar
+        ? motivoDeNoRetirarDictamen(
+            dictamen,
+            impedimentoRetirar,
+            quienPuedeRetirarElDictamen(fila, quien.gestoras),
+          )
+        : null,
   };
+};
+
+/**
+ * ¿Hay que saber quién más es gestora para redactar el motivo de esta fila?
+ * Sí cuando quien mira no puede dictaminar por haberla registrado o editado
+ * («tiene que hacerlo otra persona», o no queda otra: P3b), y sí cuando no
+ * puede retirar un dictamen (a quién se nombra: H-10). El de «sin autora» al
+ * validar no nombra a nadie.
+ */
+const elMotivoNombraAOtras = (fila: Row, yo: string): boolean => {
+  const impedimento = impedimentoParaDictaminar(fila, yo);
+  if (impedimento !== null && impedimento !== "sin_autora") return true;
+  return esDictamen(fila.validation_status) && impedimentoParaRetirarDictamen(fila, yo) !== null;
 };
 
 const proyectar = (fila: Row, quien: QuienMira): CapacidadVisible => {
@@ -424,11 +504,7 @@ const proyectarParaQuienMira = async (
 
   const hayMotivoQueRedactar =
     motivoDeNoMantener === null &&
-    filas.some((f) => {
-      if (String(f.organization_id) !== organizacion) return false;
-      const impedimento = impedimentoParaDictaminar(f, yo);
-      return impedimento !== null && impedimento !== "sin_autora";
-    });
+    filas.some((f) => String(f.organization_id) === organizacion && elMotivoNombraAOtras(f, yo));
   const gestoras = hayMotivoQueRedactar ? await gestorasDeLaUniversidad(t, ctx) : new Set<string>();
   const quien: QuienMira = { organizacion, yo, motivoDeNoMantener, gestoras };
   return filas.map((f) => proyectar(f, quien));
@@ -754,7 +830,15 @@ export const validarCapacidad = async (
       // `declarada` o `en_revision` sobre una validada o rechazada: se borra el
       // sello de quien dictaminó. Lo retira quien podría darlo, o quien lo puso.
       const impedimento = impedimentoParaRetirarDictamen(cap, yo);
-      if (impedimento) prohibido(motivoDeNoRetirarDictamen(cap.validation_status, impedimento));
+      if (impedimento) {
+        prohibido(
+          motivoDeNoRetirarDictamen(
+            cap.validation_status,
+            impedimento,
+            quienPuedeRetirarElDictamen(cap, await gestorasDeLaUniversidad(t, ctx)),
+          ),
+        );
+      }
     }
 
     const fila = rows(
