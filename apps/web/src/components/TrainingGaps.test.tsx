@@ -325,8 +325,11 @@ describe("TrainingGaps", () => {
     const fila = await screen.findByTestId("gap-g-1");
     fireEvent.click(within(fila).getByRole("button", { name: /retirar del ecosistema/i }));
 
-    const aviso = await screen.findByRole("status");
-    expect(aviso.textContent).toMatch(/no estaba en ningún grupo/i);
+    // Por el texto y no por el rol, igual que arriba: «Cargando…» también es
+    // un `role="status"` y, con la máquina cargada, llegaba antes (puerta del
+    // 13-10 sobre `8cf3a7ce`).
+    const aviso = await screen.findByText(/no estaba en ningún grupo/i);
+    expect(aviso.getAttribute("role")).toBe("status");
   });
 
   it("la brecha compartida por OTRA no ofrece retirarla", async () => {

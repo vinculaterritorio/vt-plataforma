@@ -57,10 +57,25 @@
  *    son los tres de Agrícola, así que entra.
  * Lo que la lectura NO puede dar: que `psql` acepte cada sentencia tal como
  * está escrita. Eso lo dice la primera corrida.
+ *
+ * TERCERA REVISIÓN, 13-10-2026 (concilio, P7; W-1 y Q-1 del CONTRA). Tres
+ * pruebas nuevas, al final, ESCRITAS Y NO EJECUTADAS (`playwright test --list`
+ * las colecciona; correrlas es del supervisor):
+ *  · P7: la dueña INVITA POR LA PANTALLA —busca la capacidad, la propone, la
+ *    pasa a la lista corta e invita—, la invitada entra por «Mi trabajo», lee
+ *    y acepta, y la dueña lee la respuesta con su atribución. Se siembran el
+ *    desafío publicado y la capacidad; el candidato y la invitación NO.
+ *  · W-1: con la ficha de la dueña abierta, la invitada responde; al anotar
+ *    encima, el 409 pone la lista al día sin recargar la página.
+ *  · Q-1: la nota con que quien invita registra un rechazo no la lee la
+ *    invitada, que es lo que dice el texto junto al campo.
+ * La limpieza dejó de ser de mejor esfuerzo: borra también el rastro en la
+ * bitácora, cuenta lo que queda y LANZA si no es cero.
  */
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComo, SEMILLA } from "./sesion";
 import { consultar, lit, valor } from "./oraculo";
+import { analizar, comoTexto } from "./axe";
 
 const MARCA = `m04inv-${Date.now().toString(36)}`;
 const AGRICOLA = SEMILLA.rodrigo.organizationId;
@@ -109,11 +124,14 @@ const A_LAS_22_30_DE_CHILE =
   "((date_trunc('day', now() AT TIME ZONE 'America/Santiago') + interval '14 days 22 hours 30 minutes')" +
   " AT TIME ZONE 'America/Santiago')";
 
-/** Un desafío de Agrícola publicado, con UnACh invitada. Devuelve los dos ids. */
-function desafioConInvitacion(
-  titulo: string,
-  vence: string = EN_DOS_SEMANAS,
-): { desafio: string; invitacion: string } {
+/** Los desafíos que sembró este fichero: con ellos se limpia y se cuenta el rastro. */
+const sembrados: string[] = [];
+
+/**
+ * Un desafío de Agrícola PUBLICADO, y nada más: sin candidato y sin invitación.
+ * Es de donde parte la prueba en que la dueña invita por la pantalla.
+ */
+function desafioPublicado(titulo: string): string {
   const desafio = insertar(
     `INSERT INTO challenge (organization_id, created_by, title, objective, scope)
      VALUES (${lit(AGRICOLA)}::uuid, ${lit(RODRIGO)}::uuid, ${lit(titulo)},
@@ -133,6 +151,16 @@ function desafioConInvitacion(
       WHERE id=${lit(desafio)}`,
     "el envío a matching",
   );
+  sembrados.push(desafio);
+  return desafio;
+}
+
+/** Un desafío de Agrícola publicado, con UnACh invitada. Devuelve los dos ids. */
+function desafioConInvitacion(
+  titulo: string,
+  vence: string = EN_DOS_SEMANAS,
+): { desafio: string; invitacion: string } {
+  const desafio = desafioPublicado(titulo);
   const candidato = insertar(
     `INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, status,
                                   shortlisted_by, shortlisted_at, created_by)
@@ -179,18 +207,72 @@ test.beforeAll(() => {
   );
 });
 
+/** Un uuid que no es de nadie: para que un `IN (…)` no quede vacío. */
+const NINGUNO = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * Lo que este fichero dejó en la base, tabla por tabla; cadena vacía si nada.
+ * Mira por los ids que sembró Y por la marca del título: una fila que se
+ * hubiera creado sin apuntarse en `sembrados` también cuenta.
+ */
+function rastro(): string {
+  const ids = [NINGUNO, ...sembrados].map(lit).join(", ");
+  const marca = lit(`${MARCA}%`);
+  return valor(
+    `select coalesce(nullif(string_agg(tabla || '=' || n, ', ' order by tabla), ''), 'nada') from (
+       select 'challenge' as tabla, count(*) as n from challenge where id in (${ids}) or title like ${marca}
+       union all select 'match_candidate', count(*) from match_candidate where challenge_id in (${ids})
+       union all select 'collaboration_invitation', count(*) from collaboration_invitation
+                  where challenge_id in (${ids}) or message like ${marca}
+       union all select 'audit_event', count(*) from audit_event
+                  where subject_id::text in (${ids}, ${lit(capacidad || NINGUNO)})
+       union all select 'capability', count(*) from capability where title like ${marca}
+     ) q where n > 0`,
+  );
+}
+
+/**
+ * LIMPIEZA SIN RASTRO (concilio del 13-10-2026, P7). Hasta ese día eran cuatro
+ * `DELETE` por `consultar`, que no lanza: si uno fallaba nadie se enteraba, y
+ * lo que NUNCA se borraba era la bitácora. Cada propuesta, cada paso a la lista
+ * corta, cada invitación y cada respuesta hechas por la pantalla dejan un
+ * evento (`audit_event`, con el desafío en `subject_id`), y se quedaban ahí.
+ *
+ * Mismo molde que `retirarSinRastro` de `administracion.ts`: todo en UN
+ * `psql -c`, que el servidor ejecuta como una sola transacción —o se va entero
+ * o no se toca nada—, con `valor`, que lanza con el error de la base; después
+ * se CUENTA lo que quedó y se lanza si no es cero.
+ *
+ * Borra filas de `audit_event`, y sólo éstas: las que hablan de los desafíos,
+ * los candidatos, las invitaciones y la capacidad que creó este fichero, en la
+ * base de la suite, que nace y muere con cada corrida. No es la bitácora de
+ * nadie. Las sesiones de María, Rodrigo y Carla son de la semilla y no se tocan.
+ *
+ * El orden lo fijan las claves foráneas (leídas del catálogo de una base con la
+ * 0089 el 13-10-2026): la invitación cuelga del candidato, del desafío y de la
+ * capacidad; el candidato, del desafío y de la capacidad. Ningún disparador de
+ * estas tablas actúa al borrar.
+ */
 test.afterAll(() => {
-  // De las hojas a la raíz.
-  consultar(
-    `DELETE FROM collaboration_invitation
-      WHERE challenge_id IN (SELECT id FROM challenge WHERE title LIKE ${lit(`${MARCA}%`)})`,
+  const ids = [NINGUNO, ...sembrados].map(lit).join(", ");
+  const marca = lit(`${MARCA}%`);
+  valor(
+    `delete from audit_event
+      where subject_id::text in (
+              select id::text from challenge where id in (${ids}) or title like ${marca}
+              union all select id::text from match_candidate where challenge_id in (${ids})
+              union all select id::text from collaboration_invitation where challenge_id in (${ids})
+              union all select id::text from capability where title like ${marca});
+     delete from collaboration_invitation where challenge_id in (${ids}) or message like ${marca};
+     delete from match_candidate where challenge_id in (${ids});
+     delete from challenge where id in (${ids}) or title like ${marca};
+     delete from capability where title like ${marca};
+     select 'retirado';`,
   );
-  consultar(
-    `DELETE FROM match_candidate
-      WHERE challenge_id IN (SELECT id FROM challenge WHERE title LIKE ${lit(`${MARCA}%`)})`,
-  );
-  consultar(`DELETE FROM challenge WHERE title LIKE ${lit(`${MARCA}%`)}`);
-  consultar(`DELETE FROM capability WHERE title = ${lit(CAPACIDAD)}`);
+  const quedan = rastro();
+  if (quedan !== "nada") {
+    throw new Error(`m04-invitada dejó filas en la base (marca ${MARCA}): ${quedan}`);
+  }
 });
 
 test.describe("M04 · la organización invitada lee el desafío y responde (#343)", () => {
@@ -494,6 +576,315 @@ test.describe("M04 · la invitada a 390 px: objetivos táctiles y orden de lectu
       expect(caja, `no se ve «${nombre}»`).not.toBeNull();
       expect(Math.round(caja!.height), `«${nombre}» mide menos de 44 px`).toBeGreaterThanOrEqual(44);
       expect(caja!.x + caja!.width, `«${nombre}» se sale de los 390 px`).toBeLessThanOrEqual(390);
+    }
+  });
+});
+
+/** Ninguna infracción `critical` ni `serious` de axe en la página, tal como está. */
+async function sinInfraccionesGraves(page: Page, donde: string): Promise<void> {
+  const infracciones = await analizar(page);
+  expect(
+    infracciones
+      .filter((v) => v.impact === "critical" || v.impact === "serious")
+      .map((v) => `${v.impact} · ${v.id}`),
+    comoTexto(donde, infracciones),
+  ).toEqual([]);
+}
+
+/** La fila de un candidato en «Quién puede ayudar», por la capacidad que lleva. */
+const filaDelCandidato = (page: Page) => page.locator('[data-testid^="cand-"]').filter({ hasText: CAPACIDAD });
+
+/**
+ * P7 del concilio del 13-10-2026 (#343). Las demás pruebas de este fichero
+ * SIEMBRAN el candidato y la invitación por SQL: prueban lo que ve la invitada,
+ * pero no que la invitación que crea la pantalla de la dueña sea la misma cosa.
+ * Aquí la invitación la crea el API, llamado por la pantalla, con la sesión de
+ * la dueña; lo único sembrado es el desafío ya publicado y la capacidad de la
+ * universidad (llegar a «publicado» por la pantalla es otra cadena, de otro
+ * módulo: necesidad, conversión, envío y admisibilidad).
+ *
+ * Dos personas, dos contextos de navegador: cada una con su sesión, como en la
+ * vida real, y la ficha de la dueña sigue abierta mientras la invitada responde.
+ */
+test.describe("M04 · la dueña invita por la pantalla, la invitada responde y la dueña lo lee (P7, #343)", () => {
+  test("de punta a punta: buscar, proponer, lista corta e invitar por la pantalla; la invitada entra, lee y acepta; la dueña ve de qué lado vino la respuesta", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const titulo = `${MARCA} por pantalla`;
+    const FUNDAMENTO = "Tienen laboratorio de poscosecha y cámara de frío experimental.";
+    const NOTA = `${MARCA} podemos partir en noviembre, con dos personas del laboratorio`;
+    const desafio = desafioPublicado(titulo);
+    const deEsteDesafio = `FROM collaboration_invitation WHERE challenge_id=${lit(desafio)}`;
+
+    // De partida no hay candidato ni invitación: lo que aparezca lo creó la pantalla.
+    expect(valor(`SELECT count(*)::text FROM match_candidate WHERE challenge_id=${lit(desafio)}`)).toBe("0");
+    expect(valor(`SELECT count(*)::text ${deEsteDesafio}`)).toBe("0");
+
+    const ctxDuena = await browser.newContext();
+    const ctxInvitada = await browser.newContext();
+    try {
+      // ── 1. La DUEÑA invita por la pantalla ────────────────────────────────
+      await entrarComo(ctxDuena, "rodrigo");
+      const duena = await ctxDuena.newPage();
+      await duena.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      await expect(duena.getByRole("heading", { name: "Quién puede ayudar" })).toBeVisible();
+
+      // Buscar. Por id: «Buscar capacidades para este desafío» nombra también
+      // al formulario, y `getByLabel` resolvería a dos elementos. Intro envía.
+      await duena.locator("#match-buscar").fill(CAPACIDAD);
+      await duena.locator("#match-buscar").press("Enter");
+
+      // Proponer, con su fundamento. Proponer NO invita.
+      const compatible = duena.getByRole("listitem").filter({ hasText: CAPACIDAD });
+      await compatible.getByRole("button", { name: "Proponer como candidata" }).click();
+      await compatible.getByLabel("Por qué esta capacidad sirve").fill(FUNDAMENTO);
+      await compatible.getByRole("button", { name: "Proponer", exact: true }).click();
+
+      const candidato = filaDelCandidato(duena);
+      await expect(candidato).toContainText(FUNDAMENTO);
+      expect(valor(`SELECT count(*)::text ${deEsteDesafio}`), "proponer no debe invitar a nadie").toBe("0");
+
+      // Lista corta, y sólo entonces invitar: dos decisiones, dos clics (RF-004).
+      await candidato.getByRole("button", { name: "Pasar a lista corta" }).click();
+      await candidato.getByRole("button", { name: "Invitar a colaborar" }).click();
+      await expect(duena.getByRole("status").filter({ hasText: "Invitación enviada." })).toBeVisible();
+      await expect(candidato).toContainText("invitación enviada");
+      // Sin respuesta no hay lado que decir.
+      await expect(candidato).not.toContainText(/respondida por|anotada por/);
+
+      // El oráculo: la creó el API con la sesión de Rodrigo, y el motor la selló.
+      await expect.poll(() => valor(`SELECT count(*)::text ${deEsteDesafio}`), { timeout: 15_000 }).toBe("1");
+      const invitacion = valor(`SELECT id::text ${deEsteDesafio}`);
+      expect(
+        valor(
+          `SELECT status || '|' || sent_by::text || '|' || organization_id::text || '|' ||
+                  invited_organization_id::text || '|' || capability_id::text || '|' ||
+                  coalesce(responded_side, 'sin respuesta') ${deEsteDesafio}`,
+        ),
+        "la invitación no quedó como la deja el API cuando la dueña invita desde su pantalla",
+      ).toBe(`enviada|${RODRIGO}|${AGRICOLA}|${UNACH}|${capacidad}|sin respuesta`);
+      await sinInfraccionesGraves(duena, "ficha de la dueña, con la invitación enviada");
+
+      // ── 2. La INVITADA entra, lee y responde ──────────────────────────────
+      await entrarComo(ctxInvitada, "maria");
+      const invitada = await ctxInvitada.newPage();
+      // Por donde le llega: «Mi trabajo».
+      await invitada.goto("/mi-trabajo", { waitUntil: "networkidle" });
+      const pendiente = invitada.getByRole("listitem").filter({ hasText: titulo });
+      await expect(pendiente).toContainText("Invitación a colaborar");
+      await expect(pendiente).toContainText(/Te invita\s+Agrícola/);
+      await pendiente.getByRole("link", { name: titulo }).click();
+      await expect(invitada).toHaveURL((url) => url.pathname === `/challenges/${desafio}`);
+
+      // Lee el desafío: a qué la invitan, antes de responder.
+      await expect(invitada.locator("h1").first()).toContainText(titulo);
+      await expect(invitada.getByLabel("Objetivo")).toHaveValue("reducir la pérdida de fruta");
+      await expect(invitada.getByLabel("Alcance")).toHaveValue("packing de Chillán");
+      await expect(invitada.getByText("Sólo lectura.")).toBeVisible();
+
+      const bloque = invitada.getByRole("region", { name: "La invitación de tu organización" });
+      await expect(bloque).toContainText("Por responder");
+      await expect(bloque).toContainText(CAPACIDAD);
+      // Pendiente: de quién respondió no se dice nada.
+      await expect(bloque.getByText("Quién respondió", { exact: true })).toHaveCount(0);
+
+      // Q-1: junto al campo de la nota, quién la leerá —la organización que
+      // invitó—, y el campo lo lleva como descripción.
+      const campoDeLaNota = bloque.getByLabel(/Nota \(opcional\)/);
+      const quienLeeLaNota = bloque.getByText("Quién leerá la nota:").locator("xpath=..");
+      await expect(quienLeeLaNota).toContainText(/Quién leerá la nota:\s+Agrícola.*, que te invitó/);
+      const idDelTexto = await quienLeeLaNota.getAttribute("id");
+      expect(idDelTexto, "el texto de quién leerá la nota no tiene id").toBeTruthy();
+      expect(((await campoDeLaNota.getAttribute("aria-describedby")) ?? "").split(/\s+/)).toContain(idDelTexto);
+      await sinInfraccionesGraves(invitada, "ficha de la invitada, con la invitación por responder");
+
+      await campoDeLaNota.fill(NOTA);
+      await bloque.getByRole("button", { name: "Aceptar la invitación" }).click();
+
+      // El oráculo: aceptada, del lado de la invitada, firmada por María.
+      await expect.poll(() => estadoDe(invitacion), { timeout: 15_000 }).toBe("aceptada");
+      expect(
+        valor(`SELECT responded_side || '|' || responded_by::text || '|' || response_note ${deEsteDesafio}`),
+        "la respuesta no quedó del lado de la invitada, con su persona y su nota",
+      ).toBe(`invitada|${MARIA}|${NOTA}`);
+
+      // A la invitada se le dice que la respondió SU organización. Sin nombrar a María.
+      await expect(bloque.getByRole("status").filter({ hasText: /Invitación aceptada/ })).toBeVisible();
+      await expect(bloque.getByText("Quién respondió", { exact: true }).locator("xpath=..")).toContainText(
+        "Tu organización",
+      );
+      await expect(bloque).toContainText(/La aceptó .+, y Agrícola.+ lo ve así en su desafío/);
+      await expect(bloque).toContainText("Nota de tu organización");
+      await expect(bloque).toContainText(NOTA);
+      await expect(bloque).not.toContainText(/registró quien invita/);
+      await expect(bloque.getByRole("button", { name: "Aceptar la invitación" })).toHaveCount(0);
+      await sinInfraccionesGraves(invitada, "ficha de la invitada, con la invitación aceptada");
+
+      // ── 3. La DUEÑA ve la respuesta, con su atribución ────────────────────
+      await duena.reload({ waitUntil: "networkidle" });
+      const respondido = filaDelCandidato(duena);
+      await expect(respondido).toContainText("invitación aceptada, respondida por la organización invitada");
+      await expect(respondido).not.toContainText(/anotada por quien invita/);
+      // Con la respuesta dada la fila no ofrece nada: ni anotar encima ni reinvitar.
+      await expect(respondido.getByRole("button")).toHaveCount(0);
+      await sinInfraccionesGraves(duena, "ficha de la dueña, con la respuesta de la invitada");
+
+      /*
+       * Lo que el texto junto al campo le dijo a la invitada: que su nota «sale
+       * en la descarga de los datos» de quien invitó. Se mide si Rodrigo puede
+       * pedir esa descarga; si su rol no puede, queda dicho que no se midió.
+       */
+      const descarga = await ctxDuena.request.get("/api/v1/mi-organizacion/datos");
+      if (descarga.ok()) {
+        expect(await descarga.text(), "la descarga de quien invita no trae la nota de la invitada").toContain(NOTA);
+      } else {
+        test.info().annotations.push({
+          type: "NO MEDIDO",
+          description: `la descarga de datos de quien invita respondió ${descarga.status()}: no se comprobó que traiga la nota`,
+        });
+      }
+    } finally {
+      await ctxDuena.close();
+      await ctxInvitada.close();
+    }
+  });
+
+  /*
+   * W-1 del CONTRA, con el API de verdad. La dueña tiene la ficha abierta; la
+   * invitada responde por su cuenta; la dueña, que sigue viendo «enviada»,
+   * anota encima. El servidor contesta 409 y no pisa nada (C-2). Hasta el
+   * 13-10-2026 la pantalla pintaba la frase —«vuelve a cargar los candidatos»—
+   * y dejaba la fila como estaba.
+   */
+  test("W-1: con la ficha de la dueña abierta, la invitada responde; al anotar encima, la lista se pone al día sola y nada se pisa", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const titulo = `${MARCA} lista al dia`;
+    const { desafio, invitacion } = desafioConInvitacion(titulo);
+    const deLaInvitacion = `FROM collaboration_invitation WHERE id=${lit(invitacion)}`;
+
+    const ctxDuena = await browser.newContext();
+    const ctxInvitada = await browser.newContext();
+    try {
+      await entrarComo(ctxDuena, "rodrigo");
+      const duena = await ctxDuena.newPage();
+      await duena.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      const fila = filaDelCandidato(duena);
+      await expect(fila).toContainText("invitación enviada");
+      await expect(fila.getByRole("button", { name: "Registrar que aceptó" })).toBeVisible();
+
+      // Mientras tanto, la invitada rechaza desde su ficha.
+      await entrarComo(ctxInvitada, "maria");
+      const invitada = await ctxInvitada.newPage();
+      await invitada.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      const bloque = invitada.getByRole("region", { name: "La invitación de tu organización" });
+      await bloque.getByRole("button", { name: "Rechazar…" }).click();
+      await invitada.getByRole("dialog").getByRole("button", { name: "Sí, rechazar la invitación" }).click();
+      await expect.poll(() => estadoDe(invitacion), { timeout: 15_000 }).toBe("rechazada");
+
+      // La dueña, con la lista vieja, anota que aceptó.
+      await fila.getByRole("button", { name: "Registrar que aceptó" }).click();
+
+      // La frase del servidor, tal cual…
+      await expect(duena.getByRole("alert").filter({ hasText: /ya no está pendiente/ })).toBeVisible();
+      // …y la fila al día SIN recargar la página: rechazada, y por la invitada.
+      await expect(fila).toContainText("invitación rechazada, respondida por la organización invitada");
+      await expect(fila.getByRole("button", { name: /Registrar que/ })).toHaveCount(0);
+      await expect(duena.getByRole("status").filter({ hasText: "Registrada la aceptación." })).toHaveCount(0);
+
+      // Y en la base no se pisó nada: sigue rechazada, del lado de la invitada.
+      expect(
+        valor(`SELECT status || '|' || responded_side || '|' || responded_by::text ${deLaInvitacion}`),
+        "la anotación de quien invita pisó la respuesta de la invitada",
+      ).toBe(`rechazada|invitada|${MARIA}`);
+    } finally {
+      await ctxDuena.close();
+      await ctxInvitada.close();
+    }
+  });
+
+  /*
+   * Q-1 del CONTRA, el otro sitio donde se escribe una nota: quien invita, al
+   * registrar un rechazo. El texto junto al campo dice que la organización
+   * invitada NO la leerá. Eso se LEYÓ de la política de la 0089 (la invitada
+   * lee su invitación sólo mientras está vigente) y aquí se mide: si un día la
+   * invitada pasa a leer esa nota, esta prueba se pone roja y el texto cambia.
+   */
+  test("Q-1: la nota con que quien invita registra un rechazo dice quién la leerá, y la invitada no la lee", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const titulo = `${MARCA} nota de quien invita`;
+    const NOTA_DE_QUIEN_INVITA = `${MARCA} dijeron por teléfono que este semestre no pueden`;
+    const { desafio, invitacion } = desafioConInvitacion(titulo);
+    const deLaInvitacion = `FROM collaboration_invitation WHERE id=${lit(invitacion)}`;
+
+    const ctxDuena = await browser.newContext();
+    const ctxInvitada = await browser.newContext();
+    try {
+      await entrarComo(ctxDuena, "rodrigo");
+      const duena = await ctxDuena.newPage();
+      await duena.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      const fila = filaDelCandidato(duena);
+      await fila.getByRole("button", { name: "Registrar que rechazó" }).click();
+
+      // Junto al campo, en texto, y como descripción del campo.
+      const campo = fila.getByLabel(/Qué dijeron al rechazar/);
+      const quien = fila.getByText("Quién leerá esta nota:").locator("xpath=..");
+      await expect(quien).toBeVisible();
+      await expect(quien).toContainText(/las personas de tu organización/);
+      await expect(quien).toContainText(/no la leerá: con el rechazo registrado deja de ver esta invitación/);
+      const idDelTexto = await quien.getAttribute("id");
+      expect(idDelTexto, "el texto de quién leerá la nota no tiene id").toBeTruthy();
+      expect(((await campo.getAttribute("aria-describedby")) ?? "").split(/\s+/)).toContain(idDelTexto);
+      await sinInfraccionesGraves(duena, "ficha de la dueña, con el campo de la nota del rechazo abierto");
+
+      await campo.fill(NOTA_DE_QUIEN_INVITA);
+      await fila.getByRole("button", { name: "Registrar el rechazo" }).click();
+      await expect.poll(() => estadoDe(invitacion), { timeout: 15_000 }).toBe("rechazada");
+      expect(valor(`SELECT responded_side || '|' || response_note ${deLaInvitacion}`)).toBe(
+        `quien_invita|${NOTA_DE_QUIEN_INVITA}`,
+      );
+      // A quien invita se le recuerda que lo anotó ella, no la otra parte.
+      await expect(fila).toContainText("invitación rechazada, anotada por quien invita");
+
+      // La invitada no la lee: ni por la ficha, ni por su lista, ni por el API.
+      await entrarComo(ctxInvitada, "maria");
+      const ficha = await ctxInvitada.request.get(`/api/v1/challenges/${desafio}`);
+      expect(ficha.status(), "la invitada sigue leyendo un desafío cuya invitación figura rechazada").toBe(404);
+      const lista = await ctxInvitada.request.get("/api/v1/challenges?scope=invited");
+      expect(lista.ok(), `la lista de la invitada respondió ${lista.status()}`).toBe(true);
+      const cuerpoDeLaLista = await lista.text();
+      expect(cuerpoDeLaLista).not.toContain(NOTA_DE_QUIEN_INVITA);
+      expect(cuerpoDeLaLista).not.toContain(desafio);
+
+      const invitada = await ctxInvitada.newPage();
+      await invitada.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      await expect(invitada.getByRole("heading", { level: 1, name: "Desafío no disponible" })).toBeVisible();
+      await expect(invitada.locator("main")).not.toContainText(NOTA_DE_QUIEN_INVITA);
+
+      // Las dos descargas de datos, si cada rol puede pedir la suya: la de
+      // quien invita trae la nota (es lo que dice el texto); la de la invitada, no.
+      const descargas = [
+        { de: "la invitada", respuesta: await ctxInvitada.request.get("/api/v1/mi-organizacion/datos"), trae: false },
+        { de: "quien invita", respuesta: await ctxDuena.request.get("/api/v1/mi-organizacion/datos"), trae: true },
+      ];
+      for (const { de, respuesta, trae } of descargas) {
+        if (!respuesta.ok()) {
+          test.info().annotations.push({
+            type: "NO MEDIDO",
+            description: `la descarga de datos de ${de} respondió ${respuesta.status()}: no se comprobó la nota en ella`,
+          });
+          continue;
+        }
+        const laTrae = (await respuesta.text()).includes(NOTA_DE_QUIEN_INVITA);
+        expect(laTrae, `la descarga de datos de ${de}: ¿trae la nota de quien invita?`).toBe(trae);
+      }
+    } finally {
+      await ctxDuena.close();
+      await ctxInvitada.close();
     }
   });
 });

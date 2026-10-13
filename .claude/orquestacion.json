@@ -91,10 +91,10 @@
     "0089": {
       "issue": 343,
       "quien": "agente backend",
-      "estado": "escrita y sellada en origin/claude/343; ensayada sobre copia de producción el 09-10; sin integrar ni aplicar",
+      "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0094",
+    "siguiente_libre": "0095",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
@@ -112,13 +112,18 @@
     "0093": {
       "issue": 327,
       "quien": "agente backend",
-      "estado": "en main (13-10), sellada; ensayada sobre copia de producción; SIN aplicar en producción (autorización específica)",
+      "estado": "en main (13-10) y aplicada en producción (13-10-2026, 79 recibos, L-213)",
       "fichero": "0093_la_ficha_exige_region_declarada.sql"
+    },
+    "0094": {
+      "issue": 343,
+      "quien": "agente backend",
+      "estado": "reservada el 13-10 (Q-5 del CONTRA: la respuesta se fecha al responder); rama cc/343-relleno, sin integrar"
     }
   },
   "produccion": {
     "salud": "https://plataforma.vinculaterritorio.cl/api/v1/health",
-    "retenido": "Desde el 13-10 (L-210) main lleva el API de #327 y las migraciones 0092 (retenida hasta #329) y 0093, sin desplegar ni aplicar: tienen autorización específica del dueño."
+    "retenido": "Desde el 13-10 (L-213) producción corre f2ecad0 en web y API, con 79 recibos. Sólo queda sin aplicar la 0092, RETENIDA hasta que #329 esté integrada (db/migrations/RETENIDAS.txt)."
   },
   "herramientas": {
     "gh": "scripts/gh-vt.ps1",
