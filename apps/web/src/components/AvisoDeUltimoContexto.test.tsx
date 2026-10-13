@@ -95,9 +95,7 @@ describe('AvisoDeUltimoContexto (#337)', () => {
     pintar();
 
     const alerta = screen.getByRole('alert');
-    expect(within(alerta).getByRole('heading', { level: 2 }).textContent).toBe(
-      'Tu último contexto ya no está disponible',
-    );
+    expect(within(alerta).getByText('Tu último contexto ya no está disponible')).toBeDefined();
     // Qué pasó.
     expect(alerta.textContent).toContain('ya no está vigente');
     expect(alerta.textContent).toContain('no abrimos ningún contexto por ti');
@@ -196,13 +194,41 @@ describe('AvisoDeUltimoContexto (#337)', () => {
     pintar();
 
     const alerta = screen.getByRole('alert');
-    expect(within(alerta).getByRole('heading', { level: 2 }).textContent).toBe(
-      'No pudimos abrir tu último contexto',
-    );
+    expect(within(alerta).getByText('No pudimos abrir tu último contexto')).toBeDefined();
     expect(alerta.textContent).toContain('Algo falló al abrirlo');
     expect(alerta.textContent).toContain('si se repite, recarga la página');
     expect(within(alerta).getByRole('button', { name: 'Elegir contexto' })).toBeDefined();
   });
+
+  /*
+   * CONTRA de #337: el aviso va ANTES del `<h1>` de la página, así que con su
+   * título como `<h2>` quien navega por encabezados encontraba un apartado por
+   * delante del título de la pantalla, colgando de nada. `axe` no lo marca
+   * —sólo mira que no se salte un nivel al bajar—, por eso se afirma aquí la
+   * estructura: el primer encabezado de la pantalla es su `h1`, y no hay otro.
+   */
+  it.each([
+    { caso: 'con otros contextos', disponibles: 2, plataforma: false, papel: 'alert' },
+    { caso: 'sin ninguno', disponibles: 0, plataforma: false, papel: 'alert' },
+    { caso: 'sin ninguno y administrando la plataforma', disponibles: 0, plataforma: true, papel: 'status' },
+  ] as const)(
+    'el título del aviso no es un encabezado ($caso): nada se adelanta al h1 de la página',
+    async ({ disponibles, plataforma, papel }) => {
+      sesion.motivo = 'ya-no-disponible';
+      sesion.disponibles = disponibles;
+      sesion.plataforma = plataforma;
+      const { container } = pintar();
+
+      const encabezados = within(screen.getByRole('main')).getAllByRole('heading');
+      expect(
+        encabezados.map((h) => `${h.tagName} · ${h.textContent}`),
+        'hay un encabezado por delante del h1 de la página',
+      ).toEqual(['H1 · Necesidades']);
+      // El título sigue ahí, dentro del aviso, y se anuncia con él.
+      expect(within(screen.getByRole(papel)).getByText('Tu último contexto ya no está disponible')).toBeDefined();
+      expect(await axe(container)).toHaveNoViolations();
+    },
+  );
 
   it('contexto perdido a mitad de sesión: dice lo que le pasó a ESTA pantalla, no «tu último contexto»', () => {
     // H2 del CONTRA de #337: el último que recuerda el servidor puede ser otro

@@ -42,6 +42,11 @@
  * Recordarlo pide guardar algo en el navegador ligado a la persona, y eso es
  * una decisión que este componente no toma.
  *
+ * EL TÍTULO NO ES UN ENCABEZADO (`headingLevel="none"`). El aviso se pinta en
+ * el `Shell` ANTES del contenido, es decir, antes del `<h1>` de la página: con
+ * un `h2` quedaba un apartado por delante del título de la pantalla. `axe` no
+ * lo marcaba; lo afirma `AvisoDeUltimoContexto.test.tsx`.
+ *
  * Úsalo cuando: la sesión está sin contexto porque el último no se abrió.
  * No lo uses para: «todavía no has elegido» (lo dice la pantalla), ni para lo
  * que el ingreso no pudo hacer (`AvisoDeIngreso`).
@@ -118,7 +123,7 @@ export function AvisoDeUltimoContexto({ onElegir }: AvisoDeUltimoContextoProps) 
         key={motivo}
         variant="info"
         role="status"
-        headingLevel={2}
+        headingLevel="none"
         title={texto.titulo}
         description={texto.sinOtrosEnPlataforma}
         dismissible
@@ -140,7 +145,8 @@ export function AvisoDeUltimoContexto({ onElegir }: AvisoDeUltimoContextoProps) 
       key={motivo}
       variant="warning"
       role="alert"
-      headingLevel={2}
+      // Va ANTES del `<h1>` de la página: su título no puede ser un encabezado.
+      headingLevel="none"
       title={texto.titulo}
       description={hayOtros ? texto.conOtros : texto.sinOtros}
       {...(hayOtros ? { action: { label: 'Elegir contexto', onClick: onElegir } } : {})}
