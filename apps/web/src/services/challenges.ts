@@ -7,10 +7,32 @@
  * sólo para fallar. Lo que la API no ofrece no se puede confundir (RF-007).
  */
 
-import type { ChallengeAccess, ChallengeVisibleTo, ReceivedInvitation } from "@vt/contracts";
+import type {
+  ChallengeAccess,
+  ChallengeVisibleTo,
+  ReceivedInvitation as ReceivedInvitationDelContrato,
+} from "@vt/contracts";
 import { apiClient } from "./api";
+import type { LadoDeLaRespuesta } from "./ladoDeLaRespuesta";
 
-export type { ChallengeAccess, ChallengeVisibleTo, ReceivedInvitation };
+export type { ChallengeAccess, ChallengeVisibleTo };
+
+/**
+ * La invitación que la organización activa recibió, como la entrega el API.
+ *
+ * `respondedBy` se añade AQUÍ, y no debería hacer falta. El OpenAPI lo declara
+ * en `ReceivedInvitation` desde el 13-10-2026 (concilio, P8) y el API lo manda,
+ * pero el tipo de `@vt/contracts` (`packages/contracts/src/api-types.ts`) no se
+ * tocó con ese cambio y sigue sin él. Ese paquete es contrato y no se edita
+ * desde la web: queda dicho en la entrega. El día que lo traiga, esto vuelve a
+ * ser el tipo del paquete, tal cual.
+ *
+ * Opcional además de anulable: un API anterior no lo manda.
+ */
+export type ReceivedInvitation = ReceivedInvitationDelContrato & {
+  /** De qué lado vino la respuesta. `null` mientras está pendiente. */
+  respondedBy?: LadoDeLaRespuesta | null;
+};
 
 export interface Challenge {
   id: string;

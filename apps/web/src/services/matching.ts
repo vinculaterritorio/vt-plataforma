@@ -12,6 +12,7 @@
  */
 
 import { apiClient } from "./api";
+import type { LadoDeLaRespuesta } from "./ladoDeLaRespuesta";
 
 export interface CompatibleCapability {
   capabilityId: string;
@@ -44,6 +45,14 @@ export interface MatchCandidate {
   invitationId: string | null;
   invitationStatus: string | null;
   invitationExpiresAt: string | null;
+  /**
+   * De qué LADO vino la respuesta de esa invitación (ver `LadoDeLaRespuesta`).
+   * `inviter` aquí es la organización que lee esta lista: dejó anotada la
+   * respuesta que le dieron por otro medio, y eso NO es una aceptación de la
+   * otra parte. `null` sin respuesta o sin invitación; ausente con un API
+   * anterior al 13-10-2026.
+   */
+  invitationRespondedBy?: LadoDeLaRespuesta | null;
   createdAt: string;
 }
 
@@ -60,6 +69,8 @@ export interface CollaborationInvitation {
   expiresAt: string;
   respondedAt: string | null;
   responseNote: string | null;
+  /** El lado de quien respondió; en `actions/respond`, el de quien llama. */
+  respondedBy?: LadoDeLaRespuesta | null;
 }
 
 /**

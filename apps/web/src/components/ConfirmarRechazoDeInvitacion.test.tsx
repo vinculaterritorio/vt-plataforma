@@ -97,15 +97,17 @@ describe('ConfirmarRechazoDeInvitacion · qué promete', () => {
    * invitada deja de leerla al rechazar. Este texto decía «verá… junto con la
    * nota que escribiste»: prometía una lectura que no ocurre.
    */
-  it('con nota: la respuesta primero —nadie la leerá en pantalla—, después por qué y qué hacer', () => {
+  it('con nota: la respuesta primero —la podrá leer la organización que invitó—, después dónde, quién deja de verla y qué hacer (Q-1)', () => {
     montar({ conNota: true });
     const puntos = within(dialogo()).getAllByRole('listitem');
     expect(puntos).toHaveLength(3);
     // H-05 de ui-ux: la frase entera, en su orden.
     expect((puntos[2]!.textContent ?? '').replace(/\s+/g, ' ').trim()).toBe(
-      'Nadie leerá en pantalla la nota que escribiste: Universidad de Ñuble deja de verla al rechazar, y Agrícola Las Vegas Ltda. todavía no la ve en la suya, aunque queda guardada con su invitación. Si necesitas que la lea, escríbele por otro medio.',
+      'Agrícola Las Vegas Ltda. podrá leer la nota que escribiste: queda guardada con la invitación y sale en la descarga de los datos de su organización, aunque su pantalla del desafío todavía no la muestra. Universidad de Ñuble deja de verla al rechazar. Si necesitas que la lean pronto, escríbeles también por otro medio.',
     );
     expect(dicho()).not.toMatch(/junto con la nota|verá (la|tu) nota/);
+    // Q-1: no dice que nadie la leerá. La otra organización puede.
+    expect(dicho()).not.toMatch(/Nadie leerá/);
   });
 
   it('la advertencia no depende del color: lleva icono decorativo y texto', () => {

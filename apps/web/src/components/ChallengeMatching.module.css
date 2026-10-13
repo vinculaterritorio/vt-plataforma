@@ -98,3 +98,20 @@
     align-items: stretch;
   }
 }
+
+/*
+ * Quién leerá la nota que se escribe al registrar un rechazo (Q-1, #343). La
+ * misma forma que el aviso equivalente de la organización invitada
+ * (`InvitacionesRecibidas.module.css`): fondo hundido, borde y texto
+ * secundario. El par ya lo mide la puerta de contraste (texto secundario sobre
+ * fondo hundido). Sólo tokens.
+ */
+.quienLoVe {
+  margin: 0;
+  padding: var(--vt-space-sm) var(--vt-space-md);
+  background: var(--vt-sem-bg-sunken);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}

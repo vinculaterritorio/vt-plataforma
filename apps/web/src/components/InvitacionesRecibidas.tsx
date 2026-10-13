@@ -24,45 +24,74 @@
  *
  * ─────────────────────────────────────────────────── QUIÉN LEE LA NOTA
  *
- * Contrastado con el API y el contrato el 13-10-2026 (#343):
- *  · la RESPUESTA (aceptada o rechazada) sí llega a quien invita: es el
+ * LA NOTA CRUZA DE ORGANIZACIÓN, y el texto junto al campo lo dice (Q-1 del
+ * CONTRA, 13-10-2026). Contrastado con el API y con la 0089:
+ *  · la RESPUESTA (aceptada o rechazada) llega a quien invita: es el
  *    `invitationStatus` de su lista de candidatos, y su pantalla lo pinta;
  *  · la NOTA se guarda en `collaboration_invitation.response_note`, una fila
- *    de la organización que invita: el dato es suyo (RLS se la deja leer y
- *    `inventario-organizacion.ts` clasifica la tabla como servida en su copia
- *    de datos; que esa copia la entregue de punta a punta NO se midió aquí).
- *    Pero NINGUNA ruta se la entrega a una pantalla: `MatchCandidate` no trae
+ *    de la organización que invita. El dato es suyo: RLS se la deja leer y
+ *    sale en la descarga de los datos de su organización
+ *    (`GET /mi-organizacion/datos`; `inventario-organizacion.ts` sirve la tabla
+ *    y sólo le quita `responded_by`). El supervisor lo dio por medido el 13-10;
+ *    desde la web sólo se leyó el código;
+ *  · su PANTALLA del desafío no la muestra: `MatchCandidate` no trae
  *    `responseNote` y no hay `GET` de invitaciones;
  *  · la invitada la relee en esta ficha (`receivedInvitations[].responseNote`)
  *    sólo mientras su invitación siga vigente: si rechaza, deja de leerla.
  *
- * Por eso el campo se llama «Nota» y no «Nota para {quien invita}», y el texto
- * dice que esa pantalla todavía no la muestra. Prometer «la verá» haría que
- * alguien diera por comunicado algo que no llegó.
+ * Dos errores opuestos tuvo este texto. Primero prometía una entrega que la
+ * pantalla de quien invita no hace («Nota para {quien invita}», «la verá»):
+ * alguien daba por comunicado algo que no llegó. Al corregirlo pasó a decir
+ * «hoy, sólo las personas de {tu organización}», que le hacía creer a quien
+ * escribe que la nota no salía de casa. La verdad son las dos cosas: la otra
+ * organización PUEDE leerla, y su pantalla del desafío TODAVÍA NO la muestra.
+ * Por eso el campo se sigue llamando «Nota» y no «Nota para…», y por eso se le
+ * dice a quien escribe que, si corre prisa, avise también por otro medio.
  *
- * TBD (decisión de producto, no de esta pantalla): ¿se le entrega la nota a
- * quien invita? Hace falta `invitationResponseNote` (y `invitationRespondedAt`)
- * en `MatchCandidate` —API y contrato— y pintarlos en `ChallengeMatching`. El
- * día que exista, este texto vuelve a ser la frase corta.
+ * TBD — decisión abierta #357, no de esta pantalla: quién debe leer la nota.
+ * Si se decide entregarla en pantalla hace falta `invitationResponseNote` (y
+ * `invitationRespondedAt`) en `MatchCandidate` —API y contrato— y pintarlos en
+ * `ChallengeMatching`; si se decide que no cruce, hay que sacarla de la
+ * descarga. En los dos casos este texto cambia con ello.
  *
- * ─────────────────────────────────────────── NO SE DICE QUIÉN RESPONDIÓ (C-3)
+ * ─────────────────────────────────── DE QUÉ LADO VINO LA RESPUESTA (C-3, P8)
  *
- * Una invitación ya respondida se pinta como «Figura como aceptada», con su
- * «Respuesta registrada» y su «Nota registrada con la respuesta». No «{tu
- * organización} aceptó» ni «Nota de tu organización», que es lo que decía
- * hasta el 13-10-2026. Dos hechos del API lo impiden:
- *  · la fila no guarda QUIÉN respondió: `status`, `responded_at` y
- *    `response_note`, sin persona ni organización;
- *  · hay dos manos sobre ella. La invitada responde desde esta ficha, y la
- *    organización que invita conserva su ruta para anotar la respuesta que le
- *    dieron por otro medio (`ChallengeMatching`, sobre una invitación todavía
- *    pendiente). Lo que aquí figura como aceptado pudo escribirlo cualquiera de
- *    las dos, y la nota también.
- * Atribuírselo a la invitada sería afirmar un compromiso que quizá su
- * organización no tomó. Se dice lo que consta, y con quién aclararlo.
+ * Hay dos manos sobre una invitación. La invitada la responde desde esta
+ * ficha, y la organización que invita conserva su ruta para anotar la
+ * respuesta que le dieron por otro medio (`ChallengeMatching`, sobre una
+ * invitación todavía pendiente). Lo que aquí figura como aceptado pudo
+ * escribirlo cualquiera de las dos, y la nota también.
  *
- * Si la organización que invita debe conservar esa ruta es decisión del dueño;
- * no se toca desde aquí.
+ * Desde el 13-10-2026 (concilio, P8) la invitación guarda de qué lado vino, la
+ * base lo comprueba contra quien escribe, y el API lo entrega a las dos partes
+ * en `respondedBy`. La pantalla lo dice:
+ *
+ *   invited   «La aceptó {su organización}», «Quién respondió: Tu
+ *             organización», «Nota de tu organización».
+ *   inviter   EL CASO QUE IMPORTA: la invitación figura aceptada sin que nadie
+ *             de la organización invitada la haya aceptado en la plataforma.
+ *             Se dice de frente, en un aviso con su rótulo escrito —no con un
+ *             color—, y con quién aclararlo.
+ *   sin dato  `null`, ausente (un API anterior: la web se despliega antes que
+ *             él) o un código que esta web no conoce. No se sabe, y entonces
+ *             se CALLA: «Figura como aceptada», sin atribuirla. Así estaba
+ *             para todos los casos entre el 13-10 por la mañana y este cambio;
+ *             antes de eso decía «{su organización} aceptó» de todas, que era
+ *             afirmar un compromiso que quizá no tomó.
+ *
+ * Con `inviter` se dice «quien invita», el LADO, y no «{la organización dueña
+ * del desafío} la registró»: quién gestiona el matching puede dejar de ser la
+ * dueña (decisión del dueño del 13-10, #351), y el código de #343 no debe
+ * darlo por hecho. El nombre de esa organización sí se da como a quién
+ * consultar.
+ *
+ * NO SE NOMBRA A NINGUNA PERSONA. La base guarda quién fue; por el API no sale
+ * por ninguna ruta, y la pantalla no tiene de dónde decirlo ni debe.
+ *
+ * NI SE OFRECE NADA NUEVO. Qué puede hacer la invitada ante una respuesta que
+ * no dio —pedir que se retire, responder otra cosa— sigue sin decidir, igual
+ * que si quien invita debe conservar esa ruta. La pantalla informa; no añade
+ * ninguna acción.
  *
  * ─────────────────────────────────────────────── ACEPTAR Y RECHAZAR NO PESAN IGUAL
  *
@@ -97,6 +126,7 @@ import type { ReceivedInvitationStatus } from '@vt/contracts';
 import type { ReceivedInvitation } from '@/services/challenges';
 import { diaDeInstante, diaYHoraDeInstante } from '@/lib/fechaLegible';
 import { conPunto, receivedInvitationStatusLabel } from '@/services/labels';
+import { ladoQueRespondio } from '@/services/ladoDeLaRespuesta';
 import type { RespuestaAInvitacion } from '@/services/matching';
 import { Badge } from './Badge';
 import { ConfirmarRechazoDeInvitacion } from './ConfirmarRechazoDeInvitacion';
@@ -213,6 +243,9 @@ function Invitacion({
   // como texto a propósito: si un servidor más nuevo manda otro estado, se
   // nombra y no se ofrece responder, en vez de caer en la rama de «aceptada».
   const estado: string = invitacion.status;
+  // De qué lado vino la respuesta, si se sabe. Sin respuesta no hay lado: una
+  // pendiente no dice nada de quién respondió, traiga lo que traiga el campo.
+  const lado = pendiente ? null : ladoQueRespondio(invitacion.respondedBy);
   const capacidad = invitacion.capabilityTitle?.trim() || 'Una capacidad de tu organización (sin título)';
 
   async function responder(respuesta: RespuestaAInvitacion) {
@@ -268,7 +301,6 @@ function Invitacion({
             {invitacion.message?.trim() ? invitacion.message : 'No escribió ningún mensaje.'}
           </dd>
         </div>
-        {/* NO SE DICE QUIÉN RESPONDIÓ NI DE QUIÉN ES LA NOTA: ver la cabecera. */}
         {!pendiente && invitacion.respondedAt && (
           <div className={styles.dato}>
             <dt>Respuesta registrada</dt>
@@ -277,9 +309,25 @@ function Invitacion({
             </dd>
           </div>
         )}
+        {/* DE QUÉ LADO VINO, cuando se sabe (ver la cabecera). El lado, nunca
+            una persona. Sin el dato no hay fila: no se pinta «no se sabe». */}
+        {lado && (
+          <div className={styles.dato}>
+            <dt>Quién respondió</dt>
+            <dd>{lado === 'inviter' ? 'Quien invita, no tu organización' : 'Tu organización'}</dd>
+          </div>
+        )}
         {!pendiente && (
           <div className={styles.dato}>
-            <dt>Nota registrada con la respuesta</dt>
+            {/* La nota se escribe en el mismo acto que la respuesta: es de
+                quien respondió. Sin saber quién fue, no se dice de quién es. */}
+            <dt>
+              {lado === 'inviter'
+                ? 'Nota que dejó quien invita'
+                : lado === 'invited'
+                  ? 'Nota de tu organización'
+                  : 'Nota registrada con la respuesta'}
+            </dt>
             <dd className={styles.textoLibre}>
               {invitacion.responseNote?.trim()
                 ? invitacion.responseNote
@@ -307,8 +355,10 @@ function Invitacion({
           // Intro en un campo no responde por nadie: se responde con un botón.
           onSubmit={(e) => e.preventDefault()}
         >
-          {/* «Nota», no «Nota para {invita}»: el rótulo no promete una entrega
-              que hoy no ocurre. Ver QUIÉN LEE LA NOTA en la cabecera. */}
+          {/* «Nota», no «Nota para {invita}»: el rótulo no promete que se la
+              entreguen en su pantalla, que hoy no ocurre. Quién la lee de
+              verdad lo dice el párrafo de debajo, que es la descripción del
+              campo. Ver QUIÉN LEE LA NOTA en la cabecera. */}
           <Textarea
             id={`${base}-nota`}
             label="Nota (opcional)"
@@ -319,13 +369,17 @@ function Invitacion({
             onChange={(e) => setNota(e.target.value)}
           />
           {/* H-05 de ui-ux: la RESPUESTA primero. La pregunta es «quién la
-              leerá», y lo primero que se lee es quién; el porqué y qué hacer
-              van detrás. Antes empezaba por dónde queda guardada. */}
+              leerá», y lo primero que se lee es quién; el dónde y qué hacer
+              van detrás.
+              Q-1 del CONTRA (13-10-2026): quien primero la lee es la OTRA
+              organización. Hasta ese día decía «hoy, sólo las personas de
+              {organizacion}», y la nota cruza: ver la cabecera. */}
           <p id={`${base}-nota-quien`} className={styles.quienLoVe}>
-            <strong>Quién leerá la nota:</strong> hoy, sólo las personas de{' '}
-            {organizacion}, en esta ficha y mientras la invitación siga vigente.{' '}
-            {invita} todavía no la ve en su pantalla, aunque queda guardada con su
-            invitación. Si necesitas que la lea, escríbele por otro medio.
+            <strong>Quién leerá la nota:</strong> {invita}, que te invitó, y las
+            personas de {conPunto(organizacion)} La nota queda guardada con la
+            invitación y sale en la descarga de los datos de {invita}, aunque su
+            pantalla del desafío todavía no la muestra. Si necesitas que la lean
+            pronto, escríbeles también por otro medio.
           </p>
           {/* Guardar ≠ publicar: quién lee lo que se va a enviar, antes de enviarlo. */}
           <p id={`${base}-quien`} className={styles.quienLoVe}>
@@ -374,12 +428,27 @@ function Invitacion({
             }}
           />
         </form>
+      ) : lado === 'inviter' && (estado === 'aceptada' || estado === 'rechazada') ? (
+        // LA RESPUESTA NO ES DE ESTA ORGANIZACIÓN. Se dice con su rótulo
+        // escrito, que es lo que la distingue; el borde sólo acompaña. No es un
+        // `role="alert"`: no es algo que acabe de pasar, es lo que consta.
+        <p className={styles.atribucion}>
+          <strong>Respuesta registrada por quien invita.</strong>{' '}
+          {estado === 'aceptada'
+            ? `Figura como aceptada, pero no la aceptó nadie de ${organizacion}: la respuesta la registró quien invita. Sigues leyendo el desafío mientras esté publicado. Si no era lo acordado, consúltalo con ${conPunto(invita)}`
+            : `Figura como rechazada: la registró quien invita, no tu organización. Esta invitación ya no admite respuesta. Si no era lo acordado, consúltalo con ${conPunto(invita)}`}
+        </p>
       ) : (
         <p className={styles.nota}>
           {estado === 'aceptada'
-            ? `Figura como aceptada, y ${invita} lo ve así en su desafío. Sigues leyendo el desafío mientras esté publicado. No queda nada que responder aquí; si tu organización no la respondió, consúltalo con ${conPunto(invita)}`
+            ? lado === 'invited'
+              ? `La aceptó ${organizacion}, y ${invita} lo ve así en su desafío. Sigues leyendo el desafío mientras esté publicado. No queda nada que responder aquí.`
+              : // Sin saber de qué lado vino, no se le atribuye a nadie.
+                `Figura como aceptada, y ${invita} lo ve así en su desafío. Sigues leyendo el desafío mientras esté publicado. No queda nada que responder aquí; si tu organización no la respondió, consúltalo con ${conPunto(invita)}`
             : estado === 'rechazada'
-              ? 'Figura como rechazada. Esta invitación ya no admite respuesta.'
+              ? lado === 'invited'
+                ? `La rechazó ${organizacion}. Esta invitación ya no admite respuesta.`
+                : 'Figura como rechazada. Esta invitación ya no admite respuesta.'
               : 'Esta invitación ya no admite respuesta.'}
         </p>
       )}

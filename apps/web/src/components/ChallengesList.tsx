@@ -50,6 +50,7 @@ import {
 } from '@/services/labels';
 import { getRoleLabel, ROLES_QUE_CONVIERTEN_NECESIDADES } from '@/services/roles';
 import { diaDeInstante } from '@/lib/fechaLegible';
+import { ladoDichoALaInvitada, ladoQueRespondio } from '@/services/ladoDeLaRespuesta';
 import { Badge } from './Badge';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
@@ -126,9 +127,16 @@ function EstadoDeInvitacion({ inv }: { inv: ReceivedInvitation }) {
   // El nombre del estado, nunca su código: «Aceptada», y —si un día llega una
   // que el contrato no entrega— «Rechazada» o «Vencida». De uno que no se
   // conozca se dice «Estado no reconocido» (`receivedInvitationStatusLabel`).
+  //
+  // Y DE QUÉ LADO VINO la respuesta, cuando el API lo dice (P8, #343): la
+  // invitada ve en la propia celda qué invitaciones figuran aceptadas sin que
+  // su organización las aceptara. Con palabras, no con un color. Sin el dato
+  // —`null`, un API anterior— no se dice quién: «Aceptada», a secas.
+  const lado = ladoDichoALaInvitada(ladoQueRespondio(inv.respondedBy));
   return (
     <>
       {receivedInvitationStatusLabel(inv.status)}
+      {lado ? `: ${lado}` : ''}
       {por}
     </>
   );

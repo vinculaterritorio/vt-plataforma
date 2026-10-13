@@ -108,6 +108,24 @@
   color: var(--vt-sem-text-secondary);
 }
 
+/*
+ * La respuesta la registró quien invita, no esta organización (P8, #343). Lo
+ * que lo dice es el TEXTO —empieza por su rótulo en negrita—; la barra lateral
+ * es la forma que lo acompaña, no el portador. Par de contraste ya medido por
+ * la puerta: `--vt-sem-fb-warning-text` sobre `--vt-sem-fb-warning-surface`
+ * («feedback advertencia», 4,5:1).
+ */
+.atribucion {
+  margin: 0;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-inline-start-width: var(--vt-border-thick);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-fb-warning-text);
+}
+
 .error,
 .aviso {
   margin: 0;

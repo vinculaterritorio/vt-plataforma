@@ -215,34 +215,44 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
   });
 
   /*
-   * CONTRA, patrón X-01: la pantalla no promete una lectura que el producto no
-   * da. La respuesta sí llega a quien invita (`invitationStatus` de su lista de
-   * candidatos); la NOTA se guarda en su fila pero ninguna ruta se la entrega a
-   * una pantalla. Hasta el 13-10 el campo se llamaba «Nota para Agrícola…» y el
-   * texto decía que la vería.
+   * QUIÉN LEE LA NOTA. Dos errores opuestos ha tenido este texto, y la prueba
+   * fija que no vuelva a ninguno:
+   *
+   *  · X-01 (hasta el 13-10 por la mañana): el campo se llamaba «Nota para
+   *    Agrícola…» y el texto decía que la vería. La pantalla de quien invita no
+   *    la muestra: `MatchCandidate` no trae la nota.
+   *  · Q-1 del CONTRA (13-10 por la tarde): al corregir lo anterior pasó a
+   *    decir «hoy, sólo las personas de {tu organización}». Tampoco: la nota
+   *    CRUZA de organización. Queda en `collaboration_invitation.response_note`,
+   *    que es una fila de quien invita, y sale en la descarga de sus datos.
+   *
+   * La verdad son las dos cosas a la vez: la otra organización puede leerla, y
+   * su pantalla del desafío todavía no la muestra.
    */
-  it('de la NOTA dice la verdad, y la respuesta primero: quién la lee hoy, quién todavía no, y qué hacer', async () => {
+  it('de la NOTA dice la verdad, y la respuesta primero: la lee la organización que invitó, dónde, y qué hacer (Q-1)', async () => {
     render(<ChallengeDetailPage />);
     const s = await seccion();
 
     const nota = within(s).getByText('Quién leerá la nota:').parentElement!;
     const texto = (nota.textContent ?? '').replace(/\s+/g, ' ');
     // H-05 de ui-ux: la frase entera, en su orden. A «quién la leerá» se
-    // contesta primero quién; el porqué y qué hacer van detrás.
+    // contesta primero quién; el dónde y qué hacer van detrás.
     expect(texto).toBe(
-      'Quién leerá la nota: hoy, sólo las personas de Universidad de Ñuble, en esta ficha y mientras la invitación siga vigente. ' +
-        'Agrícola Las Vegas Ltda. todavía no la ve en su pantalla, aunque queda guardada con su invitación. ' +
-        'Si necesitas que la lea, escríbele por otro medio.',
+      'Quién leerá la nota: Agrícola Las Vegas Ltda., que te invitó, y las personas de Universidad de Ñuble. ' +
+        'La nota queda guardada con la invitación y sale en la descarga de los datos de Agrícola Las Vegas Ltda., ' +
+        'aunque su pantalla del desafío todavía no la muestra. ' +
+        'Si necesitas que la lean pronto, escríbeles también por otro medio.',
     );
-    expect(texto.indexOf('sólo las personas de')).toBeLessThan(texto.indexOf('queda guardada'));
+    // Q-1: no dice que sólo la lee la propia organización.
+    expect(texto).not.toMatch(/sólo las personas de|sólo tu organización/);
     // El campo lleva esa explicación como descripción, y su rótulo no promete entrega.
-    expect(campoDeNota(s).getAttribute('aria-describedby') ?? '').toContain(nota.id);
+    expect((campoDeNota(s).getAttribute('aria-describedby') ?? '').split(/\s+/)).toContain(nota.id);
     expect(s.textContent).not.toMatch(/Nota para/);
-    // Ninguna frase de la sección afirma que quien invita verá la nota. (El
-    // rótulo «Quién leerá la nota:» pregunta; no lo afirma de nadie.)
-    expect((s.textContent ?? '').replace(/\s+/g, ' ')).not.toMatch(
-      /verá (la|tu) nota|junto con (la|tu) nota|recibirá (la|tu) nota/i,
-    );
+    // X-01: ninguna frase de la sección afirma que quien invita la verá EN SU
+    // PANTALLA, ni que se le entrega junto con la respuesta.
+    const seccionDicha = (s.textContent ?? '').replace(/\s+/g, ' ');
+    expect(seccionDicha).not.toMatch(/verá (la|tu) nota|junto con (la|tu) nota|recibirá (la|tu) nota/i);
+    expect(seccionDicha).toContain('su pantalla del desafío todavía no la muestra');
   });
 
   it('«Rechazar…» declara que abre un diálogo, además de los puntos suspensivos', async () => {
@@ -517,11 +527,12 @@ describe('ficha del desafío · la invitada rechaza (0089, #343)', () => {
     await user.type(campoDeNota(s), 'Sin capacidad este semestre.');
     await user.click(rechazar());
     const dialogo = await screen.findByRole('dialog');
-    // Con nota: quién la leerá tras rechazar —nadie, en pantalla—, por qué y
-    // qué hacer. No «la verá junto con…».
+    // Con nota: quién la leerá tras rechazar —la organización que invitó, en
+    // la descarga de sus datos; la propia deja de verla— y qué hacer (Q-1). No
+    // «la verá junto con…».
     const dicho = (dialogo.textContent ?? '').replace(/\s+/g, ' ');
     expect(dicho).toContain(
-      'Nadie leerá en pantalla la nota que escribiste: Universidad de Ñuble deja de verla al rechazar, y Agrícola Las Vegas Ltda. todavía no la ve en la suya, aunque queda guardada con su invitación. Si necesitas que la lea, escríbele por otro medio.',
+      'Agrícola Las Vegas Ltda. podrá leer la nota que escribiste: queda guardada con la invitación y sale en la descarga de los datos de su organización, aunque su pantalla del desafío todavía no la muestra. Universidad de Ñuble deja de verla al rechazar. Si necesitas que la lean pronto, escríbeles también por otro medio.',
     );
     expect(dicho).not.toMatch(/junto con la nota/);
 
@@ -691,8 +702,9 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
 
     const aviso = await within(s).findByRole('status');
     expect(aviso.textContent).toMatch(/ya figuraba como aceptada: la respuesta se registró antes de este envío/);
-    // C-3: no se sabe quién la aceptó —la fila no lo guarda, y quien invita
-    // también puede anotar una respuesta—, así que no se le atribuye a nadie.
+    // C-3: aquí la relectura NO trae `respondedBy` (un API anterior), así que
+    // no se sabe de qué lado vino y no se le atribuye a nadie. Con el dato, las
+    // pruebas del bloque de abajo.
     expect(aviso.textContent).not.toMatch(/alguien de|Universidad de Ñuble (aceptó|respondió)/);
     expect(aviso.textContent).toMatch(/Tu rechazo no se registró/);
     expect(aviso.textContent).toMatch(/hay que hablarlo con Agrícola Las Vegas Ltda\./);
@@ -700,6 +712,85 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
     // La confirmación se cerró y ya no hay nada que responder.
     expect(screen.queryByRole('button', { name: 'Rechazar…' })).toBeNull();
     expect(respondInvitation).toHaveBeenCalledTimes(1);
+  });
+
+  /*
+   * ATRIBUCIÓN (concilio del 13-10-2026, P8). El mismo 409 —la invitación ya
+   * tenía respuesta— cuando la relectura SÍ dice de qué lado vino. Es el
+   * momento en que más importa: alguien de la invitada va a responder y se
+   * encuentra con que ya figura aceptada. Tiene que saber si la aceptó su
+   * propia organización o si la dejó anotada quien invita.
+   */
+  describe('ya figura aceptada, y la relectura dice de qué lado vino (P8)', () => {
+    const releidaCon = (respondedBy: 'invited' | 'inviter') =>
+      vi.mocked(getChallenge).mockResolvedValue(
+        comoInvitada({
+          receivedInvitations: [
+            invitacion({ status: 'aceptada', respondedAt: '2026-10-08T12:00:00.000Z', respondedBy }),
+          ],
+        }) as never,
+      );
+    const intentar = async (que: 'aceptar' | 'rechazar', lado: 'invited' | 'inviter') => {
+      const user = userEvent.setup();
+      vi.mocked(respondInvitation).mockRejectedValue(fallo(409, YA_RESPONDIDA));
+      render(<ChallengeDetailPage />);
+      const s = await seccion();
+      releidaCon(lado);
+      if (que === 'aceptar') {
+        await user.click(aceptar());
+      } else {
+        await user.click(rechazar());
+        await user.click(
+          within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sí, rechazar la invitación' }),
+        );
+      }
+      // El aviso que la ficha devuelve al bloque, junto a donde estaban los botones.
+      return (await within(s).findByText(/antes de este envío/)).textContent ?? '';
+    };
+
+    it('quería RECHAZAR y la había registrado QUIEN INVITA: lo dice, y con quién hablarlo', async () => {
+      const texto = await intentar('rechazar', 'inviter');
+      expect(texto).toContain(
+        'Esta invitación ya figuraba como aceptada: la registró quien invita antes de este envío. Tu rechazo no se registró.',
+      );
+      expect(texto).toContain('hay que hablarlo con Agrícola Las Vegas Ltda.');
+      // No se le atribuye a la organización invitada lo que no hizo.
+      expect(texto).not.toMatch(/aceptada por Universidad de Ñuble|respondió tu organización/);
+    });
+
+    it('quería RECHAZAR y la había aceptado SU ORGANIZACIÓN: lo dice así', async () => {
+      const texto = await intentar('rechazar', 'invited');
+      expect(texto).toContain(
+        'Esta invitación ya estaba aceptada por Universidad de Ñuble: la respuesta se registró antes de este envío. Tu rechazo no se registró.',
+      );
+      expect(texto).not.toMatch(/registró quien invita/);
+    });
+
+    it('quería ACEPTAR y la había registrado QUIEN INVITA: no hace falta responder, pero se dice quién fue', async () => {
+      const texto = await intentar('aceptar', 'inviter');
+      expect(texto).toContain(
+        'Esta invitación ya figura como aceptada: la registró quien invita antes de este envío. No hace falta responder otra vez',
+      );
+      expect(texto).toContain('si no era lo acordado, consúltalo con Agrícola Las Vegas Ltda.');
+      expect(texto).not.toMatch(/no se registró/);
+    });
+
+    it('quería ACEPTAR y ya la había aceptado SU ORGANIZACIÓN: quedó como se quería', async () => {
+      const texto = await intentar('aceptar', 'invited');
+      expect(texto).toContain(
+        'Esta invitación ya estaba aceptada por Universidad de Ñuble: la respuesta se registró antes de este envío, y Agrícola Las Vegas Ltda. ya la ve. No hace falta responder otra vez.',
+      );
+      expect(texto).not.toMatch(/no se registró|registró quien invita/);
+    });
+
+    it('la ficha, ya releída, lo deja dicho también en el bloque: «Quién respondió»', async () => {
+      await intentar('rechazar', 'inviter');
+      const s = screen.getByRole('region', { name: 'La invitación de tu organización' });
+      expect(within(s).getByText('Quién respondió').parentElement!.querySelector('dd')!.textContent).toBe(
+        'Quien invita, no tu organización',
+      );
+      expect(screen.queryByRole('button', { name: 'Aceptar la invitación' })).toBeNull();
+    });
   });
 
   /*
@@ -833,8 +924,12 @@ describe('ficha del desafío · se decide por `access`, no por la lista (0089, #
     await waitFor(() =>
       expect(screen.getByTestId('ciclo').getAttribute('data-presentado-por')).toBe('Agrícola Las Vegas Ltda.'),
     );
-    // Quien revisa SÍ lee la necesidad de origen: eso no cambió.
-    expect(getNeed).toHaveBeenCalledWith('need-1');
+    // Quien revisa SÍ lee la necesidad de origen: eso no cambió. Se ESPERA: la
+    // petición sale de un efecto que corre después de pintar el ciclo, y
+    // afirmarlo en el mismo instante era una carrera. Con la máquina cargada
+    // falló en la suite completa del 13-10-2026 («Number of calls: 0»), y a
+    // solas pasaba 3 de 3.
+    await waitFor(() => expect(getNeed).toHaveBeenCalledWith('need-1'));
     expect(screen.getByText('Sólo lectura.').parentElement?.textContent).toMatch(/revisión de admisibilidad/);
     expect(screen.queryByRole('region', { name: /invitaci/i })).toBeNull();
   });

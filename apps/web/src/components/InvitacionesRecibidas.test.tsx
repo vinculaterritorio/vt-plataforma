@@ -88,6 +88,54 @@ describe('InvitacionesRecibidas · qué pinta', () => {
   });
 
   /*
+   * Q-1 del CONTRA (13-10-2026). Guardar ≠ publicar: la nota que la invitada
+   * escribe al responder CRUZA de organización —queda en una fila de quien
+   * invita y sale en la descarga de sus datos—, y el texto junto al campo decía
+   * «hoy, sólo las personas de {tu organización}». Ahora nombra a la otra
+   * organización como quien la leerá, sin prometer lo que su pantalla no hace.
+   */
+  describe('junto al campo de la nota se dice quién la leerá (Q-1)', () => {
+    const explicacion = () => screen.getByText('Quién leerá la nota:').parentElement!;
+    const dicho = () => (explicacion().textContent ?? '').replace(/\s+/g, ' ');
+
+    it('nombra a la organización que invitó, antes que a nadie', () => {
+      montar();
+      expect(dicho()).toMatch(/^Quién leerá la nota: Agrícola Las Vegas Ltda\., que te invitó, y las personas de Universidad de Ñuble\./);
+    });
+
+    it('dice dónde la lee, y que su pantalla del desafío todavía no la muestra', () => {
+      montar();
+      expect(dicho()).toContain(
+        'La nota queda guardada con la invitación y sale en la descarga de los datos de Agrícola Las Vegas Ltda., aunque su pantalla del desafío todavía no la muestra.',
+      );
+      expect(dicho()).toContain('Si necesitas que la lean pronto, escríbeles también por otro medio.');
+    });
+
+    it('no dice que sólo la lee la propia organización', () => {
+      montar();
+      expect(dicho()).not.toMatch(/sólo las personas de|sólo tu organización|Nadie/);
+    });
+
+    it('el campo la lleva como descripción (`aria-describedby`), y está a la vista', () => {
+      montar();
+      const ids = (nota().getAttribute('aria-describedby') ?? '').split(/\s+/);
+      expect(explicacion().id).not.toBe('');
+      expect(ids).toContain(explicacion().id);
+      expect(explicacion().hasAttribute('hidden')).toBe(false);
+    });
+
+    it('con dos invitaciones, cada campo apunta a SU explicación', () => {
+      montar([invitacion(), invitacion({ id: 'inv-2', capabilityTitle: 'Planta piloto' })]);
+      const campos = screen.getAllByLabelText(/^Nota \(opcional\)/);
+      const explicaciones = screen.getAllByText('Quién leerá la nota:').map((e) => e.parentElement!.id);
+      expect(new Set(explicaciones).size).toBe(2);
+      campos.forEach((campo, i) =>
+        expect((campo.getAttribute('aria-describedby') ?? '').split(/\s+/)).toContain(explicaciones[i]),
+      );
+    });
+  });
+
+  /*
    * H-02 (#343). Vence a las 22:30 de Chile, que en UTC es la 01:30 del día
    * siguiente. La ficha dice el día de Chile —el mismo que la bandeja y el
    * listado— y, mientras se puede responder, la hora y de dónde es.
@@ -152,15 +200,20 @@ describe('InvitacionesRecibidas · qué pinta', () => {
   });
 
   /*
-   * C-3 del CONTRA (13-10-2026). La fila de la invitación no guarda QUIÉN
-   * respondió, y hay dos manos sobre ella: la invitada responde desde esta
-   * ficha y la organización que invita conserva su ruta para anotar la
-   * respuesta que le dieron. Lo que figura como aceptado pudo escribirlo
-   * cualquiera de las dos, y la nota también. Hasta ese día la pantalla decía
+   * C-3 del CONTRA (13-10-2026). Hay dos manos sobre la invitación: la invitada
+   * responde desde esta ficha y la organización que invita conserva su ruta
+   * para anotar la respuesta que le dieron. Lo que figura como aceptado pudo
+   * escribirlo cualquiera de las dos, y la nota también. La pantalla decía
    * «Universidad de Ñuble aceptó esta invitación» y «Nota de tu organización»:
    * le atribuía a la invitada un compromiso que quizá no tomó.
+   *
+   * Desde el 13-10 (concilio, P8) el API dice de qué lado vino: `respondedBy`.
+   * Estas pruebas son las del caso en que ese dato NO LLEGA —un API anterior,
+   * que es lo que hay en producción mientras la web se despliega antes que él,
+   * o un código que esta web no conoce—: entonces no se sabe, y la pantalla
+   * calla en vez de suponer. Con el dato, las del bloque de más abajo.
    */
-  describe('una invitación ya aceptada no dice quién respondió ni de quién es la nota (C-3)', () => {
+  describe('aceptada y SIN `respondedBy`: no dice quién respondió ni de quién es la nota (C-3)', () => {
     const aceptadaConNota = () =>
       montar([
         invitacion({
@@ -206,6 +259,131 @@ describe('InvitacionesRecibidas · qué pinta', () => {
       );
       // El nombre ya termina en punto: no se duplica.
       expect(dicho()).not.toContain('Ltda..');
+    });
+
+    it('tampoco con un código que esta web no conoce: no lo toma por ninguno de los dos lados', () => {
+      montar([
+        invitacion({ status: 'aceptada', respondedAt: '2026-10-05T12:00:00.000Z', respondedBy: 'quien_invita' as never }),
+      ]);
+      expect(dicho()).toContain('Figura como aceptada, y Agrícola Las Vegas Ltda. lo ve así en su desafío.');
+      expect(screen.queryByText('Quién respondió')).toBeNull();
+      expect(dicho()).not.toMatch(/quien_invita/);
+    });
+  });
+
+  /*
+   * ATRIBUCIÓN (concilio del 13-10-2026, P8; #343). La invitación guarda de qué
+   * LADO vino la respuesta, y el API se lo dice a las dos partes
+   * (`respondedBy`: invited | inviter). Para la invitada el caso que importa es
+   * `inviter`: su invitación figura aceptada sin que nadie de su organización
+   * la haya aceptado en la plataforma. La pantalla lo dice con palabras —no con
+   * un color— y sin nombrar a ninguna persona, que no viaja por el API.
+   */
+  describe('de qué lado vino la respuesta (P8)', () => {
+    const aceptada = (respondedBy: 'invited' | 'inviter' | null, nota: string | null = null) =>
+      montar([
+        invitacion({ status: 'aceptada', respondedAt: '2026-10-05T12:00:00.000Z', responseNote: nota, respondedBy }),
+      ]);
+    const region = () => screen.getByRole('region', { name: 'La invitación de tu organización' });
+    const dicho = () => (region().textContent ?? '').replace(/\s+/g, ' ');
+    const dato = (rotulo: string) =>
+      (within(region()).getByText(rotulo).parentElement!.querySelector('dd')!.textContent ?? '').replace(/\s+/g, ' ');
+
+    describe('la registró QUIEN INVITA (`inviter`): figura aceptada sin que la invitada respondiera', () => {
+      it('lo dice de frente: no la aceptó nadie de la organización, la registró quien invita', () => {
+        aceptada('inviter');
+        expect(dicho()).toContain(
+          'Figura como aceptada, pero no la aceptó nadie de Universidad de Ñuble: la respuesta la registró quien invita.',
+        );
+        expect(dato('Quién respondió')).toBe('Quien invita, no tu organización');
+      });
+
+      it('dice qué hacer, y con quién: no deja a la organización sin salida', () => {
+        aceptada('inviter');
+        expect(dicho()).toContain('Si no era lo acordado, consúltalo con Agrícola Las Vegas Ltda.');
+        expect(dicho()).not.toContain('Ltda..');
+        expect(dicho()).toContain('Sigues leyendo el desafío mientras esté publicado.');
+      });
+
+      it('NO le atribuye la aceptación a la organización invitada', () => {
+        aceptada('inviter');
+        expect(dicho()).not.toMatch(/La aceptó (tu organización|Universidad de Ñuble)/);
+        expect(dicho()).not.toMatch(/(tu organización|Universidad de Ñuble) (aceptó|la aceptó|respondió)/);
+        expect(dicho()).not.toMatch(/\b(aceptaste|respondiste)\b/i);
+      });
+
+      it('la nota es de quien la registró, y se dice así', () => {
+        aceptada('inviter', 'Lo acordamos por teléfono el viernes.');
+        expect(dato('Nota que dejó quien invita')).toBe('Lo acordamos por teléfono el viernes.');
+        expect(within(region()).queryByText('Nota de tu organización')).toBeNull();
+      });
+
+      it('se dice con TEXTO: el aviso lleva su rótulo escrito, no sólo otro fondo', () => {
+        aceptada('inviter');
+        const aviso = within(region()).getByText('Respuesta registrada por quien invita.');
+        expect(aviso.tagName).toBe('STRONG');
+        // El estado sigue siendo «Aceptada»: lo que cambia es que se explica.
+        expect(within(region()).getByText('Aceptada')).toBeDefined();
+      });
+
+      it('no ofrece responder ni ninguna acción nueva: la pantalla no decide lo que sigue abierto', () => {
+        aceptada('inviter');
+        expect(screen.queryByRole('button')).toBeNull();
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(screen.queryByRole('link')).toBeNull();
+      });
+    });
+
+    describe('la respondió la INVITADA (`invited`)', () => {
+      it('lo dice: la aceptó su organización, y quien invita lo ve', () => {
+        aceptada('invited');
+        expect(dicho()).toContain(
+          'La aceptó Universidad de Ñuble, y Agrícola Las Vegas Ltda. lo ve así en su desafío.',
+        );
+        expect(dato('Quién respondió')).toBe('Tu organización');
+        expect(dicho()).toContain('No queda nada que responder aquí.');
+      });
+
+      it('la nota es de su organización', () => {
+        aceptada('invited', 'Contamos con equipo disponible.');
+        expect(dato('Nota de tu organización')).toBe('Contamos con equipo disponible.');
+      });
+
+      it('no menciona a quien invita como autor de la respuesta, ni pide consultarle', () => {
+        aceptada('invited');
+        expect(dicho()).not.toMatch(/registró quien invita|Quien invita, no tu organización/);
+        expect(dicho()).not.toMatch(/consúltalo/);
+      });
+    });
+
+    it('en ningún caso se nombra a una persona: sólo organizaciones y lados', () => {
+      for (const lado of ['invited', 'inviter'] as const) {
+        const vista = aceptada(lado, 'Nota.');
+        // Lo que el contrato podría traer de una persona si un día viajara.
+        expect(dicho()).not.toMatch(/María|Rodrigo|Fuentes|Pérez|@|identidad|usuario|persona que/i);
+        vista.unmount();
+      }
+    });
+
+    it('PENDIENTE (`respondedBy: null`): no se dice nada de quién respondió', () => {
+      montar([invitacion({ respondedBy: null })]);
+      expect(within(region()).queryByText('Quién respondió')).toBeNull();
+      expect(dicho()).not.toMatch(/registró quien invita|La aceptó|Figura como/);
+      // Y se sigue pudiendo responder.
+      expect(aceptar()).toBeDefined();
+      expect(rechazar()).toBeDefined();
+    });
+
+    it('una rechazada que llegara de un servidor más nuevo también dice de qué lado vino', () => {
+      montar([invitacion({ status: 'rechazada' as never, respondedAt: '2026-10-05T12:00:00.000Z', respondedBy: 'inviter' })]);
+      expect(dicho()).toContain('Figura como rechazada: la registró quien invita, no tu organización.');
+      expect(dicho()).toContain('Esta invitación ya no admite respuesta.');
+      expect(screen.queryByRole('button')).toBeNull();
+    });
+
+    it('axe sin violaciones con la respuesta registrada por quien invita', async () => {
+      const { container } = aceptada('inviter', 'Lo acordamos por teléfono.');
+      expect(await axe(container)).toHaveNoViolations();
     });
   });
 
@@ -340,7 +518,7 @@ describe('InvitacionesRecibidas · responder', () => {
     expect(onResponder).not.toHaveBeenCalled();
 
     const dialogo = await screen.findByRole('dialog');
-    expect(dialogo.textContent).toMatch(/Nadie leerá en pantalla la nota que escribiste/);
+    expect(dialogo.textContent).toMatch(/Agrícola Las Vegas Ltda\. podrá leer la nota que escribiste/);
     await user.click(within(dialogo).getByRole('button', { name: 'Sí, rechazar la invitación' }));
 
     expect(onResponder).toHaveBeenCalledTimes(1);
