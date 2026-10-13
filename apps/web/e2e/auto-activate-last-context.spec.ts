@@ -31,7 +31,10 @@
  *   · revocada la que usó, no se abre ninguna —tampoco la otra de la misma
  *     organización—, «Abriendo tu último contexto…» no se llega a decir, y la
  *     pantalla dice qué pasó y qué hacer;
- *   · quien nunca activó un contexto elige, sin aviso.
+ *   · quien nunca activó un contexto elige, sin aviso;
+ *   · quien llegó CON un contexto y lo pierde a mitad de sesión no pasa sola a
+ *     otro, aunque el servidor ofrezca un «último» disponible que usó en otra
+ *     sesión: se le dice qué pasó y elige (H2 del CONTRA de #337).
  *
  * La persona es propia de la prueba y no María, por dos razones: revocar una
  * membresía del corpus tumbaría a los specs que entran como ella si esto
@@ -44,6 +47,7 @@
 import path from "node:path";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { entrarComo, SEMILLA, type Forastera } from "./sesion";
+import { URL_WEB } from "./entorno";
 import { valor, lit } from "./oraculo";
 import { sembrarPersona, retirarSembradas, type Sembrada } from "./administracion";
 import { analizar, comoTexto } from "./axe";
@@ -316,6 +320,13 @@ test.describe("#337 · si la última membresía ya no está vigente no se abre n
       await expect(noDisponible).toContainText("no abrimos ningún contexto por ti");
       await expect(noDisponible).toContainText("Elige con cuál quieres trabajar ahora");
       await expect(noDisponible).not.toContainText(/VT_|membership|[0-9a-f]{8}-[0-9a-f]{4}/i);
+      // El aviso va ANTES del h1 de la página: su título no es un encabezado,
+      // y el primero que encuentra quien navega por encabezados es el de la pantalla.
+      await expect(noDisponible.getByRole("heading")).toHaveCount(0);
+      expect(
+        await page.locator("main").getByRole("heading").first().evaluate((h) => h.tagName),
+        "hay un encabezado por delante del h1 de la página",
+      ).toBe("H1");
       await page.screenshot({ path: captura("revocada-aviso.png") });
 
       // No se abrió nada: ni en la barra, ni en el servidor, ni se intentó.
@@ -405,6 +416,88 @@ test.describe("#337 · si la última membresía ya no está vigente no se abre n
         conAviso.length,
         `con el aviso hay más infracciones de accesibilidad que sin él.\n${comoTexto("con el aviso", conAviso)}\n${comoTexto("sin el aviso", sinAviso)}`,
       ).toBeLessThanOrEqual(sinAviso.length);
+    } finally {
+      valor(
+        `with tocadas as (update membership set status = 'active' where id = ${lit(gestora.id)} returning 1)
+         select count(*)::text from tocadas`,
+      );
+    }
+    expect(estadoDe(gestora.id)).toBe("active");
+  });
+});
+
+/*
+ * H2 del CONTRA de #337. Abrir sola un contexto es cosa de la LLEGADA. Esta
+ * pestaña llega con su contexto puesto; después, en otra sesión de la misma
+ * persona —otro dispositivo— se usa la OTRA membresía, y a ésta le revocan la
+ * suya. El servidor ofrece entonces un «último contexto» disponible, y la
+ * primera entrega decía «Abriendo tu último contexto…» y pasaba sola a él, sin
+ * decir que el suyo ya no estaba.
+ */
+test.describe("#337 · perder el contexto a mitad de sesión no abre otro por su cuenta", () => {
+  test("llegó con un contexto, otra sesión suya usó OTRO y le revocan el suyo: avisa, y no la cambia sola", async ({
+    page,
+    context,
+    browser,
+  }) => {
+    olvidar();
+    // Esta pestaña llega CON contexto: gestora. El rol va dicho porque tiene dos
+    // membresías en la misma organización (ver `SEMILLA.maria` en `sesion.ts`).
+    await entrarComo(context, { ...quien, role: gestora.role });
+    const activaciones = apuntarActivaciones(page);
+    await page.goto("/mi-trabajo", { waitUntil: "networkidle" });
+    await expect(chip(page)).toContainText(gestora.etiqueta);
+    expect(activaciones, "llegó con contexto: no había nada que abrir sola").toEqual([]);
+
+    // OTRA sesión de la misma persona usa la representante. Navegador aparte:
+    // sus cookies no pueden mezclarse con las de la pestaña que se mide.
+    const otroDispositivo = await browser.newContext();
+    try {
+      await entrarComo(otroDispositivo, quien, { conContexto: false });
+      const r = await otroDispositivo.request.post(`${URL_WEB}/api/v1/contexts/actions/activate`, {
+        data: { membershipId: representante.id },
+      });
+      expect(r.status(), "la otra sesión no pudo usar la representante").toBe(200);
+    } finally {
+      await otroDispositivo.close();
+    }
+
+    // Y a ésta le revocan la membresía en la que está.
+    valor(
+      `with tocadas as (update membership set status = 'revoked' where id = ${lit(gestora.id)} returning 1)
+       select count(*)::text from tocadas`,
+    );
+    expect(estadoDe(gestora.id), "la membresía no quedó revocada: el fixture no hizo nada").toBe("revoked");
+
+    try {
+      // Lo que el servidor le dice ahora a ESTA pestaña: sin contexto, y con un
+      // «último» disponible que no es el que tenía abierto. Es lo que tentaba.
+      const { sesion, marcadas } = await loQueDiceElServidor(page);
+      expect(sesion.activeContext, "el servidor sigue dando el contexto revocado").toBeNull();
+      expect(sesion.lastMembershipId).toBe(representante.id);
+      expect(sesion.lastMembershipAvailable).toBe(true);
+      expect(marcadas).toEqual([representante.id]);
+
+      // La pestaña se entera al volver a ella: revalida la sesión.
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+
+      const perdido = aviso(page, "El contexto en el que estabas ya no está disponible");
+      await expect(perdido).toBeVisible();
+      await expect(perdido).toContainText("dejó de estar vigente");
+      await expect(perdido).toContainText("no abrimos otro por ti");
+      await expect(perdido).not.toContainText("Tu último contexto");
+      await expect(chipSinContexto(page)).toBeVisible();
+      await page.waitForLoadState("networkidle");
+
+      expect(
+        activaciones,
+        "perdió su contexto a mitad de sesión y la aplicación la pasó sola al que usó en otra sesión",
+      ).toEqual([]);
+      expect(await contextoDelServidor(page)).toBeNull();
+      // Y no lo anuncia: sin contexto, lo que hay en la pantalla es la de elegir.
+      await expect(page.locator("main").getByText(ABRIENDO)).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Aún no tienes un contexto activo" })).toBeVisible();
+      await page.screenshot({ path: captura("contexto-perdido-a-mitad-de-sesion.png") });
     } finally {
       valor(
         `with tocadas as (update membership set status = 'active' where id = ${lit(gestora.id)} returning 1)
