@@ -266,6 +266,70 @@ for (const linea of [
   });
 }
 
+// ── La que ni siquiera empieza por «-- juez:» (segundo CONTRA, H-4) ─────────
+// Con una errata en la clave la línea era un comentario cualquiera: la suite no
+// declaraba nada y, cortada, volvía a dar verde.
+
+for (const linea of [
+  '-- juez al menos 3 PASA',
+  '-- jues: al menos 3 PASA',
+  '-- juez ; al menos 3 PASA',
+  '-- Juez. al menos 3 PASA',
+  '--  al menos 3 PASA',
+  '/* juez: al menos 3 PASA */',
+  '-- * juez: al menos 3 PASA',
+]) {
+  test(`una errata en la clave no deja la suite sin mínimo: «${linea}»`, () => {
+    const cortada = juzgar({ suite: suiteDeVeredictos(linea + '\n'), salida: DOS });
+    assert.equal(cortada.codigo, 1);
+    assert.match(cortada.texto, /línea 2: parece la declaración del mínimo y no lo es/);
+    assert.match(cortada.texto, /«-- juez: al menos N PASA», sola en su línea/);
+
+    // Y con todos sus veredictos también: el problema es la línea, no lo que salió.
+    const entera = juzgar({ suite: suiteDeVeredictos(linea + '\n'), salida: TRES });
+    assert.equal(entera.codigo, 1);
+    assert.match(entera.texto, /^suite\.sql: 3 PASA, 0 FALLA — 1 problema\(s\)\n/);
+  });
+}
+
+test('también dentro de un comentario de bloque de varias líneas', () => {
+  const r = juzgar({ suite: suiteDeVeredictos('/*\n * juez: al menos 3 PASA\n */\n'), salida: DOS });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /línea 3: parece la declaración del mínimo y no lo es/);
+});
+
+test('y en el comentario que sigue a una sentencia', () => {
+  const r = juzgar({ suite: suiteDeVeredictos() + 'SELECT 1; -- juez: al menos 3 PASA\n', salida: DOS });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /línea 6: parece la declaración del mínimo y no lo es/);
+});
+
+test('una declaración buena no tapa otra línea que se le parece', () => {
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES + '-- (antes: al menos 2 PASA)\n'), salida: TRES });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3 — 1 problema(s)\n' +
+      '    · línea 3: parece la declaración del mínimo y no lo es — «-- (antes: al menos 2 PASA)» ' +
+      '(la que se lee es «-- juez: al menos N PASA», sola en su línea)\n',
+  );
+});
+
+test('una frase sin número, o la misma frase dentro de una sentencia, no es una declaración', () => {
+  const suite =
+    suiteDeVeredictos('-- deben salir al menos tres PASA, uno por caso\n') +
+    "SELECT 'al menos 3 PASA de margen' AS nota;\n";
+  const r = juzgar({ suite, salida: TRES });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('el precio: un comentario en prosa que diga «al menos 3 PASA» se toma por una declaración mal escrita', () => {
+  const r = juzgar({ suite: suiteDeVeredictos('-- esta suite imprime al menos 3 PASA\n'), salida: TRES });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /línea 2: parece la declaración del mínimo y no lo es/);
+});
+
 test('la clave se reconoce aunque cambie de caja, para que una errata no la esconda', () => {
   const bien = juzgar({ suite: suiteDeVeredictos('--JUEZ : al menos 3 PASA\n'), salida: DOS });
   assert.equal(bien.codigo, 1);

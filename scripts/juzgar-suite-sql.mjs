@@ -95,7 +95,12 @@
  *   · Una declaración que no se entiende, repetida, fuera de la cabecera o con
  *     un mínimo de cero es un problema, no un comentario más: mal escrita no
  *     protegería nada y nadie lo vería.
- *   · SIN la línea este juez se comporta exactamente como antes.
+ *   · Y lo mismo la que ni siquiera empieza por «-- juez:» (segundo CONTRA,
+ *     H-4): cualquier comentario del archivo que diga «al menos N PASA» y no
+ *     sea la declaración es un problema. El precio: esa frase no se puede
+ *     escribir en un comentario de una suite con otro sentido.
+ *   · SIN la línea —y sin nada que se le parezca— este juez se comporta
+ *     exactamente como antes.
  * ────────────────────────────────────────────────────────────────────────────
  *
  * Uso:  psql … -f - < db/tests/m12-….sql 2>&1 | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql
@@ -197,9 +202,44 @@ const FORMA = "«-- juez: al menos N PASA»";
 const primeraSentencia = lineasSql.findIndex((linea) => linea.trim() !== "" && !/^\s*--/.test(linea));
 const problemasDeDeclaracion = [];
 const minimos = [];
+/**
+ * Lo que PARECE una declaración del mínimo, esté escrita como esté (segundo
+ * CONTRA, H-4). La declaración sólo se lee si la línea empieza por «-- juez:».
+ * Con una errata en esa clave —«-- juez al menos 3 PASA», «-- jues: …», un
+ * comentario de bloque, una viñeta delante— la línea era un comentario más: la
+ * suite no declaraba nada, y cortada volvía a dar verde. Así que un comentario
+ * que dice «al menos N PASA» y no es LA declaración es un problema: o se
+ * escribe bien, o se dice de otra forma.
+ */
+const PARECE_DECLARACION = /al\s+menos\s+\d+\s+PASA/i;
+/** Un comentario de bloque abierto en una línea anterior y todavía sin cerrar. */
+let enBloque = false;
 lineasSql.forEach((linea, i) => {
+  const veniaEnBloque = enBloque;
+  for (let k = 0; k + 1 < linea.length; k++) {
+    const par = linea[k] + linea[k + 1];
+    if (!enBloque && par === "/*") {
+      enBloque = true;
+      k++;
+    } else if (enBloque && par === "*/") {
+      enBloque = false;
+      k++;
+    }
+  }
   const m = DECLARACION.exec(linea);
-  if (!m) return;
+  if (!m) {
+    // Lo que de esta línea es comentario: toda ella si toca un bloque; si no,
+    // desde su «--». Una sentencia que diga lo mismo no es una declaración.
+    const comentario =
+      veniaEnBloque || linea.includes("/*") ? linea : linea.includes("--") ? linea.slice(linea.indexOf("--")) : "";
+    if (PARECE_DECLARACION.test(comentario)) {
+      problemasDeDeclaracion.push(
+        `línea ${i + 1}: parece la declaración del mínimo y no lo es — «${linea.trim()}» ` +
+          `(la que se lee es ${FORMA}, sola en su línea)`,
+      );
+    }
+    return;
+  }
   const minimo = MINIMO_DE_PASA.exec(m[1]);
   if (!minimo) {
     problemasDeDeclaracion.push(
