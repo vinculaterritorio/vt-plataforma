@@ -49,6 +49,12 @@
  * hacer en la primera. Mientras dura ese intento el contenido no se monta: se
  * dice que se está abriendo el último contexto. No se deja de revalidar nada:
  * el contenido se monta con el contexto ya activo y pide entonces.
+ *
+ * Y ESA FRASE TIENE QUE SER VERDAD (#337). Sólo se dice cuando el servidor
+ * afirmó que el último contexto sigue disponible. Si no se abre —la membresía
+ * ya no está vigente, o abrirla falló— el contenido se monta sin contexto y,
+ * encima, `AvisoDeUltimoContexto` dice qué pasó y qué hacer. Va fuera de la
+ * `key`, como el aviso del ingreso: no es dato de ningún contexto.
  */
 
 'use client';
@@ -58,6 +64,7 @@ import { TopBar } from './TopBar';
 import { SideNav } from './SideNav';
 import { ContextSwitcher } from './ContextSwitcher';
 import { AvisoDeIngreso } from './AvisoDeIngreso';
+import { AvisoDeUltimoContexto } from './AvisoDeUltimoContexto';
 import { Cargando } from './Cargando';
 import { useSession } from '@/contexts/SessionContext';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
@@ -149,6 +156,8 @@ export function Shell({ children }: ShellProps) {
           {/* #253: lo que el ingreso no pudo hacer, antes de la página. Fuera
               de la `key`: un aviso del ingreso no es dato de ningún contexto. */}
           <AvisoDeIngreso />
+          {/* #337: el último contexto no se abrió. Qué pasó y qué hacer. */}
+          <AvisoDeUltimoContexto onElegir={abrirSelector} />
           {/* #321: ver la cabecera. Un Fragment: ni un nodo más en el DOM. */}
           {eligiendoContexto ? (
             <Cargando>Abriendo tu último contexto…</Cargando>

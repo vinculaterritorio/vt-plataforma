@@ -275,7 +275,7 @@ paths:
       summary: Membresías activas y vigentes del usuario (vista active_membership)
       responses:
         "200":
-          description: Lista de contextos disponibles; nunca incluye revocadas como utilizables
+          description: "Lista de contextos disponibles; nunca incluye revocadas como utilizables. Orden estable: organización, rol, id. La última membresía que la identidad activó, si sigue vigente, viene con lastUsed true (#337)"
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/ContextOption"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -6628,7 +6628,28 @@ components:
             - {$ref: "#/components/schemas/ContextOption"}
           nullable: true
           description: "null cuando la sesión está autenticada pero todavía no hay contexto activo"
-        lastOrganizationId: {type: string, format: uuid, nullable: true, description: "B-04 — última org usada por este usuario en esta sesión"}
+        lastOrganizationId: {type: string, format: uuid, nullable: true, description: "B-04 — organización de la última membresía que esta identidad activó (la de lastMembershipId: las dos son null o ninguna lo es). Se recuerda por identidad, no por sesión: sobrevive a volver a entrar. Sola no dice a qué contexto volver —puede haber dos membresías en la misma organización—: para eso está lastMembershipId. Sólo en GET /session"}
+        lastMembershipId:
+          type: string
+          format: uuid
+          nullable: true
+          description: >-
+            La última membresía que esta identidad activó (#337), siga o no
+            vigente. Es memoria, no permiso: no autoriza nada ni dice que se
+            pueda abrir. null si nunca activó un contexto, o si el servidor no
+            puede decir cuál fue la última (dos con la misma fecha de uso: no
+            adivina). La decide el servidor por la identidad de la sesión;
+            ningún parámetro del cliente la cambia (ADR-026). Sólo en GET
+            /session.
+        lastMembershipAvailable:
+          type: boolean
+          description: >-
+            true sólo si lastMembershipId es HOY una membresía activa y vigente
+            de la identidad, es decir, si está en GET /contexts, donde sale con
+            lastUsed true (#337). false si no hay última membresía, o si la que
+            hubo fue revocada, suspendida o venció: entonces la interfaz no
+            abre ningún contexto por su cuenta —tampoco otro de la misma
+            organización— y pide elegir. Sólo en GET /session.
         availableContexts:
           type: integer
           minimum: 0
@@ -6668,7 +6689,15 @@ components:
         role: {type: string}
         ecosystemId: {type: string, format: uuid, nullable: true, description: Brecha B-01 — opcional hasta que exista la entidad}
         ecosystemName: {type: string, nullable: true}
-        lastUsed: {type: boolean, description: Brecha B-04}
+        lastUsed:
+          type: boolean
+          description: >-
+            Brecha B-04, #337. Sólo en GET /contexts: true en la opción que es
+            la última membresía que la identidad activó. Como mucho UNA opción
+            lo lleva en true, y NINGUNA si nunca activó un contexto o si esa
+            membresía ya no está vigente (no aparece en la lista, y no se marca
+            otra en su lugar). Lo decide el servidor; la interfaz abre sola la
+            marcada y, si no hay ninguna, pide elegir.
     NeedDraftInput:
       type: object
       properties:

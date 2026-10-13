@@ -36,7 +36,8 @@ test.describe("M10 · /indicators", () => {
 
     await expect(page.getByRole("heading", { name: "Cifras de operación" })).toBeVisible();
     // El aviso no es decoración: sin él, alguien cita una cifra propuesta.
-    await expect(page.getByText(/No es warehouse|resultado atribuible/i).first()).toBeVisible();
+    // (Texto de #344 punto 7, 4e65c9d: sin nombres internos.)
+    await expect(page.getByText(/no permiten atribuir resultados a la plataforma/i).first()).toBeVisible();
 
     const respuesta = await page.request.get("/api/v1/indicators/snapshot");
     expect(respuesta.status(), await respuesta.text()).toBe(200);
@@ -57,7 +58,8 @@ test.describe("M10 · /indicators", () => {
         fila.locator('td[data-label="Valor"]'),
         `${codigo}: la pantalla y el API tienen que decir lo mismo`,
       ).toHaveText(String(ind.numerador));
-      await expect(fila.locator('td[data-label="n de celda"]')).toHaveText(String(ind.nCelda));
+      // La columna se llama «Casos considerados» desde #344 punto 7 (4e65c9d).
+      await expect(fila.locator('td[data-label="Casos considerados"]')).toHaveText(String(ind.nCelda));
     }
   });
 

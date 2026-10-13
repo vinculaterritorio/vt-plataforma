@@ -245,6 +245,9 @@ test.describe("accesibilidad · lo que axe no puede ver solo", () => {
     // axe avisa de saltos de nivel, no de dos h1. Y dos h1 es lo que rompe la
     // navegación por encabezados, que es como se recorre una página sin ratón.
     await entrarComo(context, "maria");
+    // Una pantalla tras otra en una sola prueba: el reloj crece con la lista, no
+    // es fijo. Con 30 s el caso dejó de caber al sumarse pantallas (#344).
+    test.setTimeout(PANTALLAS.length * 15_000);
     const conDos: string[] = [];
     for (const { ruta } of PANTALLAS.filter((p) => p.persona === "maria")) {
       await page.goto(ruta, { waitUntil: "networkidle" });

@@ -363,7 +363,8 @@ test.describe("la postura de seguridad de la plataforma", () => {
       await expect(bloque, "la sección de incidentes no llegó a la pantalla").toBeVisible();
       await expect(bloque).toContainText(titulo);
       // Lo que hay que mirar, dicho con palabras y no con un código.
-      await expect(bloque).toContainText(/sin decidir si hay que notificar/);
+      // Desde #314 grupo 1 la decisión de notificar se lee con su rótulo.
+      await expect(bloque).toContainText(/Pendiente de decidir/);
 
       /*
        * Y el plazo NO se pinta: está sin decidir (P-04), y enseñar una fecha
