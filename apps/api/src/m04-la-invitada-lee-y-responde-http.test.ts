@@ -268,6 +268,33 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       )
     ).rows;
 
+  /**
+   * Una respuesta de error, ENTERA y comparable (C-10 de #343): el código HTTP,
+   * el tipo de contenido y todo el cuerpo, menos lo único que cambia de una
+   * petición a otra, que es `correlationId`.
+   *
+   * Hasta el 13-10-2026 estas pruebas comparaban `code` y `message` y nada más.
+   * «Indistinguible» es una propiedad del cuerpo entero: un `details` distinto,
+   * o un campo de más en uno de los casos, le diría a quien pregunta cuál de
+   * ellos es —si el desafío existe, si alguna vez lo invitaron— con la frase
+   * intacta.
+   */
+  const comparable = async (res: Response) => {
+    const cuerpo = (await res.json()) as { error?: Record<string, unknown> } & Record<string, unknown>;
+    expect(typeof cuerpo.error?.correlationId, "el sobre de error trae su correlationId").toBe("string");
+    const error = { ...(cuerpo.error ?? {}) };
+    delete error.correlationId;
+    return { status: res.status, tipo: res.headers.get("content-type"), cuerpo: { ...cuerpo, error } };
+  };
+  /** Lo que responde la ficha de un desafío que NO EXISTE: la vara de los 404 de lectura. */
+  const fichaDeUnDesafioInventado = async (sid: string) =>
+    comparable(await pedir(`/challenges/${randomUUID()}`, sid));
+  /** Lo que responde responder una invitación que NO EXISTE: la vara de los 404 de respuesta. */
+  const respuestaAUnaInvitacionInventada = async (sid: string) =>
+    comparable(
+      await enviar(`/collaboration-invitations/${randomUUID()}/actions/respond`, sid, { response: "aceptada" }),
+    );
+
   /** La respuesta que guarda una invitación de la empresa: estado, hora y nota. */
   const respuestaGuardada = async (invitacionId: string) => {
     const f = (
@@ -649,14 +676,14 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
 
   // ─────────────────────────────────── los otros dos lados, y quien sólo revisa
   it("la universidad NO invitada y la otra empresa: el mismo 404 que un desafío que no existe", async () => {
-    const inexistente = await json<Envelope>(await pedir(`/challenges/${randomUUID()}`, SID_NO_INVITADA));
+    const inventado = await fichaDeUnDesafioInventado(SID_NO_INVITADA);
+    expect(inventado.status).toBe(404);
+    expect(inventado.cuerpo.error.code).toBe("VT_NOT_FOUND");
     for (const sid of [SID_NO_INVITADA, SID_OTRA_EMPRESA]) {
-      const res = await pedir(`/challenges/${d1}`, sid);
-      expect(res.status).toBe(404);
-      // Indistinguible: mismo código y misma frase, palabra por palabra.
-      const cuerpo = await json<Envelope>(res);
-      expect(cuerpo.error?.code).toBe(inexistente.error?.code);
-      expect(cuerpo.error?.message).toBe(inexistente.error?.message);
+      // Indistinguible de un id inventado: el cuerpo ENTERO, no sólo el código
+      // y la frase (C-10). Y no depende de quién pregunte.
+      expect(await comparable(await pedir(`/challenges/${d1}`, sid))).toEqual(inventado);
+      expect(await fichaDeUnDesafioInventado(sid)).toEqual(inventado);
 
       const lista = await invitados(sid);
       expect(lista.filas).toEqual([]);
@@ -667,15 +694,15 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   });
 
   it("…y ninguna de las dos responde la invitación de otra: 404, igual que una que no existe", async () => {
-    const inexistente = await json<Envelope>(
-      await enviar(`/collaboration-invitations/${randomUUID()}/actions/respond`, SID_NO_INVITADA, { response: "aceptada" }),
-    );
+    const inventada = await respuestaAUnaInvitacionInventada(SID_NO_INVITADA);
+    expect(inventada.status).toBe(404);
+    expect(inventada.cuerpo.error.code).toBe("VT_NOT_FOUND");
     for (const sid of [SID_NO_INVITADA, SID_OTRA_EMPRESA]) {
       const res = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, sid, { response: "aceptada" });
-      expect(res.status).toBe(404);
-      const cuerpo = await json<Envelope>(res);
-      expect(cuerpo.error?.code).toBe("VT_NOT_FOUND");
-      expect(cuerpo.error?.message).toBe(inexistente.error?.message);
+      // El cuerpo entero, igual que el de una invitación inventada (C-10), la
+      // pregunte quien la pregunte.
+      expect(await comparable(res)).toEqual(inventada);
+      expect(await respuestaAUnaInvitacionInventada(sid)).toEqual(inventada);
     }
     // La invitación sigue pendiente.
     const d = await ok<Desafio>(await pedir(`/challenges/${d1}`, SID_INVITADA));
@@ -770,14 +797,21 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(r.status).toBe("rechazada");
     expect(r.responseNote).toBe(NOTA_DE_RECHAZO);
 
-    expect((await pedir(`/challenges/${d2}`, SID_INVITADA)).status).toBe(404);
+    // «Ya no vigente» es, para quien pregunta, lo mismo que «no existe»: el
+    // cuerpo ENTERO, no sólo el 404 (C-10). Que la invitaron y lo rechazó no se
+    // le confirma a nadie que llegue con el id en la mano.
+    expect(await comparable(await pedir(`/challenges/${d2}`, SID_INVITADA))).toEqual(
+      await fichaDeUnDesafioInventado(SID_INVITADA),
+    );
     expect((await invitados(SID_INVITADA)).filas.map((x) => x.id)).toEqual([d1]);
     expect(await enBandeja(SID_INVITADA, invitacionD2)).toBeUndefined();
-    // Para la invitada, la invitación que rechazó ya no existe.
+    // Para la invitada, la invitación que rechazó ya no existe: 404 —no 409—, y
+    // con el mismo cuerpo que una inventada.
     const otraVez = await enviar(`/collaboration-invitations/${invitacionD2}/actions/respond`, SID_INVITADA, {
       response: "aceptada",
     });
     expect(otraVez.status).toBe(404);
+    expect(await comparable(otraVez)).toEqual(await respuestaAUnaInvitacionInventada(SID_INVITADA));
     // El rechazo también dejó su rastro, y la empresa ya no lo cuenta como lectora.
     expect((await respuestasEnBitacora(ORG_UBB, d2)).map((e) => e.detail.disposition)).toEqual(["rechazada"]);
     expect((await ok<Desafio>(await pedir(`/challenges/${d2}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
@@ -903,13 +937,17 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
         WHERE id = $1`,
       [invitacionD3],
     );
-    expect((await pedir(`/challenges/${d3}`, SID_INVITADA)).status).toBe(404);
+    // Vencida y sin marcar: también el cuerpo entero de «no existe» (C-10).
+    expect(await comparable(await pedir(`/challenges/${d3}`, SID_INVITADA))).toEqual(
+      await fichaDeUnDesafioInventado(SID_INVITADA),
+    );
     expect(await enBandeja(SID_INVITADA, invitacionD3)).toBeUndefined();
     expect((await invitados(SID_INVITADA)).filas.map((x) => x.id)).toEqual([d1]);
     const tarde = await enviar(`/collaboration-invitations/${invitacionD3}/actions/respond`, SID_INVITADA, {
       response: "aceptada",
     });
     expect(tarde.status).toBe(404);
+    expect(await comparable(tarde)).toEqual(await respuestaAUnaInvitacionInventada(SID_INVITADA));
     expect((await ok<Desafio>(await pedir(`/challenges/${d3}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
 
     // RF-010: la empresa caduca la vencida e invita de nuevo.
@@ -926,9 +964,13 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     for (const d of [d1, d3]) {
       await ok(await enviar(`/challenges/${d}/actions/close`, SID_EMPRESA, { reason: "Ya encontramos con quién trabajar." }));
     }
-    // D1 lo había aceptado; D3 tenía la invitación pendiente.
-    expect((await pedir(`/challenges/${d1}`, SID_INVITADA)).status).toBe(404);
-    expect((await pedir(`/challenges/${d3}`, SID_INVITADA)).status).toBe(404);
+    // D1 lo había aceptado; D3 tenía la invitación pendiente. Para la invitada
+    // un desafío cerrado es, con el cuerpo entero, uno que no existe (C-10): ni
+    // que se cerró ni por qué se le dice a quien ya no lo lee.
+    const inventado = await fichaDeUnDesafioInventado(SID_INVITADA);
+    expect(inventado.status).toBe(404);
+    expect(await comparable(await pedir(`/challenges/${d1}`, SID_INVITADA))).toEqual(inventado);
+    expect(await comparable(await pedir(`/challenges/${d3}`, SID_INVITADA))).toEqual(inventado);
     expect((await invitados(SID_INVITADA)).filas).toEqual([]);
     expect(await enBandeja(SID_INVITADA, invitacionD3)).toBeUndefined();
 
@@ -969,15 +1011,17 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     // La otra empresa invita por la ruta de verdad, con un rol que invita.
     const res = await enviar(`/match-candidates/${cruzado}/actions/invite`, SID_OTRA_EMPRESA, { message: MENSAJE });
     expect(res.status, await res.clone().text()).toBe(404);
-    const cuerpo = await json<Envelope>(res);
-    expect(cuerpo.error?.code).toBe("VT_NOT_FOUND");
-    // La misma frase que un candidato que no existe: no confirma que el desafío exista.
-    const inexistente = await json<Envelope>(
-      await enviar(`/match-candidates/${randomUUID()}/actions/invite`, SID_OTRA_EMPRESA, {}),
+    const recibido = await comparable(res);
+    expect(recibido.cuerpo.error.code).toBe("VT_NOT_FOUND");
+    // El mismo cuerpo, entero, que un candidato que no existe: no confirma que
+    // el desafío exista.
+    expect(recibido).toEqual(
+      await comparable(
+        await enviar(`/match-candidates/${randomUUID()}/actions/invite`, SID_OTRA_EMPRESA, { message: MENSAJE }),
+      ),
     );
-    expect(cuerpo.error?.message).toBe(inexistente.error?.message);
     // Ni el nombre de la restricción ni el de la tabla salen al cliente.
-    expect(JSON.stringify(cuerpo)).not.toContain("collaboration_invitation");
+    expect(JSON.stringify(recibido)).not.toContain("collaboration_invitation");
 
     // No quedó invitación, y UnACh sigue sin leer el desafío por ninguna ruta.
     const dejadas = await migrador.comoOrg(
