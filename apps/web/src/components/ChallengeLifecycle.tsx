@@ -32,10 +32,17 @@
  * detrás de un menú convierte «revisar» en «aprobar», que es exactamente lo que
  * el requisito no dice.
  *
- * Quién puede revisar lo decidirá P-05. Mientras tanto el botón se ve para
- * todos y el motor rechaza la autorrevisión: el mensaje que devuelve explica
- * qué pasó, en vez de esconder el botón y dejar a la persona sin saber por qué
- * no está.
+ * QUIÉN DECIDE LO DICE EL SERVIDOR (#350, concilio del 13-10-2026). El campo y
+ * los tres botones se pintan sólo cuando la ficha trae
+ * `puedeDecidirAdmisibilidad === true`, que el servidor calcula con la sesión:
+ * estado, acceso, rol y que quien mira NO sea quien creó el desafío. Ausente es
+ * «no puede». A quien su rol revisa y no puede —la autora— no se le deja un
+ * hueco mudo: lee, en el aviso de «en revisión», el motivo que entrega el
+ * servidor (`motivoNoPuedeDecidirAdmisibilidad`), que es el mismo texto del 403.
+ *
+ * Hasta ese día este comentario decía que el botón se veía para todos y que el
+ * rechazo del motor lo explicaba. Dejó de ser verdad dos veces: los botones
+ * pasaron a depender del rol, y el rol no sabe quién creó el desafío.
  *
  * ------------------------------- LA REVISIÓN DESDE OTRA ORGANIZACIÓN (0081)
  *
@@ -93,9 +100,15 @@ interface Props {
    */
   canAct: boolean;
   /**
-   * Quién declara la admisibilidad. SEPARADO de `canAct` porque el servidor los
-   * separa: `challenge.review` es de gestores; el resto del ciclo es de quien
-   * registra o estructura. Ver `canReviewChallenge`.
+   * Si el ROL de quien mira revisa la admisibilidad (`canReviewChallenge`).
+   * SEPARADO de `canAct` porque el servidor los separa: `challenge.review` es
+   * de gestores; el resto del ciclo es de quien registra o estructura.
+   *
+   * Desde #350 NO enciende los controles de la decisión: eso lo dice el
+   * servidor en `challenge.puedeDecidirAdmisibilidad`. Aquí sólo elige qué se
+   * le DICE a quien mira: los avisos de quien revisa, y si se le muestra el
+   * motivo del servidor (a quien su rol no revisa le llegaría un motivo de rol
+   * que le pide enviar lo que ya envió).
    */
   canReview: boolean;
   /**
@@ -255,8 +268,27 @@ export function ChallengeLifecycle({
   const presentadoPor = revisionExterna?.presentadoPor ?? 'la organización que lo presenta';
   /** Se puede operar el ciclo: ni cerrado, ni sin permiso, ni siendo de otra organización. */
   const puedeObrar = canAct && !cerrado && !externa;
-  /** Revisar es otro permiso, y por eso otra variable. */
-  const puedeRevisar = canReview && !cerrado;
+  const enRevision = challenge.status === 'submitted';
+  /**
+   * #350. Decidir la admisibilidad: lo dice el servidor, y sólo vale `true`
+   * EXPLÍCITO. Ni el rol ni la ausencia del campo encienden nada.
+   */
+  const puedeRevisar = challenge.puedeDecidirAdmisibilidad === true && !cerrado;
+  /**
+   * Por qué no puede, con las palabras del servidor. Sólo para quien su rol
+   * revisa, y sólo mientras hay algo que decidir.
+   */
+  const motivoDelServidor =
+    enRevision && !puedeRevisar && canReview
+      ? (challenge.motivoNoPuedeDecidirAdmisibilidad ?? '').trim() || null
+      : null;
+  /**
+   * El rol revisa, hay una decisión pendiente y el servidor no dijo ni que
+   * puede ni por qué no: un API anterior a #350 (la web se despliega antes que
+   * él). No se ofrecen los controles —falla cerrado— y se dice, en vez de
+   * dejar la pantalla muda.
+   */
+  const sinConfirmar = enRevision && !puedeRevisar && canReview && motivoDelServidor === null;
   const id = challenge.id;
 
   const recargarApoyo = useCallback(async () => {
@@ -338,9 +370,12 @@ export function ChallengeLifecycle({
         </h2>
         {externa ? (
           <p className={styles.explicacion}>
-            {presentadoPor} envió este desafío a revisión. Aquí decides su
-            admisibilidad; su contenido, su prioridad y el resto de su recorrido
-            son de esa organización.
+            {presentadoPor} envió este desafío a revisión.{' '}
+            {/* «Aquí decides» sólo a quien decide: lo dice el servidor (#350).
+                Ya decidido se sigue diciendo de quién es lo demás, sin más. */}
+            {puedeRevisar && enRevision
+              ? 'Aquí decides su admisibilidad; su contenido, su prioridad y el resto de su recorrido son de esa organización.'
+              : 'Su contenido, su prioridad y el resto de su recorrido son de esa organización.'}
           </p>
         ) : (
           <p className={styles.explicacion}>
@@ -391,13 +426,36 @@ export function ChallengeLifecycle({
           </p>
         )}
 
-        {/* En revisión, dicho con palabras y con quién la hace. */}
-        {!externa && challenge.status === 'submitted' && (
+        {/* En revisión, dicho con palabras y con quién la hace. UN aviso: a
+            quien su rol revisa y no puede decidir —la autora— se le dice aquí
+            mismo por qué, con el texto que entrega el servidor (#350). No se
+            redacta otro en la web ni se añade un segundo aviso. Lleva título,
+            borde lateral y texto: el color no dice nada por sí solo. */}
+        {!externa && enRevision && (
           <p className={styles.aviso} role="status">
             <strong className={styles.avisoTitulo}>En revisión por la Secretaría Técnica</strong>
-            {canReview
-              ? 'La Secretaría Técnica puede leerlo y decidir su admisibilidad. También puede decidirla otra persona de tu organización que gestione; quien registró el desafío no puede admitirlo.'
-              : 'La Secretaría Técnica puede leerlo, con su necesidad de origen y sus documentos, y decidirá si es admisible, si faltan antecedentes o si no lo es. Mientras lo revisa no se puede editar; su decisión aparecerá aquí.'}
+            {motivoDelServidor ??
+              (canReview
+                ? 'La Secretaría Técnica puede leerlo y decidir su admisibilidad. También puede decidirla otra persona de tu organización que gestione; quien registró el desafío no puede admitirlo.'
+                : 'La Secretaría Técnica puede leerlo, con su necesidad de origen y sus documentos, y decidirá si es admisible, si faltan antecedentes o si no lo es. Mientras lo revisa no se puede editar; su decisión aparecerá aquí.')}
+          </p>
+        )}
+
+        {/* El mismo aviso para quien lo lee desde la Secretaría Técnica y no
+            puede decidirlo: creó el desafío con otra membresía. Desde fuera no
+            había aviso de «en revisión»; éste es el único. */}
+        {externa && motivoDelServidor && (
+          <p className={styles.aviso} role="status">
+            <strong className={styles.avisoTitulo}>En revisión de admisibilidad</strong>
+            {motivoDelServidor}
+          </p>
+        )}
+
+        {sinConfirmar && (
+          <p className={styles.explicacion}>
+            No se ofrece decidir la admisibilidad desde aquí: no se pudo
+            confirmar que puedas decidir la de este desafío. Vuelve a cargar la
+            página; si sigue igual, puede decidirla otra persona que gestione.
           </p>
         )}
 
@@ -442,7 +500,7 @@ export function ChallengeLifecycle({
           </>
         )}
 
-        {puedeRevisar && challenge.status === 'submitted' && (
+        {puedeRevisar && enRevision && (
           <>
             <Textarea
               id="ch-nota-revision"

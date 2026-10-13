@@ -63,6 +63,20 @@ export interface Challenge {
   /** Quién puede leerlo ahora, calculado por el servidor. */
   visibleTo?: ChallengeVisibleTo;
   /**
+   * #350. Quien mira puede decidir la admisibilidad de este desafío: está en
+   * revisión, lo lee como dueña o por el alcance de revisión, su rol revisa y
+   * NO es quien lo creó. Lo calcula el servidor con la sesión. La ficha ofrece
+   * los controles de la decisión sólo con `true` EXPLÍCITO: ausente —un API
+   * anterior, o la respuesta de convertir una necesidad— es «no puede».
+   */
+  puedeDecidirAdmisibilidad?: boolean;
+  /**
+   * Qué pasó y qué hacer cuando hay una decisión pendiente y quien mira no
+   * puede tomarla: el mismo texto del 403. `null` si puede, o si no hay nada
+   * que decidir. Se muestra tal cual; la web no redacta otro.
+   */
+  motivoNoPuedeDecidirAdmisibilidad?: string | null;
+  /**
    * Las invitaciones vigentes que la organización activa RECIBIÓ a este
    * desafío. Sólo viaja con `access === "invitation"`; para la dueña y para
    * quien revisa viene AUSENTE, no `[]`. Se decide por `access`, nunca por la
