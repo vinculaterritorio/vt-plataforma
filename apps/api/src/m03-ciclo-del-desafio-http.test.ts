@@ -598,6 +598,91 @@ describe("M03: el ciclo del desafío por HTTP", () => {
     });
   });
 
+  // --------------------------------------------- E1 (#350): retirar no es inadmisible
+  /*
+   * Concilio del 13-10-2026, tercera ronda (E1). La organización dueña puede
+   * cerrar su desafío mientras está en revisión: es RETIRAR lo propio, y no
+   * cambia ningún permiso. Pero la fila queda igual que la de un desafío
+   * declarado inadmisible —`closed`, `closed_by`, `closure_reason`—, y la
+   * pantalla no tenía con qué distinguirlos. La ficha lleva `closedAs`,
+   * derivado en el servidor del evento de cierre de la bitácora:
+   *   withdrawn_from_review  `ChallengeClosed` desde `submitted`;
+   *   inadmissible           `ChallengeRejected`;
+   *   closed                 cualquier otro cierre;
+   *   null                   no está cerrado, o quien lee no ve su historial.
+   */
+  describe("E1 · cerrar lo propio en revisión es retirarlo, no declararlo inadmisible", () => {
+    type ConCierre = Desafio & { closedAs?: string | null };
+    type Evento = { eventType: string; detail: Record<string, unknown> };
+    const ficha = async (id: string, sid = SID_MARIA) => json<ConCierre>(await pedir(`/challenges/${id}`, sid));
+
+    it("tras un cierre desde «en revisión» por su organización, ni la ficha ni el historial dicen «inadmisible»", async () => {
+      const d = await crear();
+      expect((await accion(d.id, "submit")).status).toBe(200);
+      const res = await accion(d.id, "close", { reason: MOTIVO });
+      expect(res.status, await res.clone().text()).toBe(200);
+      // La respuesta de la propia acción ya lo dice.
+      const cerrado = await json<ConCierre>(res);
+      expect(cerrado.status).toBe("closed");
+      expect(cerrado.closedAs).toBe("withdrawn_from_review");
+
+      const textoDeLaFicha = await (await pedir(`/challenges/${d.id}`, SID_MARIA)).text();
+      expect((JSON.parse(textoDeLaFicha) as ConCierre).closedAs).toBe("withdrawn_from_review");
+      expect(textoDeLaFicha).not.toMatch(/inadmis|rejected/i);
+
+      const textoDelHistorial = await (await pedir(`/audit/challenge/${d.id}`, SID_MARIA)).text();
+      expect(textoDelHistorial).not.toMatch(/inadmis|rejected/i);
+      const eventos = JSON.parse(textoDelHistorial) as Evento[];
+      const cierres = eventos.filter((e) => ["ChallengeClosed", "ChallengeRejected"].includes(e.eventType));
+      expect(cierres.map((e) => [e.eventType, e.detail])).toEqual([
+        ["ChallengeClosed", { from: "submitted", to: "closed" }],
+      ]);
+
+      // Lo ve igual cualquier persona de la organización, y la lista lo repite.
+      expect((await ficha(d.id, SID_REVISOR)).closedAs).toBe("withdrawn_from_review");
+      const lista = await json<ConCierre[]>(await pedir("/challenges?limit=200", SID_MARIA));
+      expect(lista.find((x) => x.id === d.id)?.closedAs).toBe("withdrawn_from_review");
+    });
+
+    it("declarado inadmisible por quien revisa: `inadmissible`, y no se confunde con el retiro", async () => {
+      const d = await crear();
+      expect((await accion(d.id, "submit")).status).toBe(200);
+      const res = await accion(d.id, "review", { outcome: "inadmisible", note: ANTECEDENTES }, SID_REVISOR);
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect((await json<ConCierre>(res)).closedAs).toBe("inadmissible");
+      expect((await ficha(d.id)).closedAs).toBe("inadmissible");
+    });
+
+    it("un cierre desde otro estado es `closed`: ni retiro de la revisión ni inadmisible", async () => {
+      const borrador = await crear();
+      expect((await accion(borrador.id, "close", { reason: MOTIVO })).status).toBe(200);
+      expect((await ficha(borrador.id)).closedAs).toBe("closed");
+
+      const admitido = await hastaAdmisible();
+      expect((await accion(admitido.id, "close", { reason: MOTIVO })).status).toBe(200);
+      expect((await ficha(admitido.id)).closedAs).toBe("closed");
+    });
+
+    it("un desafío que no está cerrado lleva `null`, también mientras está en revisión", async () => {
+      const d = await crear();
+      expect((await ficha(d.id)).closedAs).toBeNull();
+      const enviado = await json<ConCierre>(await accion(d.id, "submit"));
+      expect(enviado.status).toBe("submitted");
+      expect(enviado.closedAs).toBeNull();
+    });
+
+    it("que haya pasado antes por revisión no lo vuelve retiro: cuenta desde dónde se cerró", async () => {
+      // Enviado, devuelto a borrador con antecedentes pedidos y cerrado desde ahí.
+      const d = await crear();
+      expect((await accion(d.id, "submit")).status).toBe(200);
+      expect(
+        (await accion(d.id, "review", { outcome: "antecedentes", note: ANTECEDENTES }, SID_REVISOR)).status,
+      ).toBe(200);
+      expect((await accion(d.id, "close", { reason: MOTIVO })).status).toBe(200);
+      expect((await ficha(d.id)).closedAs).toBe("closed");
+    });
+  });
+
   // ------------------------------------------------------------------ RF-010
   describe("RF-010 · el motivo y el historial", () => {
     it("cerrar sin motivo devuelve 400 y no cierra", async () => {

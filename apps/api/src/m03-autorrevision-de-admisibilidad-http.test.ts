@@ -672,6 +672,53 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
     });
   });
 
+  // ───────────────────────── E1: cómo se cerró, entre dos organizaciones
+  /*
+   * `closedAs` sale del historial de la organización DUEÑA, y quien revisa
+   * desde otra organización no lo lee (RLS de `audit_event`). Para ella el dato
+   * va en `null` —«no se informa»—: nunca «inadmisible» por omisión, y tampoco
+   * cuando fue ella quien lo declaró. El recorrido dentro de una sola
+   * organización está en `m03-ciclo-del-desafio-http`.
+   */
+  describe("E1 · closedAs, leído por la dueña y por quien revisa desde fuera", () => {
+    type ConCierre = Desafio & { closedAs?: string | null };
+
+    it("la empresa retira de la revisión su desafío: ella lee `withdrawn_from_review`; la Secretaría Técnica, `null` y nada de «inadmisible»", async () => {
+      const id = await crearEnviado("enviado y retirado");
+      const res = await enviar(`/challenges/${id}/actions/close`, SID_AUTORA_EMPRESA, {
+        reason: "La empresa retiró el encargo por cambio de temporada.",
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect((await json<ConCierre>(res)).closedAs).toBe("withdrawn_from_review");
+      for (const sid of [SID_AUTORA_EMPRESA, SID_COLEGA_EMPRESA]) {
+        expect((await json<ConCierre>(await pedir(`/challenges/${id}`, sid))).closedAs).toBe("withdrawn_from_review");
+      }
+
+      const desdeFuera = await pedir(`/challenges/${id}`, SID_MARIA_ST);
+      expect(desdeFuera.status, await desdeFuera.clone().text()).toBe(200);
+      const texto = await desdeFuera.text();
+      const d = JSON.parse(texto) as ConCierre;
+      expect(d.status).toBe("closed");
+      expect(d.access).toBe("admissibility_review");
+      expect(d.closedAs).toBeNull();
+      expect(texto).not.toMatch(/inadmis|rejected/i);
+      // Y no quedó ningún evento de decisión: nadie lo declaró inadmisible.
+      expect(await decisionesAnotadas(id)).toEqual([]);
+    });
+
+    it("la Secretaría Técnica lo declara inadmisible: la empresa lee `inadmissible`", async () => {
+      const id = await crearEnviado("enviado y declarado inadmisible");
+      const res = await revisar(id, SID_MARIA_ST, "inadmisible");
+      expect(res.status, await res.clone().text()).toBe(200);
+      // A quien decide desde fuera no se le informa: no lee el historial ajeno.
+      expect((await json<ConCierre>(res)).closedAs).toBeNull();
+      expect((await json<ConCierre>(await pedir(`/challenges/${id}`, SID_MARIA_ST))).closedAs).toBeNull();
+      expect((await json<ConCierre>(await pedir(`/challenges/${id}`, SID_AUTORA_EMPRESA))).closedAs).toBe(
+        "inadmissible",
+      );
+    });
+  });
+
   // ─────────────────────────────────── la nota al declarar admisible no se guarda
   /*
    * Concilio del 13-10-2026, punto 4: con «admisible» la nota NO se guarda. No

@@ -79,6 +79,39 @@ const mandado = (input: object, clave: string): boolean =>
  */
 
 /**
+ * CÓMO SE CERRÓ un desafío (#350, E1 — concilio del 13-10-2026). La
+ * organización dueña puede cerrar su desafío mientras está en revisión: es
+ * retirar lo propio. Pero esa fila queda igual que la de un desafío declarado
+ * inadmisible —`closed`, `closed_by`, `closure_reason`— y ninguna columna las
+ * distingue. Lo que las distingue ya está escrito, en la bitácora: el evento
+ * del cierre y el estado desde el que se cerró (`detail.from`, VT-BPM-002).
+ *
+ *   inadmissible           `ChallengeRejected`: lo decidió quien revisa;
+ *   withdrawn_from_review  `ChallengeClosed` desde `submitted`: lo retiró su
+ *                          organización estando en revisión;
+ *   closed                 cualquier otro `ChallengeClosed`.
+ *
+ * Sin migración: es una lectura. `closed` es terminal (0036), así que hay a lo
+ * sumo un evento de cierre; el ORDER BY es por si una fila anterior a esa regla
+ * tuviera dos. `audit_event` lleva RLS por inquilino: quien lee el desafío
+ * desde OTRA organización (el alcance de revisión) no ve el historial de la
+ * dueña, la subconsulta no trae fila y el dato sale NULL, que el contrato
+ * declara como «no se informa». Nunca sale «inadmisible» por omisión.
+ */
+function comoSeCerro(idDelDesafio: string, organizacionDuena: string): string {
+  return `(SELECT CASE WHEN a.event_type = 'ChallengeRejected' THEN 'inadmissible'
+                       WHEN a.detail->>'from' = 'submitted' THEN 'withdrawn_from_review'
+                       ELSE 'closed' END
+             FROM audit_event a
+            WHERE a.organization_id = ${organizacionDuena}
+              AND a.subject_type = 'challenge'
+              AND a.subject_id = ${idDelDesafio}
+              AND a.event_type IN ('ChallengeClosed', 'ChallengeRejected')
+            ORDER BY a.occurred_at DESC, a.id DESC
+            LIMIT 1)`;
+}
+
+/**
  * Las columnas del desafío, el nombre de la organización que lo presenta y, de
  * su necesidad de origen, lo que hace falta para saber quién decide la
  * admisibilidad (#350, E2): si la necesidad se pudo LEER en este contexto y
@@ -88,7 +121,8 @@ const mandado = (input: object, clave: string): boolean =>
  * dos columnas sale hacia el cliente.
  */
 const CON_ORGANIZACION = `SELECT c.*, o.legal_name AS organization_name,
-          (n.id IS NOT NULL) AS need_legible, n.created_by AS need_created_by
+          (n.id IS NOT NULL) AS need_legible, n.created_by AS need_created_by,
+          CASE WHEN c.status = 'closed' THEN ${comoSeCerro("c.id", "c.organization_id")} END AS closed_as
      FROM challenge c
      JOIN organization o ON o.id = c.organization_id
      LEFT JOIN need n ON n.id = c.need_id`;
@@ -111,7 +145,17 @@ const conOrganizacion = async (t: Tx, fila: Row): Promise<Row> => {
   const org = rows(
     await t.query(`SELECT legal_name FROM organization WHERE id = $1`, [fila.organization_id]),
   )[0];
-  return { ...(await conNecesidadDeOrigen(t, fila)), organization_name: org?.legal_name ?? null };
+  // E1. Se lee DESPUÉS de anotar el evento, en la misma transacción: la
+  // respuesta de «cerrar» ya dice cómo se cerró.
+  const cierre =
+    fila.status === "closed"
+      ? rows(await t.query(`SELECT ${comoSeCerro("$1", "$2")} AS closed_as`, [fila.id, fila.organization_id]))[0]
+      : undefined;
+  return {
+    ...(await conNecesidadDeOrigen(t, fila)),
+    organization_name: org?.legal_name ?? null,
+    closed_as: cierre?.closed_as ?? null,
+  };
 };
 
 /** ¿Es de otra organización que la del contexto? Sólo puede serlo bajo el alcance de revisión. */

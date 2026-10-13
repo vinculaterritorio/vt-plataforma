@@ -6802,6 +6802,26 @@ components:
         sentToMatchingAt: {type: string, format: date-time, nullable: true}
         closedAt: {type: string, format: date-time, nullable: true}
         closureReason: {type: string, nullable: true}
+        # #350, E1 (concilio del 13-10-2026). No está en `required` por lo mismo
+        # que `access`: POST /needs/{id}/actions/convert arma su Challenge aparte.
+        closedAs:
+          type: string
+          nullable: true
+          readOnly: true
+          enum: [withdrawn_from_review, inadmissible, closed, null]
+          description: >-
+            CÓMO se cerró el desafío, calculado en el servidor del evento de
+            cierre de su historial. withdrawn_from_review: su organización lo
+            cerró mientras estaba en revisión (submitted), es decir, lo retiró;
+            NO es una declaración de inadmisibilidad. inadmissible: quien revisa
+            lo declaró inadmisible en POST /challenges/{id}/actions/review.
+            closed: cualquier otro cierre. null si el desafío no está cerrado, y
+            null también («no se informa») para quien no lee el historial de la
+            organización dueña: quien lo lee por el alcance de revisión desde
+            otra organización, o por invitación. La interfaz sólo dice
+            «inadmisible» con el valor inadmissible, y «retirado por su
+            organización» con withdrawn_from_review; con null o closed dice
+            «cerrado» a secas.
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
