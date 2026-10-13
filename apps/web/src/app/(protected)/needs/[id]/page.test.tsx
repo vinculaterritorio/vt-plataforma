@@ -863,9 +863,10 @@ describe('la universidad abre una necesidad que acaba de crear la empresa', () =
 
 /**
  * La universidad abre la necesidad que la empresa YA convirtió (decisión del
- * dueño del 02-10-2026). Desde #329 (concilio del 13-10-2026) la ficha de una
- * necesidad ajena es de sólo lectura ESTRICTA: se lee, y nada más. Ni
- * documentos, ni enlace al desafío, ni pasos, ni historial.
+ * dueño del 02-10-2026). La lee con sus documentos y nada más: el desafío sigue
+ * siendo de la empresa, así que no hay enlace a él, ni pasos, ni historial.
+ * #329 (concilio del 13-10-2026, D1) lo confirma: los documentos se listan y se
+ * descargan; no se suben ni se borran.
  */
 describe('la universidad lee la necesidad convertida de una empresa', () => {
   const convertidaAjena = {
@@ -885,17 +886,14 @@ describe('la universidad lee la necesidad convertida de una empresa', () => {
     vi.mocked(getAuditLog).mockClear();
     vi.mocked(updateNeed).mockClear();
     vi.mocked(attachNeedDocument).mockClear();
-    vi.mocked(listNeedDocuments).mockClear();
     vi.mocked(listNeedDocuments).mockResolvedValue([
       { id: 'd-1', fileName: 'informe.pdf', mimeType: 'application/pdf', sizeBytes: 2048, createdAt: 'x' },
     ] as never);
   });
 
-  it('la ve en sólo lectura, con de quién es, y sin sus documentos', async () => {
+  it('la ve en sólo lectura, con de quién es y su documento descargable', async () => {
     const { container } = render(<NeedDetailPage />);
-    expect(await screen.findByRole('heading', { name: 'Lo que se registró' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: /descargar/i })).toBeNull();
-    expect(container.textContent).not.toContain('informe.pdf');
+    expect(await screen.findByRole('button', { name: 'Descargar informe.pdf' })).toBeDefined();
     const texto = (container.textContent ?? '').replace(/\s+/g, ' ');
     expect(texto).toContain('Sólo lectura.');
     expect(texto).toContain('La registró Agrícola del Itata SpA.');
@@ -907,7 +905,7 @@ describe('la universidad lee la necesidad convertida de una empresa', () => {
 
   it('no puede escribir nada ni llega al desafío: sin campos, sin pasos, sin enlace', async () => {
     render(<NeedDetailPage />);
-    await screen.findByRole('heading', { name: 'Lo que se registró' });
+    await screen.findByRole('button', { name: 'Descargar informe.pdf' });
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
     expect(screen.queryByText(/Paso 1|Paso 2|Paso 3/)).toBeNull();
     expect(screen.queryByRole('button', { name: /guardar|adjuntar|convert|estructur|revis/i })).toBeNull();
@@ -917,26 +915,24 @@ describe('la universidad lee la necesidad convertida de una empresa', () => {
     expect(attachNeedDocument).not.toHaveBeenCalled();
   });
 
-  it('no pide lo que no muestra: historial, sugerencias, desafíos ni documentos', async () => {
+  it('no pide lo que el servidor le negaría: historial, sugerencias ni desafíos', async () => {
     render(<NeedDetailPage />);
-    await screen.findByRole('heading', { name: 'Lo que se registró' });
+    await screen.findByRole('button', { name: 'Descargar informe.pdf' });
     expect(getAuditLog).not.toHaveBeenCalled();
     expect(getNeedSuggestions).not.toHaveBeenCalled();
     expect(listChallenges).not.toHaveBeenCalled();
-    expect(listNeedDocuments).not.toHaveBeenCalled();
   });
 
   it('pasa axe', async () => {
     const { container } = render(<NeedDetailPage />);
-    await screen.findByRole('heading', { name: 'Lo que se registró' });
+    await screen.findByRole('button', { name: 'Descargar informe.pdf' });
     expect(await axe(container)).toHaveNoViolations();
   });
 });
 
 /**
  * La necesidad de OTRA organización que lee quien revisa su desafío, en sólo
- * lectura. No hay flujo. Sus documentos los lee donde revisa: en la ficha del
- * DESAFÍO (`challenges/[id]`), no aquí (#329).
+ * lectura. No hay flujo.
  */
 describe('necesidad de otra organización, leída por quien revisa su desafío (0081)', () => {
   const ajena = {
@@ -950,7 +946,6 @@ describe('necesidad de otra organización, leída por quien revisa su desafío (
     sesion.role = 'gestor_regional';
     vi.mocked(getNeed).mockResolvedValue(ajena as never);
     vi.mocked(getAuditLog).mockClear();
-    vi.mocked(listNeedDocuments).mockClear();
     vi.mocked(listNeedDocuments).mockResolvedValue([
       { id: 'd-1', fileName: 'informe.pdf', mimeType: 'application/pdf', sizeBytes: 2048, createdAt: 'x' },
     ] as never);
@@ -964,7 +959,7 @@ describe('necesidad de otra organización, leída por quien revisa su desafío (
     expect(texto).toContain('La registró Agrícola del Itata SpA.');
     expect(texto).toContain('Desde Agrícola Las Vegas se puede leer');
     expect(texto).not.toContain('Guardar no publica');
-    expect(screen.queryByRole('button', { name: /descargar/i })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Descargar informe.pdf' })).toBeDefined();
   });
 
   it('sin nada que escribir: ni formulario, ni pasos, ni asistente, ni conversión, ni historial', async () => {
@@ -981,12 +976,11 @@ describe('necesidad de otra organización, leída por quien revisa su desafío (
     await screen.findByRole('heading', { name: 'Lo que se registró' });
     expect(getAuditLog).not.toHaveBeenCalled();
     expect(getNeedSuggestions).not.toHaveBeenCalled();
-    expect(listNeedDocuments).not.toHaveBeenCalled();
   });
 
   it('pasa axe', async () => {
     const { container } = render(<NeedDetailPage />);
-    await screen.findByRole('heading', { name: 'Lo que se registró' });
+    await screen.findByRole('button', { name: 'Descargar informe.pdf' });
     expect(await axe(container)).toHaveNoViolations();
   });
 });

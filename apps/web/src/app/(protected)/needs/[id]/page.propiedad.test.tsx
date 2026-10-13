@@ -10,12 +10,16 @@
  * para que lo único que cambie sea lo que dice el contrato:
  *
  *   `true`    → propia: formulario, asistente y conversión.
- *   `false`   → ajena: sólo lectura estricta.
- *   ausente   → sin confirmar: sólo lectura estricta, y se dice por qué.
+ *   `false`   → ajena: sólo lectura, con sus documentos descargables.
+ *   ausente   → sin confirmar: sólo lectura, sin documentos, y se dice por qué.
  *
- * «Sólo lectura estricta» (concilio del 13-10-2026): sin edición, sin panel de
- * IA —ni en consulta: mandaría texto ajeno al proveedor—, sin conversión y sin
- * documentos. Tampoco se PIDE nada de eso al API.
+ * «Sólo lectura» (concilio del 13-10-2026): sin edición, sin panel de IA —ni en
+ * consulta: mandaría texto ajeno al proveedor—, sin conversión y sin historial.
+ * Tampoco se PIDE nada de eso al API.
+ *
+ * Segunda ronda del concilio. D1: los documentos de una necesidad AJENA se
+ * listan y se descargan, y no se suben ni se borran. D2 (interina): el API
+ * manda `originalText: null` a quien lee por región, y la ficha lo DICE.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -29,7 +33,7 @@ import {
   requestAiSuggestions,
   updateNeed,
 } from '@/services/needs';
-import { attachNeedDocument, listNeedDocuments } from '@/services/documents';
+import { attachNeedDocument, downloadNeedDocument, listNeedDocuments } from '@/services/documents';
 import { getAuditLog } from '@/services/audit';
 import { listChallenges } from '@/services/challenges';
 
@@ -109,31 +113,47 @@ beforeEach(() => {
   vi.mocked(getAuditLog).mockReset().mockResolvedValue([]);
   vi.mocked(listChallenges).mockReset().mockResolvedValue([]);
   vi.mocked(attachNeedDocument).mockReset();
-  // El servidor SÍ tendría un documento: lo que se mide es que no se pida.
+  vi.mocked(downloadNeedDocument).mockReset().mockResolvedValue(undefined as never);
+  // El servidor tiene un documento: se mide quién lo pide y quién no.
   vi.mocked(listNeedDocuments).mockReset().mockResolvedValue([DOCUMENTO] as never);
 });
 
 const textoDe = (container: HTMLElement) => (container.textContent ?? '').replace(/\s+/g, ' ');
 
-/** Lo que ninguna lectura que no sea de la dueña puede ofrecer ni pedir. */
-async function esSoloLecturaEstricta() {
-  // Edición: ni campos, ni guardar, ni adjuntar.
+/**
+ * Lo que ninguna lectura que no sea de la dueña puede ofrecer ni pedir.
+ * `documentos`: si esa lectura los muestra (la ajena, D1) o no (sin confirmar).
+ */
+async function esSoloLectura({ documentos }: { documentos: boolean }) {
+  // Edición: ni campos, ni guardar; y de documentos, ni subir ni borrar.
   expect(screen.queryAllByRole('textbox'), 'campos de texto').toHaveLength(0);
-  expect(screen.queryByRole('button', { name: /guardar|adjuntar/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: /guardar|adjuntar|subir|quitar|eliminar|borrar/i })).toBeNull();
+  expect(document.querySelector('input[type="file"]'), 'selector de archivo').toBeNull();
   // Panel de IA: ni el paso ni su botón, ni «Aplicar».
   expect(screen.queryByText(/Paso 1|Paso 2|Paso 3/)).toBeNull();
   expect(screen.queryByRole('button', { name: /asistente|revis|estructur|aplicar|descartar/i })).toBeNull();
   // Conversión.
   expect(screen.queryByRole('button', { name: /convert/i })).toBeNull();
   expect(screen.queryByRole('link', { name: /desafío/i })).toBeNull();
-  // Documentos: ni la lista, ni la descarga, ni el encabezado.
-  expect(screen.queryByRole('button', { name: /descargar/i })).toBeNull();
-  expect(screen.queryByRole('heading', { name: 'Documentos' })).toBeNull();
-  expect(screen.queryByText('informe.pdf')).toBeNull();
+  if (documentos) {
+    // D1: se listan y se descargan. Lo único accionable de la ficha.
+    expect(await screen.findByRole('button', { name: 'Descargar informe.pdf' })).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Documentos' })).toBeDefined();
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Descargar informe.pdf',
+    ]);
+    expect(listNeedDocuments, 'documentos').toHaveBeenCalledWith('need-329');
+  } else {
+    // Ni la lista, ni la descarga, ni el encabezado; y no se piden.
+    expect(screen.queryByRole('button', { name: /descargar/i })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Documentos' })).toBeNull();
+    expect(screen.queryByText('informe.pdf')).toBeNull();
+    expect(listNeedDocuments, 'documentos').not.toHaveBeenCalled();
+  }
+  expect(attachNeedDocument, 'subir un documento').not.toHaveBeenCalled();
   // Historial.
   expect(screen.queryByRole('heading', { name: 'Historial' })).toBeNull();
-  // Y nada de eso se le pide al API: lo negaría, o entregaría lo que no se muestra.
-  expect(listNeedDocuments, 'documentos').not.toHaveBeenCalled();
+  // Y nada de eso se le pide al API: lo negaría.
   expect(getAuditLog, 'historial').not.toHaveBeenCalled();
   expect(getNeedSuggestions, 'sugerencias').not.toHaveBeenCalled();
   expect(requestAiSuggestions, 'asistente').not.toHaveBeenCalled();
@@ -159,7 +179,7 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     expect(getAuditLog).toHaveBeenCalledWith('need', 'need-329');
   });
 
-  it('AJENA (`false`): sólo lectura estricta, y dice de quién es', async () => {
+  it('AJENA (`false`): sólo lectura, dice de quién es, y sus documentos se listan y se descargan', async () => {
     vi.mocked(getNeed).mockResolvedValue({
       ...base,
       status: 'converted',
@@ -177,12 +197,58 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     expect(texto).toContain('San Carlos');
     // Nada de lo que se le dice a la dueña: aquí sería falso.
     expect(texto).not.toMatch(/Guardar no publica|Visibilidad:|solo tu organización/i);
-    // Ni se promete lo que esta ficha no da.
-    expect(texto).not.toMatch(/descargar sus documentos/i);
-    await esSoloLecturaEstricta();
+    await esSoloLectura({ documentos: true });
   });
 
-  it('CAMPO AUSENTE: sólo lectura estricta; no se supone que sea propia', async () => {
+  it('AJENA con `originalText: null` (lo que manda el API a quien lee por región): dice que no se comparte', async () => {
+    vi.mocked(getNeed).mockResolvedValue({
+      ...base,
+      status: 'converted',
+      originalText: null,
+      organizationName: 'Agrícola del Itata SpA',
+      ownedByActiveOrganization: false,
+    } as never);
+    const { container } = render(<NeedDetailPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Riego tecnificado' });
+    const texto = textoDe(container);
+    expect(texto).toContain('Texto con el que se registró');
+    expect(texto).toContain(
+      'El texto original no se comparte: lo ve sólo la organización que registró la necesidad.',
+    );
+    // Ni un hueco ni un «sin texto», que se leería como que la empresa no escribió nada.
+    expect(texto).not.toMatch(/sin texto|no hay texto/i);
+  });
+
+  it('AJENA con texto original (quien revisa la admisibilidad lo recibe): lo muestra, y no dice que no se comparte', async () => {
+    vi.mocked(getNeed).mockResolvedValue({
+      ...base,
+      status: 'converted',
+      originalText: 'se nos pudre la fruta',
+      organizationName: 'Agrícola del Itata SpA',
+      ownedByActiveOrganization: false,
+    } as never);
+    const { container } = render(<NeedDetailPage />);
+    await screen.findByRole('heading', { level: 1, name: 'Riego tecnificado' });
+    const texto = textoDe(container);
+    expect(texto).toContain('se nos pudre la fruta');
+    expect(texto).not.toMatch(/no se comparte/);
+  });
+
+  it('AJENA: si los documentos no se pueden leer, lo dice y deja reintentar; no lo disfraza de «no tiene»', async () => {
+    vi.mocked(getNeed).mockResolvedValue({
+      ...base,
+      status: 'converted',
+      organizationName: 'Agrícola del Itata SpA',
+      ownedByActiveOrganization: false,
+    } as never);
+    vi.mocked(listNeedDocuments).mockRejectedValue(new Error('caído'));
+    const { container } = render(<NeedDetailPage />);
+    expect(await screen.findByText(/No se pudieron leer los documentos de esta necesidad/)).toBeDefined();
+    expect(container.textContent).not.toMatch(/no tiene documentos adjuntos/);
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeDefined();
+  });
+
+  it('CAMPO AUSENTE: sólo lectura, sin documentos; no se supone que sea propia', async () => {
     // Un API que no manda el campo. Antes de #329 esto abría el formulario.
     vi.mocked(getNeed).mockResolvedValue({ ...base } as never);
     const { container } = render(<NeedDetailPage />);
@@ -194,7 +260,9 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     expect(texto).toMatch(/Recarga la página/);
     expect(texto).not.toMatch(/La registró/);
     expect(texto).toContain('Los productores pierden agua por riego tendido.');
-    await esSoloLecturaEstricta();
+    // Sin confirmar no se afirma tampoco que el original «no se comparte».
+    expect(texto).not.toMatch(/no se comparte/);
+    await esSoloLectura({ documentos: false });
   });
 
   it('CAMPO AUSENTE con nombre de organización: lo nombra, y sigue sin ofrecer nada', async () => {
@@ -205,23 +273,23 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     const { container } = render(<NeedDetailPage />);
     await screen.findByRole('heading', { level: 1, name: 'Riego tecnificado' });
     expect(textoDe(container)).toContain('Agrícola del Itata SpA');
-    await esSoloLecturaEstricta();
+    await esSoloLectura({ documentos: false });
   });
 
   it('`null` o un valor que no es booleano tampoco es «propia»', async () => {
     vi.mocked(getNeed).mockResolvedValue({ ...base, ownedByActiveOrganization: null } as never);
     const { unmount } = render(<NeedDetailPage />);
     await screen.findByRole('heading', { level: 1, name: 'Riego tecnificado' });
-    await esSoloLecturaEstricta();
+    await esSoloLectura({ documentos: false });
     unmount();
 
     vi.mocked(getNeed).mockResolvedValue({ ...base, ownedByActiveOrganization: 'true' } as never);
     render(<NeedDetailPage />);
     await screen.findByRole('heading', { level: 1, name: 'Riego tecnificado' });
-    await esSoloLecturaEstricta();
+    await esSoloLectura({ documentos: false });
   });
 
-  it('en sólo lectura no hay NADA que activar con el teclado dentro de la ficha', async () => {
+  it('teclado: en la ficha ajena lo único que se alcanza tabulando es la descarga', async () => {
     vi.mocked(getNeed).mockResolvedValue({
       ...base,
       status: 'converted',
@@ -230,11 +298,15 @@ describe('#329 · ficha: sólo `true` explícito habilita edición, IA y convers
     } as never);
     render(<NeedDetailPage />);
     await screen.findByRole('heading', { level: 1, name: 'Riego tecnificado' });
+    const descarga = await screen.findByRole('button', { name: 'Descargar informe.pdf' });
     const user = userEvent.setup();
-    // Tabular desde el principio no encuentra ningún control: la ficha se lee.
     await user.tab();
-    expect(document.activeElement === document.body || document.activeElement === null).toBe(true);
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(document.activeElement).toBe(descarga);
+    await user.keyboard('{Enter}');
+    expect(downloadNeedDocument).toHaveBeenCalledWith('need-329', DOCUMENTO);
+    // Y nada más en el orden de tabulación: la ficha se lee.
+    await user.tab();
+    expect(document.activeElement).toBe(document.body);
     expect(document.querySelectorAll('[tabindex]')).toHaveLength(0);
   });
 

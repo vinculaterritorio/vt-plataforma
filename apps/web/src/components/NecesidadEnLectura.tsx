@@ -25,10 +25,16 @@
  *     revisa su admisibilidad: la necesidad «de origen», con sus documentos
  *     descargables. Sin ellos no se puede decidir.
  *   `ficha` — la ficha `/needs/[id]` de una necesidad que NO es de la
- *     organización activa (o que no se pudo confirmar que lo sea). Sólo lectura
- *     estricta, por decisión del concilio del 13-10-2026: el texto, y nada
- *     accionable. Ni documentos ni su encabezado; quién la registró lo dice la
- *     cabecera de la ficha, así que aquí no se repite.
+ *     organización activa (o que no se pudo confirmar que lo sea). Quién la
+ *     registró lo dice la cabecera de la ficha, así que aquí no se repite.
+ *     Concilio del 13-10-2026, segunda ronda:
+ *       · D1 — los documentos SE MUESTRAN en sólo lectura, listar y descargar,
+ *         como le anuncia a la empresa `AVISO_LECTURA_AL_CONVERTIR` y como los
+ *         sirve el API. Se pasan en `documentos`; sin esa propiedad (la
+ *         necesidad «sin confirmar») no se pinta ni el encabezado.
+ *       · D2, interina — a quien lee por región el API le manda
+ *         `originalText: null`. No se deja un hueco ni se dice «sin texto»: se
+ *         DICE que el texto original no se comparte.
  */
 
 'use client';
@@ -57,11 +63,12 @@ interface PropsDeOrigen extends PropsComunes {
   onReintentarDocumentos: () => void;
 }
 
-/** En la ficha no hay documentos: el tipo no deja pasarlos por descuido. */
+/** En la ficha los documentos son opcionales: sin la propiedad no se ofrecen. */
 interface PropsDeFicha extends PropsComunes {
   modo: 'ficha';
-  documentos?: never;
-  onReintentarDocumentos?: never;
+  /** `null` = no se pudieron leer (#310); ausente = esta lectura no los ofrece. */
+  documentos?: NeedDocument[] | null;
+  onReintentarDocumentos?: () => void;
 }
 
 type Props = PropsDeOrigen | PropsDeFicha;
@@ -69,8 +76,8 @@ type Props = PropsDeOrigen | PropsDeFicha;
 export function NecesidadEnLectura(props: Props) {
   const { need, nivel = 2, idTitulo = 'necesidad-origen-titulo' } = props;
   const enFicha = props.modo === 'ficha';
-  const documentos = enFicha ? null : props.documentos;
-  const onReintentarDocumentos = enFicha ? undefined : props.onReintentarDocumentos;
+  const { documentos, onReintentarDocumentos } = props;
+  const conDocumentos = documentos !== undefined;
   const [descargando, setDescargando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const Titulo = nivel === 2 ? 'h2' : 'h3';
@@ -79,6 +86,14 @@ export function NecesidadEnLectura(props: Props) {
   // El texto original sólo se enseña si dice algo distinto de la descripción:
   // repetido, son dos párrafos iguales que hay que comparar a ojo.
   const hayOriginalDistinto = original !== '' && original !== (need.description ?? '').trim();
+  /*
+   * #329, D2. En la ficha de una necesidad AJENA el API manda el texto original
+   * nulo a quien lee por región. `null` exacto y `false` exacto: lo dice el
+   * contrato, no una suposición. En el modo `origen` no aplica: quien revisa la
+   * admisibilidad sí lo recibe.
+   */
+  const originalNoCompartido =
+    enFicha && need.ownedByActiveOrganization === false && need.originalText === null;
 
   const descargar = async (doc: NeedDocument) => {
     setDescargando(doc.id);
@@ -127,11 +142,20 @@ export function NecesidadEnLectura(props: Props) {
             <dd>{original}</dd>
           </>
         )}
+        {originalNoCompartido && (
+          <>
+            <dt>Texto con el que se registró</dt>
+            <dd>
+              El texto original no se comparte: lo ve sólo la organización que registró la
+              necesidad.
+            </dd>
+          </>
+        )}
       </dl>
 
-      {/* En la ficha no hay documentos ni su encabezado: un «Documentos» vacío
-          prometería algo que esa pantalla no da (#329). */}
-      {enFicha ? null : (
+      {/* Sin la propiedad `documentos` no hay ni encabezado: un «Documentos»
+          vacío prometería algo que esa lectura no da (#329). */}
+      {!conDocumentos ? null : (
         <>
           <Subtitulo className={styles.subencabezado}>Documentos</Subtitulo>
           {documentos === null ? (
@@ -143,7 +167,10 @@ export function NecesidadEnLectura(props: Props) {
           ) : documentos.length === 0 ? (
             <p className={styles.vacio}>Esta necesidad no tiene documentos adjuntos.</p>
           ) : (
-            <ul className={styles.documentos} aria-label="Documentos de la necesidad de origen">
+            <ul
+              className={styles.documentos}
+              aria-label={enFicha ? 'Documentos de la necesidad' : 'Documentos de la necesidad de origen'}
+            >
               {documentos.map((doc) => (
                 <li key={doc.id} className={styles.documento}>
                   <span className={styles.nombre}>

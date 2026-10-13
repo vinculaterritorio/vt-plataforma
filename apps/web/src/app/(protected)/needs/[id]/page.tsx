@@ -23,10 +23,17 @@
  *
  * #329 (concilio del 13-10-2026). Qué es propia lo dice el contrato
  * (`ownedByActiveOrganization`) y la ficha FALLA CERRADO: sólo `true` explícito
- * abre el flujo. `false` o el campo ausente es SÓLO LECTURA ESTRICTA: sin
- * edición, sin asistente de IA —ni en consulta: mandaría texto ajeno al
- * proveedor—, sin conversión, sin documentos y sin historial; y nada de eso se
- * le pide al API. El control real está en el servidor; aquí se deja de ofrecer.
+ * abre el flujo. `false` o el campo ausente es SÓLO LECTURA: sin edición, sin
+ * asistente de IA —ni en consulta: mandaría texto ajeno al proveedor—, sin
+ * conversión y sin historial; y nada de eso se le pide al API. El control real
+ * está en el servidor; aquí se deja de ofrecer.
+ *
+ * Segunda ronda del mismo concilio. D1: los documentos de una necesidad AJENA
+ * sí se listan y se descargan —es lo que `AVISO_LECTURA_AL_CONVERTIR` le
+ * anuncia a la empresa y lo que el API sirve—; no se suben ni se borran. De una
+ * «sin confirmar» no se piden: no se sabe con qué alcance se leería. D2
+ * (interina): a quien lee por región el API le manda `originalText: null`, y
+ * la ficha dice que el texto original no se comparte.
  */
 
 /*
@@ -229,12 +236,13 @@ export default function NeedDetailPage() {
       communeCut: needData.communeCut ?? undefined,
     });
     /*
-     * #329. Lo que sigue —desafíos, historial, documentos— se pide SÓLO de una
-     * necesidad que el servidor dijo que es propia. De una ajena o sin
-     * confirmar no se pide nada: el historial daría un 404 que tumbaría la
-     * carga, y los documentos no se muestran en esta ficha.
+     * #329. Desafíos e historial se piden SÓLO de una necesidad que el servidor
+     * dijo que es propia: el historial ajeno daría un 404 que tumbaría la
+     * carga. Los documentos se piden de la propia y de la AJENA (D1: se leen y
+     * se descargan); de una sin confirmar no se pide nada.
      */
-    const esDeAqui = esPropia(needData);
+    const propiedad = propiedadDe(needData);
+    const esDeAqui = propiedad === 'propia';
     /*
      * Sólo una necesidad propia y ya convertida puede tener desafío. Que la
      * lista de desafíos falle no tumba la ficha: la cabecera dice de qué depende.
@@ -254,12 +262,12 @@ export default function NeedDetailPage() {
         desafios !== null && desafios.length < TOPE_DEL_LISTADO,
       ),
     );
-    if (!esDeAqui) {
+    if (propiedad === 'sin-confirmar') {
       setEvents([]);
       setDocuments([]);
       return;
     }
-    setEvents(await getAuditLog('need', params.id));
+    setEvents(esDeAqui ? await getAuditLog('need', params.id) : []);
     try {
       setDocuments(await listNeedDocuments(params.id));
     } catch {
@@ -519,7 +527,7 @@ export default function NeedDetailPage() {
             ajena ? (
               <>
                 <strong>Sólo lectura.</strong> La registró {duena ?? 'otra organización'}. Desde{' '}
-                {orgName} se puede leer; no se puede modificar.
+                {orgName} se puede leer; no se puede modificar. Sus documentos se pueden descargar.
               </>
             ) : (
               <>
@@ -531,7 +539,17 @@ export default function NeedDetailPage() {
           }
         />
         <div className={styles.columna}>
-          <NecesidadEnLectura modo="ficha" need={need} idTitulo="necesidad-en-lectura-titulo" />
+          {ajena ? (
+            <NecesidadEnLectura
+              modo="ficha"
+              need={need}
+              idTitulo="necesidad-en-lectura-titulo"
+              documentos={documents}
+              onReintentarDocumentos={releerDocumentos}
+            />
+          ) : (
+            <NecesidadEnLectura modo="ficha" need={need} idTitulo="necesidad-en-lectura-titulo" />
+          )}
         </div>
       </div>
     );
