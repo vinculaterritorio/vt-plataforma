@@ -230,6 +230,13 @@ describe("validación (RF-005)", () => {
       code: "VT_AUTH_FORBIDDEN",
       message: expect.stringMatching(/no consta quién registró la capacidad/i),
     });
+    // Concilio del 09-10 (P2): el mensaje no promete una vía que no existe.
+    // Ninguna ruta de plataforma valida capacidades.
+    const error = await validarCapacidad(tx, ctx, "11111111-1111-4111-8111-111111111111", "validada").catch(
+      (e: Error) => e,
+    );
+    expect((error as Error).message).not.toMatch(/plataforma|resolver/i);
+    expect((error as Error).message).toMatch(/no se puede validar ni rechazar desde la aplicación/i);
   });
 
   it("la autora no puede validar ni rechazar su propia capacidad (segregación maker-checker, 403, M4)", async () => {
@@ -477,6 +484,76 @@ describe("#344 punto 2, concilio del 09-10: el control de dos personas", () => {
       });
       expect(escrituras(tx), "denegar no escribe").toEqual([]);
     }
+  });
+
+  describe("P3b: cuando nadie más puede validar, el mensaje dice el paso real", () => {
+    const mensajeAlValidar = async (fila: Record<string, unknown>, gestoras: string[]) =>
+      (
+        (await validarCapacidad(
+          conFila({ validation_status: "declarada", ...fila }, gestoras),
+          ctx,
+          CAP,
+          "validada",
+        ).catch((e: Error) => e)) as Error
+      ).message;
+    const motivoEnPantalla = async (fila: Record<string, unknown>, gestoras: string[]) =>
+      (
+        await buscarCapacidades(
+          conFila({ validation_status: "declarada", subject_type: "organizacion", title: "T", ...fila }, gestoras),
+          ctx,
+          {},
+        )
+      )[0]!.motivoNoPuedeValidar;
+
+    const casos = [
+      { caso: "una sola gestora, que es la autora", fila: { created_by: YO, last_edited_by: YO }, gestoras: [YO], nadieMas: true },
+      { caso: "dos gestoras: una la registró y la otra la editó", fila: { created_by: OTRA, last_edited_by: YO }, gestoras: [YO, OTRA], nadieMas: true },
+      { caso: "dos gestoras y la otra no la tocó", fila: { created_by: YO, last_edited_by: YO }, gestoras: [YO, OTRA], nadieMas: false },
+      { caso: "tres gestoras: una la registró y otra la editó", fila: { created_by: OTRA, last_edited_by: YO }, gestoras: [YO, OTRA, TERCERA], nadieMas: false },
+    ];
+
+    it.each(casos)("$caso", async ({ fila, gestoras, nadieMas }) => {
+      const delError = await mensajeAlValidar(fila, gestoras);
+      // El 403 y la pantalla dicen lo MISMO: con el botón deshabilitado, el
+      // motivo de la proyección es el único que la persona llega a leer.
+      expect(await motivoEnPantalla(fila, gestoras)).toBe(delError);
+      if (nadieMas) {
+        expect(delError).toMatch(/no tiene otra persona gestora que pueda/i);
+        expect(delError).toMatch(/administración de la plataforma/i);
+        expect(delError).toMatch(/queda sin validar/i);
+      } else {
+        expect(delError).toMatch(/tiene que hacerlo otra persona gestora de tu universidad/i);
+        expect(delError).not.toMatch(/plataforma/i);
+      }
+      expect(delError).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    });
+
+    it("la lista de gestoras se consulta una vez por petición, y sólo si hay un motivo que redactar", async () => {
+      const filas = (over: Record<string, unknown>[]) =>
+        fakeTx((sql) =>
+          /FROM active_membership\b/.test(sql)
+            ? [{ vt_identity_id: YO }]
+            : over.map((o, i) => ({
+                id: `1111111${i}-1111-4111-8111-111111111111`,
+                organization_id: ORG,
+                subject_type: "organizacion",
+                title: "T",
+                validation_status: "declarada",
+                ...o,
+              })),
+        );
+      const consultas = (tx: ReturnType<typeof fakeTx>) =>
+        tx.calls.filter((c) => /FROM active_membership\b/.test(c.sql));
+
+      const tresMias = filas([{ created_by: YO }, { created_by: YO }, { created_by: YO }]);
+      await buscarCapacidades(tresMias, ctx, {});
+      expect(consultas(tresMias)).toHaveLength(1);
+      expect(consultas(tresMias)[0]!.params).toEqual([ORG, "gestor_institucional"]);
+
+      const ningunaMia = filas([{ created_by: OTRA }, { created_by: null }]);
+      await buscarCapacidades(ningunaMia, ctx, {});
+      expect(consultas(ningunaMia)).toHaveLength(0);
+    });
   });
 
   it("validar bloquea la fila antes de decidir: la primera consulta es un SELECT … FOR UPDATE", async () => {

@@ -1208,6 +1208,106 @@ describe("M02: capacidades por HTTP", () => {
       await denegado(await dictaminar(HEREDADA, SID_UNACH, "validada"), /registraste/i);
     });
 
+    it("P3b · con una sola gestora el motivo dice el paso real: que la plataforma incorpore a otra", async () => {
+      /*
+       * Una universidad PROPIA de esta prueba, con una sola gestora. No se usa
+       * una del seed: cuántas gestoras le quedan a ésa depende de lo que otras
+       * suites hayan dejado, y el mensaje que se mide depende de ese número.
+       */
+      const ORG_SOLA = randomUUID();
+      const PERSONA = randomUUID();
+      const IDENTIDAD = randomUUID();
+      const MEMBRESIA = randomUUID();
+      const SID_SOLA = randomUUID();
+      await migrador.sinTenant(
+        `INSERT INTO organization (id, legal_name, kind, comuna_cut) VALUES ($1, $2, 'universidad', '16101')`,
+        [ORG_SOLA, `Universidad de una gestora ${ORG_SOLA.slice(0, 8)}`],
+      );
+      try {
+        await migrador.sinTenant(`INSERT INTO person (id, full_name) VALUES ($1, 'Única Gestora')`, [PERSONA]);
+        await migrador.sinTenant(`INSERT INTO vt_identity (id, person_id) VALUES ($1, $2)`, [
+          IDENTIDAD,
+          PERSONA,
+        ]);
+        await migrador.comoOrg(
+          ORG_SOLA,
+          `INSERT INTO membership (id, vt_identity_id, organization_id, role, status)
+           VALUES ($1, $2, $3, 'gestor_institucional', 'active')`,
+          [MEMBRESIA, IDENTIDAD, ORG_SOLA],
+        );
+        await app.get(SessionService).registerFixture(SID_SOLA, {
+          identityId: IDENTIDAD,
+          organizationId: ORG_SOLA,
+          membershipId: MEMBRESIA,
+        });
+
+        const suya = (await (
+          await pedir("/capabilities", SID_SOLA, {
+            method: "POST",
+            body: JSON.stringify({ subjectType: "organizacion", title: "De una universidad con una gestora" }),
+          })
+        ).json()) as Capacidad;
+        expect(suya.puedeValidar).toBe(false);
+        expect(suya.motivoNoPuedeValidar).toMatch(/registraste tú/i);
+        expect(suya.motivoNoPuedeValidar).toMatch(/no tiene otra persona gestora que pueda/i);
+        expect(suya.motivoNoPuedeValidar).toMatch(/administración de la plataforma/i);
+        expect(suya.motivoNoPuedeValidar).toMatch(/queda sin validar/i);
+
+        // El 403 dice lo mismo que la pantalla.
+        const negado = await dictaminar(suya.id, SID_SOLA, "validada");
+        expect(negado.status).toBe(403);
+        expect(((await negado.json()) as { error: { message: string } }).error.message).toBe(
+          suya.motivoNoPuedeValidar,
+        );
+        // Y sigue pudiendo pedir revisión (I-15): quedar sin validar no es quedar bloqueada.
+        expect((await dictaminar(suya.id, SID_SOLA, "en_revision")).status).toBe(200);
+      } finally {
+        // Cada tabla con su inquilino: sin él, un DELETE bajo RLS forzada borra cero filas.
+        await migrador.comoOrg(ORG_SOLA, `DELETE FROM capability WHERE organization_id = $1`, [ORG_SOLA]);
+        await migrador.comoOrg(ORG_SOLA, `DELETE FROM audit_event WHERE organization_id = $1`, [ORG_SOLA]);
+        await migrador.comoOrg(ORG_SOLA, `DELETE FROM vt_session WHERE vt_identity_id = $1`, [IDENTIDAD]);
+        await migrador.comoOrg(ORG_SOLA, `DELETE FROM membership WHERE id = $1`, [MEMBRESIA]);
+        await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [IDENTIDAD]);
+        await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [PERSONA]);
+        await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [ORG_SOLA]);
+      }
+
+      // El lado contrario: donde sí hay más gestoras, no se manda a nadie a la plataforma.
+      const deMaria = (await (
+        await crear(SID_UNACH, { subjectType: "organizacion", title: "De una universidad con tres" })
+      ).json()) as Capacidad;
+      expect(deMaria.motivoNoPuedeValidar).toMatch(/tiene que hacerlo otra persona gestora de tu universidad/i);
+      expect(deMaria.motivoNoPuedeValidar).not.toMatch(/plataforma/i);
+    });
+
+    it("I-14 · sin autora no se valida, y el mensaje no promete que alguien lo resolverá", async () => {
+      const SIN_AUTORA = randomUUID();
+      await migrador.comoOrg(
+        ORG_UNACH,
+        `INSERT INTO capability (id, organization_id, subject_type, title)
+         VALUES ($1, $2, 'organizacion', 'Sin constancia de quién la registró')`,
+        [SIN_AUTORA, ORG_UNACH],
+      );
+      creadas.push(SIN_AUTORA);
+
+      const dto = (await (
+        await pedir(`/capabilities/${SIN_AUTORA}`, SID_UNACH_REVISOR)
+      ).json()) as Capacidad;
+      expect(dto.puedeValidar).toBe(false);
+      expect(dto.motivoNoPuedeValidar).toMatch(/no consta quién registró/i);
+      // Ninguna ruta de plataforma valida capacidades: no se dice que «lo resuelve».
+      expect(dto.motivoNoPuedeValidar).not.toMatch(/plataforma|resolver/i);
+
+      for (const estado of ["validada", "rechazada"]) {
+        const negado = await dictaminar(SIN_AUTORA, SID_UNACH_REVISOR, estado);
+        expect(negado.status).toBe(403);
+        expect(((await negado.json()) as { error: { message: string } }).error.message).toBe(
+          dto.motivoNoPuedeValidar,
+        );
+      }
+      expect((await selloDe(SIN_AUTORA)).validation_status).toBe("declarada");
+    });
+
     it("validar decide con la fila bloqueada: una edición en curso de la misma persona no se cuela por delante", async () => {
       /*
        * La carrera: Diego guarda una edición de la capacidad de María y, antes de

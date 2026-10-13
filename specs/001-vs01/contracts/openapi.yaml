@@ -7244,7 +7244,12 @@ components:
         motivoNoPuedeValidar:
           type: string
           nullable: true
-          description: Texto para la persona, qué pasó y qué hacer, cuando puedeValidar es false sobre una capacidad propia; null si puede o si es ajena
+          description: >-
+            Texto para la persona, qué pasó y qué hacer, cuando puedeValidar es
+            false sobre una capacidad propia; null si puede o si es ajena. Es el
+            mismo texto del 403. Si en la universidad no queda otra gestora que
+            pueda validarla, dice ese paso: que la administración de la
+            plataforma incorpore a otra (concilio del 09-10-2026, P3b).
         puedeRetirarDictamen:
           type: boolean
           description: >-

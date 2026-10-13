@@ -154,22 +154,76 @@ const impedimentoParaDictaminar = (fila: Row, yo: string): Impedimento | null =>
   return null;
 };
 
-/** Qué pasó y qué hacer, sin jerga ni identificadores (CLAUDE.md, reglas de producto). */
-const motivoDeNoDictaminar = (impedimento: Impedimento): string => {
-  switch (impedimento) {
-    case "sin_autora":
-      return "No consta quién registró la capacidad. Debe resolverlo la administración de la plataforma.";
-    case "es_la_autora":
-      return (
-        "No puedes validar ni rechazar una capacidad que registraste tú. " +
-        "Tiene que hacerlo otra persona gestora de tu universidad."
-      );
-    case "es_la_ultima_editora":
-      return (
-        "No puedes validar ni rechazar una capacidad cuyo contenido editaste tú por última vez. " +
-        "Tiene que hacerlo otra persona gestora de tu universidad."
-      );
+/**
+ * El rol que registra, edita y dictamina capacidades (#330, I-4). Es el mismo
+ * que exige el guard para `capability.create` y `capability.update`
+ * (`CAPABILITY_MANAGE_ROLES` en `guards/policy.guard.ts`); aquí sólo se usa
+ * para saber si queda alguien más que pueda dictaminar.
+ */
+const ROL_QUE_DICTAMINA = "gestor_institucional";
+
+/**
+ * Quiénes pueden dictaminar hoy en la universidad del contexto: las
+ * identidades con membresía activa y vigente de ese rol. Se filtra por la
+ * organización A MANO además de por RLS: la lectura de `membership` tiene más
+ * de una política (0075) y con el inquilino puesto también deja ver las de
+ * las organizaciones que coejecutan con ésta.
+ */
+const gestorasDeLaUniversidad = async (t: Tx, ctx: RequestContext): Promise<ReadonlySet<string>> =>
+  new Set(
+    rows(
+      await t.query(
+        `SELECT DISTINCT vt_identity_id
+           FROM active_membership
+          WHERE organization_id = $1
+            AND role = $2`,
+        [ctx.organizationId, ROL_QUE_DICTAMINA],
+      ),
+    )
+      .map((f) => f.vt_identity_id)
+      .filter(Boolean)
+      .map(String),
+  );
+
+/** ¿Queda alguien que no sea ni la autora ni la última editora? (P3b del concilio.) */
+const hayOtraQuePuedaDictaminar = (fila: Row, gestoras: ReadonlySet<string>): boolean => {
+  const autora = fila.created_by ? String(fila.created_by) : null;
+  const editora = ultimaEditora(fila);
+  for (const gestora of gestoras) {
+    if (gestora !== autora && gestora !== editora) return true;
   }
+  return false;
+};
+
+/**
+ * Qué pasó y qué hacer, sin jerga ni identificadores (CLAUDE.md, reglas de
+ * producto). Dos correcciones del concilio del 09-10-2026:
+ *
+ *   · I-14 (sin autora): el mensaje decía «debe resolverlo la administración
+ *     de la plataforma», y ninguna ruta de plataforma valida capacidades.
+ *     Prometía una vía que no existe. Ahora dice lo que hay: no se puede.
+ *   · P3b (nadie más puede): con una sola gestora —o con dos, cuando una la
+ *     registró y la otra la editó— «que la valide otra persona» no es un paso
+ *     que se pueda dar. El paso real es que la plataforma incorpore a otra
+ *     gestora (L-196: sólo ella da membresías), y la capacidad queda sin
+ *     validar hasta entonces.
+ */
+const motivoDeNoDictaminar = (impedimento: Impedimento, hayOtra: boolean): string => {
+  if (impedimento === "sin_autora") {
+    return (
+      "No consta quién registró la capacidad, así que no se puede comprobar que la valide una persona distinta. " +
+      "Por ahora no se puede validar ni rechazar desde la aplicación."
+    );
+  }
+  const quePaso =
+    impedimento === "es_la_autora"
+      ? "No puedes validar ni rechazar una capacidad que registraste tú"
+      : "No puedes validar ni rechazar una capacidad cuyo contenido editaste tú por última vez";
+  return hayOtra
+    ? `${quePaso}. Tiene que hacerlo otra persona gestora de tu universidad.`
+    : `${quePaso}, y hoy tu universidad no tiene otra persona gestora que pueda hacerlo. ` +
+        "Pide a la administración de la plataforma que incorpore a otra persona gestora; " +
+        "hasta entonces la capacidad queda sin validar.";
 };
 
 /**
@@ -241,6 +295,7 @@ const proyectar = (
   fila: Row,
   organizacionActiva: string,
   identityActiva: string,
+  gestoras: ReadonlySet<string>,
 ): CapacidadVisible => {
   const propia = String(fila.organization_id) === organizacionActiva;
   // La MISMA decisión que toma `validarCapacidad`: si la pantalla dijera otra
@@ -248,7 +303,11 @@ const proyectar = (
   // Sobre lo ajeno no hay nada que dictaminar ni motivo que dar.
   const impedimento = propia ? impedimentoParaDictaminar(fila, String(identityActiva)) : null;
   const puedeValidar = propia && impedimento === null;
-  const motivoNoPuedeValidar = impedimento ? motivoDeNoDictaminar(impedimento) : null;
+  // El motivo va AQUÍ y no sólo en el 403: con el botón deshabilitado nadie
+  // llega a provocar el error, así que es el único sitio donde se lee.
+  const motivoNoPuedeValidar = impedimento
+    ? motivoDeNoDictaminar(impedimento, hayOtraQuePuedaDictaminar(fila, gestoras))
+    : null;
 
   // Y lo mismo para «Quitar validación»: sólo hay dictamen que retirar si la
   // capacidad está validada o rechazada.
@@ -287,6 +346,27 @@ const proyectar = (
     motivoNoPuedeRetirarDictamen,
     createdAt: fila.created_at,
   };
+};
+
+/**
+ * Proyecta las filas para quien mira. La lista de gestoras sólo hace falta
+ * para redactar un motivo —el de «tiene que hacerlo otra persona»—, así que
+ * se consulta UNA vez por petición y sólo si alguna fila propia lo necesita.
+ */
+const proyectarParaQuienMira = async (
+  t: Tx,
+  ctx: RequestContext,
+  filas: Row[],
+): Promise<CapacidadVisible[]> => {
+  const organizacion = ctx.organizationId!;
+  const yo = String(ctx.identityId);
+  const hayMotivoQueRedactar = filas.some((f) => {
+    if (String(f.organization_id) !== organizacion) return false;
+    const impedimento = impedimentoParaDictaminar(f, yo);
+    return impedimento !== null && impedimento !== "sin_autora";
+  });
+  const gestoras = hayMotivoQueRedactar ? await gestorasDeLaUniversidad(t, ctx) : new Set<string>();
+  return filas.map((f) => proyectar(f, organizacion, yo, gestoras));
 };
 
 /**
@@ -542,7 +622,7 @@ export const buscarCapacidades = async (
     );
     // El nombre se recorta AQUÍ, después de traerlo: la consulta lo necesita
     // para la organización propia y no puede saber por fila si toca.
-    return filas.map((f) => proyectar(f, ctx.organizationId!, ctx.identityId));
+    return proyectarParaQuienMira(t, ctx, filas);
   });
 };
 
@@ -565,7 +645,7 @@ export const obtenerCapacidad = async (
       ),
     )[0];
     if (!fila) noEncontrada();
-    return proyectar(fila!, ctx.organizationId!, ctx.identityId);
+    return (await proyectarParaQuienMira(t, ctx, [fila!]))[0]!;
   });
 
 /** RF-005. Validar deja constancia de quién y cuándo; el CHECK lo exige. */
@@ -597,7 +677,14 @@ export const validarCapacidad = async (
       // Validar o rechazar es dictaminar: ni quien la registró ni quien editó
       // su contenido por última vez (403), ni nadie si no consta autora (I-14).
       const impedimento = impedimentoParaDictaminar(cap, yo);
-      if (impedimento) prohibido(motivoDeNoDictaminar(impedimento));
+      if (impedimento) {
+        // Sólo al negar se mira quién más hay: es lo que decide si el paso es
+        // «que lo haga otra persona» o «que la plataforma incorpore a otra».
+        const hayOtra =
+          impedimento === "sin_autora" ||
+          hayOtraQuePuedaDictaminar(cap, await gestorasDeLaUniversidad(t, ctx));
+        prohibido(motivoDeNoDictaminar(impedimento, hayOtra));
+      }
     } else if (esDictamen(cap.validation_status)) {
       // `declarada` o `en_revision` sobre una validada o rechazada: se borra el
       // sello de quien dictaminó. Lo retira quien podría darlo, o quien lo puso.
