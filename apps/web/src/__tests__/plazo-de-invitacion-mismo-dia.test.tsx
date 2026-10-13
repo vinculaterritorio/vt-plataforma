@@ -13,12 +13,24 @@
  * bandeja dice «20». Antes, además, eran tres formatos: «2026-10-20»,
  * «20-10-2026» y «20 de octubre de 2026, 15:00».
  *
- * La máquina en que se escribió esto está en America/Santiago, donde quitar la
- * zona del formato no cambia nada. Por eso cada pantalla se monta con el
- * proceso movido a Tokio, a Los Ángeles y a UTC: lo que se mide es que el día no
- * depende de dónde esté quien mira.
+ * TODO ESTE FICHERO CORRE «EN TOKIO», DESDE ANTES DE CARGAR NADA. La máquina en
+ * que se escribió está en America/Santiago, donde quitar la zona del formato no
+ * cambia nada. Y mover la zona DENTRO de una prueba no sirve: los componentes
+ * cargan `lib/fechaLegible` al importarse, y un formateador sin zona explícita
+ * se queda con la que había en ese momento. La primera versión de este fichero
+ * hacía eso y pasaba en verde con `timeZone` quitado (lo cazó el control por
+ * mutación, el 13-10-2026). `vi.hoisted` se ejecuta antes que los `import`: los
+ * tres componentes se cargan ya con el proceso en Tokio, como en un navegador
+ * que está allí.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { TZ_ORIGINAL } = vi.hoisted(() => {
+  const original = process.env.TZ;
+  process.env.TZ = 'Asia/Tokyo';
+  return { TZ_ORIGINAL: original };
+});
+
 import { render, screen, within } from '@testing-library/react';
 import { WorkQueue } from '@/components/WorkQueue';
 import { ChallengesList } from '@/components/ChallengesList';
@@ -33,6 +45,11 @@ vi.mock('@/services/bandeja', async () => {
 vi.mock('@/services/challenges', async () => {
   const real = await vi.importActual<typeof import('@/services/challenges')>('@/services/challenges');
   return { ...real, listChallenges: vi.fn(), listInvitedChallenges: vi.fn() };
+});
+
+afterAll(() => {
+  if (TZ_ORIGINAL === undefined) delete process.env.TZ;
+  else process.env.TZ = TZ_ORIGINAL;
 });
 
 /** 22:30 del 20 de octubre en Chile (UTC-3 en octubre). */
@@ -87,17 +104,27 @@ beforeEach(() => {
   };
 });
 
-const TZ_ORIGINAL = process.env.TZ;
 afterEach(() => {
-  if (TZ_ORIGINAL === undefined) delete process.env.TZ;
-  else process.env.TZ = TZ_ORIGINAL;
   vi.mocked(getWorkQueue).mockReset();
   vi.mocked(listChallenges).mockReset();
   vi.mocked(listInvitedChallenges).mockReset();
 });
 
-/** El texto del plazo en «Mi trabajo», y su valor de máquina. */
-async function enLaBandeja() {
+interface Pintado {
+  /** El texto dentro de `<time>`. */
+  texto: string;
+  /** Su `dateTime`: el valor de máquina. */
+  maquina: string | null;
+  /** Todo el texto del bloque que lleva el plazo. */
+  todo: string;
+}
+const leer = (bloque: Element): Pintado => {
+  const hora = bloque.querySelector('time')!;
+  return { texto: hora.textContent ?? '', maquina: hora.getAttribute('datetime'), todo: bloque.textContent ?? '' };
+};
+
+/** El plazo en «Mi trabajo». */
+async function enLaBandeja(): Promise<Pintado> {
   vi.mocked(getWorkQueue).mockResolvedValue({
     items: [
       {
@@ -116,14 +143,13 @@ async function enLaBandeja() {
   });
   const vista = render(<WorkQueue />);
   const item = (await screen.findByRole('link', { name: 'Riego tecnificado en berries' })).closest('li')!;
-  const hora = item.querySelector('time')!;
-  const salida = { texto: hora.textContent ?? '', maquina: hora.getAttribute('datetime'), todo: item.textContent ?? '' };
+  const salida = leer(item);
   vista.unmount();
   return salida;
 }
 
-/** El texto del plazo en la fila del listado de invitados. */
-async function enElListado() {
+/** El plazo en la fila del listado de invitados. */
+async function enElListado(): Promise<Pintado> {
   vi.mocked(listChallenges).mockResolvedValue([]);
   vi.mocked(listInvitedChallenges).mockResolvedValue([desafioInvitado]);
   const vista = render(<ChallengesList />);
@@ -131,14 +157,13 @@ async function enElListado() {
   const celda = within(tabla)
     .getAllByRole('cell')
     .find((c) => c.getAttribute('data-label') === 'Tu invitación')!;
-  const hora = celda.querySelector('time')!;
-  const salida = { texto: hora.textContent ?? '', maquina: hora.getAttribute('datetime'), todo: celda.textContent ?? '' };
+  const salida = leer(celda);
   vista.unmount();
   return salida;
 }
 
-/** El texto del plazo en la ficha. */
-function enLaFicha() {
+/** El plazo en la ficha. */
+function enLaFicha(): Pintado {
   const vista = render(
     <InvitacionesRecibidas
       invitaciones={[invitacion]}
@@ -148,55 +173,51 @@ function enLaFicha() {
       onResponder={async () => ({})}
     />,
   );
-  const dato = screen.getByText('Se puede responder hasta').parentElement!;
-  const hora = dato.querySelector('time')!;
-  const salida = { texto: hora.textContent ?? '', maquina: hora.getAttribute('datetime'), todo: dato.textContent ?? '' };
+  const salida = leer(screen.getByText('Se puede responder hasta').parentElement!);
   vista.unmount();
   return salida;
 }
 
-describe.each([undefined, 'Asia/Tokyo', 'America/Los_Angeles', 'UTC'] as const)(
-  'el plazo de una invitación, con quien mira en %s',
-  (zona) => {
-    const mover = () => {
-      if (zona !== undefined) process.env.TZ = zona;
-    };
+describe('el plazo de una invitación · la simulación mide', () => {
+  it('CONTROL: el proceso está en Tokio desde antes de cargar los componentes', () => {
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('Asia/Tokyo');
+  });
 
-    it('dice el mismo día en «Mi trabajo», en «Desafíos» y en la ficha', async () => {
-      mover();
-      const bandeja = await enLaBandeja();
-      const listado = await enElListado();
-      const ficha = enLaFicha();
+  it('CONTROL: allí, un formato sin zona fijada dice ya el 21: es lo que haría una pantalla que usara la del navegador', () => {
+    expect(new Intl.DateTimeFormat('es-CL', { day: 'numeric' }).format(new Date(EXPIRA))).toBe('21');
+    expect(new Date(EXPIRA).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })).toBe('21 de octubre');
+  });
+});
 
-      expect(bandeja.texto).toBe(EL_DIA);
-      expect(listado.texto).toBe(EL_DIA);
-      // La ficha añade la hora: el día va delante y es el mismo.
-      expect(ficha.texto).toBe(`${EL_DIA}, 22:30`);
-      expect(ficha.texto.startsWith(bandeja.texto)).toBe(true);
-      expect(listado.texto).toBe(bandeja.texto);
-    });
+describe('el plazo de una invitación, con quien mira en Tokio', () => {
+  it('dice el mismo día en «Mi trabajo», en «Desafíos» y en la ficha: el de Chile', async () => {
+    const bandeja = await enLaBandeja();
+    const listado = await enElListado();
+    const ficha = enLaFicha();
 
-    it('ninguna de las tres pinta el día UTC ni la fecha de máquina; ésa va en `dateTime`', async () => {
-      mover();
-      const bandeja = await enLaBandeja();
-      const listado = await enElListado();
-      const ficha = enLaFicha();
+    expect(bandeja.texto).toBe(EL_DIA);
+    expect(listado.texto).toBe(EL_DIA);
+    // La ficha añade la hora —la de Chile, no la de Tokio—: el día va delante
+    // y es el mismo.
+    expect(ficha.texto).toBe(`${EL_DIA}, 22:30`);
+    expect(ficha.texto.startsWith(bandeja.texto)).toBe(true);
+    expect(listado.texto).toBe(bandeja.texto);
+    expect(ficha.todo).toContain('(hora de Chile)');
+  });
 
-      for (const pantalla of [bandeja, listado, ficha]) {
-        expect(pantalla.todo).not.toMatch(/21 de octubre/);
-        expect(pantalla.todo).not.toMatch(/\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4}/);
-      }
-      // Cada una conserva el valor de máquina que le llegó, sin transformar.
-      expect(bandeja.maquina).toBe(PLAZO);
-      expect(listado.maquina).toBe(EXPIRA);
-      expect(ficha.maquina).toBe(EXPIRA);
-    });
-  },
-);
+  it('ninguna de las tres pinta el día de Tokio ni la fecha de máquina; ésa va en `dateTime`', async () => {
+    const bandeja = await enLaBandeja();
+    const listado = await enElListado();
+    const ficha = enLaFicha();
 
-describe('el plazo de una invitación · control', () => {
-  it('mover la zona del proceso surte efecto: sin zona fijada, en Tokio ese instante es ya el 21', () => {
-    process.env.TZ = 'Asia/Tokyo';
-    expect(new Date(EXPIRA).getDate()).toBe(21);
+    for (const pantalla of [bandeja, listado, ficha]) {
+      expect(pantalla.todo).not.toMatch(/21 de octubre/);
+      expect(pantalla.todo).not.toMatch(/10:30/); // la hora de Tokio de ese instante
+      expect(pantalla.todo).not.toMatch(/\d{4}-\d{2}-\d{2}|\d{2}-\d{2}-\d{4}/);
+    }
+    // Cada una conserva el valor de máquina que le llegó, sin transformar.
+    expect(bandeja.maquina).toBe(PLAZO);
+    expect(listado.maquina).toBe(EXPIRA);
+    expect(ficha.maquina).toBe(EXPIRA);
   });
 });
