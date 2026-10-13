@@ -72,5 +72,5 @@ de las tres issues está tomada.
 ## Qué NO se hizo
 
 - No se construyó nada, no se migró nada, no se empujó `main`, no se cerró ninguna issue.
-- Los ficheros de este registro están **sin commit**. Empujar `main` despliega la web: es un acto
-  aparte y necesita su orden.
+- El registro está en la rama `registro/matching-secretaria-tecnica-13-10` y en el PR #354, **sin
+  mezclar**. Mezclar a `main` despliega la web: es un acto aparte y necesita su orden.
