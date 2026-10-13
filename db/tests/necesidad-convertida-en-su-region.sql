@@ -43,7 +43,11 @@
 -- `pg_temp.ve` y `pg_temp.cuenta` fijan inquilino y alcance, leen y retiran el
 -- alcance. `pg_temp.intento` deshace SIEMPRE lo que ejecuta y dice qué hizo el
 -- motor: 'aceptado', 'cero' (RLS dejó la fila fuera), 'rechazado-rls',
--- 'rechazado-permiso' o 'rechazado-otro'.
+-- 'rechazado-permiso' o, para cualquier otro error, 'rechazado-' y su SQLSTATE
+-- ('rechazado-23503' es una clave foránea). El SQLSTATE va en la respuesta a
+-- propósito: un «rechazado por otra cosa» a secas daba por bueno CUALQUIER
+-- error, también el de una restricción que no es la que se quería medir
+-- (hallazgo C-9 del CONTRA, 13-10-2026).
 
 \set ON_ERROR_STOP on
 
@@ -122,7 +126,7 @@ BEGIN
       PERFORM set_config('vt.alcance', '', true);
       IF SQLERRM LIKE '%row-level security%' THEN RETURN 'rechazado-rls'; END IF;
       IF SQLERRM LIKE '%permission denied%'  THEN RETURN 'rechazado-permiso'; END IF;
-      RETURN 'rechazado-otro';
+      RETURN 'rechazado-' || SQLSTATE;
   END;
   PERFORM set_config('vt.alcance', '', true);
   IF n = 0 THEN RETURN 'cero'; END IF;
@@ -300,7 +304,10 @@ SELECT pg_temp.veredicto(pg_temp.intento(:'UNI_N', 'region', e.sentencia) = ANY 
     (8, 'no deja una sugerencia a nombre de la dueña: lo rechaza la RLS', ARRAY['rechazado-rls'],
         format('INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text) VALUES (%L, %L, %L, %L, %L)',
                :'EMP_N', :'N_CONV', 'sug-9', 'síntesis', 'colada')),
-    (9, 'ni cuelga una sugerencia PROPIA de la necesidad ajena (I-8: no la estructura): lo rechaza la clave', ARRAY['rechazado-otro'],
+    -- La clave compuesta `ai_suggestion_need_fk` (need_id, organization_id): 23503,
+    -- y no otro error. Con `rechazado-otro` esto pasaba aunque la clave ya no
+    -- estuviera y la rechazara cualquier otra restricción.
+    (9, 'ni cuelga una sugerencia PROPIA de la necesidad ajena (I-8: no la estructura): lo rechaza la clave foránea (23503)', ARRAY['rechazado-23503'],
         format('INSERT INTO ai_suggestion (organization_id, need_id, ref, kind, text) VALUES (%L, %L, %L, %L, %L)',
                :'UNI_N', :'N_CONV', 'sug-9', 'síntesis', 'propia'))
   ) AS e(n, que, admitidos, sentencia)

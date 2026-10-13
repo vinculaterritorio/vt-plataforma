@@ -134,8 +134,11 @@ COMMIT;
 -- `pg_temp.ve` y `pg_temp.intento` fijan el inquilino y el alcance y los
 -- retiran. Las dos corren como `vt_app_runtime`, con su RLS. `intento` deshace
 -- SIEMPRE lo que ejecuta y dice qué hizo el motor: 'aceptado', 'cero' (RLS dejó
--- la fila fuera: cero filas), 'rechazado-rls', 'rechazado-permiso' o
--- 'rechazado-otro'.
+-- la fila fuera: cero filas), 'rechazado-rls', 'rechazado-permiso' o, para
+-- cualquier otro error, 'rechazado-' y su SQLSTATE. Ningún veredicto de abajo
+-- da por bueno «un error cualquiera» (C-9 del CONTRA, 13-10-2026): un borrado
+-- que pasara la RLS y sólo lo frenara la clave foránea de una hija no es «no
+-- la borra».
 -- ===========================================================================
 CREATE FUNCTION pg_temp.ve(p_org text, p_alcance text, p_titulo text) RETURNS bigint
 LANGUAGE plpgsql AS $$
@@ -167,7 +170,7 @@ BEGIN
       PERFORM set_config('vt.alcance', '', true);
       IF SQLERRM LIKE '%row-level security%' THEN RETURN 'rechazado-rls'; END IF;
       IF SQLERRM LIKE '%permission denied%'  THEN RETURN 'rechazado-permiso'; END IF;
-      RETURN 'rechazado-otro';
+      RETURN 'rechazado-' || SQLSTATE;
   END;
   PERFORM set_config('vt.alcance', '', true);
   IF n = 0 THEN RETURN 'cero'; END IF;
@@ -207,7 +210,12 @@ SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Borrador de C') = 0
  ORDER BY o.org, a.alcance;
 
 \echo '327-A4 — NADIE ESCRIBE una necesidad ajena, la lea o no: modificarla, cambiarle el estado, apropiársela y borrarla'
-SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'cero' AND x.borrado <> 'aceptado'
+-- El borrado admite DOS respuestas y no «cualquier cosa que no sea aceptado»:
+-- 'cero' (la RLS deja la fila fuera; es lo que pasa hoy, el rol tiene DELETE) o
+-- 'rechazado-permiso' (si un día se le retira). Un 'rechazado-23503' —la RLS
+-- dejó pasar el borrado y lo frenó la clave de un desafío o de un documento—
+-- es una FALLA.
+SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'cero' AND x.borrado IN ('cero', 'rechazado-permiso')
   THEN 'PASA  327-A4 ' || x.org || ', alcance «' || x.alcance || '»: no la modifica, no le cambia el estado, no se la apropia y no la borra'
   ELSE 'FALLA 327-A4 ' || x.org || ', alcance «' || x.alcance || '»: título=' || x.titulo || ' estado=' || x.estado
        || ' dueña=' || x.duena || ' borrado=' || x.borrado END AS resultado
