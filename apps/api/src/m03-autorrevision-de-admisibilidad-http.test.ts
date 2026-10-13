@@ -78,6 +78,8 @@ interface Desafio {
   access?: string;
   infoRequest: string | null;
   closureReason: string | null;
+  puedeDecidirAdmisibilidad?: boolean;
+  motivoNoPuedeDecidirAdmisibilidad?: string | null;
 }
 interface Envelope {
   error?: { code?: string; message?: string };
@@ -347,6 +349,125 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
         expect(await decisionesAnotadas(id)).toHaveLength(1);
       },
     );
+  });
+
+  // ─────────────────────────────── la ficha dice si quien mira puede decidir
+  /*
+   * Concilio del 13-10-2026, punto 2. La ficha lleva un par calculado en el
+   * servidor, como `puedeValidar` / `motivoNoPuedeValidar` en capacidades:
+   * `puedeDecidirAdmisibilidad` y `motivoNoPuedeDecidirAdmisibilidad`. Sin él
+   * la pantalla sólo podía mirar el rol y le ofrecía los tres botones a la
+   * autora. `created_by` no viaja, ni ningún identificador de persona.
+   *
+   * Cada caso usa un desafío recién enviado: las pruebas de arriba ya
+   * decidieron los suyos.
+   */
+  describe("GET /challenges/:id · puedeDecidirAdmisibilidad y su motivo", () => {
+    let enRevision: string;
+
+    const ficha = async (id: string, sid: string) => {
+      const res = await pedir(`/challenges/${id}`, sid);
+      expect(res.status, await res.clone().text()).toBe(200);
+      return json<Desafio>(res);
+    };
+    /** El 403 que recibiría si lo intentara: el motivo tiene que decir lo mismo. */
+    const negativa = async (id: string, sid: string) => {
+      const res = await revisar(id, sid, "admisible");
+      expect(res.status, await res.clone().text()).toBe(403);
+      const cuerpo = await json<Envelope>(res);
+      expect(cuerpo.error?.code).toBe("VT_AUTH_FORBIDDEN");
+      return cuerpo.error!.message!;
+    };
+
+    beforeAll(async () => {
+      enRevision = await crearEnviado("enviado para la ficha");
+    });
+
+    it("la AUTORA, como Secretaría Técnica: no puede, y el motivo es el mismo texto del 403", async () => {
+      const d = await ficha(enRevision, SID_AUTORA_ST);
+      expect(d.status).toBe("submitted");
+      expect(d.access).toBe("admissibility_review");
+      expect(d.puedeDecidirAdmisibilidad).toBe(false);
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toMatch(/lo creaste tú/i);
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(await negativa(enRevision, SID_AUTORA_ST));
+    });
+
+    it("otra persona con el rol y el alcance de revisión: puede, sin motivo", async () => {
+      const d = await ficha(enRevision, SID_MARIA_ST);
+      expect(d.status).toBe("submitted");
+      expect(d.puedeDecidirAdmisibilidad).toBe(true);
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBeNull();
+    });
+
+    it("un rol que no revisa, sin ser la autora: no puede, y el motivo es el 403 del guard", async () => {
+      const d = await ficha(enRevision, SID_COLEGA_EMPRESA);
+      expect(d.access).toBe("owner");
+      expect(d.puedeDecidirAdmisibilidad).toBe(false);
+      const motivo = d.motivoNoPuedeDecidirAdmisibilidad;
+      expect(motivo).toBe(await negativa(enRevision, SID_COLEGA_EMPRESA));
+      // No es la autora: no se le dice que lo creó ella.
+      expect(motivo).not.toMatch(/lo creaste tú/i);
+    });
+
+    it("la autora en su propia empresa: manda el rol, igual que en el servidor (el guard responde antes)", async () => {
+      const d = await ficha(enRevision, SID_AUTORA_EMPRESA);
+      expect(d.puedeDecidirAdmisibilidad).toBe(false);
+      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(await negativa(enRevision, SID_AUTORA_EMPRESA));
+    });
+
+    it("la lista lleva el mismo par que la ficha", async () => {
+      for (const sid of [SID_AUTORA_ST, SID_MARIA_ST]) {
+        const lista = await json<Desafio[]>(await pedir("/challenges?limit=200", sid));
+        const enLista = lista.find((d) => d.id === enRevision);
+        const enFicha = await ficha(enRevision, sid);
+        expect(enLista, "el desafío enviado está en la lista de quien revisa").toBeDefined();
+        // Sin esto, dos `undefined` iguales pasarían por «el mismo par».
+        expect(enFicha.puedeDecidirAdmisibilidad).toBeTypeOf("boolean");
+        expect(enLista!.puedeDecidirAdmisibilidad).toBe(enFicha.puedeDecidirAdmisibilidad);
+        expect(enLista!.motivoNoPuedeDecidirAdmisibilidad).toBe(enFicha.motivoNoPuedeDecidirAdmisibilidad);
+      }
+    });
+
+    it("no viaja quién lo creó: ni la clave ni el identificador de la persona, para ningún lector", async () => {
+      for (const sid of [SID_AUTORA_ST, SID_MARIA_ST, SID_COLEGA_EMPRESA, SID_AUTORA_EMPRESA]) {
+        const texto = await (await pedir(`/challenges/${enRevision}`, sid)).text();
+        expect(texto).not.toMatch(/created_?by|reviewed_?by|closed_?by/i);
+        expect(texto).not.toContain(autora);
+        const lista = await (await pedir("/challenges?limit=200", sid)).text();
+        expect(lista).not.toMatch(/created_?by|reviewed_?by|closed_?by/i);
+        expect(lista).not.toContain(autora);
+      }
+    });
+
+    it("un estado distinto de «en revisión»: nadie puede y no hay motivo que dar", async () => {
+      // Borrador: sólo lo lee su organización.
+      for (const sid of [SID_AUTORA_EMPRESA, SID_COLEGA_EMPRESA]) {
+        const d = await ficha(borrador, sid);
+        expect(d.status).toBe("draft");
+        expect(d.puedeDecidirAdmisibilidad).toBe(false);
+        expect(d.motivoNoPuedeDecidirAdmisibilidad).toBeNull();
+      }
+      // Ya decidido: María lo admite y deja de poder decidir; la respuesta de
+      // la propia acción ya lo dice.
+      const res = await revisar(enRevision, SID_MARIA_ST, "admisible");
+      expect(res.status, await res.clone().text()).toBe(200);
+      const trasDecidir = await json<Desafio>(res);
+      expect(trasDecidir.status).toBe("admissible");
+      expect(trasDecidir.puedeDecidirAdmisibilidad).toBe(false);
+      expect(trasDecidir.motivoNoPuedeDecidirAdmisibilidad).toBeNull();
+      for (const sid of [SID_MARIA_ST, SID_AUTORA_ST, SID_AUTORA_EMPRESA, SID_COLEGA_EMPRESA]) {
+        const d = await ficha(enRevision, sid);
+        expect(d.status).toBe("admissible");
+        expect(d.puedeDecidirAdmisibilidad).toBe(false);
+        expect(d.motivoNoPuedeDecidirAdmisibilidad).toBeNull();
+      }
+    });
+
+    it("quien no ve el desafío no recibe ficha ni par: el 404 de siempre", async () => {
+      const res = await pedir(`/challenges/${enRevision}`, SID_CARLA);
+      expect(res.status).toBe(404);
+      expect(await res.text()).not.toMatch(/puedeDecidirAdmisibilidad/);
+    });
   });
 
   // ─────────────────────────────────── la nota al declarar admisible no se guarda
