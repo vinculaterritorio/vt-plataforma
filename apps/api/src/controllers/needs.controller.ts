@@ -294,21 +294,40 @@ export class NeedsController {
     exigirBaseDeDatos(req);
     const limite = acotarLimite(limit);
     const desplazamiento = acotarDesplazamiento(offset);
+    /*
+     * #327 (decisiones I-5 e I-6, ratificadas el 13-10-2026). Este listado es
+     * el único que pide las necesidades ajenas de la región: la página y el
+     * total con la MISMA opción, para que cuenten las mismas filas. Quién las
+     * recibe lo deciden el servicio (rol y tipo atados) y la base (migración
+     * 0092); para una empresa o para la Secretaría Técnica no cambia nada. La
+     * exportación en CSV usa el mismo servicio SIN la opción.
+     */
+    const conLasDeLaRegion = { conLasDeLaRegion: true } as const;
     const { filas, total } = await enTransaccion(async (tx) => ({
-      filas: await needService.listarNecesidades(tx, ctx, {
-        status,
-        q,
-        communeCut,
-        territorio,
-        limite,
-        desplazamiento,
-      }),
-      total: await needService.contarNecesidades(tx, ctx, { status, q, communeCut, territorio }),
+      filas: await needService.listarNecesidades(
+        tx,
+        ctx,
+        { status, q, communeCut, territorio, limite, desplazamiento },
+        conLasDeLaRegion,
+      ),
+      total: await needService.contarNecesidades(
+        tx,
+        ctx,
+        { status, q, communeCut, territorio },
+        conLasDeLaRegion,
+      ),
     }));
     res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
-    return filas.map(comoNecesidadDeListado);
+    return filas.map((fila) => ({
+      ...comoNecesidadDeListado(fila),
+      // De quién es cada fila y si es de la organización del contexto: lo dice
+      // el servidor, no una lista de roles en la pantalla. El `organizationId`
+      // no viaja, y de quien la creó no viaja nada (ni su id ni su nombre).
+      organizationName: fila.organization_name ?? null,
+      ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
+    }));
   }
 
   @Post()

@@ -1,0 +1,23 @@
+# Migraciones RETENIDAS — las que NO se aplican todavía en producción (#327).
+#
+# Una línea por migración, tres campos separados por « · »:
+#
+#     fichero · motivo · qué la libera
+#
+# Lo lee `scripts/migrar.mjs`. En producción (`VT_DESTINO=produccion`) una
+# migración que figura aquí NO se aplica: se salta nombrándola, y las
+# posteriores que no figuran SÍ se aplican. En cualquier otro destino —una base
+# local, la copia del ensayo, la puerta— se aplican todas, para que el esquema
+# se construya entero; `--como-produccion` hace que una copia se trate como
+# producción.
+#
+# El fichero no puede nombrar una migración que no existe, ni una que ya esté
+# aplicada en producción: las dos cosas paran a `migrar.mjs` antes de tocar la
+# base. Una retenida se libera RETIRANDO su línea en un commit; no hay otra
+# forma, y no se aplica a mano. Antes de liberarla: ensayo sobre una copia de
+# producción en el orden real (ver «Migraciones retenidas» en
+# docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md).
+#
+# Las líneas vacías y las que empiezan por «#» no cuentan.
+
+0092_la_necesidad_convertida_se_lee_en_su_region.sql · espera la web de #329 · se retira esta línea en el mismo commit que integra #329

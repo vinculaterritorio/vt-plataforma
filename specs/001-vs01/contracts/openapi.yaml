@@ -299,14 +299,28 @@ paths:
     get:
       tags: [needs]
       operationId: listNeeds
-      summary: Necesidades del contexto activo (RLS; solo tenant propio)
+      summary: "Necesidades del contexto activo y, para una universidad, las convertidas de empresas de su misma región (#327; ownedByActiveOrganization = false)"
+      description: >-
+        Cada fila dice de quién es (organizationName) y si es de la organización
+        del contexto (ownedByActiveOrganization). Para una empresa y para la
+        Secretaría Técnica todas son propias. Una universidad —con el rol de su
+        tipo, gestor institucional— recibe además las necesidades en estado
+        converted de las empresas de su misma región, en sólo lectura
+        (decisiones I-5 e I-6, ratificadas el 13-10-2026; migración 0092): la
+        región es organization.region y tienen que declararla las dos
+        organizaciones. Los filtros valen igual para las ajenas. Sigue cerrado
+        por defecto, como decisión que falta: la región sin declarar en una o
+        en las dos, la lectura de un organismo del Estado (gobierno regional),
+        la de la Secretaría Técnica y los estados posteriores a converted. La
+        exportación (/exports/needs.csv), la búsqueda y la bandeja no traen
+        ninguna ajena.
       parameters:
         - {name: status, in: query, schema: {type: string, enum: [draft, structured, converted, archived]}}
         - {name: q, in: query, schema: {type: string}, description: Búsqueda por título}
         - {name: communeCut, in: query, schema: {type: string, pattern: "^[0-9]{5}$"}, description: "Sólo las de esa comuna, por su CUT (#296)"}
         - {name: territorio, in: query, schema: {type: string, enum: [comuna, texto, ninguno]}, description: "comuna = con código; texto = texto libre sin conciliar; ninguno = no se indicó (#296)"}
       responses:
-        "200": {description: Lista, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Need"}}}}}
+        "200": {description: "Lista. Propias y, para quien corresponde, ajenas: se distinguen por ownedByActiveOrganization. Nunca lleva originalText", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Need"}}}}}
         "400": {description: "status o territorio fuera del catálogo, o communeCut mal formado o que no está en el catálogo de comunas (details[0].field) — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.view"}
@@ -333,6 +347,18 @@ paths:
       tags: [needs]
       operationId: getNeed
       summary: Detalle (404 si no existe o no es visible — política B3 §33)
+      description: >-
+        Una necesidad de otra organización se lee sólo en dos casos, siempre en
+        sólo lectura (ownedByActiveOrganization = false): es el origen de un
+        desafío con envío vigente a la revisión de admisibilidad de la
+        organización activa (0081, 0082); o está converted, es de una empresa y
+        la lee una universidad de su misma región, declarada por las dos
+        organizaciones (0083, 0093). Un organismo del Estado no lee ninguna
+        necesidad ajena (quién es «gobierno regional» es una decisión que
+        falta). En cualquier otro caso —borrador, estructurada, archivada, otra
+        empresa, y para la universidad otra región o la región sin declarar en
+        alguna de las dos— la respuesta es el mismo 404, con el mismo cuerpo,
+        que el de una necesidad que no existe.
       responses:
         "200": {description: Detalle, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -6691,7 +6717,7 @@ components:
         id: {type: string, format: uuid}
         title: {type: string}
         description: {type: string}
-        originalText: {type: string, nullable: true, readOnly: true, description: Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001)}
+        originalText: {type: string, nullable: true, readOnly: true, description: "Inmutable — la IA nunca lo sobrescribe (VT-AI-01-001). SÓLO en respuestas de UNA necesidad; GET /needs (listado) no lo lleva, ni propio ni ajeno. En GET /needs/{id} llega a la dueña y a las lecturas ajenas de las migraciones 0081 y 0083, como antes de #327 (si debe seguir viajando en una lectura ajena es una decisión que falta)"}
         territory: {type: string, nullable: true, description: "Texto que se muestra. Con comuna es el nombre oficial (igual a communeName); sin ella, el texto libre de las necesidades anteriores a #296."}
         communeCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna, o null si la necesidad no tiene comuna (#296)."}
         communeName: {type: string, nullable: true, readOnly: true, description: "Nombre oficial de la comuna, derivado del catálogo a partir de communeCut; null sin comuna."}
@@ -6702,8 +6728,8 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, minimum: 0, description: B-06 — versión para optimistic lock}
-        organizationName: {type: string, nullable: true, readOnly: true, description: "SÓLO en GET /needs/{id}: nombre de la organización dueña de la necesidad (0081)"}
-        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "SÓLO en GET /needs/{id}: false cuando la necesidad es de otra organización y se lee por ser el origen de un desafío enviado a la revisión de admisibilidad de la organización activa, o —0083, decisión del dueño del 02-10-2026— por estar converted, ser de una empresa y leerla una universidad; en ese caso es de sólo lectura"}
+        organizationName: {type: string, nullable: true, readOnly: true, description: "En GET /needs y GET /needs/{id}: nombre de la organización dueña de la necesidad (0081; en el listado desde #327). Es una persona jurídica: de quien creó la necesidad no viaja nada, ni su identificador ni su nombre, y el id de la organización tampoco. Las respuestas de escritura (POST, PATCH, apply-suggestion) no lo llevan: sólo escribe la dueña"}
+        ownedByActiveOrganization: {type: boolean, readOnly: true, description: "En GET /needs y GET /needs/{id}: true cuando la necesidad es de la organización del contexto; false cuando es de otra y se lee —en sólo lectura: toda escritura sobre ella responde 404 o 403— por uno de estos motivos. En el listado (#327, migración 0092): está converted, es de una empresa de la misma región y la lee una universidad. Por id además: es el origen de un desafío con envío vigente a la revisión de admisibilidad de la organización activa (0081), o está converted, es de una empresa y la lee una universidad (0083, decisión del dueño del 02-10-2026). La interfaz decide con este campo qué ofrecer; no con una lista de roles. Las respuestas de escritura no lo llevan"}
         challengeId: {type: string, format: uuid, nullable: true, readOnly: true, description: "SÓLO en GET /needs/{id}: el desafío nacido de esta necesidad, si quien lee puede verlo. Null si no hay o si quien lee no puede verlo (la universidad que lee una necesidad convertida no ve su desafío)."}
         challengeStatus: {type: string, nullable: true, readOnly: true, enum: [draft, submitted, admissible, published, closed], description: "SÓLO en GET /needs/{id}: estado de ese desafío; null cuando challengeId es null"}
     ChallengeDraftInput:
