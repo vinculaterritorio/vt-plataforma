@@ -315,6 +315,15 @@ function textoAlVolver(aviso: AvisoAlVolver): { anulo: boolean; titulo: string; 
           'Guardaste un cambio en su contenido, y eso anuló el estado de validación que tenía. ' +
           'Mira su fila para ver qué puedes hacer ahora.',
       };
+    case 'registrada':
+      return {
+        anulo: false,
+        titulo: `Se registró ${t}`,
+        // Guardar no es publicar: nace sin validar y sin compartir, y se dice.
+        texto:
+          'Queda «Declarada» y visible sólo para tu institución. ' +
+          `Validarla y compartirla con ${CAPABILITY_SHARED_SCOPE} son pasos aparte, desde su fila.`,
+      };
     case 'guardada':
       return {
         anulo: false,

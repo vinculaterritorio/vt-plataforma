@@ -1006,6 +1006,20 @@ describe("CapabilitiesSearch", () => {
       expect(document.body.textContent).not.toMatch(/anul/i);
     });
 
+    it('al volver de REGISTRAR: dice que se registró, cómo queda y quién la ve', async () => {
+      // Antes «Registrar capacidad» volvía al listado sin decir nada.
+      await volverCon({ tipo: 'registrada', titulo: 'Laboratorio de suelos', compartida: false });
+      const aviso = avisoAlVolver()!;
+      expect(aviso.getAttribute('role')).toBe('status');
+      expect(aviso.textContent).toBe(
+        'Se registró «Laboratorio de suelos»' +
+          'Queda «Declarada» y visible sólo para tu institución. ' +
+          'Validarla y compartirla con la región son pasos aparte, desde su fila.',
+      );
+      expect(aviso.className).toMatch(/alVolverGuardo/);
+      expect(aviso.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
     it('sin venir de editar no hay aviso', async () => {
       buscar.mockResolvedValue({ capacidades: [cap({ id: 'c-1' }) as never], total: 1 });
       render(<CapabilitiesSearch canManage={true} />);

@@ -41,9 +41,11 @@ import type { ValidacionAnulada } from '@/services/capabilities';
  *  · `sello_anulado` / `revision_anulada`: los códigos del servidor;
  *  · `anulacion`: el servidor dice que anuló algo con un código que esta web
  *    todavía no conoce. Se avisa igual, sin inventar qué fue;
- *  · `guardada`: se guardó y no anuló nada.
+ *  · `guardada`: se guardó y no anuló nada;
+ *  · `registrada`: la deja «Registrar capacidad». Nace declarada y visible
+ *    sólo para su institución.
  */
-export type TipoDeAviso = ValidacionAnulada | 'anulacion' | 'guardada';
+export type TipoDeAviso = ValidacionAnulada | 'anulacion' | 'guardada' | 'registrada';
 
 export interface AvisoAlVolver {
   tipo: TipoDeAviso;
@@ -53,7 +55,13 @@ export interface AvisoAlVolver {
   compartida: boolean;
 }
 
-const TIPOS: readonly TipoDeAviso[] = ['sello_anulado', 'revision_anulada', 'anulacion', 'guardada'];
+const TIPOS: readonly TipoDeAviso[] = [
+  'sello_anulado',
+  'revision_anulada',
+  'anulacion',
+  'guardada',
+  'registrada',
+];
 const CLAVE = 'vt:capacidades:aviso-al-volver';
 /** Más que de sobra para volver al listado; poco para que reaparezca en otra visita. */
 const VIGENCIA_MS = 2 * 60 * 1000;

@@ -13,10 +13,18 @@
 
 'use client';
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { createCapability, listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
+import { dejarAvisoAlVolver } from '@/lib/aviso-de-capacidad';
+import {
+  ID_DE_CAMPO,
+  SIN_DETALLE,
+  campoQueSenalaElServidor,
+  type Campo,
+  type FalloAlGuardar,
+} from '@/lib/fallo-al-guardar-capacidad';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import {
@@ -27,17 +35,25 @@ import {
 } from '@/services/labels';
 import { canManageCapabilities, seConoceElTipo, TIPO_SIN_COMPROBAR } from '@/services/roles';
 import { PageHeader } from '@/components/PageHeader';
+import { EnlaceAccion } from '@/components/EnlaceAccion';
 // La hoja del formulario de capacidades, no la de otra pantalla: ver su cabecera.
 import styles from '../formulario.module.css';
 import { SinContexto } from '@/components/SinContexto';
 import { Cargando } from '@/components/Cargando';
-import { FalloDeCarga } from '@/components/FalloDeCarga';
+import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { useAvisoConFoco } from '@/components/memberships/useAvisoConFoco';
+
+/*
+ * Qué se lee cuando registrar falla, y qué campo se marca: `FalloAlGuardar`,
+ * en `lib/fallo-al-guardar-capacidad.ts`, que comparte con «Editar capacidad».
+ */
+const NO_SE_REGISTRO = 'No se registró la capacidad.';
+/** Además de lo que diga el servidor: qué pasó con lo escrito. */
+const QUE_HACER = 'Lo que escribiste sigue en los campos, así que puedes volver a intentarlo.';
 
 export default function NewCapabilityPage() {
   const router = useRouter();
   const { session, loading } = useSession();
-  const titleRef = useRef<HTMLInputElement>(null);
-  const unitRef = useRef<HTMLInputElement>(null);
   const [subjectType, setSubjectType] = useState('organizacion');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -48,7 +64,32 @@ export default function NewCapabilityPage() {
   // y la capacidad quedaba sin clasificar sin que nadie lo hubiera decidido.
   const [taxonomia, setTaxonomia] = useState<TaxonomyNode[] | null>([]);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<FalloAlGuardar | null>(null);
+  /*
+   * El aviso de un fallo que no es de ningún campo recibe el foco: está arriba
+   * del formulario y el botón pulsado abajo (#289). Contador y no el texto:
+   * dos fallos seguidos iguales tienen que volver a traer el foco los dos.
+   */
+  const { avisoRef: falloRef, enfocarAviso: enfocarFallo } = useAvisoConFoco<HTMLDivElement>();
+
+  /**
+   * Tocar un campo retira la marca de un campo rechazado: se está corrigiendo.
+   * Un fallo que no era de un campo se queda hasta el siguiente intento:
+   * escribir no lo arregla.
+   */
+  const alEditar =
+    <T,>(poner: (valor: T) => void) =>
+    (valor: T) => {
+      setFallo((previo) => (previo?.campo ? null : previo));
+      poner(valor);
+    };
+
+  /** Lleva el foco al campo rechazado; sin campo conocido o si no está en pantalla, al aviso. */
+  const enfocarDondeSeLee = (campo: Campo | null) => {
+    const destino = campo ? document.getElementById(ID_DE_CAMPO[campo]) : null;
+    if (destino) destino.focus();
+    else enfocarFallo();
+  };
 
   const cargarTaxonomia = useCallback(() => {
     // Nace vacía y puede fallar sin que el formulario deje de servir: la
@@ -106,33 +147,61 @@ export default function NewCapabilityPage() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    // Un envío que no pase por el botón (Enter repetido) no registra dos veces.
+    if (saving) return;
+    // Lo que esta página sabe sin preguntar: aquí el campo se conoce seguro.
+    // Son las mismas dos reglas, con el mismo texto, que aplica el servidor.
+    if (!title.trim()) {
+      setFallo({ que: 'La capacidad necesita un título.', campo: 'title' });
+      enfocarDondeSeLee('title');
+      return;
+    }
+    if (subjectType === 'unidad' && !subjectUnit.trim()) {
+      setFallo({
+        que: 'Una capacidad de unidad necesita el nombre de la unidad.',
+        campo: 'subjectUnit',
+      });
+      enfocarDondeSeLee('subjectUnit');
+      return;
+    }
+
     setSaving(true);
-    setError(null);
+    setFallo(null);
     try {
-      await createCapability({
+      const creada = await createCapability({
         subjectType,
         title,
         description: description || undefined,
         subjectUnit: subjectType === 'unidad' ? subjectUnit : undefined,
         taxonomyId: taxonomyId || undefined,
       });
+      // Lo que el listado tiene que decir al llegar: se registró, cómo queda y
+      // quién la ve. Antes se volvía sin decir nada.
+      dejarAvisoAlVolver({
+        tipo: 'registrada',
+        titulo: typeof creada?.title === 'string' ? creada.title : title.trim(),
+        compartida: false,
+      });
       router.push('/capabilities');
     } catch (err) {
+      const campo = campoQueSenalaElServidor(err);
       // El mensaje del API se muestra tal cual: ya viene escrito para quien lo
       // lee, y reescribirlo aquí crearía dos versiones de la misma regla.
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo registrar la capacidad. Intenta nuevamente.',
+      const mensaje = detalleDelFallo(err);
+      setFallo(
+        campo
+          ? { que: mensaje ?? NO_SE_REGISTRO, campo }
+          : // No es de un campo (403, sin red) o no se sabe de cuál: qué pasó,
+            // por qué y qué hacer, sin marcar ninguno.
+            { que: NO_SE_REGISTRO, detalle: mensaje ?? SIN_DETALLE, campo: null },
       );
       setSaving(false);
-      if (subjectType === 'unidad' && !subjectUnit.trim()) {
-        unitRef.current?.focus();
-      } else {
-        titleRef.current?.focus();
-      }
+      enfocarDondeSeLee(campo);
     }
   }
+
+  /** `aria-invalid` sólo en el campo que se sabe rechazado; en los demás, nada. */
+  const invalido = (campo: Campo) => (fallo?.campo === campo ? true : undefined);
 
   return (
     <div className={styles.page}>
@@ -155,9 +224,15 @@ export default function NewCapabilityPage() {
         }
       />
 
-      {error && (
-        <div className={styles.error} role="alert">
-          {error}
+      {/*
+        * Enfocable por programa (`tabIndex={-1}`, fuera del orden de
+        * tabulación): cuando el fallo no es de un campo, el foco viene aquí.
+        */}
+      {fallo && (
+        <div ref={falloRef} tabIndex={-1} role="alert" className={styles.error}>
+          <p className={styles.errorQue}>{fallo.que}</p>
+          {fallo.detalle && <p className={styles.errorDetalle}>{fallo.detalle}</p>}
+          {!fallo.campo && <p className={styles.errorDetalle}>{QUE_HACER}</p>}
         </div>
       )}
 
@@ -167,7 +242,8 @@ export default function NewCapabilityPage() {
           id="cap-tipo"
           label="¿De quién es la capacidad?"
           value={subjectType}
-          onChange={(e) => setSubjectType(e.target.value)}
+          aria-invalid={invalido('subjectType')}
+          onChange={(e) => alEditar(setSubjectType)(e.target.value)}
           options={CAPABILITY_SUBJECT_TYPES.filter((t) => t !== 'persona').map((t) => ({
             value: t,
             label: capabilitySubjectLabel(t),
@@ -182,28 +258,22 @@ export default function NewCapabilityPage() {
         {subjectType === 'unidad' && (
           <Input
             id="cap-unidad"
-            ref={unitRef}
             required
             label="Nombre de la unidad"
             value={subjectUnit}
-            aria-invalid={error && !subjectUnit.trim() ? true : undefined}
-            onChange={(e) => setSubjectUnit(e.target.value)}
+            aria-invalid={invalido('subjectUnit')}
+            onChange={(e) => alEditar(setSubjectUnit)(e.target.value)}
           />
         )}
 
         <Input
           id="cap-titulo"
-          ref={titleRef}
           required
           label="Título"
           value={title}
           maxLength={300}
-          aria-invalid={
-            error && (subjectType !== 'unidad' || Boolean(subjectUnit.trim()) || !title.trim())
-              ? true
-              : undefined
-          }
-          onChange={(e) => setTitle(e.target.value)}
+          aria-invalid={invalido('title')}
+          onChange={(e) => alEditar(setTitle)(e.target.value)}
         />
 
         <Textarea
@@ -211,7 +281,8 @@ export default function NewCapabilityPage() {
           label="Descripción"
           value={description}
           rows={4}
-          onChange={(e) => setDescription(e.target.value)}
+          aria-invalid={invalido('description')}
+          onChange={(e) => alEditar(setDescription)(e.target.value)}
         />
 
         {taxonomia === null && (
@@ -227,7 +298,8 @@ export default function NewCapabilityPage() {
             id="cap-categoria"
             label="Categoría"
             value={taxonomyId}
-            onChange={(e) => setTaxonomyId(e.target.value)}
+            aria-invalid={invalido('taxonomyId')}
+            onChange={(e) => alEditar(setTaxonomyId)(e.target.value)}
             options={[
               { value: '', label: 'Sin clasificar' },
               ...taxonomia.map((t) => ({ value: t.id, label: t.label })),
@@ -236,7 +308,13 @@ export default function NewCapabilityPage() {
         )}
 
         <div className={styles.actions}>
-          <Button type="submit" disabled={saving}>
+          {/* Cancelar NAVEGA: es un enlace, como en «Editar capacidad». Antes
+              la única salida del formulario era el menú lateral. */}
+          <EnlaceAccion href="/capabilities" variante="secundario">
+            Cancelar
+          </EnlaceAccion>
+          {/* `loading` y no `disabled`: el botón que guarda no suelta el foco (#338). */}
+          <Button type="submit" loading={saving}>
             {saving ? 'Registrando…' : 'Registrar capacidad'}
           </Button>
         </div>

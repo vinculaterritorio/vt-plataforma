@@ -16,6 +16,13 @@ import { Button, Input, RequiredLegend, Select, Textarea } from '@vt/ui';
 import { camposCambiados, hayCambios } from '@/lib/cambios-de-capacidad';
 import { dejarAvisoAlVolver, tipoDeAviso } from '@/lib/aviso-de-capacidad';
 import {
+  ID_DE_CAMPO,
+  SIN_DETALLE,
+  campoQueSenalaElServidor,
+  type Campo,
+  type FalloAlGuardar,
+} from '@/lib/fallo-al-guardar-capacidad';
+import {
   getCapability,
   updateCapability,
   listTaxonomy,
@@ -40,63 +47,15 @@ import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import { useAvisoConFoco } from '@/components/memberships/useAvisoConFoco';
 
-/** Los campos del formulario, con el nombre que les da el API. */
-const CAMPOS = ['title', 'subjectUnit', 'description', 'taxonomyId', 'subjectType'] as const;
-type Campo = (typeof CAMPOS)[number];
-
-/** El `id` del control de cada campo: adónde va el foco si lo rechazan. */
-const ID_DE_CAMPO: Record<Campo, string> = {
-  title: 'cap-titulo',
-  subjectUnit: 'cap-unidad',
-  description: 'cap-descripcion',
-  taxonomyId: 'cap-categoria',
-  subjectType: 'cap-tipo',
-};
-
-/**
- * LO QUE SE LEE CUANDO GUARDAR FALLA (#344 punto 2, criterio 7).
- *
- * Hasta el 13-10-2026 cualquier error marcaba el TÍTULO como inválido y le
- * llevaba el foco: un 403 («no puedes editar esto») o un fallo de red se leían
- * como «tu título está mal». Un campo sólo se marca si se sabe que es él:
- *
- *  · `campo` puesto: lo dijo esta página al validar (título o unidad vacíos)
- *    o lo señaló el servidor en `error.details[].field`. Se marca ESE campo
- *    con `aria-invalid` y recibe el foco.
- *  · `campo` en `null`: el fallo no es de ningún campo, o no se sabe de cuál.
- *    No se marca ninguno; el foco va al aviso, que dice qué pasó, el motivo
- *    del servidor con sus palabras y qué hacer.
- *
- * Del error sólo se usa `message` y, para saber el campo, `details[].field`.
- * El código (`VT_AUTH_FORBIDDEN`), el estado HTTP y el identificador de
- * correlación viajan en el mismo objeto y no son para la persona.
+/*
+ * Qué se lee cuando guardar falla, y qué campo se marca: `FalloAlGuardar`, en
+ * `lib/fallo-al-guardar-capacidad.ts`, que comparte con «Registrar capacidad».
  */
-interface FalloAlGuardar {
-  que: string;
-  /** El motivo del servidor, cuando el fallo no es de un campo. */
-  detalle?: string;
-  campo: Campo | null;
-}
-
 const NO_SE_GUARDO = 'No se guardaron los cambios.';
-const SIN_DETALLE = 'Inténtalo de nuevo en un momento.';
 /** Además de lo que diga el servidor: qué pasó con lo escrito y por dónde seguir. */
 const QUE_HACER =
   'Lo que escribiste sigue en los campos, así que puedes volver a intentarlo. ' +
   'Si la capacidad cambió o ya no está disponible, vuelve al listado para ver cómo quedó.';
-
-/** El campo que el servidor señala como rechazado, si señala uno que esta página tiene. */
-function campoQueSenalaElServidor(err: unknown): Campo | null {
-  const detalles = (err as { details?: unknown } | null)?.details;
-  if (!Array.isArray(detalles)) return null;
-  for (const detalle of detalles) {
-    const campo = (detalle as { field?: unknown } | null)?.field;
-    if (typeof campo === 'string' && (CAMPOS as readonly string[]).includes(campo)) {
-      return campo as Campo;
-    }
-  }
-  return null;
-}
 
 /**
  * QUÉ SE PIERDE AL GUARDAR UN CAMBIO, dicho ANTES de guardarlo (I-13, tal como
