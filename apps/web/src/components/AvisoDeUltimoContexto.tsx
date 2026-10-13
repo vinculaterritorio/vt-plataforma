@@ -9,11 +9,15 @@
  * su lugar —otra membresía de la misma organización— es el defecto que cerró
  * #337: se entraba con un rol que nadie había elegido.
  *
- * Dos motivos, los dos decididos por lo que contesta el servidor:
+ * Tres motivos, los tres decididos por lo que contesta el servidor:
  *
- *   · la membresía con la que trabajó la última vez ya no está vigente
- *     (revocada, suspendida o vencida);
- *   · estaba disponible y abrirla falló.
+ *   · al llegar, la membresía con la que trabajó la última vez ya no está
+ *     vigente (revocada, suspendida o vencida);
+ *   · al llegar, estaba disponible y abrirla falló;
+ *   · a mitad de sesión, la membresía en la que ESTABA dejó de estar vigente.
+ *     Ahí no se habla de «tu último contexto» —puede ser otro, usado en otra
+ *     sesión, y seguir disponible—: se dice lo que le pasó a esta pantalla, y
+ *     que no se abrió otro.
  *
  * QUÉ HACER depende de si queda algo que elegir: con otras membresías activas
  * se ofrece el selector, el mismo de la barra; sin ninguna, mandar a «elegir»
@@ -58,6 +62,13 @@ export const TEXTOS: Record<MotivoSinAbrir, Texto> = {
       'Algo falló al abrirlo y no entramos a ningún contexto por ti. Elige con cuál quieres trabajar; si se repite, recarga la página.',
     sinOtros:
       'Algo falló al abrirlo y no entramos a ningún contexto por ti. Recarga la página; si se repite, avisa a quien administra la plataforma.',
+  },
+  'contexto-perdido': {
+    titulo: 'El contexto en el que estabas ya no está disponible',
+    conOtros:
+      'La membresía con la que estabas trabajando dejó de estar vigente, así que esta pantalla quedó sin contexto y no abrimos otro por ti. Elige con cuál quieres seguir.',
+    sinOtros:
+      'La membresía con la que estabas trabajando dejó de estar vigente y no tienes otra activa. Pide a quien administra la plataforma que te dé acceso a una organización.',
   },
 };
 

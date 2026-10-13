@@ -21,7 +21,7 @@ expect.extend(toHaveNoViolations);
 
 const { sesion } = vi.hoisted(() => ({
   sesion: {
-    motivo: null as 'ya-no-disponible' | 'no-se-pudo-abrir' | null,
+    motivo: null as 'ya-no-disponible' | 'no-se-pudo-abrir' | 'contexto-perdido' | null,
     disponibles: 2 as number | undefined,
     eligiendo: false,
   },
@@ -126,6 +126,21 @@ describe('AvisoDeUltimoContexto (#337)', () => {
     );
     expect(alerta.textContent).toContain('Algo falló al abrirlo');
     expect(alerta.textContent).toContain('si se repite, recarga la página');
+    expect(within(alerta).getByRole('button', { name: 'Elegir contexto' })).toBeDefined();
+  });
+
+  it('contexto perdido a mitad de sesión: dice lo que le pasó a ESTA pantalla, no «tu último contexto»', () => {
+    // H2 del CONTRA de #337: el último que recuerda el servidor puede ser otro
+    // y estar disponible; hablar de él aquí sería decir algo que no es verdad.
+    sesion.motivo = 'contexto-perdido';
+    pintar();
+
+    const alerta = screen.getByRole('alert');
+    expect(alerta.textContent).toContain('El contexto en el que estabas ya no está disponible');
+    expect(alerta.textContent).toContain('dejó de estar vigente');
+    expect(alerta.textContent).toContain('no abrimos otro por ti');
+    expect(alerta.textContent).toContain('Elige con cuál quieres seguir');
+    expect(alerta.textContent).not.toContain('último contexto');
     expect(within(alerta).getByRole('button', { name: 'Elegir contexto' })).toBeDefined();
   });
 

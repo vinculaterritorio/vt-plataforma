@@ -566,11 +566,65 @@ describe('#337 · perder el contexto a mitad de sesión no abre otro por su cuen
 
     const aviso = await screen.findByRole('alert');
     await asentar();
-    expect(aviso.textContent).toContain('Tu último contexto ya no está disponible');
+    expect(aviso.textContent).toContain('El contexto en el que estabas ya no está disponible');
     expect(
       pedidasDe(ACTIVAR),
       'al perder su contexto la aplicación la pasó sola a otra membresía de la misma organización',
     ).toEqual([]);
+    expect(chipSinContexto()).toBeDefined();
+    expect(screen.getByText(ELIGE)).toBeDefined();
+  });
+
+  /*
+   * H2 del CONTRA de #337. La prueba de arriba pasaba por casualidad: la
+   * membresía revocada era TAMBIÉN la última usada, así que no quedaba ninguna
+   * que abrir. Si otra sesión de la misma persona —otro dispositivo, otra
+   * pestaña— usó después otra membresía, el servidor dice que ESA es la última
+   * y que está disponible; y como esta pestaña había llegado con contexto, el
+   * candado de la auto-activación seguía abierto: decía «Abriendo tu último
+   * contexto…» y la pasaba sola a la otra, sin decirle que la suya se revocó.
+   *
+   * La auto-activación es SÓLO para la llegada sin contexto.
+   */
+  it('llegó con un contexto, otra sesión suya usó OTRO después y le revocan el suyo: no pasa sola al otro', async () => {
+    servidor.activa = GESTORA.membershipId;
+    // Lo que el servidor recuerda como último NO es lo que esta pestaña tiene abierto.
+    servidor.ultima = REPRESENTANTE.membershipId;
+    monta();
+    expect(await screen.findByRole('heading', { level: 1, name: /como gestor_institucional$/ })).toBeDefined();
+    expect(pedidasDe(ACTIVAR)).toEqual([]);
+
+    servidor.vigentes.delete(GESTORA.membershipId);
+    servidor.activa = null;
+    const abriendo = vigilar(ABRIENDO);
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => expect(pedidasDe('GET /session')).toHaveLength(2));
+    await asentar();
+    abriendo.parar();
+
+    // El servidor SÍ ofrece un último contexto disponible: es lo que tentaba.
+    const sesion = servidor.sesion() as { lastMembershipId: string | null; lastMembershipAvailable: boolean };
+    expect(sesion.lastMembershipId).toBe(REPRESENTANTE.membershipId);
+    expect(sesion.lastMembershipAvailable).toBe(true);
+
+    // Lo primero, lo que NO puede pasar: que la cambie de contexto sola.
+    expect(
+      pedidasDe(ACTIVAR),
+      'perdió su contexto a mitad de sesión y la aplicación la pasó sola al último que usó en otra sesión',
+    ).toEqual([]);
+    expect(servidor.activa).toBeNull();
+    expect(abriendo.veces(), 'dijo «Abriendo tu último contexto…» a mitad de sesión').toBe(0);
+    expect(pedidasDe('GET /contexts'), 'ni siquiera tenía que preguntar por los contextos').toEqual([]);
+
+    // Qué pasó —a ESTA pestaña, no a «su último contexto»— y qué hacer.
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toContain('El contexto en el que estabas ya no está disponible');
+    expect(aviso.textContent).toContain('dejó de estar vigente');
+    expect(aviso.textContent).toContain('no abrimos otro por ti');
+    expect(within(aviso).getByRole('button', { name: 'Elegir contexto' })).toBeDefined();
+    expect(aviso.textContent).not.toContain('Tu último contexto');
     expect(chipSinContexto()).toBeDefined();
     expect(screen.getByText(ELIGE)).toBeDefined();
   });

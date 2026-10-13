@@ -26,13 +26,18 @@ import { marcarRotacionDeSesion } from '@/services/api';
 import { esRutaPublica } from '@/rutas-publicas';
 
 /**
- * Por qué la aplicación no abrió sola el último contexto (#337):
+ * Por qué la sesión está sin contexto y la aplicación no abrió uno sola (#337):
  *
- *   · `ya-no-disponible`: hubo un último contexto y esa membresía ya no está
- *     vigente (revocada, suspendida o vencida). No se abre otro en su lugar.
- *   · `no-se-pudo-abrir`: estaba disponible y abrirlo falló.
+ *   · `ya-no-disponible`: al LLEGAR, hubo un último contexto y esa membresía ya
+ *     no está vigente (revocada, suspendida o vencida). No se abre otro en su
+ *     lugar.
+ *   · `no-se-pudo-abrir`: al LLEGAR, estaba disponible y abrirlo falló.
+ *   · `contexto-perdido`: la pestaña TENÍA un contexto y lo perdió a mitad de
+ *     sesión —la membresía en la que estaba dejó de estar vigente—. No se abre
+ *     ninguno, tampoco el último que el servidor recuerde: abrir sola un
+ *     contexto es cosa de la llegada, no de mitad del trabajo.
  */
-export type MotivoSinAbrir = 'ya-no-disponible' | 'no-se-pudo-abrir';
+export type MotivoSinAbrir = 'ya-no-disponible' | 'no-se-pudo-abrir' | 'contexto-perdido';
 
 interface SessionContextType {
   session: Session | null;
@@ -49,8 +54,9 @@ interface SessionContextType {
    */
   eligiendoContexto: boolean;
   /**
-   * La sesión está sin contexto y la aplicación NO abrió el último por un
-   * motivo que la persona tiene que saber (#337). `null` si lo abrió, si
+   * La sesión está sin contexto y la aplicación NO abrió uno por un motivo que
+   * la persona tiene que saber (#337): al llegar, el último no estaba o no se
+   * pudo abrir; o a mitad de sesión perdió el que tenía. `null` si lo abrió, si
    * todavía lo intenta, o si no había ninguno que abrir —quien nunca activó un
    * contexto no ha perdido nada: sólo elige—.
    */
@@ -123,6 +129,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * un estado de la sesión.
    */
   const [ultimoSinAbrir, setUltimoSinAbrir] = useState<MotivoSinAbrir | null>(null);
+  /*
+   * ¿Ha tenido esta pestaña un contexto activo alguna vez? (H2 del CONTRA de #337)
+   *
+   * LA AUTO-ACTIVACIÓN ES SÓLO PARA LA LLEGADA SIN CONTEXTO. El candado de
+   * arriba no bastaba para decirlo: sólo se cierra cuando la pestaña llega sin
+   * contexto. Si llegaba CON uno, seguía abierto; y si después se lo revocaban
+   * —habiendo usado la persona otra membresía en otra sesión—, el servidor
+   * ofrecía esa otra como «la última» y esta pestaña decía «Abriendo tu último
+   * contexto…» y la pasaba sola, sin decirle que la suya ya no estaba.
+   *
+   * Estado y no `ref`: lo leen `eligiendoContexto` y el aviso, que se DERIVAN
+   * en el render, y tiene que valer en el mismo render en que llega la sesión
+   * sin contexto. Se enciende junto con `setSession`, en la misma tanda, y no
+   * se apaga: es de la pestaña, no de la sesión.
+   */
+  const [tuvoContexto, setTuvoContexto] = useState(false);
 
   /*
    * ────────────── LA SESIÓN ES DEL SERVIDOR: QUIÉN PUEDE ESCRIBIRLA, Y CUÁNDO (#321)
@@ -205,8 +227,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         if (turno === ultimaLectura.current) {
           setSession(data);
           setError(fallo);
-          // Con un contexto activo, lo que pasó al llegar ya no es noticia.
-          if (data?.activeContext) setUltimoSinAbrir(null);
+          if (data?.activeContext) {
+            // Con un contexto activo, lo que pasó al llegar ya no es noticia.
+            setUltimoSinAbrir(null);
+            setTuvoContexto(true);
+          }
         }
         return data;
       }
@@ -229,6 +254,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           setError(null);
           // La persona ya está en un contexto: el aviso de la llegada sobra.
           setUltimoSinAbrir(null);
+          if (data.activeContext) setTuvoContexto(true);
         } finally {
           epoca.current += 1;
         }
@@ -320,6 +346,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * marcar, y el servidor lo revalida contra las membresías activas de la
    * identidad (ADR-026).
    *
+   * ──────────────────────────────────── Y SÓLO AL LLEGAR, NUNCA A MITAD DE SESIÓN
+   *
+   * Una pestaña que ya tuvo un contexto y lo pierde —le revocan la membresía en
+   * la que estaba— no abre otro, aunque el servidor ofrezca un «último»
+   * disponible que la persona usó en otra sesión (`tuvoContexto`). Cambiarle el
+   * contexto a alguien en mitad de su trabajo sin que lo pida es justo lo que
+   * #337 vino a quitar; se le dice qué pasó y elige.
+   *
    * ─────────────────────────── SALVO EN LA PANTALLA QUE ELIGE CONTEXTO
    *
    * `/contexto` activa por su cuenta: si sólo hay una membresía la enciende
@@ -348,6 +382,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       // Still loading, no session, or already has active context
       return;
     }
+    // Sólo en la LLEGADA sin contexto. Si esta pestaña ya tuvo uno y lo perdió,
+    // no se abre otro: se avisa (`contexto-perdido`) y elige la persona.
+    if (tuvoContexto) return;
     if (pathname?.startsWith('/contexto')) return;
     // El candado se cierra ANTES de cualquier await: entre el `return` de
     // arriba y la primera peticion no puede colarse la segunda invocacion.
@@ -386,7 +423,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
 
     autoActivate();
-  }, [session, loading, activateContext, pathname]);
+  }, [session, loading, activateContext, pathname, tuvoContexto]);
 
   /**
    * Revalidar al volver a la pestaña. Una sesión puede caducar o revocarse mientras
@@ -416,6 +453,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const enPantallaDeContexto = Boolean(pathname?.startsWith('/contexto'));
   const eligiendoContexto =
     sinContexto &&
+    // La misma regla que el efecto: una pestaña que ya tuvo contexto no abre otro.
+    !tuvoContexto &&
     !enPantallaDeContexto &&
     !autoActivacionResuelta &&
     hayUltimoContextoQueAbrir(session);
@@ -427,17 +466,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
    * con «Elige un contexto…» a secas y el aviso entraría después, empujando la
    * pantalla.
    *
-   * Lo que el servidor dice AHORA manda sobre lo que pasó al llegar: si la
-   * persona pierde su contexto a mitad de sesión —le revocan la membresía en
-   * la que estaba— esa membresía es su última usada y ya no está disponible, y
-   * se le dice lo mismo sin haber intentado abrir nada.
+   * EL ORDEN IMPORTA. Primero, lo que le pasó a ESTA pestaña: si tenía un
+   * contexto y ya no, eso es lo que hay que decir —«el contexto en el que
+   * estabas»—, diga lo que diga el servidor de cuál fue el último: puede ser
+   * otro, usado en otra sesión, y estar disponible. Después, lo que el servidor
+   * dice de la llegada; y sólo al final, cómo terminó el intento de abrirlo.
    */
   const ultimoContextoSinAbrir: MotivoSinAbrir | null =
     !sinContexto || enPantallaDeContexto || eligiendoContexto
       ? null
-      : session.lastMembershipId && session.lastMembershipAvailable === false
-        ? 'ya-no-disponible'
-        : ultimoSinAbrir;
+      : tuvoContexto
+        ? 'contexto-perdido'
+        : session.lastMembershipId && session.lastMembershipAvailable === false
+          ? 'ya-no-disponible'
+          : ultimoSinAbrir;
 
   return (
     <SessionContext.Provider
