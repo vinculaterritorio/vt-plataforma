@@ -215,6 +215,23 @@ describe('InvitacionesRecibidas · qué pinta', () => {
     expect(campos[0]!.id).not.toBe(campos[1]!.id);
   });
 
+  /*
+   * H-04 de ui-ux (#343). Un estado que la web no conoce —el contrato sólo
+   * entrega dos— no se pinta con su código en la insignia, y no ofrece
+   * responder: sólo se responde lo que viene `enviada`.
+   */
+  it('un estado que la web no conoce: «Estado no reconocido», sin su código y sin botones', () => {
+    montar([invitacion({ status: 'retirada' as never })]);
+    const s = screen.getByRole('region', { name: 'La invitación de tu organización' });
+    expect(within(s).getByText('Estado no reconocido')).toBeDefined();
+    expect(s.textContent).not.toMatch(/retirada/);
+    expect(within(s).getByText('Esta invitación ya no admite respuesta.')).toBeDefined();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    // Y no se le llama «aceptada» por descarte.
+    expect(s.textContent).not.toMatch(/Figura como aceptada/);
+  });
+
   it('sin ninguna —no debería ocurrir— lo dice y no ofrece nada', () => {
     montar([]);
     const s = screen.getByRole('region', { name: 'La invitación de tu organización' });

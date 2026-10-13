@@ -137,8 +137,9 @@ interface Props {
  *
  * Tipado con los estados del contrato: si `@vt/contracts` añade uno a
  * `ReceivedInvitationStatus`, esto deja de compilar hasta que tenga tono. Lo
- * que el contrato no entrega (una rechazada o vencida) cae al tono neutro y se
- * nombra igual, sin pintar su código.
+ * que el contrato no entrega cae al tono neutro, y su nombre lo pone
+ * `receivedInvitationStatusLabel`: «Rechazada» o «Vencida» si es una de ésas,
+ * y «Estado no reconocido» si es otra cosa. Nunca el código que llegó.
  */
 const TONO: Record<ReceivedInvitationStatus, 'warning' | 'success'> = {
   enviada: 'warning',

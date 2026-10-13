@@ -515,6 +515,15 @@ export function invitationStatusLabel(estado: string): string {
  * El contrato sólo le entrega las vigentes (`ReceivedInvitationStatus`:
  * enviada y aceptada). Las otras dos están nombradas por si un día llega una
  * que dejó de serlo: se dice con una palabra, no con el código.
+ *
+ * Y UNO QUE NO ESTÉ AQUÍ TAMPOCO PINTA SU CÓDIGO (H-04 de ui-ux, #343). Las
+ * demás funciones de este fichero devuelven el valor crudo cuando no lo
+ * conocen (`?? estado`); ésta no. Hasta el 13-10-2026 hacía lo mismo, mientras
+ * dos comentarios —en `InvitacionesRecibidas` y en `ChallengesList`— afirmaban
+ * que un estado inesperado «se nombra, sin pintar su código»: era verdad de
+ * los cuatro de arriba y falso de un quinto. Aquí va dentro de una insignia,
+ * junto a un botón de responder: «retirada» o «RETIRED» a secas es un
+ * identificador interno en pantalla. Se dice que no se reconoce.
  */
 const RECEIVED_INVITATION_STATUS_LABEL: Record<string, string> = {
   enviada: "Por responder",
@@ -523,8 +532,16 @@ const RECEIVED_INVITATION_STATUS_LABEL: Record<string, string> = {
   expirada: "Vencida",
 };
 
+/** Lo que se pinta de un estado de invitación recibida que este mapa no conoce. */
+export const ESTADO_DE_INVITACION_NO_RECONOCIDO = "Estado no reconocido";
+
 export function receivedInvitationStatusLabel(estado: string): string {
-  return RECEIVED_INVITATION_STATUS_LABEL[estado] ?? estado;
+  // Sólo las claves PROPIAS del mapa. Con `mapa[estado] ?? …` a secas, un
+  // estado llamado «constructor» o «toString» devolvería la función que el
+  // objeto hereda, que no es nula, y eso no es un texto.
+  return Object.prototype.hasOwnProperty.call(RECEIVED_INVITATION_STATUS_LABEL, estado)
+    ? RECEIVED_INVITATION_STATUS_LABEL[estado]!
+    : ESTADO_DE_INVITACION_NO_RECONOCIDO;
 }
 
 /**

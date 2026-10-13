@@ -613,6 +613,27 @@ describe('lista de desafíos · a los que invitaron a esta organización (0089, 
     expect(within(tabla).queryByText(/expirada/)).toBeNull();
   });
 
+  /*
+   * H-04 de ui-ux (#343). La prueba de arriba pasaba con un estado que el mapa
+   * SÍ conoce, y de ahí salió un comentario que decía que un estado inesperado
+   * «se nombra, no se pinta su código». De uno que el mapa NO conoce se pintaba
+   * el código tal cual. Ésta lo mide con uno que de verdad no está.
+   */
+  it('un estado que la web no conoce no pinta su código: dice «Estado no reconocido»', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([]);
+    const [inv] = invitado().receivedInvitations!;
+    vi.mocked(listInvitedChallenges).mockResolvedValue([
+      invitado({ receivedInvitations: [{ ...inv!, status: 'retirada' as never }] }),
+    ]);
+    render(<ChallengesList />);
+    const tabla = await tablaDeInvitados();
+    const celda = within(tabla)
+      .getAllByRole('cell')
+      .find((c) => c.getAttribute('data-label') === 'Tu invitación')!;
+    expect(celda.textContent).toBe('Estado no reconocido · por «Laboratorio de poscosecha»');
+    expect(tabla.textContent).not.toMatch(/retirada/);
+  });
+
   it('pasa axe con propios y el vacío de invitaciones dicho en texto', async () => {
     vi.mocked(listChallenges).mockResolvedValue([fila({ id: 'ch-1', title: 'Propio' })]);
     const { container } = render(<ChallengesList />);

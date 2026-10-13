@@ -123,7 +123,9 @@ function EstadoDeInvitacion({ inv }: { inv: ReceivedInvitation }) {
       </>
     );
   }
-  // El nombre del estado, no su código: también el de uno que no se esperaba.
+  // El nombre del estado, nunca su código: «Aceptada», y —si un día llega una
+  // que el contrato no entrega— «Rechazada» o «Vencida». De uno que no se
+  // conozca se dice «Estado no reconocido» (`receivedInvitationStatusLabel`).
   return (
     <>
       {receivedInvitationStatusLabel(inv.status)}

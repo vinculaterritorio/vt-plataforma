@@ -7,8 +7,39 @@ import {
   quienVeElDesafio,
   quienVeElDesafioAjeno,
   quienVeLaNecesidad,
+  receivedInvitationStatusLabel,
   visibilityLabel,
 } from "./labels";
+
+/*
+ * H-04 de ui-ux (#343). El estado de una invitación RECIBIDA se pinta en una
+ * insignia junto al botón de responder. Las demás etiquetas de este fichero
+ * devuelven el valor crudo cuando no lo conocen; ésta no puede.
+ */
+describe("estado de una invitación recibida", () => {
+  it("las dos que el contrato entrega se dicen como lo que hay que hacer con ellas", () => {
+    expect(receivedInvitationStatusLabel("enviada")).toBe("Por responder");
+    expect(receivedInvitationStatusLabel("aceptada")).toBe("Aceptada");
+  });
+
+  it("las dos que no entrega también tienen nombre, por si un día llegan", () => {
+    expect(receivedInvitationStatusLabel("rechazada")).toBe("Rechazada");
+    expect(receivedInvitationStatusLabel("expirada")).toBe("Vencida");
+  });
+
+  it("un estado que no conoce NO se pinta con su código: se dice que no se reconoce", () => {
+    for (const crudo of ["retirada", "RETIRED", "withdrawn", "en_revision", "", "42"]) {
+      expect(receivedInvitationStatusLabel(crudo), crudo).toBe("Estado no reconocido");
+    }
+  });
+
+  it("ni cae en una propiedad heredada del objeto: «constructor» no es un estado", () => {
+    // El mapa es un objeto: sin cuidado, `mapa["constructor"]` es una función.
+    for (const heredada of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      expect(receivedInvitationStatusLabel(heredada), heredada).toBe("Estado no reconocido");
+    }
+  });
+});
 
 describe("etiquetas de producto", () => {
   it("traduce estados de need sin inventar ids", () => {
