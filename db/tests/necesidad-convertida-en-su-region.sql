@@ -17,7 +17,8 @@
 --             cubre y la 0092 deja la opción más protectora. El veredicto fija
 --             ESE valor por defecto: si el dueño decide abrirlo, cambia de signo
 --             a conciencia, con su migración. Son seis:
---               D-REG  región sin declarar en una o en las dos → no se lee;
+--               D-REG  región sin declarar en una o en las dos, o escrita de dos
+--                      formas (es texto libre) → no se lee;
 --               D-OPE  la Secretaría Técnica (`operador`) no entra;
 --               D-GOB  el gobierno regional: su política no está instalada;
 --               D-HIJ  no se abre ninguna tabla hija;
@@ -33,6 +34,29 @@
 --   327-A-…   NO depende de ninguna decisión: la escritura sigue denegada
 --             también sobre la necesidad que sí se lee. (El resto de lo que no
 --             depende está en `cross-tenant.sql`, 327-A0 a 327-A7.)
+--
+-- ─── «DECLARAR REGIÓN» ES HOY TEXTO LIBRE ───────────────────────────────────
+-- La región que se compara es `organization.region`: un texto libre de la
+-- ficha de la organización (0050; de 1 a 120 caracteres, sin catálogo). El
+-- territorio con catálogo vive en otras columnas —el domicilio en
+-- `organization.comuna_cut` (0057) y dónde opera en `organization_cobertura`
+-- (0062)—, y ninguna de las dos entra en esta regla. Dos organizaciones son
+-- «de la misma región» sólo si alguien escribió el MISMO texto en las dos:
+-- «Región de Ñuble» y «Ñuble» NO coinciden (327-D-REG-6), y eso deja la
+-- lectura CERRADA, que es el lado protector. Comparar por el catálogo en vez
+-- de por el texto es una decisión del dueño: esta suite no la toma, deja
+-- escrito lo que hay.
+--
+-- La comparación —la de la 0081 y la 0083— es `lower(btrim(…))`, y `lower()`
+-- sobre una letra que no es ASCII depende del `ctype` de la base. Medido el
+-- 13-10-2026 en la instancia local (PostgreSQL 18.6, proveedor libc,
+-- `datctype = en_US.utf8`): `lower('Ñ') = 'ñ'`, así que ahí «ñuble» y «ÑUBLE»
+-- son la misma región. Con `COLLATE "C"`, medido en la misma instancia,
+-- `lower('Ñ')` se queda en «Ñ» y esos dos textos NO coinciden: una base con
+-- `ctype` C los daría por regiones distintas, y la lectura quedaría cerrada.
+-- El `ctype` de producción es NO MEDIDO. 327-R-REG-3 no depende de él, a
+-- propósito: compara «  ÑUBLE » con «Ñuble», las dos con la Ñ en mayúscula, y
+-- coinciden con cualquiera de los dos (medido).
 --
 -- Todo ocurre en UNA transacción que termina en ROLLBACK. La partida se siembra
 -- como superusuario, con sus propias organizaciones, persona e identidad (no
@@ -351,6 +375,16 @@ SAVEPOINT region_en_blanco;
     '327-D-REG-5', 'una región en blanco cuenta como sin declarar: no se lee',
     'una región en blanco se tomó como declarada') AS resultado;
 ROLLBACK TO SAVEPOINT region_en_blanco;
+
+\echo '327-D-REG-6 — «declarar región» es texto libre: la misma región escrita de DOS formas no coincide, y queda cerrado'
+SAVEPOINT region_con_otro_nombre;
+  RESET ROLE;
+  UPDATE organization SET region = 'Región de Ñuble' WHERE id = :'EMP_N';
+  SET LOCAL ROLE vt_app_runtime;
+  SELECT pg_temp.veredicto(pg_temp.ve(:'UNI_N', 'region', :'N_CONV') = 0,
+    '327-D-REG-6', '«Región de Ñuble» y «Ñuble» no coinciden: no se lee (la comparación es de texto; usar la comuna es decisión del dueño)',
+    '«Región de Ñuble» y «Ñuble» se tomaron por la misma región: la comparación ya no es la de la 0081 y la 0083') AS resultado;
+ROLLBACK TO SAVEPOINT region_con_otro_nombre;
 
 \echo '327-C-REG — CONTRASTE: por id y con el alcance de la 0083, la misma universidad SÍ lee aunque no declare región (la 0083 abre en ese caso)'
 SELECT pg_temp.veredicto(
