@@ -932,6 +932,104 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     }
   });
 
+  // ──────── A-1: reinvitar y anotar. Comportamiento actual, decisión pendiente (C-3/C-7)
+  it("ASÍ ESTÁ HOY (A-1, decisión pendiente C-3/C-7): tras un rechazo, quien invita reinvita y anota «aceptada» sobre la invitación nueva", async () => {
+    /*
+     * ESTO NO ES UNA REGLA: es una MEDICIÓN de lo que hace el API el 13-10-2026,
+     * escrita para que la decisión del dueño tenga de dónde partir y para que
+     * cambiarlo sea un acto deliberado.
+     *
+     * C-2 impide pisar una respuesta YA DADA, y aquí se ve que lo cumple: la
+     * fila que la invitada rechazó no se toca. Lo que NO impide es el rodeo, y
+     * no es un fallo de C-2 sino dos rutas que existen y hacen cada una lo suyo:
+     * tras un rechazo se puede invitar de nuevo (RF-010), y quien invita puede
+     * anotar la respuesta de una invitación pendiente (C-3, sin decidir). Juntas
+     * dan esto: la invitada rechaza, y sin que haga nada más pasa a figurar con
+     * una invitación ACEPTADA, a leer otra vez el desafío, y con una nota que no
+     * escribió. Si esa segunda ruta debe existir es C-3; si lo aceptado se puede
+     * retirar, C-7.
+     */
+    const desafio = (await publicar(`${MARCA} reinvitar y anotar`)).id;
+    try {
+      const candidato = await enListaCorta(desafio, capInvitada);
+      const primera = (await invitar(candidato, MENSAJE)).id;
+
+      // 1. La invitada RECHAZA, con su nota, y deja de leer el desafío.
+      await ok(
+        await enviar(`/collaboration-invitations/${primera}/actions/respond`, SID_INVITADA, {
+          response: "rechazada",
+          note: NOTA_DE_RECHAZO,
+        }),
+      );
+      const rechazada = await respuestaGuardada(primera);
+      expect(rechazada).toMatchObject({ status: "rechazada", nota: NOTA_DE_RECHAZO });
+      expect((await pedir(`/challenges/${desafio}`, SID_INVITADA)).status).toBe(404);
+
+      // 2. La dueña «invita de nuevo». Tras un rechazo la ruta de invitar se lo
+      //    permite, y la invitada vuelve a tener una invitación pendiente.
+      const segunda = (await invitar(candidato)).id;
+      expect(segunda).not.toBe(primera);
+      expect(await enBandeja(SID_INVITADA, segunda)).toBeDefined();
+
+      // 3. …y la dueña «registra que aceptó» sobre la NUEVA, por su ruta de
+      //    anotar. La invitada no ha hecho nada desde que rechazó.
+      const anotada = await ok<Invitacion>(
+        await enviar(`/collaboration-invitations/${segunda}/actions/respond`, SID_EMPRESA, {
+          response: "aceptada",
+          note: NOTA_DE_QUIEN_INVITA,
+        }),
+      );
+      expect(anotada.status).toBe("aceptada");
+
+      // ── QUÉ QUEDA GUARDADO
+      // La invitación que la invitada rechazó, INTACTA: estado, hora y nota (C-2).
+      expect(await respuestaGuardada(primera)).toEqual(rechazada);
+      // La nueva, ACEPTADA, con la nota de la empresa.
+      expect(await respuestaGuardada(segunda)).toMatchObject({ status: "aceptada", nota: NOTA_DE_QUIEN_INVITA });
+
+      // ── QUÉ VE LA DUEÑA
+      // Su lista enseña la ÚLTIMA invitación del candidato: «aceptada». El
+      // rechazo anterior no aparece en ella.
+      const candidatos = await ok<Candidato[]>(await pedir(`/challenges/${desafio}/candidates`, SID_EMPRESA));
+      expect(candidatos).toHaveLength(1);
+      expect(candidatos[0]).toMatchObject({ id: candidato, invitationId: segunda, invitationStatus: "aceptada" });
+      // Y cuenta a la invitada entre quienes leen el desafío por invitación.
+      expect((await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(1);
+
+      // ── QUÉ VE LA INVITADA, sin haber hecho nada después de rechazar
+      // Vuelve a LEER el desafío que rechazó…
+      const ficha = await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_INVITADA));
+      expect(ficha.access).toBe("invitation");
+      expect((await invitados(SID_INVITADA)).filas.map((x) => x.id)).toContain(desafio);
+      // …con UNA invitación, la nueva (la que rechazó ya no la lee), que figura
+      // ACEPTADA y con una nota que ella no escribió.
+      expect(ficha.receivedInvitations!.map((i) => i.id)).toEqual([segunda]);
+      expect(ficha.receivedInvitations![0]).toMatchObject({ status: "aceptada", responseNote: NOTA_DE_QUIEN_INVITA });
+      // No le queda nada que responder: ni está en su bandeja ni puede rechazarla.
+      expect(await enBandeja(SID_INVITADA, segunda)).toBeUndefined();
+      const tarde = await enviar(`/collaboration-invitations/${segunda}/actions/respond`, SID_INVITADA, {
+        response: "rechazada",
+        note: NOTA_DE_RECHAZO,
+      });
+      expect(tarde.status).toBe(409);
+      expect((await json<Envelope>(tarde)).error?.message).toMatch(/ya no está pendiente/);
+      expect(await respuestaGuardada(segunda)).toMatchObject({ status: "aceptada", nota: NOTA_DE_QUIEN_INVITA });
+
+      // ── QUÉ DICE LA BITÁCORA DE CADA UNA
+      // La de la invitada: su rechazo, y nada más. La de la empresa: una
+      // «aceptada», con la persona de la empresa como actor. Las dos son
+      // ciertas, y juntas no cuentan la misma historia.
+      expect((await respuestasEnBitacora(ORG_UBB, desafio)).map((e) => e.detail.disposition)).toEqual(["rechazada"]);
+      const deLaEmpresa = await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, desafio);
+      expect(deLaEmpresa.map((e) => e.detail.disposition)).toEqual(["aceptada"]);
+      expect(deLaEmpresa[0]!.actor_identity).toBe(RODRIGO_VT_IDENTITY);
+    } finally {
+      // La invitada deja de leer este desafío: las pruebas que siguen cuentan
+      // los que lee por invitación.
+      await enviar(`/challenges/${desafio}/actions/close`, SID_EMPRESA, { reason: "Fin del caso de reinvitar y anotar." });
+    }
+  });
+
   // ───────────────── el plazo: el mismo día en la bandeja y en la ficha (H-3)
   it("una invitación que vence a las 22:30 de Chile dice el MISMO día en la bandeja que en la ficha", async () => {
     /*
