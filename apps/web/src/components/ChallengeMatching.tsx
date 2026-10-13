@@ -50,6 +50,10 @@ import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('es-CL') : '';
 
+/** El estado HTTP que el cliente dejó en el error, si lo dejó. */
+const estadoHttp = (err: unknown): number | undefined =>
+  (err as { status?: number } | null)?.status;
+
 /**
  * Una invitación cerrada sin acuerdo. Volver a invitar entonces es RF-010
  * —«volver a matching sin aceptación suficiente»— y es lo que el propio API
@@ -134,6 +138,28 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
       // El mensaje del API explica la regla —«ponlo primero en la lista
       // corta»— mejor de lo que puede hacerlo esta pantalla.
       setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
+      /*
+       * W-1 del CONTRA (#343). Un 409 dice que lo que esta lista enseña ya no
+       * es verdad: la invitada respondió por su cuenta, la invitación venció,
+       * o el candidato ya tenía una en curso. Se vuelve a pedir, para que la
+       * fila deje de ofrecer una acción que el servidor ya no admite. Hasta el
+       * 13-10-2026 la frase del servidor pedía «vuelve a cargar los
+       * candidatos» y la pantalla no daba con qué: había que recargar la
+       * página entera.
+       *
+       * Sólo con 409. Con cualquier otro fallo (sin red, 5xx, un dato mal
+       * escrito) la lista sigue siendo lo último que se supo, y releerla no
+       * arregla nada.
+       *
+       * Si la relectura falla, se queda lo que había: lo que hay que leer es
+       * la frase de la acción, no un segundo error que la tape.
+       */
+      if (estadoHttp(err) === 409) {
+        // La nota de un rechazo que ya no se puede registrar se cierra con él.
+        setRechazando(null);
+        setNotaRechazo('');
+        await recargar().catch(() => undefined);
+      }
     } finally {
       setEnVuelo(false);
     }

@@ -232,6 +232,129 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     expect(screen.queryByText("Registrada la aceptación.")).toBeNull();
   });
 
+  /*
+   * W-1 del CONTRA (#343). Un 409 dice que lo que la pantalla enseña YA NO ES
+   * VERDAD: la invitada respondió por su cuenta, o la invitación venció, o el
+   * candidato ya tenía una en curso. Hasta el 13-10-2026 la pantalla pintaba
+   * la frase del servidor —«vuelve a cargar los candidatos del desafío para
+   * ver cómo quedó»— y dejaba la fila como estaba, con «Registrar que aceptó»
+   * todavía ofrecido sobre una invitación que ya tenía respuesta. Recargar era
+   * cosa de la persona, y no había con qué: sólo F5.
+   */
+  describe("tras un 409 se recargan los candidatos (W-1)", () => {
+    const YA_NO_ADMITE_RESPUESTA =
+      "Esa invitación ya no está pendiente: ya tiene respuesta o venció, y lo que quedó registrado no se cambia. " +
+      "Vuelve a cargar los candidatos del desafío para ver cómo quedó; si no fue aceptada y sigue interesando, " +
+      "envía una invitación nueva.";
+    const conflicto = (mensaje: string) => Object.assign(new Error(mensaje), { status: 409, code: "VT_CONFLICT" });
+
+    it("al registrar que aceptó: vuelve a pedir la lista, y la fila deja de ofrecer una respuesta que ya está dada", async () => {
+      // La pantalla la ve «enviada»; entre tanto, la invitada la aceptó.
+      candidatos
+        .mockResolvedValueOnce([invitado("enviada") as never])
+        .mockResolvedValue([{ ...invitado("aceptada"), invitationRespondedBy: "invited" } as never]);
+      responder.mockRejectedValue(conflicto(YA_NO_ADMITE_RESPUESTA));
+
+      render(<ChallengeMatching challengeId="ch-1" />);
+      const fila = await screen.findByTestId("cand-cand-1");
+      expect(candidatos).toHaveBeenCalledTimes(1);
+      fireEvent.click(within(fila).getByRole("button", { name: /aceptó/i }));
+
+      // La frase del servidor sigue a la vista, tal cual…
+      expect((await screen.findByRole("alert")).textContent).toBe(YA_NO_ADMITE_RESPUESTA);
+      // …y la lista se volvió a pedir sin que nadie recargara la página.
+      await waitFor(() => expect(candidatos).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(within(screen.getByTestId("cand-cand-1")).queryByRole("button", { name: /aceptó/i })).toBeNull(),
+      );
+      const ahora = screen.getByTestId("cand-cand-1");
+      expect(within(ahora).queryByRole("button", { name: /rechazó/i })).toBeNull();
+      expect(ahora.textContent).toMatch(/invitación aceptada/);
+      // No se anuncia un éxito que no hubo.
+      expect(screen.queryByText("Registrada la aceptación.")).toBeNull();
+    });
+
+    it("al registrar el rechazo con nota: recarga, y el formulario de la nota se cierra con la respuesta ya dada", async () => {
+      candidatos
+        .mockResolvedValueOnce([invitado("enviada") as never])
+        .mockResolvedValue([{ ...invitado("aceptada"), invitationRespondedBy: "invited" } as never]);
+      responder.mockRejectedValue(conflicto(YA_NO_ADMITE_RESPUESTA));
+
+      render(<ChallengeMatching challengeId="ch-1" />);
+      const fila = await screen.findByTestId("cand-cand-1");
+      fireEvent.click(within(fila).getByRole("button", { name: "Registrar que rechazó" }));
+      fireEvent.change(within(fila).getByLabelText(/Qué dijeron al rechazar/), { target: { value: "No pueden." } });
+      fireEvent.click(within(fila).getByRole("button", { name: "Registrar el rechazo" }));
+
+      await waitFor(() => expect(candidatos).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(screen.queryByLabelText(/Qué dijeron al rechazar/)).toBeNull());
+      expect(screen.queryByRole("button", { name: "Registrar el rechazo" })).toBeNull();
+      expect(screen.getByRole("alert").textContent).toBe(YA_NO_ADMITE_RESPUESTA);
+    });
+
+    it("al invitar: si el candidato ya tenía una invitación en curso, recarga y deja de ofrecer «Invitar»", async () => {
+      const EN_CURSO = "Ese candidato ya tiene una invitación en curso.";
+      const enListaCorta = cand({ status: "en_shortlist", shortlistedAt: "2026-09-05T01:00:00.000Z" });
+      candidatos.mockResolvedValueOnce([enListaCorta as never]).mockResolvedValue([invitado("enviada") as never]);
+      invitar.mockRejectedValue(conflicto(EN_CURSO));
+
+      render(<ChallengeMatching challengeId="ch-1" />);
+      const fila = await screen.findByTestId("cand-cand-1");
+      fireEvent.click(within(fila).getByRole("button", { name: "Invitar a colaborar" }));
+
+      expect((await screen.findByRole("alert")).textContent).toBe(EN_CURSO);
+      await waitFor(() => expect(candidatos).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(
+          within(screen.getByTestId("cand-cand-1")).queryByRole("button", { name: "Invitar a colaborar" }),
+        ).toBeNull(),
+      );
+      expect(screen.getByTestId("cand-cand-1").textContent).toMatch(/invitación enviada/);
+      expect(screen.queryByText("Invitación enviada.")).toBeNull();
+    });
+
+    it("el otro lado: un fallo que NO es un 409 no recarga — la lista sigue siendo verdad", async () => {
+      candidatos.mockResolvedValue([invitado("enviada") as never]);
+      responder.mockRejectedValue(
+        Object.assign(new Error("El servidor no pudo atender la solicitud en este momento."), { status: 503 }),
+      );
+
+      render(<ChallengeMatching challengeId="ch-1" />);
+      const fila = await screen.findByTestId("cand-cand-1");
+      fireEvent.click(within(fila).getByRole("button", { name: /aceptó/i }));
+
+      await screen.findByRole("alert");
+      // Se espera a que la acción termine (los botones vuelven a habilitarse)
+      // antes de contar: si no, «una sola llamada» se afirmaría demasiado pronto.
+      await waitFor(() =>
+        expect((within(fila).getByRole("button", { name: /aceptó/i }) as HTMLButtonElement).disabled).toBe(false),
+      );
+      expect(candidatos).toHaveBeenCalledTimes(1);
+    });
+
+    it("si la recarga tras el 409 falla, la frase del servidor se queda y la pantalla no se rompe", async () => {
+      candidatos
+        .mockResolvedValueOnce([invitado("enviada") as never])
+        .mockRejectedValue(new Error("No se pudo conectar con el servidor."));
+      responder.mockRejectedValue(conflicto(YA_NO_ADMITE_RESPUESTA));
+
+      render(<ChallengeMatching challengeId="ch-1" />);
+      const fila = await screen.findByTestId("cand-cand-1");
+      fireEvent.click(within(fila).getByRole("button", { name: /aceptó/i }));
+
+      await waitFor(() => expect(candidatos).toHaveBeenCalledTimes(2));
+      // Lo que se dice es lo que pasó con la acción, no el fallo de la relectura.
+      expect(screen.getByRole("alert").textContent).toBe(YA_NO_ADMITE_RESPUESTA);
+      expect(screen.getByTestId("cand-cand-1")).toBeDefined();
+      await waitFor(() =>
+        expect(
+          (within(screen.getByTestId("cand-cand-1")).getByRole("button", { name: /aceptó/i }) as HTMLButtonElement)
+            .disabled,
+        ).toBe(false),
+      );
+    });
+  });
+
   it("una invitación ya respondida no se vuelve a responder", async () => {
     // El otro lado: sin él, lo anterior se cumpliría ofreciendo los botones
     // siempre, y se pediría al API una respuesta que contesta 409.
