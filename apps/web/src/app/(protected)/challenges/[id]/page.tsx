@@ -442,6 +442,12 @@ export default function ChallengeDetailPage() {
            * si fue su organización o si la dejó anotada quien invita. Es el
            * LADO; la persona no viaja y no se nombra.
            *
+           * DESDE I-19 (#357, 14-10-2026) quien invita ya no registra respuestas
+           * de otra organización (el API le da 403 y la base, 0098, lo rechaza).
+           * Un `inviter` sólo puede venir de una respuesta anterior a ese día, y
+           * el texto lo dice así: «antes de este envío» daba a entender que la
+           * había registrado mientras tanto, que ya no puede pasar.
+           *
            * Sin el dato —un API anterior, que es lo que hay en producción
            * mientras la web se despliega antes que él— se dice lo que consta,
            * «figura aceptada», y con quién aclararlo: no se supone.
@@ -452,8 +458,8 @@ export default function ChallengeDetailPage() {
           if (lado === 'inviter') {
             return {
               aviso: queriaAceptar
-                ? `Esta invitación ya figura como aceptada: la registró quien invita antes de este envío. No hace falta responder otra vez; si no era lo acordado, consúltalo con ${conPunto(invita)}`
-                : `Esta invitación ya figuraba como aceptada: la registró quien invita antes de este envío. Tu rechazo no se registró. ${NO_SE_CAMBIA}; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
+                ? `Esta invitación ya figura como aceptada: la registró quien invita, cuando la plataforma todavía se lo permitía (hoy sólo responde la organización invitada). No hace falta responder otra vez; si no era lo acordado, consúltalo con ${conPunto(invita)}`
+                : `Esta invitación ya figuraba como aceptada: la registró quien invita, cuando la plataforma todavía se lo permitía (hoy sólo responde la organización invitada). Tu rechazo no se registró. ${NO_SE_CAMBIA}; si no era lo acordado, hay que hablarlo con ${conPunto(invita)}`,
             };
           }
           if (lado === 'invited') {

@@ -745,14 +745,21 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
         );
       }
       // El aviso que la ficha devuelve al bloque, junto a donde estaban los botones.
-      return (await within(s).findByText(/antes de este envío/)).textContent ?? '';
+      return (await within(s).findByText(/^Esta invitación ya (figura|figuraba|estaba)/)).textContent ?? '';
     };
 
-    it('quería RECHAZAR y la había registrado QUIEN INVITA: lo dice, y con quién hablarlo', async () => {
+    /*
+     * I-19 (#357, 14-10-2026): desde ese día quien invita no registra respuestas
+     * de otra organización. Un `inviter` sólo puede venir de una respuesta
+     * anterior, y el texto lo dice: ya no «antes de este envío», que daba a
+     * entender que la había registrado mientras tanto.
+     */
+    it('quería RECHAZAR y la había registrado QUIEN INVITA: lo dice, que fue antes de I-19, y con quién hablarlo', async () => {
       const texto = await intentar('rechazar', 'inviter');
       expect(texto).toContain(
-        'Esta invitación ya figuraba como aceptada: la registró quien invita antes de este envío. Tu rechazo no se registró.',
+        'Esta invitación ya figuraba como aceptada: la registró quien invita, cuando la plataforma todavía se lo permitía (hoy sólo responde la organización invitada). Tu rechazo no se registró.',
       );
+      expect(texto).not.toMatch(/antes de este envío|I-19/);
       expect(texto).toContain('hay que hablarlo con Agrícola Las Vegas Ltda.');
       // No se le atribuye a la organización invitada lo que no hizo.
       expect(texto).not.toMatch(/aceptada por Universidad de Ñuble|respondió tu organización/);
@@ -766,11 +773,12 @@ describe('ficha del desafío · responder falla (0089, #343)', () => {
       expect(texto).not.toMatch(/registró quien invita/);
     });
 
-    it('quería ACEPTAR y la había registrado QUIEN INVITA: no hace falta responder, pero se dice quién fue', async () => {
+    it('quería ACEPTAR y la había registrado QUIEN INVITA: no hace falta responder, pero se dice quién fue y que fue antes de I-19', async () => {
       const texto = await intentar('aceptar', 'inviter');
       expect(texto).toContain(
-        'Esta invitación ya figura como aceptada: la registró quien invita antes de este envío. No hace falta responder otra vez',
+        'Esta invitación ya figura como aceptada: la registró quien invita, cuando la plataforma todavía se lo permitía (hoy sólo responde la organización invitada). No hace falta responder otra vez',
       );
+      expect(texto).not.toMatch(/antes de este envío/);
       expect(texto).toContain('si no era lo acordado, consúltalo con Agrícola Las Vegas Ltda.');
       expect(texto).not.toMatch(/no se registró/);
     });
