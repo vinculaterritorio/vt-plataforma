@@ -34,9 +34,11 @@ import {
   RODRIGO_VT_IDENTITY,
   CARLA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
+  MEMBERSHIP_MARIA_ST_NUBLE,
   MEMBERSHIP_RODRIGO_AGRICOLA,
   MEMBERSHIP_CARLA_UBB,
   ORG_UNACH,
+  ORG_ST_NUBLE,
   ORG_AGRICOLA_LAS_VEGAS,
   ORG_UBB,
 } from "./mocks/mock-corpus";
@@ -46,6 +48,7 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_AGRICOLA = "36400000-0000-4000-8000-000000000001"; // publica
 const SID_UNACH = "36400000-0000-4000-8000-000000000002"; // María, gestora de UnACh
 const SID_UBB = "36400000-0000-4000-8000-000000000003"; // Carla, gestora de la UBB
+const SID_MARIA_ST = "36400000-0000-4000-8000-000000000004"; // María otra vez, desde la Secretaría Técnica
 
 interface Persona {
   identidad: string;
@@ -135,6 +138,11 @@ describe("#364: la persona que postula sale de la sesión, no del cuerpo", () =>
       identityId: CARLA_VT_IDENTITY,
       organizationId: ORG_UBB,
       membershipId: MEMBERSHIP_CARLA_UBB,
+    });
+    await svc.registerFixture(SID_MARIA_ST, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_ST_NUBLE,
+      membershipId: MEMBERSHIP_MARIA_ST_NUBLE,
     });
 
     // `vt_identity` y `person` no llevan RLS: se leen sin inquilino.
@@ -245,6 +253,22 @@ describe("#364: la persona que postula sale de la sesión, no del cuerpo", () =>
     // Postular dos veces la misma persona sigue siendo 409.
     const otraVez = await postular(oportunidad, SID_UNACH, {});
     expect(otraVez.status, await otraVez.clone().text()).toBe(409);
+  });
+
+  it("la misma persona desde OTRA de sus organizaciones no postula dos veces: 409 con mensaje, no 500", async () => {
+    // Desde la Secretaría Técnica la RLS no deja ver la postulación que María
+    // registró desde UnACh; la que lo impide es la UNIQUE de 0019.
+    const oportunidad = await publicada("ZQ-364 práctica, dos organizaciones");
+    const desdeUnach = await postular(oportunidad, SID_UNACH, {});
+    expect(desdeUnach.status, await desdeUnach.clone().text()).toBe(201);
+    const desdeSt = await postular(oportunidad, SID_MARIA_ST, {});
+    const texto = await desdeSt.clone().text();
+    expect(desdeSt.status, texto).toBe(409);
+    expect(((await desdeSt.json()) as ErrorDelApi).error.message).toMatch(/Ya postulaste/);
+    expect(texto, "el error deja ver el nombre de una restricción").not.toMatch(/internship_application/);
+    expect(await filasDe(oportunidad)).toEqual([
+      { applicant_person_id: maria.persona, applicant_organization_id: ORG_UNACH, registered_by: MARIA_VT_IDENTITY },
+    ]);
   });
 
   it("nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe", async () => {

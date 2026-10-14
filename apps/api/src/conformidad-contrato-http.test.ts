@@ -235,11 +235,8 @@ describe("#285: conformidad con el contrato de #71", () => {
     expect(publicada.status).toBe(200);
     expect(((await publicada.json()) as Fila).applicationsCloseOn).toBe("2099-12-01");
 
-    const persona = (await migrador.sinTenant(`SELECT id FROM person ORDER BY id LIMIT 1`)).rows[0] as {
-      id: string;
-    };
+    // Postula la persona de la sesión, María (#364): el cuerpo no dice quién.
     const p = await post(`/internships/opportunities/${creados.oportunidad}/applications`, SID_MARIA, {
-      applicantPersonId: persona.id,
       motivation: "Postulación de la prueba #285.",
     });
     expect(p.status, await p.clone().text()).toBe(201);

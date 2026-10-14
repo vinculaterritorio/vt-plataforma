@@ -128,13 +128,17 @@ export class InternshipsController {
     );
   }
 
-  /** RF-005. La registra la institución: hoy no hay rol de estudiante. */
+  /**
+   * RF-005 · #364. Postula la persona de la SESIÓN, en la organización del
+   * contexto: el cuerpo no dice quién (ADR-026). Un `applicantPersonId` en el
+   * cuerpo es 400; el servicio explica por qué.
+   */
   @Post("opportunities/:id/applications")
   @HttpCode(201)
   @RequirePolicy("internship.apply")
   async postular(
     @Param("id", IdDeRuta) id: string,
-    @Body() body: { applicantPersonId?: string; motivation?: string },
+    @Body() body: practicas.PostulacionInput,
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);
