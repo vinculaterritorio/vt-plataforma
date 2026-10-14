@@ -25,6 +25,7 @@ import {
   shortlistCandidate,
   discardCandidate,
   inviteCandidate,
+  respondInvitation,
   expireOverdueInvitations,
   TOPE_DE_COMPATIBLES,
   type MatchCandidate,
@@ -297,8 +298,48 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
 
                     Se dice en texto y no se deja el hueco: sin él, una
                     invitación «enviada» sin ninguna acción se lee como un
-                    fallo de la pantalla. */}
-                {c.invitationStatus === 'enviada' && (
+                    fallo de la pantalla.
+
+                    LA EXCEPCIÓN (B del CONTRA de #357): la invitación que la
+                    organización se hizo A SÍ MISMA. Ahí es también la
+                    invitada, el API la deja responder y no la verá en ningún
+                    otro sitio —la lista de recibidas aparta las propias—, así
+                    que se ofrece aquí. Lo dice el servidor
+                    (`invitationToOwnOrganization`); sin el dato no se ofrece.
+                    Rechazarla no es irreversible: tras un rechazo la fila
+                    ofrece «Invitar de nuevo». Por eso no pasa por un diálogo. */}
+                {c.invitationStatus === 'enviada' && c.invitationToOwnOrganization === true && c.invitationId && (
+                  <>
+                    <span className={propio.quienResponde}>
+                      Tu organización se invitó a sí misma: la respondes tú.
+                    </span>
+                    <Button
+                      variant="secondary"
+                      disabled={enVuelo}
+                      onClick={() =>
+                        accion(
+                          () => respondInvitation(c.invitationId!, 'aceptada'),
+                          'Invitación aceptada.',
+                        )
+                      }
+                    >
+                      Aceptar la invitación
+                    </Button>
+                    <Button
+                      variant="tertiary"
+                      disabled={enVuelo}
+                      onClick={() =>
+                        accion(
+                          () => respondInvitation(c.invitationId!, 'rechazada'),
+                          'Invitación rechazada.',
+                        )
+                      }
+                    >
+                      Rechazar la invitación
+                    </Button>
+                  </>
+                )}
+                {c.invitationStatus === 'enviada' && !(c.invitationToOwnOrganization === true && c.invitationId) && (
                   <span className={propio.quienResponde}>
                     La responde la organización invitada: aquí verás si la acepta o la rechaza.
                   </span>

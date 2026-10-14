@@ -134,10 +134,16 @@ integrada ni desplegada. La 0096 no está aplicada en producción.
 - Para que la nota la lea «la otra parte», como dice el acta, hace falta una vista
   de la invitación que no sea un listado. Hoy la nota de la invitada no la lee
   nadie más que la invitada.
-- La base sigue admitiendo por SQL que quien invita registre una respuesta en
-  plazo (`responded_side = 'quien_invita'`). Prohibirlo también allí es una opción
-  igual de reversible; el concilio no la pidió y se decide con #351.
-- La invitación a sí misma no tiene botón en la pantalla: `MatchCandidate` no dice
-  si la capacidad es de la propia organización. Por el API se responde.
+- ~~La base sigue admitiendo por SQL que quien invita registre una respuesta~~
+  Cerrado el 14-10-2026 tras el CONTRA del PR #365 (hallazgo A): la **0098** exige
+  I-19 también en la base, al responder y al insertar la invitación ya
+  respondida (restricción `collaboration_invitation_solo_responde_la_invitada`).
+  Se deshace volviendo a crear la función de la 0096. Lo que la dueña conserva
+  por SQL: reabrir una respondida y mover el plazo (C-7, sin decidir); ya no
+  responderla.
+- ~~La invitación a sí misma no tiene botón en la pantalla~~ Cerrado el mismo día
+  (hallazgo B): el listado de candidatos trae `invitationToOwnOrganization` y
+  `ChallengeMatching` ofrece «Aceptar la invitación» y «Rechazar la invitación»
+  sólo en ese caso. Se deshace quitando esa rama y el campo.
 - Reinvitar tras un rechazo, retirar una aceptada (C-7) y a quién se atribuye la
   invitación cuando invite la Secretaría Técnica (#351): del dueño.

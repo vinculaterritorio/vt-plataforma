@@ -55,6 +55,13 @@ const comoCandidato = (f: Row) => ({
    * casa lo dejó anotado. Es un código: la persona no viaja.
    */
   invitationRespondedBy: ladoDeLaRespuesta(f.invitation_responded_side),
+  /*
+   * I-19 (#357). La última invitación es una que la organización se hizo a sí
+   * misma: es la invitada, y la pantalla le ofrece responderla. Por las demás
+   * responde la otra organización (el API da 403 a quien invita). Sólo lo trae
+   * el listado; en las respuestas de una acción va `false`.
+   */
+  invitationToOwnOrganization: f.invitation_to_own_organization === true,
   createdAt: f.created_at,
 });
 
