@@ -22,7 +22,13 @@ import {
   MIN_FUNDAMENTO_CANDIDATO,
   MIN_MOTIVO_DESCARTE_CANDIDATO,
 } from "@vt/contracts";
-import { withIdentityContext, withInvitationContext, withTenantContext, type Tx } from "@vt/auth";
+import {
+  withIdentityContext,
+  withInvitationContext,
+  withMatchingManagementContext,
+  withTenantContext,
+  type Tx,
+} from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { traducirRestricciones, type Traduccion } from "../../common/errores-pg";
 import { validarCampoDeTexto } from "../../common/sanitize";
@@ -63,6 +69,126 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
  * Lo que la invitada recibe del desafío lo recorta el controlador
  * (`comoDesafio`): RLS decide qué FILAS, el API decide qué CAMPOS.
  */
+
+/*
+ * ──────────────────────── QUIEN GESTIONA EL MATCHING (0095, #351; L-214)
+ *
+ * Decisión del dueño del 13-10-2026: el matching de un desafío PUBLICADO lo
+ * inicia y lo gestiona la Secretaría Técnica (`organization.kind = 'operador'`),
+ * y la empresa conserva el acto de abrirlo (`send-to-matching`, RF-008). Esta
+ * primera pieza es ADITIVA: la empresa dueña sigue pudiendo todo lo que podía
+ * (quitárselo es #353).
+ *
+ * Las reglas viven en la base (`vt_organizaciones_cuyo_matching_gestiona()` y
+ * las políticas de la 0095). Aquí sólo se decide CUÁNDO se declara el alcance
+ * de matching, y es una sola situación: la organización del contexto es
+ * `operador` y el desafío (o el candidato) NO es suyo. Siempre se prueba primero
+ * el camino propio, sin alcance; sólo si no hay fila propia, y sólo para un
+ * operador, se prueba el gestionado. Si tampoco hay fila, el 404 es el mismo,
+ * palabra por palabra, que el de algo que no existe.
+ *
+ * Las operaciones que lo declaran son seis: buscar compatibles, proponer,
+ * listar candidatos, poner en lista corta, descartar e invitar. NO lo declaran
+ * responder ni caducar invitaciones: la 0095 no le abre al operador ninguna
+ * escritura sobre una invitación ya enviada (no hay política de UPDATE para
+ * él), responder es sólo de la invitada (I-19, #357; la 0098 lo exige en la
+ * base), y para él esas rutas siguen siendo las de su organización.
+ *
+ * Lo que escribe el operador queda a nombre de la DUEÑA del desafío
+ * (`organization_id`, leído de la base bajo RLS, nunca del cliente) y de la
+ * PERSONA que actúa (`created_by`, `shortlisted_by`, `sent_by`: la de la
+ * sesión). El rastro va a la bitácora de la organización que ACTUÓ —la del
+ * contexto— con el desafío como sujeto y, en `organizationId`, la organización
+ * dueña: es un id, no un nombre.
+ */
+
+/** Sobre qué desafío se actúa: el propio, o uno ajeno cuyo matching se gestiona. */
+interface Lado {
+  /** La organización dueña del desafío: la que firma las filas que se escriben. */
+  duena: string;
+  /** `true` cuando el desafío es de otra organización (alcance de matching). */
+  ajeno: boolean;
+}
+
+/** «No hay fila por este camino»: distinto de cualquier valor que devuelva `fn`. */
+const NO_ALCANZA: unique symbol = Symbol("no alcanza");
+
+/**
+ * ¿Puede la organización del contexto gestionar el matching de otra? Sólo el
+ * operador. La base lo comprueba además —y la región—: esto sólo evita declarar
+ * un alcance que para cualquier otra organización daría cero filas.
+ */
+const gestionaElMatching = (ctx: RequestContext): boolean =>
+  ctx.organizationKind === "operador" && ES_UUID.test(String(ctx.organizationId ?? ""));
+
+/** Lo que añade al detalle de un evento quien actúa sobre un desafío ajeno. */
+const deQuienEsElDesafio = (lado: Lado): Record<string, string> =>
+  lado.ajeno ? { organizationId: lado.duena } : {};
+
+/**
+ * Corre `fn` sobre un desafío por el camino que corresponda: el propio, sin
+ * alcance, o —sólo para un operador y sólo si no es suyo— el gestionado, con el
+ * alcance de matching declarado. Ninguno de los dos: 404.
+ */
+const enElMatchingDelDesafio = async <T>(
+  tx: Tx,
+  ctx: RequestContext,
+  challengeId: string,
+  fn: (t: Tx, lado: Lado) => Promise<T>,
+): Promise<T> => {
+  const propio = await withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(await t.query(`SELECT organization_id FROM challenge WHERE id = $1`, [challengeId]))[0];
+    if (!fila || String(fila.organization_id) !== String(ctx.organizationId)) return NO_ALCANZA;
+    return fn(t, { duena: String(fila.organization_id), ajeno: false });
+  });
+  if (propio !== NO_ALCANZA) return propio;
+  if (!gestionaElMatching(ctx)) return noEncontrado("Ese desafío");
+
+  const gestionado = await withMatchingManagementContext(tx, ctx, async (t) => {
+    const fila = rows(
+      await t.query(`SELECT organization_id FROM challenge WHERE id = $1 AND organization_id <> $2`, [
+        challengeId,
+        ctx.organizationId,
+      ]),
+    )[0];
+    if (!fila) return NO_ALCANZA;
+    return fn(t, { duena: String(fila.organization_id), ajeno: true });
+  });
+  if (gestionado === NO_ALCANZA) return noEncontrado("Ese desafío");
+  return gestionado;
+};
+
+/**
+ * Lo mismo para un candidato, que se localiza por su propio identificador.
+ * `fn` recibe la fila tal como la deja ver la base por ese camino.
+ */
+const conElCandidato = async <T>(
+  tx: Tx,
+  ctx: RequestContext,
+  candidateId: string,
+  fn: (t: Tx, actual: Row, lado: Lado) => Promise<T>,
+): Promise<T> => {
+  const propio = await withTenantContext(tx, ctx, async (t) => {
+    const fila = rows(await t.query(`SELECT * FROM match_candidate WHERE id = $1`, [candidateId]))[0];
+    if (!fila || String(fila.organization_id) !== String(ctx.organizationId)) return NO_ALCANZA;
+    return fn(t, fila, { duena: String(fila.organization_id), ajeno: false });
+  });
+  if (propio !== NO_ALCANZA) return propio;
+  if (!gestionaElMatching(ctx)) return noEncontrado("Ese candidato");
+
+  const gestionado = await withMatchingManagementContext(tx, ctx, async (t) => {
+    const fila = rows(
+      await t.query(`SELECT * FROM match_candidate WHERE id = $1 AND organization_id <> $2`, [
+        candidateId,
+        ctx.organizationId,
+      ]),
+    )[0];
+    if (!fila) return NO_ALCANZA;
+    return fn(t, fila, { duena: String(fila.organization_id), ajeno: true });
+  });
+  if (gestionado === NO_ALCANZA) return noEncontrado("Ese candidato");
+  return gestionado;
+};
 
 /**
  * Lo que una invitada lee de SU invitación. Ni el candidato ni quién la envió.
@@ -151,6 +277,43 @@ const CAPACIDAD_RETIRADA =
   "dejó de publicarla. No se puede invitar por ella; busca otra capacidad compatible.";
 
 const YA_NO_ESTA_PENDIENTE = "Esa invitación ya no está pendiente.";
+
+/*
+ * 0095 (#351, H2 del CONTRA). Lo que quien gestiona el matching propone o envía
+ * a nombre de la empresa dueña del desafío, la empresa tiene que poder verlo. La
+ * base rechaza una capacidad que la dueña no lee (no compartida con el
+ * ecosistema y no suya); esto es la frase, con qué hacer.
+ */
+const CAPACIDAD_QUE_LA_DUENA_NO_LEE =
+  "Esa capacidad no está compartida con la organización dueña del desafío: no la vería entre sus " +
+  "candidatos. Propón una capacidad compartida con el ecosistema, o pide a quien la ofrece que la comparta.";
+const INVITACION_POR_CAPACIDAD_QUE_LA_DUENA_NO_LEE =
+  "La capacidad de ese candidato ya no está compartida con la organización dueña del desafío, y no se " +
+  "invita en su nombre por algo que ella no puede ver. Busca otra capacidad compatible o pide que vuelva a compartirse.";
+
+/*
+ * 0095 (#351, H3 del CONTRA). En el camino de quien gestiona, cada hora la fija
+ * la base (la de la transacción). Hoy no se alcanza: el servicio escribe `now()`
+ * o deja el valor por defecto. Si un camino futuro pasara una hora, ésta es la
+ * frase en vez de un 500. La base rechazó la escritura entera.
+ */
+const SIN_SU_HORA =
+  "No se pudo registrar: la hora la fija el sistema al guardarlo y esta vez no coincidió. " +
+  "No se guardó nada; vuelve a intentarlo.";
+
+/*
+ * 0095. Otra persona movió el candidato entre la lectura y la escritura (lo
+ * descartó o lo puso en lista corta), y el disparador de quien gestiona ya no
+ * deja esa transición. Es un conflicto con el estado, no un error interno.
+ */
+const CANDIDATO_CAMBIO =
+  "Ese candidato cambió mientras tanto: otra persona lo puso en la lista corta o lo descartó. " +
+  "Vuelve a cargar los candidatos del desafío para ver cómo quedó.";
+
+const RECHAZOS_AL_DECIDIR: Readonly<Record<string, Traduccion>> = {
+  match_candidate_con_su_hora: { mensaje: SIN_SU_HORA, codigo: ErrorCodes.CONFLICT },
+  match_candidate_quien_gestiona_solo_decide: { mensaje: CANDIDATO_CAMBIO, codigo: ErrorCodes.CONFLICT },
+};
 
 /**
  * C-2 (#343, 13-10-2026). Lo que recibe la organización que INVITA cuando quiere
@@ -321,28 +484,14 @@ const conLaPersonaDeLaSesion = async <T>(
   return resultado;
 };
 
-/**
- * Lee un candidato y exige que sea de la organización activa. En
- * `match_candidate` RLS ya aísla, así que esto es cinturón y tirantes; se
- * mantiene porque el día que la tabla gane una política de lectura ampliada la
- * comprobación ya está donde tiene que estar.
- *
- * Ese día llegó para `collaboration_invitation` con la 0089 (#343): la invitada
- * lee la suya. Por eso las invitaciones ya no pasan por aquí —quien las
- * responde puede no ser quien las envió— y `responderInvitacion` hace su propia
- * lectura, con la misma comparación de organización para el camino de siempre.
+/*
+ * Hasta #351 aquí vivía `exigirPropia`: leía un candidato y exigía que fuera de
+ * la organización activa, «cinturón y tirantes» por si un día la tabla ganaba
+ * una política de lectura ampliada. Ese día llegó dos veces: con la 0089 para
+ * las invitaciones (la invitada lee la suya) y con la 0095 para los candidatos
+ * (los lee quien gestiona el matching). La comparación de organización sigue,
+ * ahora en `conElCandidato`, que además sabe por qué camino se leyó la fila.
  */
-const exigirPropia = async (
-  t: Tx,
-  ctx: RequestContext,
-  tabla: "match_candidate",
-  id: string,
-  que: string,
-): Promise<Row> => {
-  const fila = rows(await t.query(`SELECT * FROM ${tabla} WHERE id = $1`, [id]))[0];
-  if (!fila || String(fila.organization_id) !== ctx.organizationId) noEncontrado(que);
-  return fila!;
-};
 
 /**
  * RF-001. Capacidades que podrían servir para este desafío: las propias y las
@@ -359,16 +508,10 @@ export const buscarCompatibles = async (
   challengeId: string,
   q?: string,
 ): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) => {
-    const desafio = rows(
-      await t.query(
-        `SELECT c.*, n.territory AS need_territory
-           FROM challenge c
-           LEFT JOIN need n ON n.id = c.need_id
-          WHERE c.id = $1`,
-        [challengeId],
-      ),
-    )[0];
+  enElMatchingDelDesafio(tx, ctx, challengeId, async (t) => {
+    // El título es lo único que se usa del desafío (para puntuar). La necesidad
+    // de origen no hace falta: por eso la 0095 no la abre al operador.
+    const desafio = rows(await t.query(`SELECT c.title FROM challenge c WHERE c.id = $1`, [challengeId]))[0];
     if (!desafio) noEncontrado("Ese desafío");
 
     const tituloDesafio = String(desafio!.title ?? "");
@@ -452,7 +595,7 @@ export const proponerCandidato = async (
   capabilityId: string,
   input: CandidatoInput,
 ): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
+  enElMatchingDelDesafio(tx, ctx, challengeId, async (t, lado) => {
     if (!(ORIGENES as readonly string[]).includes(String(input.origin))) {
       validacion(`Origen inválido. Válidos: ${ORIGENES.join(", ")}.`);
     }
@@ -504,7 +647,10 @@ export const proponerCandidato = async (
              VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING *`,
             [
-              ctx.organizationId, // de ctx, nunca del desafío ni del input
+              // La dueña del desafío, leída de la base bajo RLS: la del contexto
+              // por el camino propio, la del desafío gestionado por el otro
+              // (0095). Nunca del input.
+              lado.duena,
               challengeId,
               capabilityId,
               input.origin,
@@ -516,6 +662,11 @@ export const proponerCandidato = async (
         {
           match_candidate_desafio_enviado: { mensaje: NO_ENVIADO },
           match_candidate_unico: { mensaje: "Esa capacidad ya está propuesta para este desafío." },
+          match_candidate_capacidad_que_la_duena_no_lee: {
+            mensaje: CAPACIDAD_QUE_LA_DUENA_NO_LEE,
+            codigo: ErrorCodes.CONFLICT,
+          },
+          match_candidate_con_su_hora: { mensaje: SIN_SU_HORA, codigo: ErrorCodes.CONFLICT },
         },
       ),
     )[0];
@@ -524,7 +675,7 @@ export const proponerCandidato = async (
       eventType: "MatchCandidateProposed",
       subjectType: "challenge",
       subjectId: challengeId,
-      detail: { disposition: String(input.origin) },
+      detail: { disposition: String(input.origin), ...deQuienEsElDesafio(lado) },
     });
     return fila!;
   });
@@ -538,8 +689,7 @@ export const ponerEnShortlist = async (
   ctx: RequestContext,
   candidateId: string,
 ): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
-    const actual = await exigirPropia(t, ctx, "match_candidate", candidateId, "Ese candidato");
+  conElCandidato(tx, ctx, candidateId, async (t, actual, lado) => {
     if (actual.status === "descartado") {
       // Rehabilitar un descarte no es un clic: obliga a proponerlo otra vez con
       // su fundamento, que es lo que RF-010 necesita que quede escrito.
@@ -554,13 +704,17 @@ export const ponerEnShortlist = async (
     }
 
     const fila = rows(
-      await t.query(
-        `UPDATE match_candidate
-            SET status = 'en_shortlist', shortlisted_by = $2, shortlisted_at = now(),
-                updated_at = now()
-          WHERE id = $1
-        RETURNING *`,
-        [candidateId, ctx.identityId],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `UPDATE match_candidate
+                SET status = 'en_shortlist', shortlisted_by = $2, shortlisted_at = now(),
+                    updated_at = now()
+              WHERE id = $1
+            RETURNING *`,
+            [candidateId, ctx.identityId],
+          ),
+        RECHAZOS_AL_DECIDIR,
       ),
     )[0];
 
@@ -568,6 +722,7 @@ export const ponerEnShortlist = async (
       eventType: "MatchCandidateShortlisted",
       subjectType: "challenge",
       subjectId: String(actual.challenge_id ?? ""),
+      detail: deQuienEsElDesafio(lado),
     });
     return fila!;
   });
@@ -577,17 +732,16 @@ export const descartarCandidato = async (
   ctx: RequestContext,
   candidateId: string,
   motivo: string,
-): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
-    const limpio = String(motivo ?? "").trim();
+): Promise<Row> => {
+  const limpio = String(motivo ?? "").trim();
     // Hasta #280 bastaba con «no vacío» y la pantalla pedía 3 por su cuenta.
-    if (limpio.length < MIN_MOTIVO_DESCARTE_CANDIDATO) {
-      validacion(
-        `Descartar necesita un motivo de al menos ${MIN_MOTIVO_DESCARTE_CANDIDATO} caracteres: ` +
-          "sin decir por qué queda un hueco que nadie puede revisar después.",
-      );
-    }
-    const actual = await exigirPropia(t, ctx, "match_candidate", candidateId, "Ese candidato");
+  if (limpio.length < MIN_MOTIVO_DESCARTE_CANDIDATO) {
+    validacion(
+      `Descartar necesita un motivo de al menos ${MIN_MOTIVO_DESCARTE_CANDIDATO} caracteres: ` +
+        "sin decir por qué queda un hueco que nadie puede revisar después.",
+    );
+  }
+  return conElCandidato(tx, ctx, candidateId, async (t, actual, lado) => {
 
     // Descartar apaga `invitable`, que es una columna GENERADA a partir de
     // `status`, y la clave foránea compuesta de 0014 apunta justo a ella: si el
@@ -611,13 +765,17 @@ export const descartarCandidato = async (
     }
 
     const fila = rows(
-      await t.query(
-        `UPDATE match_candidate
-            SET status = 'descartado', discarded_reason = $2,
-                shortlisted_by = NULL, shortlisted_at = NULL, updated_at = now()
-          WHERE id = $1
-        RETURNING *`,
-        [candidateId, limpio],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `UPDATE match_candidate
+                SET status = 'descartado', discarded_reason = $2,
+                    shortlisted_by = NULL, shortlisted_at = NULL, updated_at = now()
+              WHERE id = $1
+            RETURNING *`,
+            [candidateId, limpio],
+          ),
+        RECHAZOS_AL_DECIDIR,
       ),
     )[0];
 
@@ -625,9 +783,11 @@ export const descartarCandidato = async (
       eventType: "MatchCandidateDiscarded",
       subjectType: "challenge",
       subjectId: String(actual.challenge_id ?? ""),
+      detail: deQuienEsElDesafio(lado),
     });
     return fila!;
   });
+};
 
 /** RF-006. */
 export const invitar = async (
@@ -635,14 +795,12 @@ export const invitar = async (
   ctx: RequestContext,
   candidateId: string,
   input: InvitacionInput,
-): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
-    const dias = input.expiresInDays ?? DIAS_DE_VIGENCIA_POR_DEFECTO;
-    if (!Number.isInteger(dias) || dias < 1) {
-      validacion("La invitación necesita al menos un día de vigencia.");
-    }
-
-    const actual = await exigirPropia(t, ctx, "match_candidate", candidateId, "Ese candidato");
+): Promise<Row> => {
+  const dias = input.expiresInDays ?? DIAS_DE_VIGENCIA_POR_DEFECTO;
+  if (!Number.isInteger(dias) || dias < 1) {
+    validacion("La invitación necesita al menos un día de vigencia.");
+  }
+  return conElCandidato(tx, ctx, candidateId, async (t, actual, lado) => {
     if (actual.status !== "en_shortlist") {
       // La clave foránea compuesta ya lo impide, pero reventaría con el nombre
       // de la restricción dentro y un 500. Aquí se explica.
@@ -706,13 +864,21 @@ export const invitar = async (
                (organization_id, candidate_id, message, sent_by, expires_at)
              VALUES ($1, $2, $3, $4, now() + ($5 || ' days')::interval)
              RETURNING *`,
-            [ctx.organizationId, candidateId, input.message ?? null, ctx.identityId, dias],
+            // La dueña del desafío firma la invitación (la clave compuesta de la
+            // 0089 lo exige); quien actúa queda en `sent_by`.
+            [lado.duena, candidateId, input.message ?? null, ctx.identityId, dias],
           ),
         {
           collaboration_invitation_capacidad_visible: {
             mensaje: CAPACIDAD_RETIRADA,
             codigo: ErrorCodes.CONFLICT,
           },
+          // 0095 (#351): el camino de quien gestiona el matching.
+          collaboration_invitation_capacidad_que_la_duena_no_lee: {
+            mensaje: INVITACION_POR_CAPACIDAD_QUE_LA_DUENA_NO_LEE,
+            codigo: ErrorCodes.CONFLICT,
+          },
+          collaboration_invitation_envio_con_su_hora: { mensaje: SIN_SU_HORA, codigo: ErrorCodes.CONFLICT },
           /*
            * C-4 (#343, 13-10-2026). El desafío de una invitación es de la
            * organización que invita, y lo impone la base con una clave
@@ -735,9 +901,11 @@ export const invitar = async (
       eventType: "CollaborationInvitationSent",
       subjectType: "challenge",
       subjectId: String(actual.challenge_id ?? ""),
+      detail: deQuienEsElDesafio(lado),
     });
     return fila!;
   });
+};
 
 /**
  * RF-007. Sólo aceptar o rechazar: «expirada» la pone el tiempo, no una persona.
@@ -791,9 +959,17 @@ export const invitar = async (
  * persona. Una organización que se invitó a sí misma entra por el primer
  * camino, y eso es lo que queda escrito.
  *
- * Lo que esto NO decide: reinvitar tras un rechazo, retirar una aceptada (C-7)
- * ni a quién se atribuye la invitación cuando invite la Secretaría Técnica
- * (#351). Son del dueño. Lo que I-19 retira se deshace quitando la condición
+ * CUANDO INVITA LA SECRETARÍA TÉCNICA (0095, #351). La invitación queda a
+ * nombre de la empresa dueña del desafío (`organization_id`) y de la persona
+ * de la Secretaría Técnica que la envió (`sent_by`). Para esta ruta eso no
+ * cambia nada: la empresa entra por el primer camino y recibe el 403 de I-19
+ * —salvo que la invitada sea ella misma—, y la Secretaría Técnica, que no es
+ * dueña de la fila ni la invitada, recibe el 404 de lo ajeno. Responder no
+ * declara el alcance de matching. La 0098 lo exige también en la base (H1 del
+ * concilio del 14-10-2026).
+ *
+ * Lo que esto NO decide: reinvitar tras un rechazo ni retirar una aceptada
+ * (C-7). Son del dueño. Lo que I-19 retira se deshace quitando la condición
  * marcada con «I-19» en el primer camino.
  */
 export const responderInvitacion = async (
@@ -975,11 +1151,7 @@ export const listarCandidatos = async (
   ctx: RequestContext,
   challengeId: string,
 ): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) => {
-    const desafio = rows(
-      await t.query(`SELECT 1 FROM challenge WHERE id = $1`, [challengeId]),
-    );
-    if (desafio.length === 0) noEncontrado("Ese desafío");
+  enElMatchingDelDesafio(tx, ctx, challengeId, async (t) => {
 
     // El nombre de la persona NO se trae aunque la capacidad sea de persona: el
     // recorte de RF-006 vale igual aquí, y traerlo «por si acaso» es cómo se
@@ -1000,13 +1172,21 @@ export const listarCandidatos = async (
     // invitada, y es la única que responde desde esta lista —por las demás,
     // responde la otra organización—. Sale de `invited_organization_id`, que
     // sella el motor al invitar; `false` sin invitación.
+    //
+    // «A sí misma» es de la organización ACTIVA (0095, #351). Quien gestiona el
+    // matching de un desafío ajeno lee candidatos cuya dueña es otra: una
+    // invitación de la empresa a sí misma no es suya, y tampoco la responde —la
+    // responde la empresa—. Comparar sólo con `mc.organization_id` le ofrecía a
+    // la Secretaría Técnica responder lo que no puede (404). Por el camino
+    // propio `mc.organization_id` ya es la del contexto, y esto no cambia nada.
     return rows(
       await t.query(
         `SELECT mc.*, c.title AS capability_title, c.subject_type, o.legal_name,
                 i.id AS invitation_id, i.status AS invitation_status,
                 i.expires_at AS invitation_expires_at,
                 i.responded_side AS invitation_responded_side,
-                COALESCE(i.invited_organization_id = mc.organization_id, false)
+                COALESCE(i.invited_organization_id = mc.organization_id
+                         AND mc.organization_id = $2::uuid, false)
                   AS invitation_to_own_organization
            FROM match_candidate mc
            JOIN capability c   ON c.id = mc.capability_id
@@ -1020,7 +1200,7 @@ export const listarCandidatos = async (
                 ) i ON true
           WHERE mc.challenge_id = $1
           ORDER BY mc.status, mc.created_at`,
-        [challengeId],
+        [challengeId, ctx.organizationId],
       ),
     );
   });
