@@ -1,0 +1,26 @@
+﻿# #364 — resolución del rojo de auditoría durante la puerta
+
+Código previo: ddef62e6. Corrida original de la API: 2773 pasan, 1 falla,
+1 omitida; 172 archivos pasan, 1 falla (173). Contrato completo: 7/7.
+Fallo: formacion-http.test.ts, falta TrainingGapClusterCreated.
+
+Diagnóstico medido (base desechable activa vt_364):
+- HTTP POST /training/clusters: 201, timestamp del host 2026-10-14T16:40:41.337Z.
+- audit_event TrainingGapClusterCreated: 1 fila, occurred_at de PostgreSQL
+  2026-10-14 16:39:51.262611+00. El evento existía, pero el corte de inicio
+  tomado con new Date() mezclaba dos relojes y lo excluyó.
+
+Corrección: tomar el inicio con SELECT clock_timestamp()::text AS inicio,
+antes de las operaciones HTTP. Mantener texto/microsegundos, filtro y las
+11 expectativas. No se amplía ventana ni se elimina una aserción.
+
+Revisión BE y QA estática: sin veto; misma fuente de reloj que occurred_at.
+
+Verificación independiente de Codex, 14-10-2026:
+- pnpm preflight --gate: LISTO (CPU 79%, base healthy, sin otras conexiones).
+- Base propia vt_codex364_reloj, copia de vt_ci_modulos; conexiones tomadas
+  del .env raíz y redirigidas sólo en el proceso. Sin tocar la base compartida.
+- vitest run src/formacion-http.test.ts con el arreglo: 21/21, 13.95 s, salida 0.
+- Puerta completa sobre el arreglo: PENDIENTE al escribir esta evidencia.
+
+No acredita despliegue, producción ni cierre del issue.
