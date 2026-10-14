@@ -90,7 +90,11 @@ describe("M08: formación continua por HTTP", () => {
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
     runtime = new Pool({ connectionString: process.env.DATABASE_URL!, max: 1 });
-    arrancoEn = new Date().toISOString();
+    // audit_event.occurred_at usa el reloj de PostgreSQL. El inicio debe usar
+    // ese mismo reloj: un desfase del host excluye eventos iniciales válidos.
+    // Conservar el texto evita truncar los microsegundos al pasar por Date.
+    const inicio = await migrador.query(`SELECT clock_timestamp()::text AS inicio`);
+    arrancoEn = (inicio.rows[0] as { inicio: string }).inicio;
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_AGRICOLA, {
