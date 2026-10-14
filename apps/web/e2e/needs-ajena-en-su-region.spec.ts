@@ -269,14 +269,29 @@ const desbordamiento = (page: Page) =>
  * ¿Está el control a la vista y sin nada encima? Se pregunta qué elemento hay
  * en su centro: si es él o algo suyo, se puede pulsar; si es otro, lo tapa.
  */
-async function estaDespejado(control: Locator): Promise<boolean> {
-  await control.scrollIntoViewIfNeeded();
+/** Qué hay encima del centro del control: `null` si nada. Dice QUÉ lo tapa, no sólo que algo lo tapa. */
+async function quienTapa(control: Locator): Promise<string | null> {
+  // Al CENTRO de la ventana, no al borde: bajo 768 px la navegación es una barra
+  // fija abajo y el contenido reserva su alto con `padding-bottom`. Llevado sólo
+  // «hasta que se vea», el control queda justo debajo de la barra y la sonda
+  // mide la barra. Si el contenido no reservara ese hueco, el último control
+  // seguiría tapado también así, que es el defecto que esto vigila.
+  await control.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest" }));
   return control.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0) return false;
-    const encima = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    return encima === el || el.contains(encima);
+    if (r.width === 0 || r.height === 0) return "sin tamaño";
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const encima = document.elementFromPoint(x, y);
+    if (encima === el || el.contains(encima)) return null;
+    if (!encima) return `fuera de la ventana (centro en ${Math.round(x)},${Math.round(y)}; ventana ${window.innerWidth}x${window.innerHeight})`;
+    const e = encima as HTMLElement;
+    return `${e.tagName.toLowerCase()}#${e.id}.${String(e.className).slice(0, 60)} «${(e.innerText || "").trim().slice(0, 40)}» position=${getComputedStyle(e).position}`;
   });
+}
+
+async function estaDespejado(control: Locator): Promise<boolean> {
+  return (await quienTapa(control)) === null;
 }
 
 /*
@@ -458,7 +473,7 @@ test.describe("#329 · una universidad lee la necesidad convertida de una empres
     const botonDeDescarga = page.getByRole("button", { name: `Descargar ${NOMBRE_DOCUMENTO}` });
     const descarga = await botonDeDescarga.boundingBox();
     expect(descarga?.height ?? 0, "alto del botón de descarga en móvil").toBeGreaterThanOrEqual(TACTIL_EN_MOVIL);
-    expect(await estaDespejado(botonDeDescarga), "el botón de descarga queda tapado a 390").toBe(true);
+    expect(await quienTapa(botonDeDescarga), "el botón de descarga queda tapado a 390").toBeNull();
     expect(await desborda(), "desbordamiento horizontal en la ficha a 390").toBeLessThanOrEqual(0);
     infracciones = await analizar(page);
     expect(infracciones, comoTexto("/needs/[id] (universidad, 390)", infracciones)).toEqual([]);

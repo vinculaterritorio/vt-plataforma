@@ -115,6 +115,9 @@ const DESAFIO = {
   // cuando el desafío ya se envió a matching; en `admissible` no hay «Buscar».
   status: "published",
   visibility: "ecosystem",
+  // El API lo envía siempre; desde #350 la ficha sólo trata como propio el
+  // desafío que lo trae en `true` (falla cerrado con el campo ausente).
+  ownedByActiveOrganization: true,
   priority: null,
   infoRequest: null,
   infoRequestedAt: null,
