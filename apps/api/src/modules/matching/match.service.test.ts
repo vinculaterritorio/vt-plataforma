@@ -1131,3 +1131,128 @@ describe("la organización invitada (0089, #343)", () => {
     expect(alcances(tx)).toEqual([]);
   });
 });
+
+describe("quien gestiona el matching (0095, #351)", () => {
+  const ORG_OPERADOR = "00000000-0000-4000-8000-000000000002";
+  const ORG_EMPRESA = "00000000-0000-4000-8000-000000000004";
+  const PERSONA = "00000000-0000-4000-8000-000000000031";
+  const DESAFIO = "09510000-0000-4000-8000-000000000d01";
+  const CANDIDATO = "09510000-0000-4000-8000-000000000c01";
+  const operador: RequestContext = {
+    ...ctx,
+    identityId: PERSONA,
+    organizationId: ORG_OPERADOR,
+    organizationKind: "operador",
+    role: "gestor_regional",
+  };
+
+  /**
+   * Una base de mentira que contesta como la de verdad según el ALCANCE que la
+   * transacción tenga declarado: sin alcance el desafío y el candidato de la
+   * empresa no existen para el operador; con `matching`, sí.
+   */
+  const baseConAlcance = (opciones: { desafioPropio?: boolean; estado?: string } = {}) => {
+    let alcance = "";
+    const calls: Call[] = [];
+    const desafioDeLaEmpresa = {
+      id: DESAFIO,
+      organization_id: opciones.desafioPropio ? ORG_OPERADOR : ORG_EMPRESA,
+      title: "Frío en poscosecha",
+      matchable: true,
+    };
+    const candidato = {
+      id: CANDIDATO,
+      organization_id: ORG_EMPRESA,
+      challenge_id: DESAFIO,
+      capability_id: "cap-1",
+      status: opciones.estado ?? "en_shortlist",
+    };
+    const tx = {
+      calls,
+      query(sql: string, params: unknown[] = []) {
+        calls.push({ sql, params });
+        const fijado = /set_config\('vt\.alcance', '([a-z]*)'/.exec(sql);
+        if (fijado) alcance = fijado[1]!;
+        const ve = opciones.desafioPropio || alcance === "matching";
+        if (/FROM challenge/.test(sql)) return Promise.resolve(ve ? [desafioDeLaEmpresa] : []);
+        if (/FROM match_candidate WHERE id/.test(sql)) return Promise.resolve(alcance === "matching" ? [candidato] : []);
+        if (/FROM match_candidate/.test(sql)) return Promise.resolve([]);
+        if (/FROM capability/.test(sql)) return Promise.resolve([capacidad]);
+        if (/FROM collaboration_invitation/.test(sql)) return Promise.resolve([]);
+        if (/INSERT INTO match_candidate|INSERT INTO collaboration_invitation|UPDATE match_candidate/.test(sql)) {
+          return Promise.resolve([{ ...candidato, organization_id: params[0] }]);
+        }
+        return Promise.resolve([{ id: "x" }]);
+      },
+    };
+    return tx;
+  };
+  const alcancesDe = (tx: { calls: Call[] }) =>
+    tx.calls
+      .filter((c) => c.sql.includes("vt.alcance"))
+      .map((c) => (/'matching'/.test(c.sql) ? "matching" : /set_config\('vt\.alcance', ''/.test(c.sql) ? "retirado" : "otro"));
+
+  it("el operador, sobre el desafío AJENO, declara el alcance de matching con la persona de la sesión, y lo retira", async () => {
+    const tx = baseConAlcance();
+    await proponerCandidato(tx, operador, DESAFIO, "cap-1", { origin: "manual", rationale: FUNDAMENTO });
+    expect(alcancesDe(tx)).toEqual(["matching", "retirado"]);
+    const declaracion = tx.calls.find((c) => /'matching'/.test(c.sql))!;
+    expect(declaracion.sql).toContain("vt.identity_id");
+    expect(declaracion.params).toEqual([PERSONA]);
+  });
+
+  it("lo que propone el operador es de la DUEÑA del desafío, leída de la base; el evento va a la bitácora del operador y nombra a la dueña", async () => {
+    const tx = baseConAlcance();
+    await proponerCandidato(tx, operador, DESAFIO, "cap-1", { origin: "manual", rationale: FUNDAMENTO });
+    const insert = tx.calls.find((c) => c.sql.includes("INSERT INTO match_candidate"))!;
+    expect(insert.params[0]).toBe(ORG_EMPRESA);
+    expect(insert.params[6], "quien propone es la persona de la sesión").toBe(PERSONA);
+    const evento = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    expect(evento.params[0], "la bitácora es la de quien actuó").toBe(ORG_OPERADOR);
+    expect(JSON.parse(String(evento.params[6]))).toMatchObject({ organizationId: ORG_EMPRESA });
+  });
+
+  it("el operador, sobre un desafío PROPIO, va por el camino de siempre: sin alcance", async () => {
+    const tx = baseConAlcance({ desafioPropio: true });
+    await proponerCandidato(tx, operador, DESAFIO, "cap-1", { origin: "manual", rationale: FUNDAMENTO });
+    expect(alcancesDe(tx)).toEqual([]);
+    const evento = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    expect(JSON.parse(String(evento.params[6]))).not.toHaveProperty("organizationId");
+  });
+
+  it("quien NO es operador nunca declara el alcance de matching: lo ajeno es 404", async () => {
+    for (const kind of ["empresa", "universidad", undefined]) {
+      const tx = baseConAlcance();
+      const otro: RequestContext = { ...operador, organizationKind: kind };
+      await expect(listarCandidatosDe(tx, otro)).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+      expect(alcancesDe(tx), String(kind)).toEqual([]);
+    }
+  });
+
+  it("el operador sobre un candidato ajeno: lista corta con su sello, invitación a nombre de la dueña", async () => {
+    const tx = baseConAlcance({ estado: "propuesto" });
+    await ponerEnShortlist(tx, operador, CANDIDATO);
+    expect(alcancesDe(tx)).toEqual(["matching", "retirado"]);
+    const update = tx.calls.find((c) => c.sql.includes("UPDATE match_candidate"))!;
+    expect(update.params, "el sello de la lista corta es la persona de la sesión").toEqual([CANDIDATO, PERSONA]);
+
+    const tx2 = baseConAlcance();
+    await invitar(tx2, operador, CANDIDATO, {});
+    const insert = tx2.calls.find((c) => c.sql.includes("INSERT INTO collaboration_invitation"))!;
+    expect(insert.params[0]).toBe(ORG_EMPRESA);
+    expect(insert.params[3]).toBe(PERSONA);
+    expect(alcancesDe(tx2)).toEqual(["matching", "retirado"]);
+  });
+
+  it("si tampoco por el alcance aparece, es el MISMO 404 que lo que no existe", async () => {
+    const vacia = fakeTx(() => []);
+    await expect(ponerEnShortlist(vacia, operador, CANDIDATO)).rejects.toMatchObject({
+      code: "VT_NOT_FOUND",
+      message: "Ese candidato no existe o no está disponible.",
+    });
+  });
+
+  /** `listarCandidatos` no se importa arriba: se trae aquí para no tocar la cabecera. */
+  const listarCandidatosDe = async (tx: { query: (s: string, p?: unknown[]) => Promise<unknown> }, c: RequestContext) =>
+    (await import("./match.service")).listarCandidatos(tx, c, DESAFIO);
+});
