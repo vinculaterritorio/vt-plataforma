@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-14 (L-218 a L-220: 0094 aplicada en producción con autorización del dueño, 81 de 81 recibos; #360 y #361 cerradas; concilio de #355, #357, #359 y #314; PR #362 cerrado y rescatado)",
-  "rama": "main",
-  "sha": "6dd35419fa9720e2a3fa06fd30fccd7f58f150a3",
+  "actualizado": "2026-10-14 (L-222 · #358 en claude/lucid-gates-58krcc; sin mezclar)",
+  "rama": "claude/lucid-gates-58krcc",
+  "sha": "e840b7a383b63649682a89bd65bdb2fc62724f9c",
   "pr": null,
   "modulo_en_curso": "En construcción, en paralelo por orden del dueño (14-10): #364 (claude/364), #363 + portes del juez del PR #362 (claude/363), #357 interina protectora con la 0096 (claude/357), #359 guion y ensayo sobre copia, sin ejecutar en producción (claude/359), y #355 relación de observación cerrada por defecto con la 0097 (claude/355). En main local sin empujar: 3d2f1c91 (#332, criterio 3: un vacío no sale como 0), que espera la corrida completa del API.",
   "fase_actual": "Medido el 14-10 sobre a87215f3: pnpm gate «Todo pasa» (#360), desplegado y con pnpm vigilar exit 0. #361 integrada en f2119b14, con gate «Todo pasa» sobre 39845900.",
