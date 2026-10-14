@@ -1,0 +1,13 @@
+psql:<stdin>:25: ERROR:  insert or update on table "indicator_measurement" violates foreign key constraint "indicator_measurement_nivel_de_su_definicion"
+DETAIL:  Key is not present in table "indicator_definition".
+psql:<stdin>:43: ERROR:  new row for relation "indicator_measurement" violates check constraint "indicator_measurement_ambito_coherente"
+psql:<stdin>:53: ERROR:  new row violates row-level security policy for table "indicator_measurement"
+psql:<stdin>:63: ERROR:  new row for relation "indicator_measurement" violates check constraint "indicator_measurement_fuente_no_vacia"
+psql:<stdin>:73: ERROR:  new row for relation "indicator_measurement" violates check constraint "indicator_measurement_ventana_coherente"
+psql:<stdin>:83: ERROR:  duplicate key value violates unique constraint "indicator_measurement_unica"
+psql:<stdin>:96: ERROR:  new row for relation "indicator_definition" violates check constraint "indicator_definition_firma_coherente"
+psql:<stdin>:105: ERROR:  new row for relation "indicator_definition" violates check constraint "indicator_definition_firma_completa"
+psql:<stdin>:138: ERROR:  new row violates row-level security policy for table "indicator_measurement"
+psql:<stdin>:140: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:<stdin>:141: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:<stdin>:145: ERROR:  current transaction is aborted, commands ignored until end of transaction block

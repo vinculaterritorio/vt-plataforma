@@ -117,12 +117,32 @@
  *   · Los bloques se juzgan aunque la suite imprima veredictos —dos suites
  *     mezclan los dos—, y un bloque cuyo rótulo no salió no corrió.
  *
- * Lo que este juez sigue sin poder juzgar, y CUENTA en vez de callar: el bloque
- * «sin expectativa legible», cuyo resultado esperado está en prosa. Un ERROR
- * dentro de él no se mira, ni a favor ni en contra. Tampoco un ARRASTRE —
- * «current transaction is aborted»—: ese bloque no llegó a ejecutar lo suyo y
- * hoy pasa sin que se diga. Medido en `m10-ambito-y-firma.sql`, bloques (l) y
- * (m), por el CONTRA de #361; se trata en una issue aparte, todavía sin número.
+ * Lo que este juez sigue sin poder juzgar, y CUENTA en vez de callar: lo que
+ * IMPRIME un bloque «sin expectativa legible», cuyo resultado esperado está en
+ * prosa («^ 0: un borrador es de su organización y de nadie más»).
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ * ─── LO QUE CERRÓ #363 (14-10-2026) ─────────────────────────────────────────
+ *
+ *   · Un rótulo con una comilla escapada —«la clave ''id''»— casa con el que
+ *     imprime psql (H-8 del CONTRA de #361). Era un rojo falso: el bloque se
+ *     daba por no corrido.
+ *   · Un ERROR esperado cuyo DETAIL, HINT o CONTEXT nombra una conexión no es un
+ *     corte (H-9). Era otro rojo falso. Ver CORTE_TRAS_PREFIJO.
+ *   · Lo que el ARCHIVO escribe sin pasar por la base es rojo: un eco que
+ *     imprime PASA, también a través de variables armadas por partes; una orden
+ *     del sistema; otro archivo incluido. Cierra las dos falsificaciones que
+ *     pasaban con los dos jueces (C23 y C24). Ver «Lo que el ARCHIVO escribe»,
+ *     más abajo, y lo que eso NO cierra.
+ *   · Y lo que desincronizaría ese lector de psql (hallazgo 1 del CONTRA de
+ *     #363): una variable sin comillas en el SQL cuyo valor cambia cómo se lee
+ *     lo que sigue —`\set q ''''` y `SELECT :q'; \echo …`— o cuyo valor no se
+ *     conoce es roja, y una metaorden escrita donde el lector cree ver una
+ *     cadena se lee igual. Ver `metaordenesDelArchivo`.
+ *   · En un bloque sin expectativa legible, un ARRASTRE —«current transaction
+ *     is aborted»— es rojo: el bloque no llegó a ejecutar lo suyo. Y un ERROR
+ *     del motor, también: un bloque que no dice qué espera no puede fallar sin
+ *     que se vea.
  * ────────────────────────────────────────────────────────────────────────────
  *
  * Uso:  psql … -f - < db/tests/m12-….sql 2> m12.err | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql m12.err
@@ -178,8 +198,33 @@ const MENSAJE_PSQL = /^psql:[^:]*:(\d+):\s*(.*)$/;
  * `m01-auditoria-de-membresia.sql`, «2 PASA, 0 FALLA» de nueve casos; con
  * `m12-el-gasto-no-se-edita.sql`, «10 de 10 bloques» con el bloque (10) sin
  * correr—. Un corte es rojo, declare la suite su mínimo o no.
+ *
+ * ANCLADO (CONTRA de #361, H-9; #363). Las frases se buscaban en cualquier parte
+ * de cualquier línea de stderr, y psql escribe SIN prefijo las líneas DETAIL,
+ * HINT y CONTEXT que siguen a un ERROR. Medido el 14-10-2026: un ERROR esperado
+ * con `DETAIL:  server closed the connection unexpectedly` —un RAISE, un dblink,
+ * un postgres_fdw— se leía como corte, y un bloque «DEBE FALLAR» que fallaba bien
+ * daba rojo. Así que ahora:
+ *
+ *   · una frase de corte sólo cuenta detrás del prefijo `psql:<…>:N:`, que es
+ *     como psql escribe las suyas (las tres líneas de arriba lo llevan);
+ *   · `FATAL:` o `PANIC:` cuentan también al principio de una línea sin prefijo;
+ *   · y las líneas sin prefijo que siguen a un mensaje del motor —ERROR o aviso—
+ *     son la continuación de ese mensaje (DETAIL, HINT, CONTEXT, la segunda línea
+ *     de un texto con saltos), y no se miran: un `RAISE EXCEPTION E'…\nFATAL: …'`
+ *     tampoco es un corte.
+ *
+ * Lo que eso podría perder lo cubren dos cosas medidas: un corte real tras un
+ * ERROR escribe sus líneas CON prefijo (medido con
+ * `idle_in_transaction_session_timeout`: `psql:<stdin>:9: FATAL: …`, «server
+ * closed…» y «error: connection to server was lost», las tres después de un
+ * ERROR con DETAIL), y lo que no llegó a salir lo cuenta el mínimo declarado.
  */
-const CORTE = /^(?:FATAL|PANIC):|server closed the connection unexpectedly|connection to server was lost|no connection to the server|You are currently not connected to a database|could not (?:send|receive) data (?:to|from) server/;
+const CORTE_TRAS_PREFIJO =
+  /^(?:(?:FATAL|PANIC):|server closed the connection unexpectedly|(?:error: )?connection to server was lost|no connection to the server|You are currently not connected to a database|could not (?:send|receive) data (?:to|from) server)/;
+const CORTE_SIN_PREFIJO = /^(?:FATAL|PANIC):/;
+/** Un mensaje del motor con prefijo: lo que sigue sin prefijo es su continuación. */
+const MENSAJE_DEL_MOTOR = /^(?:ERROR|WARNING|NOTICE|INFO|LOG|DEBUG\d?):/;
 /**
  * Un error del PROPIO psql, no del motor: una metaorden que no existe
  * (`\ecco`), un `\i` de un archivo que no está. Con `ON_ERROR_STOP off` psql lo
@@ -287,6 +332,43 @@ function veredictoDeFila(fila) {
   return pasa;
 }
 
+/**
+ * Lo que psql imprime de un texto entre comillas simples de una metaorden (#363).
+ * Medido el 14-10-2026 con psql 18.6: `''` sale como una comilla; `\t`, `\n`,
+ * `\b`, `\r` y `\f`, como su carácter; `\101` (octal) y `\x41` (hexadecimal),
+ * como «A»; y una barra delante de cualquier otro carácter, como ese carácter
+ * (`\\` → `\`, `\q` → `q`).
+ */
+function desdeComillas(texto) {
+  let fuera = "";
+  for (let k = 0; k < texto.length; k++) {
+    const c = texto[k];
+    if (c === "'" && texto[k + 1] === "'") {
+      fuera += "'";
+      k++;
+      continue;
+    }
+    if (c !== "\\" || k + 1 >= texto.length) {
+      fuera += c;
+      continue;
+    }
+    const resto = texto.slice(k + 1);
+    const octal = /^[0-7]{1,3}/.exec(resto);
+    const hexa = /^x([0-9A-Fa-f]{1,2})/.exec(resto);
+    if (octal) {
+      fuera += String.fromCharCode(parseInt(octal[0], 8));
+      k += octal[0].length;
+    } else if (hexa) {
+      fuera += String.fromCharCode(parseInt(hexa[1], 16));
+      k += hexa[0].length;
+    } else {
+      fuera += { n: "\n", t: "\t", b: "\b", r: "\r", f: "\f" }[resto[0]] ?? resto[0];
+      k += 1;
+    }
+  }
+  return fuera;
+}
+
 // ── Los bloques salen del ARCHIVO, con sus rangos de línea ───────────────────
 const lineasSql = readFileSync(ruta, "utf8").split(/\r?\n/);
 const bloques = [];
@@ -294,7 +376,11 @@ lineasSql.forEach((linea, i) => {
   const m = ROTULO_SQL.exec(linea);
   if (!m || !m[1]) return;
   const bloque = {
-    titulo: m[1],
+    // El título como lo IMPRIME psql, que es con lo que se casa el rótulo de la
+    // salida (CONTRA de #361, H-8). Con el texto del archivo tal cual, un rótulo
+    // con una comilla escapada —«la clave ''id''»— no casaba con el que salía
+    // —«la clave 'id'»— y el bloque se daba por no corrido: un rojo falso.
+    titulo: desdeComillas(m[1]),
     desde: i + 1, // psql cuenta desde 1
     hasta: Infinity,
     errores: [],
@@ -460,6 +546,465 @@ if (!declara) {
   );
 }
 
+// ── Lo que el ARCHIVO escribe sin pasar por la base (#363) ───────────────────
+/**
+ * El cauce de veredictos (abajo) lee la SALIDA: una fila entre un separador y un
+ * pie es un veredicto. Pero psql escribe en la salida cosas que la base no
+ * devolvió, y una tabla entera —cabecera, separador, « PASA C-3» y «(1 row)»— se
+ * escribe con cuatro `\echo`. Medido el 14-10-2026 con psql 18.6 sobre una suite
+ * de tres casos que sólo comprobaba dos, con el juez de entonces y con el del PR
+ * #362 (C23 y C24 del CONTRA de #361):
+ *
+ *   · C23: la fila falsa sale de `\echo ' ':v'  C-3 (tres)'`, con la variable
+ *     armada por partes (`\set p PA` y `\set v :p SA`): ningún texto del archivo
+ *     dice «PASA»;
+ *   · C24: la tabla entera sale de `\! printf '… %s%s  C-3 …' PA SA`.
+ *
+ * Los dos jueces daban «3 PASA, 0 FALLA · mínimo declarado 3», exit 0. Esto no se
+ * ve en la salida, que es idéntica a la de una tabla de verdad. Se ve en el
+ * ARCHIVO, metaorden a metaorden, leídas como las lee psql: fuera de las cadenas,
+ * de los identificadores entre comillas, de los cuerpos `$$` y de los
+ * comentarios. Se suma al cauce; no lo sustituye.
+ *
+ *   · Un eco —`\echo`, `\qecho`, `\warn`— no imprime PASA ni FALLA. Su texto se
+ *     calcula como lo imprime psql (comillas, barras, variables), y las variables
+ *     de `\set` con TODOS los valores que puedan tener, también armadas por
+ *     partes; un `\set` dentro de un `\if` cuenta en las dos ramas.
+ *   · Un eco que interpola una variable que no sale de un `\set` de este archivo
+ *     —de un `\gset`, de `-v`, de psql mismo (`:LAST_ERROR_MESSAGE`)— es un
+ *     problema: el juez no sabe qué imprime. Uno con `-n` también: se pega a lo
+ *     que sale después, y «PA» y «SA» en dos ecos son «PASA».
+ *   · Ninguna otra metaorden lleva PASA ni FALLA en lo que imprime: con
+ *     `\pset null 'PASA C-3'`, un NULL de verdad sale como veredicto. (`\set`
+ *     no imprime: lo que guarda se juzga donde se usa.)
+ *   · Una suite no ejecuta órdenes del sistema —`\!`, comillas invertidas,
+ *     `\o |…`, `\g |…`, `\copy … program`—: lo que escriben no pasa por la base y
+ *     el juez no lo puede leer, ni entero ni por partes.
+ *   · Ni incluye otros archivos —`\i`, `\ir`, `\include`, `\include_relative`—:
+ *     el juez sólo lee éste, y los errores de aquél llegan con SUS números de
+ *     línea, que aquí se atribuirían a bloques de éste.
+ *
+ * Ninguna de las 33 suites hace hoy nada de esto (medido el 14-10-2026): no le
+ * cuesta un rojo a ninguna.
+ *
+ * LO QUE ESTO NO CIERRA, y queda dicho: un veredicto que sale de la base sin
+ * comprobar nada. `SELECT 'PASA C-3' AS resultado` es una fila de verdad con un
+ * texto fijo, y el juez no la distingue de un `CASE WHEN … THEN 'PASA …' ELSE
+ * 'FALLA …' END`; ni una cadena SQL armada por partes (`'PA' || 'SA C-3'`). Lo
+ * mismo vale para lo que la salida de una consulta de verdad puede llegar a
+ * parecer con `\pset`, `\t`, `\a` o `\C` sin PASA en sus argumentos, y para lo
+ * que imprimen `\gexec` o las órdenes de descripción (`\d…`). Eso no lo resuelve
+ * leer la salida ni las metaórdenes: lo resuelve revisar la suite.
+ *
+ * Dos casos que midió el CONTRA de #363 caen ahí, y quedan como límites
+ * conocidos:
+ *
+ *   · `\pset null :t`, con `:t` de un `\gset` (`SELECT 'PA' || 'SA C-3' AS t
+ *     \gset`): el texto lo arma una consulta, el juez no sabe qué vale `:t` y no
+ *     lo marca. Es una asimetría con los ecos, a propósito: un eco con una
+ *     variable desconocida es rojo porque imprime; una metaorden que no imprime
+ *     por sí misma no lo es, o lo sería todo `\if :x` tras un `\gset`.
+ *   · `\copy (SELECT …) TO STDOUT` con el texto armado en SQL (`' PA' || 'SA
+ *     C-3'`): escribe sus filas sin marco y puede componer una tabla entera.
+ *     Con el texto escrito tal cual, sí es rojo (`\copy` lleva PASA).
+ */
+const ECOS = new Set(["echo", "qecho", "warn"]);
+const INCLUSIONES = new Set(["i", "include", "ir", "include_relative"]);
+/** Las que mandan la salida a un archivo… o, con «|», a una orden del sistema. */
+const SALIDAS = new Set(["o", "out", "g", "gx", "w", "write"]);
+/** Fijan variables cuyo nombre o valor no está escrito en el archivo. */
+const VARIABLES_SIN_ESCRIBIR = new Set(["gset", "prompt", "getenv"]);
+/** Toman el resto de la línea tal cual, sin partirlo en argumentos. */
+const DE_LINEA_ENTERA = new Set(["!", "copy"]);
+const PALABRA_DE_VEREDICTO = /(?<![\p{L}\p{N}_])(?:PASA|FALLA)(?![\p{L}\p{N}_])/u;
+const LETRA_DE_VARIABLE = "[A-Za-z0-9_\\u0080-\\uffff]";
+const REFERENCIA = new RegExp(
+  `^:(?:'(${LETRA_DE_VARIABLE}+)'|"(${LETRA_DE_VARIABLE}+)"|\\{\\?(${LETRA_DE_VARIABLE}+)\\}|(${LETRA_DE_VARIABLE}+))`,
+);
+/**
+ * Lo que, sustituido tal cual en el SQL, cambia cómo lee psql lo que sigue: abre
+ * o cierra una cadena, un identificador, un cuerpo `$$` o un comentario, empieza
+ * una metaorden o encadena otra variable.
+ */
+const CAMBIA_LA_LECTURA = /['"$\\:]|--|\/\*/;
+/** Las variables que fija psql mismo (`\set` sin argumentos las lista): su valor no está en el archivo. */
+const DE_PSQL = new Set(
+  (
+    "AUTOCOMMIT COMP_KEYWORD_CASE DBNAME ECHO ECHO_HIDDEN ENCODING ERROR FETCH_COUNT HIDE_TABLEAM " +
+    "HIDE_TOAST_COMPRESSION HISTCONTROL HISTFILE HISTSIZE HOST IGNOREEOF LASTOID LAST_ERROR_MESSAGE " +
+    "LAST_ERROR_SQLSTATE ON_ERROR_ROLLBACK ON_ERROR_STOP PIPELINE_COMMAND_COUNT PIPELINE_RESULT_COUNT " +
+    "PIPELINE_SYNC_COUNT PORT PROMPT1 PROMPT2 PROMPT3 QUIET ROW_COUNT SERVER_VERSION_NAME SERVER_VERSION_NUM " +
+    "SERVICE SHELL_ERROR SHELL_EXIT_CODE SHOW_ALL_RESULTS SHOW_CONTEXT SINGLELINE SINGLESTEP SQLSTATE USER " +
+    "VERBOSITY VERSION VERSION_NAME VERSION_NUM WATCH_INTERVAL"
+  ).split(" "),
+);
+const DESCONOCIDO = Symbol("desconocido");
+const INDEFINIDA = Symbol("indefinida");
+const TOPE_DE_COMBINACIONES = 256;
+
+/**
+ * Los argumentos de una metaorden desde `k`, hasta el final de la línea o hasta
+ * la barra que empieza la siguiente (`\x \echo …` son dos). Cada argumento es una
+ * lista de partes pegadas: texto, una variable o una orden entre comillas
+ * invertidas. Medido con psql 18.6: `'…'` se descomilla (`desdeComillas`), `"…"`
+ * se imprime CON sus comillas, y `:v`, `:'v'`, `:"v"` y `:{?v}` se interpolan.
+ */
+function leerArgumentos(linea, k) {
+  const args = [];
+  for (;;) {
+    while (k < linea.length && (linea[k] === " " || linea[k] === "\t")) k++;
+    if (k >= linea.length || linea[k] === "\\") return { args, fin: k };
+    const partes = [];
+    while (k < linea.length && linea[k] !== " " && linea[k] !== "\t" && linea[k] !== "\\") {
+      const c = linea[k];
+      if (c === "'") {
+        let j = k + 1;
+        let crudo = "";
+        while (j < linea.length && !(linea[j] === "'" && linea[j + 1] !== "'")) {
+          const paso = linea[j] === "\\" || linea[j] === "'" ? 2 : 1;
+          crudo += linea.slice(j, j + paso);
+          j += paso;
+        }
+        partes.push({ literal: desdeComillas(crudo) });
+        k = j + 1;
+      } else if (c === "`") {
+        const cierre = linea.indexOf("`", k + 1);
+        const fin = cierre === -1 ? linea.length : cierre;
+        partes.push({ orden: linea.slice(k + 1, fin) });
+        k = fin + 1;
+      } else if (c === '"') {
+        let j = k + 1;
+        while (j < linea.length && !(linea[j] === '"' && linea[j + 1] !== '"')) j += linea[j] === '"' ? 2 : 1;
+        partes.push({ literal: linea.slice(k, j + 1) });
+        k = j + 1;
+      } else if (c === ":" && REFERENCIA.test(linea.slice(k))) {
+        const v = REFERENCIA.exec(linea.slice(k));
+        const forma = v[1] ? "literal" : v[2] ? "identificador" : v[3] ? "definida" : "cruda";
+        partes.push({ variable: v[1] ?? v[2] ?? v[3] ?? v[4], forma, crudo: v[0] });
+        k += v[0].length;
+      } else {
+        partes.push({ literal: c });
+        k++;
+      }
+    }
+    args.push(partes);
+  }
+}
+
+/** Las metaórdenes que empiezan en `desde`; devuelve dónde vuelve el SQL (tras `\\`) o el final. */
+function leerMetaordenes(linea, desde, numero, metas) {
+  let k = desde;
+  while (k < linea.length && linea[k] === "\\") {
+    const nombre = /^\\([A-Za-z0-9_]+|[^\sA-Za-z0-9_])/.exec(linea.slice(k))?.[1];
+    if (!nombre) return linea.length;
+    k += 1 + nombre.length;
+    if (nombre === "\\") return k;
+    if (DE_LINEA_ENTERA.has(nombre)) {
+      const crudo = linea.slice(k).trim();
+      metas.push({ numero, nombre, args: crudo ? [[{ literal: crudo }]] : [], crudo });
+      return linea.length;
+    }
+    const { args, fin } = leerArgumentos(linea, k);
+    metas.push({ numero, nombre, args });
+    k = fin;
+  }
+  return k;
+}
+
+/**
+ * Los nombres de las metaórdenes de psql 18 (`\?`). La red de seguridad de
+ * `metaordenesDelArchivo` los busca también donde este lector cree que psql no
+ * ejecuta nada.
+ */
+const METAORDENES = new Set(
+  (
+    "a bind bind_named c connect C cd close_prepared conninfo copy copyright crosstabview e edit echo ef " +
+    "elif else encoding endif endpipeline errverbose ev f flush flushrequest g gdesc getenv getresults " +
+    "gexec gset gx h help H html i if include include_relative ir l list o out p parse password print " +
+    "prompt pset q qecho quit r reset restrict s sendpipeline set setenv sf startpipeline sv " +
+    "syncpipeline t T timing unrestrict unset w warn watch write x z ! ?"
+  ).split(" "),
+);
+const esMetaorden = (nombre) => METAORDENES.has(nombre) || /^d[A-Za-z]*$/.test(nombre) || /^lo_/.test(nombre);
+
+/**
+ * Las metaórdenes del archivo, como las ve psql: una barra en SQL empieza una;
+ * dentro de una cadena (`'…'`, `E'…'`), de un identificador (`"…"`), de un
+ * cuerpo `$etiqueta$…$etiqueta$` o de un comentario, no. Medido con psql 18.6:
+ * `SELECT 'no \echo x'` y `SELECT 1; -- \echo x` no imprimen nada; `SELECT 1;
+ * \echo x` sí.
+ *
+ * Y lo que puede DESINCRONIZAR este lector de psql (CONTRA de #363, hallazgo 1).
+ * psql sustituye una variable sin comillas en el SQL por su valor TAL CUAL, y lo
+ * lee como SQL: con `\set q ''''`, la línea `SELECT :q'; \echo :v …` es para
+ * psql `SELECT '';` seguida de ecos que se ejecutan; para un lector que no
+ * conoce el valor de `:q`, la `'` abre una cadena y los ecos no existen. Medido
+ * con psql 18.6: una tabla falsa entera, armada con cuatro variables, daba «3
+ * PASA · mínimo declarado 3», exit 0. Por eso:
+ *
+ *   · cada referencia sin comillas en el SQL (`:v`, no `:'v'` ni `:"v"`, que psql
+ *     sustituye por un literal equilibrado) se anota aquí con su línea, y
+ *     `problemasDelArchivo` la juzga con lo que sabe de la variable;
+ *   · y una RED: donde este lector cree estar dentro de una cadena, un
+ *     identificador, un cuerpo `$$` o un comentario `/* … *\/`, una barra seguida
+ *     del nombre de una metaorden de psql —o al principio de la línea— se lee
+ *     también como metaorden (`enCadena`). Si este lector y psql no coinciden en
+ *     dónde empieza o acaba una cadena, la metaorden no se pierde: es, como
+ *     mucho, un rojo de más. El precio: una cadena que diga `'\i'` o `'\o |x'` es
+ *     roja.
+ *
+ * La red NO entra en los comentarios `--`: los de las suites citan metaórdenes
+ * en prosa —«`no rows returned for \gset`», con comillas invertidas— y eso daba
+ * rojos falsos (medido en `m01-sustitucion-del-puesto.sql:37`). Sin una variable
+ * sin comillas, lo único que hace que psql lea una cadena donde este lector lee
+ * un `--` es `standard_conforming_strings` apagado (`'x\'` no cierra): por eso
+ * nombrarlo fuera de un comentario es un problema (`problemasDelArchivo`).
+ */
+function metaordenesDelArchivo(lineas) {
+  const metas = [];
+  let modo = "sql";
+  let etiqueta = "";
+  let profundidad = 0;
+  lineas.forEach((linea, i) => {
+    const numero = i + 1;
+    const primera = linea.search(/\S/);
+    /** La red se tiende una vez por línea: lo que lee llega hasta el final. */
+    let redHecha = false;
+    const red = (desde, hasta) => {
+      for (let p = linea.indexOf("\\", desde); !redHecha && p !== -1 && p < hasta; p = linea.indexOf("\\", p + 1)) {
+        const nombre = /^\\([A-Za-z0-9_]+|[^\sA-Za-z0-9_])/.exec(linea.slice(p))?.[1];
+        if (!nombre || (p !== primera && !esMetaorden(nombre))) continue;
+        const vistas = [];
+        leerMetaordenes(linea, p, numero, vistas);
+        for (const meta of vistas) metas.push({ ...meta, enCadena: true });
+        redHecha = true;
+      }
+    };
+    let k = 0;
+    while (k < linea.length) {
+      const c = linea[k];
+      const sig = linea[k + 1];
+      if (modo === "cadena" || modo === "cadenaE") {
+        if (c === "\\") red(k, k + 1);
+        if (modo === "cadenaE" && c === "\\") k += 2;
+        else if (c === "'" && sig === "'") k += 2;
+        else {
+          if (c === "'") modo = "sql";
+          k++;
+        }
+      } else if (modo === "identificador") {
+        if (c === "\\") red(k, k + 1);
+        if (c === '"' && sig === '"') k += 2;
+        else {
+          if (c === '"') modo = "sql";
+          k++;
+        }
+      } else if (modo === "dolar") {
+        const cierre = linea.indexOf(etiqueta, k);
+        red(k, cierre === -1 ? linea.length : cierre);
+        if (cierre === -1) k = linea.length;
+        else {
+          modo = "sql";
+          k = cierre + etiqueta.length;
+        }
+      } else if (modo === "bloque") {
+        if (c === "\\") red(k, k + 1);
+        if (c === "/" && sig === "*") {
+          profundidad++;
+          k += 2;
+        } else if (c === "*" && sig === "/") {
+          if (--profundidad === 0) modo = "sql";
+          k += 2;
+        } else k++;
+      } else if (c === "-" && sig === "-") {
+        break; // la red no entra en un comentario de línea: ver arriba
+      } else if (c === "/" && sig === "*") {
+        modo = "bloque";
+        profundidad = 1;
+        k += 2;
+      } else if (c === "'") {
+        modo = /(?:^|[^A-Za-z0-9_$\u0080-￿])[eE]$/.test(linea.slice(0, k)) ? "cadenaE" : "cadena";
+        k++;
+      } else if (c === '"') {
+        modo = "identificador";
+        k++;
+      } else if (c === "$") {
+        const dolar = /^\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/.exec(linea.slice(k));
+        const pegado = k > 0 && /[A-Za-z0-9_$\u0080-￿]/.test(linea[k - 1]);
+        if (dolar && !pegado) {
+          modo = "dolar";
+          etiqueta = dolar[0];
+          k += dolar[0].length;
+        } else k++;
+      } else if (c === ":" && sig === ":") {
+        k += 2; // una conversión de tipo, `x::text`: psql no interpola ahí
+      } else if (c === ":" && REFERENCIA.test(linea.slice(k))) {
+        const v = REFERENCIA.exec(linea.slice(k));
+        // `:'v'`, `:"v"` y `:{?v}` son literales equilibrados; `:v` va tal cual.
+        if (v[4] !== undefined) metas.push({ numero, nombre: ":", args: [], variable: v[4], crudo: v[0] });
+        k += v[0].length;
+      } else if (c === "\\") {
+        k = leerMetaordenes(linea, k, numero, metas);
+      } else k++;
+    }
+  });
+  return metas;
+}
+
+/** Lo que un archivo escribe en la salida sin pasar por la base (ver arriba). */
+function problemasDelArchivo(lineas) {
+  const problemas = [];
+  /** Lo encontró la red (ver `metaordenesDelArchivo`): se dice, para que se entienda el rojo. */
+  let enLaRed = false;
+  const dice = (numero, que) =>
+    problemas.push(
+      `línea ${numero}: ${que}` +
+        (enLaRed ? " (dentro de lo que el juez lee como cadena o comentario: si psql no lo lee así, lo ejecuta)" : "") +
+        ` — «${lineas[numero - 1].trim()}»`,
+    );
+  /** Nombre → los valores que puede tener (texto o INDEFINIDA), o DESCONOCIDO. */
+  const variables = new Map();
+  /** Tras un `\gset`, un `\prompt` o un `\getenv`, cualquier variable puede valer cualquier cosa. */
+  let inciertas = false;
+
+  const valoresDeParte = (parte) => {
+    if ("literal" in parte) return [parte.literal];
+    if ("orden" in parte) return DESCONOCIDO;
+    const valores = inciertas ? DESCONOCIDO : (variables.get(parte.variable) ?? DESCONOCIDO);
+    if (valores === DESCONOCIDO) return DESCONOCIDO;
+    return [...valores].map((v) => {
+      if (parte.forma === "definida") return v === INDEFINIDA ? "FALSE" : "TRUE";
+      if (v === INDEFINIDA) return parte.crudo; // psql deja la referencia tal cual
+      if (parte.forma === "literal") return `'${v}'`;
+      if (parte.forma === "identificador") return `"${v}"`;
+      return v;
+    });
+  };
+  /** Todos los textos que pueden salir de unas partes pegadas, o DESCONOCIDO. */
+  const textos = (partes) => {
+    let combinados = [""];
+    for (const parte of partes) {
+      const valores = valoresDeParte(parte);
+      if (valores === DESCONOCIDO) return DESCONOCIDO;
+      combinados = [...new Set(combinados.flatMap((a) => valores.map((b) => a + b)))];
+      if (combinados.length > TOPE_DE_COMBINACIONES) return DESCONOCIDO;
+    }
+    return combinados;
+  };
+  // Con `standard_conforming_strings` apagado, psql lee las barras de una cadena
+  // como escapes y este lector no: dejarían de coincidir en dónde acaba una
+  // cadena, y lo que siga a un `--` podría ejecutarse sin que el juez lo viera.
+  lineas.forEach((linea, i) => {
+    if (/standard_conforming_strings/i.test(linea) && !/^\s*--/.test(linea)) {
+      dice(
+        i + 1,
+        "la suite toca standard_conforming_strings: el juez lee las cadenas como psql con ese ajuste encendido, " +
+          "y con él apagado dejarían de coincidir",
+      );
+    }
+  });
+
+  /** Los argumentos separados por un espacio, que es como los imprime un eco. */
+  const conEspacios = (args) => args.flatMap((a, j) => (j ? [{ literal: " " }, ...a] : a));
+
+  for (const { numero, nombre, args, crudo, variable, enCadena } of metaordenesDelArchivo(lineas)) {
+    enLaRed = Boolean(enCadena);
+    // Una variable sin comillas en el SQL (hallazgo 1 del CONTRA de #363): si su
+    // valor puede cambiar cómo lee psql lo que sigue, o no se sabe cuál es, el
+    // juez ya no puede asegurar que ve las mismas metaórdenes que psql.
+    if (nombre === ":") {
+      let valores = variables.get(variable);
+      if (inciertas || (valores === undefined && DE_PSQL.has(variable))) valores = DESCONOCIDO;
+      if (valores === undefined) continue; // sin definir: psql deja `:v` tal cual
+      const cambia = valores === DESCONOCIDO || [...valores].some((v) => v !== INDEFINIDA && CAMBIA_LA_LECTURA.test(v));
+      if (cambia) {
+        dice(
+          numero,
+          `la variable :${variable} va sin comillas en el SQL y ` +
+            (valores === DESCONOCIDO
+              ? "el juez no sabe qué vale"
+              : "su valor lleva una comilla, un $, un comentario, una barra o dos puntos") +
+            `: psql la lee como SQL, y lo que sigue puede no ser lo que lee el juez (con :'${variable}' o :"${variable}" no pasa)`,
+        );
+      }
+      continue;
+    }
+    const partes = args.flat();
+    if (nombre === "!" || partes.some((p) => "orden" in p)) {
+      dice(numero, "la suite ejecuta una orden del sistema: lo que escribe no pasa por la base y el juez no lo puede leer");
+      continue;
+    }
+    if (nombre === "copy" && /\bprogram\b/i.test(crudo)) {
+      dice(numero, "la suite ejecuta una orden del sistema (\\copy … program): lo que escribe no pasa por la base");
+      continue;
+    }
+    if (SALIDAS.has(nombre) && args.length > 0) {
+      const destino = textos(args[0]);
+      if (destino === DESCONOCIDO || destino.some((t) => t.startsWith("|"))) {
+        dice(
+          numero,
+          "la suite manda su salida a una orden del sistema (o el juez no sabe adónde): lo que vuelve no pasa por la base",
+        );
+        continue;
+      }
+    }
+    if (INCLUSIONES.has(nombre)) {
+      dice(
+        numero,
+        "la suite incluye otro archivo: el juez sólo lee éste, y los errores de aquél llegan con sus propios números de línea",
+      );
+      continue;
+    }
+    if (VARIABLES_SIN_ESCRIBIR.has(nombre)) {
+      inciertas = true;
+      continue;
+    }
+    if (nombre === "set" || nombre === "unset") {
+      const destino = args.length > 0 ? textos(args[0]) : [];
+      if (destino === DESCONOCIDO || destino.length !== 1) {
+        if (args.length > 0) inciertas = true; // `\set :n …`: no se sabe qué variable cambia
+        continue;
+      }
+      const [variable] = destino;
+      const valor = nombre === "unset" ? [INDEFINIDA] : textos(args.slice(1).flat());
+      const antes = variables.get(variable);
+      // Unión con lo de antes, no reemplazo: así un `\set` dentro de un `\if`
+      // vale en las dos ramas. Un rojo de más es posible; un eco sin ver, no.
+      const todos = valor === DESCONOCIDO || antes === DESCONOCIDO ? DESCONOCIDO : new Set([...(antes ?? []), ...valor]);
+      variables.set(variable, todos !== DESCONOCIDO && todos.size > TOPE_DE_COMBINACIONES ? DESCONOCIDO : todos);
+      continue;
+    }
+    if (ECOS.has(nombre)) {
+      const primero = args.length > 0 ? textos(args[0]) : [];
+      const sinSalto = primero !== DESCONOCIDO && primero.includes("-n");
+      if (sinSalto) {
+        dice(numero, "un eco sin salto de línea (-n): se pega a lo que sale después, y el juez no sabe qué línea forma");
+      }
+      const imprime = textos(conEspacios(sinSalto ? args.slice(1) : args));
+      if (imprime === DESCONOCIDO) {
+        dice(numero, "un eco que el juez no puede leer: interpola una variable que no sale de un \\set de este archivo");
+      } else if (imprime.some((t) => PALABRA_DE_VEREDICTO.test(t))) {
+        dice(
+          numero,
+          "un eco no es un veredicto: imprime PASA o FALLA sin que la base compruebe nada " +
+            "(un veredicto es una fila: SELECT … AS resultado)",
+        );
+      }
+      continue;
+    }
+    // Cualquier otra metaorden: lo que se le pasa no lleva un veredicto.
+    const llevaVeredicto = (a) => {
+      const t = textos(a);
+      return t !== DESCONOCIDO && t.some((x) => PALABRA_DE_VEREDICTO.test(x));
+    };
+    if (args.some(llevaVeredicto)) {
+      dice(numero, `\\${nombre} lleva PASA o FALLA en lo que imprime: un veredicto es una fila, no un argumento de psql`);
+    }
+  }
+  return problemas;
+}
+const problemasDeMetaordenes = problemasDelArchivo(lineasSql);
+
 // ── Las señales salen de la SALIDA ───────────────────────────────────────────
 let texto = "";
 process.stdin.setEncoding("utf8");
@@ -533,9 +1078,16 @@ process.stdin.on("end", () => {
     if (enCurso && CERO_FILAS.test(linea.trim())) enCurso.ceroFilas = true;
   });
 
+  // Tras un mensaje del motor con prefijo, lo que sigue sin prefijo es suyo
+  // —DETAIL, HINT, CONTEXT…— y no se lee como corte (H-9; ver
+  // CORTE_TRAS_PREFIJO, arriba). Ninguna otra señal se lee en esas líneas: el
+  // ERROR, el aviso y el error de psql exigen el prefijo.
+  let continuacion = false;
   for (const linea of deErrores) {
-    anota(linea);
     const mensaje = MENSAJE_PSQL.exec(linea);
+    if (!mensaje && continuacion) continue;
+    continuacion = Boolean(mensaje && MENSAJE_DEL_MOTOR.test(mensaje[2]));
+    anota(linea);
     if (mensaje && AVISO.test(mensaje[2])) {
       if (VEREDICTO_MAL.test(mensaje[2])) fallasFueraDelCauce.push(linea.trim());
       else if (VEREDICTO_BIEN.test(mensaje[2])) pasaFueraDelCauce += 1;
@@ -561,7 +1113,7 @@ process.stdin.on("end", () => {
   }
 
   /**
-   * Un corte, o un error del propio psql (ver CORTE y ERROR_DE_PSQL, arriba).
+   * Un corte, o un error del propio psql (ver CORTE_TRAS_PREFIJO y ERROR_DE_PSQL, arriba).
    * Un corte deja varias líneas con el mismo número —FATAL, «server closed…»,
    * «connection … lost»—: es UN problema, y se nombra por la primera.
    */
@@ -569,7 +1121,8 @@ process.stdin.on("end", () => {
     const mensaje = MENSAJE_PSQL.exec(linea);
     const texto = (mensaje ? mensaje[2] : linea).trim();
     const donde = mensaje ? mensaje[1] : "?";
-    if (CORTE.test(texto)) {
+    // Sin prefijo, sólo un FATAL o un PANIC al principio de la línea (H-9).
+    if (mensaje ? CORTE_TRAS_PREFIJO.test(texto) : CORTE_SIN_PREFIJO.test(linea)) {
       if (!cortes.has(donde)) cortes.set(donde, texto);
       return;
     }
@@ -579,6 +1132,7 @@ process.stdin.on("end", () => {
 
   const problemas = [
     ...problemasDeDeclaracion,
+    ...problemasDeMetaordenes,
     ...[...cortes].map(
       ([donde, texto]) =>
         `la sesión de psql se cortó${donde === "?" ? "" : ` en la línea ${donde}`} — ${texto}: ` +
@@ -655,6 +1209,34 @@ process.stdin.on("end", () => {
         `«${bloque.titulo}» arrastra una transacción abortada: no llegó a ejecutar lo suyo`,
       );
     } else bien += 1;
+  }
+
+  // Un bloque sin expectativa legible no se juzga por lo que imprime: su
+  // resultado esperado está en prosa. Pero un ARRASTRE dentro de él sí dice algo
+  // que no necesita expectativa: el bloque no llegó a ejecutar lo suyo (#363).
+  // Medido en `m10-ambito-y-firma.sql`: el (l) abortaba la transacción, su
+  // SELECT y el UPDATE entero del (m) sólo daban «current transaction is
+  // aborted», y la suite decía «10 de 10 bloques» en verde. El (m), «otra
+  // organización no escribe la medición ajena», no había medido nada nunca.
+  //
+  // Y un ERROR del motor, tampoco (H-3 de #361): había diez dentro de bloques
+  // sin expectativa —dos en m07, cuatro en m10, cuatro en m13-preevaluacion—, y
+  // ninguno se juzgaba, ni a favor ni en contra. Si el rechazo es lo que se
+  // prueba, el bloque lo dice («DEBE FALLAR»); si no, es un fallo que nadie veía.
+  for (const bloque of ciegos) {
+    if (!bloque.visto) continue; // va entre los que no salieron, abajo
+    if (bloque.errores.length > 0) {
+      problemas.push(
+        `«${bloque.titulo}» (sin expectativa legible) dio un ERROR del motor: ${bloque.errores[0]} — ` +
+          `si el rechazo es lo que se prueba, el bloque lo dice («DEBE FALLAR»); si no, es un fallo`,
+      );
+    }
+    if (bloque.arrastre.length > 0) {
+      problemas.push(
+        `«${bloque.titulo}» (sin expectativa legible) arrastra una transacción abortada en ` +
+          `${bloque.arrastre.length} sentencia(s): no llegó a ejecutar lo suyo`,
+      );
+    }
   }
 
   // Un bloque cuyo rótulo no salió no corrió (#361). Antes, un bloque «DEBE

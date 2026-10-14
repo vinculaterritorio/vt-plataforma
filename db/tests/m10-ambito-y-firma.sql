@@ -2,7 +2,7 @@
 -- donde mas tienta agregar de mas: una medicion que cruza organizaciones sin
 -- decirlo parece un total y es una fuga.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 10 PASA
+-- juez: al menos 12 PASA
 \set ON_ERROR_STOP off
 \set UNACH    '00000000-0000-4000-8000-000000000001'
 \set AGRICOLA '00000000-0000-4000-8000-000000000004'
@@ -129,20 +129,39 @@ SELECT set_config('vt.identity_id', '', true);
 SELECT set_config('vt.organization_id', :'AGRICOLA', true);
 SELECT count(*) AS visibles_para_agricola FROM indicator_measurement;
 
+-- (l) y (m), corregidos el 14-10-2026 (#363). Hasta entonces el (l) se llamaba
+-- «pero SI veria una de plataforma» y anotaba «ojo: la escritura de plataforma
+-- pasa porque la politica propia no la cubre». El motor la RECHAZA, y el rechazo,
+-- fuera de un SAVEPOINT, abortaba la transacción: el SELECT del (l) y el UPDATE
+-- entero del (m) sólo daban «current transaction is aborted». Ninguno de los dos
+-- tenía una expectativa que el juez pudiera leer, y la suite daba «10 de 10
+-- bloques»: el (m) no había medido nada nunca.
+--
+-- Qué debe pasar en el (l) lo dice la 0015 (`0015_indicadores.sql`, políticas 2 y
+-- 3 de `indicator_measurement`): una cifra de plataforma se escribe SÓLO sin
+-- inquilino fijado —la calcula un proceso por lotes que no actúa a nombre de
+-- nadie—; desde el contexto de una organización, nunca, «o cualquier institución
+-- podría publicar una cifra a nombre de toda la plataforma». Es lo que hace el
+-- motor, y es la opción más protectora: el bloque lo exige.
+--
+-- Lo que el título de antes prometía —que Agrícola SÍ ve una medición de
+-- plataforma (política 2)— no lo mide esta suite: aquel SELECT nunca llegó a
+-- correr, y para medirlo hace falta escribir la medición sin inquilino.
 \echo ''
-\echo '=== (l) pero SI veria una de plataforma ==='
+\echo '=== (l) DEBE FALLAR: desde una organizacion no se escribe una medicion de plataforma ==='
 SELECT set_config('vt.organization_id', :'UNACH', true);
+SAVEPOINT l;
 INSERT INTO indicator_measurement
   (definition_id, scope_level, period_start, period_end, value, source)
 SELECT id, 'plataforma', '2026-08-01', '2026-08-31', 5, 'consulta de plataforma'
   FROM indicator_definition WHERE code = 'M-01';
-\echo '     ^ ojo: la escritura de plataforma pasa porque la politica propia no la cubre...'
-SELECT set_config('vt.organization_id', :'AGRICOLA', true);
-SELECT count(*) AS plataforma_visible_desde_agricola FROM indicator_measurement;
+\echo '     ^ la de plataforma solo se escribe sin inquilino (0015, politica 3)'
+ROLLBACK TO l;
 
 \echo ''
-\echo '=== (m) Agricola intenta ESCRIBIR sobre la medicion de UnACh ==='
-UPDATE indicator_measurement SET value = 999 WHERE scope_level = 'organizacion';
-\echo '     ^ debe decir UPDATE 0'
+\echo '=== (m) DEBE FALLAR EN SILENCIO: Agricola intenta ESCRIBIR sobre la medicion de UnACh ==='
+SELECT set_config('vt.organization_id', :'AGRICOLA', true);
+UPDATE indicator_measurement SET value = 999 WHERE organization_id = :'UNACH';
+\echo '     ^ debe decir UPDATE 0: la medicion de UnACh no existe para Agricola'
 
 ROLLBACK;

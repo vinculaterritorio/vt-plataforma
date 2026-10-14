@@ -1,5 +1,5 @@
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 8 PASA
+-- juez: al menos 12 PASA
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set IDENT '00000000-0000-4000-8000-000000000031'
@@ -19,7 +19,7 @@ SELECT set_config('vt.organization_id', :'UNACH', true);
 SAVEPOINT s1;
 INSERT INTO funding_prescreen (organization_id, call_id, subject_type, subject_id, origin, outcome, rationale)
 VALUES (:'UNACH','f3000000-0000-4000-8000-000000000001','organization',:'UNACH','ia','aprobado','Cumple los criterios principales del instrumento.');
-\echo '     ^ la palabra de una decision no existe en su vocabulario'
+\echo '     ^ debe fallar: la palabra de una decision no existe en su vocabulario'
 ROLLBACK TO s1;
 
 \echo ''
@@ -27,6 +27,7 @@ ROLLBACK TO s1;
 SAVEPOINT s2;
 INSERT INTO funding_prescreen (organization_id, call_id, subject_type, subject_id, origin, outcome, rationale)
 VALUES (:'UNACH','f3000000-0000-4000-8000-000000000001','organization',:'UNACH','manual','rechazado','No cumple los criterios principales del instrumento.');
+\echo '     ^ debe fallar: tampoco esa palabra es de una pre-evaluacion'
 ROLLBACK TO s2;
 
 \echo ''
@@ -49,7 +50,7 @@ INSERT INTO funding_application (id, organization_id, call_id, title, status, su
 VALUES ('f5000000-0000-4000-8000-000000000001',:'UNACH','f3000000-0000-4000-8000-000000000001','Postulacion Voucher','presentada','2026-09-01');
 SAVEPOINT s5;
 UPDATE funding_application SET official_result='adjudicado' WHERE id='f5000000-0000-4000-8000-000000000001';
-\echo '     ^ una recomendacion de IA no puede inventar una URL y una fecha de verificacion'
+\echo '     ^ debe fallar: una recomendacion de IA no puede inventar una URL y una fecha de verificacion'
 ROLLBACK TO s5;
 
 \echo ''
@@ -57,7 +58,7 @@ ROLLBACK TO s5;
 SAVEPOINT s6;
 UPDATE funding_application SET official_result='probable', result_source_url='https://www.corfo.cl/r', result_verified_on=CURRENT_DATE
  WHERE id='f5000000-0000-4000-8000-000000000001';
-\echo '     ^ los dos vocabularios son disjuntos'
+\echo '     ^ debe fallar: los dos vocabularios son disjuntos'
 ROLLBACK TO s6;
 
 \echo ''

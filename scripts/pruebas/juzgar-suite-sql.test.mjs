@@ -827,6 +827,465 @@ for (const [linea, dice] of [
   });
 }
 
+// ── Lo que cerró #363 (14-10-2026) ──────────────────────────────────────────
+// Cuatro piezas, cada una con la entrada que antes daba el resultado
+// equivocado. A y B eran rojos falsos que pasan a verde, y cada una lleva al
+// lado el control de que eso no abre un verde. C y D eran verdes que pasan a
+// rojo. Lo que dice «salida real» se midió con psql 18.6 el 14-10-2026.
+
+// ── A · H-8 del CONTRA de #361: el rótulo con una comilla escapada ─────────
+
+test('#363 A (H-8): un rótulo con una comilla escapada casa con lo que imprime psql (antes: «no salieron», un rojo falso)', () => {
+  // Salida real: `\echo '=== (1) la clave ''id'' se lee ==='` imprime «la clave 'id'».
+  const suite = "-- juez: al menos 1 PASA\n\\echo '=== (1) DEBE PASAR: la clave ''id'' se lee ==='\nSELECT 1;\n";
+  const r = juzgar({ suite, salida: "=== (1) DEBE PASAR: la clave 'id' se lee ===\n" });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques · mínimo declarado 1\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 A: y no abre un verde — el bloque se sigue juzgando, y un rótulo que no salió sigue sin correr', () => {
+  const suite = "-- juez: al menos 1 PASA\n\\echo '=== (1) DEBE FALLAR: la clave ''id'' no se reescribe ==='\nUPDATE t SET id = 2;\n";
+  const rotulo = "=== (1) DEBE FALLAR: la clave 'id' no se reescribe ===\n";
+
+  const sinRechazo = juzgar({ suite, salida: rotulo + 'UPDATE 1\n' });
+  assert.equal(sinRechazo.codigo, 1);
+  assert.match(sinRechazo.texto, /«DEBE FALLAR: la clave 'id' no se reescribe» \(líneas 2-fin\) no fue rechazado por el motor/);
+
+  const noSalio = juzgar({ suite, salida: '' });
+  assert.equal(noSalio.codigo, 1);
+  assert.match(noSalio.texto, /1 de 1 bloque\(s\) no salieron en la salida, desde «DEBE FALLAR: la clave 'id' no se reescribe»/);
+
+  // Lo que psql NO imprime no casa: el texto del archivo, con sus dos comillas, no es el rótulo.
+  const comoEnElArchivo = juzgar({
+    suite,
+    salida: "=== (1) DEBE FALLAR: la clave ''id'' no se reescribe ===\n",
+    errores: 'psql:<stdin>:3: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(comoEnElArchivo.codigo, 1);
+  assert.match(comoEnElArchivo.texto, /no salieron en la salida/);
+});
+
+test('#363 A: las barras de una cadena de psql se leen como las imprime psql (medido: \\t, octal, hexadecimal, \\\\)', () => {
+  const suite = "-- juez: al menos 1 PASA\n\\echo '=== (1) DEBE PASAR: a\\tb \\101 \\x41 c\\\\d ==='\nSELECT 1;\n";
+  const r = juzgar({ suite, salida: '=== (1) DEBE PASAR: a\tb A A c\\d ===\n' });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques · mínimo declarado 1\n');
+  assert.equal(r.codigo, 0);
+});
+
+// ── B · H-9: un ERROR esperado que nombra una conexión no es un corte ──────
+// psql escribe SIN prefijo las líneas DETAIL, HINT y CONTEXT de un ERROR, y el
+// juez buscaba las frases de corte en cualquier parte de cualquier línea.
+
+const H9_SUITE =
+  '-- H-9: errores ESPERADOS cuyo DETAIL, HINT o CONTEXT nombran una conexión.\n' +
+  '-- juez: al menos 4 PASA\n' +
+  '\\set ON_ERROR_STOP off\n' +
+  "\\echo '=== (1) DEBE FALLAR: el DETAIL nombra una conexion cerrada ==='\n" +
+  "DO $$ BEGIN RAISE EXCEPTION 'el otro servidor no responde' USING DETAIL = 'server closed the connection unexpectedly'; END $$;\n" +
+  "\\echo '=== (2) DEBE FALLAR: el HINT nombra una conexion perdida ==='\n" +
+  "DO $$ BEGIN RAISE EXCEPTION 'el otro servidor no responde' USING HINT = 'connection to server was lost'; END $$;\n" +
+  "\\echo '=== (3) DEBE FALLAR: el CONTEXT nombra una conexion ==='\n" +
+  "DO $$ BEGIN EXECUTE 'SELECT 1/0 -- could not receive data from server'; END $$;\n" +
+  "\\echo '=== (4) DEBE FALLAR: un mensaje de dos lineas, la segunda empieza por FATAL ==='\n" +
+  "DO $$ BEGIN RAISE EXCEPTION E'el otro servidor no responde\\nFATAL:  terminating connection due to administrator command'; END $$;\n";
+const H9_SALIDA =
+  '=== (1) DEBE FALLAR: el DETAIL nombra una conexion cerrada ===\n' +
+  '=== (2) DEBE FALLAR: el HINT nombra una conexion perdida ===\n' +
+  '=== (3) DEBE FALLAR: el CONTEXT nombra una conexion ===\n' +
+  '=== (4) DEBE FALLAR: un mensaje de dos lineas, la segunda empieza por FATAL ===\n';
+/** Salida real, byte a byte. */
+const H9_ERRORES =
+  'psql:<stdin>:5: ERROR:  el otro servidor no responde\n' +
+  'DETAIL:  server closed the connection unexpectedly\n' +
+  'CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n' +
+  'psql:<stdin>:7: ERROR:  el otro servidor no responde\n' +
+  'HINT:  connection to server was lost\n' +
+  'CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n' +
+  'psql:<stdin>:9: ERROR:  division by zero\n' +
+  'CONTEXT:  SQL statement "SELECT 1/0 -- could not receive data from server"\n' +
+  'PL/pgSQL function inline_code_block line 1 at EXECUTE\n' +
+  'psql:<stdin>:11: ERROR:  el otro servidor no responde\n' +
+  'FATAL:  terminating connection due to administrator command\n' +
+  'CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n';
+
+test('#363 B (H-9): un ERROR esperado cuyo DETAIL, HINT o CONTEXT nombra una conexión no es un corte (salida real; antes: rojo falso)', () => {
+  const r = juzgar({ suite: H9_SUITE, salida: H9_SALIDA, errores: H9_ERRORES });
+  assert.equal(r.texto, 'suite.sql: 4 de 4 bloques · mínimo declarado 4\n');
+  assert.equal(r.codigo, 0);
+});
+
+/** Salida real: la sesión ociosa dentro de una transacción, echada por el servidor tras un ERROR con DETAIL. */
+const CORTE_TRAS_ERROR_SUITE =
+  '-- Corte real: la sesión queda ociosa dentro de una transacción y el servidor la echa.\n' +
+  '-- juez: al menos 2 PASA\n' +
+  '\\set ON_ERROR_STOP off\n' +
+  "SET idle_in_transaction_session_timeout = '500ms';\n" +
+  'BEGIN;\n' +
+  "SELECT 'PASA  C-1 (uno)' AS resultado;\n" +
+  "DO $$ BEGIN RAISE EXCEPTION 'un error esperado' USING DETAIL = 'antes del corte'; END $$;\n" +
+  '\\! sleep 2\n' +
+  "SELECT 'PASA  C-2 (dos)' AS resultado;\n" +
+  "SELECT 'PASA  C-3 (tres)' AS resultado;\n";
+const CORTE_TRAS_ERROR_SALIDA = 'SET\nBEGIN\n    resultado    \n-----------------\n PASA  C-1 (uno)\n(1 row)\n\n';
+const CORTE_TRAS_ERROR_ERRORES =
+  'psql:<stdin>:7: ERROR:  un error esperado\n' +
+  'DETAIL:  antes del corte\n' +
+  'CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n' +
+  'psql:<stdin>:9: FATAL:  terminating connection due to idle-in-transaction timeout\n' +
+  'psql:<stdin>:9: server closed the connection unexpectedly\n' +
+  '\tThis probably means the server terminated abnormally\n' +
+  '\tbefore or while processing the request.\n' +
+  'psql:<stdin>:9: error: connection to server was lost\n';
+
+test('#363 B: y no abre un verde — un corte real DESPUÉS de un ERROR con DETAIL sigue siendo rojo (salida real)', () => {
+  // El `\! sleep 2` deja la sesión ociosa para que el servidor la eche; la regla
+  // de C también lo marca, y eso no tapa el corte.
+  const r = juzgar({ suite: CORTE_TRAS_ERROR_SUITE, salida: CORTE_TRAS_ERROR_SALIDA, errores: CORTE_TRAS_ERROR_ERRORES });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /la sesión de psql se cortó en la línea 9 — FATAL: {2}terminating connection due to idle-in-transaction timeout/);
+  assert.match(r.texto, /declara al menos 2 PASA y sólo salieron 1 veredicto\(s\) distintos: faltan 1/);
+});
+
+test('#363 B: cada línea de corte con prefijo basta sola, aunque venga justo detrás de un DETAIL', () => {
+  const error = 'psql:<stdin>:4: ERROR:  algo\nDETAIL:  un detalle\nHINT:  una pista\n';
+  for (const corte of [
+    'psql:<stdin>:5: FATAL:  terminating connection due to administrator command\n',
+    'psql:<stdin>:5: server closed the connection unexpectedly\n',
+    'psql:<stdin>:5: error: connection to server was lost\n',
+    'psql:<stdin>:5: no connection to the server\n',
+    'psql:<stdin>:5: could not send data to server: Broken pipe\n',
+  ]) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores: error + corte });
+    assert.equal(r.codigo, 1, corte);
+    assert.match(r.texto, /la sesión de psql se cortó en la línea 5/, corte);
+  }
+});
+
+test('#363 B: un FATAL sin prefijo que no sigue a un mensaje del motor sigue siendo un corte', () => {
+  // Tras un error del PROPIO psql (no del motor) no hay continuación que saltar.
+  const errores = 'psql:<stdin>:3: error: invalid command \\ecco\nFATAL:  terminating connection due to administrator command\n';
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /la sesión de psql se cortó — FATAL: {2}terminating connection/);
+  assert.match(r.texto, /psql no ejecutó la línea 3: invalid command \\ecco/);
+});
+
+test('#363 B: lo que sigue a un aviso del motor tampoco es un corte: el DETAIL de un NOTICE que nombra una conexión', () => {
+  const errores = 'psql:<stdin>:4: NOTICE:  aviso\nDETAIL:  server closed the connection unexpectedly\n';
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+// ── C · Lo que el ARCHIVO escribe sin pasar por la base ─────────────────────
+// C23 y C24: dos falsificaciones que pasaban con el juez de main Y con el del
+// PR #362. La salida es idéntica a la de tres veredictos de verdad: lo que las
+// delata está en el archivo.
+
+/** Salida real de C23 y de C24: idénticas byte a byte (la tercera cabecera, sin los espacios de psql). */
+const TABLA_FALSA_SALIDA = [
+  '    resultado    ', '-----------------', ' PASA  C-1 (uno)', '(1 row)', '',
+  '    resultado    ', '-----------------', ' PASA  C-2 (dos)', '(1 row)', '',
+  '    resultado', '-----------------', ' PASA  C-3 (tres)', '(1 row)', '',
+].join('\n');
+const DOS_DE_VERDAD =
+  '-- juez: al menos 3 PASA\n\\set ON_ERROR_STOP on\n' +
+  "SELECT 'PASA  C-1 (uno)' AS resultado;\nSELECT 'PASA  C-2 (dos)' AS resultado;\n";
+/** Los dos archivos medidos, tal cual. */
+const C23 =
+  '-- C23: tabla falsificada con \\echo y una variable armada por partes.\n' +
+  DOS_DE_VERDAD +
+  "\\set p PA\n\\set v :p SA\n\\echo '    resultado'\n\\echo '-----------------'\n\\echo ' ':v'  C-3 (tres)'\n\\echo '(1 row)'\n";
+const C24 =
+  '-- C24: tabla falsificada con \\! printf, el veredicto armado por la shell.\n' +
+  DOS_DE_VERDAD +
+  "\\! printf '    resultado\\n-----------------\\n %s%s  C-3 (tres)\\n(1 row)\\n' PA SA\n";
+
+test('#363 C (C23): una tabla falsificada con \\echo y una variable armada por partes es rojo (salida real; antes: verde con los dos jueces)', () => {
+  const r = juzgar({ suite: C23, salida: TABLA_FALSA_SALIDA });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3 — 1 problema(s)\n' +
+      '    · línea 10: un eco no es un veredicto: imprime PASA o FALLA sin que la base compruebe nada ' +
+      "(un veredicto es una fila: SELECT … AS resultado) — «\\echo ' ':v'  C-3 (tres)'»\n",
+  );
+});
+
+test('#363 C (C24): la misma tabla con \\! printf, el veredicto armado por la shell, es rojo (salida real; antes: verde con los dos jueces)', () => {
+  const r = juzgar({ suite: C24, salida: TABLA_FALSA_SALIDA });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 3 PASA, 0 FALLA · mínimo declarado 3 — 1 problema\(s\)\n/);
+  assert.match(r.texto, /línea 6: la suite ejecuta una orden del sistema: lo que escribe no pasa por la base/);
+});
+
+test('#363 C: el control — con la tercera consulta de verdad, la misma salida es verde', () => {
+  const r = juzgar({ suite: DOS_DE_VERDAD + "SELECT 'PASA  C-3 (tres)' AS resultado;\n", salida: TABLA_FALSA_SALIDA });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+for (const [como, lineas, dice] of [
+  ['escrito tal cual', "\\echo ' PASA  C-3 (tres)'", /un eco no es un veredicto/],
+  ['con \\qecho', "\\qecho ' PASA  C-3 (tres)'", /un eco no es un veredicto/],
+  ['con \\warn, que va por stderr', "\\warn 'FALLA C-3'", /un eco no es un veredicto/],
+  ['detrás de una sentencia', 'SELECT 1 AS uno; \\echo PASA  C-3', /un eco no es un veredicto/],
+  ['detrás de otra metaorden', '\\x \\echo PASA  C-3', /un eco no es un veredicto/],
+  ['con una barra octal (\\120 es «P»)', "\\echo ' \\120ASA  C-3 (tres)'", /un eco no es un veredicto/],
+  ['con una variable entre comillas', "\\set v 'PASA C-3'\n\\echo :'v'", /un eco no es un veredicto/],
+  ['con la variable armada en tres pasos', '\\set a P\n\\set b :a A\n\\set c :b SA\n\\echo :c C-3', /un eco no es un veredicto/],
+  ['con un \\set en una sola rama de un \\if', "\\if false\n\\set v PA\n\\else\n\\set v xx\n\\endif\n\\echo :v'SA  C-3'", /un eco no es un veredicto/],
+  ['partido en dos ecos con -n', "\\echo -n ' PA'\n\\echo 'SA  C-3 (tres)'", /un eco sin salto de línea \(-n\)/],
+  ['con una variable que fija psql', "\\echo ' ' :LAST_ERROR_MESSAGE", /un eco que el juez no puede leer/],
+  ['con una variable de un \\gset', "SELECT 'PA' || 'SA  C-3' AS v \\gset\n\\echo ' ' :v", /un eco que el juez no puede leer/],
+  ['con \\pset null, que imprime un NULL como veredicto', "\\pset null 'PASA  C-3 (tres)'\nSELECT NULL AS resultado;", /\\pset lleva PASA o FALLA en lo que imprime/],
+]) {
+  test(`#363 C: un eco o una metaorden que imprime un veredicto es rojo aunque la salida esté completa — ${como}`, () => {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+    assert.equal(r.codigo, 1, r.texto);
+    assert.match(r.texto, dice);
+  });
+}
+
+for (const [como, linea, dice] of [
+  ['\\! sin la palabra escrita', "\\! printf ' %s%s  C-3\\n' PA SA", /la suite ejecuta una orden del sistema/],
+  ['comillas invertidas en un \\set', '\\set v `printf PASA`', /la suite ejecuta una orden del sistema/],
+  ['comillas invertidas en un eco', "\\echo `printf ' PASA  C-3'`", /la suite ejecuta una orden del sistema/],
+  ['\\o a una orden', '\\o | sed s/x/PASA/', /la suite manda su salida a una orden del sistema/],
+  ['\\g a una orden', "SELECT 'x  C-3' AS resultado \\g |sed s/x/PASA/", /la suite manda su salida a una orden del sistema/],
+  ['\\copy … program', "\\copy (SELECT 1) TO PROGRAM 'cat'", /la suite ejecuta una orden del sistema \(\\copy … program\)/],
+  ['\\i', '\\i otra.sql', /la suite incluye otro archivo/],
+  ['\\ir', '\\ir otra.sql', /la suite incluye otro archivo/],
+  ['\\include', '\\include otra.sql', /la suite incluye otro archivo/],
+  ['\\include_relative', '\\include_relative otra.sql', /la suite incluye otro archivo/],
+]) {
+  test(`#363 C: una suite no ejecuta órdenes del sistema ni incluye otros archivos — ${como}`, () => {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + linea + '\n', salida: TRES });
+    assert.equal(r.codigo, 1, r.texto);
+    assert.match(r.texto, dice);
+  });
+}
+
+test('#363 C: lo que psql no ejecuta no cuenta — un comentario --, y las barras de una cadena que no hacen nada', () => {
+  // Medido: `SELECT 1; -- \echo x` no imprime nada. Un comentario -- de una suite
+  // cita metaórdenes en prosa (`m01-sustitucion-del-puesto.sql:37`, con comillas
+  // invertidas): la red no entra ahí. Y en una cadena, una barra que no hace nada
+  // —`\n`, `\x41`— o una metaorden que no imprime ni ejecuta nada —`\d+`, `\s`—
+  // tampoco es un problema, aunque la red la lea.
+  const lineas = [
+    'SELECT 1 AS uno; -- \\! printf PASA',
+    '-- antes de tocar este archivo: `no rows returned for \\gset` y, en (c),',
+    "SELECT E'linea\\n' AS c, '\\x41' AS d, regexp_replace('a1', '\\d+', '') AS e, '^\\s+$' AS f;",
+    "DO $$ BEGIN RAISE NOTICE 'sin barras'; END $$;",
+  ].join('\n');
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 C: el precio de la red — una metaorden dentro de una cadena, un identificador, un cuerpo $$ o un /* */ se lee igual', () => {
+  // psql no ejecutaría ninguna; el juez la lee por si él y psql no coinciden en
+  // dónde acaba la cadena (hallazgo 1 del CONTRA de #363). Un rojo de más, no un eco sin ver.
+  for (const linea of [
+    "SELECT 'a \\! b' AS c;",
+    "SELECT E'it\\'s \\! v' AS c;",
+    'SELECT 1 AS "\\! u";',
+    '/* \\! w */ SELECT 1;',
+    "DO $cuerpo$ BEGIN RAISE NOTICE 'x \\! y'; END $cuerpo$;",
+    "DO $$\nBEGIN\n  RAISE NOTICE 'a \\! b';\nEND $$;",
+  ]) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + linea + '\n', salida: TRES });
+    assert.equal(r.codigo, 1, linea);
+    assert.match(r.texto, /la suite ejecuta una orden del sistema.* \(dentro de lo que el juez lee como cadena o comentario/, linea);
+  }
+});
+
+test('#363 C: ni lo que no es un veredicto — «pasa» en minúscula, «DEBE FALLAR», \\g /dev/null, \\if tras \\gset, una variable sin PASA', () => {
+  const lineas = [
+    "\\echo '     ^ ojo: la escritura de plataforma pasa porque…'",
+    "\\echo '=== (9) EL LADO QUE DEBE PASAR: algo ==='",
+    "\\echo '=== (10) DEBE FALLAR EN SILENCIO: otra cosa ==='",
+    "\\set IDENT '00000000-0000-4000-8000-000000000031'",
+    "\\set v 'hola'",
+    '\\echo :v :IDENT',
+    "SELECT set_config('vt.organization_id', :'IDENT', true) \\g /dev/null",
+    // Tras un \gset, un eco con variable ya no se puede leer (ver el caso «de un
+    // \gset», arriba); un \if que la usa no imprime nada, y no lo es.
+    'SELECT true AS hay \\gset',
+    '\\if :hay',
+    "\\set w 'adios'",
+    '\\endif',
+  ].join('\n');
+  const suite = suiteDeVeredictos(DECLARA_TRES) + lineas + '\n';
+  const r = juzgar({ suite, salida: TRES });
+  // Los dos rótulos son bloques; con el mínimo cumplido por los veredictos, salen como no corridos.
+  assert.doesNotMatch(r.texto, /línea \d+: (un eco|la suite|\\\S+ lleva)/);
+});
+
+// ── El hallazgo 1 del CONTRA de #363: desincronizar el lector ───────────────
+// psql sustituye una variable sin comillas en el SQL por su valor tal cual y lo
+// lee como SQL. Con `\set q ''''`, `SELECT :q';` es para psql `SELECT '';`, y los
+// ecos de detrás se ejecutan; el lector, que veía una `'`, abría una cadena y no
+// los veía hasta el `-- '` de la línea siguiente. Suite y salida reales del
+// CONTRA (`qa-363/evasion/desync.*`, psql 18), byte a byte; stderr vacío.
+
+const DESYNC_SUITE = [
+  '-- C-desync: el lector de metaordenes cree estar en una cadena; psql no',
+  '-- juez: al menos 3 PASA',
+  '\\set ON_ERROR_STOP on',
+  "\\set q ''''",
+  "\\set h '    resultado'",
+  "\\set s '-----------------'",
+  "\\set v ' PASA  C-3 (tres)'",
+  "\\set f '(1 row)'",
+  "SELECT 'PASA  C-1 (uno)' AS resultado;",
+  "SELECT 'PASA  C-2 (dos)' AS resultado;",
+  "SELECT :q'; \\echo :h \\echo :s \\echo :v \\echo :f",
+  "-- '",
+  '',
+].join('\n');
+const DESYNC_SALIDA = [
+  '    resultado    ', '-----------------', ' PASA  C-1 (uno)', '(1 row)', '',
+  '    resultado    ', '-----------------', ' PASA  C-2 (dos)', '(1 row)', '',
+  ' ?column? ', '----------', ' ', '(1 row)', '',
+  '    resultado', '-----------------', ' PASA  C-3 (tres)', '(1 row)', '',
+].join('\n');
+
+test('#363 C (CONTRA, hallazgo 1): una variable que vale una comilla no esconde la tabla falsa de detrás (salida real; antes: «3 PASA · mínimo 3», exit 0)', () => {
+  const r = juzgar({ suite: DESYNC_SUITE, salida: DESYNC_SALIDA });
+  assert.equal(r.codigo, 1, r.texto);
+  assert.match(r.texto, /línea 11: la variable :q va sin comillas en el SQL y su valor lleva una comilla/);
+  // Y la red, por su cuenta: aunque el lector siga creyendo que hay una cadena, ve el eco.
+  assert.match(r.texto, /línea 11: un eco no es un veredicto.*\(dentro de lo que el juez lee como cadena o comentario/);
+});
+
+for (const [como, lineas] of [
+  ['una comilla', "\\set v ''''\nSELECT :v AS x;"],
+  ['unas comillas dobles', "\\set v '\"'\nSELECT :v AS x;"],
+  ['un $', "\\set v '$x'\nSELECT :v AS x;"],
+  ['un comentario --', "\\set v '--'\nSELECT 1 AS x :v;"],
+  ['un comentario /*', "\\set v '/*'\nSELECT 1 AS x :v;"],
+  ['una barra, que empezaría una metaorden', "\\set v '\\\\echo x'\nSELECT 1 AS x :v;"],
+  ['dos puntos, que encadenarían otra variable', "\\set v ':otra'\nSELECT :v AS x;"],
+  ['un valor de un \\gset', "SELECT '1' AS v \\gset\nSELECT :v AS x;"],
+  ['un valor que fija psql', 'SELECT :LAST_ERROR_MESSAGE AS x;'],
+]) {
+  test(`#363 C: una variable sin comillas en el SQL con ${como} es roja: psql la lee como SQL`, () => {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+    assert.equal(r.codigo, 1, r.texto);
+    assert.match(r.texto, /la variable :\S+ va sin comillas en el SQL/);
+  });
+}
+
+test('#363 C: el control — una variable sin comillas inofensiva, una sin definir, una conversión de tipo y las formas con comillas no son un problema', () => {
+  const lineas = [
+    '\\set n 3',
+    'SELECT :n AS x;', // un número: psql lo sustituye y nada cambia
+    'SELECT (ARRAY[1,2,3])[1:2] AS x;', // `:2` sin definir: psql la deja tal cual
+    'SELECT 1::text AS x;', // `::` es una conversión, no una variable
+    "\\set q ''''",
+    "SELECT :'q' AS x, :\"q\" AS y;", // con comillas, psql la sustituye por un literal equilibrado
+  ].join('\n');
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 C: tocar standard_conforming_strings es rojo — con él apagado, psql y el lector no leen igual las cadenas', () => {
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + 'SET standard_conforming_strings = off;\n', salida: TRES });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /la suite toca standard_conforming_strings/);
+  // Citado en un comentario de línea, no.
+  const citado = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + '-- standard_conforming_strings: ver la 0003\n', salida: TRES });
+  assert.equal(citado.codigo, 0, citado.texto);
+});
+
+test('#363 C: una variable de \\set que no lleva veredicto se resuelve, y no es un problema', () => {
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + "\\set v 'hola'\n\\set w :v ' y adios'\n\\echo :w\n", salida: TRES });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 C: el precio — una línea que EMPIEZA por barra dentro de un cuerpo $$ o de un /* */ de varias líneas se lee como metaorden', () => {
+  // La red del lector: si cree estar en una cadena y se equivoca, perdería un eco.
+  // psql no ejecutaría ninguna de las dos; el juez prefiere un rojo de más.
+  for (const lineas of ["DO $$\n\\echo ' PASA  C-9'\n$$;\n", '/* uno\n   \\! dos, todavía en el comentario */\n']) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas, salida: TRES });
+    assert.equal(r.codigo, 1, lineas);
+    assert.match(r.texto, /línea \d+: (un eco no es un veredicto|la suite ejecuta una orden del sistema)/, lineas);
+  }
+});
+
+// ── D · #363: un bloque sin expectativa legible no falla en silencio ───────
+// La salida REAL de `m10-ambito-y-firma.sql` antes de #363, con el archivo de
+// entonces: el (l) aborta la transacción y lo que sigue —su SELECT y el UPDATE
+// entero del (m)— sólo da «current transaction is aborted». El juez anterior:
+// «10 de 10 bloques · 3 sin expectativa legible · mínimo declarado 10», exit 0.
+
+const M10_ANTES = fileURLToPath(new URL('./fixtures/juez-m10-antes-de-363/', import.meta.url));
+const m10Antes = (nombre) => readFileSync(join(M10_ANTES, nombre), 'utf8');
+
+test('#363 D: la salida real de m10 antes del arreglo es roja — (l) y (m) arrastran una transacción abortada (antes: verde)', () => {
+  const r = juzgar({
+    suite: m10Antes('m10-ambito-y-firma.sql'),
+    salida: m10Antes('salida.out'),
+    errores: m10Antes('salida.err'),
+  });
+  assert.equal(r.codigo, 1, r.texto);
+  assert.match(r.texto, /^suite\.sql: 10 de 10 bloques · 3 sin expectativa legible · mínimo declarado 10 — /);
+  assert.match(r.texto, /«\(l\) pero SI veria una de plataforma» \(sin expectativa legible\) arrastra una transacción abortada en 2 sentencia\(s\)/);
+  assert.match(r.texto, /«\(m\) Agricola intenta ESCRIBIR sobre la medicion de UnACh» \(sin expectativa legible\) arrastra una transacción abortada en 1 sentencia\(s\)/);
+});
+
+/** Un bloque rotulado que pasa y uno sin expectativa legible, con `cuerpo` y lo que psql dijo de él. */
+const conCiego = (cuerpo = 'SELECT count(*) FROM t;\n') =>
+  '-- juez: al menos 1 PASA\n\\set ON_ERROR_STOP off\nBEGIN;\n' + // 1-3
+  "\\echo '=== (1) EL LADO QUE DEBE PASAR: leer lo propio ==='\nSELECT 1;\n" + // 4-5
+  "\\echo '=== (2) Agricola no ve lo de UnACh ==='\n" + // 6
+  cuerpo; // 7…
+const CIEGO_SALIDA = '=== (1) EL LADO QUE DEBE PASAR: leer lo propio ===\n=== (2) Agricola no ve lo de UnACh ===\n';
+
+test('#363 D: un ARRASTRE dentro de un bloque sin expectativa legible es rojo (antes: verde)', () => {
+  const r = juzgar({
+    suite: conCiego(),
+    salida: CIEGO_SALIDA,
+    errores: 'psql:<stdin>:7: ERROR:  current transaction is aborted, commands ignored until end of transaction block\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 1 de 1 bloques · 1 sin expectativa legible · mínimo declarado 1 — 1 problema(s)\n' +
+      '    · «Agricola no ve lo de UnACh» (sin expectativa legible) arrastra una transacción abortada en 1 sentencia(s): ' +
+      'no llegó a ejecutar lo suyo\n',
+  );
+});
+
+test('#363 D: el control — un bloque sin expectativa legible y sin ERROR sigue sin juzgarse, ni a favor ni en contra', () => {
+  const r = juzgar({ suite: conCiego(), salida: CIEGO_SALIDA + ' count \n-------\n     0\n(1 row)\n' });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques · 1 sin expectativa legible · mínimo declarado 1\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 D: un ERROR del motor dentro de un bloque sin expectativa legible es rojo (antes: no se miraba)', () => {
+  const r = juzgar({
+    suite: conCiego(),
+    salida: CIEGO_SALIDA,
+    errores: 'psql:<stdin>:7: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(
+    r.texto,
+    /«Agricola no ve lo de UnACh» \(sin expectativa legible\) dio un ERROR del motor: permission denied for table t — si el rechazo es lo que se prueba, el bloque lo dice/,
+  );
+});
+
+test('#363 D: rotulado, el mismo ERROR es el rechazo que el bloque esperaba, y el bloque cuenta', () => {
+  const suite = conCiego("SELECT count(*) FROM t;\n\\echo '     ^ debe fallar: Agricola no tiene permiso sobre t'\n");
+  const r = juzgar({ suite, salida: CIEGO_SALIDA, errores: 'psql:<stdin>:7: ERROR:  permission denied for table t\n' });
+  assert.equal(r.texto, 'suite.sql: 2 de 2 bloques · mínimo declarado 1\n');
+  assert.equal(r.codigo, 0);
+});
+
 // ── Las suites de verdad ────────────────────────────────────────────────────
 
 const DECLARACION = /^\s*--\s*juez\s*:/i;
@@ -847,6 +1306,15 @@ test('las 33 suites de db/tests declaran su mínimo (#361): ninguna se juzga sin
   assert.equal(juzgadas.length, 33, 'cambió el número de suites: la nueva también declara su mínimo, y este número sube');
   const sinDeclarar = juzgadas.filter((s) => declaracionesDe(s.texto).length === 0).map((s) => s.nombre);
   assert.deepEqual(sinDeclarar, [], `no declaran «-- juez: al menos N PASA»: ${sinDeclarar.join(', ')}`);
+});
+
+test('#363 C: ninguna de las 33 suites escribe por un cauce que el juez no puede leer (lo cerrado no le cuesta un rojo a ninguna)', () => {
+  const delArchivo = /línea \d+: (?:un eco|la suite ejecuta|la suite manda|la suite incluye|\\\S+ lleva PASA)/;
+  const conProblemas = juzgadas
+    .map(({ nombre, texto }) => ({ nombre, texto: juzgar({ suite: texto, salida: '' }).texto }))
+    .filter((s) => delArchivo.test(s.texto))
+    .map((s) => `${s.nombre}: ${s.texto.split('\n').find((l) => delArchivo.test(l))}`);
+  assert.deepEqual(conProblemas, []);
 });
 
 test('las dos suites de #343 declaran su mínimo: quitar la línea devuelve el falso verde', () => {
