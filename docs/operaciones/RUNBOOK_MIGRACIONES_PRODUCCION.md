@@ -324,7 +324,12 @@ retirada— y se comprueba lo de siempre: que pasa de una vez, los recibos y los
 conteos de datos. Si la migración retenida y las que se le adelantaron tocan los
 mismos objetos, el orden importa y hay que decidirlo antes, no en producción.
 
-**Hoy (13-10-2026).** No hay ninguna retenida. Lo estuvo la
+**Hoy (13-10-2026, noche).** Está retenida la
+`0094_la_respuesta_se_fecha_al_responder.sql`: está sellada, integrada y ensayada,
+y espera la autorización del dueño para aplicarse en producción (D-13.10, L-217).
+Sin esa línea, la próxima corrida de `migrar.mjs --aplicar` en producción la
+aplicaría sin orden. Se libera retirándola en el commit que asiente la
+autorización. Antes lo estuvo la
 `0092_la_necesidad_convertida_se_lee_en_su_region.sql`, que esperaba la web de
 #329: su línea se retiró en el commit que trae esa web. **Retirar la línea no la
 aplica**: en producción la `0092` sigue sin aplicar hasta la próxima migración,
@@ -377,14 +382,20 @@ la migración espera a que `pnpm vigilar` lo acredite.
 > posterior: `0094_la_respuesta_se_fecha_al_responder.sql` (sello
 > `ffebe1179e4ae25e49c7168437cdea8620e58a90`).
 
-**Dónde está producción (13-10-2026, L-213).** La 0089 y la 0093 **están
-aplicadas**: respaldo de las 19:50 UTC, ensayo previo sobre una copia con los
+**Dónde está producción (13-10-2026).** Leído a las 01:10 UTC del 14-10: 80
+recibos, el último la 0093, con la 0092 ya aplicada (L-216), y el API en
+`c55baafe`. **La 0094 no está aplicada y está retenida** (ver «Migraciones
+retenidas»). Antes, por L-213, la 0089 y la 0093 **se
+aplicaron** así: respaldo de las 19:50 UTC, ensayo previo sobre una copia con los
 propietarios de producción y `--como-produccion`, `migrar.mjs` como
 `vt_migrator`, 79 recibos (la 0092 retenida, sin recibo), y el API desplegado
 detrás (`f2ecad0`). Se migró con **0 invitaciones**: el relleno de la 0089 no
 tuvo nada que atribuir, así que lo del apartado 3 no pudo darse allí.
 
-**Queda por aplicar la 0094.**
+**Queda por aplicar la 0094**, con la orden del dueño: se retira su línea de
+`RETENIDAS.txt`, se ensaya sobre una copia fresca de producción y se corre
+`migrar.mjs`. El ensayo que consta más abajo se hizo sobre una copia **anterior a
+la 0092**; sobre una que ya la tenga, ver el asiento L-217.
 
 ### 1 · La 0094: lo que falta
 

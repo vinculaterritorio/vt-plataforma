@@ -19,3 +19,4 @@
 # docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md).
 #
 # Las líneas vacías y las que empiezan por «#» no cuentan.
+0094_la_respuesta_se_fecha_al_responder.sql · espera la autorización del dueño para aplicarla en producción (D-13.10, LEDGER L-217) · se retira esta línea en el commit que asienta esa autorización, tras el ensayo sobre una copia de producción que ya tenga la 0092
