@@ -1155,6 +1155,59 @@ describe("quien gestiona el matching (0095, #351)", () => {
     });
   });
 
+  /** Una base que deja leer como `baseConAlcance` y rechaza la escritura con ESA restricción. */
+  const rechazaCon = (restriccion: string, escritura: RegExp, estado = "en_shortlist") => {
+    const tx = baseConAlcance({ estado });
+    const query = tx.query.bind(tx);
+    tx.query = (sql: string, params: unknown[] = []) =>
+      escritura.test(sql)
+        ? Promise.reject(Object.assign(new Error("rechazada"), { code: "23514", constraint: restriccion }))
+        : query(sql, params);
+    return tx;
+  };
+
+  it("H2: la capacidad que la dueña no lee sale como 409 con qué hacer, sin nombres internos, al proponer y al invitar", async () => {
+    for (const [restriccion, accion] of [
+      [
+        "match_candidate_capacidad_que_la_duena_no_lee",
+        (tx: ReturnType<typeof baseConAlcance>) =>
+          proponerCandidato(tx, operador, DESAFIO, "cap-1", { origin: "manual", rationale: FUNDAMENTO }),
+      ],
+      [
+        "collaboration_invitation_capacidad_que_la_duena_no_lee",
+        (tx: ReturnType<typeof baseConAlcance>) => invitar(tx, operador, CANDIDATO, {}),
+      ],
+    ] as const) {
+      const tx = rechazaCon(restriccion, /INSERT INTO (match_candidate|collaboration_invitation)/);
+      const error = await accion(tx).catch((e: unknown) => e as { code: string; message: string });
+      expect(error, restriccion).toMatchObject({ code: "VT_CONFLICT" });
+      expect(error.message, restriccion).toContain("no está compartida con la organización dueña del desafío");
+      expect(error.message, restriccion).not.toMatch(/_/);
+    }
+  });
+
+  it("H3: si la base rechaza una hora que no es la de la transacción, es 409 y dice que no se guardó nada", async () => {
+    const casos = [
+      ["match_candidate_con_su_hora", /INSERT INTO match_candidate/, "propuesto",
+        (tx: ReturnType<typeof baseConAlcance>) =>
+          proponerCandidato(tx, operador, DESAFIO, "cap-1", { origin: "manual", rationale: FUNDAMENTO })],
+      ["match_candidate_con_su_hora", /UPDATE match_candidate/, "propuesto",
+        (tx: ReturnType<typeof baseConAlcance>) => ponerEnShortlist(tx, operador, CANDIDATO)],
+      ["match_candidate_con_su_hora", /UPDATE match_candidate/, "propuesto",
+        (tx: ReturnType<typeof baseConAlcance>) => descartarCandidato(tx, operador, CANDIDATO, "No calza con el alcance.")],
+      ["collaboration_invitation_envio_con_su_hora", /INSERT INTO collaboration_invitation/, "en_shortlist",
+        (tx: ReturnType<typeof baseConAlcance>) => invitar(tx, operador, CANDIDATO, {})],
+    ] as const;
+    for (const [restriccion, escritura, estado, accion] of casos) {
+      const error = await accion(rechazaCon(restriccion, escritura, estado)).catch(
+        (e: unknown) => e as { code: string; message: string },
+      );
+      expect(error, restriccion).toMatchObject({ code: "VT_CONFLICT" });
+      expect(error.message).toContain("No se guardó nada");
+      expect(error.message).not.toMatch(/_/);
+    }
+  });
+
   /** `listarCandidatos` no se importa arriba: se trae aquí para no tocar la cabecera. */
   const listarCandidatosDe = async (tx: { query: (s: string, p?: unknown[]) => Promise<unknown> }, c: RequestContext) =>
     (await import("./match.service")).listarCandidatos(tx, c, DESAFIO);
