@@ -107,10 +107,20 @@
 
 BEGIN;
 
--- ALTER TABLE toma ACCESS EXCLUSIVE sobre `match_candidate` y SHARE ROW
--- EXCLUSIVE sobre `challenge`. La espera es la de la 0091 y la 0096 —la mitad de
--- `deadlock_timeout`, entre 100 ms y 1 s—: si alguien las tiene ocupadas, la
--- migración aborta entera antes que encolar a la aplicación detrás.
+-- BLOQUEOS. `ALTER TABLE … NO FORCE ROW LEVEL SECURITY` toma ACCESS EXCLUSIVE
+-- sobre `match_candidate` Y sobre `challenge`, y los conserva hasta el COMMIT.
+-- Mientras la migración corre, NADIE lee ni escribe desafíos ni candidatos: las
+-- lecturas de `challenge` de la aplicación también esperan detrás de ella
+-- (medido por el CONTRA de #358 en `pg_locks`: un `SELECT count(*) FROM
+-- challenge` concurrente cayó por su propio lock_timeout). Con 0 candidatos en
+-- producción (13-10-2026) eso dura milisegundos, pero se aplica fuera de horas
+-- de uso (RUNBOOK_MIGRACIONES_PRODUCCION.md, «La 0099»).
+--
+-- La espera de abajo es la de la 0091 y la 0096 —la mitad de `deadlock_timeout`,
+-- entre 100 ms y 1 s— y SÓLO protege a la migración: si alguien ya tiene
+-- ocupada una de las dos tablas, la migración aborta entera en vez de quedarse
+-- esperando. No evita que, una vez tomados los bloqueos, la aplicación espere
+-- detrás de ella hasta el COMMIT.
 DO $espera$
 DECLARE
   detector_ms bigint;

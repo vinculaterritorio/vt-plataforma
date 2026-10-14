@@ -1382,13 +1382,34 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
      * motor que el candidato es de la dueña del desafío: el caso anterior mide
      * que el cruzado ya no entra; éste, que la dueña recupera lo suyo.
      */
-    // La premisa: sobre D2 no hay ningún candidato de la otra empresa.
+    // La otra empresa intenta ELLA, aquí y no en el caso anterior, colgar de D2
+    // un candidato suyo con la capacidad que la dueña va a proponer. Así este
+    // caso no depende de que otro lo haya preparado: sin la 0099 cae por sí
+    // mismo (entra, o lo rechaza otra cosa).
+    const intento = await migrador
+      .comoOrg(
+        ORG_ANDES_SPA,
+        `INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, status,
+                                      shortlisted_by, shortlisted_at, created_by)
+         VALUES ($1, $2, $3, 'manual', $4, 'en_shortlist', $5, now(), $5) RETURNING id`,
+        [ORG_ANDES_SPA, d2, capNoInvitada, FUNDAMENTO, identidadOtraEmpresa],
+      )
+      .then(
+        () => null,
+        (e: unknown) => e as { code?: string; constraint?: string },
+      );
+    expect(intento, "el candidato cruzado entró en la base").toMatchObject({
+      code: "23503",
+      constraint: "match_candidate_desafio_de_su_organizacion",
+    });
+
+    // Y sobre D2 no queda ningún candidato de la otra empresa.
     const cruzados = await migrador.comoOrg(
       ORG_ANDES_SPA,
       `SELECT 1 FROM match_candidate WHERE challenge_id = $1`,
       [d2],
     );
-    expect(cruzados.rowCount, "hay un candidato cruzado sobre D2: la 0099 no está aplicada").toBe(0);
+    expect(cruzados.rowCount, "hay un candidato cruzado sobre D2").toBe(0);
 
     // La dueña NO la tiene propuesta, y la búsqueda se la ofrece.
     const antes = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_EMPRESA));

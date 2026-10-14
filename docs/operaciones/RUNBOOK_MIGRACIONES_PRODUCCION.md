@@ -615,6 +615,29 @@ Por eso:
 
 ---
 
+## La 0099 (#358): bloquea también las LECTURAS de desafíos
+
+> Añadido el 14-10-2026, por el CONTRA de #358.
+> `0099_el_candidato_cuelga_de_un_desafio_de_su_organizacion.sql` abre una
+> ventana sin FORCE (`ALTER TABLE … NO FORCE ROW LEVEL SECURITY`) sobre
+> `match_candidate` **y `challenge`**, y eso toma **ACCESS EXCLUSIVE** sobre las
+> dos hasta el COMMIT.
+
+- Mientras corre, **ninguna lectura ni escritura de `challenge` ni de
+  `match_candidate` avanza**: las de la aplicación esperan detrás de la
+  migración. Lo midió el CONTRA en `pg_locks`: un `SELECT count(*) FROM
+  challenge` concurrente cayó por su propio `lock_timeout`.
+- Su `lock_timeout` (la mitad de `deadlock_timeout`) **sólo protege a la
+  migración**: si una de las dos tablas ya está ocupada, aborta entera. No
+  protege a la aplicación de esperar detrás de ella.
+- Con 0 candidatos en producción (13-10-2026; bloque 4e de
+  `consulta-invitaciones-vivas.sql`) dura milisegundos. **Se aplica igual fuera
+  de horas de uso.**
+- Antes de aplicarla, el bloque 4e («Y CUÁLES son») tiene que salir vacío: con
+  un solo candidato cruzado la 0099 **aborta** nombrándolo, y no decide nada.
+
+---
+
 ## `vt_schema_migration`: qué es y qué se hace con ella
 
 Producción tiene una tabla `vt_schema_migration(name, sha256, applied_at)` que
