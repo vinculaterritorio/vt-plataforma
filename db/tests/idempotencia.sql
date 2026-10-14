@@ -6,6 +6,8 @@
 -- organizaciones —dos tenants tienen que poder usar LA MISMA clave sin que la
 -- reserva de uno le niegue el paso al otro, porque la organización va en la
 -- clave primaria—.
+-- juez: al menos 11 bloques
+
 \set ON_ERROR_STOP off
 \set UNACH  '00000000-0000-4000-8000-000000000001'
 \set OTRA   '00000000-0000-4000-8000-000000000004'

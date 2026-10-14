@@ -54,6 +54,8 @@
 -- Veredictos esperados: 22 PASA, 0 FALLA. Cada veredicto sale de una consulta
 -- que siempre devuelve una fila: si alguno faltara, la cuenta baja de 22.
 
+-- juez: al menos 22 PASA
+
 \set ON_ERROR_STOP on
 
 -- ------------------------------------------------------------------ apoyo

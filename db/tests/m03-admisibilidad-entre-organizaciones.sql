@@ -22,6 +22,8 @@
 -- una subtransacción y dice qué hizo el motor: 'rechazado' (ERROR), 'cero' (RLS
 -- dejó la fila fuera de alcance: cero filas afectadas) o 'aceptado'.
 
+-- juez: al menos 76 PASA
+
 \set ON_ERROR_STOP on
 \set ST      '00000000-0000-4000-8000-000000000002'
 \set AGRI    '00000000-0000-4000-8000-000000000004'

@@ -30,6 +30,8 @@
 -- Requisitos: VT-SEC-TEN-001, VT-SEC-TEN-004, VT-M05-RF-003, VT-M05-RF-004.
 -- Corre sobre la base con el seed de desarrollo (identidad …031 y convocatoria).
 
+-- juez: al menos 57 PASA
+
 \set ON_ERROR_STOP on
 \set IDENT '00000000-0000-4000-8000-000000000031'
 
@@ -123,7 +125,7 @@ SELECT set_config('vt.identity_id', :'IDENT', true);
 -- ---------------------------------------------------------------------------
 \echo 'HIJ-01 — la simulación surte efecto: el observador LEE los padres ajenos y sus hijos; un organismo que no observa, no'
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 1)::text, true);
-SELECT pg_temp.veredicto('HIJ-01', 'el observador lee ' || t.tabla || ' de las cinco organizaciones', t.n::text, '5') AS resultado
+SELECT pg_temp.veredicto('HIJ-01:' || t.tabla, 'el observador lee ' || t.tabla || ' de las cinco organizaciones', t.n::text, '5') AS resultado
   FROM (SELECT 'project' AS tabla, count(*) AS n FROM project WHERE id IN (SELECT pg_temp.fila(5, n) FROM generate_series(1, 5) n)
         UNION ALL SELECT 'funding_application', count(*) FROM funding_application WHERE id IN (SELECT pg_temp.fila(6, n) FROM generate_series(1, 5) n)
         UNION ALL SELECT 'agreement', count(*) FROM agreement WHERE id IN (SELECT pg_temp.fila(7, n) FROM generate_series(1, 5) n)

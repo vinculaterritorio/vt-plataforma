@@ -8,6 +8,8 @@
 --
 -- La regla del motor es tosca a propósito: un identificador, un código y un
 -- contador no llevan espacios; una frase, sí.
+-- juez: al menos 6 bloques
+
 \set ON_ERROR_STOP off
 \set UNACH  '00000000-0000-4000-8000-000000000001'
 \set MARIA  '00000000-0000-4000-8000-000000000031'

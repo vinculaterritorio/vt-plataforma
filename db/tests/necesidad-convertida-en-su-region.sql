@@ -76,6 +76,8 @@
 -- error, también el de una restricción que no es la que se quería medir
 -- (hallazgo C-9 del CONTRA, 13-10-2026).
 
+-- juez: al menos 63 PASA
+
 \set ON_ERROR_STOP on
 
 \set IDENT  'b3270000-0000-4000-8000-0000000000f1'

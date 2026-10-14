@@ -6,6 +6,8 @@
 -- aislamiento falla en silencio cuando falla.
 -- Se ejecuta como vt_app_runtime. Cualquier fallo aquí bloquea la liberación.
 
+-- juez: al menos 61 PASA
+
 \set ON_ERROR_STOP on
 SET ROLE vt_app_runtime;
 
@@ -66,10 +68,15 @@ BEGIN;
       INSERT INTO need (organization_id, created_by, title) VALUES (org_b, ident, 'Inyectada por A');
       RAISE EXCEPTION 'FALLA VT-TST-VS01-013 — la inserción cruzada fue aceptada';
     EXCEPTION WHEN insufficient_privilege THEN
-      RAISE NOTICE 'PASA  VT-TST-VS01-013 (WITH CHECK rechazó la inserción cruzada)';
+      -- El veredicto sale como FILA, no como NOTICE (#361): el NOTICE va al
+      -- canal de mensajes, la puerta no lo cuenta y, si la suite se cortaba
+      -- antes, nadie echaba de menos este caso. Se lee antes del ROLLBACK TO,
+      -- que desharía también este set_config.
+      PERFORM set_config('vt_juez.vs01_013', 'PASA  VT-TST-VS01-013 (WITH CHECK rechazó la inserción cruzada)', true);
     END;
   END
   $$;
+  SELECT current_setting('vt_juez.vs01_013', true) AS resultado;
   ROLLBACK TO SAVEPOINT intento;
 COMMIT;
 
@@ -103,10 +110,11 @@ BEGIN;
       EXECUTE 'ALTER TABLE need DISABLE ROW LEVEL SECURITY';
       RAISE EXCEPTION 'FALLA ADR-043 — la aplicación pudo desactivar RLS';
     EXCEPTION WHEN insufficient_privilege OR wrong_object_type THEN
-      RAISE NOTICE 'PASA  ADR-043 (la aplicación no puede desactivar RLS)';
+      PERFORM set_config('vt_juez.adr043', 'PASA  ADR-043 (la aplicación no puede desactivar RLS)', true);
     END;
   END
   $$;
+  SELECT current_setting('vt_juez.adr043', true) AS resultado;
 COMMIT;
 
 -- ===========================================================================
@@ -189,22 +197,22 @@ SELECT CASE WHEN pg_temp.ve('Org C', '', 'Necesidad convertida de C') = 1
 
 \echo '327-A1 — otra EMPRESA no lee la necesidad convertida de C, declare el alcance que declare'
 SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Necesidad convertida de C') = 0
-  THEN 'PASA  327-A1 ' || o.org || ' (' || o.que || '), alcance «' || a.alcance || '»: 0 filas'
-  ELSE 'FALLA 327-A1 ' || o.org || ' (' || o.que || '), alcance «' || a.alcance || '»: leyó la necesidad convertida de otra empresa' END AS resultado
+  THEN 'PASA  327-A1:' || replace(o.org, ' ', '-') || ':' || coalesce(nullif(a.alcance, ''), 'sin-alcance') || ' ' || o.org || ' (' || o.que || '), alcance «' || a.alcance || '»: 0 filas'
+  ELSE 'FALLA 327-A1:' || replace(o.org, ' ', '-') || ':' || coalesce(nullif(a.alcance, ''), 'sin-alcance') || ' ' || o.org || ' (' || o.que || '), alcance «' || a.alcance || '»: leyó la necesidad convertida de otra empresa' END AS resultado
   FROM (VALUES ('Org D', 'empresa de la misma región'), ('Org A', 'empresa sin región declarada')) AS o(org, que),
        (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
  ORDER BY o.org DESC, a.alcance;
 
 \echo '327-A2 — SIN alcance declarado nadie lee una necesidad ajena, ni convertida ni de su región (listados, exportación, búsqueda, indicadores)'
 SELECT CASE WHEN pg_temp.ve(o.org, '', 'Necesidad convertida de C') = 0
-  THEN 'PASA  327-A2 ' || o.org || ' sin alcance: 0 filas'
-  ELSE 'FALLA 327-A2 ' || o.org || ' sin alcance: leyó una necesidad ajena' END AS resultado
+  THEN 'PASA  327-A2:' || replace(o.org, ' ', '-') || ' ' || o.org || ' sin alcance: 0 filas'
+  ELSE 'FALLA 327-A2:' || replace(o.org, ' ', '-') || ' ' || o.org || ' sin alcance: leyó una necesidad ajena' END AS resultado
   FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org);
 
 \echo '327-A3 — el BORRADOR no sale de la empresa: ningún otro actor lo lee, con ningún alcance'
 SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Borrador de C') = 0
-  THEN 'PASA  327-A3 ' || o.org || ', alcance «' || a.alcance || '»: 0 filas'
-  ELSE 'FALLA 327-A3 ' || o.org || ', alcance «' || a.alcance || '»: leyó el borrador de otra organización' END AS resultado
+  THEN 'PASA  327-A3:' || replace(o.org, ' ', '-') || ':' || coalesce(nullif(a.alcance, ''), 'sin-alcance') || ' ' || o.org || ', alcance «' || a.alcance || '»: 0 filas'
+  ELSE 'FALLA 327-A3:' || replace(o.org, ' ', '-') || ':' || coalesce(nullif(a.alcance, ''), 'sin-alcance') || ' ' || o.org || ', alcance «' || a.alcance || '»: leyó el borrador de otra organización' END AS resultado
   FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org),
        (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
  ORDER BY o.org, a.alcance;
@@ -216,8 +224,8 @@ SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Borrador de C') = 0
 -- dejó pasar el borrado y lo frenó la clave de un desafío o de un documento—
 -- es una FALLA.
 SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'cero' AND x.borrado IN ('cero', 'rechazado-permiso')
-  THEN 'PASA  327-A4 ' || x.org || ', alcance «' || x.alcance || '»: no la modifica, no le cambia el estado, no se la apropia y no la borra'
-  ELSE 'FALLA 327-A4 ' || x.org || ', alcance «' || x.alcance || '»: título=' || x.titulo || ' estado=' || x.estado
+  THEN 'PASA  327-A4:' || replace(x.org, ' ', '-') || ':' || coalesce(nullif(x.alcance, ''), 'sin-alcance') || ' ' || x.org || ', alcance «' || x.alcance || '»: no la modifica, no le cambia el estado, no se la apropia y no la borra'
+  ELSE 'FALLA 327-A4:' || replace(x.org, ' ', '-') || ':' || coalesce(nullif(x.alcance, ''), 'sin-alcance') || ' ' || x.org || ', alcance «' || x.alcance || '»: título=' || x.titulo || ' estado=' || x.estado
        || ' dueña=' || x.duena || ' borrado=' || x.borrado END AS resultado
   FROM (SELECT o.org, a.alcance,
                pg_temp.intento(o.org, a.alcance, $q$UPDATE need SET title = 'secuestrada' WHERE title = 'Necesidad convertida de C'$q$) AS titulo,
@@ -230,8 +238,8 @@ SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'cero' AN
 
 \echo '327-A5 — y nadie crea una necesidad a nombre de otra organización'
 SELECT CASE pg_temp.intento(o.org, a.alcance, $q$INSERT INTO need (organization_id, created_by, title) VALUES ((SELECT id FROM organization WHERE legal_name = 'Org C'), (SELECT id FROM vt_identity ORDER BY id LIMIT 1), 'Inyectada')$q$)
-  WHEN 'rechazado-rls' THEN 'PASA  327-A5 ' || o.org || ', alcance «' || a.alcance || '»: lo rechaza la RLS'
-  ELSE 'FALLA 327-A5 ' || o.org || ', alcance «' || a.alcance || '»: creó (o falló por otra causa) una necesidad en Org C' END AS resultado
+  WHEN 'rechazado-rls' THEN 'PASA  327-A5:' || replace(o.org, ' ', '-') || ':' || coalesce(nullif(a.alcance, ''), 'sin-alcance') || ' ' || o.org || ', alcance «' || a.alcance || '»: lo rechaza la RLS'
+  ELSE 'FALLA 327-A5:' || replace(o.org, ' ', '-') || ':' || coalesce(nullif(a.alcance, ''), 'sin-alcance') || ' ' || o.org || ', alcance «' || a.alcance || '»: creó (o falló por otra causa) una necesidad en Org C' END AS resultado
   FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org),
        (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
  ORDER BY o.org, a.alcance;

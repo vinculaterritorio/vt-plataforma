@@ -16,6 +16,8 @@
 -- Y RF-008: «finalización y resultados». Finalizada EQUIVALE a tener fecha y
 -- resultado. Una participación «finalizada» sin resultado no dice nada.
 -- =============================================================================
+-- juez: al menos 12 bloques
+
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set AGRI  '00000000-0000-4000-8000-000000000004'

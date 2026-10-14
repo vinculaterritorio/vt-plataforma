@@ -1,6 +1,8 @@
 -- VT-TST-SEC-TEN-006 (P0): «probar aislamiento cross-tenant en analitica». Es
 -- donde mas tienta agregar de mas: una medicion que cruza organizaciones sin
 -- decirlo parece un total y es una fuga.
+-- juez: al menos 10 bloques
+
 \set ON_ERROR_STOP off
 \set UNACH    '00000000-0000-4000-8000-000000000001'
 \set AGRICOLA '00000000-0000-4000-8000-000000000004'

@@ -27,6 +27,8 @@
 -- fuera: cero filas), 'rechazado-rls', 'rechazado-permiso' (el rol no tiene el
 -- privilegio) o 'rechazado-otro'.
 
+-- juez: al menos 77 PASA
+
 \set ON_ERROR_STOP on
 \set IDENT '00000000-0000-4000-8000-000000000031'
 \set REVISA '00000000-0000-4000-8000-000000000032'
@@ -188,24 +190,24 @@ SELECT CASE WHEN sum(propias) + sum(ajenas) = 0
 \echo 'ACT-02 — cada organismo público ve SU fila y ninguna ajena, tabla por tabla'
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 1)::text, true);
 SELECT CASE WHEN propias = 1 AND ajenas = 0
-  THEN 'PASA  ACT-02 estado-1 ' || tabla || ' (1 propia, 0 ajenas)'
-  ELSE 'FALLA ACT-02 estado-1 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
+  THEN 'PASA  ACT-02:estado-1:' || tabla || ' (1 propia, 0 ajenas)'
+  ELSE 'FALLA ACT-02:estado-1:' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
   FROM pg_temp.vista(1);
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 2)::text, true);
 SELECT CASE WHEN propias = 1 AND ajenas = 0
-  THEN 'PASA  ACT-02 estado-2 ' || tabla || ' (1 propia, 0 ajenas)'
-  ELSE 'FALLA ACT-02 estado-2 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
+  THEN 'PASA  ACT-02:estado-2:' || tabla || ' (1 propia, 0 ajenas)'
+  ELSE 'FALLA ACT-02:estado-2:' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
   FROM pg_temp.vista(2);
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 3)::text, true);
 SELECT CASE WHEN propias = 1 AND ajenas = 0
-  THEN 'PASA  ACT-02 estado-3 ' || tabla || ' (1 propia, 0 ajenas)'
-  ELSE 'FALLA ACT-02 estado-3 ' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
+  THEN 'PASA  ACT-02:estado-3:' || tabla || ' (1 propia, 0 ajenas)'
+  ELSE 'FALLA ACT-02:estado-3:' || tabla || ' (' || propias || ' propias, ' || ajenas || ' ajenas)' END AS resultado
   FROM pg_temp.vista(3);
 
 \echo 'ACT-03 — los tres organismos públicos están aislados ENTRE SÍ (los seis pares), aunque uno sea parte del proyecto del otro'
 SELECT CASE WHEN x.n = 0
-  THEN 'PASA  ACT-03 estado-' || x.yo || ' no ve nada de estado-' || x.otra
-  ELSE 'FALLA ACT-03 estado-' || x.yo || ' ve ' || x.n || ' filas de estado-' || x.otra END AS resultado
+  THEN 'PASA  ACT-03:' || x.yo || '-' || x.otra || ' estado-' || x.yo || ' no ve nada de estado-' || x.otra
+  ELSE 'FALLA ACT-03:' || x.yo || '-' || x.otra || ' estado-' || x.yo || ' ve ' || x.n || ' filas de estado-' || x.otra END AS resultado
   FROM (SELECT p.yo, p.otra,
                (SELECT pg_temp.ve_de(p.otra)
                   FROM set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true)) AS n
@@ -214,8 +216,8 @@ SELECT CASE WHEN x.n = 0
 
 \echo 'ACT-04 — y tampoco ven a la empresa ni a la universidad; ni éstas a ellos'
 SELECT CASE WHEN x.n = 0
-  THEN 'PASA  ACT-04 organización-' || x.yo || ' no ve nada de organización-' || x.otra
-  ELSE 'FALLA ACT-04 organización-' || x.yo || ' ve ' || x.n || ' filas de organización-' || x.otra END AS resultado
+  THEN 'PASA  ACT-04:' || x.yo || '-' || x.otra || ' organización-' || x.yo || ' no ve nada de organización-' || x.otra
+  ELSE 'FALLA ACT-04:' || x.yo || '-' || x.otra || ' organización-' || x.yo || ' ve ' || x.n || ' filas de organización-' || x.otra END AS resultado
   FROM (SELECT p.yo, p.otra,
                (SELECT pg_temp.ve_de(p.otra)
                   FROM set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true)) AS n
@@ -244,8 +246,8 @@ SELECT CASE pg_temp.intento($q$INSERT INTO project (organization_id, created_by,
 
 \echo 'ACT-07 — UPDATE sobre un proyecto ajeno toca 0 filas (el de la empresa y el de otro organismo público)'
 SELECT CASE pg_temp.intento(format($q$UPDATE project SET title = 'Tomado' WHERE id = pg_temp.fila(5, %s)$q$, p.otra))
-  WHEN 'cero' THEN 'PASA  ACT-07 estado-' || p.yo || ' no modifica el proyecto de organización-' || p.otra || ' (0 filas)'
-  ELSE 'FALLA ACT-07 estado-' || p.yo || ' modificó o chocó con el proyecto de organización-' || p.otra END AS resultado
+  WHEN 'cero' THEN 'PASA  ACT-07:' || p.yo || '-' || p.otra || ' estado-' || p.yo || ' no modifica el proyecto de organización-' || p.otra || ' (0 filas)'
+  ELSE 'FALLA ACT-07:' || p.yo || '-' || p.otra || ' estado-' || p.yo || ' modificó o chocó con el proyecto de organización-' || p.otra END AS resultado
   FROM (VALUES (1, 4), (1, 2), (2, 4), (2, 3), (3, 4), (3, 1)) AS p(yo, otra),
        LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
 
@@ -260,8 +262,8 @@ SELECT CASE pg_temp.intento($q$UPDATE project SET organization_id = pg_temp.fila
 
 \echo 'ACT-09 — un INSERT con organization_id ajeno lo rechaza la RLS'
 SELECT CASE pg_temp.intento(format($q$INSERT INTO project (organization_id, created_by, title) VALUES (pg_temp.fila(0, %s), '00000000-0000-4000-8000-000000000031', 'Inyectado')$q$, p.otra))
-  WHEN 'rechazado-rls' THEN 'PASA  ACT-09 estado-' || p.yo || ' no crea un proyecto en organización-' || p.otra
-  ELSE 'FALLA ACT-09 estado-' || p.yo || ' creó (o falló por otra causa) un proyecto en organización-' || p.otra END AS resultado
+  WHEN 'rechazado-rls' THEN 'PASA  ACT-09:' || p.yo || '-' || p.otra || ' estado-' || p.yo || ' no crea un proyecto en organización-' || p.otra
+  ELSE 'FALLA ACT-09:' || p.yo || '-' || p.otra || ' estado-' || p.yo || ' creó (o falló por otra causa) un proyecto en organización-' || p.otra END AS resultado
   FROM (VALUES (1, 4), (1, 2), (2, 4), (2, 3), (3, 4), (3, 1)) AS p(yo, otra),
        LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 1)::text, true);
@@ -286,8 +288,8 @@ SET LOCAL ROLE vt_app_runtime;
 
 \echo 'ACT-11 — con DELETE concedido en la prueba, borrar un proyecto ajeno toca 0 filas'
 SELECT CASE pg_temp.intento(format($q$DELETE FROM project WHERE id = pg_temp.fila(5, %s)$q$, p.otra))
-  WHEN 'cero' THEN 'PASA  ACT-11 estado-' || p.yo || ' no borra el proyecto de organización-' || p.otra || ' (0 filas)'
-  ELSE 'FALLA ACT-11 estado-' || p.yo || ' borró o chocó con el proyecto de organización-' || p.otra END AS resultado
+  WHEN 'cero' THEN 'PASA  ACT-11:' || p.yo || '-' || p.otra || ' estado-' || p.yo || ' no borra el proyecto de organización-' || p.otra || ' (0 filas)'
+  ELSE 'FALLA ACT-11:' || p.yo || '-' || p.otra || ' estado-' || p.yo || ' borró o chocó con el proyecto de organización-' || p.otra END AS resultado
   FROM (VALUES (1, 4), (1, 2), (2, 4), (2, 3), (3, 4), (3, 1)) AS p(yo, otra),
        LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
 

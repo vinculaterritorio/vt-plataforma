@@ -18,6 +18,8 @@
 -- base con el seed de desarrollo. Imprime un veredicto por caso: «PASA …» o
 -- «FALLA …». Una sola FALLA, o un ERROR suelto, bloquea la liberación.
 
+-- juez: al menos 22 PASA
+
 \set ON_ERROR_STOP on
 \set ST      '00000000-0000-4000-8000-000000000002'
 \set AGRI    '00000000-0000-4000-8000-000000000004'

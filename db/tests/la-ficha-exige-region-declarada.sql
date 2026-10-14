@@ -38,6 +38,8 @@
 -- BYPASSRLS), con el inquilino en `vt.organization_id` y el alcance en
 -- `vt.alcance`, que es como los fija el API.
 
+-- juez: al menos 31 PASA
+
 \set ON_ERROR_STOP on
 
 \set IDENT  'b3930000-0000-4000-8000-0000000000f1'

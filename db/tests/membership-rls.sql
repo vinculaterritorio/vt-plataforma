@@ -18,6 +18,8 @@
 -- Se ejecuta como vt_app_runtime y, en el bloque 9, como vt_migrator (dueño de
 -- la tabla, no superusuario): FORCE tiene que alcanzarlo también.
 
+-- juez: al menos 31 PASA
+
 \set ON_ERROR_STOP on
 SET ROLE vt_app_runtime;
 

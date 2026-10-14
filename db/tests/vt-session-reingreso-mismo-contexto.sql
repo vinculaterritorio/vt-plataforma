@@ -13,6 +13,8 @@
 --
 -- Datos del seed de desarrollo: Carla Muñoz (identidad …033) con su membresía
 -- en la UBB (…015, organización …005).
+-- juez: al menos 5 bloques
+
 \set ON_ERROR_STOP off
 BEGIN;
 SET LOCAL ROLE vt_app_runtime;

@@ -33,6 +33,8 @@
 -- fuera: cero filas), 'rechazado-rls', 'rechazado-permiso' (el rol no tiene el
 -- privilegio), 'rechazado-check' o 'rechazado-otro'.
 
+-- juez: al menos 16 PASA
+
 \set ON_ERROR_STOP on
 \set IDENT '00000000-0000-4000-8000-000000000031'
 
@@ -104,8 +106,8 @@ VALUES (vt_current_org(), :'IDENT', 'SuggestionEmitted', 'need', pg_temp.fila(1,
         jsonb_build_object('subjectId', pg_temp.fila(1, 2)::text, 'agentCode', 'AI-01', 'rowCount', 2));
 
 SELECT CASE WHEN x.propias = 1
-  THEN 'PASA  EMI-01 empresa-' || x.yo || ' ve su emisión'
-  ELSE 'FALLA EMI-01 empresa-' || x.yo || ' ve ' || x.propias || ' emisiones propias, esperaba 1' END AS resultado
+  THEN 'PASA  EMI-01:' || x.yo || ' empresa-' || x.yo || ' ve su emisión'
+  ELSE 'FALLA EMI-01:' || x.yo || ' empresa-' || x.yo || ' ve ' || x.propias || ' emisiones propias, esperaba 1' END AS resultado
   FROM (SELECT p.yo,
                (SELECT pg_temp.emisiones_de(p.yo)
                   FROM set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true)) AS propias
@@ -113,8 +115,8 @@ SELECT CASE WHEN x.propias = 1
 
 \echo 'EMI-02 — aislamiento por los dos lados: ninguna ve la emisión de la otra'
 SELECT CASE WHEN x.ajenas = 0
-  THEN 'PASA  EMI-02 empresa-' || x.yo || ' no ve la emisión de empresa-' || x.otra
-  ELSE 'FALLA EMI-02 empresa-' || x.yo || ' ve ' || x.ajenas || ' emisiones de empresa-' || x.otra END AS resultado
+  THEN 'PASA  EMI-02:' || x.yo || '-' || x.otra || ' empresa-' || x.yo || ' no ve la emisión de empresa-' || x.otra
+  ELSE 'FALLA EMI-02:' || x.yo || '-' || x.otra || ' empresa-' || x.yo || ' ve ' || x.ajenas || ' emisiones de empresa-' || x.otra END AS resultado
   FROM (SELECT p.yo, p.otra,
                (SELECT pg_temp.emisiones_de(p.otra)
                   FROM set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true)) AS ajenas
@@ -131,8 +133,8 @@ SELECT CASE pg_temp.intento(format(
          $q$INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail)
             VALUES (pg_temp.fila(0, %s), NULL, 'SuggestionEmitted', 'need', pg_temp.fila(1, %s), true,
                     jsonb_build_object('rowCount', 999))$q$, p.otra, p.otra))
-  WHEN 'rechazado-rls' THEN 'PASA  EMI-04 empresa-' || p.yo || ' no escribe una emisión de empresa-' || p.otra
-  ELSE 'FALLA EMI-04 empresa-' || p.yo || ' escribió (o chocó con otra cosa) una emisión de empresa-' || p.otra END AS resultado
+  WHEN 'rechazado-rls' THEN 'PASA  EMI-04:' || p.yo || '-' || p.otra || ' empresa-' || p.yo || ' no escribe una emisión de empresa-' || p.otra
+  ELSE 'FALLA EMI-04:' || p.yo || '-' || p.otra || ' empresa-' || p.yo || ' escribió (o chocó con otra cosa) una emisión de empresa-' || p.otra END AS resultado
   FROM (VALUES (1, 2), (2, 1)) AS p(yo, otra),
        LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
 
@@ -184,8 +186,8 @@ SET LOCAL ROLE vt_app_runtime;
 \echo 'EMI-09 — con DELETE concedido en la prueba, borrar la emisión ajena toca 0 filas'
 SELECT CASE pg_temp.intento(format(
          $q$DELETE FROM audit_event WHERE event_type = 'SuggestionEmitted' AND subject_id = pg_temp.fila(1, %s)$q$, p.otra))
-  WHEN 'cero' THEN 'PASA  EMI-09 empresa-' || p.yo || ' no borra la emisión de empresa-' || p.otra || ' (0 filas)'
-  ELSE 'FALLA EMI-09 empresa-' || p.yo || ' borró o chocó con la emisión de empresa-' || p.otra END AS resultado
+  WHEN 'cero' THEN 'PASA  EMI-09:' || p.yo || '-' || p.otra || ' empresa-' || p.yo || ' no borra la emisión de empresa-' || p.otra || ' (0 filas)'
+  ELSE 'FALLA EMI-09:' || p.yo || '-' || p.otra || ' empresa-' || p.yo || ' borró o chocó con la emisión de empresa-' || p.otra END AS resultado
   FROM (VALUES (1, 2), (2, 1)) AS p(yo, otra),
        LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
 

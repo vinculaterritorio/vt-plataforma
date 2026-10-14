@@ -144,7 +144,7 @@ test('con el mínimo declarado, no imprimir ni un veredicto es rojo aunque los b
 
   const conLinea = juzgar({ suite: '-- juez: al menos 2 PASA\n' + cuerpo, salida, errores });
   assert.equal(conLinea.codigo, 1);
-  assert.match(conLinea.texto, /^suite\.sql: 0 PASA, 0 FALLA · mínimo declarado 2 — 1 problema\(s\)\n/);
+  assert.match(conLinea.texto, /^suite\.sql: 0 PASA, 0 FALLA · mínimo declarado 2 · 1 de 1 bloques — 1 problema\(s\)\n/);
   assert.match(conLinea.texto, /declara al menos 2 PASA y sólo salieron 0 veredicto\(s\) distintos: faltan 2/);
 });
 
@@ -366,65 +366,195 @@ test('una suite que quiso un mínimo y lo escribió mal no vuelve a juzgarse por
     errores: 'psql:<stdin>:3: ERROR:  permission denied for table t\n',
   });
   assert.equal(r.codigo, 1);
-  assert.match(r.texto, /^suite\.sql: 0 PASA, 0 FALLA — 2 problema\(s\)\n/);
+  assert.match(r.texto, /^suite\.sql: 0 PASA, 0 FALLA · 1 de 1 bloques — 2 problema\(s\)\n/);
   assert.match(r.texto, /no imprimió ni un veredicto/);
+});
+
+// ── #361: los falsos verdes que quedaban fuera de las suites con mínimo ─────
+// Cada prueba es una MUTACIÓN: la entrada daba verde con el juez de main tras
+// #343 y ahora da rojo (o, la del punto 5, daba rojo y era verde).
+
+const CORTE = fileURLToPath(new URL('./fixtures/juez-corte/', import.meta.url));
+
+test('#361.1 una suite cortada a media corrida es rojo aunque no declare mínimo (salida real de PostgreSQL 18)', () => {
+  // Capturada con `pg_terminate_backend(pg_backend_pid())` en la línea 3 de la
+  // suite: psql salió con 2 y el juez de main decía «1 PASA, 0 FALLA», exit 0.
+  const r = juzgar({
+    suite: readFileSync(join(CORTE, 'suite.sql'), 'utf8'),
+    salida: readFileSync(join(CORTE, 'salida.out'), 'utf8'),
+    errores: readFileSync(join(CORTE, 'salida.err'), 'utf8'),
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /la suite se cortó: psql:<stdin>:3: FATAL: {2}terminating connection/);
+});
+
+test('#361.1 también en una suite de bloques: un corte no se lee como bloques que pasaron', () => {
+  const suite =
+    "-- juez: al menos 1 bloques\n\\echo '=== (1) DEBE PASAR: leer lo propio ==='\nSELECT 1;\n";
+  const r = juzgar({
+    suite,
+    salida: '=== (1) DEBE PASAR: leer lo propio ===\n',
+    errores: 'psql:<stdin>:3: error: connection to server was lost\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /la suite se cortó: .*connection to server was lost/);
+});
+
+test('#361.3 un \\echo que dice «PASA algo» no cuenta como veredicto', () => {
+  const suite = "-- juez: al menos 1 PASA\n\\echo 'PASA  C-1 (escrito a mano, no comprobado)'\n";
+  const r = juzgar({ suite, salida: 'PASA  C-1 (escrito a mano, no comprobado)\n' });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 0 PASA, 0 FALLA/);
+  // Y sin mínimo declarado tampoco: con main, esto era «1 PASA», exit 0.
+  const sinMinimo = juzgar({ suite: "\\echo 'PASA  C-1 (a mano)'\n", salida: 'PASA  C-1 (a mano)\n' });
+  assert.equal(sinMinimo.codigo, 1);
+});
+
+test('#361.4 un NOTICE con «PASA x» no cuenta en el modo de una sola entrada', () => {
+  const suite = "DO $$ BEGIN RAISE NOTICE 'PASA  C-1 (por el canal de mensajes)'; END $$;\n";
+  const unaEntrada = (salida) => {
+    const dir = mkdtempSync(join(tmpdir(), 'vt-juez-'));
+    try {
+      writeFileSync(join(dir, 'suite.sql'), suite);
+      const x = spawnSync(process.execPath, [JUEZ, join(dir, 'suite.sql')], { input: salida, encoding: 'utf8' });
+      return { codigo: x.status, texto: x.stdout };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  for (const linea of ['psql:<stdin>:1: NOTICE:  PASA  C-1 (por el canal de mensajes)', 'NOTICE:  PASA  C-1 (por el canal de mensajes)']) {
+    const r = unaEntrada(linea + '\nDO\n');
+    assert.equal(r.codigo, 1, linea);
+    assert.match(r.texto, /no imprimió ni un veredicto ni un bloque rotulado/, linea);
+  }
+});
+
+test('#361.5 un PASA cuyo texto contiene « FALLA » se lee como PASA (era un falso rojo)', () => {
+  const r = juzgar({ suite: suiteDeVeredictos(), salida: filas('PASA  C-1 (ninguna FALLA de nadie)') });
+  assert.equal(r.texto, 'suite.sql: 1 PASA, 0 FALLA\n');
+  assert.equal(r.codigo, 0);
+  // Y al revés sigue siendo FALLA.
+  const mal = juzgar({ suite: suiteDeVeredictos(), salida: filas('FALLA C-1 (esperaba PASA x)') });
+  assert.equal(mal.codigo, 1);
+});
+
+test('#361.6 en una suite que imprime veredictos, un bloque «DEBE FALLAR» que el motor no rechaza es rojo', () => {
+  // Con main, un solo PASA mandaba la suite por el camino de los veredictos y
+  // este bloque no lo miraba nadie: «1 PASA, 0 FALLA», exit 0.
+  const suite =
+    "SELECT 'PASA  C-1 (uno)' AS resultado;\n" +
+    "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\n" +
+    'INSERT INTO t VALUES (1);\n';
+  const salida = filas('PASA  C-1 (uno)') + '=== (1) DEBE FALLAR: escribir sin permiso ===\nINSERT 0 1\n';
+  const r = juzgar({ suite, salida });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /«DEBE FALLAR: escribir sin permiso».*no fue rechazado por el motor/);
+});
+
+test('#361 un «DEBE PASAR» cuyo rótulo no salió no se cuenta como bloque que pasó', () => {
+  const suite =
+    "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\nINSERT INTO t VALUES (1);\n" +
+    "\\echo '=== (2) DEBE PASAR: leer lo propio ==='\nSELECT 1;\n";
+  const r = juzgar({
+    suite,
+    salida: '=== (1) DEBE FALLAR: escribir sin permiso ===\n',
+    errores: 'psql:<stdin>:2: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /«DEBE PASAR: leer lo propio» no llegó a ejecutarse/);
+});
+
+test('#361 «al menos N bloques»: borrar un bloque del archivo es rojo', () => {
+  const suite = "-- juez: al menos 2 bloques\n\\echo '=== (1) DEBE PASAR: leer lo propio ==='\nSELECT 1;\n";
+  const r = juzgar({ suite, salida: '=== (1) DEBE PASAR: leer lo propio ===\n' });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /declara al menos 2 bloques con expectativa y el archivo tiene 1: faltan 1/);
 });
 
 // ── Las suites de verdad ────────────────────────────────────────────────────
 
 const DECLARACION = /^\s*--\s*juez\s*:/i;
-const MINIMO = /^-- juez: al menos (\d+) PASA$/;
+const MINIMO = /^-- juez: al menos (\d+) (PASA|bloques)$/;
 /** Las suites de #343 imprimen cada veredicto con `… AS resultado;`: una sentencia, un veredicto. */
 const SENTENCIA_DE_VEREDICTO = /\bAS resultado;[ \t]*$/gm;
+/** El rótulo de un bloque tal como lo escribe psql: el texto del `\echo '=== … ==='`. */
+const ROTULO = /^\s*\\echo\s+'(===.*===)'/;
 
 const suites = readdirSync(SUITES)
-  .filter((n) => n.endsWith('.sql'))
+  .filter((n) => n.endsWith('.sql') && n !== 'seed-test-tenants.sql')
   .map((nombre) => ({ nombre, texto: readFileSync(join(SUITES, nombre), 'utf8').replace(/\r\n/g, '\n') }));
-const queDeclaran = suites.filter((s) => s.texto.split('\n').some((l) => DECLARACION.test(l)));
 
-test('las dos suites de #343 declaran su mínimo: quitar la línea devuelve el falso verde', () => {
-  const nombres = queDeclaran.map((s) => s.nombre);
+test('las suites de #343 siguen declarando su mínimo: quitar la línea devuelve el falso verde', () => {
   for (const exigida of ['m04-la-invitada-lee-y-responde.sql', 'rf004-no-hay-invitacion-sin-persona.sql']) {
-    assert.ok(nombres.includes(exigida), `${exigida} ya no declara «-- juez: al menos N PASA»`);
+    const suite = suites.find((s) => s.nombre === exigida);
+    assert.ok(suite?.texto.split('\n').some((l) => /^-- juez: al menos \d+ PASA$/.test(l)), `${exigida} ya no declara su mínimo`);
   }
 });
 
-for (const { nombre, texto } of queDeclaran) {
+// #361: las 33, no dos. Una suite sin mínimo que pierde casos o bloques se lee
+// igual que una que los pasa todos.
+test('toda suite de db/tests declara su mínimo', () => {
+  const sinMinimo = suites.filter((s) => !s.texto.split('\n').some((l) => DECLARACION.test(l))).map((s) => s.nombre);
+  assert.deepEqual(sinMinimo, [], 'cada suite nueva nace con «-- juez: al menos N PASA» o «… N bloques»');
+  assert.ok(suites.length >= 33, `se esperaban al menos 33 suites y hay ${suites.length}`);
+});
+
+for (const { nombre, texto } of suites) {
   const declaraciones = texto.split('\n').filter((l) => DECLARACION.test(l));
-  const minimo = MINIMO.exec(declaraciones[0] ?? '');
+  const leidas = declaraciones.map((l) => MINIMO.exec(l));
+  const de = (que) => leidas.find((m) => m?.[2] === que);
+  const pasa = de('PASA');
+  const bloques = de('bloques');
+  const rotulos = texto.split('\n').map((l) => ROTULO.exec(l)?.[1]).filter(Boolean);
 
-  test(`${nombre}: declara su mínimo una vez y bien escrito`, () => {
-    assert.equal(declaraciones.length, 1, 'tiene que haber una sola declaración');
-    assert.ok(minimo, `no se entiende: «${declaraciones[0]}»`);
+  test(`${nombre}: declara su mínimo bien escrito, y como mucho uno de cada clase`, () => {
+    assert.ok(declaraciones.length > 0, 'no declara nada');
+    for (const [i, m] of leidas.entries()) assert.ok(m, `no se entiende: «${declaraciones[i]}»`);
+    assert.equal(leidas.filter((m) => m?.[2] === 'PASA').length <= 1, true, 'dos mínimos de PASA');
+    assert.equal(leidas.filter((m) => m?.[2] === 'bloques').length <= 1, true, 'dos mínimos de bloques');
   });
 
-  // El mínimo se queda atrás si alguien añade un caso y no sube el número: los
-  // casos nuevos, al final, podrían perderse sin que el juez lo viera.
-  test(`${nombre}: el mínimo declarado es el número de veredictos que la suite imprime`, () => {
+  if (bloques) {
+    // El número de bloques sí se puede contar sin base: es el de bloques con
+    // expectativa que el juez encuentra en el archivo. Si alguien añade uno y
+    // no sube el número, o borra uno y lo baja sin decirlo, aquí se ve.
+    test(`${nombre}: el mínimo de bloques es el número de bloques con expectativa del archivo`, () => {
+      const r = juzgar({ suite: texto, salida: rotulos.map((x) => x + '\n').join('') });
+      const visto = /(\d+) de (\d+) bloques/.exec(r.texto);
+      assert.ok(visto, r.texto);
+      assert.equal(Number(bloques[1]), Number(visto[2]), `declara ${bloques[1]} y el juez ve ${visto[2]}`);
+    });
+
+    // Cortada a la mitad: los bloques de la segunda mitad no llegan a salir.
+    // (El último no sirve: en varias suites es un bloque sin expectativa.)
+    test(`${nombre}: cortada a la mitad, los bloques que no salieron son rojo`, () => {
+      const r = juzgar({ suite: texto, salida: rotulos.slice(0, Math.floor(rotulos.length / 2)).map((x) => x + '\n').join('') });
+      assert.equal(r.codigo, 1);
+      assert.match(r.texto, /no llegó a ejecutarse: su rótulo no está en la salida/);
+    });
+  }
+
+  if (pasa) {
+    const n = Number(pasa[1]);
+    test(`${nombre}: con un caso menos de los ${n} declarados, el juez lo dice`, () => {
+      const casos = (k) => filas(...Array.from({ length: k }, (_, i) => `PASA  CASO-${i + 1} (caso)`));
+      const completa = juzgar({ suite: texto, salida: casos(n) });
+      assert.doesNotMatch(completa.texto, /declara al menos \d+ PASA/);
+      assert.match(completa.texto, new RegExp(`${n} PASA, 0 FALLA · mínimo declarado ${n}`));
+      const corta = juzgar({ suite: texto, salida: casos(n - 1) });
+      assert.equal(corta.codigo, 1);
+      assert.match(corta.texto, new RegExp(`declara al menos ${n} PASA y sólo salieron ${n - 1} veredicto\\(s\\) distintos: faltan 1`));
+    });
+  }
+}
+
+// Las dos de #343 imprimen un veredicto por sentencia: ahí sí se puede exigir,
+// sin base, que el número declarado sea el de sentencias.
+for (const nombre of ['m04-la-invitada-lee-y-responde.sql', 'rf004-no-hay-invitacion-sin-persona.sql']) {
+  test(`${nombre}: el mínimo declarado es el número de sentencias de veredicto`, () => {
+    const { texto } = suites.find((s) => s.nombre === nombre);
+    const declarado = /^-- juez: al menos (\d+) PASA$/m.exec(texto)?.[1];
     const sentencias = (texto.match(SENTENCIA_DE_VEREDICTO) ?? []).length;
-    assert.ok(sentencias > 0, 'no encuentro ninguna sentencia de veredicto («… AS resultado;»)');
-    assert.equal(
-      Number(minimo?.[1]),
-      sentencias,
-      `declara ${minimo?.[1]} y tiene ${sentencias} sentencias de veredicto: al añadir o quitar un caso, el número cambia con él`,
-    );
-  });
-
-  // Y el propio juez la lee como se espera: con todos pasa, con uno menos no.
-  test(`${nombre}: el juez pasa con todos sus veredictos y falla con uno menos`, () => {
-    const n = Number(minimo?.[1]);
-    const todos = filas(...Array.from({ length: n }, (_, i) => `PASA  CASO-${i + 1} (caso)`));
-    const unoMenos = filas(...Array.from({ length: n - 1 }, (_, i) => `PASA  CASO-${i + 1} (caso)`));
-
-    const completa = juzgar({ suite: texto, salida: todos });
-    assert.equal(completa.texto, `suite.sql: ${n} PASA, 0 FALLA · mínimo declarado ${n}\n`);
-    assert.equal(completa.codigo, 0);
-
-    const corta = juzgar({ suite: texto, salida: unoMenos });
-    assert.equal(corta.codigo, 1);
-    assert.match(
-      corta.texto,
-      new RegExp(`declara al menos ${n} PASA y sólo salieron ${n - 1} veredicto\\(s\\) distintos: faltan 1`),
-    );
+    assert.equal(Number(declarado), sentencias, `declara ${declarado} y tiene ${sentencias} sentencias de veredicto`);
   });
 }

@@ -17,6 +17,8 @@
 -- Y la procedencia (RF-008) no se puede reescribir: el permiso de UPDATE es por
 -- columna y `source_type`/`source_id` no están en la lista.
 -- =============================================================================
+-- juez: al menos 11 bloques
+
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set AGRI  '00000000-0000-4000-8000-000000000004'

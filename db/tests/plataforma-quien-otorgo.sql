@@ -21,6 +21,8 @@
 -- filas reclamadas anteriores— está en `plataforma-solo-por-su-funcion.sql`.
 --
 -- Datos del seed de desarrollo: identidades …031, …032 y …033.
+-- juez: al menos 15 bloques
+
 \set ON_ERROR_STOP off
 BEGIN;
 

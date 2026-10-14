@@ -11,6 +11,8 @@
 -- agente sea uno de los once de ANX-09 y no cualquier cadena. La tabla no admite
 -- UPDATE, asi que un error de tecleo se quedaba escrito para siempre.
 -- =============================================================================
+-- juez: al menos 10 bloques
+
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set AGRI  '00000000-0000-4000-8000-000000000004'

@@ -24,6 +24,9 @@
 -- un DELETE sin inquilino no se rechaza, no encuentra filas y devuelve cero. Un
 -- permiso que no está **rechaza**: «permission denied for table». Por eso los
 -- dos ataques de abajo son «DEBE FALLAR» y no «DEBE FALLAR EN SILENCIO».
+-- juez: al menos 2 PASA
+-- juez: al menos 5 bloques
+
 \set ON_ERROR_STOP off
 -- #333 (0085): la organización de esta suite es una EMPRESA (Agrícola Las
 -- Vegas) y quien sube es su representante. Hasta el 07-10-2026 era la UnACh,

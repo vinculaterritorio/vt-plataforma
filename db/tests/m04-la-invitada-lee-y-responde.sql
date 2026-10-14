@@ -43,6 +43,7 @@
 -- suite está en rojo aunque no haya ninguna FALLA. Hasta el 13-10-2026 esta
 -- suite, cortada a la altura de INV-08, daba verde (Q-4 de #343). Al añadir
 -- casos el número SUBE; no se baja sin decir en el commit qué caso se quitó.
+
 -- juez: al menos 123 PASA
 
 \set ON_ERROR_STOP on

@@ -6,6 +6,9 @@
 -- en mi comuna» son organizaciones AJENAS. Con la politica de aislamiento de
 -- siempre ese SELECT devolveria cero filas y ningun error, y eso se lee como
 -- «no hay nadie» en vez de como «no puedo verlo».
+-- juez: al menos 3 PASA
+-- juez: al menos 7 bloques
+
 \set ON_ERROR_STOP off
 BEGIN;
 SET LOCAL ROLE vt_app_runtime;

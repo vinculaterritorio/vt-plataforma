@@ -25,6 +25,8 @@
 --
 -- Datos del seed de desarrollo: identidades …031 (María), …032 (Rodrigo) y
 -- …033 (Carla). La persona deshabilitada es propia de la suite.
+-- juez: al menos 24 bloques
+
 \set ON_ERROR_STOP off
 BEGIN;
 

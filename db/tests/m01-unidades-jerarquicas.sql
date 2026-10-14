@@ -2,6 +2,8 @@
 --
 -- Cada una se prueba por los DOS lados: el que debe pasar y el que debe fallar.
 -- Un CHECK probado sólo por el lado que pasa puede estar roto y se ve igual.
+-- juez: al menos 14 bloques
+
 \set ON_ERROR_STOP off
 \set UNACH    '00000000-0000-4000-8000-000000000001'
 \set AGRICOLA '00000000-0000-4000-8000-000000000004'
