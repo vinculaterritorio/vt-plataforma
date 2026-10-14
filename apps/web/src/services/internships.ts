@@ -97,13 +97,14 @@ export function listApplications(opportunityId: string): Promise<Application[]> 
 }
 
 /**
- * La registra la institución a nombre de la persona: hoy no existe el rol de
- * estudiante y no puede postular sola. Ver la decisión 5 de
- * `gobernanza/DECISIONES_PENDIENTES_2026-09-05.md`.
+ * Postula la persona de la SESIÓN, en la organización activa (#364): el API ya
+ * no acepta que el cliente diga quién postula, y responde 400 si lo intenta.
+ * Quién postula —la estudiante o su institución en su nombre— lo decide el
+ * dueño (#314, grupo 2). Hoy ninguna pantalla llama a esto.
  */
 export function apply(
   opportunityId: string,
-  input: { applicantPersonId: string; motivation?: string },
+  input: { motivation?: string } = {},
 ): Promise<Application[]> {
   return apiClient.post<Application[]>(
     `/internships/opportunities/${opportunityId}/applications`,

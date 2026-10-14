@@ -2836,33 +2836,33 @@ paths:
     post:
       tags: [internships]
       operationId: applyToInternshipOpportunity
-      summary: Registrar la postulación de una persona. La organización postulante es la del contexto
+      summary: Registrar la postulación de la persona de la sesión. La organización postulante es la del contexto
+      description: "#364. Postula la persona de la SESIÓN, con su membresía vigente en la organización del contexto (ADR-026): el cuerpo no dice quién. Hasta el 14-10-2026 se aceptaba `applicantPersonId` y bastaba con que la persona existiera, de cualquier organización y sin su consentimiento. Quién postula —la estudiante con cuenta propia o la institución en su nombre— lo decide el dueño (#314, grupo 2); hasta entonces, un cuerpo que trae `applicantPersonId` es 400 aunque nombre a la propia persona, y se rechaza antes de leer nada."
       x-vt-policy: internship.apply
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
               type: object
-              required: [applicantPersonId]
               properties:
-                applicantPersonId: {type: string, format: uuid, description: person.id de quien postula}
                 motivation: {type: string}
+              not: {required: [applicantPersonId]}
       responses:
         "201":
-          description: TODAS las postulaciones de la oportunidad tras registrar (no sólo la nueva)
+          description: TODAS las postulaciones de la oportunidad que la organización del contexto puede ver tras registrar (no sólo la nueva)
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipApplication"}}}}
         "400":
-          description: "Falta applicantPersonId — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "El cuerpo trae applicantPersonId — VT_VALIDATION_FAILED con details [{field: applicantPersonId}], sin mirar a quién nombra (#364). También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.apply"}
         "404":
-          description: Oportunidad o persona inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: Oportunidad inexistente o no visible para la organización del contexto — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "No publicada, plazo vencido o la persona ya postuló — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "No publicada, plazo vencido o la persona de la sesión ya postuló, también desde otra de sus organizaciones — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -6478,7 +6478,7 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `indicator.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.internship.apply:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.apply` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.apply` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN. También VT_AUTH_FORBIDDEN, con un único mensaje para las tres causas, si la sesión no es de una persona habilitada con membresía vigente en la organización del contexto (#364)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.internship.manage:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."

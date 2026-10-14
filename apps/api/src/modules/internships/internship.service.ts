@@ -15,9 +15,15 @@
  * -------------------------------------------------- NO EXISTE EL ROL ESTUDIANTE
  *
  * Medido el 05-09-2026: el catálogo de roles tiene tres y ninguno es
- * «estudiante». Hoy la postulación la registra la institución a nombre de la
- * persona, y por eso `registered_by` sale del contexto. Ver la cabecera de la
- * migración 0019 y la decisión 5 de gobernanza/DECISIONES_PENDIENTES.
+ * «estudiante». La migración 0019 pensó que la institución registrara la
+ * postulación a nombre de la persona, y por eso `registered_by` sale del
+ * contexto. Ver la cabecera de la migración 0019 y la decisión 5 de
+ * gobernanza/DECISIONES_PENDIENTES.
+ *
+ * Desde #364 (14-10-2026) eso NO se hace: el API tomaba a la persona del
+ * cuerpo sin mirar pertenencia ni consentimiento. Hasta que el dueño decida
+ * quién postula (#314, grupo 2), la postulante es la persona de la sesión.
+ * Ver `registrarPostulacion`.
  */
 import type { RequestContext } from "@vt/contracts";
 import {
@@ -222,16 +228,101 @@ export const listarOportunidades = async (
   );
 
 /**
- * RF-005. La registra la institución a nombre de la persona: hoy no hay rol de
- * estudiante. Ver la cabecera.
+ * Lo que admite el alta de una postulación. `applicantPersonId` figura SÓLO
+ * para poder rechazarlo con nombre: ver `registrarPostulacion`.
+ */
+export interface PostulacionInput {
+  motivation?: string;
+  applicantPersonId?: unknown;
+}
+
+/** #364. Qué pasó y qué hacer, sin nombrar el campo ni el identificador. */
+export const MENSAJE_POSTULANTE_EN_EL_CUERPO =
+  "La postulación se registra a nombre de quien tiene la sesión: no se puede indicar " +
+  "a otra persona. Envíala sin elegir a la persona postulante.";
+
+/**
+ * #364. El MISMO texto para las tres causas —la identidad no tiene persona, la
+ * persona está deshabilitada o la membresía del contexto no está vigente en
+ * esta organización—: decir cuál sería contar algo de la cuenta a quien quizá
+ * no es su dueño.
+ */
+export const MENSAJE_SESION_SIN_POSTULANTE =
+  "No pudimos confirmar que esta sesión sea de una persona con una membresía vigente " +
+  "en la organización activa, así que no puede postular. Vuelve a elegir tu " +
+  "organización o entra de nuevo; si sigue pasando, avisa a la administración de la plataforma.";
+
+const MENSAJE_YA_POSTULASTE =
+  "Ya postulaste a esta oportunidad, quizá desde otra de tus organizaciones. Si necesitas " +
+  "cambiar algo, avisa a quien la publicó.";
+
+/**
+ * La persona de la SESIÓN, con membresía vigente en la organización del
+ * contexto, o nadie. Todo sale de `ctx` —identidad y membresía las fija el
+ * servidor desde la cookie (ADR-026)—, nunca de la petición.
+ *
+ * `vt_identity` y `person` no llevan RLS (medido el 14-10-2026 sobre una base
+ * construida desde cero: `relrowsecurity = false` en las dos), así que el
+ * filtro por la identidad de la sesión ES la barrera. `membership` sí la lleva
+ * (0075): bajo el inquilino sólo se leen las de la organización activa.
+ */
+const personaDeLaSesion = async (t: Tx, ctx: RequestContext): Promise<string | null> => {
+  if (!ES_UUID.test(String(ctx.identityId ?? "")) || !ES_UUID.test(String(ctx.membershipId ?? ""))) {
+    return null;
+  }
+  const fila = rows(
+    await t.query(
+      `SELECT p.id
+         FROM vt_identity vi
+         JOIN person p     ON p.id = vi.person_id AND p.deactivated_at IS NULL
+         JOIN membership m ON m.vt_identity_id = vi.id
+        WHERE vi.id = $1
+          AND m.id = $2
+          AND m.organization_id = $3
+          AND m.status = 'active'
+          AND m.valid_from <= now()
+          AND (m.valid_until IS NULL OR m.valid_until > now())`,
+      [ctx.identityId, ctx.membershipId, ctx.organizationId],
+    ),
+  )[0];
+  return fila ? String(fila.id) : null;
+};
+
+/**
+ * RF-005 · #364. La postulante es la persona de la SESIÓN, en la organización
+ * del contexto.
+ *
+ * Hasta el 14-10-2026 la persona venía del cuerpo (`applicantPersonId`) y sólo
+ * se comprobaba que existiera: cualquiera con una membresía postulaba a nombre
+ * de una persona de otra organización, sin su consentimiento, y el 201 le
+ * devolvía su nombre completo. Quién postula —la estudiante con cuenta propia o
+ * la institución en su nombre— es una decisión del dueño (#314, grupo 2); hasta
+ * que la tome, la opción que no expone a nadie es que cada sesión postule sólo
+ * a su propia persona: actuar uno mismo es el consentimiento.
+ *
+ * Un cuerpo que trae `applicantPersonId` se RECHAZA con 400, aunque nombre a la
+ * propia persona, y antes de leer nada: ignorarlo en silencio haría creer a un
+ * cliente que registró a la persona que nombró, cuando la fila diría otra; y
+ * compararlo con la sesión volvería a dar una respuesta distinta según de quién
+ * sea el identificador.
  */
 export const registrarPostulacion = async (
   tx: Tx,
   ctx: RequestContext,
   opportunityId: string,
-  input: { applicantPersonId?: string; motivation?: string },
-): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
+  input: PostulacionInput,
+): Promise<Row> => {
+  if (input && Object.prototype.hasOwnProperty.call(input, "applicantPersonId")) {
+    throw new DomainError(ErrorCodes.VALIDATION_FAILED, MENSAJE_POSTULANTE_EN_EL_CUERPO, [
+      { field: "applicantPersonId" },
+    ]);
+  }
+  return withTenantContext(tx, ctx, async (t) => {
+    // Primero quién pregunta, y después por qué: la respuesta a una sesión sin
+    // postulante no depende de la oportunidad que nombre.
+    const postulante = await personaDeLaSesion(t, ctx);
+    if (!postulante) throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_SESION_SIN_POSTULANTE);
+
     const oportunidad = rows(
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
@@ -253,41 +344,47 @@ export const registrarPostulacion = async (
       );
     }
 
-    if (!input.applicantPersonId) validacion("Falta indicar a quién se postula.");
-    const persona = rows(
-      await t.query(`SELECT 1 FROM person WHERE id = $1`, [input.applicantPersonId]),
-    );
-    if (persona.length === 0) noEncontrado("Esa persona");
-
     const yaEsta = rows(
       await t.query(
         `SELECT 1 FROM internship_application
           WHERE opportunity_id = $1 AND applicant_person_id = $2`,
-        [opportunityId, input.applicantPersonId],
+        [opportunityId, postulante],
       ),
     );
     if (yaEsta.length > 0) {
-      throw new DomainError(ErrorCodes.CONFLICT, "Esa persona ya postuló a esta oportunidad.");
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_YA_POSTULASTE);
     }
 
+    /*
+     * La consulta de arriba ve sólo lo que la RLS deja ver a ESTA organización.
+     * Una persona con membresías en dos organizaciones que ya postuló desde la
+     * otra no aparece ahí, y la que lo impide es la UNIQUE de 0019: sin
+     * traducir, salía 500 con el nombre de la restricción dentro (B3 §32). Es
+     * su propia postulación, así que decírselo no cuenta nada ajeno.
+     */
     const fila = rows(
-      await t.query(
-        `INSERT INTO internship_application
-           (opportunity_id, applicant_person_id, applicant_organization_id,
-            registered_by, motivation)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING *`,
-        [
-          opportunityId,
-          input.applicantPersonId,
-          ctx.organizationId, // quien registra, de ctx
-          ctx.identityId,
-          input.motivation ?? null,
-        ],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO internship_application
+               (opportunity_id, applicant_person_id, applicant_organization_id,
+                registered_by, motivation)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING *`,
+            [
+              opportunityId,
+              postulante, // de la sesión, nunca del cuerpo (#364)
+              ctx.organizationId, // de ctx
+              ctx.identityId,
+              input.motivation ?? null,
+            ],
+          ),
+        { internship_application_unica: { mensaje: MENSAJE_YA_POSTULASTE } },
       ),
     )[0];
     return fila!;
   });
+};
 
 /**
  * Lee la postulación y exige que quien pregunta sea **quien publicó**. Ver y

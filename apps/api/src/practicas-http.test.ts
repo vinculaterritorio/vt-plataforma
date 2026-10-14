@@ -69,7 +69,6 @@ describe("M07: prácticas por HTTP", () => {
   // limpieza deja el archivo en rojo con los tests en verde.
   let migrador: MigradorConTenant;
   let oportunidad = "";
-  let persona = "";
   let tercera = "";
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
@@ -152,12 +151,8 @@ describe("M07: prácticas por HTTP", () => {
       organizationId: t!.organization_id,
       membershipId: t!.membership_id,
     });
-
-    // `person` tampoco lleva RLS.
-    const p = (await migrador.sinTenant(`SELECT id FROM person LIMIT 1`)).rows[0] as {
-      id: string;
-    };
-    persona = p.id;
+    // Quién postula lo dice la sesión, no el cuerpo (#364): aquí postula María
+    // desde UnACh. Los dos lados del hueco, en `practicas-postulante-http.test.ts`.
   });
 
   afterAll(async () => {
@@ -252,10 +247,7 @@ describe("M07: prácticas por HTTP", () => {
   it("RF-009: la postulación la ven las DOS partes y NADIE más", async () => {
     const res = await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_UNACH, {
       method: "POST",
-      body: JSON.stringify({
-        applicantPersonId: persona,
-        motivation: "Quiere trabajar en cadena de frío.",
-      }),
+      body: JSON.stringify({ motivation: "Quiere trabajar en cadena de frío." }),
     });
     expect(res.status).toBe(201);
 
@@ -402,7 +394,7 @@ describe("M07: prácticas por HTTP", () => {
 
     const res = await pedir(`/internships/opportunities/${o.id}/applications`, SID_UNACH, {
       method: "POST",
-      body: JSON.stringify({ applicantPersonId: persona }),
+      body: "{}",
     });
     expect(res.status).toBe(409);
     expect(((await res.json()) as any).error.message).toMatch(/plazo/i);
@@ -428,7 +420,7 @@ describe("M07: prácticas por HTTP", () => {
     );
     const alta = await pedir(`/internships/opportunities/${o.id}/applications`, SID_UNACH, {
       method: "POST",
-      body: JSON.stringify({ applicantPersonId: persona }),
+      body: "{}",
     });
     expect(alta.status, await alta.clone().text()).toBe(201);
     // El alta devuelve la lista de postulaciones de la oportunidad, no la fila suelta.
