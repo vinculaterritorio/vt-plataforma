@@ -161,3 +161,48 @@ export async function withInvitationContext<T>(
     return resultado;
   });
 }
+
+/**
+ * Declara el alcance de GESTIÓN DEL MATCHING para la transacción — 0095, #351.
+ *
+ * Decisión del dueño (13-10-2026, L-214): el matching de un desafío publicado
+ * lo gestiona la Secretaría Técnica. Las políticas de la 0095 sólo se abren si
+ * la transacción declara `vt.alcance = 'matching'`: con él, la organización que
+ * gestiona lee el desafío publicado y sus candidatos e invitaciones, propone,
+ * pasa a lista corta, descarta e invita. Sin él ve lo mismo que cualquier otra,
+ * sólo lo suyo.
+ *
+ * No es un interruptor: la base comprueba que el inquilino sea `kind =
+ * 'operador'` y que la región calce (`vt_organizaciones_cuyo_matching_gestiona()`).
+ * Declararlo desde una universidad o una empresa da cero filas ajenas.
+ *
+ * Fija también la identidad de la sesión: lo que el operador propone, pone en
+ * lista corta o envía queda a nombre de quien actúa, y las políticas lo exigen
+ * (`created_by`, `shortlisted_by` y `sent_by` = `vt_current_identity()`). Sale
+ * SIEMPRE de la sesión (ADR-026).
+ *
+ * Es un alcance DISTINTO de los de admisibilidad e invitación y no se combinan.
+ * Al terminar `fn` se RETIRAN el alcance y la identidad: con la identidad
+ * puesta la base abre además a esa persona sus membresías en otras
+ * organizaciones (0075), y lo que venga después en la misma transacción no
+ * tiene por qué heredarlo. NO se llama dentro de un `Promise.all`.
+ */
+export async function withMatchingManagementContext<T>(
+  tx: Tx,
+  ctx: RequestContext,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return withTenantContext(tx, ctx, async (t) => {
+    const identidad = String(ctx.identityId ?? "");
+    await t.query(
+      "SELECT set_config('vt.alcance', 'matching', true) AS _ctx_set, " +
+        "set_config('vt.identity_id', $1::text, true) AS _id_set",
+      [ES_UUID.test(identidad) ? identidad : ""],
+    );
+    const resultado = await fn(t);
+    await t.query(
+      "SELECT set_config('vt.alcance', '', true) AS _ctx_set, set_config('vt.identity_id', '', true) AS _id_set",
+    );
+    return resultado;
+  });
+}

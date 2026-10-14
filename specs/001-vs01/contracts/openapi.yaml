@@ -4466,7 +4466,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.view"}
         "404":
-          description: Desafío inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: "Desafío inexistente o no visible — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además el desafío PUBLICADO de una organización de su región; cualquier otro desafío ajeno —borrador, en revisión, cerrado, de otra región, o para quien no es operador— es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /challenges/{id}/candidates:
@@ -4499,7 +4499,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Desafío o capacidad no visibles — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: "Desafío o capacidad no visibles — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) propone también en el desafío PUBLICADO de una organización de su región, y el candidato queda a nombre de la dueña del desafío. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Esa capacidad ya es candidata del desafío, o el desafío todavía no se envió a matching —el mensaje dice que se envíe desde su ficha— (la FK de 0037; antes 500, H-71-05; #284) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
@@ -4519,7 +4519,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.view"}
         "404":
-          description: Desafío inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: "Desafío inexistente o no visible — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además el desafío PUBLICADO de una organización de su región; cualquier otro desafío ajeno —borrador, en revisión, cerrado, de otra región, o para quien no es operador— es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /match-candidates/{id}/actions/shortlist:
@@ -4540,7 +4540,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Candidato inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: "Candidato inexistente o de otra organización — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además los candidatos de un desafío PUBLICADO de una organización de su región, y lo que escribe queda a nombre de la dueña del desafío; para todo lo demás es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Descartado, o ya en la lista corta — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
@@ -4572,7 +4572,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Candidato inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: "Candidato inexistente o de otra organización — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además los candidatos de un desafío PUBLICADO de una organización de su región, y lo que escribe queda a nombre de la dueña del desafío; para todo lo demás es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "Tiene una invitación enviada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
@@ -4605,7 +4605,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
-          description: Candidato inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: "Candidato inexistente o de otra organización — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además los candidatos de un desafío PUBLICADO de una organización de su región, y lo que escribe queda a nombre de la dueña del desafío; para todo lo demás es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "El candidato no está en la lista corta, ya tiene una invitación en curso, o su capacidad dejó de estar compartida con la organización (0089: no se invita por una capacidad retirada) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
