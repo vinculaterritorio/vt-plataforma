@@ -117,12 +117,27 @@
  *   · Los bloques se juzgan aunque la suite imprima veredictos —dos suites
  *     mezclan los dos—, y un bloque cuyo rótulo no salió no corrió.
  *
- * Lo que este juez sigue sin poder juzgar, y CUENTA en vez de callar: el bloque
- * «sin expectativa legible», cuyo resultado esperado está en prosa. Un ERROR
- * dentro de él no se mira, ni a favor ni en contra. Tampoco un ARRASTRE —
- * «current transaction is aborted»—: ese bloque no llegó a ejecutar lo suyo y
- * hoy pasa sin que se diga. Medido en `m10-ambito-y-firma.sql`, bloques (l) y
- * (m), por el CONTRA de #361; se trata en una issue aparte, todavía sin número.
+ * Lo que este juez sigue sin poder juzgar, y CUENTA en vez de callar: lo que
+ * IMPRIME un bloque «sin expectativa legible», cuyo resultado esperado está en
+ * prosa («^ 0: un borrador es de su organización y de nadie más»).
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ * ─── LO QUE CERRÓ #363 (14-10-2026) ─────────────────────────────────────────
+ *
+ *   · Un rótulo con una comilla escapada —«la clave ''id''»— casa con el que
+ *     imprime psql (H-8 del CONTRA de #361). Era un rojo falso: el bloque se
+ *     daba por no corrido.
+ *   · Un ERROR esperado cuyo DETAIL, HINT o CONTEXT nombra una conexión no es un
+ *     corte (H-9). Era otro rojo falso. Ver CORTE_TRAS_PREFIJO.
+ *   · Lo que el ARCHIVO escribe sin pasar por la base es rojo: un eco que
+ *     imprime PASA, también a través de variables armadas por partes; una orden
+ *     del sistema; otro archivo incluido. Cierra las dos falsificaciones que
+ *     pasaban con los dos jueces (C23 y C24). Ver «Lo que el ARCHIVO escribe»,
+ *     más abajo, y lo que eso NO cierra.
+ *   · En un bloque sin expectativa legible, un ARRASTRE —«current transaction
+ *     is aborted»— es rojo: el bloque no llegó a ejecutar lo suyo. Y un ERROR
+ *     del motor, también: un bloque que no dice qué espera no puede fallar sin
+ *     que se vea.
  * ────────────────────────────────────────────────────────────────────────────
  *
  * Uso:  psql … -f - < db/tests/m12-….sql 2> m12.err | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql m12.err
@@ -1070,8 +1085,19 @@ process.stdin.on("end", () => {
   // SELECT y el UPDATE entero del (m) sólo daban «current transaction is
   // aborted», y la suite decía «10 de 10 bloques» en verde. El (m), «otra
   // organización no escribe la medición ajena», no había medido nada nunca.
+  //
+  // Y un ERROR del motor, tampoco (H-3 de #361): había diez dentro de bloques
+  // sin expectativa —dos en m07, cuatro en m10, cuatro en m13-preevaluacion—, y
+  // ninguno se juzgaba, ni a favor ni en contra. Si el rechazo es lo que se
+  // prueba, el bloque lo dice («DEBE FALLAR»); si no, es un fallo que nadie veía.
   for (const bloque of ciegos) {
     if (!bloque.visto) continue; // va entre los que no salieron, abajo
+    if (bloque.errores.length > 0) {
+      problemas.push(
+        `«${bloque.titulo}» (sin expectativa legible) dio un ERROR del motor: ${bloque.errores[0]} — ` +
+          `si el rechazo es lo que se prueba, el bloque lo dice («DEBE FALLAR»); si no, es un fallo`,
+      );
+    }
     if (bloque.arrastre.length > 0) {
       problemas.push(
         `«${bloque.titulo}» (sin expectativa legible) arrastra una transacción abortada en ` +

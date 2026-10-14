@@ -1173,6 +1173,26 @@ test('#363 D: el control — un bloque sin expectativa legible y sin ERROR sigue
   assert.equal(r.codigo, 0);
 });
 
+test('#363 D: un ERROR del motor dentro de un bloque sin expectativa legible es rojo (antes: no se miraba)', () => {
+  const r = juzgar({
+    suite: conCiego(),
+    salida: CIEGO_SALIDA,
+    errores: 'psql:<stdin>:7: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(
+    r.texto,
+    /«Agricola no ve lo de UnACh» \(sin expectativa legible\) dio un ERROR del motor: permission denied for table t — si el rechazo es lo que se prueba, el bloque lo dice/,
+  );
+});
+
+test('#363 D: rotulado, el mismo ERROR es el rechazo que el bloque esperaba, y el bloque cuenta', () => {
+  const suite = conCiego("SELECT count(*) FROM t;\n\\echo '     ^ debe fallar: Agricola no tiene permiso sobre t'\n");
+  const r = juzgar({ suite, salida: CIEGO_SALIDA, errores: 'psql:<stdin>:7: ERROR:  permission denied for table t\n' });
+  assert.equal(r.texto, 'suite.sql: 2 de 2 bloques · mínimo declarado 1\n');
+  assert.equal(r.codigo, 0);
+});
+
 // ── Las suites de verdad ────────────────────────────────────────────────────
 
 const DECLARACION = /^\s*--\s*juez\s*:/i;
