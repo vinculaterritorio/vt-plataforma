@@ -190,11 +190,13 @@ const SIN_PERSONA_EN_LA_SESION =
  * Q-5 del CONTRA de #343 (0094, #360). La hora de una respuesta es `now()` de
  * su transacción, también para quien invita. Los dos `UPDATE` de abajo la
  * escriben así en la misma sentencia, de modo que hoy no se alcanza: es la
- * frase para un camino futuro que la pase como parámetro, en vez de un 500.
+ * frase para un camino futuro que la pase como parámetro, en vez de un 500. Ese
+ * camino sería un defecto del API, no de la persona: la frase no invita a
+ * reintentar (H-1 del CONTRA de #360).
  */
 const RESPUESTA_FUERA_DE_HORA =
-  "No se pudo registrar la respuesta: su hora la pone la plataforma en el momento de responder, " +
-  "y llegó con otra. No quedó nada registrado; vuelve a enviar la respuesta.";
+  "No se pudo registrar la respuesta por un fallo de la plataforma: no quedó nada registrado y " +
+  "reintentar no lo arregla. Avisa a la administración de la plataforma con la hora en que ocurrió.";
 
 const COMUNES_A_LA_RESPUESTA: Readonly<Record<string, Traduccion>> = {
   collaboration_invitation_responde_la_persona_de_la_sesion: {

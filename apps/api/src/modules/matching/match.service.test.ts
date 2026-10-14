@@ -906,8 +906,8 @@ describe("la organización invitada (0089, #343)", () => {
       };
       const error = await responderInvitacion(tx, contexto, id, "aceptada").catch((e) => e);
       expect(error, nombre).toMatchObject({ code: "VT_CONFLICT" });
-      expect(String(error.message), nombre).toMatch(/la pone la plataforma en el momento de responder/);
-      expect(String(error.message), nombre).toMatch(/vuelve a enviar la respuesta/);
+      expect(String(error.message), nombre).toMatch(/fallo de la plataforma/);
+      expect(String(error.message), nombre).toMatch(/reintentar no lo arregla/);
       expect(String(error.message), nombre).not.toContain("collaboration_invitation_");
       expect(calls.some((c) => c.sql.includes("INSERT INTO audit_event")), nombre).toBe(false);
 
@@ -923,12 +923,14 @@ describe("la organización invitada (0089, #343)", () => {
       const anfitrion: any = {
         switchToHttp: () => ({
           getResponse: () => res,
-          getRequest: () => ({ correlationId: "corr-360", route: { path: "/api/v1/invitations/:id/respond" }, method: "POST" }),
+          getRequest: () => ({ correlationId: "corr-360", route: { path: "/api/v1/collaboration-invitations/:id/actions/respond" }, method: "POST" }),
         }),
       };
       new GlobalExceptionFilter().catch(error, anfitrion);
       expect(estado, nombre).toBe(409);
       expect(enviado?.error?.code, nombre).toBe("VT_CONFLICT");
+      expect(enviado?.error?.message, nombre).toBe(error.message);
+      expect(String(enviado?.error?.message), nombre).not.toContain("collaboration_invitation_");
     }
   });
 
