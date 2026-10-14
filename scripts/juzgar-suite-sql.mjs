@@ -595,6 +595,18 @@ if (!declara) {
  * parecer con `\pset`, `\t`, `\a` o `\C` sin PASA en sus argumentos, y para lo
  * que imprimen `\gexec` o las órdenes de descripción (`\d…`). Eso no lo resuelve
  * leer la salida ni las metaórdenes: lo resuelve revisar la suite.
+ *
+ * Dos casos que midió el CONTRA de #363 caen ahí, y quedan como límites
+ * conocidos:
+ *
+ *   · `\pset null :t`, con `:t` de un `\gset` (`SELECT 'PA' || 'SA C-3' AS t
+ *     \gset`): el texto lo arma una consulta, el juez no sabe qué vale `:t` y no
+ *     lo marca. Es una asimetría con los ecos, a propósito: un eco con una
+ *     variable desconocida es rojo porque imprime; una metaorden que no imprime
+ *     por sí misma no lo es, o lo sería todo `\if :x` tras un `\gset`.
+ *   · `\copy (SELECT …) TO STDOUT` con el texto armado en SQL (`' PA' || 'SA
+ *     C-3'`): escribe sus filas sin marco y puede componer una tabla entera.
+ *     Con el texto escrito tal cual, sí es rojo (`\copy` lleva PASA).
  */
 const ECOS = new Set(["echo", "qecho", "warn"]);
 const INCLUSIONES = new Set(["i", "include", "ir", "include_relative"]);
