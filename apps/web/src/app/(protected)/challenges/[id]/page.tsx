@@ -195,6 +195,15 @@ export default function ChallengeDetailPage() {
   const ajeno = row !== null && (row.ownedByActiveOrganization !== true || invitada);
   // 0081: de otra organización y NO por invitación: se lee para revisarlo.
   const revisa = ajeno && !invitada;
+  /*
+   * #352. La ficha de quien revisa, con el desafío ya PUBLICADO, monta la
+   * gestión del matching. Exige el `access` explícito del servidor —un API que
+   * no lo mande no recibe la herramienta— y el estado publicado. Que la
+   * organización la gestione DE VERDAD lo contesta la lista de candidatos: el
+   * API la da o responde 404 (`ChallengeMatching`, modo «gestiona»).
+   */
+  const gestionaElMatching =
+    revisa && row?.access === 'admissibility_review' && row.status === 'published';
   const presentadoPor = row?.organizationName ?? 'otra organización';
   // Editar es de la dueña: el rol no basta si el desafío es de otra organización.
   const canEdit = canEditNeedDraft(org?.role) && !ajeno;
@@ -687,6 +696,10 @@ export default function ChallengeDetailPage() {
           {decide
             ? 'Puedes leerlo, con su necesidad de origen y sus documentos, y decidir su admisibilidad.'
             : 'Puedes leerlo, con su necesidad de origen y sus documentos.'}
+          {/* #352. «Sólo lectura» es del contenido del desafío; el matching de
+              uno publicado lo gestiona la Secretaría Técnica, y se dice dónde. */}
+          {gestionaElMatching &&
+            ' Su título, objetivo y alcance no se editan desde aquí. El matching de un desafío publicado lo gestiona la Secretaría Técnica de su región, más abajo, en «Quién puede ayudar».'}
         </p>
       ) : (
         <>
@@ -773,23 +786,44 @@ export default function ChallengeDetailPage() {
           />
         ))}
 
-      {/* Matching, financiamiento y proyectos son de la organización dueña: a
-          quien revisa desde otra no se le muestran. */}
+      {/* #352 (decisión del dueño, 13-10-2026). El matching de un desafío
+          PUBLICADO lo gestiona la Secretaría Técnica de su región. Quien lo
+          lee desde otra organización para revisarlo (`access ===
+          "admissibility_review"`) es la Secretaría Técnica: se le monta la
+          herramienta en modo «gestiona», y lo que decide si la usa es el API
+          —un 404 a la lista de candidatos es «no gestionas este desafío» y la
+          pantalla lo dice—, no el rol. Sólo publicado: un borrador, uno en
+          revisión, uno admisible sin abrir y uno cerrado no se alcanzan por
+          esta vía (0095). Financiamiento y proyectos siguen siendo de la dueña. */}
+      {gestionaElMatching && (
+        <section className={ficha.section} aria-labelledby="matching-titulo">
+          <h2 id="matching-titulo" className={ficha.sectionTitle}>Quién puede ayudar</h2>
+          <ChallengeMatching
+            challengeId={params.id}
+            modo="gestiona"
+            presentadoPor={row.organizationName ?? null}
+          />
+        </section>
+      )}
+
+      {/* Matching (en lectura), financiamiento y proyectos son de la
+          organización dueña: a quien revisa desde otra no se le muestran. */}
       {!ajeno && (
       <>
-      {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
-          sentido: «quien puede ayudarme con esto». */}
+      {/* M04. Vive dentro del desafío porque es donde la pregunta tiene
+          sentido: «quién puede ayudarme con esto». Desde #352 la dueña la LEE:
+          la lista corta y el estado de cada invitación. La gestiona la
+          Secretaría Técnica. */}
       <section className={ficha.section} aria-labelledby="matching-titulo">
         <h2 id="matching-titulo" className={ficha.sectionTitle}>Quién puede ayudar</h2>
-        <p className={ficha.caption}>
-          Capacidades de tu institución y de las que otras han compartido con el
-          ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
-          y ahí queda registrado quién lo decidió.
-        </p>
         {row.status === 'published' || row.status === 'closed' ? (
-          <ChallengeMatching challengeId={params.id} />
+          <ChallengeMatching challengeId={params.id} modo="lee" />
         ) : (
-          <p className={ficha.caption}>Envía el desafío a matching desde su ciclo de revisión para proponer capacidades candidatas.</p>
+          <p className={ficha.caption}>
+            Cuando envíes el desafío a matching desde su ciclo de revisión, la
+            Secretaría Técnica buscará capacidades que puedan servir. Aquí verás
+            la lista corta y el estado de cada invitación.
+          </p>
         )}
       </section>
 

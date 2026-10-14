@@ -28,6 +28,15 @@ export interface MatchCandidate {
   challengeId: string;
   capabilityId: string;
   capabilityTitle: string | null;
+  /**
+   * Si la organización activa lee la capacidad de este candidato (CONTRA de
+   * #351). `false` cuando la Secretaría Técnica gestiona el matching del desafío
+   * de otra organización y la capacidad es institucional de esa organización:
+   * el candidato sale igual, con `capabilityTitle`, `subjectType` y
+   * `organizationName` en `null`. Para la dueña, siempre `true`. Sólo el
+   * listado lo trae; ausente con un API anterior a #351.
+   */
+  capabilityVisible?: boolean | null;
   subjectType: string | null;
   organizationName: string | null;
   origin: string;

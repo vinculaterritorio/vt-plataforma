@@ -362,7 +362,7 @@ const PRINCIPALES: CasoPrincipal[] = [
   },
   {
     nombre: 'ChallengeMatching',
-    monta: () => <ChallengeMatching challengeId="ch-1" />,
+    monta: () => <ChallengeMatching challengeId="ch-1" modo="gestiona" />,
     romper: () => vi.mocked(matching.listCandidates).mockRejectedValue(CAIDO),
     vacio: /Todavía no hay candidatos para este desafío/,
     fallo: /No se pudieron cargar los candidatos de este desafío/,

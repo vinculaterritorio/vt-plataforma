@@ -111,3 +111,27 @@
   font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
 }
+
+/*
+ * #352. Quién hace qué y quién ve qué, encima de la lista: la Secretaría
+ * Técnica gestiona y la dueña lee. Texto secundario sobre la superficie de la
+ * sección, el par que ya mide la puerta de contraste. Sólo tokens.
+ */
+.encuadre {
+  margin: 0 0 var(--vt-space-md);
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+/*
+ * CONTRA de #351. En el sitio del título, cuando la Secretaría Técnica no lee
+ * la capacidad del candidato. Lo distingue el TEXTO («no visible para la
+ * Secretaría»), y además la cursiva: no es un título que se pueda confundir
+ * con el de una capacidad. Secundario, no terciario: se tiene que leer.
+ */
+.sinTitulo {
+  font-size: var(--vt-type-ui);
+  font-style: italic;
+  color: var(--vt-sem-text-secondary);
+}

@@ -12,6 +12,28 @@
  *      propuesto  --(una persona decide)-->  en lista corta  --> invitado
  *
  * Y el origen se marca siempre: la IA propone, no decide.
+ *
+ * ──────────────────────────────── QUIÉN GESTIONA Y QUIÉN LEE (#352)
+ *
+ * Decisión del dueño del 13-10-2026 (#352, brief
+ * `gobernanza/propuestas/PROPUESTA_QUIEN_GESTIONA_EL_MATCHING.md`): el matching
+ * de un desafío publicado lo GESTIONA la Secretaría Técnica de su región, y la
+ * empresa que lo presenta LEE «lista corta e invitaciones» —no ve a los
+ * descartados—. Por eso esta pantalla tiene dos modos, y el modo lo elige
+ * quien la monta (la ficha), nunca un valor por defecto:
+ *
+ *   gestiona  la Secretaría Técnica: propone, pasa a lista corta, descarta e
+ *             invita. Si el API responde 404 a la lista de candidatos, su
+ *             organización no gestiona el matching de este desafío (0095:
+ *             otra región, región sin declarar) y se dice así, no como fallo.
+ *   lee       la dueña del desafío: la lista corta y el estado de cada
+ *             invitación, sin proponer, descartar ni invitar. Lo único que
+ *             puede hacer es responder la invitación dirigida a una capacidad
+ *             SUYA (`invitationToOwnOrganization`), porque ahí es la invitada.
+ *
+ * El recorte de «lee» es de la PANTALLA. Hasta #353 (el corte) el API le sigue
+ * entregando a la dueña los propuestos y los descartados, y le sigue dejando
+ * gestionar; ningún texto de aquí promete que no pueda leerlos.
  */
 
 'use client';
@@ -83,7 +105,33 @@ const estadoHttp = (err: unknown): number | undefined =>
  */
 const SE_PUEDE_REINVITAR = ['expirada', 'rechazada'];
 
-export function ChallengeMatching({ challengeId }: { challengeId: string }) {
+/** Quién monta la pantalla: la Secretaría Técnica la gestiona; la dueña la lee. */
+export type ModoDelMatching = 'gestiona' | 'lee';
+
+/**
+ * Lo que se pinta en lugar del título cuando la Secretaría Técnica no puede
+ * leer la capacidad del candidato (`capabilityVisible === false`, CONTRA de
+ * #351): es institucional de la empresa. El candidato sigue en la lista para
+ * que no quede incompleta; el título no viaja y aquí no se inventa.
+ */
+export const CAPACIDAD_NO_VISIBLE = 'Capacidad de la empresa, no visible para la Secretaría';
+
+/** Lo que ve la dueña: la lista corta. Los propuestos y los descartados, no. */
+const deLaListaCorta = (c: MatchCandidate) => c.status === 'en_shortlist';
+
+export function ChallengeMatching({
+  challengeId,
+  modo,
+  presentadoPor,
+}: {
+  challengeId: string;
+  /** Obligatorio a propósito: un modo por defecto sería ofrecer gestión a quien no la tiene. */
+  modo: ModoDelMatching;
+  /** Quién presenta el desafío, para decirle a la Secretaría Técnica a nombre de quién actúa. */
+  presentadoPor?: string | null;
+}) {
+  const gestiona = modo === 'gestiona';
+  const duena = presentadoPor?.trim() ? presentadoPor : 'la organización que presenta el desafío';
   const [candidatos, setCandidatos] = useState<MatchCandidate[]>([]);
   const [compatibles, setCompatibles] = useState<CompatibleCapability[]>([]);
   const [loading, setLoading] = useState(true);
@@ -117,6 +165,12 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
    * «no hay» sobre algo que no se había podido leer.
    */
   const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+  /*
+   * #352. La Secretaría Técnica abrió la ficha y el API no le da los
+   * candidatos (404): su organización no gestiona el matching de este desafío.
+   * No es un fallo de carga —reintentar no lo cambia— y no se dice como tal.
+   */
+  const [sinGestion, setSinGestion] = useState(false);
 
   const recargar = useCallback(async () => {
     setCandidatos(await listCandidates(challengeId));
@@ -132,12 +186,18 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
       await recargar();
       setError(null);
       setFallo(null);
+      setSinGestion(false);
     } catch (err) {
-      setFallo({ detalle: detalleDelFallo(err) });
+      if (gestiona && estadoHttp(err) === 404) {
+        setSinGestion(true);
+        setFallo(null);
+      } else {
+        setFallo({ detalle: detalleDelFallo(err) });
+      }
     } finally {
       setLoading(false);
     }
-  }, [recargar]);
+  }, [recargar, gestiona]);
 
   useEffect(() => {
     void cargar();
@@ -192,8 +252,48 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
 
   if (loading) return <Cargando>Cargando candidatos…</Cargando>;
 
+  /*
+   * #352. La Secretaría Técnica no gestiona ESTE desafío. Se dice qué pasó y
+   * qué hacer, y no se ofrece nada más: ni el buscador ni una lista vacía, que
+   * se leería como «todavía no hay candidatos».
+   */
+  if (sinGestion) {
+    return (
+      <p className={propio.encuadre} role="status">
+        Tu organización no gestiona el matching de este desafío. Lo gestiona la
+        Secretaría Técnica de la misma región que {duena}, y las dos
+        organizaciones tienen que tener su región declarada en su ficha. Si crees
+        que te corresponde, pide a la administración de la plataforma que revise
+        la región de las dos fichas.
+      </p>
+    );
+  }
+
+  // La dueña ve la lista corta y nada más (decisión del dueño, 13-10-2026).
+  const visibles = gestiona ? candidatos : candidatos.filter(deLaListaCorta);
+
   return (
     <div>
+      {/* Quién hace qué y quién ve qué, dicho antes de la lista (Guardar ≠
+          publicar). Va después de cargar: hasta que el API responde no se sabe
+          si quien mira gestiona este desafío. */}
+      {gestiona ? (
+        <p className={propio.encuadre}>
+          Como Secretaría Técnica, buscas capacidades para este desafío de {duena},
+          decides cuáles pasan a la lista corta e invitas a colaborar. Proponer no
+          invita a nadie, y queda registrado quién decide cada paso. {duena} ve en
+          su ficha la lista corta y el estado de cada invitación. Cada invitación
+          la responde la organización invitada.
+        </p>
+      ) : (
+        <p className={propio.encuadre}>
+          La Secretaría Técnica busca capacidades para este desafío, decide cuáles
+          pasan a la lista corta e invita a colaborar. Aquí ves la lista corta y el
+          estado de cada invitación. Cada invitación la responde la organización
+          invitada.
+        </p>
+      )}
+
       {/* #289: enfocable y traída a la vista; el formulario que la provoca
           vive en una fila, muy por debajo. */}
       {error && (
@@ -205,27 +305,49 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
 
       {fallo ? (
         <FalloDeCarga
-          que="No se pudieron cargar los candidatos de este desafío."
+          que={
+            gestiona
+              ? 'No se pudieron cargar los candidatos de este desafío.'
+              : 'No se pudo cargar la lista corta de este desafío.'
+          }
           detalle={fallo.detalle}
           onReintentar={() => void cargar()}
         />
-      ) : candidatos.length === 0 ? (
-        <div className={styles.empty}>
-          <p>Todavía no hay candidatos para este desafío</p>
-          <p className={styles.emptyHint}>
-            Busca capacidades abajo y propón las que puedan servir. Proponer no
-            invita a nadie: después decides cuáles pasan a la lista corta.
-          </p>
-        </div>
+      ) : visibles.length === 0 ? (
+        gestiona ? (
+          <div className={styles.empty}>
+            <p>Todavía no hay candidatos para este desafío</p>
+            <p className={styles.emptyHint}>
+              Busca capacidades abajo y propón las que puedan servir. Proponer no
+              invita a nadie: después decides cuáles pasan a la lista corta.
+            </p>
+          </div>
+        ) : (
+          <div className={styles.empty}>
+            <p>Todavía no hay capacidades en la lista corta</p>
+            <p className={styles.emptyHint}>
+              Cuando la Secretaría Técnica pase alguna a la lista corta, la verás
+              aquí con el estado de su invitación.
+            </p>
+          </div>
+        )
       ) : (
-        <ul className={propio.lista}>
-          {candidatos.map((c) => (
+        <ul className={propio.lista} aria-label={gestiona ? 'Candidatos' : 'Lista corta'}>
+          {visibles.map((c) => (
             <li key={c.id} className={propio.fila} data-testid={`cand-${c.id}`}>
               <span className={propio.texto}>
-                <span className={propio.titulo}>
-                  {c.capabilityTitle}
-                  {c.organizationName ? ` · ${c.organizationName}` : ''}
-                </span>
+                {/* CONTRA de #351: la Secretaría Técnica no lee la capacidad
+                    institucional de la empresa. Se dice en texto, en el sitio
+                    del título; el nombre no viaja y no se rellena. Sólo con el
+                    `false` explícito del servidor. */}
+                {c.capabilityVisible === false ? (
+                  <span className={propio.sinTitulo}>{CAPACIDAD_NO_VISIBLE}</span>
+                ) : (
+                  <span className={propio.titulo}>
+                    {c.capabilityTitle}
+                    {c.organizationName ? ` · ${c.organizationName}` : ''}
+                  </span>
+                )}
                 {/* El fundamento se muestra SIEMPRE: es lo que permite discutir
                     el match, y un match que no se puede discutir no se puede
                     rechazar con argumentos. */}
@@ -245,7 +367,10 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   {matchCandidateStatusLabel(c.status)}
                 </Badge>
 
-                {c.status === 'propuesto' && (
+                {/* Proponer, decidir e invitar son de quien GESTIONA (#352). A la
+                    dueña no se le ofrecen: no los ve en su ficha aunque el API
+                    se los admita hasta #353. */}
+                {gestiona && c.status === 'propuesto' && (
                   <>
                     <Button
                       variant="secondary"
@@ -253,7 +378,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                       onClick={() =>
                         accion(
                           () => shortlistCandidate(c.id),
-                          'Candidato en la lista corta. Queda registrado que fuiste tú.',
+                          `Candidato en la lista corta. Queda registrado que fuiste tú, y ${duena} ya lo ve en su ficha.`,
                         )
                       }
                     >
@@ -274,12 +399,15 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
 
                 {/* Invitar SÓLO desde la lista corta. Ofrecerlo antes convertiría
                     dos decisiones en un clic, que es justo lo que RF-004 prohíbe. */}
-                {c.status === 'en_shortlist' && !c.invitationStatus && (
+                {gestiona && c.status === 'en_shortlist' && !c.invitationStatus && (
                   <Button
                     variant="secondary"
                     disabled={enVuelo}
                     onClick={() =>
-                      accion(() => inviteCandidate(c.id), 'Invitación enviada.')
+                      accion(
+                        () => inviteCandidate(c.id),
+                        `Invitación enviada. Va a nombre de ${duena}; la organización invitada la ve en «Mi trabajo» y es quien la responde.`,
+                      )
                     }
                   >
                     Invitar a colaborar
@@ -306,12 +434,18 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                     otro sitio —la lista de recibidas aparta las propias—, así
                     que se ofrece aquí. Lo dice el servidor
                     (`invitationToOwnOrganization`); sin el dato no se ofrece.
-                    Rechazarla no es irreversible: tras un rechazo la fila
-                    ofrece «Invitar de nuevo». Por eso no pasa por un diálogo. */}
+                    Rechazarla no es irreversible: tras un rechazo quien
+                    gestiona puede invitar de nuevo. Por eso no pasa por un
+                    diálogo.
+
+                    Desde #352 es la DUEÑA (modo «lee») quien la ve aquí: la
+                    Secretaría Técnica invita a nombre de la empresa, y si la
+                    capacidad es de la empresa, la invitada es la empresa. Para
+                    la Secretaría el servidor manda siempre `false`. */}
                 {c.invitationStatus === 'enviada' && c.invitationToOwnOrganization === true && c.invitationId && (
                   <>
                     <span className={propio.quienResponde}>
-                      Tu organización se invitó a sí misma: la respondes tú.
+                      La invitación es para una capacidad de tu organización: la respondes tú.
                     </span>
                     <Button
                       variant="secondary"
@@ -348,7 +482,8 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                 {/* RF-010: si venció o la rechazaron, se puede volver a intentar.
                     Antes esto era un callejón sin salida —el API decía «envía una
                     nueva» y la pantalla no daba por dónde—. */}
-                {c.status === 'en_shortlist' &&
+                {gestiona &&
+                  c.status === 'en_shortlist' &&
                   c.invitationStatus !== null &&
                   SE_PUEDE_REINVITAR.includes(c.invitationStatus) && (
                     <Button
@@ -365,7 +500,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
 
               {/* #280: el 3 era de esta pantalla sola; el API pedía «no
                   vacío». Ahora los dos leen `MIN_MOTIVO_DESCARTE_CANDIDATO`. */}
-              {descartando === c.id && (
+              {gestiona && descartando === c.id && (
                 <form
                   className={propio.formulario}
                   onSubmit={(e) => {
@@ -378,7 +513,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                       await discardCandidate(c.id, motivoDescarte.trim());
                       setDescartando(null);
                       setMotivoDescarte('');
-                    }, 'Descartado.');
+                    }, `Descartado. ${duena} no lo ve en su ficha: ahí sólo aparece la lista corta.`);
                   }}
                 >
                   <Input
@@ -429,6 +564,9 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
         </ul>
       )}
 
+      {/* Buscar y proponer: sólo quien gestiona (#352). */}
+      {gestiona && (
+      <>
       <ListFilters
         etiqueta="Buscar capacidades para este desafío"
         onSubmit={(e) => {
@@ -485,7 +623,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                         setProponiendo(null);
                         setFundamento('');
                         setCompatibles([]);
-                      }, 'Candidato propuesto. Todavía no está en la lista corta.');
+                      }, `Candidato propuesto. Todavía no está en la lista corta: ${duena} lo verá en su ficha cuando pase a ella.`);
                     }}
                   >
                     <Textarea
@@ -554,6 +692,8 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
           tope={TOPE_DE_COMPATIBLES}
           sugerencia="Afina el texto para acercar lo que buscas."
         />
+      )}
+      </>
       )}
     </div>
   );

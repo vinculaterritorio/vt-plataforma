@@ -165,7 +165,7 @@ describe('#289 · la alerta del envío forzado se trae a la vista y recibe el fo
         validationStatus: 'validada',
       },
     ]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestiona" />);
     fireEvent.click(await screen.findByRole('button', { name: /^buscar$/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Proponer como candidata/ }));
     const campo = screen.getByLabelText(/Por qué esta capacidad sirve/);
