@@ -11,9 +11,10 @@ medido ejecutando; **L**, leído en el código o en el catálogo.
 > **ya no se edita**; y el CONTRA revisó esa entrega. Sus hallazgos —Q-2 a Q-5—
 > y lo que se hizo con cada uno están al final, en «Vuelta del CONTRA sobre
 > `1857c583`». Cuatro datos de más abajo quedaron viejos y allí se corrigen: la
-> rama y su mezcla, la suite `m04` (eran 112 veredictos, son 119), la suite
-> `rf004` (era de bloques, es de veredictos: 16) y lo que se sabe del bloqueo de
-> la 0089, que ya está medido.
+> rama y su mezcla, la suite `m04` (eran 112 veredictos; fueron 119 y, tras el
+> segundo CONTRA, son 123), la suite `rf004` (era de bloques, es de veredictos:
+> 16) y lo que se sabe del bloqueo de la 0089, que ya está medido. Lo del
+> segundo CONTRA está en la última sección.
 
 Cómo queda, en cinco líneas:
 
@@ -476,10 +477,14 @@ ningún bloque «sin expectativa legible», porque ya no tiene bloques.
   corrieron (las corre quien integra). Del API se corrieron 4 ficheros.
 - Las otras 24 suites SQL, con salida real. Su juicio sí se comparó entre el
   juez nuevo y el anterior con entradas sintéticas.
-- **El ensayo del runbook de la 0094** sobre una copia de producción con los
-  propietarios de producción: no consta. El de la 0089 (`c5b92465`) y la 0093
-  sí, en L-213; lo hizo la sesión principal, no esta rama. Lo hecho aquí es
-  local.
+- **El ensayo del runbook de la 0094** sobre una copia de producción: esta rama
+  no lo hizo, pero **consta** (corregido tras el segundo CONTRA; antes esta
+  línea decía que no). Lo corrió el supervisor el 13-10-2026 sobre una copia del
+  respaldo de las 22:21 UTC (sha256 `256192e8…`), como `vt_migrator` y con
+  `--como-produccion`: «Faltan 1», 80 recibos, sello `ffebe117…`, mismos conteos
+  y misma huella de `need`, y la función a nombre del migrador antes y después.
+  El de la 0089 (`c5b92465`) y la 0093 está en L-213, de la sesión principal.
+  Lo hecho aquí es local.
 - Producción: nada, ni lectura. Que se migró con 0 invitaciones y que tiene la
   0089 aplicada se lee en L-213. Si la 0094 está o no aplicada allí lo dice el
   bloque (5) de la consulta, corrida allí; hoy no puede estarlo: no está en
@@ -511,3 +516,58 @@ ningún bloque «sin expectativa legible», porque ya no tiene bloques.
   de esta rama.
 - Hasta que se aplique, en producción sigue siendo cierto Q-5: por SQL, quien
   invita puede fechar su anotación. Por el API no, que escribe `now()`.
+
+---
+
+## Segundo CONTRA (candidato `3db4e6d2`): H-1 a H-4 y H-6 (13-10-2026, noche)
+
+**Escrita y SIN PUBLICAR.** Dictamen del CONTRA: «pasa con arreglos». Cuatro
+arreglos acotados sobre la punta `2cdcf46c`, sin tocar la 0094 —su sello sigue
+siendo `ffebe1179e4ae25e49c7168437cdea8620e58a90`— ni la 0089, y sin mezclar
+`origin/main`. Todo **M** salvo donde dice otra cosa, sobre bases propias y
+desechables (80 migraciones y el seed, más la 0094), con `preflight --gate` en
+LISTO antes de cada corrida.
+
+| SHA | Punto | Rojo antes | Verde ahora |
+|---|---|---|---|
+| `8297d4a0` | **H-2** · `m04` no fijaba la regla nueva | con la función de la 0094 cambiada a una tolerancia —W1, ±1 hora; W3, al nacer ±1 día; W4, entre `now()` y el reloj—, `m04` daba **119 de 119** con las tres (medido por el CONTRA; no repetido) | cuatro casos más para quien invita, INV-21h a k (`clock_timestamp()` y `now() - interval '1 microsecond'`, en UPDATE y en INSERT). W1: **119 PASA, 4 FALLA** (h, i, j, k). W3: **121 PASA, 2 FALLA** (j, k). W4: **121 PASA, 2 FALLA** (h, j). Sin mutar: **123 PASA, 0 FALLA · mínimo declarado 123** |
+| `6e1f5a42` | **H-3** · el mínimo contaba líneas, no casos | `m04` sin INV-21b y con INV-21a repetido (123 sentencias, 122 casos), su salida real con el juez de `2cdcf46c`: **«123 PASA, 0 FALLA · mínimo declarado 123», exit 0** | la misma salida: «el veredicto de «INV-21a» salió 2 veces» y «sólo salieron 122 veredicto(s) distintos: faltan 1», **exit 1** |
+| `77991ff4` | **H-4** · una declaración mal escrita no se leía | `m04` con `-- juez al menos 123 PASA` (sin los dos puntos) y cortada antes de INV-09, con los 32 PASA de ese corte (salida sintética): **«32 PASA, 0 FALLA», exit 0** | «línea 46: parece la declaración del mínimo y no lo es», **exit 1** |
+| el que añade esta sección | **H-1** · el runbook no decía cómo se revierte la 0094 · **H-6** · el alcance de su postcondición | con la receta de la cabecera de la 0094 (sólo la función), el `COMMENT ON FUNCTION` sigue diciendo «0094» (medido por el CONTRA y reproducido); y con el recibo puesto, `migrar.mjs` dice «Al día» sobre una base que ya no la tiene | apartado «Cómo se revierte la 0094» en el runbook, ejecutado tal como está escrito sobre una base con `schema_migration` a nombre del superusuario: función y comentario de la 0089, bloque (5) «la 0094 NO está aplicada», el migrador no puede borrar el recibo y el superusuario sí, `migrar.mjs` «Faltan 1», y vuelta a aplicar |
+
+**El juez, sin declaración, igual que antes:** frente al de `origin/main` y al
+de `2cdcf46c`, sobre las 32 suites que no declaran nada, con doce entradas
+sintéticas cada una —una con un veredicto repetido—: 384 comparaciones contra
+cada uno, idénticas. Ninguna línea de `db/tests` casa
+`/al\s+menos\s+\d+\s+PASA/i` salvo las dos declaraciones buenas.
+
+**Lo medido al final:** `m04` 123 PASA, 0 FALLA, 123 identificadores distintos;
+`rf004` 16 PASA, 0 FALLA, 16 distintos; `m04` sobre la 0089 sola, 115 PASA y 8
+FALLA (INV-21a, b, c, d, h, i, j, k);
+`node --test scripts/pruebas/juzgar-suite-sql.test.mjs`, 48 de 48 (eran 30);
+81 migraciones selladas y sin cambios.
+
+**La prueba del CONTRA** (`juez-contra.test.mjs`, 39 casos) contra el juez de la
+rama: 35 pasan y 4 fallan; contra el de `2cdcf46c`, 26 y 13. Los cuatro que
+quedan no estaban entre los arreglos pedidos y no se tocaron: un `\echo` que
+dice «PASA algo» cuenta como veredicto; un NOTICE con «PASA x» cuenta en el modo
+de una sola entrada; un FATAL a media suite, sin declaración y con veredictos ya
+impresos, da verde; y un PASA cuyo texto contiene « FALLA » se lee como FALLA
+(falso rojo).
+
+**Además, en el texto:** el runbook dice que la postcondición de la 0094
+comprueba que la regla está ESCRITA y dónde, no que actúe —eso lo miden las
+suites—; y runbook, consulta y esta evidencia dicen ya que el ensayo de la 0094
+sobre copia de producción consta (lo corrió el supervisor).
+
+### Lo NO MEDIDO en esta vuelta
+
+- `pnpm verify`, `pnpm gate`, `pnpm e2e` y la suite del API: no se corrieron.
+- El «antes» de W1, W3 y W4 (119 de 119): es del CONTRA.
+- Las demás suites SQL con salida real, y `scripts/pruebas/**` entero: sólo la
+  prueba del juez.
+- La vuelta atrás de la 0094 **en producción**, y su orden por `ssh vt-pg`: se
+  ejecutó la de la copia (`VT_DESTINO=copia:<base>`), sobre una base desechable.
+- El ensayo de la 0094 sobre copia de producción: es del supervisor, no de esta
+  rama.
+- Si la 0094 está aplicada en producción: no se miró.

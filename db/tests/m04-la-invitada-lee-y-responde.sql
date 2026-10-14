@@ -43,7 +43,7 @@
 -- suite está en rojo aunque no haya ninguna FALLA. Hasta el 13-10-2026 esta
 -- suite, cortada a la altura de INV-08, daba verde (Q-4 de #343). Al añadir
 -- casos el número SUBE; no se baja sin decir en el commit qué caso se quitó.
--- juez: al menos 119 PASA
+-- juez: al menos 123 PASA
 
 \set ON_ERROR_STOP on
 -- Los mensajes del motor, en su idioma de origen, sea cual sea el de la
@@ -1200,8 +1200,9 @@ COMMIT;
 -- estaba integrada, así que lo corrige una migración nueva, la 0094: redefine
 -- la función del disparador, y `responded_at` pasa a ser el `now()` de la
 -- transacción para las DOS partes, también en una invitación que nace
--- respondida. Sobre la 0089 sola estos casos dan 4 FALLA (INV-21a, b, c y d).
-\echo 'INV-21 — LA HORA DE LA RESPUESTA ES LA DE LA TRANSACCIÓN, TAMBIÉN PARA QUIEN INVITA (Q-5): ni atrás, ni adelante, ni sin hora, ni al nacer'
+-- respondida. Sobre la 0089 sola estos casos dan 4 FALLA (INV-21a, b, c y d), y
+-- los cuatro que fijan la igualdad exacta (INV-21h a k), otras 4.
+\echo 'INV-21 — LA HORA DE LA RESPUESTA ES LA DE LA TRANSACCIÓN, TAMBIÉN PARA QUIEN INVITA (Q-5): ni atrás, ni adelante, ni sin hora, ni al nacer, ni por un microsegundo'
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT pg_temp.persona(:'RODRIGO');
@@ -1235,12 +1236,56 @@ BEGIN;
            'collaboration_invitation_respuesta_con_su_hora', 'INV-21d',
            'ni nace respondida con otra hora que la de su transacción') AS resultado;
   ROLLBACK TO ataque;
-  -- Tras los cuatro intentos, I11 sigue enviada y C12 con su única invitación.
+
+  -- LA REGLA ES LA IGUALDAD, SIN TOLERANCIA (segundo CONTRA, H-2, 13-10-2026).
+  -- Los cuatro casos de arriba atacan con treinta días, o sin hora: los pasa
+  -- igual una función que admita «más o menos una hora», «al nacer, más o menos
+  -- un día» o «cualquier hora entre now() y el reloj» (medido: con las tres, 119
+  -- de 119). Estos cuatro la fijan, para quien invita, al responder y al nacer:
+  --   · `clock_timestamp()`, el reloj de pared: es «ahora» para cualquiera, y
+  --     cae después del inicio de la transacción. Es lo que escribiría un API
+  --     que fechara por su cuenta;
+  --   · `now() - interval '1 microsecond'`: lo más cerca de `now()` que cabe en
+  --     un timestamptz sin serlo.
+  -- La pausa separa el reloj del inicio de la transacción aunque la máquina
+  -- vaya muy rápida: sin ella, `clock_timestamp()` podría, en teoría, valer lo
+  -- mismo que `now()`, y el ataque sería una respuesta legítima.
+  SELECT pg_sleep(0.05);
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = clock_timestamp(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I11')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-21h',
+           'ni con el reloj de pared, clock_timestamp(): la hora es la de la transacción, no «más o menos ahora»') AS resultado;
+  ROLLBACK TO ataque;
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() - interval ''1 microsecond'', responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I11')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-21i',
+           'ni un microsegundo antes: la regla es la igualdad, sin tolerancia') AS resultado;
+  ROLLBACK TO ataque;
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, ''aceptada'', %L, now() + interval ''14 days'', clock_timestamp(), ''quien_invita'', %L)',
+             :'AGRI', :'C12', :'RODRIGO', :'RODRIGO')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-21j',
+           'ni nace respondida con el reloj de pared') AS resultado;
+  ROLLBACK TO ataque;
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, ''aceptada'', %L, now() + interval ''14 days'', now() - interval ''1 microsecond'', ''quien_invita'', %L)',
+             :'AGRI', :'C12', :'RODRIGO', :'RODRIGO')),
+           'collaboration_invitation_respuesta_con_su_hora', 'INV-21k',
+           'ni nace respondida un microsegundo antes') AS resultado;
+  ROLLBACK TO ataque;
+
+  -- Tras los ocho intentos, I11 sigue enviada y C12 con su única invitación.
   SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
                      WHERE id = :'I11' AND status = 'enviada' AND responded_at IS NULL
                        AND responded_side IS NULL AND responded_by IS NULL) = 1
                AND (SELECT count(*) FROM collaboration_invitation WHERE candidate_id = :'C12') = 1
-    THEN 'PASA  INV-21e (tras los cuatro intentos la invitación sigue enviada, y no nació ninguna de más)'
+    THEN 'PASA  INV-21e (tras los ocho intentos la invitación sigue enviada, y no nació ninguna de más)'
     ELSE 'FALLA INV-21e (algún intento de fechar la respuesta dejó huella)' END AS resultado;
 COMMIT;
 

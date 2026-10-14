@@ -262,6 +262,9 @@ local tiene commits sin empujar, «al día» no los incluye.
 - **El API arranca mal:** se vuelve al commit anterior con `desplegar-api.sh`
   desde ese commit. Para el panel de Railway valen las reglas de `CLAUDE.md`
   («Limitación escrita, reducida (#237)»).
+- **Hay que deshacer la 0094:** «Cómo se revierte la 0094», más abajo. No es
+  restaurar el respaldo: es volver a crear una función y su comentario, y borrar
+  un recibo.
 
 ## 7 · Dejarlo escrito
 
@@ -342,7 +345,7 @@ aplicadas**: respaldo de las 19:50 UTC, ensayo previo sobre una copia con los
 propietarios de producción y `--como-produccion`, `migrar.mjs` como
 `vt_migrator`, 79 recibos (la 0092 retenida, sin recibo), y el API desplegado
 detrás (`f2ecad0`). Se migró con **0 invitaciones**: el relleno de la 0089 no
-tuvo nada que atribuir, así que lo del apartado 2 no pudo darse allí.
+tuvo nada que atribuir, así que lo del apartado 3 no pudo darse allí.
 
 **Queda por aplicar la 0094.**
 
@@ -357,17 +360,30 @@ días atrás o en el futuro; Q-5 del CONTRA).
   riesgo de espera ni de interbloqueo de la 0089, ni condición sobre los datos.
 - **Exige que la 0089 vigente esté aplicada**, y lo comprueba: sin ella, o sobre
   una 0089 anterior a la que guarda quién respondió, aborta con su mensaje y no
-  deja nada. Termina con una postcondición sobre el catálogo que también aborta.
+  deja nada.
+- **Su postcondición comprueba que la regla está ESCRITA, y dónde; no que
+  actúe.** Lee el texto de la función en el catálogo: que la comparación de la
+  hora con `now()` aparece dos veces, que la de responder va antes de la salida
+  de la organización que invita, que siguen dentro las reglas de la 0089, y que
+  el disparador está encendido y ejecuta esa función. Si algo de eso falta,
+  aborta. No ejecuta la regla: que de verdad rechace una hora que no es la de la
+  transacción —y que sea la igualdad exacta, no una tolerancia— lo miden las
+  suites (`db/tests/m04-la-invitada-lee-y-responde.sql`, INV-21a a INV-21k), que
+  corren en la puerta.
 - **No abre ninguna ventana con el API.** El API ya escribe
   `responded_at = now()` en la sentencia con que responde —el de #343, por sus
   dos caminos, y el de `main` antes de #343 (`match.service.ts`, leído en el
   primer padre de la mezcla `66ddff12`)—. Medido con las dos suites HTTP de
   matching sobre una base con la 0094: 51 de 51, igual que sin ella. No hay que
   desplegar nada por ella.
-- La aplica `migrar.mjs`, sin nada a mano. Sobre una base con las 80 migraciones
-  de `origin/main`: «Faltan 1», la aplica, «Al día» (medido en local). **El
-  ensayo del paso 3 con la 0094 no consta a 13-10-2026**: el de L-213 fue de la
-  0089 y la 0093.
+- La aplica `migrar.mjs`, sin nada a mano. **El ensayo del paso 3 con la 0094
+  consta:** lo corrió el supervisor el 13-10-2026 sobre una copia del respaldo de
+  las 22:21 UTC (sha256 `256192e8…`), como `vt_migrator` y con
+  `--como-produccion`: «Faltan 1», 80 recibos, el de la 0094 con el sello
+  `ffebe117…`, los mismos conteos y la misma huella de `need`, y la función a
+  nombre del migrador antes y después. Lo midió el supervisor, no la rama que
+  escribió este apartado. En local, sobre una base con las 80 migraciones de
+  `origin/main`, da lo mismo: «Faltan 1», la aplica, «Al día».
 - Para saber si está aplicada en la base que se mire: el bloque (5) de
   `docs/operaciones/consulta-invitaciones-vivas.sql` («la 0094 ESTÁ aplicada» /
   «NO está aplicada»).
@@ -377,7 +393,86 @@ sigue sin pedirle el plazo. Por SQL puede anotar «aceptada» una invitación ya
 vencida, y con eso la invitada pasa a leer el desafío. Por el API no se alcanza.
 Queda declarado, a la espera de la decisión sobre esa ruta (#357).
 
-### 2 · La 0089 sobre una base que todavía no la tiene
+### 2 · Cómo se revierte la 0094
+
+Revertirla es **volver a crear la función de la 0089 y su comentario**. No toca
+filas ni tablas y no pide desplegar nada: el API responde igual con la 0094 y
+sin ella. Es un acto de producción: lleva la orden del dueño y su asiento.
+
+**La receta de la cabecera de la 0094 se queda corta.** Dice que basta volver a
+crear la función de la 0089. Medido (segundo CONTRA de #343, H-1; reproducido):
+con sólo eso la función es la de la 0089, pero su `COMMENT ON FUNCTION` sigue
+diciendo «(0089; la regla de la hora para las dos partes, 0094)». Van las dos
+sentencias.
+
+1. **El SQL, sacado de la 0089 tal cual:** su `CREATE OR REPLACE FUNCTION` y su
+   `COMMENT ON FUNCTION`, 188 líneas.
+
+   ```bash
+   sed -n '/^CREATE OR REPLACE FUNCTION collaboration_invitation_la_invitada_solo_responde()/,/^\$\$;/p; /^COMMENT ON FUNCTION collaboration_invitation_la_invitada_solo_responde()/,/;$/p' \
+     db/migrations/0089_la_invitada_lee_el_desafio_y_responde.sql > volver-a-la-0089.sql
+   wc -l volver-a-la-0089.sql        # 188
+   grep -c '^CREATE OR REPLACE FUNCTION\|^COMMENT ON FUNCTION' volver-a-la-0089.sql   # 2
+   ```
+
+2. **Lo ejecuta el dueño de la función, `vt_migrator`**, en una sola
+   transacción y por el mismo camino que `migrar.mjs`
+   (`scripts/psql-como-migrador.mjs`). Primero en la copia del paso 3; después
+   en producción:
+
+   ```bash
+   VT_DESTINO=copia:<base> node scripts/psql-como-migrador.mjs -v ON_ERROR_STOP=1 --single-transaction -f - < volver-a-la-0089.sql
+   VT_DESTINO=produccion   node scripts/psql-como-migrador.mjs -v ON_ERROR_STOP=1 --single-transaction -f - < volver-a-la-0089.sql
+   ```
+
+   `CREATE OR REPLACE` conserva el dueño de la función y no toca el disparador,
+   que sigue encendido sobre ella.
+
+3. **El recibo.** Tras el paso 2 la base ya no tiene la 0094, pero su recibo
+   sigue en `schema_migration`, y `migrar.mjs` seguirá diciendo «Al día». Hay
+   que borrarlo, y **en producción el migrador no puede**: allí la tabla es del
+   superusuario (ver «Por qué existe» y el paso 4.2). Lo borra el superusuario,
+   a mano y en el mismo acto:
+
+   ```bash
+   ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' <<'SQL'
+   DELETE FROM schema_migration WHERE nombre = '0094_la_respuesta_se_fecha_al_responder.sql';
+   SQL
+   ```
+
+   **Quién lo anota:** quien ejecuta la vuelta atrás, en el asiento del LEDGER
+   del paso 7: quién dio la orden, que se volvió a la función de la 0089, y que
+   el recibo lo borró el superusuario. Sin recibo, `migrar.mjs` vuelve a listar
+   la 0094 como pendiente («Faltan 1») **y la siguiente corrida con `--aplicar`
+   la aplicaría otra vez**. Si la vuelta atrás tiene que durar, la 0094 se
+   retiene en `db/migrations/RETENIDAS.txt` (ver «Migraciones retenidas»),
+   **después** de borrar el recibo: mientras figure aplicada, `migrar.mjs` se
+   niega a seguir con ella retenida.
+
+4. **Se comprueba** con el bloque (5) de la consulta de invitaciones, que debe
+   decir **«la 0094 NO está aplicada»**:
+
+   ```bash
+   ssh vt-pg 'psql -X "${DATABASE_URL%/*}/vt" -f -' < docs/operaciones/consulta-invitaciones-vivas.sql
+   ```
+
+Medido el 13-10-2026 sobre una base desechable con `schema_migration` a nombre
+del superusuario, como en producción, y la orden de la copia tal como está
+escrita arriba:
+
+- tras el paso 2, el bloque (5) dice «la 0094 NO está aplicada», el comentario
+  vuelve a ser el de la 0089, la función sigue siendo del migrador y el
+  disparador sigue encendido;
+- con el recibo todavía puesto, `migrar.mjs` dice «Al día: no falta ninguna»;
+- el migrador no puede borrarlo (`permission denied for table
+  schema_migration`); el superusuario sí;
+- sin el recibo, `migrar.mjs` dice «Faltan 1», la vuelve a aplicar, y el bloque
+  (5) dice otra vez «la 0094 ESTÁ aplicada».
+
+En producción no se ha ejecutado. Mientras esté revertida vuelve Q-5: por SQL,
+la organización que invita puede fechar su anotación. Por el API, no.
+
+### 3 · La 0089 sobre una base que todavía no la tiene
 
 Vale para lo que no es la producción de hoy: una restauración de un respaldo
 anterior al 13-10-2026, una copia de ensayo, cualquier base con datos que aún

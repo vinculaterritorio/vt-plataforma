@@ -81,6 +81,12 @@
  * ninguna FALLA; y la suite se juzga por sus veredictos aunque no imprima
  * ninguno (cero veredictos son cero de N, no «una suite de bloques»).
  *
+ *   · Se cuentan CASOS, no líneas (segundo CONTRA, H-3). El caso es el
+ *     identificador que sigue a PASA o FALLA —«INV-21b» en «PASA  INV-21b (…)»—.
+ *     Contando líneas, una suite que perdía un caso y repetía el veredicto de
+ *     otro seguía llegando al mínimo. Con declaración, lo que se compara con el
+ *     mínimo son los identificadores DISTINTOS, y uno que sale dos veces es un
+ *     problema por sí solo: cada caso se juzga una vez.
  *   · Es un MÍNIMO: más «PASA» de los declarados no es un fallo. Que el número
  *     no se quede atrás al añadir casos lo vigila, para las suites que lo
  *     declaran, `scripts/pruebas/juzgar-suite-sql.test.mjs`.
@@ -89,7 +95,12 @@
  *   · Una declaración que no se entiende, repetida, fuera de la cabecera o con
  *     un mínimo de cero es un problema, no un comentario más: mal escrita no
  *     protegería nada y nadie lo vería.
- *   · SIN la línea este juez se comporta exactamente como antes.
+ *   · Y lo mismo la que ni siquiera empieza por «-- juez:» (segundo CONTRA,
+ *     H-4): cualquier comentario del archivo que diga «al menos N PASA» y no
+ *     sea la declaración es un problema. El precio: esa frase no se puede
+ *     escribir en un comentario de una suite con otro sentido.
+ *   · SIN la línea —y sin nada que se le parezca— este juez se comporta
+ *     exactamente como antes.
  * ────────────────────────────────────────────────────────────────────────────
  *
  * Uso:  psql … -f - < db/tests/m12-….sql 2>&1 | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql
@@ -113,6 +124,9 @@ const ERROR_MOTOR = /^psql:[^:]*:(\d+):\s*ERROR:\s*(.*)$/;
 /** Un veredicto explícito: «FALLA VT-…». No casa con «DEBE FALLAR:». */
 const VEREDICTO_MAL = /(?:^|[\s|])FALLA\s+\S/;
 const VEREDICTO_BIEN = /(?:^|[\s|])PASA\s+\S/;
+/** El caso de un veredicto: el identificador que sigue a PASA o a FALLA. */
+const CASO_MAL = /(?:^|[\s|])FALLA\s+(\S+)/;
+const CASO_BIEN = /(?:^|[\s|])PASA\s+(\S+)/;
 const CERO_FILAS = /^(UPDATE|DELETE|INSERT)\s+0(\s+0)?\s*$/;
 
 /**
@@ -188,9 +202,44 @@ const FORMA = "«-- juez: al menos N PASA»";
 const primeraSentencia = lineasSql.findIndex((linea) => linea.trim() !== "" && !/^\s*--/.test(linea));
 const problemasDeDeclaracion = [];
 const minimos = [];
+/**
+ * Lo que PARECE una declaración del mínimo, esté escrita como esté (segundo
+ * CONTRA, H-4). La declaración sólo se lee si la línea empieza por «-- juez:».
+ * Con una errata en esa clave —«-- juez al menos 3 PASA», «-- jues: …», un
+ * comentario de bloque, una viñeta delante— la línea era un comentario más: la
+ * suite no declaraba nada, y cortada volvía a dar verde. Así que un comentario
+ * que dice «al menos N PASA» y no es LA declaración es un problema: o se
+ * escribe bien, o se dice de otra forma.
+ */
+const PARECE_DECLARACION = /al\s+menos\s+\d+\s+PASA/i;
+/** Un comentario de bloque abierto en una línea anterior y todavía sin cerrar. */
+let enBloque = false;
 lineasSql.forEach((linea, i) => {
+  const veniaEnBloque = enBloque;
+  for (let k = 0; k + 1 < linea.length; k++) {
+    const par = linea[k] + linea[k + 1];
+    if (!enBloque && par === "/*") {
+      enBloque = true;
+      k++;
+    } else if (enBloque && par === "*/") {
+      enBloque = false;
+      k++;
+    }
+  }
   const m = DECLARACION.exec(linea);
-  if (!m) return;
+  if (!m) {
+    // Lo que de esta línea es comentario: toda ella si toca un bloque; si no,
+    // desde su «--». Una sentencia que diga lo mismo no es una declaración.
+    const comentario =
+      veniaEnBloque || linea.includes("/*") ? linea : linea.includes("--") ? linea.slice(linea.indexOf("--")) : "";
+    if (PARECE_DECLARACION.test(comentario)) {
+      problemasDeDeclaracion.push(
+        `línea ${i + 1}: parece la declaración del mínimo y no lo es — «${linea.trim()}» ` +
+          `(la que se lee es ${FORMA}, sola en su línea)`,
+      );
+    }
+    return;
+  }
   const minimo = MINIMO_DE_PASA.exec(m[1]);
   if (!minimo) {
     problemasDeDeclaracion.push(
@@ -232,6 +281,13 @@ process.stdin.on("end", () => {
   // «lo rechazó y yo lo atribuí a otro bloque», y esa confusión ya costó dos
   // defectos inventados en M06.
   const vistos = [];
+  // Sólo si la suite declara su mínimo: cada CASO —el identificador que sigue a
+  // PASA o a FALLA— y cuántas veces salió. Sin declaración no se mira: una
+  // suite que no dice cuántos casos tiene se juzga por sus líneas, como siempre.
+  const casos = new Map();
+  const cuenta = (m) => {
+    if (declara && m) casos.set(m[1], (casos.get(m[1]) ?? 0) + 1);
+  };
 
   for (const linea of texto.split(/\r?\n/)) {
     const rotulo = ROTULO_SALIDA.exec(linea);
@@ -241,10 +297,12 @@ process.stdin.on("end", () => {
     }
     if (VEREDICTO_MAL.test(linea)) {
       veredictosMal.push(linea.trim());
+      cuenta(CASO_MAL.exec(linea));
       continue;
     }
     if (VEREDICTO_BIEN.test(linea)) {
       veredictosBien += 1;
+      cuenta(CASO_BIEN.exec(linea));
       continue;
     }
     if (enCurso && CERO_FILAS.test(linea.trim())) enCurso.ceroFilas = true;
@@ -282,15 +340,25 @@ process.stdin.on("end", () => {
   // veredictos en una suite que declara N son cero de N.
   if (veredictosBien > 0 || veredictosMal.length > 0 || declara) {
     problemas.push(...veredictosMal);
-    // Se compara el TOTAL de veredictos, no sólo los PASA: un caso que salió
-    // FALLA no «falta», ya está entre los problemas. Lo que este control añade
-    // es el caso que no salió de ninguna de las dos formas. (Con menos PASA que
-    // el mínimo y el total completo hay por fuerza alguna FALLA: rojo igual.)
-    const veredictos = veredictosBien + veredictosMal.length;
-    if (minimoDeclarado !== null && veredictos < minimoDeclarado) {
+    // Un caso que sale dos veces no son dos casos (H-3): con mínimo declarado,
+    // repetirse es un problema por sí solo, llegue o no la suite al mínimo.
+    for (const [caso, veces] of casos) {
+      if (veces > 1) {
+        problemas.push(
+          `el veredicto de «${caso}» salió ${veces} veces: cada caso se juzga una vez, y repetido no completa el mínimo`,
+        );
+      }
+    }
+    // Contra el mínimo se comparan los casos DISTINTOS, salieran PASA o FALLA:
+    // un caso que salió FALLA no «falta», ya está entre los problemas. Lo que
+    // este control añade es el caso que no salió de ninguna de las dos formas.
+    // (Con menos PASA que el mínimo y todos los casos presentes hay por fuerza
+    // alguna FALLA: rojo igual.)
+    const distintos = casos.size;
+    if (minimoDeclarado !== null && distintos < minimoDeclarado) {
       problemas.push(
-        `declara al menos ${minimoDeclarado} PASA y sólo salieron ${veredictos} veredicto(s): ` +
-          `faltan ${minimoDeclarado - veredictos} — la suite no corrió entera o perdió casos`,
+        `declara al menos ${minimoDeclarado} PASA y sólo salieron ${distintos} veredicto(s) distintos: ` +
+          `faltan ${minimoDeclarado - distintos} — la suite no corrió entera o perdió casos`,
       );
     } else if (veredictosBien === 0) {
       problemas.push(
