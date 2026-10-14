@@ -1,0 +1,173 @@
+#364 · DESPUÉS del arreglo y mutaciones (14-10-2026)
+base: vt_364_run en 127.0.0.1:55432, recreada por TEMPLATE de vt_364 antes de CADA corrida (0001..0094 desde cero + db/seed-dev.sql)
+orden: (apps/api) vitest run --reporter=verbose src/practicas-postulante-http.test.ts src/modules/internships/internship.service.test.ts
+       con DATABASE_URL y DATABASE_MIGRATION_URL hacia vt_364_run y NODE_ENV sin exportar
+
+1) CON EL ARREGLO (d4ffadec): 2 ficheros, 29 de 29 en verde. Las líneas {…} son el registro de cada petición del API
+   (organización, identidad, estado y código), sin el instante ni el id de correlación.
+
+2) MUTACIÓN M1 — «se vuelve a aceptar applicantPersonId del cliente» (diff abajo): 5 en rojo y 24 en verde de 29.
+   Rojas: los dos lados entre organizaciones, el oráculo sobre person, la propia persona en el cuerpo y la unitaria del 400.
+   La persona ajena vuelve a entrar con 201 y su nombre en el cuerpo.
+
+3) MUTACIÓN M2 (control) — «el campo se ignora en silencio»: se quita sólo el rechazo con 400 y la persona sigue saliendo
+   de la sesión. 5 en rojo y 24 en verde de 29: las mismas cinco. El 201 dice que se registró a María cuando el cuerpo
+   nombraba a Carla: es la atribución falsa que el 400 evita.
+
+Tras cada mutación: git checkout del servicio y base recreada. El árbol queda en d4ffadec sin cambios.
+
+════ 1) con el arreglo ════
+    {"organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":400,"latencyMs":5,"errorCode":"VT_VALIDATION_FAILED"}
+ ✓ src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UnACh: la gestora de UnACh no postula a una persona de la UBB 803ms
+    {"organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":400,"latencyMs":33,"errorCode":"VT_VALIDATION_FAILED"}
+ ✓ src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh 588ms
+    {"organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":400,"latencyMs":20,"errorCode":"VT_VALIDATION_FAILED"}
+    {"organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":400,"latencyMs":22,"errorCode":"VT_VALIDATION_FAILED"}
+ ✓ src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre 861ms
+    {"organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":201,"latencyMs":32,"errorCode":null}
+    {"organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":201,"latencyMs":43,"errorCode":null}
+    {"organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":9,"errorCode":null}
+    {"organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":66,"errorCode":null}
+    {"organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/internships/opportunities/:id/applications","status":200,"latencyMs":22,"errorCode":null}
+    {"organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":409,"latencyMs":22,"errorCode":"VT_CONFLICT"}
+ ✓ src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > cada sesión postula a SU persona, en SU organización, y la otra parte no la ve 882ms
+    {"organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":201,"latencyMs":28,"errorCode":null}
+    {"organizationId":"00000000-0000-4000-8000-000000000002","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":409,"latencyMs":14,"errorCode":"VT_CONFLICT"}
+ ✓ src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > la misma persona desde OTRA de sus organizaciones no postula dos veces: 409 con mensaje, no 500 185ms
+    {"organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":400,"latencyMs":3,"errorCode":"VT_VALIDATION_FAILED"}
+ ✓ src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe 113ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > nace en borrador: publicar es otro acto 2ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > un tipo inventado es 400 2ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > publicar sin plazo se explica, no revienta el CHECK 1ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > con plazo se publica 0ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > la oportunidad de otra organización no se toca 0ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > la persona y la organización salen de la sesión, no del input 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > un cuerpo que nombra a la persona es 400, con el campo, y no se consulta nada 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > una sesión sin persona válida es 403, y se dice antes de mirar la oportunidad 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > sin identidad o membresía con forma de uuid es el mismo 403, sin consultar la persona 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > ninguna consulta lee `person` con algo que no sea la identidad de la sesión 0ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > no se postula a una oportunidad en borrador 0ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > ni fuera de plazo 0ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > postular otra vez —también desde otra organización de la persona— es 409, no 500 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > sella quién y cuándo, tomados del contexto 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > sólo selecciona quien publicó la oportunidad 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > una ya descartada no se selecciona sin más 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > descartar exige motivo: sin él, nadie sabe qué mejorar 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > no se asigna a quien no fue seleccionado, y se dice por qué 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > y sí se asigna a quien lo fue 0ms
+ ✓ src/modules/internships/internship.service.test.ts > seguimiento y cierre (RF-008) > una nota de seguimiento necesita decir algo 0ms
+ ✓ src/modules/internships/internship.service.test.ts > seguimiento y cierre (RF-008) > la nota va de 1 a 7, y fuera de rango es 400 1ms
+ ✓ src/modules/internships/internship.service.test.ts > seguimiento y cierre (RF-008) > cerrar exige decir cómo terminó 0ms
+ ✓ src/modules/internships/internship.service.test.ts > seguimiento y cierre (RF-008) > una asignación ya cerrada no se cierra otra vez 0ms
+ Test Files  2 passed (2)
+      Tests  29 passed (29)
+
+════ 2) mutación M1: diff aplicado ════
+diff --git a/apps/api/src/modules/internships/internship.service.ts b/apps/api/src/modules/internships/internship.service.ts
+index 48915f9b..b7680322 100644
+--- a/apps/api/src/modules/internships/internship.service.ts
++++ b/apps/api/src/modules/internships/internship.service.ts
+@@ -312,15 +312,9 @@ export const registrarPostulacion = async (
+   opportunityId: string,
+   input: PostulacionInput,
+ ): Promise<Row> => {
+-  if (input && Object.prototype.hasOwnProperty.call(input, "applicantPersonId")) {
+-    throw new DomainError(ErrorCodes.VALIDATION_FAILED, MENSAJE_POSTULANTE_EN_EL_CUERPO, [
+-      { field: "applicantPersonId" },
+-    ]);
+-  }
+   return withTenantContext(tx, ctx, async (t) => {
+-    // Primero quién pregunta, y después por qué: la respuesta a una sesión sin
+-    // postulante no depende de la oportunidad que nombre.
+-    const postulante = await personaDeLaSesion(t, ctx);
++    // MUTACIÓN M1 (#364): se vuelve a aceptar la persona del cliente.
++    const postulante = (input.applicantPersonId as string | undefined) ?? (await personaDeLaSesion(t, ctx));
+     if (!postulante) throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_SESION_SIN_POSTULANTE);
+ 
+     const oportunidad = rows(
+
+──── salida con M1 ────
+ × src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UnACh: la gestora de UnACh no postula a una persona de la UBB 806ms
+   → respuesta: [{"id":"d3491684-017b-4921-9386-f104d58c7590","opportunityId":"d20352a4-29f2-45ee-9c2d-690788d98af6","applicantName":"Carla Muñoz","applicantOrganizationName":"Universidad Adventista de Chile","motivation":"Postulación a nombre de otra persona.","status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:23:43.691Z"}]: expected 201 to be 400 // Object.is equality
+ × src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh 101ms
+   → respuesta: [{"id":"c4497bff-5e6d-446c-a4dc-5e81cf9400bd","opportunityId":"1e083173-18d7-4496-ba78-6d9b614c4e48","applicantName":"María Fuentes","applicantOrganizationName":"Universidad del Biobío","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:23:43.817Z"}]: expected 201 to be 400 // Object.is equality
+ × src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre 202ms
+   → la respuesta trae el nombre de una persona de otra organización: expected '[{"id":"1bc06273-b722-4202-9cc6-30c6e…' not to contain 'Carla Muñoz'
+ ✓ src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > cada sesión postula a SU persona, en SU organización, y la otra parte no la ve 270ms
+ ✓ src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > la misma persona desde OTRA de sus organizaciones no postula dos veces: 409 con mensaje, no 500 162ms
+ × src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe 96ms
+   → [{"id":"cbb849c0-fb42-4bbe-b559-40bed234b37a","opportunityId":"b47c23cf-8a1b-47e6-9faf-8b8e6f48c0dc","applicantName":"María Fuentes","applicantOrganizationName":"Universidad Adventista de Chile","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:23:44.549Z"}]: expected 201 to be 400 // Object.is equality
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > nace en borrador: publicar es otro acto 3ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > un tipo inventado es 400 2ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > publicar sin plazo se explica, no revienta el CHECK 1ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > con plazo se publica 1ms
+ ✓ src/modules/internships/internship.service.test.ts > oportunidades (RF-001 a RF-004) > la oportunidad de otra organización no se toca 0ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > la persona y la organización salen de la sesión, no del input 1ms
+ × src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > un cuerpo que nombra a la persona es 400, con el campo, y no se consulta nada 11ms
+   → promise resolved "{ id: 'x' }" instead of rejecting
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > una sesión sin persona válida es 403, y se dice antes de mirar la oportunidad 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > sin identidad o membresía con forma de uuid es el mismo 403, sin consultar la persona 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > ninguna consulta lee `person` con algo que no sea la identidad de la sesión 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > no se postula a una oportunidad en borrador 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > ni fuera de plazo 1ms
+ ✓ src/modules/internships/internship.service.test.ts > postular (RF-005, #364): postula la persona de la sesión > postular otra vez —también desde otra organización de la persona— es 409, no 500 1ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > sella quién y cuándo, tomados del contexto 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > sólo selecciona quien publicó la oportunidad 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > una ya descartada no se selecciona sin más 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > descartar exige motivo: sin él, nadie sabe qué mejorar 0ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > no se asigna a quien no fue seleccionado, y se dice por qué 1ms
+ ✓ src/modules/internships/internship.service.test.ts > RF-006: la selección es de alguien > y sí se asigna a quien lo fue 0ms
+ ✓ src/modules/internships/internship.service.test.ts > seguimiento y cierre (RF-008) > una nota de seguimiento necesita decir algo 1ms
+ ✓ src/modules/internships/internship.service.test.ts > seguimiento y cierre (RF-008) > la nota va de 1 a 7, y fuera de rango es 400 0ms
+ ✓ src/modules/internships/internship.service.test.ts > seguimiento y cierre (RF-008) > cerrar exige decir cómo terminó 0ms
+ ✓ src/modules/internships/internship.service.test.ts > seguimiento y cierre (RF-008) > una asignación ya cerrada no se cierra otra vez 0ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ Test Files  2 failed (2)
+      Tests  5 failed | 24 passed (29)
+
+════ 3) mutación M2: se borran las cinco líneas del `if (… "applicantPersonId") throw …` y se deja `const postulante = await personaDeLaSesion(t, ctx)` ════
+──── salida con M2 ────
+ ❯ src/practicas-postulante-http.test.ts (6 tests | 4 failed) 3707ms
+   × #364: la persona que postula sale de la sesión, no del cuerpo > lado UnACh: la gestora de UnACh no postula a una persona de la UBB 980ms
+     → respuesta: [{"id":"e00074d4-c2d9-40b9-b38e-aff6d33cfafd","opportunityId":"9b865e4b-5653-4aff-ab9e-937b35e5ff26","applicantName":"María Fuentes","applicantOrganizationName":"Universidad Adventista de Chile","motivation":"Postulación a nombre de otra persona.","status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:22:42.389Z"}]: expected 201 to be 400 // Object.is equality
+   × #364: la persona que postula sale de la sesión, no del cuerpo > lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh 210ms
+     → respuesta: [{"id":"78d22e2b-c56f-4cce-b3ec-4e1ab5495704","opportunityId":"60fd2f17-4e71-4c7c-b555-ba26a1b70022","applicantName":"Carla Muñoz","applicantOrganizationName":"Universidad del Biobío","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:22:42.718Z"}]: expected 201 to be 400 // Object.is equality
+   × #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre 295ms
+     → ajena: [{"id":"053973c5-d360-43ec-a066-e6ffd3f53203","opportunityId":"61fe03c4-d028-4ff8-9976-462766dd4c4c","applicantName":"María Fuentes","applicantOrganizationName":"Universidad Adventista de Chile","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:22:42.892Z"}]
+   ✓ #364: la persona que postula sale de la sesión, no del cuerpo > cada sesión postula a SU persona, en SU organización, y la otra parte no la ve  398ms
+   ✓ #364: la persona que postula sale de la sesión, no del cuerpo > la misma persona desde OTRA de sus organizaciones no postula dos veces: 409 con mensaje, no 500  413ms
+   × #364: la persona que postula sale de la sesión, no del cuerpo > nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe 657ms
+     → [{"id":"0c683683-d705-4c77-8165-09d62bfd170f","opportunityId":"a871ef00-78de-40b8-9bb6-d6375dcf1b50","applicantName":"María Fuentes","applicantOrganizationName":"Universidad Adventista de Chile","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:22:44.486Z"}]: expected 201 to be 400 // Object.is equality
+ ❯ src/modules/internships/internship.service.test.ts (23 tests | 1 failed) 113ms
+   ✓ oportunidades (RF-001 a RF-004) > nace en borrador: publicar es otro acto 3ms
+   ✓ oportunidades (RF-001 a RF-004) > un tipo inventado es 400 4ms
+   ✓ oportunidades (RF-001 a RF-004) > publicar sin plazo se explica, no revienta el CHECK 2ms
+   ✓ oportunidades (RF-001 a RF-004) > con plazo se publica 1ms
+   ✓ oportunidades (RF-001 a RF-004) > la oportunidad de otra organización no se toca 1ms
+   ✓ postular (RF-005, #364): postula la persona de la sesión > la persona y la organización salen de la sesión, no del input 2ms
+   × postular (RF-005, #364): postula la persona de la sesión > un cuerpo que nombra a la persona es 400, con el campo, y no se consulta nada 13ms
+     → promise resolved "{ id: 'x' }" instead of rejecting
+   ✓ postular (RF-005, #364): postula la persona de la sesión > una sesión sin persona válida es 403, y se dice antes de mirar la oportunidad 1ms
+   ✓ postular (RF-005, #364): postula la persona de la sesión > sin identidad o membresía con forma de uuid es el mismo 403, sin consultar la persona 1ms
+   ✓ postular (RF-005, #364): postula la persona de la sesión > ninguna consulta lee `person` con algo que no sea la identidad de la sesión 1ms
+   ✓ postular (RF-005, #364): postula la persona de la sesión > no se postula a una oportunidad en borrador 0ms
+   ✓ postular (RF-005, #364): postula la persona de la sesión > ni fuera de plazo 1ms
+   ✓ postular (RF-005, #364): postula la persona de la sesión > postular otra vez —también desde otra organización de la persona— es 409, no 500 1ms
+   ✓ RF-006: la selección es de alguien > sella quién y cuándo, tomados del contexto 1ms
+   ✓ RF-006: la selección es de alguien > sólo selecciona quien publicó la oportunidad 1ms
+   ✓ RF-006: la selección es de alguien > una ya descartada no se selecciona sin más 1ms
+   ✓ RF-006: la selección es de alguien > descartar exige motivo: sin él, nadie sabe qué mejorar 1ms
+   ✓ RF-006: la selección es de alguien > no se asigna a quien no fue seleccionado, y se dice por qué 2ms
+   ✓ RF-006: la selección es de alguien > y sí se asigna a quien lo fue 1ms
+   ✓ seguimiento y cierre (RF-008) > una nota de seguimiento necesita decir algo 1ms
+   ✓ seguimiento y cierre (RF-008) > la nota va de 1 a 7, y fuera de rango es 400 1ms
+   ✓ seguimiento y cierre (RF-008) > cerrar exige decir cómo terminó 1ms
+   ✓ seguimiento y cierre (RF-008) > una asignación ya cerrada no se cierra otra vez 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ ❯ src/practicas-postulante-http.test.ts:181:47
+ ❯ src/practicas-postulante-http.test.ts:192:47
+ ❯ src/practicas-postulante-http.test.ts:213:33
+ ❯ src/practicas-postulante-http.test.ts:279:50
+ ❯ src/modules/internships/internship.service.test.ts:160:7
+ Test Files  2 failed (2)
+      Tests  5 failed | 24 passed (29)
