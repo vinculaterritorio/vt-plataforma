@@ -1,0 +1,603 @@
+-- =============================================================================
+-- 0095 — la Secretaría Técnica GESTIONA el matching de los desafíos publicados
+--        de su región (#351; decisión del dueño del 13-10-2026, L-214).
+--        Acceso ADITIVO: aquí no se le quita nada a nadie.
+--
+-- QUÉ HABÍA. Medido el 14-10-2026 sobre una base construida desde las 83
+-- migraciones (hasta la 0094), como `vt_app_runtime`:
+--   · `match_candidate` tiene UNA política, la de la organización que busca
+--     (`match_candidate_tenant_isolation`, 0014:179).
+--   · `collaboration_invitation` tiene TRES: la de la organización que invita
+--     (0014:183) y las dos de la invitada (0089:1071 y :1082). La 0094 sólo
+--     reescribió la función de su disparador; no añadió políticas.
+--   · `challenge` tiene cuatro: la del inquilino (0003), las dos de quien revisa
+--     la admisibilidad (0081, 0082) y la de la invitada (0089).
+-- La organización `operador` (la Secretaría Técnica) LEE un desafío publicado
+-- de una empresa sólo bajo `vt.alcance = 'admisibilidad'` (0082 lo cuenta entre
+-- lo que tiene un envío vigente), y no ve NI UN candidato ni una invitación: con
+-- el alcance de admisibilidad, 0 y 0 (INV-04b de la suite de la 0089). Por las
+-- rutas, `GET /challenges/<id>/candidates` le responde 404.
+--
+-- LA DECISIÓN DEL DUEÑO (13-10-2026, L-214;
+-- `gobernanza/propuestas/PROPUESTA_QUIEN_GESTIONA_EL_MATCHING.md`):
+--   · ¿Quién inicia y gestiona el matching de un desafío ya admisible y enviado
+--     a matching por su empresa? «A · Secretaría Técnica».
+--   · Si el operador es también oferente: «Sin regla por ahora».
+--   · Qué ve la empresa: «Lista corta e invitaciones». Eso es #353 (el corte),
+--     NO esta migración.
+--   · La empresa conserva el acto de abrir su desafío (`send-to-matching`,
+--     VT-M03-RF-008, P0): esta migración no le da al operador ninguna escritura
+--     sobre `challenge`.
+--
+-- Requisitos: VT-M04-RF-001 a RF-007 (matching, lista corta, invitaciones),
+-- VT-M04-RF-004 (P0, ninguna recomendación llega sola a invitación),
+-- VT-M03-RF-008 (P0, confidencialidad), VT-SEC-TEN-001/004 (aislamiento),
+-- VT-SEC-AUD-001 (bitácora: la escribe el API, ver más abajo).
+--
+-- ─── QUÉ SE HACE ────────────────────────────────────────────────────────────
+-- Con el patrón de la 0081 (la admisibilidad la revisa el operador): un ALCANCE
+-- DECLARADO por el API, `vt.alcance = 'matching'`, y una función que dice a qué
+-- organizaciones alcanza, `vt_organizaciones_cuyo_matching_gestiona()`. Con él,
+-- y sólo con él, la organización que gestiona:
+--   · LEE el desafío PUBLICADO de esas organizaciones (y su clasificación, que
+--     es con lo que el API puntúa las capacidades compatibles);
+--   · LEE, PROPONE y DECIDE (lista corta, descarte) sobre sus candidatos;
+--   · LEE e INVITA sobre ellos.
+-- Las filas que escribe conservan `organization_id` = la DUEÑA del desafío: lo
+-- exige la clave compuesta `collaboration_invitation_desafio_fkey`
+-- `(challenge_id, organization_id) → challenge (id, organization_id)` de la
+-- 0089, y es lo que mantiene a la empresa leyendo todo lo de su desafío por su
+-- política de siempre.
+--
+-- «PUBLICADO» quiere decir `status = 'published'`. Un borrador, uno en
+-- revisión, uno admisible que su empresa todavía no abrió y uno cerrado NO se
+-- alcanzan por esta vía. Lo cerrado es la misma lectura que la decisión B de la
+-- 0089 hace para la invitada: cerrar es el acto con que la dueña da por
+-- terminada la búsqueda.
+--
+-- ─── LA FUNCIÓN DE ALCANCE (forma de la 0081, alcance propio) ───────────────
+-- Vacía salvo que el API declare `vt.alcance = 'matching'` y el inquilino sea
+-- `organization.kind = 'operador'`; misma región si las DOS la declaran (la
+-- regla territorial de la 0081, palabra por palabra); nunca el propio
+-- inquilino. Sin alcance declarado: cero filas ajenas (fallo seguro).
+--
+-- No se reutiliza `admisibilidad`: ese valor lo declaran siete operaciones del
+-- API (listados, bandeja, ficha), y abrirles además los candidatos y las
+-- invitaciones habría cambiado el alcance de rutas que nadie revisó para esto
+-- —es la razón por la que la 0089 tampoco lo reutilizó—. El GUC lleva un solo
+-- valor: una transacción gestiona el matching, revisa la admisibilidad o lee
+-- como invitada, no dos cosas a la vez. Las suites lo comprueban en los dos
+-- sentidos (MAT-03).
+--
+-- ─── LO QUE NO SE ABRE, Y POR QUÉ (medido antes de abrir) ───────────────────
+--   · `need` y `file_asset`: la pantalla del desafío la lee el operador por la
+--     ficha (`GET /challenges/<id>`), que declara el alcance de ADMISIBILIDAD, y
+--     ésa ya le abre la necesidad de origen y sus documentos de un desafío
+--     publicado (0081, 0082: publicado tiene envío vigente). Las rutas de
+--     matching no los leen: `buscarCompatibles` hace un LEFT JOIN a `need` cuyo
+--     resultado (`need_territory`) no sale por ninguna respuesta.
+--   · La bitácora ajena: ni lectura ni escritura. Los eventos de lo que hace el
+--     operador van a SU bitácora (organización que actuó + persona), con el
+--     desafío como sujeto. Ver «SUPUESTOS» abajo.
+--   · ESCRITURA sobre `collaboration_invitation`: sólo INSERT. Ni anotar una
+--     respuesta ni caducar. El disparador de la 0089/0094
+--     (`collaboration_invitation_la_invitada_solo_responde`) rechaza TODA
+--     escritura de una organización que no es ni la que invita ni la invitada
+--     (`collaboration_invitation_responde_quien_fue_invitada`): una política de
+--     UPDATE para el operador sería letra muerta, y abrirla de verdad exige
+--     reescribir ese disparador, que es terreno de C-3 (¿debe quien invita
+--     anotar respuestas?, decisión pendiente del dueño). Lo que pide el
+--     criterio de #351 —proponer, lista corta, descartar, invitar— no lo
+--     necesita. La materialización del vencimiento es cosmética: la vigencia se
+--     calcula con el reloj (0014, 0089).
+--   · Escritura sobre `challenge`: ninguna. Abrir el desafío a matching sigue
+--     siendo de la empresa (RF-008, P0).
+--   · DELETE: ninguno. `vt_app_runtime` no lo tiene sobre estas tablas (0014).
+--
+-- ─── RF-004 (P0) NO SE TOCA ─────────────────────────────────────────────────
+-- La clave compuesta `collaboration_invitation_candidato_en_shortlist` (0014)
+-- vale para quien sea que inserte: el operador no invita a un candidato que no
+-- está en lista corta. Además, para lo que escribe el operador:
+--   · un candidato que propone NACE `propuesto` (no puede nacer en lista corta);
+--   · el sello de la lista corta es la persona de la SESIÓN
+--     (`shortlisted_by = vt_current_identity()`), y la de la propuesta y la
+--     invitación también (`created_by`, `sent_by`). Es la regla de la 0081 —la
+--     decisión queda a nombre de quien la toma— aplicada al matching.
+-- `db/tests/rf004-no-hay-invitacion-sin-persona.sql` sigue sin cambios.
+--
+-- ─── EL DISPARADOR: EL OPERADOR DECIDE, NO REESCRIBE ────────────────────────
+-- Una política no ve la fila vieja. Lo que el operador NO puede mover al
+-- actualizar un candidato ajeno lo impone
+-- `match_candidate_quien_gestiona_solo_decide`, como
+-- `challenge_quien_revisa_solo_decide` en la 0081:
+--   · el contenido es de quien lo propuso: capacidad, desafío, organización,
+--     origen, fundamento, puntaje, autor y fecha;
+--   · sólo tres transiciones: propuesto → en_shortlist, propuesto → descartado,
+--     en_shortlist → descartado. Rehabilitar un descarte es proponer de nuevo
+--     (lo dice el servicio desde la 0014).
+-- La empresa dueña sigue bajo las reglas de siempre: el disparador no mira lo
+-- que escribe el inquilino dueño de la fila (punto 5 de #351).
+--
+-- ─── POR QUÉ `STABLE`, CON LA 0003, LA 0049 Y LA 0081 A LA VISTA ────────────
+-- Lo mismo que en la 0081 y la 0089: las funciones leen GUC que el API fija
+-- ANTES de la sentencia y una tabla bajo la instantánea de la sentencia; no se
+-- pliegan al planificar. Leen `current_setting` directamente y no llaman a
+-- `vt_current_org()`, que es VOLATILE (0049). En las políticas la función de
+-- organizaciones va envuelta en `(SELECT f())`: una evaluación por sentencia.
+--
+-- ─── SIN RECURSIÓN ENTRE POLÍTICAS ──────────────────────────────────────────
+-- `vt_desafio_en_matching_gestionado()` lee `challenge`, cuya política de la
+-- invitada (0089) lee `collaboration_invitation`, que desde aquí tiene una
+-- política que llama a esa función. El ciclo NO se recorre porque cada función
+-- mira primero su alcance y sale sin leer ninguna tabla si no es el suyo: con
+-- `matching`, `vt_desafios_con_invitacion_vigente()` devuelve `'{}'` sin leer
+-- `collaboration_invitation`; con `invitacion`, la función de aquí devuelve
+-- `false` sin leer `challenge`. Lo prueba la suite (MAT-03 y MAT-13 leen con
+-- los dos alcances) y la prueba HTTP de la 0089 sigue en verde.
+--
+-- ─── LO QUE LA SUITE NO PUEDE ACREDITAR POR SEPARADO (medido el 14-10-2026) ─
+-- `db/tests/m04-la-secretaria-tecnica-gestiona-el-matching.sql` pone en rojo
+-- cada condición de esta migración con su mutación, MENOS una: quitar
+-- `status = 'published'` de `vt_desafio_en_matching_gestionado()` deja la
+-- suite en verde. Es redundante, y se dice: la función lee `challenge` con el
+-- rol de quien consulta, y con el alcance de matching la única política de
+-- `challenge` que deja ver un desafío ajeno es la de abajo, que ya exige
+-- `published`. Se conserva para que la función diga por sí sola qué autoriza
+-- (la regla de la 0081) y por si un día otra política abre más.
+--
+-- ─── SUPUESTOS PARA EL CONCILIO (no decididos por el dueño) ─────────────────
+--   S1. La bitácora de lo que hace el operador vive en la del OPERADOR, no en la
+--       de la empresa. Así no se abre ninguna escritura entre organizaciones en
+--       `audit_event` (la 0081 sí la abrió, para tres eventos de admisibilidad).
+--       Consecuencia: el historial del desafío que lee la empresa no muestra
+--       esos actos. Si el dueño quiere que sí, es una política de INSERT como la
+--       `audit_event_decision_de_admisibilidad` de la 0081.
+--   S2. A qué organizaciones alcanza: a TODAS las de su región salvo la propia,
+--       como la 0081 (no sólo `kind = 'empresa'`): un desafío lo puede presentar
+--       también una universidad.
+--   S3. «Sin regla por ahora» si el operador es también oferente: el operador
+--       puede proponer e invitar una capacidad PROPIA. Riesgo anotado, no
+--       resuelto aquí.
+--   S4. La regla territorial es la de la 0081 —«misma región si las DOS la
+--       declaran»—, que es lo que pide el texto de #351. La 0093 (D-13.4 del
+--       dueño, «región no declarada: acceso cerrado por defecto») endureció la
+--       LECTURA DE LA UNIVERSIDAD con `vt_misma_region_declarada()`; si el dueño
+--       quiere lo mismo aquí, basta con usar esa función en
+--       `vt_organizaciones_cuyo_matching_gestiona()`. Hoy, con la regla de la
+--       0081, un operador alcanza también a una organización sin región.
+--
+-- ─── LO QUE NO SE HACE ──────────────────────────────────────────────────────
+-- Ni SECURITY DEFINER, ni BYPASSRLS, ni `USING (true)`, ni un GRANT sobre una
+-- tabla (LEARN-040). Las funciones son de INVOCADOR, con la ruta de búsqueda
+-- fijada. Ninguna tabla nueva, ninguna columna, ningún dato: la huella RLS no
+-- cambia y no se toca ninguna fila (LEARN-061: nada que validar a ciegas). No
+-- se toca ninguna política ni función anterior: la de la empresa dueña
+-- (0014), las de la invitada (0089), las de quien revisa (0081, 0082) y el
+-- disparador de la respuesta (0094) quedan igual.
+--
+-- ─── CÓMO SE REVIERTE (como dueño de las tablas, en una transacción) ────────
+--   DROP POLICY IF EXISTS challenge_lo_lee_quien_gestiona_el_matching ON challenge;
+--   DROP POLICY IF EXISTS challenge_taxonomy_la_lee_quien_gestiona_el_matching ON challenge_taxonomy;
+--   DROP POLICY IF EXISTS match_candidate_lo_lee_quien_gestiona_el_matching ON match_candidate;
+--   DROP POLICY IF EXISTS match_candidate_lo_propone_quien_gestiona_el_matching ON match_candidate;
+--   DROP POLICY IF EXISTS match_candidate_lo_decide_quien_gestiona_el_matching ON match_candidate;
+--   DROP POLICY IF EXISTS collaboration_invitation_la_lee_quien_gestiona_el_matching ON collaboration_invitation;
+--   DROP POLICY IF EXISTS collaboration_invitation_la_envia_quien_gestiona_el_matching ON collaboration_invitation;
+--   DROP TRIGGER IF EXISTS match_candidate_quien_gestiona_solo_decide ON match_candidate;
+--   DROP FUNCTION IF EXISTS match_candidate_quien_gestiona_solo_decide();
+--   DROP FUNCTION IF EXISTS vt_desafio_en_matching_gestionado(uuid, uuid);
+--   DROP FUNCTION IF EXISTS vt_organizaciones_cuyo_matching_gestiona();
+-- No pierde datos: lo que el operador escribió es de la empresa y ella lo sigue
+-- leyendo.
+--
+-- Idempotente: CREATE OR REPLACE, y DROP … IF EXISTS antes de cada alta.
+-- =============================================================================
+
+BEGIN;
+
+-- CREATE POLICY y CREATE TRIGGER toman ACCESS EXCLUSIVE sobre cuatro tablas
+-- (`challenge`, `challenge_taxonomy`, `match_candidate`,
+-- `collaboration_invitation`). La espera es la de la 0091 —la mitad de
+-- `deadlock_timeout`—: si alguien las tiene ocupadas, la migración aborta entera
+-- antes que encolar a la aplicación detrás.
+SET LOCAL lock_timeout = '500ms';
+
+-- ---------------------------------------------------------------------------
+-- 0. Quién migra. Si no es el dueño de las cuatro tablas (ni superusuario), se
+--    dice de quién son antes de que un CREATE POLICY falle a medias.
+-- ---------------------------------------------------------------------------
+DO $propietario$
+DECLARE
+  t     text;
+  dueno oid;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['challenge', 'challenge_taxonomy', 'match_candidate', 'collaboration_invitation'] LOOP
+    SELECT c.relowner INTO dueno FROM pg_class c WHERE c.oid = ('public.' || t)::regclass;
+    IF NOT (pg_has_role(current_user, dueno, 'USAGE')
+            OR (SELECT r.rolsuper FROM pg_roles r WHERE r.rolname = current_user)) THEN
+      RAISE EXCEPTION '0095: la tabla % es de % y quien migra es %: esta migración la aplica el dueño de las tablas',
+        t, pg_get_userbyid(dueno), current_user;
+    END IF;
+  END LOOP;
+END
+$propietario$;
+
+-- ---------------------------------------------------------------------------
+-- 1. La decisión del dueño, en un solo sitio: a qué organizaciones alcanza.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION vt_organizaciones_cuyo_matching_gestiona() RETURNS uuid[]
+LANGUAGE sql
+STABLE
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT CASE
+    -- Sin alcance declarado no se consulta nada: es el camino de casi todas
+    -- las transacciones, y tiene que costar lo que cuesta leer un GUC.
+    WHEN current_setting('vt.alcance', true) IS DISTINCT FROM 'matching'
+      THEN '{}'::uuid[]
+    ELSE COALESCE((
+      SELECT array_agg(duena.id)
+        FROM public.organization gestora
+        JOIN public.organization duena ON duena.id <> gestora.id
+       WHERE gestora.id = NULLIF(current_setting('vt.organization_id', true), '')::uuid
+         -- DECISIÓN DEL DUEÑO (L-214): gestiona el operador.
+         AND gestora.kind = 'operador'
+         -- La regla territorial de la 0081: sólo restringe cuando las DOS la declaran.
+         AND (gestora.region IS NULL
+              OR duena.region IS NULL
+              OR lower(btrim(gestora.region)) = lower(btrim(duena.region)))
+    ), '{}'::uuid[])
+  END
+$$;
+
+COMMENT ON FUNCTION vt_organizaciones_cuyo_matching_gestiona() IS
+  'DECISIÓN DEL DUEÑO (13-10-2026, L-214, #351): organizaciones cuyo matching gestiona el inquilino. '
+  'Vacío salvo que el API declare vt.alcance = matching Y el inquilino sea kind = operador; si ambas '
+  'tienen region, deben coincidir (regla territorial de la 0081). No incluye al propio inquilino.';
+
+-- ¿Es ese desafío uno PUBLICADO de esa organización, y gestiona el inquilino
+-- su matching? plpgsql y no SQL en línea, por lo medido en la 0075 y la 0081:
+-- una subconsulta escrita en la política se replanifica en cada consulta. Sólo
+-- se llama para filas que ya pasaron la condición de organización.
+--
+-- La condición de alcance va PRIMERO y sale sin leer ninguna tabla: es lo que
+-- corta el ciclo `challenge` → `collaboration_invitation` → esta función →
+-- `challenge` cuando la transacción declaró otro alcance (ver la cabecera).
+CREATE OR REPLACE FUNCTION vt_desafio_en_matching_gestionado(p_challenge_id uuid, p_organization_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF current_setting('vt.alcance', true) IS DISTINCT FROM 'matching' THEN
+    RETURN false;
+  END IF;
+  -- La condición entera, escrita aquí y no confiada a la RLS de `challenge`: la
+  -- función dice por sí sola qué autoriza. La RLS la aplica además el motor.
+  RETURN EXISTS (
+    SELECT 1
+      FROM public.challenge c
+     WHERE c.id = p_challenge_id
+       AND c.organization_id = p_organization_id
+       AND c.status = 'published'
+       AND c.sent_to_matching_at IS NOT NULL
+       AND c.organization_id = ANY (public.vt_organizaciones_cuyo_matching_gestiona()));
+END
+$$;
+
+COMMENT ON FUNCTION vt_desafio_en_matching_gestionado(uuid, uuid) IS
+  '¿Es un desafío PUBLICADO de esa organización y gestiona el inquilino su matching (vt.alcance = '
+  'matching)? Autoridad de lectura y escritura del operador sobre candidatos, invitaciones y '
+  'clasificación de ese desafío (0095, #351). Comprueba también el par desafío-organización: un '
+  'candidato cruzado (0014 lo admite por SQL) no lo alcanza.';
+
+GRANT EXECUTE ON FUNCTION vt_organizaciones_cuyo_matching_gestiona()             TO vt_app_runtime;
+GRANT EXECUTE ON FUNCTION vt_desafio_en_matching_gestionado(uuid, uuid)          TO vt_app_runtime;
+
+-- ---------------------------------------------------------------------------
+-- 2. `challenge`: sólo LECTURA, sólo publicado.
+-- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS challenge_lo_lee_quien_gestiona_el_matching ON challenge;
+CREATE POLICY challenge_lo_lee_quien_gestiona_el_matching ON challenge
+  FOR SELECT
+  USING (
+    status = 'published'
+    AND sent_to_matching_at IS NOT NULL
+    AND organization_id = ANY ((SELECT vt_organizaciones_cuyo_matching_gestiona())::uuid[])
+  );
+
+-- ---------------------------------------------------------------------------
+-- 3. `challenge_taxonomy`: sólo LECTURA. Es con lo que `buscarCompatibles`
+--    puntúa (40 % del puntaje, match.service.ts): sin ella, al operador le
+--    saldrían las mismas capacidades en otro orden que a la empresa.
+-- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS challenge_taxonomy_la_lee_quien_gestiona_el_matching ON challenge_taxonomy;
+CREATE POLICY challenge_taxonomy_la_lee_quien_gestiona_el_matching ON challenge_taxonomy
+  FOR SELECT
+  USING (
+    organization_id = ANY ((SELECT vt_organizaciones_cuyo_matching_gestiona())::uuid[])
+    AND vt_desafio_en_matching_gestionado(challenge_id, organization_id)
+  );
+
+-- ---------------------------------------------------------------------------
+-- 4. `match_candidate`: LEE, PROPONE y DECIDE.
+-- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS match_candidate_lo_lee_quien_gestiona_el_matching ON match_candidate;
+CREATE POLICY match_candidate_lo_lee_quien_gestiona_el_matching ON match_candidate
+  FOR SELECT
+  USING (
+    organization_id = ANY ((SELECT vt_organizaciones_cuyo_matching_gestiona())::uuid[])
+    AND vt_desafio_en_matching_gestionado(challenge_id, organization_id)
+  );
+
+-- Nace `propuesto` y a nombre de la persona de la sesión. Ponerlo en lista
+-- corta es otro acto (RF-004, RF-005).
+DROP POLICY IF EXISTS match_candidate_lo_propone_quien_gestiona_el_matching ON match_candidate;
+CREATE POLICY match_candidate_lo_propone_quien_gestiona_el_matching ON match_candidate
+  FOR INSERT
+  WITH CHECK (
+    organization_id = ANY ((SELECT vt_organizaciones_cuyo_matching_gestiona())::uuid[])
+    AND vt_desafio_en_matching_gestionado(challenge_id, organization_id)
+    AND status = 'propuesto'
+    AND created_by = vt_current_identity()
+  );
+
+-- Lista corta y descarte. El sello de la lista corta es la persona de la
+-- sesión. Qué columnas NO se mueven lo impone el disparador de abajo.
+DROP POLICY IF EXISTS match_candidate_lo_decide_quien_gestiona_el_matching ON match_candidate;
+CREATE POLICY match_candidate_lo_decide_quien_gestiona_el_matching ON match_candidate
+  FOR UPDATE
+  USING (
+    organization_id = ANY ((SELECT vt_organizaciones_cuyo_matching_gestiona())::uuid[])
+    AND vt_desafio_en_matching_gestionado(challenge_id, organization_id)
+  )
+  WITH CHECK (
+    organization_id = ANY ((SELECT vt_organizaciones_cuyo_matching_gestiona())::uuid[])
+    AND vt_desafio_en_matching_gestionado(challenge_id, organization_id)
+    AND (status <> 'en_shortlist' OR shortlisted_by = vt_current_identity())
+  );
+
+CREATE OR REPLACE FUNCTION match_candidate_quien_gestiona_solo_decide()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+  inquilino uuid := NULLIF(current_setting('vt.organization_id', true), '')::uuid;
+BEGIN
+  -- La dueña de la fila (o una tarea sin inquilino, que RLS ya deja en cero
+  -- filas para el rol de la aplicación) sigue bajo las reglas de siempre.
+  IF inquilino IS NULL OR OLD.organization_id = inquilino THEN
+    RETURN NEW;
+  END IF;
+
+  -- De aquí en adelante escribe OTRA organización: la que gestiona el matching.
+  -- El contenido es de quien propuso. Se compara columna a columna todo lo que
+  -- decidir NO toca; lo que no está en la lista es lo que sí toca (estado,
+  -- sello de lista corta, motivo de descarte y `updated_at`). `invitable` es
+  -- generada.
+  IF NEW.id                  IS DISTINCT FROM OLD.id
+     OR NEW.organization_id  IS DISTINCT FROM OLD.organization_id
+     OR NEW.challenge_id     IS DISTINCT FROM OLD.challenge_id
+     OR NEW.capability_id    IS DISTINCT FROM OLD.capability_id
+     OR NEW.origin           IS DISTINCT FROM OLD.origin
+     OR NEW.rationale        IS DISTINCT FROM OLD.rationale
+     OR NEW.score            IS DISTINCT FROM OLD.score
+     OR NEW.created_by       IS DISTINCT FROM OLD.created_by
+     OR NEW.created_at       IS DISTINCT FROM OLD.created_at
+     OR NEW.desafio_en_matching IS DISTINCT FROM OLD.desafio_en_matching THEN
+    RAISE EXCEPTION
+      'Quien gestiona el matching decide sobre un candidato, no lo reescribe: la capacidad, el '
+      'desafío, el fundamento y quién lo propuso no se cambian.'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'match_candidate_quien_gestiona_no_lo_reescribe',
+            TABLE = 'match_candidate';
+  END IF;
+
+  IF NOT (   (OLD.status = 'propuesto'    AND NEW.status IN ('en_shortlist', 'descartado'))
+          OR (OLD.status = 'en_shortlist' AND NEW.status = 'descartado')) THEN
+    RAISE EXCEPTION
+      'Quien gestiona el matching pone un candidato propuesto en la lista corta o lo descarta. Un '
+      'candidato descartado no se rehabilita: se propone de nuevo con su fundamento.'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'match_candidate_quien_gestiona_solo_decide',
+            TABLE = 'match_candidate';
+  END IF;
+
+  RETURN NEW;
+END
+$$;
+
+COMMENT ON FUNCTION match_candidate_quien_gestiona_solo_decide() IS
+  'Disparador de match_candidate (0095, #351). Cuando escribe una organización que no es la dueña '
+  'del candidato —sólo puede ser la que gestiona el matching, con vt.alcance = matching—: no cambia '
+  'el contenido (capacidad, desafío, organización, origen, fundamento, puntaje, autor, fecha) y sólo '
+  'mueve propuesto → en_shortlist | descartado y en_shortlist → descartado. A la dueña no la mira.';
+
+DROP TRIGGER IF EXISTS match_candidate_quien_gestiona_solo_decide ON match_candidate;
+CREATE TRIGGER match_candidate_quien_gestiona_solo_decide
+  BEFORE UPDATE ON match_candidate
+  FOR EACH ROW
+  EXECUTE FUNCTION match_candidate_quien_gestiona_solo_decide();
+
+-- ---------------------------------------------------------------------------
+-- 5. `collaboration_invitation`: LEE e INVITA. Sin UPDATE (ver la cabecera).
+--
+-- El desafío de la invitación lo sella el disparador de la 0089 al insertar
+-- —lo que mande la sentencia se ignora—, y RLS comprueba el WITH CHECK sobre la
+-- fila YA sellada (los disparadores BEFORE corren antes). La clave compuesta
+-- de la 0089 garantiza además que ese desafío es de `organization_id`.
+-- ---------------------------------------------------------------------------
+DROP POLICY IF EXISTS collaboration_invitation_la_lee_quien_gestiona_el_matching ON collaboration_invitation;
+CREATE POLICY collaboration_invitation_la_lee_quien_gestiona_el_matching ON collaboration_invitation
+  FOR SELECT
+  USING (
+    organization_id = ANY ((SELECT vt_organizaciones_cuyo_matching_gestiona())::uuid[])
+    AND vt_desafio_en_matching_gestionado(challenge_id, organization_id)
+  );
+
+-- Nace `enviada`, sin respuesta y a nombre de la persona de la sesión.
+DROP POLICY IF EXISTS collaboration_invitation_la_envia_quien_gestiona_el_matching ON collaboration_invitation;
+CREATE POLICY collaboration_invitation_la_envia_quien_gestiona_el_matching ON collaboration_invitation
+  FOR INSERT
+  WITH CHECK (
+    organization_id = ANY ((SELECT vt_organizaciones_cuyo_matching_gestiona())::uuid[])
+    AND vt_desafio_en_matching_gestionado(challenge_id, organization_id)
+    AND status = 'enviada'
+    AND responded_at IS NULL
+    AND sent_by = vt_current_identity()
+  );
+
+COMMENT ON TABLE match_candidate IS
+  'Candidato de matching (VT-M04-RF-001 a RF-005). RLS forzada: es de la organización DUEÑA DEL '
+  'DESAFÍO (0014). Desde la 0095, y sólo si el API declara vt.alcance = matching, la organización '
+  'que gestiona el matching (DECISIÓN DEL DUEÑO L-214: kind = operador, misma región si ambas la '
+  'declaran) lo LEE, lo PROPONE (nace propuesto, a nombre de la persona de la sesión) y DECIDE '
+  '(lista corta con el sello de la persona de la sesión, descarte) mientras el desafío está '
+  'publicado; el disparador match_candidate_quien_gestiona_solo_decide impide que reescriba el '
+  'contenido. La fila conserva organization_id = la dueña del desafío.';
+
+COMMENT ON TABLE collaboration_invitation IS
+  'Invitación de colaboración (VT-M04-RF-006/007). RLS forzada: es de la organización que invita '
+  '(0014). Desde la 0089, y sólo si el API declara vt.alcance = invitacion, la organización invitada '
+  '(invited_organization_id, sellada por el motor) LEE la suya mientras está vigente y la RESPONDE '
+  'mientras está enviada y en plazo (DECISIÓN INTERINA I-10, #343); el disparador '
+  'collaboration_invitation_la_invitada_solo_responde impide que toque nada más. Toda respuesta '
+  'lleva de qué lado vino (responded_side: invitada o quien_invita) y qué persona la registró '
+  '(responded_by), comprobados contra quien escribe. A una respuesta ya dada no se le cambia el '
+  'estado por la otra respuesta, ni la hora, ni la nota, ni quién la dio, la escriba quien la '
+  'escriba. LÍMITE CONOCIDO: la organización dueña SÍ puede devolver una respondida a enviada o '
+  'pasarla a expirada —y entonces responderla otra vez, que queda atribuida a ella—; si eso debe '
+  'poderse es decisión pendiente (C-7 de #343). El desafío de una invitación es siempre de la '
+  'organización que invita (clave compuesta contra challenge). Desde la 0095, y sólo si el API '
+  'declara vt.alcance = matching, la organización que gestiona el matching (L-214, kind = operador) '
+  'la LEE y la ENVÍA en nombre de la dueña del desafío publicado (organization_id = la dueña, '
+  'sent_by = la persona de la sesión); no la actualiza.';
+
+COMMENT ON TABLE challenge IS
+  'Desafío (VT-ES-0018). RLS forzada: es de su organización (0003). Desde la 0081, y sólo si el '
+  'API declara vt.alcance = admisibilidad, la organización que revisa (INTERINA: kind = operador, '
+  'misma región si ambas la declaran) LEE los que tienen un envío vigente (INTERINA 0082: '
+  'submitted_at no nulo; un borrador cerrado sin enviar no se comparte) y DECIDE sobre los '
+  'enviados; el disparador challenge_quien_revisa_solo_decide impide que toque el contenido o la '
+  'dueña, y challenge_sella_el_envio que nadie escriba el sello a mano. Desde la 0089, y sólo si el '
+  'API declara vt.alcance = invitacion, lo LEE además la organización con una invitación vigente, '
+  'mientras está publicado (INTERINA I-10, #343); no lo escribe. Desde la 0095, y sólo si el API '
+  'declara vt.alcance = matching, lo LEE la organización que gestiona su matching (L-214, kind = '
+  'operador, misma región si ambas la declaran) mientras está publicado; no lo escribe.';
+
+-- ---------------------------------------------------------------------------
+-- 6. Postcondición. Aborta —y deshace todo— si el mecanismo no quedó como se
+--    describe arriba. Lee el catálogo y llama a las funciones; no lee filas.
+-- ---------------------------------------------------------------------------
+DO $postcondicion$
+DECLARE
+  t record;
+  n int;
+BEGIN
+  -- Las cuatro tablas siguen habilitadas y forzadas.
+  FOR t IN
+    SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
+      FROM pg_class c
+     WHERE c.oid IN ('public.challenge'::regclass, 'public.challenge_taxonomy'::regclass,
+                     'public.match_candidate'::regclass, 'public.collaboration_invitation'::regclass)
+  LOOP
+    IF NOT (t.relrowsecurity AND t.relforcerowsecurity) THEN
+      RAISE EXCEPTION '0095: % no tiene ENABLE y FORCE ROW LEVEL SECURITY', t.relname;
+    END IF;
+  END LOOP;
+
+  -- Las siete políticas, permisivas, con su comando y nada más.
+  --   polcmd: r = SELECT · a = INSERT · w = UPDATE.
+  SELECT count(*) INTO n
+    FROM pg_policy p
+   WHERE p.polpermissive
+     AND (   (p.polrelid = 'public.challenge'::regclass
+              AND p.polname = 'challenge_lo_lee_quien_gestiona_el_matching' AND p.polcmd = 'r'
+              AND p.polwithcheck IS NULL)
+          OR (p.polrelid = 'public.challenge_taxonomy'::regclass
+              AND p.polname = 'challenge_taxonomy_la_lee_quien_gestiona_el_matching' AND p.polcmd = 'r'
+              AND p.polwithcheck IS NULL)
+          OR (p.polrelid = 'public.match_candidate'::regclass
+              AND p.polname = 'match_candidate_lo_lee_quien_gestiona_el_matching' AND p.polcmd = 'r')
+          OR (p.polrelid = 'public.match_candidate'::regclass
+              AND p.polname = 'match_candidate_lo_propone_quien_gestiona_el_matching' AND p.polcmd = 'a')
+          OR (p.polrelid = 'public.match_candidate'::regclass
+              AND p.polname = 'match_candidate_lo_decide_quien_gestiona_el_matching' AND p.polcmd = 'w')
+          OR (p.polrelid = 'public.collaboration_invitation'::regclass
+              AND p.polname = 'collaboration_invitation_la_lee_quien_gestiona_el_matching' AND p.polcmd = 'r')
+          OR (p.polrelid = 'public.collaboration_invitation'::regclass
+              AND p.polname = 'collaboration_invitation_la_envia_quien_gestiona_el_matching' AND p.polcmd = 'a'));
+  IF n <> 7 THEN
+    RAISE EXCEPTION '0095: deberían quedar siete políticas de quien gestiona el matching con su comando; coinciden %', n;
+  END IF;
+
+  -- Ninguna política de quien gestiona sobre `challenge` escribe, y ninguna
+  -- sobre `collaboration_invitation` actualiza ni borra.
+  SELECT count(*) INTO n
+    FROM pg_policy p
+   WHERE p.polname LIKE '%quien\_gestiona\_el\_matching'
+     AND (   (p.polrelid IN ('public.challenge'::regclass, 'public.challenge_taxonomy'::regclass) AND p.polcmd <> 'r')
+          OR (p.polrelid = 'public.collaboration_invitation'::regclass AND p.polcmd NOT IN ('r', 'a'))
+          OR p.polcmd IN ('d', '*'));
+  IF n <> 0 THEN
+    RAISE EXCEPTION '0095: quien gestiona el matching tiene % política(s) de más (escritura sobre el desafío, actualización de invitaciones o borrado)', n;
+  END IF;
+
+  -- Las políticas de siempre siguen en su sitio: esta migración no le quita
+  -- nada a la dueña (0014) ni a la invitada (0089).
+  SELECT count(*) INTO n
+    FROM pg_policy p
+   WHERE (p.polrelid = 'public.match_candidate'::regclass AND p.polname = 'match_candidate_tenant_isolation' AND p.polcmd = '*')
+      OR (p.polrelid = 'public.collaboration_invitation'::regclass AND p.polname = 'collaboration_invitation_tenant_isolation' AND p.polcmd = '*')
+      OR (p.polrelid = 'public.collaboration_invitation'::regclass AND p.polname = 'collaboration_invitation_la_lee_la_invitada' AND p.polcmd = 'r')
+      OR (p.polrelid = 'public.collaboration_invitation'::regclass AND p.polname = 'collaboration_invitation_la_responde_la_invitada' AND p.polcmd = 'w');
+  IF n <> 4 THEN
+    RAISE EXCEPTION '0095: faltan políticas anteriores de match_candidate o collaboration_invitation; coinciden %', n;
+  END IF;
+
+  -- El disparador: por fila, ANTES, al ACTUALIZAR, encendido, con su función.
+  --   tgtype: 1 = por fila · 2 = BEFORE · 16 = UPDATE.
+  SELECT count(*) INTO n
+    FROM pg_trigger g
+    JOIN pg_proc p ON p.oid = g.tgfoid
+   WHERE g.tgrelid = 'public.match_candidate'::regclass
+     AND NOT g.tgisinternal
+     AND g.tgenabled = 'O'
+     AND (g.tgtype & 1) = 1 AND (g.tgtype & 2) = 2 AND (g.tgtype & 16) = 16
+     AND g.tgname = 'match_candidate_quien_gestiona_solo_decide'
+     AND p.proname = 'match_candidate_quien_gestiona_solo_decide';
+  IF n <> 1 THEN
+    RAISE EXCEPTION '0095: el disparador match_candidate_quien_gestiona_solo_decide no quedó instalado y encendido';
+  END IF;
+
+  -- Las tres funciones: de invocador y con la ruta de búsqueda fijada.
+  SELECT count(*) INTO n
+    FROM pg_proc p
+   WHERE p.pronamespace = 'public'::regnamespace
+     AND p.proname IN ('vt_organizaciones_cuyo_matching_gestiona', 'vt_desafio_en_matching_gestionado',
+                       'match_candidate_quien_gestiona_solo_decide')
+     AND NOT p.prosecdef
+     AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp'];
+  IF n <> 3 THEN
+    RAISE EXCEPTION '0095: las tres funciones deberían ser de invocador y con search_path fijo; lo cumplen %', n;
+  END IF;
+
+  -- Sin alcance declarado no se gestiona nada. Esta transacción no lo declara.
+  IF vt_organizaciones_cuyo_matching_gestiona() <> '{}'::uuid[]
+     OR vt_desafio_en_matching_gestionado(gen_random_uuid(), gen_random_uuid()) IS NOT FALSE THEN
+    RAISE EXCEPTION '0095: sin vt.alcance = matching las funciones de alcance no devuelven vacío';
+  END IF;
+
+  -- Corren con el rol de quien consulta: ese rol tiene que poder ejecutarlas.
+  -- Se comprueba el privilegio, no la ausencia de error (LEARN-061).
+  IF NOT (has_function_privilege('vt_app_runtime', 'public.vt_organizaciones_cuyo_matching_gestiona()', 'EXECUTE')
+      AND has_function_privilege('vt_app_runtime', 'public.vt_desafio_en_matching_gestionado(uuid, uuid)', 'EXECUTE')
+      AND has_function_privilege('vt_app_runtime', 'public.vt_current_identity()', 'EXECUTE')) THEN
+    RAISE EXCEPTION '0095: vt_app_runtime no puede ejecutar las funciones de alcance del matching';
+  END IF;
+END
+$postcondicion$;
+
+COMMIT;
