@@ -169,6 +169,18 @@ const YA_NO_ADMITE_RESPUESTA =
 
 const INVITACION_VENCIDA_ENVIADA = "Esa invitación venció. Si sigue interesando, envía una nueva.";
 
+/**
+ * I-19 (#357; concilio del 14-10-2026, interina a ratificar por el dueño). SÓLO
+ * RESPONDE LA INVITADA: la organización que invita ya no registra «aceptó» o
+ * «rechazó» en nombre de otra. Lo que recibe si lo intenta: qué pasó y qué
+ * hacer. No dice nada del estado de la invitación —eso lo ve en su lista de
+ * candidatos— y no cambia según esté pendiente, respondida o vencida.
+ */
+const LA_RESPONDE_LA_INVITADA =
+  "Esta invitación la responde la organización invitada: tu organización la envió y no puede " +
+  "registrar su respuesta en su nombre. Si te contestó por otro medio, pídele que la responda en la " +
+  "plataforma; verás su respuesta en la lista de candidatos del desafío.";
+
 /** 0089, decisión interina B: se responde mientras el desafío sigue publicado. */
 const DESAFIO_YA_NO_ABIERTO =
   "El desafío de esa invitación ya no está abierto: su organización lo cerró y no hay nada que responder.";
@@ -207,6 +219,16 @@ const COMUNES_A_LA_RESPUESTA: Readonly<Record<string, Traduccion>> = {
     mensaje: RESPUESTA_FUERA_DE_HORA,
     codigo: ErrorCodes.CONFLICT,
   },
+  /*
+   * 0096 (#357). Una respuesta anterior al envío. Los dos `UPDATE` escriben
+   * `responded_at = now()` sobre una invitación que ya existe, así que hoy no
+   * se alcanza: haría falta un `sent_at` futuro escrito por SQL. Si llega, es
+   * un dato de la plataforma, no de la persona: la misma frase que la hora.
+   */
+  collaboration_invitation_respondida_despues_de_enviada: {
+    mensaje: RESPUESTA_FUERA_DE_HORA,
+    codigo: ErrorCodes.CONFLICT,
+  },
 };
 
 /**
@@ -242,6 +264,13 @@ const RECHAZOS_AL_RESPONDER: Readonly<Record<string, Traduccion>> = {
 const RECHAZOS_AL_ANOTAR: Readonly<Record<string, Traduccion>> = {
   collaboration_invitation_solo_se_responde_la_pendiente: {
     mensaje: YA_NO_ADMITE_RESPUESTA,
+    codigo: ErrorCodes.CONFLICT,
+  },
+  // 0096 (#357): desde ahí la base le exige el plazo también a quien invita. El
+  // `UPDATE` ya lleva `expires_at > now()`, así que una que venció entre leer y
+  // escribir da cero filas y no llega aquí; esto es por si llega.
+  collaboration_invitation_no_se_responde_vencida: {
+    mensaje: INVITACION_VENCIDA_ENVIADA,
     codigo: ErrorCodes.CONFLICT,
   },
   ...COMUNES_A_LA_RESPUESTA,
@@ -706,14 +735,24 @@ export const invitar = async (
 /**
  * RF-007. Sólo aceptar o rechazar: «expirada» la pone el tiempo, no una persona.
  *
- * DOS CAMINOS, y el servicio elige por DE QUIÉN es la invitación, nunca por algo
- * que diga el cliente:
+ * SÓLO RESPONDE LA INVITADA (I-19, #357; concilio del 14-10-2026, interina a
+ * ratificar por el dueño). Hasta ese día la organización que invita podía
+ * «registrar que aceptó / rechazó» en nombre de la invitada. Con #351 quien
+ * invita pasará a ser la Secretaría Técnica, y entonces sería un tercero el que
+ * aceptara por otra organización; además `responded_side` tiene dos lados para
+ * lo que serían tres partes. Mientras eso no se decida, el servicio no lo hace.
  *
- *   1. La invitación es de la organización del contexto (la que INVITA): anota
- *      la respuesta que le dieron por otro medio. Es lo que había antes de la
- *      0089, con un límite desde el 13-10-2026 (C-2): sólo sobre una invitación
- *      que SIGUE enviada y en plazo. Una respuesta ya dada —la diera la invitada
- *      o la hubiera anotado ella misma— no se pisa: 409.
+ * El servicio elige por DE QUIÉN es la invitación, nunca por algo que diga el
+ * cliente:
+ *
+ *   1. La invitación es de la organización del contexto (la que INVITA): 403
+ *      con qué pasó y qué hacer, sin escribir nada ni dejar rastro, y antes de
+ *      mirar su estado: vale igual pendiente, respondida o vencida. LA ÚNICA
+ *      EXCEPCIÓN es la invitación que una organización se hizo A SÍ MISMA: ahí
+ *      quien invita ES la invitada y no responde por nadie. Sigue el camino de
+ *      siempre —sólo sobre una invitación que SIGUE enviada y en plazo (C-2),
+ *      y queda escrita como `quien_invita`—, y una respuesta ya dada no se
+ *      pisa: 409.
  *   2. La invitación la RECIBIÓ la organización del contexto (0089, #343): la
  *      responde ella misma. Declara el alcance de invitación; la base comprueba
  *      que es la invitada, que la invitación está enviada y en plazo y que el
@@ -724,7 +763,8 @@ export const invitar = async (
  *
  * QUÉ RECIBE UN SEGUNDO INTENTO, que no es lo mismo para las dos y la pantalla
  * tiene que saberlo:
- *   · quien invita, sobre una ya respondida o expirada ......... 409
+ *   · quien invita a OTRA organización, sobre cualquiera ....... 403 (I-19)
+ *   · quien se invitó a sí misma, sobre una respondida ......... 409
  *   · la invitada, sobre la que ACEPTÓ (la sigue leyendo) ...... 409
  *   · la invitada, sobre la que RECHAZÓ, o la que venció ....... 404: dejó de
  *     leerla al confirmar la respuesta o al pasar el plazo (decisión interina
@@ -744,9 +784,10 @@ export const invitar = async (
  * persona. Una organización que se invitó a sí misma entra por el primer
  * camino, y eso es lo que queda escrito.
  *
- * Lo que esto NO decide: si quien invita debe poder anotar una respuesta (C-3),
- * reinvitar tras un rechazo o retirar una aceptada (C-7). Siguen como estaban;
- * ahora queda dicho quién hizo cada cosa.
+ * Lo que esto NO decide: reinvitar tras un rechazo, retirar una aceptada (C-7)
+ * ni a quién se atribuye la invitación cuando invite la Secretaría Técnica
+ * (#351). Son del dueño. Lo que I-19 retira se deshace quitando la condición
+ * marcada con «I-19» en el primer camino.
  */
 export const responderInvitacion = async (
   tx: Tx,
@@ -781,7 +822,7 @@ export const responderInvitacion = async (
       },
     });
 
-  // 1. Es de mi organización: el camino de siempre.
+  // 1. Es de mi organización: o me invité a mí misma, o no la respondo yo (I-19).
   const comoQuienInvita = await withTenantContext(tx, ctx, async (t) => {
     const actual = rows(
       await t.query(
@@ -799,6 +840,16 @@ export const responderInvitacion = async (
       ),
     )[0];
     if (!actual || String(actual.organization_id) !== ctx.organizationId) return null;
+    /*
+     * I-19 (#357). La invitación es mía y la RECIBIÓ otra organización: no la
+     * respondo yo. Va ANTES de mirar el estado, para que la respuesta no cambie
+     * con él —pendiente, respondida o vencida, la misma frase— y para que no
+     * salga ninguna escritura hacia la base. `invited_organization_id` lo pone
+     * el motor al invitar (0089) y no se cambia: no viene del cliente.
+     */
+    if (String(actual.invited_organization_id) !== ctx.organizationId) {
+      throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, LA_RESPONDE_LA_INVITADA);
+    }
     if (actual.status !== "enviada") throw new DomainError(ErrorCodes.CONFLICT, YA_NO_ADMITE_RESPUESTA);
     if (actual.vencida === true) {
       // Aceptar una invitación caducada es lo mismo que no tener plazo. La
@@ -813,9 +864,8 @@ export const responderInvitacion = async (
      * transacción— ésta pisaba su respuesta: el estado, la hora y la nota
      * (medido contra PostgreSQL en `m04-la-invitada-lee-y-responde-http.test.ts`).
      * Con READ COMMITTED el `UPDATE` ve lo que la otra transacción confirmó, y
-     * entonces no encuentra fila. Lo que NO hace esto es decidir si esta ruta
-     * debe existir: quien invita sigue pudiendo anotar una respuesta sobre una
-     * invitación pendiente, y eso es del dueño.
+     * entonces no encuentra fila. Desde I-19 (#357) a esta escritura sólo llega
+     * la organización que se invitó a sí misma; la carrera sigue cerrada igual.
      */
     const fila = rows(
       await conLaPersonaDeLaSesion(t, ctx, (tt, persona) =>

@@ -203,7 +203,14 @@ export async function reunirDatosDeLaOrganizacion(
           [tabla],
         ),
       ).map((f) => f.column_name);
-      const fuera = new Set(excluidas.map((c) => c.columna));
+      // Las que no salen en ninguna fila se quitan de la lista; las que no salen
+      // sólo en ALGUNAS filas (`soloCuando`, I-19 de #357) se quedan, y en esas
+      // filas valen NULL. La condición la decide la base, fila a fila, en la
+      // misma consulta: el texto que no debe salir tampoco llega a este proceso.
+      const fuera = new Set(excluidas.filter((c) => !c.soloCuando).map((c) => c.columna));
+      const condicionadas = new Map(
+        excluidas.filter((c) => c.soloCuando).map((c) => [c.columna, c.soloCuando!] as const),
+      );
       const quedan = cols.filter((c) => !fuera.has(c));
       if (quedan.length === 0) {
         throw new Error(
@@ -211,7 +218,15 @@ export async function reunirDatosDeLaOrganizacion(
             "Si la tabla entera no debe salir, se declara `sirve: false` con su motivo.",
         );
       }
-      return quedan.map((c) => `${prefijo}.` + identificadorSeguro(c)).join(", ");
+      return quedan
+        .map((c) => {
+          const columna = `${prefijo}.` + identificadorSeguro(c);
+          const cuando = condicionadas.get(c);
+          return cuando
+            ? `CASE WHEN (${cuando(prefijo)}) THEN NULL ELSE ${columna} END AS ${identificadorSeguro(c)}`
+            : columna;
+        })
+        .join(", ");
     };
 
     for (const entrada of TABLAS_SERVIDAS) {

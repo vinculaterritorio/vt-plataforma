@@ -71,6 +71,15 @@
 export interface ColumnaExcluida {
   columna: string;
   motivo: string;
+  /**
+   * Si está, la columna NO sale sólo en las filas que cumplen esta condición:
+   * en ésas viaja `null`, y en las demás su valor. Sin ella, la columna no sale
+   * en ninguna fila. Recibe el alias de la tabla en la consulta y devuelve una
+   * condición SQL escrita aquí, en código: nunca lleva nada que venga de una
+   * petición. Nació con I-19 (#357): la nota de una respuesta a una invitación
+   * es de quien la escribió, y en la misma tabla hay filas de las dos clases.
+   */
+  soloCuando?: (alias: string) => string;
 }
 
 /** Una tabla que sale en la exportación de la organización. */
@@ -133,6 +142,22 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
           "quien_invita). Cuando la respuesta la anotó la propia organización, quién fue " +
           "está en su bitácora (`audit_event`, evento CollaborationInvitationAnswered), " +
           "que sí viaja en este archivo.",
+      },
+      // I-19 (#357, concilio del 14-10-2026; interina a ratificar por el dueño).
+      // La nota de la respuesta la escribe quien responde, y desde I-19 sólo
+      // responde la invitada: es texto de OTRA organización. Sale vacía en esas
+      // filas y entera en las que escribió ésta.
+      {
+        columna: "response_note",
+        soloCuando: (o) =>
+          `${o}.responded_side = 'invitada' AND ${o}.invited_organization_id IS DISTINCT FROM ${o}.organization_id`,
+        motivo:
+          "La nota que escribió la organización INVITADA al responder la invitación (I-19, " +
+          "#357): es texto de otra organización, y la copia de ésta no es por donde sale. Va " +
+          "vacía (null) SÓLO en las filas que respondió la invitada; la nota que escribió esta " +
+          "organización —una respuesta que registró ella misma, o la de una invitación que se " +
+          "hizo a sí misma— sí va. La respuesta en sí (status, responded_at, responded_side) " +
+          "sale entera en todas las filas.",
       },
     ],
   },

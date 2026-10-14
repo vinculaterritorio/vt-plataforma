@@ -897,12 +897,17 @@ paths:
                   columnasExcluidas:
                     type: array
                     description: >-
-                      Columnas que NO salen aunque su tabla si. Hoy solo
-                      `file_asset.content`: los bytes de cada documento se
-                      descargan desde la pantalla a la que pertenecen. Una tabla
-                      servida a medias sin decirlo es la forma mas silenciosa de
-                      entregar de menos, porque el cliente ve la clave con filas
-                      dentro y no sabe que a cada fila le falta algo.
+                      Columnas que NO salen aunque su tabla si, cada una con su
+                      motivo. `file_asset.content`: los bytes de cada documento
+                      se descargan desde la pantalla a la que pertenecen.
+                      `collaboration_invitation.responded_by`: la persona que
+                      registro una respuesta. `collaboration_invitation.response_note`
+                      (I-19, #357): va null SOLO en las filas que respondio la
+                      organizacion invitada, porque es texto de otra organizacion;
+                      en las demas filas sale entera. Una tabla servida a medias
+                      sin decirlo es la forma mas silenciosa de entregar de menos,
+                      porque el cliente ve la clave con filas dentro y no sabe que
+                      a cada fila le falta algo.
                     items:
                       type: object
                       required: [tabla, columna, motivo]
@@ -4618,14 +4623,18 @@ paths:
     post:
       tags: [matching]
       operationId: respondCollaborationInvitation
-      # 0089 (#343). Dos caminos, y el servidor elige por DE QUIÉN es la
-      # invitación, nunca por algo del cuerpo:
-      #   · es de la organización activa (la que invita): anota la respuesta
-      #     que le dieron por otro medio, como antes de la 0089, mientras la
-      #     invitación SIGA enviada y en plazo. Una respuesta ya dada no la
-      #     pisa (C-2 de #343, 13-10-2026): 409;
+      # 0089 (#343). El servidor elige por DE QUIÉN es la invitación, nunca por
+      # algo del cuerpo:
       #   · la RECIBIÓ la organización activa: la responde ella misma, mientras
-      #     está enviada y en plazo y el desafío sigue publicado.
+      #     está enviada y en plazo y el desafío sigue publicado;
+      #   · la ENVIÓ la organización activa a OTRA: desde la interina I-19
+      #     (#357, concilio del 14-10-2026; a ratificar por el dueño) SÓLO
+      #     RESPONDE LA INVITADA, y quien invita recibe 403 VT_AUTH_FORBIDDEN,
+      #     sin escribir nada, sea cual sea el estado de la invitación. Hasta
+      #     ese día anotaba aquí la respuesta que le dieron por otro medio;
+      #   · la organización activa se invitó a SÍ MISMA: es la invitada, y la
+      #     responde por el camino de quien invita, mientras SIGA enviada y en
+      #     plazo. Una respuesta ya dada no la pisa (C-2 de #343): 409.
       # En los dos el evento CollaborationInvitationAnswered va a la bitácora
       # de la organización que responde, con el desafío como sujeto y, en
       # detail, sólo disposition, capabilityId y respondedBy. La nota vive en
@@ -4636,9 +4645,10 @@ paths:
       # registró, y la base lo comprueba contra quien escribe: ninguna de las
       # dos organizaciones firma por la otra. Por el API sale sólo el lado
       # (respondedBy: invited | inviter), a las dos partes; la persona no sale
-      # por ninguna ruta. Si quien invita debe poder anotar respuestas sigue
-      # sin decidir (C-3 de #343): la ruta se conserva, y ahora se distingue.
-      summary: "Responder una invitación: la organización invitada responde la que recibió (0089), o la que invita anota la respuesta que le dieron"
+      # por ninguna ruta. `inviter` sólo lo escribe ya una invitación a sí
+      # misma, y lo conservan las respuestas que quien invita registró antes
+      # de I-19.
+      summary: "Responder una invitación: sólo la organización invitada (I-19, #357); quien invita a otra recibe 403"
       x-vt-policy: match.manage
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -4657,12 +4667,14 @@ paths:
           description: "Respuesta fuera de aceptada/rechazada, o note que no es texto — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "403":
+          description: "Lo lanza el servicio — VT_AUTH_FORBIDDEN: la organización activa ENVIÓ la invitación a otra organización, y desde la interina I-19 (#357) sólo responde la invitada. Lo recibe sea cual sea el estado de la invitación (pendiente, respondida o vencida), con la misma frase, que dice qué pasó y qué hacer; no se escribe nada ni queda rastro. Del guard: sin contexto de organización activo — VT_CONTEXT_INVALID. `match.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: "Invitación inexistente, o que la organización activa ni envió ni recibió, o que recibió y ya no está vigente (la rechazó, expiró o venció su plazo) — VT_NOT_FOUND; los casos no se distinguen. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que INVITA: la invitación ya no está enviada —ya tiene respuesta, la diera la invitada o se anotara antes, o se marcó expirada— o venció su plazo; una respuesta ya dada no se cambia, tampoco si llegó mientras se anotaba (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que se invitó a SÍ MISMA: la invitación ya no está enviada —ya tiene respuesta o se marcó expirada— o venció su plazo; una respuesta ya dada no se cambia, tampoco si llegó mientras se escribía (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}

@@ -7,7 +7,7 @@
  *
  * Úsalo en la ficha de un desafío leído con `access === "invitation"`. No lo
  * uses para las invitaciones que la organización ENVIÓ: ésas son de
- * `ChallengeMatching`, donde quien invita anota la respuesta que le dieron.
+ * `ChallengeMatching`, donde quien invita ve cómo respondió la invitada.
  *
  * ───────────────────────────────────────── QUÉ SE PUEDE HACER LO DICE EL SERVIDOR
  *
@@ -24,43 +24,41 @@
  *
  * ─────────────────────────────────────────────────── QUIÉN LEE LA NOTA
  *
- * LA NOTA CRUZA DE ORGANIZACIÓN, y el texto junto al campo lo dice (Q-1 del
- * CONTRA, 13-10-2026). Contrastado con el API y con la 0089:
+ * Contrastado con el API, la 0089 y la interina I-19 (#357, concilio del
+ * 14-10-2026), que manda sobre lo que este texto decía antes:
  *  · la RESPUESTA (aceptada o rechazada) llega a quien invita: es el
  *    `invitationStatus` de su lista de candidatos, y su pantalla lo pinta;
  *  · la NOTA se guarda en `collaboration_invitation.response_note`, una fila
- *    de la organización que invita. El dato es suyo: RLS se la deja leer y
- *    sale en la descarga de los datos de su organización
- *    (`GET /mi-organizacion/datos`; `inventario-organizacion.ts` sirve la tabla
- *    y sólo le quita `responded_by`). El supervisor lo dio por medido el 13-10;
- *    desde la web sólo se leyó el código;
+ *    de la organización que invita. Desde I-19 NO sale en la descarga de los
+ *    datos de esa organización (`GET /mi-organizacion/datos`:
+ *    `inventario-organizacion.ts` la deja en null en las filas que respondió
+ *    la invitada), porque es texto de otra organización;
  *  · su PANTALLA del desafío no la muestra: `MatchCandidate` no trae
- *    `responseNote` y no hay `GET` de invitaciones;
+ *    `responseNote`, y el concilio dijo que no sale en listados;
  *  · la invitada la relee en esta ficha (`receivedInvitations[].responseNote`)
  *    sólo mientras su invitación siga vigente: si rechaza, deja de leerla.
  *
- * Dos errores opuestos tuvo este texto. Primero prometía una entrega que la
- * pantalla de quien invita no hace («Nota para {quien invita}», «la verá»):
- * alguien daba por comunicado algo que no llegó. Al corregirlo pasó a decir
- * «hoy, sólo las personas de {tu organización}», que le hacía creer a quien
- * escribe que la nota no salía de casa. La verdad son las dos cosas: la otra
- * organización PUEDE leerla, y su pantalla del desafío TODAVÍA NO la muestra.
- * Por eso el campo se sigue llamando «Nota» y no «Nota para…», y por eso se le
- * dice a quien escribe que, si corre prisa, avise también por otro medio.
+ * Así que HOY la nota la lee sólo la organización invitada, y el texto lo dice
+ * así. Hasta I-19 decía que la organización que invita la leía en su
+ * descarga, que era cierto entonces. Antes tuvo otros dos errores: prometía
+ * una entrega en pantalla que no ocurre («Nota para…», «la verá»), y luego
+ * callaba que la nota salía de casa. Por eso el campo se sigue llamando «Nota»
+ * y no «Nota para…», y por eso se le dice a quien escribe que, si necesita que
+ * la lean, avise también por otro medio.
  *
- * TBD — decisión abierta #357, no de esta pantalla: quién debe leer la nota.
- * Si se decide entregarla en pantalla hace falta `invitationResponseNote` (y
- * `invitationRespondedAt`) en `MatchCandidate` —API y contrato— y pintarlos en
- * `ChallengeMatching`; si se decide que no cruce, hay que sacarla de la
- * descarga. En los dos casos este texto cambia con ello.
+ * Lo que sigue abierto (del dueño, no de esta pantalla): el concilio dice que
+ * la nota la leen las dos partes de la invitación. Para que la lea quien
+ * invita hace falta una vista de la invitación que no sea un listado (API y
+ * contrato); cuando exista, este texto cambia con ella.
  *
  * ─────────────────────────────────── DE QUÉ LADO VINO LA RESPUESTA (C-3, P8)
  *
- * Hay dos manos sobre una invitación. La invitada la responde desde esta
- * ficha, y la organización que invita conserva su ruta para anotar la
- * respuesta que le dieron por otro medio (`ChallengeMatching`, sobre una
- * invitación todavía pendiente). Lo que aquí figura como aceptado pudo
- * escribirlo cualquiera de las dos, y la nota también.
+ * Hasta I-19 (#357) había dos manos sobre una invitación: la invitada la
+ * respondía desde esta ficha, y la organización que invita anotaba la
+ * respuesta que le dieron por otro medio. Desde I-19 sólo responde la
+ * invitada (el API da 403 a quien invita), pero las respuestas que quien
+ * invita registró antes siguen en la base con su lado, y esta ficha las sigue
+ * diciendo como lo que son.
  *
  * Desde el 13-10-2026 (concilio, P8) la invitación guarda de qué lado vino, la
  * base lo comprueba contra quien escribe, y el API lo entrega a las dos partes
@@ -89,9 +87,9 @@
  * por ninguna ruta, y la pantalla no tiene de dónde decirlo ni debe.
  *
  * NI SE OFRECE NADA NUEVO. Qué puede hacer la invitada ante una respuesta que
- * no dio —pedir que se retire, responder otra cosa— sigue sin decidir, igual
- * que si quien invita debe conservar esa ruta. La pantalla informa; no añade
- * ninguna acción.
+ * no dio —pedir que se retire, responder otra cosa— sigue sin decidir (#357:
+ * corregir una respuesta ya dada, no). La pantalla informa; no añade ninguna
+ * acción.
  *
  * ─────────────────────────────────────────────── ACEPTAR Y RECHAZAR NO PESAN IGUAL
  *
@@ -371,15 +369,15 @@ function Invitacion({
           {/* H-05 de ui-ux: la RESPUESTA primero. La pregunta es «quién la
               leerá», y lo primero que se lee es quién; el dónde y qué hacer
               van detrás.
-              Q-1 del CONTRA (13-10-2026): quien primero la lee es la OTRA
-              organización. Hasta ese día decía «hoy, sólo las personas de
-              {organizacion}», y la nota cruza: ver la cabecera. */}
+              I-19 (#357): hoy la nota la lee sólo la organización invitada;
+              hasta I-19 la leía además quien invitó, en su descarga de datos.
+              Ver QUIÉN LEE LA NOTA en la cabecera. */}
           <p id={`${base}-nota-quien`} className={styles.quienLoVe}>
-            <strong>Quién leerá la nota:</strong> {invita}, que te invitó, y las
-            personas de {conPunto(organizacion)} La nota queda guardada con la
-            invitación y sale en la descarga de los datos de {invita}, aunque su
-            pantalla del desafío todavía no la muestra. Si necesitas que la lean
-            pronto, escríbeles también por otro medio.
+            <strong>Quién leerá la nota:</strong> las personas de{' '}
+            {conPunto(organizacion)} {invita}, que te invitó, todavía no: la nota
+            queda guardada con la invitación, pero ninguna pantalla suya la
+            muestra y no sale en la descarga de los datos de su organización. Si
+            necesitas que la lea, escríbele también por otro medio.
           </p>
           {/* Guardar ≠ publicar: quién lee lo que se va a enviar, antes de enviarlo. */}
           <p id={`${base}-quien`} className={styles.quienLoVe}>
