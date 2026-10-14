@@ -6,7 +6,7 @@
 -- aislamiento falla en silencio cuando falla.
 -- Se ejecuta como vt_app_runtime. Cualquier fallo aquí bloquea la liberación.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 59 PASA en 18 casos
+-- juez: al menos 61 PASA en 20 casos
 
 \set ON_ERROR_STOP on
 SET ROLE vt_app_runtime;
@@ -72,6 +72,11 @@ BEGIN;
     END;
   END
   $$;
+  -- El veredicto, por el cauce del juez (#361): un NOTICE no cuenta para el
+  -- mínimo. Esta fila sólo sale si el DO terminó sin error, y eso sólo pasa por
+  -- la rama que rechazó la inserción: si se acepta, el RAISE EXCEPTION y
+  -- ON_ERROR_STOP on (arriba) cortan la suite antes de llegar aquí, y falta.
+  SELECT 'PASA  VT-TST-VS01-013 (WITH CHECK rechazó la inserción cruzada)' AS resultado;
   ROLLBACK TO SAVEPOINT intento;
 COMMIT;
 
@@ -109,6 +114,13 @@ BEGIN;
     END;
   END
   $$;
+  -- El veredicto, por el cauce del juez (#361). Igual que el de arriba, sólo
+  -- sale si el DO terminó sin error; y además mira el catálogo: `need` sigue con
+  -- RLS activa y forzada después del intento.
+  SELECT CASE WHEN relrowsecurity AND relforcerowsecurity
+    THEN 'PASA  ADR-043 (la aplicación no puede desactivar RLS)'
+    ELSE 'FALLA ADR-043 (need quedó sin RLS activa y forzada)'
+  END AS resultado FROM pg_class WHERE oid = 'need'::regclass;
 COMMIT;
 
 -- ===========================================================================
@@ -118,7 +130,8 @@ COMMIT;
 -- sobre las 76 migraciones anteriores y siguen siéndolo con la 0092 aplicada, o
 -- con cualquier otra política que sea SÓLO DE LECTURA. Medido por los dos
 -- lados: los 55 veredictos de este archivo hasta 327-A7 pasan sin la 0092 y con
--- ella.
+-- ella. (Desde #361 son 57: VT-TST-VS01-013 y ADR-043, que ya pasaban por
+-- NOTICE, salen también como fila. Esas dos no se midieron sin la 0092.)
 --
 -- 327-R y 327-D, al final, son el otro lado —quién SÍ la lee— y necesitan la
 -- 0092: decisiones I-5 e I-6 del 07-10-2026, ratificadas el 13-10-2026. El
