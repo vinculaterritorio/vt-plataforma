@@ -90,8 +90,24 @@ const pintar = async (c: Challenge, canAct = true, canReview = canAct) => {
   // `canReview` toma por omisión el valor de `canAct` para no reescribir las
   // pruebas que ya había: describen el ciclo con quien puede todo. Las dos que
   // separan los permisos lo pasan explícito.
+  //
+  // #350. Los controles de la decisión ya no salen del rol: los enciende
+  // `puedeDecidirAdmisibilidad`, que calcula el servidor. Estas pruebas
+  // describen a quien revisa y NO creó el desafío, así que el doble dice lo
+  // que el servidor le diría: `true` mientras está en revisión. El caso de la
+  // autora, el del campo ausente y el del rol que no revisa están en
+  // `ChallengeLifecycle.quien-decide.test.tsx`.
+  const comoLoEntregaElServidor: Challenge = {
+    puedeDecidirAdmisibilidad: canReview && c.status === 'submitted',
+    ...c,
+  };
   render(
-    <ChallengeLifecycle challenge={c} canAct={canAct} canReview={canReview} onChanged={vi.fn()} />,
+    <ChallengeLifecycle
+      challenge={comoLoEntregaElServidor}
+      canAct={canAct}
+      canReview={canReview}
+      onChanged={vi.fn()}
+    />,
   );
   // El componente arranca con dos llamadas de apoyo; sin esperarlas, cada
   // aserción correría sobre el primer render y mediría el estado vacío.
@@ -402,7 +418,7 @@ describe('quien sólo consulta ve el estado pero no lo mueve', () => {
   it('sin permiso de escritura no hay botones del ciclo ni prioridad editable', async () => {
     await pintar(desafio({ status: 'submitted' }), false);
     expect(screen.queryByRole('button', { name: /declarar admisible/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /cerrar desafío/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /cerrar desafío|retirar de la revisión/i })).toBeNull();
     expect(selectDePrioridad().disabled).toBe(true);
     expect(screen.getByText(/corresponde a quien registra o estructura/i)).toBeDefined();
   });
@@ -607,7 +623,7 @@ describe('#280 · el motivo de revisar y de cerrar pide el mínimo del API', () 
   it('pasa axe con los dos motivos por debajo del mínimo', async () => {
     const { container } = render(
       <ChallengeLifecycle
-        challenge={desafio({ status: 'submitted' })}
+        challenge={desafio({ status: 'submitted', puedeDecidirAdmisibilidad: true })}
         canAct
         canReview
         onChanged={vi.fn()}

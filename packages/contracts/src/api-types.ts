@@ -31,6 +31,20 @@ export interface Need {
   updatedAt: string;
   /** B-06: versión para validación optimista (precondición esperada en PATCH). */
   version: number;
+  /**
+   * SÓLO en `GET /needs` y `GET /needs/{id}` (`readOnly` en el OpenAPI; las
+   * respuestas de escritura no lo llevan): nombre de la organización dueña. El
+   * id de la organización y los datos de quien creó la necesidad no viajan.
+   */
+  organizationName?: string | null;
+  /**
+   * SÓLO en `GET /needs` y `GET /needs/{id}`: `true` si la necesidad es de la
+   * organización del contexto activo; `false` si es de otra y se lee en sólo
+   * lectura (0081, 0083, #327 con la 0092). La interfaz decide con este campo
+   * qué ofrecer, no con una lista de roles, y FALLA CERRADO (#329): ausente no
+   * es «propia». El OpenAPI lo declaraba; este espejo no.
+   */
+  ownedByActiveOrganization?: boolean;
 }
 
 export interface NeedDraftInput {
@@ -90,10 +104,21 @@ export interface ReceivedInvitation {
   expiresAt: string;
   respondedAt: string | null;
   responseNote: string | null;
+  /**
+   * De qué LADO vino la respuesta (0089, #343; concilio del 13-10-2026, P8):
+   * `invited`, la respondió la propia organización invitada; `inviter`, la dejó
+   * anotada la organización que invita. `null` mientras está pendiente. Es un
+   * código de parte, no una persona. Opcional como en el OpenAPI
+   * (`ReceivedInvitation.required` no lo lista): un API anterior no lo manda.
+   */
+  respondedBy?: "invited" | "inviter" | null;
   /** La capacidad PROPIA por la que la invitan. */
   capabilityId: string;
   capabilityTitle: string | null;
 }
+
+/** Cómo se cerró un desafío (#350, E1). Ver `Challenge.closedAs`. */
+export type ChallengeClosedAs = "withdrawn_from_review" | "inadmissible" | "closed";
 
 export interface Challenge {
   id: string;
@@ -116,6 +141,29 @@ export interface Challenge {
    */
   access?: ChallengeAccess;
   visibleTo?: ChallengeVisibleTo;
+  /**
+   * #350. Quien mira puede decidir la admisibilidad en
+   * `POST /challenges/{id}/actions/review`: el desafío está `submitted`, lo lee
+   * como dueña o por el alcance de revisión, su rol revisa y NO lo presentó
+   * (ni creó el desafío ni registró su necesidad de origen). Lo calcula el servidor; la pantalla decide con esto si ofrece los
+   * controles, no con una lista de roles. Opcional por lo mismo que `access`.
+   */
+  puedeDecidirAdmisibilidad?: boolean;
+  /**
+   * Qué pasó y qué hacer cuando hay una decisión pendiente y quien mira no
+   * puede tomarla: el mismo texto del 403. `null` si puede, y también si no
+   * hay nada que decidir (no está `submitted`, o se lee por invitación).
+   */
+  motivoNoPuedeDecidirAdmisibilidad?: string | null;
+  /**
+   * #350, E1. CÓMO se cerró, calculado en el servidor del evento de cierre:
+   * `withdrawn_from_review` (su organización lo cerró estando en revisión: lo
+   * retiró), `inadmissible` (lo declaró quien revisa) o `closed` (cualquier
+   * otro cierre). `null` si no está cerrado, y `null` también —«no se
+   * informa»— para quien no lee el historial de la dueña. La pantalla sólo dice
+   * «inadmisible» con `inadmissible`.
+   */
+  closedAs?: ChallengeClosedAs | null;
   /**
    * Presente SÓLO cuando `access` es `invitation`. Con `owner` y
    * `admissibility_review` el campo no viaja: no llega como lista vacía.

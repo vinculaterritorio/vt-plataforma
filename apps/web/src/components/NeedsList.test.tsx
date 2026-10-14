@@ -48,6 +48,10 @@ const necesidad = (over: Record<string, unknown> = {}) => ({
   visibility: "private",
   createdAt: "2026-09-01T12:00:00.000Z",
   updatedAt: "2026-09-01T12:00:00.000Z",
+  // #329: el listado dice de quién es cada fila y falla cerrado. Sin `true`
+  // explícito la fila no se trata como propia (ver NeedsList.propiedad.test).
+  organizationName: "Agrícola Las Vegas",
+  ownedByActiveOrganization: true,
   ...over,
 });
 
@@ -363,8 +367,12 @@ describe("NeedsList — ordenar por columna (#225)", () => {
     render(<NeedsList />);
     await screen.findByRole("table");
 
+    // El orden de tabulación es el orden visual de las columnas. Desde #329
+    // «Organización» va junto al título.
     await user.tab();
     expect(document.activeElement).toBe(botonDe("Título"));
+    await user.tab();
+    expect(document.activeElement).toBe(botonDe("Organización"));
     await user.tab();
     expect(document.activeElement).toBe(botonDe("Estado"));
     await user.keyboard("{Enter}");

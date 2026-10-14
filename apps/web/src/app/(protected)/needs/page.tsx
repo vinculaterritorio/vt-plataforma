@@ -56,11 +56,19 @@ export default function NeedsPage() {
         * La bajada dice QUIÉN PUEDE VERLO, que CLAUDE.md exige de toda pantalla
         * que guarde algo: es donde alguien decide si registra algo delicado. El
         * nombre sale del contexto activo, del servidor.
+        *
+        * #329. Decía «Todas las de {organización}… Se ven sólo dentro de la
+        * organización». Las dos cosas dejaron de ser verdad: el listado trae
+        * también necesidades de otras organizaciones (#327), y la convertida de
+        * una empresa la leen las universidades de su región. La página no sabe
+        * si hay ajenas —lo sabe la lista, al cargar—, así que el texto vale en
+        * los dos casos, y dice «si es una empresa» porque no decide por el tipo
+        * de organización: lo enuncia.
         */}
       <PageHeader
         organizacion={org.organizationName}
         titulo="Necesidades"
-        bajada={`Todas las de ${org.organizationName}, en cualquier estado. Se ven sólo dentro de la organización; si una da origen a un desafío que envías a revisión, la Secretaría Técnica la lee, sin poder cambiarla.`}
+        bajada={`Cada fila dice de qué organización es. Las de ${org.organizationName} las ve sólo ${org.organizationName} mientras no se convierten en desafío; una vez convertidas, y si es una empresa, las leen también las universidades de su región, y la Secretaría Técnica cuando el desafío se envía a revisión, siempre sin poder cambiarlas. Las de otras organizaciones se leen aquí sin poder cambiarlas.`}
       />
 
       <NeedsList

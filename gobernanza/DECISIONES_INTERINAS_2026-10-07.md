@@ -109,3 +109,12 @@ validadas y selladas por su propia autora, congeladas por I-9.
 **I-5 e I-6**, en sesión («ratifico I-5 e I-6»). Dejan de ser interinas. Detalle
 y lo que la ratificación no cubre (gobierno regional sin organización `estado`,
 región sin declarar): `gobernanza/DECISIONES_DUENO_2026-10-13.md`. LEDGER L-206.
+
+## Interinas del concilio del 13-10-2026 (noche), a ratificar por el dueño
+
+Acta: `gobernanza/gates/CONCILIO_2026-10-13_NOCHE_ACTA.md`. Asiento: LEDGER L-216.
+
+| # | Decisión interina | Voto | Qué se desharía si el dueño decide lo contrario |
+|---|---|---|---|
+| I-17 | El texto original de una necesidad (`originalText`) y el origen de sus campos no se envían a quien la lee por el alcance de región; la dueña y el operador que revisa la admisibilidad los conservan (#329) | 5 de 5 | Una condición en `getNeed` (`needs.controller.ts`) y el aviso de la ficha |
+| I-18 | «Quien presenta no decide» alcanza también a quien registró la necesidad de origen, no sólo a quien creó el desafío; quien envió a revisión queda fuera hasta que exista `submitted_by` (#350) | 5 de 5 | Una condición en `presentoLoQueSeRevisa` (`quien-decide-admisibilidad.ts`) |

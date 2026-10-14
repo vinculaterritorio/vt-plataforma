@@ -137,6 +137,9 @@ const desafio = (over: Record<string, unknown> = {}) => ({
   infoRequest: null,
   // Obligatoria en `Challenge` según el contrato (B-06, #316).
   version: 7,
+  // El servidor lo manda siempre (0081). Desde H8 de #350 la ficha sólo trata
+  // como propio el `true` explícito: sin él falla cerrado.
+  ownedByActiveOrganization: true,
   ...over,
 });
 

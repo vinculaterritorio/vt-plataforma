@@ -54,6 +54,12 @@
  * que quien creó el desafío lo declare admisible. Y va por identidad, no por
  * rol, porque en este mismo corpus María tiene dos membresías activas en UnACh
  * con roles distintos: una regla de rol la esquivaría cambiando de contexto.
+ *
+ * Desde #350 (concilio del 13-10-2026) el servicio lo comprueba ANTES que el
+ * motor, para los tres resultados, y responde 403; y la ficha lleva
+ * `puedeDecidirAdmisibilidad` con su motivo, para que la pantalla no ofrezca
+ * la decisión a quien el servidor se la va a negar. La regla y sus textos:
+ * `common/quien-decide-admisibilidad`.
  */
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Req, Res, HttpCode } from "@nestjs/common";
 import { Request, Response } from "express";
@@ -67,6 +73,7 @@ import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { RequirePolicy } from "../guards/policy.guard";
 import { ladoDeLaRespuesta } from "../common/lado-de-la-respuesta";
+import { loQuePuedeDecidirQuienMira } from "../common/quien-decide-admisibilidad";
 
 type Fila = Record<string, unknown>;
 
@@ -162,6 +169,12 @@ function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
      */
     visibility: fila.visibility,
     /*
+     * #350. Si quien mira puede decidir la admisibilidad, y por qué no: la
+     * misma decisión que tomaría `actions/review`, calculada aquí con la fila
+     * y la sesión. De `created_by` sale un booleano y un texto; él no viaja.
+     */
+    ...loQuePuedeDecidirQuienMira(fila, ctx, access),
+    /*
      * 0089, #343. QUIÉN PUEDE LEERLO AHORA, calculado de lo que la base deja
      * pasar y no de una etiqueta:
      *   · su organización, siempre;
@@ -205,6 +218,15 @@ function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
     sentToMatchingAt: fila.sent_to_matching_at ?? null,
     closedAt: soloParaLaDuenaYQuienRevisa(fila.closed_at ?? null),
     closureReason: soloParaLaDuenaYQuienRevisa(fila.closure_reason ?? null),
+    /*
+     * #350, E1. CÓMO se cerró, para que la pantalla no llame «inadmisible» a lo
+     * que su organización retiró estando en revisión: `withdrawn_from_review`,
+     * `inadmissible` o `closed`. Sale del evento de cierre de la bitácora
+     * (`challenge.service`, `comoSeCerro`). `null` si no está cerrado, y `null`
+     * también —«no se informa»— para quien no lee el historial de la dueña:
+     * quien revisa desde otra organización y la invitada.
+     */
+    closedAs: fila.status === "closed" ? soloParaLaDuenaYQuienRevisa(fila.closed_as ?? null) : null,
     createdAt: fila.created_at,
     updatedAt: fila.updated_at,
     /*

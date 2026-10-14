@@ -7,32 +7,18 @@
  * sólo para fallar. Lo que la API no ofrece no se puede confundir (RF-007).
  */
 
-import type {
-  ChallengeAccess,
-  ChallengeVisibleTo,
-  ReceivedInvitation as ReceivedInvitationDelContrato,
-} from "@vt/contracts";
+import type { ChallengeAccess, ChallengeVisibleTo, ReceivedInvitation } from "@vt/contracts";
 import { apiClient } from "./api";
-import type { LadoDeLaRespuesta } from "./ladoDeLaRespuesta";
 
 export type { ChallengeAccess, ChallengeVisibleTo };
 
 /**
  * La invitación que la organización activa recibió, como la entrega el API.
- *
- * `respondedBy` se añade AQUÍ, y no debería hacer falta. El OpenAPI lo declara
- * en `ReceivedInvitation` desde el 13-10-2026 (concilio, P8) y el API lo manda,
- * pero el tipo de `@vt/contracts` (`packages/contracts/src/api-types.ts`) no se
- * tocó con ese cambio y sigue sin él. Ese paquete es contrato y no se edita
- * desde la web: queda dicho en la entrega. El día que lo traiga, esto vuelve a
- * ser el tipo del paquete, tal cual.
- *
- * Opcional además de anulable: un API anterior no lo manda.
+ * Es el tipo de `@vt/contracts`, tal cual: desde #350 trae `respondedBy` —de
+ * qué lado vino la respuesta—, que hasta entonces se añadía aquí a mano porque
+ * el paquete iba por detrás del OpenAPI.
  */
-export type ReceivedInvitation = ReceivedInvitationDelContrato & {
-  /** De qué lado vino la respuesta. `null` mientras está pendiente. */
-  respondedBy?: LadoDeLaRespuesta | null;
-};
+export type { ReceivedInvitation };
 
 export interface Challenge {
   id: string;
@@ -76,6 +62,28 @@ export interface Challenge {
   access?: ChallengeAccess;
   /** Quién puede leerlo ahora, calculado por el servidor. */
   visibleTo?: ChallengeVisibleTo;
+  /**
+   * #350. Quien mira puede decidir la admisibilidad de este desafío: está en
+   * revisión, lo lee como dueña o por el alcance de revisión, su rol revisa y
+   * NO es quien lo creó. Lo calcula el servidor con la sesión. La ficha ofrece
+   * los controles de la decisión sólo con `true` EXPLÍCITO: ausente —un API
+   * anterior, o la respuesta de convertir una necesidad— es «no puede».
+   */
+  puedeDecidirAdmisibilidad?: boolean;
+  /**
+   * Qué pasó y qué hacer cuando hay una decisión pendiente y quien mira no
+   * puede tomarla: el mismo texto del 403. `null` si puede, o si no hay nada
+   * que decidir. Se muestra tal cual; la web no redacta otro.
+   */
+  motivoNoPuedeDecidirAdmisibilidad?: string | null;
+  /**
+   * #350, E1. CÓMO se cerró, dicho por el servidor: `withdrawn_from_review` (su
+   * organización lo cerró estando en revisión: lo retiró), `inadmissible` (lo
+   * declaró quien revisa) o `closed`. `null` o ausente: no está cerrado, o no
+   * se informa. La pantalla dice «Retirado por su organización» sólo con el
+   * primero, EXPLÍCITO; con cualquier otra cosa dice «Cerrado» a secas.
+   */
+  closedAs?: 'withdrawn_from_review' | 'inadmissible' | 'closed' | null;
   /**
    * Las invitaciones vigentes que la organización activa RECIBIÓ a este
    * desafío. Sólo viaja con `access === "invitation"`; para la dueña y para

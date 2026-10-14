@@ -19,5 +19,3 @@
 # docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md).
 #
 # Las líneas vacías y las que empiezan por «#» no cuentan.
-
-0092_la_necesidad_convertida_se_lee_en_su_region.sql · espera la web de #329 · se retira esta línea en el mismo commit que integra #329

@@ -32,10 +32,17 @@
  * detrás de un menú convierte «revisar» en «aprobar», que es exactamente lo que
  * el requisito no dice.
  *
- * Quién puede revisar lo decidirá P-05. Mientras tanto el botón se ve para
- * todos y el motor rechaza la autorrevisión: el mensaje que devuelve explica
- * qué pasó, en vez de esconder el botón y dejar a la persona sin saber por qué
- * no está.
+ * QUIÉN DECIDE LO DICE EL SERVIDOR (#350, concilio del 13-10-2026). El campo y
+ * los tres botones se pintan sólo cuando la ficha trae
+ * `puedeDecidirAdmisibilidad === true`, que el servidor calcula con la sesión:
+ * estado, acceso, rol y que quien mira NO sea quien creó el desafío. Ausente es
+ * «no puede». A quien su rol revisa y no puede —la autora— no se le deja un
+ * hueco mudo: lee, en el aviso de «en revisión», el motivo que entrega el
+ * servidor (`motivoNoPuedeDecidirAdmisibilidad`), que es el mismo texto del 403.
+ *
+ * Hasta ese día este comentario decía que el botón se veía para todos y que el
+ * rechazo del motor lo explicaba. Dejó de ser verdad dos veces: los botones
+ * pasaron a depender del rol, y el rol no sabe quién creó el desafío.
  *
  * ------------------------------- LA REVISIÓN DESDE OTRA ORGANIZACIÓN (0081)
  *
@@ -93,9 +100,15 @@ interface Props {
    */
   canAct: boolean;
   /**
-   * Quién declara la admisibilidad. SEPARADO de `canAct` porque el servidor los
-   * separa: `challenge.review` es de gestores; el resto del ciclo es de quien
-   * registra o estructura. Ver `canReviewChallenge`.
+   * Si el ROL de quien mira revisa la admisibilidad (`canReviewChallenge`).
+   * SEPARADO de `canAct` porque el servidor los separa: `challenge.review` es
+   * de gestores; el resto del ciclo es de quien registra o estructura.
+   *
+   * Desde #350 NO enciende los controles de la decisión: eso lo dice el
+   * servidor en `challenge.puedeDecidirAdmisibilidad`. Aquí sólo elige qué se
+   * le DICE a quien mira: los avisos de quien revisa, y si se le muestra el
+   * motivo del servidor (a quien su rol no revisa le llegaría un motivo de rol
+   * que le pide enviar lo que ya envió).
    */
   canReview: boolean;
   /**
@@ -109,6 +122,13 @@ interface Props {
    * errores, casi todos en specs ya declarados muertos.
    */
   onChanged: (_actualizado: Challenge) => void;
+  /**
+   * Vuelve a leer la ficha del servidor (#350). Se llama cuando una decisión de
+   * admisibilidad recibe un 409: otra persona decidió antes, y lo que esta
+   * pantalla tiene delante ya no es verdad. No recibe ni devuelve el desafío:
+   * la ficha lo relee y lo entrega por `challenge`, como siempre.
+   */
+  onRecargar?: () => Promise<unknown>;
   /**
    * El desafío es de OTRA organización y se está leyendo porque ésta lo envió a
    * la revisión de admisibilidad de la organización activa. Con esto puesto el
@@ -128,6 +148,16 @@ interface Props {
 const NOTA_REVISION = 'ch-nota-revision-minimo';
 const NOTA_CIERRE = 'ch-motivo-cierre-minimo';
 const NOTA_ENVIO = 'ch-envio-quien-lo-ve';
+const NOTA_ADMISIBLE = 'ch-nota-no-se-guarda';
+const NOTA_RETIRO = 'ch-retiro-de-la-revision';
+
+/**
+ * #350, E1 (concilio del 13-10-2026). Cerrar un desafío propio que está en
+ * revisión es RETIRARLO, y la fila queda igual que la de uno declarado
+ * inadmisible. Lo que la pantalla dice sale de `closedAs`, que calcula el
+ * servidor, y sólo de su valor explícito.
+ */
+const RETIRADO = 'Retirado por su organización';
 
 /** Los eventos que cierran un desafío: el cierre y la inadmisibilidad. */
 const EVENTOS_DE_CIERRE = ['ChallengeClosed', 'ChallengeRejected'];
@@ -226,6 +256,7 @@ export function ChallengeLifecycle({
   canAct,
   canReview,
   onChanged,
+  onRecargar,
   revisionExterna = null,
 }: Props) {
   /**
@@ -249,14 +280,49 @@ export function ChallengeLifecycle({
   const [error, setError] = useState<string | null>(null);
   const [mensajeAccion, setMensajeAccion] = useState<string | null>(null);
   const avisoAccionRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  /**
+   * #350. El servidor respondió 409 a una decisión: otra persona decidió antes.
+   * Los controles dejan de ofrecerse EN EL ACTO y sin depender de la relectura,
+   * que puede fallar: un segundo intento sobre algo ya decidido sólo puede dar
+   * otro 409. Vuelve a `false` cuando el estado que se lee cambia, que es
+   * cuando el servidor vuelve a decir qué se puede hacer.
+   */
+  const [decididoPorOtra, setDecididoPorOtra] = useState(false);
+  useEffect(() => {
+    setDecididoPorOtra(false);
+  }, [challenge.id, challenge.status]);
 
   const cerrado = challenge.status === 'closed';
+  /** E1. Lo retiró su organización estando en revisión: lo dice el servidor. */
+  const retirado = cerrado && challenge.closedAs === 'withdrawn_from_review';
   const externa = revisionExterna !== null;
   const presentadoPor = revisionExterna?.presentadoPor ?? 'la organización que lo presenta';
   /** Se puede operar el ciclo: ni cerrado, ni sin permiso, ni siendo de otra organización. */
   const puedeObrar = canAct && !cerrado && !externa;
-  /** Revisar es otro permiso, y por eso otra variable. */
-  const puedeRevisar = canReview && !cerrado;
+  const enRevision = challenge.status === 'submitted';
+  /**
+   * #350. Decidir la admisibilidad: lo dice el servidor, y sólo vale `true`
+   * EXPLÍCITO. Ni el rol ni la ausencia del campo encienden nada.
+   */
+  const puedeRevisar =
+    challenge.puedeDecidirAdmisibilidad === true && !cerrado && !decididoPorOtra;
+  /**
+   * Por qué no puede, con las palabras del servidor. Sólo para quien su rol
+   * revisa, y sólo mientras hay algo que decidir.
+   */
+  const motivoDelServidor =
+    enRevision && !puedeRevisar && canReview && !decididoPorOtra
+      ? (challenge.motivoNoPuedeDecidirAdmisibilidad ?? '').trim() || null
+      : null;
+  /**
+   * El rol revisa, hay una decisión pendiente y el servidor no dijo ni que
+   * puede ni por qué no: un API anterior a #350 (la web se despliega antes que
+   * él). No se ofrecen los controles —falla cerrado— y se dice, en vez de
+   * dejar la pantalla muda.
+   */
+  const sinConfirmar =
+    enRevision && !puedeRevisar && canReview && motivoDelServidor === null && !decididoPorOtra;
   const id = challenge.id;
 
   const recargarApoyo = useCallback(async () => {
@@ -294,7 +360,12 @@ export function ChallengeLifecycle({
    * error anterior y se refresca. Sin esto, el mensaje de un fallo anterior se
    * queda en pantalla al lado de una acción que sí funcionó.
    */
-  const ejecutar = async (nombre: string, fn: () => Promise<Challenge>, mensaje?: string) => {
+  const ejecutar = async (
+    nombre: string,
+    fn: () => Promise<Challenge>,
+    mensaje?: string,
+    esDecision = false,
+  ) => {
     setOcupado(nombre);
     setError(null);
     try {
@@ -313,6 +384,21 @@ export function ChallengeLifecycle({
           ? err.message
           : 'No se pudo completar la acción. Intenta de nuevo.',
       );
+      /*
+       * #350. Un 409 a una DECISIÓN de admisibilidad: el desafío ya no espera
+       * revisión —otra persona decidió antes—. El mensaje del servidor se
+       * queda, los controles se retiran y la ficha se relee. Si la relectura
+       * falla no se añade otro error: lo que hay que saber ya está dicho, y los
+       * controles no vuelven. El foco va al mensaje: el botón que lo tenía
+       * desaparece y no puede caer en <body>.
+       */
+      if (esDecision && (err as { status?: number } | null)?.status === 409) {
+        setDecididoPorOtra(true);
+        if (onRecargar) await onRecargar().catch(() => undefined);
+        setTimeout(() => {
+          errorRef.current?.focus();
+        }, 0);
+      }
     } finally {
       setOcupado(null);
     }
@@ -323,6 +409,13 @@ export function ChallengeLifecycle({
    * la nota: es la única de las tres salidas que el motor acepta sin motivo.
    */
   const notaCorta = esCorto(nota, MIN_MOTIVO_DESAFIO);
+  /**
+   * #350. Con «admisible» la nota no viaja ni se guarda: no hay dónde (decisión
+   * del concilio, 13-10-2026). Si hay algo escrito se DICE junto al botón,
+   * antes de pulsarlo, y el botón no se bloquea: declarar admisible con texto
+   * a medio escribir es legítimo, lo que no puede pasar es creer que quedó.
+   */
+  const notaQueNoSeGuardara = nota.trim() !== '';
   const motivoCorto = esCorto(motivo, MIN_MOTIVO_DESAFIO);
 
   const opcionesDeCatalogo = (catalogo ?? [])
@@ -338,9 +431,12 @@ export function ChallengeLifecycle({
         </h2>
         {externa ? (
           <p className={styles.explicacion}>
-            {presentadoPor} envió este desafío a revisión. Aquí decides su
-            admisibilidad; su contenido, su prioridad y el resto de su recorrido
-            son de esa organización.
+            {presentadoPor} envió este desafío a revisión.{' '}
+            {/* «Aquí decides» sólo a quien decide: lo dice el servidor (#350).
+                Ya decidido se sigue diciendo de quién es lo demás, sin más. */}
+            {puedeRevisar && enRevision
+              ? 'Aquí decides su admisibilidad; su contenido, su prioridad y el resto de su recorrido son de esa organización.'
+              : 'Su contenido, su prioridad y el resto de su recorrido son de esa organización.'}
           </p>
         ) : (
           <p className={styles.explicacion}>
@@ -391,13 +487,36 @@ export function ChallengeLifecycle({
           </p>
         )}
 
-        {/* En revisión, dicho con palabras y con quién la hace. */}
-        {!externa && challenge.status === 'submitted' && (
+        {/* En revisión, dicho con palabras y con quién la hace. UN aviso: a
+            quien su rol revisa y no puede decidir —la autora— se le dice aquí
+            mismo por qué, con el texto que entrega el servidor (#350). No se
+            redacta otro en la web ni se añade un segundo aviso. Lleva título,
+            borde lateral y texto: el color no dice nada por sí solo. */}
+        {!externa && enRevision && (
           <p className={styles.aviso} role="status">
             <strong className={styles.avisoTitulo}>En revisión por la Secretaría Técnica</strong>
-            {canReview
-              ? 'La Secretaría Técnica puede leerlo y decidir su admisibilidad. También puede decidirla otra persona de tu organización que gestione; quien registró el desafío no puede admitirlo.'
-              : 'La Secretaría Técnica puede leerlo, con su necesidad de origen y sus documentos, y decidirá si es admisible, si faltan antecedentes o si no lo es. Mientras lo revisa no se puede editar; su decisión aparecerá aquí.'}
+            {motivoDelServidor ??
+              (canReview
+                ? 'La Secretaría Técnica puede leerlo y decidir su admisibilidad. También puede decidirla otra persona de tu organización que gestione; quien registró el desafío no puede admitirlo.'
+                : 'La Secretaría Técnica puede leerlo, con su necesidad de origen y sus documentos, y decidirá si es admisible, si faltan antecedentes o si no lo es. Mientras lo revisa no se puede editar; su decisión aparecerá aquí.')}
+          </p>
+        )}
+
+        {/* El mismo aviso para quien lo lee desde la Secretaría Técnica y no
+            puede decidirlo: creó el desafío con otra membresía. Desde fuera no
+            había aviso de «en revisión»; éste es el único. */}
+        {externa && motivoDelServidor && (
+          <p className={styles.aviso} role="status">
+            <strong className={styles.avisoTitulo}>En revisión de admisibilidad</strong>
+            {motivoDelServidor}
+          </p>
+        )}
+
+        {sinConfirmar && (
+          <p className={styles.explicacion}>
+            No se ofrece decidir la admisibilidad desde aquí: no se pudo
+            confirmar que puedas decidir la de este desafío. Vuelve a cargar la
+            página; si sigue igual, puede decidirla otra persona que gestione.
           </p>
         )}
 
@@ -405,7 +524,7 @@ export function ChallengeLifecycle({
         {cerrado && challenge.closureReason && (
           <p className={styles.aviso} role="status">
             <strong className={styles.avisoTitulo}>
-              Cerrado
+              {retirado ? RETIRADO : 'Cerrado'}
               {challenge.closedAt &&
                 ` el ${new Date(challenge.closedAt).toLocaleDateString('es-CL')}`}
             </strong>
@@ -442,12 +561,12 @@ export function ChallengeLifecycle({
           </>
         )}
 
-        {puedeRevisar && challenge.status === 'submitted' && (
+        {puedeRevisar && enRevision && (
           <>
             <Textarea
               id="ch-nota-revision"
               label="Qué falta, o por qué no es admisible"
-              helpText="Obligatorio salvo para declararlo admisible."
+              helpText="Para pedir antecedentes o declararlo inadmisible. Al declararlo admisible este texto no se usa ni se guarda."
               rows={3}
               value={nota}
               onChange={(e) => setNota(e.target.value)}
@@ -460,15 +579,25 @@ export function ChallengeLifecycle({
                 para="pedir antecedentes o declararlo inadmisible"
               />
             )}
+            {notaQueNoSeGuardara && (
+              <p id={NOTA_ADMISIBLE} className={styles.explicacion}>
+                Lo que escribiste arriba no se usará ni se guardará al declararlo
+                admisible.
+              </p>
+            )}
             <div className={styles.acciones}>
               <Button
                 variant="secondary"
                 loading={ocupado === 'admisible'}
+                aria-describedby={notaQueNoSeGuardara ? NOTA_ADMISIBLE : undefined}
                 onClick={() =>
                   ejecutar(
                     'admisible',
+                    // Sin nota, aunque haya texto en el campo: el cuerpo es
+                    // sólo `{"outcome":"admisible"}`.
                     () => reviewChallenge(id, 'admisible'),
                     'Desafío declarado admisible.',
+                    true,
                   )
                 }
               >
@@ -484,6 +613,7 @@ export function ChallengeLifecycle({
                     'antecedentes',
                     () => reviewChallenge(id, 'antecedentes', nota.trim()),
                     'Se solicitaron antecedentes adicionales.',
+                    true,
                   )
                 }
               >
@@ -499,6 +629,7 @@ export function ChallengeLifecycle({
                     'inadmisible',
                     () => reviewChallenge(id, 'inadmisible', nota.trim()),
                     'Desafío declarado inadmisible.',
+                    true,
                   )
                 }
               >
@@ -556,6 +687,15 @@ export function ChallengeLifecycle({
 
         {puedeObrar && (
           <>
+            {/* E1. En revisión, cerrar es retirar: se dice ANTES de pulsar, en
+                texto, y el botón lo lleva como descripción. */}
+            {enRevision && (
+              <p id={NOTA_RETIRO} className={styles.explicacion}>
+                Este desafío está en revisión. Si lo cierras ahora, lo retiras
+                de la revisión de la Secretaría Técnica, que ya no decidirá su
+                admisibilidad. Un desafío cerrado no se reabre.
+              </p>
+            )}
             <Textarea
               id="ch-motivo-cierre"
               required
@@ -570,7 +710,7 @@ export function ChallengeLifecycle({
               <NotaDelMinimo
                 id={NOTA_CIERRE}
                 minimo={MIN_MOTIVO_DESAFIO}
-                para="cerrar el desafío"
+                para={enRevision ? 'retirarlo de la revisión y cerrarlo' : 'cerrar el desafío'}
               />
             )}
             <div className={styles.acciones}>
@@ -578,12 +718,20 @@ export function ChallengeLifecycle({
                 variant="tertiary"
                 loading={ocupado === 'close'}
                 disabled={motivoCorto}
-                aria-describedby={motivoCorto ? NOTA_CIERRE : undefined}
+                aria-describedby={
+                  [enRevision ? NOTA_RETIRO : null, motivoCorto ? NOTA_CIERRE : null]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
                 onClick={() =>
-                  ejecutar('close', () => closeChallenge(id, motivo.trim()), 'Desafío cerrado.')
+                  ejecutar(
+                    'close',
+                    () => closeChallenge(id, motivo.trim()),
+                    enRevision ? 'Desafío retirado de la revisión y cerrado.' : 'Desafío cerrado.',
+                  )
                 }
               >
-                Cerrar desafío
+                {enRevision ? 'Retirar de la revisión y cerrar' : 'Cerrar desafío'}
               </Button>
             </div>
           </>
@@ -613,7 +761,7 @@ export function ChallengeLifecycle({
         )}
 
         {error && (
-          <p className={styles.error} role="alert">
+          <p className={styles.error} role="alert" tabIndex={-1} ref={errorRef}>
             {error}
           </p>
         )}
@@ -769,7 +917,12 @@ export function ChallengeLifecycle({
               return (
                 <li key={`${evento.occurredAt}-${i}`} className={styles.evento}>
                   <span className={styles.eventoNombre}>
-                    {auditEventLabel(evento.eventType)}
+                    {/* E1. El cierre de un desafío retirado no se llama
+                        «Cerrado» a secas, que se confunde con el otro cierre
+                        desde revisión. `closed` es terminal: hay un solo evento. */}
+                    {retirado && evento.eventType === 'ChallengeClosed'
+                      ? `${RETIRADO} y cerrado`
+                      : auditEventLabel(evento.eventType)}
                   </span>
                   <span className={styles.eventoFecha}>
                     {new Date(evento.occurredAt).toLocaleString('es-CL')}

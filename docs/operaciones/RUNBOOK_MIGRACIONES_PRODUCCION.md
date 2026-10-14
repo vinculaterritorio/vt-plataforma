@@ -324,11 +324,48 @@ retirada— y se comprueba lo de siempre: que pasa de una vez, los recibos y los
 conteos de datos. Si la migración retenida y las que se le adelantaron tocan los
 mismos objetos, el orden importa y hay que decidirlo antes, no en producción.
 
-**Hoy (13-10-2026).** Está retenida la
-`0092_la_necesidad_convertida_se_lee_en_su_region.sql`: espera la web de #329.
-La `0093`, que es posterior, no depende de ella y se aplica sin ella; las dos
-dejan el mismo esquema en cualquier orden (medido en local sobre bases
-desechables; el ensayo sobre copia de producción, NO MEDIDO).
+**Hoy (13-10-2026).** No hay ninguna retenida. Lo estuvo la
+`0092_la_necesidad_convertida_se_lee_en_su_region.sql`, que esperaba la web de
+#329: su línea se retiró en el commit que trae esa web. **Retirar la línea no la
+aplica**: en producción la `0092` sigue sin aplicar hasta la próxima migración,
+que necesita su orden y, antes, el ensayo del párrafo anterior. La `0093`, que es
+posterior y ya está en producción, no depende de ella; las dos dejan el mismo
+esquema en cualquier orden (medido en local sobre bases desechables; el ensayo
+sobre copia de producción con la `0092` aplicada después de la `0093`, NO
+MEDIDO).
+
+**Orden obligado para ESTE despliegue (#329; H1 del CONTRA, 13-10-2026).** No es
+el orden de siempre (migraciones → API → web): aquí el API va **antes** que la
+migración.
+
+1. **El API de #329**, el que responde `originalText: null` y `fieldOrigins: {}`
+   a quien lee una necesidad ajena por región (`bash scripts/desplegar-api.sh`,
+   y `pnpm vigilar` hasta que `/health` publique su commit).
+2. **La migración `0092`**, con su ensayo sobre copia y su orden.
+3. **La web de #329.**
+
+Por qué. La `0092` es la que hace que el listado `GET /needs` le entregue a una
+universidad los identificadores de las necesidades convertidas de las empresas
+de su región. La ficha `GET /needs/{id}` ya se las abría desde la `0083`, pero
+sin listado había que conocer el identificador. **Con la `0092` aplicada y el
+API anterior**, el listado entrega los identificadores y la ficha responde el
+**texto original** de la empresa: justo lo que el concilio del 13-10-2026 decidió
+no compartir (interina, D2). El API nuevo antes que la migración cierra esa
+ventana; al revés, queda abierta el tiempo que tarde el despliegue.
+
+La web va al final porque es la que enseña bien lo que la `0092` empieza a
+servir: con la `0092` aplicada y la web anterior, el listado de una universidad
+pinta las necesidades ajenas sin decir de quién son y con «solo tu organización»
+al lado. Por eso el paso 3 sigue al 2 sin esperar.
+
+**Cuidado con la trampa 3 de `CLAUDE.md`: empujar `main` despliega la web sola**
+(Vercel), antes que el API y que la migración. Que la web de #329 llegue antes
+no abre nada —falla cerrado: sólo trata como propia la necesidad que el API
+marca con `ownedByActiveOrganization: true`, y el API de producción ya manda
+ese campo desde #327 (leído en `needs.controller.ts`; **no medido contra
+producción**)—. Lo que no puede invertirse es el 1 y el 2: **nunca la `0092`
+con el API anterior**. Si se empuja `main`, lo siguiente es desplegar el API, y
+la migración espera a que `pnpm vigilar` lo acredite.
 
 ---
 

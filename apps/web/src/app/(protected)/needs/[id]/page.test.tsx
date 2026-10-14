@@ -96,6 +96,9 @@ const necesidad = {
   // El contrato la declara obligatoria en `Need` (B-06): es lo que la ficha
   // tiene que devolver como `expectedVersion` al guardar (#316).
   version: 3,
+  // #329: la ficha falla cerrado. Sólo `true` explícito la trata como propia;
+  // sin el campo es sólo lectura (ver `page.propiedad.test.tsx`).
+  ownedByActiveOrganization: true,
 };
 
 const REDACCION = 'Los productores de San Carlos pierden agua por riego tendido.';
@@ -862,6 +865,8 @@ describe('la universidad abre una necesidad que acaba de crear la empresa', () =
  * La universidad abre la necesidad que la empresa YA convirtió (decisión del
  * dueño del 02-10-2026). La lee con sus documentos y nada más: el desafío sigue
  * siendo de la empresa, así que no hay enlace a él, ni pasos, ni historial.
+ * #329 (concilio del 13-10-2026, D1) lo confirma: los documentos se listan y se
+ * descargan; no se suben ni se borran.
  */
 describe('la universidad lee la necesidad convertida de una empresa', () => {
   const convertidaAjena = {
@@ -948,7 +953,7 @@ describe('necesidad de otra organización, leída por quien revisa su desafío (
 
   it('se pinta en sólo lectura, diciendo de quién es y por qué se ve', async () => {
     const { container } = render(<NeedDetailPage />);
-    expect(await screen.findByRole('heading', { name: 'Necesidad de origen' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Lo que se registró' })).toBeDefined();
     const texto = (container.textContent ?? '').replace(/\s+/g, ' ');
     expect(texto).toContain('Sólo lectura.');
     expect(texto).toContain('La registró Agrícola del Itata SpA.');
@@ -959,7 +964,7 @@ describe('necesidad de otra organización, leída por quien revisa su desafío (
 
   it('sin nada que escribir: ni formulario, ni pasos, ni asistente, ni conversión, ni historial', async () => {
     render(<NeedDetailPage />);
-    await screen.findByRole('heading', { name: 'Necesidad de origen' });
+    await screen.findByRole('heading', { name: 'Lo que se registró' });
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
     expect(screen.queryByText(/Paso 1|Paso 2|Paso 3/)).toBeNull();
     expect(screen.queryByRole('button', { name: /guardar|adjuntar|convert|revis/i })).toBeNull();
@@ -968,7 +973,7 @@ describe('necesidad de otra organización, leída por quien revisa su desafío (
 
   it('no pide el historial ajeno: daría 404 y tumbaría la carga de la ficha', async () => {
     render(<NeedDetailPage />);
-    await screen.findByRole('heading', { name: 'Necesidad de origen' });
+    await screen.findByRole('heading', { name: 'Lo que se registró' });
     expect(getAuditLog).not.toHaveBeenCalled();
     expect(getNeedSuggestions).not.toHaveBeenCalled();
   });

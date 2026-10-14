@@ -96,11 +96,21 @@ const comoEmpresa = async (c: Challenge) => {
   return vista;
 };
 
-/** La Secretaría Técnica: no escribe lo ajeno, revisa, y el desafío es de otra organización. */
+/**
+ * La Secretaría Técnica: no escribe lo ajeno, revisa, y el desafío es de otra organización.
+ *
+ * #350. Que pueda DECIDIR lo dice el servidor (`puedeDecidirAdmisibilidad`), no
+ * el rol: el doble lo trae como lo entregaría el API a quien revisa y no creó
+ * el desafío —`true` sólo mientras está en revisión—.
+ */
 const comoRevisora = (c: Challenge, onChanged = vi.fn(), canReview = true) =>
   render(
     <ChallengeLifecycle
-      challenge={{ ...c, ownedByActiveOrganization: false }}
+      challenge={{
+        puedeDecidirAdmisibilidad: canReview && c.status === 'submitted',
+        ...c,
+        ownedByActiveOrganization: false,
+      }}
       canAct={false}
       canReview={canReview}
       onChanged={onChanged}
@@ -156,7 +166,7 @@ describe('la empresa · después de enviar', () => {
     expect(screen.queryByRole('button', { name: /declarar inadmisible/i })).toBeNull();
     expect(screen.queryByLabelText(/qué falta, o por qué no es admisible/i)).toBeNull();
     // Lo que SÍ es suyo sigue ahí: retirar su propio desafío.
-    expect(screen.getByRole('button', { name: /cerrar desafío/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Retirar de la revisión y cerrar' })).toBeDefined();
   });
 
   it('devuelto con antecedentes: lee qué se pidió y quién lo pidió, y puede reenviar', async () => {
@@ -223,7 +233,7 @@ describe('la Secretaría Técnica · decide la admisibilidad y nada más', () =>
 
   it('lo que es de la dueña NO se muestra: cierre, envío, prioridad, clasificación, historial', () => {
     comoRevisora(desafio({ status: 'submitted' }));
-    expect(screen.queryByRole('button', { name: /cerrar desafío/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /cerrar desafío|retirar de la revisión/i })).toBeNull();
     expect(screen.queryByLabelText(/motivo del cierre/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /enviar a revisión/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /enviar a matching/i })).toBeNull();

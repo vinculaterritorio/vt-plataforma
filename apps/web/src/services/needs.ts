@@ -31,13 +31,25 @@ export interface Need {
    */
   version: number;
   /**
-   * 0081, sólo en la lectura de UNA necesidad. `false` cuando es de otra
-   * organización y se lee por ser el origen de un desafío enviado a la revisión
-   * de admisibilidad de la organización activa, o por estar convertida y
-   * leerla una universidad (decisión del dueño del 02-10-2026): sólo lectura.
-   * Ausente = propia.
+   * Nombre de la organización dueña. Llega en el LISTADO (`GET /needs`, desde
+   * #327) y en la lectura de UNA necesidad (`GET /needs/{id}`, 0081). Las
+   * respuestas de escritura no lo llevan.
    */
   organizationName?: string | null;
+  /**
+   * De quién es, dicho por el servidor, en el listado y en la ficha. `true`:
+   * de la organización del contexto activo. `false`: de otra, y se lee en sólo
+   * lectura —en el listado, la convertida de una empresa de la misma región
+   * que lee una universidad (#327, 0092); por id, además, el origen de un
+   * desafío enviado a la revisión de admisibilidad de la organización activa
+   * (0081)—.
+   *
+   * FALLA CERRADO (#329): ausente NO es «propia». Sólo `true` explícito
+   * habilita edición, asistente de IA y conversión; se decide con
+   * `propiedadDe` (`lib/propiedad.ts`), nunca comparando organizaciones ni
+   * mirando el rol. Las respuestas de escritura no lo llevan: quien las recibe
+   * conserva el valor que leyó, no lo pisa con «ausente».
+   */
   ownedByActiveOrganization?: boolean;
   /** Desafío nacido de esta necesidad, si quien lee puede verlo; si no, nulo. */
   challengeId?: string | null;

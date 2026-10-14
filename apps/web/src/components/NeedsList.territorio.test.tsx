@@ -35,6 +35,10 @@ const necesidad = (over: Record<string, unknown> = {}) => ({
   visibility: "private",
   createdAt: "2026-09-01T12:00:00.000Z",
   updatedAt: "2026-09-01T12:00:00.000Z",
+  // #329: el listado dice de quién es cada fila y falla cerrado. Sin `true`
+  // explícito la fila no se trata como propia (ver NeedsList.propiedad.test).
+  organizationName: "Agrícola Las Vegas",
+  ownedByActiveOrganization: true,
   ...over,
 });
 

@@ -367,6 +367,31 @@ describe('lista de desafíos · enviados a la revisión de esta organización (0
     expect(within(container).getByText('Presentado por Agrícola Las Vegas Ltda.')).toBeDefined();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  /*
+   * H8 del CONTRA de #350 (condición 2 del concilio del 13-10, aplicada a
+   * desafíos): el dato AUSENTE no es «propio». Sólo `true` explícito lo es.
+   */
+  it('sin el dato de propiedad la fila no se pinta como propia: falla cerrado', async () => {
+    const sinDato = fila({ id: 'ch-sin', title: 'Sin dato', status: 'submitted', organizationName: 'Agrícola Las Vegas Ltda.' });
+    delete sinDato.ownedByActiveOrganization;
+    vi.mocked(listChallenges).mockResolvedValue([
+      sinDato,
+      fila({ id: 'ch-propio', title: 'Riego tecnificado', status: 'submitted', ownedByActiveOrganization: true }),
+    ]);
+    render(<ChallengesList />);
+    await waitFor(() => expect(screen.getByRole('table')).toBeDefined());
+    const filas = screen.getAllByRole('row').slice(1);
+    const deLaFila = (titulo: string) => filas.find((r) => within(r).queryByRole('link', { name: titulo }))!;
+    // No se le atribuye a esta organización: dice quién lo presenta…
+    expect(within(deLaFila('Sin dato')).getByText(/^Presentado por Agrícola Las Vegas Ltda\./)).toBeDefined();
+    // …y «Quién puede verlo» no habla de «tu organización».
+    expect(within(deLaFila('Sin dato')).queryByText(/tu organización/i)).toBeNull();
+    expect(within(deLaFila('Sin dato')).getByText('Su organización y quien revisa su admisibilidad')).toBeDefined();
+    // El otro lado: con `true` explícito es propia.
+    expect(within(deLaFila('Riego tecnificado')).queryByText(/Presentado por/)).toBeNull();
+    expect(within(deLaFila('Riego tecnificado')).queryByText(/tu organización/i)).not.toBeNull();
+  });
 });
 
 /**

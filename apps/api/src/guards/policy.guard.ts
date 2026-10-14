@@ -39,6 +39,10 @@ import {
   impedimentoParaMantenerCapacidades,
   mensajeDeNoMantenerCapacidades,
 } from "../common/quien-mantiene-capacidades";
+import {
+  ROLES_QUE_REVISAN_ADMISIBILIDAD,
+  mensajeDeRolQueNoRevisaAdmisibilidad,
+} from "../common/quien-decide-admisibilidad";
 
 export const REQUIRE_POLICY = "vt:policy";
 
@@ -425,7 +429,11 @@ const NEED_UPDATE_ROLES = ["representante_empresarial", "gestor_institucional"] 
 // cambiando de contexto —la identidad ...031 tiene dos membresías activas con
 // roles distintos en la misma organización, medido—; el CHECK
 // `challenge_revision_no_es_autorrevision` va por IDENTIDAD y no se esquiva.
-const CHALLENGE_REVIEW_ROLES = ["gestor_regional", "gestor_institucional"] as const;
+//
+// El conjunto y la frase del 403 viven en `common/quien-decide-admisibilidad`
+// desde #350: la ficha del desafío pregunta lo mismo para decirle a la pantalla
+// si quien mira puede decidir, y tiene que leer la misma lista y el mismo texto.
+const CHALLENGE_REVIEW_ROLES = ROLES_QUE_REVISAN_ADMISIBILIDAD;
 
 /** Catálogo canónico de membership.role (roles.md §1 = CHECK 0004). */
 const ROLE_CATALOG = [
@@ -750,14 +758,12 @@ export class PolicyGuard implements CanActivate {
 
     if (
       requiredPolicy === "challenge.review" &&
-      !(CHALLENGE_REVIEW_ROLES as readonly string[]).includes(ctx.role)
+      !CHALLENGE_REVIEW_ROLES.includes(ctx.role)
     ) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
-          message: enUnaEmpresa(ctx)
-            ? "La admisibilidad de un desafío la revisa la Secretaría Técnica, no la empresa que lo registra. Envíalo a revisión y espera su respuesta."
-            : "La revisión de admisibilidad corresponde a quien gestiona, no a quien registra el desafío.",
+          message: mensajeDeRolQueNoRevisaAdmisibilidad(ctx),
           correlationId,
         },
       });
