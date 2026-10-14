@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-13 (L-217 · cc/343-relleno integrada: la 0094 está en main y NO en producción; retenida hasta la orden del dueño)",
-  "rama": "main",
-  "sha": "0c8424a89876bd4d3bc114c70ec4c890b39ffd29",
+  "actualizado": "2026-10-14 (L-222 · #351 y #332a en claude/lucid-gates-58krcc, rehecha sobre origin/main; sin mezclar)",
+  "rama": "claude/lucid-gates-58krcc",
+  "sha": "487ea1592b21d6023adcc487d0844d6d8fea0fc2",
   "pr": null,
   "modulo_en_curso": "Sin encargo técnico abierto. cc/343-relleno quedó integrada (L-217). Lo siguiente es acto del dueño: autorizar la aplicación de la 0094 en producción (plan en RUNBOOK_MIGRACIONES_PRODUCCION.md, «La 0089 y la 0094»). Después, la cola: #331, #332, #335 2.2, #314, #348.",
   "fase_actual": "Medido el 13-10-2026 sobre 0c8424a8: `pnpm gate` «Todo pasa» con `preflight` LISTO: 81 migraciones sobre base vacía; 33 suites SQL en verde; 81 selladas; guiones 486 en verde, 0 fallos, 6 omitidas (492); API 2763 en verde y 1 omitida (172 ficheros); web 2302 (137); ui 524 (26); trazabilidad 367 requisitos, 0 sin trazar. Ensayo de la 0094 sobre copia fresca de producción con la 0092: limpio. NO MEDIDO sobre este candidato: pnpm e2e m04-invitada.spec.ts (13 de 13 sobre 3db4e6d2). NO MEDIDO: pnpm verify completo, la suite e2e completa y un recorrido con sesión real en producción.",
