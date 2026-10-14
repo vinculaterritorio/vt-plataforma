@@ -1,5 +1,7 @@
--- m04-la-invitada-lee-y-responde.sql — suite de ATAQUE de la migración 0089 (#343)
--- y de la 0094, que le exige la hora de la respuesta también a quien invita.
+-- m04-la-invitada-lee-y-responde.sql — suite de ATAQUE de la migración 0089 (#343),
+-- de la 0094, que le exige la hora de la respuesta también a quien invita, y de
+-- la 0096 (#357), que le exige también el plazo (INV-21f; el resto de la 0096,
+-- en `m04-solo-en-plazo-y-despues-del-envio.sql`).
 --
 -- El defecto, visto en el navegador el 07-10-2026: una empresa invita a una
 -- universidad a colaborar en su desafío y la universidad no se entera nunca.
@@ -442,10 +444,10 @@ COMMIT;
 \echo '== Agrícola deja una invitación en cada estado que NO es vigente, y dos aceptadas =='
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
-  -- I7 e I8 NACEN respondidas, y desde P8 eso también queda atribuido: sólo
-  -- puede decir que las anotó quien invita, con la persona de la sesión. Y
-  -- desde la 0094 (Q-5) con la hora de ESTA transacción: no se fecha una
-  -- respuesta en el pasado, tampoco al insertarla (INV-21d).
+  -- I7 NACE respondida, y desde P8 eso también queda atribuido: sólo puede
+  -- decir que la anotó quien invita, con la persona de la sesión. Desde la 0094
+  -- (Q-5), con la hora de ESTA transacción: no se fecha una respuesta en el
+  -- pasado, tampoco al insertarla (INV-21d). Y desde la 0096 (I-19), en plazo.
   SELECT pg_temp.persona(:'RODRIGO');
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, sent_at, expires_at,
                                         responded_at, responded_side, responded_by) VALUES
@@ -458,10 +460,20 @@ BEGIN;
     -- I7: a UBB sobre D2, RECHAZADA (lo anotó quien invita).
     (:'I7',  :'AGRI', :'C25', 'rechazada', :'RODRIGO', now() - interval '3 days',  now() + interval '11 days',
      now(), 'quien_invita', :'RODRIGO'),
-    -- I8: a UnACh sobre D4, ACEPTADA y con su plazo ya pasado. Es la ÚNICA
-    -- invitación de UnACh a D4, para que el caso mida esta fila y no otra.
-    (:'I8',  :'AGRI', :'C16', 'aceptada',  :'RODRIGO', now() - interval '30 days', now() - interval '16 days',
-     now(), 'quien_invita', :'RODRIGO');
+    -- I8: a UnACh sobre D4, que será ACEPTADA y con su plazo ya pasado. Es la
+    -- ÚNICA invitación de UnACh a D4, para que el caso mida esta fila y no otra.
+    -- Hasta la 0096 nacía así, aceptada y vencida, en una sola sentencia; desde
+    -- la 0096 la base no deja nacer respondida una invitación vencida (I-19).
+    -- Se monta como pasa de verdad: se responde EN PLAZO y el plazo pasa
+    -- después. Esperar dieciséis días no es un caso: el paso del tiempo lo
+    -- simula la dueña moviendo el plazo de una respondida, que la base admite
+    -- (límite declarado en la cabecera de la 0096).
+    (:'I8',  :'AGRI', :'C16', 'enviada',   :'RODRIGO', now() - interval '30 days', now() + interval '1 day',
+     NULL, NULL, NULL);
+  UPDATE collaboration_invitation
+     SET status = 'aceptada', responded_at = now(), responded_side = 'quien_invita', responded_by = :'RODRIGO'
+   WHERE id = :'I8';
+  UPDATE collaboration_invitation SET expires_at = now() - interval '16 days' WHERE id = :'I8';
 COMMIT;
 
 \echo 'INV-08 — QUÉ CIERRA LA LECTURA (decisión A): vencida, expirada y rechazada no leen; aceptada sí, aunque su plazo pasara'
@@ -1289,14 +1301,17 @@ BEGIN;
     ELSE 'FALLA INV-21e (algún intento de fechar la respuesta dejó huella)' END AS resultado;
 COMMIT;
 
--- LÍMITE DECLARADO, NO UNA REGLA (Q-5; la cabecera de la 0094 lo dice): a la
--- organización que invita la base no le pide el PLAZO. Por SQL anota «aceptada»
--- una invitación enviada que ya venció, y con eso la invitada pasa a leer el
--- desafío. Por el API no se alcanza: su UPDATE lleva `expires_at > now()`. No
--- se cierra en esta versión; este caso NO afirma que esté bien: afirma que hoy
--- es así, para que cambiarlo sea un acto deliberado. Va en una transacción que
--- se deshace.
-\echo 'INV-21f — LÍMITE DECLARADO (Q-5): por SQL quien invita anota «aceptada» una vencida, y la invitada pasa a leer el desafío'
+-- EL PLAZO, TAMBIÉN PARA QUIEN INVITA (I-19, 0096, #357). Hasta la 0096 éste
+-- era un LÍMITE DECLARADO de la 0094: a la organización que invita la base no
+-- le pedía el plazo, y por SQL anotaba «aceptada» una invitación enviada que ya
+-- había vencido; con eso la invitada pasaba a leer el desafío. El caso lo
+-- fijaba como «así está» para que cambiarlo fuera un acto deliberado: lo cambió
+-- la 0096. Ahora la base lo rechaza por la misma restricción que a la invitada,
+-- y la invitada sigue sin leer el desafío. Los ataques de alrededor —alargar o
+-- acortar el plazo en la misma sentencia, nacer respondida y vencida— están en
+-- `m04-solo-en-plazo-y-despues-del-envio.sql`. Va en una transacción que se
+-- deshace.
+\echo 'INV-21f — EL PLAZO TAMBIÉN PARA QUIEN INVITA (I-19, 0096): por SQL no anota «aceptada» una vencida, y la invitada no pasa a leer el desafío'
 \set IV '13430000-0000-4000-8000-0000000000e1'
 BEGIN;
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
@@ -1311,10 +1326,10 @@ BEGIN;
          AS "quien invita anota aceptada la vencida";
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
   SELECT CASE WHEN current_setting('vt.inv21e_antes') = '0'
-               AND current_setting('vt.inv21e') = 'aceptado'
-               AND (SELECT count(*) FROM challenge WHERE id = :'D3') = 1
-    THEN 'PASA  INV-21f (LÍMITE DECLARADO, no una regla: por SQL quien invita anota «aceptada» una invitación vencida, y la invitada, que no la leía, pasa a leer el desafío. Por el API no se alcanza. Queda atribuida a quien invita y con la hora de la transacción)'
-    ELSE 'FALLA INV-21f (el límite declarado de Q-5 ya no se comporta así [antes leía: ' || current_setting('vt.inv21e_antes') || ' · anotar la vencida: ' || current_setting('vt.inv21e') || ']: alguien lo cerró o lo cambió. Actualiza este caso; la 0094 lo declara como límite)' END AS resultado;
+               AND current_setting('vt.inv21e') = 'rechazado 23514 collaboration_invitation_no_se_responde_vencida'
+               AND (SELECT count(*) FROM challenge WHERE id = :'D3') = 0
+    THEN 'PASA  INV-21f (por SQL quien invita ya no anota «aceptada» una invitación vencida: la rechaza collaboration_invitation_no_se_responde_vencida, y la invitada sigue sin leer el desafío)'
+    ELSE 'FALLA INV-21f (quien invita respondió una vencida, o la rechazó otra cosa, o la invitada pasó a leer el desafío [antes leía: ' || current_setting('vt.inv21e_antes') || ' · anotar la vencida: ' || current_setting('vt.inv21e') || '])' END AS resultado;
 ROLLBACK;
 
 -- LA HORA, SIN EL DISPARADOR. En operación normal una respuesta sin hora la
@@ -1327,10 +1342,13 @@ RESET ROLE;
 BEGIN;
   ALTER TABLE collaboration_invitation DISABLE TRIGGER collaboration_invitation_la_invitada_solo_responde;
   -- La premisa: el disparador NO corre. Una respuesta fechada treinta días
-  -- atrás es lo que él rechaza (INV-21a); si aquí entra, es que está apagado.
+  -- ADELANTE es lo que él rechaza (INV-21b); si aquí entra, es que está apagado.
+  -- Hasta la 0096 la premisa usaba treinta días ATRÁS; desde la 0096 ésa la
+  -- rechaza además el CHECK `collaboration_invitation_respondida_despues_de_enviada`
+  -- (es anterior al envío), y la premisa dejaría de medir el disparador.
   SELECT set_config('vt.inv21f_premisa', pg_temp.intento_con_motivo(format(
-           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() - interval ''30 days'', responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I11')), true)
-         AS "premisa: sin el disparador, la fechada atrás entra";
+           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now() + interval ''30 days'', responded_side = ''quien_invita'', responded_by = %L WHERE id = %L', :'RODRIGO', :'I11')), true)
+         AS "premisa: sin el disparador, la fechada adelante entra";
   SELECT set_config('vt.inv21f_ataque', pg_temp.intento_con_motivo(format(
            'UPDATE collaboration_invitation SET status = ''rechazada'', responded_at = NULL WHERE id = %L', :'I11')), true)
          AS "el ataque: respondida y sin hora";
