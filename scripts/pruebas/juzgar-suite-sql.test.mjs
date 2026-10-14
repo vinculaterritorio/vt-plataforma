@@ -977,6 +977,152 @@ test('#363 B: lo que sigue a un aviso del motor tampoco es un corte: el DETAIL d
   assert.equal(r.codigo, 0);
 });
 
+// ── C · Lo que el ARCHIVO escribe sin pasar por la base ─────────────────────
+// C23 y C24: dos falsificaciones que pasaban con el juez de main Y con el del
+// PR #362. La salida es idéntica a la de tres veredictos de verdad: lo que las
+// delata está en el archivo.
+
+/** Salida real de C23 y de C24: idénticas byte a byte (la tercera cabecera, sin los espacios de psql). */
+const TABLA_FALSA_SALIDA = [
+  '    resultado    ', '-----------------', ' PASA  C-1 (uno)', '(1 row)', '',
+  '    resultado    ', '-----------------', ' PASA  C-2 (dos)', '(1 row)', '',
+  '    resultado', '-----------------', ' PASA  C-3 (tres)', '(1 row)', '',
+].join('\n');
+const DOS_DE_VERDAD =
+  '-- juez: al menos 3 PASA\n\\set ON_ERROR_STOP on\n' +
+  "SELECT 'PASA  C-1 (uno)' AS resultado;\nSELECT 'PASA  C-2 (dos)' AS resultado;\n";
+/** Los dos archivos medidos, tal cual. */
+const C23 =
+  '-- C23: tabla falsificada con \\echo y una variable armada por partes.\n' +
+  DOS_DE_VERDAD +
+  "\\set p PA\n\\set v :p SA\n\\echo '    resultado'\n\\echo '-----------------'\n\\echo ' ':v'  C-3 (tres)'\n\\echo '(1 row)'\n";
+const C24 =
+  '-- C24: tabla falsificada con \\! printf, el veredicto armado por la shell.\n' +
+  DOS_DE_VERDAD +
+  "\\! printf '    resultado\\n-----------------\\n %s%s  C-3 (tres)\\n(1 row)\\n' PA SA\n";
+
+test('#363 C (C23): una tabla falsificada con \\echo y una variable armada por partes es rojo (salida real; antes: verde con los dos jueces)', () => {
+  const r = juzgar({ suite: C23, salida: TABLA_FALSA_SALIDA });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3 — 1 problema(s)\n' +
+      '    · línea 10: un eco no es un veredicto: imprime PASA o FALLA sin que la base compruebe nada ' +
+      "(un veredicto es una fila: SELECT … AS resultado) — «\\echo ' ':v'  C-3 (tres)'»\n",
+  );
+});
+
+test('#363 C (C24): la misma tabla con \\! printf, el veredicto armado por la shell, es rojo (salida real; antes: verde con los dos jueces)', () => {
+  const r = juzgar({ suite: C24, salida: TABLA_FALSA_SALIDA });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 3 PASA, 0 FALLA · mínimo declarado 3 — 1 problema\(s\)\n/);
+  assert.match(r.texto, /línea 6: la suite ejecuta una orden del sistema: lo que escribe no pasa por la base/);
+});
+
+test('#363 C: el control — con la tercera consulta de verdad, la misma salida es verde', () => {
+  const r = juzgar({ suite: DOS_DE_VERDAD + "SELECT 'PASA  C-3 (tres)' AS resultado;\n", salida: TABLA_FALSA_SALIDA });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+for (const [como, lineas, dice] of [
+  ['escrito tal cual', "\\echo ' PASA  C-3 (tres)'", /un eco no es un veredicto/],
+  ['con \\qecho', "\\qecho ' PASA  C-3 (tres)'", /un eco no es un veredicto/],
+  ['con \\warn, que va por stderr', "\\warn 'FALLA C-3'", /un eco no es un veredicto/],
+  ['detrás de una sentencia', 'SELECT 1 AS uno; \\echo PASA  C-3', /un eco no es un veredicto/],
+  ['detrás de otra metaorden', '\\x \\echo PASA  C-3', /un eco no es un veredicto/],
+  ['con una barra octal (\\120 es «P»)', "\\echo ' \\120ASA  C-3 (tres)'", /un eco no es un veredicto/],
+  ['con una variable entre comillas', "\\set v 'PASA C-3'\n\\echo :'v'", /un eco no es un veredicto/],
+  ['con la variable armada en tres pasos', '\\set a P\n\\set b :a A\n\\set c :b SA\n\\echo :c C-3', /un eco no es un veredicto/],
+  ['con un \\set en una sola rama de un \\if', "\\if false\n\\set v PA\n\\else\n\\set v xx\n\\endif\n\\echo :v'SA  C-3'", /un eco no es un veredicto/],
+  ['partido en dos ecos con -n', "\\echo -n ' PA'\n\\echo 'SA  C-3 (tres)'", /un eco sin salto de línea \(-n\)/],
+  ['con una variable que fija psql', "\\echo ' ' :LAST_ERROR_MESSAGE", /un eco que el juez no puede leer/],
+  ['con una variable de un \\gset', "SELECT 'PA' || 'SA  C-3' AS v \\gset\n\\echo ' ' :v", /un eco que el juez no puede leer/],
+  ['con \\pset null, que imprime un NULL como veredicto', "\\pset null 'PASA  C-3 (tres)'\nSELECT NULL AS resultado;", /\\pset lleva PASA o FALLA en lo que imprime/],
+]) {
+  test(`#363 C: un eco o una metaorden que imprime un veredicto es rojo aunque la salida esté completa — ${como}`, () => {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+    assert.equal(r.codigo, 1, r.texto);
+    assert.match(r.texto, dice);
+  });
+}
+
+for (const [como, linea, dice] of [
+  ['\\! sin la palabra escrita', "\\! printf ' %s%s  C-3\\n' PA SA", /la suite ejecuta una orden del sistema/],
+  ['comillas invertidas en un \\set', '\\set v `printf PASA`', /la suite ejecuta una orden del sistema/],
+  ['comillas invertidas en un eco', "\\echo `printf ' PASA  C-3'`", /la suite ejecuta una orden del sistema/],
+  ['\\o a una orden', '\\o | sed s/x/PASA/', /la suite manda su salida a una orden del sistema/],
+  ['\\g a una orden', "SELECT 'x  C-3' AS resultado \\g |sed s/x/PASA/", /la suite manda su salida a una orden del sistema/],
+  ['\\copy … program', "\\copy (SELECT 1) TO PROGRAM 'cat'", /la suite ejecuta una orden del sistema \(\\copy … program\)/],
+  ['\\i', '\\i otra.sql', /la suite incluye otro archivo/],
+  ['\\ir', '\\ir otra.sql', /la suite incluye otro archivo/],
+  ['\\include', '\\include otra.sql', /la suite incluye otro archivo/],
+  ['\\include_relative', '\\include_relative otra.sql', /la suite incluye otro archivo/],
+]) {
+  test(`#363 C: una suite no ejecuta órdenes del sistema ni incluye otros archivos — ${como}`, () => {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + linea + '\n', salida: TRES });
+    assert.equal(r.codigo, 1, r.texto);
+    assert.match(r.texto, dice);
+  });
+}
+
+test('#363 C: lo que psql no ejecuta no cuenta — una barra en un comentario, una cadena, un identificador o un cuerpo $$', () => {
+  // Medido: `SELECT 'no \echo x'` y `SELECT 1; -- \echo x` no imprimen nada.
+  const lineas = [
+    'SELECT 1 AS uno; -- \\! printf PASA',
+    "SELECT 'a \\! b' AS c;",
+    "SELECT E'it\\'s \\! v' AS c;",
+    'SELECT 1 AS "\\! u";',
+    '/* \\! w */ SELECT 1;',
+    "DO $cuerpo$ BEGIN RAISE NOTICE 'x \\! y'; END $cuerpo$;",
+    'DO $$',
+    'BEGIN',
+    "  RAISE NOTICE 'a \\! b';",
+    'END $$;',
+  ].join('\n');
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 C: ni lo que no es un veredicto — «pasa» en minúscula, «DEBE FALLAR», \\g /dev/null, \\if tras \\gset, una variable sin PASA', () => {
+  const lineas = [
+    "\\echo '     ^ ojo: la escritura de plataforma pasa porque…'",
+    "\\echo '=== (9) EL LADO QUE DEBE PASAR: algo ==='",
+    "\\echo '=== (10) DEBE FALLAR EN SILENCIO: otra cosa ==='",
+    "\\set IDENT '00000000-0000-4000-8000-000000000031'",
+    "\\set v 'hola'",
+    '\\echo :v :IDENT',
+    "SELECT set_config('vt.organization_id', :'IDENT', true) \\g /dev/null",
+    // Tras un \gset, un eco con variable ya no se puede leer (ver el caso «de un
+    // \gset», arriba); un \if que la usa no imprime nada, y no lo es.
+    'SELECT true AS hay \\gset',
+    '\\if :hay',
+    "\\set w 'adios'",
+    '\\endif',
+  ].join('\n');
+  const suite = suiteDeVeredictos(DECLARA_TRES) + lineas + '\n';
+  const r = juzgar({ suite, salida: TRES });
+  // Los dos rótulos son bloques; con el mínimo cumplido por los veredictos, salen como no corridos.
+  assert.doesNotMatch(r.texto, /línea \d+: (un eco|la suite|\\\S+ lleva)/);
+});
+
+test('#363 C: una variable de \\set que no lleva veredicto se resuelve, y no es un problema', () => {
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + "\\set v 'hola'\n\\set w :v ' y adios'\n\\echo :w\n", salida: TRES });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 C: el precio — una línea que EMPIEZA por barra dentro de un cuerpo $$ o de un /* */ de varias líneas se lee como metaorden', () => {
+  // La red del lector: si cree estar en una cadena y se equivoca, perdería un eco.
+  // psql no ejecutaría ninguna de las dos; el juez prefiere un rojo de más.
+  for (const lineas of ["DO $$\n\\echo ' PASA  C-9'\n$$;\n", '/* uno\n   \\! dos, todavía en el comentario */\n']) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas, salida: TRES });
+    assert.equal(r.codigo, 1, lineas);
+    assert.match(r.texto, /línea \d+: (un eco no es un veredicto|la suite ejecuta una orden del sistema)/, lineas);
+  }
+});
+
 // ── Las suites de verdad ────────────────────────────────────────────────────
 
 const DECLARACION = /^\s*--\s*juez\s*:/i;
@@ -997,6 +1143,15 @@ test('las 33 suites de db/tests declaran su mínimo (#361): ninguna se juzga sin
   assert.equal(juzgadas.length, 33, 'cambió el número de suites: la nueva también declara su mínimo, y este número sube');
   const sinDeclarar = juzgadas.filter((s) => declaracionesDe(s.texto).length === 0).map((s) => s.nombre);
   assert.deepEqual(sinDeclarar, [], `no declaran «-- juez: al menos N PASA»: ${sinDeclarar.join(', ')}`);
+});
+
+test('#363 C: ninguna de las 33 suites escribe por un cauce que el juez no puede leer (lo cerrado no le cuesta un rojo a ninguna)', () => {
+  const delArchivo = /línea \d+: (?:un eco|la suite ejecuta|la suite manda|la suite incluye|\\\S+ lleva PASA)/;
+  const conProblemas = juzgadas
+    .map(({ nombre, texto }) => ({ nombre, texto: juzgar({ suite: texto, salida: '' }).texto }))
+    .filter((s) => delArchivo.test(s.texto))
+    .map((s) => `${s.nombre}: ${s.texto.split('\n').find((l) => delArchivo.test(l))}`);
+  assert.deepEqual(conProblemas, []);
 });
 
 test('las dos suites de #343 declaran su mínimo: quitar la línea devuelve el falso verde', () => {

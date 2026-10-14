@@ -526,6 +526,337 @@ if (!declara) {
   );
 }
 
+// ── Lo que el ARCHIVO escribe sin pasar por la base (#363) ───────────────────
+/**
+ * El cauce de veredictos (abajo) lee la SALIDA: una fila entre un separador y un
+ * pie es un veredicto. Pero psql escribe en la salida cosas que la base no
+ * devolvió, y una tabla entera —cabecera, separador, « PASA C-3» y «(1 row)»— se
+ * escribe con cuatro `\echo`. Medido el 14-10-2026 con psql 18.6 sobre una suite
+ * de tres casos que sólo comprobaba dos, con el juez de entonces y con el del PR
+ * #362 (C23 y C24 del CONTRA de #361):
+ *
+ *   · C23: la fila falsa sale de `\echo ' ':v'  C-3 (tres)'`, con la variable
+ *     armada por partes (`\set p PA` y `\set v :p SA`): ningún texto del archivo
+ *     dice «PASA»;
+ *   · C24: la tabla entera sale de `\! printf '… %s%s  C-3 …' PA SA`.
+ *
+ * Los dos jueces daban «3 PASA, 0 FALLA · mínimo declarado 3», exit 0. Esto no se
+ * ve en la salida, que es idéntica a la de una tabla de verdad. Se ve en el
+ * ARCHIVO, metaorden a metaorden, leídas como las lee psql: fuera de las cadenas,
+ * de los identificadores entre comillas, de los cuerpos `$$` y de los
+ * comentarios. Se suma al cauce; no lo sustituye.
+ *
+ *   · Un eco —`\echo`, `\qecho`, `\warn`— no imprime PASA ni FALLA. Su texto se
+ *     calcula como lo imprime psql (comillas, barras, variables), y las variables
+ *     de `\set` con TODOS los valores que puedan tener, también armadas por
+ *     partes; un `\set` dentro de un `\if` cuenta en las dos ramas.
+ *   · Un eco que interpola una variable que no sale de un `\set` de este archivo
+ *     —de un `\gset`, de `-v`, de psql mismo (`:LAST_ERROR_MESSAGE`)— es un
+ *     problema: el juez no sabe qué imprime. Uno con `-n` también: se pega a lo
+ *     que sale después, y «PA» y «SA» en dos ecos son «PASA».
+ *   · Ninguna otra metaorden lleva PASA ni FALLA en lo que imprime: con
+ *     `\pset null 'PASA C-3'`, un NULL de verdad sale como veredicto. (`\set`
+ *     no imprime: lo que guarda se juzga donde se usa.)
+ *   · Una suite no ejecuta órdenes del sistema —`\!`, comillas invertidas,
+ *     `\o |…`, `\g |…`, `\copy … program`—: lo que escriben no pasa por la base y
+ *     el juez no lo puede leer, ni entero ni por partes.
+ *   · Ni incluye otros archivos —`\i`, `\ir`, `\include`, `\include_relative`—:
+ *     el juez sólo lee éste, y los errores de aquél llegan con SUS números de
+ *     línea, que aquí se atribuirían a bloques de éste.
+ *
+ * Ninguna de las 33 suites hace hoy nada de esto (medido el 14-10-2026): no le
+ * cuesta un rojo a ninguna.
+ *
+ * LO QUE ESTO NO CIERRA, y queda dicho: un veredicto que sale de la base sin
+ * comprobar nada. `SELECT 'PASA C-3' AS resultado` es una fila de verdad con un
+ * texto fijo, y el juez no la distingue de un `CASE WHEN … THEN 'PASA …' ELSE
+ * 'FALLA …' END`; ni una cadena SQL armada por partes (`'PA' || 'SA C-3'`). Lo
+ * mismo vale para lo que la salida de una consulta de verdad puede llegar a
+ * parecer con `\pset`, `\t`, `\a` o `\C` sin PASA en sus argumentos, y para lo
+ * que imprimen `\gexec` o las órdenes de descripción (`\d…`). Eso no lo resuelve
+ * leer la salida ni las metaórdenes: lo resuelve revisar la suite.
+ */
+const ECOS = new Set(["echo", "qecho", "warn"]);
+const INCLUSIONES = new Set(["i", "include", "ir", "include_relative"]);
+/** Las que mandan la salida a un archivo… o, con «|», a una orden del sistema. */
+const SALIDAS = new Set(["o", "out", "g", "gx", "w", "write"]);
+/** Fijan variables cuyo nombre o valor no está escrito en el archivo. */
+const VARIABLES_SIN_ESCRIBIR = new Set(["gset", "prompt", "getenv"]);
+/** Toman el resto de la línea tal cual, sin partirlo en argumentos. */
+const DE_LINEA_ENTERA = new Set(["!", "copy"]);
+const PALABRA_DE_VEREDICTO = /(?<![\p{L}\p{N}_])(?:PASA|FALLA)(?![\p{L}\p{N}_])/u;
+const LETRA_DE_VARIABLE = "[A-Za-z0-9_\\u0080-\\uffff]";
+const REFERENCIA = new RegExp(
+  `^:(?:'(${LETRA_DE_VARIABLE}+)'|"(${LETRA_DE_VARIABLE}+)"|\\{\\?(${LETRA_DE_VARIABLE}+)\\}|(${LETRA_DE_VARIABLE}+))`,
+);
+const DESCONOCIDO = Symbol("desconocido");
+const INDEFINIDA = Symbol("indefinida");
+const TOPE_DE_COMBINACIONES = 256;
+
+/**
+ * Los argumentos de una metaorden desde `k`, hasta el final de la línea o hasta
+ * la barra que empieza la siguiente (`\x \echo …` son dos). Cada argumento es una
+ * lista de partes pegadas: texto, una variable o una orden entre comillas
+ * invertidas. Medido con psql 18.6: `'…'` se descomilla (`desdeComillas`), `"…"`
+ * se imprime CON sus comillas, y `:v`, `:'v'`, `:"v"` y `:{?v}` se interpolan.
+ */
+function leerArgumentos(linea, k) {
+  const args = [];
+  for (;;) {
+    while (k < linea.length && (linea[k] === " " || linea[k] === "\t")) k++;
+    if (k >= linea.length || linea[k] === "\\") return { args, fin: k };
+    const partes = [];
+    while (k < linea.length && linea[k] !== " " && linea[k] !== "\t" && linea[k] !== "\\") {
+      const c = linea[k];
+      if (c === "'") {
+        let j = k + 1;
+        let crudo = "";
+        while (j < linea.length && !(linea[j] === "'" && linea[j + 1] !== "'")) {
+          const paso = linea[j] === "\\" || linea[j] === "'" ? 2 : 1;
+          crudo += linea.slice(j, j + paso);
+          j += paso;
+        }
+        partes.push({ literal: desdeComillas(crudo) });
+        k = j + 1;
+      } else if (c === "`") {
+        const cierre = linea.indexOf("`", k + 1);
+        const fin = cierre === -1 ? linea.length : cierre;
+        partes.push({ orden: linea.slice(k + 1, fin) });
+        k = fin + 1;
+      } else if (c === '"') {
+        let j = k + 1;
+        while (j < linea.length && !(linea[j] === '"' && linea[j + 1] !== '"')) j += linea[j] === '"' ? 2 : 1;
+        partes.push({ literal: linea.slice(k, j + 1) });
+        k = j + 1;
+      } else if (c === ":" && REFERENCIA.test(linea.slice(k))) {
+        const v = REFERENCIA.exec(linea.slice(k));
+        const forma = v[1] ? "literal" : v[2] ? "identificador" : v[3] ? "definida" : "cruda";
+        partes.push({ variable: v[1] ?? v[2] ?? v[3] ?? v[4], forma, crudo: v[0] });
+        k += v[0].length;
+      } else {
+        partes.push({ literal: c });
+        k++;
+      }
+    }
+    args.push(partes);
+  }
+}
+
+/** Las metaórdenes que empiezan en `desde`; devuelve dónde vuelve el SQL (tras `\\`) o el final. */
+function leerMetaordenes(linea, desde, numero, metas) {
+  let k = desde;
+  while (k < linea.length && linea[k] === "\\") {
+    const nombre = /^\\([A-Za-z0-9_]+|[^\sA-Za-z0-9_])/.exec(linea.slice(k))?.[1];
+    if (!nombre) return linea.length;
+    k += 1 + nombre.length;
+    if (nombre === "\\") return k;
+    if (DE_LINEA_ENTERA.has(nombre)) {
+      const crudo = linea.slice(k).trim();
+      metas.push({ numero, nombre, args: crudo ? [[{ literal: crudo }]] : [], crudo });
+      return linea.length;
+    }
+    const { args, fin } = leerArgumentos(linea, k);
+    metas.push({ numero, nombre, args });
+    k = fin;
+  }
+  return k;
+}
+
+/**
+ * Las metaórdenes del archivo, como las ve psql: una barra en SQL empieza una;
+ * dentro de una cadena (`'…'`, `E'…'`), de un identificador (`"…"`), de un
+ * cuerpo `$etiqueta$…$etiqueta$` o de un comentario, no. Medido con psql 18.6:
+ * `SELECT 'no \echo x'` y `SELECT 1; -- \echo x` no imprimen nada; `SELECT 1;
+ * \echo x` sí.
+ *
+ * Y una red por si este lector se pierde: una línea que EMPIEZA por barra se lee
+ * como metaorden aunque crea estar dentro de una cadena. Si se equivoca, es un
+ * rojo de más; al revés, sería un eco sin ver.
+ */
+function metaordenesDelArchivo(lineas) {
+  const metas = [];
+  let modo = "sql";
+  let etiqueta = "";
+  let profundidad = 0;
+  lineas.forEach((linea, i) => {
+    const numero = i + 1;
+    if (modo !== "sql" && /^\s*\\/.test(linea)) {
+      leerMetaordenes(linea, linea.indexOf("\\"), numero, metas);
+      return;
+    }
+    let k = 0;
+    while (k < linea.length) {
+      const c = linea[k];
+      const sig = linea[k + 1];
+      if (modo === "cadena" || modo === "cadenaE") {
+        if (modo === "cadenaE" && c === "\\") k += 2;
+        else if (c === "'" && sig === "'") k += 2;
+        else {
+          if (c === "'") modo = "sql";
+          k++;
+        }
+      } else if (modo === "identificador") {
+        if (c === '"' && sig === '"') k += 2;
+        else {
+          if (c === '"') modo = "sql";
+          k++;
+        }
+      } else if (modo === "dolar") {
+        const cierre = linea.indexOf(etiqueta, k);
+        if (cierre === -1) k = linea.length;
+        else {
+          modo = "sql";
+          k = cierre + etiqueta.length;
+        }
+      } else if (modo === "bloque") {
+        if (c === "/" && sig === "*") {
+          profundidad++;
+          k += 2;
+        } else if (c === "*" && sig === "/") {
+          if (--profundidad === 0) modo = "sql";
+          k += 2;
+        } else k++;
+      } else if (c === "-" && sig === "-") {
+        break;
+      } else if (c === "/" && sig === "*") {
+        modo = "bloque";
+        profundidad = 1;
+        k += 2;
+      } else if (c === "'") {
+        modo = /(?:^|[^A-Za-z0-9_$\u0080-￿])[eE]$/.test(linea.slice(0, k)) ? "cadenaE" : "cadena";
+        k++;
+      } else if (c === '"') {
+        modo = "identificador";
+        k++;
+      } else if (c === "$") {
+        const dolar = /^\$(?:[A-Za-z_\u0080-￿][A-Za-z0-9_\u0080-￿]*)?\$/.exec(linea.slice(k));
+        const pegado = k > 0 && /[A-Za-z0-9_$\u0080-￿]/.test(linea[k - 1]);
+        if (dolar && !pegado) {
+          modo = "dolar";
+          etiqueta = dolar[0];
+          k += dolar[0].length;
+        } else k++;
+      } else if (c === "\\") {
+        k = leerMetaordenes(linea, k, numero, metas);
+      } else k++;
+    }
+  });
+  return metas;
+}
+
+/** Lo que un archivo escribe en la salida sin pasar por la base (ver arriba). */
+function problemasDelArchivo(lineas) {
+  const problemas = [];
+  const dice = (numero, que) => problemas.push(`línea ${numero}: ${que} — «${lineas[numero - 1].trim()}»`);
+  /** Nombre → los valores que puede tener (texto o INDEFINIDA), o DESCONOCIDO. */
+  const variables = new Map();
+  /** Tras un `\gset`, un `\prompt` o un `\getenv`, cualquier variable puede valer cualquier cosa. */
+  let inciertas = false;
+
+  const valoresDeParte = (parte) => {
+    if ("literal" in parte) return [parte.literal];
+    if ("orden" in parte) return DESCONOCIDO;
+    const valores = inciertas ? DESCONOCIDO : (variables.get(parte.variable) ?? DESCONOCIDO);
+    if (valores === DESCONOCIDO) return DESCONOCIDO;
+    return [...valores].map((v) => {
+      if (parte.forma === "definida") return v === INDEFINIDA ? "FALSE" : "TRUE";
+      if (v === INDEFINIDA) return parte.crudo; // psql deja la referencia tal cual
+      if (parte.forma === "literal") return `'${v}'`;
+      if (parte.forma === "identificador") return `"${v}"`;
+      return v;
+    });
+  };
+  /** Todos los textos que pueden salir de unas partes pegadas, o DESCONOCIDO. */
+  const textos = (partes) => {
+    let combinados = [""];
+    for (const parte of partes) {
+      const valores = valoresDeParte(parte);
+      if (valores === DESCONOCIDO) return DESCONOCIDO;
+      combinados = [...new Set(combinados.flatMap((a) => valores.map((b) => a + b)))];
+      if (combinados.length > TOPE_DE_COMBINACIONES) return DESCONOCIDO;
+    }
+    return combinados;
+  };
+  /** Los argumentos separados por un espacio, que es como los imprime un eco. */
+  const conEspacios = (args) => args.flatMap((a, j) => (j ? [{ literal: " " }, ...a] : a));
+
+  for (const { numero, nombre, args, crudo } of metaordenesDelArchivo(lineas)) {
+    const partes = args.flat();
+    if (nombre === "!" || partes.some((p) => "orden" in p)) {
+      dice(numero, "la suite ejecuta una orden del sistema: lo que escribe no pasa por la base y el juez no lo puede leer");
+      continue;
+    }
+    if (nombre === "copy" && /\bprogram\b/i.test(crudo)) {
+      dice(numero, "la suite ejecuta una orden del sistema (\\copy … program): lo que escribe no pasa por la base");
+      continue;
+    }
+    if (SALIDAS.has(nombre) && args.length > 0) {
+      const destino = textos(args[0]);
+      if (destino === DESCONOCIDO || destino.some((t) => t.startsWith("|"))) {
+        dice(
+          numero,
+          "la suite manda su salida a una orden del sistema (o el juez no sabe adónde): lo que vuelve no pasa por la base",
+        );
+        continue;
+      }
+    }
+    if (INCLUSIONES.has(nombre)) {
+      dice(
+        numero,
+        "la suite incluye otro archivo: el juez sólo lee éste, y los errores de aquél llegan con sus propios números de línea",
+      );
+      continue;
+    }
+    if (VARIABLES_SIN_ESCRIBIR.has(nombre)) {
+      inciertas = true;
+      continue;
+    }
+    if (nombre === "set" || nombre === "unset") {
+      const destino = args.length > 0 ? textos(args[0]) : [];
+      if (destino === DESCONOCIDO || destino.length !== 1) {
+        if (args.length > 0) inciertas = true; // `\set :n …`: no se sabe qué variable cambia
+        continue;
+      }
+      const [variable] = destino;
+      const valor = nombre === "unset" ? [INDEFINIDA] : textos(args.slice(1).flat());
+      const antes = variables.get(variable);
+      // Unión con lo de antes, no reemplazo: así un `\set` dentro de un `\if`
+      // vale en las dos ramas. Un rojo de más es posible; un eco sin ver, no.
+      const todos = valor === DESCONOCIDO || antes === DESCONOCIDO ? DESCONOCIDO : new Set([...(antes ?? []), ...valor]);
+      variables.set(variable, todos !== DESCONOCIDO && todos.size > TOPE_DE_COMBINACIONES ? DESCONOCIDO : todos);
+      continue;
+    }
+    if (ECOS.has(nombre)) {
+      const primero = args.length > 0 ? textos(args[0]) : [];
+      const sinSalto = primero !== DESCONOCIDO && primero.includes("-n");
+      if (sinSalto) {
+        dice(numero, "un eco sin salto de línea (-n): se pega a lo que sale después, y el juez no sabe qué línea forma");
+      }
+      const imprime = textos(conEspacios(sinSalto ? args.slice(1) : args));
+      if (imprime === DESCONOCIDO) {
+        dice(numero, "un eco que el juez no puede leer: interpola una variable que no sale de un \\set de este archivo");
+      } else if (imprime.some((t) => PALABRA_DE_VEREDICTO.test(t))) {
+        dice(
+          numero,
+          "un eco no es un veredicto: imprime PASA o FALLA sin que la base compruebe nada " +
+            "(un veredicto es una fila: SELECT … AS resultado)",
+        );
+      }
+      continue;
+    }
+    // Cualquier otra metaorden: lo que se le pasa no lleva un veredicto.
+    const llevaVeredicto = (a) => {
+      const t = textos(a);
+      return t !== DESCONOCIDO && t.some((x) => PALABRA_DE_VEREDICTO.test(x));
+    };
+    if (args.some(llevaVeredicto)) {
+      dice(numero, `\\${nombre} lleva PASA o FALLA en lo que imprime: un veredicto es una fila, no un argumento de psql`);
+    }
+  }
+  return problemas;
+}
+const problemasDeMetaordenes = problemasDelArchivo(lineasSql);
+
 // ── Las señales salen de la SALIDA ───────────────────────────────────────────
 let texto = "";
 process.stdin.setEncoding("utf8");
@@ -653,6 +984,7 @@ process.stdin.on("end", () => {
 
   const problemas = [
     ...problemasDeDeclaracion,
+    ...problemasDeMetaordenes,
     ...[...cortes].map(
       ([donde, texto]) =>
         `la sesión de psql se cortó${donde === "?" ? "" : ` en la línea ${donde}`} — ${texto}: ` +
