@@ -1,0 +1,86 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+=== (a) una medicion de organizacion contra una definicion de PLATAFORMA ===
+SAVEPOINT
+     ^ debe fallar: M-01 es de plataforma (clave foranea compuesta)
+ROLLBACK
+
+=== (b) EL LADO QUE DEBE PASAR: misma definicion, mismo nivel ===
+INSERT 0 1
+ medicion_creada 
+-----------------
+               1
+(1 row)
+
+
+=== (c) medicion de plataforma que senala una organizacion ===
+SAVEPOINT
+     ^ debe fallar por indicator_measurement_ambito_coherente
+ROLLBACK
+
+=== (d) medicion de organizacion SIN organizacion ===
+SAVEPOINT
+     ^ debe fallar igual: el ambito viaja con la medicion
+ROLLBACK
+
+=== (e) medicion sin fuente ===
+SAVEPOINT
+     ^ debe fallar por indicator_measurement_fuente_no_vacia
+ROLLBACK
+
+=== (f) ventana al reves ===
+SAVEPOINT
+     ^ debe fallar por indicator_measurement_ventana_coherente
+ROLLBACK
+
+=== (g) la misma definicion medida dos veces para la misma ventana ===
+SAVEPOINT
+     ^ debe fallar: dos calculos del mismo mes se sumarian y doblarian la cifra
+ROLLBACK
+
+=== (h) firmar una definicion SIN decir quien ===
+SAVEPOINT
+     ^ debe fallar por indicator_definition_firma_coherente
+ROLLBACK
+
+=== (i) firmar una definicion INCOMPLETA ===
+SAVEPOINT
+     ^ debe fallar por indicator_definition_firma_completa
+ROLLBACK
+
+=== (j) EL LADO QUE DEBE PASAR: firmar completa y con responsable ===
+UPDATE 1
+ code | status  | con_responsable 
+------+---------+-----------------
+ M-03 | firmada | t
+(1 row)
+
+
+=== (k) RLS: Agricola NO ve la medicion de UnACh ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+ visibles_para_agricola 
+------------------------
+                      0
+(1 row)
+
+
+=== (l) pero SI veria una de plataforma ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+     ^ ojo: la escritura de plataforma pasa porque la politica propia no la cubre...
+
+=== (m) Agricola intenta ESCRIBIR sobre la medicion de UnACh ===
+     ^ debe decir UPDATE 0
+ROLLBACK

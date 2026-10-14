@@ -1,0 +1,80 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+=== La IA propone un candidato: nace propuesto y NO invitable ===
+INSERT 0 1
+  status   | shortlisted_by | invitable 
+-----------+----------------+-----------
+ propuesto |                | f
+(1 row)
+
+
+=== (P0-a) ATAQUE: invitar SIN pasar por shortlist ===
+SAVEPOINT
+     ^ debe fallar por la clave foranea compuesta
+ROLLBACK
+
+=== (P0-b) ATAQUE: poner en shortlist SIN decir quien ===
+SAVEPOINT
+     ^ debe fallar por match_candidate_shortlist_con_persona
+ROLLBACK
+
+=== (P0-c) ATAQUE: forzar candidate_invitable a mano ===
+SAVEPOINT
+     ^ debe fallar igual: invitable lo GENERA la base, no quien inserta
+ROLLBACK
+
+=== (P0-d) EL LADO QUE DEBE PASAR: shortlist con persona, luego invitar ===
+UPDATE 1
+    status    | invitable 
+--------------+-----------
+ en_shortlist | t
+(1 row)
+
+INSERT 0 1
+ invitacion 
+------------
+ enviada
+(1 row)
+
+
+=== (P0-e) Sacar de shortlist a alguien YA invitado ===
+SAVEPOINT
+     ^ debe fallar: la invitacion enviada apunta a la fila en shortlist
+ROLLBACK
+
+=== (f) descartar sin motivo ===
+SAVEPOINT
+     ^ debe fallar por match_candidate_descarte_con_motivo
+ROLLBACK
+
+=== (g) fundamento de dos letras ===
+SAVEPOINT
+     ^ debe fallar por match_candidate_fundamento_no_vacio
+ROLLBACK
+
+=== (h) una invitacion que vence antes de enviarse ===
+SAVEPOINT
+     ^ debe fallar por collaboration_invitation_vence_despues
+ROLLBACK
+
+=== (i) aceptar sin fecha de respuesta ===
+SAVEPOINT
+     ^ debe fallar por collaboration_invitation_respuesta_coherente
+ROLLBACK
+
+=== (j) y aceptar CON fecha si pasa ===
+UPDATE 1
+ aceptada 
+----------
+ aceptada
+(1 row)
+
+ROLLBACK

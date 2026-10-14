@@ -1,0 +1,6 @@
+psql:<stdin>:44: ERROR:  new row for relation "training_gap" violates check constraint "training_gap_ambito_es_uno"
+psql:<stdin>:53: ERROR:  new row for relation "training_gap" violates check constraint "training_gap_ambito_es_uno"
+psql:<stdin>:76: ERROR:  insert or update on table "training_gap_cluster_member" violates foreign key constraint "training_gap_cluster_member_brecha_compartida"
+DETAIL:  Key is not present in table "training_gap".
+psql:<stdin>:94: ERROR:  new row for relation "training_enrollment" violates check constraint "training_enrollment_finalizada_con_resultado"
+psql:<stdin>:140: ERROR:  new row violates row-level security policy for table "training_gap_cluster_member"

@@ -1,0 +1,5 @@
+psql:<stdin>:11: ERROR:  new row for relation "agreement" violates check constraint "agreement_status_check"
+psql:<stdin>:18: ERROR:  new row for relation "agreement" violates check constraint "agreement_vigente_con_fechas"
+psql:<stdin>:26: ERROR:  new row for relation "agreement" violates check constraint "agreement_vigencia_ordenada"
+psql:<stdin>:39: ERROR:  new row for relation "agreement" violates check constraint "agreement_terminacion_coherente"
+psql:<stdin>:71: ERROR:  permission denied for table agreement

@@ -1,0 +1,37 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 1
+=== (1) EL LADO QUE DEBE PASAR: se sube una primera versión ===
+INSERT 0 1
+
+=== (2) EL LADO QUE DEBE PASAR: la segunda carga NO reemplaza a la primera ===
+INSERT 0 1
+              veredicto               
+--------------------------------------
+ PASA STO-001-el-historial-se-acumula
+(1 row)
+
+     ^ mismo nombre de archivo, dos filas: el orden por fecha es el historial
+
+=== (3) DEBE FALLAR: reescribir el contenido de una carga anterior ===
+SAVEPOINT
+     ^ debe fallar: vt_app_runtime no tiene UPDATE sobre file_asset
+ROLLBACK
+
+=== (4) DEBE FALLAR: borrar una carga para que no quede rastro ===
+SAVEPOINT
+     ^ debe fallar: vt_app_runtime no tiene DELETE sobre file_asset
+ROLLBACK
+
+=== (5) EL LADO QUE DEBE PASAR: el rol no TIENE update ni delete ===
+             veredicto             
+-----------------------------------
+ PASA STO-001-sin-update-ni-delete
+(1 row)
+
+ROLLBACK

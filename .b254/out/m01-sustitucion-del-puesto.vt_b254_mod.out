@@ -1,0 +1,98 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+=== (a) sucesor con OTRO rol: no es el mismo puesto ===
+SAVEPOINT
+     ^ debe fallar por sustitucion_sucesor_es_del_puesto: el rol no coincide
+ROLLBACK
+
+=== (b) el mismo puesto pero declarando OTRO rol en la fila ===
+SAVEPOINT
+     ^ debe fallar: la fila miente sobre que puesto se traspasa
+ROLLBACK
+
+=== (c) sucesor de OTRA organizacion ===
+SAVEPOINT
+     ^ debe fallar: el sucesor no es de esta organizacion
+ROLLBACK
+
+=== (d) motivo vacio ===
+SAVEPOINT
+     ^ debe fallar por sustitucion_motivo_no_vacio: sin motivo es una revocacion disfrazada
+ROLLBACK
+
+=== (e) sustituirse a si misma ===
+SAVEPOINT
+     ^ debe fallar por sustitucion_no_es_a_si_misma
+ROLLBACK
+
+=== (f) EL LADO QUE DEBE PASAR: mismo puesto, misma organizacion, con motivo ===
+INSERT 0 1
+      role       |           reason            
+-----------------+-----------------------------
+ gestor_regional | se marcha al sector privado
+(1 row)
+
+
+=== (g) el mismo puesto, traspasado dos veces ===
+SAVEPOINT
+     ^ debe fallar por sustitucion_una_por_saliente: un puesto se traspasa una vez
+ROLLBACK
+
+=== (h) reescribir el motivo despues ===
+SAVEPOINT
+     ^ debe fallar: no hay GRANT UPDATE, una sustitucion ocurrio y no se edita
+ROLLBACK
+
+=== (i) borrarla ===
+SAVEPOINT
+     ^ debe fallar: tampoco hay GRANT DELETE
+ROLLBACK
+
+=== (j) escribir una sustitucion en OTRA organizacion desde esta ===
+SAVEPOINT
+     ^ debe fallar: la politica de RLS comprueba WITH CHECK
+ROLLBACK
+
+=== (l) EL LADO QUE DEBE PASAR: quien vuelve se puede volver a sustituir ===
+SAVEPOINT
+UPDATE 1
+UPDATE 1
+INSERT 0 1
+     ^ debe pasar: el traspaso anterior quedo cerrado al volver
+ vivas 
+-------
+     1
+(1 row)
+
+ROLLBACK
+
+=== (m) y DOS traspasos vivos del mismo puesto siguen sin poder existir ===
+SAVEPOINT
+     ^ debe fallar: es lo que la 0039 queria impedir, y lo sigue impidiendo
+ROLLBACK
+
+=== (k) EL LADO QUE DEBE PASAR: la otra organizacion no ve la nuestra ===
+ ve_unach 
+----------
+        1
+(1 row)
+
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+ ve_agricola 
+-------------
+           0
+(1 row)
+
+ROLLBACK

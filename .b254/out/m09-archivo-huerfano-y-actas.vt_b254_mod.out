@@ -1,0 +1,114 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 1
+=== (1) EL LADO QUE DEBE PASAR: un archivo colgado de una necesidad sigue valiendo ===
+INSERT 0 1
+
+=== (2) EL LADO QUE DEBE PASAR: se registra una reunion ===
+INSERT 0 1
+           title            |  modality  |  visibility   
+----------------------------+------------+---------------
+ Kickoff con la cooperativa | presencial | institucional
+(1 row)
+
+
+=== (3) EL LADO QUE DEBE PASAR: LO NUEVO, un archivo colgado de la reunion sin necesidad ===
+INSERT 0 1
+
+=== (4) DEBE FALLAR: un archivo sin dueno ===
+SAVEPOINT
+     ^ file_asset_un_solo_dueno
+ROLLBACK
+
+=== (5) DEBE FALLAR: un archivo con DOS duenos ===
+SAVEPOINT
+     ^ con dos duenos no se sabe a quien sigue
+ROLLBACK
+
+=== (6) EL LADO QUE DEBE PASAR: participantes, uno con cuenta y otro sin ella ===
+INSERT 0 1
+INSERT 0 1
+ participantes 
+---------------
+             2
+(1 row)
+
+
+=== (7) DEBE FALLAR: participante con membresia Y nombre ===
+SAVEPOINT
+     ^ dos nombres para la misma persona duplican registros
+ROLLBACK
+
+=== (8) DEBE FALLAR: participante sin identificar de ninguna forma ===
+SAVEPOINT
+     ^ un acta que no dice quien estuvo no sirve de acta
+ROLLBACK
+
+=== (9) DEBE FALLAR: el mismo miembro dos veces ===
+SAVEPOINT
+     ^ meeting_participant_unico
+ROLLBACK
+
+=== (10) EL LADO QUE DEBE PASAR: se registra un acuerdo, abierto y sin fecha de cierre ===
+INSERT 0 1
+ status  | sin_fecha 
+---------+-----------
+ abierto | t
+(1 row)
+
+
+=== (11) DEBE FALLAR: cumplir sin fecha de cierre ===
+SAVEPOINT
+     ^ meeting_agreement_cierre_coherente
+ROLLBACK
+
+=== (12) EL LADO QUE DEBE PASAR: cumplir CON fecha ===
+UPDATE 1
+  status  
+----------
+ cumplido
+(1 row)
+
+
+=== (13) DEBE FALLAR: un acuerdo de dos palabras ===
+SAVEPOINT
+     ^ un acuerdo sin enunciar no se puede exigir
+ROLLBACK
+
+=== (14) EL LADO QUE DEBE PASAR: se emite la version 1 del acta ===
+INSERT 0 1
+
+=== (15) DEBE FALLAR: repetir el numero de version ===
+SAVEPOINT
+     ^ meeting_minutes_unica
+ROLLBACK
+
+=== (16) EL LADO QUE DEBE PASAR: corregir es emitir la version 2 ===
+INSERT 0 1
+ version 
+---------
+       1
+       2
+(2 rows)
+
+
+=== (17) DEBE FALLAR: reescribir un acta ya emitida ===
+SAVEPOINT
+     ^ la regla que define el modulo: meeting_minutes no tiene UPDATE
+ROLLBACK
+
+=== (18) EL LADO QUE DEBE PASAR: desde Agricola no se ve NADA de esto ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+SAVEPOINT
+DO
+ROLLBACK
+ROLLBACK

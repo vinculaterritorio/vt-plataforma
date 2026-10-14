@@ -1,0 +1,117 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+INSERT 0 1
+=== (1) DEBE FALLAR: publicar sin plazo de postulacion ===
+SAVEPOINT
+     ^ publicar sin decir hasta cuando deja a la gente esperando
+ROLLBACK
+
+=== (2) UnACh VE la oportunidad publicada de Agricola ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+ oportunidades_visibles 
+------------------------
+                      1
+(1 row)
+
+
+=== (3) pero NO la puede editar ===
+SAVEPOINT
+UPDATE 0
+     ^ debe decir UPDATE 0
+ROLLBACK
+
+=== (4) UnACh registra a una postulante ===
+INSERT 0 1
+  status   | assignable 
+-----------+------------
+ postulada | f
+(1 row)
+
+
+=== (5) P0-equivalente RF-006: seleccionar SIN decir quien ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+SAVEPOINT
+     ^ no hay seleccion sin una persona y una hora
+ROLLBACK
+
+=== (6) ATAQUE: asignar a quien NO fue seleccionado ===
+SAVEPOINT
+     ^ la clave foranea compuesta lo impide
+ROLLBACK
+
+=== (7) EL LADO QUE DEBE PASAR: seleccionar con sello, luego asignar ===
+UPDATE 1
+    status    | assignable 
+--------------+------------
+ seleccionada | t
+(1 row)
+
+INSERT 0 1
+  status  
+----------
+ en_curso
+(1 row)
+
+
+=== (8) DEBE FALLAR: descartar sin motivo ===
+SAVEPOINT
+ROLLBACK
+
+=== (9) DEBE FALLAR: cerrar una asignacion sin decir como termino ===
+SAVEPOINT
+ROLLBACK
+
+=== (10) una evaluacion, y no se puede reescribir ===
+INSERT 0 1
+SAVEPOINT
+     ^ debe fallar por permisos: se corrige emitiendo otro
+ROLLBACK
+
+=== (11) RF-009: una TERCERA organizacion no ve nada de esto ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000005
+(1 row)
+
+ postulaciones | asignaciones | evaluaciones | oportunidades 
+---------------+--------------+--------------+---------------
+             0 |            0 |            0 |             1
+(1 row)
+
+     ^ oportunidades 1 (es publica), el resto 0
+
+=== (12) y las DOS partes si: la que publica y la que registro ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+ ve_unach 
+----------
+        1
+(1 row)
+
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+ ve_agricola 
+-------------
+           1
+(1 row)
+
+ROLLBACK

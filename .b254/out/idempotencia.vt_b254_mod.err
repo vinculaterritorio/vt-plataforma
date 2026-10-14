@@ -1,0 +1,6 @@
+psql:<stdin>:26: ERROR:  duplicate key value violates unique constraint "idempotency_record_pk"
+psql:<stdin>:40: ERROR:  new row for relation "idempotency_record" violates check constraint "idempotency_key_es_identificador"
+psql:<stdin>:48: ERROR:  new row for relation "idempotency_record" violates check constraint "idempotency_key_es_identificador"
+psql:<stdin>:56: ERROR:  new row for relation "idempotency_record" violates check constraint "idempotency_respuesta_entera_o_ninguna"
+psql:<stdin>:71: ERROR:  new row for relation "idempotency_record" violates check constraint "idempotency_caduca_despues_de_nacer"
+psql:<stdin>:114: ERROR:  new row violates row-level security policy for table "idempotency_record"

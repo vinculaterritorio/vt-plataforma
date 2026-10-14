@@ -1,0 +1,89 @@
+SET
+BEGIN
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+COMMIT
+-- (1) revocar como /admin/memberships: inquilino, UPDATE y luego la fila de la app
+BEGIN
+UPDATE 1
+INSERT 0 1
+COMMIT
+BEGIN
+                               resultado                                
+------------------------------------------------------------------------
+ PASA  #252-1 (revocar: 1 fila, MembershipRevoked, con actor, en UnACh)
+(1 row)
+
+COMMIT
+-- (2) reactivar con el inquilino ya fijado: 1 fila por cambio, no 2
+BEGIN
+UPDATE 1
+INSERT 0 1
+COMMIT
+BEGIN
+                                  resultado                                   
+------------------------------------------------------------------------------
+ PASA  #252-2 (reactivar: 1 fila, MembershipReactivated, con actor, en UnACh)
+(1 row)
+
+COMMIT
+-- (3) reactivar con el inquilino de OTRA organizacion: no cambia nada y no hay filas del motor (#254)
+BEGIN
+UPDATE 0
+COMMIT
+BEGIN
+                                    resultado                                    
+---------------------------------------------------------------------------------
+ PASA  #252-3 (UPDATE con otro inquilino: 0 filas por RLS y sin filas del motor)
+(1 row)
+
+COMMIT
+-- (4) la bitacora de UnACh no se lee desde otra organizacion ni sin inquilino
+BEGIN
+                            resultado                            
+-----------------------------------------------------------------
+ PASA  #252-4a (desde Agricola: 0 filas de la bitacora de UnACh)
+(1 row)
+
+COMMIT
+BEGIN
+                       resultado                       
+-------------------------------------------------------
+ PASA  #252-4b (sin inquilino: 0 filas de audit_event)
+(1 row)
+
+COMMIT
+-- (5) y no se escribe en la de UnACh desde otra organizacion ni sin inquilino
+BEGIN
+DO
+                              resultado                               
+----------------------------------------------------------------------
+ PASA  #252-5a (desde Agricola no se inserta en la bitacora de UnACh)
+(1 row)
+
+ROLLBACK
+BEGIN
+DO
+                         resultado                          
+------------------------------------------------------------
+ PASA  #252-5b (sin inquilino no se inserta en audit_event)
+(1 row)
+
+ROLLBACK
+-- (6) la bitacora sigue siendo append-only para el runtime
+BEGIN
+DO
+                  resultado                  
+---------------------------------------------
+ PASA  #252-6 (sin UPDATE sobre audit_event)
+(1 row)
+
+ROLLBACK
+-- (7) el esquema: RLS y FORCE intactos, triggers de 0064 fuera, el de 0046 dentro
+                                  resultado                                   
+------------------------------------------------------------------------------
+ PASA  #252-7 (audit_event con RLS+FORCE; sin triggers de 0064; 0046 intacto)
+(1 row)
+
+RESET

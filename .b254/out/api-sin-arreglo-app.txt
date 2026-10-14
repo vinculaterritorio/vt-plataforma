@@ -1,0 +1,589 @@
+npm notice run @vt/api@0.1.0 npx
+npm notice run vitest run src/admin-memberships.test.ts src/b04-ultimo-contexto-http.test.ts src/membresia-pendiente.test.ts src/invitaciones-http.test.ts src/personas-asignacion-http.test.ts
+
+[1m[46m RUN [49m[22m [36mv3.2.7 [39m[90mF:/Code/VT/.claude/worktrees/agent-afa564eb00e2262b3/apps/api[39m
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:36568) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(1) el correo que dio Google llega al directorio, sin duplicarlo en person
+[22m[39m{"timestamp":"2026-09-29T14:36:33.609Z","correlationId":"d4a30ce4-952d-4386-b86c-47c5b49d24f1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":69,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(2) quien administra la plataforma ve nombre y correo juntos
+[22m[39m{"timestamp":"2026-09-29T14:36:33.957Z","correlationId":"0da5b6eb-7217-4670-989f-088eab1a5257","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":113,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(3) sin organización se dice con una lista vacía, no con un marcador inventado
+[22m[39m{"timestamp":"2026-09-29T14:36:34.213Z","correlationId":"7b7050b5-9d00-44ff-99af-207bb762bcdd","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":37,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(4) se le asigna una organización existente y (5) la membresía queda escrita
+[22m[39m{"timestamp":"2026-09-29T14:36:34.425Z","correlationId":"9b807900-f4e9-481a-b81d-d47b6f12e763","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":500,"latencyMs":34,"errorMessage":"Error interno del servidor."}
+
+[90mstderr[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(4) se le asigna una organización existente y (5) la membresía queda escrita
+[22m[39m[error-no-controlado] status=500 correlationId=9b807900-f4e9-481a-b81d-d47b6f12e763 mensaje=new row violates row-level security policy for table "membership"
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(6) repetir la misma asignación no planta una segunda fila
+[22m[39m{"timestamp":"2026-09-29T14:36:34.811Z","correlationId":"3deeeff1-936c-4ce5-8165-796fb7b67c88","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":500,"latencyMs":115,"errorMessage":"Error interno del servidor."}
+
+[90mstderr[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(6) repetir la misma asignación no planta una segunda fila
+[22m[39m[error-no-controlado] status=500 correlationId=3deeeff1-936c-4ce5-8165-796fb7b67c88 mensaje=new row violates row-level security policy for table "membership"
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(10) asignar otra organización SUMA: la anterior sigue ahí
+[22m[39m{"timestamp":"2026-09-29T14:36:35.163Z","correlationId":"7aa047c9-bea3-4b44-a25e-4ee9be8daf66","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":500,"latencyMs":228,"errorMessage":"Error interno del servidor."}
+
+[90mstderr[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(10) asignar otra organización SUMA: la anterior sigue ahí
+[22m[39m[error-no-controlado] status=500 correlationId=7aa047c9-bea3-4b44-a25e-4ee9be8daf66 mensaje=new row violates row-level security policy for table "membership"
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(7) quien no administra la plataforma no lista ni asigna: 403 las dos veces
+[22m[39m{"timestamp":"2026-09-29T14:36:35.274Z","correlationId":"030e49aa-a346-4695-9637-59d0301e1c18","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":403,"latencyMs":1,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(7) quien no administra la plataforma no lista ni asigna: 403 las dos veces
+[22m[39m{"timestamp":"2026-09-29T14:36:35.361Z","correlationId":"46d2d457-0a50-4a2f-9fc1-483254bc8f5a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":403,"latencyMs":1,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(8) una organización que no existe se rechaza con 404, no con un 500
+[22m[39m{"timestamp":"2026-09-29T14:36:35.435Z","correlationId":"6b922051-d449-4b9c-9f65-703677772c60","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":404,"latencyMs":25,"errorMessage":"Esa organizacion no existe. Elige una del listado en vez de escribir el identificador."}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(8b) un rol fuera del catálogo se rechaza antes de tocar la base
+[22m[39m{"timestamp":"2026-09-29T14:36:35.477Z","correlationId":"6c33861b-9514-47dd-bf83-08c99fa4b43f","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":400,"latencyMs":3,"errorMessage":"Elige el rol con el que entra: gestor institucional, gestor regional o representante empresarial."}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(8c) una persona que no existe se rechaza con 404
+[22m[39m{"timestamp":"2026-09-29T14:36:35.535Z","correlationId":"3d8fa29b-b2e2-4bb8-ab8c-d6ee11ca2c56","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009fe/actions/assign-organization","status":404,"latencyMs":11,"errorMessage":"Esa persona no existe."}
+
+ [31m❯[39m src/personas-asignacion-http.test.ts [2m([22m[2m11 tests[22m[2m | [22m[31m4 failed[39m[2m)[22m[33m 3402[2mms[22m[39m
+   [33m[2m✓[22m[39m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(1) el correo que dio Google llega al directorio, sin duplicarlo en person [33m 384[2mms[22m[39m
+   [32m✓[39m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(2) quien administra la plataforma ve nombre y correo juntos[32m 283[2mms[22m[39m
+   [32m✓[39m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(3) sin organización se dice con una lista vacía, no con un marcador inventado[32m 192[2mms[22m[39m
+[31m   [31m×[31m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(4) se le asigna una organización existente y (5) la membresía queda escrita[39m[33m 376[2mms[22m[39m
+[31m     → {"error":{"code":"VT_INTERNAL_ERROR","message":"Error interno del servidor.","correlationId":"9b807900-f4e9-481a-b81d-d47b6f12e763","details":[]}}: expected 500 to be 200 // Object.is equality[39m
+[31m   [31m×[31m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(6) repetir la misma asignación no planta una segunda fila[39m[32m 223[2mms[22m[39m
+[31m     → expected 500 to be 200 // Object.is equality[39m
+[31m   [31m×[31m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(10) asignar otra organización SUMA: la anterior sigue ahí[39m[33m 353[2mms[22m[39m
+[31m     → expected 500 to be 200 // Object.is equality[39m
+   [32m✓[39m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(7) quien no administra la plataforma no lista ni asigna: 403 las dos veces[32m 213[2mms[22m[39m
+   [32m✓[39m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(8) una organización que no existe se rechaza con 404, no con un 500[32m 54[2mms[22m[39m
+   [32m✓[39m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(8b) un rol fuera del catálogo se rechaza antes de tocar la base[32m 41[2mms[22m[39m
+   [32m✓[39m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(8c) una persona que no existe se rechaza con 404[32m 57[2mms[22m[39m
+[31m   [31m×[31m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(9b) la operación queda auditada en la organización afectada, y sin PII[39m[32m 17[2mms[22m[39m
+[31m     → no se registró el evento de la asignación: expected +0 to be 1 // Object.is equality[39m
+[90mstdout[2m | src/invitaciones-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:38840) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mquien no administra no invita: 403
+[22m[39m{"timestamp":"2026-09-29T14:36:38.979Z","correlationId":"ed07fb08-bf93-4344-b59e-1f4ff1fcf12b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":403,"latencyMs":13,"errorMessage":"Tu rol no permite administrar membresías."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2minvita, y la invitacion aparece en la lista de SU organizacion
+[22m[39m{"timestamp":"2026-09-29T14:36:39.359Z","correlationId":"fdf6ee1b-3886-4709-896f-87da41cc840f","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":201,"latencyMs":164,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2minvita, y la invitacion aparece en la lista de SU organizacion
+[22m[39m{"timestamp":"2026-09-29T14:36:39.496Z","correlationId":"39150025-b81e-412e-81e9-86312cbafbee","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships/invitations","status":200,"latencyMs":55,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mla misma invitacion viva dos veces: 409
+[22m[39m{"timestamp":"2026-09-29T14:36:39.764Z","correlationId":"a47e8657-069e-4de0-8a49-d7e122b5d7d7","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":409,"latencyMs":100,"errorMessage":"Ya hay una invitación pendiente para ese correo con ese rol en esta organización."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mnadie se invita a si mismo: 409
+[22m[39m{"timestamp":"2026-09-29T14:36:39.892Z","correlationId":"9312ee3e-fbd3-46fa-8e2f-17af785d8e50","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":409,"latencyMs":35,"errorMessage":"No puedes invitarte a ti mismo. Pídeselo a otra persona que administre membresías."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mun rol inventado y un correo sin forma: 400 los dos
+[22m[39m{"timestamp":"2026-09-29T14:36:40.000Z","correlationId":"f6cb5dcc-a77e-4fb6-a6de-c35dcebffa39","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":400,"latencyMs":13,"errorMessage":"role debe ser gestor_institucional, gestor_regional o representante_empresarial."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mun rol inventado y un correo sin forma: 400 los dos
+[22m[39m{"timestamp":"2026-09-29T14:36:40.070Z","correlationId":"a2e61b30-4e09-4afa-9450-a8a1ae919051","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":400,"latencyMs":7,"errorMessage":"Escribe el correo de la persona a la que invitas."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2muna invitacion de OTRA organizacion no se puede retirar: 404, el mismo que no existe
+[22m[39m{"timestamp":"2026-09-29T14:36:40.221Z","correlationId":"d7977b69-a289-4d2c-8202-733870cdfddd","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"DELETE","endpoint":"/api/v1/admin/memberships/invitations/415c0d52-e408-4f5d-9cb1-b817c6bbf1ba","status":404,"latencyMs":42,"errorMessage":"Esa invitación no existe o ya se usó."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2muna invitacion de OTRA organizacion no se puede retirar: 404, el mismo que no existe
+[22m[39m{"timestamp":"2026-09-29T14:36:40.278Z","correlationId":"18bbf4eb-7de4-43df-8b15-628e9bf8434c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"DELETE","endpoint":"/api/v1/admin/memberships/invitations/00000000-0000-4000-8000-0000000000ff","status":404,"latencyMs":15,"errorMessage":"Esa invitación no existe o ya se usó."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mrevocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie
+[22m[39m{"timestamp":"2026-09-29T14:36:40.783Z","correlationId":"4f62e216-df1d-4e3a-885e-8f60be2c2d32","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":201,"latencyMs":103,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mrevocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie
+[22m[39m{"timestamp":"2026-09-29T14:36:41.132Z","correlationId":"a08342cb-71a0-4cc4-aa53-f83bd7bfd1c6","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-0000000f1a03/actions/revoke","status":200,"latencyMs":207,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mretira la suya, y desaparece de la lista
+[22m[39m{"timestamp":"2026-09-29T14:36:41.391Z","correlationId":"b2eb338e-4029-40c4-8fe8-bcc298d6b75e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships/invitations","status":200,"latencyMs":45,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mretira la suya, y desaparece de la lista
+[22m[39m{"timestamp":"2026-09-29T14:36:41.512Z","correlationId":"329bab7f-6e59-482b-a76e-9bee12a673ff","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"DELETE","endpoint":"/api/v1/admin/memberships/invitations/6389cab3-8d3d-4f7d-89d5-b8c137055f71","status":200,"latencyMs":39,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mretira la suya, y desaparece de la lista
+[22m[39m{"timestamp":"2026-09-29T14:36:41.640Z","correlationId":"7b1117c7-7a05-4952-9d66-bdb14d4e3bad","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships/invitations","status":200,"latencyMs":13,"errorMessage":null}
+
+ [31m❯[39m src/invitaciones-http.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 3876[2mms[22m[39m
+   [33m[2m✓[22m[39m invitaciones por correo (HTTP)[2m > [22mquien no administra no invita: 403 [33m 350[2mms[22m[39m
+   [33m[2m✓[22m[39m invitaciones por correo (HTTP)[2m > [22minvita, y la invitacion aparece en la lista de SU organizacion [33m 558[2mms[22m[39m
+   [32m✓[39m invitaciones por correo (HTTP)[2m > [22mla misma invitacion viva dos veces: 409[32m 196[2mms[22m[39m
+   [32m✓[39m invitaciones por correo (HTTP)[2m > [22mnadie se invita a si mismo: 409[32m 145[2mms[22m[39m
+   [32m✓[39m invitaciones por correo (HTTP)[2m > [22mun rol inventado y un correo sin forma: 400 los dos[32m 162[2mms[22m[39m
+   [32m✓[39m invitaciones por correo (HTTP)[2m > [22muna invitacion de OTRA organizacion no se puede retirar: 404, el mismo que no existe[32m 212[2mms[22m[39m
+[31m   [31m×[31m invitaciones por correo (HTTP)[2m > [22mrevocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie[39m[33m 953[2mms[22m[39m
+[31m     → expected 'active' to be 'revoked' // Object.is equality[39m
+   [33m[2m✓[22m[39m invitaciones por correo (HTTP)[2m > [22mretira la suya, y desaparece de la lista [33m 404[2mms[22m[39m
+[90mstdout[2m | src/admin-memberships.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:13016) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(1) representante_empresarial → GET /admin/memberships 403 VT_AUTH_FORBIDDEN sin PII
+[22m[39m{"timestamp":"2026-09-29T14:36:44.913Z","correlationId":"8bf15e6e-1399-48b6-8f73-fcdfd95031c9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/memberships","status":403,"latencyMs":5,"errorMessage":"Tu rol no permite administrar membresías."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(2) María contexto UnACh → GET 200 con su propia fila (shape del contrato)
+[22m[39m{"timestamp":"2026-09-29T14:36:45.112Z","correlationId":"232b7d44-afb2-4399-88ee-d90b336efd6e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships","status":200,"latencyMs":65,"errorMessage":null}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG
+[22m[39m{"timestamp":"2026-09-29T14:36:45.599Z","correlationId":"73e38063-b9f3-41ea-94ed-2f22579f392e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships","status":500,"latencyMs":203,"errorMessage":"Error interno del servidor."}
+
+[90mstderr[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG
+[22m[39m[error-no-controlado] status=500 correlationId=73e38063-b9f3-41ea-94ed-2f22579f392e mensaje=new row violates row-level security policy for table "membership"
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(3b) POST repetido con la activa existente → 409 VT_CONFLICT
+[22m[39m{"timestamp":"2026-09-29T14:36:45.859Z","correlationId":"c48e3b10-ed27-418a-98c6-2895dbf7bd0e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships","status":500,"latencyMs":67,"errorMessage":"Error interno del servidor."}
+
+[90mstderr[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(3b) POST repetido con la activa existente → 409 VT_CONFLICT
+[22m[39m[error-no-controlado] status=500 correlationId=c48e3b10-ed27-418a-98c6-2895dbf7bd0e mensaje=new row violates row-level security policy for table "membership"
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(4) revoke de esa membresía → 200 + MembershipRevoked + desaparece de /contexts de Carla
+[22m[39m{"timestamp":"2026-09-29T14:36:45.948Z","correlationId":"eeeb7661-9101-4e49-9595-bba1fb423f7b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/undefined/actions/revoke","status":404,"latencyMs":20,"errorMessage":"La membresía no existe o no está disponible."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(4b) reactivar esa membresía → 200 + exactamente 1 fila por cambio, todas con actor
+[22m[39m{"timestamp":"2026-09-29T14:36:46.193Z","correlationId":"e7c3a69d-dd8d-4c07-873f-bee5a04c3cb4","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/undefined/actions/reactivate","status":404,"latencyMs":82,"errorMessage":"La membresía no existe o no está disponible."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(4c) POST alta sobre la revocada → 200, misma fila reactivada, 1 fila de auditoría por cambio
+[22m[39m{"timestamp":"2026-09-29T14:36:46.363Z","correlationId":"cf715ec6-7875-437e-930d-3ffd22abefa0","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/undefined/actions/revoke","status":404,"latencyMs":80,"errorMessage":"La membresía no existe o no está disponible."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(5) revocar la PROPIA membresía del contexto activo → 409 VT_CONFLICT
+[22m[39m{"timestamp":"2026-09-29T14:36:46.621Z","correlationId":"f6cfd82b-98e6-4d94-8390-1621dbc44cce","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-000000000011/actions/revoke","status":409,"latencyMs":159,"errorMessage":"No puedes revocar la membresía de tu propio contexto activo: te quedarías sin acceso. Pide a otra persona administradora que lo haga."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(5) revocar la PROPIA membresía del contexto activo → 409 VT_CONFLICT
+[22m[39m{"timestamp":"2026-09-29T14:36:46.803Z","correlationId":"e332c4a6-f2c4-4f4e-bd1a-1bc4309bf835","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships","status":200,"latencyMs":90,"errorMessage":null}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(6) membresía de OTRA organización por id → 404 indistinguible
+[22m[39m{"timestamp":"2026-09-29T14:36:46.927Z","correlationId":"2783f705-d525-4a26-bbf9-d74249182608","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-000000000014/actions/revoke","status":404,"latencyMs":47,"errorMessage":"La membresía no existe o no está disponible."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(6) membresía de OTRA organización por id → 404 indistinguible
+[22m[39m{"timestamp":"2026-09-29T14:36:47.023Z","correlationId":"20ccc518-cc22-48ca-9200-f34149c9a0bb","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-0000000000ff/actions/revoke","status":404,"latencyMs":33,"errorMessage":"La membresía no existe o no está disponible."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(extra) GET /admin/persons: sin q → 400; q='car' → Carla con vtIdentityId (PROPUESTA CB3-2)
+[22m[39m{"timestamp":"2026-09-29T14:36:47.095Z","correlationId":"fc92704b-fc8d-4063-94f6-af3748f599dd","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons","status":400,"latencyMs":8,"errorMessage":"Escribe al menos 2 caracteres para buscar personas."}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(extra) GET /admin/persons: sin q → 400; q='car' → Carla con vtIdentityId (PROPUESTA CB3-2)
+[22m[39m{"timestamp":"2026-09-29T14:36:47.234Z","correlationId":"3bb633b2-8ffa-4562-8048-2a6516511a21","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons","status":200,"latencyMs":22,"errorMessage":null}
+
+[90mstdout[2m | src/admin-memberships.test.ts[2m > [22m[2mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m[2m(extra) GET /admin/persons dice CUÁNTAS hay, no sólo las que caben
+[22m[39m{"timestamp":"2026-09-29T14:36:47.371Z","correlationId":"783d8682-334f-4a1c-81de-e3d6920a3436","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons","status":200,"latencyMs":60,"errorMessage":null}
+
+ [31m❯[39m src/admin-memberships.test.ts [2m([22m[2m11 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 3310[2mms[22m[39m
+   [33m[2m✓[22m[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(1) representante_empresarial → GET /admin/memberships 403 VT_AUTH_FORBIDDEN sin PII [33m 419[2mms[22m[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(2) María contexto UnACh → GET 200 con su propia fila (shape del contrato)[32m 237[2mms[22m[39m
+[31m   [31m×[31m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG[39m[33m 531[2mms[22m[39m
+[31m     → expected 500 to be 201 // Object.is equality[39m
+[31m   [31m×[31m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(3b) POST repetido con la activa existente → 409 VT_CONFLICT[39m[32m 179[2mms[22m[39m
+[31m     → expected 500 to be 409 // Object.is equality[39m
+[31m   [31m×[31m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(4) revoke de esa membresía → 200 + MembershipRevoked + desaparece de /contexts de Carla[39m[32m 84[2mms[22m[39m
+[31m     → expected 404 to be 200 // Object.is equality[39m
+[31m   [31m×[31m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(4b) reactivar esa membresía → 200 + exactamente 1 fila por cambio, todas con actor[39m[32m 237[2mms[22m[39m
+[31m     → expected 404 to be 200 // Object.is equality[39m
+[31m   [31m×[31m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(4c) POST alta sobre la revocada → 200, misma fila reactivada, 1 fila de auditoría por cambio[39m[32m 174[2mms[22m[39m
+[31m     → expected 404 to be 200 // Object.is equality[39m
+   [33m[2m✓[22m[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(5) revocar la PROPIA membresía del contexto activo → 409 VT_CONFLICT [33m 436[2mms[22m[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(6) membresía de OTRA organización por id → 404 indistinguible[32m 216[2mms[22m[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(extra) GET /admin/persons: sin q → 400; q='car' → Carla con vtIdentityId (PROPUESTA CB3-2)[32m 214[2mms[22m[39m
+   [32m✓[39m R-2: /admin/memberships (HTTP real, PG real)[2m > [22m(extra) GET /admin/persons dice CUÁNTAS hay, no sólo las que caben[32m 133[2mms[22m[39m
+[90mstdout[2m | src/membresia-pendiente.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [31m❯[39m src/membresia-pendiente.test.ts [2m([22m[2m8 tests[22m[2m | [22m[31m5 failed[39m[2m)[22m[33m 1245[2mms[22m[39m
+   [32m✓[39m 0060: invitar por correo a quien todavia no ha entrado[2m > [22msin correo verificado no concede nada, y la invitacion sigue viva[32m 14[2mms[22m[39m
+[31m   [31m×[31m 0060: invitar por correo a quien todavia no ha entrado[2m > [22mcon correo verificado concede la membresia y marca la invitacion[39m[32m 50[2mms[22m[39m
+[31m     → new row violates row-level security policy for table "membership"[39m
+[31m   [31m×[31m 0060: invitar por correo a quien todavia no ha entrado[2m > [22muna segunda vez no concede nada: la invitacion ya es historia[39m[32m 24[2mms[22m[39m
+[31m     → new row violates row-level security policy for table "membership"[39m
+[31m   [31m×[31m 0060: invitar por correo a quien todavia no ha entrado[2m > [22mreactiva una membresia REVOCADA en vez de tragarse la invitacion[39m[32m 42[2mms[22m[39m
+[31m     → expected undefined to be 'revoked' // Object.is equality[39m
+[31m   [31m×[31m 0060: invitar por correo a quien todavia no ha entrado[2m > [22mla constancia cae en la organizacion que CONCEDIO, no en la mas antigua[39m[32m 61[2mms[22m[39m
+[31m     → duplicate key value violates unique constraint "membresia_pendiente_viva_unica"[39m
+   [32m✓[39m 0060: invitar por correo a quien todavia no ha entrado[2m > [22mcon el aprovisionamiento automatico APAGADO (el valor de produccion)[2m > [22msin invitacion viva no se crea identidad: la puerta sigue cerrada[32m 44[2mms[22m[39m
+   [32m✓[39m 0060: invitar por correo a quien todavia no ha entrado[2m > [22mcon el aprovisionamiento automatico APAGADO (el valor de produccion)[2m > [22mcon invitacion viva pero correo SIN verificar, tampoco[32m 16[2mms[22m[39m
+[31m   [31m×[31m 0060: invitar por correo a quien todavia no ha entrado[2m > [22mcon el aprovisionamiento automatico APAGADO (el valor de produccion)[2m > [22mcon invitacion viva y correo verificado, entra[39m[32m 104[2mms[22m[39m
+[31m     → new row violates row-level security policy for table "membership"[39m
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:36976) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2msin haber activado nada nunca, no recuerda ninguna organización
+[22m[39m{"timestamp":"2026-09-29T14:36:52.275Z","correlationId":"9d464d0d-a221-45f8-af42-ec4361394bc3","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":39,"errorMessage":null}
+
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2mactivar un contexto lo recuerda, y la respuesta ya lo dice
+[22m[39m{"timestamp":"2026-09-29T14:36:52.398Z","correlationId":"91c194fe-95ea-4ac8-9888-d6096dadeac9","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":200,"latencyMs":70,"errorMessage":null}
+
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2my OTRA sesión de la misma identidad lo recupera: sobrevive a la rotación del sid
+[22m[39m{"timestamp":"2026-09-29T14:36:52.499Z","correlationId":"e6f4d7e1-8599-403e-bc95-fd1a245653df","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":33,"errorMessage":null}
+
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2mcambiar de contexto mueve el recuerdo, no lo acumula
+[22m[39m{"timestamp":"2026-09-29T14:36:52.861Z","correlationId":"da17c903-c068-4441-b28d-01d563803ad4","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":200,"latencyMs":252,"errorMessage":null}
+
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2mcambiar de contexto mueve el recuerdo, no lo acumula
+[22m[39m{"timestamp":"2026-09-29T14:36:52.919Z","correlationId":"9fafe770-dec7-416f-ba45-80338688d5fb","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":6,"errorMessage":null}
+
+ [31m❯[39m src/b04-ultimo-contexto-http.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 1520[2mms[22m[39m
+   [32m✓[39m B-04 · la aplicación recuerda el último contexto usado[2m > [22msin haber activado nada nunca, no recuerda ninguna organización[32m 203[2mms[22m[39m
+[31m   [31m×[31m B-04 · la aplicación recuerda el último contexto usado[2m > [22mactivar un contexto lo recuerda, y la respuesta ya lo dice[39m[32m 143[2mms[22m[39m
+[31m     → la organización no quedó escrita en membership: la mitad servidor de B-04 no corrió: expected null to be '00000000-0000-4000-8000-000000000001' // Object.is equality[39m
+[31m   [31m×[31m B-04 · la aplicación recuerda el último contexto usado[2m > [22my OTRA sesión de la misma identidad lo recupera: sobrevive a la rotación del sid[39m[32m 71[2mms[22m[39m
+[31m     → el recuerdo no cruzó de una sesión a otra: está guardado en el sitio equivocado: expected null to be '00000000-0000-4000-8000-000000000001' // Object.is equality[39m
+[31m   [31m×[31m B-04 · la aplicación recuerda el último contexto usado[2m > [22mcambiar de contexto mueve el recuerdo, no lo acumula[39m[33m 423[2mms[22m[39m
+[31m     → sigue recordando la organización anterior tras cambiar de contexto: expected null to be '00000000-0000-4000-8000-000000000002' // Object.is equality[39m
+
+[31m⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 18 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/admin-memberships.test.ts[2m > [22mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m(3) POST alta de Carla como representante_empresarial en UnACh → 201 + MembershipCreated en PG
+[31m[1mAssertionError[22m: expected 500 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 500[39m
+
+[36m [2m❯[22m src/admin-memberships.test.ts:[2m150:24[22m[39m
+    [90m148| [39m      role[33m:[39m [32m"representante_empresarial"[39m[33m,[39m
+    [90m149| [39m    })[33m;[39m
+    [90m150| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m151| [39m    [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m152| [39m    createdMembershipId [33m=[39m body[33m.[39mmembershipId[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/admin-memberships.test.ts[2m > [22mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m(3b) POST repetido con la activa existente → 409 VT_CONFLICT
+[31m[1mAssertionError[22m: expected 500 to be 409 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 409[39m
+[31m+ 500[39m
+
+[36m [2m❯[22m src/admin-memberships.test.ts:[2m191:24[22m[39m
+    [90m189| [39m      role[33m:[39m [32m"representante_empresarial"[39m[33m,[39m
+    [90m190| [39m    })[33m;[39m
+    [90m191| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m409[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m192| [39m    [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m193| [39m    [34mexpect[39m(body[33m.[39merror[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m"VT_CONFLICT"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/admin-memberships.test.ts[2m > [22mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m(4) revoke de esa membresía → 200 + MembershipRevoked + desaparece de /contexts de Carla
+[31m[1mAssertionError[22m: expected 404 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 404[39m
+
+[36m [2m❯[22m src/admin-memberships.test.ts:[2m198:24[22m[39m
+    [90m196| [39m  it("(4) revoke de esa membresía → 200 + MembershipRevoked + desapare…
+    [90m197| [39m    const res = await post(`/admin/memberships/${createdMembershipId}/…
+    [90m198| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m199| [39m    [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m200| [39m    [34mexpect[39m(body[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m"revoked"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/admin-memberships.test.ts[2m > [22mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m(4b) reactivar esa membresía → 200 + exactamente 1 fila por cambio, todas con actor
+[31m[1mAssertionError[22m: expected 404 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 404[39m
+
+[36m [2m❯[22m src/admin-memberships.test.ts:[2m238:24[22m[39m
+    [90m236| [39m  it("(4b) reactivar esa membresía → 200 + exactamente 1 fila por camb…
+    [90m237| [39m    const res = await post(`/admin/memberships/${createdMembershipId}/…
+    [90m238| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m239| [39m    [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m240| [39m    [34mexpect[39m(body[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m"active"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/admin-memberships.test.ts[2m > [22mR-2: /admin/memberships (HTTP real, PG real)[2m > [22m(4c) POST alta sobre la revocada → 200, misma fila reactivada, 1 fila de auditoría por cambio
+[31m[1mAssertionError[22m: expected 404 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 404[39m
+
+[36m [2m❯[22m src/admin-memberships.test.ts:[2m271:24[22m[39m
+    [90m269| [39m  it("(4c) POST alta sobre la revocada → 200, misma fila reactivada, 1…
+    [90m270| [39m    const rev = await post(`/admin/memberships/${createdMembershipId}/…
+    [90m271| [39m    [34mexpect[39m(rev[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m272| [39m
+    [90m273| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpost[39m([32m"/admin/memberships"[39m[33m,[39m [33mSID_MARIA[39m[33m,[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/b04-ultimo-contexto-http.test.ts[2m > [22mB-04 · la aplicación recuerda el último contexto usado[2m > [22mactivar un contexto lo recuerda, y la respuesta ya lo dice
+[31m[1mAssertionError[22m: la organización no quedó escrita en membership: la mitad servidor de B-04 no corrió: expected null to be '00000000-0000-4000-8000-000000000001' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"00000000-0000-4000-8000-000000000001"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m src/b04-ultimo-contexto-http.test.ts:[2m132:7[22m[39m
+    [90m130| [39m      filas[33m.[39mrows[[34m0[39m][33m?.[39mlast_organization_id[33m,[39m
+    [90m131| [39m      "la organización no quedó escrita en membership: la mitad servid…
+    [90m132| [39m    )[33m.[39m[34mtoBe[39m([33mORG_UNACH[39m)[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m133| [39m  })[33m;[39m
+    [90m134| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/b04-ultimo-contexto-http.test.ts[2m > [22mB-04 · la aplicación recuerda el último contexto usado[2m > [22my OTRA sesión de la misma identidad lo recupera: sobrevive a la rotación del sid
+[31m[1mAssertionError[22m: el recuerdo no cruzó de una sesión a otra: está guardado en el sitio equivocado: expected null to be '00000000-0000-4000-8000-000000000001' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"00000000-0000-4000-8000-000000000001"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m src/b04-ultimo-contexto-http.test.ts:[2m144:7[22m[39m
+    [90m142| [39m      s[33m.[39mlastOrganizationId[33m,[39m
+    [90m143| [39m      "el recuerdo no cruzó de una sesión a otra: está guardado en el …
+    [90m144| [39m    )[33m.[39m[34mtoBe[39m([33mORG_UNACH[39m)[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m145| [39m  })[33m;[39m
+    [90m146| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/b04-ultimo-contexto-http.test.ts[2m > [22mB-04 · la aplicación recuerda el último contexto usado[2m > [22mcambiar de contexto mueve el recuerdo, no lo acumula
+[31m[1mAssertionError[22m: sigue recordando la organización anterior tras cambiar de contexto: expected null to be '00000000-0000-4000-8000-000000000002' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"00000000-0000-4000-8000-000000000002"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m src/b04-ultimo-contexto-http.test.ts:[2m168:7[22m[39m
+    [90m166| [39m      s[33m.[39mlastOrganizationId[33m,[39m
+    [90m167| [39m      "sigue recordando la organización anterior tras cambiar de conte…
+    [90m168| [39m    )[33m.[39m[34mtoBe[39m([33mORG_ST_NUBLE[39m)[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m169| [39m
+    [90m170| [39m    // Y la de UnACh dejó de ser la última: se comprueba por el lado q…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/invitaciones-http.test.ts[2m > [22minvitaciones por correo (HTTP)[2m > [22mrevocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie
+[31m[1mAssertionError[22m: expected 'active' to be 'revoked' // Object.is equality[39m
+
+Expected: [32m"revoked"[39m
+Received: [31m"active"[39m
+
+[36m [2m❯[22m src/invitaciones-http.test.ts:[2m322:31[22m[39m
+    [90m320| [39m      [[33mMEMB_F1[39m][33m,[39m
+    [90m321| [39m    )[33m;[39m
+    [90m322| [39m    [34mexpect[39m(m[33m.[39mrows[[34m0[39m][33m![39m[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m"revoked"[39m)[33m;[39m
+    [90m   | [39m                              [31m^[39m
+    [90m323| [39m
+    [90m324| [39m    // La retirada no es un borrado mudo: deja su constancia, sin el c…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/membresia-pendiente.test.ts[2m > [22m0060: invitar por correo a quien todavia no ha entrado[2m > [22mcon correo verificado concede la membresia y marca la invitacion
+[31m[1merror[22m: new row violates row-level security policy for table "membership"[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/pg@8.23.0/node_modules/pg/lib/client.js:[2m694:17[22m[39m
+[36m [2m❯[22m concederMembresiasPendientes src/db/membresia-pendiente.repository.ts:[2m243:17[22m[39m
+    [90m241| [39m       * historia del alta-- y no de otra forma inventada aquí.
+    [90m242| [39m       */[39m
+    [90m243| [39m      [35mconst[39m m [33m=[39m [35mawait[39m client[33m.[39m[34mquery[39m(
+    [90m   | [39m                [31m^[39m
+    [90m244| [39m        `INSERT INTO membership (vt_identity_id, organization_id, role…
+    [90m245| [39m         VALUES ($1, $2, $3, 'active')
+[90m [2m❯[22m src/membresia-pendiente.test.ts:[2m158:12[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/membresia-pendiente.test.ts[2m > [22m0060: invitar por correo a quien todavia no ha entrado[2m > [22muna segunda vez no concede nada: la invitacion ya es historia
+[31m[1merror[22m: new row violates row-level security policy for table "membership"[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/pg@8.23.0/node_modules/pg/lib/client.js:[2m694:17[22m[39m
+[36m [2m❯[22m concederMembresiasPendientes src/db/membresia-pendiente.repository.ts:[2m243:17[22m[39m
+    [90m241| [39m       * historia del alta-- y no de otra forma inventada aquí.
+    [90m242| [39m       */[39m
+    [90m243| [39m      [35mconst[39m m [33m=[39m [35mawait[39m client[33m.[39m[34mquery[39m(
+    [90m   | [39m                [31m^[39m
+    [90m244| [39m        `INSERT INTO membership (vt_identity_id, organization_id, role…
+    [90m245| [39m         VALUES ($1, $2, $3, 'active')
+[90m [2m❯[22m src/membresia-pendiente.test.ts:[2m169:12[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/membresia-pendiente.test.ts[2m > [22m0060: invitar por correo a quien todavia no ha entrado[2m > [22mreactiva una membresia REVOCADA en vez de tragarse la invitacion
+[31m[1mAssertionError[22m: expected undefined to be 'revoked' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"revoked"
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/membresia-pendiente.test.ts:[2m179:41[22m[39m
+    [90m177| [39m      [[33mIDENTIDAD[39m[33m,[39m [33mORG[39m[33m,[39m [33mROL[39m][33m,[39m
+    [90m178| [39m    )[33m;[39m
+    [90m179| [39m    [34mexpect[39m(([35mawait[39m [34mmembresia[39m())[33m?.[39mstatus)[33m.[39m[34mtoBe[39m([32m"revoked"[39m)[33m;[39m
+    [90m   | [39m                                        [31m^[39m
+    [90m180| [39m
+    [90m181| [39m    [35mawait[39m [34minvitar[39m([33mCORREO[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/membresia-pendiente.test.ts[2m > [22m0060: invitar por correo a quien todavia no ha entrado[2m > [22mla constancia cae en la organizacion que CONCEDIO, no en la mas antigua
+[31m[1merror[22m: duplicate key value violates unique constraint "membresia_pendiente_viva_unica"[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/pg-pool@3.14.0_pg@8.23.0/node_modules/pg-pool/index.js:[2m45:11[22m[39m
+[36m [2m❯[22m src/membresia-pendiente.test.ts:[2m207:5[22m[39m
+    [90m205| [39m    )[33m;[39m
+    [90m206| [39m
+    [90m207| [39m    [35mawait[39m [34minvitar[39m([33mCORREO[39m)[33m;[39m
+    [90m   | [39m    [31m^[39m
+    [90m208| [39m    const concedidas = await concederMembresiasPendientes(IDENTIDAD, C…
+    [90m209| [39m    [34mexpect[39m(concedidas)[33m.[39m[34mtoHaveLength[39m([34m1[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/membresia-pendiente.test.ts[2m > [22m0060: invitar por correo a quien todavia no ha entrado[2m > [22mcon el aprovisionamiento automatico APAGADO (el valor de produccion)[2m > [22mcon invitacion viva y correo verificado, entra
+[31m[1merror[22m: new row violates row-level security policy for table "membership"[39m
+[90m [2m❯[22m ../../node_modules/.pnpm/pg@8.23.0/node_modules/pg/lib/client.js:[2m694:17[22m[39m
+[36m [2m❯[22m concederMembresiasPendientes src/db/membresia-pendiente.repository.ts:[2m243:17[22m[39m
+    [90m241| [39m       * historia del alta-- y no de otra forma inventada aquí.
+    [90m242| [39m       */[39m
+    [90m243| [39m      [35mconst[39m m [33m=[39m [35mawait[39m client[33m.[39m[34mquery[39m(
+    [90m   | [39m                [31m^[39m
+    [90m244| [39m        `INSERT INTO membership (vt_identity_id, organization_id, role…
+    [90m245| [39m         VALUES ($1, $2, $3, 'active')
+[90m [2m❯[22m src/membresia-pendiente.test.ts:[2m260:9[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/personas-asignacion-http.test.ts[2m > [22mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(4) se le asigna una organización existente y (5) la membresía queda escrita
+[31m[1mAssertionError[22m: {"error":{"code":"VT_INTERNAL_ERROR","message":"Error interno del servidor.","correlationId":"9b807900-f4e9-481a-b81d-d47b6f12e763","details":[]}}: expected 500 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 500[39m
+
+[36m [2m❯[22m src/personas-asignacion-http.test.ts:[2m197:46[22m[39m
+    [90m195| [39m    })[33m;[39m
+    [90m196| [39m    const body = (await res.json()) as { resultado: string; organizati…
+    [90m197| [39m    [34mexpect[39m(res[33m.[39mstatus[33m,[39m [33mJSON[39m[33m.[39m[34mstringify[39m(body))[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                                             [31m^[39m
+    [90m198| [39m    [34mexpect[39m(body[33m.[39mresultado)[33m.[39m[34mtoBe[39m([32m"creada"[39m)[33m;[39m
+    [90m199| [39m    [34mexpect[39m(body[33m.[39morganizationId)[33m.[39m[34mtoBe[39m([33mORG_UBB[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/personas-asignacion-http.test.ts[2m > [22mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(6) repetir la misma asignación no planta una segunda fila
+[31m[1mAssertionError[22m: expected 500 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 500[39m
+
+[36m [2m❯[22m src/personas-asignacion-http.test.ts:[2m222:24[22m[39m
+    [90m220| [39m      role[33m:[39m [32m"gestor_institucional"[39m[33m,[39m
+    [90m221| [39m    })[33m;[39m
+    [90m222| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m223| [39m    expect(((await res.json()) as { resultado: string }).resultado).to…
+    [90m224| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/personas-asignacion-http.test.ts[2m > [22mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(10) asignar otra organización SUMA: la anterior sigue ahí
+[31m[1mAssertionError[22m: expected 500 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 500[39m
+
+[36m [2m❯[22m src/personas-asignacion-http.test.ts:[2m238:24[22m[39m
+    [90m236| [39m      role[33m:[39m [32m"representante_empresarial"[39m[33m,[39m
+    [90m237| [39m    })[33m;[39m
+    [90m238| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m239| [39m
+    [90m240| [39m    [35mconst[39m filas [33m=[39m [35mawait[39m migrator[33m.[39m[34mquery[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/18]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/personas-asignacion-http.test.ts[2m > [22mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(9b) la operación queda auditada en la organización afectada, y sin PII
+[31m[1mAssertionError[22m: no se registró el evento de la asignación: expected +0 to be 1 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/personas-asignacion-http.test.ts:[2m330:73[22m[39m
+    [90m328| [39m    )) as { event_type: string; organization_id: string; detalle: stri…
+    [90m329| [39m
+    [90m330| [39m    expect(eventos.length, "no se registró el evento de la asignación"…
+    [90m   | [39m                                                                        [31m^[39m
+    [90m331| [39m    [34mexpect[39m(eventos[[34m0[39m][33m.[39mevent_type)[33m.[39m[34mtoBe[39m([32m"MembershipCreated"[39m)[33m;[39m
+    [90m332| [39m    [34mexpect[39m(eventos[[34m0[39m][33m.[39morganization_id)[33m.[39m[34mtoBe[39m([33mORG_UBB[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/18]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m5 failed[39m[22m[90m (5)[39m
+[2m      Tests [22m [1m[31m18 failed[39m[22m[2m | [22m[1m[32m24 passed[39m[22m[90m (42)[39m
+[2m   Start at [22m 11:36:26
+[2m   Duration [22m 26.87s[2m (transform 3.28s, setup 60ms, collect 10.97s, tests 13.35s, environment 1ms, prepare 711ms)[22m
+

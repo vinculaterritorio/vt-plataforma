@@ -1,0 +1,17 @@
+BEGIN
+SET
+=== (1) DEBE PASAR: primera sesión fija el contexto UBB y se cierra por logout ===
+INSERT 0 1
+UPDATE 1
+UPDATE 1
+=== (2) DEBE PASAR: reingreso, la sesión nueva fija el MISMO contexto ===
+INSERT 0 1
+UPDATE 1
+=== (3) DEBE PASAR: segundo dispositivo, otra sesión VIVA nace con el mismo contexto ===
+INSERT 0 1
+=== (4) DEBE PASAR: quedan una revocada y dos vivas, las tres con el contexto UBB ===
+DO
+=== (5) DEBE FALLAR: el contexto sigue siendo coherente o no existe (0004) ===
+SAVEPOINT
+ROLLBACK
+ROLLBACK

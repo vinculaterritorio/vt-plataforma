@@ -1,0 +1,7 @@
+psql:<stdin>:16: ERROR:  new row for relation "internship_opportunity" violates check constraint "internship_opportunity_publicada_con_plazo"
+psql:<stdin>:43: ERROR:  new row for relation "internship_application" violates check constraint "internship_application_seleccion_humana"
+psql:<stdin>:51: ERROR:  insert or update on table "internship_assignment" violates foreign key constraint "internship_assignment_de_seleccionada"
+DETAIL:  Key is not present in table "internship_application".
+psql:<stdin>:69: ERROR:  new row for relation "internship_application" violates check constraint "internship_application_descarte_con_motivo"
+psql:<stdin>:75: ERROR:  new row for relation "internship_assignment" violates check constraint "internship_assignment_cierre_coherente"
+psql:<stdin>:83: ERROR:  permission denied for table internship_checkpoint

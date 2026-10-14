@@ -1,0 +1,81 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+=== (1) EL LADO QUE DEBE PASAR: una llamada con su consumo ===
+INSERT 0 1
+ provider |         model         | total_tokens | agent_code 
+----------+-----------------------+--------------+------------
+ gemini   | gemini-2.5-flash-lite |          955 | AI-01
+(1 row)
+
+
+=== (2) EL LADO QUE DEBE PASAR: una caida, sin consumo conocido ===
+INSERT 0 1
+    outcome    | consumo_desconocido 
+---------------+---------------------
+ no_disponible | t
+(1 row)
+
+     ^ NULL, no cero: no lo sabemos
+
+=== (3) DEBE FALLAR: corregir lo ya registrado ===
+SAVEPOINT
+     ^ sin permiso de UPDATE: si una llamada salio cara, eso es justo lo
+       que hay que poder mirar en tres meses
+ROLLBACK
+
+=== (4) DEBE FALLAR: borrarlo ===
+SAVEPOINT
+ROLLBACK
+
+=== (5) DEBE FALLAR: un desenlace inventado ===
+SAVEPOINT
+ROLLBACK
+
+=== (6) DEBE FALLAR: un consumo negativo ===
+SAVEPOINT
+     ^ un negativo contamina cualquier suma posterior
+ROLLBACK
+
+=== (7) DEBE FALLAR: una funcion que no esta en el catalogo de ANX-09 ===
+SAVEPOINT
+     ^ ese literal era lo que se escribia antes de 0024. Ninguna suma por
+       agente lo podia cruzar con nada, y la tabla no admite UPDATE
+ROLLBACK
+
+=== (8) DEBE FALLAR: un agente que no existe en el catalogo ===
+SAVEPOINT
+     ^ clave foranea a ai_agent: el catalogo esta en una tabla, no en una
+       copia de la lista dentro de otro CHECK
+ROLLBACK
+
+=== (9) DEBE FALLAR: la aplicacion tocando el catalogo de agentes ===
+SAVEPOINT
+     ^ el kill switch por agente se acciona con una migracion revisada, no
+       desde la aplicacion: solo tiene SELECT
+ROLLBACK
+
+=== (10) EL LADO QUE DEBE PASAR: la aplicacion LEE el catalogo ===
+ code  | enabled |       provider       
+-------+---------+----------------------
+ AI-01 | t       | (hereda del entorno)
+(1 row)
+
+
+=== (11) La otra organizacion no ve lo que gasto esta ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+ ve_el_gasto_ajeno 
+-------------------
+                 0
+(1 row)
+
+     ^ 0: cuanto gasta una institucion en IA es cosa suya
+ROLLBACK

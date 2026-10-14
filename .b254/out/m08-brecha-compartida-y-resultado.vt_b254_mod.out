@@ -1,0 +1,143 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+=== (1) EL LADO QUE DEBE PASAR: brecha de un sector, con etiqueta ===
+INSERT 0 1
+          title           | scope_type | visibility | clusterable 
+--------------------------+------------+------------+-------------
+ Manejo de cadena de frio | sector     | ecosistema | t
+(1 row)
+
+
+=== (2) DEBE FALLAR: brecha de una empresa sin decir cual ===
+SAVEPOINT
+     ^ «empresa» exige la organizacion; si no, no se sabe de quien es la brecha
+ROLLBACK
+
+=== (3) DEBE FALLAR: brecha de un sector CON organizacion ===
+SAVEPOINT
+     ^ el otro lado del o-uno-o-el-otro: un ambito es uno solo
+ROLLBACK
+
+=== (4) EL LADO QUE DEBE PASAR: una brecha NO compartida ===
+INSERT 0 1
+        title        |  visibility   | clusterable 
+---------------------+---------------+-------------
+ Uso interno del ERP | institucional | f
+(1 row)
+
+     ^ clusterable = false: nadie la agrupa
+
+=== (5) EL LADO QUE DEBE PASAR: crear el grupo y meter la compartida ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+ agrupadas 
+-----------
+         1
+(1 row)
+
+
+=== (6) DEBE FALLAR: agrupar una brecha que su duena no comparte ===
+SAVEPOINT
+     ^ clave foranea compuesta contra `clusterable`: la comprobacion de
+       claves se salta RLS, pero no se salta el VALOR de la columna
+ROLLBACK
+
+=== (7) EL LADO QUE DEBE PASAR: oferta y participacion ===
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+  status  
+----------
+ inscrita
+(1 row)
+
+
+=== (8) DEBE FALLAR: finalizar sin resultado (RF-008) ===
+SAVEPOINT
+     ^ «finalizada» sin resultado no dice nada de nadie
+ROLLBACK
+
+=== (9) EL LADO QUE DEBE PASAR: finalizar con fecha y resultado ===
+UPDATE 1
+   status   |  result  | con_fecha 
+------------+----------+-----------
+ finalizada | aprobada | t
+(1 row)
+
+
+=== (10) La otra organizacion ve la compartida y no la interna ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+ ve_la_compartida 
+------------------
+                1
+(1 row)
+
+ ve_la_interna 
+---------------
+             0
+(1 row)
+
+     ^ 1 y 0
+
+=== (11) EL LADO QUE DEBE PASAR: la duena retira, y el motor deshace la agrupacion ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+UPDATE 1
+  visibility   | clusterable 
+---------------+-------------
+ institucional | f
+(1 row)
+
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+DO
+
+=== (12) DEBE FALLAR: la duena de la brecha no la mete en el grupo de otra ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+UPDATE 1
+SAVEPOINT
+     ^ 0035 le abre SELECT y DELETE sobre las filas de SU brecha, y nada mas:
+       poner una brecha dentro de un grupo sigue siendo cosa de quien lo armo
+ROLLBACK
+
+=== (13) DEBE FALLAR EN SILENCIO: esa apertura solo alcanza a SU brecha ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 1
+INSERT 0 1
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+DELETE 0
+     ^ DELETE 0, y no un error: la brecha es de UnACh. RLS no rechaza, deja
+       la fila fuera de alcance, que es como se comporta el resto del sistema
+ROLLBACK

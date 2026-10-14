@@ -1,0 +1,9 @@
+psql:<stdin>:35: ERROR:  new row for relation "file_asset" violates check constraint "file_asset_un_solo_dueno"
+psql:<stdin>:43: ERROR:  new row for relation "file_asset" violates check constraint "file_asset_un_solo_dueno"
+psql:<stdin>:59: ERROR:  new row for relation "meeting_participant" violates check constraint "meeting_participant_identificado"
+psql:<stdin>:66: ERROR:  new row for relation "meeting_participant" violates check constraint "meeting_participant_identificado"
+psql:<stdin>:73: ERROR:  duplicate key value violates unique constraint "meeting_participant_unico"
+psql:<stdin>:87: ERROR:  new row for relation "meeting_agreement" violates check constraint "meeting_agreement_cierre_coherente"
+psql:<stdin>:101: ERROR:  new row for relation "meeting_agreement" violates check constraint "meeting_agreement_descripcion"
+psql:<stdin>:114: ERROR:  duplicate key value violates unique constraint "meeting_minutes_unica"
+psql:<stdin>:140: ERROR:  permission denied for table meeting_minutes

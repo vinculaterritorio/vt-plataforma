@@ -1,0 +1,3 @@
+psql:<stdin>:34: ERROR:  new row violates row-level security policy for table "organization_cobertura"
+psql:<stdin>:52: ERROR:  new row for relation "organization_cobertura" violates check constraint "cobertura_comuna_es_de_su_region"
+psql:<stdin>:60: ERROR:  duplicate key value violates unique constraint "organization_cobertura_unica"

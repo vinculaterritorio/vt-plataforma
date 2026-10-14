@@ -1,0 +1,83 @@
+SET
+== Datos de partida: Org A y Org B, cada una con una necesidad privada ==
+VT-TST-VS01-014 — RLS default deny: sin contexto no se ve ninguna fila
+BEGIN
+                   resultado                   
+-----------------------------------------------
+ PASA  VT-TST-VS01-014 (sin contexto: 0 filas)
+(1 row)
+
+COMMIT
+VT-TST-VS01-011 — Usuario de Org A no lee la Need de Org B por ID directo
+BEGIN
+              set_config              
+--------------------------------------
+ bbdb5cb5-644f-4bd5-8e65-16cba5bdf169
+(1 row)
+
+                                resultado                                
+-------------------------------------------------------------------------
+ PASA  VT-TST-VS01-011 (Need de B invisible para A aun conociendo su ID)
+(1 row)
+
+COMMIT
+VT-TST-VS01-012 — Usuario de Org A no lee el Challenge de Org B
+BEGIN
+              set_config              
+--------------------------------------
+ bbdb5cb5-644f-4bd5-8e65-16cba5bdf169
+(1 row)
+
+                        resultado                        
+---------------------------------------------------------
+ PASA  VT-TST-VS01-012 (Challenge de B invisible para A)
+(1 row)
+
+COMMIT
+Contexto correcto: A sí ve lo suyo (la política no rompe el caso legítimo)
+BEGIN
+              set_config              
+--------------------------------------
+ bbdb5cb5-644f-4bd5-8e65-16cba5bdf169
+(1 row)
+
+                 resultado                 
+-------------------------------------------
+ PASA  Caso legítimo (A ve su propia Need)
+(1 row)
+
+COMMIT
+VT-TST-VS01-013 — La API no puede insertar atribuyendo la fila a otra organización
+BEGIN
+              set_config              
+--------------------------------------
+ bbdb5cb5-644f-4bd5-8e65-16cba5bdf169
+(1 row)
+
+SAVEPOINT
+DO
+ROLLBACK
+COMMIT
+VT-TST-VS01-015 — A no puede modificar ni borrar filas de B
+BEGIN
+              set_config              
+--------------------------------------
+ bbdb5cb5-644f-4bd5-8e65-16cba5bdf169
+(1 row)
+
+                               resultado                                
+------------------------------------------------------------------------
+ PASA  VT-TST-VS01-015a (UPDATE sobre fila de B no afecta ninguna fila)
+(1 row)
+
+                               resultado                                
+------------------------------------------------------------------------
+ PASA  VT-TST-VS01-015b (DELETE sobre fila de B no afecta ninguna fila)
+(1 row)
+
+COMMIT
+ADR-043 — vt_app_runtime no puede ejecutar DDL ni desactivar RLS
+BEGIN
+DO
+COMMIT
+RESET

@@ -1,0 +1,43 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+=== (a) una frase escrita por una persona ===
+SAVEPOINT
+     ^ debe fallar por audit_event_detail_sin_texto_libre
+ROLLBACK
+
+=== (b) el titulo de un objeto, que tambien es texto de una persona ===
+SAVEPOINT
+     ^ debe fallar igual: un titulo es prosa, no un codigo
+ROLLBACK
+
+=== (c) EL LADO QUE DEBE PASAR: ids, codigos y contadores ===
+INSERT 0 1
+ con_codigos 
+-------------
+           1
+(1 row)
+
+
+=== (d) EL LADO QUE DEBE PASAR: sin detalle ===
+INSERT 0 1
+ sin_detalle 
+-------------
+           1
+(1 row)
+
+
+=== (e) un salto de linea tambien es espacio ===
+SAVEPOINT
+     ^ debe fallar: la regla mira [[:space:]], no solo el espacio simple
+ROLLBACK
+
+=== (f) la bitacora sigue sin admitir UPDATE ni DELETE ===
+SAVEPOINT
+     ^ debe fallar: append-only, y este CHECK no cambia eso
+ROLLBACK
+ROLLBACK

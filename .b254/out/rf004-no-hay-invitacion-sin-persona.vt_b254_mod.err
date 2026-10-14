@@ -1,0 +1,11 @@
+psql:<stdin>:49: ERROR:  insert or update on table "collaboration_invitation" violates foreign key constraint "collaboration_invitation_candidato_en_shortlist"
+DETAIL:  Key is not present in table "match_candidate".
+psql:<stdin>:57: ERROR:  new row for relation "match_candidate" violates check constraint "match_candidate_shortlist_con_persona"
+psql:<stdin>:66: ERROR:  insert or update on table "collaboration_invitation" violates foreign key constraint "collaboration_invitation_candidato_en_shortlist"
+DETAIL:  Key is not present in table "match_candidate".
+psql:<stdin>:92: ERROR:  update or delete on table "match_candidate" violates foreign key constraint "collaboration_invitation_candidato_en_shortlist" on table "collaboration_invitation"
+DETAIL:  Key is still referenced from table "collaboration_invitation".
+psql:<stdin>:103: ERROR:  new row for relation "match_candidate" violates check constraint "match_candidate_descarte_con_motivo"
+psql:<stdin>:113: ERROR:  new row for relation "match_candidate" violates check constraint "match_candidate_fundamento_no_vacio"
+psql:<stdin>:122: ERROR:  new row for relation "collaboration_invitation" violates check constraint "collaboration_invitation_vence_despues"
+psql:<stdin>:130: ERROR:  new row for relation "collaboration_invitation" violates check constraint "collaboration_invitation_respuesta_coherente"

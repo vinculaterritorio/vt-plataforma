@@ -1,0 +1,13 @@
+psql:<stdin>:46: ERROR:  insert or update on table "membership_substitution" violates foreign key constraint "sustitucion_sucesor_es_del_puesto"
+DETAIL:  Key is not present in table "membership".
+psql:<stdin>:55: ERROR:  insert or update on table "membership_substitution" violates foreign key constraint "sustitucion_saliente_es_del_puesto"
+DETAIL:  Key is not present in table "membership".
+psql:<stdin>:64: ERROR:  insert or update on table "membership_substitution" violates foreign key constraint "sustitucion_sucesor_es_del_puesto"
+DETAIL:  Key is not present in table "membership".
+psql:<stdin>:73: ERROR:  new row for relation "membership_substitution" violates check constraint "sustitucion_motivo_no_vacio"
+psql:<stdin>:82: ERROR:  new row for relation "membership_substitution" violates check constraint "sustitucion_no_es_a_si_misma"
+psql:<stdin>:98: ERROR:  duplicate key value violates unique constraint "sustitucion_una_viva_por_saliente"
+psql:<stdin>:105: ERROR:  permission denied for table membership_substitution
+psql:<stdin>:112: ERROR:  permission denied for table membership_substitution
+psql:<stdin>:121: ERROR:  new row violates row-level security policy for table "membership_substitution"
+psql:<stdin>:154: ERROR:  duplicate key value violates unique constraint "sustitucion_una_viva_por_saliente"

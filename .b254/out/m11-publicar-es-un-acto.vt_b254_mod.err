@@ -1,0 +1,5 @@
+psql:<stdin>:43: ERROR:  new row for relation "knowledge_asset" violates check constraint "knowledge_asset_publicar_es_un_acto"
+psql:<stdin>:53: ERROR:  new row for relation "knowledge_asset" violates check constraint "knowledge_asset_publicar_es_un_acto"
+psql:<stdin>:69: ERROR:  permission denied for table knowledge_asset
+psql:<stdin>:83: ERROR:  new row for relation "knowledge_asset" violates check constraint "knowledge_asset_borrador_nunca_se_publico"
+psql:<stdin>:113: ERROR:  permission denied for table knowledge_lesson

@@ -1,0 +1,4 @@
+psql:<stdin>:23: ERROR:  new row for relation "audit_event" violates check constraint "audit_event_detail_sin_texto_libre"
+psql:<stdin>:32: ERROR:  new row for relation "audit_event" violates check constraint "audit_event_detail_sin_texto_libre"
+psql:<stdin>:54: ERROR:  new row for relation "audit_event" violates check constraint "audit_event_detail_sin_texto_libre"
+psql:<stdin>:61: ERROR:  permission denied for table audit_event

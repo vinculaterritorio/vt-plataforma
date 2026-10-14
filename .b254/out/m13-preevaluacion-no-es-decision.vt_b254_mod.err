@@ -1,0 +1,11 @@
+psql:<stdin>:19: ERROR:  new row for relation "funding_prescreen" violates check constraint "funding_prescreen_outcome_check"
+psql:<stdin>:27: ERROR:  new row for relation "funding_prescreen" violates check constraint "funding_prescreen_outcome_check"
+psql:<stdin>:49: ERROR:  new row for relation "funding_application" violates check constraint "funding_application_resultado_verificado"
+psql:<stdin>:57: ERROR:  new row for relation "funding_application" violates check constraint "funding_application_result_check"
+psql:<stdin>:73: ERROR:  new row for relation "funding_application" violates check constraint "funding_application_presentacion_coherente"
+psql:<stdin>:79: ERROR:  permission denied for table funding_prescreen
+psql:<stdin>:99: ERROR:  permission denied for table funding_source
+psql:<stdin>:108: ERROR:  new row for relation "funding_source" violates check constraint "funding_source_verificacion_no_futura"
+DETAIL:  Failing row contains (5ac63b42-388a-4d78-91c7-b21aecb93862, Fuente del futuro, estado, https://ejemplo.cl, 2026-09-30, null, 2026-09-29 14:46:36.450352+00).
+psql:<stdin>:125: ERROR:  new row for relation "funding_call" violates check constraint "funding_call_url_check"
+DETAIL:  Failing row contains (329ef92d-9ddb-4943-9231-4a802e71be7f, f2000000-0000-4000-8000-000000000001, Rumor, null, null, null, CLP, no-es-una-url, 2026-09-29, 2026-09-29 14:46:36.450352+00, null).

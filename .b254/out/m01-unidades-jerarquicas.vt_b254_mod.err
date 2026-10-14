@@ -1,0 +1,17 @@
+psql:<stdin>:38: ERROR:  new row for relation "unit" violates check constraint "unit_nombre_no_vacio"
+psql:<stdin>:46: ERROR:  duplicate key value violates unique constraint "unit_nombre_unico_entre_hermanas"
+psql:<stdin>:66: ERROR:  new row for relation "unit" violates check constraint "unit_profundidad_controlada"
+psql:<stdin>:73: ERROR:  La jerarquía no se mueve: crea la unidad donde va, o reorganiza con su propio acto
+CONTEXT:  PL/pgSQL function unit_jerarquia_no_se_mueve() line 4 at RAISE
+psql:<stdin>:80: ERROR:  La profundidad la calcula el motor, no se escribe
+CONTEXT:  PL/pgSQL function unit_jerarquia_no_se_mueve() line 12 at RAISE
+psql:<stdin>:87: ERROR:  No se desactiva mientras cuelguen unidades activas: Departamento de Alimentos
+CONTEXT:  PL/pgSQL function unit_desactivar_dice_de_las_hijas() line 13 at RAISE
+psql:<stdin>:105: ERROR:  La unidad padre no existe en esta organización
+CONTEXT:  PL/pgSQL function unit_calcula_profundidad() line 15 at RAISE
+psql:<stdin>:169: ERROR:  No cuelga una unidad activa de una desactivada: reactiva antes "PRUEBA-FAC-045"
+CONTEXT:  PL/pgSQL function unit_no_cuelga_de_una_apagada() line 17 at RAISE
+psql:<stdin>:181: ERROR:  No cuelga una unidad activa de una desactivada: reactiva antes "PRUEBA-FAC-N"
+CONTEXT:  PL/pgSQL function unit_no_cuelga_de_una_apagada() line 17 at RAISE
+psql:<stdin>:203: ERROR:  Una unidad no cambia de organización
+CONTEXT:  PL/pgSQL function unit_jerarquia_no_se_mueve() line 8 at RAISE

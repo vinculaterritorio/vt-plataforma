@@ -1,0 +1,101 @@
+BEGIN
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+=== (1) P0 RF-006: una pre-evaluacion NO puede decir «aprobado» ===
+SAVEPOINT
+     ^ la palabra de una decision no existe en su vocabulario
+ROLLBACK
+
+=== (2) ni «rechazado» ===
+SAVEPOINT
+ROLLBACK
+
+=== (3) EL LADO QUE DEBE PASAR: «probable», con fundamento ===
+INSERT 0 1
+ origin | outcome  
+--------+----------
+ ia     | probable
+(1 row)
+
+
+=== (4) los tres estados de criterio, incluido «dudoso» ===
+INSERT 0 3
+  status  | count 
+----------+-------
+ cumplido |     1
+ dudoso   |     1
+ faltante |     1
+(3 rows)
+
+
+=== (5) P0 RF-011/012: un resultado oficial SIN fuente ni fecha ===
+INSERT 0 1
+SAVEPOINT
+     ^ una recomendacion de IA no puede inventar una URL y una fecha de verificacion
+ROLLBACK
+
+=== (6) ni con la palabra de una pre-evaluacion ===
+SAVEPOINT
+     ^ los dos vocabularios son disjuntos
+ROLLBACK
+
+=== (7) EL LADO QUE DEBE PASAR: resultado con fuente y fecha ===
+UPDATE 1
+ official_result | verificado 
+-----------------+------------
+ adjudicado      | t
+(1 row)
+
+
+=== (8) DEBE FALLAR: presentada sin fecha de presentacion ===
+SAVEPOINT
+ROLLBACK
+
+=== (9) DEBE FALLAR: borrar una pre-evaluacion ===
+SAVEPOINT
+     ^ si se estimo algo y luego se fallo, eso es lo que hay que revisar
+ROLLBACK
+
+=== (10) DEBE FALLAR: la aplicacion BORRA del catalogo comun ===
+SAVEPOINT
+     ^ 0023 concede INSERT y UPDATE, nunca DELETE: de una convocatoria
+       cuelgan postulaciones, y borrarla se lleva por delante su historia
+ROLLBACK
+
+=== (10b) DEBE FALLAR: verificado manana ===
+SAVEPOINT
+     ^ nadie comprobo manana (RF-003)
+ROLLBACK
+
+=== (10c) EL LADO QUE DEBE PASAR: la aplicacion da de alta una fuente ===
+SAVEPOINT
+INSERT 0 1
+     ^ sin este lado, un permiso retirado de mas se veria igual de verde
+ROLLBACK
+
+=== (11) DEBE FALLAR: una convocatoria sin URL oficial ===
+SET
+SAVEPOINT
+     ^ una convocatoria sin fuente verificable es un rumor (RF-003)
+ROLLBACK
+
+=== (12) RLS: desde Agricola no se ve la pre-evaluacion de UnACh ===
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+ preeval | postulaciones | catalogo_visible 
+---------+---------------+------------------
+       0 |             0 |                2
+(1 row)
+
+ROLLBACK

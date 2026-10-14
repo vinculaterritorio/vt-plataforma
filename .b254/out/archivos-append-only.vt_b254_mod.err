@@ -1,0 +1,2 @@
+psql:<stdin>:56: ERROR:  permission denied for table file_asset
+psql:<stdin>:63: ERROR:  permission denied for table file_asset

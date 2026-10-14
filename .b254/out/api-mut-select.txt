@@ -1,0 +1,3001 @@
+NOTICE:  database "vt_b254_mut_api" does not exist, skipping
+    [90m 90| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m 91| [39m    const body = (await res.json()) as { indicators: { ambito: { organ…
+    [90m 92| [39m    expect(body.indicators.every((i) => i.ambito.organizationId === OR…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[69/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/invitaciones-http.test.ts[2m > [22minvitaciones por correo (HTTP)[2m > [22minvita, y la invitacion aparece en la lista de SU organizacion
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/invitaciones-http.test.ts:[2m200:22[22m[39m
+    [90m198| [39m      role[33m:[39m [32m"representante_empresarial"[39m[33m,[39m
+    [90m199| [39m    })[33m;[39m
+    [90m200| [39m    [34mexpect[39m(r[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                     [31m^[39m
+    [90m201| [39m    const creada = (await r.json()) as { id: string; email: string; or…
+    [90m202| [39m    [34mexpect[39m(creada[33m.[39memail)[33m.[39m[34mtoBe[39m([32m"nueva"[39m [33m+[39m [33mMARCA[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[70/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/invitaciones-http.test.ts[2m > [22minvitaciones por correo (HTTP)[2m > [22mla misma invitacion viva dos veces: 409
+[31m[1mAssertionError[22m: expected 403 to be 409 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 409[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/invitaciones-http.test.ts:[2m230:22[22m[39m
+    [90m228| [39m      role[33m:[39m [32m"representante_empresarial"[39m[33m,[39m
+    [90m229| [39m    })[33m;[39m
+    [90m230| [39m    [34mexpect[39m(r[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m409[39m)[33m;[39m
+    [90m   | [39m                     [31m^[39m
+    [90m231| [39m  })[33m;[39m
+    [90m232| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[71/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/invitaciones-http.test.ts[2m > [22minvitaciones por correo (HTTP)[2m > [22mnadie se invita a si mismo: 409
+[31m[1mAssertionError[22m: expected 403 to be 409 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 409[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/invitaciones-http.test.ts:[2m238:22[22m[39m
+    [90m236| [39m      role[33m:[39m [32m"gestor_institucional"[39m[33m,[39m
+    [90m237| [39m    })[33m;[39m
+    [90m238| [39m    [34mexpect[39m(r[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m409[39m)[33m;[39m
+    [90m   | [39m                     [31m^[39m
+    [90m239| [39m    [35mconst[39m hay [33m=[39m [35mawait[39m migrador[33m.[39mquery[33m<[39m{ n[33m:[39m string }[33m>[39m(
+    [90m240| [39m      `SELECT count(*)::text AS n FROM membership_pendiente WHERE lowe…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[72/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/invitaciones-http.test.ts[2m > [22minvitaciones por correo (HTTP)[2m > [22mun rol inventado y un correo sin forma: 400 los dos
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/invitaciones-http.test.ts:[2m247:85[22m[39m
+    [90m245| [39m
+    [90m246| [39m  it("un rol inventado y un correo sin forma: 400 los dos", async () =…
+    [90m247| [39m    expect((await invitar(SID_MARIA, { email: "x" + MARCA, role: "gore…
+    [90m   | [39m                                                                                    [31m^[39m
+    [90m248| [39m    [34mexpect[39m(
+    [90m249| [39m      (await invitar(SID_MARIA, { email: "sin-arroba", role: "gestor_r…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[73/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/invitaciones-http.test.ts[2m > [22minvitaciones por correo (HTTP)[2m > [22muna invitacion de OTRA organizacion no se puede retirar: 404, el mismo que no existe
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/invitaciones-http.test.ts:[2m261:56[22m[39m
+    [90m259| [39m    [35mconst[39m idAjena [33m=[39m ajena[33m.[39mrows[[34m0[39m][33m![39m[33m.[39mid[33m;[39m
+    [90m260| [39m
+    [90m261| [39m    [34mexpect[39m(([35mawait[39m [34mretirar[39m([33mSID_MARIA[39m[33m,[39m idAjena))[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                                                       [31m^[39m
+    [90m262| [39m    expect((await retirar(SID_MARIA, "00000000-0000-4000-8000-00000000…
+    [90m263| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[74/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/invitaciones-http.test.ts[2m > [22minvitaciones por correo (HTTP)[2m > [22mrevocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/invitaciones-http.test.ts:[2m301:24[22m[39m
+    [90m299| [39m    // El alta por correo acepta a quien ya es miembro: es la primera …
+    [90m300| [39m    const inv = await invitar(SID_MARIA, { email: CORREO_F1, role: "re…
+    [90m301| [39m    [34mexpect[39m(inv[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m302| [39m    [35mconst[39m { id[33m:[39m invitacionId } [33m=[39m ([35mawait[39m inv[33m.[39m[34mjson[39m()) [35mas[39m { id[33m:[39m string }[33m;[39m
+    [90m303| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[75/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/invitaciones-http.test.ts[2m > [22minvitaciones por correo (HTTP)[2m > [22mretira la suya, y desaparece de la lista
+[31m[1mTypeError[22m: lista.find is not a function[39m
+[36m [2m❯[22m src/invitaciones-http.test.ts:[2m342:23[22m[39m
+    [90m340| [39m  [34mit[39m([32m"retira la suya, y desaparece de la lista"[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m341| [39m    const lista = (await (await listar(SID_MARIA)).json()) as { id: st…
+    [90m342| [39m    [35mconst[39m mia [33m=[39m lista[33m.[39m[34mfind[39m((i) [33m=>[39m i[33m.[39memail [33m===[39m [32m"nueva"[39m [33m+[39m [33mMARCA[39m)[33m![39m[33m;[39m
+    [90m   | [39m                      [31m^[39m
+    [90m343| [39m    [34mexpect[39m(mia)[33m.[39m[34mtoBeDefined[39m()[33m;[39m
+    [90m344| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[76/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-003 · creación directa de desafío[2m > [22mPOST /challenges crea, y nace borrador y privado
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m231:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[77/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-003 · creación directa de desafío[2m > [22mel desafío recién creado aparece en el listado de su organización
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m236:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[78/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-003 · creación directa de desafío[2m > [22msin título no se crea
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m246:26[22m[39m
+    [90m244| [39m        body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ objective[33m:[39m [32m"algo"[39m })[33m,[39m
+    [90m245| [39m      })[33m;[39m
+    [90m246| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m247| [39m      expect((await json<Envelope>(res)).error?.code).toBe("VT_VALIDAT…
+    [90m248| [39m    })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[79/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-003 · creación directa de desafío[2m > [22my no lo ve la otra organización
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m251:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[80/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mel camino completo[2m > [22mborrador → revisión → admisible → matching → cerrado
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m259:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[81/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mel camino completo[2m > [22mel desafío cerrado ya no se edita, y lo dice sin SQL dentro
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m283:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[82/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-004 · revisión de admisibilidad[2m > [22mquien creó el desafío NO puede declararlo admisible, y el mensaje lo explica
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m299:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[83/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-004 · revisión de admisibilidad[2m > [22motra persona de la misma organización sí
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m hastaAdmisible src/m03-ciclo-del-desafio-http.test.ts:[2m122:15[22m[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m309:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[84/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-004 · revisión de admisibilidad[2m > [22mno se revisa un borrador que nadie ha enviado
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m315:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[85/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-004 · revisión de admisibilidad[2m > [22mun resultado inventado no entra
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m322:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[86/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-004 · revisión de admisibilidad[2m > [22m«inadmisible» cierra con su motivo
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m329:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[87/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-004 · revisión de admisibilidad[2m > [22m«inadmisible» sin motivo NO cierra
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m338:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[88/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-005 · solicitar antecedentes[2m > [22mdevuelve el desafío a borrador con la lista de lo que falta
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m351:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[89/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-005 · solicitar antecedentes[2m > [22my así vuelve a ser editable: es el punto de pedirlos
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m360:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[90/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-005 · solicitar antecedentes[2m > [22mpedir antecedentes sin decir cuáles no se puede
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m371:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[91/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-005 · solicitar antecedentes[2m > [22my después de completarlo se puede volver a enviar y admitir
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m379:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[92/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-009 · enviar a matching[2m > [22mun borrador no se envía a matching
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m391:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[93/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-009 · enviar a matching[2m > [22muno admisible sí, y deja de ser privado
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m hastaAdmisible src/m03-ciclo-del-desafio-http.test.ts:[2m122:15[22m[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m400:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[94/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-007 · prioridad y admisibilidad no se confunden[2m > [22mun borrador puede ser prioridad alta sin ser admisible
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m409:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[95/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-007 · prioridad y admisibilidad no se confunden[2m > [22muno admisible puede quedarse sin prioridad
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m hastaAdmisible src/m03-ciclo-del-desafio-http.test.ts:[2m122:15[22m[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m420:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[96/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-007 · prioridad y admisibilidad no se confunden[2m > [22mcambiar la prioridad NO mueve el estado
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m426:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[97/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-007 · prioridad y admisibilidad no se confunden[2m > [22mmandar `status` por la ruta de prioridad no cambia el estado
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m440:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[98/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-007 · prioridad y admisibilidad no se confunden[2m > [22muna prioridad inventada devuelve 400 y no toca la fila
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m450:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[99/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-007 · prioridad y admisibilidad no se confunden[2m > [22mla prioridad se puede quitar
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m460:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[100/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22mse clasifica con varias categorías y se leen ordenadas
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m484:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[101/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22mla lista viaja con el nombre, no sólo con el identificador
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m491:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[102/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22mla misma categoría dos veces devuelve 409
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m500:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[103/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22muna categoría que no existe devuelve 404
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m506:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[104/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22mse retira una categoría
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m512:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[105/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22mretirar una que no está devuelve 404
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m522:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[106/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22mclasificar no cambia el estado ni la prioridad
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m530:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[107/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22mun desafío cerrado no se reclasifica
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m537:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[108/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-006 · clasificación por taxonomías[2m > [22mse puede clasificar en cualquier estado abierto: no depende de la admisibilidad
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m hastaAdmisible src/m03-ciclo-del-desafio-http.test.ts:[2m122:15[22m[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m545:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[109/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22mcerrar sin motivo devuelve 400 y no cierra
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m553:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[110/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22mun motivo de dos letras tampoco vale
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m560:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[111/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22mel historial cuenta el ciclo completo y el motivo se lee entero
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m565:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[112/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22mVT-BPM-002: cada transición dice DESDE dónde, no sólo hacia dónde
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m593:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[113/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22my en un historial con idas y venidas, que es donde deducirlo falla
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m621:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[114/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22mVT-BPM-008: el historial permite medir el ciclo y el tiempo en cada estado
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m646:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[115/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22mun desafío recién creado no tiene ciclo, y se dice null en vez de cero
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m668:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[116/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22mlos tiempos NO se piden de un tipo que no registra transiciones
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m686:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[117/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mRF-010 · el motivo y el historial[2m > [22mla clasificación queda en el historial con su nombre, no con su uuid
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m698:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[118/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mlo ajeno y lo malformado responden igual que lo inexistente[2m > [22mla otra organización recibe 404 en todas las acciones
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m716:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[119/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mlo ajeno y lo malformado responden igual que lo inexistente[2m > [22mel corte por rol de P-05 no dice si el desafío existe
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m734:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[120/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mlo ajeno y lo malformado responden igual que lo inexistente[2m > [22my tampoco puede clasificarlo ni priorizarlo
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m748:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[121/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mlo ajeno y lo malformado responden igual que lo inexistente[2m > [22mun id que no es uuid da 404 y no 500 en las rutas nuevas
+[31m[1mAssertionError[22m: acción submit con id malformado: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m773:66[22m[39m
+    [90m771| [39m      [35mfor[39m ([35mconst[39m nombre [35mof[39m [33mRUTAS_DE_ACCION[39m) {
+    [90m772| [39m        const res = await accion("no-es-un-uuid", nombre, { outcome: "…
+    [90m773| [39m        expect(res.status, `acción ${nombre} con id malformado`).toBe(…
+    [90m   | [39m                                                                 [31m^[39m
+    [90m774| [39m      }
+    [90m775| [39m      [34mexpect[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[122/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/m03-ciclo-del-desafio-http.test.ts[2m > [22mM03: el ciclo del desafío por HTTP[2m > [22mlo ajeno y lo malformado responden igual que lo inexistente[2m > [22msin sesión, ninguna acción pasa
+[31m[1mAssertionError[22m: el fixture tiene que poder crear su desafío: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m crear src/m03-ciclo-del-desafio-http.test.ts:[2m110:71[22m[39m
+    [90m108| [39m      })[33m,[39m
+    [90m109| [39m    })[33m;[39m
+    [90m110| [39m    expect(res.status, "el fixture tiene que poder crear su desafío").…
+    [90m   | [39m                                                                      [31m^[39m
+    [90m111| [39m    [35mreturn[39m json[33m<[39m[33mDesafio[39m[33m>[39m(res)[33m;[39m
+    [90m112| [39m  }[33m;[39m
+[90m [2m❯[22m src/m03-ciclo-del-desafio-http.test.ts:[2m787:17[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[123/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/membresia-pendiente.test.ts[2m > [22m0060: invitar por correo a quien todavia no ha entrado[2m > [22mcon correo verificado concede la membresia y marca la invitacion
+[31m[1mAssertionError[22m: expected undefined to be 'active' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"active"
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/membresia-pendiente.test.ts:[2m159:41[22m[39m
+    [90m157| [39m  it("con correo verificado concede la membresia y marca la invitacion…
+    [90m158| [39m    expect(await concederMembresiasPendientes(IDENTIDAD, CORREO, true)…
+    [90m159| [39m    [34mexpect[39m(([35mawait[39m [34mmembresia[39m())[33m?.[39mstatus)[33m.[39m[34mtoBe[39m([32m"active"[39m)[33m;[39m
+    [90m   | [39m                                        [31m^[39m
+    [90m160| [39m    [35mconst[39m usada [33m=[39m [35mawait[39m migrador[33m.[39m[34mquery[39m(
+    [90m161| [39m      `SELECT concedida_a, concedida_en FROM membership_pendiente WHER…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[124/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/membresia-pendiente.test.ts[2m > [22m0060: invitar por correo a quien todavia no ha entrado[2m > [22mreactiva una membresia REVOCADA en vez de tragarse la invitacion
+[31m[1mAssertionError[22m: expected undefined to be 'revoked' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"revoked"
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/membresia-pendiente.test.ts:[2m179:41[22m[39m
+    [90m177| [39m      [[33mIDENTIDAD[39m[33m,[39m [33mORG[39m[33m,[39m [33mROL[39m][33m,[39m
+    [90m178| [39m    )[33m;[39m
+    [90m179| [39m    [34mexpect[39m(([35mawait[39m [34mmembresia[39m())[33m?.[39mstatus)[33m.[39m[34mtoBe[39m([32m"revoked"[39m)[33m;[39m
+    [90m   | [39m                                        [31m^[39m
+    [90m180| [39m
+    [90m181| [39m    [35mawait[39m [34minvitar[39m([33mCORREO[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[125/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/openapi-contract-smoke.test.ts[2m > [22mOpenAPI contract smoke: endpoint por endpoint[2m > [22mgestor_institucional no origina needs y no accede al tenant empresarial
+[41m[1m FAIL [22m[49m src/openapi-contract-smoke.test.ts[2m > [22mOpenAPI contract smoke: endpoint por endpoint[2m > [22mgestor_regional no origina needs y no accede al tenant empresarial
+[31m[1mAssertionError[22m: expected { error: { …(4) } } to match object { Object (error) }
+(3 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[2m    "error": {[22m
+[32m-     "code": "VT_AUTH_FORBIDDEN",[39m
+[31m+     "code": "VT_CONTEXT_INVALID",[39m
+[2m    },[22m
+[2m  }[22m
+
+[36m [2m❯[22m src/openapi-contract-smoke.test.ts:[2m250:35[22m[39m
+    [90m248| [39m      const denied = await send("POST", "/needs", sid, { title: "Debe …
+    [90m249| [39m      [34mexpect[39m(denied[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m403[39m)[33m;[39m
+    [90m250| [39m      expect(await denied.json()).toMatchObject({ error: { code: "VT_A…
+    [90m   | [39m                                  [31m^[39m
+    [90m251| [39m      const foreign = await send("GET", `/needs/${NEED_MIEL_AGRICOLA}`…
+    [90m252| [39m      [34mexpect[39m(foreign[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[126/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/openapi-contract-smoke.test.ts[2m > [22mOpenAPI contract smoke: endpoint por endpoint[2m > [22mrepresentante empresarial no administra membresías ni plataforma
+[31m[1mAssertionError[22m: expected { error: { …(4) } } to match object { Object (error) }
+(3 matching properties omitted from actual)[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[2m    "error": {[22m
+[32m-     "code": "VT_AUTH_FORBIDDEN",[39m
+[31m+     "code": "VT_CONTEXT_INVALID",[39m
+[2m    },[22m
+[2m  }[22m
+
+[36m [2m❯[22m src/openapi-contract-smoke.test.ts:[2m259:37[22m[39m
+    [90m257| [39m      [35mconst[39m response [33m=[39m [35mawait[39m [34msend[39m([32m"GET"[39m[33m,[39m path[33m,[39m [33mSID_RODRIGO[39m)[33m;[39m
+    [90m258| [39m      [34mexpect[39m(response[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m403[39m)[33m;[39m
+    [90m259| [39m      expect(await response.json()).toMatchObject({ error: { code: "VT…
+    [90m   | [39m                                    [31m^[39m
+    [90m260| [39m    }
+    [90m261| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[127/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/openapi-contract-smoke.test.ts[2m > [22mOpenAPI contract smoke: endpoint por endpoint[2m > [22mrecorre todos los endpoints del contrato con estados esperados
+[31m[1mError[22m: [2mexpect([22m[31mreceived[31m[2m).toBeOneOf()[22m
+
+Expected value to be one of:
+[32mArray [
+  200,
+][31m
+
+Received:
+[31m403[31m[39m
+[36m [2m❯[22m ok src/openapi-contract-smoke.test.ts:[2m141:58[22m[39m
+    [90m139| [39m
+    [90m140| [39m  [35mconst[39m ok [33m=[39m (status[33m:[39m number[33m,[39m allowed[33m:[39m number[]) [33m=>[39m {
+    [90m141| [39m    expect(status, `HTTP esperado ${allowed.join("|")}`).toBeOneOf(all…
+    [90m   | [39m                                                         [31m^[39m
+    [90m142| [39m  }[33m;[39m
+    [90m143| [39m
+[90m [2m❯[22m src/openapi-contract-smoke.test.ts:[2m310:5[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[128/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mlista organizaciones con nombre, no solo identificadores
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m59:24[22m[39m
+    [90m 57| [39m  it("lista organizaciones con nombre, no solo identificadores", async…
+    [90m 58| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m 59| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m 60| [39m    const filas = (await res.json()) as { id: string; legalName: strin…
+    [90m 61| [39m    [34mexpect[39m(filas[33m.[39mlength)[33m.[39m[34mtoBeGreaterThan[39m([34m1[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[129/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mno devuelve nada mas que id y nombre
+[31m[1mTypeError[22m: Cannot convert undefined or null to object[39m
+[36m [2m❯[22m src/organizations.test.ts:[2m69:19[22m[39m
+    [90m 67| [39m    [90m// ecosistema. Cada campo extra es una decision que nadie tomo.[39m
+    [90m 68| [39m    const filas = (await (await pedir("/organizations", SID)).json()) …
+    [90m 69| [39m    [34mexpect[39m([33mObject[39m[33m.[39m[34mkeys[39m(filas[[34m0[39m][33m![39m)[33m.[39m[34msort[39m())[33m.[39m[34mtoEqual[39m([[32m"id"[39m[33m,[39m [32m"legalName"[39m])[33m;[39m
+    [90m   | [39m                  [31m^[39m
+    [90m 70| [39m  })[33m;[39m
+    [90m 71| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[130/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mel filtro por texto acota, y no es una lista vacia por accidente
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'legalName')[39m
+[36m [2m❯[22m src/organizations.test.ts:[2m74:32[22m[39m
+    [90m 72| [39m  it("el filtro por texto acota, y no es una lista vacia por accidente…
+    [90m 73| [39m    const todas = (await (await pedir("/organizations", SID)).json()) …
+    [90m 74| [39m    [35mconst[39m objetivo [33m=[39m todas[[34m0[39m][33m![39m[33m.[39mlegalName[33m.[39m[34mslice[39m([34m0[39m[33m,[39m [34m6[39m)[33m;[39m
+    [90m   | [39m                               [31m^[39m
+    [90m 75| [39m    [35mconst[39m filtradas [33m=[39m ([35mawait[39m ([35mawait[39m [34mpedir[39m(
+    [90m 76| [39m      [32m`/organizations?q=[39m[36m${[39m[34mencodeURIComponent[39m(objetivo)[36m}[39m[32m`[39m[33m,[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[131/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mun texto que no existe da lista vacia, no un error
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m89:24[22m[39m
+    [90m 87| [39m  it("un texto que no existe da lista vacia, no un error", async () =>…
+    [90m 88| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations?q=zzzzzzzznoexiste"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m 89| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m 90| [39m    [34mexpect[39m(([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m unknown[])[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m 91| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[132/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mencuentra pese a la ene: buscar 'nuble' halla 'Secretaria Tecnica Nuble'
+[31m[1mTypeError[22m: filas.some is not a function[39m
+[36m [2m❯[22m src/organizations.test.ts:[2m100:18[22m[39m
+    [90m 98| [39m      legalName[33m:[39m string[33m;[39m
+    [90m 99| [39m    }[][33m;[39m
+    [90m100| [39m    [34mexpect[39m(filas[33m.[39m[34msome[39m((o) [33m=>[39m [36m/Ñuble/[39m[33m.[39m[34mtest[39m(o[33m.[39mlegalName)))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m101| [39m  })[33m;[39m
+    [90m102| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[133/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mdice CUANTAS hay, no solo cuantas devuelve
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m120:24[22m[39m
+    [90m118| [39m    // igual. El front ya sabia leerla (`getConTotal`) y el API no la …
+    [90m119| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations?limit=1"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m120| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m121| [39m    [35mconst[39m filas [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m unknown[][33m;[39m
+    [90m122| [39m    [34mexpect[39m(filas[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[134/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mel total cuenta con el MISMO filtro, no el total de la tabla
+[31m[1mAssertionError[22m: expected { error: { …(4) } } to deeply equal [][39m
+
+[32m- Expected:[39m 
+[]
+
+[31m+ Received:[39m 
+{
+  "error": {
+    "code": "VT_CONTEXT_INVALID",
+    "correlationId": "f79efa68-a098-4337-8cc6-8a76b8f36ee6",
+    "details": [],
+    "message": "Activa un contexto para continuar.",
+  },
+}
+
+[36m [2m❯[22m src/organizations.test.ts:[2m139:45[22m[39m
+    [90m137| [39m    )[33m;[39m
+    [90m138| [39m    const res = await pedir("/organizations?q=zzzz-no-existe-zzzz", SI…
+    [90m139| [39m    [34mexpect[39m(([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m unknown[])[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m   | [39m                                            [31m^[39m
+    [90m140| [39m    [34mexpect[39m([33mNumber[39m(res[33m.[39mheaders[33m.[39m[35mget[39m([32m"X-Total-Count"[39m)))[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m
+    [90m141| [39m    [34mexpect[39m(todas)[33m.[39m[34mtoBeGreaterThan[39m([34m0[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[135/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22moffset pagina de verdad: la segunda pagina no repite la primera
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'id')[39m
+[36m [2m❯[22m src/organizations.test.ts:[2m151:18[22m[39m
+    [90m149| [39m      id[33m:[39m string[33m;[39m
+    [90m150| [39m    }[][33m;[39m
+    [90m151| [39m    [34mexpect[39m(a[[34m0[39m][33m![39m[33m.[39mid)[33m.[39mnot[33m.[39m[34mtoBe[39m(b[[34m0[39m][33m![39m[33m.[39mid)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m152| [39m  })[33m;[39m
+    [90m153| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[136/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mla ficha de una organizacion se pide, no se busca dentro del listado
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m158:24[22m[39m
+    [90m156| [39m  it("la ficha de una organizacion se pide, no se busca dentro del lis…
+    [90m157| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m`/organizations/[39m[36m${[39m[33mORG_UNACH[39m[36m}[39m[32m`[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m158| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m159| [39m    [35mconst[39m ficha [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m [33mRecord[39m[33m<[39mstring[33m,[39m unknown[33m>[39m[33m;[39m
+    [90m160| [39m    [34mexpect[39m(ficha[33m.[39mid)[33m.[39m[34mtoBe[39m([33mORG_UNACH[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[137/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mla ficha resuelve la región por el CATÁLOGO, no por el texto libre
+[31m[1mAssertionError[22m: expected undefined to be '16101' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"16101"
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/organizations.test.ts:[2m183:29[22m[39m
+    [90m181| [39m      comunaCut[33m:[39m string [33m|[39m [35mnull[39m[33m;[39m
+    [90m182| [39m    }[33m;[39m
+    [90m183| [39m    [34mexpect[39m(ficha[33m.[39mcomunaCut)[33m.[39m[34mtoBe[39m([32m"16101"[39m)[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m184| [39m    [34mexpect[39m(ficha[33m.[39mcomuna)[33m.[39m[34mtoBe[39m([32m"Chillán"[39m)[33m;[39m
+    [90m185| [39m    // Y la región sale del catálogo aunque `organization.region` esté…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[138/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mfiltra por región, y el TOTAL se cuenta con el mismo filtro
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m191:24[22m[39m
+    [90m189| [39m  it("filtra por región, y el TOTAL se cuenta con el mismo filtro", as…
+    [90m190| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations?region=16"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m191| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m192| [39m    const filas = (await res.json()) as { id: string; legalName: strin…
+    [90m193| [39m    [90m// UnACh y Secretaría Técnica Ñuble, las dos en Chillán.[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[139/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mfiltra por comuna, que es la precisión que la región no da
+[31m[1mAssertionError[22m: expected undefined to be 2 // Object.is equality[39m
+
+[32m- Expected:[39m 
+2
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/organizations.test.ts:[2m207:26[22m[39m
+    [90m205| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations?comuna=16101"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m206| [39m    [35mconst[39m filas [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m unknown[][33m;[39m
+    [90m207| [39m    [34mexpect[39m(filas[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m2[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m208| [39m    [35mconst[39m otra [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations?comuna=08101"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m209| [39m    [34mexpect[39m((([35mawait[39m otra[33m.[39m[34mjson[39m()) [35mas[39m unknown[])[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[140/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mel texto y el territorio se combinan, no se pisan
+[31m[1mAssertionError[22m: expected undefined to be 2 // Object.is equality[39m
+
+[32m- Expected:[39m 
+2
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/organizations.test.ts:[2m215:60[22m[39m
+    [90m213| [39m    [90m// «universidad» hay dos, pero sólo una en Ñuble.[39m
+    [90m214| [39m    [35mconst[39m soloTexto [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations?q=universidad"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m215| [39m    [34mexpect[39m((([35mawait[39m soloTexto[33m.[39m[34mjson[39m()) [35mas[39m unknown[])[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m2[39m)[33m;[39m
+    [90m   | [39m                                                           [31m^[39m
+    [90m216| [39m    const conRegion = await pedir("/organizations?q=universidad&region…
+    [90m217| [39m    [35mconst[39m filas [33m=[39m ([35mawait[39m conRegion[33m.[39m[34mjson[39m()) [35mas[39m { legalName[33m:[39m string }[][33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[141/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mregión y comuna en desacuerdo dan CERO, no gana una en silencio
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m226:24[22m[39m
+    [90m224| [39m    // Chillán (Ñuble) pedida dentro de Biobío: la respuesta verdadera…
+    [90m225| [39m    const res = await pedir("/organizations?region=08&comuna=16101", S…
+    [90m226| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m227| [39m    [34mexpect[39m((([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m unknown[])[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m
+    [90m228| [39m    [34mexpect[39m(res[33m.[39mheaders[33m.[39m[35mget[39m([32m"X-Total-Count"[39m))[33m.[39m[34mtoBe[39m([32m"0"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[142/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22muna región inventada es 400, NO una lista vacía
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m237:24[22m[39m
+    [90m235| [39m     */[39m
+    [90m236| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations?region=99"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m237| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m238| [39m    expect((await res.json()).error.message).toMatch(/territorio\/regi…
+    [90m239| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[143/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22my una comuna mal formada también, con el mensaje que dice dónde mirar
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m243:24[22m[39m
+    [90m241| [39m  it("y una comuna mal formada también, con el mensaje que dice dónde …
+    [90m242| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations?comuna=16-101"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m243| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m244| [39m    [34mexpect[39m(([35mawait[39m res[33m.[39m[34mjson[39m())[33m.[39merror[33m.[39mmessage)[33m.[39m[34mtoMatch[39m([36m/5 dígitos/[39m)[33m;[39m
+    [90m245| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[144/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mun id que no existe es 404, no una ficha vacia
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m249:24[22m[39m
+    [90m247| [39m  [34mit[39m([32m"un id que no existe es 404, no una ficha vacia"[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m248| [39m    const res = await pedir("/organizations/00000000-0000-4000-8000-99…
+    [90m249| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m250| [39m  })[33m;[39m
+    [90m251| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[145/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22mun id que no es uuid es 404 y no un 500 del motor
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m256:24[22m[39m
+    [90m254| [39m    // «error interno» cuando lo que pasa es que pidio algo que no exi…
+    [90m255| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/organizations/no-soy-un-uuid"[39m[33m,[39m [33mSID[39m)[33m;[39m
+    [90m256| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m257| [39m  })[33m;[39m
+    [90m258| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[146/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/organizations.test.ts[2m > [22mGET /organizations[2m > [22meditar la ficha NO es de cualquiera con contexto
+[31m[1mAssertionError[22m: expected 200 to be 403 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 403[39m
+[31m+ 200[39m
+
+[36m [2m❯[22m src/organizations.test.ts:[2m274:24[22m[39m
+    [90m272| [39m      body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ region[33m:[39m [32m"Nuble"[39m })[33m,[39m
+    [90m273| [39m    })[33m;[39m
+    [90m274| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m403[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m275| [39m  })[33m;[39m
+    [90m276| [39m})[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[147/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/personas-asignacion-http.test.ts[2m > [22mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(4) se le asigna una organización existente y (5) la membresía queda escrita
+[31m[1mAssertionError[22m: expected +0 to be 1 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/personas-asignacion-http.test.ts:[2m205:31[22m[39m
+    [90m203| [39m      [[33mIDENTIDAD_NUEVA[39m][33m,[39m
+    [90m204| [39m    )[33m;[39m
+    [90m205| [39m    [34mexpect[39m(filas[33m.[39mrows[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+    [90m   | [39m                              [31m^[39m
+    [90m206| [39m    [34mexpect[39m(filas[33m.[39mrows[[34m0[39m][33m.[39morganization_id)[33m.[39m[34mtoBe[39m([33mORG_UBB[39m)[33m;[39m
+    [90m207| [39m    [34mexpect[39m(filas[33m.[39mrows[[34m0[39m][33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m"active"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[148/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/personas-asignacion-http.test.ts[2m > [22mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(6) repetir la misma asignación no planta una segunda fila
+[31m[1mAssertionError[22m: expected +0 to be 1 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/personas-asignacion-http.test.ts:[2m230:29[22m[39m
+    [90m228| [39m      [[33mIDENTIDAD_NUEVA[39m[33m,[39m [33mORG_UBB[39m][33m,[39m
+    [90m229| [39m    )[33m;[39m
+    [90m230| [39m    [34mexpect[39m(filas[33m.[39mrows[[34m0[39m][33m.[39mn)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m231| [39m  })[33m;[39m
+    [90m232| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[149/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/personas-asignacion-http.test.ts[2m > [22mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(10) asignar otra organización SUMA: la anterior sigue ahí
+[31m[1mAssertionError[22m: expected [] to include '00000000-0000-4000-8000-000000000005'[39m
+[36m [2m❯[22m src/personas-asignacion-http.test.ts:[2m246:18[22m[39m
+    [90m244| [39m    )[33m;[39m
+    [90m245| [39m    const orgs = filas.rows.map((r: { organization_id: string }) => r.…
+    [90m246| [39m    [34mexpect[39m(orgs)[33m.[39m[34mtoContain[39m([33mORG_UBB[39m)[33m;[39m
+    [90m   | [39m                 [31m^[39m
+    [90m247| [39m    [34mexpect[39m(orgs)[33m.[39m[34mtoContain[39m([33mORG_UNACH[39m)[33m;[39m
+    [90m248| [39m    [34mexpect[39m(orgs[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m2[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[150/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/platform-admin-degrada.test.ts[2m > [22mC-16: cuando la capacidad no se puede resolver[2m > [22mel resto de la API sigue funcionando: el fallo no se propaga
+[31m[1mAssertionError[22m: el fallo de la capacidad tumbó una ruta que no la usa: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/platform-admin-degrada.test.ts:[2m90:81[22m[39m
+    [90m 88| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/needs"[39m)[33m;[39m
+    [90m 89| [39m
+    [90m 90| [39m    expect(res.status, "el fallo de la capacidad tumbó una ruta que no…
+    [90m   | [39m                                                                                [31m^[39m
+    [90m 91| [39m    [34mexpect[39m([33mArray[39m[33m.[39m[34misArray[39m([35mawait[39m res[33m.[39m[34mjson[39m()))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m 92| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[151/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/portabilidad-http.test.ts[2m > [22mPortabilidad de la organización por HTTP[2m > [22mel gestor institucional se lleva el archivo, y viene como descarga
+[31m[1mAssertionError[22m: {"error":{"code":"VT_CONTEXT_INVALID","message":"Activa un contexto para continuar.","correlationId":"203e6a7c-ac84-4fd1-8500-50220506dcf5","details":[]}}: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/portabilidad-http.test.ts:[2m208:46[22m[39m
+    [90m206| [39m  it("el gestor institucional se lleva el archivo, y viene como descar…
+    [90m207| [39m    [35mconst[39m r [33m=[39m [35mawait[39m [34mpedir[39m([33mSID_GESTORA[39m)[33m;[39m
+    [90m208| [39m    [34mexpect[39m(r[33m.[39mstatus[33m,[39m [35mawait[39m r[33m.[39m[34mclone[39m()[33m.[39m[34mtext[39m())[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                                             [31m^[39m
+    [90m209| [39m    [90m// Attachment y no una pestaña: el derecho es a OBTENER los datos.[39m
+    [90m210| [39m    expect(r.headers.get("content-disposition")).toMatch(/attachment; …
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[152/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/portabilidad-http.test.ts[2m > [22mPortabilidad de la organización por HTTP[2m > [22mel archivo dice lo que NO trae, y lo dice con el motivo
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'map')[39m
+[36m [2m❯[22m src/portabilidad-http.test.ts:[2m233:23[22m[39m
+    [90m231| [39m    [90m// inventario, que es donde los mantiene la puerta.[39m
+    [90m232| [39m    [35mconst[39m a [33m=[39m ([35mawait[39m ([35mawait[39m [34mpedir[39m([33mSID_GESTORA[39m))[33m.[39m[34mjson[39m()) [35mas[39m [33mArchivo[39m[33m;[39m
+    [90m233| [39m    [34mexpect[39m(a[33m.[39momitidas[33m.[39m[34mmap[39m((o) [33m=>[39m o[33m.[39mtabla)[33m.[39m[34msort[39m())[33m.[39m[34mtoEqual[39m(
+    [90m   | [39m                      [31m^[39m
+    [90m234| [39m      [...TABLAS_OMITIDAS, ...COLGADAS_OMITIDAS].map((o) => o.tabla).s…
+    [90m235| [39m    )[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[153/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/portabilidad-http.test.ts[2m > [22mPortabilidad de la organización por HTTP[2m > [22mel SEGUNDO NIVEL trae filas de verdad, y sólo las propias
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'meeting_minutes')[39m
+[36m [2m❯[22m src/portabilidad-http.test.ts:[2m256:27[22m[39m
+    [90m254| [39m    [35mconst[39m a [33m=[39m ([35mawait[39m ([35mawait[39m [34mpedir[39m([33mSID_GESTORA[39m))[33m.[39m[34mjson[39m()) [35mas[39m [33mArchivo[39m[33m;[39m
+    [90m255| [39m
+    [90m256| [39m    [35mconst[39m actas [33m=[39m a[33m.[39mdatos[33m.[39mmeeting_minutes[33m![39m[33m.[39m[34mmap[39m((m) [33m=>[39m m[33m.[39mcontent)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m257| [39m    [34mexpect[39m(actas)[33m.[39m[34mtoContain[39m([32m"Acta de la UnACh"[39m)[33m;[39m
+    [90m258| [39m    [34mexpect[39m(actas)[33m.[39mnot[33m.[39m[34mtoContain[39m([32m"Acta de la Secretaría Técnica"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[154/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/portabilidad-http.test.ts[2m > [22mPortabilidad de la organización por HTTP[2m > [22mla FICHA del documento sale; sus BYTES no, y el archivo dice por dónde se piden
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'file_asset')[39m
+[36m [2m❯[22m src/portabilidad-http.test.ts:[2m285:27[22m[39m
+    [90m283| [39m    [35mconst[39m a [33m=[39m [33mJSON[39m[33m.[39m[34mparse[39m(texto) [35mas[39m [33mArchivo[39m[33m;[39m
+    [90m284| [39m
+    [90m285| [39m    const ficha = a.datos.file_asset!.find((f) => f.id === DOCUMENTO_U…
+    [90m   | [39m                          [31m^[39m
+    [90m286| [39m    expect(ficha, "la ficha del documento tiene que salir").toBeDefine…
+    [90m287| [39m    [34mexpect[39m(ficha[33m![39m[33m.[39mfile_name)[33m.[39m[34mtoBe[39m([32m"acta.txt"[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[155/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/portabilidad-http.test.ts[2m > [22mPortabilidad de la organización por HTTP[2m > [22mla misma persona en otra organización se lleva OTRA cosa
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'need')[39m
+[36m [2m❯[22m src/portabilidad-http.test.ts:[2m357:38[22m[39m
+    [90m355| [39m
+    [90m356| [39m    [35mconst[39m unach [33m=[39m ([35mawait[39m ([35mawait[39m [34mpedir[39m([33mSID_GESTORA[39m))[33m.[39m[34mjson[39m()) [35mas[39m [33mArchivo[39m[33m;[39m
+    [90m357| [39m    [35mconst[39m titulosUnach [33m=[39m unach[33m.[39mdatos[33m.[39mneed[33m![39m[33m.[39m[34mmap[39m((n) [33m=>[39m n[33m.[39mtitle)[33m;[39m
+    [90m   | [39m                                     [31m^[39m
+    [90m358| [39m    [34mexpect[39m(titulosUnach)[33m.[39m[34mtoContain[39m([32m"Sólo de la UnACh"[39m)[33m;[39m
+    [90m359| [39m    expect(titulosUnach).not.toContain("Sólo de la Secretaría Técnica"…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[156/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/portabilidad-http.test.ts[2m > [22mPortabilidad de la organización por HTTP[2m > [22mlas tablas SIN RLS también quedan acotadas — lo hace el WHERE, no el motor
+[31m[1mAssertionError[22m: si la lectura de membership ya la acota el motor, revisa este test: expected +0 to be 1 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/portabilidad-http.test.ts:[2m377:7[22m[39m
+    [90m375| [39m      lecturaAbierta[33m.[39mrows[[34m0[39m][33m?.[39mn[33m,[39m
+    [90m376| [39m      "si la lectura de membership ya la acota el motor, revisa este t…
+    [90m377| [39m    )[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m378| [39m
+    [90m379| [39m    [35mconst[39m a [33m=[39m ([35mawait[39m ([35mawait[39m [34mpedir[39m([33mSID_GESTORA[39m))[33m.[39m[34mjson[39m()) [35mas[39m [33mArchivo[39m[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[157/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/portabilidad-http.test.ts[2m > [22mPortabilidad de la organización por HTTP[2m > [22mninguna credencial viaja dentro del archivo
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'idempotency_record')[39m
+[36m [2m❯[22m src/portabilidad-http.test.ts:[2m392:47[22m[39m
+    [90m390| [39m
+    [90m391| [39m    [90m// Por clave: las tres tablas omitidas no están.[39m
+    [90m392| [39m    for (const o of TABLAS_OMITIDAS) expect(a.datos[o.tabla]).toBeUnde…
+    [90m   | [39m                                              [31m^[39m
+    [90m393| [39m
+    [90m394| [39m    // Y por contenido, que es lo que de verdad importa: el sid de la …
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[158/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/portabilidad-http.test.ts[2m > [22mPortabilidad de la organización por HTTP[2m > [22mcada descarga deja su apunte en la bitácora de la organización
+[31m[1mAssertionError[22m: expected [] to have a length of 1 but got +0[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 1[39m
+[31m+ 0[39m
+
+[36m [2m❯[22m src/portabilidad-http.test.ts:[2m425:21[22m[39m
+    [90m423| [39m    })[33m;[39m
+    [90m424| [39m
+    [90m425| [39m    [34mexpect[39m(eventos)[33m.[39m[34mtoHaveLength[39m([34m1[39m)[33m;[39m
+    [90m   | [39m                    [31m^[39m
+    [90m426| [39m    [34mexpect[39m(eventos[[34m0[39m][33m![39m[33m.[39mevent_type)[33m.[39m[34mtoBe[39m([32m"OrganizationDataExported"[39m)[33m;[39m
+    [90m427| [39m    // Contadores y códigos, y ni un carácter de texto libre: es lo qu…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[159/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mcrea un proyecto sin desafío y lo devuelve en la lista (RF-002)
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m149:24[22m[39m
+    [90m147| [39m  it("crea un proyecto sin desafío y lo devuelve en la lista (RF-002)"…
+    [90m148| [39m    const res = await crear(SID_UNACH, { title: "Cadena de frío en Ñub…
+    [90m149| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m150| [39m    const creado = (await res.json()) as { id: string; status: string …
+    [90m151| [39m    expect(creado.status, "un proyecto nace en revisión").toBe("revisi…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[160/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mun estado inventado en el filtro es 400, no una lista vacía
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m159:24[22m[39m
+    [90m157| [39m  it("un estado inventado en el filtro es 400, no una lista vacía", as…
+    [90m158| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/projects?status=en_veremos"[39m[33m,[39m [33mSID_UNACH[39m)[33m;[39m
+    [90m159| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m160| [39m    expect(((await res.json()) as any).error.code).toBe("VT_VALIDATION…
+    [90m161| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[161/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mel proyecto de otra organización no se ve ni por id (RLS)
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m165:24[22m[39m
+    [90m163| [39m  it("el proyecto de otra organización no se ve ni por id (RLS)", asyn…
+    [90m164| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mcrear[39m([33mSID_AGRICOLA[39m[33m,[39m { title[33m:[39m [32m"De Agrícola"[39m })[33m;[39m
+    [90m165| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m166| [39m    [35mconst[39m ajeno [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m { id[33m:[39m string }[33m;[39m
+    [90m167| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[162/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22msuspender y reactivar son cambios de estado (RF-009)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m189:26[22m[39m
+    [90m187| [39m        body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ status[33m:[39m estado })[33m,[39m
+    [90m188| [39m      })[33m;[39m
+    [90m189| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m190| [39m      expect(((await res.json()) as { status: string }).status).toBe(e…
+    [90m191| [39m    }
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[163/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mcerrar exige nota, y cerrado sólo admite evaluación (RF-010, RF-008)
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m203:26[22m[39m
+    [90m201| [39m      body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ closureNote[33m:[39m [32m"ya"[39m })[33m,[39m
+    [90m202| [39m    })[33m;[39m
+    [90m203| [39m    [34mexpect[39m(corta[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m204| [39m
+    [90m205| [39m    const bien = await pedir(`/projects/${creado.id}/actions/close`, S…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[164/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mno se llega a «cierre» por el cambio de estado: se cierra cerrando (RF-010)
+[31m[1mAssertionError[22m: el cierre no es un cambio de estado: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m238:65[22m[39m
+    [90m236| [39m      body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ status[33m:[39m [32m"cierre"[39m })[33m,[39m
+    [90m237| [39m    })[33m;[39m
+    [90m238| [39m    expect(atajo.status, "el cierre no es un cambio de estado").toBe(4…
+    [90m   | [39m                                                                [31m^[39m
+    [90m239| [39m
+    [90m240| [39m    const sigue = (await (await pedir(`/projects/${p.id}`, SID_UNACH))…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[165/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mun miembro de otra organización se rechaza; uno propio entra (RF-004)
+[31m[1mAssertionError[22m: la FK lo aceptaría; la regla vive en el servicio: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m267:78[22m[39m
+    [90m265| [39m      body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA…
+    [90m266| [39m    })[33m;[39m
+    [90m267| [39m    expect(ajeno.status, "la FK lo aceptaría; la regla vive en el serv…
+    [90m   | [39m                                                                             [31m^[39m
+    [90m268| [39m
+    [90m269| [39m    const propio = await pedir(`/projects/${creado.id}/members`, SID_U…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[166/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mel historial del proyecto se puede leer y trae lo que paso (RF-003)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m293:25[22m[39m
+    [90m291| [39m
+    [90m292| [39m    [35mconst[39m hist [33m=[39m [35mawait[39m [34mpedir[39m([32m`/audit/project/[39m[36m${[39mp[33m.[39mid[36m}[39m[32m`[39m[33m,[39m [33mSID_UNACH[39m)[33m;[39m
+    [90m293| [39m    [34mexpect[39m(hist[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                        [31m^[39m
+    [90m294| [39m    const eventos = (await hist.json()) as { eventType: string; occurr…
+    [90m295| [39m    [34mexpect[39m(eventos[33m.[39m[34mmap[39m((e) [33m=>[39m e[33m.[39meventType))[33m.[39m[34mtoEqual[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[167/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mel historial de un proyecto ajeno es 404, no una lista vacia
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m306:75[22m[39m
+    [90m304| [39m      id[33m:[39m string[33m;[39m
+    [90m305| [39m    }[33m;[39m
+    [90m306| [39m    expect((await pedir(`/audit/project/${ajeno.id}`, SID_UNACH)).stat…
+    [90m   | [39m                                                                          [31m^[39m
+    [90m307| [39m    expect((await pedir(`/audit/project/${ajeno.id}`, SID_AGRICOLA)).s…
+    [90m308| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[168/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mun tipo de sujeto inventado sigue siendo 400
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m313:24[22m[39m
+    [90m311| [39m    // Abrir 'project' no puede abrir la puerta a un nombre de tabla a…
+    [90m312| [39m    const res = await pedir(`/audit/pg_shadow/${MEMBERSHIP_MARIA_UNACH…
+    [90m313| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m314| [39m  })[33m;[39m
+    [90m315| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[169/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mun hito se cumple una vez: la segunda es 409 (RF-005)
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m323:27[22m[39m
+    [90m321| [39m      body: JSON.stringify({ title: "Diagnostico entregado", plannedOn…
+    [90m322| [39m    })[33m;[39m
+    [90m323| [39m    [34mexpect[39m(creado[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m324| [39m    const hito = (await creado.json()) as { id: string; plannedOn: str…
+    [90m325| [39m    [34mexpect[39m(hito[33m.[39mmetOn[33m,[39m [32m"un hito nace sin cumplir"[39m)[33m.[39m[34mtoBeNull[39m()[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[170/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22m«Última actividad» se mueve cuando se trabaja en el proyecto (RF-005..007)
+[31m[1mAssertionError[22m: un hito nuevo ES actividad: expected NaN to be greater than NaN[39m
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m374:72[22m[39m
+    [90m372| [39m    })[33m;[39m
+    [90m373| [39m    [35mconst[39m trasHito [33m=[39m [35mawait[39m [34mleer[39m()[33m;[39m
+    [90m374| [39m    expect(new Date(trasHito).getTime(), "un hito nuevo ES actividad")…
+    [90m   | [39m                                                                       [31m^[39m
+    [90m375| [39m      [35mnew[39m [33mDate[39m(antes)[33m.[39m[34mgetTime[39m()[33m,[39m
+    [90m376| [39m    )[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[171/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mel hito de otra organizacion no se cumple desde aqui (RLS)
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m407:28[22m[39m
+    [90m405| [39m      body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({})[33m,[39m
+    [90m406| [39m    })[33m;[39m
+    [90m407| [39m    [34mexpect[39m(intruso[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                           [31m^[39m
+    [90m408| [39m    // Y desde su propia organizacion si: si no, lo anterior pasaria p…
+    [90m409| [39m    const propio = await pedir(`/milestones/${hito.id}/actions/meet`, …
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[172/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mun entregable no se entrega con evidencia de otro tenant (RF-006)
+[31m[1mAssertionError[22m: expected undefined to be 'pendiente' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"pendiente"
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m432:24[22m[39m
+    [90m430| [39m      })
+    [90m431| [39m    ).json()) as { id: string; status: string; deliveredAt: string | n…
+    [90m432| [39m    [34mexpect[39m(ent[33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m"pendiente"[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m433| [39m    [34mexpect[39m(ent[33m.[39mdeliveredAt)[33m.[39m[34mtoBeNull[39m()[33m;[39m
+    [90m434| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[173/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22my con evidencia propia si queda enlazada (RF-006)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m477:24[22m[39m
+    [90m475| [39m      body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ evidenceFileId[33m:[39m propia })[33m,[39m
+    [90m476| [39m    })[33m;[39m
+    [90m477| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m478| [39m    expect(((await res.json()) as { evidenceFileId: string }).evidence…
+    [90m479| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[174/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mun riesgo se registra, se materializa y se lista (RF-007)
+[31m[1mAssertionError[22m: una probabilidad inventada es 400, no una fila con basura: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m488:86[22m[39m
+    [90m486| [39m      body: JSON.stringify({ description: "d", likelihood: "altisima",…
+    [90m487| [39m    })[33m;[39m
+    [90m488| [39m    expect(malo.status, "una probabilidad inventada es 400, no una fil…
+    [90m   | [39m                                                                                     [31m^[39m
+    [90m489| [39m
+    [90m490| [39m    [35mconst[39m bueno [33m=[39m [35mawait[39m [34mpedir[39m([32m`/projects/[39m[36m${[39mp[33m.[39mid[36m}[39m[32m/risks`[39m[33m,[39m [33mSID_UNACH[39m[33m,[39m {
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[175/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mlos hijos de un proyecto ajeno no se listan (RLS)
+[31m[1mAssertionError[22m: milestones de otra organizacion: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m524:9[22m[39m
+    [90m522| [39m        (await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_UNACH))…
+    [90m523| [39m        [32m`[39m[36m${[39mcoleccion[36m}[39m[32m de otra organizacion`[39m[33m,[39m
+    [90m524| [39m      )[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m        [31m^[39m
+    [90m525| [39m      expect((await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_AG…
+    [90m526| [39m    }
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[176/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mla co-ejecutora abre la puerta a su gente, y sin ella sigue cerrada (RF-003 + RF-004)
+[31m[1mAssertionError[22m: sin convenio no hay equipo compartido: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m551:67[22m[39m
+    [90m549| [39m      body: JSON.stringify({ membershipId: MEMBERSHIP_RODRIGO_AGRICOLA…
+    [90m550| [39m    })[33m;[39m
+    [90m551| [39m    expect(antes.status, "sin convenio no hay equipo compartido").toBe…
+    [90m   | [39m                                                                  [31m^[39m
+    [90m552| [39m
+    [90m553| [39m    [90m// 2. Se suma Agricola como co-ejecutora.[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[177/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mla duena no se suma a si misma, y una organizacion inexistente es 404
+[31m[1mAssertionError[22m: expected 403 to be 409 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 409[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m600:26[22m[39m
+    [90m598| [39m      body: JSON.stringify({ organizationId: ORG_UNACH, role: "coejecu…
+    [90m599| [39m    })[33m;[39m
+    [90m600| [39m    [34mexpect[39m(duena[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m409[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m601| [39m
+    [90m602| [39m    const fantasma = await pedir(`/projects/${p.id}/organizations`, SI…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[178/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mel equipo y las organizaciones de un proyecto ajeno no se ven (RLS)
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m623:85[22m[39m
+    [90m621| [39m    }[33m;[39m
+    [90m622| [39m    [35mfor[39m ([35mconst[39m coleccion [35mof[39m [[32m"members"[39m[33m,[39m [32m"organizations"[39m]) {
+    [90m623| [39m      expect((await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_UN…
+    [90m   | [39m                                                                                    [31m^[39m
+    [90m624| [39m      expect((await pedir(`/projects/${ajeno.id}/${coleccion}`, SID_AG…
+    [90m625| [39m    }
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[179/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mlos candidatos al equipo crecen al sumar una co-ejecutora (RF-004)
+[31m[1mTypeError[22m: antes.map is not a function[39m
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m637:37[22m[39m
+    [90m635| [39m      [35mawait[39m [34mpedir[39m([32m`/projects/[39m[36m${[39mp[33m.[39mid[36m}[39m[32m/candidate-members`[39m[33m,[39m [33mSID_UNACH[39m)
+    [90m636| [39m    )[33m.[39m[34mjson[39m()) [35mas[39m { organizationName[33m:[39m string[33m;[39m membershipId[33m:[39m string }[][33m;[39m
+    [90m637| [39m    [35mconst[39m orgsAntes [33m=[39m [35mnew[39m [33mSet[39m(antes[33m.[39m[34mmap[39m((c) [33m=>[39m c[33m.[39morganizationName))[33m;[39m
+    [90m   | [39m                                    [31m^[39m
+    [90m638| [39m    [34mexpect[39m(orgsAntes[33m.[39msize[33m,[39m [32m"solo la duena"[39m)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+    [90m639| [39m    expect(antes.map((c) => c.membershipId)).not.toContain(MEMBERSHIP_…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[180/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mlos candidatos de un proyecto ajeno no se ven
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m658:88[22m[39m
+    [90m656| [39m      id[33m:[39m string[33m;[39m
+    [90m657| [39m    }[33m;[39m
+    [90m658| [39m    expect((await pedir(`/projects/${ajeno.id}/candidate-members`, SID…
+    [90m   | [39m                                                                                       [31m^[39m
+    [90m659| [39m    expect((await pedir(`/projects/${ajeno.id}/candidate-members`, SID…
+    [90m660| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[181/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22mel listado dice CUANTOS proyectos hay, no solo los que caben
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m675:24[22m[39m
+    [90m673| [39m
+    [90m674| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/projects?limit=2"[39m[33m,[39m [33mSID_UNACH[39m)[33m;[39m
+    [90m675| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m676| [39m    expect(((await res.json()) as unknown[]).length, "el limite manda …
+    [90m677| [39m    [34mexpect[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[182/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/proyectos-http.test.ts[2m > [22mM05: proyectos por HTTP[2m > [22my el total respeta el filtro: contar de mas seria peor que no contar
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/proyectos-http.test.ts:[2m694:24[22m[39m
+    [90m692| [39m
+    [90m693| [39m    const res = await pedir("/projects?q=ZZZ%20filtro%20exclusivo&limi…
+    [90m694| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m695| [39m    [34mexpect[39m((([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m unknown[])[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+    [90m696| [39m    [34mexpect[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[183/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22muna reunión cuelga de un proyecto visible (RF-001, RF-002)
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m168:24[22m[39m
+    [90m166| [39m      subjectId[33m:[39m proyecto[33m,[39m
+    [90m167| [39m    })[33m;[39m
+    [90m168| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m169| [39m    expect(((await res.json()) as Reunion).subjectType).toBe("project"…
+    [90m170| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[184/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22my de un proyecto que no se ve, no (RF-002)
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m181:24[22m[39m
+    [90m179| [39m      subjectId[33m:[39m proyecto[33m,[39m
+    [90m180| [39m    })[33m;[39m
+    [90m181| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m182| [39m  })[33m;[39m
+    [90m183| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[185/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mRF-003: el nombre de alguien de otra organización NO se resuelve
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m201:27[22m[39m
+    [90m199| [39m      body: JSON.stringify({ membershipId: MEMBERSHIP_MARIA_UNACH, rol…
+    [90m200| [39m    })[33m;[39m
+    [90m201| [39m    [34mexpect[39m(propio[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                          [31m^[39m
+    [90m202| [39m
+    [90m203| [39m    const ajeno = await pedir(`/meetings/${reunion.id}/participants`, …
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[186/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22muna membresía NO alcanzable se rechaza: sería un traductor de uuid a nombre
+[31m[1mAssertionError[22m: hace falta una membresía VIGENTE de otra organización: expected undefined to be truthy[39m
+
+[32m- Expected:[39m 
+true
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m245:81[22m[39m
+    [90m243| [39m      )
+    [90m244| [39m    )[33m.[39mrows[[34m0[39m] [35mas[39m { id[33m:[39m string } [33m|[39m undefined[33m;[39m
+    [90m245| [39m    expect(suelta?.id, "hace falta una membresía VIGENTE de otra organ…
+    [90m   | [39m                                                                                [31m^[39m
+    [90m246| [39m
+    [90m247| [39m    [35mconst[39m reunion [33m=[39m ([35mawait[39m (
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[187/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mquien no tiene cuenta se anota por su nombre (RF-003)
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m271:24[22m[39m
+    [90m269| [39m      })[33m,[39m
+    [90m270| [39m    })[33m;[39m
+    [90m271| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m272| [39m    [35mconst[39m lista [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m [33mParticipante[39m[][33m;[39m
+    [90m273| [39m    expect(lista[0]!.externalLabel).toBe("Presidenta de la cooperativa…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[188/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22macuerdos: nacen abiertos, se cierran con fecha y no dos veces (RF-004, RF-009)
+[31m[1mAssertionError[22m: un acuerdo sin enunciar no se puede exigir: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m286:72[22m[39m
+    [90m284| [39m      body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ description[33m:[39m [32m"hablar"[39m })[33m,[39m
+    [90m285| [39m    })[33m;[39m
+    [90m286| [39m    expect(corto.status, "un acuerdo sin enunciar no se puede exigir")…
+    [90m   | [39m                                                                       [31m^[39m
+    [90m287| [39m
+    [90m288| [39m    const res = await pedir(`/meetings/${reunion.id}/agreements`, SID_…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[189/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mel plazo de un acuerdo sale como DÍA y no como instante
+[31m[1mAssertionError[22m: al crearlo: expected undefined to be '2026-09-15' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"2026-09-15"
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m334:41[22m[39m
+    [90m332| [39m      })
+    [90m333| [39m    )[33m.[39m[34mjson[39m()) [35mas[39m { id[33m:[39m string[33m;[39m dueOn[33m:[39m string [33m|[39m [35mnull[39m }[33m;[39m
+    [90m334| [39m    [34mexpect[39m(acuerdo[33m.[39mdueOn[33m,[39m [32m"al crearlo"[39m)[33m.[39m[34mtoBe[39m([32m"2026-09-15"[39m)[33m;[39m
+    [90m   | [39m                                        [31m^[39m
+    [90m335| [39m
+    [90m336| [39m    // Y al releerlo: dos caminos distintos hacia el mismo campo, y un…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[190/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mactas: se emiten versiones, no se reescriben (RF-008)
+[31m[1mAssertionError[22m: expected undefined to be 1 // Object.is equality[39m
+
+[32m- Expected:[39m 
+1
+
+[31m+ Received:[39m 
+undefined
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m362:64[22m[39m
+    [90m360| [39m      body: JSON.stringify({ content: "Acta de la sesión, versión inic…
+    [90m361| [39m    })[33m;[39m
+    [90m362| [39m    [34mexpect[39m((([35mawait[39m v1[33m.[39m[34mjson[39m()) [35mas[39m { version[33m:[39m number })[33m.[39mversion)[33m.[39m[34mtoBe[39m([34m1[39m)[33m;[39m
+    [90m   | [39m                                                               [31m^[39m
+    [90m363| [39m
+    [90m364| [39m    const v2 = await pedir(`/meetings/${reunion.id}/minutes`, SID_UNAC…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[191/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mun identificador con forma de basura contesta 404, no 500
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m432:29[22m[39m
+    [90m430| [39m      [33mSID_UNACH[39m[33m,[39m
+    [90m431| [39m    )[33m;[39m
+    [90m432| [39m    [34mexpect[39m(filtrada[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                            [31m^[39m
+    [90m433| [39m    [34mexpect[39m(([35mawait[39m filtrada[33m.[39m[34mjson[39m()) [35mas[39m [33mReunion[39m[])[33m.[39m[34mtoEqual[39m([])[33m;[39m
+    [90m434| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[192/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22muna reunión sin fecha válida se rechaza antes de llegar a la base
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m443:24[22m[39m
+    [90m441| [39m      heldAt[33m:[39m [32m"ayer por la tarde"[39m[33m,[39m
+    [90m442| [39m    })[33m;[39m
+    [90m443| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m444| [39m    expect(((await res.json()) as any).error.message).toMatch(/fecha/i…
+    [90m445| [39m  })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[193/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22manotar dos veces a la misma persona es un conflicto, no una caída
+[31m[1mAssertionError[22m: el lado que debe pasar: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m462:54[22m[39m
+    [90m460| [39m      body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ membershipId[33m:[39m [33mMEMBERSHIP_MARIA_UNACH[39m })[33m,[39m
+    [90m461| [39m    })[33m;[39m
+    [90m462| [39m    [34mexpect[39m(primera[33m.[39mstatus[33m,[39m [32m"el lado que debe pasar"[39m)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                                                     [31m^[39m
+    [90m463| [39m
+    [90m464| [39m    const segunda = await pedir(`/meetings/${reunion.id}/participants`…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[194/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mRF-007: una reunión reservada es de sus participantes[2m > [22mEL LADO QUE DEBE PASAR: lo institucional lo sigue viendo todo el instituto
+[31m[1mTypeError[22m: lista.some is not a function[39m
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m515:20[22m[39m
+    [90m513| [39m      // esconde todas las reuniones, que es la forma más fácil de pas…
+    [90m514| [39m      const lista = (await (await pedir("/meetings", SID_COLEGA)).json…
+    [90m515| [39m      expect(lista.some((m) => m.id === abierta), "la abierta").toBe(t…
+    [90m   | [39m                   [31m^[39m
+    [90m516| [39m      expect((await pedir(`/meetings/${abierta}/minutes`, SID_COLEGA))…
+    [90m517| [39m    })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[195/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mRF-007: una reunión reservada es de sus participantes[2m > [22my quien participa alcanza la suya
+[31m[1mTypeError[22m: lista.some is not a function[39m
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m521:20[22m[39m
+    [90m519| [39m    [34mit[39m([32m"y quien participa alcanza la suya"[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m520| [39m      const lista = (await (await pedir("/meetings", SID_UNACH)).json(…
+    [90m521| [39m      [34mexpect[39m(lista[33m.[39m[34msome[39m((m) [33m=>[39m m[33m.[39mid [33m===[39m reservada))[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m                   [31m^[39m
+    [90m522| [39m      expect((await pedir(`/meetings/${reservada}/minutes`, SID_UNACH)…
+    [90m523| [39m    })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[196/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mRF-007: una reunión reservada es de sus participantes[2m > [22mEL LADO QUE DEBE FALLAR: el colega que no participa no la ve ni en la lista
+[31m[1mTypeError[22m: lista.some is not a function[39m
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m527:20[22m[39m
+    [90m525| [39m    it("EL LADO QUE DEBE FALLAR: el colega que no participa no la ve n…
+    [90m526| [39m      const lista = (await (await pedir("/meetings", SID_COLEGA)).json…
+    [90m527| [39m      [34mexpect[39m(lista[33m.[39m[34msome[39m((m) [33m=>[39m m[33m.[39mid [33m===[39m reservada))[33m.[39m[34mtoBe[39m([35mfalse[39m)[33m;[39m
+    [90m   | [39m                   [31m^[39m
+    [90m528| [39m    })[33m;[39m
+    [90m529| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[197/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mRF-007: una reunión reservada es de sus participantes[2m > [22mni alcanza su acta, sus acuerdos o sus participantes conociendo el id
+[31m[1mAssertionError[22m: minutes: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m535:34[22m[39m
+    [90m533| [39m      [35mfor[39m ([35mconst[39m cola [35mof[39m [[32m"minutes"[39m[33m,[39m [32m"agreements"[39m[33m,[39m [32m"participants"[39m]) {
+    [90m534| [39m        const res = await pedir(`/meetings/${reservada}/${cola}`, SID_…
+    [90m535| [39m        [34mexpect[39m(res[33m.[39mstatus[33m,[39m cola)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                                 [31m^[39m
+    [90m536| [39m      }
+    [90m537| [39m    })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[198/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mRF-007: una reunión reservada es de sus participantes[2m > [22mni le cuelga un acuerdo o una versión del acta
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m544:30[22m[39m
+    [90m542| [39m        body: JSON.stringify({ description: "Un acuerdo que no le corr…
+    [90m543| [39m      })[33m;[39m
+    [90m544| [39m      [34mexpect[39m(acuerdo[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                             [31m^[39m
+    [90m545| [39m
+    [90m546| [39m      const acta = await pedir(`/meetings/${reservada}/minutes`, SID_C…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[199/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mRF-007: una reunión reservada es de sus participantes[2m > [22mni cierra un acuerdo suyo conociendo el id del acuerdo
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m567:26[22m[39m
+    [90m565| [39m        body[33m:[39m [33mJSON[39m[33m.[39m[34mstringify[39m({ status[33m:[39m [32m"cumplido"[39m })[33m,[39m
+    [90m566| [39m      })[33m;[39m
+    [90m567| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m568| [39m
+    [90m569| [39m      [90m// Y quien sí participa lo cierra: el otro lado.[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[200/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mla reunión de otra organización no se ve (RLS)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m580:24[22m[39m
+    [90m578| [39m  [34mit[39m([32m"la reunión de otra organización no se ve (RLS)"[39m[33m,[39m [35masync[39m () [33m=>[39m {
+    [90m579| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/meetings"[39m[33m,[39m [33mSID_AGRICOLA[39m)[33m;[39m
+    [90m580| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m581| [39m    [35mconst[39m filas [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m [33mReunion[39m[][33m;[39m
+    [90m582| [39m    expect(filas.every((m) => m.title !== "Kickoff con la cooperativa"…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[201/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22mel listado dice CUANTAS reuniones hay, no solo las que caben
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m599:24[22m[39m
+    [90m597| [39m
+    [90m598| [39m    [35mconst[39m res [33m=[39m [35mawait[39m [34mpedir[39m([32m"/meetings?limit=2"[39m[33m,[39m [33mSID_UNACH[39m)[33m;[39m
+    [90m599| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m600| [39m    expect(((await res.json()) as unknown[]).length, "el limite manda …
+    [90m601| [39m    [34mexpect[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[202/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/reuniones-http.test.ts[2m > [22mM09: reuniones por HTTP[2m > [22my un id de sujeto mal formado sigue dando cero, tambien en el total
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/reuniones-http.test.ts:[2m616:24[22m[39m
+    [90m614| [39m     */[39m
+    [90m615| [39m    const res = await pedir("/meetings?subjectType=project&subjectId=n…
+    [90m616| [39m    [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                       [31m^[39m
+    [90m617| [39m    [34mexpect[39m((([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m unknown[])[33m.[39mlength)[33m.[39m[34mtoBe[39m([34m0[39m)[33m;[39m
+    [90m618| [39m    [34mexpect[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[203/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-003 — Contexto activo (ADR-026)[2m > [22mS-003/VT-UX-CTX-002: activate de membresía AJENA → 403 VT_CONTEXT_INVALID y el contexto anterior persiste
+[31m[1mTypeError[22m: Cannot read properties of null (reading 'organizationId')[39m
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m395:36[22m[39m
+    [90m393| [39m      [90m// Su contexto Agrícola sigue intacto (no se degradó ni conmutó).[39m
+    [90m394| [39m      const session = (await (await get("/session", SID_RODRIGO)).json…
+    [90m395| [39m      expect(session.activeContext.organizationId).toBe(ORG_AGRICOLA_L…
+    [90m   | [39m                                   [31m^[39m
+    [90m396| [39m      expect(session.activeContext.membershipId).toBe(MEMBERSHIP_RODRI…
+    [90m397| [39m    })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[204/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-003 — Contexto activo (ADR-026)[2m > [22mS-003/ADR-026: organizationId del body se IGNORA; ContextSwitched queda auditado EN PG; el contexto persiste entre requests
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m421:26[22m[39m
+    [90m419| [39m        organizationId: "org-atacante", // ADR-026: jamás autoridad de…
+    [90m420| [39m      })[33m;[39m
+    [90m421| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m422| [39m      [35mconst[39m session [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m423| [39m      expect(session.activeContext.organizationId).toBe(ORG_ST_NUBLE);…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[205/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22mS-004/VT-US-0004: María (UnACh) ve la need 51 del seed y JAMÁS la 52 de Agrícola
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m listaCompleta src/spec-acceptance.test.ts:[2m487:26[22m[39m
+    [90m485| [39m    [35mconst[39m listaCompleta [33m=[39m [35masync[39m (sid[33m:[39m string) [33m=>[39m {
+    [90m486| [39m      [35mconst[39m res [33m=[39m [35mawait[39m [35mget[39m([32m"/needs?limit=200"[39m[33m,[39m sid)[33m;[39m
+    [90m487| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m488| [39m      [35mconst[39m total [33m=[39m [33mNumber[39m(res[33m.[39mheaders[33m.[39m[35mget[39m([32m"x-total-count"[39m))[33m;[39m
+    [90m489| [39m      [35mconst[39m needs [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m { id[33m:[39m string }[][33m;[39m
+[90m [2m❯[22m src/spec-acceptance.test.ts:[2m499:21[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[206/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22mS-004: Rodrigo (Agrícola) ve la need 52 del seed y JAMÁS la 51 de UnACh
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m listaCompleta src/spec-acceptance.test.ts:[2m487:26[22m[39m
+    [90m485| [39m    [35mconst[39m listaCompleta [33m=[39m [35masync[39m (sid[33m:[39m string) [33m=>[39m {
+    [90m486| [39m      [35mconst[39m res [33m=[39m [35mawait[39m [35mget[39m([32m"/needs?limit=200"[39m[33m,[39m sid)[33m;[39m
+    [90m487| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m488| [39m      [35mconst[39m total [33m=[39m [33mNumber[39m(res[33m.[39mheaders[33m.[39m[35mget[39m([32m"x-total-count"[39m))[33m;[39m
+    [90m489| [39m      [35mconst[39m needs [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m { id[33m:[39m string }[][33m;[39m
+[90m [2m❯[22m src/spec-acceptance.test.ts:[2m505:21[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[207/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-004 — Inicio / lista por tenant (VT-SEC-TEN-001)[2m > [22mS-004: Carla (UBB, tercer tenant) no ve NINGUNA need del seed 51/52 (cross-tenant por ID, no conteo global)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m512:26[22m[39m
+    [90m510| [39m    it("S-004: Carla (UBB, tercer tenant) no ve NINGUNA need del seed …
+    [90m511| [39m      [35mconst[39m res [33m=[39m [35mawait[39m [35mget[39m([32m"/needs"[39m[33m,[39m [33mSID_CARLA[39m)[33m;[39m
+    [90m512| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m513| [39m      [35mconst[39m needs [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m { id[33m:[39m string }[][33m;[39m
+    [90m514| [39m      expect(needs.some((n) => n.id === NEED_FRAMBUESA_UNACH)).toBe(fa…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[208/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/Q-E1/C1 Brief L35: representante_empresarial (Rodrigo/Agrícola) INGRESA la necesidad → 201 draft+private
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m529:26[22m[39m
+    [90m527| [39m        territory[33m:[39m [32m"Bulnes"[39m[33m,[39m
+    [90m528| [39m      })[33m;[39m
+    [90m529| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m530| [39m      [35mconst[39m need [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m531| [39m      rodrigoNeedId [33m=[39m need[33m.[39mid[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[209/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/destil C-14 (R-1b): gestor_institucional NO puede INGRESAR una necesidad → POST /needs 403
+[31m[1mAssertionError[22m: expected 'VT_CONTEXT_INVALID' to be 'VT_AUTH_FORBIDDEN' // Object.is equality[39m
+
+Expected: [32m"VT_[7mAUTH_FORBIDDEN[27m"[39m
+Received: [31m"VT_[7mCONTEXT_INVALID[27m"[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m556:54[22m[39m
+    [90m554| [39m      }
+    [90m555| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m403[39m)[33m;[39m
+    [90m556| [39m      expect(((await res.json()) as any).error.code).toBe("VT_AUTH_FOR…
+    [90m   | [39m                                                     [31m^[39m
+    [90m557| [39m
+    [90m558| [39m      [90m// Evidencia física: ninguna fila con ese título quedó en UnACh.[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[210/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/VT-TST-VS01-013 (ADR-026): organizationId del body se IGNORA en POST /needs — la fila queda en la org del contexto
+[31m[1mAssertionError[22m: expected 403 to be 201 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 201[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m571:26[22m[39m
+    [90m569| [39m        organizationId[33m:[39m [33mORG_UBB[39m[33m,[39m [90m// se ignora[39m
+    [90m570| [39m      })[33m;[39m
+    [90m571| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m201[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m572| [39m      [35mconst[39m need [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m573| [39m      createdNeeds.push({ id: need.id, orgId: ORG_AGRICOLA_LAS_VEGAS }…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[211/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-005 — Necesidad en borrador (VT-M03-RF-001)[2m > [22mS-005/VT-AI-01-001: PATCH del borrador NO toca original_text ni visibility (guardar ≠ publicar)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m594:26[22m[39m
+    [90m592| [39m        visibility: "public", // no es campo del guardado ordinario: s…
+    [90m593| [39m      })[33m;[39m
+    [90m594| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m595| [39m      [35mconst[39m after [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m596| [39m      [34mexpect[39m(after[33m.[39mtitle)[33m.[39m[34mtoBe[39m([32m`[[39m[36m${[39m[33mRUN[39m[36m}[39m[32m] Frío de campo (editado)`[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[212/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22mS-008/VT-US-0010: historial por objeto en orden cronológico; el primer evento es NeedCreated
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m807:26[22m[39m
+    [90m805| [39m      // La need de S-006 acumuló: NeedCreated → NeedUpdated → Suggest…
+    [90m806| [39m      [35mconst[39m res [33m=[39m [35mawait[39m [35mget[39m([32m`/audit/need/[39m[36m${[39mneedIaId[36m}[39m[32m`[39m[33m,[39m [33mSID_RODRIGO[39m)[33m;[39m
+    [90m807| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m808| [39m      const events = (await res.json()) as { eventType: string; occurr…
+    [90m809| [39m      [34mexpect[39m(events[33m.[39mlength)[33m.[39m[34mtoBeGreaterThanOrEqual[39m([34m3[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[213/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-008 — Historial y auditoría (VT-SEC-AUD-001, WF-10)[2m > [22mS-008: el historial de un objeto de OTRA organización es inaccesible → 404 indistinguible
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m841:26[22m[39m
+    [90m839| [39m      // María (UnACh) pide el historial de la need 52 de Agrícola: RL…
+    [90m840| [39m      const res = await get(`/audit/need/${NEED_MIEL_AGRICOLA}`, SID_M…
+    [90m841| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m842| [39m      expect(((await res.json()) as any).error.code).toBe("VT_NOT_FOUN…
+    [90m843| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[214/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22mS-009/B3 §33: need ajena por ID → 404 INDISTINGUIBLE de un id inexistente (mismo código y mensaje)
+[31m[1mAssertionError[22m: expected 403 to be 404 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 404[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m856:28[22m[39m
+    [90m854| [39m    it("S-009/B3 §33: need ajena por ID → 404 INDISTINGUIBLE de un id …
+    [90m855| [39m      const ajena = await get(`/needs/${NEED_FRAMBUESA_UNACH}`, SID_RO…
+    [90m856| [39m      [34mexpect[39m(ajena[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m404[39m)[33m;[39m
+    [90m   | [39m                           [31m^[39m
+    [90m857| [39m      [35mconst[39m ajenaBody [33m=[39m ([35mawait[39m ajena[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m858| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[215/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22mS-009: q= filtra por contenido dentro del tenant (solo filas propias con el marcador)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m869:26[22m[39m
+    [90m867| [39m    it("S-009: q= filtra por contenido dentro del tenant (solo filas p…
+    [90m868| [39m      [35mconst[39m res [33m=[39m [35mawait[39m [35mget[39m([32m`/needs?q=[39m[36m${[39m[33mRUN[39m[36m}[39m[32m`[39m[33m,[39m [33mSID_RODRIGO[39m)[33m;[39m
+    [90m869| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m870| [39m      const needs = (await res.json()) as { id: string; title: string;…
+    [90m871| [39m      expect(needs.length).toBeGreaterThanOrEqual(3); // las creadas p…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[216/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22mS-009: status= filtra (converted incluye la convertida; draft no)
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m880:35[22m[39m
+    [90m878| [39m    it("S-009: status= filtra (converted incluye la convertida; draft …
+    [90m879| [39m      const convertedRes = await get("/needs?status=converted", SID_RO…
+    [90m880| [39m      [34mexpect[39m(convertedRes[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                                  [31m^[39m
+    [90m881| [39m      const converted = (await convertedRes.json()) as { id: string }[…
+    [90m882| [39m      const convNeed = createdNeeds.find((n) => n.orgId === ORG_AGRICO…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[217/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mS-009 — Aislamiento multi-tenant transversal (VT-SEC-TEN-001/004)[2m > [22mS-009/CF3-3: status inválido → 400 VT_VALIDATION_FAILED (no lista vacía silenciosa)
+[31m[1mAssertionError[22m: expected 403 to be 400 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 400[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m890:26[22m[39m
+    [90m888| [39m    it("S-009/CF3-3: status inválido → 400 VT_VALIDATION_FAILED (no li…
+    [90m889| [39m      [35mconst[39m res [33m=[39m [35mawait[39m [35mget[39m([32m"/needs?status=colombiana"[39m[33m,[39m [33mSID_RODRIGO[39m)[33m;[39m
+    [90m890| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m400[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m891| [39m      expect(((await res.json()) as any).error.code).toBe("VT_VALIDATI…
+    [90m892| [39m    })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[218/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mR-2 — contraste de roles en /admin/memberships (sin crear membresías)[2m > [22mR-2: representante_empresarial (Rodrigo) → 403 VT_AUTH_FORBIDDEN en GET /admin/memberships
+[31m[1mAssertionError[22m: expected 'VT_CONTEXT_INVALID' to be 'VT_AUTH_FORBIDDEN' // Object.is equality[39m
+
+Expected: [32m"VT_[7mAUTH_FORBIDDEN[27m"[39m
+Received: [31m"VT_[7mCONTEXT_INVALID[27m"[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m901:31[22m[39m
+    [90m899| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m403[39m)[33m;[39m
+    [90m900| [39m      [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m any[33m;[39m
+    [90m901| [39m      [34mexpect[39m(body[33m.[39merror[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m"VT_AUTH_FORBIDDEN"[39m)[33m;[39m
+    [90m   | [39m                              [31m^[39m
+    [90m902| [39m      expect(JSON.stringify(body)).not.toMatch(/Rodrigo|Pérez|@/i); //…
+    [90m903| [39m    })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[219/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/spec-acceptance.test.ts[2m > [22mT-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)[2m > [22mR-2 — contraste de roles en /admin/memberships (sin crear membresías)[2m > [22mR-2: gestora institucional (María/UnACh) lista SU organización — sin filas de Agrícola
+[31m[1mAssertionError[22m: expected 403 to be 200 // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- 200[39m
+[31m+ 403[39m
+
+[36m [2m❯[22m src/spec-acceptance.test.ts:[2m907:26[22m[39m
+    [90m905| [39m    it("R-2: gestora institucional (María/UnACh) lista SU organización…
+    [90m906| [39m      [35mconst[39m res [33m=[39m [35mawait[39m [35mget[39m([32m"/admin/memberships"[39m[33m,[39m [33mSID_MARIA_UNACH[39m)[33m;[39m
+    [90m907| [39m      [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m200[39m)[33m;[39m
+    [90m   | [39m                         [31m^[39m
+    [90m908| [39m      [35mconst[39m body [33m=[39m ([35mawait[39m res[33m.[39m[34mjson[39m()) [35mas[39m { membershipId[33m:[39m string }[][33m;[39m
+    [90m909| [39m      expect(body.some((m) => m.membershipId === MEMBERSHIP_MARIA_UNAC…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[220/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/auth/fixture-session.test.ts[2m > [22mfixture de sesión ↔ camino de autenticación[2m > [22muna sesión registrada por el fixture la encuentra sessionStore
+[31m[1mAssertionError[22m: expected null to be '00000000-0000-4000-8000-000000000005' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"00000000-0000-4000-8000-000000000005"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m src/auth/fixture-session.test.ts:[2m67:36[22m[39m
+    [90m 65| [39m    expect(sesion, "el middleware no encontró la sesión del fixture").…
+    [90m 66| [39m    [34mexpect[39m(sesion[33m![39m[33m.[39midentityId)[33m.[39m[34mtoBe[39m([33mCARLA_VT_IDENTITY[39m)[33m;[39m
+    [90m 67| [39m    [34mexpect[39m(sesion[33m![39m[33m.[39morganizationId)[33m.[39m[34mtoBe[39m([33mORG_UBB[39m)[33m;[39m
+    [90m   | [39m                                   [31m^[39m
+    [90m 68| [39m  })[33m;[39m
+    [90m 69| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[221/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/auth/fixture-session.test.ts[2m > [22mlogin ↔ autenticación: una sola sesión[2m > [22msetContext deja el contexto visible en los dos caminos
+[31m[1mAssertionError[22m: expected false to be true // Object.is equality[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- true[39m
+[31m+ false[39m
+
+[36m [2m❯[22m src/auth/fixture-session.test.ts:[2m178:16[22m[39m
+    [90m176| [39m    const ok = await svc.setContext(sid, ORG_UBB, MEMBERSHIP_CARLA_UBB…
+    [90m177| [39m
+    [90m178| [39m    [34mexpect[39m(ok)[33m.[39m[34mtoBe[39m([35mtrue[39m)[33m;[39m
+    [90m   | [39m               [31m^[39m
+    [90m179| [39m    [34mexpect[39m(([35mawait[39m svc[33m.[39m[34mgetSession[39m(sid))[33m![39m[33m.[39morganizationId)[33m.[39m[34mtoBe[39m([33mORG_UBB[39m)[33m;[39m
+    [90m180| [39m    expect((await sessionStore.obtener(sid))!.organizationId).toBe(ORG…
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[222/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/auth/membresia-revocada-corta-el-acceso.test.ts[2m > [22muna membresía revocada deja de dar contexto a la sesión viva[2m > [22mel middleware deja de verla, y reactivarla la devuelve
+[31m[1mAssertionError[22m: sin rol no hay contexto que perder: expected null to be truthy[39m
+
+[32m- Expected:[39m 
+true
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m src/auth/membresia-revocada-corta-el-acceso.test.ts:[2m79:63[22m[39m
+    [90m 77| [39m    [35mconst[39m antes [33m=[39m [35mawait[39m sessionStore[33m.[39m[34mobtener[39m(sid)[33m;[39m
+    [90m 78| [39m    expect(antes, "no la veía ni con la membresía activa").not.toBeNul…
+    [90m 79| [39m    expect(antes!.role, "sin rol no hay contexto que perder").toBeTrut…
+    [90m   | [39m                                                              [31m^[39m
+    [90m 80| [39m    [34mexpect[39m(antes[33m![39m[33m.[39mmembershipId)[33m.[39m[34mtoBe[39m([33mCONTEXTO[39m[33m.[39mmembershipId)[33m;[39m
+    [90m 81| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[223/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/tools/acunar-sesion.test.ts[2m > [22macuñar una sesión para verificar en navegador[2m > [22mla lee el mismo camino que autentica, con su organización y su rol
+[31m[1mError[22m: no hay membresía activa de Carla Muñoz en la organización 00000000-0000-4000-8000-000000000005[39m
+[36m [2m❯[22m acunarSesion src/tools/acunar-sesion.ts:[2m151:13[22m[39m
+    [90m149| [39m    ])[33m;[39m
+    [90m150| [39m    [35mif[39m (membresia[33m.[39mrowCount [33m===[39m [34m0[39m) {
+    [90m151| [39m      [35mthrow[39m [35mnew[39m [33mError[39m(
+    [90m   | [39m            [31m^[39m
+    [90m152| [39m        `no hay membresía activa de ${displayName} en la organización …
+    [90m153| [39m          (opciones[33m.[39mrole [33m?[39m [32m` con el rol [39m[36m${[39mopciones[33m.[39mrole[36m}[39m[32m`[39m [33m:[39m [32m""[39m)[33m,[39m
+[90m [2m❯[22m acunarYRecordar src/tools/acunar-sesion.test.ts:[2m41:21[22m[39m
+[90m [2m❯[22m src/tools/acunar-sesion.test.ts:[2m59:21[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[224/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/modules/organizations/substitution.service.test.ts[2m > [22mVT-US-0014 · lo que NO se puede hacer, que es lo que protege la continuidad[2m > [22msin motivo escrito no hay sustitución, y el saliente sigue en su puesto
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'status')[39m
+[36m [2m❯[22m src/modules/organizations/substitution.service.test.ts:[2m167:22[22m[39m
+    [90m165| [39m    }
+    [90m166| [39m    const m = await sql(`SELECT status FROM membership WHERE id = $1`,…
+    [90m167| [39m    expect(m.rows[0].status, "se revocó al saliente sin llegar a desig…
+    [90m   | [39m                     [31m^[39m
+    [90m168| [39m  })[33m;[39m
+    [90m169| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[225/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/modules/organizations/substitution.service.test.ts[2m > [22mVT-US-0014 · lo que NO se puede hacer, que es lo que protege la continuidad[2m > [22msin sucesor designado tampoco, que es el criterio 1 por su lado malo
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'status')[39m
+[36m [2m❯[22m src/modules/organizations/substitution.service.test.ts:[2m175:22[22m[39m
+    [90m173| [39m    })[33m;[39m
+    [90m174| [39m    const m = await sql(`SELECT status FROM membership WHERE id = $1`,…
+    [90m175| [39m    [34mexpect[39m(m[33m.[39mrows[[34m0[39m][33m.[39mstatus)[33m.[39m[34mtoBe[39m([32m"active"[39m)[33m;[39m
+    [90m   | [39m                     [31m^[39m
+    [90m176| [39m  })[33m;[39m
+    [90m177| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[226/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/modules/organizations/substitution.service.test.ts[2m > [22mVT-US-0014 · lo que NO se puede hacer, que es lo que protege la continuidad[2m > [22mun sucesor que no existe deja al saliente intacto: nada a medias
+[31m[1mTypeError[22m: Cannot read properties of undefined (reading 'status')[39m
+[36m [2m❯[22m src/modules/organizations/substitution.service.test.ts:[2m183:22[22m[39m
+    [90m181| [39m    )[33m.[39mrejects[33m.[39m[34mtoMatchObject[39m({ code[33m:[39m [32m"VT_NOT_FOUND"[39m })[33m;[39m
+    [90m182| [39m    const m = await sql(`SELECT status FROM membership WHERE id = $1`,…
+    [90m183| [39m    expect(m.rows[0].status, "revocó al saliente designando a nadie").…
+    [90m   | [39m                     [31m^[39m
+    [90m184| [39m  })[33m;[39m
+    [90m185| [39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[227/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/modules/organizations/substitution.service.test.ts[2m > [22mVT-US-0014 · el traspaso, y los cinco criterios a la vez[2m > [22mcumple los cinco y no toca ni una línea de autoría
+[31m[1mAssertionError[22m: el fixture no dio contexto: lo de abajo no mediría nada: expected null to be 'gestor_regional' // Object.is equality[39m
+
+[32m- Expected:[39m 
+"gestor_regional"
+
+[31m+ Received:[39m 
+null
+
+[36m [2m❯[22m src/modules/organizations/substitution.service.test.ts:[2m232:7[22m[39m
+    [90m230| [39m      ([35mawait[39m sessionStore[33m.[39m[34mobtener[39m(sid))[33m?.[39mrole[33m,[39m
+    [90m231| [39m      [32m"el fixture no dio contexto: lo de abajo no mediría nada"[39m[33m,[39m
+    [90m232| [39m    )[33m.[39m[34mtoBe[39m([33mROL[39m)[33m;[39m
+    [90m   | [39m      [31m^[39m
+    [90m233| [39m
+    [90m234| [39m    [90m/*
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[228/230]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m src/modules/organizations/substitution.service.test.ts[2m > [22mVT-US-0014 · el traspaso, y los cinco criterios a la vez[2m > [22mun puesto ya traspasado no se traspasa dos veces
+[31m[1mAssertionError[22m: promise resolved "{ substitution: { …(8) }, …(3) }" instead of rejecting[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- Error {[39m
+[32m-   "message": "rejected promise",[39m
+[31m+ {[39m
+[31m+   "grantsTransferred": 0,[39m
+[31m+   "outgoing": {[39m
+[31m+     "id": "00000000-0000-4000-8000-000000000903",[39m
+[31m+     "organization_id": "00000000-0000-4000-8000-000000000001",[39m
+[31m+     "role": "gestor_regional",[39m
+[31m+     "status": "revoked",[39m
+[31m+     "vt_identity_id": "00000000-0000-4000-8000-000000000902",[39m
+[31m+   },[39m
+[31m+   "substitution": {[39m
+[31m+     "id": "438b6f64-2863-4a70-86a1-5f7af01c7078",[39m
+[31m+     "organization_id": "00000000-0000-4000-8000-000000000001",[39m
+[31m+     "outgoing_membership_id": "00000000-0000-4000-8000-000000000903",[39m
+[31m+     "performed_at": 2026-09-29T14:40:11.096Z,[39m
+[31m+     "performed_by": "00000000-0000-4000-8000-000000000907",[39m
+[31m+     "reason": "prueba repetida",[39m
+[31m+     "role": "gestor_regional",[39m
+[31m+     "successor_membership_id": "c31f2449-34ba-456d-83a7-00c2ae369046",[39m
+[31m+   },[39m
+[31m+   "successor": {[39m
+[31m+     "id": "c31f2449-34ba-456d-83a7-00c2ae369046",[39m
+[31m+     "organization_id": "00000000-0000-4000-8000-000000000001",[39m
+[31m+     "role": "gestor_regional",[39m
+[31m+     "status": "active",[39m
+[31m+     "vt_identity_id": "00000000-0000-4000-8000-000000000907",[39m
+[31m+   },[39m
+[2m  }[22m
+
+[36m [2m❯[22m src/modules/organizations/substitution.service.test.ts:[2m310:5[22m[39m
+    [90m308| [39m    [35mawait[39m [34mexpect[39m(
+    [90m309| [39m      sustituir({ successorIdentityId: IDENT_AJENA, reason: "prueba re…
+    [90m310| [39m    )[33m.[39mrejects[33m.[39m[34mtoThrow[39m()[33m;[39m
+    [90m   | [39m    [31m^[39m
+    [90m311| [39m  })[33m;[39m
+    [90m312| [39m})[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[229/230]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m25 failed[39m[22m[2m | [22m[1m[32m11 passed[39m[22m[90m (36)[39m
+[2m      Tests [22m [1m[31m224 failed[39m[22m[2m | [22m[1m[32m263 passed[39m[22m[2m | [22m[33m11 skipped[39m[90m (498)[39m
+[2m   Start at [22m 11:38:29
+[2m   Duration [22m 144.97s[2m (transform 4.50s, setup 261ms, collect 42.42s, tests 83.70s, environment 9ms, prepare 4.96s)[22m
+

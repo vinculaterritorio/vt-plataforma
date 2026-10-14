@@ -1,0 +1,176 @@
+SET
+== (1) Postura: RLS activa y forzada sobre membership ==
+                            resultado                            
+-----------------------------------------------------------------
+ PASA  254-01 (membership con ENABLE y FORCE ROW LEVEL SECURITY)
+(1 row)
+
+== (2) Con el contexto de A no se modifica una membresía de B ==
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+                          resultado                          
+-------------------------------------------------------------
+ PASA  254-02 (UPDATE de la membresía de B desde A: 0 filas)
+(1 row)
+
+ROLLBACK
+== (3) Con el contexto de A sí se modifica una membresía de A ==
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+                      resultado                      
+-----------------------------------------------------
+ PASA  254-03 (A revoca su propia membresía: 1 fila)
+(1 row)
+
+ROLLBACK
+== (4) Sin contexto no se modifica ninguna membresía (fallo seguro) ==
+BEGIN
+                  resultado                  
+---------------------------------------------
+ PASA  254-04 (UPDATE sin contexto: 0 filas)
+(1 row)
+
+ROLLBACK
+== (5) Con el contexto de A no se crea una membresía en B ==
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+DO
+                             resultado                              
+--------------------------------------------------------------------
+ PASA  254-05 (WITH CHECK rechazó la membresía creada en B desde A)
+(1 row)
+
+ROLLBACK
+== (6) Con el contexto de A sí se crea una membresía en A ==
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+                resultado                 
+------------------------------------------
+ PASA  254-06 (A crea una membresía en A)
+(1 row)
+
+ROLLBACK
+== (7) Con el contexto de A no se muda una membresía de A a B ==
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+DO
+                        resultado                         
+----------------------------------------------------------
+ PASA  254-07 (WITH CHECK rechazó mover la membresía a B)
+(1 row)
+
+ROLLBACK
+== (8) Una persona sigue viendo sus membresías de todas sus organizaciones ==
+BEGIN
+                                      resultado                                      
+-------------------------------------------------------------------------------------
+ PASA  254-08a (sin contexto: las 3 membresías vigentes de …031 en 2 organizaciones)
+(1 row)
+
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+                                    resultado                                     
+----------------------------------------------------------------------------------
+ PASA  254-08b (con otro contexto: las 4 membresías de …031, también la revocada)
+(1 row)
+
+ROLLBACK
+== (10) C08: sin inquilino, un UPDATE por id de la membresía de B no la toca ==
+BEGIN
+                               resultado                                
+------------------------------------------------------------------------
+ PASA  254-10 (C08: UPDATE sin inquilino de la membresía de B: 0 filas)
+(1 row)
+
+ROLLBACK
+== (11) R05/R06: la resolución de sesión, sin inquilino, sigue viendo el rol ==
+BEGIN
+                                        resultado                                        
+-----------------------------------------------------------------------------------------
+ PASA  254-11 (R05/R06: JOIN de sesión con active_membership y membership: rol presente)
+(1 row)
+
+ROLLBACK
+== (12) R07: activar contexto recuerda la organización (con el inquilino que fija la API) ==
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000002
+(1 row)
+
+                                 resultado                                 
+---------------------------------------------------------------------------
+ PASA  254-12 (R07: fijarContexto con el inquilino del contexto: UPDATE 1)
+(1 row)
+
+ROLLBACK
+== (13) R09/R10: /admin/memberships lista y revoca en su organización ==
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+                                  resultado                                   
+------------------------------------------------------------------------------
+ PASA  254-13a (R09: el mantenedor lista las 2 membresías de su organización)
+(1 row)
+
+                               resultado                               
+-----------------------------------------------------------------------
+ PASA  254-13b (R10: setMembershipStatus en su organización: UPDATE 1)
+(1 row)
+
+ROLLBACK
+== (14) R11: el ingreso con invitación crea y reactiva la membresía de la invitación ==
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000003
+(1 row)
+
+                                    resultado                                    
+---------------------------------------------------------------------------------
+ PASA  254-14 (R11: INSERT … ON CONFLICT DO UPDATE reactiva la revocada de …003)
+(1 row)
+
+ROLLBACK
+== (9) FORCE alcanza al dueño: vt_migrator con el contexto de A no toca B ==
+RESET
+SET
+BEGIN
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+                             resultado                              
+--------------------------------------------------------------------
+ PASA  254-09 (el dueño de la tabla, con contexto A, no modifica B)
+(1 row)
+
+ROLLBACK
+RESET

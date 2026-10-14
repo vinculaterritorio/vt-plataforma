@@ -1,0 +1,86 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+=== (1) DEBE FALLAR: guardar el estado «vencido» ===
+SAVEPOINT
+     ^ vencido no es un estado, es una comparacion con hoy
+ROLLBACK
+
+=== (2) DEBE FALLAR: vigente sin fechas ===
+SAVEPOINT
+     ^ sin fechas no se puede medir ni alertar (RF-006, RF-007)
+ROLLBACK
+
+=== (3) DEBE FALLAR: vigencia al reves ===
+SAVEPOINT
+ROLLBACK
+
+=== (4) EL LADO QUE DEBE PASAR: vigente con fechas ===
+INSERT 0 1
+             title             | status  | vencido_derivado 
+-------------------------------+---------+------------------
+ Convenio marco UnACh-Agricola | vigente | t
+(1 row)
+
+
+=== (5) DEBE FALLAR: terminar sin fecha ni motivo ===
+SAVEPOINT
+ROLLBACK
+
+=== (6) EL LADO QUE DEBE PASAR: terminar con fecha y motivo ===
+SAVEPOINT
+UPDATE 1
+  status   
+-----------
+ terminado
+(1 row)
+
+ROLLBACK
+
+=== (7) partes y proyectos ===
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+ partes | proyectos 
+--------+-----------
+      1 |         1
+(1 row)
+
+
+=== (8) un documento del convenio, sin necesidad detras ===
+INSERT 0 1
+ documentos 
+------------
+          1
+(1 row)
+
+
+=== (9) DEBE FALLAR: borrar un convenio ===
+SAVEPOINT
+     ^ un convenio no se borra, se termina
+ROLLBACK
+
+=== (10) pero SI se puede desligar un proyecto mal relacionado ===
+DELETE 1
+ proyectos_tras_borrar 
+-----------------------
+                     0
+(1 row)
+
+
+=== (11) RLS: desde Agricola no se ve, aunque sea parte firmante ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+ convenios | partes 
+-----------+--------
+         0 |      0
+(1 row)
+
+ROLLBACK

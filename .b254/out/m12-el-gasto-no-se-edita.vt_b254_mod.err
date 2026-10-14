@@ -1,0 +1,8 @@
+psql:<stdin>:46: ERROR:  permission denied for table ai_interaction
+psql:<stdin>:54: ERROR:  permission denied for table ai_interaction
+psql:<stdin>:61: ERROR:  new row for relation "ai_interaction" violates check constraint "ai_interaction_outcome_check"
+psql:<stdin>:69: ERROR:  new row for relation "ai_interaction" violates check constraint "ai_interaction_consumo_no_negativo"
+psql:<stdin>:77: ERROR:  new row for relation "ai_interaction" violates check constraint "ai_interaction_purpose_catalogado"
+psql:<stdin>:87: ERROR:  insert or update on table "ai_interaction" violates foreign key constraint "ai_interaction_agente_del_catalogo"
+DETAIL:  Key is not present in table "ai_agent".
+psql:<stdin>:95: ERROR:  permission denied for table ai_agent

@@ -1,0 +1,600 @@
+ [32m✓[39m src/e2e-flujo-principal.test.ts [2m([22m[2m1 test[22m[2m)[22m[33m 3401[2mms[22m[39m
+   [33m[2m✓[22m[39m VT-TST-E2E-001 · necesidad → desafío → matching → proyecto → resultado → conocimiento[2m > [22mel recorrido completo, con cada paso alimentado por el anterior [33m 2955[2mms[22m[39m
+[90mstdout[2m | src/personas-asignacion-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:31576) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(1) el correo que dio Google llega al directorio, sin duplicarlo en person
+[22m[39m{"timestamp":"2026-09-29T14:23:43.504Z","correlationId":"949ff4fd-4f7c-4c95-8970-fef54f5c176c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":138,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(2) quien administra la plataforma ve nombre y correo juntos
+[22m[39m{"timestamp":"2026-09-29T14:23:43.694Z","correlationId":"db565d7f-b91c-4e2b-81d1-b760bb5604da","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":37,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(3) sin organización se dice con una lista vacía, no con un marcador inventado
+[22m[39m{"timestamp":"2026-09-29T14:23:43.816Z","correlationId":"c9ae839c-475b-4142-9583-2455bd64c138","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":37,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(4) se le asigna una organización existente y (5) la membresía queda escrita
+[22m[39m{"timestamp":"2026-09-29T14:23:43.944Z","correlationId":"9dd20e06-3330-4786-9787-1f26474a8d0e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":200,"latencyMs":59,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(4) se le asigna una organización existente y (5) la membresía queda escrita
+[22m[39m{"timestamp":"2026-09-29T14:23:43.992Z","correlationId":"bf3022bd-2ad7-4d2b-a81e-0d2c5d46053e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(6) repetir la misma asignación no planta una segunda fila
+[22m[39m{"timestamp":"2026-09-29T14:23:44.033Z","correlationId":"fd23d3d1-b3f3-4c5c-873f-98c4fd6ef5a5","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":200,"latencyMs":16,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(10) asignar otra organización SUMA: la anterior sigue ahí
+[22m[39m{"timestamp":"2026-09-29T14:23:44.112Z","correlationId":"5925eceb-f70f-410d-880a-70a48e56d93e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":200,"latencyMs":28,"errorMessage":null}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(7) quien no administra la plataforma no lista ni asigna: 403 las dos veces
+[22m[39m{"timestamp":"2026-09-29T14:23:44.155Z","correlationId":"11ada25d-71e1-4e76-a595-2286716ade4b","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":403,"latencyMs":2,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(7) quien no administra la plataforma no lista ni asigna: 403 las dos veces
+[22m[39m{"timestamp":"2026-09-29T14:23:44.175Z","correlationId":"192377b6-1f46-4669-8d10-ae68b9096a89","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":403,"latencyMs":1,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(8) una organización que no existe se rechaza con 404, no con un 500
+[22m[39m{"timestamp":"2026-09-29T14:23:44.226Z","correlationId":"a431bf4a-5754-4ea1-bb78-cfc71573c411","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":404,"latencyMs":11,"errorMessage":"Esa organizacion no existe. Elige una del listado en vez de escribir el identificador."}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(8b) un rol fuera del catálogo se rechaza antes de tocar la base
+[22m[39m{"timestamp":"2026-09-29T14:23:44.254Z","correlationId":"102cd1cf-1ef9-491d-8850-42bf5cdc2a8e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009a1/actions/assign-organization","status":400,"latencyMs":4,"errorMessage":"Elige el rol con el que entra: gestor institucional, gestor regional o representante empresarial."}
+
+[90mstdout[2m | src/personas-asignacion-http.test.ts[2m > [22m[2mPersonas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m[2m(8c) una persona que no existe se rechaza con 404
+[22m[39m{"timestamp":"2026-09-29T14:23:44.286Z","correlationId":"4f36a367-013e-4cc7-86ca-437660341b28","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-0000000009fe/actions/assign-organization","status":404,"latencyMs":9,"errorMessage":"Esa persona no existe."}
+
+ [32m✓[39m src/personas-asignacion-http.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 1497[2mms[22m[39m
+   [33m[2m✓[22m[39m Personas: correo visible y asignación de organización (HTTP real, PG real)[2m > [22m(1) el correo que dio Google llega al directorio, sin duplicarlo en person [33m 427[2mms[22m[39m
+[90mstdout[2m | src/invitaciones-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:21104) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mquien no administra no invita: 403
+[22m[39m{"timestamp":"2026-09-29T14:23:46.375Z","correlationId":"549bec7b-942f-41a9-a8b7-20a92bb7cd40","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":403,"latencyMs":5,"errorMessage":"Tu rol no permite administrar membresías."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2minvita, y la invitacion aparece en la lista de SU organizacion
+[22m[39m{"timestamp":"2026-09-29T14:23:46.463Z","correlationId":"0a508bcf-86e9-4fa1-9838-7deec9e7f95c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":201,"latencyMs":35,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2minvita, y la invitacion aparece en la lista de SU organizacion
+[22m[39m{"timestamp":"2026-09-29T14:23:46.557Z","correlationId":"a8225764-afc6-4446-aa76-8d28a3fc19cc","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships/invitations","status":200,"latencyMs":49,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mla misma invitacion viva dos veces: 409
+[22m[39m{"timestamp":"2026-09-29T14:23:46.634Z","correlationId":"ace0d353-8b03-4139-8bdb-2f8a4c684d26","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":409,"latencyMs":19,"errorMessage":"Ya hay una invitación pendiente para ese correo con ese rol en esta organización."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mnadie se invita a si mismo: 409
+[22m[39m{"timestamp":"2026-09-29T14:23:46.658Z","correlationId":"78d4896b-d2bd-4d24-b620-d5ca2e1c9408","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":409,"latencyMs":6,"errorMessage":"No puedes invitarte a ti mismo. Pídeselo a otra persona que administre membresías."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mun rol inventado y un correo sin forma: 400 los dos
+[22m[39m{"timestamp":"2026-09-29T14:23:46.696Z","correlationId":"825a8f10-8645-43df-8fbb-94bd366a5a01","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":400,"latencyMs":6,"errorMessage":"role debe ser gestor_institucional, gestor_regional o representante_empresarial."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mun rol inventado y un correo sin forma: 400 los dos
+[22m[39m{"timestamp":"2026-09-29T14:23:46.727Z","correlationId":"b4880cf6-1546-409b-865f-ae9b699f39b8","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":400,"latencyMs":3,"errorMessage":"Escribe el correo de la persona a la que invitas."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2muna invitacion de OTRA organizacion no se puede retirar: 404, el mismo que no existe
+[22m[39m{"timestamp":"2026-09-29T14:23:46.765Z","correlationId":"a4d8ccde-670b-4dc5-b68f-15a8e1c83131","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"DELETE","endpoint":"/api/v1/admin/memberships/invitations/c4989c0e-d234-4d07-b64e-1c16240d7524","status":404,"latencyMs":9,"errorMessage":"Esa invitación no existe o ya se usó."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2muna invitacion de OTRA organizacion no se puede retirar: 404, el mismo que no existe
+[22m[39m{"timestamp":"2026-09-29T14:23:46.826Z","correlationId":"5433e39b-d3d2-4862-b174-5bd0c29fd4ca","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"DELETE","endpoint":"/api/v1/admin/memberships/invitations/00000000-0000-4000-8000-0000000000ff","status":404,"latencyMs":9,"errorMessage":"Esa invitación no existe o ya se usó."}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mrevocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie
+[22m[39m{"timestamp":"2026-09-29T14:23:46.975Z","correlationId":"a64079d6-cad4-4e94-b7dc-486d792d9135","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/invitations","status":201,"latencyMs":56,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mrevocar retira la invitacion viva a ese puesto: la promesa vieja no devuelve a nadie
+[22m[39m{"timestamp":"2026-09-29T14:23:47.055Z","correlationId":"b3cbc194-049c-40d6-acb4-626b96b1fc7a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/memberships/00000000-0000-4000-8000-0000000f1a03/actions/revoke","status":200,"latencyMs":52,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mretira la suya, y desaparece de la lista
+[22m[39m{"timestamp":"2026-09-29T14:23:47.127Z","correlationId":"5738c851-9e83-42f5-96c0-1127fa5b366c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships/invitations","status":200,"latencyMs":8,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mretira la suya, y desaparece de la lista
+[22m[39m{"timestamp":"2026-09-29T14:23:47.172Z","correlationId":"511e6c4d-0e42-4800-b255-e57a0594a795","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"DELETE","endpoint":"/api/v1/admin/memberships/invitations/97ecc65e-b865-4902-b897-24f2fb7883aa","status":200,"latencyMs":16,"errorMessage":null}
+
+[90mstdout[2m | src/invitaciones-http.test.ts[2m > [22m[2minvitaciones por correo (HTTP)[2m > [22m[2mretira la suya, y desaparece de la lista
+[22m[39m{"timestamp":"2026-09-29T14:23:47.210Z","correlationId":"0bca00da-a1c7-41f6-a964-9a5c28ad6d25","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/memberships/invitations","status":200,"latencyMs":10,"errorMessage":null}
+
+ [32m✓[39m src/invitaciones-http.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 1244[2mms[22m[39m
+[90mstdout[2m | src/modules/organizations/substitution.service.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:16708) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m src/modules/organizations/substitution.service.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 600[2mms[22m[39m
+[90mstdout[2m | src/organizations.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:9076) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mlista organizaciones con nombre, no solo identificadores
+[22m[39m{"timestamp":"2026-09-29T14:23:51.479Z","correlationId":"e78bc895-4b86-4fd3-bd00-feff69055a68","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":20,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mno devuelve nada mas que id y nombre
+[22m[39m{"timestamp":"2026-09-29T14:23:51.531Z","correlationId":"0d7513bb-dd8f-47ed-9096-48b96d07519c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mel filtro por texto acota, y no es una lista vacia por accidente
+[22m[39m{"timestamp":"2026-09-29T14:23:51.569Z","correlationId":"26c4a10b-39a4-457f-a2f2-1da1419e91c9","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":12,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mel filtro por texto acota, y no es una lista vacia por accidente
+[22m[39m{"timestamp":"2026-09-29T14:23:51.622Z","correlationId":"a52c6189-b154-4d8f-b9bc-053b0adeaa8c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":19,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mun texto que no existe da lista vacia, no un error
+[22m[39m{"timestamp":"2026-09-29T14:23:51.651Z","correlationId":"268389f5-c7e0-4efc-ace7-39d9b0df470a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":9,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mencuentra pese a la ene: buscar 'nuble' halla 'Secretaria Tecnica Nuble'
+[22m[39m{"timestamp":"2026-09-29T14:23:51.674Z","correlationId":"0c362a07-d817-4024-af4a-75e43140ec33","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2msin contexto activo el guard deniega
+[22m[39m{"timestamp":"2026-09-29T14:23:51.692Z","correlationId":"fb6d6692-4575-4ff6-a361-c785c7dd4497","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":403,"latencyMs":1,"errorMessage":"Activa un contexto para continuar."}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2msin sesion es 401
+[22m[39m{"timestamp":"2026-09-29T14:23:51.711Z","correlationId":"593c7234-ffb6-4889-8125-b28e51df50b6","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/organizations","status":401,"latencyMs":1,"errorMessage":"Tu sesión no está activa. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mdice CUANTAS hay, no solo cuantas devuelve
+[22m[39m{"timestamp":"2026-09-29T14:23:51.734Z","correlationId":"b686d707-7862-43cd-a851-bac129624e8e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":8,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mel total cuenta con el MISMO filtro, no el total de la tabla
+[22m[39m{"timestamp":"2026-09-29T14:23:51.779Z","correlationId":"438a8bc7-1edf-42de-9923-17c6f359b38d","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":25,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mel total cuenta con el MISMO filtro, no el total de la tabla
+[22m[39m{"timestamp":"2026-09-29T14:23:51.805Z","correlationId":"24a9ca3c-75e8-45df-a87a-a4e188c35004","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2moffset pagina de verdad: la segunda pagina no repite la primera
+[22m[39m{"timestamp":"2026-09-29T14:23:51.838Z","correlationId":"a13bb41d-2946-45ca-be97-9c4c3aa40a2c","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2moffset pagina de verdad: la segunda pagina no repite la primera
+[22m[39m{"timestamp":"2026-09-29T14:23:51.872Z","correlationId":"65682711-ef9d-47e6-88ab-fae4095d383b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mla ficha de una organizacion se pide, no se busca dentro del listado
+[22m[39m{"timestamp":"2026-09-29T14:23:51.899Z","correlationId":"0a0ca8fe-06cc-48ea-91e6-27ad5366e9ad","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations/00000000-0000-4000-8000-000000000001","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mla ficha resuelve la región por el CATÁLOGO, no por el texto libre
+[22m[39m{"timestamp":"2026-09-29T14:23:51.930Z","correlationId":"bbb10cce-c18b-49fe-8e30-3379355afea5","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations/00000000-0000-4000-8000-000000000001","status":200,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mfiltra por región, y el TOTAL se cuenta con el mismo filtro
+[22m[39m{"timestamp":"2026-09-29T14:23:51.965Z","correlationId":"71d1b7c4-37a1-4730-afd6-bdc2acecd21f","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":12,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mfiltra por comuna, que es la precisión que la región no da
+[22m[39m{"timestamp":"2026-09-29T14:23:51.996Z","correlationId":"72a58e63-94c4-4fd1-8db0-a7ad1c850868","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mfiltra por comuna, que es la precisión que la región no da
+[22m[39m{"timestamp":"2026-09-29T14:23:52.031Z","correlationId":"e348bf63-f676-40fd-8b19-aedccd6d667e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mel texto y el territorio se combinan, no se pisan
+[22m[39m{"timestamp":"2026-09-29T14:23:52.069Z","correlationId":"f9380231-b90f-41b2-8675-a99fcb6c8ede","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mel texto y el territorio se combinan, no se pisan
+[22m[39m{"timestamp":"2026-09-29T14:23:52.104Z","correlationId":"60dffc25-03d8-4927-b8a1-1082bd76a005","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":12,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mregión y comuna en desacuerdo dan CERO, no gana una en silencio
+[22m[39m{"timestamp":"2026-09-29T14:23:52.134Z","correlationId":"1f228d2e-ee77-4a7b-b679-ccb5d8ed9922","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":200,"latencyMs":12,"errorMessage":null}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2muna región inventada es 400, NO una lista vacía
+[22m[39m{"timestamp":"2026-09-29T14:23:52.232Z","correlationId":"78794412-8bca-45cb-819e-ceb2421084e7","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":400,"latencyMs":85,"errorMessage":"No existe ninguna región con el código 99. Consulta /territorio/regiones."}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2my una comuna mal formada también, con el mensaje que dice dónde mirar
+[22m[39m{"timestamp":"2026-09-29T14:23:52.312Z","correlationId":"569337f9-d793-41aa-983a-ce4325d321d8","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":400,"latencyMs":0,"errorMessage":"La comuna se identifica con su código territorial de 5 dígitos (CUT). Consulta /territorio/comunas."}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mun id que no existe es 404, no una ficha vacia
+[22m[39m{"timestamp":"2026-09-29T14:23:52.352Z","correlationId":"793f7db2-b5e8-4f3a-8e9c-b523feae4475","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations/00000000-0000-4000-8000-999999999999","status":404,"latencyMs":7,"errorMessage":"Esa organización no está en el directorio."}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2mun id que no es uuid es 404 y no un 500 del motor
+[22m[39m{"timestamp":"2026-09-29T14:23:52.372Z","correlationId":"d7d839f9-0db9-4b25-a711-40ea3af380be","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations/no-soy-un-uuid","status":404,"latencyMs":1,"errorMessage":"Esa organización no está en el directorio."}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2msin contexto activo no se ve el directorio ni la ficha
+[22m[39m{"timestamp":"2026-09-29T14:23:52.388Z","correlationId":"16fc714d-751d-44e2-a167-336fed7e4f7d","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations","status":403,"latencyMs":1,"errorMessage":"Activa un contexto para continuar."}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2msin contexto activo no se ve el directorio ni la ficha
+[22m[39m{"timestamp":"2026-09-29T14:23:52.404Z","correlationId":"a8a0e5cc-6f58-4c48-908c-6b078429f275","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/organizations/00000000-0000-4000-8000-000000000001","status":403,"latencyMs":0,"errorMessage":"Activa un contexto para continuar."}
+
+[90mstdout[2m | src/organizations.test.ts[2m > [22m[2mGET /organizations[2m > [22m[2meditar la ficha NO es de cualquiera con contexto
+[22m[39m{"timestamp":"2026-09-29T14:23:52.444Z","correlationId":"44f72fc9-967e-4272-9ee9-596d4ba70480","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"PATCH","endpoint":"/api/v1/admin/organizations/00000000-0000-4000-8000-000000000001","status":403,"latencyMs":3,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+ [32m✓[39m src/organizations.test.ts [2m([22m[2m22 tests[22m[2m)[22m[33m 1255[2mms[22m[39m
+[90mstdout[2m | src/platform-admin.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:28068) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(1) sin capacidad → GET /admin/organizations 403
+[22m[39m{"timestamp":"2026-09-29T14:23:53.934Z","correlationId":"c1e9ab0b-5720-4c6a-b380-c7c436066c85","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/organizations","status":403,"latencyMs":5,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(2) María con grant → session.platformAdmin y lista de orgs
+[22m[39m{"timestamp":"2026-09-29T14:23:53.982Z","correlationId":"85f958b2-d0da-4ef2-b5d9-1fd8d7aa0f57","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":11,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(2) María con grant → session.platformAdmin y lista de orgs
+[22m[39m{"timestamp":"2026-09-29T14:23:54.023Z","correlationId":"f60f191d-6384-4d75-a2af-c0e9779e41b1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(3) el modo soporte está cerrado a propósito: 403 estable, no un 500
+[22m[39m{"timestamp":"2026-09-29T14:23:54.074Z","correlationId":"724771f0-12c1-461e-8efd-4c6dbe139a40","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/organizations/00000000-0000-4000-8000-000000000004/actions/act-as","status":403,"latencyMs":5,"errorMessage":"El modo soporte no esta disponible todavia. Para operar en otra organizacion hace falta una membresia en ella."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(3) el modo soporte está cerrado a propósito: 403 estable, no un 500
+[22m[39m{"timestamp":"2026-09-29T14:23:54.112Z","correlationId":"d93d2c57-b252-4e9d-8f5c-874e576a06d5","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(3) el modo soporte está cerrado a propósito: 403 estable, no un 500
+[22m[39m{"timestamp":"2026-09-29T14:23:54.143Z","correlationId":"76f923c2-653b-4451-b8c5-1ac4f42a3f87","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/organizations/00000000-0000-4000-8000-0000000000ff/actions/act-as","status":404,"latencyMs":5,"errorMessage":"La organización no existe o no está disponible."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-29T14:23:54.174Z","correlationId":"fe1d37c2-c9d8-4c22-a0c5-5af49a9a3598","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/persons/directory","status":200,"latencyMs":10,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-29T14:23:54.240Z","correlationId":"c6c93938-0ec5-4b47-b7b4-056dd291d87b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-000000000023/actions/deactivate","status":200,"latencyMs":36,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-29T14:23:54.250Z","correlationId":"d3a04121-96c5-44c8-b5ad-91a7bab8dc37","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/session","status":401,"latencyMs":0,"errorMessage":"Tu sesión no está activa. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-29T14:23:54.328Z","correlationId":"d988c3a6-6186-4fd4-9122-c1d527208525","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-000000000023/actions/reactivate","status":200,"latencyMs":54,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(4) directorio + deshabilitar/habilitar a UNA persona (Carla)
+[22m[39m{"timestamp":"2026-09-29T14:23:54.361Z","correlationId":"e456da59-f8fa-425f-9550-e9efde2735c5","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(5) no puedes deshabilitarte a ti mismo
+[22m[39m{"timestamp":"2026-09-29T14:23:54.439Z","correlationId":"71b8ef2d-a925-41eb-a27b-959bf98164f9","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/persons/00000000-0000-4000-8000-000000000021/actions/deactivate","status":409,"latencyMs":9,"errorMessage":"No puedes deshabilitarte a ti mismo."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(6) claim: 409 si ya hay admin; 200 solo si la tabla queda vacía
+[22m[39m{"timestamp":"2026-09-29T14:23:54.474Z","correlationId":"e8e11513-1352-4ea7-883b-8dc0a9633926","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"GET","endpoint":"/api/v1/admin/platform","status":200,"latencyMs":11,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(6) claim: 409 si ya hay admin; 200 solo si la tabla queda vacía
+[22m[39m{"timestamp":"2026-09-29T14:23:54.556Z","correlationId":"f0454983-2f43-4051-b9df-221e6f89c045","organizationId":"","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/admin/platform/actions/claim","status":409,"latencyMs":39,"errorMessage":"Ya hay quien administra la plataforma. Pídele que te habilite o te asigne una membresía."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(7) alta de organización: 201, aparece en lista, sin membresía inventada
+[22m[39m{"timestamp":"2026-09-29T14:23:54.610Z","correlationId":"92a87aad-e086-4be5-bfd8-443e1c79b67f","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/admin/organizations","status":403,"latencyMs":0,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(7) alta de organización: 201, aparece en lista, sin membresía inventada
+[22m[39m{"timestamp":"2026-09-29T14:23:54.634Z","correlationId":"f75b03e1-5a60-4c56-b11b-7ae601b3b0f2","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/organizations","status":400,"latencyMs":1,"errorMessage":"El tipo debe ser universidad, empresa, estado u operador. No se inventan roles."}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(7) alta de organización: 201, aparece en lista, sin membresía inventada
+[22m[39m{"timestamp":"2026-09-29T14:23:54.692Z","correlationId":"7bf9f365-99fa-4e53-ac6b-4442d9811ad2","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/admin/organizations","status":201,"latencyMs":31,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin.test.ts[2m > [22m[2mC-16: platform_admin (HTTP real, PG real)[2m > [22m[2m(7) alta de organización: 201, aparece en lista, sin membresía inventada
+[22m[39m{"timestamp":"2026-09-29T14:23:54.723Z","correlationId":"c83abc12-c8e8-4a0f-ad1a-f2fcce17ee1e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":200,"latencyMs":6,"errorMessage":null}
+
+ [32m✓[39m src/platform-admin.test.ts [2m([22m[2m7 tests[22m[2m)[22m[33m 1053[2mms[22m[39m
+[90mstdout[2m | src/auth/fixture-session.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:10712) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m src/auth/fixture-session.test.ts [2m([22m[2m13 tests[22m[2m)[22m[32m 230[2mms[22m[39m
+[90mstdout[2m | src/modules/projects/project.service.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/modules/projects/project.service.test.ts [2m([22m[2m24 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+[90mstdout[2m | src/modules/capabilities/capability.service.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/modules/capabilities/capability.service.test.ts [2m([22m[2m20 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+[90mstdout[2m | src/modules/meetings/meeting.service.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/modules/meetings/meeting.service.test.ts [2m([22m[2m18 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+[90mstdout[2m | src/datos-personales-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:21228) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2msin sesión responde 401 y no filtra ni un campo
+[22m[39m{"timestamp":"2026-09-29T14:23:58.895Z","correlationId":"d39fc3ce-85f2-4c9d-9ccd-9508c06b56fb","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/mis-datos-personales","status":401,"latencyMs":2,"errorMessage":"Tu sesión no está activa. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mcon sesión SIN organización elegida responde 200: el derecho no depende del contexto
+[22m[39m{"timestamp":"2026-09-29T14:23:59.057Z","correlationId":"08bf5552-e086-4522-afca-7f34c5b69ef5","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":100,"errorMessage":null}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mse sirve como archivo, no como página
+[22m[39m{"timestamp":"2026-09-29T14:23:59.156Z","correlationId":"70afe887-2aa0-4bc6-9e1b-b70a0c8eb306","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":80,"errorMessage":null}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mtrae el nombre que la base tiene para esa identidad, y no otro
+[22m[39m{"timestamp":"2026-09-29T14:23:59.232Z","correlationId":"79dd7373-4c9b-42d8-86e0-e2e8b6d75538","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":49,"errorMessage":null}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mNO trae a nadie más: el nombre de otra persona sembrada no aparece
+[22m[39m{"timestamp":"2026-09-29T14:23:59.333Z","correlationId":"7d0895b8-97dd-4b79-9839-06e4942c9a66","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":55,"errorMessage":null}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mno lleva dentro la credencial de la sesión con la que se pidió
+[22m[39m{"timestamp":"2026-09-29T14:23:59.417Z","correlationId":"2c2a466b-c26b-421d-a7ef-0d6672812537","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":64,"errorMessage":null}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mdice en voz alta lo que NO puede entregar
+[22m[39m{"timestamp":"2026-09-29T14:23:59.473Z","correlationId":"08e761a5-cc00-4d7b-b44e-99c32551c917","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":43,"errorMessage":null}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mdeja registro de la solicitud, sin plazo y sin texto libre
+[22m[39m{"timestamp":"2026-09-29T14:23:59.582Z","correlationId":"b91a65c5-1cf8-4fe8-a391-743d29b64538","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":42,"errorMessage":null}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mcada petición deja SU apunte: dos accesos, dos filas
+[22m[39m{"timestamp":"2026-09-29T14:23:59.683Z","correlationId":"533ad7f6-8ae2-42a9-b057-692a92bc2086","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":37,"errorMessage":null}
+
+[90mstdout[2m | src/datos-personales-http.test.ts[2m > [22m[2mGET /mis-datos-personales[2m > [22m[2mcada petición deja SU apunte: dos accesos, dos filas
+[22m[39m{"timestamp":"2026-09-29T14:23:59.777Z","correlationId":"dedd2f8e-ca5a-4ff4-a535-2cc9d331b46e","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/mis-datos-personales","status":200,"latencyMs":39,"errorMessage":null}
+
+ [32m✓[39m src/datos-personales-http.test.ts [2m([22m[2m11 tests[22m[2m)[22m[33m 1191[2mms[22m[39m
+[90mstdout[2m | src/membresia-pendiente.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/membresia-pendiente.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 300[2mms[22m[39m
+[90mstdout[2m | src/platform-admin-wiring.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:36844) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2mcon la fila en platform_admin, el endpoint de plataforma responde 200
+[22m[39m{"timestamp":"2026-09-29T14:24:02.192Z","correlationId":"2c11c127-fb33-40ea-bf6b-d4c7efed7cc0","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":200,"latencyMs":11,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2msin la fila, el MISMO endpoint responde 403 y no filtra quién eres
+[22m[39m{"timestamp":"2026-09-29T14:24:02.266Z","correlationId":"e932570f-8287-4c67-b153-eaea8b71d0ab","organizationId":"","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/admin/organizations","status":403,"latencyMs":3,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2mrevocar el permiso corta EN CALIENTE, con la misma cookie
+[22m[39m{"timestamp":"2026-09-29T14:24:02.301Z","correlationId":"c1ceeaf0-a17c-4bab-95da-442d4c6a6084","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":200,"latencyMs":4,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2mrevocar el permiso corta EN CALIENTE, con la misma cookie
+[22m[39m{"timestamp":"2026-09-29T14:24:02.322Z","correlationId":"d3000102-942b-4f18-b8ce-25092a305add","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":403,"latencyMs":1,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2mGET /session emite platformAdmin sin perder lo que ya emitía
+[22m[39m{"timestamp":"2026-09-29T14:24:02.359Z","correlationId":"dc43480e-71b6-4a0f-bb59-b1578a3353d0","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":8,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2msin permiso, platformAdmin es false y no undefined
+[22m[39m{"timestamp":"2026-09-29T14:24:02.379Z","correlationId":"cd69db51-1a91-49b9-8bf4-937352b8542a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":5,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2mel identificador con el que se consulta es el uuid canónico de vt_identity
+[22m[39m{"timestamp":"2026-09-29T14:24:02.404Z","correlationId":"4a4b2a70-f34c-4e4b-a4c2-c4f7f546ece2","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":7,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2muna persona deshabilitada pierde la capacidad, y al rehabilitarla vuelve
+[22m[39m{"timestamp":"2026-09-29T14:24:02.465Z","correlationId":"6774681e-d3e9-4ee6-a5f5-8e9e19fc12a1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":200,"latencyMs":4,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2muna persona deshabilitada pierde la capacidad, y al rehabilitarla vuelve
+[22m[39m{"timestamp":"2026-09-29T14:24:02.485Z","correlationId":"6b355e16-3cc5-474d-9482-a14c54c1ee20","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/admin/organizations","status":401,"latencyMs":1,"errorMessage":"Tu sesión no está activa. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2muna persona deshabilitada pierde la capacidad, y al rehabilitarla vuelve
+[22m[39m{"timestamp":"2026-09-29T14:24:02.508Z","correlationId":"7cc706ae-5af1-4ab9-9457-4424843ac69a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":200,"latencyMs":3,"errorMessage":null}
+
+[90mstdout[2m | src/platform-admin-wiring.test.ts[2m > [22m[2mC-16: la capacidad de plataforma se resuelve por petición[2m > [22m[2muna petición sin cookie no consulta la capacidad: 401 antes de nada
+[22m[39m{"timestamp":"2026-09-29T14:24:02.512Z","correlationId":"61cdfa1d-abeb-47a5-ae59-9a896b25cf72","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/admin/organizations","status":401,"latencyMs":0,"errorMessage":"Tu sesión no está activa. Vuelve a la pantalla de acceso."}
+
+ [32m✓[39m src/platform-admin-wiring.test.ts [2m([22m[2m8 tests[22m[2m)[22m[33m 548[2mms[22m[39m
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:37832) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2msin haber activado nada nunca, no recuerda ninguna organización
+[22m[39m{"timestamp":"2026-09-29T14:24:04.039Z","correlationId":"14b26054-101e-43ec-ba10-b67a9a36f488","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":12,"errorMessage":null}
+
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2mactivar un contexto lo recuerda, y la respuesta ya lo dice
+[22m[39m{"timestamp":"2026-09-29T14:24:04.195Z","correlationId":"99f30718-e879-4d89-a9e6-e3b62f9a8ca1","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":200,"latencyMs":65,"errorMessage":null}
+
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2my OTRA sesión de la misma identidad lo recupera: sobrevive a la rotación del sid
+[22m[39m{"timestamp":"2026-09-29T14:24:04.251Z","correlationId":"a7af39a9-5942-40b3-ab22-c3824c28c595","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":6,"errorMessage":null}
+
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2mcambiar de contexto mueve el recuerdo, no lo acumula
+[22m[39m{"timestamp":"2026-09-29T14:24:04.313Z","correlationId":"620caabe-d7d4-42f5-b464-b748197e7d96","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":200,"latencyMs":39,"errorMessage":null}
+
+[90mstdout[2m | src/b04-ultimo-contexto-http.test.ts[2m > [22m[2mB-04 · la aplicación recuerda el último contexto usado[2m > [22m[2mcambiar de contexto mueve el recuerdo, no lo acumula
+[22m[39m{"timestamp":"2026-09-29T14:24:04.370Z","correlationId":"8cd8741b-fb58-431f-b5ff-e2b2d2a8ca26","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":5,"errorMessage":null}
+
+ [32m✓[39m src/b04-ultimo-contexto-http.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 583[2mms[22m[39m
+[90mstdout[2m | src/audit-visibility.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/audit-visibility.test.ts[2m > [22m[2mhistorial: el 404 mira la visibilidad, no el número de eventos
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:34216) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/audit-visibility.test.ts[2m > [22m[2mhistorial: el 404 mira la visibilidad, no el número de eventos[2m > [22m[2muna need PROPIA sin eventos devuelve 200 y lista vacía, no 404
+[22m[39m{"timestamp":"2026-09-29T14:24:05.881Z","correlationId":"98a6f7d2-2b12-4df7-9d22-51b87d964d86","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/audit/need/f98a1069-bebf-4aba-a01e-bbdb95ccd15f","status":200,"latencyMs":33,"errorMessage":null}
+
+[90mstdout[2m | src/audit-visibility.test.ts[2m > [22m[2mhistorial: el 404 mira la visibilidad, no el número de eventos[2m > [22m[2muna need de OTRA organización devuelve 404
+[22m[39m{"timestamp":"2026-09-29T14:24:05.950Z","correlationId":"7d0b758f-9a8d-44a1-8cfe-27bc09230c7b","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/audit/need/00000000-0000-4000-8000-000000000052","status":404,"latencyMs":39,"errorMessage":"No encontramos ese elemento en tu organización activa."}
+
+[90mstdout[2m | src/audit-visibility.test.ts[2m > [22m[2mhistorial: el 404 mira la visibilidad, no el número de eventos[2m > [22m[2muna need inexistente responde EXACTAMENTE igual que una ajena
+[22m[39m{"timestamp":"2026-09-29T14:24:05.977Z","correlationId":"ec925271-26a4-4a1a-8977-36a06a684f5a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/audit/need/00000000-0000-4000-8000-000000000052","status":404,"latencyMs":12,"errorMessage":"No encontramos ese elemento en tu organización activa."}
+
+[90mstdout[2m | src/audit-visibility.test.ts[2m > [22m[2mhistorial: el 404 mira la visibilidad, no el número de eventos[2m > [22m[2muna need inexistente responde EXACTAMENTE igual que una ajena
+[22m[39m{"timestamp":"2026-09-29T14:24:06.005Z","correlationId":"f5d7e918-5b7f-4349-8543-211ca37c264a","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/audit/need/00000000-0000-4000-8000-0000000000ff","status":404,"latencyMs":8,"errorMessage":"No encontramos ese elemento en tu organización activa."}
+
+[90mstdout[2m | src/audit-visibility.test.ts[2m > [22m[2mhistorial: el 404 mira la visibilidad, no el número de eventos[2m > [22m[2mun subjectId malformado es 404, no un 500 con el error de PostgreSQL
+[22m[39m{"timestamp":"2026-09-29T14:24:06.019Z","correlationId":"ed2dbfb3-b3b4-4378-bc69-7af44857e4a2","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/audit/need/no-es-un-uuid","status":404,"latencyMs":0,"errorMessage":"No encontramos ese elemento en tu organización activa."}
+
+ [32m✓[39m src/audit-visibility.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 357[2mms[22m[39m
+[90mstdout[2m | src/context-audit.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:14664) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mocho activaciones simultáneas del mismo sid no dejan filas huérfanas
+[22m[39m{"timestamp":"2026-09-29T14:24:07.792Z","correlationId":"bffb5a1f-c482-4b01-bcf5-6cec2fec1575","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":401,"latencyMs":13,"errorMessage":"Tu sesión expiró. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mocho activaciones simultáneas del mismo sid no dejan filas huérfanas
+[22m[39m{"timestamp":"2026-09-29T14:24:07.805Z","correlationId":"b3ddb6cc-4b7a-4410-b990-15c50636c16e","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":401,"latencyMs":19,"errorMessage":"Tu sesión expiró. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mocho activaciones simultáneas del mismo sid no dejan filas huérfanas
+[22m[39m{"timestamp":"2026-09-29T14:24:07.821Z","correlationId":"ac9086d1-bb0c-403d-8a04-5bb442daab2c","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":401,"latencyMs":11,"errorMessage":"Tu sesión expiró. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mocho activaciones simultáneas del mismo sid no dejan filas huérfanas
+[22m[39m{"timestamp":"2026-09-29T14:24:07.823Z","correlationId":"9977425a-0ca1-4a85-9286-d107a1d33ea4","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":401,"latencyMs":10,"errorMessage":"Tu sesión expiró. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mocho activaciones simultáneas del mismo sid no dejan filas huérfanas
+[22m[39m{"timestamp":"2026-09-29T14:24:07.828Z","correlationId":"3b7cc271-37f4-481d-a6bd-a9328876c59e","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":401,"latencyMs":12,"errorMessage":"Tu sesión expiró. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mocho activaciones simultáneas del mismo sid no dejan filas huérfanas
+[22m[39m{"timestamp":"2026-09-29T14:24:07.830Z","correlationId":"5ca40948-2278-403d-92b4-c071fa5aac7b","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":401,"latencyMs":10,"errorMessage":"Tu sesión expiró. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mocho activaciones simultáneas del mismo sid no dejan filas huérfanas
+[22m[39m{"timestamp":"2026-09-29T14:24:07.831Z","correlationId":"08e8e2ae-c8fe-401b-a9c0-3ca6d50aebc1","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":200,"latencyMs":72,"errorMessage":null}
+
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mocho activaciones simultáneas del mismo sid no dejan filas huérfanas
+[22m[39m{"timestamp":"2026-09-29T14:24:07.833Z","correlationId":"91140621-3fe3-4f1f-9dcb-64baa021a41e","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":401,"latencyMs":9,"errorMessage":"Tu sesión expiró. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/context-audit.test.ts[2m > [22m[2mauditoría de ContextSwitched — evidencia sin efecto[2m > [22m[2mla fila que se escribe lleva la organización de la membresía, no la del cliente
+[22m[39m{"timestamp":"2026-09-29T14:24:07.911Z","correlationId":"6ea94e4d-8d8d-473f-9aaf-325f496a386a","organizationId":"","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/contexts/actions/activate","status":200,"latencyMs":34,"errorMessage":null}
+
+ [32m✓[39m src/context-audit.test.ts [2m([22m[2m2 tests[22m[2m)[22m[33m 427[2mms[22m[39m
+[90mstdout[2m | src/admin.controller.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/admin.controller.test.ts [2m([22m[2m9 tests[22m[2m)[22m[32m 154[2mms[22m[39m
+[90mstdout[2m | src/app.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/app.test.ts [2m([22m[2m12 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+[90mstdout[2m | src/auth/membresia-revocada-corta-el-acceso.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:23344) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m src/auth/membresia-revocada-corta-el-acceso.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 124[2mms[22m[39m
+[90mstdout[2m | src/tools/acunar-sesion.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+(node:34248) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ [32m✓[39m src/tools/acunar-sesion.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 120[2mms[22m[39m
+[90mstdout[2m | src/acunacion-de-pruebas-http.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/acunacion-de-pruebas-http.test.ts[2m > [22m[2macuñación de sesiones de prueba[2m > [22m[2mSIN el secreto configurado, la ruta no existe: 404
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+[90mstdout[2m | src/acunacion-de-pruebas-http.test.ts[2m > [22m[2macuñación de sesiones de prueba[2m > [22m[2mSIN el secreto configurado, la ruta no existe: 404
+[22m[39m{"timestamp":"2026-09-29T14:24:11.594Z","correlationId":"eb83bf68-b69e-49fa-b90c-a11101cbcc0e","organizationId":null,"userId":null,"method":"POST","endpoint":"/api/v1/test/session","status":404,"latencyMs":4,"errorMessage":"Esa dirección no existe en el API. Revisa la ruta y vuelve a intentarlo."}
+
+[90mstderr[2m | src/acunacion-de-pruebas-http.test.ts[2m > [22m[2macuñación de sesiones de prueba[2m > [22m[2mCON el secreto configurado pero sin presentarlo: 403
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+[90mstdout[2m | src/acunacion-de-pruebas-http.test.ts[2m > [22m[2macuñación de sesiones de prueba[2m > [22m[2mCON el secreto configurado pero sin presentarlo: 403
+[22m[39m{"timestamp":"2026-09-29T14:24:11.807Z","correlationId":"bcb24ce4-9ce4-4adb-84d7-40582c9082f5","organizationId":null,"userId":null,"method":"POST","endpoint":"/api/v1/test/session","status":403,"latencyMs":6,"errorMessage":"Falta o no coincide la cabecera x-vt-test-secret."}
+
+[90mstderr[2m | src/acunacion-de-pruebas-http.test.ts[2m > [22m[2macuñación de sesiones de prueba[2m > [22m[2mCON el secreto configurado y otro distinto de la MISMA longitud: 403
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+[90mstdout[2m | src/acunacion-de-pruebas-http.test.ts[2m > [22m[2macuñación de sesiones de prueba[2m > [22m[2mCON el secreto configurado y otro distinto de la MISMA longitud: 403
+[22m[39m{"timestamp":"2026-09-29T14:24:12.022Z","correlationId":"40e511cf-1c8d-4a5d-815f-7e2e895cbd21","organizationId":null,"userId":null,"method":"POST","endpoint":"/api/v1/test/session","status":403,"latencyMs":1,"errorMessage":"Falta o no coincide la cabecera x-vt-test-secret."}
+
+[90mstderr[2m | src/acunacion-de-pruebas-http.test.ts[2m > [22m[2macuñación de sesiones de prueba[2m > [22m[2mCON el secreto correcto la ruta responde de verdad (404 de la identidad, no 403)
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:26764) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/acunacion-de-pruebas-http.test.ts[2m > [22m[2macuñación de sesiones de prueba[2m > [22m[2mCON el secreto correcto la ruta responde de verdad (404 de la identidad, no 403)
+[22m[39m{"timestamp":"2026-09-29T14:24:12.205Z","correlationId":"9e9eb9ed-2081-497e-a129-96db8420b8a5","organizationId":null,"userId":null,"method":"POST","endpoint":"/api/v1/test/session","status":404,"latencyMs":23,"errorMessage":"Identity no encontrada: no-existe-a-proposito. Verifica el corpus de aceptación."}
+
+ [32m✓[39m src/acunacion-de-pruebas-http.test.ts [2m([22m[2m4 tests[22m[2m)[22m[33m 1143[2mms[22m[39m
+   [33m[2m✓[22m[39m acuñación de sesiones de prueba[2m > [22mSIN el secreto configurado, la ruta no existe: 404 [33m 539[2mms[22m[39m
+[90mstdout[2m | src/platform-admin-degrada.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/platform-admin-degrada.test.ts[2m > [22m[2mC-16: cuando la capacidad no se puede resolver
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:2940) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstderr[2m | src/platform-admin-degrada.test.ts[2m > [22m[2mC-16: cuando la capacidad no se puede resolver[2m > [22m[2mla ruta de plataforma deniega con 403, no revienta con 500
+[22m[39m[c16] no se pudo resolver la capacidad de plataforma; se deniega. correlationId=08c6fdb7-fe94-400e-8f7e-45cb34ed7f56 motivo=timeout de conexión simulado
+
+[90mstdout[2m | src/platform-admin-degrada.test.ts[2m > [22m[2mC-16: cuando la capacidad no se puede resolver[2m > [22m[2mla ruta de plataforma deniega con 403, no revienta con 500
+[22m[39m{"timestamp":"2026-09-29T14:24:13.463Z","correlationId":"08c6fdb7-fe94-400e-8f7e-45cb34ed7f56","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/admin/organizations","status":403,"latencyMs":4,"errorMessage":"Esta acción es de quien administra la plataforma."}
+
+[90mstderr[2m | src/platform-admin-degrada.test.ts[2m > [22m[2mC-16: cuando la capacidad no se puede resolver[2m > [22m[2mel resto de la API sigue funcionando: el fallo no se propaga
+[22m[39m[c16] no se pudo resolver la capacidad de plataforma; se deniega. correlationId=b3f6c070-a3c8-4fcb-94f9-8892ee7b4dec motivo=timeout de conexión simulado
+
+[90mstdout[2m | src/platform-admin-degrada.test.ts[2m > [22m[2mC-16: cuando la capacidad no se puede resolver[2m > [22m[2mel resto de la API sigue funcionando: el fallo no se propaga
+[22m[39m{"timestamp":"2026-09-29T14:24:13.544Z","correlationId":"b3f6c070-a3c8-4fcb-94f9-8892ee7b4dec","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/needs","status":200,"latencyMs":12,"errorMessage":null}
+
+[90mstderr[2m | src/platform-admin-degrada.test.ts[2m > [22m[2mC-16: cuando la capacidad no se puede resolver[2m > [22m[2mGET /session responde, con la capacidad en false
+[22m[39m[c16] no se pudo resolver la capacidad de plataforma; se deniega. correlationId=50465ddd-19e4-4c51-bd2a-78ea038a2330 motivo=timeout de conexión simulado
+
+[90mstdout[2m | src/platform-admin-degrada.test.ts[2m > [22m[2mC-16: cuando la capacidad no se puede resolver[2m > [22m[2mGET /session responde, con la capacidad en false
+[22m[39m{"timestamp":"2026-09-29T14:24:13.563Z","correlationId":"50465ddd-19e4-4c51-bd2a-78ea038a2330","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/session","status":200,"latencyMs":8,"errorMessage":null}
+
+ [32m✓[39m src/platform-admin-degrada.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 278[2mms[22m[39m
+[90mstdout[2m | src/indicators.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+[90mstderr[2m | src/indicators.test.ts[2m > [22m[2mC-17: GET /indicators/snapshot
+[22m[39mAPP_BASE_URL no está definida; en desarrollo se asume http://localhost:3000. Declárala en el .env de la raíz para que no se deduzca.
+
+(node:35872) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+[90mstdout[2m | src/indicators.test.ts[2m > [22m[2mC-17: GET /indicators/snapshot[2m > [22m[2mexige contexto
+[22m[39m{"timestamp":"2026-09-29T14:24:14.874Z","correlationId":"89b471de-5c29-4307-a710-19cf08587326","organizationId":null,"userId":null,"method":"GET","endpoint":"/api/v1/indicators/snapshot","status":401,"latencyMs":5,"errorMessage":"Tu sesión no está activa. Vuelve a la pantalla de acceso."}
+
+[90mstdout[2m | src/indicators.test.ts[2m > [22m[2mC-17: GET /indicators/snapshot[2m > [22m[2mMaría UnACh: contrato M-03..M-08 sin M-07 ni PII ni tasa inventada
+[22m[39m{"timestamp":"2026-09-29T14:24:14.994Z","correlationId":"e6846046-eb55-4db2-8565-ca1cd883f3f6","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"GET","endpoint":"/api/v1/indicators/snapshot","status":200,"latencyMs":21,"errorMessage":null}
+
+[90mstdout[2m | src/indicators.test.ts[2m > [22m[2mC-17: GET /indicators/snapshot[2m > [22m[2mRodrigo no ve el organizationId de UnACh en su snapshot
+[22m[39m{"timestamp":"2026-09-29T14:24:15.150Z","correlationId":"7fb31145-0608-46f3-9eb8-4b0f00c2fd36","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"GET","endpoint":"/api/v1/indicators/snapshot","status":200,"latencyMs":64,"errorMessage":null}
+
+ [32m✓[39m src/indicators.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 442[2mms[22m[39m
+[90mstdout[2m | src/tenant-integrity.test.ts
+[22m[39m✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+
+ [32m✓[39m src/tenant-integrity.test.ts [2m([22m[2m4 tests[22m[2m)[22m[32m 221[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m36 passed[39m[22m[90m (36)[39m
+[2m      Tests [22m [1m[32m498 passed[39m[22m[90m (498)[39m
+[2m   Start at [22m 11:21:41
+[2m   Duration [22m 154.05s[2m (transform 3.22s, setup 260ms, collect 39.44s, tests 100.22s, environment 9ms, prepare 4.64s)[22m
+

@@ -1,0 +1,78 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+=== (a) EL LADO QUE DEBE PASAR: una reserva en curso ===
+INSERT 0 1
+ reservada 
+-----------
+         1
+(1 row)
+
+
+=== (b) la misma clave, la misma ruta y el mismo tenant, dos veces ===
+SAVEPOINT
+     ^ debe fallar por idempotency_record_pk: eso es lo que hace atomica la reserva
+ROLLBACK
+
+=== (c) EL LADO QUE DEBE PASAR: la misma clave en OTRA ruta es otra operacion ===
+INSERT 0 1
+ en_dos_rutas 
+--------------
+            2
+(1 row)
+
+
+=== (d) una clave con espacios no es un identificador ===
+SAVEPOINT
+     ^ debe fallar por idempotency_key_es_identificador
+ROLLBACK
+
+=== (e) una clave de tres letras tampoco ===
+SAVEPOINT
+     ^ debe fallar: el minimo son 8 caracteres
+ROLLBACK
+
+=== (f) media respuesta no existe: codigo sin cuerpo ===
+SAVEPOINT
+     ^ debe fallar por idempotency_respuesta_entera_o_ninguna
+ROLLBACK
+
+=== (g) EL LADO QUE DEBE PASAR: la respuesta entera si entra ===
+UPDATE 1
+ guardada 
+----------
+      201
+(1 row)
+
+
+=== (h) una reserva que caduca antes de nacer no vale ===
+SAVEPOINT
+     ^ debe fallar por idempotency_caduca_despues_de_nacer
+ROLLBACK
+
+=== (i) AISLAMIENTO: EL LADO QUE DEBE PASAR, cambiando de tenant ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+     ^ debe pasar sin error: si RLS afloja, el DO de abajo lanza excepcion
+DO
+
+=== (j) EL LADO QUE DEBE PASAR: y puede usar LA MISMA clave ===
+INSERT 0 1
+ propia 
+--------
+      1
+(1 row)
+
+
+=== (k) y no puede escribir una reserva a nombre de la organizacion ajena ===
+SAVEPOINT
+     ^ debe fallar por la politica de RLS: WITH CHECK mira la organizacion
+ROLLBACK
+ROLLBACK

@@ -1,0 +1,151 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+=== (a) EL LADO QUE DEBE PASAR: facultad -> departamento -> laboratorio ===
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+           name            | depth 
+---------------------------+-------
+ Facultad de Ingenieria    |     1
+ Departamento de Alimentos |     2
+ Laboratorio de Frambuesa  |     3
+(3 rows)
+
+
+=== (b) la profundidad la calcula el motor, no el cliente ===
+INSERT 0 1
+             name             | profundidad_real 
+------------------------------+------------------
+ Raiz con profundidad mentida |                1
+(1 row)
+
+
+=== (c) nombre vacio ===
+SAVEPOINT
+     ^ debe fallar por unit_nombre_no_vacio
+ROLLBACK
+
+=== (d) dos hermanas con el mismo nombre ===
+SAVEPOINT
+     ^ debe fallar: mismo nombre bajo el mismo padre, sin importar mayusculas ni espacios
+ROLLBACK
+
+=== (e) el sexto nivel ===
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+     (cinco niveles entran; el quinto es el ultimo que debe entrar)
+ name | depth 
+------+-------
+ N5   |     5
+(1 row)
+
+SAVEPOINT
+     ^ debe fallar por unit_profundidad_controlada: el sexto nivel no entra
+ROLLBACK
+
+=== (f) la jerarquia no se mueve ===
+SAVEPOINT
+     ^ debe fallar: cambiar parent_id esta prohibido, y sin movimiento no hay ciclo
+ROLLBACK
+
+=== (g) la profundidad tampoco se reescribe despues ===
+SAVEPOINT
+     ^ debe fallar: la profundidad la calcula el motor
+ROLLBACK
+
+=== (h) desactivar una unidad con hijas activas ===
+SAVEPOINT
+     ^ debe fallar, y el mensaje debe NOMBRAR a Departamento de Alimentos
+ROLLBACK
+
+=== (i) EL LADO QUE DEBE PASAR: desactivar de abajo arriba ===
+UPDATE 1
+UPDATE 1
+ name |  status  
+------+----------
+ N4   | inactive
+ N5   | inactive
+(2 rows)
+
+
+=== (j) un padre de OTRA organizacion ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+INSERT 0 1
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+SAVEPOINT
+     ^ debe fallar: el padre esta en otra organizacion, y la FK compuesta lo impide
+ROLLBACK
+
+=== (k) EL LADO QUE DEBE PASAR: cada organizacion ve la suya y solo la suya ===
+DO
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+DO
+
+
+=== (m) reactivar una hija con el padre apagado ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+SAVEPOINT
+INSERT 0 1
+INSERT 0 1
+UPDATE 1
+UPDATE 1
+     ^ debe fallar: no cuelga una unidad activa de una desactivada
+ROLLBACK
+
+=== (n) colgar una hija NUEVA de un padre apagado ===
+SAVEPOINT
+INSERT 0 1
+UPDATE 1
+     ^ debe fallar igual: la puerta de entrada estaba abierta tambien
+ROLLBACK
+
+=== (o) EL LADO QUE DEBE PASAR: se reactiva el padre y luego la hija ===
+SAVEPOINT
+INSERT 0 1
+INSERT 0 1
+UPDATE 1
+UPDATE 1
+UPDATE 1
+UPDATE 1
+     ^ debe pasar: de arriba abajo el arbol nunca queda incoherente
+ reactivadas 
+-------------
+           2
+(1 row)
+
+ROLLBACK
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+
+=== (l) una unidad no cambia de organizacion ===
+SAVEPOINT
+     ^ debe fallar: ni por el trigger ni por la politica de RLS
+ROLLBACK
+ROLLBACK

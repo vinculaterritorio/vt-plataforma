@@ -1,0 +1,2 @@
+psql:<stdin>:74: ERROR:  new row for relation "vt_session" violates check constraint "vt_session_contexto_coherente"
+DETAIL:  Failing row contains (9c1980be-1c14-4691-82f3-369a3672b532, t250-sesion-4, 00000000-0000-4000-8000-000000000033, 00000000-0000-4000-8000-000000000015, null, null, 2026-09-29 14:46:40.284098+00, 2026-09-29 14:46:40.284098+00, 2026-09-29 15:46:40.284098+00, 2026-09-30 02:46:40.284098+00, null, null).

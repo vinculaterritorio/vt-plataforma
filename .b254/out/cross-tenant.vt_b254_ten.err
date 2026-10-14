@@ -1,0 +1,2 @@
+psql:<stdin>:72: NOTICE:  PASA  VT-TST-VS01-013 (WITH CHECK rechazó la inserción cruzada)
+psql:<stdin>:109: NOTICE:  PASA  ADR-043 (la aplicación no puede desactivar RLS)

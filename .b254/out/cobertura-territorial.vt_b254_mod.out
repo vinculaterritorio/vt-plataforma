@@ -1,0 +1,67 @@
+BEGIN
+SET
+=== (1) EL LADO QUE DEBE PASAR: declarar la cobertura propia ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 2
+ filas_propias 
+---------------
+             2
+(1 row)
+
+
+=== (2) EL LADO QUE DEBE PASAR: otra organizacion LEE esa cobertura ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000005
+(1 row)
+
+          veredicto           
+------------------------------
+ PASA ADR-075-lectura-cruzada
+(1 row)
+
+     ^ tienen que ser 2: si sale 0, la politica de inquilino volvio y
+       la busqueda territorial esta ciega sin decirlo
+
+=== (3) DEBE FALLAR: declarar cobertura POR OTRA organizacion ===
+SAVEPOINT
+     ^ debe fallar por cobertura_solo_la_propia_se_escribe
+ROLLBACK
+
+=== (4) DEBE FALLAR EN SILENCIO: borrar la cobertura ajena ===
+DELETE 0
+              veredicto              
+-------------------------------------
+ PASA ADR-075-borrado-ajeno-no-borra
+(1 row)
+
+     ^ RLS no rechaza un DELETE: no borra y calla. Tienen que seguir 2.
+
+=== (5) DEBE FALLAR: una comuna que no es de la region declarada ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+SAVEPOINT
+     ^ Arica declarada como Nuble: debe fallar por cobertura_comuna_es_de_su_region
+ROLLBACK
+
+=== (6) DEBE FALLAR: la misma region entera dos veces ===
+SAVEPOINT
+     ^ dos NULL son el MISMO dato aqui: debe fallar por el indice
+       organization_cobertura_unica, que es NULLS NOT DISTINCT
+ROLLBACK
+
+=== (7) EL LADO QUE DEBE PASAR: la vista expande la region a sus comunas ===
+           veredicto           
+-------------------------------
+ PASA ADR-075-la-vista-expande
+(1 row)
+
+     ^ una fila de comuna mas una region entera = 1 + todas las de esa region
+ROLLBACK

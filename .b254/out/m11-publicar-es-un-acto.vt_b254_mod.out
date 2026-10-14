@@ -1,0 +1,120 @@
+BEGIN
+SET
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+=== (0) EL LADO QUE DEBE PASAR: crear un borrador con procedencia ===
+INSERT 0 1
+                 title                  |  status  |  visibility   
+----------------------------------------+----------+---------------
+ Cadena de frio en packing de arandanos | borrador | institucional
+(1 row)
+
+
+=== (1) DEBE FALLAR: publicar sin persona, hora ni razon ===
+SAVEPOINT
+     ^ publicar es un acto de alguien, no un cambio de columna
+ROLLBACK
+
+=== (2) DEBE FALLAR: publicar con una razon de tramite ===
+SAVEPOINT
+     ^ «ok» no es una razon; el minimo son 20 caracteres
+ROLLBACK
+
+=== (3) EL LADO QUE DEBE PASAR: publicar con las tres cosas ===
+UPDATE 1
+  status   | visibility | con_persona 
+-----------+------------+-------------
+ publicado | ecosistema | t
+(1 row)
+
+
+=== (4) DEBE FALLAR: reescribir la procedencia ===
+SAVEPOINT
+     ^ permiso denegado: el UPDATE es por columna y esta no esta (RF-008)
+ROLLBACK
+
+=== (5) EL LADO QUE DEBE PASAR: corregir el titulo si se puede ===
+SAVEPOINT
+UPDATE 1
+           title           
+---------------------------
+ Cadena de frio en packing
+(1 row)
+
+ROLLBACK
+
+=== (6) DEBE FALLAR: devolver a borrador algo ya publicado ===
+SAVEPOINT
+     ^ lo que se publico se retira, no se finge que nunca salio
+ROLLBACK
+
+=== (7) EL LADO QUE DEBE PASAR: retirar con motivo, sin borrar el historial ===
+SAVEPOINT
+UPDATE 1
+  status  | conserva_publicacion 
+----------+----------------------
+ retirado | t
+(1 row)
+
+ROLLBACK
+
+=== (8) EL P0: no hay disparador sobre project que pueda publicar nada ===
+ disparadores_en_project 
+-------------------------
+                       0
+(1 row)
+
+     ^ tiene que ser 0: cerrar un proyecto no propaga nada (RF-003)
+
+=== (9) EL LADO QUE DEBE PASAR: un aprendizaje se registra ===
+INSERT 0 1
+ aprendizajes 
+--------------
+            1
+(1 row)
+
+
+=== (10) DEBE FALLAR: corregir un aprendizaje ya registrado ===
+SAVEPOINT
+     ^ sin permiso de UPDATE: se anade uno nuevo, no se reescribe
+ROLLBACK
+
+=== (11) La otra organizacion: ve lo publicado en ecosistema ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+ ve_el_publicado 
+-----------------
+               1
+(1 row)
+
+     ^ 1: esta publicado y es de ecosistema
+
+=== (12) DEBE FALLAR EN SILENCIO: la otra no puede retirar lo ajeno ===
+UPDATE 0
+     ^ UPDATE 0: la politica de lectura no trae WITH CHECK
+
+=== (13) La otra organizacion NO ve un borrador ajeno ===
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000001
+(1 row)
+
+INSERT 0 1
+              set_config              
+--------------------------------------
+ 00000000-0000-4000-8000-000000000004
+(1 row)
+
+ ve_el_borrador 
+----------------
+              0
+(1 row)
+
+     ^ 0: un borrador es de su organizacion y de nadie mas
+ROLLBACK

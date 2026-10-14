@@ -1,0 +1,15 @@
+psql:<stdin>:17: ERROR:  insert or update on table "indicator_measurement" violates foreign key constraint "indicator_measurement_nivel_de_su_definicion"
+DETAIL:  Key is not present in table "indicator_definition".
+psql:<stdin>:35: ERROR:  new row for relation "indicator_measurement" violates check constraint "indicator_measurement_ambito_coherente"
+psql:<stdin>:45: ERROR:  new row violates row-level security policy for table "indicator_measurement"
+psql:<stdin>:55: ERROR:  new row for relation "indicator_measurement" violates check constraint "indicator_measurement_fuente_no_vacia"
+psql:<stdin>:65: ERROR:  new row for relation "indicator_measurement" violates check constraint "indicator_measurement_ventana_coherente"
+psql:<stdin>:75: ERROR:  duplicate key value violates unique constraint "indicator_measurement_unica"
+psql:<stdin>:82: ERROR:  new row for relation "indicator_definition" violates check constraint "indicator_definition_firma_coherente"
+DETAIL:  Failing row contains (a4d433e8-0fcd-43a9-9478-6bc2c9c99d54, M-03, Necesidades registradas, Necesidades creadas en la ventana., Nº de need creadas en la ventana, null, Pendiente decidir si se excluyen las archivadas, Mes / acumulado, 24, conteo, organizacion, Estrategia §11.25 · data/metricas.md M-03, firmada, null, null, 2026-09-29 14:46:16.079674+00, 2026-09-29 14:46:16.079674+00).
+psql:<stdin>:91: ERROR:  new row for relation "indicator_definition" violates check constraint "indicator_definition_firma_completa"
+DETAIL:  Failing row contains (a4d433e8-0fcd-43a9-9478-6bc2c9c99d54, M-03, Necesidades registradas, Necesidades creadas en la ventana., null, null, Pendiente decidir si se excluyen las archivadas, Mes / acumulado, 24, conteo, organizacion, Estrategia §11.25 · data/metricas.md M-03, firmada, 00000000-0000-4000-8000-000000000031, 2026-09-29 14:46:32.567487+00, 2026-09-29 14:46:16.079674+00, 2026-09-29 14:46:16.079674+00).
+psql:<stdin>:114: ERROR:  new row violates row-level security policy for table "indicator_measurement"
+psql:<stdin>:116: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:<stdin>:117: ERROR:  current transaction is aborted, commands ignored until end of transaction block
+psql:<stdin>:121: ERROR:  current transaction is aborted, commands ignored until end of transaction block
