@@ -194,6 +194,25 @@ const SIN_PERSONA: Readonly<Record<string, Traduccion>> = {
 };
 
 /**
+ * La 0094 (#343, Q-5): una respuesta lleva la hora de SU transacción, también
+ * para quien invita (`collaboration_invitation_respuesta_con_su_hora`). Hoy no
+ * se alcanza: los dos caminos escriben `responded_at = now()` en la misma
+ * sentencia. Si un camino futuro pasara la hora como parámetro, esto es la
+ * frase en vez de un 500 (#360). Nada quedó guardado: la base rechazó la
+ * escritura entera, y por eso se puede volver a enviar.
+ */
+const RESPUESTA_SIN_SU_HORA =
+  "No se pudo registrar la respuesta: su hora la fija el sistema al guardarla y esta vez no coincidió. " +
+  "No se guardó nada; vuelve a enviar la respuesta.";
+
+const CON_SU_HORA: Readonly<Record<string, Traduccion>> = {
+  collaboration_invitation_respuesta_con_su_hora: {
+    mensaje: RESPUESTA_SIN_SU_HORA,
+    codigo: ErrorCodes.CONFLICT,
+  },
+};
+
+/**
  * Lo que el disparador `collaboration_invitation_la_invitada_solo_responde`
  * (0089) puede rechazar, con la frase que le corresponde. El servicio lo
  * comprueba antes; esto cubre la carrera entre leer y escribir, y a quien
@@ -214,6 +233,7 @@ const RECHAZOS_AL_RESPONDER: Readonly<Record<string, Traduccion>> = {
     codigo: ErrorCodes.CONFLICT,
   },
   ...SIN_PERSONA,
+  ...CON_SU_HORA,
 };
 
 /**
@@ -229,6 +249,7 @@ const RECHAZOS_AL_ANOTAR: Readonly<Record<string, Traduccion>> = {
     codigo: ErrorCodes.CONFLICT,
   },
   ...SIN_PERSONA,
+  ...CON_SU_HORA,
 };
 
 /**

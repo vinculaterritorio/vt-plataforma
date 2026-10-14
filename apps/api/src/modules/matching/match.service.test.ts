@@ -877,6 +877,56 @@ describe("la organización invitada (0089, #343)", () => {
     }
   });
 
+  it("una respuesta sin la hora de su transacción (0094, 23514) sale como 409 con qué hacer, no como 500 (#360)", async () => {
+    // Inalcanzable hoy (los dos caminos escriben now()); se provoca la
+    // restricción tal como la lanza el disparador: código y nombre exactos.
+    for (const [nombre, leida, contexto, id, propia] of [
+      ["quien invita", INVITACION_PROPIA, ctx, "inv-1", true],
+      ["la invitada", recibida, invitada, INVITACION, false],
+    ] as const) {
+      const calls: Call[] = [];
+      const tx = {
+        calls,
+        query(sql: string, params: unknown[] = []) {
+          calls.push({ sql, params });
+          if (/UPDATE collaboration_invitation/.test(sql)) {
+            return Promise.reject(
+              Object.assign(new Error("La respuesta a una invitación lleva la hora en que se da."), {
+                code: "23514",
+                constraint: "collaboration_invitation_respuesta_con_su_hora",
+              }),
+            );
+          }
+          if (/FROM collaboration_invitation WHERE id/.test(sql)) return Promise.resolve(propia ? [leida] : []);
+          if (/FROM collaboration_invitation i/.test(sql)) return Promise.resolve(propia ? [] : [leida]);
+          return Promise.resolve([{ id: "x" }]);
+        },
+      };
+      const error = await responderInvitacion(tx, contexto, id, "aceptada").catch((e) => e);
+      expect(error, nombre).toMatchObject({ code: "VT_CONFLICT" });
+      expect(String(error.message), nombre).toMatch(/su hora la fija el sistema/);
+      expect(String(error.message), nombre).toMatch(/vuelve a enviar la respuesta/);
+      expect(String(error.message), nombre).not.toMatch(/collaboration_invitation_|23514|responded_at/);
+      expect(calls.some((c) => c.sql.includes("INSERT INTO audit_event")), nombre).toBe(false);
+    }
+  });
+
+  it("una 23514 con OTRA restricción sigue saliendo tal cual: no se traduce cualquier excepción (#360)", async () => {
+    const tx = {
+      calls: [] as Call[],
+      query(sql: string) {
+        if (/UPDATE collaboration_invitation/.test(sql)) {
+          return Promise.reject(Object.assign(new Error("otra"), { code: "23514", constraint: "otra_restriccion" }));
+        }
+        if (/FROM collaboration_invitation i/.test(sql)) return Promise.resolve([recibida]);
+        return Promise.resolve([{ id: "x" }]);
+      },
+    };
+    const error = await responderInvitacion(tx, invitada, INVITACION, "aceptada").catch((e) => e);
+    expect(error).not.toMatchObject({ code: "VT_CONFLICT" });
+    expect(error.constraint).toBe("otra_restriccion");
+  });
+
   it("lo que la invitada lee de su invitación trae el lado y NO la persona (P8)", async () => {
     const tx = fakeTx((sql) => {
       if (/FROM challenge c/.test(sql)) return [{ id: DESAFIO_SELLADO, organization_id: ORG_QUE_INVITA }];
