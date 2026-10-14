@@ -404,7 +404,7 @@ describe("invitaciones (RF-006, RF-007)", () => {
     // El UPDATE devuelve la fila como quedó, con el lado que se escribió: el
     // evento lo toma de ahí.
     const tx = fakeTx(base((sql) => {
-      if (/UPDATE collaboration_invitation/.test(sql)) return [{ ...INVITACION_A_SI_MISMA, responded_side: "quien_invita" }];
+      if (/UPDATE collaboration_invitation/.test(sql)) return [{ ...INVITACION_A_SI_MISMA, responded_side: "invitada" }];
       return /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_A_SI_MISMA] : null;
     }));
     await responderInvitacion(tx, ctx, "inv-1", "rechazada", NOTA);
@@ -423,7 +423,7 @@ describe("invitaciones (RF-006, RF-007)", () => {
       subjectId: DESAFIO_SELLADO,
       disposition: "rechazada",
       capabilityId: CAPACIDAD_SELLADA,
-      respondedBy: "inviter",
+      respondedBy: "invited",
     });
     expect(JSON.stringify(evento.params), "la nota no llega a la bitácora").not.toContain("cupo");
   });
@@ -861,16 +861,23 @@ describe("la organización invitada (0089, #343)", () => {
     return JSON.parse(String(evento.params.find((p) => typeof p === "string" && p.startsWith("{"))));
   };
 
-  it("quien se invitó a sí misma responde por el camino de quien invita: escribe «quien_invita» y la persona de la sesión, y el evento dice inviter (P8)", async () => {
+  /*
+   * H1 del CONTRA de #352. Hasta ese día esta prueba fijaba «quien_invita». Se
+   * invierte porque el dato verdadero es el otro: quien responde aquí es la
+   * organización INVITADA (que además figura como dueña de la fila), y responde
+   * en la plataforma. Con «quien_invita» las pantallas decían que la invitada
+   * no la había respondido.
+   */
+  it("quien se invitó a sí misma responde COMO INVITADA: escribe «invitada» y la persona de la sesión, y el evento dice invited (P8; H1 de #352)", async () => {
     const tx = txQueDevuelveLoEscrito(INVITACION_A_SI_MISMA, true);
     const fila = await responderInvitacion(tx, conPersona(ctx), "inv-1", "aceptada", "Dijeron que sí.");
 
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
     expect(upd.sql).toContain("responded_side = $4");
     expect(upd.sql).toContain("responded_by = $5");
-    expect(upd.params).toEqual(["inv-1", "aceptada", "Dijeron que sí.", "quien_invita", MARIA]);
-    expect(fila.responded_side).toBe("quien_invita");
-    expect(detalleDelEvento(tx).respondedBy).toBe("inviter");
+    expect(upd.params).toEqual(["inv-1", "aceptada", "Dijeron que sí.", "invitada", MARIA]);
+    expect(fila.responded_side).toBe("invitada");
+    expect(detalleDelEvento(tx).respondedBy).toBe("invited");
   });
 
   it("la INVITADA responde: escribe «invitada» y la persona de la sesión, y el evento dice invited (P8)", async () => {

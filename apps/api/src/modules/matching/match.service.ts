@@ -1053,7 +1053,17 @@ export const responderInvitacion = async (
                   AND status = 'enviada'
                   AND expires_at > now()
               RETURNING *`,
-              [invitationId, respuesta, nota ?? null, LADO_EN_LA_BASE.quienInvita, persona],
+              // H1 del CONTRA de #352. El LADO es el de la INVITADA. A esta
+              // escritura sólo llega una organización que es a la vez la que
+              // figura como dueña de la invitación y la invitada (comprobado
+              // arriba), y responde COMO INVITADA: la propia empresa a la que
+              // la Secretaría Técnica invitó en su nombre (0095), o la que se
+              // invitó a sí misma. Hasta #352 aquí iba `quien_invita`, y las
+              // dos pantallas decían «anotada por quien invita (la invitada no
+              // la respondió en la plataforma)», que era falso: la invitada
+              // respondió, en la plataforma. La 0089/0098 admite los dos lados
+              // cuando las dos organizaciones coinciden.
+              [invitationId, respuesta, nota ?? null, LADO_EN_LA_BASE.invitada, persona],
             ),
           RECHAZOS_AL_ANOTAR,
         ),

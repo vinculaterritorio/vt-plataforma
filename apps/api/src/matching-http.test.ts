@@ -457,8 +457,10 @@ describe("M04: matching por HTTP", () => {
     });
     expect(res.status, await res.clone().text()).toBe(200);
     const fila = (await res.json()) as { status: string; respondedBy: string | null; responseNote: string | null };
-    // El camino de quien invita, como lo dejó escrito la 0089 para este caso.
-    expect(fila).toMatchObject({ status: "aceptada", respondedBy: "inviter", responseNote: NOTA_PROPIA });
+    // Responde como INVITADA, que es lo que es (H1 del CONTRA de #352; hasta
+    // ese día se escribía «quien_invita» y la pantalla decía que la invitada
+    // no la había respondido en la plataforma).
+    expect(fila).toMatchObject({ status: "aceptada", respondedBy: "invited", responseNote: NOTA_PROPIA });
     const autoria = (
       await migrador.query(
         `SELECT responded_side, responded_by, invited_organization_id, organization_id FROM collaboration_invitation WHERE id = $1`,
@@ -466,7 +468,7 @@ describe("M04: matching por HTTP", () => {
       )
     ).rows[0] as Record<string, string>;
     expect(autoria).toEqual({
-      responded_side: "quien_invita",
+      responded_side: "invitada",
       responded_by: MARIA_VT_IDENTITY,
       invited_organization_id: ORG_UNACH,
       organization_id: ORG_UNACH,
@@ -499,7 +501,7 @@ describe("M04: matching por HTTP", () => {
 
     // El lado sí viaja, en las dos.
     expect(deLaOtra).toMatchObject({ status: "aceptada", responded_side: "invitada" });
-    expect(propia).toMatchObject({ status: "aceptada", responded_side: "quien_invita" });
+    expect(propia).toMatchObject({ status: "aceptada", responded_side: "invitada" });
     // La nota de la invitada, no: la clave está, vacía, y su texto no aparece
     // en ninguna parte del archivo.
     expect(deLaOtra).toHaveProperty("response_note", null);

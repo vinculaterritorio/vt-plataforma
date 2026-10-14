@@ -661,6 +661,41 @@ describe("ChallengeMatching — #352, la empresa en lectura", () => {
     expect(screen.queryByText(/Busca capacidades abajo/)).toBeNull();
   });
 
+  it("H2: en lectura NO caduca invitaciones al abrir (es una escritura de quien gestiona)", async () => {
+    candidatos.mockResolvedValue([enLista] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    await screen.findByTestId("cand-c-lista");
+    expect(caducar).not.toHaveBeenCalled();
+  });
+
+  it("y en gestión sí, como siempre", async () => {
+    candidatos.mockResolvedValue([enLista] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    await screen.findByTestId("cand-c-lista");
+    expect(caducar).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [codigo, frase, queHacer] of [
+    [403, "Tu rol en esta organización no puede ver la lista corta de este desafío.", "pide a la administración de la plataforma"],
+    [404, "La lista corta de este desafío ya no está disponible para tu organización.", "Vuelve a Desafíos"],
+  ] as const) {
+    it(`H3: un ${codigo} en lectura dice qué pasó y qué hacer, sin «Reintentar» ni el texto del servidor`, async () => {
+      candidatos.mockRejectedValue(Object.assign(new Error("SELECT * FROM match_candidate"), { status: codigo }));
+      render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+      const aviso = await screen.findByRole("alert");
+      expect(aviso.textContent).toContain(frase);
+      expect(aviso.textContent).toContain(queHacer);
+      expect(aviso.textContent).not.toContain("SELECT");
+      expect(screen.queryByRole("button", { name: /reintentar/i })).toBeNull();
+    });
+  }
+
+  it("H3: un 500 en lectura sí ofrece reintentar", async () => {
+    candidatos.mockRejectedValue(Object.assign(new Error("Falló el servidor."), { status: 500 }));
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    expect(await screen.findByRole("button", { name: /reintentar/i })).toBeDefined();
+  });
+
   it("carga: lo dice con su propio nombre", async () => {
     candidatos.mockImplementation(() => new Promise(() => undefined));
     render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);

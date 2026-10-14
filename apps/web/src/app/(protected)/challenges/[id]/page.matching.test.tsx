@@ -20,6 +20,8 @@ import { listTaxonomy } from '@/services/capabilities';
 import { getAuditLog } from '@/services/audit';
 import { getNeed } from '@/services/needs';
 import { listNeedDocuments } from '@/services/documents';
+import { obtenerOrganizacion } from '@/services/organizations';
+import userEvent from '@testing-library/user-event';
 
 expect.extend(toHaveNoViolations);
 
@@ -67,6 +69,7 @@ vi.mock('@/services/projects', () => ({
   createProject: vi.fn(),
 }));
 vi.mock('@/services/needs', () => ({ getNeed: vi.fn() }));
+vi.mock('@/services/organizations', () => ({ obtenerOrganizacion: vi.fn() }));
 vi.mock('@/services/documents', () => ({
   listNeedDocuments: vi.fn(),
   downloadNeedDocument: vi.fn(),
@@ -149,6 +152,7 @@ beforeEach(() => {
   vi.mocked(getAuditLog).mockReset().mockResolvedValue([]);
   vi.mocked(getNeed).mockReset().mockResolvedValue(null as never);
   vi.mocked(listNeedDocuments).mockReset().mockResolvedValue([]);
+  vi.mocked(obtenerOrganizacion).mockReset().mockResolvedValue({ region: 'Ñuble' } as never);
 });
 
 describe('#352 · la Secretaría Técnica gestiona el matching de un desafío ajeno', () => {
@@ -172,6 +176,30 @@ describe('#352 · la Secretaría Técnica gestiona el matching de un desafío aj
     expect(document.getElementById('matching-titulo')?.textContent).toBe('Quién puede ayudar');
     expect(texto(enlace.closest('p')!)).toMatch(/^Contenido de sólo lectura\. Lo ves porque/);
     expect(texto(enlace.closest('p')!)).toContain('Secretaría Técnica Ñuble gestiona su matching');
+  });
+
+  it('el enlace lleva el FOCO al título de la herramienta, no lo deja en <body> (H3)', async () => {
+    await abrir(ajeno({ matchingAccess: 'manage' }));
+    const user = userEvent.setup();
+    const enlace = screen.getByRole('link', { name: 'Quién puede ayudar' });
+    enlace.focus();
+    await user.keyboard('{Enter}');
+    const titulo = screen.getByRole('heading', { level: 2, name: 'Quién puede ayudar' });
+    expect(document.activeElement).toBe(titulo);
+    expect(titulo.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('el ciclo ya no dice «lo que sigue es de la empresa»: el matching es de la ST (H3)', async () => {
+    await abrir(ajeno({ matchingAccess: 'manage' }));
+    expect(
+      screen.getByText(/Su matching lo gestiona tu organización, en «Quién puede ayudar»; el resto de su recorrido es de Agrícola Las Vegas Ltda\./),
+    ).toBeDefined();
+    expect(screen.queryByText(/Lo que sigue es de/)).toBeNull();
+  });
+
+  it('quien sólo revisa (sin `manage`) sigue leyendo «Lo que sigue es de» la empresa', async () => {
+    await abrir(ajeno({ matchingAccess: null }));
+    expect(screen.getByText(/Lo que sigue es de Agrícola Las Vegas Ltda\./)).toBeDefined();
   });
 
   it('financiamiento y proyectos siguen siendo de la dueña: no se le muestran', async () => {
@@ -231,13 +259,36 @@ describe('#352 · la empresa dueña sigue el matching en lectura', () => {
     expect(herramienta()?.getAttribute('data-modo')).toBe('lectura');
   });
 
-  it('antes de publicarse → dice qué pasará, sin herramienta', async () => {
+  it('antes de publicarse, con región registrada → dice qué pasará, sin herramienta', async () => {
     await abrir(desafio({ status: 'admissible', matchingAccess: 'shortlist', sentToMatchingAt: null }));
     const region = seccion()!;
     expect(herramienta()).toBeNull();
-    expect(texto(region)).toContain(
+    await screen.findByText(
       'Cuando envíes el desafío a matching desde su ciclo de revisión, la Secretaría Técnica podrá buscar capacidades para él.',
     );
+    expect(obtenerOrganizacion).toHaveBeenCalledWith('org-agricola');
+    expect(texto(region)).not.toMatch(/no tiene su región registrada/);
+  });
+
+  it('antes de publicarse, SIN región (D-13.4) → dice que nadie lo gestionará y a quién pedir la región (H3)', async () => {
+    vi.mocked(obtenerOrganizacion).mockResolvedValue({ region: '  ' } as never);
+    await abrir(desafio({ status: 'draft', matchingAccess: 'shortlist', sentToMatchingAt: null, reviewedAt: null }));
+    expect(
+      await screen.findByText(/Tu organización no tiene su región registrada/),
+    ).toBeDefined();
+    expect(texto(seccion()!)).toContain('Pide a la administración de la plataforma que registre la región de tu organización.');
+    expect(texto(seccion()!)).not.toContain('la Secretaría Técnica podrá buscar capacidades para él.');
+  });
+
+  it('antes de publicarse, sin poder leer la región → no promete: dice la condición', async () => {
+    vi.mocked(obtenerOrganizacion).mockRejectedValue(new Error('sin red'));
+    await abrir(desafio({ status: 'admissible', matchingAccess: 'shortlist', sentToMatchingAt: null }));
+    expect(await screen.findByText(/Sólo gestiona el matching de organizaciones con su región registrada/)).toBeDefined();
+  });
+
+  it('publicado no pregunta la región: no hace falta', async () => {
+    await abrir(desafio({ matchingAccess: 'shortlist' }));
+    expect(obtenerOrganizacion).not.toHaveBeenCalled();
   });
 
   it('conserva financiamiento y proyectos, que son suyos', async () => {

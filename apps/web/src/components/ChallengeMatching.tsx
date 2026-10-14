@@ -104,6 +104,21 @@ const estadoHttp = (err: unknown): number | undefined =>
  */
 const SE_PUEDE_REINVITAR = ['expirada', 'rechazada'];
 
+/**
+ * H3 del CONTRA de #352. Lo que la empresa lee cuando la lista corta no se le
+ * puede servir por permiso (403) o porque el desafío ya no le es visible (404).
+ */
+const SIN_ACCESO: Readonly<Record<number, { que: string; queHacer: string }>> = {
+  403: {
+    que: 'Tu rol en esta organización no puede ver la lista corta de este desafío.',
+    queHacer: 'Si necesitas seguirla, pide a la administración de la plataforma que revise tu rol.',
+  },
+  404: {
+    que: 'La lista corta de este desafío ya no está disponible para tu organización.',
+    queHacer: 'Vuelve a Desafíos para ver los que tu organización puede leer.',
+  },
+};
+
 /** Qué ofrece la herramienta: ver la cabecera (#352). */
 export type ModoDelMatching = 'gestion' | 'lectura';
 
@@ -151,7 +166,7 @@ export function ChallengeMatching({
    * se pintaban a la vez el error y el texto de vacío, y el segundo afirmaba
    * «no hay» sobre algo que no se había podido leer.
    */
-  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+  const [fallo, setFallo] = useState<{ detalle: string | null; status?: number } | null>(null);
 
   const recargar = useCallback(async () => {
     setCandidatos(await listCandidates(challengeId));
@@ -163,16 +178,19 @@ export function ChallengeMatching({
       // Antes de pintar: una invitación vencida hace semanas se mostraría como
       // «enviada» y alguien esperaría una respuesta que ya no puede llegar. Es
       // mantenimiento, así que si falla no se detiene nada.
-      await expireOverdueInvitations().catch(() => undefined);
+      //
+      // Sólo quien GESTIONA (H2 del CONTRA de #352): es una escritura de
+      // `match.manage`, y la lectura no escribe nada al abrir.
+      if (gestiona) await expireOverdueInvitations().catch(() => undefined);
       await recargar();
       setError(null);
       setFallo(null);
     } catch (err) {
-      setFallo({ detalle: detalleDelFallo(err) });
+      setFallo({ detalle: detalleDelFallo(err), status: estadoHttp(err) });
     } finally {
       setLoading(false);
     }
-  }, [recargar]);
+  }, [recargar, gestiona]);
 
   useEffect(() => {
     void cargar();
@@ -245,7 +263,12 @@ export function ChallengeMatching({
       )}
       {aviso && <p className={propio.aviso} role="status">{aviso}</p>}
 
-      {fallo ? (
+      {fallo && !gestiona && fallo.status !== undefined && SIN_ACCESO[fallo.status] ? (
+        /* H3 del CONTRA de #352. En lectura, un 403 o un 404 no se arreglan
+           reintentando: se dice qué pasó y qué hacer con una frase propia, sin
+           el texto del servidor y sin «Reintentar». */
+        <FalloDeCarga que={SIN_ACCESO[fallo.status]!.que} detalle={SIN_ACCESO[fallo.status]!.queHacer} />
+      ) : fallo ? (
         <FalloDeCarga
           que={
             gestiona

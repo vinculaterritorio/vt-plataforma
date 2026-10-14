@@ -661,12 +661,33 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     await ok(await enviar(`/match-candidates/${candidato}/actions/shortlist`, SID_OPERADOR));
     await ok(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, {}), 201);
 
-    type ConPropia = Candidato & { invitationToOwnOrganization: boolean };
+    type ConPropia = Candidato & { invitationToOwnOrganization: boolean; invitationRespondedBy: string | null };
     const vista = async (sid: string) =>
       (await ok<ConPropia[]>(await pedir(`/challenges/${p}/candidates`, sid))).find((k) => k.id === candidato)!;
     // Hasta #352 la Secretaría Técnica recibía `true`: se comparaba con la dueña.
     expect((await vista(SID_OPERADOR)).invitationToOwnOrganization).toBe(false);
     expect((await vista(SID_EMPRESA)).invitationToOwnOrganization).toBe(true);
+
+    /*
+     * H1 del CONTRA de #352. La empresa la RESPONDE: es la invitada. Hasta ese
+     * día el servicio escribía «quien_invita», y las dos pantallas decían
+     * «anotada por quien invita (la organización invitada no la respondió en la
+     * plataforma)». El dato verdadero es el de la invitada.
+     */
+    const invitacionALaEmpresa = (await vista(SID_EMPRESA)).invitationId!;
+    const respondida = await ok<{ status: string; respondedBy: string | null }>(
+      await enviar(`/collaboration-invitations/${invitacionALaEmpresa}/actions/respond`, SID_EMPRESA, { response: "aceptada" }),
+    );
+    expect(respondida).toMatchObject({ status: "aceptada", respondedBy: "invited" });
+    const fila = await filaDeLaEmpresa<{ responded_side: string; responded_by: string }>(
+      `SELECT responded_side, responded_by FROM collaboration_invitation WHERE id = $1`,
+      [invitacionALaEmpresa],
+    );
+    expect(fila).toEqual({ responded_side: "invitada", responded_by: propias[0].identidad });
+    // Y las dos listas —la de quien gestiona y la de la empresa— lo leen igual.
+    for (const sid of [SID_OPERADOR, SID_EMPRESA]) {
+      expect(await vista(sid), sid).toMatchObject({ invitationStatus: "aceptada", invitationRespondedBy: "invited" });
+    }
   });
 
   it("cerrado el desafío, la Secretaría Técnica deja de alcanzar sus candidatos", async () => {

@@ -136,7 +136,16 @@ interface Props {
    * —el servidor responde 404, no son de quien revisa— ni ofrece controles de
    * la dueña. `presentadoPor` es el nombre de la organización que lo presenta.
    */
-  revisionExterna?: { presentadoPor: string | null } | null;
+  revisionExterna?: {
+    presentadoPor: string | null;
+    /**
+     * #352 (H3 del CONTRA). La organización que mira gestiona el matching de
+     * este desafío (`Challenge.matchingAccess === 'manage'`, del servidor). Con
+     * el desafío publicado, «lo que sigue es de quien lo presenta» deja de ser
+     * cierto: el matching es suyo.
+     */
+    gestionaMatching?: boolean;
+  } | null;
 }
 
 /*
@@ -656,8 +665,15 @@ export function ChallengeLifecycle({
         {/* Ya decidido, visto desde fuera: no queda nada que hacer aquí. */}
         {externa && (challenge.status === 'admissible' || challenge.status === 'published') && (
           <p className={styles.explicacion}>
-            La admisibilidad de este desafío ya se decidió: se declaró admisible.
-            Lo que sigue es de {conPunto(presentadoPor)}
+            La admisibilidad de este desafío ya se decidió: se declaró admisible.{' '}
+            {challenge.status === 'published' && revisionExterna?.gestionaMatching === true ? (
+              <>
+                Su matching lo gestiona tu organización, en «Quién puede ayudar»; el
+                resto de su recorrido es de {conPunto(presentadoPor)}
+              </>
+            ) : (
+              <>Lo que sigue es de {conPunto(presentadoPor)}</>
+            )}
           </p>
         )}
 

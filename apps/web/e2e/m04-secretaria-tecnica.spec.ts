@@ -49,6 +49,8 @@ const CAP_INVITADA = `${MARCA} Laboratorio de poscosecha`;
 const CAP_DESCARTADA = `${MARCA} Grupo de envases`;
 const FUNDAMENTO = "Tienen cámara de frío experimental y ya trabajaron con berries.";
 const MOTIVO_DESCARTE = "No trabaja con fruta fresca.";
+/** H1 del CONTRA: una capacidad de la PROPIA empresa, a la que la ST la invita. */
+const CAP_DE_LA_EMPRESA = `${MARCA} Línea de embalaje propia`;
 
 let empresa: string;
 let operador: string;
@@ -59,6 +61,7 @@ let sesionUniversidad: Forastera;
 let personaST: string;
 let capInvitada: string;
 let capDescartada: string;
+let capDeLaEmpresa: string;
 let desafio: string;
 
 /**
@@ -143,6 +146,12 @@ test.beforeAll(async () => {
     );
   capInvitada = capacidad(CAP_INVITADA);
   capDescartada = capacidad(CAP_DESCARTADA);
+  capDeLaEmpresa = insertar(
+    `INSERT INTO capability (organization_id, subject_type, title, visibility, created_by)
+     VALUES (${lit(empresa)}::uuid, 'organizacion', ${lit(CAP_DE_LA_EMPRESA)}, 'ecosistema', ${lit(representante.identidad)}::uuid)
+     RETURNING id`,
+    CAP_DE_LA_EMPRESA,
+  );
 
   // El ciclo del desafío, por el API: crea, envía, admite la ST, abre la empresa.
   desafio = (
@@ -275,6 +284,11 @@ test.describe("M04 · la Secretaría Técnica gestiona el matching, la empresa l
       await expect(aviso).toContainText(`${NOMBRE_OPERADOR} gestiona su matching`);
       await conTeclado(aviso.getByRole("link", { name: "Quién puede ayudar" }));
       await expect(page).toHaveURL(/#matching-titulo$/);
+      // H3 del CONTRA: el foco va al título de destino, no se queda en <body>.
+      await expect(page.locator("#matching-titulo")).toBeFocused();
+      // Y el ciclo ya no dice que «lo que sigue» es de la empresa.
+      await expect(page.getByText(/Su matching lo gestiona tu organización/)).toBeVisible();
+      await expect(page.getByText(/Lo que sigue es de/)).toHaveCount(0);
 
       const seccion = seccionDeMatching(page);
       await expect(seccion).toContainText("Tu organización gestiona el matching de este desafío.");
@@ -320,7 +334,13 @@ test.describe("M04 · la Secretaría Técnica gestiona el matching, la empresa l
   test("la empresa ve quién gestiona y su lista corta con el estado de la invitación, sin herramientas", async ({ browser }) => {
     const { ctx, page } = await abrir(browser, sesionEmpresa, 1440);
     try {
+      // H2 del CONTRA: abrir la ficha en lectura no escribe nada.
+      const escrituras: string[] = [];
+      page.on("request", (r) => {
+        if (r.url().includes("/api/v1/") && r.method() !== "GET") escrituras.push(`${r.method()} ${new URL(r.url()).pathname}`);
+      });
       await page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      expect(escrituras, "la ficha en lectura escribió al abrir").toEqual([]);
       const seccion = seccionDeMatching(page);
       await expect(seccion).toContainText(
         "Quién gestiona: la Secretaría Técnica de la región busca capacidades para este desafío, decide la lista corta e invita.",
@@ -361,6 +381,57 @@ test.describe("M04 · la Secretaría Técnica gestiona el matching, la empresa l
   });
 });
 
+test.describe("M04 · #352, H1 del CONTRA: la empresa invitada por la ST responde COMO INVITADA — 1440", () => {
+  test("la ST invita a la propia empresa; la empresa responde desde su lectura; la base y las dos pantallas dicen que respondió la invitada", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const candidato = (
+      await porElApi(
+        sesionST,
+        `/challenges/${desafio}/candidates`,
+        { capabilityId: capDeLaEmpresa, origin: "manual", rationale: FUNDAMENTO },
+        201,
+      )
+    ).id;
+    await porElApi(sesionST, `/match-candidates/${candidato}/actions/shortlist`, {}, 200);
+    await porElApi(sesionST, `/match-candidates/${candidato}/actions/invite`, {}, 201);
+
+    const { ctx, page } = await abrir(browser, sesionEmpresa, 1440);
+    try {
+      await page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      const fila = filaDe(page, CAP_DE_LA_EMPRESA);
+      await expect(fila).toContainText("Esta invitación es para tu organización: la respondes tú.");
+      await conTeclado(fila.getByRole("button", { name: "Aceptar la invitación" }));
+      await expect
+        .poll(
+          () =>
+            valor(
+              `select status || '|' || coalesce(responded_side, '-') from collaboration_invitation
+                where challenge_id = ${lit(desafio)} and invited_organization_id = ${lit(empresa)}`,
+            ),
+          { timeout: 15_000 },
+        )
+        .toBe("aceptada|invitada");
+      await expect(fila).toContainText("invitación aceptada, respondida por la organización invitada");
+      await expect(fila).not.toContainText(/anotada por quien invita/);
+      await sinInfracciones(page, "ficha de la empresa, tras responder la invitación a sí misma");
+    } finally {
+      await ctx.close();
+    }
+    const st = await abrir(browser, sesionST, 1440);
+    try {
+      await st.page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      const fila = filaDe(st.page, CAP_DE_LA_EMPRESA);
+      await expect(fila).toContainText("invitación aceptada, respondida por la organización invitada");
+      await expect(fila).not.toContainText(/anotada por quien invita/);
+      await expect(fila.getByRole("button")).toHaveCount(0);
+    } finally {
+      await st.ctx.close();
+    }
+  });
+});
+
 test.describe("M04 · la Secretaría Técnica gestiona el matching, la empresa lo sigue (#352) — 390", () => {
   test("la Secretaría Técnica propone y descarta: objetivos de 44 px y sin desbordar", async ({ browser }) => {
     test.setTimeout(120_000);
@@ -373,6 +444,11 @@ test.describe("M04 · la Secretaría Técnica gestiona el matching, la empresa l
       await expect(page).toHaveURL((url) => url.pathname === `/challenges/${desafio}`);
       await page.waitForLoadState("networkidle");
       expect(await desbordamiento(page), "la ficha desborda a 390 px").toBeLessThanOrEqual(0);
+
+      // H3 del CONTRA: a 390 el enlace deja el título a la vista Y con el foco.
+      await conTeclado(page.getByText(/Lo ves porque/).getByRole("link", { name: "Quién puede ayudar" }));
+      await expect(page.locator("#matching-titulo")).toBeFocused();
+      await expect(page.locator("#matching-titulo")).toBeInViewport();
 
       const seccion = seccionDeMatching(page);
       await page.locator("#match-buscar").fill(CAP_DESCARTADA);
@@ -462,6 +538,34 @@ test.describe("M04 · la Secretaría Técnica gestiona el matching, la empresa l
         await expect(filaDe(page, CAP_INVITADA)).toContainText(
           "invitación aceptada, respondida por la organización invitada",
         );
+      } finally {
+        await ctx.close();
+      }
+    }
+  });
+
+  test("H3: la empresa, con un 403 o un 404 al leer su lista corta, lee qué pasó y qué hacer, sin «Reintentar»", async ({
+    browser,
+  }) => {
+    for (const [codigo, frase] of [
+      [403, "Tu rol en esta organización no puede ver la lista corta de este desafío."],
+      [404, "La lista corta de este desafío ya no está disponible para tu organización."],
+    ] as const) {
+      const { ctx, page } = await abrir(browser, sesionEmpresa, 390);
+      try {
+        await page.route("**/api/v1/challenges/*/candidates", (r) =>
+          r.fulfill({
+            status: codigo,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "X", message: "SELECT * FROM match_candidate" } }),
+          }),
+        );
+        await page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+        const seccion = seccionDeMatching(page);
+        await expect(seccion).toContainText(frase);
+        await expect(seccion).not.toContainText("SELECT");
+        await expect(seccion.getByRole("button", { name: /reintentar/i })).toHaveCount(0);
+        await sinInfracciones(page, `ficha de la empresa con un ${codigo} en la lista corta`);
       } finally {
         await ctx.close();
       }
