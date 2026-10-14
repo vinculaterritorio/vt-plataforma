@@ -6478,7 +6478,7 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `indicator.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.internship.apply:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.apply` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN. También VT_AUTH_FORBIDDEN, con un único mensaje para las tres causas, si la sesión no es de una persona habilitada con membresía vigente en la organización del contexto (#364)."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.apply` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN. Defensa en profundidad (#364): si la sesión no es de una persona habilitada con membresía vigente en la organización del contexto, el servicio responde VT_AUTH_FORBIDDEN con un único mensaje para las tres causas; en la práctica la capa de sesión lo ataja antes con VT_CONTEXT_INVALID (membresía no vigente) o 401 VT_AUTH_REQUIRED (persona deshabilitada)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.internship.manage:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."

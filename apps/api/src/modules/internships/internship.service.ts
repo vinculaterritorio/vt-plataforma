@@ -312,6 +312,12 @@ export const registrarPostulacion = async (
   opportunityId: string,
   input: PostulacionInput,
 ): Promise<Row> => {
+  // CONTRA de #364: un cuerpo que no es un objeto plano (un array, por
+  // ejemplo `[{"applicantPersonId":…}]`) no cumple el contrato y se rechaza,
+  // en vez de ignorarse en silencio.
+  if (input != null && (typeof input !== "object" || Array.isArray(input))) {
+    validacion("El cuerpo de la postulación tiene que ser un objeto con, como mucho, la motivación.");
+  }
   if (input && Object.prototype.hasOwnProperty.call(input, "applicantPersonId")) {
     throw new DomainError(ErrorCodes.VALIDATION_FAILED, MENSAJE_POSTULANTE_EN_EL_CUERPO, [
       { field: "applicantPersonId" },
