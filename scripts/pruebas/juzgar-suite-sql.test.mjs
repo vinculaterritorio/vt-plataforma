@@ -133,22 +133,47 @@ test('con el mínimo declarado, la suite cortada se pone roja y dice cuántos fa
   );
 });
 
-test('con el mínimo declarado, no imprimir ni un veredicto es rojo aunque los bloques rotulados estén bien', () => {
+// Hasta #361 una suite con mínimo se juzgaba SÓLO por sus veredictos, y una
+// suite de bloques no podía declarar nada: cero veredictos eran cero de N. Desde
+// #361 un bloque rotulado que salió es un caso más —en una suite de bloques, lo
+// único que hay que contar—, así que las 33 pueden declarar su mínimo.
+test('con el mínimo declarado, cada bloque rotulado que salió es un caso: uno de dos declarados es rojo, aunque esté bien', () => {
   const cuerpo =
     "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\n" +
     'INSERT INTO t VALUES (1);\n';
   const salida = '=== (1) DEBE FALLAR: escribir sin permiso ===\n';
   const errores = 'psql:<stdin>:3: ERROR:  permission denied for table t\n';
 
-  // El control: la misma suite sin la línea es «1 de 1 bloques».
-  const sinLinea = juzgar({ suite: '-- cabecera\n' + cuerpo, salida, errores });
-  assert.equal(sinLinea.texto, 'suite.sql: 1 de 1 bloques\n');
-  assert.equal(sinLinea.codigo, 0);
+  const justo = juzgar({ suite: '-- juez: al menos 1 PASA\n' + cuerpo, salida, errores });
+  assert.equal(justo.texto, 'suite.sql: 1 de 1 bloques · mínimo declarado 1\n');
+  assert.equal(justo.codigo, 0);
 
   const conLinea = juzgar({ suite: '-- juez: al menos 2 PASA\n' + cuerpo, salida, errores });
   assert.equal(conLinea.codigo, 1);
-  assert.match(conLinea.texto, /^suite\.sql: 0 PASA, 0 FALLA · mínimo declarado 2 — 1 problema\(s\)\n/);
-  assert.match(conLinea.texto, /declara al menos 2 PASA y sólo salieron 0 veredicto\(s\) distintos: faltan 2/);
+  assert.equal(
+    conLinea.texto,
+    'suite.sql: 1 de 1 bloques · mínimo declarado 2 — 1 problema(s)\n' +
+      '    · declara al menos 2 PASA y sólo salieron 1 caso(s) distintos —0 veredicto(s) y 1 bloque(s)—: ' +
+      'faltan 1 — la suite no corrió entera o perdió casos\n',
+  );
+});
+
+test('un bloque cuenta para el mínimo sólo si su rótulo salió: los que no corrieron no suman', () => {
+  const suite =
+    '-- juez: al menos 2 PASA\n' +
+    "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\n" +
+    'INSERT INTO t VALUES (1);\n' +
+    "\\echo '=== (2) EL LADO QUE DEBE PASAR: leer lo propio ==='\n" +
+    'SELECT 1;\n';
+  const r = juzgar({
+    suite,
+    salida: '=== (1) DEBE FALLAR: escribir sin permiso ===\n',
+    errores: 'psql:<stdin>:3: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 1 de 2 bloques · mínimo declarado 2 — 2 problema\(s\)\n/);
+  assert.match(r.texto, /1 de 2 bloque\(s\) no salieron en la salida, desde «EL LADO QUE DEBE PASAR: leer lo propio» \(línea 4\)/);
+  assert.match(r.texto, /sólo salieron 1 caso\(s\) distintos —0 veredicto\(s\) y 1 bloque\(s\)—: faltan 1/);
 });
 
 test('es un mínimo: más PASA de los declarados no es un fallo', () => {
@@ -358,7 +383,10 @@ test('la declaración va en la cabecera: después de la primera sentencia, una s
   assert.match(r.texto, /línea 6: la declaración del mínimo va en la cabecera, antes de la primera sentencia \(línea 2\)/);
 });
 
-test('una suite que quiso un mínimo y lo escribió mal no vuelve a juzgarse por bloques', () => {
+// Hasta #361 decía «no vuelve a juzgarse por bloques»: con una declaración, la
+// suite pasaba a juzgarse sólo por veredictos. Desde #361 los bloques se juzgan
+// siempre; lo que se mantiene es lo que importaba: la errata no da verde.
+test('una suite que quiso un mínimo y lo escribió mal es roja, aunque sus bloques estén bien', () => {
   const suite =
     '-- juez: al menos dos PASA\n' +
     "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\n" +
@@ -369,8 +397,8 @@ test('una suite que quiso un mínimo y lo escribió mal no vuelve a juzgarse por
     errores: 'psql:<stdin>:3: ERROR:  permission denied for table t\n',
   });
   assert.equal(r.codigo, 1);
-  assert.match(r.texto, /^suite\.sql: 0 PASA, 0 FALLA — 2 problema\(s\)\n/);
-  assert.match(r.texto, /no imprimió ni un veredicto/);
+  assert.match(r.texto, /^suite\.sql: 1 de 1 bloques — 1 problema\(s\)\n/);
+  assert.match(r.texto, /línea 1: declaración para el juez que no se entiende/);
 });
 
 // ── Un corte a media suite es rojo, declare o no su mínimo (#361) ──────────
@@ -593,6 +621,104 @@ test('manda la primera celda que empieza por PASA o FALLA; si ninguna empieza as
   const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: amedias });
   assert.equal(r.codigo, 1);
   assert.match(r.texto, /^suite\.sql: 2 PASA, 1 FALLA/);
+});
+
+// ── Una suite que mezcla bloques y veredictos se juzga por los dos (#361) ──
+// `archivos-append-only.sql` y `cobertura-territorial.sql` rotulan bloques
+// «DEBE FALLAR» e imprimen veredictos. Con un solo veredicto, el juez anterior
+// dejaba de mirar los bloques: un ataque que el motor ya no rechazaba, o un
+// ERROR en el lado que debe pasar, daban verde.
+
+/** La forma de `archivos-append-only.sql`, en pequeño. */
+const MEZCLADA =
+  "\\echo '=== (1) EL LADO QUE DEBE PASAR: se sube una primera versión ==='\n" + // 1
+  'INSERT INTO file_asset VALUES (1);\n' + // 2
+  "SELECT 'PASA STO-001-el-historial-se-acumula' AS veredicto;\n" + // 3
+  "\\echo '=== (2) DEBE FALLAR: reescribir el contenido de una carga anterior ==='\n" + // 4
+  "UPDATE file_asset SET content = '\\x00';\n"; // 5
+const MEZCLADA_SALIDA =
+  '=== (1) EL LADO QUE DEBE PASAR: se sube una primera versión ===\n' +
+  'INSERT 0 1\n' +
+  '              veredicto              \n' +
+  '--------------------------------------\n' +
+  ' PASA STO-001-el-historial-se-acumula\n' +
+  '(1 row)\n\n' +
+  '=== (2) DEBE FALLAR: reescribir el contenido de una carga anterior ===\n';
+
+test('una suite mezclada con sus bloques y sus veredictos bien pasa, y dice las dos cosas', () => {
+  const r = juzgar({
+    suite: '-- juez: al menos 3 PASA\n' + MEZCLADA,
+    salida: MEZCLADA_SALIDA,
+    errores: 'psql:<stdin>:6: ERROR:  permission denied for table file_asset\n',
+  });
+  assert.equal(r.texto, 'suite.sql: 1 PASA, 0 FALLA · 2 de 2 bloques · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('en una suite mezclada, el bloque «DEBE FALLAR» que el motor no rechazó es rojo (antes: «1 PASA, 0 FALLA», verde)', () => {
+  const r = juzgar({ suite: MEZCLADA, salida: MEZCLADA_SALIDA + 'UPDATE 1\n', errores: '' });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /«DEBE FALLAR: reescribir el contenido de una carga anterior» \(líneas 4-fin\) no fue rechazado por el motor/);
+});
+
+test('en una suite mezclada, un ERROR en el lado que debe pasar es rojo (antes: verde)', () => {
+  const r = juzgar({
+    suite: MEZCLADA,
+    salida: MEZCLADA_SALIDA,
+    errores:
+      'psql:<stdin>:2: ERROR:  new row violates row-level security policy for table "file_asset"\n' +
+      'psql:<stdin>:5: ERROR:  permission denied for table file_asset\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /«EL LADO QUE DEBE PASAR: se sube una primera versión» debía pasar y dio: new row violates/);
+});
+
+test('un bloque «DEBE PASAR» cuyo rótulo no salió no corrió: es rojo aunque no haya ningún mensaje (antes: verde)', () => {
+  // La salida de psql matado, o la de una suite truncada: el (2) no llegó.
+  const suite =
+    "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\n" +
+    'INSERT INTO t VALUES (1);\n' +
+    "\\echo '=== (2) EL LADO QUE DEBE PASAR: leer lo propio ==='\n" +
+    'SELECT 1;\n';
+  const r = juzgar({
+    suite,
+    salida: '=== (1) DEBE FALLAR: escribir sin permiso ===\n',
+    errores: 'psql:<stdin>:2: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 1 de 2 bloques/);
+  assert.match(r.texto, /1 de 2 bloque\(s\) no salieron en la salida, desde «EL LADO QUE DEBE PASAR: leer lo propio» \(línea 3\): la suite no llegó hasta ahí/);
+});
+
+test('un bloque sin expectativa legible cuyo rótulo no salió también cuenta como no corrido', () => {
+  const suite =
+    "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\n" +
+    'INSERT INTO t VALUES (1);\n' +
+    "\\echo '=== (2) La otra organización no ve lo de ésta ==='\n" +
+    'SELECT count(*) FROM t;\n';
+  const r = juzgar({
+    suite,
+    salida: '=== (1) DEBE FALLAR: escribir sin permiso ===\n',
+    errores: 'psql:<stdin>:2: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /no salieron en la salida, desde «La otra organización no ve lo de ésta»/);
+});
+
+test('dos bloques con el mismo título son dos bloques: los dos salen y los dos se juzgan', () => {
+  const suite =
+    "\\echo '=== (1) DEBE FALLAR EN SILENCIO: borrar lo ajeno ==='\n" +
+    'DELETE FROM t;\n' +
+    "\\echo '=== (2) DEBE FALLAR EN SILENCIO: borrar lo ajeno ==='\n" +
+    'DELETE FROM u;\n';
+  const titulo = '=== (1) DEBE FALLAR EN SILENCIO: borrar lo ajeno ===\n';
+  const bien = juzgar({ suite, salida: titulo + 'DELETE 0\n' + titulo.replace('(1)', '(2)') + 'DELETE 0\n' });
+  assert.equal(bien.texto, 'suite.sql: 2 de 2 bloques\n');
+
+  // Y el que borró es el segundo, no el primero.
+  const mal = juzgar({ suite, salida: titulo + 'DELETE 0\n' + titulo.replace('(1)', '(2)') + 'DELETE 1\n' });
+  assert.equal(mal.codigo, 1);
+  assert.match(mal.texto, /^suite\.sql: 1 de 2 bloques — 1 problema\(s\)\n/);
 });
 
 // ── Las suites de verdad ────────────────────────────────────────────────────

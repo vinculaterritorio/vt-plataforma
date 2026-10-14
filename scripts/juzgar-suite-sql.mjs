@@ -434,7 +434,12 @@ process.stdin.on("end", () => {
     }
     const rotulo = ROTULO_SALIDA.exec(linea);
     if (rotulo) {
-      enCurso = bloques.find((b) => b.titulo === rotulo[1]) ?? null;
+      // El rótulo dice que el bloque CORRIÓ. Se casa con el primero de ese
+      // título que no haya salido todavía: dos bloques con el mismo título son
+      // dos bloques, y antes el segundo no se encontraba nunca.
+      const siguiente = bloques.find((b) => !b.visto && b.titulo === rotulo[1]);
+      if (siguiente) siguiente.visto = true;
+      enCurso = siguiente ?? bloques.findLast((b) => b.titulo === rotulo[1]) ?? null;
       return;
     }
     if (VEREDICTO_MAL.test(linea)) fallasFueraDelCauce.push(linea.trim());
@@ -502,56 +507,30 @@ process.stdin.on("end", () => {
     ? ` · ${pasaFueraDelCauce} PASA fuera del cauce de veredictos (no cuentan)`
     : "";
 
-  // Camino 1: la suite imprime veredictos (cross-tenant.sql), o declara cuántos
-  // tenía que imprimir. Lo segundo aunque no haya impreso NINGUNO: cero
-  // veredictos en una suite que declara N son cero de N.
-  if (veredictosBien > 0 || veredictosMal.length > 0 || declara) {
-    problemas.push(...veredictosMal);
-    // Un caso que sale dos veces no son dos casos (H-3): con mínimo declarado,
-    // repetirse es un problema por sí solo, llegue o no la suite al mínimo.
-    for (const [caso, veces] of casos) {
-      if (veces > 1) {
-        problemas.push(
-          `el veredicto de «${caso}» salió ${veces} veces: cada caso se juzga una vez, y repetido no completa el mínimo`,
-        );
-      }
-    }
-    // Contra el mínimo se comparan los casos DISTINTOS, salieran PASA o FALLA:
-    // un caso que salió FALLA no «falta», ya está entre los problemas. Lo que
-    // este control añade es el caso que no salió de ninguna de las dos formas.
-    // (Con menos PASA que el mínimo y todos los casos presentes hay por fuerza
-    // alguna FALLA: rojo igual.)
-    const distintos = casos.size;
-    if (minimoDeclarado !== null && distintos < minimoDeclarado) {
+  // ── Los veredictos ────────────────────────────────────────────────────────
+  problemas.push(...veredictosMal);
+  // Un caso que sale dos veces no son dos casos (H-3): con mínimo declarado,
+  // repetirse es un problema por sí solo, llegue o no la suite al mínimo.
+  for (const [caso, veces] of casos) {
+    if (veces > 1) {
       problemas.push(
-        `declara al menos ${minimoDeclarado} PASA y sólo salieron ${distintos} veredicto(s) distintos: ` +
-          `faltan ${minimoDeclarado - distintos} — la suite no corrió entera o perdió casos`,
-      );
-    } else if (veredictosBien === 0) {
-      problemas.push(
-        veredictosMal.length > 0 ? "imprimió veredictos y ninguno fue PASA" : "no imprimió ni un veredicto",
+        `el veredicto de «${caso}» salió ${veces} veces: cada caso se juzga una vez, y repetido no completa el mínimo`,
       );
     }
-    return informar(
-      problemas,
-      `${veredictosBien} PASA, ${veredictosMal.length} FALLA` +
-        (minimoDeclarado !== null ? ` · mínimo declarado ${minimoDeclarado}` : "") +
-        fuera,
-    );
   }
 
-  // Camino 2: la suite rotula bloques (las otras nueve).
+  // ── Los bloques: TODOS los rotulados, imprima la suite veredictos o no ────
+  //
+  // Hasta el 14-10-2026 una suite que imprimía un solo veredicto dejaba de
+  // juzgarse por bloques: `archivos-append-only.sql` y `cobertura-territorial.sql`
+  // mezclan los dos, y sus bloques «DEBE FALLAR» —cinco y cuatro— no los miraba
+  // nadie; un ERROR dentro de un bloque «DEBE PASAR» tampoco. Ahora se juzgan
+  // los bloques y los veredictos, cada uno por lo suyo (#361, criterio 5).
   const rotulados = bloques.filter((b) => b.expectativa);
   const ciegos = bloques.filter((b) => !b.expectativa);
-  if (rotulados.length === 0) {
-    return informar(
-      [...problemas, "no imprimió ni un veredicto ni un bloque rotulado: no se puede juzgar"],
-      "0 bloques" + fuera,
-    );
-  }
-
   let bien = 0;
   for (const bloque of rotulados) {
+    if (!bloque.visto) continue; // va entre los que no salieron, abajo
     const enSilencio = /EN\s+SILENCIO/i.test(bloque.expectativa);
     const debeFallar = /DEBE\s+FALLAR/i.test(bloque.expectativa) && !enSilencio;
 
@@ -580,14 +559,57 @@ process.stdin.on("end", () => {
     } else bien += 1;
   }
 
+  // Un bloque cuyo rótulo no salió no corrió (#361). Antes, un bloque «DEBE
+  // PASAR» que no llegó a ejecutarse se daba por bueno —no tenía ERROR—, y
+  // `m12-el-gasto-no-se-edita.sql` cortada antes del (10) daba «10 de 10».
+  const noSalieron = bloques.filter((b) => !b.visto);
+  if (noSalieron.length > 0) {
+    problemas.push(
+      `${noSalieron.length} de ${bloques.length} bloque(s) no salieron en la salida, desde ` +
+        `«${noSalieron[0].titulo}» (línea ${noSalieron[0].desde}): la suite no llegó hasta ahí`,
+    );
+  }
+
+  // ── El mínimo ─────────────────────────────────────────────────────────────
+  // Contra el mínimo se comparan los casos DISTINTOS, salieran PASA o FALLA:
+  // un caso que salió FALLA no «falta», ya está entre los problemas. Lo que
+  // este control añade es el caso que no salió de ninguna de las dos formas.
+  // (Con menos PASA que el mínimo y todos los casos presentes hay por fuerza
+  // alguna FALLA: rojo igual.) Un bloque rotulado que salió es un caso más: en
+  // una suite de bloques, lo único que hay que contar (#361).
+  const hayVeredictos = veredictosBien > 0 || veredictosMal.length > 0;
+  const bloquesQueSalieron = rotulados.filter((b) => b.visto).length;
+  const distintos = casos.size + bloquesQueSalieron;
+  if (minimoDeclarado !== null && distintos < minimoDeclarado) {
+    problemas.push(
+      `declara al menos ${minimoDeclarado} PASA y sólo salieron ${distintos} ` +
+        (rotulados.length === 0
+          ? "veredicto(s) distintos"
+          : `caso(s) distintos —${casos.size} veredicto(s) y ${bloquesQueSalieron} bloque(s)—`) +
+        `: faltan ${minimoDeclarado - distintos} — la suite no corrió entera o perdió casos`,
+    );
+  } else if (!hayVeredictos && rotulados.length === 0) {
+    problemas.push(
+      bloques.length === 0
+        ? "no imprimió ni un veredicto"
+        : "no imprimió ni un veredicto ni un bloque rotulado: no se puede juzgar",
+    );
+  } else if (hayVeredictos && veredictosBien === 0) {
+    problemas.push("imprimió veredictos y ninguno fue PASA");
+  }
+
   // Los bloques que este juez no sabe juzgar se CUENTAN. Callarlos es como
   // pasaron desapercibidos 44 de 114 durante todo un dia: la cifra «8 de 8» se
   // lee como «la suite entera» y era la mitad.
-  const resumen =
-    `${bien} de ${rotulados.length} bloques` +
-    (ciegos.length ? ` · ${ciegos.length} sin expectativa legible` : "") +
-    fuera;
-  informar(problemas, resumen);
+  const partes = [];
+  if (hayVeredictos || bloques.length === 0) partes.push(`${veredictosBien} PASA, ${veredictosMal.length} FALLA`);
+  if (bloques.length > 0) {
+    partes.push(
+      `${bien} de ${rotulados.length} bloques` + (ciegos.length ? ` · ${ciegos.length} sin expectativa legible` : ""),
+    );
+  }
+  if (minimoDeclarado !== null) partes.push(`mínimo declarado ${minimoDeclarado}`);
+  informar(problemas, partes.join(" · ") + fuera);
 });
 
 function informar(problemas, resumen) {
