@@ -51,6 +51,13 @@ sólo menos salida.
 - Repetidos: `ACT-02` salía 30 veces (una por tabla). Contar identificadores
   distintos no nota que falte una tabla; se hicieron únicos (`ACT-02:estado-1:project`).
 
+- CONTRA independiente (agente `backend`, sin la hipótesis del autor), antes de
+  mezclar: H-1 bloqueante —seis `\echo` (`:var`, espacios dobles, escape, `-n`,
+  eco tras una sentencia, otro metacomando delante) completaban un mínimo de 6
+  con exit 0—. Comparar el eco con la salida no bastaba; se cerró mirando el
+  ARCHIVO. H-8 y H-9 (falsos rojos) también cerrados; H-2..H-7, H-10, H-11 sin
+  riesgo de falso verde nuevo o cubiertos por `pipefail`, anotados en el PR.
+
 ## Lesson
 
 Lo que no salió no se ve en la salida. Un juez que sólo mira lo que llegó no
@@ -66,6 +73,9 @@ sale del archivo (rótulos, mínimo declarado), no de la salida.
 3. Un identificador de caso es único: un caso parametrizado lleva el parámetro
    en el identificador, no en el texto.
 4. Cada arreglo se acredita con su mutación: la entrada que antes daba verde.
+5. Lo que el autor de la suite ESCRIBE (un eco) se juzga en el archivo, no en la
+   salida: la salida de un metacomando no es reconocible de forma fiable.
+6. El CONTRA corre antes de empujar el PR, no después (LEARN-067).
 
 **NO aplica** a controles cuya salida es completa por construcción (un único
 `SELECT` que agrega todo en una fila).

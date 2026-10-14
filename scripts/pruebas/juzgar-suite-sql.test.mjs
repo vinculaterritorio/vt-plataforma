@@ -471,6 +471,60 @@ test('#361 «al menos N bloques»: borrar un bloque del archivo es rojo', () => 
   assert.match(r.texto, /declara al menos 2 bloques con expectativa y el archivo tiene 1: faltan 1/);
 });
 
+// ── CONTRA de #361 (14-10-2026): lo que el primer arreglo dejó pasar ─────────
+
+test('#361 CONTRA H-1: ninguna forma de \\echo con PASA completa un mínimo (las seis variantes, salida real de psql)', () => {
+  // Con comparar el eco contra la salida, estas seis daban «6 PASA · mínimo 6», exit 0.
+  const suite =
+    '-- juez: al menos 6 PASA\n\\set ON_ERROR_STOP off\n\\set caso VT-X2\n' +
+    '\\echo PASA  VT-X1 (dos espacios)\n\\echo PASA :caso\n' +
+    "\\echo 'PASA\\tVT-X3'\nSELECT 1 AS uno; \\echo PASA VT-X4\n\\echo -n 'PASA '\n\\echo VT-X5\n\\x \\echo PASA VT-X6\n";
+  const salida =
+    'PASA VT-X1 (dos espacios)\nPASA VT-X2\nPASA\tVT-X3\n uno \n-----\n   1\n(1 row)\n\nPASA VT-X4\nPASA VT-X5\nExpanded display is on.\nPASA VT-X6\n';
+  const r = juzgar({ suite, salida });
+  assert.equal(r.codigo, 1);
+  for (const linea of [4, 5, 6, 7, 8, 10]) assert.match(r.texto, new RegExp(`línea ${linea}: un eco no es un veredicto`));
+});
+
+test('#361 CONTRA H-1: un eco de una variable \\set que lleva el veredicto también es rojo', () => {
+  const r = juzgar({ suite: "\\set v 'PASA  C-1 (a mano)'\n\\echo :v\n", salida: 'PASA  C-1 (a mano)\n' });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /línea 2: un eco no es un veredicto/);
+});
+
+test('#361 CONTRA H-1: un rótulo «DEBE FALLAR» o una anotación en minúscula no son ecos de veredicto', () => {
+  const suite =
+    "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\nINSERT INTO t VALUES (1);\n" +
+    "\\echo '     ^ debe fallar: no hay permiso'\n";
+  const r = juzgar({
+    suite,
+    salida: '=== (1) DEBE FALLAR: escribir sin permiso ===\n     ^ debe fallar: no hay permiso\n',
+    errores: 'psql:<stdin>:2: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#361 CONTRA H-8: un rótulo con una comilla escapada casa con lo que psql imprime', () => {
+  const suite = "\\echo '=== (1) DEBE PASAR: la clave ''id'' se lee ==='\nSELECT 1;\n";
+  const r = juzgar({ suite, salida: "=== (1) DEBE PASAR: la clave 'id' se lee ===\n" });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#361 CONTRA H-9: un ERROR esperado que nombra una conexión no es un corte', () => {
+  const suite =
+    "\\echo '=== (1) DEBE FALLAR: un error que nombra una conexión ==='\n" +
+    "DO $$ BEGIN RAISE EXCEPTION 'connection to server at \"10.0.0.1\", port 5432 failed: timeout'; END $$;\n";
+  const r = juzgar({
+    suite,
+    salida: '=== (1) DEBE FALLAR: un error que nombra una conexión ===\n',
+    errores: 'psql:<stdin>:2: ERROR:  connection to server at "10.0.0.1", port 5432 failed: timeout\n',
+  });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques\n');
+  assert.equal(r.codigo, 0);
+});
+
 // ── Las suites de verdad ────────────────────────────────────────────────────
 
 const DECLARACION = /^\s*--\s*juez\s*:/i;

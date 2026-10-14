@@ -164,10 +164,13 @@ const CANAL_DE_MENSAJES =
  */
 const CORTE = [
   /^(?:psql:[^:]*:\d+:\s*)?(?:FATAL|PANIC)\s*:/,
-  /server closed the connection unexpectedly/i,
-  /connection to server .*\b(?:was lost|failed)\b/i,
-  /no connection to the server/i,
-  /could not connect to server/i,
+  // Anclados al prefijo de psql (CONTRA de #361, H-9): sin ancla, un ERROR
+  // esperado cuyo texto nombra una conexión —dblink, postgres_fdw, un RAISE—
+  // se leía como corte y daba un falso rojo.
+  /^psql:[^:]*:\d+:\s*server closed the connection unexpectedly/,
+  /^psql:[^:]*:\d+:\s*error: connection to server was lost/,
+  /^psql: error: connection to server .*failed/,
+  /^psql:[^:]*:\d+:\s*no connection to the server/,
 ];
 const CERO_FILAS = /^(UPDATE|DELETE|INSERT)\s+0(\s+0)?\s*$/;
 
@@ -185,7 +188,10 @@ lineasSql.forEach((linea, i) => {
   const m = ROTULO_SQL.exec(linea);
   if (!m || !m[1]) return;
   const bloque = {
-    titulo: m[1],
+    // Una comilla escapada ('') sale como una sola (CONTRA de #361, H-8): sin
+    // esto el título del archivo no casaba con el de la salida y el bloque se
+    // daba por «no llegó a ejecutarse».
+    titulo: m[1].replace(/''/g, "'"),
     desde: i + 1, // psql cuenta desde 1
     hasta: Infinity,
     errores: [],
@@ -325,6 +331,34 @@ const declara = minimos.length > 0 || (problemasDeDeclaracion.length > 0 && mini
  * un `\echo 'PASA algo'` no comprueba nada y no puede contar como veredicto.
  */
 const ECO = /^\s*\\(?:echo|qecho)\s+(.*?)\s*$/;
+/**
+ * Un eco que imprime «PASA» o «FALLA» no comprueba nada (CONTRA de #361, H-1).
+ * Compararlo con la salida no basta: `\echo PASA :caso`, los espacios dobles,
+ * un escape, `\echo -n`, un eco detrás de una sentencia u otro metacomando en
+ * la misma línea imprimen algo distinto de lo escrito, y seis así completaban un
+ * mínimo de 6 sin comprobar nada. Así que se mira en el ARCHIVO: todo `\echo`,
+ * `\qecho` o `\warn`, esté donde esté en la línea, cuyo texto lleve un PASA o
+ * una FALLA —o una variable `\set` que los lleve— es un problema. Un veredicto
+ * sale de una consulta: `SELECT CASE WHEN … THEN 'PASA …' ELSE 'FALLA …' END`.
+ */
+const PALABRA_DE_VEREDICTO = /(?:^|[\s'"|(])(?:PASA|FALLA)(?=[\s'"\\:]|$)/;
+const ECO_EN_LINEA = /\\(?:echo|qecho|warn)\b(.*)$/;
+const SET = /^\s*\\set\s+(\w+)\s+(.*)$/;
+const variablesDeVeredicto = new Set(
+  lineasSql.map((l) => SET.exec(l)).filter((m) => m && PALABRA_DE_VEREDICTO.test(m[2])).map((m) => m[1]),
+);
+lineasSql.forEach((linea, i) => {
+  if (/^\s*--/.test(linea)) return;
+  const m = ECO_EN_LINEA.exec(linea);
+  if (!m) return;
+  const usaVariable = [...m[1].matchAll(/:'?(\w+)'?/g)].some((v) => variablesDeVeredicto.has(v[1]));
+  if (PALABRA_DE_VEREDICTO.test(m[1]) || usaVariable) {
+    problemasDeDeclaracion.push(
+      `línea ${i + 1}: un eco no es un veredicto — «${linea.trim()}» (un veredicto sale de una consulta: SELECT … AS resultado)`,
+    );
+  }
+});
+
 const ecos = new Set(
   lineasSql
     .map((l) => ECO.exec(l))
