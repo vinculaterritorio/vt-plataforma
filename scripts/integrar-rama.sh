@@ -42,7 +42,8 @@ cd "$PRINCIPAL"
 git rev-parse --verify --quiet "$RAMA^{commit}" >/dev/null || { echo "✗ no existe la rama o el commit «$RAMA»." >&2; exit 2; }
 git fetch --quiet origin
 
-APARTE="$(dirname "$PRINCIPAL")/$(basename "$PRINCIPAL")-integra-$(date +%Y%m%d-%H%M%S)-$$"
+mkdir -p "$PRINCIPAL/.worktrees"
+APARTE="$PRINCIPAL/.worktrees/integra-$(date +%Y%m%d-%H%M%S)-$$"
 [ ! -e "$APARTE" ] || { echo "✗ ya existe $APARTE; no se reutiliza una carpeta." >&2; exit 3; }
 
 retirar() {
