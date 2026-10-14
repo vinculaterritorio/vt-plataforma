@@ -1,0 +1,4552 @@
+{
+  "config": {
+    "argv": [
+      "C:\\Program Files\\nodejs\\node.exe",
+      "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\node_modules\\@playwright\\test\\cli.js",
+      "test",
+      "bandeja",
+      "dialogo",
+      "logout-vs-expiracion",
+      "m03-necesidades",
+      "m07-practicas",
+      "m12-ia",
+      "m13-financiamiento",
+      "modulo-a-gd1a",
+      "pantallas",
+      "vs01-aceptacion",
+      "roles/platform-admin",
+      "--workers=1",
+      "--trace=on",
+      "--reporter=list,html,json"
+    ],
+    "configFile": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\playwright.config.ts",
+    "rootDir": "F:/Code/VT/.claude/worktrees/agent-ac0918037dafae169/apps/web/e2e",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\arnes-listo.ts",
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "F:/Code/VT/.claude/worktrees/agent-ac0918037dafae169/apps/web/test-results",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "chromium",
+        "name": "chromium",
+        "testDir": "F:/Code/VT/.claude/worktrees/agent-ac0918037dafae169/apps/web/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/accesibilidad.spec.ts",
+          "**/vs01-aceptacion.spec.ts",
+          "**/pantallas.spec.ts",
+          "**/error-y-404.spec.ts",
+          "**/m02-capacidades.spec.ts",
+          "**/m03-necesidades.spec.ts",
+          "**/m06-convenios.spec.ts",
+          "**/m07-practicas.spec.ts",
+          "**/m08-formacion.spec.ts",
+          "**/m10-indicadores.spec.ts",
+          "**/m11-conocimiento.spec.ts",
+          "**/m12-ia.spec.ts",
+          "**/m13-financiamiento.spec.ts",
+          "**/dialogo.spec.ts",
+          "**/modulo-a-gd1a.spec.ts",
+          "**/m03-ciclo.spec.ts",
+          "**/m01-unidades.spec.ts",
+          "**/m01-sustitucion.spec.ts",
+          "**/bandeja.spec.ts",
+          "**/busqueda.spec.ts",
+          "**/red.spec.ts",
+          "**/contexto-y-fichas.spec.ts",
+          "**/cuenta-y-seguridad.spec.ts",
+          "**/apariencia-sin-fogonazo.spec.ts",
+          "**/logout-vs-expiracion.spec.ts",
+          "**/logout-metricas.spec.ts",
+          "**/roles/gestor-institucional.spec.ts",
+          "**/roles/platform-admin.spec.ts",
+          "**/roles/representante-empresarial.spec.ts"
+        ],
+        "timeout": 30000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "list"
+      ],
+      [
+        "html"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.62.1",
+    "workers": 1,
+    "webServer": null
+  },
+  "suites": [
+    {
+      "title": "bandeja.spec.ts",
+      "file": "bandeja.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "«Mi trabajo» enseña los pendientes, con su plazo y su siguiente acción",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 13150,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-29T17:33:16.743Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\bandeja-«Mi-trabajo»-enseñ-5e716-plazo-y-su-siguiente-acción-chromium\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "21070f5f6c92777b9933-47e0432e25b3933deb82",
+          "file": "bandeja.spec.ts",
+          "line": 41,
+          "column": 5
+        },
+        {
+          "title": "el resumen dice cuántos hay y cuántos van atrasados",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4346,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-29T17:33:31.510Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\bandeja-el-resumen-dice-cuántos-hay-y-cuántos-van-atrasados-chromium\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "21070f5f6c92777b9933-6dc0b88e4ffa26ddb96e",
+          "file": "bandeja.spec.ts",
+          "line": 71,
+          "column": 5
+        },
+        {
+          "title": "«Pendientes» y la lista de abajo se distinguen: no se leen como una contradicción",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7187,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-29T17:33:36.344Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\bandeja-«Pendientes»-y-la--f66c8-leen-como-una-contradicción-chromium\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "21070f5f6c92777b9933-03fce6ea4d2a574bd971",
+          "file": "bandeja.spec.ts",
+          "line": 81,
+          "column": 5
+        }
+      ]
+    },
+    {
+      "title": "dialogo.spec.ts",
+      "file": "dialogo.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [
+        {
+          "title": "quien no puede administrar membresías no ve el botón que abre",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 7252,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-29T17:34:48.557Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-quien-no-puede-adm-64693-ías-no-ve-el-botón-que-abre-chromium\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e9890bb3b064f51731e8-4e43fcb3856469611e06",
+          "file": "dialogo.spec.ts",
+          "line": 184,
+          "column": 5
+        },
+        {
+          "title": "y quien SÍ puede desde otro contexto ve el camino, no un callejón",
+          "ok": true,
+          "tags": [],
+          "tests": [
+            {
+              "timeout": 30000,
+              "annotations": [],
+              "expectedStatus": "passed",
+              "projectId": "chromium",
+              "projectName": "chromium",
+              "results": [
+                {
+                  "workerIndex": 0,
+                  "parallelIndex": 0,
+                  "status": "passed",
+                  "duration": 4639,
+                  "errors": [],
+                  "stdout": [],
+                  "stderr": [],
+                  "retry": 0,
+                  "startTime": "2026-09-29T17:34:56.317Z",
+                  "annotations": [],
+                  "attachments": [
+                    {
+                      "name": "trace",
+                      "contentType": "application/zip",
+                      "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-y-quien-SÍ-puede-d-53bdc-ve-el-camino-no-un-callejón-chromium\\trace.zip"
+                    }
+                  ]
+                }
+              ],
+              "status": "expected"
+            }
+          ],
+          "id": "e9890bb3b064f51731e8-55b57f2cbe82f7b42ef6",
+          "file": "dialogo.spec.ts",
+          "line": 218,
+          "column": 5
+        }
+      ],
+      "suites": [
+        {
+          "title": "el diálogo modal",
+          "file": "dialogo.spec.ts",
+          "line": 57,
+          "column": 6,
+          "specs": [
+            {
+              "title": "se abre y el foco entra dentro",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4396,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:33:45.218Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-se-abre-y-el-foco-entra-dentro-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-b1eed22c6014e0a52e4f",
+              "file": "dialogo.spec.ts",
+              "line": 63,
+              "column": 7
+            },
+            {
+              "title": "el fondo queda inerte: tabulando no se cae en nada del fondo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6151,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:33:49.814Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-e-8e53a-no-se-cae-en-nada-del-fondo-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-8175d471a17741134c34",
+              "file": "dialogo.spec.ts",
+              "line": 71,
+              "column": 7
+            },
+            {
+              "title": "el fondo queda inerte: un enlace de detrás no navega",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4913,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:33:57.087Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-e-a41d5--enlace-de-detrás-no-navega-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-56d3993fdd73f12d258e",
+              "file": "dialogo.spec.ts",
+              "line": 92,
+              "column": 7
+            },
+            {
+              "title": "Escape cierra",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9243,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:34:02.328Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-Escape-cierra-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-ebf8c9f9c3deec2b0724",
+              "file": "dialogo.spec.ts",
+              "line": 115,
+              "column": 7
+            },
+            {
+              "title": "el clic en el fondo cierra",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4444,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:34:12.009Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-el-clic-en-el-fondo-cierra-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-6ec49e4935fc953e90a2",
+              "file": "dialogo.spec.ts",
+              "line": 121,
+              "column": 7
+            },
+            {
+              "title": "el clic DENTRO no cierra",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7797,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:34:17.138Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-el-clic-DENTRO-no-cierra-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-3eea0f1b3f3c694f904b",
+              "file": "dialogo.spec.ts",
+              "line": 128,
+              "column": 7
+            },
+            {
+              "title": "el botón de cerrar se alcanza con el teclado y cierra",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6599,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:34:25.820Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-e-e3747-nza-con-el-teclado-y-cierra-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-56150c300f3a6df16fd4",
+              "file": "dialogo.spec.ts",
+              "line": 137,
+              "column": 7
+            },
+            {
+              "title": "tiene nombre accesible y descripción, y los dos apuntan a algo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3897,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:34:33.733Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-t-9caed-ón-y-los-dos-apuntan-a-algo-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-4e0d688b83ddfc129b2b",
+              "file": "dialogo.spec.ts",
+              "line": 145,
+              "column": 7
+            },
+            {
+              "title": "axe no encuentra ninguna infracción con el diálogo abierto",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4948,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:34:37.971Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-a-ca25a-ción-con-el-diálogo-abierto-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-123a7f0eb67b0a748d28",
+              "file": "dialogo.spec.ts",
+              "line": 162,
+              "column": 7
+            },
+            {
+              "title": "al cerrar, el foco vuelve al botón que lo abrió",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4543,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:34:43.111Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\dialogo-el-diálogo-modal-a-5a0c9-uelve-al-botón-que-lo-abrió-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "e9890bb3b064f51731e8-614ef1106fbdceebe9f6",
+              "file": "dialogo.spec.ts",
+              "line": 171,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "logout-vs-expiracion.spec.ts",
+      "file": "logout-vs-expiracion.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "logout voluntario vs expiración",
+          "file": "logout-vs-expiracion.spec.ts",
+          "line": 10,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Cerrar sesión: misma pestaña, reason=cerrada, sin expirada ni redirect_to",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7904,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:35:01.547Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\logout-vs-expiracion-logou-0ddf6-sin-expirada-ni-redirect-to-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5185436688e6855b9798-0f4ca2a856060d7493d5",
+              "file": "logout-vs-expiracion.spec.ts",
+              "line": 11,
+              "column": 7
+            },
+            {
+              "title": "sesión expirada (cookie muerta) conserva reason=expirada y redirect_to",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4166,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:35:12.426Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\logout-vs-expiracion-logou-3c6af-ason-expirada-y-redirect-to-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5185436688e6855b9798-e7500817b3c2b29b0f7a",
+              "file": "logout-vs-expiracion.spec.ts",
+              "line": 63,
+              "column": 7
+            },
+            {
+              "title": "ruta protegida tras logout vuelve a exigir autenticación",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9032,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:35:16.897Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\logout-vs-expiracion-logou-90c07-elve-a-exigir-autenticación-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5185436688e6855b9798-49b4acbc15865b482a75",
+              "file": "logout-vs-expiracion.spec.ts",
+              "line": 94,
+              "column": 7
+            },
+            {
+              "title": "carrera 401 concurrente no pinta expirada tras Cerrar sesión",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 11540,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:35:29.238Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\logout-vs-expiracion-logou-13abb-expirada-tras-Cerrar-sesión-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5185436688e6855b9798-5436589eed83ccf113aa",
+              "file": "logout-vs-expiracion.spec.ts",
+              "line": 110,
+              "column": 7
+            },
+            {
+              "title": "Back del navegador no devuelve contenido protegido, y recargar tampoco",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9652,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:35:43.381Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\logout-vs-expiracion-logou-b0bfc-rotegido-y-recargar-tampoco-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5185436688e6855b9798-3eaad60881c9df92c2c5",
+              "file": "logout-vs-expiracion.spec.ts",
+              "line": 144,
+              "column": 7
+            },
+            {
+              "title": "la puerta de Google sigue en pie: /login sin motivo arranca el flujo OIDC",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4723,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:35:56.042Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\logout-vs-expiracion-logou-96108-otivo-arranca-el-flujo-OIDC-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "5185436688e6855b9798-9eeea667caf33c0d00dc",
+              "file": "logout-vs-expiracion.spec.ts",
+              "line": 172,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "m03-necesidades.spec.ts",
+      "file": "m03-necesidades.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "M03: necesidades y desafíos en el navegador",
+          "file": "m03-necesidades.spec.ts",
+          "line": 31,
+          "column": 6,
+          "specs": [
+            {
+              "title": "con la lista llena, quien puede registrar tiene por dónde",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8215,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:36:02.112Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m03-necesidades-M03-necesi-af932-e-registrar-tiene-por-dónde-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3a8c40cfd1f1cab08a7e-ca39e984c96e629d444b",
+              "file": "m03-necesidades.spec.ts",
+              "line": 32,
+              "column": 7
+            },
+            {
+              "title": "el otro lado: quien no puede registrar no ve la puerta",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3239,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:36:11.167Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m03-necesidades-M03-necesi-ed64b-e-registrar-no-ve-la-puerta-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3a8c40cfd1f1cab08a7e-a0c3073f07c585dc04e5",
+              "file": "m03-necesidades.spec.ts",
+              "line": 55,
+              "column": 7
+            },
+            {
+              "title": "quien gestiona puede LLEVARSE el catálogo, y el archivo es un CSV de verdad",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5018,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:36:14.716Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m03-necesidades-M03-necesi-ae78e-archivo-es-un-CSV-de-verdad-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3a8c40cfd1f1cab08a7e-ffc4e1531c250e01a988",
+              "file": "m03-necesidades.spec.ts",
+              "line": 64,
+              "column": 7
+            },
+            {
+              "title": "y el archivo se lleva el filtro que se está mirando, no el catálogo entero",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4194,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:36:21.380Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m03-necesidades-M03-necesi-b4a24-rando-no-el-catálogo-entero-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3a8c40cfd1f1cab08a7e-03bacc32c8341e2d47bd",
+              "file": "m03-necesidades.spec.ts",
+              "line": 102,
+              "column": 7
+            },
+            {
+              "title": "el otro lado: quien registra necesidades NO puede llevarse el catálogo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3914,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:36:25.934Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m03-necesidades-M03-necesi-13fbe--puede-llevarse-el-catálogo-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3a8c40cfd1f1cab08a7e-f06dbdacf37ab19b48a2",
+              "file": "m03-necesidades.spec.ts",
+              "line": 120,
+              "column": 7
+            },
+            {
+              "title": "de la necesidad al desafío recién creado, sin salir a buscarlo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 12367,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:36:30.065Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m03-necesidades-M03-necesi-d1479-creado-sin-salir-a-buscarlo-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3a8c40cfd1f1cab08a7e-2964fcee14a401f70f0a",
+              "file": "m03-necesidades.spec.ts",
+              "line": 137,
+              "column": 7
+            },
+            {
+              "title": "VT-06: la comuna elegida se guarda por su nombre y no por su código",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7364,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:36:46.639Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m03-necesidades-M03-necesi-d905f-u-nombre-y-no-por-su-código-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3a8c40cfd1f1cab08a7e-26b9608d2af892172b31",
+              "file": "m03-necesidades.spec.ts",
+              "line": 179,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "m07-practicas.spec.ts",
+      "file": "m07-practicas.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "M07 · publicar exige un plazo, y la pantalla no lo esconde",
+          "file": "m07-practicas.spec.ts",
+          "line": 44,
+          "column": 6,
+          "specs": [
+            {
+              "title": "una oportunidad nace en borrador y sin plazo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6548,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:36:55.622Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m07-practicas-M07-·-public-7199c-ace-en-borrador-y-sin-plazo-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b6a57743c4f5681ab664-f68538658db13f37007e",
+              "file": "m07-practicas.spec.ts",
+              "line": 45,
+              "column": 7
+            },
+            {
+              "title": "pulsar «Publicar» pide el plazo en vez de mandar una petición que fallaría",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5932,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:37:03.438Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m07-practicas-M07-·-public-f2642-r-una-petición-que-fallaría-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b6a57743c4f5681ab664-be1adc50d222d64343e9",
+              "file": "m07-practicas.spec.ts",
+              "line": 56,
+              "column": 7
+            },
+            {
+              "title": "con el plazo puesto se publica, y la fecha se lee en chileno",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7700,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:37:10.434Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m07-practicas-M07-·-public-57152--la-fecha-se-lee-en-chileno-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "b6a57743c4f5681ab664-8f7d0aae4722c55eb91b",
+              "file": "m07-practicas.spec.ts",
+              "line": 85,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "m12-ia.spec.ts",
+      "file": "m12-ia.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "M12 · la IA deja rastro y el rastro no se toca",
+          "file": "m12-ia.spec.ts",
+          "line": 165,
+          "column": 6,
+          "specs": [
+            {
+              "title": "pedir ayuda desde la pantalla deja una fila de consumo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5889,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:37:18.841Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m12-ia-M12-·-la-IA-deja-ra-cac90-la-deja-una-fila-de-consumo-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "955c3bfefb3a4b2c95c0-1b3501e7877ce4c6d30f",
+              "file": "m12-ia.spec.ts",
+              "line": 166,
+              "column": 7
+            },
+            {
+              "title": "la IA no escribe sola: sólo la persona aplica (HITL)",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5321,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:37:25.159Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m12-ia-M12-·-la-IA-deja-ra-e780d-ólo-la-persona-aplica-HITL--chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "955c3bfefb3a4b2c95c0-38cf790be96de4a07353",
+              "file": "m12-ia.spec.ts",
+              "line": 214,
+              "column": 7
+            },
+            {
+              "title": "la fila de consumo no se edita ni se borra por ninguna vía de la aplicación",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 10610,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:37:30.845Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m12-ia-M12-·-la-IA-deja-ra-dc3fd-inguna-vía-de-la-aplicación-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "955c3bfefb3a4b2c95c0-e8d3f9386fe6908eb67d",
+              "file": "m12-ia.spec.ts",
+              "line": 257,
+              "column": 7
+            },
+            {
+              "title": "el kill switch corta, y sin él la IA responde",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2207,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:37:44.504Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m12-ia-M12-·-la-IA-deja-ra-ec5e5-rta-y-sin-él-la-IA-responde-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "955c3bfefb3a4b2c95c0-51591046e5d4f3c4de23",
+              "file": "m12-ia.spec.ts",
+              "line": 335,
+              "column": 7
+            },
+            {
+              "title": "el kill switch entiende lo que su dueño escribe, no sólo la palabra 'true'",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9864,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:37:46.796Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m12-ia-M12-·-la-IA-deja-ra-6e6bf-be-no-sólo-la-palabra-true--chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "955c3bfefb3a4b2c95c0-41fccab78803a50bbc5c",
+              "file": "m12-ia.spec.ts",
+              "line": 344,
+              "column": 7
+            },
+            {
+              "title": "los permisos llegan a la herramienta: necesidad ajena, 404 y sin consumo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3625,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:37:56.705Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m12-ia-M12-·-la-IA-deja-ra-2efee-dad-ajena-404-y-sin-consumo-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "955c3bfefb3a4b2c95c0-be731981b2f9028ef096",
+              "file": "m12-ia.spec.ts",
+              "line": 362,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "m13-financiamiento.spec.ts",
+      "file": "m13-financiamiento.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "M13 — cómo se llega y qué se ve",
+          "file": "m13-financiamiento.spec.ts",
+          "line": 202,
+          "column": 6,
+          "specs": [
+            {
+              "title": "a la ficha se llega a clic: Proyectos → proyecto → «Financiamiento»",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 13777,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:38:01.128Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-c-108f0-proyecto-→-«Financiamiento»-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-aa249978d3e176773d39",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 203,
+              "column": 7
+            },
+            {
+              "title": "RF-004: /funding lista convocatorias con su fuente y cuándo se comprobó",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3984,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:38:20.012Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-c-ea1e4-fuente-y-cuándo-se-comprobó-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-fcee7c5b2fa067484533",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 226,
+              "column": 7
+            },
+            {
+              "title": "RF-001: una organización cualquiera NO ve los formularios del catálogo",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4756,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:38:24.224Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-c-21096-os-formularios-del-catálogo-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-90d9a6dd5afdcc7977da",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 245,
+              "column": 7
+            },
+            {
+              "title": "RF-001: la Secretaría Técnica sí puede mantenerlo, y la fila nueva la ven las demás",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7514,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:38:29.243Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-c-884f6-fila-nueva-la-ven-las-demás-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-ed995efc0c0f668b1bcb",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 261,
+              "column": 7
+            },
+            {
+              "title": "la ficha no deja peticiones en rojo ni errores de consola",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 11382,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:38:37.985Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-c-489b0--rojo-ni-errores-de-consola-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-2f604f15e9b5d9d6c22e",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 302,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012)",
+          "file": "m13-financiamiento.spec.ts",
+          "line": 325,
+          "column": 6,
+          "specs": [
+            {
+              "title": "la estimación se anuncia como no vinculante y no usa palabras de decisión",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7506,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:38:49.765Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-P0--12406-no-usa-palabras-de-decisión-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-69dd61ebc283068a32ab",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 349,
+              "column": 7
+            },
+            {
+              "title": "RF-012: se distingue lo que sugirió la IA de lo que estimó una persona",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5149,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:38:58.386Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-P0--a82d3-e-lo-que-estimó-una-persona-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-39ce080197207f45a21c",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 371,
+              "column": 7
+            },
+            {
+              "title": "la estimación no ofrece fuente que comprobar; el resultado oficial sí",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4029,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:39:03.737Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-P0--9f571-bar-el-resultado-oficial-sí-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-b1fa3b0cc4722c3126d4",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 392,
+              "column": 7
+            },
+            {
+              "title": "el resultado oficial no usa palabras de estimación",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5895,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:39:08.260Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-P0--8d419--usa-palabras-de-estimación-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-c7244c981ccf8b7dac8f",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 409,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "M13 — criterios y estados (RF-007, RF-010)",
+          "file": "m13-financiamiento.spec.ts",
+          "line": 423,
+          "column": 6,
+          "specs": [
+            {
+              "title": "los tres estados de criterio se muestran, incluido «dudoso»",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 10826,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:39:14.398Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-c-cd446--muestran-incluido-«dudoso»-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-eb772a4523344930f47a",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 424,
+              "column": 7
+            },
+            {
+              "title": "una postulación sin entregar no se pinta como entregada",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 10313,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:39:25.681Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-c-4d1d5--no-se-pinta-como-entregada-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-17b70528f053b0db99dd",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 442,
+              "column": 7
+            },
+            {
+              "title": "un proyecto sin financiamiento lo dice, y no finge filas",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5424,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:39:36.403Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-c-9c6da-to-lo-dice-y-no-finge-filas-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-e7231d28b288718e7137",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 470,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "M13 — la sección dejó de ser de sólo lectura (RF-008, RF-010, RF-011)",
+          "file": "m13-financiamiento.spec.ts",
+          "line": 495,
+          "column": 6,
+          "specs": [
+            {
+              "title": "hay controles, y registrar una entrega cambia lo que se ve",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9329,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:39:43.074Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-l-b90b3-entrega-cambia-lo-que-se-ve-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-b7f43e250fdb5c8c7aec",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 496,
+              "column": 7
+            },
+            {
+              "title": "RF-002/RF-003: la postulación enseña el instrumento y las bases que sí se pueden mirar",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6379,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:39:52.992Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-l-73670-ases-que-sí-se-pueden-mirar-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-e2914bfcac639403400b",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 546,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "M13 — lo que estaba abierto y se cerró el mismo día",
+          "file": "m13-financiamiento.spec.ts",
+          "line": 559,
+          "column": 6,
+          "specs": [
+            {
+              "title": "se llega a Financiamiento desde la navegación, no tecleando la URL",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3631,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:39:59.882Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-l-53950-egación-no-tecleando-la-URL-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-f3b2bb223bb27c45081b",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 568,
+              "column": 7
+            },
+            {
+              "title": "el historial traduce los eventos de M13 en vez de enseñar su identificador",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4359,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:40:03.975Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-l-09de7-de-enseñar-su-identificador-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-0e68a2030fb7c995e1df",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 584,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "M13 — RF-009: la checklist de una postulación",
+          "file": "m13-financiamiento.spec.ts",
+          "line": 647,
+          "column": 6,
+          "specs": [
+            {
+              "title": "se escribe qué falta, se ve que falta, y marcarlo lo dice",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8026,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:40:08.467Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-R-cbbc3-ue-falta-y-marcarlo-lo-dice-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-baad03e225a8df990f67",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 648,
+              "column": 7
+            },
+            {
+              "title": "un ítem opcional no cuenta como bloqueo para presentar",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6318,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:40:17.200Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-R-b8054-como-bloqueo-para-presentar-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-585ee8a3a50cc7ec5b43",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 681,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "M13 — RF-013: con quién se postula",
+          "file": "m13-financiamiento.spec.ts",
+          "line": 704,
+          "column": 6,
+          "specs": [
+            {
+              "title": "se suma una parte con su papel, y no se repite en el mismo papel",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9719,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:40:23.907Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-R-a4d5b-se-repite-en-el-mismo-papel-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-c8a3f1a46dfcde10d0bc",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 705,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "M13 — RF-005: registrar una pre-evaluación desde la pantalla",
+          "file": "m13-financiamiento.spec.ts",
+          "line": 753,
+          "column": 6,
+          "specs": [
+            {
+              "title": "el formulario avisa antes de escribir, y lo que nace es una estimación",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9854,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:40:34.152Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\m13-financiamiento-M13-—-R-ca274--que-nace-es-una-estimación-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "cbe62cd6ab70bc63b352-4f9b158b0c49a49bcd8f",
+              "file": "m13-financiamiento.spec.ts",
+              "line": 754,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "modulo-a-gd1a.spec.ts",
+      "file": "modulo-a-gd1a.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Módulo A · el puesto de administración de plataforma",
+          "file": "modulo-a-gd1a.spec.ts",
+          "line": 194,
+          "column": 6,
+          "specs": [
+            {
+              "title": "nadie lo administra: la primera sesión se queda el puesto y el menú se abre",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 15922,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:40:44.397Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-e-305cc-el-puesto-y-el-menú-se-abre-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-9b1c399b13edbb7b8f51",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 211,
+              "column": 7
+            },
+            {
+              "title": "el puesto es de una sola persona: el segundo reclamo choca y no lo mueve",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3294,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:02.619Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-e-dcf3d-reclamo-choca-y-no-lo-mueve-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-f1fa9cab58281683f38f",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 300,
+              "column": 7
+            },
+            {
+              "title": "quien no lo administra no ve Personas ni Plataforma, ni entrando por la dirección",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6370,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:06.122Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-e-2c5ec-i-entrando-por-la-dirección-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-56720e725fbe534a5b80",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 324,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Módulo A · habilitar y deshabilitar una cuenta",
+          "file": "modulo-a-gd1a.spec.ts",
+          "line": 369,
+          "column": 6,
+          "specs": [
+            {
+              "title": "deshabilitar deja rastro en PostgreSQL y tumba la sesión viva en el acto",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 11246,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:13.276Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-h-5fc37-a-la-sesión-viva-en-el-acto-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-eb1a6e4c399c4499ff66",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 370,
+              "column": 7
+            },
+            {
+              "title": "quien administra no puede deshabilitarse a sí misma",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3295,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:25.186Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-h-782b4-e-deshabilitarse-a-sí-misma-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-533f8c2a9efc510b3613",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 423,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Módulo A · alta de organización",
+          "file": "modulo-a-gd1a.spec.ts",
+          "line": 439,
+          "column": 6,
+          "specs": [
+            {
+              "title": "dar de alta una organización: queda en la tabla, en la base y en la auditoría",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3496,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:28.837Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-a-93d35-n-la-base-y-en-la-auditoría-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-31b13a619a4946e37199",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 440,
+              "column": 7
+            },
+            {
+              "title": "y con su comuna queda UBICADA: el catálogo le pone la región",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5467,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:32.528Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-a-f2071--catálogo-le-pone-la-región-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-8817787116469bdb9510",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 477,
+              "column": 7
+            },
+            {
+              "title": "un listado con una fila mala no carga NINGUNA, y dice qué fila es",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5092,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:38.625Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-a-7541b--NINGUNA-y-dice-qué-fila-es-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-99e9e9e229aa1af42869",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 541,
+              "column": 7
+            },
+            {
+              "title": "y un listado limpio se carga desde la pantalla, ubicado",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8428,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:43.867Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-a-0b6a1-a-desde-la-pantalla-ubicado-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-2193d5e480bdc1dff142",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 580,
+              "column": 7
+            },
+            {
+              "title": "un nombre legal de un carácter lo rechaza el servidor, y no se crea nada",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8668,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:41:53.499Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-a-db269--servidor-y-no-se-crea-nada-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-44d6a74d5ee56be57718",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 624,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "Módulo A · el modo soporte está cerrado a propósito",
+          "file": "modulo-a-gd1a.spec.ts",
+          "line": 646,
+          "column": 6,
+          "specs": [
+            {
+              "title": "«Actuar aquí» responde que no y deja la sesión intacta",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6910,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:42:03.342Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-e-13d8d-no-y-deja-la-sesión-intacta-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-d95857e03b859c81ca94",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 647,
+              "column": 7
+            },
+            {
+              "title": "el API lo dice con el código que promete, y una organización que no existe es 404",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6994,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:42:10.387Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-Módulo-A-·-e-1bff1-zación-que-no-existe-es-404-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-22b83a99e1075f727601",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 678,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "GD-1a · documentos de la necesidad",
+          "file": "modulo-a-gd1a.spec.ts",
+          "line": 707,
+          "column": 6,
+          "specs": [
+            {
+              "title": "adjuntar un documento y volver a descargarlo con el mismo contenido",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 16642,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:42:18.055Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-GD-1a-·-docu-9ad73-arlo-con-el-mismo-contenido-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-40de37a99a259dc883cc",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 708,
+              "column": 7
+            },
+            {
+              "title": "los documentos de una necesidad ajena no existen para quien no es de ese tenant",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8990,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:42:38.563Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\modulo-a-gd1a-GD-1a-·-docu-4958b-a-quien-no-es-de-ese-tenant-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "737c41190076dd79632d-50a279a39cb50c1b1a84",
+              "file": "modulo-a-gd1a.spec.ts",
+              "line": 773,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "pantallas.spec.ts",
+      "file": "pantallas.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "las pantallas se abren de verdad",
+          "file": "pantallas.spec.ts",
+          "line": 122,
+          "column": 6,
+          "specs": [
+            {
+              "title": "/mi-trabajo monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 8456,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:01.035Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-27dce-i-trabajo-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-8f5c20dcd56aab28dbe8",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/needs monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7338,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:11.964Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-4903c-dad-needs-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-a7de5a0b18162475853a",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/needs/new monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5978,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:20.012Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-fe071-needs-new-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-f0fe1022e77d87804d13",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/challenges monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3437,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:26.496Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-06c93-hallenges-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-963a32cf54ac4139a92f",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/capabilities monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2843,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:30.086Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-4ff3c-abilities-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-45d9e96bfa97836c9dd5",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/capabilities/new monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2372,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:33.013Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-af0dd-ities-new-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-4047fbee3e6138c45933",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/projects monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2598,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:35.483Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-cb3c0--projects-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-4fb9884e756e417f5a3c",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/projects/new monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2944,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:38.150Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-38b88-jects-new-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-b80af9936ea73febc60e",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/agreements monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3465,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:41.217Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-9fbf7-greements-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-d0738ea010f993026e0a",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/internships monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2921,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:44.939Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-32f41-ternships-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-085e63532e9e9f154e3c",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/training monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3598,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:48.132Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-93c0b--training-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-6957180fdb23c21778a3",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/knowledge monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3480,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:52.142Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-1a430-knowledge-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-cf86794f8dec3f07a7e4",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/indicators monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 9741,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:43:56.334Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-f0846-ndicators-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-0c5c0ea664d0e6b4a501",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/organizations monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5528,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:44:07.298Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-d545c-nizations-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-62f02c026231154e3bfc",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/admin monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4940,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:44:13.602Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-68862-dad-admin-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-f2aca21c4697318c7ed1",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/memberships monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4767,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:44:19.011Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-4d860-mberships-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-3368981ff60110c6b2c0",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            },
+            {
+              "title": "/admin/users monta sin errores",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3259,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:44:24.059Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-las-pantallas-se-55b4e-min-users-monta-sin-errores-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-4661b3bbecb312124868",
+              "file": "pantallas.spec.ts",
+              "line": 124,
+              "column": 9
+            }
+          ]
+        },
+        {
+          "title": "elegir contexto pregunta sólo cuando hay algo que elegir",
+          "file": "pantallas.spec.ts",
+          "line": 178,
+          "column": 6,
+          "specs": [
+            {
+              "title": "con una sola membresía no pregunta y sigue al trabajo",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 11799,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/\\/mi-trabajo$/\u001b[39m\nReceived string:  \u001b[31m\"http://localhost:3000/contexto\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    13 × locator resolved to <html lang=\"es\" data-vt-theme=\"light\" data-scroll-behavior=\"smooth\" data-vt-density=\"comfortable\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:3000/contexto\"\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/\\/mi-trabajo$/\u001b[39m\nReceived string:  \u001b[31m\"http://localhost:3000/contexto\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    13 × locator resolved to <html lang=\"es\" data-vt-theme=\"light\" data-scroll-behavior=\"smooth\" data-vt-density=\"comfortable\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:3000/contexto\"\u001b[22m\n\n    at F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\pantallas.spec.ts:188:24",
+                        "location": {
+                          "file": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\pantallas.spec.ts",
+                          "column": 24,
+                          "line": 188
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 186 |\u001b[39m     \u001b[90m// `app/(protected)/contexto/page.tsx`; si allí se cambia, esto se pone rojo,\u001b[39m\n \u001b[90m 187 |\u001b[39m     \u001b[90m// que es exactamente lo que tiene que pasar.\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 188 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page)\u001b[33m.\u001b[39mtoHaveURL(\u001b[35m/\\/mi-trabajo$/\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m                        \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 189 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mlocator(\u001b[32m\"h1\"\u001b[39m)\u001b[33m.\u001b[39mfirst())\u001b[33m.\u001b[39mtoHaveText(\u001b[35m/mi trabajo/i\u001b[39m)\u001b[33m;\u001b[39m\n \u001b[90m 190 |\u001b[39m   })\u001b[33m;\u001b[39m\n \u001b[90m 191 |\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\pantallas.spec.ts",
+                            "column": 24,
+                            "line": 188
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mpage\u001b[39m\u001b[2m).\u001b[22mtoHaveURL\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m failed\n\nExpected pattern: \u001b[32m/\\/mi-trabajo$/\u001b[39m\nReceived string:  \u001b[31m\"http://localhost:3000/contexto\"\u001b[39m\nTimeout: 5000ms\n\nCall log:\n\u001b[2m  - Expect \"toHaveURL\" with timeout 5000ms\u001b[22m\n\u001b[2m    13 × locator resolved to <html lang=\"es\" data-vt-theme=\"light\" data-scroll-behavior=\"smooth\" data-vt-density=\"comfortable\">…</html>\u001b[22m\n\u001b[2m       - unexpected value \"http://localhost:3000/contexto\"\u001b[22m\n\n\n  186 |     // `app/(protected)/contexto/page.tsx`; si allí se cambia, esto se pone rojo,\n  187 |     // que es exactamente lo que tiene que pasar.\n> 188 |     await expect(page).toHaveURL(/\\/mi-trabajo$/);\n      |                        ^\n  189 |     await expect(page.locator(\"h1\").first()).toHaveText(/mi trabajo/i);\n  190 |   });\n  191 |\n    at F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\pantallas.spec.ts:188:24"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:44:27.583Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-elegir-contexto--863f2-pregunta-y-sigue-al-trabajo-chromium\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-elegir-contexto--863f2-pregunta-y-sigue-al-trabajo-chromium\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\pantallas.spec.ts",
+                        "column": 24,
+                        "line": 188
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-af728828fa9e5cbd839f",
+              "file": "pantallas.spec.ts",
+              "line": 179,
+              "column": 7
+            },
+            {
+              "title": "con varias membresías las ofrece y no elige por su cuenta",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2825,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:46:04.803Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\pantallas-elegir-contexto--c1c9c-ce-y-no-elige-por-su-cuenta-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "090746ed7bdfb65c2d08-ba1a016807768d0b50bc",
+              "file": "pantallas.spec.ts",
+              "line": 192,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "roles\\platform-admin.spec.ts",
+      "file": "roles/platform-admin.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Rol · administración de plataforma (Carla, capacidad C-16)",
+          "file": "roles/platform-admin.spec.ts",
+          "line": 94,
+          "column": 6,
+          "specs": [
+            {
+              "title": "el servidor la reconoce como administradora y el menú abre las puertas de plataforma",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4443,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:46:08.133Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\roles-platform-admin-Rol-·-41351-e-las-puertas-de-plataforma-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3b041869d66ed39b838f-fc686b4c1034d47d230d",
+              "file": "roles/platform-admin.spec.ts",
+              "line": 95,
+              "column": 7
+            },
+            {
+              "title": "ve el directorio de TODAS las organizaciones, por el API y en pantalla",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5263,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:46:15.201Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\roles-platform-admin-Rol-·-a19eb-es-por-el-API-y-en-pantalla-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3b041869d66ed39b838f-df0c35de1c8b0817cf14",
+              "file": "roles/platform-admin.spec.ts",
+              "line": 120,
+              "column": 7
+            },
+            {
+              "title": "el panel de plataforma dice las cifras que tiene la base, no otras",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1314,
+                      "error": {
+                        "message": "Error: las métricas de plataforma no coinciden con la base (necesidades|desafíos|personas|organizaciones)\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7m37|4\u001b[27m|30|7\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m0|0\u001b[27m|30|7\"\u001b[39m",
+                        "stack": "Error: las métricas de plataforma no coinciden con la base (necesidades|desafíos|personas|organizaciones)\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7m37|4\u001b[27m|30|7\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m0|0\u001b[27m|30|7\"\u001b[39m\n    at F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\roles\\platform-admin.spec.ts:163:7",
+                        "location": {
+                          "file": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\roles\\platform-admin.spec.ts",
+                          "column": 7,
+                          "line": 163
+                        },
+                        "snippet": "\u001b[0m \u001b[90m 161 |\u001b[39m       \u001b[32m`${m.totalNeeds}|${m.totalChallenges}|${m.totalUsers}|${m.totalOrganizations}`\u001b[39m\u001b[33m,\u001b[39m\n \u001b[90m 162 |\u001b[39m       \u001b[32m\"las métricas de plataforma no coinciden con la base (necesidades|desafíos|personas|organizaciones)\"\u001b[39m\u001b[33m,\u001b[39m\n\u001b[31m\u001b[1m>\u001b[22m\u001b[39m\u001b[90m 163 |\u001b[39m     )\u001b[33m.\u001b[39mtoBe(verdad)\u001b[33m;\u001b[39m\n \u001b[90m     |\u001b[39m       \u001b[31m\u001b[1m^\u001b[22m\u001b[39m\n \u001b[90m 164 |\u001b[39m\n \u001b[90m 165 |\u001b[39m     \u001b[36mawait\u001b[39m page\u001b[33m.\u001b[39mgoto(\u001b[32m\"/admin/dashboard\"\u001b[39m\u001b[33m,\u001b[39m { waitUntil\u001b[33m:\u001b[39m \u001b[32m\"networkidle\"\u001b[39m })\u001b[33m;\u001b[39m\n \u001b[90m 166 |\u001b[39m     \u001b[36mawait\u001b[39m expect(page\u001b[33m.\u001b[39mgetByRole(\u001b[32m\"heading\"\u001b[39m\u001b[33m,\u001b[39m { level\u001b[33m:\u001b[39m \u001b[35m1\u001b[39m\u001b[33m,\u001b[39m name\u001b[33m:\u001b[39m \u001b[32m\"Admin Dashboard\"\u001b[39m }))\u001b[33m.\u001b[39mtoBeVisible()\u001b[33m;\u001b[39m\u001b[0m"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\roles\\platform-admin.spec.ts",
+                            "column": 7,
+                            "line": 163
+                          },
+                          "message": "Error: las métricas de plataforma no coinciden con la base (necesidades|desafíos|personas|organizaciones)\n\n\u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m\"\u001b[7m37|4\u001b[27m|30|7\"\u001b[39m\nReceived: \u001b[31m\"\u001b[7m0|0\u001b[27m|30|7\"\u001b[39m\n\n  161 |       `${m.totalNeeds}|${m.totalChallenges}|${m.totalUsers}|${m.totalOrganizations}`,\n  162 |       \"las métricas de plataforma no coinciden con la base (necesidades|desafíos|personas|organizaciones)\",\n> 163 |     ).toBe(verdad);\n      |       ^\n  164 |\n  165 |     await page.goto(\"/admin/dashboard\", { waitUntil: \"networkidle\" });\n  166 |     await expect(page.getByRole(\"heading\", { level: 1, name: \"Admin Dashboard\" })).toBeVisible();\n    at F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\roles\\platform-admin.spec.ts:163:7"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:46:21.131Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\roles-platform-admin-Rol-·-6ea7e--que-tiene-la-base-no-otras-chromium\\error-context.md"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\roles-platform-admin-Rol-·-6ea7e--que-tiene-la-base-no-otras-chromium\\error-context.md"
+                        },
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\roles-platform-admin-Rol-·-6ea7e--que-tiene-la-base-no-otras-chromium\\trace.zip"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\e2e\\roles\\platform-admin.spec.ts",
+                        "column": 7,
+                        "line": 163
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "3b041869d66ed39b838f-15970b6e8e390c59b454",
+              "file": "roles/platform-admin.spec.ts",
+              "line": 144,
+              "column": 7
+            },
+            {
+              "title": "la capacidad NO abre los datos de los inquilinos: ni la frambuesa ni la miel",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3161,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:01.886Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\roles-platform-admin-Rol-·-ec3e9--ni-la-frambuesa-ni-la-miel-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3b041869d66ed39b838f-3ab0963b6fef71c26992",
+              "file": "roles/platform-admin.spec.ts",
+              "line": 180,
+              "column": 7
+            },
+            {
+              "title": "quien no la tiene no llega: la pantalla lo dice y el API responde 403",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2457,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:07.959Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\roles-platform-admin-Rol-·-d9fbc--dice-y-el-API-responde-403-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "3b041869d66ed39b838f-cd30f106df1a65f5b118",
+              "file": "roles/platform-admin.spec.ts",
+              "line": 213,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "vs01-aceptacion.spec.ts",
+      "file": "vs01-aceptacion.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "VS-01 · la lista depende del contexto, no de la persona",
+          "file": "vs01-aceptacion.spec.ts",
+          "line": 46,
+          "column": 6,
+          "specs": [
+            {
+              "title": "María en la UnACh ve la frambuesa y no la miel",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 3097,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:10.774Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\vs01-aceptacion-VS-01-·-la-c7b43-e-la-frambuesa-y-no-la-miel-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4057c04ab7436d009a76-7c34885ba332817e0d88",
+              "file": "vs01-aceptacion.spec.ts",
+              "line": 47,
+              "column": 7
+            },
+            {
+              "title": "la misma María en la Secretaría Técnica no ve ninguna",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2488,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:14.013Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\vs01-aceptacion-VS-01-·-la-faee0-taría-Técnica-no-ve-ninguna-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4057c04ab7436d009a76-e0e868d9e244cca390ef",
+              "file": "vs01-aceptacion.spec.ts",
+              "line": 61,
+              "column": 7
+            },
+            {
+              "title": "Rodrigo ve la miel y cero frambuesa",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2517,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:16.723Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\vs01-aceptacion-VS-01-·-la-d7a32-ve-la-miel-y-cero-frambuesa-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4057c04ab7436d009a76-3d970193fe0708b0ba06",
+              "file": "vs01-aceptacion.spec.ts",
+              "line": 71,
+              "column": 7
+            },
+            {
+              "title": "Carla no ve ninguna de las dos",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2143,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:19.504Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\vs01-aceptacion-VS-01-·-la-37f39-la-no-ve-ninguna-de-las-dos-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4057c04ab7436d009a76-6bb47ed3979132029453",
+              "file": "vs01-aceptacion.spec.ts",
+              "line": 81,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "VS-01 · registrar es de quien tiene el problema",
+          "file": "vs01-aceptacion.spec.ts",
+          "line": 92,
+          "column": 6,
+          "specs": [
+            {
+              "title": "Rodrigo registra un borrador, y guardar no lo publica",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 11280,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:21.744Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\vs01-aceptacion-VS-01-·-re-08725-dor-y-guardar-no-lo-publica-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4057c04ab7436d009a76-e93184343a3f9fea0a23",
+              "file": "vs01-aceptacion.spec.ts",
+              "line": 93,
+              "column": 7
+            },
+            {
+              "title": "Carla no origina el ingreso: la pantalla existe y no tiene formulario",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2302,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:34.930Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\vs01-aceptacion-VS-01-·-re-c21f8-xiste-y-no-tiene-formulario-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4057c04ab7436d009a76-d68e91203fcd4e529e86",
+              "file": "vs01-aceptacion.spec.ts",
+              "line": 128,
+              "column": 7
+            }
+          ]
+        },
+        {
+          "title": "VS-01 · sin sesión no se entra",
+          "file": "vs01-aceptacion.spec.ts",
+          "line": 145,
+          "column": 6,
+          "specs": [
+            {
+              "title": "una pantalla del producto sin cookie manda a la puerta única",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 30000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "chromium",
+                  "projectName": "chromium",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 2194,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-09-29T17:47:37.384Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "trace",
+                          "contentType": "application/zip",
+                          "path": "F:\\Code\\VT\\.claude\\worktrees\\agent-ac0918037dafae169\\apps\\web\\test-results\\vs01-aceptacion-VS-01-·-si-dddab-kie-manda-a-la-puerta-única-chromium\\trace.zip"
+                        }
+                      ]
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "4057c04ab7436d009a76-e5452f6ab10adf8e8f5a",
+              "file": "vs01-aceptacion.spec.ts",
+              "line": 146,
+              "column": 7
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-09-29T17:32:55.911Z",
+    "duration": 906009.0229999999,
+    "expected": 100,
+    "skipped": 0,
+    "unexpected": 2,
+    "flaky": 0
+  }
+}

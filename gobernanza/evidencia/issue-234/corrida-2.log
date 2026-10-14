@@ -1,0 +1,346 @@
+[WebServer] [env] No hay .env en la raíz del repositorio (F:\Code\VT\.claude\worktrees\agent-ac0918037dafae169). La API arranca con valores por defecto: sin base de datos y sin acceso. Copia las variables ahí, o expórtalas en el entorno.
+[WebServer] (node:7692) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+[WebServer] (Use `node --trace-deprecation ...` to show where the warning was created)
+[WebServer] [build] esta imagen NO declara de qué commit salió. Se construyó sin `--build-arg VT_COMMIT`, así que no hay forma de saber qué código corre. Ver scripts/desplegar-api.sh.
+[WebServer] npm notice run @vt/web@0.1.0 npx
+[WebServer] npm notice run next dev -p 3000
+[WebServer] ⚠ The "middleware" file convention is deprecated. Please use "proxy" instead.
+[WebServer] 
+[WebServer]   To migrate automatically, run:
+[WebServer]   npx @next/codemod@canary middleware-to-proxy .
+[WebServer] 
+[WebServer]   Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
+
+Running 238 tests using 1 worker
+
+  ✓    1 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /mi-trabajo no empeora (17.0s)
+  ✓    2 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /needs no empeora (7.8s)
+  ✓    3 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /needs/new no empeora (3.9s)
+  ✓    4 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /challenges no empeora (3.2s)
+  ✓    5 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /capabilities no empeora (3.3s)
+  ✓    6 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /capabilities/new no empeora (4.5s)
+  ✓    7 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /projects no empeora (3.1s)
+  ✓    8 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /projects/new no empeora (3.4s)
+  ✓    9 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /agreements no empeora (4.0s)
+  ✓   10 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /internships no empeora (3.1s)
+  ✓   11 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /training no empeora (4.1s)
+  ✓   12 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /knowledge no empeora (3.2s)
+  ✓   13 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /funding no empeora (6.2s)
+  ✓   14 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /indicators no empeora (6.5s)
+  ✓   15 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /organizations no empeora (3.6s)
+  ✓   16 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /admin no empeora (3.9s)
+  ✓   17 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /memberships no empeora (3.8s)
+  ✓   18 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /units no empeora (3.4s)
+  ✓   19 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /cuenta no empeora (3.7s)
+  ✓   20 [chromium] › e2e\accesibilidad.spec.ts:128:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /admin/seguridad no empeora (3.4s)
+  ✓   21 [chromium] › e2e\accesibilidad.spec.ts:153:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /login?reason=cerrada no empeora (3.7s)
+  ✓   22 [chromium] › e2e\accesibilidad.spec.ts:153:9 › accesibilidad · WCAG 2.2 AA sobre la página armada › /login?reason=VT_AUTH_NO_MEMBERSHIP no empeora (3.8s)
+  ✓   23 [chromium] › e2e\accesibilidad.spec.ts:183:7 › accesibilidad · lo que axe no puede ver solo › cada pantalla tiene exactamente un h1 (24.2s)
+  ✓   24 [chromium] › e2e\accesibilidad.spec.ts:197:7 › accesibilidad · lo que axe no puede ver solo › se llega al contenido con el teclado, sin pasar por toda la navegación (2.3s)
+  ✓   25 [chromium] › e2e\accesibilidad.spec.ts:232:7 › accesibilidad · lo que axe no puede ver solo › el foco se ve dónde está (2.1s)
+  ✓   26 [chromium] › e2e\accesibilidad.spec.ts:258:7 › accesibilidad · lo que axe no puede ver solo › el filtro por estado se usa con teclado y dice cuál manda (SegmentedFilter, #126) (4.0s)
+  ✓   27 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /mi-trabajo cabe y se puede tocar (2.8s)
+  ✓   28 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /needs cabe y se puede tocar (3.5s)
+  ✓   29 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /needs/new cabe y se puede tocar (2.4s)
+  ✓   30 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /challenges cabe y se puede tocar (2.5s)
+  ✓   31 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /capabilities cabe y se puede tocar (2.6s)
+  ✓   32 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /capabilities/new cabe y se puede tocar (2.5s)
+  ✓   33 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /projects cabe y se puede tocar (3.1s)
+  ✓   34 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /projects/new cabe y se puede tocar (2.4s)
+  ✓   35 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /agreements cabe y se puede tocar (3.3s)
+  ✓   36 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /internships cabe y se puede tocar (4.1s)
+  ✓   37 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /training cabe y se puede tocar (3.3s)
+  ✓   38 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /knowledge cabe y se puede tocar (3.2s)
+  ✓   39 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /funding cabe y se puede tocar (3.0s)
+  ✓   40 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /indicators cabe y se puede tocar (3.8s)
+  ✓   41 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /organizations cabe y se puede tocar (2.8s)
+  ✓   42 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /admin cabe y se puede tocar (3.1s)
+  ✓   43 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /memberships cabe y se puede tocar (4.1s)
+  ✓   44 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /units cabe y se puede tocar (4.0s)
+  ✓   45 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /cuenta cabe y se puede tocar (3.2s)
+  ✓   46 [chromium] › e2e\accesibilidad.spec.ts:309:9 › accesibilidad · en un teléfono › /admin/seguridad cabe y se puede tocar (2.5s)
+  ✓   47 [chromium] › e2e\apariencia-sin-fogonazo.spec.ts:108:7 › apariencia guardada › con tema oscuro guardado: el atributo llega y la consola queda limpia (4.4s)
+  ✓   48 [chromium] › e2e\apariencia-sin-fogonazo.spec.ts:117:7 › apariencia guardada › con tema claro EXPLÍCITO también: lo que descuadra es el atributo, no su valor (4.0s)
+  ✓   49 [chromium] › e2e\apariencia-sin-fogonazo.spec.ts:129:7 › apariencia guardada › con densidad compacta guardada: el atributo llega y la consola queda limpia (3.9s)
+  ✓   50 [chromium] › e2e\apariencia-sin-fogonazo.spec.ts:138:7 › apariencia guardada › visita nueva sin preferencia: no se inventa ningún atributo (4.9s)
+  ✓   51 [chromium] › e2e\bandeja.spec.ts:41:5 › «Mi trabajo» enseña los pendientes, con su plazo y su siguiente acción (1.6s)
+  ✓   52 [chromium] › e2e\bandeja.spec.ts:71:5 › el resumen dice cuántos hay y cuántos van atrasados (1.8s)
+  ✓   53 [chromium] › e2e\bandeja.spec.ts:81:5 › «Pendientes» y la lista de abajo se distinguen: no se leen como una contradicción (2.2s)
+  ✓   54 [chromium] › e2e\busqueda.spec.ts:37:5 › desde otra pantalla, encuentra un proyecto y lleva a su ficha (3.2s)
+  ✓   55 [chromium] › e2e\busqueda.spec.ts:92:5 › el resultado dice el estado en castellano, no el valor de la base (2.2s)
+  ✓   56 [chromium] › e2e\busqueda.spec.ts:117:5 › «nuble» sin eñe encuentra «Ñuble», que es la región del producto (2.3s)
+  ✓   57 [chromium] › e2e\busqueda.spec.ts:136:5 › se llega y se elige sólo con el teclado (2.7s)
+  ✓   58 [chromium] › e2e\contexto-y-fichas.spec.ts:131:7 › la ficha de necesidad deja de enseñarla al activar un contexto que no la ve (5.8s)
+  ✓   59 [chromium] › e2e\contexto-y-fichas.spec.ts:150:7 › y la ficha de necesidad vuelve a enseñarla al volver al contexto que sí la ve (6.1s)
+  ✓   60 [chromium] › e2e\contexto-y-fichas.spec.ts:131:7 › la ficha de proyecto deja de enseñarla al activar un contexto que no la ve (3.0s)
+  ✓   61 [chromium] › e2e\contexto-y-fichas.spec.ts:150:7 › y la ficha de proyecto vuelve a enseñarla al volver al contexto que sí la ve (7.1s)
+  ✓   62 [chromium] › e2e\contexto-y-fichas.spec.ts:131:7 › la ficha de desafío deja de enseñarla al activar un contexto que no la ve (6.4s)
+  ✓   63 [chromium] › e2e\contexto-y-fichas.spec.ts:150:7 › y la ficha de desafío vuelve a enseñarla al volver al contexto que sí la ve (5.2s)
+  ✓   64 [chromium] › e2e\cuenta-y-seguridad.spec.ts:53:7 › la cuenta propia › Rodrigo tiene su cuenta en el menú y no la seguridad de la plataforma (3.6s)
+  ✓   65 [chromium] › e2e\cuenta-y-seguridad.spec.ts:74:7 › la cuenta propia › y si teclea la dirección de Seguridad, no ve la postura: ve de quién es la pantalla (4.0s)
+  ✓   66 [chromium] › e2e\cuenta-y-seguridad.spec.ts:94:7 › la cuenta propia › /cuenta de Rodrigo dice su organización y la ETIQUETA del rol, no el id (4.2s)
+  ✓   67 [chromium] › e2e\cuenta-y-seguridad.spec.ts:147:7 › la cuenta propia › Rodrigo puede llevarse sus datos, y el archivo es suyo (8.2s)
+  ✓   68 [chromium] › e2e\cuenta-y-seguridad.spec.ts:225:7 › la cuenta propia › el ítem activo del menú se anuncia con aria-current, y /cuenta pasa axe (5.5s)
+  ✓   69 [chromium] › e2e\cuenta-y-seguridad.spec.ts:270:7 › la postura de seguridad de la plataforma › Carla ve «Seguridad», el enlace navega y la pantalla trae la postura real (7.2s)
+  ✓   70 [chromium] › e2e\cuenta-y-seguridad.spec.ts:340:7 › la postura de seguridad de la plataforma › el registro de incidentes se LEE en la pantalla, y dice lo que falta decidir (4.3s)
+  ✓   71 [chromium] › e2e\cuenta-y-seguridad.spec.ts:383:7 › la postura de seguridad de la plataforma › nadie ve el segundo factor dado por activo (3.9s)
+  ✓   72 [chromium] › e2e\dialogo.spec.ts:63:7 › el diálogo modal › se abre y el foco entra dentro (5.4s)
+  ✓   73 [chromium] › e2e\dialogo.spec.ts:71:7 › el diálogo modal › el fondo queda inerte: tabulando no se cae en nada del fondo (5.2s)
+  ✓   74 [chromium] › e2e\dialogo.spec.ts:92:7 › el diálogo modal › el fondo queda inerte: un enlace de detrás no navega (2.8s)
+  ✓   75 [chromium] › e2e\dialogo.spec.ts:115:7 › el diálogo modal › Escape cierra (3.1s)
+  ✓   76 [chromium] › e2e\dialogo.spec.ts:121:7 › el diálogo modal › el clic en el fondo cierra (2.8s)
+  ✓   77 [chromium] › e2e\dialogo.spec.ts:128:7 › el diálogo modal › el clic DENTRO no cierra (3.3s)
+  ✓   78 [chromium] › e2e\dialogo.spec.ts:137:7 › el diálogo modal › el botón de cerrar se alcanza con el teclado y cierra (3.0s)
+  ✓   79 [chromium] › e2e\dialogo.spec.ts:145:7 › el diálogo modal › tiene nombre accesible y descripción, y los dos apuntan a algo (3.1s)
+  ✓   80 [chromium] › e2e\dialogo.spec.ts:162:7 › el diálogo modal › axe no encuentra ninguna infracción con el diálogo abierto (3.1s)
+  ✓   81 [chromium] › e2e\dialogo.spec.ts:171:7 › el diálogo modal › al cerrar, el foco vuelve al botón que lo abrió (3.5s)
+  ✓   82 [chromium] › e2e\dialogo.spec.ts:184:5 › quien no puede administrar membresías no ve el botón que abre (2.3s)
+  ✓   83 [chromium] › e2e\dialogo.spec.ts:218:5 › y quien SÍ puede desde otro contexto ve el camino, no un callejón (5.1s)
+  ✓   84 [chromium] › e2e\error-y-404.spec.ts:42:7 › la pantalla de «aqui no hay nada» (404) › una direccion que no existe pinta el panel, con sus dos filas (7.3s)
+  ✓   85 [chromium] › e2e\error-y-404.spec.ts:56:7 › la pantalla de «aqui no hay nada» (404) › ofrece una salida, y es un enlace de verdad (4.6s)
+  ✓   86 [chromium] › e2e\error-y-404.spec.ts:66:7 › la pantalla de «aqui no hay nada» (404) › no enseña ni codigo interno, ni correlationId, ni traza (8.6s)
+  ✓   87 [chromium] › e2e\error-y-404.spec.ts:77:7 › la pantalla de «aqui no hay nada» (404) › y no confirma si la cosa existe en otra organizacion (6.2s)
+  ✓   88 [chromium] › e2e\error-y-404.spec.ts:87:7 › la pantalla de «aqui no hay nada» (404) › la hora que se ofrece a soporte es legible y de 24 horas (2.1s)
+  ✓   89 [chromium] › e2e\error-y-404.spec.ts:108:7 › la raiz de la plataforma › sin sesion es un 307 a /login, no el panel de «aqui no hay nada» (27ms)
+  ✓   90 [chromium] › e2e\error-y-404.spec.ts:115:7 › la raiz de la plataforma › con sesion lleva a Mi trabajo (2.3s)
+
+──────── MÉTRICA DE CIERRE VOLUNTARIO ────────
+mediciones            : 15
+acaban en reason=cerrada, 1 pestaña, sin «caducó»: 15/15 (100%)
+vieron reason=expirada en algún momento          : 0
+navegaron a accounts.google                      : 0
+tiempo hasta /login  p50=2004ms  max=3471ms
+  ok  /mi-trabajo                  → /login?reason=cerrada
+  ok  /mi-trabajo (session lenta)  → /login?reason=cerrada
+  ok  /mi-trabajo                  → /login?reason=cerrada
+  ok  /mi-trabajo (session lenta)  → /login?reason=cerrada
+  ok  /mi-trabajo                  → /login?reason=cerrada
+  ok  /needs                       → /login?reason=cerrada
+  ok  /needs (session lenta)       → /login?reason=cerrada
+  ok  /needs                       → /login?reason=cerrada
+  ok  /needs (session lenta)       → /login?reason=cerrada
+  ok  /needs                       → /login?reason=cerrada
+  ok  /cuenta                      → /login?reason=cerrada
+  ok  /cuenta (session lenta)      → /login?reason=cerrada
+  ok  /cuenta                      → /login?reason=cerrada
+  ok  /cuenta (session lenta)      → /login?reason=cerrada
+  ok  /cuenta                      → /login?reason=cerrada
+──────────────────────────────────────────────
+
+  ✓   91 [chromium] › e2e\logout-metricas.spec.ts:32:7 › métrica: cuántas veces el cierre voluntario acaba donde debe › cierre desde varias pantallas, con y sin peticiones en vuelo (1.2m)
+  ✓   92 [chromium] › e2e\logout-vs-expiracion.spec.ts:11:7 › logout voluntario vs expiración › Cerrar sesión: misma pestaña, reason=cerrada, sin expirada ni redirect_to (2.7s)
+  ✓   93 [chromium] › e2e\logout-vs-expiracion.spec.ts:63:7 › logout voluntario vs expiración › sesión expirada (cookie muerta) conserva reason=expirada y redirect_to (2.9s)
+  ✓   94 [chromium] › e2e\logout-vs-expiracion.spec.ts:94:7 › logout voluntario vs expiración › ruta protegida tras logout vuelve a exigir autenticación (5.6s)
+  ✓   95 [chromium] › e2e\logout-vs-expiracion.spec.ts:110:7 › logout voluntario vs expiración › carrera 401 concurrente no pinta expirada tras Cerrar sesión (3.8s)
+  ✓   96 [chromium] › e2e\logout-vs-expiracion.spec.ts:144:7 › logout voluntario vs expiración › Back del navegador no devuelve contenido protegido, y recargar tampoco (10.7s)
+[WebServer] (node:7692) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+  ✓   97 [chromium] › e2e\logout-vs-expiracion.spec.ts:172:7 › logout voluntario vs expiración › la puerta de Google sigue en pie: /login sin motivo arranca el flujo OIDC (1.4s)
+  ✓   98 [chromium] › e2e\m01-sustitucion.spec.ts:67:7 › M01 · sustituir a quien ocupa un puesto › sin motivo escrito el botón no deja confirmar (3.1s)
+  ✓   99 [chromium] › e2e\m01-sustitucion.spec.ts:84:7 › M01 · sustituir a quien ocupa un puesto › con motivo, el traspaso ocurre y la base lo confirma (8.4s)
+  ✓  100 [chromium] › e2e\m01-sustitucion.spec.ts:131:7 › M01 · sustituir a quien ocupa un puesto › y la pantalla dice quién se ha llevado el catálogo (5.8s)
+  ✓  101 [chromium] › e2e\m01-sustitucion.spec.ts:152:7 › M01 · sustituir a quien ocupa un puesto › y el puesto ya traspasado no ofrece sustituir al saliente otra vez (2.5s)
+  ✓  102 [chromium] › e2e\m01-unidades.spec.ts:74:7 › M01 · la estructura de la organización › una gestora crea la jerarquía y la base guarda la profundidad (7.1s)
+  ✓  103 [chromium] › e2e\m01-unidades.spec.ts:104:7 › M01 · la estructura de la organización › desactivar la facultad se niega Y DICE cuál es la unidad que lo impide (3.5s)
+  ✓  104 [chromium] › e2e\m01-unidades.spec.ts:124:7 › M01 · la estructura de la organización › EL LADO QUE DEBE PASAR: de abajo arriba sí se desactiva (4.6s)
+  ✓  105 [chromium] › e2e\m01-unidades.spec.ts:141:7 › M01 · la estructura de la organización › quien no gestiona no ve el formulario, y el API le dice 403 igualmente (2.5s)
+  ✓  106 [chromium] › e2e\m01-unidades.spec.ts:163:7 › M01 · la estructura de la organización › y no ve la estructura de otra organización (1.8s)
+  ✓  107 [chromium] › e2e\m02-capacidades.spec.ts:62:7 › M02: capacidades en el navegador › María registra, valida y comparte; la UBB lo ve marcado como ajeno (7.2s)
+  ✓  108 [chromium] › e2e\m02-capacidades.spec.ts:114:7 › M02: capacidades en el navegador › RF-006: el nombre de la persona no cruza, y dentro sí se ve (4.2s)
+  ✓  109 [chromium] › e2e\m03-ciclo.spec.ts:101:7 › M03 · el ciclo del desafío, pulsando los botones › la ficha de un borrador se abre y ofrece enviarlo a revisión (3.3s)
+  ✓  110 [chromium] › e2e\m03-ciclo.spec.ts:131:7 › M03 · el ciclo del desafío, pulsando los botones › enviar a revisión cambia el estado de verdad, y lo dice el historial (6.4s)
+  ✓  111 [chromium] › e2e\m03-ciclo.spec.ts:146:7 › M03 · el ciclo del desafío, pulsando los botones › quien lo creó NO puede declararlo admisible, y la pantalla lo dice (8.4s)
+  ✓  112 [chromium] › e2e\m03-ciclo.spec.ts:164:7 › M03 · el ciclo del desafío, pulsando los botones › la segunda gestora sí lo declara admisible (8.6s)
+  ✓  113 [chromium] › e2e\m03-ciclo.spec.ts:180:7 › M03 · el ciclo del desafío, pulsando los botones › enviar a matching publica Y levanta la visibilidad, que van juntas (7.3s)
+  ✓  114 [chromium] › e2e\m03-ciclo.spec.ts:202:7 › M03 · el ciclo del desafío, pulsando los botones › cerrar exige motivo, y una vez cerrado la ficha ya no ofrece acciones (15.8s)
+  ✓  115 [chromium] › e2e\m03-necesidades.spec.ts:32:7 › M03: necesidades y desafíos en el navegador › con la lista llena, quien puede registrar tiene por dónde (3.7s)
+  ✓  116 [chromium] › e2e\m03-necesidades.spec.ts:55:7 › M03: necesidades y desafíos en el navegador › el otro lado: quien no puede registrar no ve la puerta (2.5s)
+  ✓  117 [chromium] › e2e\m03-necesidades.spec.ts:64:7 › M03: necesidades y desafíos en el navegador › quien gestiona puede LLEVARSE el catálogo, y el archivo es un CSV de verdad (8.0s)
+  ✓  118 [chromium] › e2e\m03-necesidades.spec.ts:102:7 › M03: necesidades y desafíos en el navegador › y el archivo se lleva el filtro que se está mirando, no el catálogo entero (18.9s)
+  ✓  119 [chromium] › e2e\m03-necesidades.spec.ts:120:7 › M03: necesidades y desafíos en el navegador › el otro lado: quien registra necesidades NO puede llevarse el catálogo (14.5s)
+  ✓  120 [chromium] › e2e\m03-necesidades.spec.ts:137:7 › M03: necesidades y desafíos en el navegador › de la necesidad al desafío recién creado, sin salir a buscarlo (17.3s)
+  ✓  121 [chromium] › e2e\m03-necesidades.spec.ts:179:7 › M03: necesidades y desafíos en el navegador › VT-06: la comuna elegida se guarda por su nombre y no por su código (14.9s)
+  ✓  122 [chromium] › e2e\m06-convenios.spec.ts:117:5 › el CHECK de la base admite tres estados y «vencido» no es uno (5.7s)
+  ✓  123 [chromium] › e2e\m06-convenios.spec.ts:146:5 › ninguna puerta del API deja que el cliente escriba el estado (5.8s)
+  ✓  124 [chromium] › e2e\m06-convenios.spec.ts:175:5 › dos convenios con el mismo estado guardado se pintan distinto (17.1s)
+  ✓  125 [chromium] › e2e\m06-convenios.spec.ts:198:5 › el corte es el día de término, no el anterior (20.1s)
+  ✓  126 [chromium] › e2e\m06-convenios.spec.ts:222:5 › el aviso separa el que ya venció del que vence pronto (14.6s)
+  ✓  127 [chromium] › e2e\m06-convenios.spec.ts:239:5 › el ciclo de la pantalla: registrar, poner en vigencia y terminar (19.1s)
+  ✓  128 [chromium] › e2e\m06-convenios.spec.ts:316:5 › reactivar un convenio terminado responde con una regla, no con un 500 (3.1s)
+  ✓  129 [chromium] › e2e\m07-practicas.spec.ts:45:7 › M07 · publicar exige un plazo, y la pantalla no lo esconde › una oportunidad nace en borrador y sin plazo (7.6s)
+  ✓  130 [chromium] › e2e\m07-practicas.spec.ts:56:7 › M07 · publicar exige un plazo, y la pantalla no lo esconde › pulsar «Publicar» pide el plazo en vez de mandar una petición que fallaría (4.3s)
+  ✓  131 [chromium] › e2e\m07-practicas.spec.ts:85:7 › M07 · publicar exige un plazo, y la pantalla no lo esconde › con el plazo puesto se publica, y la fecha se lee en chileno (5.0s)
+  ✓  132 [chromium] › e2e\m08-formacion.spec.ts:70:7 › M08 · agrupar una brecha es decisión de quien la registró › la compartida ofrece Agrupar y suma; la que no, ni lo ofrece (7.5s)
+  ✓  133 [chromium] › e2e\m08-formacion.spec.ts:104:7 › M08 · agrupar una brecha es decisión de quien la registró › el API distingue 201, 400 y 404 y no los confunde (8.9s)
+  ✓  134 [chromium] › e2e\m08-formacion.spec.ts:173:7 › M08 · agrupar una brecha es decisión de quien la registró › RF-008: no hay finalizar a secas (7.8s)
+  ✓  135 [chromium] › e2e\m08-formacion.spec.ts:213:7 › M08 · agrupar una brecha es decisión de quien la registró › marcar como del ecosistema, mirar el grupo y sacar de él (6.8s)
+  ✓  136 [chromium] › e2e\m08-formacion.spec.ts:263:7 › M08 · agrupar una brecha es decisión de quien la registró › una brecha que señala a otra organización no sale al ecosistema (4.9s)
+  ✓  137 [chromium] › e2e\m08-formacion.spec.ts:310:7 › M08 · agrupar una brecha es decisión de quien la registró › buscar la oferta y relacionarla con la brecha que atiende (8.8s)
+  ✓  138 [chromium] › e2e\m10-indicadores.spec.ts:30:7 › M10 · /indicators › María (UnACh) ve las cifras de operación y cuadran con su propio API (2.2s)
+  ✓  139 [chromium] › e2e\m10-indicadores.spec.ts:64:7 › M10 · /indicators › la misma persona en la Secretaría Técnica no ve las cifras de la UnACh (2.7s)
+  ✓  140 [chromium] › e2e\m10-indicadores.spec.ts:85:7 › M10 · /indicators › el tablero se puede ALIMENTAR: registrar una medición llega a la base (6.2s)
+  ✓  141 [chromium] › e2e\m10-indicadores.spec.ts:145:7 › M10 · /indicators › el catálogo de M10 no queda mudo: o hay definiciones o dice por qué no (2.2s)
+  ✓  142 [chromium] › e2e\m11-conocimiento.spec.ts:61:7 › M11 · publicar es un acto y se pide la razón › un activo nace en borrador (2.5s)
+  ✓  143 [chromium] › e2e\m11-conocimiento.spec.ts:70:7 › M11 · publicar es un acto y se pide la razón › una razón corta no publica (2.6s)
+  ✓  144 [chromium] › e2e\m11-conocimiento.spec.ts:93:7 › M11 · publicar es un acto y se pide la razón › con la razón escrita se publica, y la razón queda a la vista (3.8s)
+  ✓  145 [chromium] › e2e\m12-ia.spec.ts:166:7 › M12 · la IA deja rastro y el rastro no se toca › pedir ayuda desde la pantalla deja una fila de consumo (3.4s)
+  ✓  146 [chromium] › e2e\m12-ia.spec.ts:214:7 › M12 · la IA deja rastro y el rastro no se toca › la IA no escribe sola: sólo la persona aplica (HITL) (4.8s)
+  ✓  147 [chromium] › e2e\m12-ia.spec.ts:257:7 › M12 · la IA deja rastro y el rastro no se toca › la fila de consumo no se edita ni se borra por ninguna vía de la aplicación (6.4s)
+  ✓  148 [chromium] › e2e\m12-ia.spec.ts:335:7 › M12 · la IA deja rastro y el rastro no se toca › el kill switch corta, y sin él la IA responde (2.8s)
+  ✓  149 [chromium] › e2e\m12-ia.spec.ts:344:7 › M12 · la IA deja rastro y el rastro no se toca › el kill switch entiende lo que su dueño escribe, no sólo la palabra 'true' (10.5s)
+  ✓  150 [chromium] › e2e\m12-ia.spec.ts:362:7 › M12 · la IA deja rastro y el rastro no se toca › los permisos llegan a la herramienta: necesidad ajena, 404 y sin consumo (3.5s)
+  ✓  151 [chromium] › e2e\m13-financiamiento.spec.ts:203:7 › M13 — cómo se llega y qué se ve › a la ficha se llega a clic: Proyectos → proyecto → «Financiamiento» (6.5s)
+  ✓  152 [chromium] › e2e\m13-financiamiento.spec.ts:226:7 › M13 — cómo se llega y qué se ve › RF-004: /funding lista convocatorias con su fuente y cuándo se comprobó (2.5s)
+  ✓  153 [chromium] › e2e\m13-financiamiento.spec.ts:245:7 › M13 — cómo se llega y qué se ve › RF-001: una organización cualquiera NO ve los formularios del catálogo (2.7s)
+  ✓  154 [chromium] › e2e\m13-financiamiento.spec.ts:261:7 › M13 — cómo se llega y qué se ve › RF-001: la Secretaría Técnica sí puede mantenerlo, y la fila nueva la ven las demás (4.3s)
+  ✓  155 [chromium] › e2e\m13-financiamiento.spec.ts:302:7 › M13 — cómo se llega y qué se ve › la ficha no deja peticiones en rojo ni errores de consola (3.6s)
+  ✓  156 [chromium] › e2e\m13-financiamiento.spec.ts:349:7 › M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012) › la estimación se anuncia como no vinculante y no usa palabras de decisión (5.0s)
+  ✓  157 [chromium] › e2e\m13-financiamiento.spec.ts:371:7 › M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012) › RF-012: se distingue lo que sugirió la IA de lo que estimó una persona (6.7s)
+  ✓  158 [chromium] › e2e\m13-financiamiento.spec.ts:392:7 › M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012) › la estimación no ofrece fuente que comprobar; el resultado oficial sí (3.9s)
+  ✓  159 [chromium] › e2e\m13-financiamiento.spec.ts:409:7 › M13 P0 — una pre-evaluación no es una adjudicación (RF-006, RF-012) › el resultado oficial no usa palabras de estimación (4.5s)
+  ✓  160 [chromium] › e2e\m13-financiamiento.spec.ts:424:7 › M13 — criterios y estados (RF-007, RF-010) › los tres estados de criterio se muestran, incluido «dudoso» (4.5s)
+  ✓  161 [chromium] › e2e\m13-financiamiento.spec.ts:442:7 › M13 — criterios y estados (RF-007, RF-010) › una postulación sin entregar no se pinta como entregada (4.1s)
+  ✓  162 [chromium] › e2e\m13-financiamiento.spec.ts:470:7 › M13 — criterios y estados (RF-007, RF-010) › un proyecto sin financiamiento lo dice, y no finge filas (3.2s)
+  ✓  163 [chromium] › e2e\m13-financiamiento.spec.ts:496:7 › M13 — la sección dejó de ser de sólo lectura (RF-008, RF-010, RF-011) › hay controles, y registrar una entrega cambia lo que se ve (4.4s)
+  ✓  164 [chromium] › e2e\m13-financiamiento.spec.ts:546:7 › M13 — la sección dejó de ser de sólo lectura (RF-008, RF-010, RF-011) › RF-002/RF-003: la postulación enseña el instrumento y las bases que sí se pueden mirar (5.6s)
+  ✓  165 [chromium] › e2e\m13-financiamiento.spec.ts:568:7 › M13 — lo que estaba abierto y se cerró el mismo día › se llega a Financiamiento desde la navegación, no tecleando la URL (2.8s)
+  ✓  166 [chromium] › e2e\m13-financiamiento.spec.ts:584:7 › M13 — lo que estaba abierto y se cerró el mismo día › el historial traduce los eventos de M13 en vez de enseñar su identificador (8.6s)
+  ✓  167 [chromium] › e2e\m13-financiamiento.spec.ts:648:7 › M13 — RF-009: la checklist de una postulación › se escribe qué falta, se ve que falta, y marcarlo lo dice (11.6s)
+  ✓  168 [chromium] › e2e\m13-financiamiento.spec.ts:681:7 › M13 — RF-009: la checklist de una postulación › un ítem opcional no cuenta como bloqueo para presentar (13.8s)
+  ✓  169 [chromium] › e2e\m13-financiamiento.spec.ts:705:7 › M13 — RF-013: con quién se postula › se suma una parte con su papel, y no se repite en el mismo papel (12.1s)
+  ✓  170 [chromium] › e2e\m13-financiamiento.spec.ts:754:7 › M13 — RF-005: registrar una pre-evaluación desde la pantalla › el formulario avisa antes de escribir, y lo que nace es una estimación (7.8s)
+  ✓  171 [chromium] › e2e\modulo-a-gd1a.spec.ts:211:7 › Módulo A · el puesto de administración de plataforma › nadie lo administra: la primera sesión se queda el puesto y el menú se abre (28.8s)
+  ✓  172 [chromium] › e2e\modulo-a-gd1a.spec.ts:300:7 › Módulo A · el puesto de administración de plataforma › el puesto es de una sola persona: el segundo reclamo choca y no lo mueve (17.6s)
+  ✓  173 [chromium] › e2e\modulo-a-gd1a.spec.ts:324:7 › Módulo A · el puesto de administración de plataforma › quien no lo administra no ve Personas ni Plataforma, ni entrando por la dirección (27.0s)
+  ✘  174 [chromium] › e2e\modulo-a-gd1a.spec.ts:370:7 › Módulo A · habilitar y deshabilitar una cuenta › deshabilitar deja rastro en PostgreSQL y tumba la sesión viva en el acto (30.7s)
+  -  175 [chromium] › e2e\modulo-a-gd1a.spec.ts:423:7 › Módulo A · habilitar y deshabilitar una cuenta › quien administra no puede deshabilitarse a sí misma
+  -  176 [chromium] › e2e\modulo-a-gd1a.spec.ts:440:7 › Módulo A · alta de organización › dar de alta una organización: queda en la tabla, en la base y en la auditoría
+  -  177 [chromium] › e2e\modulo-a-gd1a.spec.ts:477:7 › Módulo A · alta de organización › y con su comuna queda UBICADA: el catálogo le pone la región
+  -  178 [chromium] › e2e\modulo-a-gd1a.spec.ts:541:7 › Módulo A · alta de organización › un listado con una fila mala no carga NINGUNA, y dice qué fila es
+  -  179 [chromium] › e2e\modulo-a-gd1a.spec.ts:580:7 › Módulo A · alta de organización › y un listado limpio se carga desde la pantalla, ubicado
+  -  180 [chromium] › e2e\modulo-a-gd1a.spec.ts:624:7 › Módulo A · alta de organización › un nombre legal de un carácter lo rechaza el servidor, y no se crea nada
+  -  181 [chromium] › e2e\modulo-a-gd1a.spec.ts:647:7 › Módulo A · el modo soporte está cerrado a propósito › «Actuar aquí» responde que no y deja la sesión intacta
+  -  182 [chromium] › e2e\modulo-a-gd1a.spec.ts:678:7 › Módulo A · el modo soporte está cerrado a propósito › el API lo dice con el código que promete, y una organización que no existe es 404
+  -  183 [chromium] › e2e\modulo-a-gd1a.spec.ts:708:7 › GD-1a · documentos de la necesidad › adjuntar un documento y volver a descargarlo con el mismo contenido
+  -  184 [chromium] › e2e\modulo-a-gd1a.spec.ts:773:7 › GD-1a · documentos de la necesidad › los documentos de una necesidad ajena no existen para quien no es de ese tenant
+  ✓  185 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /mi-trabajo monta sin errores (10.8s)
+  ✓  186 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /needs monta sin errores (8.5s)
+  ✓  187 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /needs/new monta sin errores (9.0s)
+  ✓  188 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /challenges monta sin errores (8.8s)
+  ✓  189 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /capabilities monta sin errores (2.7s)
+  ✓  190 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /capabilities/new monta sin errores (3.1s)
+  ✓  191 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /projects monta sin errores (2.5s)
+  ✓  192 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /projects/new monta sin errores (3.7s)
+  ✓  193 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /agreements monta sin errores (4.5s)
+  ✓  194 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /internships monta sin errores (4.1s)
+  ✓  195 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /training monta sin errores (4.1s)
+  ✓  196 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /knowledge monta sin errores (4.1s)
+  ✓  197 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /indicators monta sin errores (5.2s)
+  ✓  198 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /organizations monta sin errores (4.3s)
+  ✓  199 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /admin monta sin errores (4.8s)
+  ✓  200 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /memberships monta sin errores (11.5s)
+  ✓  201 [chromium] › e2e\pantallas.spec.ts:124:9 › las pantallas se abren de verdad › /admin/users monta sin errores (7.1s)
+  ✓  202 [chromium] › e2e\pantallas.spec.ts:179:7 › elegir contexto pregunta sólo cuando hay algo que elegir › con una sola membresía no pregunta y sigue al trabajo (12.4s)
+  ✓  203 [chromium] › e2e\pantallas.spec.ts:192:7 › elegir contexto pregunta sólo cuando hay algo que elegir › con varias membresías las ofrece y no elige por su cuenta (5.2s)
+  ✓  204 [chromium] › e2e\red.spec.ts:114:7 › /red · el mapa y el grafo, en el navegador › la pantalla se arma entera y sin ensuciar la consola (6.9s)
+  ✓  205 [chromium] › e2e\red.spec.ts:146:7 › /red · el mapa y el grafo, en el navegador › dibuja un punto por organización y una arista por vínculo (5.2s)
+  ✓  206 [chromium] › e2e\red.spec.ts:174:7 › /red · el mapa y el grafo, en el navegador › el territorio pinta las 16 regiones, cada una con su sigla (8.8s)
+  ✓  207 [chromium] › e2e\red.spec.ts:184:7 › /red · el mapa y el grafo, en el navegador › cruce mapa → grafo: señalar una región apaga lo que no es suyo (8.1s)
+  ✓  208 [chromium] › e2e\red.spec.ts:200:7 › /red · el mapa y el grafo, en el navegador › cruce grafo → mapa: señalar un nodo enciende SU región (7.0s)
+  ✓  209 [chromium] › e2e\red.spec.ts:209:7 › /red · el mapa y el grafo, en el navegador › se arrastra un nodo Y SE QUEDA donde lo sueltan (10.9s)
+  ✓  210 [chromium] › e2e\red.spec.ts:253:7 › /red · el mapa y el grafo, en el navegador › el ancla NO se arrastra: es el centro del que cuelga la red (10.1s)
+  ✓  211 [chromium] › e2e\red.spec.ts:274:7 › /red · el mapa y el grafo, en el navegador › ningún nodo queda fuera del marco (7.0s)
+  ✓  212 [chromium] › e2e\roles\gestor-institucional.spec.ts:98:7 › Rol · gestor institucional (María, UnACh) › entra y sus contextos son los vigentes: la revocada no se ofrece (10.7s)
+  ✓  213 [chromium] › e2e\roles\gestor-institucional.spec.ts:140:7 › Rol · gestor institucional (María, UnACh) › una membresía revocada no se activa ni pidiéndola a mano, y la sesión no cambia (3.9s)
+  ✓  214 [chromium] › e2e\roles\gestor-institucional.spec.ts:157:7 › Rol · gestor institucional (María, UnACh) › la lista es la de la UnACh: la frambuesa sí, la miel no (10.7s)
+  ✓  215 [chromium] › e2e\roles\gestor-institucional.spec.ts:177:7 › Rol · gestor institucional (María, UnACh) › cambiar de contexto por la barra recalcula lo que ve y con qué rol (8.7s)
+  ✓  216 [chromium] › e2e\roles\gestor-institucional.spec.ts:221:7 › Rol · gestor institucional (María, UnACh) › no origina necesidades: la pantalla no ofrece formulario y el API dice 403 (4.4s)
+  ✓  217 [chromium] › e2e\roles\gestor-institucional.spec.ts:240:7 › Rol · gestor institucional (María, UnACh) › estructura con IA y aplica SU versión: se guarda lo editado y queda dicho (16.2s)
+  ✓  218 [chromium] › e2e\roles\gestor-institucional.spec.ts:291:7 › Rol · gestor institucional (María, UnACh) › convierte una necesidad en desafío por los siete pasos: nace en borrador y privado (10.6s)
+  ✓  219 [chromium] › e2e\roles\gestor-institucional.spec.ts:327:7 › Rol · gestor institucional (María, UnACh) › administra las membresías de SU organización, y sólo esas (7.3s)
+  ✓  220 [chromium] › e2e\roles\platform-admin.spec.ts:95:7 › Rol · administración de plataforma (Carla, capacidad C-16) › el servidor la reconoce como administradora y el menú abre las puertas de plataforma (8.4s)
+  ✓  221 [chromium] › e2e\roles\platform-admin.spec.ts:120:7 › Rol · administración de plataforma (Carla, capacidad C-16) › ve el directorio de TODAS las organizaciones, por el API y en pantalla (8.3s)
+  ✘  222 [chromium] › e2e\roles\platform-admin.spec.ts:144:7 › Rol · administración de plataforma (Carla, capacidad C-16) › el panel de plataforma dice las cifras que tiene la base, no otras (3.0s)
+  ✓  223 [chromium] › e2e\roles\platform-admin.spec.ts:180:7 › Rol · administración de plataforma (Carla, capacidad C-16) › la capacidad NO abre los datos de los inquilinos: ni la frambuesa ni la miel (9.2s)
+  ✓  224 [chromium] › e2e\roles\platform-admin.spec.ts:213:7 › Rol · administración de plataforma (Carla, capacidad C-16) › quien no la tiene no llega: la pantalla lo dice y el API responde 403 (3.9s)
+  ✓  225 [chromium] › e2e\roles\representante-empresarial.spec.ts:61:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › entra: el servidor lo reconoce en su contexto y la barra lo dice (2.6s)
+  ✓  226 [chromium] › e2e\roles\representante-empresarial.spec.ts:85:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › la lista es la de SU organización: la miel sí, la frambuesa no (3.7s)
+  ✓  227 [chromium] › e2e\roles\representante-empresarial.spec.ts:109:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › una necesidad ajena no existe para él: 404 indistinguible y la ficha lo dice (6.1s)
+  ✓  228 [chromium] › e2e\roles\representante-empresarial.spec.ts:134:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › registra una necesidad: queda en borrador, privada, y su historial lo cuenta (18.9s)
+  ✓  229 [chromium] › e2e\roles\representante-empresarial.spec.ts:180:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › no estructura con IA: la ficha no le ofrece el asistente (9.5s)
+  ✓  230 [chromium] › e2e\roles\representante-empresarial.spec.ts:197:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › no administra membresías: la pantalla lo explica y el API dice 403 (8.6s)
+  ✓  231 [chromium] › e2e\roles\representante-empresarial.spec.ts:211:7 › Rol · representante empresarial (Rodrigo, Agrícola Las Vegas) › sin sesión, el API no le contesta nada (332ms)
+  ✓  232 [chromium] › e2e\vs01-aceptacion.spec.ts:47:7 › VS-01 · la lista depende del contexto, no de la persona › María en la UnACh ve la frambuesa y no la miel (8.5s)
+  ✓  233 [chromium] › e2e\vs01-aceptacion.spec.ts:61:7 › VS-01 · la lista depende del contexto, no de la persona › la misma María en la Secretaría Técnica no ve ninguna (10.9s)
+  ✓  234 [chromium] › e2e\vs01-aceptacion.spec.ts:71:7 › VS-01 · la lista depende del contexto, no de la persona › Rodrigo ve la miel y cero frambuesa (11.4s)
+  ✓  235 [chromium] › e2e\vs01-aceptacion.spec.ts:81:7 › VS-01 · la lista depende del contexto, no de la persona › Carla no ve ninguna de las dos (7.8s)
+  ✓  236 [chromium] › e2e\vs01-aceptacion.spec.ts:93:7 › VS-01 · registrar es de quien tiene el problema › Rodrigo registra un borrador, y guardar no lo publica (15.7s)
+  ✓  237 [chromium] › e2e\vs01-aceptacion.spec.ts:128:7 › VS-01 · registrar es de quien tiene el problema › Carla no origina el ingreso: la pantalla existe y no tiene formulario (5.2s)
+  ✓  238 [chromium] › e2e\vs01-aceptacion.spec.ts:146:7 › VS-01 · sin sesión no se entra › una pantalla del producto sin cookie manda a la puerta única (6.9s)
+
+
+  1) [chromium] › e2e\modulo-a-gd1a.spec.ts:370:7 › Módulo A · habilitar y deshabilitar una cuenta › deshabilitar deja rastro en PostgreSQL y tumba la sesión viva en el acto 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: browserContext._wrapApiCall: Tracing is already stopping
+
+    Error: page.goto: Test timeout of 30000ms exceeded.
+    Call log:
+      - navigating to "http://localhost:3000/admin/users", waiting until "networkidle"
+
+
+      385 |
+      386 |       await entrarComo(context, "carla");
+    > 387 |       await page.goto("/admin/users", { waitUntil: "networkidle" });
+          |                  ^
+      388 |
+      389 |       const fila = page.getByRole("row").filter({ hasText: "Rodrigo Pérez" });
+      390 |       await expect(fila).toContainText("Habilitada");
+        at F:\Code\VT\.claude\worktrees\agent-ac0918037dafae169\apps\web\e2e\modulo-a-gd1a.spec.ts:387:18
+
+    Error Context: test-results\modulo-a-gd1a-Módulo-A-·-h-5fc37-a-la-sesión-viva-en-el-acto-chromium\error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\modulo-a-gd1a-Módulo-A-·-h-5fc37-a-la-sesión-viva-en-el-acto-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\modulo-a-gd1a-Módulo-A-·-h-5fc37-a-la-sesión-viva-en-el-acto-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [chromium] › e2e\roles\platform-admin.spec.ts:144:7 › Rol · administración de plataforma (Carla, capacidad C-16) › el panel de plataforma dice las cifras que tiene la base, no otras 
+
+    Error: las métricas de plataforma no coinciden con la base (necesidades|desafíos|personas|organizaciones)
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "4|1|4|5"
+    Received: "0|0|4|5"
+
+      161 |       `${m.totalNeeds}|${m.totalChallenges}|${m.totalUsers}|${m.totalOrganizations}`,
+      162 |       "las métricas de plataforma no coinciden con la base (necesidades|desafíos|personas|organizaciones)",
+    > 163 |     ).toBe(verdad);
+          |       ^
+      164 |
+      165 |     await page.goto("/admin/dashboard", { waitUntil: "networkidle" });
+      166 |     await expect(page.getByRole("heading", { level: 1, name: "Admin Dashboard" })).toBeVisible();
+        at F:\Code\VT\.claude\worktrees\agent-ac0918037dafae169\apps\web\e2e\roles\platform-admin.spec.ts:163:7
+
+    Error Context: test-results\roles-platform-admin-Rol-·-6ea7e--que-tiene-la-base-no-otras-chromium\error-context.md
+
+    Error Context: test-results\roles-platform-admin-Rol-·-6ea7e--que-tiene-la-base-no-otras-chromium\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\roles-platform-admin-Rol-·-6ea7e--que-tiene-la-base-no-otras-chromium\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\roles-platform-admin-Rol-·-6ea7e--que-tiene-la-base-no-otras-chromium\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [chromium] › e2e\modulo-a-gd1a.spec.ts:370:7 › Módulo A · habilitar y deshabilitar una cuenta › deshabilitar deja rastro en PostgreSQL y tumba la sesión viva en el acto 
+    [chromium] › e2e\roles\platform-admin.spec.ts:144:7 › Rol · administración de plataforma (Carla, capacidad C-16) › el panel de plataforma dice las cifras que tiene la base, no otras 
+  10 did not run
+  226 passed (29.5m)
+exit=1
