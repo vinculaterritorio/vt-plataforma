@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-13 (L-217 · cc/343-relleno integrada: la 0094 está en main y NO en producción; retenida hasta la orden del dueño)",
+  "actualizado": "2026-10-14 (L-218 a L-220: 0094 aplicada en producción con autorización del dueño, 81 de 81 recibos; #360 y #361 cerradas; concilio de #355, #357, #359 y #314; PR #362 cerrado y rescatado)",
   "rama": "main",
-  "sha": "0c8424a89876bd4d3bc114c70ec4c890b39ffd29",
+  "sha": "6dd35419fa9720e2a3fa06fd30fccd7f58f150a3",
   "pr": null,
-  "modulo_en_curso": "Sin encargo técnico abierto. cc/343-relleno quedó integrada (L-217). Lo siguiente es acto del dueño: autorizar la aplicación de la 0094 en producción (plan en RUNBOOK_MIGRACIONES_PRODUCCION.md, «La 0089 y la 0094»). Después, la cola: #331, #332, #335 2.2, #314, #348.",
-  "fase_actual": "Medido el 13-10-2026 sobre 0c8424a8: `pnpm gate` «Todo pasa» con `preflight` LISTO: 81 migraciones sobre base vacía; 33 suites SQL en verde; 81 selladas; guiones 486 en verde, 0 fallos, 6 omitidas (492); API 2763 en verde y 1 omitida (172 ficheros); web 2302 (137); ui 524 (26); trazabilidad 367 requisitos, 0 sin trazar. Ensayo de la 0094 sobre copia fresca de producción con la 0092: limpio. NO MEDIDO sobre este candidato: pnpm e2e m04-invitada.spec.ts (13 de 13 sobre 3db4e6d2). NO MEDIDO: pnpm verify completo, la suite e2e completa y un recorrido con sesión real en producción.",
+  "modulo_en_curso": "En construcción, en paralelo por orden del dueño (14-10): #364 (claude/364), #363 + portes del juez del PR #362 (claude/363), #357 interina protectora con la 0096 (claude/357), #359 guion y ensayo sobre copia, sin ejecutar en producción (claude/359), y #355 relación de observación cerrada por defecto con la 0097 (claude/355). En main local sin empujar: 3d2f1c91 (#332, criterio 3: un vacío no sale como 0), que espera la corrida completa del API.",
+  "fase_actual": "Medido el 14-10 sobre a87215f3: pnpm gate «Todo pasa» (#360), desplegado y con pnpm vigilar exit 0. #361 integrada en f2119b14, con gate «Todo pasa» sobre 39845900.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "Producción (leído el 14-10, 01:10 UTC): API en c55baafe; base con 80 recibos (0092 aplicada, L-216). La 0094 está sellada (ffebe117), integrada y RETENIDA en RETENIDAS.txt, ensayada sobre copia de producción, y NO aplicada: necesita su propia autorización (D-13.10). No pide desplegar el API.",
+  "estado_fase": "Producción (14-10): web y API en a87215f3; base con 81 de 81 recibos, la 0094 aplicada (L-218). Lo integrado después no se ha desplegado: sin autorización vigente para desplegar.",
   "fuentes": [
     "gobernanza/LEDGER.md",
     "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -32,6 +32,7 @@
     }
   },
   "hallazgos_verificados": [
+    "2026-10-14 (L-218 a L-220): 0094 aplicada en producción; #360 y #361 cerradas; acta gobernanza/gates/CONCILIO_2026-10-14_ACTA.md; PR #362 cerrado y rescatado en la etiqueta rescate/pr362-lucid-gates-20261014 (inventario de #332a, LEARN-069 y la prueba de control de #360 integrados).",
     "2026-10-13 (L-217): cc/343-relleno integrada. 0094 sellada ffebe117; m04 123 veredictos y rf004 16, con mínimo declarado; el juez cuenta casos distintos. Concilio 6 de 6 (acta CONCILIO_2026-10-13_NOCHE_0094_ACTA.md). La 0094 no está en producción.",
     "2026-10-13 (L-213): producción en f2ecad0. Migraciones 0089 y 0093 aplicadas como vt_migrator tras respaldo (sha256 973476da…) y ensayo sobre copia con los propietarios de producción; 79 recibos; 0092 retenida. API desplegado; pnpm vigilar salida 0. pnpm gate «Todo pasa» y pnpm e2e m04-invitada.spec.ts 13 de 13 sobre f2ecad0.",
     "2026-10-13: #327 (merge aca619e4), #356 (merge 400922b9) y #343 (merge 66ddff12, más el e2e en 8cf3a7ce) están en origin/main y cerradas con evidencia. Abiertas por ellas: #355, #357 y #358.",
@@ -48,19 +49,22 @@
     "LEDGER: numeración no monótona (L-145, L-050…L-054, L-059, L-146) e IDs repetidos (L-156, L-157), ya explicados en L-158. Es de sólo añadir: no se corrige."
   ],
   "siguientes": [
-    341,
-    330,
-    340,
-    311,
-    337,
-    339,
-    329,
-    335
+    364,
+    363,
+    357,
+    359,
+    355,
+    332,
+    351,
+    358,
+    331
   ],
   "bloqueos": [
-    "#67: cuenta de prueba de producción.",
-    "#5: GEMINI_TIER=paid.",
-    "D-6: qué se hace con las 4 membresías y 8 necesidades de producción fuera de regla."
+    "#359 en producción: qué membresías se reactivan y autorización (lo prepara claude/359).",
+    "#355: qué organización real es el GORE (la relación se construye cerrada).",
+    "#348 y #67: cuenta de prueba de producción.",
+    "#335 2.2: las ocho preguntas del §8 del diseño.",
+    "#5: GEMINI_TIER=paid."
   ],
   "invariantes": {
     "definicion_solo_lectura": true,
