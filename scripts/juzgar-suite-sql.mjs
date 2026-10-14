@@ -99,11 +99,31 @@
  *     H-4): cualquier comentario del archivo que diga «al menos N PASA» y no
  *     sea la declaración es un problema. El precio: esa frase no se puede
  *     escribir en un comentario de una suite con otro sentido.
- *   · SIN la línea —y sin nada que se le parezca— este juez se comporta
- *     exactamente como antes.
  * ────────────────────────────────────────────────────────────────────────────
  *
- * Uso:  psql … -f - < db/tests/m12-….sql 2>&1 | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql
+ * ─── LO QUE CERRÓ #361 (14-10-2026) ─────────────────────────────────────────
+ *
+ * Lo de arriba sólo valía para las suites que declaraban su mínimo: 2 de 33.
+ * El CONTRA de #343 midió lo que quedaba fuera, y aquí se cierra:
+ *
+ *   · TODA suite declara su mínimo; la que no, es roja. En una suite de
+ *     bloques, cada bloque rotulado que salió es un caso. Y la que da un
+ *     veredicto por parámetro lo dice: «-- juez: al menos 77 PASA en 17 casos».
+ *   · Un corte de la sesión —FATAL, «connection to server was lost»— es rojo,
+ *     declare o no su mínimo; un error del propio psql («error:»), también.
+ *   · Sólo cuenta como veredicto la FILA de una tabla de resultados. Un
+ *     `\echo` o un NOTICE que digan «PASA» no cuentan; una FALLA sigue siendo
+ *     roja salga por donde salga. Y un PASA cuyo texto dice « FALLA » es PASA.
+ *   · Los bloques se juzgan aunque la suite imprima veredictos —dos suites
+ *     mezclan los dos—, y un bloque cuyo rótulo no salió no corrió.
+ *
+ * Lo que este juez sigue sin poder juzgar, y CUENTA en vez de callar: el bloque
+ * «sin expectativa legible», cuyo resultado esperado está en prosa. Un ERROR
+ * dentro de él no se mira, ni a favor ni en contra.
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ * Uso:  psql … -f - < db/tests/m12-….sql 2> m12.err | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql m12.err
+ *       (a mano también vale `2>&1 | … juzgar-suite-sql.mjs <suite>`, con el riesgo de entrelazado de arriba)
  * Sale 0 si la suite pasa, 1 si no.
  */
 import { readFileSync } from "node:fs";
@@ -233,16 +253,21 @@ function filasDeResultado(lineas) {
  * Una fila con otra forma —la palabra a media celda— se lee como antes: FALLA
  * en cualquier sitio gana. Así este arreglo no puede volver verde nada que no
  * empiece por PASA.
+ *
+ * `caso` es el identificador —lo que sigue a la palabra—; `fila`, el veredicto
+ * entero, con los espacios normalizados: lo que distingue dos filas de un mismo
+ * caso (ver «EN M CASOS», más abajo).
  */
+const normaliza = (texto) => texto.trim().replace(/\s+/g, " ");
 function veredictoDeFila(fila) {
   for (const celda of fila.split("|")) {
     const m = /^(PASA|FALLA)\s+(\S+)/.exec(celda.trim());
-    if (m) return { tipo: m[1], caso: m[2] };
+    if (m) return { tipo: m[1], caso: m[2], fila: normaliza(celda.trim().slice(m[1].length)) };
   }
   const mal = CASO_MAL.exec(fila);
-  if (mal) return { tipo: "FALLA", caso: mal[1] };
+  if (mal) return { tipo: "FALLA", caso: mal[1], fila: normaliza(fila) };
   const bien = CASO_BIEN.exec(fila);
-  if (bien) return { tipo: "PASA", caso: bien[1] };
+  if (bien) return { tipo: "PASA", caso: bien[1], fila: normaliza(fila) };
   return null;
 }
 
@@ -306,12 +331,28 @@ const paraLinea = (n) => bloques.find((b) => n >= b.desde && n < b.hasta);
 // ── El mínimo declarado sale del ARCHIVO, y de su cabecera ───────────────────
 // (Por qué existe: «CUÁNTOS VEREDICTOS TENÍA QUE HABER», arriba.)
 const DECLARACION = /^\s*--\s*juez\s*:\s*(.*?)\s*$/i;
-const MINIMO_DE_PASA = /^al menos (\d+) PASA$/;
+/**
+ * Dos formas (#361):
+ *
+ *     -- juez: al menos 123 PASA             cada caso, una fila
+ *     -- juez: al menos 77 PASA en 17 casos  un caso puede dar varias filas
+ *
+ * La segunda es para las suites que dan un veredicto POR PARÁMETRO: «ACT-02»
+ * de `actores-publicos-aislamiento.sql` sale una vez por organización y por
+ * tabla, con un texto distinto en cada fila. Con la primera forma eso es un
+ * caso repetido —rojo—, y contar sólo los identificadores (17) dejaría perder
+ * filas enteras de un caso sin que se viera. Así que se declaran los dos
+ * números —las filas DISTINTAS (77) y los casos distintos (17)— y se exigen los
+ * dos. Lo que no puede repetirse ahí es la fila idéntica, no el identificador.
+ */
+const MINIMO_DE_PASA = /^al menos (\d+) PASA(?: en (\d+) casos)?$/;
 const FORMA = "«-- juez: al menos N PASA»";
 /** La primera línea que no es ni un comentario ni un blanco: ahí acaba la cabecera. */
 const primeraSentencia = lineasSql.findIndex((linea) => linea.trim() !== "" && !/^\s*--/.test(linea));
 const problemasDeDeclaracion = [];
 const minimos = [];
+/** El «en M casos» de cada declaración, o `null` si es de la primera forma. */
+const casosDeCadaMinimo = [];
 /**
  * Lo que PARECE una declaración del mínimo, esté escrita como esté (segundo
  * CONTRA, H-4). La declaración sólo se lee si la línea empieza por «-- juez:».
@@ -357,6 +398,19 @@ lineasSql.forEach((linea, i) => {
     );
   } else if (Number(minimo[1]) < 1) {
     problemasDeDeclaracion.push(`línea ${i + 1}: un mínimo de ${minimo[1]} PASA no protege nada`);
+  } else if (minimo[2] !== undefined && Number(minimo[2]) < 1) {
+    problemasDeDeclaracion.push(`línea ${i + 1}: un mínimo de ${minimo[2]} casos no protege nada`);
+  } else if (minimo[2] !== undefined && Number(minimo[1]) < Number(minimo[2])) {
+    problemasDeDeclaracion.push(
+      `línea ${i + 1}: declara menos PASA (${minimo[1]}) que casos (${minimo[2]}), y cada caso da al menos una fila`,
+    );
+  } else if (minimo[2] !== undefined && Number(minimo[1]) === Number(minimo[2])) {
+    // Una suite de un veredicto por caso no se pasa a la segunda forma: con
+    // ella un identificador puede repetirse, y eso la debilita sin decirlo.
+    problemasDeDeclaracion.push(
+      `línea ${i + 1}: con tantos PASA como casos (${minimo[1]}), la forma es «-- juez: al menos ${minimo[1]} PASA», ` +
+        `que además exige que cada caso salga una sola vez`,
+    );
   } else if (primeraSentencia !== -1 && i > primeraSentencia) {
     problemasDeDeclaracion.push(
       `línea ${i + 1}: la declaración del mínimo va en la cabecera, antes de la primera sentencia ` +
@@ -364,18 +418,31 @@ lineasSql.forEach((linea, i) => {
     );
   } else {
     minimos.push(Number(minimo[1]));
+    casosDeCadaMinimo.push(minimo[2] === undefined ? null : Number(minimo[2]));
   }
 });
 if (minimos.length > 1) {
   problemasDeDeclaracion.push(`declara su mínimo ${minimos.length} veces (${minimos.join(", ")}): tiene que ser una`);
 }
 /**
- * `null` = la suite no declara nada y se juzga como siempre. Si declaró algo y
- * lo declaró mal, `declara` sigue siendo cierto: una suite que QUISO un mínimo
- * no vuelve a juzgarse por bloques porque la línea tenga una errata.
+ * `null` = la suite no declara nada. Si declaró algo y lo declaró mal,
+ * `declara` sigue siendo cierto: el problema es la errata, y se dice ésa.
  */
 const minimoDeclarado = minimos.length === 1 ? minimos[0] : null;
+/** El «en M casos» de la segunda forma; `null` en la primera (cada caso, una fila). */
+const casosDeclarados = minimos.length === 1 ? casosDeCadaMinimo[0] : null;
 const declara = minimos.length > 0 || problemasDeDeclaracion.length > 0;
+/**
+ * Toda suite declara su mínimo (#361). Hasta el 14-10-2026 lo hacían 2 de 33, y
+ * en las otras 31 un bloque que dejaba de emitir veredictos no lo notaba nadie
+ * —entre ellas `cross-tenant.sql`, condición de merge—. Sin la línea la suite se
+ * juzga igual, y además es roja por no llevarla.
+ */
+if (!declara) {
+  problemasDeDeclaracion.push(
+    `no declara su mínimo: sin ${FORMA} en la cabecera, una suite que pierde casos se lee igual que una entera`,
+  );
+}
 
 // ── Las señales salen de la SALIDA ───────────────────────────────────────────
 let texto = "";
@@ -395,11 +462,14 @@ process.stdin.on("end", () => {
   // defectos inventados en M06.
   const vistos = [];
   // Sólo si la suite declara su mínimo: cada CASO —el identificador que sigue a
-  // PASA o a FALLA— y cuántas veces salió. Sin declaración no se mira: una
-  // suite que no dice cuántos casos tiene se juzga por sus líneas, como siempre.
+  // PASA o a FALLA— y cada FILA —el veredicto entero—, y cuántas veces salió.
+  // Sin declaración no se mira: la suite ya es roja por no decir cuántos tiene.
   const casos = new Map();
-  const cuenta = (caso) => {
-    if (declara) casos.set(caso, (casos.get(caso) ?? 0) + 1);
+  const filasVistas = new Map();
+  const cuenta = (veredicto) => {
+    if (!declara) return;
+    casos.set(veredicto.caso, (casos.get(veredicto.caso) ?? 0) + 1);
+    filasVistas.set(veredicto.fila, (filasVistas.get(veredicto.fila) ?? 0) + 1);
   };
   /** FALLA fuera del cauce de veredictos: no es un caso, pero sigue siendo rojo. */
   const fallasFueraDelCauce = [];
@@ -425,10 +495,10 @@ process.stdin.on("end", () => {
       const veredicto = veredictoDeFila(linea);
       if (veredicto?.tipo === "FALLA") {
         veredictosMal.push(linea.trim());
-        cuenta(veredicto.caso);
+        cuenta(veredicto);
       } else if (veredicto?.tipo === "PASA") {
         veredictosBien += 1;
-        cuenta(veredicto.caso);
+        cuenta(veredicto);
       }
       return;
     }
@@ -510,12 +580,24 @@ process.stdin.on("end", () => {
   // ── Los veredictos ────────────────────────────────────────────────────────
   problemas.push(...veredictosMal);
   // Un caso que sale dos veces no son dos casos (H-3): con mínimo declarado,
-  // repetirse es un problema por sí solo, llegue o no la suite al mínimo.
-  for (const [caso, veces] of casos) {
-    if (veces > 1) {
-      problemas.push(
-        `el veredicto de «${caso}» salió ${veces} veces: cada caso se juzga una vez, y repetido no completa el mínimo`,
-      );
+  // repetirse es un problema por sí solo, llegue o no la suite al mínimo. En la
+  // segunda forma («en M casos») un caso da varias filas por diseño, y lo que no
+  // puede repetirse es la FILA: la misma, idéntica, dos veces.
+  if (casosDeclarados === null) {
+    for (const [caso, veces] of casos) {
+      if (veces > 1) {
+        problemas.push(
+          `el veredicto de «${caso}» salió ${veces} veces: cada caso se juzga una vez, y repetido no completa el mínimo`,
+        );
+      }
+    }
+  } else {
+    for (const [fila, veces] of filasVistas) {
+      if (veces > 1) {
+        problemas.push(
+          `la fila «${fila}» salió ${veces} veces: cada fila se juzga una vez, y repetida no completa el mínimo`,
+        );
+      }
     }
   }
 
@@ -577,17 +659,36 @@ process.stdin.on("end", () => {
   // (Con menos PASA que el mínimo y todos los casos presentes hay por fuerza
   // alguna FALLA: rojo igual.) Un bloque rotulado que salió es un caso más: en
   // una suite de bloques, lo único que hay que contar (#361).
+  // En la segunda forma, el PASA de N se cuenta por FILAS distintas y el M, por
+  // casos distintos: perder una fila de un caso, o un caso entero, es rojo.
   const hayVeredictos = veredictosBien > 0 || veredictosMal.length > 0;
   const bloquesQueSalieron = rotulados.filter((b) => b.visto).length;
-  const distintos = casos.size + bloquesQueSalieron;
-  if (minimoDeclarado !== null && distintos < minimoDeclarado) {
+  const veredictosDistintos = casosDeclarados === null ? casos.size : filasVistas.size;
+  const distintos = veredictosDistintos + bloquesQueSalieron;
+  const queSalio =
+    rotulados.length === 0
+      ? casosDeclarados === null
+        ? "veredicto(s) distintos"
+        : "fila(s) de veredicto distintas"
+      : `caso(s) distintos —${veredictosDistintos} veredicto(s) y ${bloquesQueSalieron} bloque(s)—`;
+  const casosQueSalieron = casos.size + bloquesQueSalieron;
+  const faltaMinimo = minimoDeclarado !== null && distintos < minimoDeclarado;
+  const faltanCasos = casosDeclarados !== null && casosQueSalieron < casosDeclarados;
+  if (faltaMinimo) {
     problemas.push(
-      `declara al menos ${minimoDeclarado} PASA y sólo salieron ${distintos} ` +
-        (rotulados.length === 0
-          ? "veredicto(s) distintos"
-          : `caso(s) distintos —${casos.size} veredicto(s) y ${bloquesQueSalieron} bloque(s)—`) +
+      `declara al menos ${minimoDeclarado} PASA${casosDeclarados !== null ? ` en ${casosDeclarados} casos` : ""} ` +
+        `y sólo salieron ${distintos} ${queSalio}` +
         `: faltan ${minimoDeclarado - distintos} — la suite no corrió entera o perdió casos`,
     );
+  }
+  if (faltanCasos) {
+    problemas.push(
+      `declara ${casosDeclarados} casos y sólo salieron ${casosQueSalieron} identificador(es) distintos: ` +
+        `faltan ${casosDeclarados - casosQueSalieron} — la suite perdió casos enteros`,
+    );
+  }
+  if (faltaMinimo || faltanCasos) {
+    // ya dicho
   } else if (!hayVeredictos && rotulados.length === 0) {
     problemas.push(
       bloques.length === 0
@@ -608,7 +709,9 @@ process.stdin.on("end", () => {
       `${bien} de ${rotulados.length} bloques` + (ciegos.length ? ` · ${ciegos.length} sin expectativa legible` : ""),
     );
   }
-  if (minimoDeclarado !== null) partes.push(`mínimo declarado ${minimoDeclarado}`);
+  if (minimoDeclarado !== null) {
+    partes.push(`mínimo declarado ${minimoDeclarado}` + (casosDeclarados !== null ? ` en ${casosDeclarados} casos` : ""));
+  }
   informar(problemas, partes.join(" · ") + fuera);
 });
 

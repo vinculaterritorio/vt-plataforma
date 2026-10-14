@@ -27,6 +27,8 @@
 -- Datos del seed de desarrollo: organizaciones …001 (UnACh, universidad), …002
 -- (Secretaría Técnica Ñuble, operador) y …004 (Agrícola, empresa); identidad
 -- …031. El organismo del Estado es propio de la suite.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 18 PASA
 \set ON_ERROR_STOP off
 \set UNACH   '00000000-0000-4000-8000-000000000001'
 \set ST      '00000000-0000-4000-8000-000000000002'

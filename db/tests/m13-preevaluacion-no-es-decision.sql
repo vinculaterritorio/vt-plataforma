@@ -1,3 +1,5 @@
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 8 PASA
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set IDENT '00000000-0000-4000-8000-000000000031'

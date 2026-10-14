@@ -17,6 +17,8 @@
 --
 -- Se ejecuta como vt_app_runtime y, en el bloque 9, como vt_migrator (dueño de
 -- la tabla, no superusuario): FORCE tiene que alcanzarlo también.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 31 PASA
 
 \set ON_ERROR_STOP on
 SET ROLE vt_app_runtime;

@@ -5,6 +5,8 @@
 -- organización devuelve CERO filas y no un error, que es la forma en que este
 -- aislamiento falla en silencio cuando falla.
 -- Se ejecuta como vt_app_runtime. Cualquier fallo aquí bloquea la liberación.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 59 PASA en 18 casos
 
 \set ON_ERROR_STOP on
 SET ROLE vt_app_runtime;

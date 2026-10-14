@@ -224,8 +224,10 @@ paso() {
     # nada (#233; la coleccion vacia de e2e estuvo dos dias en verde). Los
     # recuentos de vitest y node:test van al log, y la salida entera al archivo.
     printf '%s\n' "$salida" > "$archivo"
+    # Y cada suite SQL con su mínimo (#361): «33 suites, todas en verde» no dice
+    # si cada una dio los casos que declara, y su línea sí («· mínimo declarado N»).
     printf '%s\n' "$salida" | sed 's/\x1b\[[0-9;]*m//g' \
-      | grep -E '(Test Files|Tests)[[:space:]]+[0-9]+ (passed|failed)|ℹ (tests|pass|fail) [0-9]' \
+      | grep -E '(Test Files|Tests)[[:space:]]+[0-9]+ (passed|failed)|ℹ (tests|pass|fail) [0-9]|· mínimo declarado [0-9]' \
       | sed 's/^[[:space:]]*/    │ /' || true
   else
     echo "FALLÓ"

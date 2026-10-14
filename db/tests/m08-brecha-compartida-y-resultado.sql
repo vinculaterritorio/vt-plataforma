@@ -16,6 +16,8 @@
 -- Y RF-008: «finalización y resultados». Finalizada EQUIVALE a tener fecha y
 -- resultado. Una participación «finalizada» sin resultado no dice nada.
 -- =============================================================================
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 12 PASA
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set AGRI  '00000000-0000-4000-8000-000000000004'

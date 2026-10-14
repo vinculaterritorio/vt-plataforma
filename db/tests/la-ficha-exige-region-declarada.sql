@@ -37,6 +37,8 @@
 -- desarrollo); los casos corren como `vt_app_runtime` (sin superusuario y sin
 -- BYPASSRLS), con el inquilino en `vt.organization_id` y el alcance en
 -- `vt.alcance`, que es como los fija el API.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 31 PASA
 
 \set ON_ERROR_STOP on
 

@@ -20,6 +20,8 @@
 --
 -- Veredictos «PASA …» / «FALLA …» (convención de cross-tenant.sql). No hay
 -- bloques rotulados: cualquier ERROR del motor aquí es un fallo.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 9 PASA
 \set ON_ERROR_STOP off
 \set UNACH    '00000000-0000-4000-8000-000000000001'
 \set AGRICOLA '00000000-0000-4000-8000-000000000004'
