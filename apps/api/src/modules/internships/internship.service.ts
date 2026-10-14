@@ -237,14 +237,41 @@ const SIN_PERSONA_EN_LA_SESION =
   "Vuelve a iniciar sesión e inténtalo de nuevo.";
 
 /**
- * #364. Lo que se le dice a quien intenta postular a nombre de otra persona.
- * Es la MISMA frase para una persona de otra organización, una de la suya, una
- * sin cuenta o un id que no existe: `person` no lleva RLS, y una respuesta
- * distinta por caso convertiría esta ruta en un sondeo de quién existe.
+ * #364. Lo que se le dice a quien manda un `applicantPersonId` que no es el de
+ * la persona de la sesión: de otra persona o con otra forma (un número, una
+ * lista). Es la MISMA frase para una persona de otra organización, una de la
+ * suya, una sin cuenta, un id que no existe o un valor mal formado: `person` no
+ * lleva RLS, y una respuesta distinta por caso convertiría esta ruta en un
+ * sondeo de quién existe. Por eso no afirma «otra persona»: vale para los dos.
  */
 const POSTULA_LA_PERSONA_DE_LA_SESION =
-  "La postulación la hace la persona de la sesión: no se puede postular a nombre de otra persona. " +
-  "Envíala sin indicar a otra persona, o pide a quien quiere postular que lo haga con su propia sesión.";
+  "La postulación la hace la persona de la sesión, y el campo de la persona que postula no corresponde a ella. " +
+  "Envíala sin ese campo, o pide a quien quiere postular que lo haga con su propia sesión.";
+
+/**
+ * #364 (H-2 del CONTRA). Una persona postula UNA vez a cada oportunidad
+ * (`internship_application_unica`, 0019), aunque tenga membresías en dos
+ * organizaciones. Desde la segunda organización la postulación de la primera no
+ * se ve (RLS, RF-009), así que la comprobación previa no la encuentra y es la
+ * base quien rechaza: esta frase evita el 500 y no nombra a la otra
+ * organización ni a nadie más que a quien postula.
+ */
+const YA_POSTULASTE =
+  "Ya postulaste a esta oportunidad; una persona postula una sola vez, aunque pertenezca a más de una organización.";
+
+/**
+ * #364 (H-3 del CONTRA). La forma de `applicantPersonId` es la del contrato
+ * (`string`, uuid). Devuelve `null` si se omitió —ausente, `null`, `""` o sólo
+ * espacios— y el texto normalizado si es un texto. Cualquier otro tipo (número,
+ * booleano, objeto, lista) es `false`: no se compara, se rechaza. Sin esto,
+ * `String([propio]) === propio` dejaba pasar una lista.
+ */
+const personaDelCuerpo = (valor: unknown): string | null | false => {
+  if (valor === undefined || valor === null) return null;
+  if (typeof valor !== "string") return false;
+  const texto = valor.trim().toLowerCase();
+  return texto === "" ? null : texto;
+};
 
 /**
  * La persona de la sesión: `vt_identity.person_id` de `ctx.identityId`. Sale
@@ -283,11 +310,8 @@ export const registrarPostulacion = async (
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     const persona = await personaDeLaSesion(t, ctx);
-    if (
-      input.applicantPersonId !== undefined &&
-      input.applicantPersonId !== null &&
-      String(input.applicantPersonId) !== persona
-    ) {
+    const delCuerpo = personaDelCuerpo(input.applicantPersonId);
+    if (delCuerpo === false || (delCuerpo !== null && delCuerpo !== persona.toLowerCase())) {
       throw new DomainError(ErrorCodes.VALIDATION_FAILED, POSTULA_LA_PERSONA_DE_LA_SESION, [
         { field: "applicantPersonId" },
       ]);
@@ -322,23 +346,29 @@ export const registrarPostulacion = async (
       ),
     );
     if (yaEsta.length > 0) {
-      throw new DomainError(ErrorCodes.CONFLICT, "Esa persona ya postuló a esta oportunidad.");
+      throw new DomainError(ErrorCodes.CONFLICT, YA_POSTULASTE);
     }
 
+    // La comprobación de arriba sólo ve lo que RLS deja ver: la postulación que
+    // la misma persona hizo desde OTRA de sus organizaciones la rechaza la base.
     const fila = rows(
-      await t.query(
-        `INSERT INTO internship_application
-           (opportunity_id, applicant_person_id, applicant_organization_id,
-            registered_by, motivation)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING *`,
-        [
-          opportunityId,
-          persona, // la persona de la sesión, nunca la del cuerpo (#364)
-          ctx.organizationId, // quien registra, de ctx
-          ctx.identityId,
-          input.motivation ?? null,
-        ],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `INSERT INTO internship_application
+               (opportunity_id, applicant_person_id, applicant_organization_id,
+                registered_by, motivation)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING *`,
+            [
+              opportunityId,
+              persona, // la persona de la sesión, nunca la del cuerpo (#364)
+              ctx.organizationId, // quien registra, de ctx
+              ctx.identityId,
+              input.motivation ?? null,
+            ],
+          ),
+        { internship_application_unica: { mensaje: YA_POSTULASTE, codigo: ErrorCodes.CONFLICT } },
       ),
     )[0];
     return fila!;

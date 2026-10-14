@@ -154,6 +154,48 @@ describe("postular (RF-005): postula la persona de la sesión (#364)", () => {
     expect(tx.calls.some((c) => /FROM person|INSERT/.test(c.sql))).toBe(false);
   });
 
+  it("H-3: su propio uuid en mayúsculas y con espacios es ella; \"\" y sólo espacios cuentan como omitido", async () => {
+    for (const valor of [` ${PERSONA.toUpperCase()} `, "", "   ", null]) {
+      const tx = fakeTx(publicada());
+      await registrarPostulacion(tx, ctxConPersona, "op-1", { applicantPersonId: valor });
+      const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO internship_application"))!;
+      expect(ins.params[1], String(valor)).toBe(PERSONA);
+    }
+  });
+
+  it("H-3: un applicantPersonId que no es texto es el mismo 400, también una lista con la propia", async () => {
+    for (const valor of [[PERSONA], [[PERSONA]], 364, true, { id: PERSONA }]) {
+      const tx = fakeTx(publicada());
+      await expect(
+        registrarPostulacion(tx, ctxConPersona, "op-1", { applicantPersonId: valor }),
+        JSON.stringify(valor),
+      ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED", details: [{ field: "applicantPersonId" }] });
+      expect(tx.calls.some((c) => c.sql.includes("INSERT"))).toBe(false);
+    }
+  });
+
+  it("H-2: la base rechaza la segunda postulación de la persona (otra organización): 409 con frase, sin nombres internos", async () => {
+    const tx = {
+      calls: [] as { sql: string; params: unknown[] }[],
+      query(sql: string, params: unknown[] = []) {
+        this.calls.push({ sql, params });
+        if (sql.includes("INSERT INTO internship_application")) {
+          return Promise.reject(
+            Object.assign(new Error('duplicate key value violates unique constraint "internship_application_unica"'), {
+              code: "23505",
+              constraint: "internship_application_unica",
+            }),
+          );
+        }
+        return Promise.resolve(publicada()(sql));
+      },
+    };
+    const error = await registrarPostulacion(tx as any, ctxConPersona, "op-1", {}).catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_CONFLICT" });
+    expect(String(error.message)).toMatch(/Ya postulaste a esta oportunidad/);
+    expect(String(error.message)).not.toMatch(/internship_|duplicate/);
+  });
+
   it("una sesión cuyo identificador no es uuid es VT_AUTH_REQUIRED, sin tocar la base", async () => {
     const tx = fakeTx(publicada());
     await expect(registrarPostulacion(tx, ctx, "op-1", {})).rejects.toMatchObject({

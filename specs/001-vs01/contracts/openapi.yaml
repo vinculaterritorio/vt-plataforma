@@ -2847,7 +2847,7 @@ paths:
             schema:
               type: object
               properties:
-                applicantPersonId: {type: string, format: uuid, description: "OPCIONAL y sólo por compatibilidad: si viene, tiene que ser el person.id de la persona de la sesión; cualquier otro valor es 400 sin escribir nada (#364). Lo normal es omitirlo."}
+                applicantPersonId: {type: string, format: uuid, description: "OPCIONAL y sólo por compatibilidad: si viene, tiene que ser el person.id de la persona de la sesión (sin distinguir mayúsculas; un texto vacío cuenta como omitido). Cualquier otro valor, o un valor que no sea texto (número, lista, objeto), es 400 sin escribir nada (#364). Lo normal es omitirlo."}
                 motivation: {type: string}
       responses:
         "201":
@@ -2864,7 +2864,7 @@ paths:
           description: Oportunidad inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "No publicada, plazo vencido o la persona ya postuló — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "No publicada, plazo vencido o la persona de la sesión ya postuló, también desde otra de sus organizaciones (#364) — VT_CONFLICT. También: Idempotency-Key en curso, reutilizada con otro cuerpo o por otra persona"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -6587,7 +6587,7 @@ components:
       in: header
       required: false
       schema: {type: string, pattern: "^[A-Za-z0-9_.:-]{8,200}$"}
-      description: "Opcional (VT-INT-ARCH-004). Misma clave y mismo cuerpo: se devuelve la respuesta guardada sin repetir la operación. Una clave malformada: 400; en curso o con otro cuerpo: 409."
+      description: "Opcional (VT-INT-ARCH-004). Misma clave, mismo cuerpo y misma persona de la sesión: se devuelve la respuesta guardada sin repetir la operación. Una clave malformada: 400; en curso, con otro cuerpo o pedida por otra persona de la organización: 409 (#364)."
   headers:
     XTotalCount: {description: "Total de filas que cumplen el filtro, sin paginar", schema: {type: integer, minimum: 0}}
     XLimit:

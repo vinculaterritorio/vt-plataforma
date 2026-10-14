@@ -9,8 +9,10 @@
  *      no se impone a quien no la necesita.
  *   2. Con cabecera, se RESERVA la clave antes de ejecutar. Si la reserva choca:
  *        · con una reserva en curso  -> 409, esa operación ya se está haciendo;
- *        · con una respuesta guardada del MISMO cuerpo -> se devuelve tal cual;
- *        · con una respuesta guardada de OTRO cuerpo   -> 409, la clave está
+ *        · con una respuesta guardada del MISMO cuerpo y la MISMA identidad
+ *          -> se devuelve tal cual;
+ *        · con una respuesta guardada de OTRO cuerpo u otra identidad (#364)
+ *          -> 409, la clave está
  *          reutilizada, y devolver lo de la otra operación sería peor que no
  *          tener idempotencia.
  *   3. Si la operación va bien, la respuesta se guarda en la reserva.
@@ -228,7 +230,17 @@ export class IdempotenciaInterceptor implements NestInterceptor {
      */
     const sinQuery = (req.originalUrl ?? req.url ?? "").split("?")[0];
     const endpoint = `${req.method} ${sinQuery}`;
-    const hash = hashDelCuerpo(req.body);
+    /*
+     * La identidad de la operación incluye también QUIÉN la pide (#364, H-1 del
+     * CONTRA). La reserva es por organización, y desde #364 la postulación a
+     * prácticas toma la persona de la sesión, no del cuerpo: dos personas de la
+     * misma organización con la misma clave y el mismo cuerpo eran «la misma
+     * petición», y la segunda recibía la respuesta guardada de la primera sin
+     * que se registrara la suya. Con la identidad dentro del hash, la segunda
+     * recibe el 409 de «clave ya usada para otra petición»: no se pierde en
+     * silencio. Sin migración: es el mismo `request_hash`, calculado sobre más.
+     */
+    const hash = hashDelCuerpo({ identidad: ctx.identityId ?? null, cuerpo: req.body ?? null });
 
     return from(this.reservar(ctx, endpoint, clave, hash)).pipe(
       switchMap((guardada) => {
