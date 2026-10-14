@@ -119,6 +119,12 @@
       "issue": 343,
       "quien": "agente backend",
       "estado": "sellada (ffebe117) e integrada en origin/main el 13-10 (L-217); ensayada sobre copia de producción; RETENIDA en RETENIDAS.txt y NO aplicada en producción: espera la autorización del dueño (D-13.10)"
+    },
+    "0095": {
+      "issue": 351,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc)",
+      "estado": "reservada el 14-10-2026 antes de encargarla; siguiente libre medido en origin/main y en todas las ramas remotas",
+      "fichero": "0095_el_matching_lo_gestiona_la_secretaria_tecnica.sql"
     }
   },
   "produccion": {
