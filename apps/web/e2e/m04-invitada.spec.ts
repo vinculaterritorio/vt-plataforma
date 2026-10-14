@@ -65,10 +65,9 @@
  *    pasa a la lista corta e invita—, la invitada entra por «Mi trabajo», lee
  *    y acepta, y la dueña lee la respuesta con su atribución. Se siembran el
  *    desafío admisible y la capacidad; la pantalla publica. El candidato y la invitación NO.
- *  · W-1: con la ficha de la dueña abierta, la invitada responde; al anotar
- *    encima, el 409 pone la lista al día sin recargar la página.
- *  · Q-1: la nota con que quien invita registra un rechazo no la lee la
- *    invitada, que es lo que dice el texto junto al campo.
+ *  · W-1 y Q-1: medían a la dueña registrando la respuesta. Desde I-19
+ *    (#357, 14-10-2026) sólo responde la invitada: las dos se sustituyeron por
+ *    una prueba de I-19, también ESCRITA Y NO EJECUTADA.
  * La limpieza dejó de ser de mejor esfuerzo: borra también el rastro en la
  * bitácora, cuenta lo que queda y LANZA si no es cero.
  */
@@ -674,6 +673,9 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
       await expect(candidato).toContainText("invitación enviada");
       // Sin respuesta no hay lado que decir.
       await expect(candidato).not.toContainText(/respondida por|anotada por/);
+      // I-19 (#357): la dueña no registra la respuesta; la fila dice quién la da.
+      await expect(candidato).toContainText("La responde la organización invitada");
+      await expect(candidato.getByRole("button", { name: /Registrar que/ })).toHaveCount(0);
 
       // El oráculo: la creó el API con la sesión de Rodrigo, y el motor la selló.
       await expect.poll(() => valor(`SELECT count(*)::text ${deEsteDesafio}`), { timeout: 15_000 }).toBe("1");
@@ -754,13 +756,15 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
       await sinInfraccionesGraves(duena, "ficha de la dueña, con la respuesta de la invitada");
 
       /*
-       * Lo que el texto junto al campo le dijo a la invitada: que su nota «sale
-       * en la descarga de los datos» de quien invitó. Se mide si Rodrigo puede
-       * pedir esa descarga; si su rol no puede, queda dicho que no se midió.
+       * Lo que el texto junto al campo le dijo a la invitada: que quien invitó
+       * todavía no lee su nota, ni en pantalla ni en la descarga de sus datos
+       * (I-19, #357; hasta ese día decía que sí salía en la descarga). Se mide
+       * si Rodrigo puede pedir esa descarga; si su rol no puede, queda dicho que
+       * no se midió.
        */
       const descarga = await ctxDuena.request.get("/api/v1/mi-organizacion/datos");
       if (descarga.ok()) {
-        expect(await descarga.text(), "la descarga de quien invita no trae la nota de la invitada").toContain(NOTA);
+        expect(await descarga.text(), "la descarga de quien invita trae la nota que escribió la invitada").not.toContain(NOTA);
       } else {
         test.info().annotations.push({
           type: "NO MEDIDO",
@@ -774,17 +778,23 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
   });
 
   /*
-   * W-1 del CONTRA, con el API de verdad. La dueña tiene la ficha abierta; la
-   * invitada responde por su cuenta; la dueña, que sigue viendo «enviada»,
-   * anota encima. El servidor contesta 409 y no pisa nada (C-2). Hasta el
-   * 13-10-2026 la pantalla pintaba la frase —«vuelve a cargar los candidatos»—
-   * y dejaba la fila como estaba.
+   * I-19 (#357, concilio del 14-10-2026; interina a ratificar por el dueño).
+   * SÓLO RESPONDE LA INVITADA. Hasta ese día aquí había dos pruebas que medían
+   * lo que hacía la dueña al «registrar que aceptó / rechazó» desde su ficha:
+   * W-1 (la invitada respondía antes y el 409 ponía la lista al día) y Q-1 (la
+   * nota con que la dueña registraba un rechazo). Esos botones se retiraron y
+   * el API responde 403 a quien invita a otra organización. Lo que se mide
+   * ahora es lo que queda: la fila de la dueña no ofrece responder y lo dice;
+   * por el API, la dueña recibe 403 y la fila no cambia; y la invitada responde
+   * por su cuenta y la dueña lo lee al recargar.
+   *
+   * ESCRITA Y NO EJECUTADA el 14-10-2026 (#357): correrla es del supervisor.
    */
-  test("W-1: con la ficha de la dueña abierta, la invitada responde; al anotar encima, la lista se pone al día sola y nada se pisa", async ({
+  test("I-19: la dueña no registra la respuesta (sin botón, y 403 por el API); la invitada responde y la dueña lo lee", async ({
     browser,
   }) => {
     test.setTimeout(180_000);
-    const titulo = `${MARCA} lista al dia`;
+    const titulo = `${MARCA} solo responde la invitada`;
     const { desafio, invitacion } = desafioConInvitacion(titulo);
     const deLaInvitacion = `FROM collaboration_invitation WHERE id=${lit(invitacion)}`;
 
@@ -796,9 +806,21 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
       await duena.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
       const fila = filaDelCandidato(duena);
       await expect(fila).toContainText("invitación enviada");
-      await expect(fila.getByRole("button", { name: "Registrar que aceptó" })).toBeVisible();
+      await expect(fila).toContainText("La responde la organización invitada");
+      await expect(fila.getByRole("button", { name: /Registrar que/ })).toHaveCount(0);
+      await expect(fila.getByLabel(/Qué dijeron al rechazar/)).toHaveCount(0);
+      await sinInfraccionesGraves(duena, "ficha de la dueña, con la invitación enviada y sin botones de respuesta");
 
-      // Mientras tanto, la invitada rechaza desde su ficha.
+      // Por el API, con la sesión de la dueña: 403, y la fila no cambia.
+      const directo = await ctxDuena.request.post(`/api/v1/collaboration-invitations/${invitacion}/actions/respond`, {
+        data: { response: "aceptada", note: `${MARCA} dijeron que sí por teléfono` },
+      });
+      expect(directo.status(), "quien invita registró la respuesta de la invitada").toBe(403);
+      expect(valor(`SELECT status || '|' || coalesce(responded_side, 'sin lado') ${deLaInvitacion}`)).toBe(
+        "enviada|sin lado",
+      );
+
+      // La invitada responde desde su ficha.
       await entrarComo(ctxInvitada, "maria");
       const invitada = await ctxInvitada.newPage();
       await invitada.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
@@ -806,112 +828,16 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
       await bloque.getByRole("button", { name: "Rechazar…" }).click();
       await invitada.getByRole("dialog").getByRole("button", { name: "Sí, rechazar la invitación" }).click();
       await expect.poll(() => estadoDe(invitacion), { timeout: 15_000 }).toBe("rechazada");
-      respuestaAuditada(desafio, 'rechazada');
+      respuestaAuditada(desafio, "rechazada");
 
-      // La dueña, con la lista vieja, anota que aceptó.
-      const conflicto = duena.waitForResponse((r) =>
-        new URL(r.url()).pathname === `/api/v1/collaboration-invitations/${invitacion}/actions/respond` &&
-        r.request().method() === 'POST',
-      );
-      await fila.getByRole("button", { name: "Registrar que aceptó" }).click();
-      expect((await conflicto).status(), 'la respuesta concurrente debe ser HTTP 409').toBe(409);
-
-      // La frase del servidor, tal cual…
-      await expect(duena.getByRole("alert").filter({ hasText: /ya no está pendiente/ })).toBeVisible();
-      // …y la fila al día SIN recargar la página: rechazada, y por la invitada.
-      await expect(fila).toContainText("invitación rechazada, respondida por la organización invitada");
-      await expect(fila.getByRole("button", { name: /Registrar que/ })).toHaveCount(0);
-      await expect(duena.getByRole("status").filter({ hasText: "Registrada la aceptación." })).toHaveCount(0);
-
-      // Y en la base no se pisó nada: sigue rechazada, del lado de la invitada.
+      // La dueña lo lee al recargar: rechazada, y por la invitada.
+      await duena.reload({ waitUntil: "networkidle" });
+      await expect(filaDelCandidato(duena)).toContainText("invitación rechazada, respondida por la organización invitada");
+      await expect(filaDelCandidato(duena)).not.toContainText("La responde la organización invitada");
       expect(
         valor(`SELECT status || '|' || responded_side || '|' || responded_by::text ${deLaInvitacion}`),
-        "la anotación de quien invita pisó la respuesta de la invitada",
+        "la respuesta no quedó del lado de la invitada, con su persona",
       ).toBe(`rechazada|invitada|${MARIA}`);
-      respuestaAuditada(desafio, 'rechazada');
-    } finally {
-      await ctxDuena.close();
-      await ctxInvitada.close();
-    }
-  });
-
-  /*
-   * Q-1 del CONTRA, el otro sitio donde se escribe una nota: quien invita, al
-   * registrar un rechazo. El texto junto al campo dice que la organización
-   * invitada NO la leerá. Eso se LEYÓ de la política de la 0089 (la invitada
-   * lee su invitación sólo mientras está vigente) y aquí se mide: si un día la
-   * invitada pasa a leer esa nota, esta prueba se pone roja y el texto cambia.
-   */
-  test("Q-1: la nota con que quien invita registra un rechazo dice quién la leerá, y la invitada no la lee", async ({
-    browser,
-  }) => {
-    test.setTimeout(180_000);
-    const titulo = `${MARCA} nota de quien invita`;
-    const NOTA_DE_QUIEN_INVITA = `${MARCA} dijeron por teléfono que este semestre no pueden`;
-    const { desafio, invitacion } = desafioConInvitacion(titulo);
-    const deLaInvitacion = `FROM collaboration_invitation WHERE id=${lit(invitacion)}`;
-
-    const ctxDuena = await browser.newContext();
-    const ctxInvitada = await browser.newContext();
-    try {
-      await entrarComo(ctxDuena, "rodrigo");
-      const duena = await ctxDuena.newPage();
-      await duena.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
-      const fila = filaDelCandidato(duena);
-      await fila.getByRole("button", { name: "Registrar que rechazó" }).click();
-
-      // Junto al campo, en texto, y como descripción del campo.
-      const campo = fila.getByLabel(/Qué dijeron al rechazar/);
-      const quien = fila.getByText("Quién leerá esta nota:").locator("xpath=..");
-      await expect(quien).toBeVisible();
-      await expect(quien).toContainText(/las personas de tu organización/);
-      await expect(quien).toContainText(/no la leerá: con el rechazo registrado deja de ver esta invitación/);
-      const idDelTexto = await quien.getAttribute("id");
-      expect(idDelTexto, "el texto de quién leerá la nota no tiene id").toBeTruthy();
-      expect(((await campo.getAttribute("aria-describedby")) ?? "").split(/\s+/)).toContain(idDelTexto);
-      await sinInfraccionesGraves(duena, "ficha de la dueña, con el campo de la nota del rechazo abierto");
-
-      await campo.fill(NOTA_DE_QUIEN_INVITA);
-      await fila.getByRole("button", { name: "Registrar el rechazo" }).click();
-      await expect.poll(() => estadoDe(invitacion), { timeout: 15_000 }).toBe("rechazada");
-      expect(valor(`SELECT responded_side || '|' || response_note ${deLaInvitacion}`)).toBe(
-        `quien_invita|${NOTA_DE_QUIEN_INVITA}`,
-      );
-      // A quien invita se le recuerda que lo anotó ella, no la otra parte.
-      await expect(fila).toContainText("invitación rechazada, anotada por quien invita");
-
-      // La invitada no la lee: ni por la ficha, ni por su lista, ni por el API.
-      await entrarComo(ctxInvitada, "maria");
-      const ficha = await ctxInvitada.request.get(`/api/v1/challenges/${desafio}`);
-      expect(ficha.status(), "la invitada sigue leyendo un desafío cuya invitación figura rechazada").toBe(404);
-      const lista = await ctxInvitada.request.get("/api/v1/challenges?scope=invited");
-      expect(lista.ok(), `la lista de la invitada respondió ${lista.status()}`).toBe(true);
-      const cuerpoDeLaLista = await lista.text();
-      expect(cuerpoDeLaLista).not.toContain(NOTA_DE_QUIEN_INVITA);
-      expect(cuerpoDeLaLista).not.toContain(desafio);
-
-      const invitada = await ctxInvitada.newPage();
-      await invitada.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
-      await expect(invitada.getByRole("heading", { level: 1, name: "Desafío no disponible" })).toBeVisible();
-      await expect(invitada.locator("main")).not.toContainText(NOTA_DE_QUIEN_INVITA);
-
-      // Las dos descargas de datos, si cada rol puede pedir la suya: la de
-      // quien invita trae la nota (es lo que dice el texto); la de la invitada, no.
-      const descargas = [
-        { de: "la invitada", respuesta: await ctxInvitada.request.get("/api/v1/mi-organizacion/datos"), trae: false },
-        { de: "quien invita", respuesta: await ctxDuena.request.get("/api/v1/mi-organizacion/datos"), trae: true },
-      ];
-      for (const { de, respuesta, trae } of descargas) {
-        if (!respuesta.ok()) {
-          test.info().annotations.push({
-            type: "NO MEDIDO",
-            description: `la descarga de datos de ${de} respondió ${respuesta.status()}: no se comprobó la nota en ella`,
-          });
-          continue;
-        }
-        const laTrae = (await respuesta.text()).includes(NOTA_DE_QUIEN_INVITA);
-        expect(laTrae, `la descarga de datos de ${de}: ¿trae la nota de quien invita?`).toBe(trae);
-      }
     } finally {
       await ctxDuena.close();
       await ctxInvitada.close();
