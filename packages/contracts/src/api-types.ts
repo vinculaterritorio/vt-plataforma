@@ -149,7 +149,11 @@ export interface Challenge {
    * gestiona (la Secretaría Técnica de la región, por la 0095), `shortlist` lo
    * sigue (la dueña: lista corta e invitaciones), `null` no lo lee. Lo calcula
    * el servidor; la pantalla decide con esto qué ofrece. Opcional por lo mismo
-   * que `access`.
+   * que `access`. Desde #353 (0100) las rutas dicen lo mismo: con `shortlist`
+   * cada ruta de gestión (`match.manage`) responde 403 y
+   * `GET /challenges/{id}/candidates` trae sólo los candidatos `en_shortlist`;
+   * `manage` exige además el rol `gestor_regional` en una organización
+   * `operador` (TIPO_QUE_GESTIONA_EL_MATCHING).
    */
   matchingAccess?: ChallengeMatchingAccess | null;
   /**

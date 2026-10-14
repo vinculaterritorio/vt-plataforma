@@ -99,9 +99,17 @@ const comoInvitacionRespondidaPorLaInvitada = (f: Row) => ({
 
 @Controller("challenges")
 export class MatchingController {
-  /** RF-001. Búsqueda estructurada; el criterio de compatibilidad no se inventa. */
+  /**
+   * RF-001. Búsqueda estructurada; el criterio de compatibilidad no se inventa.
+   *
+   * `match.manage` desde #353, y no `match.view`: buscar compatibles es el
+   * primer paso de gestionar el matching —es lo que se propone después—, y lo
+   * gestiona la Secretaría Técnica (L-214). La empresa dueña lee su lista corta
+   * (`GET :id/candidates`); un ranking de capacidades para su desafío es otra
+   * lista de «propuestos» que el dueño decidió que no ve.
+   */
   @Get(":id/compatible-capabilities")
-  @RequirePolicy("match.view")
+  @RequirePolicy("match.manage")
   async compatibles(@Param("id", IdDeRuta) id: string, @Req() req: Request, @Query("q") q?: string) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
@@ -217,14 +225,17 @@ export class MatchItemsController {
   /**
    * RF-007. Sólo aceptar o rechazar: la expiración la pone el tiempo.
    *
-   * Desde la 0089 (#343) la usan DOS organizaciones: la que invita, que anota
-   * la respuesta que le dieron, y la INVITADA, que responde la que recibió. El
-   * servicio elige el camino por de quién es la invitación; aquí sólo se decide
-   * qué campos recibe cada una.
+   * La responde la INVITADA (#343, I-19): la organización que la recibió, que
+   * puede ser la propia dueña del desafío cuando la Secretaría Técnica la invitó
+   * por una capacidad suya (#352 H1). Quien invita a OTRA organización recibe
+   * 403 del servicio. Por eso desde #353 va con `match.respond` y no con
+   * `match.manage`: gestionar el matching es de la Secretaría Técnica, y con esa
+   * policy ninguna invitada podría responder. El servicio elige el camino por de
+   * quién es la invitación; aquí sólo se decide qué campos recibe cada una.
    */
   @Post("collaboration-invitations/:id/actions/respond")
   @HttpCode(200)
-  @RequirePolicy("match.manage")
+  @RequirePolicy("match.respond")
   async responder(
     @Param("id", IdDeRuta) id: string,
     @Body() body: { response?: string; note?: string },

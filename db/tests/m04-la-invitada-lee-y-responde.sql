@@ -35,6 +35,27 @@
 -- Requisitos: VT-M04-RF-006, VT-M04-RF-007, VT-IAM-RF-009, VT-M03-RF-008 (P0),
 -- VT-SEC-TEN-001, VT-SEC-TEN-004.
 --
+-- DESDE LA 0100 (#353, L-214) LA EMPRESA YA NO ESCRIBE SU MATCHING. Lo gestiona
+-- la Secretaría Técnica (0095), y la dueña de un desafío que no es `operador`
+-- sólo LEE su lista corta y sus invitaciones. Hasta la 0100 esta suite montaba
+-- su corpus escribiendo como Agrícola —candidatos, invitaciones, y ataques de
+-- «quien invita»— y como UBB, que se invitaba a sí misma. Con la 0100 esas
+-- escrituras ya no entran como `vt_app_runtime`. Se resuelve así, y se dice:
+--   · lo que es PARTIDA (candidatos en lista corta, invitaciones en estados que
+--     hoy ningún camino de la aplicación produce —vencidas, expiradas, fechadas
+--     atrás—) lo planta el superusuario, SIN RLS pero CON el inquilino de quien
+--     escribía: los disparadores (el sello de la 0089, las reglas de la
+--     respuesta de la 0089/0094/0096/0098) corren igual, porque miran el
+--     inquilino, no el rol;
+--   · los ATAQUES de quien invita (INV-01, INV-18, INV-20, INV-21) siguen
+--     midiendo esos disparadores, también sin RLS: son la barrera de cualquier
+--     dueña que pueda escribir, y desde la 0100 ésa es sólo un operador. Que la
+--     empresa ya no llegue a ellos —RLS la deja en cero filas antes— lo dicen
+--     INV-15b, INV-15c e INV-17c aquí, y entero `m04-la-empresa-lee-su-matching.sql`;
+--   · lo que mide a la INVITADA sigue como `vt_app_runtime`, con su alcance:
+--     nada de eso cambió.
+-- Cada bloque sin RLS va entre `RESET ROLE` y `SET ROLE vt_app_runtime`.
+--
 -- Se ejecuta como `vt_app_runtime` (sin superusuario y sin BYPASSRLS) sobre la
 -- base con el seed de desarrollo, y monta su corpus por el camino real: cada
 -- organización escribe con su inquilino, el desafío recorre el grafo de la 0036
@@ -46,7 +67,7 @@
 -- suite está en rojo aunque no haya ninguna FALLA. Hasta el 13-10-2026 esta
 -- suite, cortada a la altura de INV-08, daba verde (Q-4 de #343). Al añadir
 -- casos el número SUBE; no se baja sin decir en el commit qué caso se quitó.
--- juez: al menos 126 PASA
+-- juez: al menos 128 PASA
 
 \set ON_ERROR_STOP on
 -- Los mensajes del motor, en su idioma de origen, sea cual sea el de la
@@ -248,8 +269,9 @@ BEGIN;
    WHERE id IN (:'D1', :'D2', :'D3', :'D4');
 COMMIT;
 
-\echo '== Agrícola pone ocho candidatos en lista corta. C12 (UBB en D1) NUNCA recibirá invitación =='
+\echo '== Partida: ocho candidatos en lista corta de Agrícola (sin RLS, 0100). C12 (UBB en D1) NUNCA recibirá invitación =='
 BEGIN;
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES
     (:'C11', :'AGRI', :'D1', :'K1', 'manual', 'Tienen camara de frio experimental.',   'en_shortlist', :'RODRIGO', now(), :'RODRIGO'),
@@ -260,11 +282,14 @@ BEGIN;
     (:'C25', :'AGRI', :'D2', :'K5', 'manual', 'Modelan rutas de despacho en frio.',   'en_shortlist', :'RODRIGO', now(), :'RODRIGO'),
     (:'C31', :'AGRI', :'D3', :'K1', 'manual', 'Podrian medir humedad en el predio.',  'en_shortlist', :'RODRIGO', now(), :'RODRIGO'),
     (:'C42', :'AGRI', :'D4', :'K2', 'manual', 'Desarrollan envases compostables.',    'en_shortlist', :'RODRIGO', now(), :'RODRIGO');
+  SET ROLE vt_app_runtime;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
 \echo 'INV-01 — EL SELLO LO PONE EL MOTOR: a quién se invitó, a qué desafío y por qué capacidad'
 BEGIN;
+  -- Sin RLS (0100): el sello es del disparador y vale para quien escriba.
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   -- Como invita el API: sin nombrar las tres columnas.
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, message, sent_by, expires_at)
@@ -301,6 +326,7 @@ BEGIN;
            pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET candidate_id = %L WHERE id = %L', :'C31', :'I1')),
            '23514 collaboration_invitation_destino_sellado', 'INV-01f',
            'ni de qué candidato cuelga') AS resultado;
+  SET ROLE vt_app_runtime;
 COMMIT;
 
 \echo 'INV-02 — no se invita por una capacidad que su dueña retiró, ni por un candidato que no se lee'
@@ -442,8 +468,9 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo '== Agrícola deja una invitación en cada estado que NO es vigente, y dos aceptadas =='
+\echo '== Partida: una invitación de Agrícola en cada estado que NO es vigente, y dos aceptadas (sin RLS, 0100) =='
 BEGIN;
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT pg_temp.persona(:'RODRIGO');
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, sent_at, expires_at,
@@ -469,6 +496,7 @@ BEGIN;
     -- respondida, que la base admite (límite declarado en la 0096 y la 0098).
     (:'I8',  :'AGRI', :'C16', 'enviada',   :'RODRIGO', now() - interval '30 days', now() + interval '1 day',
      NULL, NULL, NULL);
+  SET ROLE vt_app_runtime;
 COMMIT;
 BEGIN;
   -- Las invitadas responden las suyas, con su alcance y su persona.
@@ -484,8 +512,11 @@ BEGIN;
    WHERE id = :'I8';
 COMMIT;
 BEGIN;
+  -- El paso del tiempo, sin RLS: desde la 0100 la empresa no mueve el plazo.
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   UPDATE collaboration_invitation SET expires_at = now() - interval '16 days' WHERE id = :'I8';
+  SET ROLE vt_app_runtime;
   -- Que las dos respuestas entraron: si no, los casos de abajo medirían otra cosa.
   SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
                      WHERE (id = :'I7' AND status = 'rechazada' AND responded_side = 'invitada')
@@ -567,8 +598,9 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo '== Agrícola invita a UnACh a D3 y a D4, y a UBB a D1, para los ataques de respuesta =='
+\echo '== Partida: invitaciones de Agrícola a UnACh en D3, y a UBB en D1 y D2, para los ataques de respuesta (sin RLS, 0100) =='
 BEGIN;
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   -- I9: a UnACh sobre D3 (la vencida I5 no bloquea reinvitar: RF-010).
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, message, sent_by, expires_at)
@@ -579,6 +611,7 @@ BEGIN;
   -- I11: a UBB sobre D2, que se va a cerrar.
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at)
   VALUES (:'I11', :'AGRI', :'C25', :'RODRIGO', now() + interval '14 days');
+  SET ROLE vt_app_runtime;
 COMMIT;
 
 \echo 'INV-10 — reinvitar tras una vencida vuelve a abrir la lectura (RF-010)'
@@ -785,7 +818,7 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo 'INV-15 — LA DUEÑA NO PIERDE NADA: lee lo suyo y caduca; desde la 0098 (I-19) ya no anota la respuesta de la invitada, que la da ella'
+\echo 'INV-15 — LA DUEÑA LEE LO SUYO; desde la 0100 (#353) ya no caduca ni escribe nada, y desde la 0098 (I-19) la respuesta la da la invitada'
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE organization_id = :'AGRI') = 5
@@ -793,21 +826,37 @@ BEGIN;
                AND (SELECT count(*) FROM collaboration_invitation) = 9
     THEN 'PASA  INV-15a (lee sus 5 desafíos, sus 8 candidatos y sus 9 invitaciones, vigentes o no)'
     ELSE 'FALLA INV-15a (la empresa dejó de leer algo suyo)' END AS resultado;
-  WITH caducadas AS (
-    UPDATE collaboration_invitation SET status = 'expirada'
-     WHERE status = 'enviada' AND expires_at < now() RETURNING id)
-  SELECT CASE WHEN (SELECT count(*) FROM caducadas WHERE id = :'I5') = 1 AND (SELECT count(*) FROM caducadas) = 1
-    THEN 'PASA  INV-15b (materializa la vencida, como hace el API al abrir la pantalla)'
-    ELSE 'FALLA INV-15b (la empresa no pudo caducar su invitación vencida, o caducó otras)' END AS resultado;
+  -- Hasta la 0100 este caso afirmaba «materializa la vencida, como hace el API
+  -- al abrir la pantalla». Desde la 0100 la empresa no actualiza ninguna
+  -- invitación: la ruta es de quien gestiona (`match.manage`) y RLS la deja en
+  -- cero filas. La vigencia sigue calculándose con el reloj (INV-08a). Quién la
+  -- materializa desde la Secretaría Técnica es #368.
+  SELECT CASE pg_temp.intento_con_motivo(
+                'UPDATE collaboration_invitation SET status = ''expirada'' WHERE status = ''enviada'' AND expires_at < now()')
+    WHEN 'cero' THEN 'PASA  INV-15b (desde la 0100 la empresa ya no materializa sus vencidas: 0 filas)'
+    ELSE 'FALLA INV-15b (la empresa sigue escribiendo sus invitaciones, o no fue RLS quien lo impidió)' END AS resultado;
   -- Hasta la 0098 este caso afirmaba lo contrario: «y sigue pudiendo anotar
   -- ella la respuesta, como antes de la 0089». I-19 (#357) lo retiró del API, y
-  -- la 0098 de la base: una invitación a otra organización la responde ella.
+  -- la 0098 de la base (lo mide INV-20f, sin RLS). Desde la 0100, además, la
+  -- empresa no llega ni al disparador: RLS la deja en cero filas.
   SELECT pg_temp.persona(:'RODRIGO');
-  SELECT pg_temp.debe_rechazarlo(
-           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('rechazada', 'quien_invita', :'RODRIGO')
-                                      || format(', response_note = ''Lo dijeron por telefono.'' WHERE id = %L', :'I9')),
-           'collaboration_invitation_solo_responde_la_invitada', 'INV-15c',
-           'y ya NO anota ella la respuesta de una invitación a otra organización (I-19, 0098): la responde la invitada') AS resultado;
+  SELECT CASE pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('rechazada', 'quien_invita', :'RODRIGO')
+                                         || format(', response_note = ''Lo dijeron por telefono.'' WHERE id = %L', :'I9'))
+    WHEN 'cero' THEN 'PASA  INV-15c (y ya NO anota ella la respuesta de una invitación a otra organización: desde la 0100, 0 filas; la responde la invitada)'
+    ELSE 'FALLA INV-15c (la empresa anotó la respuesta de la invitada, o no fue RLS quien lo impidió)' END AS resultado;
+COMMIT;
+BEGIN;
+  -- La partida que sigue (INV-18e) necesita I5 MATERIALIZADA: lo hace el
+  -- superusuario, sin RLS, como lo hará quien gestiona (#368).
+  RESET ROLE;
+  SELECT pg_temp.soy(:'AGRI', '');
+  WITH caducadas AS (
+    UPDATE collaboration_invitation SET status = 'expirada'
+     WHERE status = 'enviada' AND expires_at < now() AND organization_id = :'AGRI' RETURNING id)
+  SELECT CASE WHEN (SELECT count(*) FROM caducadas WHERE id = :'I5') = 1 AND (SELECT count(*) FROM caducadas) = 1
+    THEN 'PASA  INV-15e (partida: I5 queda expirada, y ninguna otra)'
+    ELSE 'FALLA INV-15e (la partida no materializó I5, o materializó otras)' END AS resultado;
+  SET ROLE vt_app_runtime;
 COMMIT;
 BEGIN;
   -- La respuesta la da UnACh, que es la invitada: I9 queda rechazada, como la
@@ -847,7 +896,7 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo 'INV-17 — una organización que se invita a sí misma sigue por el camino de siempre'
+\echo 'INV-17 — una invitación a la propia organización la responde ella, como invitada (desde la 0100, no como dueña)'
 BEGIN;
   SELECT pg_temp.soy(:'UBB', '');
   INSERT INTO challenge (id, organization_id, created_by, title, objective, scope)
@@ -862,22 +911,34 @@ COMMIT;
 BEGIN;
   SELECT pg_temp.soy(:'UBB', '');
   UPDATE challenge SET status = 'published', visibility = 'ecosystem', sent_to_matching_at = now(), updated_at = now() WHERE id = :'DU';
+  -- Desde la 0100 UBB, universidad, no escribe su matching: la partida la planta
+  -- el superusuario. En el producto es la Secretaría Técnica la que invita en
+  -- nombre de UBB una capacidad de la propia UBB (0095, #352 H1).
+  RESET ROLE;
   INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by)
   VALUES (:'CU', :'UBB', :'DU', :'K2', 'manual', 'Nuestro propio centro sirve para esto.', 'en_shortlist', :'CARLA', now(), :'CARLA');
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at)
   VALUES (:'IU', :'UBB', :'CU', :'CARLA', now() + interval '14 days');
-  -- Es las dos partes a la vez. El API la lleva por el camino de quien invita,
-  -- y eso es lo que queda escrito.
+  SET ROLE vt_app_runtime;
   SELECT pg_temp.persona(:'CARLA');
+  -- #353 (0100). Como DUEÑA, sin alcance, ya no la responde: RLS no le da a una
+  -- universidad dueña ninguna escritura sobre sus invitaciones.
+  SELECT CASE pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'CARLA') || format(' WHERE id = %L', :'IU'))
+    WHEN 'cero' THEN 'PASA  INV-17c (como dueña, sin alcance, ya no responde la invitación a sí misma: 0 filas, 0100)'
+    ELSE 'FALLA INV-17c (una dueña que no es operador sigue escribiendo su invitación, o no fue RLS quien lo impidió)' END AS resultado;
+  -- Pero la RESPONDE COMO INVITADA, con el alcance de invitación: es la regla
+  -- de #343 e I-19 —responde la invitada— y el corte de #353 no la quita. Es lo
+  -- que hace el API desde #353 (`responderInvitacion`, primer camino).
+  SELECT pg_temp.soy(:'UBB', 'invitacion');
   WITH respuesta AS (
     UPDATE collaboration_invitation
-       SET status = 'aceptada', responded_at = now(), responded_side = 'quien_invita', responded_by = :'CARLA'
+       SET status = 'aceptada', responded_at = now(), responded_side = 'invitada', responded_by = :'CARLA'
      WHERE id = :'IU'
     RETURNING status, invited_organization_id, organization_id, responded_side)
   SELECT CASE WHEN (SELECT count(*) FROM respuesta WHERE status = 'aceptada' AND invited_organization_id = organization_id
-                       AND responded_side = 'quien_invita') = 1
-    THEN 'PASA  INV-17a (invitada y dueña son la misma: responde sin declarar ningún alcance)'
-    ELSE 'FALLA INV-17a (una organización no pudo responder la invitación que se hizo a sí misma)' END AS resultado;
+                       AND responded_side = 'invitada') = 1
+    THEN 'PASA  INV-17a (invitada y dueña son la misma: la responde como invitada, con el alcance de invitación)'
+    ELSE 'FALLA INV-17a (una organización no pudo responder como invitada la invitación que recibió de su propio desafío)' END AS resultado;
   -- Y eso no le abre nada a nadie más.
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'DU') = 0
@@ -894,6 +955,9 @@ COMMIT;
 -- la barrera que sigue en pie si el servicio se equivoca.
 \echo 'INV-18 — UNA RESPUESTA YA DADA NO SE REESCRIBE (C-2): tampoco quien invita, ni de expirada a aceptada'
 BEGIN;
+  -- Sin RLS (0100): la regla es del disparador y vale para cualquier dueña que
+  -- escriba; con RLS la empresa ni llega (INV-15c).
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT pg_temp.persona(:'RODRIGO');
   -- Los intentos son respuestas bien formadas de quien invita —su lado, su
@@ -945,6 +1009,7 @@ BEGIN;
                             AND responded_side IS NULL AND responded_by IS NULL)) = 3
     THEN 'PASA  INV-18f (las dos respuestas siguen como las dio la invitada, con su nota, su hora y quién respondió, y la expirada sigue expirada)'
     ELSE 'FALLA INV-18f (algún intento de quien invita dejó huella en una respuesta ya dada)' END AS resultado;
+  SET ROLE vt_app_runtime;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -981,8 +1046,11 @@ COMMIT;
 -- DESDE LA 0098 (I-19, #357) EL LÍMITE SE REDUCE: la dueña todavía REABRE una
 -- respondida (paso 1; retirar es C-7, sin decidir), pero ya no la RESPONDE
 -- (paso 3): una invitación a otra organización la responde la invitada.
-\echo 'INV-18g — LÍMITE CONOCIDO (N-1), reducido por la 0098: por SQL la dueña reabre una respondida, pero ya no la responde, ni como la invitada ni como ella'
+\echo 'INV-18g — LÍMITE CONOCIDO (N-1), reducido por la 0098 y la 0100: por SQL sólo una dueña que puede escribir (desde la 0100, un operador) reabre una respondida, y ya no la responde'
 BEGIN;
+  -- DESDE LA 0100 la empresa ni la reabre (RLS, cero filas). El límite queda
+  -- para la dueña que todavía escribe —un operador—, y se mide sin RLS.
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT pg_temp.persona(:'RODRIGO');
   SELECT set_config('vt.inv18g_reabrir', pg_temp.intento_con_motivo(format(
@@ -1038,6 +1106,11 @@ BEGIN;
   -- Andes cuelga un candidato suyo, en lista corta, del desafío D3 de Agrícola
   -- con la capacidad compartida de UBB, e intenta invitar sobre él.
   SELECT pg_temp.soy(:'ANDES', '');
+  -- Desde la 0100 una empresa no escribe candidatos ni invitaciones: la base la
+  -- para por RLS antes de llegar a la clave compuesta. Para seguir midiendo LA
+  -- CLAVE, el candidato cruzado y las invitaciones sobre él se escriben sin RLS
+  -- (RESET ROLE), con el inquilino de Andes.
+  RESET ROLE;
   SELECT set_config('vt.inv19_cx', pg_temp.intento_con_motivo(format(
            'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes sobre un desafío ajeno.'', ''en_shortlist'', %L, now(), %L)',
            :'CX', :'ANDES', :'D3', :'K5', :'MARIA', :'MARIA')), true) AS "el candidato cruzado";
@@ -1065,6 +1138,7 @@ BEGIN;
     WHEN 'aceptado'
       THEN 'FALLA INV-19b (Andes envió una invitación a UBB sobre el desafío de Agrícola)'
     ELSE 'FALLA INV-19b (la invitación cruzada no entró, pero NO por la clave compuesta [' || current_setting('vt.inv19_ix') || ']: el caso no mide lo que dice)' END AS resultado;
+  SET ROLE vt_app_runtime;
 
   -- Lo que importa: qué lee UBB después.
   SELECT pg_temp.soy(:'UBB', 'invitacion');
@@ -1079,6 +1153,7 @@ BEGIN;
   SELECT pg_temp.soy(:'ANDES', '');
   INSERT INTO capability (id, organization_id, subject_type, title, visibility, created_by)
   VALUES (:'K9', :'ANDES', 'organizacion', 'Consultoria de procesos', 'institucional', :'MARIA');
+  RESET ROLE;
   SELECT set_config('vt.inv19_cy', pg_temp.intento_con_motivo(format(
            'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes con capacidad propia.'', ''en_shortlist'', %L, now(), %L)',
            :'CY', :'ANDES', :'D3', :'K9', :'MARIA', :'MARIA')), true) AS "el candidato cruzado con capacidad propia";
@@ -1096,6 +1171,7 @@ BEGIN;
     WHEN 'aceptado'
       THEN 'FALLA INV-19e (Andes se envió a sí misma una invitación sobre el desafío de Agrícola)'
     ELSE 'FALLA INV-19e (la invitación a sí misma no entró, pero NO por la clave compuesta [' || current_setting('vt.inv19_iy') || ']: el caso no mide lo que dice)' END AS resultado;
+  SET ROLE vt_app_runtime;
   SELECT pg_temp.soy(:'ANDES', 'invitacion');
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D3') = 0
     THEN 'PASA  INV-19f (y con el alcance declarado sigue sin leerlo)'
@@ -1126,6 +1202,9 @@ COMMIT;
 \set IU2 '13430000-0000-4000-8000-0000000000f2'
 \echo 'INV-20 — QUIÉN RESPONDIÓ QUEDA EN LA FILA (P8): quien invita no firma por la invitada, ni nadie por otra persona, ni al nacer la invitación'
 BEGIN;
+  -- Sin RLS (0100): son las reglas del disparador para quien invita; con RLS la
+  -- empresa y la universidad dueñas ya no escriben (INV-15c, INV-17c).
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT pg_temp.persona(:'RODRIGO');
   -- I10: de Agrícola a UBB, enviada y en plazo. Su dueña intenta anotarle una respuesta.
@@ -1225,6 +1304,7 @@ BEGIN;
                        AND responded_side = 'quien_invita' AND responded_by = :'CARLA') = 1
     THEN 'PASA  INV-20j (de C12 queda una sola invitación, sin respuesta; y la invitación a sí misma, rechazada y atribuida a quien la respondió)'
     ELSE 'FALLA INV-20j (algún intento dejó una invitación de más, respondió I10, o cambió quién respondió IU2)' END AS resultado;
+  SET ROLE vt_app_runtime;
 COMMIT;
 
 -- EL DOMINIO DEL LADO, SIN EL DISPARADOR. En operación normal a `responded_side`
@@ -1254,15 +1334,16 @@ BEGIN;
       THEN 'PASA  INV-20k (sin el disparador, un lado que no es ni invitada ni quien_invita lo rechaza el CHECK)'
     ELSE 'FALLA INV-20k (sin el disparador entró un lado que no existe, o lo rechazó otra cosa [' || current_setting('vt.inv20k_ataque') || '])' END AS resultado;
 ROLLBACK;
-SET ROLE vt_app_runtime;
 BEGIN;
   -- Deshecho: el disparador vuelve a estar encendido y la fila como quedó en INV-20j.
+  -- Sigue sin RLS: desde la 0100 UBB, dueña, ni llega al disparador.
   SELECT pg_temp.soy(:'UBB', '');
   SELECT pg_temp.debe_rechazarlo(
            pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET responded_side = ''invitada'' WHERE id = %L', :'IU2')),
            'collaboration_invitation_solo_se_responde_la_pendiente', 'INV-20l',
            'el caso anterior se deshizo: el disparador vuelve a rechazar que se cambie el lado de una respondida') AS resultado;
 COMMIT;
+SET ROLE vt_app_runtime;
 
 -- ---------------------------------------------------------------------------
 -- Q-5 del CONTRA (#343, 13-10-2026). La hora de la respuesta sólo se le exigía a
@@ -1276,6 +1357,8 @@ COMMIT;
 -- los cuatro que fijan la igualdad exacta (INV-21h a k), otras 4.
 \echo 'INV-21 — LA HORA DE LA RESPUESTA ES LA DE LA TRANSACCIÓN, TAMBIÉN PARA QUIEN INVITA (Q-5): ni atrás, ni adelante, ni sin hora, ni al nacer, ni por un microsegundo'
 BEGIN;
+  -- Sin RLS (0100): la hora es regla del disparador para cualquier dueña que escriba.
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT pg_temp.persona(:'RODRIGO');
   -- I11: de Agrícola a UBB, enviada y en plazo. Todo lo demás va en regla: su
@@ -1359,6 +1442,7 @@ BEGIN;
                AND (SELECT count(*) FROM collaboration_invitation WHERE candidate_id = :'C12') = 1
     THEN 'PASA  INV-21e (tras los ocho intentos la invitación sigue enviada, y no nació ninguna de más)'
     ELSE 'FALLA INV-21e (algún intento de fechar la respuesta dejó huella)' END AS resultado;
+  SET ROLE vt_app_runtime;
 COMMIT;
 
 -- EL PLAZO, TAMBIÉN PARA QUIEN INVITA (I-19, 0096, #357). Hasta la 0096 éste
@@ -1376,6 +1460,8 @@ COMMIT;
 BEGIN;
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
   SELECT set_config('vt.inv21e_antes', (SELECT count(*)::text FROM challenge WHERE id = :'D3'), true) AS "antes: ¿UnACh lee D3?";
+  -- Sin RLS (0100): como en INV-21a; la invitada lee después con su rol.
+  RESET ROLE;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT pg_temp.persona(:'RODRIGO');
   -- Una invitación a UnACh sobre D3, enviada hace veinte días y vencida hace seis.
@@ -1384,6 +1470,7 @@ BEGIN;
   SELECT set_config('vt.inv21e', pg_temp.intento_con_motivo(
            'UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'IV')), true)
          AS "quien invita anota aceptada la vencida";
+  SET ROLE vt_app_runtime;
   SELECT pg_temp.soy(:'UNACH', 'invitacion');
   SELECT CASE WHEN current_setting('vt.inv21e_antes') = '0'
                AND current_setting('vt.inv21e') = 'rechazado 23514 collaboration_invitation_no_se_responde_vencida'

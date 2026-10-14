@@ -30,9 +30,11 @@
  * organización es la invitada y la responde aquí, porque no la verá en ningún
  * otro sitio.
  *
- * Lo que este modo NO hace (CONTRA, X-01): no impide que el API mande los
- * propuestos y los descartados a la empresa. Hasta #353 los manda, y la
- * pantalla no los pinta; el corte en el servidor es de #353.
+ * Desde #353 (0100) el corte está también en el servidor: el API ya no le
+ * manda a la empresa los propuestos ni los descartados (lo recorta la base), y
+ * cada ruta de gestión le responde 403. El filtro de `visibles` se queda como
+ * segunda barrera de la pantalla: si un día el API volviera a mandarlos, no
+ * se pintarían.
  */
 
 'use client';
@@ -180,7 +182,8 @@ export function ChallengeMatching({
       // mantenimiento, así que si falla no se detiene nada.
       //
       // Sólo quien GESTIONA (H2 del CONTRA de #352): es una escritura de
-      // `match.manage`, y la lectura no escribe nada al abrir.
+      // `match.manage`, que desde #353 es de la Secretaría Técnica (a la
+      // empresa le respondería 403), y la lectura no escribe nada al abrir.
       if (gestiona) await expireOverdueInvitations().catch(() => undefined);
       await recargar();
       setError(null);

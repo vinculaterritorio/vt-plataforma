@@ -43,6 +43,10 @@ import {
   ROLES_QUE_REVISAN_ADMISIBILIDAD,
   mensajeDeRolQueNoRevisaAdmisibilidad,
 } from "../common/quien-decide-admisibilidad";
+import {
+  impedimentoParaGestionarElMatching,
+  mensajeDeNoGestionarElMatching,
+} from "../common/quien-gestiona-el-matching";
 
 export const REQUIRE_POLICY = "vt:policy";
 
@@ -126,7 +130,18 @@ const DOMAIN_POLICIES = [
   "indicator.view",
   "indicator.record",
   "match.view",
+  // #353 (L-214): gestionar el matching —buscar compatibles, proponer, lista
+  // corta, descartar, invitar, caducar— es de la Secretaría Técnica: rol
+  // `gestor_regional` en una organización `operador`. Ver
+  // `common/quien-gestiona-el-matching` y la 0100, que es la autoridad.
   "match.manage",
+  // #353. RESPONDER una invitación va aparte de gestionar, a propósito: la
+  // responde la organización INVITADA (#343, I-19), que suele ser una
+  // universidad y a veces la propia empresa dueña (la Secretaría Técnica la
+  // invitó por una capacidad suya, #352 H1). No lleva conjunto de roles: el
+  // servicio decide por DE QUIÉN es la invitación (403 a quien invita a otra
+  // organización, I-19) y la base por el alcance de invitación (0089).
+  "match.respond",
   "capability.view",
   "capability.create",
   "capability.update",
@@ -767,6 +782,23 @@ export class PolicyGuard implements CanActivate {
           correlationId,
         },
       });
+    }
+
+    // #353 (L-214): el matching lo gestiona la Secretaría Técnica. Rol y tipo
+    // atados, con la regla y sus frases en `common/quien-gestiona-el-matching`,
+    // que también lee la ficha del desafío (`matchingAccess`). La autoridad es
+    // la base (0100): una empresa que llegara aquí sin este guard no escribe.
+    if (requiredPolicy === "match.manage") {
+      const impedimento = impedimentoParaGestionarElMatching(ctx);
+      if (impedimento) {
+        throw new ForbiddenException({
+          error: {
+            code: "VT_AUTH_FORBIDDEN",
+            message: mensajeDeNoGestionarElMatching(ctx, impedimento),
+            correlationId,
+          },
+        });
+      }
     }
 
     // #330: capability.create y capability.update exigen gestor_institucional

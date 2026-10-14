@@ -747,12 +747,31 @@ describe("la organización invitada (0089, #343)", () => {
     }
   });
 
-  it("la que se invitó a sí misma NO declara el alcance para responder su invitación", async () => {
+  /*
+   * REESCRITA A PROPÓSITO en #353 (0100). Hasta el corte decía «la que se invitó
+   * a sí misma NO declara el alcance para responder su invitación»: escribía
+   * por la política de la dueña (0014, FOR ALL). La 0100 se la quitó a toda
+   * dueña que no es operador, y la regla de #343/I-19 es que responde la
+   * INVITADA: la escritura va ahora con el alcance de invitación. La LECTURA
+   * sigue siendo la de la dueña, sin alcance, y el evento va a su bitácora
+   * después de retirarlo.
+   */
+  it("la que es a la vez dueña e invitada LEE sin alcance y RESPONDE con el de invitación (#353)", async () => {
     const tx = fakeTx(base((sql) =>
       /collaboration_invitation/.test(sql) && !/audit_event/.test(sql) ? [INVITACION_A_SI_MISMA] : null,
     ));
     await responderInvitacion(tx, ctx, "inv-1", "aceptada");
-    expect(alcances(tx)).toEqual([]);
+    const marcas = alcances(tx);
+    expect(marcas.map((m) => m.valor)).toEqual(["invitacion", "retirado"]);
+    const [puesto, retirado] = marcas as [{ i: number }, { i: number }];
+    const idx = (trozo: string) => tx.calls.findIndex((c) => c.sql.includes(trozo));
+    expect(idx("FROM collaboration_invitation WHERE id"), "la lectura de la dueña va antes").toBeLessThan(puesto.i);
+    expect(idx("UPDATE collaboration_invitation"), "la escritura, con el alcance").toBeGreaterThan(puesto.i);
+    expect(idx("UPDATE collaboration_invitation"), "la escritura, con el alcance").toBeLessThan(retirado.i);
+    expect(idx("INSERT INTO audit_event"), "el evento, ya sin alcance").toBeGreaterThan(retirado.i);
+    // Y escribe como INVITADA (#352 H1), por la ruta de la invitada.
+    const escritura = tx.calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
+    expect(escritura.params[3]).toBe("invitada");
   });
 
   it("la invitada se busca por la organización del CONTEXTO, nunca por algo del cliente", async () => {
@@ -1315,4 +1334,70 @@ describe("quien gestiona el matching (0095, #351)", () => {
   /** `listarCandidatos` no se importa arriba: se trae aquí para no tocar la cabecera. */
   const listarCandidatosDe = async (tx: { query: (s: string, p?: unknown[]) => Promise<unknown> }, c: RequestContext) =>
     (await import("./match.service")).listarCandidatos(tx, c, DESAFIO);
+});
+
+/*
+ * #353 (0100). LA BASE NO LO DEJÓ. Por las rutas no se llega —el guard responde
+ * 403 a la empresa en `match.manage`—, pero si el guard fallara la base niega
+ * igual: un INSERT con 42501 (RLS) y un UPDATE con cero filas. El servicio lo
+ * dice con la frase del guard, y NO deja en la bitácora un acto que no ocurrió.
+ */
+describe("el corte en la base, traducido (#353, 0100)", () => {
+  const empresa: RequestContext = {
+    ...ctx,
+    role: "representante_empresarial",
+    organizationKind: "empresa",
+  };
+  const propio = { id: "cand-1", organization_id: "org-A", challenge_id: "ch-1", status: "propuesto" };
+  const rlsRechaza = () => {
+    const e = new Error("new row violates row-level security policy for table \"match_candidate\"");
+    (e as unknown as { code: string }).code = "42501";
+    throw e;
+  };
+  const sinEvento = (tx: ReturnType<typeof fakeTx>) =>
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
+
+  it("proponer: RLS rechaza el INSERT de la dueña que no es operador → 403 con la frase del guard, sin evento", async () => {
+    const tx = {
+      calls: [] as Call[],
+      query(sql: string, params: unknown[] = []) {
+        this.calls.push({ sql, params });
+        if (/INSERT INTO match_candidate/.test(sql)) return Promise.resolve().then(rlsRechaza);
+        return Promise.resolve(base()(sql));
+      },
+    };
+    await expect(
+      proponerCandidato(tx, empresa, "ch-1", "cap-1", { origin: "manual", rationale: FUNDAMENTO }),
+    ).rejects.toMatchObject({ code: "VT_AUTH_FORBIDDEN", message: expect.stringMatching(/Secretaría Técnica/) });
+    sinEvento(tx as unknown as ReturnType<typeof fakeTx>);
+  });
+
+  it("lista corta y descarte: cero filas en el camino de la dueña → 403, y ningún evento", async () => {
+    for (const accion of [
+      (tx: ReturnType<typeof fakeTx>) => ponerEnShortlist(tx, empresa, "cand-1"),
+      (tx: ReturnType<typeof fakeTx>) => descartarCandidato(tx, empresa, "cand-1", "No calza con el alcance del desafío."),
+    ]) {
+      const tx = fakeTx(base((sql) => {
+        if (/FROM match_candidate WHERE id/.test(sql)) return [propio];
+        if (/UPDATE match_candidate/.test(sql)) return [];
+        return null;
+      }));
+      await expect(accion(tx)).rejects.toMatchObject({ code: "VT_AUTH_FORBIDDEN" });
+      sinEvento(tx);
+    }
+  });
+
+  it("invitar: RLS rechaza el INSERT de la dueña → 403, sin evento", async () => {
+    const tx = {
+      calls: [] as Call[],
+      query(sql: string, params: unknown[] = []) {
+        this.calls.push({ sql, params });
+        if (/INSERT INTO collaboration_invitation/.test(sql)) return Promise.resolve().then(rlsRechaza);
+        if (/FROM match_candidate WHERE id/.test(sql)) return Promise.resolve([{ ...propio, status: "en_shortlist", capability_id: "cap-1" }]);
+        return Promise.resolve(base()(sql));
+      },
+    };
+    await expect(invitar(tx, empresa, "cand-1", {})).rejects.toMatchObject({ code: "VT_AUTH_FORBIDDEN" });
+    sinEvento(tx as unknown as ReturnType<typeof fakeTx>);
+  });
 });

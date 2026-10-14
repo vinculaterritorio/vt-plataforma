@@ -25,6 +25,23 @@
  *
  * Las pruebas van EN ORDEN y cada una parte del estado que dejó la anterior:
  * es un recorrido, no una colección.
+ *
+ * #353 (el corte, 0100; decisión del dueño L-214). Hasta el corte la EMPRESA
+ * proponía, pasaba a lista corta e invitaba. Desde el corte lo hace la
+ * SECRETARÍA TÉCNICA de su región (0095), en nombre de la empresa, y la empresa
+ * LEE su lista corta y sus invitaciones. Por eso:
+ *   · `enListaCorta` e `invitar` van con SID_GESTORA (un operador PROPIO de la
+ *     prueba, región Ñuble), y la empresa es PROPIA también, con la misma
+ *     región: la Secretaría Técnica gestiona lo de su región declarada por las
+ *     dos (D-13.4), y Agrícola y la ST del seed no la declaran. La ST del seed
+ *     sigue revisando la admisibilidad (0081, que no exige región) y siendo la
+ *     invitada de C-6;
+ *   · lo que la universidad intenta sobre el matching ajeno ya no llega al 404
+ *     de la base: el guard le responde 403 (`match.manage`), y se mide así;
+ *   · caducar desde la empresa es 403, y reinvitar lo hace la gestora (RF-010);
+ *   · C-4 (la otra empresa invita): 403 del guard, indistinguible de un
+ *     candidato que no existe; N-2 se mide con la gestora, que es quien propone.
+ * Todo lo demás —lo que lee y responde la invitada— no cambió.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -41,11 +58,8 @@ import {
   MARIA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_MARIA_ST_NUBLE,
-  MEMBERSHIP_RODRIGO_AGRICOLA,
-  RODRIGO_VT_IDENTITY,
   ORG_UNACH,
   ORG_ST_NUBLE,
-  ORG_AGRICOLA_LAS_VEGAS,
   CARLA_VT_IDENTITY,
   MEMBERSHIP_CARLA_UBB,
   ORG_UBB,
@@ -65,9 +79,22 @@ const SID_NO_INVITADA = "c3430000-0000-4000-8000-00000000a003";
 const SID_OTRA_EMPRESA = "c3430000-0000-4000-8000-00000000a004";
 /** La Secretaría Técnica: revisa la admisibilidad, no fue invitada. */
 const SID_ST = "c3430000-0000-4000-8000-00000000a005";
+/** #353: la Secretaría Técnica PROPIA de la prueba (región Ñuble), que gestiona el matching. */
+const SID_GESTORA = "c3430000-0000-4000-8000-00000000a006";
 
 const MARCA = `inv-${Date.now().toString(36)}`;
-const NOMBRE_EMPRESA = "Agrícola Las Vegas Ltda.";
+const NOMBRE_EMPRESA = `${MARCA} Agrícola de prueba`;
+/** Las dos organizaciones propias (#353), con su persona y su membresía. */
+const EMPRESA = randomUUID();
+const GESTORA = randomUUID();
+const alguien = () => ({ persona: randomUUID(), identidad: randomUUID(), membresia: randomUUID() });
+const propias = [
+  { org: EMPRESA, nombre: NOMBRE_EMPRESA, kind: "empresa", rol: "representante_empresarial", sid: SID_EMPRESA, ...alguien() },
+  { org: GESTORA, nombre: `${MARCA} Secretaría Técnica`, kind: "operador", rol: "gestor_regional", sid: SID_GESTORA, ...alguien() },
+] as const;
+/** La persona de la empresa y la de la gestora: ninguna debe salir por el API hacia la invitada. */
+const PERSONA_EMPRESA = propias[0].identidad;
+const PERSONA_GESTORA = propias[1].identidad;
 const MENSAJE = "Nos interesa su cámara de frío experimental para la temporada 2027.";
 const FUNDAMENTO = "Tienen cámara de frío experimental y equipo que ya trabajó con berries.";
 const NOTA = "Contamos con cupo este semestre; coordinemos con el laboratorio.";
@@ -236,21 +263,25 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     return ok<Desafio>(await enviar(`/challenges/${id}/actions/send-to-matching`, SID_EMPRESA));
   };
 
-  /** Propone una capacidad, la pone en lista corta y devuelve el candidato. */
+  /**
+   * La Secretaría Técnica propone una capacidad en el desafío de la empresa, la
+   * pone en lista corta y devuelve el candidato (#353: el matching lo gestiona ella).
+   */
   const enListaCorta = async (desafio: string, capabilityId: string): Promise<string> => {
     const c = await ok<Candidato>(
-      await enviar(`/challenges/${desafio}/candidates`, SID_EMPRESA, {
+      await enviar(`/challenges/${desafio}/candidates`, SID_GESTORA, {
         capabilityId,
         origin: "manual",
         rationale: FUNDAMENTO,
       }),
       201,
     );
-    await ok(await enviar(`/match-candidates/${c.id}/actions/shortlist`, SID_EMPRESA));
+    await ok(await enviar(`/match-candidates/${c.id}/actions/shortlist`, SID_GESTORA));
     return c.id;
   };
+  /** Y la Secretaría Técnica invita, en nombre de la empresa. */
   const invitar = async (candidato: string, message?: string): Promise<Invitacion> =>
-    ok<Invitacion>(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_EMPRESA, { message }), 201);
+    ok<Invitacion>(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_GESTORA, { message }), 201);
 
   const enBandeja = async (sid: string, invitacionId: string) =>
     (await ok<{ items: Pendiente[] }>(await pedir("/work-queue", sid))).items.find(
@@ -341,7 +372,8 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   const sinPersonas = (cuerpo: unknown, donde: string) => {
     const texto = JSON.stringify(cuerpo);
     expect(texto, `${donde}: la persona de la invitada`).not.toContain(CARLA_VT_IDENTITY);
-    expect(texto, `${donde}: la persona de quien invita`).not.toContain(RODRIGO_VT_IDENTITY);
+    expect(texto, `${donde}: la persona de la empresa`).not.toContain(PERSONA_EMPRESA);
+    expect(texto, `${donde}: la persona de quien envió la invitación (la ST, #353)`).not.toContain(PERSONA_GESTORA);
     expect(texto, `${donde}: la columna`).not.toMatch(/responded_by|respondedById|respondedByIdentity|responded_side/);
   };
 
@@ -349,9 +381,9 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   const contextoDeLaEmpresa = (): RequestContext => ({
     requestId: randomUUID(),
     correlationId: randomUUID(),
-    identityId: RODRIGO_VT_IDENTITY,
-    membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
-    organizationId: ORG_AGRICOLA_LAS_VEGAS,
+    identityId: PERSONA_EMPRESA,
+    membershipId: propias[0].membresia,
+    organizationId: EMPRESA,
     organizationKind: "empresa",
     role: "representante_empresarial",
     scope: [],
@@ -390,7 +422,24 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   };
 
   beforeAll(async () => {
-    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
+    migrador = migradorConTenant(EMPRESA, URL_MIGRADOR);
+
+    // #353: la empresa y la Secretaría Técnica del recorrido, con la región
+    // declarada por las dos (D-13.4).
+    for (const o of propias) {
+      await migrador.sinTenant(`INSERT INTO organization (id, legal_name, kind, region) VALUES ($1, $2, $3, 'Ñuble')`, [
+        o.org,
+        o.nombre,
+        o.kind,
+      ]);
+      await migrador.sinTenant(`INSERT INTO person (id, full_name) VALUES ($1, $2)`, [o.persona, `${MARCA} persona`]);
+      await migrador.sinTenant(`INSERT INTO vt_identity (id, person_id) VALUES ($1, $2)`, [o.identidad, o.persona]);
+      await migrador.comoOrg(
+        o.org,
+        `INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES ($1, $2, $3, $4, 'active')`,
+        [o.membresia, o.identidad, o.org, o.rol],
+      );
+    }
 
     persona = (
       await migrador.sinTenant<{ id: string }>(`INSERT INTO person (full_name) VALUES ($1) RETURNING id`, [
@@ -433,13 +482,15 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
     const svc = app.get(SessionService);
-    await svc.registerFixture(SID_EMPRESA, {
-      identityId: RODRIGO_VT_IDENTITY,
-      displayName: "Rodrigo Pérez",
-      organizationId: ORG_AGRICOLA_LAS_VEGAS,
-      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
-      role: "representante_empresarial",
-    });
+    for (const o of propias) {
+      await svc.registerFixture(o.sid, {
+        identityId: o.identidad,
+        displayName: `${MARCA} persona`,
+        organizationId: o.org,
+        membershipId: o.membresia,
+        role: o.rol,
+      });
+    }
     await svc.registerFixture(SID_INVITADA, {
       identityId: CARLA_VT_IDENTITY,
       displayName: "Carla Muñoz",
@@ -471,7 +522,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   });
 
   afterAll(async () => {
-    const ag = ORG_AGRICOLA_LAS_VEGAS;
+    const ag = EMPRESA;
     // C-4. El candidato que la otra empresa colgó de un desafío de ésta —y, si
     // la base la hubiera dejado entrar, su invitación— es de ELLA: se borra con
     // su inquilino. Con el de la dueña no se ve, y el borrado del desafío
@@ -501,15 +552,23 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     // hubiera entrado: se limpia igual, para que un rojo no deje residuo que
     // después impida borrar su identidad. Y la de la Secretaría Técnica, que en
     // el caso de C-6 responde una invitación.
-    for (const org of [ag, ORG_UBB, ORG_ANDES_SPA, ORG_ST_NUBLE]) {
+    for (const org of [ag, GESTORA, ORG_UBB, ORG_ANDES_SPA, ORG_ST_NUBLE]) {
       await migrador.comoOrg(
         org,
         `DELETE FROM audit_event
           WHERE organization_id = $1
-            AND (subject_id = ANY ($2::uuid[]) OR subject_id = $3)`,
-        [org, desafios, necesidad ?? randomUUID()],
+            AND (subject_id = ANY ($2::uuid[]) OR subject_id = $3 OR organization_id = ANY ($4::uuid[]))`,
+        [org, desafios, necesidad ?? randomUUID(), [EMPRESA, GESTORA]],
       );
     }
+    await migrador.comoOrg(ag, `DELETE FROM field_origin WHERE organization_id = $1`, [ag]);
+    for (const o of propias) {
+      await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [o.identidad]);
+      await migrador.comoOrg(o.org, `DELETE FROM membership WHERE id = $1`, [o.membresia]);
+      await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [o.identidad]);
+      await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [o.persona]);
+    }
+    await migrador.sinTenant(`DELETE FROM organization WHERE id = ANY ($1::uuid[])`, [[EMPRESA, GESTORA]]);
     await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [identidadOtraEmpresa]);
     await migrador.comoOrg(ORG_ANDES_SPA, `DELETE FROM membership WHERE id = $1`, [membresiaOtraEmpresa]);
     await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [identidadOtraEmpresa]);
@@ -554,7 +613,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(enLista?.visibleTo).toEqual({ owner: true, admissibilityReviewer: false, invitedOrganizations: 0 });
   });
 
-  it("la empresa pone en lista corta la capacidad de DOS universidades, y todavía no invita a ninguna", async () => {
+  it("la Secretaría Técnica pone en lista corta, en el desafío de la empresa, la capacidad de DOS universidades, y todavía no invita a ninguna", async () => {
     candInvitada = await enListaCorta(d1, capInvitada);
     candNoInvitada = await enListaCorta(d1, capNoInvitada);
   });
@@ -570,7 +629,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   });
 
   // ──────────────────────────────────────────────────────────── la invitación
-  it("la empresa invita a UNA de las dos, con un mensaje", async () => {
+  it("la Secretaría Técnica invita, en nombre de la empresa, a UNA de las dos, con un mensaje", async () => {
     const inv = await invitar(candInvitada, MENSAJE);
     invitacion = inv.id;
     expect(inv.status).toBe("enviada");
@@ -650,12 +709,14 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   it("…Y NADA MÁS: ni candidatos, ni compatibles, ni clasificación, ni historial", async () => {
     for (const ruta of [
       `/challenges/${d1}/candidates`,
-      `/challenges/${d1}/compatible-capabilities`,
       `/challenges/${d1}/taxonomies`,
       `/audit/challenge/${d1}`,
     ]) {
       expect((await pedir(ruta, SID_INVITADA)).status, ruta).toBe(404);
     }
+    // #353: buscar compatibles es GESTIONAR el matching (`match.manage`): a una
+    // universidad el guard le responde 403 antes de mirar el desafío.
+    expect((await pedir(`/challenges/${d1}/compatible-capabilities`, SID_INVITADA)).status).toBe(403);
   });
 
   it("la invitación NO entrega la necesidad de origen: `needId` va null para la invitada, en la ficha y en la lista (C-5)", async () => {
@@ -691,11 +752,12 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
      * sola, no entrega la necesidad. Quién lee una necesidad ajena, y cuándo, lo
      * miden las pruebas de #327 (`necesidad-convertida-en-su-region-http.test.ts`).
      */
-    for (const org of [ORG_AGRICOLA_LAS_VEGAS, ORG_UBB]) {
-      const region = (await migrador.comoOrg<{ region: string | null }>(org, `SELECT region FROM organization WHERE id = $1`, [org]))
-        .rows[0]?.region;
-      expect(region ?? null, "premisa: en el seed ninguna de las dos declara región; si eso cambia, este caso se repiensa").toBeNull();
-    }
+    // #353: la empresa es propia y declara Ñuble (la Secretaría Técnica la
+    // gestiona); la que no declara región es la invitada del seed, y con una
+    // sola que no la declare la 0093 deja la necesidad cerrada.
+    const regionDeUBB = (await migrador.comoOrg<{ region: string | null }>(ORG_UBB, `SELECT region FROM organization WHERE id = $1`, [ORG_UBB]))
+      .rows[0]?.region;
+    expect(regionDeUBB ?? null, "premisa: en el seed UBB no declara región; si eso cambia, este caso se repiensa").toBeNull();
     const laNecesidad = await pedir(`/needs/${necesidad}`, SID_INVITADA);
     expect(laNecesidad.status).toBe(404);
     expect(await comparable(laNecesidad)).toEqual(await comparable(await pedir(`/needs/${randomUUID()}`, SID_INVITADA)));
@@ -703,10 +765,13 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect((await pedir(`/needs/${necesidad}`, SID_OTRA_EMPRESA)).status).toBe(404);
   });
 
-  it("NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta responde 404", async () => {
-    // `gestor_institucional` pasa el guard de `challenge.create`, `challenge.review`
-    // y `match.manage`: lo que lo impide no es el rol, es que esas rutas no
+  it("NINGUNA ESCRITURA sobre el desafío ajeno: con un rol que edita, cada ruta del desafío responde 404 y cada una del matching 403", async () => {
+    // `gestor_institucional` pasa el guard de `challenge.create` y
+    // `challenge.review`: lo que lo impide no es el rol, es que esas rutas no
     // declaran el alcance de invitación y la base no abre ninguna escritura.
+    // Las del MATCHING, desde #353, las corta antes el guard (`match.manage` es
+    // de la Secretaría Técnica): 403.
+    const delMatching = new Set(["/candidates", "/actions/shortlist", "/actions/discard", "/actions/invite"]);
     const intentos: Array<[string, string, unknown]> = [
       ["PATCH", `/challenges/${d1}`, { title: "Reescrito por la invitada" }],
       ["POST", `/challenges/${d1}/actions/submit`, {}],
@@ -721,7 +786,8 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     ];
     for (const [method, ruta, cuerpo] of intentos) {
       const res = await enviar(ruta, SID_INVITADA, cuerpo, method);
-      expect(res.status, `${method} ${ruta}: ${await res.clone().text()}`).toBe(404);
+      const esperado = [...delMatching].some((sufijo) => ruta.endsWith(sufijo)) ? 403 : 404;
+      expect(res.status, `${method} ${ruta}: ${await res.clone().text()}`).toBe(esperado);
     }
     // Y la empresa encuentra su desafío como lo dejó: ni el título, ni el
     // estado, ni la prioridad que ella puso (la invitada intentó «alta»).
@@ -825,7 +891,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     });
     expect(JSON.stringify(e.detail)).not.toContain("cupo");
     // La invitada NO escribió en la bitácora de la empresa.
-    expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d1)).toEqual([]);
+    expect(await respuestasEnBitacora(EMPRESA, d1)).toEqual([]);
   });
 
   it("tras aceptar: sale de la bandeja, sigue leyendo el desafío y no puede responder otra vez", async () => {
@@ -906,7 +972,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       capabilityId: capInvitada,
       respondedBy: "invited",
     });
-    expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d2)).toEqual([]);
+    expect(await respuestasEnBitacora(EMPRESA, d2)).toEqual([]);
     expect((await ok<Desafio>(await pedir(`/challenges/${d2}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
   });
 
@@ -951,8 +1017,8 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       expect(await quienRespondio(id), id).toEqual({ lado: "invitada", persona: CARLA_VT_IDENTITY });
     }
     // La empresa no dejó rastro de una respuesta que no dio…
-    expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d2)).toEqual([]);
-    expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d1)).toEqual([]);
+    expect(await respuestasEnBitacora(EMPRESA, d2)).toEqual([]);
+    expect(await respuestasEnBitacora(EMPRESA, d1)).toEqual([]);
     // …y sigue viendo lo que respondió la invitada, y la invitada lo suyo.
     const candidatosD2 = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_EMPRESA));
     expect(candidatosD2.map((c) => c.invitationStatus)).toEqual(["rechazada"]);
@@ -999,7 +1065,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       expect(await respuestaGuardada(inv)).toMatchObject({ status: "rechazada", nota: NOTA_DE_RECHAZO });
       expect(await quienRespondio(inv)).toEqual({ lado: "invitada", persona: CARLA_VT_IDENTITY });
       expect((await respuestasEnBitacora(ORG_UBB, desafio)).map((e) => e.detail.disposition)).toEqual(["rechazada"]);
-      expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, desafio)).toEqual([]);
+      expect(await respuestasEnBitacora(EMPRESA, desafio)).toEqual([]);
     } finally {
       // Pase lo que pase, la invitada deja de leer este desafío: un rojo aquí no
       // debe cambiar lo que cuentan las pruebas que siguen.
@@ -1034,7 +1100,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       expect(deLaInvitada.status).toBe(404);
       expect(await comparable(deLaInvitada)).toEqual(await respuestaAUnaInvitacionInventada(SID_INVITADA));
       expect(await respuestaGuardada(inv)).toEqual({ status: "enviada", nota: null, hora: null });
-      expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, desafio)).toEqual([]);
+      expect(await respuestasEnBitacora(EMPRESA, desafio)).toEqual([]);
       expect(await respuestasEnBitacora(ORG_UBB, desafio)).toEqual([]);
     } finally {
       await enviar(`/challenges/${desafio}/actions/close`, SID_EMPRESA, { reason: "Fin del caso de la carrera." });
@@ -1089,7 +1155,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       expect(await quienRespondio(primera)).toEqual({ lado: "invitada", persona: CARLA_VT_IDENTITY });
       expect(await respuestaGuardada(segunda)).toEqual({ status: "enviada", nota: null, hora: null });
       expect(await quienRespondio(segunda)).toEqual({ lado: null, persona: null });
-      expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, desafio)).toEqual([]);
+      expect(await respuestasEnBitacora(EMPRESA, desafio)).toEqual([]);
 
       // ── QUÉ VE LA DUEÑA: la nueva, enviada y sin lado.
       const candidatos = await ok<Candidato[]>(await pedir(`/challenges/${desafio}/candidates`, SID_EMPRESA));
@@ -1117,7 +1183,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
         "rechazada",
         "aceptada",
       ]);
-      expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, desafio)).toEqual([]);
+      expect(await respuestasEnBitacora(EMPRESA, desafio)).toEqual([]);
     } finally {
       // La invitada deja de leer este desafío: las pruebas que siguen cuentan
       // los que lee por invitación.
@@ -1202,8 +1268,11 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(await comparable(tarde)).toEqual(await respuestaAUnaInvitacionInventada(SID_INVITADA));
     expect((await ok<Desafio>(await pedir(`/challenges/${d3}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
 
-    // RF-010: la empresa caduca la vencida e invita de nuevo.
-    expect((await ok<{ expired: number }>(await enviar("/collaboration-invitations/actions/expire-overdue", SID_EMPRESA))).expired).toBeGreaterThanOrEqual(1);
+    // RF-010. Hasta #353: «la empresa caduca la vencida e invita de nuevo».
+    // Desde el corte caducar es gestionar: la empresa recibe 403, y reinvita la
+    // Secretaría Técnica. La vencida no bloquea la nueva: la vigencia la da el
+    // reloj, materializada o no (que la ST la materialice es #368).
+    expect((await enviar("/collaboration-invitations/actions/expire-overdue", SID_EMPRESA)).status).toBe(403);
     const nueva = await invitar(candidato);
     const d = await ok<Desafio>(await pedir(`/challenges/${d3}`, SID_INVITADA));
     // De las dos, la invitada sólo ve la vigente.
@@ -1298,7 +1367,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
   });
 
   // ─────────────────────────────── C-4 del CONTRA: el candidato cruzado (13-10-2026)
-  it("OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 404", async () => {
+  it("OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 403 (#353), igual que sobre uno que no existe", async () => {
     // La 0014 no impide, por SQL, que una organización cuelgue un candidato SUYO
     // del desafío publicado de otra: la clave foránea es llana y la integridad
     // referencial no pasa por RLS. Con la primera versión de la 0089 la
@@ -1317,11 +1386,14 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       )
     ).rows[0]!.id;
 
-    // La otra empresa invita por la ruta de verdad, con un rol que invita.
+    // La otra empresa invita por la ruta de verdad. Hasta #353 su rol invitaba y
+    // la paraba la clave compuesta (404). Desde el corte invitar es de la
+    // Secretaría Técnica: el guard le responde 403 antes de mirar el candidato.
+    // La clave compuesta la sigue midiendo la suite SQL (INV-19, sin RLS).
     const res = await enviar(`/match-candidates/${cruzado}/actions/invite`, SID_OTRA_EMPRESA, { message: MENSAJE });
-    expect(res.status, await res.clone().text()).toBe(404);
+    expect(res.status, await res.clone().text()).toBe(403);
     const recibido = await comparable(res);
-    expect(recibido.cuerpo.error.code).toBe("VT_NOT_FOUND");
+    expect(recibido.cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
     // El mismo cuerpo, entero, que un candidato que no existe: no confirma que
     // el desafío exista.
     expect(recibido).toEqual(
@@ -1375,18 +1447,19 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     );
     expect(cruzados.rowCount, "sin el candidato cruzado esta prueba no mide nada").toBe(1);
 
-    // La dueña NO lo tiene en su lista de candidatos de D2…
-    const antes = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_EMPRESA));
+    // #353: quien propone es la Secretaría Técnica, y N-2 la alcanza igual.
+    // NO lo tiene en su lista de candidatos de D2…
+    const antes = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_GESTORA));
     expect(antes.map((c) => c.id)).not.toContain(cruzados.rows[0]!.id);
     expect(antes.map((c) => c.capabilityId)).not.toContain(capNoInvitada);
     // …y la búsqueda de compatibles le OFRECE esa capacidad: para ella no está propuesta.
     const compatibles = await ok<Array<{ capabilityId: string }>>(
-      await pedir(`/challenges/${d2}/compatible-capabilities?q=${encodeURIComponent(MARCA)}`, SID_EMPRESA),
+      await pedir(`/challenges/${d2}/compatible-capabilities?q=${encodeURIComponent(MARCA)}`, SID_GESTORA),
     );
     expect(compatibles.map((c) => c.capabilityId)).toContain(capNoInvitada);
 
     // La propone, por la ruta de verdad y con todo en regla.
-    const res = await enviar(`/challenges/${d2}/candidates`, SID_EMPRESA, {
+    const res = await enviar(`/challenges/${d2}/candidates`, SID_GESTORA, {
       capabilityId: capNoInvitada,
       origin: "manual",
       rationale: FUNDAMENTO,
@@ -1398,12 +1471,12 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect(cuerpo.error?.message).toBe("Esa capacidad ya está propuesta para este desafío.");
 
     // «Ya está propuesta», y su lista sigue igual que antes: sin ella.
-    const despues = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_EMPRESA));
+    const despues = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_GESTORA));
     expect(despues.map((c) => c.id).sort()).toEqual(antes.map((c) => c.id).sort());
     expect(despues.map((c) => c.capabilityId)).not.toContain(capNoInvitada);
     // Y sigue saliendo entre las compatibles: puede intentarlo otra vez, con el mismo resultado.
     const otraVez = await ok<Array<{ capabilityId: string }>>(
-      await pedir(`/challenges/${d2}/compatible-capabilities?q=${encodeURIComponent(MARCA)}`, SID_EMPRESA),
+      await pedir(`/challenges/${d2}/compatible-capabilities?q=${encodeURIComponent(MARCA)}`, SID_GESTORA),
     );
     expect(otraVez.map((c) => c.capabilityId)).toContain(capNoInvitada);
   });
@@ -1429,7 +1502,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     // Nada escrito, ni en la fila ni en ninguna bitácora.
     expect(await respuestaGuardada(inv.id)).toEqual({ status: "enviada", nota: null, hora: null });
     expect(await quienRespondio(inv.id)).toEqual({ lado: null, persona: null });
-    expect(await respuestasEnBitacora(ORG_AGRICOLA_LAS_VEGAS, d4)).toEqual([]);
+    expect(await respuestasEnBitacora(EMPRESA, d4)).toEqual([]);
     expect(await respuestasEnBitacora(ORG_UBB, d4)).toEqual([]);
     const suLista = await ok<Candidato[]>(await pedir(`/challenges/${d4}/candidates`, SID_EMPRESA));
     expect(suLista.find((c) => c.id === candidato)).toMatchObject({
@@ -1482,8 +1555,8 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
           respondedBy: "inviter",
           respondedSide: "quien_invita",
           responded_side: "quien_invita",
-          respondedById: RODRIGO_VT_IDENTITY,
-          responded_by: RODRIGO_VT_IDENTITY,
+          respondedById: PERSONA_EMPRESA,
+          responded_by: PERSONA_EMPRESA,
         }),
       );
       expect(respondida.respondedBy).toBe("invited");
@@ -1520,7 +1593,7 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     await migrador.comoOrg(ORG_UNACH, `UPDATE capability SET visibility = 'institucional' WHERE id = $1`, [
       capNoInvitada,
     ]);
-    const res = await enviar(`/match-candidates/${candidato}/actions/invite`, SID_EMPRESA, {});
+    const res = await enviar(`/match-candidates/${candidato}/actions/invite`, SID_GESTORA, {});
     expect(res.status).toBe(409);
     const cuerpo = await json<Envelope>(res);
     expect(cuerpo.error?.code).toBe("VT_CONFLICT");

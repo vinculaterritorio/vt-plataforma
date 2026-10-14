@@ -74,6 +74,7 @@ import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { RequirePolicy } from "../guards/policy.guard";
 import { ladoDeLaRespuesta } from "../common/lado-de-la-respuesta";
 import { loQuePuedeDecidirQuienMira } from "../common/quien-decide-admisibilidad";
+import { gestionaElMatching } from "../common/quien-gestiona-el-matching";
 
 type Fila = Record<string, unknown>;
 
@@ -118,10 +119,12 @@ interface Lectores {
  *              otra organización (sin alcance de matching sobre ese desafío) y
  *              la invitada.
  *
- * PRIMERA PIEZA, NO EL CORTE. Hasta #353 el API sigue aceptando que la dueña
- * proponga, descarte e invite (la 0095 es aditiva). `shortlist` dice lo que
- * decidió el dueño para la empresa, y es lo que la pantalla ofrece; #353 hace
- * que las rutas digan lo mismo.
+ * DESDE #353 (el corte, 0100) las rutas dicen lo mismo: `manage` exige la
+ * regla de `match.manage` —rol `gestor_regional` en una organización
+ * `operador`, `common/quien-gestiona-el-matching`—, y con `shortlist` las rutas
+ * de gestión responden 403 y el listado de candidatos trae sólo la lista corta
+ * (lo recorta la base). Un contexto de operador con otro rol (una membresía
+ * anterior a la 0085) no recibe `manage`: el guard le negaría cada botón.
  */
 type AccesoAlMatching = "manage" | "shortlist" | null;
 
@@ -132,8 +135,8 @@ const accesoAlMatching = (
   lectores: Lectores,
 ): AccesoAlMatching => {
   if (porInvitacion) return null;
-  if (propio) return ctx.organizationKind === "operador" ? "manage" : "shortlist";
-  return lectores.gestionaMatching === true ? "manage" : null;
+  if (propio) return gestionaElMatching(ctx) ? "manage" : "shortlist";
+  return lectores.gestionaMatching === true && gestionaElMatching(ctx) ? "manage" : null;
 };
 
 /** Lo que la invitada ve de SU invitación. Ni el candidato ni quién la envió. */

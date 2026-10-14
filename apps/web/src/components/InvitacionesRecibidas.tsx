@@ -11,8 +11,10 @@
  *
  * ───────────────────────────────────────── QUÉ SE PUEDE HACER LO DICE EL SERVIDOR
  *
- * No hay aquí ninguna lista de roles: `match.manage` lo tiene toda membresía
- * activa, y si un día deja de ser así el servidor responde 403 con su frase.
+ * No hay aquí ninguna lista de roles: responder va con `match.respond`, que
+ * tiene toda membresía activa (desde #353 gestionar el matching, `match.manage`,
+ * es de la Secretaría Técnica; responder sigue siendo de la invitada). Si un
+ * día deja de ser así, el servidor responde 403 con su frase.
  * Se ofrece responder cuando la invitación viene `enviada`, y sólo entonces.
  * Tampoco se calcula aquí si venció: el navegador no es el reloj. Si el plazo
  * pasó con la ficha abierta, lo dice el servidor al responder.

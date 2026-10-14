@@ -19,7 +19,13 @@
 --     escrituras se rechazan; un borrador, uno en revisión, uno admisible sin
 --     abrir y uno cerrado no se alcanzan; el operador no reescribe un candidato
 --     ni firma por otra persona; RF-004 (P0) sigue en pie.
---   · y que la empresa dueña conserva todo lo que podía (punto 5 de #351).
+--   · y que la empresa dueña conservaba todo lo que podía (punto 5 de #351).
+--     DESDE LA 0100 (#353, el corte) YA NO: la empresa sólo LEE su lista corta
+--     y sus invitaciones, y no escribe nada. MAT-03d, MAT-09, MAT-16d, MAT-17h
+--     y MAT-14d/e se reescribieron A PROPÓSITO para decir eso; lo demás de esta
+--     suite —lo que hace la Secretaría Técnica— no cambió. Los dos candidatos
+--     que «propuso Agrícola» en la partida (CE, CC) los planta el superusuario:
+--     son historia anterior a la 0100, que la base conserva.
 --
 -- Requisitos: VT-M04-RF-001 a RF-007, VT-M04-RF-004 (P0), VT-M03-RF-008 (P0),
 -- VT-SEC-TEN-001, VT-SEC-TEN-004.
@@ -36,7 +42,7 @@
 -- declara, la suite está en rojo aunque no haya ninguna FALLA. Al añadir casos
 -- el número SUBE; no se baja sin decir en el commit qué caso se quitó.
 
--- juez: al menos 88 PASA
+-- juez: al menos 93 PASA
 
 \set ON_ERROR_STOP on
 -- Los mensajes del motor en su idioma de origen: los rechazos de RLS no nombran
@@ -265,10 +271,14 @@ BEGIN;
    WHERE id IN (:'P1', :'P2', :'PC');
   INSERT INTO challenge_taxonomy (challenge_id, taxonomy_id, organization_id, added_by)
   VALUES (:'P1', :'TAX', :'AGRI', :'RODRIGO');
-  -- Agrícola propone dos candidatos: CE en P1 y CC en PC; luego cierra PC.
+  -- Dos candidatos que propuso Agrícola ANTES de la 0100: CE en P1 y CC en PC;
+  -- luego Agrícola cierra PC. Desde la 0100 la empresa ya no propone (MAT-09f):
+  -- se plantan sin RLS, con su inquilino.
+  RESET ROLE;
   INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by) VALUES
     (:'CE', :'AGRI', :'P1', :'K1', 'manual', 'Tienen camara de frio experimental.', :'RODRIGO'),
     (:'CC', :'AGRI', :'PC', :'K2', 'manual', 'Podrian medir humedad en el predio.', :'RODRIGO');
+  SET ROLE vt_app_runtime;
   UPDATE challenge SET status = 'closed', closed_at = now(), closed_by = :'RODRIGO',
          closure_reason = 'Resuelto con un proveedor local.', updated_at = now()
    WHERE id = :'PC';
@@ -359,9 +369,13 @@ BEGIN;
 COMMIT;
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '', '');
-  SELECT pg_temp.debe_quedar(pg_temp.candidato(:'CO'),
-           'org=' || :'AGRI' || ' desafio=' || :'P1' || ' status=propuesto propuso=' || :'MARIA' || ' lista_corta=nadie',
-           'MAT-03d', 'Agrícola lo ve sin alcance: es SUYO, y dice quién lo propuso') AS resultado;
+  -- #353 (0100). Hasta la 0100: «Agrícola lo ve sin alcance: es SUYO». Desde
+  -- el corte la empresa no ve un PROPUESTO (L-214: «Lista corta e
+  -- invitaciones»); lo ve cuando pasa a la lista corta (MAT-05h).
+  -- `sin fila` escrito, no NULL: con NULL esperado el veredicto de FALLA sería
+  -- NULL entero y el juez no lo vería (medido al escribirlo).
+  SELECT pg_temp.debe_quedar(COALESCE(pg_temp.candidato(:'CO'), 'sin fila'), 'sin fila',
+           'MAT-03d', 'Agrícola NO ve el candidato mientras está propuesto, ni por su id (0100)') AS resultado;
 COMMIT;
 
 \echo 'MAT-04 — lo que la Secretaría Técnica NO propone'
@@ -441,6 +455,12 @@ BEGIN;
              'UPDATE match_candidate SET organization_id = %L WHERE id = %L', :'ANDES', :'CE')),
            '23514 match_candidate_quien_gestiona_no_lo_reescribe', 'MAT-05g',
            'ni lo cambia de organización') AS resultado;
+COMMIT;
+BEGIN;
+  SELECT pg_temp.soy(:'AGRI', '', '');
+  SELECT pg_temp.debe_quedar(pg_temp.candidato(:'CO'),
+           'org=' || :'AGRI' || ' desafio=' || :'P1' || ' status=en_shortlist propuso=' || :'MARIA' || ' lista_corta=' || :'MARIA',
+           'MAT-05h', 'en la lista corta Agrícola ya lo ve sin alcance: es SUYO, y dice quién lo propuso y quién lo pasó (0100)') AS resultado;
 COMMIT;
 
 \echo 'MAT-06 — la Secretaría Técnica DESCARTA, y un descarte no se rehabilita'
@@ -533,32 +553,53 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo 'MAT-09 — la empresa dueña conserva todo lo que podía (punto 5 de #351)'
+\echo 'MAT-09 — EL CORTE (0100, #353): la empresa dueña LEE su lista corta y sus invitaciones, y no escribe nada'
+-- Hasta la 0100 este bloque decía «la empresa dueña conserva todo lo que podía
+-- (punto 5 de #351)» y cada caso era un `debe_entrar`. Se reescribió A
+-- PROPÓSITO con la decisión del dueño (L-214).
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '', '');
+  -- En P1 hay tres candidatos: CO en lista corta (con su invitación IO), CP
+  -- propuesto y CE descartado. Agrícola ve uno.
   SELECT pg_temp.debe_quedar(
-           (SELECT count(*) FROM match_candidate WHERE challenge_id = :'P1')::text || '/'
+           (SELECT string_agg(id::text, ',' ORDER BY id) FROM match_candidate WHERE challenge_id = :'P1') || '/'
              || (SELECT count(*) FROM collaboration_invitation WHERE challenge_id = :'P1')::text,
-           '3/1', 'MAT-09a', 'Agrícola, sin alcance, lee los tres candidatos de P1 y la invitación, también lo que hizo la ST') AS resultado;
-  SELECT pg_temp.debe_entrar(
+           :'CO' || '/1', 'MAT-09a', 'Agrícola lee de P1 sólo el candidato en lista corta y su invitación: ni el propuesto ni el descartado') AS resultado;
+  SELECT pg_temp.debe_no_alcanzar(
            pg_temp.intento_con_motivo(format(
              'UPDATE match_candidate SET rationale = ''Fundamento que reescribe la empresa.'', updated_at = now() WHERE id = %L', :'CP')),
-           'MAT-09b', 'reescribe el fundamento de un candidato suyo (el disparador no la mira)') AS resultado;
-  SELECT pg_temp.debe_entrar(
+           'MAT-09b', 'no reescribe el fundamento de un candidato propuesto, que ni ve') AS resultado;
+  SELECT pg_temp.debe_no_alcanzar(
            pg_temp.intento_con_motivo(format(
              'UPDATE match_candidate SET status = ''en_shortlist'', shortlisted_by = %L, shortlisted_at = now(), updated_at = now() WHERE id = %L',
              :'RODRIGO', :'CP')),
-           'MAT-09c', 'pone en lista corta') AS resultado;
-  SELECT pg_temp.debe_entrar(
+           'MAT-09c', 'no pone en lista corta') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
            pg_temp.intento_con_motivo(format(
              'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) '
              'VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
-             :'IP', :'AGRI', :'CP', :'RODRIGO')),
-           'MAT-09d', 'invita') AS resultado;
-  SELECT pg_temp.debe_entrar(
+             :'IP', :'AGRI', :'CO', :'RODRIGO')),
+           '42501 «new row violates row-level security policy for table "collaboration_invitation"»', 'MAT-09d',
+           'no invita, ni sobre el candidato que sí ve en su lista corta') AS resultado;
+  SELECT pg_temp.debe_no_alcanzar(
            pg_temp.intento_con_motivo(format(
-             'UPDATE collaboration_invitation SET status = ''expirada'' WHERE id = %L', :'IP')),
-           'MAT-09e', 'y actualiza su invitación, que la ST no puede') AS resultado;
+             'UPDATE collaboration_invitation SET status = ''expirada'' WHERE id = %L', :'IO')),
+           'MAT-09e', 'no actualiza su invitación: ni la caduca') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by) '
+             'VALUES (%L, %L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L)',
+             gen_random_uuid(), :'AGRI', :'P1', :'K4', :'RODRIGO')),
+           '42501 «new row violates row-level security policy for table "match_candidate"»', 'MAT-09f',
+           'no propone') AS resultado;
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE match_candidate SET status = ''descartado'', discarded_reason = ''Ya no nos sirve.'', shortlisted_by = NULL, shortlisted_at = NULL, updated_at = now() WHERE id = %L',
+             :'CO')),
+           'MAT-09g', 'ni descarta el candidato de su lista corta') AS resultado;
+  SELECT pg_temp.debe_quedar(pg_temp.candidato(:'CO'),
+           'org=' || :'AGRI' || ' desafio=' || :'P1' || ' status=en_shortlist propuso=' || :'MARIA' || ' lista_corta=' || :'MARIA',
+           'MAT-09h', 'tras los intentos, CO sigue como lo dejó la Secretaría Técnica') AS resultado;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -602,9 +643,13 @@ BEGIN;
 COMMIT;
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '', '');
+  -- #353 (0100). Mientras CS está propuesto Agrícola no lo ve (MAT-03d); lo
+  -- que H2 asegura es que la CAPACIDAD la lee, para cuando llegue a su lista
+  -- corta. Eso, con la capacidad cruzada, lo mide MAT-17i.
   SELECT pg_temp.debe_quedar(
-           (SELECT count(*) FROM match_candidate mc JOIN capability k ON k.id = mc.capability_id WHERE mc.id = :'CS')::text,
-           '1', 'MAT-16d', 'Agrícola ve ese candidato CON su capacidad, como lo cruza su lista') AS resultado;
+           (SELECT count(*) FROM match_candidate WHERE id = :'CS')::text || '/'
+             || (SELECT count(*) FROM capability WHERE id = :'KSE')::text,
+           '0/1', 'MAT-16d', 'Agrícola no ve el propuesto, pero sí lee la capacidad por la que se propuso') AS resultado;
 COMMIT;
 
 \echo 'MAT-17 — la HORA la pone la base en el camino de la ST (H3)'
@@ -650,14 +695,23 @@ BEGIN;
            'ni una que vence antes de enviarse') AS resultado;
 COMMIT;
 BEGIN;
-  -- La empresa dueña sigue con sus reglas de siempre (punto 5 de #351).
+  -- Hasta la 0100: «la empresa dueña sigue con sus reglas de siempre (punto 5
+  -- de #351)» y esta propuesta entraba. Desde el corte la empresa no propone:
+  -- lo que la rechaza ya no es la hora (el disparador de la 0095 no la mira),
+  -- es que la dueña no tiene política de inserción.
   SELECT pg_temp.soy(:'AGRI', '', '');
-  SELECT pg_temp.debe_entrar(
+  SELECT pg_temp.debe_rechazarlo_por(
            pg_temp.intento_con_motivo(format(
              'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by, created_at) '
              'VALUES (%L, %L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L, ''2001-01-01'')',
              :'CA', :'AGRI', :'P1', :'K4', :'RODRIGO')),
-           'MAT-17h', 'Agrícola en lo suyo no queda bajo estas reglas: la 0095 no le quita nada') AS resultado;
+           '42501 «new row violates row-level security policy for table "match_candidate"»', 'MAT-17h',
+           'Agrícola ya no propone en lo suyo, con ninguna hora (0100)') AS resultado;
+  -- H2 cumplido: lo que la ST propuso a su nombre (CS) y pasó a lista corta
+  -- (MAT-17e), Agrícola lo ve CON su capacidad, como lo cruza su lista.
+  SELECT pg_temp.debe_quedar(
+           (SELECT count(*) FROM match_candidate mc JOIN capability k ON k.id = mc.capability_id WHERE mc.id = :'CS')::text,
+           '1', 'MAT-17i', 'en la lista corta, Agrícola ve el candidato de la ST con su capacidad') AS resultado;
 COMMIT;
 
 \echo 'MAT-18 — invitar por una capacidad que dejó de compartirse (H2)'
@@ -789,10 +843,14 @@ BEGIN;
            (SELECT string_agg(cmd, ',' ORDER BY cmd) FROM pg_policies
              WHERE tablename = 'match_candidate' AND policyname LIKE '%quien\_gestiona\_el\_matching'),
            'INSERT,SELECT,UPDATE', 'MAT-14c', 'sobre los candidatos, lee, propone y decide; no borra') AS resultado;
+  -- Hasta la 0100: «la política de la empresa dueña sigue siendo la de la
+  -- 0014». Desde el corte, la de la dueña es de LECTURA y recortada.
   SELECT pg_temp.debe_quedar(
-           (SELECT qual FROM pg_policies WHERE tablename = 'match_candidate' AND policyname = 'match_candidate_tenant_isolation'),
-           '(organization_id = vt_current_org())', 'MAT-14d', 'la política de la empresa dueña sigue siendo la de la 0014') AS resultado;
+           (SELECT cmd || ' ' || qual FROM pg_policies WHERE tablename = 'match_candidate' AND policyname = 'match_candidate_la_duena_lee_su_lista_corta'),
+           'SELECT ((organization_id = vt_current_org()) AND (status = ''en_shortlist''::text))', 'MAT-14d',
+           'la política de la empresa dueña sobre sus candidatos es de lectura, y sólo de la lista corta (0100)') AS resultado;
   SELECT pg_temp.debe_quedar(
-           (SELECT qual FROM pg_policies WHERE tablename = 'collaboration_invitation' AND policyname = 'collaboration_invitation_tenant_isolation'),
-           '(organization_id = vt_current_org())', 'MAT-14e', 'y la de sus invitaciones, también') AS resultado;
+           (SELECT cmd || ' ' || qual FROM pg_policies WHERE tablename = 'collaboration_invitation' AND policyname = 'collaboration_invitation_la_lee_su_duena'),
+           'SELECT (organization_id = vt_current_org())', 'MAT-14e',
+           'y sobre sus invitaciones, de lectura (0100)') AS resultado;
 COMMIT;
