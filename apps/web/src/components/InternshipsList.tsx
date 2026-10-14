@@ -152,7 +152,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
           headingLevel={2}
           icon={<Briefcase aria-hidden="true" focusable="false" />}
           title="No hay oportunidades de práctica ni tesis"
-          description="Se publican con un plazo para postular. Aquí se ven las tuyas y las que otras instituciones han publicado. La primera se crea en el bloque de abajo."
+          description="Aquí se ven las tuyas y las que otras instituciones han publicado. La primera se crea en el bloque de abajo. La postulación todavía no está disponible en la plataforma."
         />
       ) : (
         <>

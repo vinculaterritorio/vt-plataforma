@@ -50,7 +50,7 @@ export default function InternshipsPage() {
       <PageHeader
         organizacion={org.organizationName}
         titulo="Prácticas y tesis"
-        bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo; después de esa fecha ya no se postula. Seleccionar es de quien publicó, verla es también de quien acompaña."
+        bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo. La postulación todavía no está disponible en la plataforma: quién postula está por decidir."
       />
       <InternshipsList organizationId={org.organizationId} />
     </div>
