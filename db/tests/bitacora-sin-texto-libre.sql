@@ -8,6 +8,8 @@
 --
 -- La regla del motor es tosca a propósito: un identificador, un código y un
 -- contador no llevan espacios; una frase, sí.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 6 PASA
 \set ON_ERROR_STOP off
 \set UNACH  '00000000-0000-4000-8000-000000000001'
 \set MARIA  '00000000-0000-4000-8000-000000000031'

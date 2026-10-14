@@ -53,6 +53,8 @@
 --
 -- Veredictos esperados: 22 PASA, 0 FALLA. Cada veredicto sale de una consulta
 -- que siempre devuelve una fila: si alguno faltara, la cuenta baja de 22.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 22 PASA
 
 \set ON_ERROR_STOP on
 

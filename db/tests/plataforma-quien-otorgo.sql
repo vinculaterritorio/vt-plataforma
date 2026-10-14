@@ -21,6 +21,8 @@
 -- filas reclamadas anteriores— está en `plataforma-solo-por-su-funcion.sql`.
 --
 -- Datos del seed de desarrollo: identidades …031, …032 y …033.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 15 PASA
 \set ON_ERROR_STOP off
 BEGIN;
 

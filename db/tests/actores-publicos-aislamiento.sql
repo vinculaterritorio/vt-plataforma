@@ -26,6 +26,8 @@
 -- se deshace y dice qué hizo el motor: 'aceptado', 'cero' (RLS dejó la fila
 -- fuera: cero filas), 'rechazado-rls', 'rechazado-permiso' (el rol no tiene el
 -- privilegio) o 'rechazado-otro'.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 77 PASA en 17 casos
 
 \set ON_ERROR_STOP on
 \set IDENT '00000000-0000-4000-8000-000000000031'

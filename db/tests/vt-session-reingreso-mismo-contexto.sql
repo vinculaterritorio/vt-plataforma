@@ -13,6 +13,8 @@
 --
 -- Datos del seed de desarrollo: Carla Muñoz (identidad …033) con su membresía
 -- en la UBB (…015, organización …005).
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 5 PASA
 \set ON_ERROR_STOP off
 BEGIN;
 SET LOCAL ROLE vt_app_runtime;

@@ -5,6 +5,8 @@
 -- o llamara con psql. Las dos claves foráneas COMPUESTAS son el centro: obligan
 -- a que las dos membresías estén en la misma organización y con el mismo rol,
 -- que es la definición de «el mismo puesto».
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 13 PASA
 \set ON_ERROR_STOP off
 -- #333 (0085): el puesto que se traspasa es `gestor_regional`, así que la
 -- organización de esta suite es la SECRETARÍA TÉCNICA (tipo operador), que es

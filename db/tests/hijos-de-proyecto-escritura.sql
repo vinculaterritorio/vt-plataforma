@@ -29,6 +29,8 @@
 --
 -- Requisitos: VT-SEC-TEN-001, VT-SEC-TEN-004, VT-M05-RF-003, VT-M05-RF-004.
 -- Corre sobre la base con el seed de desarrollo (identidad …031 y convocatoria).
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 57 PASA en 51 casos
 
 \set ON_ERROR_STOP on
 \set IDENT '00000000-0000-4000-8000-000000000031'

@@ -25,6 +25,8 @@
 --
 -- Datos del seed de desarrollo: identidades …031 (María), …032 (Rodrigo) y
 -- …033 (Carla); organización …001 (UnACh); catálogo de indicadores propuestos.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 19 PASA
 \set ON_ERROR_STOP off
 BEGIN;
 

@@ -99,11 +99,34 @@
  *     H-4): cualquier comentario del archivo que diga «al menos N PASA» y no
  *     sea la declaración es un problema. El precio: esa frase no se puede
  *     escribir en un comentario de una suite con otro sentido.
- *   · SIN la línea —y sin nada que se le parezca— este juez se comporta
- *     exactamente como antes.
  * ────────────────────────────────────────────────────────────────────────────
  *
- * Uso:  psql … -f - < db/tests/m12-….sql 2>&1 | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql
+ * ─── LO QUE CERRÓ #361 (14-10-2026) ─────────────────────────────────────────
+ *
+ * Lo de arriba sólo valía para las suites que declaraban su mínimo: 2 de 33.
+ * El CONTRA de #343 midió lo que quedaba fuera, y aquí se cierra:
+ *
+ *   · TODA suite declara su mínimo; la que no, es roja. En una suite de
+ *     bloques, cada bloque rotulado que salió es un caso. Y la que da un
+ *     veredicto por parámetro lo dice: «-- juez: al menos 77 PASA en 17 casos».
+ *   · Un corte de la sesión —FATAL, «connection to server was lost»— es rojo,
+ *     declare o no su mínimo; un error del propio psql («error:»), también.
+ *   · Sólo cuenta como veredicto la FILA de una tabla de resultados. Un
+ *     `\echo` o un NOTICE que digan «PASA» no cuentan; una FALLA sigue siendo
+ *     roja salga por donde salga. Y un PASA cuyo texto dice « FALLA » es PASA.
+ *   · Los bloques se juzgan aunque la suite imprima veredictos —dos suites
+ *     mezclan los dos—, y un bloque cuyo rótulo no salió no corrió.
+ *
+ * Lo que este juez sigue sin poder juzgar, y CUENTA en vez de callar: el bloque
+ * «sin expectativa legible», cuyo resultado esperado está en prosa. Un ERROR
+ * dentro de él no se mira, ni a favor ni en contra. Tampoco un ARRASTRE —
+ * «current transaction is aborted»—: ese bloque no llegó a ejecutar lo suyo y
+ * hoy pasa sin que se diga. Medido en `m10-ambito-y-firma.sql`, bloques (l) y
+ * (m), por el CONTRA de #361; se trata en una issue aparte, todavía sin número.
+ * ────────────────────────────────────────────────────────────────────────────
+ *
+ * Uso:  psql … -f - < db/tests/m12-….sql 2> m12.err | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql m12.err
+ *       (a mano también vale `2>&1 | … juzgar-suite-sql.mjs <suite>`, con el riesgo de entrelazado de arriba)
  * Sale 0 si la suite pasa, 1 si no.
  */
 import { readFileSync } from "node:fs";
@@ -135,6 +158,134 @@ const CERO_FILAS = /^(UPDATE|DELETE|INSERT)\s+0(\s+0)?\s*$/;
  * ni siquiera llegó a ejecutar su sentencia.
  */
 const ARRASTRE = [/current transaction is aborted/i, /savepoint ".*" does not exist/i];
+
+/**
+ * Lo que psql escribe por stderr sobre una línea del guion: `psql:<stdin>:118: …`.
+ * (El modo de una sola entrada recibe estas líneas mezcladas con la salida.)
+ */
+const MENSAJE_PSQL = /^psql:[^:]*:(\d+):\s*(.*)$/;
+/**
+ * La sesión se cortó (#361). Medido el 14-10-2026 con psql 18.6, terminando la
+ * conexión a media suite —`pg_terminate_backend`, desde la propia sesión y desde
+ * otra—: psql escribe estas tres líneas, sale con 2 y NO ejecuta nada más:
+ *
+ *     psql:<stdin>:118: FATAL:  terminating connection due to administrator command
+ *     psql:<stdin>:118: server closed the connection unexpectedly
+ *     psql:<stdin>:118: error: connection to server was lost
+ *
+ * Ninguna dice «ERROR:», así que este juez no las veía: los veredictos que no
+ * llegaron a salir no contaban en contra y la suite cortada daba verde —con
+ * `m01-auditoria-de-membresia.sql`, «2 PASA, 0 FALLA» de nueve casos; con
+ * `m12-el-gasto-no-se-edita.sql`, «10 de 10 bloques» con el bloque (10) sin
+ * correr—. Un corte es rojo, declare la suite su mínimo o no.
+ */
+const CORTE = /^(?:FATAL|PANIC):|server closed the connection unexpectedly|connection to server was lost|no connection to the server|You are currently not connected to a database|could not (?:send|receive) data (?:to|from) server/;
+/**
+ * Un error del PROPIO psql, no del motor: una metaorden que no existe
+ * (`\ecco`), un `\i` de un archivo que no está. Con `ON_ERROR_STOP off` psql lo
+ * escribe en minúsculas —«error:»—, sigue y sale con 0; este juez sólo leía
+ * «ERROR:». Medido el 14-10-2026: `psql:<stdin>:3: error: invalid command \ecco`.
+ */
+const ERROR_DE_PSQL = /^error:\s*(.*)$/;
+/** Un aviso del motor —RAISE NOTICE y compañía—: va por stderr, no es un resultado. */
+const AVISO = /^(?:NOTICE|WARNING|INFO|LOG|DEBUG\d?):/;
+
+/**
+ * ─── EL CAUCE DE VEREDICTOS (#361) ─────────────────────────────────────────
+ *
+ * Un veredicto es una FILA de una tabla de resultados: lo que imprime un
+ * `SELECT … AS resultado`. Hasta el 14-10-2026 contaba cualquier línea que
+ * dijera «PASA algo», y el CONTRA de #343 lo midió por dos lados: un
+ * `\echo 'PASA C-3'` completaba el mínimo de una suite que había perdido C-3, y
+ * en el modo de una sola entrada lo completaba un `RAISE NOTICE 'PASA C-3'`.
+ * Ninguno de los dos es un resultado de la base: el primero lo escribe psql
+ * tal cual y el segundo es un aviso, que ni siquiera llega por la salida.
+ *
+ * psql (formato alineado, el de siempre: ninguna suite usa `\pset`, `\t` ni
+ * `\x`) imprime cada tabla así, y nada más se le parece:
+ *
+ *        resultado        ← cabecera
+ *     -----------------   ← separador: guiones y, entre columnas, «+»
+ *      PASA  C-1 (uno)    ← fila: SIEMPRE empieza por un espacio
+ *     (1 row)             ← pie, con el número de filas
+ *
+ * Así que la fila de un veredicto es la línea que empieza por espacio entre un
+ * separador —con su cabecera encima— y un pie que cuenta al menos esas filas.
+ *
+ * El cauce es asimétrico a propósito: fuera de él un PASA NO cuenta, pero una
+ * FALLA SIGUE siendo roja —en un `\echo`, en un aviso o en el texto de un
+ * ERROR dentro de un bloque—. Lo que se cerró es que algo de fuera pudiera dar
+ * verde, no que pudiera avisar.
+ */
+const SEPARADOR = /^-+(?:\+-+)*$/;
+const PIE = /^\((\d+) rows?\)$/;
+
+/** Los índices de las líneas que son filas de una tabla de resultados. */
+function filasDeResultado(lineas) {
+  const filas = new Set();
+  let abierta = null;
+  for (let i = 0; i < lineas.length; i++) {
+    const linea = lineas[i];
+    // Un separador con su cabecera abre una tabla —y descarta la que estuviera
+    // abierta sin pie: aquello no era una tabla—.
+    if (SEPARADOR.test(linea) && i > 0 && lineas[i - 1].trim() !== "") {
+      abierta = [];
+      continue;
+    }
+    if (!abierta) continue;
+    const pie = PIE.exec(linea);
+    if (pie) {
+      // Una celda con saltos de línea ocupa varias líneas: puede haber más
+      // líneas que filas, nunca menos.
+      if (abierta.length >= Number(pie[1])) for (const j of abierta) filas.add(j);
+      abierta = null;
+      continue;
+    }
+    if (linea.startsWith(" ")) abierta.push(i);
+  }
+  return filas;
+}
+
+/**
+ * El veredicto de una fila, CELDA a CELDA (#361). Antes se buscaba FALLA en toda
+ * la línea, y un PASA cuyo texto decía « FALLA » —«PASA  C-2 (si FALLA el
+ * control, se ve)»— se leía como FALLA: un falso rojo, que enseña a no creerle
+ * a la puerta. Lo que manda en una celda es la palabra con la que empieza.
+ *
+ * Y sólo en esa celda: una fila con dos columnas de veredicto —« PASA C-1 |
+ * FALLA C-2 »— es FALLA, como antes. La primera versión de este arreglo tomaba
+ * la primera celda y la daba por PASA; lo vio la mutación de control.
+ *
+ *   · una celda que empieza por FALLA, o que dice FALLA sin empezar por PASA,
+ *     es FALLA; una FALLA en cualquier celda hace FALLA la fila;
+ *   · si no, una celda que empieza por PASA —o lo dice a media celda, la forma
+ *     de antes— hace PASA la fila.
+ *
+ * Así lo único que este arreglo vuelve verde es la FALLA escrita DENTRO de una
+ * celda que empieza por PASA.
+ *
+ * `caso` es el identificador —lo que sigue a la palabra—; `fila`, el veredicto
+ * entero, con los espacios normalizados: lo que distingue dos filas de un mismo
+ * caso (ver «EN M CASOS», más abajo).
+ */
+const normaliza = (texto) => texto.trim().replace(/\s+/g, " ");
+function veredictoDeFila(fila) {
+  let pasa = null;
+  for (const celda of fila.split("|")) {
+    const texto = celda.trim();
+    const empieza = /^(PASA|FALLA)\s+(\S+)/.exec(texto);
+    if (empieza?.[1] === "PASA") {
+      pasa ??= { tipo: "PASA", caso: empieza[2], fila: normaliza(texto.slice(4)) };
+      continue;
+    }
+    if (empieza) return { tipo: "FALLA", caso: empieza[2], fila: normaliza(texto.slice(5)) };
+    const mal = CASO_MAL.exec(celda);
+    if (mal) return { tipo: "FALLA", caso: mal[1], fila: normaliza(fila) };
+    const bien = CASO_BIEN.exec(celda);
+    if (bien) pasa ??= { tipo: "PASA", caso: bien[1], fila: normaliza(fila) };
+  }
+  return pasa;
+}
 
 // ── Los bloques salen del ARCHIVO, con sus rangos de línea ───────────────────
 const lineasSql = readFileSync(ruta, "utf8").split(/\r?\n/);
@@ -196,12 +347,28 @@ const paraLinea = (n) => bloques.find((b) => n >= b.desde && n < b.hasta);
 // ── El mínimo declarado sale del ARCHIVO, y de su cabecera ───────────────────
 // (Por qué existe: «CUÁNTOS VEREDICTOS TENÍA QUE HABER», arriba.)
 const DECLARACION = /^\s*--\s*juez\s*:\s*(.*?)\s*$/i;
-const MINIMO_DE_PASA = /^al menos (\d+) PASA$/;
+/**
+ * Dos formas (#361):
+ *
+ *     -- juez: al menos 123 PASA             cada caso, una fila
+ *     -- juez: al menos 77 PASA en 17 casos  un caso puede dar varias filas
+ *
+ * La segunda es para las suites que dan un veredicto POR PARÁMETRO: «ACT-02»
+ * de `actores-publicos-aislamiento.sql` sale una vez por organización y por
+ * tabla, con un texto distinto en cada fila. Con la primera forma eso es un
+ * caso repetido —rojo—, y contar sólo los identificadores (17) dejaría perder
+ * filas enteras de un caso sin que se viera. Así que se declaran los dos
+ * números —las filas DISTINTAS (77) y los casos distintos (17)— y se exigen los
+ * dos. Lo que no puede repetirse ahí es la fila idéntica, no el identificador.
+ */
+const MINIMO_DE_PASA = /^al menos (\d+) PASA(?: en (\d+) casos)?$/;
 const FORMA = "«-- juez: al menos N PASA»";
 /** La primera línea que no es ni un comentario ni un blanco: ahí acaba la cabecera. */
 const primeraSentencia = lineasSql.findIndex((linea) => linea.trim() !== "" && !/^\s*--/.test(linea));
 const problemasDeDeclaracion = [];
 const minimos = [];
+/** El «en M casos» de cada declaración, o `null` si es de la primera forma. */
+const casosDeCadaMinimo = [];
 /**
  * Lo que PARECE una declaración del mínimo, esté escrita como esté (segundo
  * CONTRA, H-4). La declaración sólo se lee si la línea empieza por «-- juez:».
@@ -247,6 +414,19 @@ lineasSql.forEach((linea, i) => {
     );
   } else if (Number(minimo[1]) < 1) {
     problemasDeDeclaracion.push(`línea ${i + 1}: un mínimo de ${minimo[1]} PASA no protege nada`);
+  } else if (minimo[2] !== undefined && Number(minimo[2]) < 1) {
+    problemasDeDeclaracion.push(`línea ${i + 1}: un mínimo de ${minimo[2]} casos no protege nada`);
+  } else if (minimo[2] !== undefined && Number(minimo[1]) < Number(minimo[2])) {
+    problemasDeDeclaracion.push(
+      `línea ${i + 1}: declara menos PASA (${minimo[1]}) que casos (${minimo[2]}), y cada caso da al menos una fila`,
+    );
+  } else if (minimo[2] !== undefined && Number(minimo[1]) === Number(minimo[2])) {
+    // Una suite de un veredicto por caso no se pasa a la segunda forma: con
+    // ella un identificador puede repetirse, y eso la debilita sin decirlo.
+    problemasDeDeclaracion.push(
+      `línea ${i + 1}: con tantos PASA como casos (${minimo[1]}), la forma es «-- juez: al menos ${minimo[1]} PASA», ` +
+        `que además exige que cada caso salga una sola vez`,
+    );
   } else if (primeraSentencia !== -1 && i > primeraSentencia) {
     problemasDeDeclaracion.push(
       `línea ${i + 1}: la declaración del mínimo va en la cabecera, antes de la primera sentencia ` +
@@ -254,18 +434,31 @@ lineasSql.forEach((linea, i) => {
     );
   } else {
     minimos.push(Number(minimo[1]));
+    casosDeCadaMinimo.push(minimo[2] === undefined ? null : Number(minimo[2]));
   }
 });
 if (minimos.length > 1) {
   problemasDeDeclaracion.push(`declara su mínimo ${minimos.length} veces (${minimos.join(", ")}): tiene que ser una`);
 }
 /**
- * `null` = la suite no declara nada y se juzga como siempre. Si declaró algo y
- * lo declaró mal, `declara` sigue siendo cierto: una suite que QUISO un mínimo
- * no vuelve a juzgarse por bloques porque la línea tenga una errata.
+ * `null` = la suite no declara nada. Si declaró algo y lo declaró mal,
+ * `declara` sigue siendo cierto: el problema es la errata, y se dice ésa.
  */
 const minimoDeclarado = minimos.length === 1 ? minimos[0] : null;
+/** El «en M casos» de la segunda forma; `null` en la primera (cada caso, una fila). */
+const casosDeclarados = minimos.length === 1 ? casosDeCadaMinimo[0] : null;
 const declara = minimos.length > 0 || problemasDeDeclaracion.length > 0;
+/**
+ * Toda suite declara su mínimo (#361). Hasta el 14-10-2026 lo hacían 2 de 33, y
+ * en las otras 31 un bloque que dejaba de emitir veredictos no lo notaba nadie
+ * —entre ellas `cross-tenant.sql`, condición de merge—. Sin la línea la suite se
+ * juzga igual, y además es roja por no llevarla.
+ */
+if (!declara) {
+  problemasDeDeclaracion.push(
+    `no declara su mínimo: sin ${FORMA} en la cabecera, una suite que pierde casos se lee igual que una entera`,
+  );
+}
 
 // ── Las señales salen de la SALIDA ───────────────────────────────────────────
 let texto = "";
@@ -276,51 +469,88 @@ process.stdin.on("end", () => {
   const veredictosMal = [];
   let enCurso = null; // sólo para señales de stdout
   const erroresSueltos = [];
+  /** Número de línea → el primer mensaje del corte. */
+  const cortes = new Map();
+  const erroresDePsql = [];
   // Todas las líneas con ERROR, para poder decir DÓNDE cayeron cuando un bloque
   // sale marcado. Sin esto, «no fue rechazado por el motor» no se distingue de
   // «lo rechazó y yo lo atribuí a otro bloque», y esa confusión ya costó dos
   // defectos inventados en M06.
   const vistos = [];
   // Sólo si la suite declara su mínimo: cada CASO —el identificador que sigue a
-  // PASA o a FALLA— y cuántas veces salió. Sin declaración no se mira: una
-  // suite que no dice cuántos casos tiene se juzga por sus líneas, como siempre.
+  // PASA o a FALLA— y cada FILA —el veredicto entero—, y cuántas veces salió.
+  // Sin declaración no se mira: la suite ya es roja por no decir cuántos tiene.
   const casos = new Map();
-  const cuenta = (m) => {
-    if (declara && m) casos.set(m[1], (casos.get(m[1]) ?? 0) + 1);
+  const filasVistas = new Map();
+  const cuenta = (veredicto) => {
+    if (!declara) return;
+    casos.set(veredicto.caso, (casos.get(veredicto.caso) ?? 0) + 1);
+    filasVistas.set(veredicto.fila, (filasVistas.get(veredicto.fila) ?? 0) + 1);
   };
+  /** FALLA fuera del cauce de veredictos: no es un caso, pero sigue siendo rojo. */
+  const fallasFueraDelCauce = [];
+  /** PASA fuera del cauce: no cuenta; se dice cuántos hubo. */
+  let pasaFueraDelCauce = 0;
 
+  // En el modo de una sola entrada lo que psql escribió por stderr llega
+  // mezclado: lo que empieza por `psql:` (o es un FATAL suelto) es suyo, y se
+  // lee como mensaje, nunca como resultado. Con el archivo aparte, los mensajes
+  // se leen de él: sin entrelazado no hay prefijo `psql:…` que se pueda partir
+  // por la mitad.
+  const deSalida = [];
+  const deErrores = [];
   for (const linea of texto.split(/\r?\n/)) {
+    if (!rutaErrores && (MENSAJE_PSQL.test(linea) || /^(?:FATAL|PANIC):/.test(linea))) deErrores.push(linea);
+    else deSalida.push(linea);
+  }
+  if (rutaErrores) deErrores.push(...readFileSync(rutaErrores, "utf8").split(/\r?\n/));
+
+  const filas = filasDeResultado(deSalida);
+  deSalida.forEach((linea, i) => {
+    if (filas.has(i)) {
+      const veredicto = veredictoDeFila(linea);
+      if (veredicto?.tipo === "FALLA") {
+        veredictosMal.push(linea.trim());
+        cuenta(veredicto);
+      } else if (veredicto?.tipo === "PASA") {
+        veredictosBien += 1;
+        cuenta(veredicto);
+      }
+      return;
+    }
     const rotulo = ROTULO_SALIDA.exec(linea);
     if (rotulo) {
-      enCurso = bloques.find((b) => b.titulo === rotulo[1]) ?? null;
-      continue;
+      // El rótulo dice que el bloque CORRIÓ. Se casa con el primero de ese
+      // título que no haya salido todavía: dos bloques con el mismo título son
+      // dos bloques, y antes el segundo no se encontraba nunca.
+      const siguiente = bloques.find((b) => !b.visto && b.titulo === rotulo[1]);
+      if (siguiente) siguiente.visto = true;
+      enCurso = siguiente ?? bloques.findLast((b) => b.titulo === rotulo[1]) ?? null;
+      return;
     }
-    if (VEREDICTO_MAL.test(linea)) {
-      veredictosMal.push(linea.trim());
-      cuenta(CASO_MAL.exec(linea));
-      continue;
-    }
-    if (VEREDICTO_BIEN.test(linea)) {
-      veredictosBien += 1;
-      cuenta(CASO_BIEN.exec(linea));
-      continue;
-    }
+    if (VEREDICTO_MAL.test(linea)) fallasFueraDelCauce.push(linea.trim());
+    else if (VEREDICTO_BIEN.test(linea)) pasaFueraDelCauce += 1;
     if (enCurso && CERO_FILAS.test(linea.trim())) enCurso.ceroFilas = true;
+  });
 
-    if (!rutaErrores) anota(linea);
-  }
-
-  // Con el archivo aparte, los errores se leen de él: sin entrelazado no hay
-  // prefijo `psql:…` que se pueda partir por la mitad.
-  if (rutaErrores) {
-    for (const linea of readFileSync(rutaErrores, "utf8").split(/\r?\n/)) anota(linea);
+  for (const linea of deErrores) {
+    anota(linea);
+    const mensaje = MENSAJE_PSQL.exec(linea);
+    if (mensaje && AVISO.test(mensaje[2])) {
+      if (VEREDICTO_MAL.test(mensaje[2])) fallasFueraDelCauce.push(linea.trim());
+      else if (VEREDICTO_BIEN.test(mensaje[2])) pasaFueraDelCauce += 1;
+    }
   }
 
   function anota(linea) {
     const error = ERROR_MOTOR.exec(linea);
-    if (!error) return;
+    if (!error) return anotaCorte(linea);
     vistos.push(Number(error[1]));
     const bloque = paraLinea(Number(error[1]));
+    // Un ERROR que dice «FALLA …» es la suite avisando con RAISE EXCEPTION, no
+    // el motor rechazando: dentro de un bloque «DEBE FALLAR» se habría contado
+    // como el rechazo que el bloque esperaba. (Fuera de todo bloque ya es rojo.)
+    if (bloque && VEREDICTO_MAL.test(error[2])) fallasFueraDelCauce.push(linea.trim());
     if (!bloque) {
       erroresSueltos.push(`línea ${error[1]}: ${error[2]}`);
     } else if (ARRASTRE.some((r) => r.test(error[2]))) {
@@ -330,18 +560,46 @@ process.stdin.on("end", () => {
     }
   }
 
+  /**
+   * Un corte, o un error del propio psql (ver CORTE y ERROR_DE_PSQL, arriba).
+   * Un corte deja varias líneas con el mismo número —FATAL, «server closed…»,
+   * «connection … lost»—: es UN problema, y se nombra por la primera.
+   */
+  function anotaCorte(linea) {
+    const mensaje = MENSAJE_PSQL.exec(linea);
+    const texto = (mensaje ? mensaje[2] : linea).trim();
+    const donde = mensaje ? mensaje[1] : "?";
+    if (CORTE.test(texto)) {
+      if (!cortes.has(donde)) cortes.set(donde, texto);
+      return;
+    }
+    const propio = mensaje && ERROR_DE_PSQL.exec(texto);
+    if (propio) erroresDePsql.push(`línea ${donde}: ${propio[1]}`);
+  }
+
   const problemas = [
     ...problemasDeDeclaracion,
+    ...[...cortes].map(
+      ([donde, texto]) =>
+        `la sesión de psql se cortó${donde === "?" ? "" : ` en la línea ${donde}`} — ${texto}: ` +
+        `lo que venía después no corrió, y sus veredictos no salieron`,
+    ),
+    ...erroresDePsql.map((e) => `psql no ejecutó la ${e}`),
     ...erroresSueltos.map((e) => `error fuera de todo bloque — ${e}`),
+    ...fallasFueraDelCauce.map((l) => `una FALLA fuera del cauce de veredictos (un \\echo, un aviso o un ERROR) — ${l}`),
   ];
+  /** Lo que no contó, dicho: un PASA que se ve y no se suma tiene que poder explicarse. */
+  const fuera = pasaFueraDelCauce
+    ? ` · ${pasaFueraDelCauce} PASA fuera del cauce de veredictos (no cuentan)`
+    : "";
 
-  // Camino 1: la suite imprime veredictos (cross-tenant.sql), o declara cuántos
-  // tenía que imprimir. Lo segundo aunque no haya impreso NINGUNO: cero
-  // veredictos en una suite que declara N son cero de N.
-  if (veredictosBien > 0 || veredictosMal.length > 0 || declara) {
-    problemas.push(...veredictosMal);
-    // Un caso que sale dos veces no son dos casos (H-3): con mínimo declarado,
-    // repetirse es un problema por sí solo, llegue o no la suite al mínimo.
+  // ── Los veredictos ────────────────────────────────────────────────────────
+  problemas.push(...veredictosMal);
+  // Un caso que sale dos veces no son dos casos (H-3): con mínimo declarado,
+  // repetirse es un problema por sí solo, llegue o no la suite al mínimo. En la
+  // segunda forma («en M casos») un caso da varias filas por diseño, y lo que no
+  // puede repetirse es la FILA: la misma, idéntica, dos veces.
+  if (casosDeclarados === null) {
     for (const [caso, veces] of casos) {
       if (veces > 1) {
         problemas.push(
@@ -349,41 +607,28 @@ process.stdin.on("end", () => {
         );
       }
     }
-    // Contra el mínimo se comparan los casos DISTINTOS, salieran PASA o FALLA:
-    // un caso que salió FALLA no «falta», ya está entre los problemas. Lo que
-    // este control añade es el caso que no salió de ninguna de las dos formas.
-    // (Con menos PASA que el mínimo y todos los casos presentes hay por fuerza
-    // alguna FALLA: rojo igual.)
-    const distintos = casos.size;
-    if (minimoDeclarado !== null && distintos < minimoDeclarado) {
-      problemas.push(
-        `declara al menos ${minimoDeclarado} PASA y sólo salieron ${distintos} veredicto(s) distintos: ` +
-          `faltan ${minimoDeclarado - distintos} — la suite no corrió entera o perdió casos`,
-      );
-    } else if (veredictosBien === 0) {
-      problemas.push(
-        veredictosMal.length > 0 ? "imprimió veredictos y ninguno fue PASA" : "no imprimió ni un veredicto",
-      );
+  } else {
+    for (const [fila, veces] of filasVistas) {
+      if (veces > 1) {
+        problemas.push(
+          `la fila «${fila}» salió ${veces} veces: cada fila se juzga una vez, y repetida no completa el mínimo`,
+        );
+      }
     }
-    return informar(
-      problemas,
-      `${veredictosBien} PASA, ${veredictosMal.length} FALLA` +
-        (minimoDeclarado !== null ? ` · mínimo declarado ${minimoDeclarado}` : ""),
-    );
   }
 
-  // Camino 2: la suite rotula bloques (las otras nueve).
+  // ── Los bloques: TODOS los rotulados, imprima la suite veredictos o no ────
+  //
+  // Hasta el 14-10-2026 una suite que imprimía un solo veredicto dejaba de
+  // juzgarse por bloques: `archivos-append-only.sql` y `cobertura-territorial.sql`
+  // mezclan los dos, y sus bloques «DEBE FALLAR» —cinco y cuatro— no los miraba
+  // nadie; un ERROR dentro de un bloque «DEBE PASAR» tampoco. Ahora se juzgan
+  // los bloques y los veredictos, cada uno por lo suyo (#361, criterio 5).
   const rotulados = bloques.filter((b) => b.expectativa);
   const ciegos = bloques.filter((b) => !b.expectativa);
-  if (rotulados.length === 0) {
-    return informar(
-      [...problemas, "no imprimió ni un veredicto ni un bloque rotulado: no se puede juzgar"],
-      "0 bloques",
-    );
-  }
-
   let bien = 0;
   for (const bloque of rotulados) {
+    if (!bloque.visto) continue; // va entre los que no salieron, abajo
     const enSilencio = /EN\s+SILENCIO/i.test(bloque.expectativa);
     const debeFallar = /DEBE\s+FALLAR/i.test(bloque.expectativa) && !enSilencio;
 
@@ -412,13 +657,78 @@ process.stdin.on("end", () => {
     } else bien += 1;
   }
 
+  // Un bloque cuyo rótulo no salió no corrió (#361). Antes, un bloque «DEBE
+  // PASAR» que no llegó a ejecutarse se daba por bueno —no tenía ERROR—, y
+  // `m12-el-gasto-no-se-edita.sql` cortada antes del (10) daba «10 de 10».
+  const noSalieron = bloques.filter((b) => !b.visto);
+  if (noSalieron.length > 0) {
+    problemas.push(
+      `${noSalieron.length} de ${bloques.length} bloque(s) no salieron en la salida, desde ` +
+        `«${noSalieron[0].titulo}» (línea ${noSalieron[0].desde}): la suite no llegó hasta ahí`,
+    );
+  }
+
+  // ── El mínimo ─────────────────────────────────────────────────────────────
+  // Contra el mínimo se comparan los casos DISTINTOS, salieran PASA o FALLA:
+  // un caso que salió FALLA no «falta», ya está entre los problemas. Lo que
+  // este control añade es el caso que no salió de ninguna de las dos formas.
+  // (Con menos PASA que el mínimo y todos los casos presentes hay por fuerza
+  // alguna FALLA: rojo igual.) Un bloque rotulado que salió es un caso más: en
+  // una suite de bloques, lo único que hay que contar (#361).
+  // En la segunda forma, el PASA de N se cuenta por FILAS distintas y el M, por
+  // casos distintos: perder una fila de un caso, o un caso entero, es rojo.
+  const hayVeredictos = veredictosBien > 0 || veredictosMal.length > 0;
+  const bloquesQueSalieron = rotulados.filter((b) => b.visto).length;
+  const veredictosDistintos = casosDeclarados === null ? casos.size : filasVistas.size;
+  const distintos = veredictosDistintos + bloquesQueSalieron;
+  const queSalio =
+    rotulados.length === 0
+      ? casosDeclarados === null
+        ? "veredicto(s) distintos"
+        : "fila(s) de veredicto distintas"
+      : `caso(s) distintos —${veredictosDistintos} veredicto(s) y ${bloquesQueSalieron} bloque(s)—`;
+  const casosQueSalieron = casos.size + bloquesQueSalieron;
+  const faltaMinimo = minimoDeclarado !== null && distintos < minimoDeclarado;
+  const faltanCasos = casosDeclarados !== null && casosQueSalieron < casosDeclarados;
+  if (faltaMinimo) {
+    problemas.push(
+      `declara al menos ${minimoDeclarado} PASA${casosDeclarados !== null ? ` en ${casosDeclarados} casos` : ""} ` +
+        `y sólo salieron ${distintos} ${queSalio}` +
+        `: faltan ${minimoDeclarado - distintos} — la suite no corrió entera o perdió casos`,
+    );
+  }
+  if (faltanCasos) {
+    problemas.push(
+      `declara ${casosDeclarados} casos y sólo salieron ${casosQueSalieron} identificador(es) distintos: ` +
+        `faltan ${casosDeclarados - casosQueSalieron} — la suite perdió casos enteros`,
+    );
+  }
+  if (faltaMinimo || faltanCasos) {
+    // ya dicho
+  } else if (!hayVeredictos && rotulados.length === 0) {
+    problemas.push(
+      bloques.length === 0
+        ? "no imprimió ni un veredicto"
+        : "no imprimió ni un veredicto ni un bloque rotulado: no se puede juzgar",
+    );
+  } else if (hayVeredictos && veredictosBien === 0) {
+    problemas.push("imprimió veredictos y ninguno fue PASA");
+  }
+
   // Los bloques que este juez no sabe juzgar se CUENTAN. Callarlos es como
   // pasaron desapercibidos 44 de 114 durante todo un dia: la cifra «8 de 8» se
   // lee como «la suite entera» y era la mitad.
-  const resumen =
-    `${bien} de ${rotulados.length} bloques` +
-    (ciegos.length ? ` · ${ciegos.length} sin expectativa legible` : "");
-  informar(problemas, resumen);
+  const partes = [];
+  if (hayVeredictos || bloques.length === 0) partes.push(`${veredictosBien} PASA, ${veredictosMal.length} FALLA`);
+  if (bloques.length > 0) {
+    partes.push(
+      `${bien} de ${rotulados.length} bloques` + (ciegos.length ? ` · ${ciegos.length} sin expectativa legible` : ""),
+    );
+  }
+  if (minimoDeclarado !== null) {
+    partes.push(`mínimo declarado ${minimoDeclarado}` + (casosDeclarados !== null ? ` en ${casosDeclarados} casos` : ""));
+  }
+  informar(problemas, partes.join(" · ") + fuera);
 });
 
 function informar(problemas, resumen) {

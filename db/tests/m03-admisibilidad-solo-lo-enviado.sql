@@ -17,6 +17,8 @@
 -- Se ejecuta como `vt_app_runtime` (sin superusuario y sin BYPASSRLS) sobre la
 -- base con el seed de desarrollo. Imprime un veredicto por caso: «PASA …» o
 -- «FALLA …». Una sola FALLA, o un ERROR suelto, bloquea la liberación.
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 22 PASA
 
 \set ON_ERROR_STOP on
 \set ST      '00000000-0000-4000-8000-000000000002'

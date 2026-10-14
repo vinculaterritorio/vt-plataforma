@@ -75,6 +75,8 @@
 -- propósito: un «rechazado por otra cosa» a secas daba por bueno CUALQUIER
 -- error, también el de una restricción que no es la que se quería medir
 -- (hallazgo C-9 del CONTRA, 13-10-2026).
+-- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
+-- juez: al menos 63 PASA
 
 \set ON_ERROR_STOP on
 
