@@ -24,10 +24,9 @@
  * `taskkill`, un corte de luz— y se limpia solo, diciéndolo. Sin eso el candado
  * acabaría borrándose a mano por costumbre, que es lo mismo que no tenerlo.
  *
- * Es POR ÁRBOL, que es lo que pide la épica: dos worktrees tienen dos candados.
- * Lo que comparten —la CPU y el servidor de PostgreSQL— lo mide el preflight
- * (`cpu`, `carga-base`). `VT_CANDADO_SUITE` cambia la ruta, para quien quiera un
- * candado común a varios árboles.
+ * Es POR REPOSITORIO: las worktrees comparten el candado del árbol principal,
+ * resuelto desde git-common-dir. Sin Git se conserva la ruta local; errores
+ * de Git impiden ejecutar. `VT_CANDADO_SUITE` permite elegir otra ruta.
  *
  * Límite conocido: el sistema reutiliza los PID. Un candado huérfano cuyo número
  * haya caído en otro proceso vivo se lee como tomado; el mensaje dice cómo
@@ -40,10 +39,10 @@
  * falle. Sale con el código del paso que falló, con 0 si todos pasan y con 75
  * si no se pudo tomar el candado (EX_TEMPFAIL: vuelve a intentarlo después).
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, unlinkSync, statSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const RAIZ_REPO = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -53,7 +52,32 @@ export const CODIGO_OCUPADO = 75;
 const GRACIA_DE_ESCRITURA_MS = 5000;
 
 export function rutaDelCandado(raiz = RAIZ_REPO, entorno = process.env) {
-  return entorno.VT_CANDADO_SUITE?.trim() || join(raiz, NOMBRE_DEL_CANDADO);
+  const explicito = entorno.VT_CANDADO_SUITE?.trim();
+  if (explicito) return explicito;
+  const git = (...args) => spawnSync("git", args, {
+    encoding: "utf8", windowsHide: true, timeout: 10_000,
+    env: { ...entorno, LC_ALL: "C" },
+  });
+  const comun = git("-C", raiz, "rev-parse", "--path-format=absolute", "--git-common-dir");
+  if (comun.error || comun.status !== 0) {
+    if (!comun.error && /not a git repository/i.test(comun.stderr)) {
+      let actual = resolve(raiz);
+      for (;;) {
+        try { statSync(join(actual, ".git")); break; }
+        catch (error) { if (error.code !== "ENOENT") throw error; }
+        const padre = dirname(actual);
+        if (padre === actual) return join(raiz, NOMBRE_DEL_CANDADO);
+        actual = padre;
+      }
+    }
+    throw new Error(`No se pudo resolver el repositorio del candado: ${comun.error?.message || comun.stderr.trim()}`);
+  }
+  const lista = git("--git-dir", comun.stdout.trim(), "worktree", "list", "--porcelain", "-z");
+  if (lista.error || lista.status !== 0) throw new Error(`No se pudo resolver el árbol principal del candado: ${lista.error?.message || lista.stderr.trim()}`);
+  const primero = lista.stdout.split("\0\0")[0].split("\0");
+  const ruta = primero.find((campo) => campo.startsWith("worktree "))?.slice(9);
+  if (!ruta || primero.includes("bare")) throw new Error("El candado necesita un árbol principal existente; el repositorio es bare o no tiene principal.");
+  return join(realpathSync(ruta), NOMBRE_DEL_CANDADO);
 }
 
 /** ¿Existe ese proceso? `EPERM` es «existe y no es tuyo»: cuenta como vivo. */
@@ -142,10 +166,10 @@ export function adquirir({
         ruta,
         dueno: actual.dueno,
         mensaje:
-          `ya hay una suite pesada corriendo sobre este árbol.\n` +
+          `ya hay una suite pesada corriendo sobre este repositorio.\n` +
           `  la tiene : ${describir(actual.dueno)}\n` +
           `  candado  : ${ruta}\n` +
-          `Una sola a la vez: dos suites sobre el mismo árbol y la misma base se contaminan\n` +
+          `Una sola a la vez: dos suites del mismo repositorio y la misma base se contaminan\n` +
           `y ninguna mide nada (01-10-2026). Espera a que termine. Si ese PID no es una suite\n` +
           `—el sistema reutiliza los números—, borra el fichero a mano y vuelve.`,
       };
