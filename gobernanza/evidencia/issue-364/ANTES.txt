@@ -1,0 +1,132 @@
+#364 · reproducción ANTES del arreglo (14-10-2026)
+árbol: 487ea159 (origin/main, sin arreglo) + sólo el fichero de prueba nuevo, apps/api/src/practicas-postulante-http.test.ts
+base: vt_364_run en 127.0.0.1:55432, copia por TEMPLATE de vt_364 (0001..0094 desde cero + db/seed-dev.sql; construida con BASE=vt_364 SALTAR_APP=1 scripts/verificacion-autoritativa.sh, «Todo pasa»)
+orden: (apps/api) vitest run src/practicas-postulante-http.test.ts, con DATABASE_URL y DATABASE_MIGRATION_URL hacia vt_364_run y NODE_ENV sin exportar
+resultado: 1 fichero, 5 de 5 en rojo. Lo que reproduce:
+  · UnACh (María) postula a Carla (UBB) → 201; el cuerpo trae applicantName «Carla Muñoz», registrada por UnACh
+  · la UBB (Carla) postula a María (UnACh) → 201, con applicantName «María Fuentes»
+  · persona ajena → 201 con su nombre; persona inexistente → 404 VT_NOT_FOUND: oráculo de existencia sobre person
+  · sin applicantPersonId → 400 «Falta indicar a quién se postula.»: la sesión no podía postular a su propia persona
+
+──── salida de vitest (sin códigos de color) ────
+ RUN  v3.2.7 F:/Code/VT/.claude/worktrees/agent-ad1f46c17389fadac/apps/api
+stdout | src/practicas-postulante-http.test.ts
+✓ Test setup: .env de la raíz cargado; IA y acceso fijados a valores de prueba
+  - DATABASE_URL: 127.0.0.1:55432 (host conectado)
+  - NODE_ENV: test
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UnACh: la gestora de UnACh no postula a una persona de la UBB
+{"timestamp":"2026-10-14T16:12:12.367Z","correlationId":"acebae22-92cd-4bd8-91ca-9475b8eb9903","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":89,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UnACh: la gestora de UnACh no postula a una persona de la UBB
+{"timestamp":"2026-10-14T16:12:13.724Z","correlationId":"54162a8b-ac3a-47eb-ab66-a45fe289bd6e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":20,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UnACh: la gestora de UnACh no postula a una persona de la UBB
+{"timestamp":"2026-10-14T16:12:13.792Z","correlationId":"d6e53ffd-2873-48ac-a7b0-c8e9aec4d42e","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":201,"latencyMs":30,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh
+{"timestamp":"2026-10-14T16:12:13.968Z","correlationId":"802f50e1-9393-43df-ac39-6a0e47715f92","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":14,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh
+{"timestamp":"2026-10-14T16:12:14.009Z","correlationId":"ea155c5e-7d98-453a-bfea-59b725fbab9a","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":19,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh
+{"timestamp":"2026-10-14T16:12:14.055Z","correlationId":"496ee67f-6a8f-4f56-8f5b-9789be19195f","organizationId":"00000000-0000-4000-8000-000000000005","userId":"00000000-0000-4000-8000-000000000033","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":201,"latencyMs":24,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre
+{"timestamp":"2026-10-14T16:12:14.221Z","correlationId":"41d49f97-e064-4e29-befd-4bbac5dad2f7","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":17,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre
+{"timestamp":"2026-10-14T16:12:14.262Z","correlationId":"7ed8e910-bd27-4ef6-9966-e407da7d5361","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":16,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre
+{"timestamp":"2026-10-14T16:12:14.302Z","correlationId":"fc83347d-00da-4345-a51a-cbbd09fa2013","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":201,"latencyMs":22,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre
+{"timestamp":"2026-10-14T16:12:14.329Z","correlationId":"96277839-1488-4833-bd20-6f4d97f10cb1","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":404,"latencyMs":11,"errorCode":"VT_NOT_FOUND"}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > cada sesión postula a SU persona, en SU organización, y la otra parte no la ve
+{"timestamp":"2026-10-14T16:12:14.377Z","correlationId":"c1f1f487-9916-4621-befb-9c7cd5650fc9","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":15,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > cada sesión postula a SU persona, en SU organización, y la otra parte no la ve
+{"timestamp":"2026-10-14T16:12:14.419Z","correlationId":"55f52b78-4d0a-4253-b00e-1a13308768b0","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":18,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > cada sesión postula a SU persona, en SU organización, y la otra parte no la ve
+{"timestamp":"2026-10-14T16:12:14.454Z","correlationId":"03213bc1-d293-424c-9d1f-cf8e8ad78083","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":400,"latencyMs":16,"errorCode":"VT_VALIDATION_FAILED"}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe
+{"timestamp":"2026-10-14T16:12:14.502Z","correlationId":"b993109d-f4a7-4799-843a-e3f3028279ba","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities","status":201,"latencyMs":12,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe
+{"timestamp":"2026-10-14T16:12:14.540Z","correlationId":"8c4965c9-7b71-46cf-9f0a-baa31ff4901e","organizationId":"00000000-0000-4000-8000-000000000004","userId":"00000000-0000-4000-8000-000000000032","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/actions/publish","status":200,"latencyMs":15,"errorCode":null}
+stdout | src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe
+{"timestamp":"2026-10-14T16:12:14.583Z","correlationId":"4111a606-621a-4d3d-9068-de024e7a9012","organizationId":"00000000-0000-4000-8000-000000000001","userId":"00000000-0000-4000-8000-000000000031","method":"POST","endpoint":"/api/v1/internships/opportunities/:id/applications","status":201,"latencyMs":20,"errorCode":null}
+ ❯ src/practicas-postulante-http.test.ts (5 tests | 5 failed) 4515ms
+   × #364: la persona que postula sale de la sesión, no del cuerpo > lado UnACh: la gestora de UnACh no postula a una persona de la UBB 2393ms
+     → respuesta: [{"id":"e47c2218-71b5-4a6c-b223-30423495842e","opportunityId":"7e66d551-e7c7-40c5-9ae4-24766b1640cb","applicantName":"Carla Muñoz","applicantOrganizationName":"Universidad Adventista de Chile","motivation":"Postulación a nombre de otra persona.","status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:12:13.765Z"}]: expected 201 to be 400 // Object.is equality
+   × #364: la persona que postula sale de la sesión, no del cuerpo > lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh 238ms
+     → respuesta: [{"id":"bc5cfd33-bde4-4b0b-b957-51e1ef937128","opportunityId":"fa017d37-3eb5-49dd-8239-229317252cd3","applicantName":"María Fuentes","applicantOrganizationName":"Universidad del Biobío","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:12:14.033Z"}]: expected 201 to be 400 // Object.is equality
+   × #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre 280ms
+     → la respuesta trae el nombre de una persona de otra organización: expected '[{"id":"1b3d39a9-6acf-4d89-b14d-f7f98…' not to contain 'Carla Muñoz'
+   × #364: la persona que postula sale de la sesión, no del cuerpo > cada sesión postula a SU persona, en SU organización, y la otra parte no la ve 123ms
+     → {"error":{"code":"VT_VALIDATION_FAILED","message":"Falta indicar a quién se postula.","correlationId":"03213bc1-d293-424c-9d1f-cf8e8ad78083","details":[]}}: expected 400 to be 201 // Object.is equality
+   × #364: la persona que postula sale de la sesión, no del cuerpo > nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe 122ms
+     → [{"id":"45cecedb-9684-4381-b3c0-6e6abfa46351","opportunityId":"23d5b913-f219-4190-94b6-e2eda3f0ace5","applicantName":"María Fuentes","applicantOrganizationName":"Universidad Adventista de Chile","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:12:14.564Z"}]: expected 201 to be 400 // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UnACh: la gestora de UnACh no postula a una persona de la UBB
+AssertionError: respuesta: [{"id":"e47c2218-71b5-4a6c-b223-30423495842e","opportunityId":"7e66d551-e7c7-40c5-9ae4-24766b1640cb","applicantName":"Carla Muñoz","applicantOrganizationName":"Universidad Adventista de Chile","motivation":"Postulación a nombre de otra persona.","status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:12:13.765Z"}]: expected 201 to be 400 // Object.is equality
+- Expected
++ Received
+- 400
++ 201
+ ❯ src/practicas-postulante-http.test.ts:173:47
+    171|     });
+    172|     const texto = await res.clone().text();
+    173|     expect(res.status, `respuesta: ${texto}`).toBe(400);
+       |                                               ^
+    174|     const { error } = (await res.json()) as ErrorDelApi;
+    175|     expect(error.code).toBe("VT_VALIDATION_FAILED");
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+ FAIL  src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh
+AssertionError: respuesta: [{"id":"bc5cfd33-bde4-4b0b-b957-51e1ef937128","opportunityId":"fa017d37-3eb5-49dd-8239-229317252cd3","applicantName":"María Fuentes","applicantOrganizationName":"Universidad del Biobío","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:12:14.033Z"}]: expected 201 to be 400 // Object.is equality
+- Expected
++ Received
+- 400
++ 201
+ ❯ src/practicas-postulante-http.test.ts:184:47
+    182|     const res = await postular(oportunidad, SID_UBB, { applicantPerson…
+    183|     const texto = await res.clone().text();
+    184|     expect(res.status, `respuesta: ${texto}`).toBe(400);
+       |                                               ^
+    185|     expect(((await res.json()) as ErrorDelApi).error.code).toBe("VT_VA…
+    186|     expect(await filasDe(oportunidad), "la base guardó una postulación…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+ FAIL  src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > `person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre
+AssertionError: la respuesta trae el nombre de una persona de otra organización: expected '[{"id":"1b3d39a9-6acf-4d89-b14d-f7f98…' not to contain 'Carla Muñoz'
+Expected: "Carla Muñoz"
+Received: "[{"id":"1b3d39a9-6acf-4d89-b14d-f7f98f38fc7e","opportunityId":"05a01259-1bb0-469f-9df2-d7aa31486d8e","applicantName":"Carla Muñoz","applicantOrganizationName":"Universidad Adventista de Chile","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:12:14.282Z"}]"
+ ❯ src/practicas-postulante-http.test.ts:202:95
+    200|     const textoInexistente = await inexistente.text();
+    201| 
+    202|     expect(textoAjena, "la respuesta trae el nombre de una persona de …
+       |                                                                                               ^
+    203|     expect(
+    204|       { estado: ajena.status, error: (JSON.parse(textoAjena) as ErrorD…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+ FAIL  src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > cada sesión postula a SU persona, en SU organización, y la otra parte no la ve
+AssertionError: {"error":{"code":"VT_VALIDATION_FAILED","message":"Falta indicar a quién se postula.","correlationId":"03213bc1-d293-424c-9d1f-cf8e8ad78083","details":[]}}: expected 400 to be 201 // Object.is equality
+- Expected
++ Received
+- 201
++ 400
+ ❯ src/practicas-postulante-http.test.ts:222:58
+    220| 
+    221|     const deMaria = await postular(oportunidad, SID_UNACH, { motivatio…
+    222|     expect(deMaria.status, await deMaria.clone().text()).toBe(201);
+       |                                                          ^
+    223|     const deCarla = await postular(oportunidad, SID_UBB, {});
+    224|     expect(deCarla.status, await deCarla.clone().text()).toBe(201);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+ FAIL  src/practicas-postulante-http.test.ts > #364: la persona que postula sale de la sesión, no del cuerpo > nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe
+AssertionError: [{"id":"45cecedb-9684-4381-b3c0-6e6abfa46351","opportunityId":"23d5b913-f219-4190-94b6-e2eda3f0ace5","applicantName":"María Fuentes","applicantOrganizationName":"Universidad Adventista de Chile","motivation":null,"status":"postulada","selectedAt":null,"rejectedReason":null,"createdAt":"2026-10-14T16:12:14.564Z"}]: expected 201 to be 400 // Object.is equality
+- Expected
++ Received
+- 400
++ 201
+ ❯ src/practicas-postulante-http.test.ts:256:50
+    254|     const oportunidad = await publicada("ZQ-364 práctica, la propia en…
+    255|     const res = await postular(oportunidad, SID_UNACH, { applicantPers…
+    256|     expect(res.status, await res.clone().text()).toBe(400);
+       |                                                  ^
+    257|     expect(await filasDe(oportunidad)).toEqual([]);
+    258|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+   Start at  13:11:40
+   Duration  35.09s (transform 4.11s, setup 4.46s, collect 25.14s, tests 4.51s, environment 0ms, prepare 665ms)
