@@ -244,15 +244,22 @@ function filasDeResultado(lineas) {
 }
 
 /**
- * El veredicto de una fila: la primera CELDA que empieza por PASA o FALLA
- * (#361). Antes se buscaba FALLA en toda la línea, y un PASA cuyo texto decía
- * « FALLA » —«PASA  C-2 (si FALLA el control, se ve)»— se leía como FALLA: un
- * falso rojo, que enseña a no creerle a la puerta. Lo que manda es la palabra
- * con la que empieza el veredicto.
+ * El veredicto de una fila, CELDA a CELDA (#361). Antes se buscaba FALLA en toda
+ * la línea, y un PASA cuyo texto decía « FALLA » —«PASA  C-2 (si FALLA el
+ * control, se ve)»— se leía como FALLA: un falso rojo, que enseña a no creerle
+ * a la puerta. Lo que manda en una celda es la palabra con la que empieza.
  *
- * Una fila con otra forma —la palabra a media celda— se lee como antes: FALLA
- * en cualquier sitio gana. Así este arreglo no puede volver verde nada que no
- * empiece por PASA.
+ * Y sólo en esa celda: una fila con dos columnas de veredicto —« PASA C-1 |
+ * FALLA C-2 »— es FALLA, como antes. La primera versión de este arreglo tomaba
+ * la primera celda y la daba por PASA; lo vio la mutación de control.
+ *
+ *   · una celda que empieza por FALLA, o que dice FALLA sin empezar por PASA,
+ *     es FALLA; una FALLA en cualquier celda hace FALLA la fila;
+ *   · si no, una celda que empieza por PASA —o lo dice a media celda, la forma
+ *     de antes— hace PASA la fila.
+ *
+ * Así lo único que este arreglo vuelve verde es la FALLA escrita DENTRO de una
+ * celda que empieza por PASA.
  *
  * `caso` es el identificador —lo que sigue a la palabra—; `fila`, el veredicto
  * entero, con los espacios normalizados: lo que distingue dos filas de un mismo
@@ -260,15 +267,21 @@ function filasDeResultado(lineas) {
  */
 const normaliza = (texto) => texto.trim().replace(/\s+/g, " ");
 function veredictoDeFila(fila) {
+  let pasa = null;
   for (const celda of fila.split("|")) {
-    const m = /^(PASA|FALLA)\s+(\S+)/.exec(celda.trim());
-    if (m) return { tipo: m[1], caso: m[2], fila: normaliza(celda.trim().slice(m[1].length)) };
+    const texto = celda.trim();
+    const empieza = /^(PASA|FALLA)\s+(\S+)/.exec(texto);
+    if (empieza?.[1] === "PASA") {
+      pasa ??= { tipo: "PASA", caso: empieza[2], fila: normaliza(texto.slice(4)) };
+      continue;
+    }
+    if (empieza) return { tipo: "FALLA", caso: empieza[2], fila: normaliza(texto.slice(5)) };
+    const mal = CASO_MAL.exec(celda);
+    if (mal) return { tipo: "FALLA", caso: mal[1], fila: normaliza(fila) };
+    const bien = CASO_BIEN.exec(celda);
+    if (bien) pasa ??= { tipo: "PASA", caso: bien[1], fila: normaliza(fila) };
   }
-  const mal = CASO_MAL.exec(fila);
-  if (mal) return { tipo: "FALLA", caso: mal[1], fila: normaliza(fila) };
-  const bien = CASO_BIEN.exec(fila);
-  if (bien) return { tipo: "PASA", caso: bien[1], fila: normaliza(fila) };
-  return null;
+  return pasa;
 }
 
 // ── Los bloques salen del ARCHIVO, con sus rangos de línea ───────────────────

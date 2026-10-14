@@ -650,6 +650,18 @@ test('manda la primera celda que empieza por PASA o FALLA; si ninguna empieza as
   assert.match(r.texto, /^suite\.sql: 2 PASA, 1 FALLA/);
 });
 
+test('una fila con dos columnas de veredicto, una PASA y otra FALLA, es FALLA', () => {
+  // La mutación de control de #361: la primera versión del arreglo del PASA que
+  // dice « FALLA » tomaba la PRIMERA celda que empezaba por una de las dos
+  // palabras y daba esta fila por PASA. El juez anterior la daba por FALLA.
+  const tabla = (fila) => `  a | b\n----+----\n${fila}\n(1 row)\n`;
+  for (const fila of [' PASA  C-3 (tres) | FALLA C-4 (cuatro)', ' FALLA C-4 (cuatro) | PASA  C-3 (tres)']) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: filas('PASA  C-1 (uno)', 'PASA  C-2 (dos)') + tabla(fila) });
+    assert.equal(r.codigo, 1, fila);
+    assert.match(r.texto, /^suite\.sql: 2 PASA, 1 FALLA/, fila);
+  }
+});
+
 // ── Una suite que mezcla bloques y veredictos se juzga por los dos (#361) ──
 // `archivos-append-only.sql` y `cobertura-territorial.sql` rotulan bloques
 // «DEBE FALLAR» e imprimen veredictos. Con un solo veredicto, el juez anterior
