@@ -1,5 +1,5 @@
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 5 PASA
+-- juez: al menos 7 PASA
 \set ON_ERROR_STOP off
 \set UNACH '00000000-0000-4000-8000-000000000001'
 \set AGRI  '00000000-0000-4000-8000-000000000004'
@@ -43,7 +43,7 @@ SELECT status, assignable FROM internship_application;
 SELECT set_config('vt.organization_id', :'AGRI', true);
 SAVEPOINT s5;
 UPDATE internship_application SET status = 'seleccionada' WHERE id = 'b2000000-0000-4000-8000-000000000001';
-\echo '     ^ no hay seleccion sin una persona y una hora'
+\echo '     ^ debe fallar: no hay seleccion sin una persona y una hora'
 ROLLBACK TO s5;
 
 \echo ''
@@ -51,7 +51,7 @@ ROLLBACK TO s5;
 SAVEPOINT s6;
 INSERT INTO internship_assignment (application_id, starts_on)
 VALUES ('b2000000-0000-4000-8000-000000000001', CURRENT_DATE);
-\echo '     ^ la clave foranea compuesta lo impide'
+\echo '     ^ debe fallar: la clave foranea compuesta lo impide'
 ROLLBACK TO s6;
 
 \echo ''
