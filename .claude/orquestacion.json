@@ -4,9 +4,6 @@
     "codex": "sin tokens desde el 08-10-2026 (lo dijo el dueño); su trabajo de #314 grupo 1 está confirmado en codex/314-incidentes y en rescate/codex-314-20261008"
   },
   "cola": [
-    343,
-    350,
-    329,
     331,
     332,
     335,
@@ -118,12 +115,12 @@
     "0094": {
       "issue": 343,
       "quien": "agente backend",
-      "estado": "sellada (ffebe117) e integrada en origin/main el 13-10 (L-217); ensayada sobre copia de producción; RETENIDA en RETENIDAS.txt y NO aplicada en producción: espera la autorización del dueño (D-13.10)"
+      "estado": "en main y aplicada en producción (14-10-2026, 81 de 81 recibos, sello ffebe117, L-218)"
     }
   },
   "produccion": {
     "salud": "https://plataforma.vinculaterritorio.cl/api/v1/health",
-    "retenido": "Desde el 13-10 (L-213) producción corre f2ecad0 en web y API, con 79 recibos. Sólo queda sin aplicar la 0092, RETENIDA hasta que #329 esté integrada (db/migrations/RETENIDAS.txt)."
+    "retenido": "Desde el 14-10 (L-218) producción corre a87215f3 en web y API, con 81 de 81 recibos. No queda ninguna migración retenida."
   },
   "herramientas": {
     "gh": "scripts/gh-vt.ps1",
