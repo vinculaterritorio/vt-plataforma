@@ -134,6 +134,11 @@
  *     del sistema; otro archivo incluido. Cierra las dos falsificaciones que
  *     pasaban con los dos jueces (C23 y C24). Ver «Lo que el ARCHIVO escribe»,
  *     más abajo, y lo que eso NO cierra.
+ *   · Y lo que desincronizaría ese lector de psql (hallazgo 1 del CONTRA de
+ *     #363): una variable sin comillas en el SQL cuyo valor cambia cómo se lee
+ *     lo que sigue —`\set q ''''` y `SELECT :q'; \echo …`— o cuyo valor no se
+ *     conoce es roja, y una metaorden escrita donde el lector cree ver una
+ *     cadena se lee igual. Ver `metaordenesDelArchivo`.
  *   · En un bloque sin expectativa legible, un ARRASTRE —«current transaction
  *     is aborted»— es rojo: el bloque no llegó a ejecutar lo suyo. Y un ERROR
  *     del motor, también: un bloque que no dice qué espera no puede fallar sin
@@ -604,6 +609,23 @@ const LETRA_DE_VARIABLE = "[A-Za-z0-9_\\u0080-\\uffff]";
 const REFERENCIA = new RegExp(
   `^:(?:'(${LETRA_DE_VARIABLE}+)'|"(${LETRA_DE_VARIABLE}+)"|\\{\\?(${LETRA_DE_VARIABLE}+)\\}|(${LETRA_DE_VARIABLE}+))`,
 );
+/**
+ * Lo que, sustituido tal cual en el SQL, cambia cómo lee psql lo que sigue: abre
+ * o cierra una cadena, un identificador, un cuerpo `$$` o un comentario, empieza
+ * una metaorden o encadena otra variable.
+ */
+const CAMBIA_LA_LECTURA = /['"$\\:]|--|\/\*/;
+/** Las variables que fija psql mismo (`\set` sin argumentos las lista): su valor no está en el archivo. */
+const DE_PSQL = new Set(
+  (
+    "AUTOCOMMIT COMP_KEYWORD_CASE DBNAME ECHO ECHO_HIDDEN ENCODING ERROR FETCH_COUNT HIDE_TABLEAM " +
+    "HIDE_TOAST_COMPRESSION HISTCONTROL HISTFILE HISTSIZE HOST IGNOREEOF LASTOID LAST_ERROR_MESSAGE " +
+    "LAST_ERROR_SQLSTATE ON_ERROR_ROLLBACK ON_ERROR_STOP PIPELINE_COMMAND_COUNT PIPELINE_RESULT_COUNT " +
+    "PIPELINE_SYNC_COUNT PORT PROMPT1 PROMPT2 PROMPT3 QUIET ROW_COUNT SERVER_VERSION_NAME SERVER_VERSION_NUM " +
+    "SERVICE SHELL_ERROR SHELL_EXIT_CODE SHOW_ALL_RESULTS SHOW_CONTEXT SINGLELINE SINGLESTEP SQLSTATE USER " +
+    "VERBOSITY VERSION VERSION_NAME VERSION_NUM WATCH_INTERVAL"
+  ).split(" "),
+);
 const DESCONOCIDO = Symbol("desconocido");
 const INDEFINIDA = Symbol("indefinida");
 const TOPE_DE_COMBINACIONES = 256;
@@ -678,15 +700,53 @@ function leerMetaordenes(linea, desde, numero, metas) {
 }
 
 /**
+ * Los nombres de las metaórdenes de psql 18 (`\?`). La red de seguridad de
+ * `metaordenesDelArchivo` los busca también donde este lector cree que psql no
+ * ejecuta nada.
+ */
+const METAORDENES = new Set(
+  (
+    "a bind bind_named c connect C cd close_prepared conninfo copy copyright crosstabview e edit echo ef " +
+    "elif else encoding endif endpipeline errverbose ev f flush flushrequest g gdesc getenv getresults " +
+    "gexec gset gx h help H html i if include include_relative ir l list o out p parse password print " +
+    "prompt pset q qecho quit r reset restrict s sendpipeline set setenv sf startpipeline sv " +
+    "syncpipeline t T timing unrestrict unset w warn watch write x z ! ?"
+  ).split(" "),
+);
+const esMetaorden = (nombre) => METAORDENES.has(nombre) || /^d[A-Za-z]*$/.test(nombre) || /^lo_/.test(nombre);
+
+/**
  * Las metaórdenes del archivo, como las ve psql: una barra en SQL empieza una;
  * dentro de una cadena (`'…'`, `E'…'`), de un identificador (`"…"`), de un
  * cuerpo `$etiqueta$…$etiqueta$` o de un comentario, no. Medido con psql 18.6:
  * `SELECT 'no \echo x'` y `SELECT 1; -- \echo x` no imprimen nada; `SELECT 1;
  * \echo x` sí.
  *
- * Y una red por si este lector se pierde: una línea que EMPIEZA por barra se lee
- * como metaorden aunque crea estar dentro de una cadena. Si se equivoca, es un
- * rojo de más; al revés, sería un eco sin ver.
+ * Y lo que puede DESINCRONIZAR este lector de psql (CONTRA de #363, hallazgo 1).
+ * psql sustituye una variable sin comillas en el SQL por su valor TAL CUAL, y lo
+ * lee como SQL: con `\set q ''''`, la línea `SELECT :q'; \echo :v …` es para
+ * psql `SELECT '';` seguida de ecos que se ejecutan; para un lector que no
+ * conoce el valor de `:q`, la `'` abre una cadena y los ecos no existen. Medido
+ * con psql 18.6: una tabla falsa entera, armada con cuatro variables, daba «3
+ * PASA · mínimo declarado 3», exit 0. Por eso:
+ *
+ *   · cada referencia sin comillas en el SQL (`:v`, no `:'v'` ni `:"v"`, que psql
+ *     sustituye por un literal equilibrado) se anota aquí con su línea, y
+ *     `problemasDelArchivo` la juzga con lo que sabe de la variable;
+ *   · y una RED: donde este lector cree estar dentro de una cadena, un
+ *     identificador, un cuerpo `$$` o un comentario `/* … *\/`, una barra seguida
+ *     del nombre de una metaorden de psql —o al principio de la línea— se lee
+ *     también como metaorden (`enCadena`). Si este lector y psql no coinciden en
+ *     dónde empieza o acaba una cadena, la metaorden no se pierde: es, como
+ *     mucho, un rojo de más. El precio: una cadena que diga `'\i'` o `'\o |x'` es
+ *     roja.
+ *
+ * La red NO entra en los comentarios `--`: los de las suites citan metaórdenes
+ * en prosa —«`no rows returned for \gset`», con comillas invertidas— y eso daba
+ * rojos falsos (medido en `m01-sustitucion-del-puesto.sql:37`). Sin una variable
+ * sin comillas, lo único que hace que psql lea una cadena donde este lector lee
+ * un `--` es `standard_conforming_strings` apagado (`'x\'` no cierra): por eso
+ * nombrarlo fuera de un comentario es un problema (`problemasDelArchivo`).
  */
 function metaordenesDelArchivo(lineas) {
   const metas = [];
@@ -695,15 +755,25 @@ function metaordenesDelArchivo(lineas) {
   let profundidad = 0;
   lineas.forEach((linea, i) => {
     const numero = i + 1;
-    if (modo !== "sql" && /^\s*\\/.test(linea)) {
-      leerMetaordenes(linea, linea.indexOf("\\"), numero, metas);
-      return;
-    }
+    const primera = linea.search(/\S/);
+    /** La red se tiende una vez por línea: lo que lee llega hasta el final. */
+    let redHecha = false;
+    const red = (desde, hasta) => {
+      for (let p = linea.indexOf("\\", desde); !redHecha && p !== -1 && p < hasta; p = linea.indexOf("\\", p + 1)) {
+        const nombre = /^\\([A-Za-z0-9_]+|[^\sA-Za-z0-9_])/.exec(linea.slice(p))?.[1];
+        if (!nombre || (p !== primera && !esMetaorden(nombre))) continue;
+        const vistas = [];
+        leerMetaordenes(linea, p, numero, vistas);
+        for (const meta of vistas) metas.push({ ...meta, enCadena: true });
+        redHecha = true;
+      }
+    };
     let k = 0;
     while (k < linea.length) {
       const c = linea[k];
       const sig = linea[k + 1];
       if (modo === "cadena" || modo === "cadenaE") {
+        if (c === "\\") red(k, k + 1);
         if (modo === "cadenaE" && c === "\\") k += 2;
         else if (c === "'" && sig === "'") k += 2;
         else {
@@ -711,6 +781,7 @@ function metaordenesDelArchivo(lineas) {
           k++;
         }
       } else if (modo === "identificador") {
+        if (c === "\\") red(k, k + 1);
         if (c === '"' && sig === '"') k += 2;
         else {
           if (c === '"') modo = "sql";
@@ -718,12 +789,14 @@ function metaordenesDelArchivo(lineas) {
         }
       } else if (modo === "dolar") {
         const cierre = linea.indexOf(etiqueta, k);
+        red(k, cierre === -1 ? linea.length : cierre);
         if (cierre === -1) k = linea.length;
         else {
           modo = "sql";
           k = cierre + etiqueta.length;
         }
       } else if (modo === "bloque") {
+        if (c === "\\") red(k, k + 1);
         if (c === "/" && sig === "*") {
           profundidad++;
           k += 2;
@@ -732,7 +805,7 @@ function metaordenesDelArchivo(lineas) {
           k += 2;
         } else k++;
       } else if (c === "-" && sig === "-") {
-        break;
+        break; // la red no entra en un comentario de línea: ver arriba
       } else if (c === "/" && sig === "*") {
         modo = "bloque";
         profundidad = 1;
@@ -751,6 +824,13 @@ function metaordenesDelArchivo(lineas) {
           etiqueta = dolar[0];
           k += dolar[0].length;
         } else k++;
+      } else if (c === ":" && sig === ":") {
+        k += 2; // una conversión de tipo, `x::text`: psql no interpola ahí
+      } else if (c === ":" && REFERENCIA.test(linea.slice(k))) {
+        const v = REFERENCIA.exec(linea.slice(k));
+        // `:'v'`, `:"v"` y `:{?v}` son literales equilibrados; `:v` va tal cual.
+        if (v[4] !== undefined) metas.push({ numero, nombre: ":", args: [], variable: v[4], crudo: v[0] });
+        k += v[0].length;
       } else if (c === "\\") {
         k = leerMetaordenes(linea, k, numero, metas);
       } else k++;
@@ -762,7 +842,14 @@ function metaordenesDelArchivo(lineas) {
 /** Lo que un archivo escribe en la salida sin pasar por la base (ver arriba). */
 function problemasDelArchivo(lineas) {
   const problemas = [];
-  const dice = (numero, que) => problemas.push(`línea ${numero}: ${que} — «${lineas[numero - 1].trim()}»`);
+  /** Lo encontró la red (ver `metaordenesDelArchivo`): se dice, para que se entienda el rojo. */
+  let enLaRed = false;
+  const dice = (numero, que) =>
+    problemas.push(
+      `línea ${numero}: ${que}` +
+        (enLaRed ? " (dentro de lo que el juez lee como cadena o comentario: si psql no lo lee así, lo ejecuta)" : "") +
+        ` — «${lineas[numero - 1].trim()}»`,
+    );
   /** Nombre → los valores que puede tener (texto o INDEFINIDA), o DESCONOCIDO. */
   const variables = new Map();
   /** Tras un `\gset`, un `\prompt` o un `\getenv`, cualquier variable puede valer cualquier cosa. */
@@ -792,10 +879,44 @@ function problemasDelArchivo(lineas) {
     }
     return combinados;
   };
+  // Con `standard_conforming_strings` apagado, psql lee las barras de una cadena
+  // como escapes y este lector no: dejarían de coincidir en dónde acaba una
+  // cadena, y lo que siga a un `--` podría ejecutarse sin que el juez lo viera.
+  lineas.forEach((linea, i) => {
+    if (/standard_conforming_strings/i.test(linea) && !/^\s*--/.test(linea)) {
+      dice(
+        i + 1,
+        "la suite toca standard_conforming_strings: el juez lee las cadenas como psql con ese ajuste encendido, " +
+          "y con él apagado dejarían de coincidir",
+      );
+    }
+  });
+
   /** Los argumentos separados por un espacio, que es como los imprime un eco. */
   const conEspacios = (args) => args.flatMap((a, j) => (j ? [{ literal: " " }, ...a] : a));
 
-  for (const { numero, nombre, args, crudo } of metaordenesDelArchivo(lineas)) {
+  for (const { numero, nombre, args, crudo, variable, enCadena } of metaordenesDelArchivo(lineas)) {
+    enLaRed = Boolean(enCadena);
+    // Una variable sin comillas en el SQL (hallazgo 1 del CONTRA de #363): si su
+    // valor puede cambiar cómo lee psql lo que sigue, o no se sabe cuál es, el
+    // juez ya no puede asegurar que ve las mismas metaórdenes que psql.
+    if (nombre === ":") {
+      let valores = variables.get(variable);
+      if (inciertas || (valores === undefined && DE_PSQL.has(variable))) valores = DESCONOCIDO;
+      if (valores === undefined) continue; // sin definir: psql deja `:v` tal cual
+      const cambia = valores === DESCONOCIDO || [...valores].some((v) => v !== INDEFINIDA && CAMBIA_LA_LECTURA.test(v));
+      if (cambia) {
+        dice(
+          numero,
+          `la variable :${variable} va sin comillas en el SQL y ` +
+            (valores === DESCONOCIDO
+              ? "el juez no sabe qué vale"
+              : "su valor lleva una comilla, un $, un comentario, una barra o dos puntos") +
+            `: psql la lee como SQL, y lo que sigue puede no ser lo que lee el juez (con :'${variable}' o :"${variable}" no pasa)`,
+        );
+      }
+      continue;
+    }
     const partes = args.flat();
     if (nombre === "!" || partes.some((p) => "orden" in p)) {
       dice(numero, "la suite ejecuta una orden del sistema: lo que escribe no pasa por la base y el juez no lo puede leer");

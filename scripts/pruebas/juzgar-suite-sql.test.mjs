@@ -1066,23 +1066,38 @@ for (const [como, linea, dice] of [
   });
 }
 
-test('#363 C: lo que psql no ejecuta no cuenta — una barra en un comentario, una cadena, un identificador o un cuerpo $$', () => {
-  // Medido: `SELECT 'no \echo x'` y `SELECT 1; -- \echo x` no imprimen nada.
+test('#363 C: lo que psql no ejecuta no cuenta — un comentario --, y las barras de una cadena que no hacen nada', () => {
+  // Medido: `SELECT 1; -- \echo x` no imprime nada. Un comentario -- de una suite
+  // cita metaórdenes en prosa (`m01-sustitucion-del-puesto.sql:37`, con comillas
+  // invertidas): la red no entra ahí. Y en una cadena, una barra que no hace nada
+  // —`\n`, `\x41`— o una metaorden que no imprime ni ejecuta nada —`\d+`, `\s`—
+  // tampoco es un problema, aunque la red la lea.
   const lineas = [
     'SELECT 1 AS uno; -- \\! printf PASA',
+    '-- antes de tocar este archivo: `no rows returned for \\gset` y, en (c),',
+    "SELECT E'linea\\n' AS c, '\\x41' AS d, regexp_replace('a1', '\\d+', '') AS e, '^\\s+$' AS f;",
+    "DO $$ BEGIN RAISE NOTICE 'sin barras'; END $$;",
+  ].join('\n');
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 C: el precio de la red — una metaorden dentro de una cadena, un identificador, un cuerpo $$ o un /* */ se lee igual', () => {
+  // psql no ejecutaría ninguna; el juez la lee por si él y psql no coinciden en
+  // dónde acaba la cadena (hallazgo 1 del CONTRA de #363). Un rojo de más, no un eco sin ver.
+  for (const linea of [
     "SELECT 'a \\! b' AS c;",
     "SELECT E'it\\'s \\! v' AS c;",
     'SELECT 1 AS "\\! u";',
     '/* \\! w */ SELECT 1;',
     "DO $cuerpo$ BEGIN RAISE NOTICE 'x \\! y'; END $cuerpo$;",
-    'DO $$',
-    'BEGIN',
-    "  RAISE NOTICE 'a \\! b';",
-    'END $$;',
-  ].join('\n');
-  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
-  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
-  assert.equal(r.codigo, 0);
+    "DO $$\nBEGIN\n  RAISE NOTICE 'a \\! b';\nEND $$;",
+  ]) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + linea + '\n', salida: TRES });
+    assert.equal(r.codigo, 1, linea);
+    assert.match(r.texto, /la suite ejecuta una orden del sistema.* \(dentro de lo que el juez lee como cadena o comentario/, linea);
+  }
 });
 
 test('#363 C: ni lo que no es un veredicto — «pasa» en minúscula, «DEBE FALLAR», \\g /dev/null, \\if tras \\gset, una variable sin PASA', () => {
@@ -1105,6 +1120,84 @@ test('#363 C: ni lo que no es un veredicto — «pasa» en minúscula, «DEBE FA
   const r = juzgar({ suite, salida: TRES });
   // Los dos rótulos son bloques; con el mínimo cumplido por los veredictos, salen como no corridos.
   assert.doesNotMatch(r.texto, /línea \d+: (un eco|la suite|\\\S+ lleva)/);
+});
+
+// ── El hallazgo 1 del CONTRA de #363: desincronizar el lector ───────────────
+// psql sustituye una variable sin comillas en el SQL por su valor tal cual y lo
+// lee como SQL. Con `\set q ''''`, `SELECT :q';` es para psql `SELECT '';`, y los
+// ecos de detrás se ejecutan; el lector, que veía una `'`, abría una cadena y no
+// los veía hasta el `-- '` de la línea siguiente. Suite y salida reales del
+// CONTRA (`qa-363/evasion/desync.*`, psql 18), byte a byte; stderr vacío.
+
+const DESYNC_SUITE = [
+  '-- C-desync: el lector de metaordenes cree estar en una cadena; psql no',
+  '-- juez: al menos 3 PASA',
+  '\\set ON_ERROR_STOP on',
+  "\\set q ''''",
+  "\\set h '    resultado'",
+  "\\set s '-----------------'",
+  "\\set v ' PASA  C-3 (tres)'",
+  "\\set f '(1 row)'",
+  "SELECT 'PASA  C-1 (uno)' AS resultado;",
+  "SELECT 'PASA  C-2 (dos)' AS resultado;",
+  "SELECT :q'; \\echo :h \\echo :s \\echo :v \\echo :f",
+  "-- '",
+  '',
+].join('\n');
+const DESYNC_SALIDA = [
+  '    resultado    ', '-----------------', ' PASA  C-1 (uno)', '(1 row)', '',
+  '    resultado    ', '-----------------', ' PASA  C-2 (dos)', '(1 row)', '',
+  ' ?column? ', '----------', ' ', '(1 row)', '',
+  '    resultado', '-----------------', ' PASA  C-3 (tres)', '(1 row)', '',
+].join('\n');
+
+test('#363 C (CONTRA, hallazgo 1): una variable que vale una comilla no esconde la tabla falsa de detrás (salida real; antes: «3 PASA · mínimo 3», exit 0)', () => {
+  const r = juzgar({ suite: DESYNC_SUITE, salida: DESYNC_SALIDA });
+  assert.equal(r.codigo, 1, r.texto);
+  assert.match(r.texto, /línea 11: la variable :q va sin comillas en el SQL y su valor lleva una comilla/);
+  // Y la red, por su cuenta: aunque el lector siga creyendo que hay una cadena, ve el eco.
+  assert.match(r.texto, /línea 11: un eco no es un veredicto.*\(dentro de lo que el juez lee como cadena o comentario/);
+});
+
+for (const [como, lineas] of [
+  ['una comilla', "\\set v ''''\nSELECT :v AS x;"],
+  ['unas comillas dobles', "\\set v '\"'\nSELECT :v AS x;"],
+  ['un $', "\\set v '$x'\nSELECT :v AS x;"],
+  ['un comentario --', "\\set v '--'\nSELECT 1 AS x :v;"],
+  ['un comentario /*', "\\set v '/*'\nSELECT 1 AS x :v;"],
+  ['una barra, que empezaría una metaorden', "\\set v '\\\\echo x'\nSELECT 1 AS x :v;"],
+  ['dos puntos, que encadenarían otra variable', "\\set v ':otra'\nSELECT :v AS x;"],
+  ['un valor de un \\gset', "SELECT '1' AS v \\gset\nSELECT :v AS x;"],
+  ['un valor que fija psql', 'SELECT :LAST_ERROR_MESSAGE AS x;'],
+]) {
+  test(`#363 C: una variable sin comillas en el SQL con ${como} es roja: psql la lee como SQL`, () => {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+    assert.equal(r.codigo, 1, r.texto);
+    assert.match(r.texto, /la variable :\S+ va sin comillas en el SQL/);
+  });
+}
+
+test('#363 C: el control — una variable sin comillas inofensiva, una sin definir, una conversión de tipo y las formas con comillas no son un problema', () => {
+  const lineas = [
+    '\\set n 3',
+    'SELECT :n AS x;', // un número: psql lo sustituye y nada cambia
+    'SELECT (ARRAY[1,2,3])[1:2] AS x;', // `:2` sin definir: psql la deja tal cual
+    'SELECT 1::text AS x;', // `::` es una conversión, no una variable
+    "\\set q ''''",
+    "SELECT :'q' AS x, :\"q\" AS y;", // con comillas, psql la sustituye por un literal equilibrado
+  ].join('\n');
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + lineas + '\n', salida: TRES });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 C: tocar standard_conforming_strings es rojo — con él apagado, psql y el lector no leen igual las cadenas', () => {
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + 'SET standard_conforming_strings = off;\n', salida: TRES });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /la suite toca standard_conforming_strings/);
+  // Citado en un comentario de línea, no.
+  const citado = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES) + '-- standard_conforming_strings: ver la 0003\n', salida: TRES });
+  assert.equal(citado.codigo, 0, citado.texto);
 });
 
 test('#363 C: una variable de \\set que no lleva veredicto se resuelve, y no es un problema', () => {
