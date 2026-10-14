@@ -207,19 +207,18 @@ describe("#364: la persona que postula sale de la sesión, no del cuerpo", () =>
     const textoAjena = await ajena.text();
     const textoInexistente = await inexistente.text();
 
+    const ambas = `ajena: ${textoAjena}\ninexistente: ${textoInexistente}`;
+
     expect(textoAjena, "la respuesta trae el nombre de una persona de otra organización").not.toContain(carla.nombre);
-    expect(
-      { estado: ajena.status, error: (JSON.parse(textoAjena) as ErrorDelApi).error },
-      `ajena: ${textoAjena}\ninexistente: ${textoInexistente}`,
-    ).toEqual({
-      estado: inexistente.status,
-      error: {
-        ...(JSON.parse(textoInexistente) as ErrorDelApi).error,
-        // El identificador de correlación es de cada petición; lo demás, idéntico.
-        correlationId: (JSON.parse(textoAjena) as { error: { correlationId?: string } }).error.correlationId,
-      },
-    });
-    expect(ajena.status).toBe(400);
+    expect(ajena.status, ambas).toBe(inexistente.status);
+    expect(ajena.status, ambas).toBe(400);
+    // El identificador de correlación es de cada petición; lo demás, idéntico.
+    const sinCorrelacion = (texto: string) => {
+      const { correlationId: _cadaPeticion, ...resto } =
+        ((JSON.parse(texto) as { error?: Record<string, unknown> }).error ?? {});
+      return resto;
+    };
+    expect(sinCorrelacion(textoAjena), ambas).toEqual(sinCorrelacion(textoInexistente));
     expect(await filasDe(oportunidad)).toEqual([]);
   });
 
