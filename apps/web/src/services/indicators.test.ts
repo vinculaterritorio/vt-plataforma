@@ -21,6 +21,17 @@ const fila = (x: Partial<Indicator> & { id: string }): Indicator => ({
   ...x,
 });
 
+describe("formatIndicatorValue — M-05 sin denominador (#332, inventario §5.4)", () => {
+  it("con 0 necesidades creadas dice que no hay, no «0 de 0»", () => {
+    const t = formatIndicatorValue(fila({ id: "M-05", numerador: 0, denominador: 0 }));
+    expect(t).toBe("Sin necesidades creadas en el mes");
+    expect(t).not.toMatch(/0 de 0/);
+  });
+  it("con necesidades creadas sigue diciendo el cociente", () => {
+    expect(formatIndicatorValue(fila({ id: "M-05", numerador: 2, denominador: 5 }))).toBe("2 de 5");
+  });
+});
+
 describe("formatIndicatorValue — M-08 y M-12 (P-03, #264)", () => {
   it("M-08 sin emitidas dice que no hay, no «0 %»", () => {
     const t = formatIndicatorValue(

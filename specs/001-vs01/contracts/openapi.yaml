@@ -4462,7 +4462,7 @@ paths:
                     organizationName: {type: string}
                     taxonomyLabel: {type: string, nullable: true}
                     validationStatus: {type: string, enum: [declarada, en_revision, validada, rechazada]}
-                    score: {type: number, description: "Puntaje de compatibilidad con que se ordena; 0 si la búsqueda no lo calcula. #312: el API lo servía y el contrato no lo declaraba"}
+                    score: {type: number, nullable: true, description: "Puntaje de compatibilidad con que se ordena; null si la búsqueda no lo calcula (nunca 0, #332). #312: el API lo servía y el contrato no lo declaraba"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.view"}
         "404":

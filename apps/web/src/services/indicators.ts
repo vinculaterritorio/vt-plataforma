@@ -106,6 +106,9 @@ const NOMBRE_DISPOSICION: Record<DesgloseDisposicion["disposicion"], string> = {
  */
 export function formatIndicatorValue(row: Indicator): string {
   if (row.id === "M-05" && row.denominador != null) {
+    // Sin necesidades creadas en la ventana no hay tasa: «0 de 0» afirmaría
+    // una medición (#332, inventario §5.4, S-01 M-05).
+    if (row.denominador === 0) return "Sin necesidades creadas en el mes";
     return `${row.numerador} de ${row.denominador}`;
   }
   if (row.id === "M-06") {

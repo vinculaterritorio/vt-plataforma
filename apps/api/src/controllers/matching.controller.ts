@@ -106,7 +106,9 @@ export class MatchingController {
       organizationName: f.legal_name,
       taxonomyLabel: f.taxonomy_label ?? null,
       validationStatus: f.validation_status,
-      score: f.score != null ? Number(f.score) : 0,
+      // Sin puntaje calculado, null: un 0 se leería como «compatibilidad 0»
+      // (#332, inventario §5.4, S-26).
+      score: f.score != null ? Number(f.score) : null,
     }));
   }
 
