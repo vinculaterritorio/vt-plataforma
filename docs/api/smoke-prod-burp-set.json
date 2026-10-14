@@ -4,36 +4,348 @@
   "captured_at": "2026-09-11T13:49:00Z",
   "source": "Burp/Network www.vinculaterritorio.cl (owner); no persistir vt_sid",
   "core_vs01": [
-    { "method": "GET", "path": "/api/v1/session", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/contexts", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/needs?limit=200", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/challenges?limit=200", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/admin/organizations", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/admin/memberships/audit", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/admin/metrics", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/admin/organizations/audit", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/admin/persons/directory", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/indicators/snapshot", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] }
+    {
+      "method": "GET",
+      "path": "/api/v1/session",
+      "esperado_ahora": [
+        200
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "policy_group": "session_context"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/contexts",
+      "esperado_ahora": [
+        200
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "policy_group": "session_context"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/needs?limit=200",
+      "esperado_ahora": [
+        200
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/challenges?limit=200",
+      "esperado_ahora": [
+        200
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/organizations",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "platform_admin"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/memberships/audit",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "platform_admin"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metrics",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "platform_admin"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/organizations/audit",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "platform_admin"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/persons/directory",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "platform_admin"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/indicators/snapshot",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    }
   ],
   "diseno_skew_404": [
-    { "method": "GET", "path": "/api/v1/search?q=riego", "esperado_ahora": [404], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/indicators/definitions", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/knowledge/assets?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/training/gaps?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/training/clusters", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/training/offers", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/internships/opportunities?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/funding/instruments", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/funding/calls?open=true&limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/funding/sources", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/agreements?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/projects?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/units", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/organizations?limit=50", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/capability-taxonomy", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/capabilities?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/work-queue", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "POST", "path": "/api/v1/admin/memberships/00000000-0000-4000-8000-000000000001/actions/replace", "esperado_ahora": [404], "esperado_tras_redeploy": [400, 401, 403, 409], "nota": "L-109: sustituir membresía; body vacío → no 404 tras redeploy" }
+    {
+      "method": "GET",
+      "path": "/api/v1/search?q=riego",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/indicators/definitions",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/knowledge/assets?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/gaps?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/clusters",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/offers",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/internships/opportunities?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/funding/instruments",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/funding/calls?open=true&limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/funding/sources",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agreements?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/units",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations?limit=50",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/capability-taxonomy",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "common_catalog"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/capabilities?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/work-queue",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "policy_group": "domain_read"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/memberships/00000000-0000-4000-8000-000000000001/actions/replace",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        400,
+        401,
+        403,
+        409
+      ],
+      "nota": "L-109: sustituir membresía; body vacío → no 404 tras redeploy",
+      "policy_group": "denied_write"
+    }
   ],
   "hallazgos_l109_aceptados": [
     "135 rutas literales web → 30 viven en API pre-diseño (401/200), 105 en main sin deploy (404)",
@@ -46,6 +358,130 @@
       "method": "GET",
       "path": "/api/v1/search?q=",
       "nota": "Spam por BuscadorGlobal al montar; corregido en L-110 (no llama con q vacío / < minimo)"
+    }
+  ],
+  "smoke_profiles": [
+    {
+      "id": "universidad_gestora",
+      "expectedContext": {
+        "organizationKind": "universidad",
+        "role": "gestor_institucional"
+      },
+      "platformAdmin": false,
+      "expectedByPolicy": {
+        "session_context": [
+          200
+        ],
+        "platform_admin": [
+          403
+        ],
+        "domain_read": [
+          200
+        ],
+        "common_catalog": [
+          200
+        ],
+        "denied_write": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "empresa_representante",
+      "expectedContext": {
+        "organizationKind": "empresa",
+        "role": "representante_empresarial"
+      },
+      "platformAdmin": false,
+      "expectedByPolicy": {
+        "session_context": [
+          200
+        ],
+        "platform_admin": [
+          403
+        ],
+        "domain_read": [
+          200
+        ],
+        "common_catalog": [
+          200
+        ],
+        "denied_write": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "st_regional",
+      "expectedContext": {
+        "organizationKind": "operador",
+        "role": "gestor_regional"
+      },
+      "platformAdmin": false,
+      "expectedByPolicy": {
+        "session_context": [
+          200
+        ],
+        "platform_admin": [
+          403
+        ],
+        "domain_read": [
+          200
+        ],
+        "common_catalog": [
+          200
+        ],
+        "denied_write": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "gore_regional",
+      "expectedContext": {
+        "organizationKind": "estado",
+        "role": "gestor_regional"
+      },
+      "platformAdmin": false,
+      "expectedByPolicy": {
+        "session_context": [
+          200
+        ],
+        "platform_admin": [
+          403
+        ],
+        "domain_read": [
+          200
+        ],
+        "common_catalog": [
+          200
+        ],
+        "denied_write": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "platform_admin",
+      "expectedContext": null,
+      "platformAdmin": true,
+      "expectedByPolicy": {
+        "session_context": [
+          200
+        ],
+        "platform_admin": [
+          200
+        ],
+        "domain_read": [
+          403
+        ],
+        "common_catalog": [
+          200
+        ],
+        "denied_write": [
+          403
+        ]
+      }
     }
   ]
 }

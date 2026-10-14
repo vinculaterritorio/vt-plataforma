@@ -1,50 +1,28 @@
-# Humo autenticado: guardar la cookie fuera del repositorio y correrlo (#67)
+﻿# Humo autenticado: sesiones y matriz de roles (#67 / #348)
 
-No pegues la cookie en el chat, en el LEDGER ni en un commit. El guion
-(`scripts/smoke-prod-burp-set.mjs`) la lee de un fichero **fuera del
-repositorio** y se niega si el fichero está dentro. Nunca la imprime.
+El runner lee `vt_sid` desde archivos externos y nunca imprime la cookie. No la pegues en el chat, el LEDGER, logs compartidos ni commits. La cuenta dedicada y sus sesiones las crea el dueño.
 
-## Producción — lo hace el dueño, con la cuenta de prueba (decisión D-3, 06-10-2026)
+## Matriz completa
 
-1. Entra en <https://plataforma.vinculaterritorio.cl> con la **cuenta de prueba
-   dedicada**, no con una cuenta personal. (`www.vinculaterritorio.cl` es sólo
-   la portada de marketing: ahí no hay sesión.)
-2. DevTools → Application → Cookies → `vt_sid` → copia el valor.
-3. Guárdalo con el Bloc de notas en `F:\Code\VT-backups\vt_sid.txt` (sólo el
-   valor; el guion tolera el salto de línea final y el prefijo `vt_sid=`).
-4. Corre el humo:
+Crea un archivo externo por perfil: universidad gestora, representante de empresa, gestor regional ST, gestor regional GORE y administrador de plataforma. El runner valida cada cookie contra `GET /session`.
 
 ```powershell
-$env:VT_SID_FILE = 'F:\Code\VT-backups\vt_sid.txt'
+$env:VT_SID_FILE_UNIVERSIDAD_GESTORA = '<archivo externo universidad>'
+$env:VT_SID_FILE_EMPRESA_REPRESENTANTE = '<archivo externo empresa>'
+$env:VT_SID_FILE_ST_REGIONAL = '<archivo externo ST>'
+$env:VT_SID_FILE_GORE_REGIONAL = '<archivo externo GORE>'
+$env:VT_SID_FILE_PLATFORM_ADMIN = '<archivo externo admin plataforma>'
+$env:SMOKE_PROFILE = 'all'
 $env:SMOKE_MODE = 'tras_redeploy'
 node F:\Code\VT\scripts\smoke-prod-burp-set.mjs
 ```
 
-5. Borra el fichero al terminar y cierra la sesión de la cuenta de prueba.
+`all` exige exactamente los cinco archivos y corre cada perfil secuencialmente en un proceso separado. No hereda una cookie genérica. El estado 0 sólo acredita una matriz completa cuando todas las operaciones detectadas están en el set y cada perfil pasa. El estado 1 significa fallo HTTP o cobertura incompleta; 2 significa NO MEDIDO, por ejemplo si falta una cookie o el origen no responde. Una ejecución de un perfil (`SMOKE_PROFILE=<id>`) es parcial.
 
-**Cómo se lee la salida.** Una línea por ruta (`OK` o `FAIL`, estado y código de
-error) y un resumen: `origen=… columna=… filas=28 fallos=0 · 22×200 6×403`.
-Sale con 0 si no hay fallos, 1 si los hay y 2 si no pudo medir (sin cookie,
-fichero dentro del repo u origen que no responde). Falla siempre, lo espere el
-set o no, ante un «Cannot <VERBO>» o una respuesta HTML: son la firma de una
-ruta que el API no tiene o de un proxy que no lo resuelve. Un `401` en todas las
-filas significa que la cookie caducó, no que el producto falle.
+El perfil `platform_admin` cubre una cuenta sin contexto activo; no mide aislamiento tenant. El criterio de 404 indistinguible requiere probar un recurso ajeno conocido y uno inexistente bajo cada contexto pertinente. No se debe simular esa evidencia con estados esperados estáticos.
 
-Lo que se anota como evidencia: el resumen y las líneas `FAIL`, con el SHA que
-`pnpm vigilar` dice que corre el API. La cookie, nunca.
+## Entornos
 
-## Local — para probar el guion sin tocar producción
+No ejecutes contra servicios compartidos ni cambies el `.env` raíz. Una medición local requiere un API y base desechables propios, con variables de entorno y fixtures propios. La producción sólo se consulta con autorización específica del dueño y cuenta dedicada. No despliegues API ni migres producción como parte de este humo.
 
-Contra el stack de Docker (`localhost:3000`, base `vt`), con una sesión acuñada
-de una persona del seed. Desde `apps/api`, con `DATABASE_URL` y
-`DATABASE_MIGRATION_URL` apuntando a `vt` (el `.env` apunta a `vt_dev`):
-
-```bash
-pnpm -s exec tsx src/tools/acunar-sesion.cli.ts <identityId> <organizationId> <rol> > F:/Code/VT-backups/vt_sid_local.txt
-SMOKE_BASE=http://localhost:3000 VT_SID_FILE=F:/Code/VT-backups/vt_sid_local.txt node scripts/smoke-prod-burp-set.mjs
-```
-
-Fuera de producción el guion compara por defecto la columna
-`esperado_tras_redeploy`, que es la del código de `main`.
-
-`F:\Code\VT-backups\` está fuera del monorepo a propósito.
+La evidencia publicada incluye resumen/estados y SHA del API evaluado; excluye cookies, datos personales y cuerpos sensibles.
