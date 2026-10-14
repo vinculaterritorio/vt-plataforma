@@ -177,3 +177,64 @@ test("CLI: sin etiqueta o sin orden es un error de uso, no un verde", (t) => {
   assert.equal(cli(ruta, "--", "node", "-e", "0").status, 2);
   assert.equal(cli(ruta, "gate").status, 2);
 });
+
+test("worktrees comparten candado y otro repo sigue independiente", async (t) => {
+  const { mkdirSync, copyFileSync } = await import("node:fs");
+  const { rutaDelCandado } = await import("../candado-suite.mjs");
+  const base = mkdtempSync(join(tmpdir(), "vt candado worktrees "));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const principal = join(base, "principal con espacios");
+  const vinculada = join(base, "vinculada con espacios");
+  const otro = join(base, "otro repositorio");
+  const git = (...args) => {
+    const r = spawnSync("git", args, { encoding: "utf8", windowsHide: true });
+    assert.equal(r.status, 0, r.stderr);
+  };
+  for (const raiz of [principal, otro]) {
+    mkdirSync(join(raiz, "scripts"), { recursive: true });
+    copyFileSync(CLI, join(raiz, "scripts", "candado-suite.mjs"));
+    git("init", raiz);
+    git("-C", raiz, "add", "scripts/candado-suite.mjs");
+    git("-C", raiz, "-c", "user.name=Prueba", "-c", "user.email=prueba@example.invalid", "commit", "-m", "fixture");
+  }
+  git("-C", principal, "worktree", "add", "-b", "segunda", vinculada);
+  const env = { ...process.env, VT_CANDADO_SUITE: "", VT_CANDADO_SUITE_PID: "" };
+  const ruta = rutaDelCandado(principal, env);
+  assert.equal(rutaDelCandado(vinculada, env), ruta);
+  assert.notEqual(rutaDelCandado(otro, env), ruta);
+  const ejecutar = (raiz, codigo) => spawnSync(process.execPath,
+    [join(raiz, "scripts", "candado-suite.mjs"), "gate", "--", "node", "-e", codigo],
+    { env, encoding: "utf8", windowsHide: true });
+  const primera = spawn(process.execPath,
+    [join(principal, "scripts", "candado-suite.mjs"), "gate", "--", "node", "-e", "setTimeout(() => {}, 4000)"],
+    { env, stdio: "ignore", windowsHide: true });
+  const final = new Promise((r) => primera.on("exit", r));
+  t.after(() => primera.kill());
+  for (let i = 0; i < 200 && !existsSync(ruta); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(existsSync(ruta));
+  const marca = join(base, "hijo no ejecutado");
+  const segunda = ejecutar(vinculada, `require("fs").writeFileSync(${JSON.stringify(marca)}, "x")`);
+  assert.equal(segunda.status, CODIGO_OCUPADO, segunda.stderr);
+  assert.equal(existsSync(marca), false);
+  const independiente = ejecutar(otro, "process.exit(0)");
+  assert.equal(independiente.status, 0, independiente.stderr);
+  assert.equal(await final, 0);
+  assert.equal(existsSync(ruta), false);
+  const despues = ejecutar(vinculada, "process.exit(0)");
+  assert.equal(despues.status, 0, despues.stderr);
+});
+
+test("ruta conserva override y noGit; metadata rota y bare cierran", async (t) => {
+  const { rutaDelCandado } = await import("../candado-suite.mjs");
+  const base = mkdtempSync(join(tmpdir(), "vt ruta candado "));
+  t.after(() => rmSync(base, { recursive: true, force: true }));
+  const env = { ...process.env, VT_CANDADO_SUITE: "" };
+  assert.equal(rutaDelCandado(base, { ...env, VT_CANDADO_SUITE: " elegido " }), "elegido");
+  assert.equal(rutaDelCandado(base, env), join(base, ".vt-suite.lock"));
+  writeFileSync(join(base, ".git"), "gitdir: inexistente");
+  assert.throws(() => rutaDelCandado(base, env), /repositorio del candado/);
+  rmSync(join(base, ".git"));
+  const r = spawnSync("git", ["init", "--bare", base], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.throws(() => rutaDelCandado(base, env), /bare/);
+});
