@@ -1,14 +1,14 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-13 (L-216 · #329 y #350 integradas y medidas; lote listo para producción: API → 0092 → web; #359 abierta)",
+  "actualizado": "2026-10-13 (L-217 · cc/343-relleno integrada: la 0094 está en main y NO en producción; retenida hasta la orden del dueño)",
   "rama": "main",
-  "sha": "f2ecad02a2aaa50e36c3f974128369f9753ffa39",
+  "sha": "0c8424a89876bd4d3bc114c70ec4c890b39ffd29",
   "pr": null,
-  "modulo_en_curso": "Único encargo activo (WIP=1): rama cc/343-relleno — migración 0094 (la respuesta a una invitación se fecha al responder), falsos verdes de las suites SQL rf004 y m04, recuento mínimo del juez y párrafos del runbook sobre la 0089. Sin integrar. #343 cerrada (L-212) y medida después con puerta y e2e (L-213).",
-  "fase_actual": "Medido el 13-10-2026 (noche): pnpm gate «Todo pasa» sobre 2f235c3 (API 2763, web 2302, ui 524, 33 suites SQL, 80 migraciones); e2e 336 pruebas en verde en dos tandas. Ensayo de la 0092 sobre copia fiel, limpio. En producción la Secretaría Técnica es estado, no operador (#359).",
+  "modulo_en_curso": "Sin encargo técnico abierto. cc/343-relleno quedó integrada (L-217). Lo siguiente es acto del dueño: autorizar la aplicación de la 0094 en producción (plan en RUNBOOK_MIGRACIONES_PRODUCCION.md, «La 0089 y la 0094»). Después, la cola: #331, #332, #335 2.2, #314, #348.",
+  "fase_actual": "Medido el 13-10-2026 sobre 0c8424a8: `pnpm gate` «Todo pasa» con `preflight` LISTO: 81 migraciones sobre base vacía; 33 suites SQL en verde; 81 selladas; guiones 486 en verde, 0 fallos, 6 omitidas (492); API 2763 en verde y 1 omitida (172 ficheros); web 2302 (137); ui 524 (26); trazabilidad 367 requisitos, 0 sin trazar. Ensayo de la 0094 sobre copia fresca de producción con la 0092: limpio. NO MEDIDO sobre este candidato: pnpm e2e m04-invitada.spec.ts (13 de 13 sobre 3db4e6d2). NO MEDIDO: pnpm verify completo, la suite e2e completa y un recorrido con sesión real en producción.",
   "wip": 1,
   "bounded_loop_max": 3,
-  "estado_fase": "Producción (pnpm vigilar salida 0, 13-10): web y API sirven el código de f2ecad0; origin/main va un commit por delante, c207e5a, que sólo trae gobernanza (LEDGER L-213, orquestación, incidentes) y no cambia nada desplegable. Base con 79 recibos: 0089 (sello c5b92465) y 0093 aplicadas con autorización del dueño en sesión; la 0092 RETENIDA hasta #329. La 0094 no está autorizada en producción: necesita su propia orden.",
+  "estado_fase": "Producción (leído el 14-10, 01:10 UTC): API en c55baafe; base con 80 recibos (0092 aplicada, L-216). La 0094 está sellada (ffebe117), integrada y RETENIDA en RETENIDAS.txt, ensayada sobre copia de producción, y NO aplicada: necesita su propia autorización (D-13.10). No pide desplegar el API.",
   "fuentes": [
     "gobernanza/LEDGER.md",
     "gobernanza/PLAN_SPRINTS_2026-10.md",
@@ -32,6 +32,7 @@
     }
   },
   "hallazgos_verificados": [
+    "2026-10-13 (L-217): cc/343-relleno integrada. 0094 sellada ffebe117; m04 123 veredictos y rf004 16, con mínimo declarado; el juez cuenta casos distintos. Concilio 6 de 6 (acta CONCILIO_2026-10-13_NOCHE_0094_ACTA.md). La 0094 no está en producción.",
     "2026-10-13 (L-213): producción en f2ecad0. Migraciones 0089 y 0093 aplicadas como vt_migrator tras respaldo (sha256 973476da…) y ensayo sobre copia con los propietarios de producción; 79 recibos; 0092 retenida. API desplegado; pnpm vigilar salida 0. pnpm gate «Todo pasa» y pnpm e2e m04-invitada.spec.ts 13 de 13 sobre f2ecad0.",
     "2026-10-13: #327 (merge aca619e4), #356 (merge 400922b9) y #343 (merge 66ddff12, más el e2e en 8cf3a7ce) están en origin/main y cerradas con evidencia. Abiertas por ellas: #355, #357 y #358.",
     "2026-10-13: #337 integrada en origin/main (e72f9b053c295fe67568c744014ff3d2fca9c18a) mediante integrar-rama (--empujar). Verificación e2e en navegador Chromium (e2e/auto-activate-last-context.spec.ts) con oráculo de base de datos pasando 6/6 (1.2m). Verificación HTTP API (15/15), componentes y contexto (45/45), @vt/ui (524/524), tsc limpio en web/api/ui, openapi válido. Vercel desplegado en e72f9b05. Issue #337 cerrada con bloque ## Evidencia (check-cierres 93/93) y tarjeta en Project 1 actualizada a Done / Hecho (L-208).",
@@ -772,6 +773,18 @@
         "modulo_en_curso": "#343 integrada a origin/main (merge 66ddff12 desde claude/343 4f60c9ce). Tipos 6/6 verde, Vitest web 97/97, 80 migraciones selladas y sin cambios, retenidas 12/12. #327 y #337 integradas previamente. Pendiente: decisión del dueño sobre #355 (gobierno regional).",
         "fase_actual": "Medido el 13-10-2026: #343, #337, #330 y #344 integradas en origin/main. 80 migraciones en repositorio, 0089 sellada c5b92465, 0092 retenida en RETENIDAS.txt, 0093 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
         "estado_fase": "Producción: base en la 0088 y API en 37b8883d; la web corre e72f9b05 (Vercel success) con la solución de #337 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO."
+      }
+    },
+    {
+      "historico": true,
+      "fecha": "2026-10-13",
+      "nota": "Cabecera anterior, reemplazada por L-217 al integrarse cc/343-relleno.",
+      "cabecera_anterior": {
+        "actualizado": "2026-10-13 (L-216 · #329 y #350 integradas y medidas; lote listo para producción: API → 0092 → web; #359 abierta)",
+        "sha": "f2ecad02a2aaa50e36c3f974128369f9753ffa39",
+        "modulo_en_curso": "Único encargo activo (WIP=1): rama cc/343-relleno — migración 0094 (la respuesta a una invitación se fecha al responder), falsos verdes de las suites SQL rf004 y m04, recuento mínimo del juez y párrafos del runbook sobre la 0089. Sin integrar. #343 cerrada (L-212) y medida después con puerta y e2e (L-213).",
+        "fase_actual": "Medido el 13-10-2026 (noche): pnpm gate «Todo pasa» sobre 2f235c3 (API 2763, web 2302, ui 524, 33 suites SQL, 80 migraciones); e2e 336 pruebas en verde en dos tandas. Ensayo de la 0092 sobre copia fiel, limpio. En producción la Secretaría Técnica es estado, no operador (#359).",
+        "estado_fase": "Producción (pnpm vigilar salida 0, 13-10): web y API sirven el código de f2ecad0; origin/main va un commit por delante, c207e5a, que sólo trae gobernanza (LEDGER L-213, orquestación, incidentes) y no cambia nada desplegable. Base con 79 recibos: 0089 (sello c5b92465) y 0093 aplicadas con autorización del dueño en sesión; la 0092 RETENIDA hasta #329. La 0094 no está autorizada en producción: necesita su propia orden."
       }
     }
   ],

@@ -118,7 +118,7 @@
     "0094": {
       "issue": 343,
       "quien": "agente backend",
-      "estado": "reservada el 13-10 (Q-5 del CONTRA: la respuesta se fecha al responder); rama cc/343-relleno, sin integrar"
+      "estado": "sellada (ffebe117) e integrada en origin/main el 13-10 (L-217); ensayada sobre copia de producción; RETENIDA en RETENIDAS.txt y NO aplicada en producción: espera la autorización del dueño (D-13.10)"
     }
   },
   "produccion": {
