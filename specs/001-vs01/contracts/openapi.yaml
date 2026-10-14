@@ -7494,7 +7494,12 @@ components:
         id: {type: string, format: uuid}
         challengeId: {type: string, format: uuid}
         capabilityId: {type: string, format: uuid}
-        capabilityTitle: {type: string, description: Sólo en el listado, nullable: true}
+        capabilityTitle: {type: string, description: "Sólo en el listado. null también cuando la organización activa no puede leer la capacidad (capabilityVisible false)", nullable: true}
+        capabilityVisible:
+          type: boolean
+          nullable: true
+          readOnly: true
+          description: "Si la organización activa puede leer la capacidad de este candidato (CONTRA de #351). false cuando la Secretaría Técnica gestiona el matching del desafío de otra organización (0095) y la capacidad es institucional de esa organización: el candidato sale en GET /challenges/{id}/candidates para que la lista no quede incompleta, pero con capabilityTitle, subjectType y organizationName en null, y la capacidad sigue sin poder leerse (GET /capabilities/{id} da 404). Para la organización dueña del desafío es siempre true: un candidato cuya capacidad dejó de leer no sale en su lista. Sólo lo trae el listado; en las respuestas de una acción sobre el candidato va null"
         subjectType: {type: string, nullable: true}
         organizationName: {type: string, nullable: true}
         origin: {type: string, enum: [manual, ia]}

@@ -1151,7 +1151,7 @@ export const listarCandidatos = async (
   ctx: RequestContext,
   challengeId: string,
 ): Promise<Row[]> =>
-  enElMatchingDelDesafio(tx, ctx, challengeId, async (t) => {
+  enElMatchingDelDesafio(tx, ctx, challengeId, async (t, lado) => {
 
     // El nombre de la persona NO se trae aunque la capacidad sea de persona: el
     // recorte de RF-006 vale igual aquí, y traerlo «por si acaso» es cómo se
@@ -1179,9 +1179,24 @@ export const listarCandidatos = async (
     // responde la empresa—. Comparar sólo con `mc.organization_id` le ofrecía a
     // la Secretaría Técnica responder lo que no puede (404). Por el camino
     // propio `mc.organization_id` ya es la del contexto, y esto no cambia nada.
+    //
+    // LA CAPACIDAD QUE QUIEN GESTIONA NO LEE (CONTRA de #351). La capacidad se
+    // cruza con la RLS de quien pregunta. Una institucional de la empresa no la
+    // lee la Secretaría Técnica (0013), y con un JOIN obligatorio ese candidato
+    // DESAPARECÍA de su lista sin aviso: gestionaba sobre una lista incompleta
+    // sin saberlo. Por el camino de quien gestiona el JOIN es LEFT: el
+    // candidato sale —la base ya se lo deja leer (0095)— sin título, tipo ni
+    // organización de la capacidad, y con `capability_visible = false`. La
+    // lectura de la capacidad NO se abre: lo que no se lee llega nulo.
+    //
+    // Por el camino propio NO cambia: la empresa sigue sin ver el candidato de
+    // una capacidad que dejó de leer (una compartida que su dueña retiró). Es
+    // la misma omisión, anterior a #351; abrirla cambia la pantalla de la
+    // empresa, que hoy está en producción, y se decide aparte.
     return rows(
       await t.query(
         `SELECT mc.*, c.title AS capability_title, c.subject_type, o.legal_name,
+                (c.id IS NOT NULL) AS capability_visible,
                 i.id AS invitation_id, i.status AS invitation_status,
                 i.expires_at AS invitation_expires_at,
                 i.responded_side AS invitation_responded_side,
@@ -1189,8 +1204,8 @@ export const listarCandidatos = async (
                          AND mc.organization_id = $2::uuid, false)
                   AS invitation_to_own_organization
            FROM match_candidate mc
-           JOIN capability c   ON c.id = mc.capability_id
-           JOIN organization o ON o.id = c.organization_id
+           LEFT JOIN capability c   ON c.id = mc.capability_id
+           LEFT JOIN organization o ON o.id = c.organization_id
            LEFT JOIN LATERAL (
                   SELECT ci.id, ci.status, ci.expires_at, ci.responded_side, ci.invited_organization_id
                     FROM collaboration_invitation ci
@@ -1199,8 +1214,9 @@ export const listarCandidatos = async (
                    LIMIT 1
                 ) i ON true
           WHERE mc.challenge_id = $1
+            AND (c.id IS NOT NULL OR $3::boolean)
           ORDER BY mc.status, mc.created_at`,
-        [challengeId, ctx.organizationId],
+        [challengeId, ctx.organizationId, lado.ajeno],
       ),
     );
   });
