@@ -500,6 +500,101 @@ test('los avisos del motor no son un corte: un WARNING sigue sin pesar', () => {
   assert.equal(r.codigo, 0);
 });
 
+// ── Sólo cuenta lo que sale por el cauce de veredictos (#361) ──────────────
+// Un veredicto es una FILA de una tabla de resultados. Las tres entradas de
+// abajo daban verde con el juez anterior: el «PASA C-3» de fuera completaba el
+// mínimo de una suite que había perdido C-3.
+
+test('un \\echo que dice «PASA …» no es un veredicto (antes: completaba el mínimo)', () => {
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: DOS + 'PASA  C-3 (tres)\n' });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 2 PASA, 0 FALLA · mínimo declarado 3 · 1 PASA fuera del cauce de veredictos (no cuentan) — 1 problema(s)\n' +
+      '    · declara al menos 3 PASA y sólo salieron 2 veredicto(s) distintos: faltan 1 — la suite no corrió entera o perdió casos\n',
+  );
+});
+
+test('un NOTICE con «PASA …» no es un veredicto en el modo de una sola entrada (antes: lo completaba)', () => {
+  const salida = DOS + 'psql:<stdin>:5: NOTICE:  PASA  C-3 (tres)\n';
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida, unaEntrada: true });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /· 1 PASA fuera del cauce de veredictos \(no cuentan\)/);
+  assert.match(r.texto, /sólo salieron 2 veredicto\(s\) distintos: faltan 1/);
+});
+
+test('ni con el archivo de errores aparte: el NOTICE se cuenta como fuera del cauce, no como caso', () => {
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: DOS, errores: 'psql:<stdin>:5: NOTICE:  PASA  C-3 (tres)\n' });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 2 PASA, 0 FALLA · mínimo declarado 3 · 1 PASA fuera del cauce/);
+});
+
+test('una línea con forma de fila que no está en una tabla tampoco cuenta', () => {
+  for (const intruso of [
+    ' PASA  C-3 (tres)\n', // un \echo con el espacio delante
+    '-----------------\n PASA  C-3 (tres)\n', // un separador sin cabecera
+    'resultado\n-----------------\n PASA  C-3 (tres)\n', // una tabla sin pie
+    'resultado\n-----------------\n PASA  C-3 (tres)\n(2 rows)\n', // un pie que cuenta más filas de las que hay
+  ]) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: DOS + '\n' + intruso });
+    assert.equal(r.codigo, 1, JSON.stringify(intruso));
+    assert.match(r.texto, /faltan 1/, JSON.stringify(intruso));
+  }
+});
+
+test('el cauce es asimétrico: fuera de él una FALLA sigue siendo roja', () => {
+  // El control: un \echo con FALLA ya era rojo y lo sigue siendo.
+  const eco = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES + 'FALLA C-9 (por \\echo)\n' });
+  assert.equal(eco.codigo, 1);
+  assert.match(eco.texto, /una FALLA fuera del cauce de veredictos .* — FALLA C-9 \(por \\echo\)/);
+
+  // Nuevo: un NOTICE con FALLA en el archivo de errores no lo leía nadie.
+  const aviso = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores: 'psql:<stdin>:4: NOTICE:  FALLA C-9 (por aviso)\n' });
+  assert.equal(aviso.codigo, 1);
+  assert.match(aviso.texto, /una FALLA fuera del cauce de veredictos .* — psql:<stdin>:4: NOTICE: {2}FALLA C-9 \(por aviso\)/);
+});
+
+test('un RAISE EXCEPTION «FALLA …» dentro de un bloque «DEBE FALLAR» no es el rechazo que el bloque esperaba (antes: verde)', () => {
+  const suite =
+    "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\n" +
+    "DO $$ BEGIN INSERT INTO t VALUES (1); RAISE EXCEPTION 'FALLA C-1 (la inserción fue aceptada)'; END $$;\n";
+  const r = juzgar({
+    suite,
+    salida: '=== (1) DEBE FALLAR: escribir sin permiso ===\n',
+    errores: 'psql:<stdin>:2: ERROR:  FALLA C-1 (la inserción fue aceptada)\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /una FALLA fuera del cauce de veredictos .* — psql:<stdin>:2: ERROR: {2}FALLA C-1/);
+});
+
+// ── Un PASA que en su texto dice « FALLA » es un PASA (#361) ────────────────
+
+test('un PASA cuyo texto contiene « FALLA » se lee como PASA (antes: como FALLA, un falso rojo)', () => {
+  const salida = filas('PASA  C-1 (uno)', 'PASA  C-2 (si FALLA el control, se ve aquí)', 'PASA  C-3 (tres)');
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('lo contrario no: una FALLA cuyo texto dice « PASA » sigue siendo FALLA', () => {
+  const salida = filas('PASA  C-1 (uno)', 'FALLA C-2 (el motor dejó que PASA x)', 'PASA  C-3 (tres)');
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 2 PASA, 1 FALLA/);
+});
+
+test('manda la primera celda que empieza por PASA o FALLA; si ninguna empieza así, una FALLA en la fila sigue ganando', () => {
+  const tabla = (fila) => `  caso | resultado\n------+-----------\n${fila}\n(1 row)\n`;
+  const varias = filas('PASA  C-1 (uno)', 'PASA  C-2 (dos)') + tabla(' C-3  | PASA  C-3 (si FALLA, se ve)');
+  const enOtraCelda = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: varias });
+  assert.equal(enOtraCelda.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+
+  const amedias = filas('PASA  C-1 (uno)', 'PASA  C-2 (dos)') + tabla(' C-3  | resultado: FALLA C-3');
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: amedias });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 2 PASA, 1 FALLA/);
+});
+
 // ── Las suites de verdad ────────────────────────────────────────────────────
 
 const DECLARACION = /^\s*--\s*juez\s*:/i;

@@ -164,6 +164,87 @@ const CORTE = /^(?:FATAL|PANIC):|server closed the connection unexpectedly|conne
  * «ERROR:». Medido el 14-10-2026: `psql:<stdin>:3: error: invalid command \ecco`.
  */
 const ERROR_DE_PSQL = /^error:\s*(.*)$/;
+/** Un aviso del motor —RAISE NOTICE y compañía—: va por stderr, no es un resultado. */
+const AVISO = /^(?:NOTICE|WARNING|INFO|LOG|DEBUG\d?):/;
+
+/**
+ * ─── EL CAUCE DE VEREDICTOS (#361) ─────────────────────────────────────────
+ *
+ * Un veredicto es una FILA de una tabla de resultados: lo que imprime un
+ * `SELECT … AS resultado`. Hasta el 14-10-2026 contaba cualquier línea que
+ * dijera «PASA algo», y el CONTRA de #343 lo midió por dos lados: un
+ * `\echo 'PASA C-3'` completaba el mínimo de una suite que había perdido C-3, y
+ * en el modo de una sola entrada lo completaba un `RAISE NOTICE 'PASA C-3'`.
+ * Ninguno de los dos es un resultado de la base: el primero lo escribe psql
+ * tal cual y el segundo es un aviso, que ni siquiera llega por la salida.
+ *
+ * psql (formato alineado, el de siempre: ninguna suite usa `\pset`, `\t` ni
+ * `\x`) imprime cada tabla así, y nada más se le parece:
+ *
+ *        resultado        ← cabecera
+ *     -----------------   ← separador: guiones y, entre columnas, «+»
+ *      PASA  C-1 (uno)    ← fila: SIEMPRE empieza por un espacio
+ *     (1 row)             ← pie, con el número de filas
+ *
+ * Así que la fila de un veredicto es la línea que empieza por espacio entre un
+ * separador —con su cabecera encima— y un pie que cuenta al menos esas filas.
+ *
+ * El cauce es asimétrico a propósito: fuera de él un PASA NO cuenta, pero una
+ * FALLA SIGUE siendo roja —en un `\echo`, en un aviso o en el texto de un
+ * ERROR dentro de un bloque—. Lo que se cerró es que algo de fuera pudiera dar
+ * verde, no que pudiera avisar.
+ */
+const SEPARADOR = /^-+(?:\+-+)*$/;
+const PIE = /^\((\d+) rows?\)$/;
+
+/** Los índices de las líneas que son filas de una tabla de resultados. */
+function filasDeResultado(lineas) {
+  const filas = new Set();
+  let abierta = null;
+  for (let i = 0; i < lineas.length; i++) {
+    const linea = lineas[i];
+    // Un separador con su cabecera abre una tabla —y descarta la que estuviera
+    // abierta sin pie: aquello no era una tabla—.
+    if (SEPARADOR.test(linea) && i > 0 && lineas[i - 1].trim() !== "") {
+      abierta = [];
+      continue;
+    }
+    if (!abierta) continue;
+    const pie = PIE.exec(linea);
+    if (pie) {
+      // Una celda con saltos de línea ocupa varias líneas: puede haber más
+      // líneas que filas, nunca menos.
+      if (abierta.length >= Number(pie[1])) for (const j of abierta) filas.add(j);
+      abierta = null;
+      continue;
+    }
+    if (linea.startsWith(" ")) abierta.push(i);
+  }
+  return filas;
+}
+
+/**
+ * El veredicto de una fila: la primera CELDA que empieza por PASA o FALLA
+ * (#361). Antes se buscaba FALLA en toda la línea, y un PASA cuyo texto decía
+ * « FALLA » —«PASA  C-2 (si FALLA el control, se ve)»— se leía como FALLA: un
+ * falso rojo, que enseña a no creerle a la puerta. Lo que manda es la palabra
+ * con la que empieza el veredicto.
+ *
+ * Una fila con otra forma —la palabra a media celda— se lee como antes: FALLA
+ * en cualquier sitio gana. Así este arreglo no puede volver verde nada que no
+ * empiece por PASA.
+ */
+function veredictoDeFila(fila) {
+  for (const celda of fila.split("|")) {
+    const m = /^(PASA|FALLA)\s+(\S+)/.exec(celda.trim());
+    if (m) return { tipo: m[1], caso: m[2] };
+  }
+  const mal = CASO_MAL.exec(fila);
+  if (mal) return { tipo: "FALLA", caso: mal[1] };
+  const bien = CASO_BIEN.exec(fila);
+  if (bien) return { tipo: "PASA", caso: bien[1] };
+  return null;
+}
 
 // ── Los bloques salen del ARCHIVO, con sus rangos de línea ───────────────────
 const lineasSql = readFileSync(ruta, "utf8").split(/\r?\n/);
@@ -317,35 +398,57 @@ process.stdin.on("end", () => {
   // PASA o a FALLA— y cuántas veces salió. Sin declaración no se mira: una
   // suite que no dice cuántos casos tiene se juzga por sus líneas, como siempre.
   const casos = new Map();
-  const cuenta = (m) => {
-    if (declara && m) casos.set(m[1], (casos.get(m[1]) ?? 0) + 1);
+  const cuenta = (caso) => {
+    if (declara) casos.set(caso, (casos.get(caso) ?? 0) + 1);
   };
+  /** FALLA fuera del cauce de veredictos: no es un caso, pero sigue siendo rojo. */
+  const fallasFueraDelCauce = [];
+  /** PASA fuera del cauce: no cuenta; se dice cuántos hubo. */
+  let pasaFueraDelCauce = 0;
 
+  // En el modo de una sola entrada lo que psql escribió por stderr llega
+  // mezclado: lo que empieza por `psql:` (o es un FATAL suelto) es suyo, y se
+  // lee como mensaje, nunca como resultado. Con el archivo aparte, los mensajes
+  // se leen de él: sin entrelazado no hay prefijo `psql:…` que se pueda partir
+  // por la mitad.
+  const deSalida = [];
+  const deErrores = [];
   for (const linea of texto.split(/\r?\n/)) {
+    if (!rutaErrores && (MENSAJE_PSQL.test(linea) || /^(?:FATAL|PANIC):/.test(linea))) deErrores.push(linea);
+    else deSalida.push(linea);
+  }
+  if (rutaErrores) deErrores.push(...readFileSync(rutaErrores, "utf8").split(/\r?\n/));
+
+  const filas = filasDeResultado(deSalida);
+  deSalida.forEach((linea, i) => {
+    if (filas.has(i)) {
+      const veredicto = veredictoDeFila(linea);
+      if (veredicto?.tipo === "FALLA") {
+        veredictosMal.push(linea.trim());
+        cuenta(veredicto.caso);
+      } else if (veredicto?.tipo === "PASA") {
+        veredictosBien += 1;
+        cuenta(veredicto.caso);
+      }
+      return;
+    }
     const rotulo = ROTULO_SALIDA.exec(linea);
     if (rotulo) {
       enCurso = bloques.find((b) => b.titulo === rotulo[1]) ?? null;
-      continue;
+      return;
     }
-    if (VEREDICTO_MAL.test(linea)) {
-      veredictosMal.push(linea.trim());
-      cuenta(CASO_MAL.exec(linea));
-      continue;
-    }
-    if (VEREDICTO_BIEN.test(linea)) {
-      veredictosBien += 1;
-      cuenta(CASO_BIEN.exec(linea));
-      continue;
-    }
+    if (VEREDICTO_MAL.test(linea)) fallasFueraDelCauce.push(linea.trim());
+    else if (VEREDICTO_BIEN.test(linea)) pasaFueraDelCauce += 1;
     if (enCurso && CERO_FILAS.test(linea.trim())) enCurso.ceroFilas = true;
+  });
 
-    if (!rutaErrores) anota(linea);
-  }
-
-  // Con el archivo aparte, los errores se leen de él: sin entrelazado no hay
-  // prefijo `psql:…` que se pueda partir por la mitad.
-  if (rutaErrores) {
-    for (const linea of readFileSync(rutaErrores, "utf8").split(/\r?\n/)) anota(linea);
+  for (const linea of deErrores) {
+    anota(linea);
+    const mensaje = MENSAJE_PSQL.exec(linea);
+    if (mensaje && AVISO.test(mensaje[2])) {
+      if (VEREDICTO_MAL.test(mensaje[2])) fallasFueraDelCauce.push(linea.trim());
+      else if (VEREDICTO_BIEN.test(mensaje[2])) pasaFueraDelCauce += 1;
+    }
   }
 
   function anota(linea) {
@@ -353,6 +456,10 @@ process.stdin.on("end", () => {
     if (!error) return anotaCorte(linea);
     vistos.push(Number(error[1]));
     const bloque = paraLinea(Number(error[1]));
+    // Un ERROR que dice «FALLA …» es la suite avisando con RAISE EXCEPTION, no
+    // el motor rechazando: dentro de un bloque «DEBE FALLAR» se habría contado
+    // como el rechazo que el bloque esperaba. (Fuera de todo bloque ya es rojo.)
+    if (bloque && VEREDICTO_MAL.test(error[2])) fallasFueraDelCauce.push(linea.trim());
     if (!bloque) {
       erroresSueltos.push(`línea ${error[1]}: ${error[2]}`);
     } else if (ARRASTRE.some((r) => r.test(error[2]))) {
@@ -388,7 +495,12 @@ process.stdin.on("end", () => {
     ),
     ...erroresDePsql.map((e) => `psql no ejecutó la ${e}`),
     ...erroresSueltos.map((e) => `error fuera de todo bloque — ${e}`),
+    ...fallasFueraDelCauce.map((l) => `una FALLA fuera del cauce de veredictos (un \\echo, un aviso o un ERROR) — ${l}`),
   ];
+  /** Lo que no contó, dicho: un PASA que se ve y no se suma tiene que poder explicarse. */
+  const fuera = pasaFueraDelCauce
+    ? ` · ${pasaFueraDelCauce} PASA fuera del cauce de veredictos (no cuentan)`
+    : "";
 
   // Camino 1: la suite imprime veredictos (cross-tenant.sql), o declara cuántos
   // tenía que imprimir. Lo segundo aunque no haya impreso NINGUNO: cero
@@ -423,7 +535,8 @@ process.stdin.on("end", () => {
     return informar(
       problemas,
       `${veredictosBien} PASA, ${veredictosMal.length} FALLA` +
-        (minimoDeclarado !== null ? ` · mínimo declarado ${minimoDeclarado}` : ""),
+        (minimoDeclarado !== null ? ` · mínimo declarado ${minimoDeclarado}` : "") +
+        fuera,
     );
   }
 
@@ -433,7 +546,7 @@ process.stdin.on("end", () => {
   if (rotulados.length === 0) {
     return informar(
       [...problemas, "no imprimió ni un veredicto ni un bloque rotulado: no se puede juzgar"],
-      "0 bloques",
+      "0 bloques" + fuera,
     );
   }
 
@@ -472,7 +585,8 @@ process.stdin.on("end", () => {
   // lee como «la suite entera» y era la mitad.
   const resumen =
     `${bien} de ${rotulados.length} bloques` +
-    (ciegos.length ? ` · ${ciegos.length} sin expectativa legible` : "");
+    (ciegos.length ? ` · ${ciegos.length} sin expectativa legible` : "") +
+    fuera;
   informar(problemas, resumen);
 });
 
