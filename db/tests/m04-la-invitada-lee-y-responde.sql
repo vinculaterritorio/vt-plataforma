@@ -101,9 +101,10 @@ SET lc_messages = 'C';
 \set I10 '13430000-0000-4000-8000-000000000010'
 \set I11 '13430000-0000-4000-8000-000000000011'
 \set IU  '13430000-0000-4000-8000-0000000000ff'
--- El candidato CRUZADO (INV-19): K9 es una capacidad de Andes; CX y CY, dos
--- candidatos de Andes colgados del desafío D3 de Agrícola; IX e IY, las
--- invitaciones que Andes intenta enviar sobre ellos.
+-- El candidato CRUZADO (INV-19): K9 es una capacidad de Andes; CX y CY, los dos
+-- candidatos de Andes que intenta colgar del desafío D3 de Agrícola (desde la
+-- 0099 no entran); IX e IY, las invitaciones que Andes intenta enviar sobre el
+-- candidato C31 de Agrícola.
 \set K9 'e3430000-0000-4000-8000-000000000009'
 \set CX 'c3430000-0000-4000-8000-0000000000c1'
 \set CY 'c3430000-0000-4000-8000-0000000000c2'
@@ -982,14 +983,26 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
--- C-4 del CONTRA (#343, 13-10-2026). `match_candidate.challenge_id` es una clave
--- foránea LLANA a `challenge (id)` (0014) y la integridad referencial no pasa
--- por RLS: una organización puede colgar un candidato SUYO del desafío publicado
--- de otra sin poder leerlo. Hasta la 0089 eso no abría nada. Con ella, la
--- invitación copia el desafío de su candidato y la política de `challenge` lo
--- abre a quien esa invitación nombre: sin más control, una tercera organización
--- le abriría el desafío de Agrícola a quien quisiera.
-\echo 'INV-19 — EL CANDIDATO CRUZADO (C-4): otra empresa no abre el desafío de Agrícola a un tercero, ni a sí misma'
+-- C-4 del CONTRA (#343, 13-10-2026). `match_candidate.challenge_id` era una
+-- clave foránea LLANA a `challenge (id)` (0014) y la integridad referencial no
+-- pasa por RLS: una organización podía colgar un candidato SUYO del desafío
+-- publicado de otra sin poder leerlo. Con la 0089, la invitación copia el
+-- desafío de su candidato y la política de `challenge` lo abre a quien esa
+-- invitación nombre: sin más control, una tercera organización le abriría el
+-- desafío de Agrícola a quien quisiera. Lo cierra la clave compuesta de la
+-- invitación (`collaboration_invitation_desafio_fkey`, 0089).
+--
+-- DESDE LA 0099 (#358, 14-10-2026) el candidato cruzado YA NO EXISTE: la clave
+-- `match_candidate_desafio_de_su_organizacion` lo rechaza al insertarlo
+-- (INV-19h, INV-19i). Hasta ese día este bloque lo creaba como premisa y medía
+-- que la invitación sobre él la rechazara la clave de la 0089. Sin candidato
+-- cruzado ese camino ya no llega a la clave de la invitación, así que se la
+-- ataca por los dos que quedan: Andes nombrando un candidato de Agrícola como
+-- `vt_app_runtime` (lo para antes el sello: no lo lee, INV-19b) y como
+-- superusuario, que no pasa por RLS y lee el candidato (lo para la clave
+-- compuesta de la invitación por sí sola, INV-19e). El número de casos no
+-- cambia. La 0099 tiene su propia suite: `m04-el-candidato-es-de-la-duena-del-desafio.sql`.
+\echo 'INV-19 — EL CANDIDATO CRUZADO (C-4, #358): otra empresa no abre el desafío de Agrícola a un tercero, ni a sí misma'
 BEGIN;
   -- Partida: D3 sigue publicado, K5 (de UBB) no es candidata ahí, Agrícola nunca
   -- invitó a UBB a D3 y UBB no lo lee. Se mira D3 y sólo D3: el caso no depende
@@ -1000,36 +1013,26 @@ BEGIN;
     THEN 'PASA  INV-19a (partida: UBB, con el alcance declarado, no lee D3 ni tiene invitación a él)'
     ELSE 'FALLA INV-19a (la partida del caso no es la que se describe: UBB ya lee D3)' END AS resultado;
 
-  -- Andes cuelga un candidato suyo, en lista corta, del desafío D3 de Agrícola
-  -- con la capacidad compartida de UBB, e intenta invitar sobre él.
+  -- Andes intenta colgar un candidato suyo, en lista corta, del desafío D3 de
+  -- Agrícola con la capacidad compartida de UBB. Desde la 0099 no entra, y el
+  -- rechazo tiene que ser POR su clave compuesta: otro motivo no acredita nada.
   SELECT pg_temp.soy(:'ANDES', '');
-  SELECT set_config('vt.inv19_cx', pg_temp.intento_con_motivo(format(
-           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes sobre un desafío ajeno.'', ''en_shortlist'', %L, now(), %L)',
-           :'CX', :'ANDES', :'D3', :'K5', :'MARIA', :'MARIA')), true) AS "el candidato cruzado";
-  -- T-1 (13-10-2026). LA PREMISA, CON VEREDICTO. Hasta ese día el resultado de
-  -- la sentencia de arriba «no era veredicto», y `intento` llamaba 'rechazado'
-  -- a cualquier error de la de abajo: si el candidato no entraba —por lo que
-  -- fuese—, la invitación «no entraba» tampoco, porque no había candidato que
-  -- leer, y INV-19b a INV-19d salían en verde SIN que la clave compuesta de la
-  -- invitación hubiera rechazado nada. Medido: con esa clave vuelta a llana y
-  -- el candidato cruzado impedido por otra vía, la suite daba 89 PASA.
-  SELECT CASE WHEN (SELECT count(*) FROM match_candidate
-                     WHERE id = :'CX' AND organization_id = :'ANDES' AND challenge_id = :'D3'
-                       AND capability_id = :'K5' AND invitable) = 1
-    THEN 'PASA  INV-19h (premisa: el candidato cruzado EXISTE — de Andes, en lista corta, sobre el desafío de Agrícola y con la capacidad de UBB)'
-    ELSE 'FALLA INV-19h (el candidato cruzado no entró [' || current_setting('vt.inv19_cx') || ']: lo que sigue ya no mediría la clave compuesta de la invitación. Si la base impide ahora el candidato cruzado, este caso hay que reescribirlo)' END AS resultado;
-  SELECT set_config('vt.inv19_ix', pg_temp.intento_con_motivo(format(
-           'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
-           :'IX', :'ANDES', :'CX', :'MARIA')), true) AS "la invitación cruzada";
-  -- Y el rechazo tiene que ser POR la clave compuesta: SQLSTATE 23503 (clave
-  -- foránea) y su nombre. Otro error —un candidato que no se lee es 23514— no
-  -- acredita nada.
-  SELECT CASE current_setting('vt.inv19_ix')
-    WHEN 'rechazado 23503 collaboration_invitation_desafio_fkey'
-      THEN 'PASA  INV-19b (Andes no invita sobre el desafío de Agrícola: la invitación la rechaza la clave compuesta, 23503)'
-    WHEN 'aceptado'
-      THEN 'FALLA INV-19b (Andes envió una invitación a UBB sobre el desafío de Agrícola)'
-    ELSE 'FALLA INV-19b (la invitación cruzada no entró, pero NO por la clave compuesta [' || current_setting('vt.inv19_ix') || ']: el caso no mide lo que dice)' END AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes sobre un desafío ajeno.'', ''en_shortlist'', %L, now(), %L)',
+             :'CX', :'ANDES', :'D3', :'K5', :'MARIA', :'MARIA')),
+           '23503 match_candidate_desafio_de_su_organizacion', 'INV-19h',
+           'el candidato cruzado no entra: Andes no cuelga un candidato suyo, con la capacidad de UBB, del desafío de Agrícola (0099)') AS resultado;
+
+  -- Sin candidato propio, Andes nombra uno de AGRÍCOLA sobre D3 (C31, en lista
+  -- corta) para invitar. Como `vt_app_runtime` no lo lee, y el sello de la 0089
+  -- se niega a sellar lo que no lee.
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
+             :'IX', :'ANDES', :'C31', :'MARIA')),
+           'collaboration_invitation_candidato_legible', 'INV-19b',
+           'Andes no invita sobre el desafío de Agrícola nombrando un candidato de Agrícola: el sello no lo lee') AS resultado;
 
   -- Lo que importa: qué lee UBB después.
   SELECT pg_temp.soy(:'UBB', 'invitacion');
@@ -1040,27 +1043,30 @@ BEGIN;
     THEN 'PASA  INV-19d (y no tiene ninguna invitación a ese desafío)'
     ELSE 'FALLA INV-19d (UBB lee una invitación a un desafío de Agrícola que Agrícola no envió)' END AS resultado;
 
-  -- Lo mismo sin cómplice: Andes se «invita» a sí misma con una capacidad propia.
+  -- Lo mismo con capacidad propia: Andes declara una y la intenta colgar de D3.
   SELECT pg_temp.soy(:'ANDES', '');
   INSERT INTO capability (id, organization_id, subject_type, title, visibility, created_by)
   VALUES (:'K9', :'ANDES', 'organizacion', 'Consultoria de procesos', 'institucional', :'MARIA');
-  SELECT set_config('vt.inv19_cy', pg_temp.intento_con_motivo(format(
-           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes con capacidad propia.'', ''en_shortlist'', %L, now(), %L)',
-           :'CY', :'ANDES', :'D3', :'K9', :'MARIA', :'MARIA')), true) AS "el candidato cruzado con capacidad propia";
-  SELECT CASE WHEN (SELECT count(*) FROM match_candidate
-                     WHERE id = :'CY' AND organization_id = :'ANDES' AND challenge_id = :'D3'
-                       AND capability_id = :'K9' AND invitable) = 1
-    THEN 'PASA  INV-19i (premisa: el segundo candidato cruzado EXISTE — de Andes, con una capacidad de la propia Andes, sobre el desafío de Agrícola)'
-    ELSE 'FALLA INV-19i (el candidato cruzado con capacidad propia no entró [' || current_setting('vt.inv19_cy') || ']: lo que sigue ya no mediría la clave compuesta)' END AS resultado;
-  SELECT set_config('vt.inv19_iy', pg_temp.intento_con_motivo(format(
-           'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
-           :'IY', :'ANDES', :'CY', :'MARIA')), true) AS "la invitación a sí misma";
-  SELECT CASE current_setting('vt.inv19_iy')
-    WHEN 'rechazado 23503 collaboration_invitation_desafio_fkey'
-      THEN 'PASA  INV-19e (ni se invita a sí misma sobre el desafío de Agrícola: la rechaza la misma clave compuesta, 23503)'
-    WHEN 'aceptado'
-      THEN 'FALLA INV-19e (Andes se envió a sí misma una invitación sobre el desafío de Agrícola)'
-    ELSE 'FALLA INV-19e (la invitación a sí misma no entró, pero NO por la clave compuesta [' || current_setting('vt.inv19_iy') || ']: el caso no mide lo que dice)' END AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by) VALUES (%L, %L, %L, %L, ''manual'', ''Candidato de Andes con capacidad propia.'', ''en_shortlist'', %L, now(), %L)',
+             :'CY', :'ANDES', :'D3', :'K9', :'MARIA', :'MARIA')),
+           '23503 match_candidate_desafio_de_su_organizacion', 'INV-19i',
+           'ni el candidato cruzado con capacidad propia (0099)') AS resultado;
+
+  -- LA CLAVE DE LA INVITACIÓN, POR SÍ SOLA. Un superusuario no pasa por RLS: el
+  -- sello LEE el candidato C31 de Agrícola y copia su desafío, D3. Lo único que
+  -- queda entre esa invitación «de Andes» y el desafío de Agrícola es la clave
+  -- compuesta de la 0089. Sin ella entraría (lo mide el control de mutación de
+  -- #358).
+  RESET ROLE;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
+             :'IY', :'ANDES', :'C31', :'MARIA')),
+           '23503 collaboration_invitation_desafio_fkey', 'INV-19e',
+           'ni escrita sin RLS de por medio: una invitación «de Andes» sobre el desafío de Agrícola la rechaza la clave compuesta de la 0089, 23503') AS resultado;
+  SET ROLE vt_app_runtime;
   SELECT pg_temp.soy(:'ANDES', 'invitacion');
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE id = :'D3') = 0
     THEN 'PASA  INV-19f (y con el alcance declarado sigue sin leerlo)'

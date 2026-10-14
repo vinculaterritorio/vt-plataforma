@@ -509,6 +509,20 @@ export const proponerCandidato = async (
         {
           match_candidate_desafio_enviado: { mensaje: NO_ENVIADO },
           match_candidate_unico: { mensaje: "Esa capacidad ya está propuesta para este desafío." },
+          /*
+           * 0099 (#358). El candidato es de la organización DUEÑA del desafío,
+           * y lo impone el motor con una clave compuesta. Por esta ruta hoy no
+           * se llega: el desafío se lee arriba con el inquilino, y sin alcance
+           * declarado sólo se lee el propio. Llegaría una sesión que LEE un
+           * desafío ajeno —una lectura entre organizaciones como las de la
+           * 0081, la 0089 o la 0095— e intenta proponer a nombre propio. Es lo
+           * ajeno: el mismo 404 que un desafío que no existe, ni un 500 ni una
+           * frase que confirme de quién es.
+           */
+          match_candidate_desafio_de_su_organizacion: {
+            mensaje: fraseDeNoEncontrado("Ese desafío"),
+            codigo: ErrorCodes.NOT_FOUND,
+          },
         },
       ),
     )[0];
@@ -710,11 +724,13 @@ export const invitar = async (
            * C-4 (#343, 13-10-2026). El desafío de una invitación es de la
            * organización que invita, y lo impone la base con una clave
            * compuesta. Por las rutas del API no se llega aquí: un candidato se
-           * propone sobre un desafío que la organización lee. Llega quien tenga
-           * un candidato colgado del desafío de OTRA —la 0014 lo admite por
-           * SQL—, y la invitación sobre él le abriría ese desafío a la invitada.
-           * Es lo ajeno, y lo ajeno responde 404 con la frase de siempre: ni un
-           * 500, ni una frase que confirme que ese desafío existe.
+           * propone sobre un desafío que la organización lee. Llegaba quien
+           * tuviera un candidato colgado del desafío de OTRA —la 0014 lo admitía
+           * por SQL; desde la 0099 (#358) el motor ya no lo deja entrar—, y la
+           * invitación sobre él le abriría ese desafío a la invitada. Se
+           * conserva: es la segunda barrera. Es lo ajeno, y lo ajeno responde
+           * 404 con la frase de siempre: ni un 500, ni una frase que confirme
+           * que ese desafío existe.
            */
           collaboration_invitation_desafio_fkey: {
             mensaje: fraseDeNoEncontrado("Ese candidato"),

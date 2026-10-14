@@ -294,6 +294,14 @@ SELECT count(*) AS candidatos_sobre_un_desafio_de_otra_organizacion,
   FROM match_candidate mc
   JOIN challenge d ON d.id = mc.challenge_id
  WHERE d.organization_id <> mc.organization_id;
+\echo '   Y CUÁLES son (0099, #358: con uno solo, la 0099 ABORTA nombrándolo; esta lista tiene que salir vacía antes de migrar):'
+SELECT mc.id AS candidate_id, mc.organization_id AS organizacion_del_candidato,
+       mc.challenge_id, d.organization_id AS duena_del_desafio, mc.status,
+       (SELECT count(*) FROM collaboration_invitation i WHERE i.candidate_id = mc.id) AS invitaciones
+  FROM match_candidate mc
+  JOIN challenge d ON d.id = mc.challenge_id
+ WHERE d.organization_id <> mc.organization_id
+ ORDER BY mc.id;
 
 -- (4f) LA MISMA REGLA con que la 0089 atribuye las que ya están respondidas, en
 -- sólo lectura. Toda respuesta dada por el API deja en su transacción un evento

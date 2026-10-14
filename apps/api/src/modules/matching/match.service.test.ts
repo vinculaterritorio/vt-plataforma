@@ -194,6 +194,38 @@ describe("proponer candidato (RF-002, RF-003)", () => {
       }),
     ).rejects.toMatchObject({ code: "VT_CONFLICT" });
   });
+
+  it("un desafío que se lee pero es de OTRA organización: la clave de la 0099 sale como el 404 de lo ajeno, no como un 500 (#358)", async () => {
+    // Por las rutas de hoy no se llega: sin alcance declarado sólo se lee el
+    // desafío propio. Llegaría una sesión con una lectura entre organizaciones
+    // que propone a nombre propio, y el motor la rechaza con la clave compuesta
+    // `match_candidate_desafio_de_su_organizacion`. Sin traducir, el error del
+    // driver sería un 500 con el nombre de la restricción dentro.
+    const tx = fakeTx(base((sql) => {
+      if (/INSERT INTO match_candidate/.test(sql)) {
+        throw Object.assign(new Error("insert or update on table … violates foreign key constraint"), {
+          code: "23503",
+          constraint: "match_candidate_desafio_de_su_organizacion",
+        });
+      }
+      return null;
+    }));
+    const error = await proponerCandidato(tx, ctx, "ch-ajeno", "cap-1", {
+      origin: "manual",
+      rationale: FUNDAMENTO,
+    }).catch((e) => e);
+    // La misma frase, palabra por palabra, que un desafío que no se ve.
+    const noSeVe = await proponerCandidato(
+      fakeTx(base((sql) => (/FROM challenge/.test(sql) ? [] : null))),
+      ctx,
+      "ch-ajeno",
+      "cap-1",
+      { origin: "manual", rationale: FUNDAMENTO },
+    ).catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_NOT_FOUND", message: noSeVe.message });
+    expect(String(error.message)).not.toContain("match_candidate");
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event")), "y no deja rastro de una propuesta").toBe(false);
+  });
 });
 
 describe("shortlist: el sello humano (RF-004, P0)", () => {
