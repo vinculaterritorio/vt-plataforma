@@ -1,11 +1,11 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-13 (L-213 · producción en f2ecad0: 0089 y 0093 aplicadas, API desplegado; en curso cc/343-relleno con la 0094)",
+  "actualizado": "2026-10-13 (L-216 · #329 y #350 integradas y medidas; lote listo para producción: API → 0092 → web; #359 abierta)",
   "rama": "main",
   "sha": "f2ecad02a2aaa50e36c3f974128369f9753ffa39",
   "pr": null,
   "modulo_en_curso": "Único encargo activo (WIP=1): rama cc/343-relleno — migración 0094 (la respuesta a una invitación se fecha al responder), falsos verdes de las suites SQL rf004 y m04, recuento mínimo del juez y párrafos del runbook sobre la 0089. Sin integrar. #343 cerrada (L-212) y medida después con puerta y e2e (L-213).",
-  "fase_actual": "Medido el 13-10-2026 sobre f2ecad0: pnpm gate «Todo pasa» (API 2706 en verde y 1 omitida en 169 ficheros; web 2205 en 129; ui 524; 33 suites SQL; 80 migraciones sobre base vacía) y pnpm e2e m04-invitada.spec.ts 13 de 13. NO MEDIDO: pnpm verify completo, la suite e2e completa y un recorrido con sesión real en producción.",
+  "fase_actual": "Medido el 13-10-2026 (noche): pnpm gate «Todo pasa» sobre 2f235c3 (API 2763, web 2302, ui 524, 33 suites SQL, 80 migraciones); e2e 336 pruebas en verde en dos tandas. Ensayo de la 0092 sobre copia fiel, limpio. En producción la Secretaría Técnica es estado, no operador (#359).",
   "wip": 1,
   "bounded_loop_max": 3,
   "estado_fase": "Producción (pnpm vigilar salida 0, 13-10): web y API sirven el código de f2ecad0; origin/main va un commit por delante, c207e5a, que sólo trae gobernanza (LEDGER L-213, orquestación, incidentes) y no cambia nada desplegable. Base con 79 recibos: 0089 (sello c5b92465) y 0093 aplicadas con autorización del dueño en sesión; la 0092 RETENIDA hasta #329. La 0094 no está autorizada en producción: necesita su propia orden.",
