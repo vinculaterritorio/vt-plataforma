@@ -226,10 +226,11 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
    *    CRUZA de organización. Queda en `collaboration_invitation.response_note`,
    *    que es una fila de quien invita, y sale en la descarga de sus datos.
    *
-   * La verdad son las dos cosas a la vez: la otra organización puede leerla, y
-   * su pantalla del desafío todavía no la muestra.
+   *  · I-19 (#357, 14-10): desde ese día la nota NO sale en la descarga de
+   *    los datos de quien invita, y ninguna pantalla suya la muestra. Hoy la
+   *    lee sólo la organización invitada, y el texto dice eso.
    */
-  it('de la NOTA dice la verdad, y la respuesta primero: la lee la organización que invitó, dónde, y qué hacer (Q-1)', async () => {
+  it('de la NOTA dice la verdad, y la respuesta primero: la lee la propia organización; la que invitó todavía no, y qué hacer (I-19)', async () => {
     render(<ChallengeDetailPage />);
     const s = await seccion();
 
@@ -238,13 +239,13 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
     // H-05 de ui-ux: la frase entera, en su orden. A «quién la leerá» se
     // contesta primero quién; el dónde y qué hacer van detrás.
     expect(texto).toBe(
-      'Quién leerá la nota: Agrícola Las Vegas Ltda., que te invitó, y las personas de Universidad de Ñuble. ' +
-        'La nota queda guardada con la invitación y sale en la descarga de los datos de Agrícola Las Vegas Ltda., ' +
-        'aunque su pantalla del desafío todavía no la muestra. ' +
-        'Si necesitas que la lean pronto, escríbeles también por otro medio.',
+      'Quién leerá la nota: las personas de Universidad de Ñuble. ' +
+        'Agrícola Las Vegas Ltda., que te invitó, todavía no: la nota queda guardada con la invitación, ' +
+        'pero ninguna pantalla suya la muestra y no sale en la descarga de los datos de su organización. ' +
+        'Si necesitas que la lea, escríbele también por otro medio.',
     );
-    // Q-1: no dice que sólo la lee la propia organización.
-    expect(texto).not.toMatch(/sólo las personas de|sólo tu organización/);
+    // I-19: ya no promete que la lea quien invitó en su descarga.
+    expect(texto).not.toMatch(/sale en la descarga de los datos de Agrícola/);
     // El campo lleva esa explicación como descripción, y su rótulo no promete entrega.
     expect((campoDeNota(s).getAttribute('aria-describedby') ?? '').split(/\s+/)).toContain(nota.id);
     expect(s.textContent).not.toMatch(/Nota para/);
@@ -252,7 +253,7 @@ describe('ficha del desafío · la organización invitada lee (0089, #343)', () 
     // PANTALLA, ni que se le entrega junto con la respuesta.
     const seccionDicha = (s.textContent ?? '').replace(/\s+/g, ' ');
     expect(seccionDicha).not.toMatch(/verá (la|tu) nota|junto con (la|tu) nota|recibirá (la|tu) nota/i);
-    expect(seccionDicha).toContain('su pantalla del desafío todavía no la muestra');
+    expect(seccionDicha).toContain('ninguna pantalla suya la muestra');
   });
 
   it('«Rechazar…» declara que abre un diálogo, además de los puntos suspensivos', async () => {
@@ -527,12 +528,11 @@ describe('ficha del desafío · la invitada rechaza (0089, #343)', () => {
     await user.type(campoDeNota(s), 'Sin capacidad este semestre.');
     await user.click(rechazar());
     const dialogo = await screen.findByRole('dialog');
-    // Con nota: quién la leerá tras rechazar —la organización que invitó, en
-    // la descarga de sus datos; la propia deja de verla— y qué hacer (Q-1). No
-    // «la verá junto con…».
+    // Con nota: quién la leerá tras rechazar —la organización que invitó no
+    // (I-19); la propia deja de verla— y qué hacer. No «la verá junto con…».
     const dicho = (dialogo.textContent ?? '').replace(/\s+/g, ' ');
     expect(dicho).toContain(
-      'Agrícola Las Vegas Ltda. podrá leer la nota que escribiste: queda guardada con la invitación y sale en la descarga de los datos de su organización, aunque su pantalla del desafío todavía no la muestra. Universidad de Ñuble deja de verla al rechazar. Si necesitas que la lean pronto, escríbeles también por otro medio.',
+      'Agrícola Las Vegas Ltda. no leerá la nota que escribiste: queda guardada con la invitación, pero ninguna pantalla suya la muestra ni sale en la descarga de los datos de su organización. Universidad de Ñuble deja de verla al rechazar. Si necesitas que la lea, escríbele también por otro medio.',
     );
     expect(dicho).not.toMatch(/junto con la nota/);
 

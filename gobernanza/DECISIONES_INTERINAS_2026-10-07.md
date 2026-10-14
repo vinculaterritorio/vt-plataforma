@@ -118,3 +118,26 @@ Acta: `gobernanza/gates/CONCILIO_2026-10-13_NOCHE_ACTA.md`. Asiento: LEDGER L-21
 |---|---|---|---|
 | I-17 | El texto original de una necesidad (`originalText`) y el origen de sus campos no se envían a quien la lee por el alcance de región; la dueña y el operador que revisa la admisibilidad los conservan (#329) | 5 de 5 | Una condición en `getNeed` (`needs.controller.ts`) y el aviso de la ficha |
 | I-18 | «Quien presenta no decide» alcanza también a quien registró la necesidad de origen, no sólo a quien creó el desafío; quien envió a revisión queda fuera hasta que exista `submitted_by` (#350) | 5 de 5 | Una condición en `presentoLoQueSeRevisa` (`quien-decide-admisibilidad.ts`) |
+
+## Interina del concilio del 14-10-2026, a ratificar por el dueño
+
+Acta: `gobernanza/gates/CONCILIO_2026-10-14_ACTA.md`, sección #357 (etapa 2: 5 de 5
+con la opinión A; la objeción CONTRA de qa, adoptada, reemplaza el punto 1 de la
+recomendación interina de la issue). Construida en la rama `claude/357`; no está
+integrada ni desplegada. La 0096 no está aplicada en producción.
+
+| # | Decisión interina | Voto | Qué se desharía si el dueño decide lo contrario |
+|---|---|---|---|
+| I-19 | **Sólo responde la invitada.** Mientras no se decida #357 junto con #351 (quién invita cuando invite la Secretaría Técnica), la organización que invita ya no registra «aceptó» o «rechazó» en nombre de la invitada: el API le responde 403 con qué pasó y qué hacer, sin escribir nada, sea cual sea el estado de la invitación, y la pantalla no ofrece esos botones y dice «La responde la organización invitada». La única excepción es la invitación que una organización se hizo a sí misma: ahí quien invita es la invitada. En la base, una respuesta va **en plazo** también para quien invita (el que tenía la invitación y el que queda escrito) y **después del envío** (CHECK `responded_at >= sent_at`): migración 0096. **La nota de la respuesta** no sale en la copia de datos (`GET /mi-organizacion/datos`) de la organización que no la escribió. Reinvitar y retirar: sin cambios hasta decidir. Corregir una respuesta ya dada: no (ya lo impedía la 0089) | 5 de 5 | **API:** la condición marcada «I-19» en `responderInvitacion` (`match.service.ts`); quitarla devuelve la ruta de quien invita tal como estaba (con C-2). **Pantalla:** los dos botones y el formulario de la nota en `ChallengeMatching.tsx`, y los textos de quién lee la nota en `InvitacionesRecibidas.tsx` y `ConfirmarRechazoDeInvitacion.tsx`. **Copia de datos:** la entrada `response_note` de `inventario-organizacion.ts`. **Base (0096), independiente del resto:** el CHECK se retira con un `DROP CONSTRAINT`; la guarda de plazo, volviendo a crear la función de la 0094. Nada de esto pierde datos: las respuestas registradas por quien invita antes de I-19 siguen en la base con su lado (`quien_invita`) y la pantalla las sigue diciendo como lo que son |
+
+**Lo que I-19 deja abierto y no se construyó:**
+- Para que la nota la lea «la otra parte», como dice el acta, hace falta una vista
+  de la invitación que no sea un listado. Hoy la nota de la invitada no la lee
+  nadie más que la invitada.
+- La base sigue admitiendo por SQL que quien invita registre una respuesta en
+  plazo (`responded_side = 'quien_invita'`). Prohibirlo también allí es una opción
+  igual de reversible; el concilio no la pidió y se decide con #351.
+- La invitación a sí misma no tiene botón en la pantalla: `MatchCandidate` no dice
+  si la capacidad es de la propia organización. Por el API se responde.
+- Reinvitar tras un rechazo, retirar una aceptada (C-7) y a quién se atribuye la
+  invitación cuando invite la Secretaría Técnica (#351): del dueño.

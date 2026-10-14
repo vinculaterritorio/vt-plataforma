@@ -25,7 +25,6 @@ import {
   shortlistCandidate,
   discardCandidate,
   inviteCandidate,
-  respondInvitation,
   expireOverdueInvitations,
   TOPE_DE_COMPATIBLES,
   type MatchCandidate,
@@ -94,16 +93,15 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
   const [proponiendo, setProponiendo] = useState<string | null>(null);
   const [fundamento, setFundamento] = useState('');
   /*
-   * El motivo del descarte y la nota del rechazo se pedian con `window.prompt`:
-   * un cuadro del sistema operativo encima de la pantalla, sin los tokens del
-   * producto, sin foco gobernado y sin sitio donde decir que se espera que se
-   * escriba. Se piden ahora en la propia fila, con la misma forma que el
-   * fundamento de una propuesta, que ya se pedia asi.
+   * El motivo del descarte se pedía con `window.prompt`: un cuadro del sistema
+   * operativo encima de la pantalla, sin los tokens del producto, sin foco
+   * gobernado y sin sitio donde decir que se espera que se escriba. Se pide
+   * ahora en la propia fila, con la misma forma que el fundamento de una
+   * propuesta, que ya se pedía así. (La nota de «registrar el rechazo» se pedía
+   * igual; desde I-19 (#357) quien invita ya no registra respuestas.)
    */
   const [descartando, setDescartando] = useState<string | null>(null);
   const [motivoDescarte, setMotivoDescarte] = useState('');
-  const [rechazando, setRechazando] = useState<string | null>(null);
-  const [notaRechazo, setNotaRechazo] = useState('');
   // Hay una acción en vuelo. Sin esto, un DOBLE CLIC en «Invitar a colaborar»
   // mandaba dos invitaciones —medido en el navegador el 05-09-2026, dos filas
   // con 16 ms de diferencia— y el candidato salía duplicado en la lista. El API
@@ -161,12 +159,11 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
       setError(err instanceof Error ? err.message : 'No se pudo completar la acción.');
       /*
        * W-1 del CONTRA (#343). Un 409 dice que lo que esta lista enseña ya no
-       * es verdad: la invitada respondió por su cuenta, la invitación venció,
-       * o el candidato ya tenía una en curso. Se vuelve a pedir, para que la
-       * fila deje de ofrecer una acción que el servidor ya no admite. Hasta el
-       * 13-10-2026 la frase del servidor pedía «vuelve a cargar los
-       * candidatos» y la pantalla no daba con qué: había que recargar la
-       * página entera.
+       * es verdad: por ejemplo, el candidato ya tenía una invitación en curso.
+       * Se vuelve a pedir, para que la fila deje de ofrecer una acción que el
+       * servidor ya no admite. Hasta el 13-10-2026 la frase del servidor pedía
+       * «vuelve a cargar los candidatos» y la pantalla no daba con qué: había
+       * que recargar la página entera.
        *
        * Sólo con 409. Con cualquier otro fallo (sin red, 5xx, un dato mal
        * escrito) la lista sigue siendo lo último que se supo, y releerla no
@@ -176,9 +173,6 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
        * la frase de la acción, no un segundo error que la tape.
        */
       if (estadoHttp(err) === 409) {
-        // La nota de un rechazo que ya no se puede registrar se cierra con él.
-        setRechazando(null);
-        setNotaRechazo('');
         await recargar().catch(() => undefined);
       }
     } finally {
@@ -291,50 +285,23 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   </Button>
                 )}
 
-                {/* LA OTRA VÍA DE RESPUESTA: quien invita ANOTA la que le dieron.
+                {/* QUIÉN RESPONDE: sólo la organización invitada (I-19, #357;
+                    concilio del 14-10-2026, interina a ratificar por el
+                    dueño). Hasta ese día aquí había dos botones, «Registrar
+                    que aceptó» y «Registrar que rechazó», con los que quien
+                    invita anotaba la respuesta que le dieron por otro medio.
+                    Se retiraron: el API responde 403 a quien invita a otra
+                    organización. La invitada responde desde su ficha del
+                    desafío o desde «Mi trabajo», y su respuesta aparece aquí,
+                    detrás del estado de la invitación.
 
-                    Desde la 0089 (#343) la organización invitada ve su
-                    invitación —en «Mi trabajo», en su lista de desafíos y en
-                    la ficha— y la responde ella misma. Estos dos botones son
-                    la vía que había antes y que se conserva: quien invita deja
-                    anotada la respuesta que le dieron por otro medio (correo,
-                    teléfono), mientras la invitación sigue enviada y en plazo.
-                    Sobre una ya respondida el servidor contesta 409 y no la
-                    pisa.
-
-                    Hasta el 13-10-2026 este comentario decía que la invitada
-                    «no ve esta invitación por ninguna pantalla todavía» y que
-                    la respuesta sólo podía llegar por fuera. Dejó de ser
-                    verdad con #343 (W-2 del CONTRA).
-
-                    Si quien invita debe conservar esta vía es una decisión
-                    abierta (C-3 de #343): desde aquí ni se quita ni se da por
-                    buena. */}
-                {c.invitationId && c.invitationStatus === 'enviada' && (
-                  <>
-                    <Button
-                      variant="secondary"
-                      disabled={enVuelo}
-                      onClick={() =>
-                        accion(
-                          () => respondInvitation(c.invitationId!, 'aceptada'),
-                          'Registrada la aceptación.',
-                        )
-                      }
-                    >
-                      Registrar que aceptó
-                    </Button>
-                    <Button
-                      variant="tertiary"
-                      disabled={enVuelo}
-                      onClick={() => {
-                        setRechazando(c.id);
-                        setNotaRechazo('');
-                      }}
-                    >
-                      Registrar que rechazó
-                    </Button>
-                  </>
+                    Se dice en texto y no se deja el hueco: sin él, una
+                    invitación «enviada» sin ninguna acción se lee como un
+                    fallo de la pantalla. */}
+                {c.invitationStatus === 'enviada' && (
+                  <span className={propio.quienResponde}>
+                    La responde la organización invitada: aquí verás si la acepta o la rechaza.
+                  </span>
                 )}
 
                 {/* RF-010: si venció o la rechazaron, se puede volver a intentar.
@@ -415,77 +382,6 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                     Dejarlo como está
                   </Button>
                 </form>
-              )}
-
-              {rechazando === c.id && (
-                <span className={propio.formulario}>
-                  {/* La nota es opcional —así lo dice el API— y aquí se dice
-                      también: un campo que se puede dejar vacío tiene que
-                      anunciarlo, o se lee como obligatorio y frena. */}
-                  <Input
-                    id={`rechazo-${c.id}`}
-                    label="Qué dijeron al rechazar (opcional)"
-                    size="compact"
-                    value={notaRechazo}
-                    onChange={(e) => setNotaRechazo(e.target.value)}
-                    aria-describedby={`rechazo-${c.id}-quien`}
-                  />
-                  {/* GUARDAR ≠ PUBLICAR (Q-1 del CONTRA, 13-10-2026): junto al
-                      campo, quién leerá lo que se escriba. Hasta ese día no se
-                      decía nada.
-
-                      Se dice lo que HOY pasa, leído del API y de la 0089:
-                      · queda en `collaboration_invitation.response_note`, fila
-                        de esta organización, y sale en la descarga de sus datos;
-                      · ninguna pantalla la muestra: `MatchCandidate` no la trae;
-                      · la invitada NO la lee: lee su invitación sólo mientras
-                        está vigente (política
-                        `collaboration_invitation_la_lee_la_invitada`), y una
-                        rechazada no lo está.
-
-                      OJO si un día se ofrece nota al registrar una ACEPTACIÓN
-                      (el API ya la admite): ésa la invitada SÍ la lee en su
-                      ficha, y este texto no vale para ese campo.
-
-                      Quién debe leerla es la decisión abierta #357; aquí no se
-                      decide, se dice. */}
-                  {/* <span>, no <p>: el contenedor es un <span> —el formulario en
-                      línea de la fila— y dentro no cabe un párrafo. Es un ítem
-                      de un flex en columna, así que ocupa su renglón igual. */}
-                  <span id={`rechazo-${c.id}-quien`} className={propio.quienLoVe}>
-                    <strong>Quién leerá esta nota:</strong> las personas de tu
-                    organización, y hoy sólo en la descarga de sus datos: ninguna
-                    pantalla la muestra.{' '}
-                    {c.organizationName?.trim() || 'La organización invitada'} no la
-                    leerá: con el rechazo registrado deja de ver esta invitación.
-                  </span>
-                  <Button
-                    variant="secondary"
-                    disabled={enVuelo}
-                    onClick={() =>
-                      accion(async () => {
-                        await respondInvitation(
-                          c.invitationId!,
-                          'rechazada',
-                          notaRechazo.trim() || undefined,
-                        );
-                        setRechazando(null);
-                        setNotaRechazo('');
-                      }, 'Registrado el rechazo.')
-                    }
-                  >
-                    Registrar el rechazo
-                  </Button>
-                  <Button
-                    variant="tertiary"
-                    onClick={() => {
-                      setRechazando(null);
-                      setNotaRechazo('');
-                    }}
-                  >
-                    Cancelar
-                  </Button>
-                </span>
               )}
             </li>
           ))}

@@ -59,6 +59,15 @@ describe("M04: matching por HTTP", () => {
   let capacidadTercera = "";
   // Con un «%» LITERAL en el título, para el caso del escape de comodines.
   let capacidadConPorcentaje = "";
+  // I-19 (#357). Una capacidad de la PROPIA UnACh: con ella UnACh se invita a
+  // sí misma, que es el único caso en que quien invita responde.
+  let capacidadPropia = "";
+  // Las dos invitaciones que responden las pruebas de I-19, por su id: las de
+  // más abajo las vuelven a poner vencidas y no pueden elegir otra al azar.
+  let invitacionALaOtra = "";
+  let invitacionASiMisma = "";
+  const NOTA_DE_LA_INVITADA = "Aceptamos; coordinemos la visita al packing en noviembre.";
+  const NOTA_PROPIA = "Nos invitamos a nosotros mismos: el laboratorio propio cubre la etapa 1.";
   // `org` es de quién son las filas: sin él, el DELETE de limpieza de las
   // capacidades no alcanzaría ninguna fila y dejaría basura de otra corrida.
   const limpiar: { tabla: string; org: string; ids: string[] }[] = [];
@@ -189,6 +198,17 @@ describe("M04: matching por HTTP", () => {
       org: ORG_AGRICOLA_LAS_VEGAS,
       ids: [compartida.id, reservada.id, segunda.id, tercera.id, conPorcentaje.id],
     });
+    // Sin «frio» ni «%» en el título: no entra en las búsquedas de más abajo.
+    const propia = (
+      await migrador.comoOrg(
+        ORG_UNACH,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', 'Laboratorio propio de suelos', 'institucional') RETURNING id`,
+        [ORG_UNACH],
+      )
+    ).rows[0] as { id: string };
+    capacidadPropia = propia.id;
+    limpiar.push({ tabla: "capability", org: ORG_UNACH, ids: [propia.id] });
   });
 
   afterAll(async () => {
@@ -345,20 +365,50 @@ describe("M04: matching por HTTP", () => {
     expect(invitacion.status).toBe("enviada");
     expect(new Date(invitacion.expiresAt).getTime()).toBeGreaterThan(Date.now());
 
-    // Responder sella la fecha, que el CHECK exige.
-    const resp = await pedir(
+    invitacionALaOtra = invitacion.id;
+
+    // I-19 (#357). Quien INVITA —UnACh— ya no registra la respuesta de Agrícola:
+    // 403 con qué pasó y qué hacer, y la fila no se toca.
+    const porLaOtra = await pedir(
       `/collaboration-invitations/${invitacion.id}/actions/respond`,
       SID_UNACH,
-      { method: "POST", body: JSON.stringify({ response: "aceptada" }) },
+      { method: "POST", body: JSON.stringify({ response: "aceptada", note: "Dijeron que sí por teléfono." }) },
     );
-    expect(resp.status).toBe(200);
+    expect(porLaOtra.status, await porLaOtra.clone().text()).toBe(403);
+    const negada = (await porLaOtra.json()) as { error: { code: string; message: string } };
+    expect(negada.error.code).toBe("VT_AUTH_FORBIDDEN");
+    expect(negada.error.message).toMatch(/la responde la organización invitada/);
+    expect(negada.error.message).toMatch(/pídele que la responda en la plataforma/);
+    expect(JSON.stringify(negada)).not.toMatch(/collaboration_invitation|Dijeron/);
+    const intacta = (
+      await migrador.query(
+        `SELECT status, responded_at, responded_side, responded_by, response_note FROM collaboration_invitation WHERE id = $1`,
+        [invitacion.id],
+      )
+    ).rows[0];
+    expect(intacta, "el 403 no escribió nada").toEqual({
+      status: "enviada",
+      responded_at: null,
+      responded_side: null,
+      responded_by: null,
+      response_note: null,
+    });
+
+    // La INVITADA —Agrícola— la responde ella misma. Responder sella la fecha,
+    // que el CHECK exige.
+    const resp = await pedir(
+      `/collaboration-invitations/${invitacion.id}/actions/respond`,
+      SID_AGRICOLA,
+      { method: "POST", body: JSON.stringify({ response: "aceptada", note: NOTA_DE_LA_INVITADA }) },
+    );
+    expect(resp.status, await resp.clone().text()).toBe(200);
     const respondida = (await resp.json()) as { respondedAt: string; respondedBy: string | null };
     expect(respondida.respondedAt).toBeTruthy();
-    // P8 (#343, concilio del 13-10-2026). La respuesta queda ATRIBUIDA: la anotó
-    // quien invita —UnACh, que es quien llama—, con la persona de su sesión. Por
-    // el API sale el lado; la persona, sólo en la fila.
-    expect(respondida.respondedBy).toBe("inviter");
-    expect(JSON.stringify(respondida)).not.toContain(MARIA_VT_IDENTITY);
+    // P8 (#343, concilio del 13-10-2026). La respuesta queda ATRIBUIDA: la dio
+    // la invitada —Agrícola, que es quien llama—, con la persona de su sesión.
+    // Por el API sale el lado; la persona, sólo en la fila.
+    expect(respondida.respondedBy).toBe("invited");
+    expect(JSON.stringify(respondida)).not.toContain(RODRIGO_VT_IDENTITY);
     const autoria = (
       await migrador.query(
         `SELECT responded_side, responded_by FROM collaboration_invitation WHERE id = $1`,
@@ -366,41 +416,103 @@ describe("M04: matching por HTTP", () => {
       )
     ).rows[0] as { responded_side: string; responded_by: string };
     expect(autoria, "sale del contexto, no del cuerpo").toEqual({
+      responded_side: "invitada",
+      responded_by: RODRIGO_VT_IDENTITY,
+    });
+
+    // Y quien invita, sobre la que ya respondió la invitada: el mismo 403, no
+    // un 409 que le contara el estado. El estado lo ve en su lista.
+    const despues = await pedir(
+      `/collaboration-invitations/${invitacion.id}/actions/respond`,
+      SID_UNACH,
+      { method: "POST", body: JSON.stringify({ response: "rechazada" }) },
+    );
+    expect(despues.status).toBe(403);
+    expect(((await despues.json()) as { error: { message: string } }).error.message).toBe(negada.error.message);
+  });
+
+  it("I-19: quien se invitó a sí misma SÍ responde: es la invitada, y no responde por nadie", async () => {
+    const alta = await proponer(capacidadPropia);
+    expect(alta.status, await alta.clone().text()).toBe(201);
+    const c = (await alta.json()) as Candidato;
+    expect(
+      (await pedir(`/match-candidates/${c.id}/actions/shortlist`, SID_UNACH, { method: "POST", body: "{}" })).status,
+    ).toBe(200);
+    const inv = await pedir(`/match-candidates/${c.id}/actions/invite`, SID_UNACH, { method: "POST", body: "{}" });
+    expect(inv.status, await inv.clone().text()).toBe(201);
+    invitacionASiMisma = ((await inv.json()) as { id: string }).id;
+
+    const res = await pedir(`/collaboration-invitations/${invitacionASiMisma}/actions/respond`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ response: "aceptada", note: NOTA_PROPIA }),
+    });
+    expect(res.status, await res.clone().text()).toBe(200);
+    const fila = (await res.json()) as { status: string; respondedBy: string | null; responseNote: string | null };
+    // El camino de quien invita, como lo dejó escrito la 0089 para este caso.
+    expect(fila).toMatchObject({ status: "aceptada", respondedBy: "inviter", responseNote: NOTA_PROPIA });
+    const autoria = (
+      await migrador.query(
+        `SELECT responded_side, responded_by, invited_organization_id, organization_id FROM collaboration_invitation WHERE id = $1`,
+        [invitacionASiMisma],
+      )
+    ).rows[0] as Record<string, string>;
+    expect(autoria).toEqual({
       responded_side: "quien_invita",
       responded_by: MARIA_VT_IDENTITY,
+      invited_organization_id: ORG_UNACH,
+      organization_id: ORG_UNACH,
     });
   });
 
-  it("la copia de la organización dice de qué lado vino cada respuesta, y NO qué persona la registró (P8)", async () => {
+  it("la copia de la organización dice de qué lado vino cada respuesta, y NO qué persona la registró (P8) ni la nota que escribió la otra (I-19)", async () => {
     /*
      * `GET /mi-organizacion/datos` entrega las invitaciones que la organización
      * envió, columna a columna. Desde la 0089 la fila guarda qué persona
      * registró la respuesta, y cuando respondió la organización invitada esa
      * persona es de OTRA organización: la columna se excluye, y se declara.
+     *
+     * Desde I-19 (#357) lo mismo vale para la NOTA de la respuesta, pero sólo
+     * en las filas que respondió la invitada: la que escribió esta organización
+     * —aquí, la de la invitación que se hizo a sí misma— sí va.
      */
     const res = await pedir("/mi-organizacion/datos", SID_UNACH);
     expect(res.status, await res.clone().text()).toBe(200);
+    const texto = await res.clone().text();
     const archivo = (await res.json()) as {
       datos: Record<string, Record<string, unknown>[]>;
       columnasExcluidas: { tabla: string; columna: string; motivo: string }[];
     };
     const invitaciones = archivo.datos.collaboration_invitation ?? [];
-    const respondidas = invitaciones.filter((i) => i.status === "aceptada" || i.status === "rechazada");
-    expect(respondidas.length, "sin una invitación respondida esta prueba no mide nada").toBeGreaterThan(0);
-    for (const i of respondidas) {
-      expect(i.responded_side, "el lado sí viaja").toBe("quien_invita");
-    }
+    const deLaOtra = invitaciones.find((i) => i.id === invitacionALaOtra);
+    const propia = invitaciones.find((i) => i.id === invitacionASiMisma);
+    expect(deLaOtra, "sin la invitación que respondió la invitada esta prueba no mide nada").toBeDefined();
+    expect(propia, "sin la invitación a sí misma esta prueba no tiene su lado que debe pasar").toBeDefined();
+
+    // El lado sí viaja, en las dos.
+    expect(deLaOtra).toMatchObject({ status: "aceptada", responded_side: "invitada" });
+    expect(propia).toMatchObject({ status: "aceptada", responded_side: "quien_invita" });
+    // La nota de la invitada, no: la clave está, vacía, y su texto no aparece
+    // en ninguna parte del archivo.
+    expect(deLaOtra).toHaveProperty("response_note", null);
+    expect(texto, "la nota que escribió la invitada viajó en la copia de quien invita").not.toContain(NOTA_DE_LA_INVITADA);
+    // La que escribió esta organización, sí: no se entrega de menos.
+    expect(propia).toHaveProperty("response_note", NOTA_PROPIA);
+
     for (const i of invitaciones) {
       expect(i, "la persona no viaja, respondida o no").not.toHaveProperty("responded_by");
     }
     // Las demás columnas de la fila siguen saliendo: no se entrega de menos.
-    expect(Object.keys(respondidas[0]!)).toEqual(
+    expect(Object.keys(deLaOtra!)).toEqual(
       expect.arrayContaining(["id", "status", "sent_by", "responded_at", "responded_side", "invited_organization_id"]),
     );
     const declarada = archivo.columnasExcluidas.find(
       (c) => c.tabla === "collaboration_invitation" && c.columna === "responded_by",
     );
     expect(declarada?.motivo, "la exclusión se declara, con su motivo").toMatch(/persona/);
+    const nota = archivo.columnasExcluidas.find(
+      (c) => c.tabla === "collaboration_invitation" && c.columna === "response_note",
+    );
+    expect(nota?.motivo, "la nota se declara, con su motivo y en qué filas").toMatch(/SÓLO en las filas que respondió la invitada/);
   });
 
   it("el matching de otra organizacion no se ve ni se toca (RLS)", async () => {
@@ -443,29 +555,48 @@ describe("M04: matching por HTTP", () => {
     expect(fila.responded_at, "no la respondio nadie").toBeNull();
   });
 
-  it("una invitacion vencida no se acepta tarde (RF-007)", async () => {
-    const invitacion = (
+  it("una invitacion vencida no se acepta tarde (RF-007): ni la invitada (404), ni quien invita (403), ni quien se invitó a sí misma (409)", async () => {
+    // Las dos, por su id: vuelven a «enviada» y con el plazo vencido.
+    for (const id of [invitacionALaOtra, invitacionASiMisma]) {
+      expect(id, "las pruebas de I-19 no dejaron sus invitaciones").toBeTruthy();
       await migrador.query(
-        `SELECT id FROM collaboration_invitation WHERE organization_id = $1 LIMIT 1`,
-        [ORG_UNACH],
-      )
-    ).rows[0] as { id: string };
-    await migrador.query(
-      `UPDATE collaboration_invitation
-          SET status = 'enviada', responded_at = NULL,
-              responded_side = NULL, responded_by = NULL,
-              sent_at = now() - interval '30 days', expires_at = now() - interval '1 day'
-        WHERE id = $1`,
-      [invitacion.id],
-    );
+        `UPDATE collaboration_invitation
+            SET status = 'enviada', responded_at = NULL, response_note = NULL,
+                responded_side = NULL, responded_by = NULL,
+                sent_at = now() - interval '30 days', expires_at = now() - interval '1 day'
+          WHERE id = $1`,
+        [id],
+      );
+    }
+    const responder = (id: string, sid: string) =>
+      pedir(`/collaboration-invitations/${id}/actions/respond`, sid, {
+        method: "POST",
+        body: JSON.stringify({ response: "aceptada" }),
+      });
 
-    const res = await pedir(
-      `/collaboration-invitations/${invitacion.id}/actions/respond`,
-      SID_UNACH,
-      { method: "POST", body: JSON.stringify({ response: "aceptada" }) },
-    );
-    expect(res.status).toBe(409);
-    expect(((await res.json()) as any).error.message).toMatch(/venci/i);
+    // La invitada: dejó de leerla al vencer (decisión interina A de la 0089).
+    const invitada = await responder(invitacionALaOtra, SID_AGRICOLA);
+    expect(invitada.status, await invitada.clone().text()).toBe(404);
+    // Quien invita a otra: el 403 de I-19, también vencida.
+    const quienInvita = await responder(invitacionALaOtra, SID_UNACH);
+    expect(quienInvita.status).toBe(403);
+    expect(((await quienInvita.json()) as any).error.code).toBe("VT_AUTH_FORBIDDEN");
+    // Quien se invitó a sí misma: lo que había, el 409 del plazo.
+    const aSiMisma = await responder(invitacionASiMisma, SID_UNACH);
+    expect(aSiMisma.status).toBe(409);
+    expect(((await aSiMisma.json()) as any).error.message).toMatch(/venci/i);
+
+    // Y ninguna de las tres escribió nada.
+    const filas = (
+      await migrador.query(
+        `SELECT status, responded_at FROM collaboration_invitation WHERE id = ANY ($1::uuid[])`,
+        [[invitacionALaOtra, invitacionASiMisma]],
+      )
+    ).rows as { status: string; responded_at: Date | null }[];
+    expect(filas).toEqual([
+      { status: "enviada", responded_at: null },
+      { status: "enviada", responded_at: null },
+    ]);
   });
 
   /**

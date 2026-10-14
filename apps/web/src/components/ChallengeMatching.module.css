@@ -100,18 +100,14 @@
 }
 
 /*
- * Quién leerá la nota que se escribe al registrar un rechazo (Q-1, #343). La
- * misma forma que el aviso equivalente de la organización invitada
- * (`InvitacionesRecibidas.module.css`): fondo hundido, borde y texto
- * secundario. El par ya lo mide la puerta de contraste (texto secundario sobre
- * fondo hundido). Sólo tokens.
+ * Quién responde una invitación enviada (I-19, #357): la organización invitada.
+ * Va en lugar de los botones que quien invita tenía para registrar la
+ * respuesta. Texto secundario sobre el fondo de la fila, el par que ya mide la
+ * puerta de contraste; sin fondo ni borde: informa, no es un aviso. Sólo
+ * tokens. (Hasta I-19 aquí vivía `.quienLoVe`, el aviso de quién leía la nota
+ * de «registrar el rechazo», que se retiró con el formulario.)
  */
-.quienLoVe {
-  margin: 0;
-  padding: var(--vt-space-sm) var(--vt-space-md);
-  background: var(--vt-sem-bg-sunken);
-  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
-  border-radius: var(--vt-radius-sm);
+.quienResponde {
   font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
 }
