@@ -69,6 +69,48 @@ export interface ChallengeDraftInput {
   expectedVersion?: number;
 }
 
+export type CapabilityValidationStatus = "declarada" | "en_revision" | "validada" | "rechazada";
+
+/**
+ * Espejo de `#/components/schemas/Capability` (M02; DDL 0013 y 0091).
+ *
+ * Los cinco campos del final son la regla de dos personas tal como la decide el
+ * servidor (I-14 e I-15, #344; concilio del 09-10-2026). La pantalla los pinta:
+ * no vuelve a deducir quién puede qué, y no recibe ningún identificador de
+ * quien registró, editó o selló. Son opcionales porque un API anterior a #344
+ * no los manda; ausente no es `false`.
+ */
+export interface Capability {
+  id: string;
+  organizationId: string;
+  organizationName: string | null;
+  subjectType: "organizacion" | "unidad" | "persona";
+  subjectUnit: string | null;
+  /** PII (CL-2). `null` fuera de la organización del contexto (RF-006). */
+  personName: string | null;
+  /** Sólo presente si la capacidad es propia y de persona. */
+  personId?: string;
+  title: string;
+  description: string | null;
+  taxonomyId: string | null;
+  taxonomyLabel: string | null;
+  validationStatus: CapabilityValidationStatus;
+  visibility: "institucional" | "ecosistema";
+  availability: string | null;
+  ownedByMe: boolean;
+  /** Puede poner «validada» o «rechazada». No mira el rol (`capability.update`). */
+  puedeValidar?: boolean;
+  /** Qué pasó y qué hacer, para mostrar. `null` si puede o si es ajena. */
+  motivoNoPuedeValidar?: string | null;
+  /** Es propia y está «declarada»: se puede pasar a «en revisión». */
+  puedePedirRevision?: boolean;
+  /** Es propia, lleva dictamen y quien lee puede retirarlo con «declarada». */
+  puedeQuitarValidacion?: boolean;
+  /** Para mostrar cuando lleva dictamen y no puede retirarlo; si no, `null`. */
+  motivoNoPuedeQuitarValidacion?: string | null;
+  createdAt: string;
+}
+
 /** Códigos estables del envelope de error (B3 §30-31). */
 export const ErrorCodes = {
   AUTH_REQUIRED: "VT_AUTH_REQUIRED",

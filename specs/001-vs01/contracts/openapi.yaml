@@ -4184,7 +4184,7 @@ paths:
                 availability: {type: string, nullable: true}
       responses:
         "200":
-          description: Capacidad actualizada
+          description: "Capacidad. Sólo cuenta como edición lo que cambia un valor, comparado con la misma normalización que se aplica al guardar (recortar; vacío es null): un cuerpo que no cambia nada responde 200 con la capacidad tal como está, sin escribir ni auditar. Un cambio real la devuelve a 'declarada' desde 'validada', 'rechazada' o 'en_revision' y limpia el sello; audita CapabilityUpdated, con detail.code (sello_anulado, rechazo_anulado o revision_reiniciada) y detail.previous cuando anuló algo (#344, concilio del 09-10-2026)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Capability"}}}
         "400":
           description: Datos inválidos — VT_VALIDATION_FAILED
@@ -4220,7 +4220,9 @@ paths:
           description: Estado fuera del catálogo — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden.capability.update"}
+        "403":
+          description: "Regla de dos personas (I-14 e I-15, #344; lo lanza el servicio, no el guard) — VT_AUTH_FORBIDDEN: 'validada' o 'rechazada' sobre una capacidad que quien llama registró, o cuyo contenido editó por última vez, o de la que no consta quién la registró; o 'declarada' o 'en_revision' sobre una 'validada' o 'rechazada' que quien llama registró o editó por última vez y cuyo dictamen puso otra persona. El mensaje dice qué hacer. Quien registró sí puede pasar la suya de 'declarada' a 'en_revision'. Sin contexto de organización activo — VT_CONTEXT_INVALID. O el rol del contexto no es gestor_institucional o la organización no es una universidad (I-4, #330) — VT_AUTH_FORBIDDEN. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: Capacidad inexistente, ajena o con id malformado — VT_NOT_FOUND
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -7224,11 +7226,21 @@ components:
         ownedByMe: {type: boolean}
         puedeValidar:
           type: boolean
-          description: Indica si el usuario activo puede dictaminar validación sobre esta capacidad
+          description: "Si la regla de dos personas deja a quien lee poner 'validada' o 'rechazada': la capacidad es de su organización, consta quién la registró, y quien lee ni la registró ni editó su contenido por última vez. No mira el rol: eso lo decide capability.update."
         motivoNoPuedeValidar:
           type: string
           nullable: true
-          description: Motivo visible si no puede validar (segregación de funciones o sin autor)
+          description: Texto para mostrar cuando puedeValidar es false sobre una capacidad propia (qué pasó y qué hacer). Null si puede o si la capacidad es ajena. No nombra a nadie
+        puedePedirRevision:
+          type: boolean
+          description: "La capacidad es de la organización del contexto y está 'declarada': se puede pasar a 'en_revision'. Quien la registró también puede"
+        puedeQuitarValidacion:
+          type: boolean
+          description: "La capacidad es propia, está 'validada' o 'rechazada', y quien lee puede retirar ese dictamen con 'declarada': no la registró ni la editó por última vez, o el dictamen es suyo"
+        motivoNoPuedeQuitarValidacion:
+          type: string
+          nullable: true
+          description: Texto para mostrar cuando la capacidad propia lleva dictamen y puedeQuitarValidacion es false. Null en cualquier otro caso. No nombra a nadie
         createdAt: {type: string, format: date-time}
     MatchCandidate:
       type: object
