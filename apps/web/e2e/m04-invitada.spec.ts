@@ -347,12 +347,13 @@ test.describe("M04 · la organización invitada lee el desafío y responde (#343
     await expect(invitacion).toContainText(CAPACIDAD);
     await expect(invitacion).toContainText(MENSAJE);
     await expect(invitacion).toContainText("Quién verá tu respuesta:");
-    // De la nota se dice la verdad (Q-1 del CONTRA, 13-10-2026): la lee la
-    // organización que invitó —cruza de organización—, aunque su pantalla del
-    // desafío todavía no la muestra. Y el campo lleva ese texto como descripción.
+    // De la nota se dice la verdad (Q-1 del CONTRA, 13-10-2026; I-19, #357):
+    // hoy la leen sólo las personas de la invitada; la organización que invitó
+    // todavía no —ninguna pantalla suya la muestra ni sale en su descarga—.
     const quienLeeLaNota = invitacion.getByText("Quién leerá la nota:").locator("xpath=..");
-    await expect(quienLeeLaNota).toContainText(/Quién leerá la nota:\s+Agrícola.*, que te invitó/);
-    await expect(quienLeeLaNota).toContainText(/su pantalla del desafío todavía no la muestra/);
+    await expect(quienLeeLaNota).toContainText(/Quién leerá la nota:\s+las personas de /);
+    await expect(quienLeeLaNota).toContainText(/Agrícola.*, que te invitó, todavía no/);
+    await expect(quienLeeLaNota).toContainText(/ninguna pantalla suya la muestra y no sale en la descarga/);
     await expect(quienLeeLaNota).not.toContainText(/sólo las personas de/);
     const campoDeLaNota = invitacion.getByLabel(/Nota \(opcional\)/);
     await expect(campoDeLaNota).toBeVisible();
@@ -717,7 +718,8 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
       // invitó—, y el campo lo lleva como descripción.
       const campoDeLaNota = bloque.getByLabel(/Nota \(opcional\)/);
       const quienLeeLaNota = bloque.getByText("Quién leerá la nota:").locator("xpath=..");
-      await expect(quienLeeLaNota).toContainText(/Quién leerá la nota:\s+Agrícola.*, que te invitó/);
+      await expect(quienLeeLaNota).toContainText(/Quién leerá la nota:\s+las personas de /);
+      await expect(quienLeeLaNota).toContainText(/Agrícola.*, que te invitó, todavía no/);
       const idDelTexto = await quienLeeLaNota.getAttribute("id");
       expect(idDelTexto, "el texto de quién leerá la nota no tiene id").toBeTruthy();
       expect(((await campoDeLaNota.getAttribute("aria-describedby")) ?? "").split(/\s+/)).toContain(idDelTexto);

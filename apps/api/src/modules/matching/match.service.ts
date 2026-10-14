@@ -273,6 +273,13 @@ const RECHAZOS_AL_ANOTAR: Readonly<Record<string, Traduccion>> = {
     mensaje: INVITACION_VENCIDA_ENVIADA,
     codigo: ErrorCodes.CONFLICT,
   },
+  // 0098 (#357): la base exige I-19 también. El servicio ya responde 403 antes
+  // de escribir a quien invita a otra organización; esto es por si el servicio
+  // y la base dejan de estar de acuerdo, para que salga la misma frase y no un 500.
+  collaboration_invitation_solo_responde_la_invitada: {
+    mensaje: LA_RESPONDE_LA_INVITADA,
+    codigo: ErrorCodes.AUTH_FORBIDDEN,
+  },
   ...COMUNES_A_LA_RESPUESTA,
 };
 
@@ -1004,17 +1011,24 @@ export const listarCandidatos = async (
     // De quién la respondió se trae el LADO (`responded_side`), no la persona:
     // si la invitación figura aceptada, la pantalla tiene que poder decir si la
     // aceptó la organización invitada o si lo anotó la propia (P8, 13-10-2026).
+    //
+    // Y si es una invitación a SÍ MISMA (I-19, #357): ahí quien invita es la
+    // invitada, y es la única que responde desde esta lista —por las demás,
+    // responde la otra organización—. Sale de `invited_organization_id`, que
+    // sella el motor al invitar; `false` sin invitación.
     return rows(
       await t.query(
         `SELECT mc.*, c.title AS capability_title, c.subject_type, o.legal_name,
                 i.id AS invitation_id, i.status AS invitation_status,
                 i.expires_at AS invitation_expires_at,
-                i.responded_side AS invitation_responded_side
+                i.responded_side AS invitation_responded_side,
+                COALESCE(i.invited_organization_id = mc.organization_id, false)
+                  AS invitation_to_own_organization
            FROM match_candidate mc
            JOIN capability c   ON c.id = mc.capability_id
            JOIN organization o ON o.id = c.organization_id
            LEFT JOIN LATERAL (
-                  SELECT ci.id, ci.status, ci.expires_at, ci.responded_side
+                  SELECT ci.id, ci.status, ci.expires_at, ci.responded_side, ci.invited_organization_id
                     FROM collaboration_invitation ci
                    WHERE ci.candidate_id = mc.id
                    ORDER BY ci.sent_at DESC, ci.id DESC

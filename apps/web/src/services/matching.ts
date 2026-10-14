@@ -53,6 +53,13 @@ export interface MatchCandidate {
    * anterior al 13-10-2026.
    */
   invitationRespondedBy?: LadoDeLaRespuesta | null;
+  /**
+   * La última invitación es una que la organización activa se hizo a sí misma
+   * (I-19, #357): ahí es también la invitada, y es la única que responde desde
+   * esta lista. Por las demás responde la otra organización. Ausente con un
+   * API anterior al 14-10-2026: entonces no se ofrece responder.
+   */
+  invitationToOwnOrganization?: boolean;
   createdAt: string;
 }
 

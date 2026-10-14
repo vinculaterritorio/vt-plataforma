@@ -243,6 +243,80 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
       expect(await axe(vista.container)).toHaveNoViolations();
     });
 
+    /*
+     * B del CONTRA de #357. La invitación que la organización se hizo A SÍ
+     * MISMA no tenía salida: la fila decía «La responde la organización
+     * invitada», que es ella, y no ofrecía nada; la lista de recibidas aparta
+     * las propias. El API la deja responder; la pantalla, ahora también. Lo
+     * decide el dato del servidor, no un nombre.
+     */
+    describe("la invitación a sí misma sí se responde desde aquí", () => {
+      const aSiMisma = () => ({ ...invitado("enviada"), invitationToOwnOrganization: true });
+
+      it("ofrece Aceptar y Rechazar, dice por qué, y llama al API con su id", async () => {
+        candidatos.mockResolvedValue([aSiMisma() as never]);
+        responder.mockResolvedValue({ id: "inv-1", status: "aceptada" } as never);
+        render(<ChallengeMatching challengeId="ch-1" />);
+        const fila = await screen.findByTestId("cand-cand-1");
+        expect(fila.textContent).toContain("Tu organización se invitó a sí misma: la respondes tú.");
+        expect(fila.textContent).not.toContain("La responde la organización invitada");
+        fireEvent.click(within(fila).getByRole("button", { name: "Aceptar la invitación" }));
+        await waitFor(() => expect(responder).toHaveBeenCalledWith("inv-1", "aceptada"));
+        expect(await screen.findByRole("status")).toHaveProperty("textContent", "Invitación aceptada.");
+      });
+
+      it("rechazar llama al API con «rechazada»", async () => {
+        candidatos.mockResolvedValue([aSiMisma() as never]);
+        responder.mockResolvedValue({ id: "inv-1", status: "rechazada" } as never);
+        render(<ChallengeMatching challengeId="ch-1" />);
+        const fila = await screen.findByTestId("cand-cand-1");
+        fireEvent.click(within(fila).getByRole("button", { name: "Rechazar la invitación" }));
+        await waitFor(() => expect(responder).toHaveBeenCalledWith("inv-1", "rechazada"));
+      });
+
+      it("sin el dato del servidor (o en false) NO se ofrece: sólo quien se invitó a sí misma responde", async () => {
+        for (const valor of [false, undefined]) {
+          candidatos.mockResolvedValue([{ ...invitado("enviada"), invitationToOwnOrganization: valor } as never]);
+          const vista = render(<ChallengeMatching challengeId="ch-1" />);
+          const fila = await screen.findByTestId("cand-cand-1");
+          expect(within(fila).queryAllByRole("button"), String(valor)).toHaveLength(0);
+          expect(fila.textContent).toContain("La responde la organización invitada");
+          vista.unmount();
+        }
+      });
+
+      it("con la respuesta dada ya no ofrece responder", async () => {
+        candidatos.mockResolvedValue([
+          { ...invitado("aceptada"), invitationToOwnOrganization: true, invitationRespondedBy: "inviter" } as never,
+        ]);
+        render(<ChallengeMatching challengeId="ch-1" />);
+        const fila = await screen.findByTestId("cand-cand-1");
+        expect(within(fila).queryByRole("button", { name: /Aceptar la invitación|Rechazar la invitación/ })).toBeNull();
+      });
+
+      it("teclado: «Aceptar» va antes que «Rechazar», los dos en el orden de tabulación, y el texto no", async () => {
+        candidatos.mockResolvedValue([aSiMisma() as never]);
+        render(<ChallengeMatching challengeId="ch-1" />);
+        const fila = await screen.findByTestId("cand-cand-1");
+        const texto = within(fila).getByText(/Tu organización se invitó a sí misma/);
+        const aceptar = within(fila).getByRole("button", { name: "Aceptar la invitación" });
+        const rechazar = within(fila).getByRole("button", { name: "Rechazar la invitación" });
+        const SIGUE = Node.DOCUMENT_POSITION_FOLLOWING;
+        expect(texto.compareDocumentPosition(aceptar) & SIGUE).toBe(SIGUE);
+        expect(aceptar.compareDocumentPosition(rechazar) & SIGUE).toBe(SIGUE);
+        expect(texto.hasAttribute("tabindex")).toBe(false);
+        expect(aceptar.getAttribute("tabindex")).not.toBe("-1");
+        expect(rechazar.getAttribute("tabindex")).not.toBe("-1");
+      });
+
+      it("axe sin violaciones con los botones de la invitación a sí misma", async () => {
+        candidatos.mockResolvedValue([aSiMisma() as never]);
+        const vista = render(<ChallengeMatching challengeId="ch-1" />);
+        await screen.findByTestId("cand-cand-1");
+        expect(await axe(vista.container)).toHaveNoViolations();
+      });
+    });
+
     it("teclado: el texto no entra en el orden de tabulación", async () => {
       candidatos.mockResolvedValue([invitado("enviada") as never]);
       render(<ChallengeMatching challengeId="ch-1" />);

@@ -1,5 +1,5 @@
--- m04-solo-en-plazo-y-despues-del-envio.sql — suite de ATAQUE de la migración
--- 0096 (#357; decisión interina I-19 del concilio del 14-10-2026).
+-- m04-solo-en-plazo-y-despues-del-envio.sql — suite de ATAQUE de las migraciones
+-- 0096 y 0098 (#357; decisión interina I-19 del concilio del 14-10-2026).
 --
 -- Lo que la 0096 cierra, medido antes de escribirla sobre una base construida
 -- hasta la 0094 (`m04-la-invitada-lee-y-responde.sql`, INV-21f, «aceptado»):
@@ -7,19 +7,27 @@
 --      SQL anotaba «aceptada» una invitación vencida, y con eso la invitada
 --      pasaba a leer el desafío. También al insertarla ya respondida.
 --   2. LA FECHA. Ningún CHECK decía que una respuesta llega después del envío.
+-- Lo que la 0098 cierra, medido por el CONTRA el 14-10-2026 sobre la 0096
+-- (`F:/Code/qa-357/ataque-a1b.out`, `ataques-h2.out`):
+--   3. SÓLO RESPONDE LA INVITADA. El lado `quien_invita` se aceptaba con sólo ser
+--      la dueña de la fila: Agrícola dejaba «aceptada» la invitación que envió
+--      a UBB (A1, A1b), o alargaba el plazo de una vencida y la respondía en
+--      otra sentencia (A2), o la insertaba ya aceptada. Bloque P-05.
 --
 -- Cada ataque es una respuesta BIEN FORMADA —su lado, su persona, la hora de la
 -- transacción— con UNA cosa cambiada, y PASA sólo si la rechaza la restricción
 -- que guarda esa cosa (la lección de T-1 de #343, que esta suite hereda).
 -- Junto a cada regla va el lado que debe pasar: una guarda que lo rechazara
--- todo también daría «rechazado».
+-- todo también daría «rechazado». Desde la 0098 el lado que debe pasar de quien
+-- invita es la invitación que una organización se hace a sí misma (UBB, DU).
 --
 -- Requisitos: VT-M04-RF-007, VT-IAM-RF-009, VT-SEC-AUD-001.
 --
 -- Se ejecuta como `vt_app_runtime` (sin superusuario y sin BYPASSRLS) sobre la
 -- base con el seed de desarrollo. Una sola FALLA, o un ERROR suelto, bloquea; y
--- también que falten veredictos (lo lee `scripts/juzgar-suite-sql.mjs`):
--- juez: al menos 18 PASA
+-- también que falten veredictos (lo lee `scripts/juzgar-suite-sql.mjs`). El
+-- número SUBE al añadir casos (era 18 con la 0096 sola):
+-- juez: al menos 26 PASA
 
 \set ON_ERROR_STOP on
 SET lc_messages = 'C';
@@ -50,9 +58,12 @@ SET lc_messages = 'C';
 \set IC 'a3570000-0000-4000-8000-000000000003'
 \set IF 'a3570000-0000-4000-8000-000000000004'
 \set IU 'a3570000-0000-4000-8000-0000000000f1'
+\set IU2 'a3570000-0000-4000-8000-0000000000f2'
 \set IN1 'a3570000-0000-4000-8000-0000000000a1'
 \set IN2 'a3570000-0000-4000-8000-0000000000a2'
 \set IN3 'a3570000-0000-4000-8000-0000000000a3'
+\set IN4 'a3570000-0000-4000-8000-0000000000a4'
+\set IN5 'a3570000-0000-4000-8000-0000000000a5'
 
 -- De INVOCADOR y creada antes de bajar de rol: lo que ejecuta lo ejecuta
 -- `vt_app_runtime`, con su RLS. Devuelve 'aceptado', 'cero' (RLS dejó la fila
@@ -153,10 +164,13 @@ BEGIN;
   -- IA: a UBB sobre D1, enviada hace veinte días y VENCIDA hace seis, sin materializar.
   -- IB: a UBB sobre D2, enviada hace diez días y EN PLAZO cuatro más.
   -- IC: a UBB sobre D2, recién enviada y en plazo (la responde la invitada).
+  -- IF: a UBB sobre D2, fechada MAÑANA y en plazo: su respuesta de hoy sería
+  --     anterior a su envío.
   INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, sent_at, expires_at) VALUES
     (:'IA', :'AGRI', :'C1', :'RODRIGO', now() - interval '20 days', now() - interval '6 days'),
     (:'IB', :'AGRI', :'C2', :'RODRIGO', now() - interval '10 days', now() + interval '4 days'),
-    (:'IC', :'AGRI', :'C2', :'RODRIGO', now(),                      now() + interval '14 days');
+    (:'IC', :'AGRI', :'C2', :'RODRIGO', now(),                      now() + interval '14 days'),
+    (:'IF', :'AGRI', :'C2', :'RODRIGO', now() + interval '1 day',   now() + interval '14 days');
 COMMIT;
 BEGIN;
   SELECT pg_temp.soy(:'UBB', '');
@@ -164,20 +178,23 @@ BEGIN;
    WHERE id = :'DU';
   INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status, shortlisted_by, shortlisted_at, created_by)
   VALUES (:'CU', :'UBB', :'DU', :'KU', 'manual', 'Nuestra propia planta sirve de piloto.', 'en_shortlist', :'CARLA', now(), :'CARLA');
-  -- IU: la que UBB se envía a sí misma, VENCIDA.
-  INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, sent_at, expires_at)
-  VALUES (:'IU', :'UBB', :'CU', :'CARLA', now() - interval '20 days', now() - interval '6 days');
+  -- IU: la que UBB se envía a sí misma, VENCIDA. IU2: otra, EN PLAZO.
+  INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, sent_at, expires_at) VALUES
+    (:'IU',  :'UBB', :'CU', :'CARLA', now() - interval '20 days', now() - interval '6 days'),
+    (:'IU2', :'UBB', :'CU', :'CARLA', now() - interval '1 day',   now() + interval '13 days');
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo 'P-01 — EL PLAZO, TAMBIÉN PARA QUIEN INVITA (I-19): ni respondiendo una vencida, ni alargándola o acortándola en la misma sentencia, ni naciendo respondida y vencida'
+\echo 'P-01 — EL PLAZO, TAMBIÉN PARA QUIEN INVITA (0096): ni respondiendo una vencida, ni alargándola o acortándola en la misma sentencia, ni naciendo respondida y vencida'
 BEGIN;
   SELECT pg_temp.soy(:'UBB', 'invitacion');
   SELECT set_config('vt.p01_antes', (SELECT count(*)::text FROM challenge WHERE id = :'D1'), true) AS "antes: ¿UBB lee D1?";
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT pg_temp.persona(:'RODRIGO');
   -- Cada intento se deshace después de su veredicto: si uno entrara, no le
-  -- taparía el sitio al siguiente.
+  -- taparía el sitio al siguiente. Son de quien invita a OTRA organización, así
+  -- que desde la 0098 también los rechazaría I-19: el plazo va antes, y es el
+  -- plazo lo que tiene que rechazarlos.
   SAVEPOINT ataque;
   SELECT pg_temp.debe_rechazarlo(
            pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'IA')),
@@ -221,19 +238,18 @@ BEGIN;
     ELSE 'FALLA P-01f (la invitada lee el desafío de una invitación vencida [antes: ' || current_setting('vt.p01_antes') || '])' END AS resultado;
 COMMIT;
 
-\echo 'P-01 — LO QUE DEBE PASAR: en plazo responden las dos partes, y la guarda alcanza también a quien se invita a sí misma'
+\echo 'P-01 — LO QUE DEBE PASAR: en plazo responden la invitada y quien se invitó a sí misma, y el plazo alcanza también a ésta'
 BEGIN;
-  -- LÍMITE DECLARADO en la cabecera de la 0096: la base SIGUE admitiendo que
-  -- quien invita registre una respuesta EN PLAZO. Lo que I-19 retira es la ruta
-  -- del API (403). El caso fija que la guarda de plazo no rechaza de más.
-  SELECT pg_temp.soy(:'AGRI', '');
-  SELECT pg_temp.persona(:'RODRIGO');
+  -- Quien se invitó a sí misma (UBB, IU2) responde como quien invita, en plazo.
+  -- Hasta la 0098 este caso lo hacía Agrícola sobre su invitación a UBB, como
+  -- límite declarado; desde la 0098 (I-19) eso lo rechaza la base (P-05a).
+  SELECT pg_temp.soy(:'UBB', '');
+  SELECT pg_temp.persona(:'CARLA');
   SELECT pg_temp.debe_entrar(
-           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'IB')),
-           'P-01g', 'en plazo, la base deja a quien invita registrar la respuesta: el plazo no rechaza de más (el API no lo ofrece desde I-19)') AS resultado;
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'CARLA') || format(' WHERE id = %L', :'IU2')),
+           'P-01g', 'en plazo, quien se invitó a sí misma la responde: el plazo y I-19 no rechazan de más') AS resultado;
   -- La INVITADA, en plazo, con su alcance: responde.
   SELECT pg_temp.soy(:'UBB', 'invitacion');
-  SELECT pg_temp.persona(:'CARLA');
   SELECT pg_temp.debe_entrar(
            pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('rechazada', 'invitada', :'CARLA') || format(' WHERE id = %L', :'IC')),
            'P-01h', 'la invitada responde su invitación en plazo: la guarda que sube al tramo de las dos partes no la estorba') AS resultado;
@@ -260,48 +276,137 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo 'P-02 — UNA RESPUESTA LLEGA DESPUÉS DEL ENVÍO (CHECK collaboration_invitation_respondida_despues_de_enviada)'
+\echo 'P-02 — UNA RESPUESTA LLEGA DESPUÉS DEL ENVÍO (CHECK collaboration_invitation_respondida_despues_de_enviada, 0096)'
 BEGIN;
-  SELECT pg_temp.soy(:'AGRI', '');
-  SELECT pg_temp.persona(:'RODRIGO');
-  -- Todo en regla para el disparador —lado, persona, hora y plazo—: lo único
-  -- mal es que el envío es posterior a la respuesta. Lo que la rechaza es el CHECK.
+  -- Todo en regla para el disparador —lado, persona, hora, plazo y, desde la
+  -- 0098, que sólo responda la invitada—: lo único mal es que el envío es
+  -- posterior a la respuesta. Lo que la rechaza es el CHECK.
+  -- Al NACER: sólo puede nacer respondida una invitación a sí misma (0098).
+  SELECT pg_temp.soy(:'UBB', '');
+  SELECT pg_temp.persona(:'CARLA');
   SAVEPOINT ataque;
   SELECT pg_temp.debe_rechazarlo(
            pg_temp.intento_con_motivo(format(
              'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, sent_at, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, %L, ''aceptada'', %L, now() + interval ''1 day'', now() + interval ''14 days'', now(), ''quien_invita'', %L)',
-             :'IN2', :'AGRI', :'C2', :'RODRIGO', :'RODRIGO')),
+             :'IN2', :'UBB', :'CU', :'CARLA', :'CARLA')),
            'collaboration_invitation_respondida_despues_de_enviada', 'P-02a',
            'no nace respondida una invitación que se envía mañana') AS resultado;
   ROLLBACK TO ataque;
-  -- IF: enviada «mañana», sin responder. Entra: sin respuesta el CHECK no dice nada.
-  INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, sent_at, expires_at)
-  VALUES (:'IF', :'AGRI', :'C2', :'RODRIGO', now() + interval '1 day', now() + interval '14 days');
+  -- La INVITADA responde hoy IF, fechada mañana.
+  SELECT pg_temp.soy(:'UBB', 'invitacion');
   SAVEPOINT ataque;
   SELECT pg_temp.debe_rechazarlo(
-           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'IF')),
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'invitada', :'CARLA') || format(' WHERE id = %L', :'IF')),
            'collaboration_invitation_respondida_despues_de_enviada', 'P-02b',
            'ni se responde hoy una invitación fechada mañana') AS resultado;
   ROLLBACK TO ataque;
-  -- IB quedó aceptada en P-01g. Mover su envío a después de la respuesta: el
-  -- disparador no mira `sent_at` en una respondida; el CHECK, sí.
+  -- IC la rechazó la invitada en P-01h. Que su dueña mueva su envío a después
+  -- de la respuesta: el disparador no mira `sent_at` en una respondida; el
+  -- CHECK, sí.
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT pg_temp.persona(:'RODRIGO');
   SAVEPOINT ataque;
   SELECT pg_temp.debe_rechazarlo(
-           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET sent_at = now() + interval ''1 day'' WHERE id = %L', :'IB')),
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET sent_at = now() + interval ''1 day'' WHERE id = %L', :'IC')),
            'collaboration_invitation_respondida_despues_de_enviada', 'P-02c',
            'ni se adelanta el envío de una invitación ya respondida a después de su respuesta') AS resultado;
   ROLLBACK TO ataque;
   -- EL BORDE QUE DEBE PASAR: nace respondida con el envío por defecto, que es la
-  -- MISMA hora que la respuesta. Por eso el CHECK es `>=` y no `>`.
+  -- MISMA hora que la respuesta. Por eso el CHECK es `>=` y no `>`. Una
+  -- invitación a sí misma, la única que puede nacer respondida desde la 0098.
+  SELECT pg_temp.soy(:'UBB', '');
+  SELECT pg_temp.persona(:'CARLA');
   SELECT pg_temp.debe_entrar(
            pg_temp.intento_con_motivo(format(
              'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, %L, ''rechazada'', %L, now() + interval ''14 days'', now(), ''quien_invita'', %L)',
-             :'IN3', :'AGRI', :'C2', :'RODRIGO', :'RODRIGO')),
+             :'IN3', :'UBB', :'CU', :'CARLA', :'CARLA')),
            'P-02d', 'nace respondida en el mismo instante en que se envía: respuesta y envío iguales entran') AS resultado;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo 'P-03 — EL CATÁLOGO: el CHECK validado y con su definición, y la tabla otra vez forzada'
+\echo 'P-05 — SÓLO RESPONDE LA INVITADA (0098, I-19): quien invita a OTRA organización no registra su respuesta, ni al responder ni al insertarla respondida'
+BEGIN;
+  SELECT pg_temp.soy(:'UBB', 'invitacion');
+  SELECT set_config('vt.p05_antes', (SELECT count(*)::text FROM challenge WHERE id = :'D1'), true) AS "antes: ¿UBB lee D1?";
+  SELECT pg_temp.soy(:'AGRI', '');
+  SELECT pg_temp.persona(:'RODRIGO');
+  -- A1 del CONTRA: en plazo y bien formada. Hasta la 0098, «aceptado».
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo('UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'IB')),
+           'collaboration_invitation_solo_responde_la_invitada', 'P-05a',
+           'A1: quien invita no deja «aceptada» la invitación que envió a otra organización, aunque esté en plazo') AS resultado;
+  ROLLBACK TO ataque;
+  -- A1b del CONTRA: primero mueve el envío una hora atrás (lo que el CHECK de
+  -- la 0096 le impedía responder), y luego la acepta.
+  SAVEPOINT ataque;
+  SELECT set_config('vt.p05b_envio', pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET sent_at = now() - interval ''1 hour'' WHERE id = %L', :'IF')), true)
+         AS "A1b, paso 1: el envío, una hora atrás";
+  SELECT set_config('vt.p05b_responder', pg_temp.intento_con_motivo(
+           'UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'IF')), true)
+         AS "A1b, paso 2: responderla";
+  SELECT CASE
+    WHEN current_setting('vt.p05b_envio') <> 'aceptado'
+      THEN 'FALLA P-05b (la premisa no se cumple [' || current_setting('vt.p05b_envio') || ']: mover el envío de una enviada no entró, y el caso no mide la respuesta)'
+    WHEN current_setting('vt.p05b_responder') = 'rechazado 23514 collaboration_invitation_solo_responde_la_invitada'
+      THEN 'PASA  P-05b (A1b: aunque mueva antes el envío para esquivar el CHECK, quien invita no responde por la invitada)'
+    ELSE 'FALLA P-05b (A1b: quien invita respondió por la invitada tras mover el envío, o la rechazó otra cosa [' || current_setting('vt.p05b_responder') || '])' END AS resultado;
+  ROLLBACK TO ataque;
+  -- A2 del CONTRA: alarga el plazo de una VENCIDA en una sentencia y la
+  -- responde en otra. El plazo de la 0096 ya no la detiene (en la segunda
+  -- sentencia el plazo que tenía está en el futuro); I-19, sí.
+  SAVEPOINT ataque;
+  SELECT set_config('vt.p05c_alargar', pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET expires_at = now() + interval ''1 day'' WHERE id = %L', :'IA')), true)
+         AS "A2, paso 1: alargar el plazo de la vencida";
+  SELECT set_config('vt.p05c_responder', pg_temp.intento_con_motivo(
+           'UPDATE collaboration_invitation SET ' || pg_temp.responde('aceptada', 'quien_invita', :'RODRIGO') || format(' WHERE id = %L', :'IA')), true)
+         AS "A2, paso 2: responderla";
+  SELECT CASE
+    WHEN current_setting('vt.p05c_alargar') <> 'aceptado'
+      THEN 'FALLA P-05c (la premisa no se cumple [' || current_setting('vt.p05c_alargar') || ']: alargar el plazo de una enviada no entró, y el caso no mide la respuesta)'
+    WHEN current_setting('vt.p05c_responder') = 'rechazado 23514 collaboration_invitation_solo_responde_la_invitada'
+      THEN 'PASA  P-05c (A2: alargar el plazo de una vencida y responderla en otra sentencia no le sirve a quien invita)'
+    ELSE 'FALLA P-05c (A2: quien invita respondió una vencida tras alargarla, o la rechazó otra cosa [' || current_setting('vt.p05c_responder') || '])' END AS resultado;
+  ROLLBACK TO ataque;
+  -- La tercera vía al mismo sitio: INSERTARLA ya aceptada, en plazo y bien formada.
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, %L, ''aceptada'', %L, now() + interval ''14 days'', now(), ''quien_invita'', %L)',
+             :'IN4', :'AGRI', :'C2', :'RODRIGO', :'RODRIGO')),
+           'collaboration_invitation_solo_responde_la_invitada', 'P-05d',
+           'ni la inserta ya aceptada: una invitación a otra organización no nace respondida') AS resultado;
+  ROLLBACK TO ataque;
+  -- …ni diciendo en la sentencia que se invita a sí misma. Al insertar, la
+  -- columna todavía es lo que manda quien inserta (el sello corre después): la
+  -- regla tiene que leer a quién se invita del candidato, no de ahí.
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by, invited_organization_id) VALUES (%L, %L, %L, ''aceptada'', %L, now() + interval ''14 days'', now(), ''quien_invita'', %L, %L)',
+             :'IN5', :'AGRI', :'C2', :'RODRIGO', :'RODRIGO', :'AGRI')),
+           'collaboration_invitation_solo_responde_la_invitada', 'P-05e',
+           'ni declarando en la sentencia que la invitada es ella misma: a quién se invita se lee del candidato') AS resultado;
+  ROLLBACK TO ataque;
+
+  -- Y ninguno de los cinco le abrió a UBB el desafío D1, ni dejó respondidas
+  -- IA, IB o IF.
+  SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
+                     WHERE id IN (:'IA', :'IB', :'IF') AND status = 'enviada' AND responded_at IS NULL) = 3
+               AND (SELECT count(*) FROM collaboration_invitation WHERE id IN (:'IN4', :'IN5')) = 0
+    THEN 'PASA  P-05f (IA, IB e IF siguen enviadas y sin respuesta, y no nació ninguna de más)'
+    ELSE 'FALLA P-05f (algún intento de quien invita dejó una respuesta o una invitación de más)' END AS resultado;
+  SELECT pg_temp.soy(:'UBB', 'invitacion');
+  SELECT CASE WHEN current_setting('vt.p05_antes') = '0'
+               AND (SELECT count(*) FROM challenge WHERE id = :'D1') = 0
+    THEN 'PASA  P-05g (la invitada sigue sin leer el desafío de la invitación que dejó vencer)'
+    ELSE 'FALLA P-05g (la invitada pasó a leer D1 [antes: ' || current_setting('vt.p05_antes') || '])' END AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+\echo 'P-03 — EL CATÁLOGO: el CHECK validado y con su definición, la tabla otra vez forzada, y I-19 en la función'
 BEGIN;
   SELECT CASE WHEN (SELECT count(*) FROM pg_constraint k
                      WHERE k.conrelid = 'public.collaboration_invitation'::regclass
@@ -315,25 +420,34 @@ BEGIN;
                        AND c.relrowsecurity AND c.relforcerowsecurity) = 1
     THEN 'PASA  P-03b (collaboration_invitation sigue con RLS habilitada y FORZADA tras la ventana de la 0096)'
     ELSE 'FALLA P-03b (la 0096 dejó collaboration_invitation sin FORCE ROW LEVEL SECURITY)' END AS resultado;
+  SELECT CASE WHEN (SELECT (length(p.prosrc) - length(replace(p.prosrc, 'collaboration_invitation_solo_responde_la_invitada', '')))
+                           / length('collaboration_invitation_solo_responde_la_invitada')
+                      FROM pg_proc p
+                     WHERE p.oid = to_regprocedure('public.collaboration_invitation_la_invitada_solo_responde()')) = 2
+    THEN 'PASA  P-03c (la función del disparador exige I-19 en sus dos tramos: al nacer respondida y al responder)'
+    ELSE 'FALLA P-03c (la función del disparador no exige I-19 en los dos tramos)' END AS resultado;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
-\echo 'P-04 — LO RECHAZADO NO DEJÓ HUELLA: las vencidas siguen enviadas y sin respuesta, y no nació ninguna de más'
+\echo 'P-04 — LO RECHAZADO NO DEJÓ HUELLA, y lo que debía pasar quedó'
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '');
   SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
                      WHERE id = :'IA' AND status = 'enviada' AND responded_at IS NULL
                        AND responded_side IS NULL AND responded_by IS NULL
                        AND expires_at < now()) = 1
-               AND (SELECT count(*) FROM collaboration_invitation WHERE id IN (:'IN1', :'IN2')) = 0
-               AND (SELECT count(*) FROM collaboration_invitation WHERE id = :'IN3') = 1
+               AND (SELECT count(*) FROM collaboration_invitation WHERE id = :'IN1') = 0
                AND (SELECT count(*) FROM collaboration_invitation
-                     WHERE id = :'IB' AND status = 'aceptada' AND sent_at < now()) = 1
-    THEN 'PASA  P-04a (IA sigue vencida y sin respuesta, IN1 e IN2 no nacieron, IN3 sí, e IB conserva su envío)'
+                     WHERE id = :'IC' AND status = 'rechazada' AND responded_side = 'invitada' AND sent_at <= responded_at) = 1
+    THEN 'PASA  P-04a (IA sigue vencida y sin respuesta, IN1 no nació, e IC conserva la respuesta de la invitada y su envío)'
     ELSE 'FALLA P-04a (algún intento rechazado dejó huella, o el lado que debía pasar no quedó)' END AS resultado;
   SELECT pg_temp.soy(:'UBB', '');
   SELECT CASE WHEN (SELECT count(*) FROM collaboration_invitation
                      WHERE id = :'IU' AND status = 'enviada' AND responded_at IS NULL) = 1
-    THEN 'PASA  P-04b (la invitación vencida que UBB se envió a sí misma sigue sin respuesta)'
-    ELSE 'FALLA P-04b (la invitación vencida a sí misma quedó respondida)' END AS resultado;
+               AND (SELECT count(*) FROM collaboration_invitation
+                     WHERE id = :'IU2' AND status = 'aceptada' AND responded_side = 'quien_invita' AND responded_by = :'CARLA') = 1
+               AND (SELECT count(*) FROM collaboration_invitation WHERE id = :'IN2') = 0
+               AND (SELECT count(*) FROM collaboration_invitation WHERE id = :'IN3' AND status = 'rechazada') = 1
+    THEN 'PASA  P-04b (la vencida que UBB se envió sigue sin respuesta, IU2 quedó aceptada por ella misma, IN2 no nació e IN3 sí)'
+    ELSE 'FALLA P-04b (las invitaciones de UBB a sí misma no quedaron como debían)' END AS resultado;
 COMMIT;
