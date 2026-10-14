@@ -442,6 +442,15 @@ describe("M04: matching por HTTP", () => {
     expect(inv.status, await inv.clone().text()).toBe(201);
     invitacionASiMisma = ((await inv.json()) as { id: string }).id;
 
+    // La lista lo dice (B del CONTRA de #357): ésta es una invitación a sí
+    // misma, y la pantalla le ofrece responderla; la de Agrícola, no.
+    const lista = (await (await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)).json()) as Array<
+      Candidato & { invitationToOwnOrganization: boolean }
+    >;
+    expect(lista.find((x) => x.id === c.id)?.invitationToOwnOrganization).toBe(true);
+    expect(lista.find((x) => x.invitationId === invitacionALaOtra)?.invitationToOwnOrganization).toBe(false);
+    expect(lista.filter((x) => x.invitationId === null).every((x) => x.invitationToOwnOrganization === false)).toBe(true);
+
     const res = await pedir(`/collaboration-invitations/${invitacionASiMisma}/actions/respond`, SID_UNACH, {
       method: "POST",
       body: JSON.stringify({ response: "aceptada", note: NOTA_PROPIA }),
