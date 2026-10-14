@@ -279,4 +279,11 @@ describe("#364: la persona que postula sale de la sesión, no del cuerpo", () =>
     expect(res.status, await res.clone().text()).toBe(400);
     expect(await filasDe(oportunidad)).toEqual([]);
   });
+
+  it("un cuerpo que es un array (con el campo dentro) es 400 y no crea fila (CONTRA de #364)", async () => {
+    const oportunidad = await publicada("ZQ-364 práctica, cuerpo array");
+    const res = await postular(oportunidad, SID_UNACH, [{ applicantPersonId: carla.persona }]);
+    expect(res.status, await res.clone().text()).toBe(400);
+    expect(await filasDe(oportunidad)).toEqual([]);
+  });
 });
