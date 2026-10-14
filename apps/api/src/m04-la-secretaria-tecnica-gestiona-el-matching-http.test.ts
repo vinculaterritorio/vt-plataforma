@@ -637,6 +637,68 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     expect(respondida).toMatchObject({ status: "aceptada", respondedBy: "inviter" });
   });
 
+  /*
+   * CONTRA de #351. La empresa propone una capacidad SUYA e institucional: la
+   * Secretaría Técnica no puede leerla (0013). Con un JOIN obligatorio contra
+   * `capability`, ese candidato desaparecía sin aviso de la lista de la
+   * Secretaría, que gestionaba sobre una lista incompleta sin saberlo. Ahora
+   * aparece, sin los datos de la capacidad y con la marca que lo dice; la
+   * lectura de la capacidad NO se abre.
+   */
+  it("un candidato con capacidad institucional de la empresa: la empresa lo ve con su título; la Secretaría Técnica también lo ve, sin título y marcado como no visible", async () => {
+    const titulo = `${MARCA} Laboratorio interno de la empresa`;
+    const capInterna = (
+      await migrador.comoOrg<{ id: string }>(
+        EMPRESA,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', $2, 'institucional') RETURNING id`,
+        [EMPRESA, titulo],
+      )
+    ).rows[0]!.id;
+    const candidato = (
+      await ok<Candidato>(
+        await enviar(`/challenges/${p}/candidates`, SID_EMPRESA, {
+          capabilityId: capInterna,
+          origin: "manual",
+          rationale: FUNDAMENTO,
+        }),
+        201,
+      )
+    ).id;
+
+    type ConCapacidad = Candidato & {
+      capabilityTitle: string | null;
+      organizationName: string | null;
+      subjectType: string | null;
+      capabilityVisible: boolean | null;
+    };
+    const deLaEmpresa = await ok<ConCapacidad[]>(await pedir(`/challenges/${p}/candidates`, SID_EMPRESA));
+    expect(deLaEmpresa.find((k) => k.id === candidato)).toMatchObject({
+      capabilityId: capInterna,
+      capabilityTitle: titulo,
+      capabilityVisible: true,
+    });
+
+    const deLaST = await ok<ConCapacidad[]>(await pedir(`/challenges/${p}/candidates`, SID_OPERADOR));
+    const visto = deLaST.find((k) => k.id === candidato);
+    expect(visto, "la Secretaría Técnica no pierde el candidato de su lista").toBeDefined();
+    expect(visto).toMatchObject({
+      capabilityId: capInterna,
+      status: "propuesto",
+      capabilityTitle: null,
+      organizationName: null,
+      subjectType: null,
+      capabilityVisible: false,
+    });
+    // Nada de la capacidad viaja en la respuesta de la Secretaría.
+    expect(JSON.stringify(deLaST)).not.toContain(titulo);
+    // Las que sí lee, siguen con su título y su marca.
+    expect(deLaST.filter((k) => k.id !== candidato).every((k) => k.capabilityVisible === true && k.capabilityTitle !== null)).toBe(true);
+    // Y la lectura de la capacidad sigue cerrada para ella.
+    const lectura = await pedir(`/capabilities/${capInterna}`, SID_OPERADOR);
+    expect(lectura.status).toBe(404);
+  });
+
   // -------------------------------------------------------------------------
   // Los negativos: el mismo 404, cuerpo entero, que lo que no existe.
 
