@@ -136,6 +136,35 @@ const CERO_FILAS = /^(UPDATE|DELETE|INSERT)\s+0(\s+0)?\s*$/;
  */
 const ARRASTRE = [/current transaction is aborted/i, /savepoint ".*" does not exist/i];
 
+/**
+ * Lo que psql escribe por stderr sobre una línea del guion: `psql:<stdin>:118: …`.
+ * (El modo de una sola entrada recibe estas líneas mezcladas con la salida.)
+ */
+const MENSAJE_PSQL = /^psql:[^:]*:(\d+):\s*(.*)$/;
+/**
+ * La sesión se cortó (#361). Medido el 14-10-2026 con psql 18.6, terminando la
+ * conexión a media suite —`pg_terminate_backend`, desde la propia sesión y desde
+ * otra—: psql escribe estas tres líneas, sale con 2 y NO ejecuta nada más:
+ *
+ *     psql:<stdin>:118: FATAL:  terminating connection due to administrator command
+ *     psql:<stdin>:118: server closed the connection unexpectedly
+ *     psql:<stdin>:118: error: connection to server was lost
+ *
+ * Ninguna dice «ERROR:», así que este juez no las veía: los veredictos que no
+ * llegaron a salir no contaban en contra y la suite cortada daba verde —con
+ * `m01-auditoria-de-membresia.sql`, «2 PASA, 0 FALLA» de nueve casos; con
+ * `m12-el-gasto-no-se-edita.sql`, «10 de 10 bloques» con el bloque (10) sin
+ * correr—. Un corte es rojo, declare la suite su mínimo o no.
+ */
+const CORTE = /^(?:FATAL|PANIC):|server closed the connection unexpectedly|connection to server was lost|no connection to the server|You are currently not connected to a database|could not (?:send|receive) data (?:to|from) server/;
+/**
+ * Un error del PROPIO psql, no del motor: una metaorden que no existe
+ * (`\ecco`), un `\i` de un archivo que no está. Con `ON_ERROR_STOP off` psql lo
+ * escribe en minúsculas —«error:»—, sigue y sale con 0; este juez sólo leía
+ * «ERROR:». Medido el 14-10-2026: `psql:<stdin>:3: error: invalid command \ecco`.
+ */
+const ERROR_DE_PSQL = /^error:\s*(.*)$/;
+
 // ── Los bloques salen del ARCHIVO, con sus rangos de línea ───────────────────
 const lineasSql = readFileSync(ruta, "utf8").split(/\r?\n/);
 const bloques = [];
@@ -276,6 +305,9 @@ process.stdin.on("end", () => {
   const veredictosMal = [];
   let enCurso = null; // sólo para señales de stdout
   const erroresSueltos = [];
+  /** Número de línea → el primer mensaje del corte. */
+  const cortes = new Map();
+  const erroresDePsql = [];
   // Todas las líneas con ERROR, para poder decir DÓNDE cayeron cuando un bloque
   // sale marcado. Sin esto, «no fue rechazado por el motor» no se distingue de
   // «lo rechazó y yo lo atribuí a otro bloque», y esa confusión ya costó dos
@@ -318,7 +350,7 @@ process.stdin.on("end", () => {
 
   function anota(linea) {
     const error = ERROR_MOTOR.exec(linea);
-    if (!error) return;
+    if (!error) return anotaCorte(linea);
     vistos.push(Number(error[1]));
     const bloque = paraLinea(Number(error[1]));
     if (!bloque) {
@@ -330,8 +362,31 @@ process.stdin.on("end", () => {
     }
   }
 
+  /**
+   * Un corte, o un error del propio psql (ver CORTE y ERROR_DE_PSQL, arriba).
+   * Un corte deja varias líneas con el mismo número —FATAL, «server closed…»,
+   * «connection … lost»—: es UN problema, y se nombra por la primera.
+   */
+  function anotaCorte(linea) {
+    const mensaje = MENSAJE_PSQL.exec(linea);
+    const texto = (mensaje ? mensaje[2] : linea).trim();
+    const donde = mensaje ? mensaje[1] : "?";
+    if (CORTE.test(texto)) {
+      if (!cortes.has(donde)) cortes.set(donde, texto);
+      return;
+    }
+    const propio = mensaje && ERROR_DE_PSQL.exec(texto);
+    if (propio) erroresDePsql.push(`línea ${donde}: ${propio[1]}`);
+  }
+
   const problemas = [
     ...problemasDeDeclaracion,
+    ...[...cortes].map(
+      ([donde, texto]) =>
+        `la sesión de psql se cortó${donde === "?" ? "" : ` en la línea ${donde}`} — ${texto}: ` +
+        `lo que venía después no corrió, y sus veredictos no salieron`,
+    ),
+    ...erroresDePsql.map((e) => `psql no ejecutó la ${e}`),
     ...erroresSueltos.map((e) => `error fuera de todo bloque — ${e}`),
   ];
 

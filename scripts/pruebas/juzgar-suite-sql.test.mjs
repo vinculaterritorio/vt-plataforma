@@ -34,14 +34,17 @@ const SUITES = fileURLToPath(new URL('../../db/tests/', import.meta.url));
  * Corre el juez. `suite` es el texto del .sql; `salida`, lo que psql habría
  * escrito por stdout; `errores`, lo que habría escrito por stderr.
  */
-function juzgar({ suite, salida = '', errores = '' }) {
+function juzgar({ suite, salida = '', errores = '', unaEntrada = false }) {
   const dir = mkdtempSync(join(tmpdir(), 'vt-juez-'));
   try {
     const rutaSuite = join(dir, 'suite.sql');
     const rutaErrores = join(dir, 'suite.err');
     writeFileSync(rutaSuite, suite);
     writeFileSync(rutaErrores, errores);
-    const r = spawnSync(process.execPath, [JUEZ, rutaSuite, rutaErrores], { input: salida, encoding: 'utf8' });
+    // `unaEntrada`: el modo de usarlo a mano, `psql … 2>&1 | juez <suite>`. Lo
+    // que psql escribió por stderr llega MEZCLADO en `salida`.
+    const argumentos = unaEntrada ? [JUEZ, rutaSuite] : [JUEZ, rutaSuite, rutaErrores];
+    const r = spawnSync(process.execPath, argumentos, { input: salida, encoding: 'utf8' });
     return { codigo: r.status, texto: r.stdout };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -368,6 +371,133 @@ test('una suite que quiso un mínimo y lo escribió mal no vuelve a juzgarse por
   assert.equal(r.codigo, 1);
   assert.match(r.texto, /^suite\.sql: 0 PASA, 0 FALLA — 2 problema\(s\)\n/);
   assert.match(r.texto, /no imprimió ni un veredicto/);
+});
+
+// ── Un corte a media suite es rojo, declare o no su mínimo (#361) ──────────
+// Las salidas son las REALES, medidas el 14-10-2026 con psql 18.6 contra una
+// copia de `m01-auditoria-de-membresia.sql` (nueve casos) terminada en la línea
+// 118 con `pg_terminate_backend`: psql salió con 2 y escribió esto.
+
+const M01_CORTADA_SALIDA = [
+  'SET', 'BEGIN', 'INSERT 0 1', 'INSERT 0 1', 'INSERT 0 1', 'INSERT 0 1', 'INSERT 0 1', 'COMMIT',
+  '-- (1) revocar como /admin/memberships: inquilino, UPDATE y luego la fila de la app',
+  'BEGIN', 'UPDATE 1', 'INSERT 0 1', 'COMMIT', 'BEGIN',
+  '                               resultado                                ',
+  '------------------------------------------------------------------------',
+  ' PASA  #252-1 (revocar: 1 fila, MembershipRevoked, con actor, en UnACh)',
+  '(1 row)', '', 'COMMIT',
+  '-- (2) reactivar con el inquilino ya fijado: 1 fila por cambio, no 2',
+  'BEGIN', 'UPDATE 1', 'INSERT 0 1', 'COMMIT', 'BEGIN',
+  '                                  resultado                                   ',
+  '------------------------------------------------------------------------------',
+  ' PASA  #252-2 (reactivar: 1 fila, MembershipReactivated, con actor, en UnACh)',
+  '(1 row)', '', 'COMMIT',
+  '-- (3) reactivar con el inquilino de OTRA organizacion: no cambia nada y no hay filas del motor (#254)',
+  'RESET', '',
+].join('\n');
+/** Lo que psql escribe al perder la conexión (FATAL + «server closed» + «connection … lost»). */
+const corteEn = (linea) =>
+  `psql:<stdin>:${linea}: FATAL:  terminating connection due to administrator command\n` +
+  `psql:<stdin>:${linea}: server closed the connection unexpectedly\n` +
+  '\tThis probably means the server terminated abnormally\n' +
+  '\tbefore or while processing the request.\n' +
+  `psql:<stdin>:${linea}: error: connection to server was lost\n`;
+const M01_CORTADA_ERRORES = corteEn(118);
+const CORTE_118 = /la sesión de psql se cortó en la línea 118 — FATAL: {2}terminating connection due to administrator command/;
+/** Lo que el juez lee de la suite de verdad: sus nueve casos no están en la cabecera. */
+const suiteM01 = (cabecera = '') => `-- m01-auditoria-de-membresia.sql\n${cabecera}\\set ON_ERROR_STOP off\nBEGIN;\n`;
+
+test('la salida real de una suite cortada sin declaración es rojo, y dice dónde se cortó (antes: «2 PASA, 0 FALLA», exit 0)', () => {
+  const r = juzgar({ suite: suiteM01(), salida: M01_CORTADA_SALIDA, errores: M01_CORTADA_ERRORES });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 2 PASA, 0 FALLA/);
+  assert.match(r.texto, CORTE_118);
+  // Las tres líneas del mismo corte son UN problema, no tres.
+  assert.equal((r.texto.match(/se cortó/g) ?? []).length, 1);
+});
+
+test('con su mínimo declarado, la suite cortada dice el corte además de los casos que faltan', () => {
+  const r = juzgar({ suite: suiteM01('-- juez: al menos 9 PASA\n'), salida: M01_CORTADA_SALIDA, errores: M01_CORTADA_ERRORES });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, CORTE_118);
+  assert.match(r.texto, /declara al menos 9 PASA y sólo salieron 2 veredicto\(s\) distintos: faltan 7/);
+});
+
+test('un corte DESPUÉS del último veredicto es rojo aunque la suite llegue a su mínimo (antes: verde)', () => {
+  const r = juzgar({ suite: suiteM01('-- juez: al menos 2 PASA\n'), salida: M01_CORTADA_SALIDA, errores: M01_CORTADA_ERRORES });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 2 PASA, 0 FALLA · mínimo declarado 2 — 1 problema(s)\n' +
+      '    · la sesión de psql se cortó en la línea 118 — FATAL:  terminating connection due to administrator command: ' +
+      'lo que venía después no corrió, y sus veredictos no salieron\n',
+  );
+});
+
+test('un corte en una suite de bloques es rojo aunque los bloques que faltan fueran a pasar (antes: «2 de 2 bloques»)', () => {
+  // Medido sobre `m12-el-gasto-no-se-edita.sql` cortada antes del bloque (10):
+  // «10 de 10 bloques», exit 0. Aquí, la misma forma en pequeño.
+  const suite =
+    '-- una suite de bloques\n' +
+    '\\set ON_ERROR_STOP off\n' +
+    "\\echo '=== (1) DEBE FALLAR: escribir sin permiso ==='\n" +
+    'INSERT INTO t VALUES (1);\n' +
+    "\\echo '=== (2) EL LADO QUE DEBE PASAR: leer lo propio ==='\n" +
+    'SELECT pg_sleep(6);\n';
+  const salida = '=== (1) DEBE FALLAR: escribir sin permiso ===\n=== (2) EL LADO QUE DEBE PASAR: leer lo propio ===\n';
+  const errores = 'psql:<stdin>:4: ERROR:  permission denied for table t\n' + corteEn(6);
+  const r = juzgar({ suite, salida, errores });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /^suite\.sql: 2 de 2 bloques — 1 problema\(s\)\n/);
+  assert.match(r.texto, /se cortó en la línea 6 — FATAL:/);
+});
+
+test('el corte también se ve en el modo de una sola entrada, mezclado con la salida', () => {
+  const r = juzgar({ suite: suiteM01('-- juez: al menos 2 PASA\n'), salida: M01_CORTADA_SALIDA + M01_CORTADA_ERRORES, unaEntrada: true });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, CORTE_118);
+});
+
+test('un FATAL sin prefijo de línea, o una sesión sin conexión, también son un corte', () => {
+  for (const errores of [
+    'FATAL:  terminating connection due to idle-in-transaction timeout\n',
+    'psql:<stdin>:9: You are currently not connected to a database.\n',
+    'psql:<stdin>:9: could not receive data from server: Connection reset by peer\n',
+  ]) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores });
+    assert.equal(r.codigo, 1, errores);
+    assert.match(r.texto, /la sesión de psql se cortó/, errores);
+  }
+});
+
+test('psql matado a media suite —sin una línea en stderr— lo ve el mínimo declarado', () => {
+  // Medido: `kill -9` al psql de la misma copia de m01; sale con 137, stderr
+  // vacío y la salida truncada en el mismo punto. No hay mensaje que leer: sólo
+  // el mínimo lo distingue de una suite entera.
+  const truncada = M01_CORTADA_SALIDA.replace(/RESET\n$/, '');
+  const r = juzgar({ suite: suiteM01('-- juez: al menos 9 PASA\n'), salida: truncada, errores: '' });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /declara al menos 9 PASA y sólo salieron 2 veredicto\(s\) distintos: faltan 7/);
+});
+
+test('un error del propio psql —una metaorden que no existe, un \\i sin archivo— es rojo (antes: verde)', () => {
+  // Medido: con ON_ERROR_STOP off psql escribe «error:» en minúsculas, sigue y sale con 0.
+  for (const [errores, dice] of [
+    ['psql:<stdin>:3: error: invalid command \\ecco\n', /psql no ejecutó la línea 3: invalid command \\ecco/],
+    ['psql:<stdin>:5: error: /no/existe.sql: No such file or directory\n', /psql no ejecutó la línea 5: \/no\/existe\.sql/],
+  ]) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores });
+    assert.equal(r.codigo, 1);
+    assert.match(r.texto, dice);
+  }
+});
+
+test('los avisos del motor no son un corte: un WARNING sigue sin pesar', () => {
+  // `plataforma-solo-por-su-funcion.sql` deja tres de éstos en una corrida sana.
+  const errores = 'psql:<stdin>:256: WARNING:  no privileges were granted for "platform_admin"\n';
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
 });
 
 // ── Las suites de verdad ────────────────────────────────────────────────────
