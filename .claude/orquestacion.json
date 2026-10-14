@@ -116,6 +116,12 @@
       "issue": 343,
       "quien": "agente backend",
       "estado": "en main y aplicada en producción (14-10-2026, 81 de 81 recibos, sello ffebe117, L-218)"
+    },
+    "0095": {
+      "issue": 351,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc)",
+      "estado": "reservada el 14-10-2026 antes de encargarla; siguiente libre medido en origin/main y en todas las ramas remotas",
+      "fichero": "0095_el_matching_lo_gestiona_la_secretaria_tecnica.sql"
     }
   },
   "produccion": {
