@@ -1,0 +1,29 @@
+
+> vinculaterritorio@ docs:inventario F:\Code\VT\.claude\worktrees\agent-ad2ee8641e32a990e
+> node scripts/inventario-arquitectura.mjs
+
+{
+  "api": {
+    "total": 211,
+    "undocumented": 0,
+    "persistence_unknown": 4,
+    "open_unjustified": 0
+  },
+  "db": {
+    "tables": 73,
+    "fks": 155
+  },
+  "rls": {
+    "aislada por vt_current_org()": 36,
+    "aislada vía padre (agreement)": 2,
+    "sin discriminador ni RLS": 22,
+    "aislada vía padre (funding_application)": 2,
+    "aislada vía padre (funding_prescreen)": 1,
+    "aislada vía padre (internship_application)": 1,
+    "aislada vía padre (internship_assignment)": 1,
+    "aislada vía padre (meeting)": 2,
+    "DISCRIMINADOR SIN RLS": 4,
+    "aislada vía padre (project)": 2
+  },
+  "web": 34
+}
