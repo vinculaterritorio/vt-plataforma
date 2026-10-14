@@ -934,6 +934,24 @@ describe("la organización invitada (0089, #343)", () => {
     }
   });
 
+  it("una 23514 con OTRA restricción sigue saliendo tal cual: no se traduce cualquier excepción (#360; prueba rescatada del PR #362)", async () => {
+    // Mutación de control: si la traducción se volviera genérica (cualquier
+    // 23514 → 409), esta prueba se pone roja.
+    const tx = {
+      calls: [] as Call[],
+      query(sql: string) {
+        if (/UPDATE collaboration_invitation/.test(sql)) {
+          return Promise.reject(Object.assign(new Error("otra"), { code: "23514", constraint: "otra_restriccion" }));
+        }
+        if (/FROM collaboration_invitation i/.test(sql)) return Promise.resolve([recibida]);
+        return Promise.resolve([{ id: "x" }]);
+      },
+    };
+    const error = await responderInvitacion(tx, conPersona(invitada), INVITACION, "aceptada").catch((e) => e);
+    expect(error).not.toMatchObject({ code: "VT_CONFLICT" });
+    expect(error.constraint).toBe("otra_restriccion");
+  });
+
   it("lo que la invitada lee de su invitación trae el lado y NO la persona (P8)", async () => {
     const tx = fakeTx((sql) => {
       if (/FROM challenge c/.test(sql)) return [{ id: DESAFIO_SELLADO, organization_id: ORG_QUE_INVITA }];
