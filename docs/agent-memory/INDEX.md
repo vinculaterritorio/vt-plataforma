@@ -77,6 +77,7 @@ Nodos: **65** (63 activos) · aristas explícitas: **71**
 - **LEARN-065** — Una entrega se integra o se contesta en la sesión en que llega, y hay un solo integrador
 - **LEARN-066** — Lo que sólo se exige en corrida completa no lo acredita una corrida enfocada: el trinquete del contrato y las listas siempre vacías
 - **LEARN-067** — Las decisiones se toman en concilio de tres etapas: opiniones independientes, revisión cruzada anónima y síntesis; quien preside no opina
+- **LEARN-068** — Un juez que elige UN camino según lo que ve en la salida apaga el otro: se juzga todo lo que la suite declara, y lo que tenía que salir se cuenta
 
 ### falla (16)
 
@@ -120,6 +121,8 @@ Nodos: **65** (63 activos) · aristas explícitas: **71**
 - «e2e/roles/gestor-institucional.spec.ts falla en «la frambuesa se va sin recargar»» → LEARN-058
 - «el componente aparece o se esconde en el ancho equivocado» → LEARN-001
 - «el CONTRA se convoca después de que la pieza está mezclada en main» → LEARN-067
+- «una suite cortada entre dos sentencias da verde» → LEARN-068
+- «un bloque «DEBE FALLAR» no rechazado y la suite en verde» → LEARN-068
 - «el e2e tarda más de una hora y falla por tiempo agotado o elementos que no aparecen» → LEARN-050
 - «el ensayo de migrar.mjs sale limpio y la aplicación real falla» → LEARN-053
 - «el índice de lecciones no coincide con los ficheros» → LEARN-046
