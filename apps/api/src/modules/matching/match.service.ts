@@ -277,6 +277,43 @@ const CAPACIDAD_RETIRADA =
 
 const YA_NO_ESTA_PENDIENTE = "Esa invitación ya no está pendiente.";
 
+/*
+ * 0095 (#351, H2 del CONTRA). Lo que quien gestiona el matching propone o envía
+ * a nombre de la empresa dueña del desafío, la empresa tiene que poder verlo. La
+ * base rechaza una capacidad que la dueña no lee (no compartida con el
+ * ecosistema y no suya); esto es la frase, con qué hacer.
+ */
+const CAPACIDAD_QUE_LA_DUENA_NO_LEE =
+  "Esa capacidad no está compartida con la organización dueña del desafío: no la vería entre sus " +
+  "candidatos. Propón una capacidad compartida con el ecosistema, o pide a quien la ofrece que la comparta.";
+const INVITACION_POR_CAPACIDAD_QUE_LA_DUENA_NO_LEE =
+  "La capacidad de ese candidato ya no está compartida con la organización dueña del desafío, y no se " +
+  "invita en su nombre por algo que ella no puede ver. Busca otra capacidad compatible o pide que vuelva a compartirse.";
+
+/*
+ * 0095 (#351, H3 del CONTRA). En el camino de quien gestiona, cada hora la fija
+ * la base (la de la transacción). Hoy no se alcanza: el servicio escribe `now()`
+ * o deja el valor por defecto. Si un camino futuro pasara una hora, ésta es la
+ * frase en vez de un 500. La base rechazó la escritura entera.
+ */
+const SIN_SU_HORA =
+  "No se pudo registrar: la hora la fija el sistema al guardarlo y esta vez no coincidió. " +
+  "No se guardó nada; vuelve a intentarlo.";
+
+/*
+ * 0095. Otra persona movió el candidato entre la lectura y la escritura (lo
+ * descartó o lo puso en lista corta), y el disparador de quien gestiona ya no
+ * deja esa transición. Es un conflicto con el estado, no un error interno.
+ */
+const CANDIDATO_CAMBIO =
+  "Ese candidato cambió mientras tanto: otra persona lo puso en la lista corta o lo descartó. " +
+  "Vuelve a cargar los candidatos del desafío para ver cómo quedó.";
+
+const RECHAZOS_AL_DECIDIR: Readonly<Record<string, Traduccion>> = {
+  match_candidate_con_su_hora: { mensaje: SIN_SU_HORA, codigo: ErrorCodes.CONFLICT },
+  match_candidate_quien_gestiona_solo_decide: { mensaje: CANDIDATO_CAMBIO, codigo: ErrorCodes.CONFLICT },
+};
+
 /**
  * C-2 (#343, 13-10-2026). Lo que recibe la organización que INVITA cuando quiere
  * anotar una respuesta y la invitación ya no admite ninguna: la respondió la
@@ -588,6 +625,11 @@ export const proponerCandidato = async (
         {
           match_candidate_desafio_enviado: { mensaje: NO_ENVIADO },
           match_candidate_unico: { mensaje: "Esa capacidad ya está propuesta para este desafío." },
+          match_candidate_capacidad_que_la_duena_no_lee: {
+            mensaje: CAPACIDAD_QUE_LA_DUENA_NO_LEE,
+            codigo: ErrorCodes.CONFLICT,
+          },
+          match_candidate_con_su_hora: { mensaje: SIN_SU_HORA, codigo: ErrorCodes.CONFLICT },
         },
       ),
     )[0];
@@ -625,13 +667,17 @@ export const ponerEnShortlist = async (
     }
 
     const fila = rows(
-      await t.query(
-        `UPDATE match_candidate
-            SET status = 'en_shortlist', shortlisted_by = $2, shortlisted_at = now(),
-                updated_at = now()
-          WHERE id = $1
-        RETURNING *`,
-        [candidateId, ctx.identityId],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `UPDATE match_candidate
+                SET status = 'en_shortlist', shortlisted_by = $2, shortlisted_at = now(),
+                    updated_at = now()
+              WHERE id = $1
+            RETURNING *`,
+            [candidateId, ctx.identityId],
+          ),
+        RECHAZOS_AL_DECIDIR,
       ),
     )[0];
 
@@ -682,13 +728,17 @@ export const descartarCandidato = async (
     }
 
     const fila = rows(
-      await t.query(
-        `UPDATE match_candidate
-            SET status = 'descartado', discarded_reason = $2,
-                shortlisted_by = NULL, shortlisted_at = NULL, updated_at = now()
-          WHERE id = $1
-        RETURNING *`,
-        [candidateId, limpio],
+      await traducirRestricciones(
+        () =>
+          t.query(
+            `UPDATE match_candidate
+                SET status = 'descartado', discarded_reason = $2,
+                    shortlisted_by = NULL, shortlisted_at = NULL, updated_at = now()
+              WHERE id = $1
+            RETURNING *`,
+            [candidateId, limpio],
+          ),
+        RECHAZOS_AL_DECIDIR,
       ),
     )[0];
 
@@ -786,6 +836,12 @@ export const invitar = async (
             mensaje: CAPACIDAD_RETIRADA,
             codigo: ErrorCodes.CONFLICT,
           },
+          // 0095 (#351): el camino de quien gestiona el matching.
+          collaboration_invitation_capacidad_que_la_duena_no_lee: {
+            mensaje: INVITACION_POR_CAPACIDAD_QUE_LA_DUENA_NO_LEE,
+            codigo: ErrorCodes.CONFLICT,
+          },
+          collaboration_invitation_envio_con_su_hora: { mensaje: SIN_SU_HORA, codigo: ErrorCodes.CONFLICT },
           /*
            * C-4 (#343, 13-10-2026). El desafío de una invitación es de la
            * organización que invita, y lo impone la base con una clave
