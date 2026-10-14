@@ -34,14 +34,12 @@
  *  · la RESPUESTA llega a la organización que invita: es el
  *    `invitationStatus` de su lista de candidatos, y su pantalla lo pinta;
  *  · la NOTA queda en la invitación, que es una fila de la organización que
- *    invita: PUEDE LEERLA, en la descarga de los datos de su organización
- *    (Q-1 del CONTRA, 13-10-2026), aunque ninguna ruta se la entrega a su
- *    pantalla del desafío (`MatchCandidate` no trae `responseNote`). Y la
- *    invitada deja de leerla al rechazar, porque una rechazada ya no es
- *    vigente. Este texto tuvo los dos errores: «verá… junto con la nota que
- *    escribiste» (no ocurre en su pantalla) y, al corregirlo, «nadie leerá en
- *    pantalla la nota» (cierto de las pantallas, pero callaba que la nota
- *    cruza). Ver QUIÉN LEE LA NOTA en `InvitacionesRecibidas.tsx`.
+ *    invita, pero desde I-19 (#357) NO sale en la descarga de los datos de esa
+ *    organización, y ninguna ruta se la entrega a su pantalla del desafío
+ *    (`MatchCandidate` no trae `responseNote`). Y la invitada deja de leerla
+ *    al rechazar, porque una rechazada ya no es vigente. Hasta I-19 este texto
+ *    decía que quien invita «podrá leerla» en su descarga, que entonces era
+ *    cierto. Ver QUIÉN LEE LA NOTA en `InvitacionesRecibidas.tsx`.
  *
  * Misma construcción y misma hoja que `ConfirmarCierreDeProyecto` (#229): foco
  * en «Cancelar» al abrir, en el título mientras se envía, y sincronía con el
@@ -141,15 +139,16 @@ export function ConfirmarRechazoDeInvitacion({
             </li>
             {/* H-05 de ui-ux: la respuesta primero —quién puede leer la nota—,
                 y después dónde, quién deja de verla y qué hacer.
-                Q-1 del CONTRA: la puede leer la otra organización. Hasta el
-                13-10-2026 decía «Nadie leerá en pantalla la nota». */}
+                I-19 (#357): desde ese día la nota NO sale en la descarga de los
+                datos de quien invitó, y ninguna pantalla suya la muestra. Hasta
+                entonces este texto decía que «podrá leerla» allí. */}
             {conNota && (
               <li>
-                {invita} podrá leer la nota que escribiste: queda guardada con
-                la invitación y sale en la descarga de los datos de su
-                organización, aunque su pantalla del desafío todavía no la
-                muestra. {organizacion} deja de verla al rechazar. Si necesitas
-                que la lean pronto, escríbeles también por otro medio.
+                {invita} no leerá la nota que escribiste: queda guardada con la
+                invitación, pero ninguna pantalla suya la muestra ni sale en la
+                descarga de los datos de su organización. {organizacion} deja de
+                verla al rechazar. Si necesitas que la lea, escríbele también por
+                otro medio.
               </li>
             )}
           </ul>

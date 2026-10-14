@@ -88,32 +88,33 @@ describe('InvitacionesRecibidas · qué pinta', () => {
   });
 
   /*
-   * Q-1 del CONTRA (13-10-2026). Guardar ≠ publicar: la nota que la invitada
-   * escribe al responder CRUZA de organización —queda en una fila de quien
-   * invita y sale en la descarga de sus datos—, y el texto junto al campo decía
-   * «hoy, sólo las personas de {tu organización}». Ahora nombra a la otra
-   * organización como quien la leerá, sin prometer lo que su pantalla no hace.
+   * Guardar ≠ publicar. La nota que la invitada escribe al responder queda en
+   * una fila de quien invita. Hasta I-19 (#357) salía además en la descarga de
+   * los datos de esa organización, y el texto lo decía (Q-1 del CONTRA). Desde
+   * I-19 ya no sale ahí (`inventario-organizacion.ts`), y ninguna pantalla de
+   * quien invita la muestra: hoy la lee sólo la organización invitada, y el
+   * texto dice eso, sin prometer lo que la otra parte no recibe.
    */
-  describe('junto al campo de la nota se dice quién la leerá (Q-1)', () => {
+  describe('junto al campo de la nota se dice quién la leerá (I-19)', () => {
     const explicacion = () => screen.getByText('Quién leerá la nota:').parentElement!;
     const dicho = () => (explicacion().textContent ?? '').replace(/\s+/g, ' ');
 
-    it('nombra a la organización que invitó, antes que a nadie', () => {
+    it('la respuesta primero: la leen las personas de la propia organización', () => {
       montar();
-      expect(dicho()).toMatch(/^Quién leerá la nota: Agrícola Las Vegas Ltda\., que te invitó, y las personas de Universidad de Ñuble\./);
+      expect(dicho()).toMatch(/^Quién leerá la nota: las personas de Universidad de Ñuble\./);
     });
 
-    it('dice dónde la lee, y que su pantalla del desafío todavía no la muestra', () => {
+    it('dice que la organización que invitó todavía no la lee, ni en pantalla ni en su descarga, y qué hacer', () => {
       montar();
       expect(dicho()).toContain(
-        'La nota queda guardada con la invitación y sale en la descarga de los datos de Agrícola Las Vegas Ltda., aunque su pantalla del desafío todavía no la muestra.',
+        'Agrícola Las Vegas Ltda., que te invitó, todavía no: la nota queda guardada con la invitación, pero ninguna pantalla suya la muestra y no sale en la descarga de los datos de su organización.',
       );
-      expect(dicho()).toContain('Si necesitas que la lean pronto, escríbeles también por otro medio.');
+      expect(dicho()).toContain('Si necesitas que la lea, escríbele también por otro medio.');
     });
 
-    it('no dice que sólo la lee la propia organización', () => {
+    it('no promete que la otra organización la lea en su descarga (lo que decía hasta I-19)', () => {
       montar();
-      expect(dicho()).not.toMatch(/sólo las personas de|sólo tu organización|Nadie/);
+      expect(dicho()).not.toMatch(/sale en la descarga de los datos de Agrícola|la verá|Nota para/);
     });
 
     it('el campo la lleva como descripción (`aria-describedby`), y está a la vista', () => {
@@ -518,7 +519,7 @@ describe('InvitacionesRecibidas · responder', () => {
     expect(onResponder).not.toHaveBeenCalled();
 
     const dialogo = await screen.findByRole('dialog');
-    expect(dialogo.textContent).toMatch(/Agrícola Las Vegas Ltda\. podrá leer la nota que escribiste/);
+    expect(dialogo.textContent).toMatch(/Agrícola Las Vegas Ltda\. no leerá la nota que escribiste/);
     await user.click(within(dialogo).getByRole('button', { name: 'Sí, rechazar la invitación' }));
 
     expect(onResponder).toHaveBeenCalledTimes(1);
