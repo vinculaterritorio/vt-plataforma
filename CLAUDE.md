@@ -307,9 +307,33 @@ presentan al dueño juntas, no una por sesión.
 **Rama:** `main` es el tronco. `dev` existe en el remoto y está **muy por detrás**:
 no se trabaja sobre ella ni se mezcla hacia ella sin decisión del dueño.
 
-### Retomar aquí (09-10-2026) — #67 y la épica #307 cerradas; #343 a medias; capacidades en main, falta navegador y API
+### Retomar aquí (14-10-2026) — 7 cerradas y desplegadas; #352 en construcción
 
 Manda este bloque. Los «Retomar aquí» de más abajo son historia fechada.
+Asientos: LEDGER L-218 a L-222. Actas: `gobernanza/gates/CONCILIO_2026-10-14_ACTA.md`.
+
+- **Cerradas el 14-10:** #360, #361, #364, #363, #357 (la interina I-19 —sólo responde la invitada— quedó ratificada por la orden de cierre del dueño), #359 y #351.
+- **Producción:** web y API en `15142f0b` (despliegue `6e49ffbd`; punto de retorno `8aabe028`). Base con **84 de 84** recibos: la 0094, la 0096, la 0098 y la 0095, todas con ensayo sobre copia fiel. La Secretaría Técnica pasó a `operador` con 3 `gestor_regional` (guion `scripts/datos/359-*.sql`). `pnpm vigilar` dice que está al día. **NO MEDIDO:** el comportamiento con una sesión real; espera la cuenta de prueba (#348).
+- **En curso al cerrar:**
+  - **#352** (la web del matching de la Secretaría): la construye un agente `frontend` en su árbol, rama `claude/352`, sin entregar. Al retomar: mirar sus commits, hacer CONTRA y puerta, integrar y cerrar.
+  - Después: **#353**, y luego **#358**.
+- **Otra sesión trabaja en paralelo** en `origin/claude/lucid-gates-58krcc`, con #358 en construcción. Reservó la **0099** sólo en su rama: antes de numerar una migración, mirar esa rama. Esa misma rama fue el PR #362, cerrado sin mezclar; lo que valía quedó rescatado (etiqueta `rescate/pr362-lucid-gates-20261014`). Si alguien deja tomado `.vt-suite.lock` sin ninguna suite corriendo, se retira el fichero (no el proceso), como dice su propio mensaje.
+- **Esperan al dueño:**
+  - #355: qué organización es el GORE; de eso dependen #331 y lo que falta de #332;
+  - #314, grupo 2: quién postula;
+  - S3 de #351: el operador que se propone, se invita y se acepta a sí mismo;
+  - #348: la cuenta de prueba;
+  - #335, §8.
+- **Reglas del dueño del 14-10:**
+  - Todo pasa por el concilio («consulta siempre con el concilio»).
+  - Se mide por issues cerradas.
+  - **Un solo constructor con árbol propio a la vez:** cinco en paralelo saturaron la máquina y dejaron la puerta sin poder correr durante horas. `.vscode/settings.json` deja fuera de VS Code los árboles de trabajo.
+  - Cada árbol se retira en cuanto se integra o se cierra su pieza; lo que no esté en `main` va antes a una etiqueta `rescate/`.
+- **Trampa:** para desplegar, el árbol principal tiene que estar en `origin/main`, porque `railway up` sube el directorio enlazado. Si `.claude/orquestacion.json` trae cambios ajenos: guardarlos como parche, `git reset --keep origin/main`, desplegar y volver a aplicar el parche.
+
+### Retomar aquí (09-10-2026) — #67 y la épica #307 cerradas; #343 a medias; capacidades en main, falta navegador y API
+
+> **Histórico (14-10).** Lo vigente está en el bloque del 14-10.
 
 - **REGLA DEL DUEÑO (09-10): todo se decide en el concilio, y las preguntas del
   orquestador pasan primero por él.** Tres etapas (LEARN-067, modelo
