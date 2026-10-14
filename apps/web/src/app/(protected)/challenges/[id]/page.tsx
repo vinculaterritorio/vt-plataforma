@@ -210,6 +210,21 @@ export default function ChallengeDetailPage() {
    * motivo del servidor se muestra a quien su rol revisa, no a la empresa.
    */
   const rolRevisa = canReviewChallenge(org?.role);
+  /*
+   * #352 (decisión del dueño del 13-10-2026, L-214). QUIÉN HACE QUÉ CON EL
+   * MATCHING lo dice el servidor en `row.matchingAccess`, con la misma regla que
+   * aplican las rutas de matching (0095). No se deduce del tipo de organización
+   * ni del rol (L-205): la Secretaría Técnica lee por admisibilidad desafíos
+   * cuyo matching no gestiona (los de una organización sin región registrada,
+   * D-13.4), y ofrecérselo daría 404 al primer clic.
+   *
+   *   · gestiona: sólo con `manage` explícito, y nunca a la invitada.
+   *   · la dueña que no gestiona ve la lista corta en LECTURA. También si el
+   *     campo falta (un API anterior a #352): falla cerrado, a menos.
+   *   · quien sólo revisa desde otra organización: nada de matching.
+   */
+  const gestionaMatching = !invitada && row?.matchingAccess === 'manage';
+  const sigueMatching = !ajeno && !gestionaMatching;
   /** Hay una decisión pendiente y el servidor dijo que quien mira puede tomarla. */
   const decide = row?.status === 'submitted' && row.puedeDecidirAdmisibilidad === true;
   const locked = row !== null && row.status !== 'draft';
@@ -677,7 +692,10 @@ export default function ChallengeDetailPage() {
         /* Quién lo ve y por qué, dicho en la ficha: lo lees porque te lo
            enviaron a revisar, y sólo para eso. */
         <p className={ficha.caption}>
-          <strong>Sólo lectura.</strong> Lo ves porque {presentadoPor} lo envió a
+          {/* #352. Con el matching a su cargo, «sólo lectura» a secas
+              contradiría la herramienta de más abajo: lo que no se edita es
+              el contenido. */}
+          <strong>{gestionaMatching ? 'Contenido de sólo lectura.' : 'Sólo lectura.'}</strong> Lo ves porque {presentadoPor} lo envió a
           la revisión de admisibilidad de {conPunto(orgName)}{' '}
           {/* «Y decidir» sólo si hay algo que decidir y el servidor dijo que
               quien mira puede (#350): a quien creó el desafío no se le promete
@@ -687,6 +705,17 @@ export default function ChallengeDetailPage() {
           {decide
             ? 'Puedes leerlo, con su necesidad de origen y sus documentos, y decidir su admisibilidad.'
             : 'Puedes leerlo, con su necesidad de origen y sus documentos.'}
+          {/* #352. Lo dice el servidor (`matchingAccess`): no basta con ser
+              Secretaría Técnica, hace falta que el desafío esté publicado y
+              sea de su región registrada. El enlace lleva a la herramienta,
+              que a 390 px queda varias pantallas más abajo. */}
+          {gestionaMatching && (
+            <>
+              {' '}Además, {orgName} gestiona su matching: busca capacidades,
+              decide la lista corta e invita, en{' '}
+              <a href="#matching-titulo">Quién puede ayudar</a>.
+            </>
+          )}
         </p>
       ) : (
         <>
@@ -773,25 +802,64 @@ export default function ChallengeDetailPage() {
           />
         ))}
 
-      {/* Matching, financiamiento y proyectos son de la organización dueña: a
-          quien revisa desde otra no se le muestran. */}
-      {!ajeno && (
-      <>
       {/* M04. Vive dentro del desafio porque es donde la pregunta tiene
-          sentido: «quien puede ayudarme con esto». */}
+          sentido: «quien puede ayudarme con esto». #352: la ve quien gestiona
+          el matching (la Secretaría Técnica, aunque el desafío sea de otra
+          organización) y la dueña, que lo sigue en lectura. A quien sólo
+          revisa desde otra organización no se le muestra. */}
+      {(gestionaMatching || sigueMatching) && (
       <section className={ficha.section} aria-labelledby="matching-titulo">
-        <h2 id="matching-titulo" className={ficha.sectionTitle}>Quién puede ayudar</h2>
-        <p className={ficha.caption}>
-          Capacidades de tu institución y de las que otras han compartido con el
-          ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
-          y ahí queda registrado quién lo decidió.
-        </p>
-        {row.status === 'published' || row.status === 'closed' ? (
-          <ChallengeMatching challengeId={params.id} />
+        <h2 id="matching-titulo" className={ficha.sectionTitle}>
+          Quién puede ayudar
+        </h2>
+        {gestionaMatching && ajeno ? (
+          /* Guardar ≠ publicar: lo que hace aquí la Secretaría Técnica queda a
+             nombre de la empresa, y la empresa lo ve. Se dice antes de actuar. */
+          <p className={ficha.caption}>
+            Tu organización gestiona el matching de este desafío. Busca entre las
+            capacidades compartidas con el ecosistema: sólo se pueden proponer las
+            que {presentadoPor} también puede ver. Lo que propongas, pases a la
+            lista corta o invites queda a nombre de {presentadoPor}, que ve la
+            lista corta y el estado de cada invitación. Proponer no invita a
+            nadie: primero pasan a la lista corta, y ahí queda registrado quién
+            lo decidió.
+          </p>
+        ) : gestionaMatching ? (
+          <p className={ficha.caption}>
+            Capacidades de tu institución y de las que otras han compartido con el
+            ecosistema. Proponer no invita a nadie: primero pasan a la lista corta,
+            y ahí queda registrado quién lo decidió.
+          </p>
         ) : (
+          /* #352. La empresa: quién gestiona y qué ve ella. */
+          <p className={ficha.caption}>
+            <strong>Quién gestiona:</strong> la Secretaría Técnica de la región
+            busca capacidades para este desafío, decide la lista corta e invita.{' '}
+            <strong>Qué ves:</strong> la lista corta y el estado de cada
+            invitación.
+          </p>
+        )}
+        {row.status === 'published' || row.status === 'closed' ? (
+          <ChallengeMatching
+            challengeId={params.id}
+            modo={gestionaMatching ? 'gestion' : 'lectura'}
+          />
+        ) : gestionaMatching ? (
           <p className={ficha.caption}>Envía el desafío a matching desde su ciclo de revisión para proponer capacidades candidatas.</p>
+        ) : (
+          <p className={ficha.caption}>
+            Cuando envíes el desafío a matching desde su ciclo de revisión, la
+            Secretaría Técnica podrá buscar capacidades para él.
+          </p>
         )}
       </section>
+      )}
+
+      {/* Financiamiento y proyectos son de la organización dueña: a quien
+          revisa desde otra —también a quien gestiona su matching— no se le
+          muestran. */}
+      {!ajeno && (
+      <>
 
       {/* VT-M13-RF-005 «matching con empresas, proyectos o desafios». El API
           acepta subjectType=challenge desde 0018 y no habia pantalla: un

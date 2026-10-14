@@ -117,6 +117,9 @@ export interface ReceivedInvitation {
   capabilityTitle: string | null;
 }
 
+/** Qué hace con el matching la organización activa (#352). Ver `Challenge.matchingAccess`. */
+export type ChallengeMatchingAccess = "manage" | "shortlist";
+
 /** Cómo se cerró un desafío (#350, E1). Ver `Challenge.closedAs`. */
 export type ChallengeClosedAs = "withdrawn_from_review" | "inadmissible" | "closed";
 
@@ -141,6 +144,14 @@ export interface Challenge {
    */
   access?: ChallengeAccess;
   visibleTo?: ChallengeVisibleTo;
+  /**
+   * #352. Qué hace con el matching la organización activa: `manage` lo
+   * gestiona (la Secretaría Técnica de la región, por la 0095), `shortlist` lo
+   * sigue (la dueña: lista corta e invitaciones), `null` no lo lee. Lo calcula
+   * el servidor; la pantalla decide con esto qué ofrece. Opcional por lo mismo
+   * que `access`.
+   */
+  matchingAccess?: ChallengeMatchingAccess | null;
   /**
    * #350. Quien mira puede decidir la admisibilidad en
    * `POST /challenges/{id}/actions/review`: el desafío está `submitted`, lo lee

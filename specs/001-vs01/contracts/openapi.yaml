@@ -6854,6 +6854,33 @@ components:
           readOnly: true
           enum: [owner, admissibility_review, invitation]
           description: "Por qué lee este desafío la organización activa. owner: es suyo. admissibility_review: se lo enviaron a revisar (0081): lee y decide en actions/review. invitation: la invitaron a colaborar (0089): sólo lee, y responde su invitación en /collaboration-invitations/{id}/actions/respond"
+        # #352 (decisión del dueño del 13-10-2026, L-214). Lo devuelve
+        # `comoDesafio` en TODAS las respuestas de /challenges, como `access`, y
+        # por lo mismo no está en `required`: POST /needs/{id}/actions/convert
+        # arma su Challenge aparte y no lo trae.
+        matchingAccess:
+          type: string
+          nullable: true
+          readOnly: true
+          enum: [manage, shortlist, null]
+          description: >-
+            Qué hace con el matching de este desafío la organización activa,
+            calculado en el servidor. manage: lo gestiona (buscar compatibles,
+            proponer, lista corta, descartar e invitar); es la Secretaría
+            Técnica (organization.kind = operador) sobre un desafío published de
+            otra organización de su misma región declarada —lo decide la base
+            con el alcance de matching de la 0095, el mismo que aceptan esas
+            rutas—, o un operador sobre su propio desafío. shortlist: la
+            organización dueña lo sigue; lee la lista corta y el estado de cada
+            invitación, y el matching lo gestiona la Secretaría Técnica. null:
+            no lee el matching (quien sólo revisa la admisibilidad desde otra
+            organización, y la invitada). La interfaz decide con este campo qué
+            ofrece, no con el tipo de organización ni con el rol. Hasta #353 las
+            rutas de matching siguen aceptando que la dueña proponga, descarte e
+            invite (la 0095 es aditiva): shortlist describe lo decidido por el
+            dueño, no lo que hoy niega el API. Que sea manage no promete el 2xx:
+            si el desafío se cierra o la organización cambia de región, las
+            rutas responden 404.
         # #350 (concilio del 13-10-2026). El par lo devuelve `comoDesafio` en
         # TODAS las respuestas de /challenges, como `access` y `visibleTo`, y por
         # lo mismo que ellos no está en `required`: POST

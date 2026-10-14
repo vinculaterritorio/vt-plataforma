@@ -334,7 +334,7 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       await migrador.comoOrg(org, `DELETE FROM match_candidate WHERE challenge_id = ANY ($1::uuid[])`, [desafios]);
       await migrador.comoOrg(org, `DELETE FROM challenge WHERE id = ANY ($1::uuid[])`, [desafios]);
     }
-    for (const org of [ORG_UBB, ORG_UNACH, OPERADOR]) {
+    for (const org of [ORG_UBB, ORG_UNACH, OPERADOR, EMPRESA]) {
       await migrador.comoOrg(org, `DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
     }
     const todas = propias.map((o) => o.org);
@@ -462,6 +462,46 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       expect(e.detail.organizationId, e.event_type).toBe(EMPRESA);
     }
     expect(await eventosDeMatching(EMPRESA)).toEqual([]);
+  });
+
+  /*
+   * #352. La pantalla decide qué ofrece con `matchingAccess`, que calcula el
+   * servidor con la MISMA política que las rutas de matching (la 0095). Se
+   * mide aquí, contra esas rutas y con las mismas organizaciones: lo que la
+   * ficha dice que se gestiona es lo que las rutas aceptan, y lo que dice que no,
+   * lo que responden con 404.
+   */
+  it("#352: la ficha y el listado dicen qué hace cada organización con el matching, con la misma regla que las rutas", async () => {
+    type Ficha = { id: string; access: string; matchingAccess: string | null };
+    const ficha = async (desafio: string, sid: string) => ok<Ficha>(await pedir(`/challenges/${desafio}`, sid));
+
+    // Gestiona: el operador de la región de la empresa, sobre lo publicado.
+    expect(await ficha(p, SID_OPERADOR)).toMatchObject({ access: "admissibility_review", matchingAccess: "manage" });
+    // Lo sigue: la dueña lee la lista corta y las invitaciones.
+    expect(await ficha(p, SID_EMPRESA)).toMatchObject({ access: "owner", matchingAccess: "shortlist" });
+    // La invitada no lee el matching del desafío: lee su invitación.
+    expect(await ficha(p, SID_UNIVERSIDAD)).toMatchObject({ access: "invitation", matchingAccess: null });
+    // La Secretaría Técnica del seed LEE el desafío (la 0081 no exige región)
+    // y NO gestiona su matching (la 0095 sí): sus rutas le dan 404, y la ficha
+    // no se lo ofrece.
+    expect(await ficha(p, SID_ST)).toMatchObject({ access: "admissibility_review", matchingAccess: null });
+    expect((await pedir(`/challenges/${p}/candidates`, SID_ST)).status).toBe(404);
+    // En revisión, el operador lo lee para decidir; su matching todavía no existe.
+    expect(await ficha(r, SID_OPERADOR)).toMatchObject({ access: "admissibility_review", matchingAccess: null });
+    expect((await pedir(`/challenges/${r}/candidates`, SID_OPERADOR)).status).toBe(404);
+    // Publicado por una empresa SIN región: lo lee (0081) y no lo gestiona (D-13.4).
+    expect(await ficha(pSinRegion, SID_OPERADOR)).toMatchObject({ matchingAccess: null });
+    expect((await pedir(`/challenges/${pSinRegion}/candidates`, SID_OPERADOR)).status).toBe(404);
+
+    // El listado lo dice fila por fila, con la misma regla: es el camino por el
+    // que la Secretaría Técnica llega a la ficha.
+    const lista = await ok<Ficha[]>(await pedir(`/challenges?limit=100`, SID_OPERADOR));
+    const enLista = (id: string) => lista.find((f) => f.id === id);
+    expect(enLista(p), "el publicado de su región está en su listado").toMatchObject({ matchingAccess: "manage" });
+    expect(enLista(r)).toMatchObject({ matchingAccess: null });
+    expect(enLista(pSinRegion)).toMatchObject({ matchingAccess: null });
+    const deLaEmpresa = await ok<Ficha[]>(await pedir(`/challenges?limit=100`, SID_EMPRESA));
+    expect(deLaEmpresa.find((f) => f.id === p)).toMatchObject({ matchingAccess: "shortlist" });
   });
 
   it("la universidad invitada lee el desafío y responde la invitación que le envió la Secretaría Técnica", async () => {
@@ -601,6 +641,34 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     expect(ajena).toEqual(inventada);
   });
 
+  it("#352: «invitación a sí misma» es a la organización que LEE la lista, no a la dueña del desafío", async () => {
+    // La Secretaría Técnica invita a la propia empresa dueña, por una capacidad
+    // que la empresa comparte. La invitada es la empresa: ella la responde.
+    const deLaEmpresa = (
+      await migrador.comoOrg<{ id: string }>(
+        EMPRESA,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', $2, 'ecosistema') RETURNING id`,
+        [EMPRESA, `${MARCA} Línea de embalaje propia`],
+      )
+    ).rows[0]!.id;
+    const candidato = (
+      await ok<Candidato>(
+        await enviar(`/challenges/${p}/candidates`, SID_OPERADOR, { capabilityId: deLaEmpresa, origin: "manual", rationale: FUNDAMENTO }),
+        201,
+      )
+    ).id;
+    await ok(await enviar(`/match-candidates/${candidato}/actions/shortlist`, SID_OPERADOR));
+    await ok(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, {}), 201);
+
+    type ConPropia = Candidato & { invitationToOwnOrganization: boolean };
+    const vista = async (sid: string) =>
+      (await ok<ConPropia[]>(await pedir(`/challenges/${p}/candidates`, sid))).find((k) => k.id === candidato)!;
+    // Hasta #352 la Secretaría Técnica recibía `true`: se comparaba con la dueña.
+    expect((await vista(SID_OPERADOR)).invitationToOwnOrganization).toBe(false);
+    expect((await vista(SID_EMPRESA)).invitationToOwnOrganization).toBe(true);
+  });
+
   it("cerrado el desafío, la Secretaría Técnica deja de alcanzar sus candidatos", async () => {
     await ok(await enviar(`/challenges/${p}/actions/close`, SID_EMPRESA, { reason: "Ya encontramos con quien trabajar." }));
     const vara = await varaDeLoQueNoExiste(SID_OPERADOR);
@@ -608,5 +676,9 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     expect(await comparable(await enviar(`/match-candidates/${candidatoDescartado}/actions/shortlist`, SID_OPERADOR))).toEqual(
       vara.listaCorta,
     );
+    // #352: y la ficha deja de ofrecérselo. La sigue leyendo (0082: un cerrado
+    // tiene su envío), pero su matching ya no es de nadie.
+    const ficha = await ok<{ matchingAccess: string | null }>(await pedir(`/challenges/${p}`, SID_OPERADOR));
+    expect(ficha.matchingAccess).toBeNull();
   });
 });

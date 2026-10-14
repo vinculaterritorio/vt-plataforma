@@ -1163,13 +1163,19 @@ export const listarCandidatos = async (
     // invitada, y es la única que responde desde esta lista —por las demás,
     // responde la otra organización—. Sale de `invited_organization_id`, que
     // sella el motor al invitar; `false` sin invitación.
+    //
+    // «Sí misma» es la organización que LEE la lista, no la dueña del desafío
+    // (#352). Hasta la 0095 eran la misma; desde que la Secretaría Técnica lee
+    // los candidatos de un desafío ajeno, comparar con `mc.organization_id` le
+    // decía «te invitaste a ti misma» cuando invitaba a la empresa dueña. Para
+    // la dueña no cambia nada: su organización es `mc.organization_id`.
     return rows(
       await t.query(
         `SELECT mc.*, c.title AS capability_title, c.subject_type, o.legal_name,
                 i.id AS invitation_id, i.status AS invitation_status,
                 i.expires_at AS invitation_expires_at,
                 i.responded_side AS invitation_responded_side,
-                COALESCE(i.invited_organization_id = mc.organization_id, false)
+                COALESCE(i.invited_organization_id = $2::uuid, false)
                   AS invitation_to_own_organization
            FROM match_candidate mc
            JOIN capability c   ON c.id = mc.capability_id
@@ -1183,7 +1189,7 @@ export const listarCandidatos = async (
                 ) i ON true
           WHERE mc.challenge_id = $1
           ORDER BY mc.status, mc.created_at`,
-        [challengeId],
+        [challengeId, ctx.organizationId],
       ),
     );
   });
@@ -1355,6 +1361,39 @@ export const contarOrganizacionesInvitadas = async (
     );
     for (const f of filas) porDesafio.set(String(f.challenge_id), Number(f.n));
     return porDesafio;
+  });
+};
+
+/**
+ * #352. De estos desafíos AJENOS, cuáles gestiona en su matching la
+ * organización del contexto. La respuesta es la de la BASE: se pregunta con el
+ * alcance de matching declarado, el mismo que usan las seis operaciones que lo
+ * declaran (`enElMatchingDelDesafio`), así que lo que la ficha ofrece y lo que
+ * las rutas aceptan salen de la misma política (0095): publicado, organización
+ * `operador` y misma región DECLARADA por las dos (D-13.4).
+ *
+ * Existe para que la pantalla no decida por el tipo de organización ni por el
+ * rol (L-205): la Secretaría Técnica LEE por el alcance de admisibilidad
+ * desafíos que no gestiona —la 0081 no exige región; la 0095 sí—, y una ficha
+ * que ofreciera el matching a todo lo que lee daría 404 al primer clic.
+ *
+ * Los propios no se cuentan aquí: el lado de la dueña lo decide `comoDesafio`.
+ */
+export const desafiosCuyoMatchingGestiona = async (
+  tx: Tx,
+  ctx: RequestContext,
+  challengeIds: readonly string[],
+): Promise<Set<string>> => {
+  const ids = challengeIds.filter((id) => ES_UUID.test(id));
+  if (ids.length === 0 || !gestionaElMatching(ctx)) return new Set();
+  return withMatchingManagementContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(`SELECT id FROM challenge WHERE id = ANY ($1::uuid[]) AND organization_id <> $2`, [
+        ids,
+        ctx.organizationId,
+      ]),
+    );
+    return new Set(filas.map((f) => String(f.id)));
   });
 };
 

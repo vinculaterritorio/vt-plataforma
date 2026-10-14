@@ -395,6 +395,30 @@ describe('lista de desafíos · enviados a la revisión de esta organización (0
 });
 
 /**
+ * #352. El camino de la Secretaría Técnica a la herramienta de matching: en su
+ * lista, la fila de un desafío ajeno dice si gestiona su matching. Lo dice el
+ * servidor (`matchingAccess`), no el tipo de organización.
+ */
+describe('lista de desafíos · qué desafíos ajenos gestiona en su matching (#352)', () => {
+  it('con `manage` lo dice en la fila; sin él, no; y el enlace sigue siendo el título', async () => {
+    vi.mocked(listChallenges).mockResolvedValue([
+      fila({ id: 'ch-g', title: 'Gestionado', status: 'published', ownedByActiveOrganization: false, organizationName: 'Agrícola Las Vegas Ltda.', matchingAccess: 'manage' }),
+      fila({ id: 'ch-n', title: 'Sólo leído', status: 'published', ownedByActiveOrganization: false, organizationName: 'Empresa sin región', matchingAccess: null }),
+    ]);
+    const { container } = render(<ChallengesList />);
+    await waitFor(() => expect(screen.getByRole('table')).toBeDefined());
+    const filas = screen.getAllByRole('row').slice(1);
+    const deLaFila = (titulo: string) => filas.find((r) => within(r).queryByRole('link', { name: titulo }))!;
+    expect(
+      within(deLaFila('Gestionado')).getByText('Presentado por Agrícola Las Vegas Ltda. · Tu organización gestiona su matching'),
+    ).toBeDefined();
+    expect(within(deLaFila('Sólo leído')).queryByText(/gestiona su matching/)).toBeNull();
+    expect(within(deLaFila('Gestionado')).getByRole('link').textContent).toBe('Gestionado');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+/**
  * 0089 (#343), criterio de la issue: la pantalla deja de decir «Ecosistema» de
  * un desafío publicado y dice quién puede verlo. Enviar a matching pone
  * `visibility = 'ecosystem'` y ninguna política consulta esa columna; quién lo

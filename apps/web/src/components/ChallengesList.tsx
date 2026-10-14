@@ -439,6 +439,10 @@ export function ChallengesList({
                   <span className={styles.presentadoPor}>
                     Presentado por {ch.organizationName ?? 'otra organización'}
                     {ch.status === 'submitted' ? ' · Para revisar su admisibilidad' : ''}
+                    {/* #352. El camino de la Secretaría Técnica a la
+                        herramienta: lo dice el servidor fila por fila, con la
+                        regla de las rutas de matching (0095). */}
+                    {ch.matchingAccess === 'manage' ? ' · Tu organización gestiona su matching' : ''}
                   </span>
                 )}
               </td>

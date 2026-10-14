@@ -243,7 +243,7 @@ describe('#280 · ChallengeMatching — proponer y descartar', () => {
 
   it('MIN_MOTIVO_DESCARTE_CANDIDATO', async () => {
     matching.listCandidates.mockResolvedValue([candidato]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     fireEvent.click(await screen.findByRole('button', { name: /^Descartar$/ }));
     await comprobarMinimo({
       campo: () => screen.getByLabelText(/Por qué se descarta/),
@@ -263,7 +263,7 @@ describe('#280 · ChallengeMatching — proponer y descartar', () => {
         validationStatus: 'validada',
       },
     ]);
-    const { container } = render(<ChallengeMatching challengeId="ch-1" />);
+    const { container } = render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     fireEvent.click(await screen.findByRole('button', { name: /^buscar$/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Proponer como candidata/ }));
     await comprobarMinimo({
