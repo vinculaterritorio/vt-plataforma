@@ -1123,6 +1123,56 @@ test('#363 C: el precio — una línea que EMPIEZA por barra dentro de un cuerpo
   }
 });
 
+// ── D · #363: un bloque sin expectativa legible no falla en silencio ───────
+// La salida REAL de `m10-ambito-y-firma.sql` antes de #363, con el archivo de
+// entonces: el (l) aborta la transacción y lo que sigue —su SELECT y el UPDATE
+// entero del (m)— sólo da «current transaction is aborted». El juez anterior:
+// «10 de 10 bloques · 3 sin expectativa legible · mínimo declarado 10», exit 0.
+
+const M10_ANTES = fileURLToPath(new URL('./fixtures/juez-m10-antes-de-363/', import.meta.url));
+const m10Antes = (nombre) => readFileSync(join(M10_ANTES, nombre), 'utf8');
+
+test('#363 D: la salida real de m10 antes del arreglo es roja — (l) y (m) arrastran una transacción abortada (antes: verde)', () => {
+  const r = juzgar({
+    suite: m10Antes('m10-ambito-y-firma.sql'),
+    salida: m10Antes('salida.out'),
+    errores: m10Antes('salida.err'),
+  });
+  assert.equal(r.codigo, 1, r.texto);
+  assert.match(r.texto, /^suite\.sql: 10 de 10 bloques · 3 sin expectativa legible · mínimo declarado 10 — /);
+  assert.match(r.texto, /«\(l\) pero SI veria una de plataforma» \(sin expectativa legible\) arrastra una transacción abortada en 2 sentencia\(s\)/);
+  assert.match(r.texto, /«\(m\) Agricola intenta ESCRIBIR sobre la medicion de UnACh» \(sin expectativa legible\) arrastra una transacción abortada en 1 sentencia\(s\)/);
+});
+
+/** Un bloque rotulado que pasa y uno sin expectativa legible, con `cuerpo` y lo que psql dijo de él. */
+const conCiego = (cuerpo = 'SELECT count(*) FROM t;\n') =>
+  '-- juez: al menos 1 PASA\n\\set ON_ERROR_STOP off\nBEGIN;\n' + // 1-3
+  "\\echo '=== (1) EL LADO QUE DEBE PASAR: leer lo propio ==='\nSELECT 1;\n" + // 4-5
+  "\\echo '=== (2) Agricola no ve lo de UnACh ==='\n" + // 6
+  cuerpo; // 7…
+const CIEGO_SALIDA = '=== (1) EL LADO QUE DEBE PASAR: leer lo propio ===\n=== (2) Agricola no ve lo de UnACh ===\n';
+
+test('#363 D: un ARRASTRE dentro de un bloque sin expectativa legible es rojo (antes: verde)', () => {
+  const r = juzgar({
+    suite: conCiego(),
+    salida: CIEGO_SALIDA,
+    errores: 'psql:<stdin>:7: ERROR:  current transaction is aborted, commands ignored until end of transaction block\n',
+  });
+  assert.equal(r.codigo, 1);
+  assert.equal(
+    r.texto,
+    'suite.sql: 1 de 1 bloques · 1 sin expectativa legible · mínimo declarado 1 — 1 problema(s)\n' +
+      '    · «Agricola no ve lo de UnACh» (sin expectativa legible) arrastra una transacción abortada en 1 sentencia(s): ' +
+      'no llegó a ejecutar lo suyo\n',
+  );
+});
+
+test('#363 D: el control — un bloque sin expectativa legible y sin ERROR sigue sin juzgarse, ni a favor ni en contra', () => {
+  const r = juzgar({ suite: conCiego(), salida: CIEGO_SALIDA + ' count \n-------\n     0\n(1 row)\n' });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques · 1 sin expectativa legible · mínimo declarado 1\n');
+  assert.equal(r.codigo, 0);
+});
+
 // ── Las suites de verdad ────────────────────────────────────────────────────
 
 const DECLARACION = /^\s*--\s*juez\s*:/i;

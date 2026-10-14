@@ -1063,6 +1063,23 @@ process.stdin.on("end", () => {
     } else bien += 1;
   }
 
+  // Un bloque sin expectativa legible no se juzga por lo que imprime: su
+  // resultado esperado está en prosa. Pero un ARRASTRE dentro de él sí dice algo
+  // que no necesita expectativa: el bloque no llegó a ejecutar lo suyo (#363).
+  // Medido en `m10-ambito-y-firma.sql`: el (l) abortaba la transacción, su
+  // SELECT y el UPDATE entero del (m) sólo daban «current transaction is
+  // aborted», y la suite decía «10 de 10 bloques» en verde. El (m), «otra
+  // organización no escribe la medición ajena», no había medido nada nunca.
+  for (const bloque of ciegos) {
+    if (!bloque.visto) continue; // va entre los que no salieron, abajo
+    if (bloque.arrastre.length > 0) {
+      problemas.push(
+        `«${bloque.titulo}» (sin expectativa legible) arrastra una transacción abortada en ` +
+          `${bloque.arrastre.length} sentencia(s): no llegó a ejecutar lo suyo`,
+      );
+    }
+  }
+
   // Un bloque cuyo rótulo no salió no corrió (#361). Antes, un bloque «DEBE
   // PASAR» que no llegó a ejecutarse se daba por bueno —no tenía ERROR—, y
   // `m12-el-gasto-no-se-edita.sql` cortada antes del (10) daba «10 de 10».
