@@ -14,6 +14,7 @@
  */
 import { describe, it, expect } from "vitest";
 import type { RequestContext } from "@vt/contracts";
+import { GlobalExceptionFilter } from "../../app.module";
 import {
   proponerCandidato,
   buscarCompatibles,
@@ -874,6 +875,60 @@ describe("la organización invitada (0089, #343)", () => {
       const upd = calls.find((c) => c.sql.includes("UPDATE collaboration_invitation"))!;
       expect(upd.params[4], nombre).toBeNull();
       expect(calls.some((c) => c.sql.includes("INSERT INTO audit_event")), nombre).toBe(false);
+    }
+  });
+
+  it("una respuesta con otra hora que la de su transacción sale como 409 con qué hacer, por los dos lados (0094, #360)", async () => {
+    // Hoy no se alcanza por el API (los dos UPDATE escriben `now()`): se provoca
+    // aquí la restricción exacta de la 0094, 23514 con su nombre, y se pasa lo
+    // que lanza el servicio por el filtro global para leer el estado HTTP.
+    for (const [nombre, leida, contexto, id, propia] of [
+      ["quien invita", INVITACION_PROPIA, conPersona(ctx), "inv-1", true],
+      ["la invitada", recibida, conPersona(invitada), INVITACION, false],
+    ] as const) {
+      const calls: Call[] = [];
+      const tx = {
+        calls,
+        query(sql: string, params: unknown[] = []) {
+          calls.push({ sql, params });
+          if (/UPDATE collaboration_invitation/.test(sql)) {
+            return Promise.reject(
+              Object.assign(new Error("La respuesta a una invitación lleva la hora en que se da."), {
+                code: "23514",
+                constraint: "collaboration_invitation_respuesta_con_su_hora",
+              }),
+            );
+          }
+          if (/FROM collaboration_invitation WHERE id/.test(sql)) return Promise.resolve(propia ? [leida] : []);
+          if (/FROM collaboration_invitation i/.test(sql)) return Promise.resolve(propia ? [] : [leida]);
+          return Promise.resolve([{ id: "x" }]);
+        },
+      };
+      const error = await responderInvitacion(tx, contexto, id, "aceptada").catch((e) => e);
+      expect(error, nombre).toMatchObject({ code: "VT_CONFLICT" });
+      expect(String(error.message), nombre).toMatch(/la pone la plataforma en el momento de responder/);
+      expect(String(error.message), nombre).toMatch(/vuelve a enviar la respuesta/);
+      expect(String(error.message), nombre).not.toContain("collaboration_invitation_");
+      expect(calls.some((c) => c.sql.includes("INSERT INTO audit_event")), nombre).toBe(false);
+
+      let estado = 0;
+      let enviado: any = null;
+      const res: any = {
+        headersSent: false,
+        getHeader: () => undefined,
+        setHeader: () => undefined,
+        status: (s: number) => ((estado = s), res),
+        json: (c: unknown) => ((enviado = c), res),
+      };
+      const anfitrion: any = {
+        switchToHttp: () => ({
+          getResponse: () => res,
+          getRequest: () => ({ correlationId: "corr-360", route: { path: "/api/v1/invitations/:id/respond" }, method: "POST" }),
+        }),
+      };
+      new GlobalExceptionFilter().catch(error, anfitrion);
+      expect(estado, nombre).toBe(409);
+      expect(enviado?.error?.code, nombre).toBe("VT_CONFLICT");
     }
   });
 

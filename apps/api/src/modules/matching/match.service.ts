@@ -186,10 +186,24 @@ const SIN_PERSONA_EN_LA_SESION =
   "No se pudo registrar la respuesta porque tu sesión no identifica a una persona. " +
   "Vuelve a iniciar sesión e inténtalo de nuevo.";
 
-const SIN_PERSONA: Readonly<Record<string, Traduccion>> = {
+/**
+ * Q-5 del CONTRA de #343 (0094, #360). La hora de una respuesta es `now()` de
+ * su transacción, también para quien invita. Los dos `UPDATE` de abajo la
+ * escriben así en la misma sentencia, de modo que hoy no se alcanza: es la
+ * frase para un camino futuro que la pase como parámetro, en vez de un 500.
+ */
+const RESPUESTA_FUERA_DE_HORA =
+  "No se pudo registrar la respuesta: su hora la pone la plataforma en el momento de responder, " +
+  "y llegó con otra. No quedó nada registrado; vuelve a enviar la respuesta.";
+
+const COMUNES_A_LA_RESPUESTA: Readonly<Record<string, Traduccion>> = {
   collaboration_invitation_responde_la_persona_de_la_sesion: {
     mensaje: SIN_PERSONA_EN_LA_SESION,
     codigo: ErrorCodes.AUTH_REQUIRED,
+  },
+  collaboration_invitation_respuesta_con_su_hora: {
+    mensaje: RESPUESTA_FUERA_DE_HORA,
+    codigo: ErrorCodes.CONFLICT,
   },
 };
 
@@ -213,7 +227,7 @@ const RECHAZOS_AL_RESPONDER: Readonly<Record<string, Traduccion>> = {
     mensaje: DESAFIO_YA_NO_ABIERTO,
     codigo: ErrorCodes.CONFLICT,
   },
-  ...SIN_PERSONA,
+  ...COMUNES_A_LA_RESPUESTA,
 };
 
 /**
@@ -228,7 +242,7 @@ const RECHAZOS_AL_ANOTAR: Readonly<Record<string, Traduccion>> = {
     mensaje: YA_NO_ADMITE_RESPUESTA,
     codigo: ErrorCodes.CONFLICT,
   },
-  ...SIN_PERSONA,
+  ...COMUNES_A_LA_RESPUESTA,
 };
 
 /**
