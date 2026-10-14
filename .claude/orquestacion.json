@@ -91,7 +91,7 @@
       "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0095",
+    "siguiente_libre": "0098",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
@@ -116,6 +116,22 @@
       "issue": 343,
       "quien": "agente backend",
       "estado": "en main y aplicada en producción (14-10-2026, 81 de 81 recibos, sello ffebe117, L-218)"
+    },
+    "0095": {
+      "issue": 351,
+      "quien": "rescate del PR #362 (etiqueta rescate/pr362-lucid-gates-20261014)",
+      "estado": "escrita y sellada en la etiqueta; sin integrar; entrará RETENIDA",
+      "fichero": "0095_el_matching_lo_gestiona_la_secretaria_tecnica.sql"
+    },
+    "0096": {
+      "issue": 357,
+      "quien": "agente backend",
+      "estado": "reservada el 14-10: CHECK responded_at >= sent_at y guarda de plazo en el disparador"
+    },
+    "0097": {
+      "issue": 355,
+      "quien": "agente backend",
+      "estado": "reservada el 14-10: relación de observación del gobierno regional (opción B del concilio del 14-10)"
     }
   },
   "produccion": {
