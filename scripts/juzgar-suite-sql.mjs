@@ -178,8 +178,33 @@ const MENSAJE_PSQL = /^psql:[^:]*:(\d+):\s*(.*)$/;
  * `m01-auditoria-de-membresia.sql`, «2 PASA, 0 FALLA» de nueve casos; con
  * `m12-el-gasto-no-se-edita.sql`, «10 de 10 bloques» con el bloque (10) sin
  * correr—. Un corte es rojo, declare la suite su mínimo o no.
+ *
+ * ANCLADO (CONTRA de #361, H-9; #363). Las frases se buscaban en cualquier parte
+ * de cualquier línea de stderr, y psql escribe SIN prefijo las líneas DETAIL,
+ * HINT y CONTEXT que siguen a un ERROR. Medido el 14-10-2026: un ERROR esperado
+ * con `DETAIL:  server closed the connection unexpectedly` —un RAISE, un dblink,
+ * un postgres_fdw— se leía como corte, y un bloque «DEBE FALLAR» que fallaba bien
+ * daba rojo. Así que ahora:
+ *
+ *   · una frase de corte sólo cuenta detrás del prefijo `psql:<…>:N:`, que es
+ *     como psql escribe las suyas (las tres líneas de arriba lo llevan);
+ *   · `FATAL:` o `PANIC:` cuentan también al principio de una línea sin prefijo;
+ *   · y las líneas sin prefijo que siguen a un mensaje del motor —ERROR o aviso—
+ *     son la continuación de ese mensaje (DETAIL, HINT, CONTEXT, la segunda línea
+ *     de un texto con saltos), y no se miran: un `RAISE EXCEPTION E'…\nFATAL: …'`
+ *     tampoco es un corte.
+ *
+ * Lo que eso podría perder lo cubren dos cosas medidas: un corte real tras un
+ * ERROR escribe sus líneas CON prefijo (medido con
+ * `idle_in_transaction_session_timeout`: `psql:<stdin>:9: FATAL: …`, «server
+ * closed…» y «error: connection to server was lost», las tres después de un
+ * ERROR con DETAIL), y lo que no llegó a salir lo cuenta el mínimo declarado.
  */
-const CORTE = /^(?:FATAL|PANIC):|server closed the connection unexpectedly|connection to server was lost|no connection to the server|You are currently not connected to a database|could not (?:send|receive) data (?:to|from) server/;
+const CORTE_TRAS_PREFIJO =
+  /^(?:(?:FATAL|PANIC):|server closed the connection unexpectedly|(?:error: )?connection to server was lost|no connection to the server|You are currently not connected to a database|could not (?:send|receive) data (?:to|from) server)/;
+const CORTE_SIN_PREFIJO = /^(?:FATAL|PANIC):/;
+/** Un mensaje del motor con prefijo: lo que sigue sin prefijo es su continuación. */
+const MENSAJE_DEL_MOTOR = /^(?:ERROR|WARNING|NOTICE|INFO|LOG|DEBUG\d?):/;
 /**
  * Un error del PROPIO psql, no del motor: una metaorden que no existe
  * (`\ecco`), un `\i` de un archivo que no está. Con `ON_ERROR_STOP off` psql lo
@@ -287,6 +312,43 @@ function veredictoDeFila(fila) {
   return pasa;
 }
 
+/**
+ * Lo que psql imprime de un texto entre comillas simples de una metaorden (#363).
+ * Medido el 14-10-2026 con psql 18.6: `''` sale como una comilla; `\t`, `\n`,
+ * `\b`, `\r` y `\f`, como su carácter; `\101` (octal) y `\x41` (hexadecimal),
+ * como «A»; y una barra delante de cualquier otro carácter, como ese carácter
+ * (`\\` → `\`, `\q` → `q`).
+ */
+function desdeComillas(texto) {
+  let fuera = "";
+  for (let k = 0; k < texto.length; k++) {
+    const c = texto[k];
+    if (c === "'" && texto[k + 1] === "'") {
+      fuera += "'";
+      k++;
+      continue;
+    }
+    if (c !== "\\" || k + 1 >= texto.length) {
+      fuera += c;
+      continue;
+    }
+    const resto = texto.slice(k + 1);
+    const octal = /^[0-7]{1,3}/.exec(resto);
+    const hexa = /^x([0-9A-Fa-f]{1,2})/.exec(resto);
+    if (octal) {
+      fuera += String.fromCharCode(parseInt(octal[0], 8));
+      k += octal[0].length;
+    } else if (hexa) {
+      fuera += String.fromCharCode(parseInt(hexa[1], 16));
+      k += hexa[0].length;
+    } else {
+      fuera += { n: "\n", t: "\t", b: "\b", r: "\r", f: "\f" }[resto[0]] ?? resto[0];
+      k += 1;
+    }
+  }
+  return fuera;
+}
+
 // ── Los bloques salen del ARCHIVO, con sus rangos de línea ───────────────────
 const lineasSql = readFileSync(ruta, "utf8").split(/\r?\n/);
 const bloques = [];
@@ -294,7 +356,11 @@ lineasSql.forEach((linea, i) => {
   const m = ROTULO_SQL.exec(linea);
   if (!m || !m[1]) return;
   const bloque = {
-    titulo: m[1],
+    // El título como lo IMPRIME psql, que es con lo que se casa el rótulo de la
+    // salida (CONTRA de #361, H-8). Con el texto del archivo tal cual, un rótulo
+    // con una comilla escapada —«la clave ''id''»— no casaba con el que salía
+    // —«la clave 'id'»— y el bloque se daba por no corrido: un rojo falso.
+    titulo: desdeComillas(m[1]),
     desde: i + 1, // psql cuenta desde 1
     hasta: Infinity,
     errores: [],
@@ -533,9 +599,16 @@ process.stdin.on("end", () => {
     if (enCurso && CERO_FILAS.test(linea.trim())) enCurso.ceroFilas = true;
   });
 
+  // Tras un mensaje del motor con prefijo, lo que sigue sin prefijo es suyo
+  // —DETAIL, HINT, CONTEXT…— y no se lee como corte (H-9; ver
+  // CORTE_TRAS_PREFIJO, arriba). Ninguna otra señal se lee en esas líneas: el
+  // ERROR, el aviso y el error de psql exigen el prefijo.
+  let continuacion = false;
   for (const linea of deErrores) {
-    anota(linea);
     const mensaje = MENSAJE_PSQL.exec(linea);
+    if (!mensaje && continuacion) continue;
+    continuacion = Boolean(mensaje && MENSAJE_DEL_MOTOR.test(mensaje[2]));
+    anota(linea);
     if (mensaje && AVISO.test(mensaje[2])) {
       if (VEREDICTO_MAL.test(mensaje[2])) fallasFueraDelCauce.push(linea.trim());
       else if (VEREDICTO_BIEN.test(mensaje[2])) pasaFueraDelCauce += 1;
@@ -561,7 +634,7 @@ process.stdin.on("end", () => {
   }
 
   /**
-   * Un corte, o un error del propio psql (ver CORTE y ERROR_DE_PSQL, arriba).
+   * Un corte, o un error del propio psql (ver CORTE_TRAS_PREFIJO y ERROR_DE_PSQL, arriba).
    * Un corte deja varias líneas con el mismo número —FATAL, «server closed…»,
    * «connection … lost»—: es UN problema, y se nombra por la primera.
    */
@@ -569,7 +642,8 @@ process.stdin.on("end", () => {
     const mensaje = MENSAJE_PSQL.exec(linea);
     const texto = (mensaje ? mensaje[2] : linea).trim();
     const donde = mensaje ? mensaje[1] : "?";
-    if (CORTE.test(texto)) {
+    // Sin prefijo, sólo un FATAL o un PANIC al principio de la línea (H-9).
+    if (mensaje ? CORTE_TRAS_PREFIJO.test(texto) : CORTE_SIN_PREFIJO.test(linea)) {
       if (!cortes.has(donde)) cortes.set(donde, texto);
       return;
     }

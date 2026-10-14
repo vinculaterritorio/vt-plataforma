@@ -827,6 +827,156 @@ for (const [linea, dice] of [
   });
 }
 
+// ── Lo que cerró #363 (14-10-2026) ──────────────────────────────────────────
+// Cuatro piezas, cada una con la entrada que antes daba el resultado
+// equivocado. A y B eran rojos falsos que pasan a verde, y cada una lleva al
+// lado el control de que eso no abre un verde. C y D eran verdes que pasan a
+// rojo. Lo que dice «salida real» se midió con psql 18.6 el 14-10-2026.
+
+// ── A · H-8 del CONTRA de #361: el rótulo con una comilla escapada ─────────
+
+test('#363 A (H-8): un rótulo con una comilla escapada casa con lo que imprime psql (antes: «no salieron», un rojo falso)', () => {
+  // Salida real: `\echo '=== (1) la clave ''id'' se lee ==='` imprime «la clave 'id'».
+  const suite = "-- juez: al menos 1 PASA\n\\echo '=== (1) DEBE PASAR: la clave ''id'' se lee ==='\nSELECT 1;\n";
+  const r = juzgar({ suite, salida: "=== (1) DEBE PASAR: la clave 'id' se lee ===\n" });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques · mínimo declarado 1\n');
+  assert.equal(r.codigo, 0);
+});
+
+test('#363 A: y no abre un verde — el bloque se sigue juzgando, y un rótulo que no salió sigue sin correr', () => {
+  const suite = "-- juez: al menos 1 PASA\n\\echo '=== (1) DEBE FALLAR: la clave ''id'' no se reescribe ==='\nUPDATE t SET id = 2;\n";
+  const rotulo = "=== (1) DEBE FALLAR: la clave 'id' no se reescribe ===\n";
+
+  const sinRechazo = juzgar({ suite, salida: rotulo + 'UPDATE 1\n' });
+  assert.equal(sinRechazo.codigo, 1);
+  assert.match(sinRechazo.texto, /«DEBE FALLAR: la clave 'id' no se reescribe» \(líneas 2-fin\) no fue rechazado por el motor/);
+
+  const noSalio = juzgar({ suite, salida: '' });
+  assert.equal(noSalio.codigo, 1);
+  assert.match(noSalio.texto, /1 de 1 bloque\(s\) no salieron en la salida, desde «DEBE FALLAR: la clave 'id' no se reescribe»/);
+
+  // Lo que psql NO imprime no casa: el texto del archivo, con sus dos comillas, no es el rótulo.
+  const comoEnElArchivo = juzgar({
+    suite,
+    salida: "=== (1) DEBE FALLAR: la clave ''id'' no se reescribe ===\n",
+    errores: 'psql:<stdin>:3: ERROR:  permission denied for table t\n',
+  });
+  assert.equal(comoEnElArchivo.codigo, 1);
+  assert.match(comoEnElArchivo.texto, /no salieron en la salida/);
+});
+
+test('#363 A: las barras de una cadena de psql se leen como las imprime psql (medido: \\t, octal, hexadecimal, \\\\)', () => {
+  const suite = "-- juez: al menos 1 PASA\n\\echo '=== (1) DEBE PASAR: a\\tb \\101 \\x41 c\\\\d ==='\nSELECT 1;\n";
+  const r = juzgar({ suite, salida: '=== (1) DEBE PASAR: a\tb A A c\\d ===\n' });
+  assert.equal(r.texto, 'suite.sql: 1 de 1 bloques · mínimo declarado 1\n');
+  assert.equal(r.codigo, 0);
+});
+
+// ── B · H-9: un ERROR esperado que nombra una conexión no es un corte ──────
+// psql escribe SIN prefijo las líneas DETAIL, HINT y CONTEXT de un ERROR, y el
+// juez buscaba las frases de corte en cualquier parte de cualquier línea.
+
+const H9_SUITE =
+  '-- H-9: errores ESPERADOS cuyo DETAIL, HINT o CONTEXT nombran una conexión.\n' +
+  '-- juez: al menos 4 PASA\n' +
+  '\\set ON_ERROR_STOP off\n' +
+  "\\echo '=== (1) DEBE FALLAR: el DETAIL nombra una conexion cerrada ==='\n" +
+  "DO $$ BEGIN RAISE EXCEPTION 'el otro servidor no responde' USING DETAIL = 'server closed the connection unexpectedly'; END $$;\n" +
+  "\\echo '=== (2) DEBE FALLAR: el HINT nombra una conexion perdida ==='\n" +
+  "DO $$ BEGIN RAISE EXCEPTION 'el otro servidor no responde' USING HINT = 'connection to server was lost'; END $$;\n" +
+  "\\echo '=== (3) DEBE FALLAR: el CONTEXT nombra una conexion ==='\n" +
+  "DO $$ BEGIN EXECUTE 'SELECT 1/0 -- could not receive data from server'; END $$;\n" +
+  "\\echo '=== (4) DEBE FALLAR: un mensaje de dos lineas, la segunda empieza por FATAL ==='\n" +
+  "DO $$ BEGIN RAISE EXCEPTION E'el otro servidor no responde\\nFATAL:  terminating connection due to administrator command'; END $$;\n";
+const H9_SALIDA =
+  '=== (1) DEBE FALLAR: el DETAIL nombra una conexion cerrada ===\n' +
+  '=== (2) DEBE FALLAR: el HINT nombra una conexion perdida ===\n' +
+  '=== (3) DEBE FALLAR: el CONTEXT nombra una conexion ===\n' +
+  '=== (4) DEBE FALLAR: un mensaje de dos lineas, la segunda empieza por FATAL ===\n';
+/** Salida real, byte a byte. */
+const H9_ERRORES =
+  'psql:<stdin>:5: ERROR:  el otro servidor no responde\n' +
+  'DETAIL:  server closed the connection unexpectedly\n' +
+  'CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n' +
+  'psql:<stdin>:7: ERROR:  el otro servidor no responde\n' +
+  'HINT:  connection to server was lost\n' +
+  'CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n' +
+  'psql:<stdin>:9: ERROR:  division by zero\n' +
+  'CONTEXT:  SQL statement "SELECT 1/0 -- could not receive data from server"\n' +
+  'PL/pgSQL function inline_code_block line 1 at EXECUTE\n' +
+  'psql:<stdin>:11: ERROR:  el otro servidor no responde\n' +
+  'FATAL:  terminating connection due to administrator command\n' +
+  'CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n';
+
+test('#363 B (H-9): un ERROR esperado cuyo DETAIL, HINT o CONTEXT nombra una conexión no es un corte (salida real; antes: rojo falso)', () => {
+  const r = juzgar({ suite: H9_SUITE, salida: H9_SALIDA, errores: H9_ERRORES });
+  assert.equal(r.texto, 'suite.sql: 4 de 4 bloques · mínimo declarado 4\n');
+  assert.equal(r.codigo, 0);
+});
+
+/** Salida real: la sesión ociosa dentro de una transacción, echada por el servidor tras un ERROR con DETAIL. */
+const CORTE_TRAS_ERROR_SUITE =
+  '-- Corte real: la sesión queda ociosa dentro de una transacción y el servidor la echa.\n' +
+  '-- juez: al menos 2 PASA\n' +
+  '\\set ON_ERROR_STOP off\n' +
+  "SET idle_in_transaction_session_timeout = '500ms';\n" +
+  'BEGIN;\n' +
+  "SELECT 'PASA  C-1 (uno)' AS resultado;\n" +
+  "DO $$ BEGIN RAISE EXCEPTION 'un error esperado' USING DETAIL = 'antes del corte'; END $$;\n" +
+  '\\! sleep 2\n' +
+  "SELECT 'PASA  C-2 (dos)' AS resultado;\n" +
+  "SELECT 'PASA  C-3 (tres)' AS resultado;\n";
+const CORTE_TRAS_ERROR_SALIDA = 'SET\nBEGIN\n    resultado    \n-----------------\n PASA  C-1 (uno)\n(1 row)\n\n';
+const CORTE_TRAS_ERROR_ERRORES =
+  'psql:<stdin>:7: ERROR:  un error esperado\n' +
+  'DETAIL:  antes del corte\n' +
+  'CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE\n' +
+  'psql:<stdin>:9: FATAL:  terminating connection due to idle-in-transaction timeout\n' +
+  'psql:<stdin>:9: server closed the connection unexpectedly\n' +
+  '\tThis probably means the server terminated abnormally\n' +
+  '\tbefore or while processing the request.\n' +
+  'psql:<stdin>:9: error: connection to server was lost\n';
+
+test('#363 B: y no abre un verde — un corte real DESPUÉS de un ERROR con DETAIL sigue siendo rojo (salida real)', () => {
+  // El `\! sleep 2` deja la sesión ociosa para que el servidor la eche; la regla
+  // de C también lo marca, y eso no tapa el corte.
+  const r = juzgar({ suite: CORTE_TRAS_ERROR_SUITE, salida: CORTE_TRAS_ERROR_SALIDA, errores: CORTE_TRAS_ERROR_ERRORES });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /la sesión de psql se cortó en la línea 9 — FATAL: {2}terminating connection due to idle-in-transaction timeout/);
+  assert.match(r.texto, /declara al menos 2 PASA y sólo salieron 1 veredicto\(s\) distintos: faltan 1/);
+});
+
+test('#363 B: cada línea de corte con prefijo basta sola, aunque venga justo detrás de un DETAIL', () => {
+  const error = 'psql:<stdin>:4: ERROR:  algo\nDETAIL:  un detalle\nHINT:  una pista\n';
+  for (const corte of [
+    'psql:<stdin>:5: FATAL:  terminating connection due to administrator command\n',
+    'psql:<stdin>:5: server closed the connection unexpectedly\n',
+    'psql:<stdin>:5: error: connection to server was lost\n',
+    'psql:<stdin>:5: no connection to the server\n',
+    'psql:<stdin>:5: could not send data to server: Broken pipe\n',
+  ]) {
+    const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores: error + corte });
+    assert.equal(r.codigo, 1, corte);
+    assert.match(r.texto, /la sesión de psql se cortó en la línea 5/, corte);
+  }
+});
+
+test('#363 B: un FATAL sin prefijo que no sigue a un mensaje del motor sigue siendo un corte', () => {
+  // Tras un error del PROPIO psql (no del motor) no hay continuación que saltar.
+  const errores = 'psql:<stdin>:3: error: invalid command \\ecco\nFATAL:  terminating connection due to administrator command\n';
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores });
+  assert.equal(r.codigo, 1);
+  assert.match(r.texto, /la sesión de psql se cortó — FATAL: {2}terminating connection/);
+  assert.match(r.texto, /psql no ejecutó la línea 3: invalid command \\ecco/);
+});
+
+test('#363 B: lo que sigue a un aviso del motor tampoco es un corte: el DETAIL de un NOTICE que nombra una conexión', () => {
+  const errores = 'psql:<stdin>:4: NOTICE:  aviso\nDETAIL:  server closed the connection unexpectedly\n';
+  const r = juzgar({ suite: suiteDeVeredictos(DECLARA_TRES), salida: TRES, errores });
+  assert.equal(r.texto, 'suite.sql: 3 PASA, 0 FALLA · mínimo declarado 3\n');
+  assert.equal(r.codigo, 0);
+});
+
 // ── Las suites de verdad ────────────────────────────────────────────────────
 
 const DECLARACION = /^\s*--\s*juez\s*:/i;
