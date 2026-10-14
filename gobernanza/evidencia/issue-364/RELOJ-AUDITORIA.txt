@@ -24,3 +24,5 @@ Verificación independiente de Codex, 14-10-2026:
 - Puerta completa sobre el arreglo: PENDIENTE al escribir esta evidencia.
 
 No acredita despliegue, producción ni cierre del issue.
+
+RESULTADO FINAL: puerta completa d975679c: Todo pasa; API 2774 + 1 omitida; web 2302; UI 524; landing 14; 33 SQL. Incremental e5e1f74a: 74/74; mutacion guarda array: 1 roja (201 frente a 400); restaurada: 7/7. Acta: gobernanza/gates/CONCILIO_2026-10-14_ISSUE364_CODEX.md.
