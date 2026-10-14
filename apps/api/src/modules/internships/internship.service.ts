@@ -18,6 +18,11 @@
  * «estudiante». Hoy la postulación la registra la institución a nombre de la
  * persona, y por eso `registered_by` sale del contexto. Ver la cabecera de la
  * migración 0019 y la decisión 5 de gobernanza/DECISIONES_PENDIENTES.
+ *
+ * Desde #364 (concilio del 14-10-2026) la PERSONA postulante también sale del
+ * contexto: es la de la sesión. Antes venía del cuerpo y bastaba con que
+ * existiera, lo que permitía postular a nombre de cualquiera. Quién postula en
+ * el producto sigue abierto (#314, grupo 2).
  */
 import type { RequestContext } from "@vt/contracts";
 import {
@@ -222,16 +227,72 @@ export const listarOportunidades = async (
   );
 
 /**
- * RF-005. La registra la institución a nombre de la persona: hoy no hay rol de
- * estudiante. Ver la cabecera.
+ * #364. La frase para una sesión que no identifica a una persona: una sesión de
+ * verdad siempre la trae (`vt_identity.person_id` es NOT NULL); esto es para
+ * quien llegue sin una, en vez de un 500. Mismo patrón que las respuestas a una
+ * invitación (P8, `match.service.ts`).
+ */
+const SIN_PERSONA_EN_LA_SESION =
+  "No se pudo registrar la postulación porque tu sesión no identifica a una persona. " +
+  "Vuelve a iniciar sesión e inténtalo de nuevo.";
+
+/**
+ * #364. Lo que se le dice a quien intenta postular a nombre de otra persona.
+ * Es la MISMA frase para una persona de otra organización, una de la suya, una
+ * sin cuenta o un id que no existe: `person` no lleva RLS, y una respuesta
+ * distinta por caso convertiría esta ruta en un sondeo de quién existe.
+ */
+const POSTULA_LA_PERSONA_DE_LA_SESION =
+  "La postulación la hace la persona de la sesión: no se puede postular a nombre de otra persona. " +
+  "Envíala sin indicar a otra persona, o pide a quien quiere postular que lo haga con su propia sesión.";
+
+/**
+ * La persona de la sesión: `vt_identity.person_id` de `ctx.identityId`. Sale
+ * SIEMPRE del contexto, nunca del cuerpo (ADR-026). Con un identificador que no
+ * es uuid, PostgreSQL reventaría al convertirlo (22P02) y saldría un 500; por eso
+ * se mira antes. `vt_identity` no lleva RLS y aquí sólo se lee la fila propia.
+ */
+const personaDeLaSesion = async (t: Tx, ctx: RequestContext): Promise<string> => {
+  const identidad = String(ctx.identityId ?? "");
+  const fila = ES_UUID.test(identidad)
+    ? rows(await t.query(`SELECT person_id FROM vt_identity WHERE id = $1`, [identidad]))[0]
+    : undefined;
+  if (!fila?.person_id) {
+    throw new DomainError(ErrorCodes.AUTH_REQUIRED, SIN_PERSONA_EN_LA_SESION);
+  }
+  return String(fila.person_id);
+};
+
+/**
+ * RF-005. Postula LA PERSONA DE LA SESIÓN, a nombre de la organización del
+ * contexto (#364, concilio del 14-10-2026). Hasta #364 la persona venía del
+ * cuerpo y sólo se comprobaba que existiera: cualquiera con `internship.apply`
+ * postulaba en nombre de cualquier persona, también de otra organización.
+ *
+ * `applicantPersonId` se admite sólo si es la persona de la sesión
+ * (compatibilidad); otro valor es 400 sin escribir nada. Quién postula en el
+ * producto —la institución a nombre de su estudiante, o la estudiante con su
+ * propio rol— sigue sin decidir (#314, grupo 2, y la cabecera de este archivo):
+ * esto sólo cierra la suplantación.
  */
 export const registrarPostulacion = async (
   tx: Tx,
   ctx: RequestContext,
   opportunityId: string,
-  input: { applicantPersonId?: string; motivation?: string },
+  input: { applicantPersonId?: unknown; motivation?: string },
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
+    const persona = await personaDeLaSesion(t, ctx);
+    if (
+      input.applicantPersonId !== undefined &&
+      input.applicantPersonId !== null &&
+      String(input.applicantPersonId) !== persona
+    ) {
+      throw new DomainError(ErrorCodes.VALIDATION_FAILED, POSTULA_LA_PERSONA_DE_LA_SESION, [
+        { field: "applicantPersonId" },
+      ]);
+    }
+
     const oportunidad = rows(
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
@@ -253,17 +314,11 @@ export const registrarPostulacion = async (
       );
     }
 
-    if (!input.applicantPersonId) validacion("Falta indicar a quién se postula.");
-    const persona = rows(
-      await t.query(`SELECT 1 FROM person WHERE id = $1`, [input.applicantPersonId]),
-    );
-    if (persona.length === 0) noEncontrado("Esa persona");
-
     const yaEsta = rows(
       await t.query(
         `SELECT 1 FROM internship_application
           WHERE opportunity_id = $1 AND applicant_person_id = $2`,
-        [opportunityId, input.applicantPersonId],
+        [opportunityId, persona],
       ),
     );
     if (yaEsta.length > 0) {
@@ -279,7 +334,7 @@ export const registrarPostulacion = async (
          RETURNING *`,
         [
           opportunityId,
-          input.applicantPersonId,
+          persona, // la persona de la sesión, nunca la del cuerpo (#364)
           ctx.organizationId, // quien registra, de ctx
           ctx.identityId,
           input.motivation ?? null,

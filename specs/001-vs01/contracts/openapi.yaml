@@ -2836,7 +2836,8 @@ paths:
     post:
       tags: [internships]
       operationId: applyToInternshipOpportunity
-      summary: Registrar la postulación de una persona. La organización postulante es la del contexto
+      summary: Registrar la postulación de la persona de la sesión. La organización postulante es la del contexto
+      description: "Postula la PERSONA DE LA SESIÓN (#364, ADR-026): la persona sale de la identidad de la sesión, nunca del cuerpo. Quién postula en el producto sigue sin decidir (#314, grupo 2); esto sólo impide postular a nombre de otra persona."
       x-vt-policy: internship.apply
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
@@ -2845,21 +2846,22 @@ paths:
           application/json:
             schema:
               type: object
-              required: [applicantPersonId]
               properties:
-                applicantPersonId: {type: string, format: uuid, description: person.id de quien postula}
+                applicantPersonId: {type: string, format: uuid, description: "OPCIONAL y sólo por compatibilidad: si viene, tiene que ser el person.id de la persona de la sesión; cualquier otro valor es 400 sin escribir nada (#364). Lo normal es omitirlo."}
                 motivation: {type: string}
       responses:
         "201":
-          description: TODAS las postulaciones de la oportunidad tras registrar (no sólo la nueva)
+          description: TODAS las postulaciones de la oportunidad que la organización del contexto puede ver tras registrar (no sólo la nueva)
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipApplication"}}}}
         "400":
-          description: "Falta applicantPersonId — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "applicantPersonId distinto de la persona de la sesión — VT_VALIDATION_FAILED con details[0].field = applicantPersonId; la misma respuesta para una persona de otra organización, de la propia o inexistente (#364). También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
-        "401": {$ref: "#/components/responses/Unauthorized"}
+        "401":
+          description: "Sin sesión, o una sesión que no identifica a una persona (#364) — VT_AUTH_REQUIRED"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "403": {$ref: "#/components/responses/Forbidden.internship.apply"}
         "404":
-          description: Oportunidad o persona inexistente — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: Oportunidad inexistente o no visible — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "No publicada, plazo vencido o la persona ya postuló — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"

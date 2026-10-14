@@ -789,10 +789,8 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     });
 
     it("H-71-05: la segunda asignación de la misma postulación es 409, no 500", async () => {
-      const persona = (await migrador.sinTenant(`SELECT id FROM person ORDER BY id LIMIT 1`))
-        .rows[0] as { id: string };
+      // Postula la persona de la sesión (#364): el cuerpo ya no elige a nadie.
       const p = await post(`/internships/opportunities/${creados.oportunidad}/applications`, SID_MARIA, {
-        applicantPersonId: persona.id,
         motivation: "Postulación de la prueba #284.",
       });
       expect(p.status, await p.clone().text()).toBe(201);

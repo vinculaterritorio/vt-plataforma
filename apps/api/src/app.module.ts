@@ -98,6 +98,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         VT_VALIDATION_FAILED: 400,
         VT_CONFLICT: 409,
         VT_NEED_ALREADY_CONVERTED: 409,
+        // R-07: VT_AUTH_REQUIRED es 401 también cuando lo lanza un servicio
+        // (sesión sin persona, #364 y P8 de match.service). Sin esta línea caía
+        // en el 403 por defecto: el código decía «inicia sesión» y el estado
+        // «no tienes permiso».
+        VT_AUTH_REQUIRED: 401,
       };
       status = POR_CODIGO[exception.code] ?? 403;
       code = exception.code;

@@ -22,6 +22,7 @@ import {
   ESTADOS_DE_POSTULACION,
   TIPOS_DE_SEGUIMIENTO,
 } from "./internship.service";
+import { GlobalExceptionFilter } from "../../app.module";
 
 const ctx: RequestContext = {
   requestId: "req-1",
@@ -111,58 +112,107 @@ describe("oportunidades (RF-001 a RF-004)", () => {
   });
 });
 
-describe("postular (RF-005): la institución registra a la persona", () => {
-  it("la organización que registra sale del contexto, no del input", async () => {
-    // Hoy una estudiante no puede postular sola: no existe el rol. Quien
-    // registra es su institución, y eso queda escrito en la fila.
-    const tx = fakeTx(base((sql) =>
-      /FROM internship_opportunity/.test(sql)
-        ? [{ ...oportunidad, status: "publicada", applications_close_on: "2099-01-01" }]
-        : /FROM internship_application/.test(sql)
-          ? []
-          : null,
-    ));
-    await registrarPostulacion(tx, ctx, "op-1", { applicantPersonId: "p-1" });
+describe("postular (RF-005): postula la persona de la sesión (#364)", () => {
+  // `vt_identity.id` de la sesión y su `person_id`. Un uuid de verdad: con otro
+  // texto el servicio responde «sesión sin persona» antes de tocar la base.
+  const IDENTIDAD = "11111111-1111-4111-8111-111111111111";
+  const PERSONA = "22222222-2222-4222-8222-222222222222";
+  const ctxConPersona: RequestContext = { ...ctx, identityId: IDENTIDAD };
+  const publicada = (over: (sql: string) => unknown[] | null = () => null) =>
+    base((sql) => {
+      const propio = over(sql);
+      if (propio !== null) return propio;
+      if (/FROM vt_identity/.test(sql)) return [{ person_id: PERSONA }];
+      if (/FROM internship_opportunity/.test(sql))
+        return [{ ...oportunidad, status: "publicada", applications_close_on: "2099-01-01" }];
+      if (/FROM internship_application/.test(sql)) return [];
+      return null;
+    });
+
+  it("la persona y la organización salen del contexto, no del input", async () => {
+    // Quien registra es la organización activa y quien postula es la persona
+    // de la sesión; las dos quedan escritas en la fila.
+    const tx = fakeTx(publicada());
+    await registrarPostulacion(tx, ctxConPersona, "op-1", {});
     const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO internship_application"))!;
-    expect(ins.params).toContain("org-A");
-    expect(ins.params).toContain("id-maria");
+    expect(ins.params).toEqual(["op-1", PERSONA, "org-A", IDENTIDAD, null]);
+    const identidad = tx.calls.find((c) => /FROM vt_identity/.test(c.sql))!;
+    expect(identidad.params).toEqual([IDENTIDAD]);
+  });
+
+  it("con su propio applicantPersonId se acepta (compatibilidad)", async () => {
+    const tx = fakeTx(publicada());
+    await registrarPostulacion(tx, ctxConPersona, "op-1", { applicantPersonId: PERSONA });
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO internship_application"))).toBe(true);
+  });
+
+  it("otra persona en el cuerpo es 400 que nombra el campo, sin leer `person` ni escribir", async () => {
+    const tx = fakeTx(publicada());
+    await expect(
+      registrarPostulacion(tx, ctxConPersona, "op-1", { applicantPersonId: "33333333-3333-4333-8333-333333333333" }),
+    ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED", details: [{ field: "applicantPersonId" }] });
+    expect(tx.calls.some((c) => /FROM person|INSERT/.test(c.sql))).toBe(false);
+  });
+
+  it("una sesión cuyo identificador no es uuid es VT_AUTH_REQUIRED, sin tocar la base", async () => {
+    const tx = fakeTx(publicada());
+    await expect(registrarPostulacion(tx, ctx, "op-1", {})).rejects.toMatchObject({
+      code: "VT_AUTH_REQUIRED",
+      message: expect.stringMatching(/no identifica a una persona/),
+    });
+    expect(tx.calls.some((c) => /vt_identity|INSERT/.test(c.sql))).toBe(false);
+  });
+
+  it("una identidad sin persona es 401 VT_AUTH_REQUIRED con su frase, no un 500 ni un 403", async () => {
+    const tx = fakeTx(publicada((sql) => (/FROM vt_identity/.test(sql) ? [] : null)));
+    const error = await registrarPostulacion(tx, ctxConPersona, "op-1", {}).catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_AUTH_REQUIRED" });
+    expect(tx.calls.some((c) => c.sql.includes("INSERT"))).toBe(false);
+
+    // Por el filtro global, que es lo que recibe el cliente (R-07: 401).
+    let estado = 0;
+    let enviado: any = null;
+    const res: any = {
+      headersSent: false,
+      getHeader: () => undefined,
+      setHeader: () => undefined,
+      status: (s: number) => ((estado = s), res),
+      json: (c: unknown) => ((enviado = c), res),
+    };
+    const anfitrion: any = {
+      switchToHttp: () => ({
+        getResponse: () => res,
+        getRequest: () => ({
+          correlationId: "corr-364",
+          route: { path: "/api/v1/internships/opportunities/:id/applications" },
+          method: "POST",
+        }),
+      }),
+    };
+    new GlobalExceptionFilter().catch(error, anfitrion);
+    expect(estado).toBe(401);
+    expect(enviado?.error?.code).toBe("VT_AUTH_REQUIRED");
+    expect(String(enviado?.error?.message)).toMatch(/no identifica a una persona.*Vuelve a iniciar sesión/);
   });
 
   it("no se postula a una oportunidad en borrador", async () => {
-    const tx = fakeTx(base((sql) =>
-      /FROM internship_application/.test(sql) ? [] : null,
-    ));
-    await expect(
-      registrarPostulacion(tx, ctx, "op-1", { applicantPersonId: "p-1" }),
-    ).rejects.toMatchObject({ code: "VT_CONFLICT" });
+    const tx = fakeTx(publicada((sql) => (/FROM internship_opportunity/.test(sql) ? [oportunidad] : null)));
+    await expect(registrarPostulacion(tx, ctxConPersona, "op-1", {})).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+    });
   });
 
   it("ni fuera de plazo", async () => {
     // Aceptar tarde es peor que rechazar: crea una expectativa que nadie va a
     // cumplir.
-    const tx = fakeTx(base((sql) =>
-      /FROM internship_opportunity/.test(sql)
-        ? [{ ...oportunidad, status: "publicada", applications_close_on: "2020-01-01" }]
-        : /FROM internship_application/.test(sql)
-          ? []
+    const tx = fakeTx(
+      publicada((sql) =>
+        /FROM internship_opportunity/.test(sql)
+          ? [{ ...oportunidad, status: "publicada", applications_close_on: "2020-01-01" }]
           : null,
-    ));
-    await expect(
-      registrarPostulacion(tx, ctx, "op-1", { applicantPersonId: "p-1" }),
-    ).rejects.toThrow(/plazo/i);
-  });
-
-  it("una persona que no existe es 404", async () => {
-    const tx = fakeTx(base((sql) =>
-      /FROM internship_opportunity/.test(sql)
-        ? [{ ...oportunidad, status: "publicada", applications_close_on: "2099-01-01" }]
-        : /FROM person/.test(sql)
-          ? []
-          : null,
-    ));
-    await expect(
-      registrarPostulacion(tx, ctx, "op-1", { applicantPersonId: "fantasma" }),
-    ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+      ),
+    );
+    await expect(registrarPostulacion(tx, ctxConPersona, "op-1", {})).rejects.toThrow(/plazo/i);
   });
 });
 
