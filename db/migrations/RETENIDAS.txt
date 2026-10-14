@@ -19,3 +19,5 @@
 # docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md).
 #
 # Las líneas vacías y las que empiezan por «#» no cuentan.
+
+0095_el_matching_lo_gestiona_la_secretaria_tecnica.sql · abre a la Secretaría Técnica (operador; en producción con tres gestor_regional desde #359) el matching de los desafíos publicados de su región, y lo que invita queda a nombre de la empresa: sólo es seguro con la 0098, que producción ya tiene (L-221); el concilio del 14-10-2026 mandó que entrara retenida (H1) · se retira esta línea tras el ensayo en el orden real de producción (0096 y 0098 ya aplicadas, la 0095 después) sobre una copia fiel, el CONTRA de #351 y la autorización del dueño

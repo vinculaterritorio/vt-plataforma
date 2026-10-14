@@ -1302,8 +1302,8 @@ const suites = readdirSync(SUITES)
 const juzgadas = suites.filter((s) => s.nombre !== 'seed-test-tenants.sql');
 const declaracionesDe = (texto) => texto.split('\n').filter((l) => DECLARACION.test(l));
 
-test('las 34 suites de db/tests declaran su mínimo (#361): ninguna se juzga sin saber cuántos casos tenía que dar', () => {
-  assert.equal(juzgadas.length, 34, 'cambió el número de suites: la nueva también declara su mínimo, y este número sube');
+test('las 35 suites de db/tests declaran su mínimo (#361): ninguna se juzga sin saber cuántos casos tenía que dar', () => {
+  assert.equal(juzgadas.length, 35, 'cambió el número de suites: la nueva también declara su mínimo, y este número sube');
   const sinDeclarar = juzgadas.filter((s) => declaracionesDe(s.texto).length === 0).map((s) => s.nombre);
   assert.deepEqual(sinDeclarar, [], `no declaran «-- juez: al menos N PASA»: ${sinDeclarar.join(', ')}`);
 });
@@ -1369,7 +1369,12 @@ for (const { nombre, texto } of juzgadas) {
 // cuenta sin correrlas. En las demás no se puede —hay veredictos por parámetro,
 // bloques y `AS veredicto`—: ahí el número lo fijó la corrida del 14-10-2026, y
 // la puerta exige que no baje.
-for (const nombre of ['m04-la-invitada-lee-y-responde.sql', 'rf004-no-hay-invitacion-sin-persona.sql']) {
+for (const nombre of [
+  'm04-la-invitada-lee-y-responde.sql',
+  'rf004-no-hay-invitacion-sin-persona.sql',
+  // #351: la misma forma, una sentencia por veredicto.
+  'm04-la-secretaria-tecnica-gestiona-el-matching.sql',
+]) {
   test(`${nombre}: el mínimo declarado es el número de veredictos que la suite imprime`, () => {
     const { texto } = juzgadas.find((s) => s.nombre === nombre);
     const minimo = MINIMO.exec(declaracionesDe(texto)[0] ?? '');
