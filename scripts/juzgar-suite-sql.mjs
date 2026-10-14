@@ -119,7 +119,10 @@
  *
  * Lo que este juez sigue sin poder juzgar, y CUENTA en vez de callar: el bloque
  * «sin expectativa legible», cuyo resultado esperado está en prosa. Un ERROR
- * dentro de él no se mira, ni a favor ni en contra.
+ * dentro de él no se mira, ni a favor ni en contra. Tampoco un ARRASTRE —
+ * «current transaction is aborted»—: ese bloque no llegó a ejecutar lo suyo y
+ * hoy pasa sin que se diga. Medido en `m10-ambito-y-firma.sql`, bloques (l) y
+ * (m), por el CONTRA de #361; se trata en una issue aparte, todavía sin número.
  * ────────────────────────────────────────────────────────────────────────────
  *
  * Uso:  psql … -f - < db/tests/m12-….sql 2> m12.err | node scripts/juzgar-suite-sql.mjs db/tests/m12-….sql m12.err
