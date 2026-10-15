@@ -1,10 +1,10 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-15 (#371/H6 en claude/lucid-gates-58krcc-h6, apilada sobre #370; sin mezclar)",
-  "rama": "claude/lucid-gates-58krcc-h6",
+  "actualizado": "2026-10-15 (L-226 · concilio de #335 §8: I-20 a I-27; etapa 2.2 en cuatro piezas, 0102–0106 reservadas y retenidas)",
+  "rama": "claude/lucid-gates-58krcc-335",
   "sha": "79a5e33d608139ea815003665c1e9a9620148461",
   "pr": null,
-  "modulo_en_curso": "#371 (H6: la autoinvitación en la bandeja) en claude/lucid-gates-58krcc-h6, apilada sobre #370 y #369. Pendiente: integrar #369 → #370 → #371; aplicar 0099→0100→0101 con orden del dueño.",
+  "modulo_en_curso": "#335 etapa 2.2, pieza 1 (SB-1 + SB-2, 0102 y 0103) en claude/lucid-gates-58krcc-335, apilada sobre #372/#370/#369. Antes: re-ensayo sobre 87 migraciones.",
   "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
   "wip": 1,
   "bounded_loop_max": 3,

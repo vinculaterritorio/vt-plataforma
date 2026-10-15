@@ -147,3 +147,18 @@ integrada ni desplegada. La 0096 no está aplicada en producción.
   sólo en ese caso. Se deshace quitando esa rama y el campo.
 - Reinvitar tras un rechazo, retirar una aceptada (C-7) y a quién se atribuye la
   invitación cuando invite la Secretaría Técnica (#351): del dueño.
+
+## I-20 a I-27 — #335 §8, la segunda barrera de la necesidad (concilio del 15-10-2026)
+
+Decididas por el concilio del 15-10 (`gobernanza/gates/CONCILIO_2026-10-15_ACTA_335.md`), por orden del dueño de que el concilio resuelva también lo humano. Opinaron `backend`, `bi` y `qa` en CONTRA. Ninguna contesta P-04, P-32, P-03 ni P-16. Todas esperan ratificación.
+
+| # | Decisión interina | Voto | Qué se desharía si el dueño decide lo contrario |
+|---|---|---|---|
+| I-20 | Retención: se conserva toda la historia, sin cascada; la clave real de `field_origin` no entra, y si entra, sin acción (nunca en cascada) | 3 de 3 | Añadir la clave con la variante B |
+| I-21 | La aplicación no borra necesidades (`REVOKE DELETE`); se retiran por estado | 3 de 3 | `GRANT DELETE ON need TO vt_app_runtime` |
+| I-22 | El texto de la necesidad es inmutable para la aplicación por privilegio de columna, nunca por disparador (deja libre la rectificación legal) | 3 de 3 | `GRANT UPDATE` de esas columnas |
+| I-23 | No se reconvierte: un solo desafío por necesidad, índice incondicional | 2 de 3 (`qa` en contra: prefería el parcial) | `DROP INDEX` y crear el parcial de §4.2; antes, P-03 fija que M-06 mide la primera conversión |
+| I-24 | El original de una necesidad sin texto es el del alta, aunque sea nulo; no se rellena | 3 de 3 | Columna nueva con el primer texto con contenido |
+| I-25 | Una fila que viola en producción aborta el paso y se nombra; no se corrige ni se retira; el paso 0 se mide antes, en sólo lectura | 3 de 3 | Guion versionado de corrección, declarado en las exclusiones de las métricas |
+| I-26 | Publicar o compartir no existe: `visibility` cerrada en alta y edición | 3 de 3 | `GRANT UPDATE (visibility)` en la migración del acto (#328) |
+| I-27 | Nadie escribe historia sobre una necesidad ajena: la función compara siempre la organización. Reemplaza la resolución del 06-10 | 3 de 3 | `CREATE OR REPLACE` de la función con la rama `OR vt.alcance` |

@@ -1,0 +1,55 @@
+# Concilio del 15-10-2026 — #335 §8 y la etapa 2.2 (segunda barrera de la necesidad)
+
+**Preside:** Claude (Opus 5.5), sesión `claude/lucid-gates-58krcc-335`; preside y no opina.
+**Opinan, por separado:** `backend` (OBSERVADO), `bi`, `qa` en CONTRA.
+**Mandato:** orden del dueño en sesión: el concilio decide también las decisiones humanas («debes resolver… cambia esa regla y decide»). Regla del 07-10: una decisión interina es la opción más protectora y reversible, escrita con su reversa. Ninguna de estas interinas contesta P-04, P-32, P-03 ni P-16: las deja abiertas y sin cerrar puertas.
+
+## 1. Decisiones interinas sobre las ocho preguntas de §8
+
+Se las nombra I-20 a I-27.
+
+| # | Pregunta | Interina | Reversa | Votos |
+|---|---|---|---|---|
+| I-20 | 1 · Retención de la historia | Se conserva todo; ninguna cascada. Los disparadores de SB-4 sólo actúan al escribir. **La clave real de `field_origin` no entra.** Si algún día entra, sólo la variante B (sin acción): la A, en cascada, borra filas de otra organización y no se puede deshacer (CONTRA) | Variante B, `DROP CONSTRAINT` | los tres |
+| I-21 | 2 · Borrado de una necesidad | La aplicación no borra: `REVOKE DELETE` (SB-6). Una necesidad se retira por estado. El propietario sólo borra a mano, con recibo | `GRANT DELETE ON need TO vt_app_runtime` | los tres |
+| I-22 | 3 · Rectificación y cancelación del texto | `original_text`, `title` y `description` quedan fuera del `UPDATE` de la aplicación por **privilegio de columna, nunca por disparador**: un disparador ataría también al propietario y bloquearía una cancelación legal (P-04) | `GRANT UPDATE (…)` | los tres |
+| I-23 | 4 · Reconversión | **No se reconvierte.** Índice **incondicional**: un solo desafío por necesidad | `DROP INDEX` y crear el parcial de §4.2 | `backend` y `bi` a favor; `qa` en contra |
+| I-24 | 5 · Original de una necesidad sin texto | Vale el del alta, aunque sea nulo. **No se rellena**: rellenar borra que nació vacía | Columna nueva con el primer texto con contenido | los tres |
+| I-25 | 6 · Filas que ya violan en producción | El paso aborta y las nombra; no corrige, no retira, no usa `NOT VALID` + `VALIDATE` como `vt_migrator` (da verde sin mirar). **El paso 0 en sólo lectura se mide en producción antes de aplicar**, por orden del dueño | Guion versionado de corrección, declarado en las exclusiones de las métricas | los tres |
+| I-26 | 7 · Publicar o compartir | `visibility` queda cerrada en `INSERT` y en `UPDATE`; el acto no existe. Si se crea, emite su evento en `audit_event` y ninguna cifra cruzada sin small-N (k = 5) | `GRANT UPDATE (visibility)` en la migración del acto (#328) | los tres |
+| I-27 | 8 · Quién escribe la historia de una necesidad ajena | **La función compara siempre la organización** (forma de la mutación m3). Ninguna ruta escribe historia ajena hoy; aceptarla dejaba abierto por omisión lo que P-32 no decidió. Reemplaza la resolución del 06-10 («sigue aceptándose») | `CREATE OR REPLACE` con la rama `OR vt.alcance` | los tres |
+
+**I-23, la única con disenso.** `qa` sostiene que el índice parcial es el reversible y que el incondicional cierra un caso legítimo si el dueño admite reconvertir. Gana el incondicional por tres razones medidas: (a) hoy el API no tiene camino para reconvertir (`need.service.ts:748-759`); (b) pasar del incondicional al parcial siempre aplica, y al revés falla en cuanto exista una necesidad con dos desafíos; (c) con dos desafíos por necesidad, M-06 mezcla en su mediana la primera conversión con la segunda (`snapshot.service.ts:229`). La objeción de `qa` queda como condición: si el dueño admite reconvertir, P-03 tiene que fijar primero que M-06 mide la primera conversión.
+
+## 2. La etapa 2.2: se construye, partida en cuatro y retenida
+
+Es XL: base, API y suites; migración con RLS y privilegios; puerta nueva (N-6); producción. Va en cuatro piezas, una detrás de otra y cada una con su CONTRA:
+
+1. **L · SB-1 + SB-2** (0102, 0103): la clave compuesta de `challenge` hacia `need` y el índice de I-23. Incluye traducir `VT_NEED_ALREADY_CONVERTED` y la carrera con dos conexiones.
+2. **M · SB-3** (0104).
+3. **L · SB-4** (0105), con I-27, el caso `region` (0092) y `knowledge.service.ts` (`traducirRestricciones`).
+4. **L · SB-6** (0106), con las suites que cambian (§5.2 más `necesidad-convertida-en-su-region.sql:322`) y la de la puerta; `stress.test.ts:170-200` y `apps/api/src/pruebas/partida-de-region.ts:176-190`, que se traga el error y tiene que fallar ruidosamente.
+
+**Condiciones previas, de `qa` y `backend`, para que el verde no mienta:**
+
+- Volver a ensayar sobre las **87 migraciones** (hasta la 0101), no sobre 71.
+- La siembra del ensayo declara la misma región en A y B. F1.p = 1 en HEAD es una **precondición que aborta**: con la 0093, sin región, la universidad no lee nada y los contrastes desaparecen sin fallar.
+- Cada RECHAZA esperado comprueba **SQLSTATE y nombre de restricción**. Un rechazo del disparador de la 0085 no cuenta como acierto.
+- Las suites de la 0089, la 0095 y de la 0099 a la 0101 corren con los pasos aplicados. La invitada y la Secretaría Técnica siguen leyendo un desafío convertido (`challenge.service.ts:128`).
+- La suite completa del API, con su trinquete.
+
+**Numeración y producción.** `origin/main` llega a la 0098. La 0099, la 0100 y la 0101 están en la pila de PR #369, #370 y #372, retenidas. #335 toma de la 0102 a la 0106 sobre esa pila y **entra RETENIDA**: no se aplica en producción sin la orden del dueño, después de esas tres, con el paso 0 medido y en una ventana sin tráfico. `LOCK … ACCESS EXCLUSIVE` sobre `need` y `challenge` detiene las lecturas hasta 10 s. Tras aplicarla, todo guion de `scripts/datos/*` que escriba historia de una necesidad sin inquilino se rechaza.
+
+## 3. Lo que queda abierto
+
+**Del dueño:**
+- ratificar I-20 a I-27;
+- P-04 (matriz de retención);
+- P-32 (lectura y escritura sobre lo ajeno);
+- P-03 (fórmulas);
+- el paso 0 en producción;
+- la ventana.
+
+**Hallazgo de BI, fuera de #335:** `GET /indicators/snapshot` calcula M-03, M-05 y M-06 en vivo sobre la OLTP (`snapshot.service.ts:174,194,229`). Cualquier corrección cambia hacia atrás meses ya publicados, contra VT-INT-BI-001. Falta una proyección con corte fijo.
+
+**NO MEDIDO:** el ensayo sobre 87; propietarios y D1–D7 en producción; la duración del bloqueo con tráfico real.
