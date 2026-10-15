@@ -156,7 +156,7 @@ Decididas por el concilio del 15-10 (`gobernanza/gates/CONCILIO_2026-10-15_ACTA_
 |---|---|---|---|
 | I-20 | Retención: se conserva toda la historia, sin cascada; la clave real de `field_origin` no entra, y si entra, sin acción (nunca en cascada) | 3 de 3 | Añadir la clave con la variante B |
 | I-21 | La aplicación no borra necesidades (`REVOKE DELETE`); se retiran por estado | 3 de 3 | `GRANT DELETE ON need TO vt_app_runtime` |
-| I-22 | El texto de la necesidad es inmutable para la aplicación por privilegio de columna, nunca por disparador (deja libre la rectificación legal) | 3 de 3 | `GRANT UPDATE` de esas columnas |
+| I-22 | El **texto original** (`original_text`) de la necesidad es inmutable para la aplicación por privilegio de columna, nunca por disparador (deja libre la rectificación legal). `title` y `description` siguen editables: los escribe el guardado (S-005). Rectificado el 15-10 (acta §7) | 3 de 3 | `GRANT UPDATE (original_text)` |
 | I-23 | No se reconvierte: un solo desafío por necesidad, índice incondicional | 2 de 3 (`qa` en contra: prefería el parcial) | `DROP INDEX` y crear el parcial de §4.2; antes, P-03 fija que M-06 mide la primera conversión |
 | I-24 | El original de una necesidad sin texto es el del alta, aunque sea nulo; no se rellena | 3 de 3 | Columna nueva con el primer texto con contenido |
 | I-25 | Una fila que viola en producción aborta el paso y se nombra; no se corrige ni se retira; el paso 0 se mide antes, en sólo lectura | 3 de 3 | Guion versionado de corrección, declarado en las exclusiones de las métricas |

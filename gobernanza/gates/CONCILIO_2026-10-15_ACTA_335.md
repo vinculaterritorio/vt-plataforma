@@ -74,3 +74,7 @@ Es XL: base, API y suites; migración con RLS y privilegios; puerta nueva (N-6);
 - **H3, corregido:** grafías como `'Need'` o `'need '` esquivaban el disparador. El WHEN y el recuento normalizan mayúsculas, espacios y controles. Queda NO MEDIDO lo homoglifo (letras de otros alfabetos).
 - **H4, corregido:** el re-ensayo siembra una violadora por cada tabla, el DETAIL nombra las cinco y se añadieron las mutaciones que faltaban: 45 de 45.
 - **Resiste:** ninguna escritura legítima falla (76 ficheros del API, 1559 en verde). El disparador cuesta unos 60 µs por fila.
+
+## 7. Rectificación de I-22 (D-1 del constructor de la pieza 4), 15-10
+
+La tabla del §1 dice que I-22 cierra `original_text`, `title` y `description`. **Fue un error de redacción de quien preside.** La opinión de `backend` y el diseño (§4.5) sólo cierran `original_text`. El guardado de la necesidad (S-005, `PATCH /needs/{id}`, `need.service.ts:686-687`) escribe `title` y `description`: cerrarlos rompería la edición. **I-22 queda así:** `original_text` fuera del UPDATE de la aplicación, por privilegio de columna, nunca por disparador. La 0106 lo construye de esa forma y lo dice en su cabecera. La tabla del §1 no se reescribe; manda esta rectificación.
