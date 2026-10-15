@@ -744,8 +744,9 @@ BEGIN;
   SELECT CASE pg_temp.intento_con_motivo(format('UPDATE challenge SET priority = ''alta'' WHERE id = %L', :'D1'))
     WHEN 'cero' THEN 'PASA  INV-13c (no lo prioriza: 0 filas)'
     ELSE 'FALLA INV-13c (la invitada priorizó el desafío ajeno)' END AS resultado;
+  -- Desde la 0106 (#335 H1) la aplicación no tiene DELETE sobre challenge.
   SELECT CASE pg_temp.intento_con_motivo(format('DELETE FROM challenge WHERE id = %L', :'D1'))
-    WHEN 'cero' THEN 'PASA  INV-13d (no lo borra: 0 filas)'
+    WHEN 'rechazado 42501 «permission denied for table challenge»' THEN 'PASA  INV-13d (no lo borra: sin DELETE, 42501)'
     ELSE 'FALLA INV-13d (la invitada borró el desafío ajeno)' END AS resultado;
   SELECT pg_temp.debe_rechazarlo_por(
            pg_temp.intento_con_motivo(format('INSERT INTO challenge (organization_id, created_by, title) VALUES (%L, %L, ''A nombre de Agricola'')', :'AGRI', :'MARIA')),

@@ -1,5 +1,6 @@
 -- m03-el-desafio-es-de-su-necesidad.sql — suite de ATAQUE de las migraciones
--- 0102 y 0103 (#335, etapa 2.2, SB-1 y SB-2).
+-- 0102 y 0103 (#335, etapa 2.2, SB-1 y SB-2), y del REVOKE DELETE sobre
+-- challenge de la 0106 (H1 del CONTRA de la pieza 1: caso 335-F2.g).
 --
 --   0102  `challenge (need_id, organization_id)` → `need (id, organization_id)`
 --         y `challenge.need_id` inmutable tras el alta.
@@ -32,7 +33,7 @@
 -- fuera), o 'rechazado-<SQLSTATE>-<restricción>' (la restricción vacía si el
 -- error no la trae: un P0001 de otro disparador se lee 'rechazado-P0001-').
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 35 PASA
+-- juez: al menos 37 PASA
 
 \set ON_ERROR_STOP on
 
@@ -369,6 +370,21 @@ SELECT pg_temp.espera('335-F2.f', 'dos desafíos directos más: need_id nulo no 
     format('INSERT INTO challenge (organization_id, need_id, created_by, title) VALUES (%L, NULL, %L, %L), (%L, NULL, %L, %L)',
            :'ORG_A', :'IDE1', 'Directo tres', :'ORG_A', :'IDE1', 'Directo cuatro')]),
   'aceptado') AS resultado;
+
+-- H1 del CONTRA de la pieza 1 (acta del 15-10, §4): con DELETE sobre challenge,
+-- borrar el desafío y crear otro sobre la misma necesidad esquivaba I-23 («una
+-- sola vez»). Desde la 0106 la aplicación no borra desafíos: 42501 por
+-- privilegio (sin restricción). En HEAD sin la 0106: 'aceptado'.
+\echo '335-F2.g — borrar el desafío y volver a crear otro sobre la misma necesidad (0106: sin DELETE)'
+SELECT pg_temp.espera('335-F2.g', 'la dueña borra d7 y crea otro desafío sobre a7',
+  pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[
+    format('DELETE FROM challenge WHERE id = %L', :'D7'),
+    format('INSERT INTO challenge (organization_id, need_id, created_by, title) VALUES (%L, %L, %L, %L)', :'ORG_A', :'N_A7', :'IDE1', 'Recreado tras borrar')]),
+  'rechazado-42501-') AS resultado;
+SELECT pg_temp.espera('335-F2.g2', 'y no basta con borrarlo: el DELETE solo ya se rechaza',
+  pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[
+    format('DELETE FROM challenge WHERE id = %L', :'D7')]),
+  'rechazado-42501-') AS resultado;
 
 -- ===========================================================================
 -- Lo que no se rompe: las lecturas de la 0083/0092/0093 y la dueña.

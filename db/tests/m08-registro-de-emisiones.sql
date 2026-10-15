@@ -190,8 +190,13 @@ SELECT CASE WHEN (SELECT count(*) FROM ai_suggestion WHERE need_id = pg_temp.fil
   ELSE 'FALLA EMI-07 (reemplazar el juego se llevó la emisión, o no se reemplazó)' END AS resultado;
 
 \echo 'EMI-08 — borrar la necesidad arrastra ai_suggestion en cascada; la emisión sigue'
+-- Desde la 0106 (#335, SB-6; I-21) la aplicación no borra necesidades: el
+-- borrado lo hace sólo el propietario, a mano. Se borra como él.
+RESET ROLE;
+SET LOCAL ROLE vt_migrator;
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 2)::text, true);
 DELETE FROM need WHERE id = pg_temp.fila(1, 2);
+SET LOCAL ROLE vt_app_runtime;
 SELECT CASE WHEN (SELECT count(*) FROM need WHERE id = pg_temp.fila(1, 2)) = 0
              AND (SELECT count(*) FROM ai_suggestion WHERE need_id = pg_temp.fila(1, 2)) = 0
              AND pg_temp.emisiones_de(2) = 1
