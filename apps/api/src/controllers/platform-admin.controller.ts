@@ -357,7 +357,7 @@ export class PlatformAdminController {
     }
 
     const ctx = await domainCtx(req);
-    return withTx(async (tx) => {
+    return conLaReglaDeLaBase(() => withTx(async (tx) => {
       if (comunaCut) {
         if (!(await existeComuna(tx, comunaCut))) {
           throw new BadRequestException({
@@ -390,7 +390,7 @@ export class PlatformAdminController {
         kind: org.kind,
         comunaCut: org.comunaCut ?? null,
       };
-    });
+    }));
   }
 
   /**
@@ -438,7 +438,7 @@ export class PlatformAdminController {
     const escribir = aplicar === "1" || aplicar === "true";
 
     const ctx = await domainCtx(req);
-    return withTx(async (tx) => {
+    return conLaReglaDeLaBase(() => withTx(async (tx) => {
       // 0113 (#388): el alta la escribe sólo el alcance de plataforma.
       const informe = await withPlatformScope(tx, String(ctx.identityId), (t) =>
         importarOrganizaciones(t, csv, escribir),
@@ -480,7 +480,7 @@ export class PlatformAdminController {
         );
       }
       return informe;
-    });
+    }));
   }
 
   /**

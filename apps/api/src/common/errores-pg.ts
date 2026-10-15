@@ -16,6 +16,12 @@
  *   23505 unique_violation      → 409 VT_CONFLICT
  *   23503 foreign_key_violation → 409 VT_CONFLICT (o 404 si la tabla lo dice)
  *   23514 check_violation       → 400 VT_VALIDATION_FAILED
+ *
+ * Y uno que sólo se traduce si la tabla nombra la restricción, porque lo firma
+ * un disparador con `CONSTRAINT` (0113, #388):
+ *   42501 insufficient_privilege → 403 VT_AUTH_FORBIDDEN
+ * Un 42501 sin restricción (un privilegio de columna que falta) no está en
+ * ninguna tabla y sigue siendo un 500.
  */
 import { DomainError, ErrorCodes, type ErrorCode } from "@vt/contracts";
 
@@ -25,7 +31,7 @@ export interface Traduccion {
   codigo?: ErrorCode;
 }
 
-const CODIGOS_DE_RESTRICCION = new Set(["23505", "23503", "23514"]);
+const CODIGOS_DE_RESTRICCION = new Set(["23505", "23503", "23514", "42501"]);
 
 const campo = (e: unknown, clave: "code" | "constraint"): string =>
   typeof e === "object" && e !== null && clave in e
@@ -53,7 +59,11 @@ export const traducirRestricciones = async <T>(
     if (!traduccion) throw e;
     const codigo =
       traduccion.codigo ??
-      (sqlstate === "23514" ? ErrorCodes.VALIDATION_FAILED : ErrorCodes.CONFLICT);
+      (sqlstate === "23514"
+        ? ErrorCodes.VALIDATION_FAILED
+        : sqlstate === "42501"
+          ? ErrorCodes.AUTH_FORBIDDEN
+          : ErrorCodes.CONFLICT);
     throw new DomainError(codigo, traduccion.mensaje);
   }
 };

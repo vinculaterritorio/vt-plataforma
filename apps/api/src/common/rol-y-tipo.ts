@@ -33,6 +33,12 @@ export const RESTRICCION_NECESIDAD_DE_EMPRESA = "need_la_registra_una_empresa";
 export const RESTRICCION_TIPO_CON_HISTORIA = "organization_tipo_no_cambia_con_historia";
 /** 0112 (#355, CONTRA O-2): el tipo de una organización con relación de observación vigente no cambia. */
 export const RESTRICCION_TIPO_SI_OBSERVA = "organization_tipo_no_cambia_si_observa";
+/** 0113 (#388): una organización sólo edita su propia ficha (42501). */
+export const RESTRICCION_SOLO_LA_PROPIA = "organization_solo_la_propia";
+/** 0113 (#388): nombre legal, tipo y región, sólo la administración de la plataforma (42501). */
+export const RESTRICCION_AUTORIDAD_DE_LA_PLATAFORMA = "organization_autoridad_de_la_plataforma";
+/** 0113 (#388): el alta de una organización, sólo la administración de la plataforma (42501). */
+export const RESTRICCION_ALTA_DE_LA_PLATAFORMA = "organization_la_da_de_alta_la_plataforma";
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -202,5 +208,27 @@ export const conLaReglaDeLaBase = <T>(fn: () => Promise<T>): Promise<T> =>
       mensaje:
         "No se cambió el tipo de esta organización: observa su región como gobierno regional. " +
         "Revoca primero la relación de observación y vuelve a cambiar el tipo.",
+    },
+    // 0113 (#388): la base rechaza con 42501 una escritura de `organization`
+    // que no es de la propia organización ni de la plataforma. Las rutas ya
+    // escriben con el inquilino o con el alcance que corresponde; si alguna
+    // llegara sin él, sale como 403 con una frase y no como 500.
+    [RESTRICCION_SOLO_LA_PROPIA]: {
+      codigo: ErrorCodes.AUTH_FORBIDDEN,
+      mensaje:
+        "No se guardó ningún cambio: una organización sólo puede editar su propia ficha. " +
+        "Elige esa organización como contexto, o pide el cambio a la administración de la plataforma.",
+    },
+    [RESTRICCION_AUTORIDAD_DE_LA_PLATAFORMA]: {
+      codigo: ErrorCodes.AUTH_FORBIDDEN,
+      mensaje:
+        "No se guardó ningún cambio: el nombre legal, el tipo y la región de una organización los cambia " +
+        "la administración de la plataforma. Pídeselo a ella; el resto de la ficha sí lo puedes editar.",
+    },
+    [RESTRICCION_ALTA_DE_LA_PLATAFORMA]: {
+      codigo: ErrorCodes.AUTH_FORBIDDEN,
+      mensaje:
+        "No se creó la organización: el alta la hace la administración de la plataforma. " +
+        "Pídele que la registre.",
     },
   });
