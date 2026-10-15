@@ -175,3 +175,12 @@ Decididas por el concilio del 15-10 (`gobernanza/gates/CONCILIO_2026-10-15_ACTA_
 |---|---|---|---|
 | I-29 | #355: el gobierno regional se reconoce por una relación `regional_observation` que escribe sólo la administración de la plataforma. La región va fijada en la relación y el alcance de sesión es propio (`observacion`). Lee sólo las necesidades `converted` de su región, con ficha mínima (título, estado, región), sin hijas ni exportación. Producción: 0 filas hasta que se marque un gobierno regional real | 3 de 3 (B); la forma es la del CONTRA | Revocar la relación, o `DROP POLICY` de la lectura |
 | I-30 | #314 g2: `apply` responde 403 hasta que el dueño decida quién postula. La base fija como inmutables la identidad y el contenido de la postulación y deja a cada parte sólo su transición. La empresa no ve el nombre antes de seleccionar. La portabilidad no saca datos personales ajenos | 2 de 3 en cerrar (`backend` prefería abrirla sólo a universidades); desempata la regla del 07-10 | Quitar la guarda 403 de `apply`. El disparador y la ocultación del nombre se mantienen: son correcciones |
+
+## Ratificadas por el concilio del 15-10-2026 (tarde), por mandato del dueño
+
+Acta: `gobernanza/gates/CONCILIO_2026-10-15_ACTA_DECISIONES_PENDIENTES.md` (D6). El dueño puede revertir cualquiera. Ratificar no autoriza ninguna migración retenida.
+
+- **Ratificadas:** I-1, I-2, I-3, I-7, I-8, I-9, I-10, I-12, I-13 a I-16 (forma del 09-10), I-17, I-18, I-20, I-21, I-22, I-24, I-25, I-26, I-27.
+- **Ratificada con condición:** I-11 (k = 5, grano región; ninguna comparación entre organizaciones fuera de `small-n.ts`).
+- **Ratificada en su regla (3–2):** I-4, para altas nuevas; las 4 membresías fuera de regla siguen siendo del dueño (D-6).
+- **Siguen interinas:** I-23 (hasta la nota de M-06 en P-03), I-28 (4–1), I-29, I-30.
