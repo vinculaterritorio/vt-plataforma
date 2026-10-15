@@ -10,6 +10,9 @@
 #         y lo nombra; sin la postcondición, ENTRA sin haber revocado;
 #   N-2c  con un GRANT directo a vt_app (miembro de vt_app_runtime) o a PUBLIC,
 #         aborta y lo nombra;
+#   A8    un rol que actúa como vt_app_runtime (el de login) y es miembro del
+#         propietario, superusuario o BYPASSRLS: la 0106 aborta y la suite lo
+#         pone en rojo (336-P6), nombrándolo;
 #   N-6   con una columna de need que la 0106 no clasifica, aborta nombrándola;
 #   y que aplica, dos veces, sin tocar una fila, con los privilegios exactos.
 # Mutaciones de control de la MIGRACIÓN: sin el REVOKE de challenge, con
@@ -108,6 +111,35 @@ sup ${B}5 -q -c "GRANT UPDATE (original_text) ON need TO PUBLIC" >/dev/null
 salida=$(aplica ${B}5 vt_migrator "$M106"); rc=$?
 espera "GRANT UPDATE (original_text) a PUBLIC: aborta nombrando a PUBLIC" "$([ $rc -ne 0 ] && echo "$salida" | grep -q '\[PUBLIC tiene need.original_text UPDATE\]'; echo $?)"
 
+echo "════ A8: un rol que actúa como vt_app_runtime y puede actuar como el propietario ════"
+# Roles de clúster propios de la prueba (no se toca vt_app: un GRANT de rol vale
+# para TODAS las bases del clúster). vt_335_login hace de rol de login: miembro
+# de vt_app_runtime, como vt_app. Se retiran al salir, pase lo que pase.
+quita_roles() { for r in vt_335_login vt_335_login_brls vt_335_login_super; do admin -qc "DROP ROLE IF EXISTS $r" >/dev/null 2>&1; done; }
+trap 'quita_roles; admin -qc "DROP ROLE IF EXISTS vt_335_concedente" >/dev/null 2>&1' EXIT
+a8() { # nombre, rol, CREATE ROLE…, texto que tiene que salir
+  quita_roles
+  admin -qc "$3" >/dev/null && admin -qc "GRANT vt_app_runtime TO $2" >/dev/null
+  [ -n "${5:-}" ] && admin -qc "$5" >/dev/null
+  clonar ${B}0 ${B}8 >/dev/null
+  salida=$(aplica ${B}8 vt_migrator "$M106"); rc=$?
+  espera "$1: la 0106 aborta nombrándolo" "$([ $rc -ne 0 ] && echo "$salida" | grep -qF "$4"; echo $?)"
+  clonar ${B}1 ${B}8 >/dev/null
+  local c; c=$(cambian ${B}8 "$SUITE"); echo "   $1 en la suite (con la 0106 ya aplicada) → cambian: ${c:-(ninguno)}"
+  espera "$1: la suite lo pone en rojo (336-P6)" "$(echo "$c" | grep -q '336-P6'; echo $?)"
+  quita_roles
+}
+a8 "A8 (miembro de vt_migrator)" vt_335_login "CREATE ROLE vt_335_login NOLOGIN" \
+   "[vt_335_login, que es o actúa como vt_app_runtime, es: miembro del propietario de need, miembro del propietario de challenge]" \
+   "GRANT vt_migrator TO vt_335_login"
+a8 "A8b (BYPASSRLS)" vt_335_login_brls "CREATE ROLE vt_335_login_brls NOLOGIN BYPASSRLS" \
+   "[vt_335_login_brls, que es o actúa como vt_app_runtime, es: BYPASSRLS]"
+a8 "A8c (superusuario)" vt_335_login_super "CREATE ROLE vt_335_login_super NOLOGIN SUPERUSER" \
+   "[vt_335_login_super, que es o actúa como vt_app_runtime, es: superusuario"
+# Sin un rol así, en ESTE clúster la regla no dispara sobre lo legítimo:
+# postgres es miembro de vt_migrator pero no de vt_app_runtime; vt_app lo es de
+# vt_app_runtime y no de vt_migrator (se comprueba arriba: la 0106 aplica y la
+# suite da verde).
 echo "════ N-6: una columna de need sin clasificar ════"
 clonar ${B}0 ${B}6 >/dev/null
 sup ${B}6 -q -c "ALTER TABLE need ADD COLUMN columna_nueva text" >/dev/null

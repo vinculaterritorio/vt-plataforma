@@ -29,7 +29,7 @@
 -- como superusuario; los casos corren como `vt_app_runtime` con el inquilino
 -- fijado como lo hace el API, y la mitad E como `vt_migrator` (propietario).
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 49 PASA
+-- juez: al menos 50 PASA
 
 \set ON_ERROR_STOP on
 
@@ -183,8 +183,9 @@ SELECT pg_temp.veredicto(
 
 -- Ningún rol miembro de vt_app_runtime (vt_app, y los que vengan) tiene por su
 -- cuenta (por un GRANT directo) ni heredado (privilegio EFECTIVO) más de lo
--- declarado: un privilegio de más en el rol sale también aquí; se excluyen superusuarios y quien actúa
--- como propietario.
+-- declarado: un privilegio de más en el rol sale también aquí. Sólo se excluye
+-- el propio propietario de las tablas; quien sea superusuario o miembro suyo
+-- sale aquí (tiene todo) y además en 336-P6, que dice por qué.
 SELECT pg_temp.veredicto(malos IS NULL, '336-P4', 'ningún rol miembro de vt_app_runtime escribe, propio o heredado, más de lo declarado',
   'roles miembro con privilegios de más: ' || malos) AS resultado
   FROM (
@@ -196,8 +197,8 @@ SELECT pg_temp.veredicto(malos IS NULL, '336-P4', 'ningún rol miembro de vt_app
     SELECT string_agg(DISTINCT r.rolname, ', ') AS malos
       FROM miembros m JOIN pg_roles r ON r.oid = m.oid
      WHERE r.rolname <> 'vt_app_runtime'  -- el propio rol lo miden P1 a P3
-       AND NOT r.rolsuper
-       AND NOT pg_has_role(r.oid, (SELECT relowner FROM pg_class WHERE oid = 'public.need'::regclass), 'USAGE')
+       AND r.oid NOT IN (SELECT relowner FROM pg_class
+                          WHERE oid IN ('public.need'::regclass, 'public.challenge'::regclass))
        AND (has_table_privilege(r.oid, 'public.need', 'DELETE')
             OR has_table_privilege(r.oid, 'public.need', 'TRUNCATE')
             OR has_table_privilege(r.oid, 'public.need', 'INSERT')
@@ -207,6 +208,33 @@ SELECT pg_temp.veredicto(malos IS NULL, '336-P4', 'ningún rol miembro de vt_app
             OR EXISTS (SELECT 1 FROM clasificacion c
                         WHERE (has_column_privilege(r.oid, 'public.need', c.columna, 'INSERT') AND NOT c.en_alta)
                            OR (has_column_privilege(r.oid, 'public.need', c.columna, 'UPDATE') AND NOT c.en_guardado)))
+  ) x;
+
+-- A8 del CONTRA de la pieza 4: si el rol de login (vt_app) o cualquier otro
+-- miembro de vt_app_runtime —o el propio rol— es superusuario, tiene BYPASSRLS
+-- o es miembro (con o sin herencia) del PROPIETARIO de need o challenge, la
+-- aplicación borra y reescribe por esa puerta: `pool.ts` sigue con la conexión
+-- como el rol de login si falla el SET ROLE. Sólo se excluye el propietario.
+SELECT pg_temp.veredicto(malos IS NULL, '336-P6',
+  'ningún rol que es o actúa como vt_app_runtime es superusuario, tiene BYPASSRLS ni es miembro del propietario de need o challenge',
+  'roles que son o actúan como vt_app_runtime con la puerta del propietario: ' || malos) AS resultado
+  FROM (
+    WITH RECURSIVE miembros(oid) AS (
+      SELECT r.oid FROM pg_roles r WHERE r.rolname = 'vt_app_runtime'
+      UNION
+      SELECT am.member FROM pg_auth_members am JOIN miembros m ON am.roleid = m.oid
+    ), duenos AS (
+      SELECT relowner AS oid FROM pg_class WHERE oid IN ('public.need'::regclass, 'public.challenge'::regclass)
+    )
+    SELECT string_agg(DISTINCT r.rolname
+             || CASE WHEN r.rolsuper THEN ' (superusuario)' ELSE '' END
+             || CASE WHEN r.rolbypassrls THEN ' (BYPASSRLS)' ELSE '' END
+             || CASE WHEN EXISTS (SELECT 1 FROM duenos d WHERE pg_has_role(r.oid, d.oid, 'MEMBER'))
+                     THEN ' (miembro del propietario)' ELSE '' END, ', ') AS malos
+      FROM miembros m JOIN pg_roles r ON r.oid = m.oid
+     WHERE r.oid NOT IN (SELECT oid FROM duenos)
+       AND (r.rolsuper OR r.rolbypassrls
+            OR EXISTS (SELECT 1 FROM duenos d WHERE pg_has_role(r.oid, d.oid, 'MEMBER')))
   ) x;
 
 SELECT pg_temp.veredicto(publicos IS NULL, '336-P5', 'PUBLIC no tiene ningún privilegio de escritura sobre need, sus columnas ni challenge',

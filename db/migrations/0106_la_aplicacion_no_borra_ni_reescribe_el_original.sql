@@ -58,8 +58,8 @@
 --     dos tablas; si no, aborta diciendo de quién son;
 --   · postcondición sobre el privilegio EFECTIVO, columna por columna y con los
 --     valores exactos de esta cabecera, para `vt_app_runtime` y para todo rol
---     que sea miembro suyo (se excluyen los superusuarios y quien pueda actuar
---     como propietario); una columna de `need` que esta migración no clasifica
+--     que sea miembro suyo; uno de ellos que sea superusuario, tenga BYPASSRLS
+--     o sea miembro del propietario (A8) aborta nombrándolo; una columna de `need` que esta migración no clasifica
 --     también aborta; y cualquier privilegio de escritura concedido a PUBLIC
 --     sobre las dos tablas, o sobre una columna de `need`, aborta nombrándolo.
 --
@@ -194,20 +194,40 @@ BEGIN
     fallos := fallos || format(' [PUBLIC tiene %s]', publicos);
   END IF;
 
-  -- `vt_app_runtime` y todo rol que sea miembro suyo, directo o no.
+  -- `vt_app_runtime` y todo rol que sea miembro suyo, directo o no (entre
+  -- ellos, el rol de login del API: si su `SET ROLE` falla, `pool.ts` sigue con
+  -- la conexión como ese rol). Sólo se excluye el propio PROPIETARIO de cada
+  -- tabla. Cualquier otro que sea superusuario, tenga BYPASSRLS o sea miembro
+  -- (con o sin herencia) del propietario de need o challenge es un fallo, y se
+  -- nombra: con eso la aplicación borraría y reescribiría por la puerta del
+  -- propietario (A8 del CONTRA de la pieza 4: `GRANT vt_migrator TO vt_app`).
   FOR rol IN
     WITH RECURSIVE miembros(oid) AS (
       SELECT r.oid FROM pg_roles r WHERE r.rolname = 'vt_app_runtime'
       UNION
       SELECT am.member FROM pg_auth_members am JOIN miembros m ON am.roleid = m.oid
     )
-    SELECT r.oid, r.rolname
+    SELECT r.oid, r.rolname, r.rolsuper, r.rolbypassrls,
+           r.oid <> (SELECT relowner FROM pg_class WHERE oid = 'public.need'::regclass)
+             AND pg_has_role(r.oid, (SELECT relowner FROM pg_class WHERE oid = 'public.need'::regclass), 'MEMBER')
+             AS dueno_need,
+           r.oid <> (SELECT relowner FROM pg_class WHERE oid = 'public.challenge'::regclass)
+             AND pg_has_role(r.oid, (SELECT relowner FROM pg_class WHERE oid = 'public.challenge'::regclass), 'MEMBER')
+             AS dueno_challenge
       FROM miembros m JOIN pg_roles r ON r.oid = m.oid
-     WHERE NOT r.rolsuper
-       AND NOT pg_has_role(r.oid, (SELECT relowner FROM pg_class WHERE oid = 'public.need'::regclass), 'USAGE')
-       AND NOT pg_has_role(r.oid, (SELECT relowner FROM pg_class WHERE oid = 'public.challenge'::regclass), 'USAGE')
+     WHERE r.oid NOT IN (SELECT relowner FROM pg_class
+                          WHERE oid IN ('public.need'::regclass, 'public.challenge'::regclass))
      ORDER BY r.rolname
   LOOP
+    IF rol.rolsuper OR rol.rolbypassrls OR rol.dueno_need OR rol.dueno_challenge THEN
+      fallos := fallos || format(' [%s, que es o actúa como vt_app_runtime, es: %s]', rol.rolname,
+                                 concat_ws(', ',
+                                   CASE WHEN rol.rolsuper THEN 'superusuario' END,
+                                   CASE WHEN rol.rolbypassrls THEN 'BYPASSRLS' END,
+                                   CASE WHEN rol.dueno_need THEN 'miembro del propietario de need' END,
+                                   CASE WHEN rol.dueno_challenge THEN 'miembro del propietario de challenge' END));
+      CONTINUE;
+    END IF;
     -- need, a nivel de tabla.
     IF NOT has_table_privilege(rol.oid, 'public.need', 'SELECT') THEN
       fallos := fallos || format(' [%s perdió SELECT sobre need]', rol.rolname);
