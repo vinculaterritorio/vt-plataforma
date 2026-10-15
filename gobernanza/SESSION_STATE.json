@@ -1,8 +1,8 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "2026-10-15 (L-234, L-235): #382 y #385 cerradas, S-30 de #332 hecha; main local sin empujar sobre origin/main 22d552f6",
+ "actualizado": "2026-10-15 (L-234 a L-236): #382, #385 y #381 cerradas, S-30 de #332 hecha; main local sin empujar sobre origin/main 22d552f6",
  "rama": "main",
- "sha": "1c356ec00776a74891b5e081b87a8e1be77831e3",
+ "sha": "a0f01c18ba66c935d3fc6c718db1e8371471b483",
  "pr": null,
  "modulo_en_curso": "main integrado con #377. Producción: API en 15142f0b; 0099–0110 RETENIDAS a la espera de orden del dueño (paso 0, migrar, desplegar el API). Pendientes del dueño: #355, #314, I-20..I-28.",
  "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
