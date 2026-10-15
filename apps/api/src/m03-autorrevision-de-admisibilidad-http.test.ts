@@ -660,11 +660,19 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
      * organización del desafío, y la lectura de quien revisa (0081/0082) abre
      * la necesidad de todo desafío enviado de esa organización, así que con la
      * 0102 quien lee el desafío lee su necesidad. Lo que se mide ahora es que
-     * la base no deja montarlo, por ninguna de las dos vías. La regla de fallar
+     * la base no deja montarlo, por ninguna de las dos vías, y QUÉ lo frena en
+     * cada una (H2 del CONTRA de la pieza 1, acta del 15-10):
+     *   · el UPDATE (reapuntar) lo frena el DISPARADOR de inmutabilidad
+     *     `challenge_need_id_inmutable` (23514), antes de llegar a la clave: un
+     *     `need_id` no cambia tras el alta, ni de nulo a un valor;
+     *   · el INSERT (crearlo colgado de la ajena) lo frena la CLAVE compuesta
+     *     `challenge_need_misma_organizacion` (23503).
+     * Sin el disparador, el UPDATE lo frenaría la clave (23503); por eso se
+     * comprueba el código y el nombre, no sólo que falle. La regla de fallar
      * cerrado sigue en el código y la cubre `quien-decide-admisibilidad.test.ts`
      * (`need_legible` distinto de `true` niega).
      */
-    it("la base no admite un desafío colgado de una necesidad ajena (0102): ni reapuntándolo ni al crearlo", async () => {
+    it("la base no admite un desafío colgado de una necesidad ajena (0102): reapuntarlo lo frena el disparador de inmutabilidad, y crearlo, la clave", async () => {
       const ajena = await altaDeNecesidad(ORG_AGRICOLA_LAS_VEGAS, CARLA_VT_IDENTITY, "que no se cuelga de Andes");
       const rechazo = async (p: Promise<unknown>) => {
         try {
@@ -675,9 +683,11 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
         }
         return "aceptado";
       };
+      // El UPDATE: el disparador de inmutabilidad (0102), no la clave.
       expect(
         await rechazo(migrador.comoOrg(ORG_ANDES_SPA, `UPDATE challenge SET need_id = $2 WHERE id = $1`, [directo, ajena])),
       ).toBe("23514-challenge_need_id_inmutable");
+      // El INSERT: la clave compuesta (0102); el disparador no actúa al crear.
       expect(
         await rechazo(
           migrador.comoOrg(

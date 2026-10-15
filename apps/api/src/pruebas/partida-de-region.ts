@@ -173,7 +173,15 @@ export async function sembrarPartidaDeRegion(
   const organizaciones = Object.values(org);
 
   const limpiar = async (): Promise<void> => {
-    const callado = (p: Promise<unknown>) => p.catch(() => undefined);
+    // Cada paso corre aunque falle el anterior (para dejar lo menos posible),
+    // pero un fallo NO se traga (#335, acta del 15-10 §2): al final se lanza con
+    // todos los que fallaron. Antes se descartaba el error y una limpieza rota
+    // —p. ej. borrar como un rol sin DELETE— dejaba filas que tumbaban otra prueba.
+    const fallos: string[] = [];
+    const paso = (p: Promise<unknown>) =>
+      p.catch((error: unknown) => {
+        fallos.push(error instanceof Error ? error.message : String(error));
+      });
     // Lo que cuelga de las necesidades y los desafíos, en el orden de sus claves.
     const POR_ORGANIZACION = [
       `DELETE FROM ai_suggestion WHERE organization_id = $1`,
@@ -186,25 +194,28 @@ export async function sembrarPartidaDeRegion(
       `DELETE FROM idempotency_record WHERE organization_id = $1`,
     ];
     for (const id of organizaciones) {
-      for (const sentencia of POR_ORGANIZACION) await callado(migrador.comoOrg(id, sentencia, [id]));
+      for (const sentencia of POR_ORGANIZACION) await paso(migrador.comoOrg(id, sentencia, [id]));
     }
-    await callado(
+    await paso(
       migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = ANY($1::uuid[])`, [
         [creadora.identidad, lectora.identidad],
       ]),
     );
     for (const id of organizaciones) {
-      await callado(migrador.comoOrg(id, `DELETE FROM membership WHERE organization_id = $1`, [id]));
+      await paso(migrador.comoOrg(id, `DELETE FROM membership WHERE organization_id = $1`, [id]));
     }
-    await callado(
+    await paso(
       migrador.sinTenant(`DELETE FROM vt_identity WHERE id = ANY($1::uuid[])`, [
         [creadora.identidad, lectora.identidad],
       ]),
     );
-    await callado(
+    await paso(
       migrador.sinTenant(`DELETE FROM person WHERE id = ANY($1::uuid[])`, [[creadora.persona, lectora.persona]]),
     );
-    await callado(migrador.sinTenant(`DELETE FROM organization WHERE id = ANY($1::uuid[])`, [organizaciones]));
+    await paso(migrador.sinTenant(`DELETE FROM organization WHERE id = ANY($1::uuid[])`, [organizaciones]));
+    if (fallos.length > 0) {
+      throw new Error(`La limpieza de la partida ${marca} falló en ${fallos.length} paso(s): ${fallos.join("; ")}`);
+    }
   };
 
   return {
