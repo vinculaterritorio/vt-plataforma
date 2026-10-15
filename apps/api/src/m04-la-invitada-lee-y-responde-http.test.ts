@@ -523,10 +523,10 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
 
   afterAll(async () => {
     const ag = EMPRESA;
-    // C-4. El candidato que la otra empresa colgó de un desafío de ésta —y, si
-    // la base la hubiera dejado entrar, su invitación— es de ELLA: se borra con
-    // su inquilino. Con el de la dueña no se ve, y el borrado del desafío
-    // tropezaría con él.
+    // C-4. Un candidato que la otra empresa hubiera colgado de un desafío de
+    // ésta —desde la 0099 (#358) la base no lo deja entrar— y su invitación
+    // serían de ELLA: se borran con su inquilino. Con el de la dueña no se
+    // verían, y el borrado del desafío tropezaría con ellos.
     await migrador.comoOrg(
       ORG_ANDES_SPA,
       `DELETE FROM collaboration_invitation
@@ -1366,36 +1366,57 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect((await ok<Desafio>(await pedir(`/challenges/${desafio}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(1);
   });
 
-  // ─────────────────────────────── C-4 del CONTRA: el candidato cruzado (13-10-2026)
-  it("OTRA empresa no le abre este desafío a un tercero: invitar sobre un candidato colgado de un desafío ajeno es 403 (#353), igual que sobre uno que no existe", async () => {
-    // La 0014 no impide, por SQL, que una organización cuelgue un candidato SUYO
-    // del desafío publicado de otra: la clave foránea es llana y la integridad
-    // referencial no pasa por RLS. Con la primera versión de la 0089 la
-    // invitación sobre ese candidato quedaba sellada con el desafío AJENO, y la
-    // invitada lo leía sin que su dueña la hubiera invitado nunca.
+  // ─────────────────────────────── C-4 del CONTRA: el candidato cruzado (13-10-2026; #358)
+  it("OTRA empresa no le abre este desafío a un tercero: el candidato cruzado no entra (0099), e invitar sobre un candidato de este desafío es 403 (#353), igual que sobre uno que no existe", async () => {
+    // Hasta la 0099 (#358) la 0014 admitía, por SQL, que una organización
+    // colgara un candidato SUYO del desafío publicado de otra: la clave foránea
+    // era llana y la integridad referencial no pasa por RLS. Con la primera
+    // versión de la 0089 la invitación sobre ese candidato quedaba sellada con
+    // el desafío AJENO, y la invitada lo leía sin que su dueña la hubiera
+    // invitado nunca. Hoy ese candidato ya no existe: lo rechaza el motor.
     //
     // D2 sigue publicado y a UnACh nadie la invitó a él.
     expect((await pedir(`/challenges/${d2}`, SID_NO_INVITADA)).status).toBe(404);
-    const cruzado = (
-      await migrador.comoOrg<{ id: string }>(
+    const cruzado = await migrador
+      .comoOrg(
         ORG_ANDES_SPA,
         `INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, status,
                                       shortlisted_by, shortlisted_at, created_by)
          VALUES ($1, $2, $3, 'manual', $4, 'en_shortlist', $5, now(), $5) RETURNING id`,
         [ORG_ANDES_SPA, d2, capNoInvitada, FUNDAMENTO, identidadOtraEmpresa],
       )
-    ).rows[0]!.id;
+      .then(
+        () => null,
+        (e: unknown) => e as { code?: string; constraint?: string },
+      );
+    // Rechazado, y POR la clave compuesta de la 0099: otro motivo no acredita nada.
+    expect(cruzado, "el candidato cruzado entró en la base").toMatchObject({
+      code: "23503",
+      constraint: "match_candidate_desafio_de_su_organizacion",
+    });
+    const cruzados = await migrador.comoOrg(
+      ORG_ANDES_SPA,
+      `SELECT 1 FROM match_candidate WHERE challenge_id = $1`,
+      [d2],
+    );
+    expect(cruzados.rowCount, "quedó un candidato de la otra empresa sobre D2").toBe(0);
 
-    // La otra empresa invita por la ruta de verdad. Hasta #353 su rol invitaba y
-    // la paraba la clave compuesta (404). Desde el corte invitar es de la
-    // Secretaría Técnica: el guard le responde 403 antes de mirar el candidato.
-    // La clave compuesta la sigue midiendo la suite SQL (INV-19, sin RLS).
-    const res = await enviar(`/match-candidates/${cruzado}/actions/invite`, SID_OTRA_EMPRESA, { message: MENSAJE });
+    // Sin candidato propio, la otra empresa intenta invitar por la ruta de
+    // verdad sobre un candidato de la DUEÑA en D2. Hasta #353 era el 404 de lo
+    // ajeno; desde el corte invitar es de la Secretaría Técnica y el guard
+    // responde 403 antes de mirar el candidato: el mismo cuerpo entero que
+    // sobre un candidato que no existe.
+    const deLaDuena = (
+      await migrador.comoOrg<{ id: string }>(
+        EMPRESA,
+        `SELECT id FROM match_candidate WHERE challenge_id = $1 AND capability_id = $2`,
+        [d2, capInvitada],
+      )
+    ).rows[0]!.id;
+    const res = await enviar(`/match-candidates/${deLaDuena}/actions/invite`, SID_OTRA_EMPRESA, { message: MENSAJE });
     expect(res.status, await res.clone().text()).toBe(403);
     const recibido = await comparable(res);
     expect(recibido.cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
-    // El mismo cuerpo, entero, que un candidato que no existe: no confirma que
-    // el desafío exista.
     expect(recibido).toEqual(
       await comparable(
         await enviar(`/match-candidates/${randomUUID()}/actions/invite`, SID_OTRA_EMPRESA, { message: MENSAJE }),
@@ -1403,12 +1424,13 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     );
     // Ni el nombre de la restricción ni el de la tabla salen al cliente.
     expect(JSON.stringify(recibido)).not.toContain("collaboration_invitation");
+    expect(JSON.stringify(recibido)).not.toContain("match_candidate");
 
-    // No quedó invitación, y UnACh sigue sin leer el desafío por ninguna ruta.
+    // No quedó invitación de la otra empresa, y UnACh sigue sin leer el desafío por ninguna ruta.
     const dejadas = await migrador.comoOrg(
       ORG_ANDES_SPA,
-      `SELECT 1 FROM collaboration_invitation WHERE candidate_id = $1`,
-      [cruzado],
+      `SELECT 1 FROM collaboration_invitation WHERE challenge_id = $1`,
+      [d2],
     );
     expect(dejadas.rowCount, "la invitación cruzada entró en la base").toBe(0);
     expect((await pedir(`/challenges/${d2}`, SID_NO_INVITADA)).status).toBe(404);
@@ -1419,40 +1441,50 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
     expect((await ok<Desafio>(await pedir(`/challenges/${d2}`, SID_EMPRESA))).visibleTo.invitedOrganizations).toBe(0);
   });
 
-  // ───── N-2: el candidato cruzado estorba a la dueña. Comportamiento actual, SIN arreglar
-  it("ASÍ ESTÁ HOY (N-2, sin arreglar): el candidato que otra empresa colgó de este desafío le impide a la dueña proponer esa capacidad, y su lista no lo muestra", async () => {
+  // ───── N-2 (#358): sin candidato cruzado, nada invisible le impide a la dueña proponer
+  it("N-2 (#358): la capacidad que el candidato cruzado le bloqueaba, quien gestiona (#353) la propone, la ve en la lista y deja de ofrecérsele", async () => {
     /*
-     * ESTO NO ES UNA REGLA: es una MEDICIÓN de lo que hace el API el 13-10-2026.
-     *
-     * C-4 cerró lo grave: el candidato cruzado ya no abre el desafío a nadie.
-     * Pero el candidato SIGUE EXISTIENDO —la 0014 lo admite por SQL— y cuenta
-     * para la restricción «una capacidad se propone una vez por desafío»
-     * (`match_candidate_unico`), que no mira de quién es la fila. La dueña no lo
-     * ve, porque RLS sólo le enseña sus candidatos; la búsqueda le OFRECE esa
-     * capacidad como disponible; y cuando la propone el motor la rechaza por
-     * una fila de otra organización, con la frase «ya está propuesta».
-     *
-     * Arreglarlo pide que el candidato sea de la organización dueña del desafío
-     * —clave compuesta en `match_candidate`—: una migración nueva sobre una
-     * tabla con historia, y contar antes en producción. No va en #343. Quien lo
-     * arregle verá esta prueba en rojo y la cambiará por la que diga que el
-     * candidato cruzado ya no entra.
+     * Hasta la 0099 esta prueba se llamaba «ASÍ ESTÁ HOY (N-2, sin arreglar)» y
+     * medía el defecto: el candidato que la otra empresa colgaba de D2 contaba
+     * para `match_candidate_unico` («una capacidad se propone una vez por
+     * desafío»), que no mira de quién es la fila; la dueña no lo veía, la
+     * búsqueda le ofrecía la capacidad y al proponerla recibía 409 «ya está
+     * propuesta», con su lista igual que antes. La 0099 (#358) impone en el
+     * motor que el candidato es de la dueña del desafío: el caso anterior mide
+     * que el cruzado ya no entra; éste, que la dueña recupera lo suyo.
      */
-    // La premisa, comprobada: el candidato cruzado del caso anterior sigue ahí,
-    // es de la OTRA empresa y cuelga de D2 con la capacidad de UnACh.
-    const cruzados = await migrador.comoOrg<{ id: string }>(
-      ORG_ANDES_SPA,
-      `SELECT id FROM match_candidate WHERE challenge_id = $1 AND capability_id = $2 AND organization_id = $3`,
-      [d2, capNoInvitada, ORG_ANDES_SPA],
-    );
-    expect(cruzados.rowCount, "sin el candidato cruzado esta prueba no mide nada").toBe(1);
+    // La otra empresa intenta ELLA, aquí y no en el caso anterior, colgar de D2
+    // un candidato suyo con la capacidad que la dueña va a proponer. Así este
+    // caso no depende de que otro lo haya preparado: sin la 0099 cae por sí
+    // mismo (entra, o lo rechaza otra cosa).
+    const intento = await migrador
+      .comoOrg(
+        ORG_ANDES_SPA,
+        `INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, status,
+                                      shortlisted_by, shortlisted_at, created_by)
+         VALUES ($1, $2, $3, 'manual', $4, 'en_shortlist', $5, now(), $5) RETURNING id`,
+        [ORG_ANDES_SPA, d2, capNoInvitada, FUNDAMENTO, identidadOtraEmpresa],
+      )
+      .then(
+        () => null,
+        (e: unknown) => e as { code?: string; constraint?: string },
+      );
+    expect(intento, "el candidato cruzado entró en la base").toMatchObject({
+      code: "23503",
+      constraint: "match_candidate_desafio_de_su_organizacion",
+    });
 
-    // #353: quien propone es la Secretaría Técnica, y N-2 la alcanza igual.
-    // NO lo tiene en su lista de candidatos de D2…
+    // Y sobre D2 no queda ningún candidato de la otra empresa.
+    const cruzados = await migrador.comoOrg(
+      ORG_ANDES_SPA,
+      `SELECT 1 FROM match_candidate WHERE challenge_id = $1`,
+      [d2],
+    );
+    expect(cruzados.rowCount, "hay un candidato cruzado sobre D2").toBe(0);
+
+    // Quien gestiona (#353) NO la tiene propuesta, y la búsqueda se la ofrece.
     const antes = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_GESTORA));
-    expect(antes.map((c) => c.id)).not.toContain(cruzados.rows[0]!.id);
     expect(antes.map((c) => c.capabilityId)).not.toContain(capNoInvitada);
-    // …y la búsqueda de compatibles le OFRECE esa capacidad: para ella no está propuesta.
     const compatibles = await ok<Array<{ capabilityId: string }>>(
       await pedir(`/challenges/${d2}/compatible-capabilities?q=${encodeURIComponent(MARCA)}`, SID_GESTORA),
     );
@@ -1464,21 +1496,28 @@ describe("M04: la organización invitada lee el desafío y responde su invitaci�
       origin: "manual",
       rationale: FUNDAMENTO,
     });
-    // HOY: 409, con una frase que habla de algo que ella no puede ver.
-    expect(res.status, await res.clone().text()).toBe(409);
-    const cuerpo = await json<Envelope>(res);
-    expect(cuerpo.error?.code).toBe("VT_CONFLICT");
-    expect(cuerpo.error?.message).toBe("Esa capacidad ya está propuesta para este desafío.");
+    expect(res.status, await res.clone().text()).toBe(201);
+    const nuevo = await json<Candidato>(res);
+    expect(nuevo.capabilityId).toBe(capNoInvitada);
 
-    // «Ya está propuesta», y su lista sigue igual que antes: sin ella.
+    // Su lista la muestra, y la búsqueda ya no la ofrece.
     const despues = await ok<Candidato[]>(await pedir(`/challenges/${d2}/candidates`, SID_GESTORA));
-    expect(despues.map((c) => c.id).sort()).toEqual(antes.map((c) => c.id).sort());
-    expect(despues.map((c) => c.capabilityId)).not.toContain(capNoInvitada);
-    // Y sigue saliendo entre las compatibles: puede intentarlo otra vez, con el mismo resultado.
+    expect(despues.map((c) => c.id).sort()).toEqual([...antes.map((c) => c.id), nuevo.id].sort());
     const otraVez = await ok<Array<{ capabilityId: string }>>(
       await pedir(`/challenges/${d2}/compatible-capabilities?q=${encodeURIComponent(MARCA)}`, SID_GESTORA),
     );
-    expect(otraVez.map((c) => c.capabilityId)).toContain(capNoInvitada);
+    expect(otraVez.map((c) => c.capabilityId)).not.toContain(capNoInvitada);
+
+    // Y «ya está propuesta» vuelve a decir la verdad: la tiene a la vista.
+    const repetida = await enviar(`/challenges/${d2}/candidates`, SID_GESTORA, {
+      capabilityId: capNoInvitada,
+      origin: "manual",
+      rationale: FUNDAMENTO,
+    });
+    expect(repetida.status, await repetida.clone().text()).toBe(409);
+    const cuerpo = await json<Envelope>(repetida);
+    expect(cuerpo.error?.code).toBe("VT_CONFLICT");
+    expect(cuerpo.error?.message).toBe("Esa capacidad ya está propuesta para este desafío.");
   });
 
   // ───────────────────────────────── lo que CAMBIÓ para quien invita (I-19, #357)

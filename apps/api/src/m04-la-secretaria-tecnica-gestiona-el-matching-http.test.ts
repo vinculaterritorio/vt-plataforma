@@ -347,7 +347,8 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
   });
 
   afterAll(async () => {
-    const empresas = [EMPRESA, EMPRESA_SIN_REGION];
+    // #353 (H2): también el operador, dueño de un desafío propio.
+    const empresas = [EMPRESA, EMPRESA_SIN_REGION, OPERADOR];
     // En el orden de las claves: la invitación cuelga del candidato, el
     // candidato del desafío y de la capacidad. Todo es de la empresa dueña:
     // también lo que escribió el operador (0095).
@@ -782,8 +783,105 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     }
   });
 
-  it("cerrado el desafío, la Secretaría Técnica deja de alcanzar sus candidatos", async () => {
+  it("H2 (#353): el operador DUEÑO gestiona su propio desafío publicado, y lo que escribe lo firma la persona de la sesión", async () => {
+    // Desafío del propio operador, publicado y abierto a matching. Lo planta el
+    // migrador: `gestor_regional` no crea desafíos por las rutas.
+    const propio = randomUUID();
+    await migrador.comoOrg(
+      OPERADOR,
+      `INSERT INTO challenge (id, organization_id, created_by, title, status, visibility, reviewed_by, reviewed_at, sent_to_matching_at)
+       VALUES ($1, $2, $3, $4, 'published', 'ecosystem', $5, now(), now())`,
+      [propio, OPERADOR, PERSONA_OPERADOR, `${MARCA} Desafío propio del operador`, propias[0].identidad],
+    );
+    desafios.push(propio);
+
+    const candidato = (
+      await ok<Candidato>(
+        await enviar(`/challenges/${propio}/candidates`, SID_OPERADOR, { capabilityId: capUniversidad, origin: "manual", rationale: FUNDAMENTO }),
+        201,
+      )
+    ).id;
+    await ok(await enviar(`/match-candidates/${candidato}/actions/shortlist`, SID_OPERADOR));
+    const enviada = await ok<{ id: string }>(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, {}), 201);
+
+    // La 0100 exige al operador dueño la persona de la sesión, como la 0095 a
+    // quien gestiona lo ajeno: sin `vt.identity_id` en el camino propio, las
+    // tres escrituras de arriba darían 403.
+    const fila = (
+      await migrador.comoOrg<{ created_by: string; shortlisted_by: string; sent_by: string; organization_id: string }>(
+        OPERADOR,
+        `SELECT mc.created_by, mc.shortlisted_by, ci.sent_by, ci.organization_id
+           FROM match_candidate mc JOIN collaboration_invitation ci ON ci.candidate_id = mc.id
+          WHERE mc.id = $1 AND ci.id = $2`,
+        [candidato, enviada.id],
+      )
+    ).rows[0];
+    expect(fila).toEqual({
+      created_by: PERSONA_OPERADOR,
+      shortlisted_by: PERSONA_OPERADOR,
+      sent_by: PERSONA_OPERADOR,
+      organization_id: OPERADOR,
+    });
+
+    // Cerrado su desafío, la base ya no le deja decidir (0100: desafío
+    // publicado, como la 0095). Es un cambio de estado —409 con qué hacer—, no
+    // un «no gestionas» (403), que sería falso para quien gestiona.
+    const otro = (
+      await ok<Candidato>(
+        await enviar(`/challenges/${propio}/candidates`, SID_OPERADOR, { capabilityId: capOtra, origin: "manual", rationale: FUNDAMENTO }),
+        201,
+      )
+    ).id;
+    await migrador.comoOrg(
+      OPERADOR,
+      `UPDATE challenge SET status = 'closed', closed_at = now(), closed_by = $2, closure_reason = 'Cierre de la prueba H2.' WHERE id = $1`,
+      [propio, PERSONA_OPERADOR],
+    );
+    const res = await enviar(`/match-candidates/${otro}/actions/shortlist`, SID_OPERADOR);
+    expect(res.status).toBe(409);
+    const cuerpo = (await res.json()) as { error: { message: string } };
+    expect(cuerpo.error.message).toContain("vuelve a cargar");
+  });
+
+  it("H1 (#353): cerrado el desafío, la empresa no responde la invitación que la ST le envió por su capacidad: 409 con qué pasó", async () => {
+    // Una segunda autoinvitación, enviada y en plazo: la ST invita a la empresa
+    // por otra capacidad suya compartida.
+    const otraDeLaEmpresa = (
+      await migrador.comoOrg<{ id: string }>(
+        EMPRESA,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', $2, 'ecosistema') RETURNING id`,
+        [EMPRESA, `${MARCA} Cámara de maduración propia`],
+      )
+    ).rows[0]!.id;
+    const candidato = (
+      await ok<Candidato>(
+        await enviar(`/challenges/${p}/candidates`, SID_OPERADOR, { capabilityId: otraDeLaEmpresa, origin: "manual", rationale: FUNDAMENTO }),
+        201,
+      )
+    ).id;
+    await ok(await enviar(`/match-candidates/${candidato}/actions/shortlist`, SID_OPERADOR));
+    const invitacion = (
+      await ok<{ id: string }>(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, {}), 201)
+    ).id;
+
+    // La empresa cierra su desafío, y después intenta responder.
     await ok(await enviar(`/challenges/${p}/actions/close`, SID_EMPRESA, { reason: "Ya encontramos con quien trabajar." }));
+    const res = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_EMPRESA, { response: "aceptada" });
+    expect(res.status).toBe(409);
+    const cuerpo = (await res.json()) as { error: { message: string } };
+    expect(cuerpo.error.message).toContain("ya no está abierto");
+    expect(cuerpo.error.message).not.toMatch(/collaboration_invitation|challenge|_/);
+    // Y la invitación sigue enviada, sin respuesta.
+    const fila = await filaDeLaEmpresa<{ status: string; responded_at: unknown }>(
+      `SELECT status, responded_at FROM collaboration_invitation WHERE id = $1`,
+      [invitacion],
+    );
+    expect(fila).toEqual({ status: "enviada", responded_at: null });
+  });
+
+  it("cerrado el desafío, la Secretaría Técnica deja de alcanzar sus candidatos", async () => {
+    // El desafío lo cerró la empresa en la prueba anterior (H1).
     const vara = await varaDeLoQueNoExiste(SID_OPERADOR);
     expect(await comparable(await pedir(`/challenges/${p}/candidates`, SID_OPERADOR))).toEqual(vara.candidatos);
     expect(await comparable(await enviar(`/match-candidates/${candidatoDescartado}/actions/shortlist`, SID_OPERADOR))).toEqual(

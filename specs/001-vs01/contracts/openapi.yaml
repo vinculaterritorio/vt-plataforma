@@ -4641,7 +4641,9 @@ paths:
       #     mientras SIGA enviada y en plazo. Una respuesta ya dada no la pisa
       #     (C-2 de #343): 409. Desde #353 (0100) la escritura va por el
       #     alcance de invitación: la dueña que no es operador ya no tiene
-      #     ninguna escritura sobre sus invitaciones.
+      #     ninguna escritura sobre sus invitaciones. Y queda bajo las reglas
+      #     de la invitada (H1 del CONTRA de #353): con el desafío ya cerrado,
+      #     409, como la invitada.
       #
       # `match.respond` y no `match.manage` desde #353: gestionar el matching
       # es de la Secretaría Técnica, y responder es de la INVITADA, que no lo
@@ -4685,7 +4687,7 @@ paths:
           description: "Invitación inexistente, o que la organización activa ni envió ni recibió, o que recibió y ya no está vigente (la rechazó, expiró o venció su plazo) — VT_NOT_FOUND; los casos no se distinguen. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que es a la vez dueña e invitada: la invitación ya no está enviada —ya tiene respuesta o se marcó expirada— o venció su plazo; una respuesta ya dada no se cambia, tampoco si llegó mientras se escribía (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que es a la vez dueña e invitada: la invitación ya no está enviada —ya tiene respuesta o se marcó expirada—, venció su plazo, o el desafío ya no está abierto (#353, H1); una respuesta ya dada no se cambia, tampoco si llegó mientras se escribía (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}

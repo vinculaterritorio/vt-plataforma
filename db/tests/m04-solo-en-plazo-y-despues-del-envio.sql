@@ -27,7 +27,7 @@
 -- base con el seed de desarrollo. Una sola FALLA, o un ERROR suelto, bloquea; y
 -- también que falten veredictos (lo lee `scripts/juzgar-suite-sql.mjs`). El
 -- número SUBE al añadir casos (era 18 con la 0096 sola):
--- juez: al menos 26 PASA
+-- juez: al menos 28 PASA
 
 \set ON_ERROR_STOP on
 SET lc_messages = 'C';
@@ -148,6 +148,12 @@ BEGIN;
   INSERT INTO capability (id, organization_id, subject_type, title, visibility, created_by) VALUES
     (:'K1', :'UBB', 'organizacion', 'Laboratorio de frio',      'ecosistema', :'CARLA'),
     (:'K2', :'UBB', 'organizacion', 'Centro de biomateriales',  'ecosistema', :'CARLA');
+  -- Lo de la ST se siembra como superusuario (H2 del CONTRA de #353): desde la
+  -- 0100 el operador dueño escribe con las reglas de la 0095 —nace propuesto,
+  -- con su persona y la hora de la transacción—, y estos fixtures necesitan
+  -- candidatos ya en lista corta e invitaciones fechadas en el pasado. Es
+  -- preparación; lo que se mide va después, como vt_app_runtime.
+  RESET ROLE;
   SELECT pg_temp.soy(:'ST', '');
   INSERT INTO capability (id, organization_id, subject_type, title, visibility, created_by) VALUES
     (:'KU', :'ST', 'organizacion', 'Planta piloto propia',     'ecosistema', :'MARIA');
@@ -173,6 +179,7 @@ BEGIN;
     (:'IF',  :'ST', :'C2', :'MARIA', now() + interval '1 day',   now() + interval '14 days'),
     (:'IU',  :'ST', :'CU', :'MARIA', now() - interval '20 days', now() - interval '6 days'),
     (:'IU2', :'ST', :'CU', :'MARIA', now() - interval '1 day',   now() + interval '13 days');
+  SET ROLE vt_app_runtime;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -274,6 +281,11 @@ BEGIN;
   -- 0098, que sólo responda la invitada—: lo único mal es que el envío es
   -- posterior a la respuesta. Lo que la rechaza es el CHECK.
   -- Al NACER: sólo puede nacer respondida una invitación a sí misma (0098).
+  -- Como superusuario, con el inquilino de la ST (#353, H2 del CONTRA): por la
+  -- aplicación el operador dueño ya no hace nacer respondida una invitación ni
+  -- le mueve el envío (lo mide `m04-la-empresa-lee-su-matching.sql`, EMP-09);
+  -- aquí se mide la regla de la TABLA, que vale para cualquiera que escriba.
+  RESET ROLE;
   SELECT pg_temp.soy(:'ST', '');
   SELECT pg_temp.persona(:'MARIA');
   SAVEPOINT ataque;
@@ -284,6 +296,7 @@ BEGIN;
            'collaboration_invitation_respondida_despues_de_enviada', 'P-02a',
            'no nace respondida una invitación que se envía mañana') AS resultado;
   ROLLBACK TO ataque;
+  SET ROLE vt_app_runtime;
   -- La INVITADA responde hoy IF, fechada mañana.
   SELECT pg_temp.soy(:'UBB', 'invitacion');
   SELECT pg_temp.persona(:'CARLA');
@@ -296,6 +309,11 @@ BEGIN;
   -- IC la rechazó la invitada en P-01h. Que su dueña mueva su envío a después
   -- de la respuesta: el disparador no mira `sent_at` en una respondida; el
   -- CHECK, sí.
+  -- Como superusuario, con el inquilino de la ST (#353, H2 del CONTRA): por la
+  -- aplicación el operador dueño ya no hace nacer respondida una invitación ni
+  -- le mueve el envío (lo mide `m04-la-empresa-lee-su-matching.sql`, EMP-09);
+  -- aquí se mide la regla de la TABLA, que vale para cualquiera que escriba.
+  RESET ROLE;
   SELECT pg_temp.soy(:'ST', '');
   SELECT pg_temp.persona(:'MARIA');
   SAVEPOINT ataque;
@@ -307,6 +325,7 @@ BEGIN;
   -- EL BORDE QUE DEBE PASAR: nace respondida con el envío por defecto, que es la
   -- MISMA hora que la respuesta. Por eso el CHECK es `>=` y no `>`. Una
   -- invitación a sí misma, la única que puede nacer respondida desde la 0098.
+  -- Sigue como superusuario (ver P-02c).
   SELECT pg_temp.soy(:'ST', '');
   SELECT pg_temp.persona(:'MARIA');
   SELECT pg_temp.debe_entrar(
@@ -314,6 +333,7 @@ BEGIN;
              'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, status, sent_by, expires_at, responded_at, responded_side, responded_by) VALUES (%L, %L, %L, ''rechazada'', %L, now() + interval ''14 days'', now(), ''quien_invita'', %L)',
              :'IN3', :'ST', :'CU', :'MARIA', :'MARIA')),
            'P-02d', 'nace respondida en el mismo instante en que se envía: respuesta y envío iguales entran') AS resultado;
+  SET ROLE vt_app_runtime;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -332,6 +352,11 @@ BEGIN;
   ROLLBACK TO ataque;
   -- A1b del CONTRA: primero mueve el envío una hora atrás (lo que el CHECK de
   -- la 0096 le impedía responder), y luego la acepta.
+  -- Como superusuario, con el inquilino de la ST (#353, H2 del CONTRA): por la
+  -- aplicación el operador dueño ya no hace nacer respondida una invitación ni
+  -- le mueve el envío ni el plazo (lo mide `m04-la-empresa-lee-su-matching.sql`, EMP-09);
+  -- aquí se mide la regla de la TABLA, que vale para cualquiera que escriba.
+  RESET ROLE;
   SAVEPOINT ataque;
   SELECT set_config('vt.p05b_envio', pg_temp.intento_con_motivo(format(
            'UPDATE collaboration_invitation SET sent_at = now() - interval ''1 hour'' WHERE id = %L', :'IF')), true)
@@ -362,6 +387,21 @@ BEGIN;
     WHEN current_setting('vt.p05c_responder') = 'rechazado 23514 collaboration_invitation_solo_responde_la_invitada'
       THEN 'PASA  P-05c (A2: alargar el plazo de una vencida y responderla en otra sentencia no le sirve a quien invita)'
     ELSE 'FALLA P-05c (A2: quien invita respondió una vencida tras alargarla, o la rechazó otra cosa [' || current_setting('vt.p05c_responder') || '])' END AS resultado;
+  ROLLBACK TO ataque;
+  SET ROLE vt_app_runtime;
+  -- Y por la aplicación (#353, H2): el operador dueño ya no da el PRIMER paso
+  -- de A1b ni de A2. Lo para el disparador del operador dueño (0100).
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET sent_at = now() - interval ''1 hour'' WHERE id = %L', :'IF')),
+           'collaboration_invitation_el_operador_dueno_no_la_reescribe', 'P-05h',
+           'A1b por la aplicación: el operador dueño no mueve el envío de una invitación enviada') AS resultado;
+  ROLLBACK TO ataque;
+  SAVEPOINT ataque;
+  SELECT pg_temp.debe_rechazarlo(
+           pg_temp.intento_con_motivo(format('UPDATE collaboration_invitation SET expires_at = now() + interval ''1 day'' WHERE id = %L', :'IA')),
+           'collaboration_invitation_el_operador_dueno_no_la_reescribe', 'P-05i',
+           'A2 por la aplicación: ni alarga el plazo de una vencida') AS resultado;
   ROLLBACK TO ataque;
   -- La tercera vía al mismo sitio: INSERTARLA ya aceptada, en plazo y bien formada.
   SAVEPOINT ataque;

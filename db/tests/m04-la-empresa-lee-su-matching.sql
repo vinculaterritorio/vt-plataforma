@@ -33,7 +33,7 @@
 -- Imprime un veredicto por caso, con identificador ÚNICO. Una sola FALLA, o un
 -- ERROR suelto, bloquea; y también que falten veredictos (lo lee
 -- `scripts/juzgar-suite-sql.mjs`). Al añadir casos el número SUBE.
--- juez: al menos 41 PASA
+-- juez: al menos 67 PASA
 
 \set ON_ERROR_STOP on
 SET lc_messages = 'C';
@@ -73,6 +73,12 @@ SET lc_messages = 'C';
 \set IS '01000000-0000-4000-8000-0000000000f3'
 -- La segunda membresía de María (la persona de la ST), en Agrícola.
 \set MM '01000000-0000-4000-8000-0000000000e1'
+-- EMP-09 (H2): KUI, capacidad INSTITUCIONAL de UBB; DSC, desafío de la ST ya
+-- cerrado; CS2, un segundo candidato del operador dueño; IS2, su invitación.
+\set KUI '01000000-0000-4000-8000-0000000000a6'
+\set DSC '01000000-0000-4000-8000-0000000000d4'
+\set CS2 '01000000-0000-4000-8000-0000000000c7'
+\set IS2 '01000000-0000-4000-8000-0000000000f4'
 
 -- De INVOCADOR y creadas antes de bajar de rol: lo que ejecutan lo ejecuta
 -- `vt_app_runtime`, con su RLS. Devuelve 'aceptado', 'cero' (la sentencia no
@@ -376,13 +382,15 @@ BEGIN;
            'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
            :'IS', :'ST', :'CS', :'MARIA')),
          'EMP-06c', 'e invita') AS resultado;
-  -- RF-004 (P0) vale también aquí: la clave compuesta es de la tabla.
+  -- RF-004 (P0): un candidato no nace en la lista corta. Desde H2 lo para
+  -- antes la política del operador dueño (nace `propuesto`, como en la 0095);
+  -- la restricción de la tabla la mide `rf004-shortlist-humano.sql`.
   SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
            'INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, created_by, status) '
            'VALUES (%L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L, ''en_shortlist'')',
            :'ST', :'DS', :'KU2', :'MARIA')),
-         '23514 match_candidate_shortlist_con_persona', 'EMP-06d',
-         'RF-004 sigue en pie para el operador dueño: no hay lista corta sin persona y hora') AS resultado;
+         '42501 «new row violates row-level security policy for table "match_candidate"»', 'EMP-06d',
+         'el operador dueño no hace nacer un candidato en la lista corta: nace propuesto (H2, como la 0095)') AS resultado;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -393,12 +401,14 @@ BEGIN;
            (SELECT string_agg(tablename || '.' || policyname || ':' || cmd, ',' ORDER BY tablename, policyname)
               FROM pg_policies
              WHERE tablename IN ('match_candidate', 'collaboration_invitation') AND cmd <> 'SELECT'),
+           'collaboration_invitation.collaboration_invitation_la_actualiza_el_operador_dueno:UPDATE,'
+           'collaboration_invitation.collaboration_invitation_la_envia_el_operador_dueno:INSERT,'
            'collaboration_invitation.collaboration_invitation_la_envia_quien_gestiona_el_matching:INSERT,'
-           'collaboration_invitation.collaboration_invitation_la_gestiona_el_operador_dueno:ALL,'
            'collaboration_invitation.collaboration_invitation_la_responde_la_invitada:UPDATE,'
            'collaboration_invitation.collaboration_invitation_operacion_con_inquilino:ALL,'
+           'match_candidate.match_candidate_lo_decide_el_operador_dueno:UPDATE,'
            'match_candidate.match_candidate_lo_decide_quien_gestiona_el_matching:UPDATE,'
-           'match_candidate.match_candidate_lo_gestiona_el_operador_dueno:ALL,'
+           'match_candidate.match_candidate_lo_propone_el_operador_dueno:INSERT,'
            'match_candidate.match_candidate_lo_propone_quien_gestiona_el_matching:INSERT,'
            'match_candidate.match_candidate_operacion_con_inquilino:ALL',
            'EMP-07a', 'escriben quien gestiona (0095), la invitada al responder (0089), el operador dueño (0100) y operación con inquilino; la dueña que no es operador, nada') AS resultado;
@@ -423,3 +433,173 @@ BEGIN;
   SELECT pg_temp.debe_quedar(vt_inquilino_gestiona_el_matching()::text, 'false',
          'EMP-07e', 'con el de una empresa, tampoco') AS resultado;
 COMMIT;
+
+-- ---------------------------------------------------------------------------
+\echo 'EMP-08 — H1 del CONTRA: la empresa que responde COMO INVITADA queda bajo las reglas de la invitada'
+BEGIN;
+  -- IA quedó aceptada en EMP-05. Se devuelve a `enviada` como superusuario y
+  -- sin inquilino: es preparación, no lo que se mide.
+  RESET ROLE;
+  SELECT pg_temp.soy('', '', '');
+  UPDATE collaboration_invitation
+     SET status = 'enviada', responded_at = NULL, response_note = NULL, responded_side = NULL, responded_by = NULL
+   WHERE id = :'IA';
+  SET ROLE vt_app_runtime;
+  SELECT pg_temp.soy(:'AGRI', 'invitacion', :'RODRIGO');
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''invitada'', responded_by = %L, '
+           'message = ''Lo reescribe la invitada.'' WHERE id = %L', :'RODRIGO', :'IA')),
+         '23514 collaboration_invitation_la_invitada_no_la_modifica', 'EMP-08a',
+         'al responder su autoinvitación, la empresa no reescribe el mensaje (X-03a)') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''invitada'', responded_by = %L, '
+           'sent_by = %L WHERE id = %L', :'RODRIGO', :'RODRIGO', :'IA')),
+         '23514 collaboration_invitation_la_invitada_no_la_modifica', 'EMP-08b',
+         'ni quién la envió (X-03a)') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''invitada'', responded_by = %L, '
+           'expires_at = now() + interval ''90 days'' WHERE id = %L', :'RODRIGO', :'IA')),
+         '23514 collaboration_invitation_la_invitada_no_la_modifica', 'EMP-08c',
+         'ni el plazo (X-03a)') AS resultado;
+  -- Agrícola cierra su desafío (como superusuario: preparación).
+  RESET ROLE;
+  SELECT pg_temp.soy('', '', '');
+  UPDATE challenge SET status = 'closed', closed_at = now(), closed_by = :'RODRIGO', closure_reason = 'Cierre de la suite 0100.' WHERE id = :'DA';
+  SET ROLE vt_app_runtime;
+  SELECT pg_temp.soy(:'AGRI', 'invitacion', :'RODRIGO');
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''invitada'', responded_by = %L WHERE id = %L',
+           :'RODRIGO', :'IA')),
+         '23514 collaboration_invitation_desafio_abierto', 'EMP-08d',
+         'y no responde con el desafío ya cerrado (X-03e)') AS resultado;
+  SELECT pg_temp.soy(:'AGRI', '', :'RODRIGO');
+  SELECT pg_temp.debe_no_alcanzar(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''invitada'', responded_by = %L WHERE id = %L',
+           :'RODRIGO', :'IA')),
+         'EMP-08e', 'ni sin el alcance de invitación, como dueña: no tiene política de escritura') AS resultado;
+ROLLBACK;
+
+-- ---------------------------------------------------------------------------
+\echo 'EMP-09 — H2 del CONTRA: el operador dueño escribe con las reglas de la 0095, no con más'
+BEGIN;
+  -- Preparación, como superusuario: una capacidad institucional de UBB (la ST
+  -- no la lee) y un desafío de la ST que ya pasó por matching y está cerrado.
+  RESET ROLE;
+  SELECT pg_temp.soy('', '', '');
+  INSERT INTO capability (id, organization_id, subject_type, title, visibility, created_by)
+  VALUES (:'KUI', :'UBB', 'organizacion', 'Equipo interno de UBB (0100)', 'institucional', :'CARLA');
+  INSERT INTO challenge (id, organization_id, created_by, title, status, visibility, reviewed_by, reviewed_at, sent_to_matching_at)
+  VALUES (:'DSC', :'ST', :'MARIA', 'Desafio cerrado de la Secretaria (0100)', 'published', 'ecosystem', :'CARLA', now(), now());
+  UPDATE challenge SET status = 'closed', closed_at = now(), closed_by = :'MARIA', closure_reason = 'Cierre de la suite 0100.' WHERE id = :'DSC';
+  SET ROLE vt_app_runtime;
+  SELECT pg_temp.soy(:'ST', '', :'MARIA');
+
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by) '
+           'VALUES (%L, %L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L)',
+           :'CS2', :'ST', :'DS', :'KU2', :'CARLA')),
+         '42501 «new row violates row-level security policy for table "match_candidate"»', 'EMP-09a',
+         'no propone a nombre de otra persona (created_by ajeno)') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by) '
+           'VALUES (%L, %L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L)',
+           :'CS2', :'ST', :'DSC', :'KU2', :'MARIA')),
+         '42501 «new row violates row-level security policy for table "match_candidate"»', 'EMP-09b',
+         'no propone en un desafío suyo que no está publicado') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by) '
+           'VALUES (%L, %L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L)',
+           :'CS2', :'ST', :'DA', :'KU2', :'MARIA')),
+         '42501 «new row violates row-level security policy for table "match_candidate"»', 'EMP-09c',
+         'no cuelga un candidato propio del desafío de Agrícola (X-08; la 0099 es la segunda barrera)') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by, created_at, updated_at) '
+           'VALUES (%L, %L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L, now() - interval ''3 days'', now() - interval ''3 days'')',
+           :'CS2', :'ST', :'DS', :'KU2', :'MARIA')),
+         '23514 match_candidate_con_su_hora', 'EMP-09d',
+         'no antedata una propuesta') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by) '
+           'VALUES (%L, %L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L)',
+           :'CS2', :'ST', :'DS', :'KUI', :'MARIA')),
+         '23514 match_candidate_capacidad_que_la_duena_no_lee', 'EMP-09e',
+         'no propone una capacidad que no lee (la institucional de UBB)') AS resultado;
+  SELECT pg_temp.debe_entrar(pg_temp.intento_con_motivo(format(
+           'INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, created_by) '
+           'VALUES (%L, %L, %L, %L, ''manual'', ''Su centro de envases sirve aqui.'', %L)',
+           :'CS2', :'ST', :'DS', :'KU2', :'MARIA')),
+         'EMP-09f', 'y propone bien: en su desafío publicado, a su nombre, con la hora de la transacción') AS resultado;
+
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE match_candidate SET status = ''en_shortlist'', shortlisted_by = %L, shortlisted_at = now(), updated_at = now() WHERE id = %L',
+           :'CARLA', :'CS2')),
+         '42501 «new row violates row-level security policy for table "match_candidate"»', 'EMP-09g',
+         'no sella la lista corta a nombre de otra persona') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE match_candidate SET status = ''en_shortlist'', shortlisted_by = %L, shortlisted_at = now() - interval ''3 days'', updated_at = now() WHERE id = %L',
+           :'MARIA', :'CS2')),
+         '23514 match_candidate_con_su_hora', 'EMP-09h',
+         'ni la antedata') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE match_candidate SET rationale = ''Lo reescribe el operador dueno.'', updated_at = now() WHERE id = %L', :'CS')),
+         '23514 match_candidate_quien_gestiona_no_lo_reescribe', 'EMP-09i',
+         'no reescribe el fundamento') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE match_candidate SET created_by = %L, updated_at = now() WHERE id = %L', :'CARLA', :'CS')),
+         '23514 match_candidate_quien_gestiona_no_lo_reescribe', 'EMP-09j',
+         'ni quién lo propuso') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE match_candidate SET status = ''propuesto'', shortlisted_by = NULL, shortlisted_at = NULL, updated_at = now() WHERE id = %L', :'CS')),
+         '23514 match_candidate_quien_gestiona_solo_decide', 'EMP-09k',
+         'ni lo devuelve de la lista corta a propuesto') AS resultado;
+  SELECT pg_temp.debe_entrar(pg_temp.intento_con_motivo(format(
+           'UPDATE match_candidate SET status = ''en_shortlist'', shortlisted_by = %L, shortlisted_at = now(), updated_at = now() WHERE id = %L',
+           :'MARIA', :'CS2')),
+         'EMP-09l', 'y pone en lista corta bien: con su sello y su hora') AS resultado;
+
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
+           :'IS2', :'ST', :'CS2', :'CARLA')),
+         '42501 «new row violates row-level security policy for table "collaboration_invitation"»', 'EMP-09m',
+         'no invita a nombre de otra persona (sent_by ajeno)') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, sent_at, expires_at) VALUES (%L, %L, %L, %L, now() - interval ''3 days'', now() + interval ''14 days'')',
+           :'IS2', :'ST', :'CS2', :'MARIA')),
+         '23514 collaboration_invitation_envio_con_su_hora', 'EMP-09n',
+         'ni antedata el envío') AS resultado;
+  SELECT pg_temp.debe_entrar(pg_temp.intento_con_motivo(format(
+           'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) VALUES (%L, %L, %L, %L, now() + interval ''14 days'')',
+           :'IS2', :'ST', :'CS2', :'MARIA')),
+         'EMP-09o', 'e invita bien: a su nombre y con la hora de la transacción') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET message = ''Lo reescribe el operador dueno.'' WHERE id = %L', :'IS')),
+         '23514 collaboration_invitation_el_operador_dueno_no_la_reescribe', 'EMP-09p',
+         'no reescribe el mensaje de una invitación enviada') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET sent_by = %L WHERE id = %L', :'CARLA', :'IS')),
+         '23514 collaboration_invitation_el_operador_dueno_no_la_reescribe', 'EMP-09q',
+         'ni quién la envió') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET expires_at = expires_at + interval ''30 days'' WHERE id = %L', :'IS')),
+         '23514 collaboration_invitation_el_operador_dueno_no_la_reescribe', 'EMP-09r',
+         'ni alarga el plazo') AS resultado;
+  SELECT pg_temp.debe_entrar(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''expirada'' WHERE id = %L', :'IS')),
+         'EMP-09s', 'materializar el vencimiento (sólo el estado) le sigue entrando') AS resultado;
+
+  -- Con su desafío cerrado, el operador dueño ya no decide ni propone en él.
+  RESET ROLE;
+  SELECT pg_temp.soy('', '', '');
+  UPDATE challenge SET status = 'closed', closed_at = now(), closed_by = :'MARIA', closure_reason = 'Cierre de la suite 0100.' WHERE id = :'DS';
+  SET ROLE vt_app_runtime;
+  SELECT pg_temp.soy(:'ST', '', :'MARIA');
+  SELECT pg_temp.debe_no_alcanzar(pg_temp.intento_con_motivo(format(
+           'UPDATE match_candidate SET status = ''descartado'', discarded_reason = ''Ya no aplica.'', updated_at = now() WHERE id = %L', :'CS2')),
+         'EMP-09t', 'con el desafío cerrado no decide sobre sus candidatos') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, created_by) '
+           'VALUES (%L, %L, %L, ''manual'', ''Fundamento suficiente para discutirlo.'', %L)',
+           :'ST', :'DS', :'KU3', :'MARIA')),
+         '42501 «new row violates row-level security policy for table "match_candidate"»', 'EMP-09u',
+         'ni propone') AS resultado;
+ROLLBACK;

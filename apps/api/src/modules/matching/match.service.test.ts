@@ -93,6 +93,8 @@ const INVITACION_PROPIA = {
   challenge_id: DESAFIO_SELLADO,
   capability_id: CAPACIDAD_SELLADA,
   invited_organization_id: "org-B",
+  // #353 (H1): el primer camino lee también el estado del desafío.
+  challenge_status: "published",
 };
 /**
  * I-19 (#357). Desde ese día quien invita a OTRA organización no responde por
@@ -193,6 +195,38 @@ describe("proponer candidato (RF-002, RF-003)", () => {
         rationale: FUNDAMENTO,
       }),
     ).rejects.toMatchObject({ code: "VT_CONFLICT" });
+  });
+
+  it("un desafío que se lee pero es de OTRA organización: la clave de la 0099 sale como el 404 de lo ajeno, no como un 500 (#358)", async () => {
+    // Por las rutas de hoy no se llega: sin alcance declarado sólo se lee el
+    // desafío propio. Llegaría una sesión con una lectura entre organizaciones
+    // que propone a nombre propio, y el motor la rechaza con la clave compuesta
+    // `match_candidate_desafio_de_su_organizacion`. Sin traducir, el error del
+    // driver sería un 500 con el nombre de la restricción dentro.
+    const tx = fakeTx(base((sql) => {
+      if (/INSERT INTO match_candidate/.test(sql)) {
+        throw Object.assign(new Error("insert or update on table … violates foreign key constraint"), {
+          code: "23503",
+          constraint: "match_candidate_desafio_de_su_organizacion",
+        });
+      }
+      return null;
+    }));
+    const error = await proponerCandidato(tx, ctx, "ch-ajeno", "cap-1", {
+      origin: "manual",
+      rationale: FUNDAMENTO,
+    }).catch((e) => e);
+    // La misma frase, palabra por palabra, que un desafío que no se ve.
+    const noSeVe = await proponerCandidato(
+      fakeTx(base((sql) => (/FROM challenge/.test(sql) ? [] : null))),
+      ctx,
+      "ch-ajeno",
+      "cap-1",
+      { origin: "manual", rationale: FUNDAMENTO },
+    ).catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_NOT_FOUND", message: noSeVe.message });
+    expect(String(error.message)).not.toContain("match_candidate");
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event")), "y no deja rastro de una propuesta").toBe(false);
   });
 });
 
@@ -508,6 +542,37 @@ describe("invitaciones (RF-006, RF-007)", () => {
     expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
   });
 
+  it("#353 (H1): quien se invitó a sí misma y su desafío ya no está abierto: 409 con qué pasó, antes de escribir", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM collaboration_invitation/.test(sql) && !/audit_event/.test(sql)
+        ? [{ ...INVITACION_A_SI_MISMA, challenge_status: "closed" }]
+        : null,
+    ));
+    const error = await responderInvitacion(tx, ctx, "inv-1", "aceptada").catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_CONFLICT" });
+    expect(String(error.message)).toMatch(/ya no está abierto/);
+    expect(tx.calls.some((c) => /UPDATE collaboration_invitation/.test(c.sql))).toBe(false);
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
+  });
+
+  it("#353 (H1): y si el desafío se cierra entre leer y escribir, la base lo para y sale la misma frase, sin el nombre de la restricción", async () => {
+    const tx = fakeTx(base((sql) => {
+      if (/UPDATE collaboration_invitation/.test(sql)) {
+        throw Object.assign(new Error("new row violates…"), {
+          code: "23514",
+          constraint: "collaboration_invitation_desafio_abierto",
+        });
+      }
+      if (/collaboration_invitation/.test(sql) && !/audit_event/.test(sql)) return [INVITACION_A_SI_MISMA];
+      return null;
+    }));
+    const error = await responderInvitacion(tx, ctx, "inv-1", "aceptada").catch((e) => e);
+    expect(error).toMatchObject({ code: "VT_CONFLICT" });
+    expect(String(error.message)).toMatch(/ya no está abierto/);
+    expect(String(error.message)).not.toContain("collaboration_invitation_");
+    expect(tx.calls.some((c) => c.sql.includes("INSERT INTO audit_event"))).toBe(false);
+  });
+
   it("quien se invitó a sí misma, sobre una invitación que ya tiene respuesta: qué pasó y qué hacer (C-2)", async () => {
     // El caso que se ve en la pantalla: la invitada ya respondió y quien invita
     // intenta registrar otra cosa. Hasta el 13-10-2026 la frase era «Esa
@@ -529,7 +594,7 @@ describe("invitaciones (RF-006, RF-007)", () => {
     // se decide comparando con `now()` en la base y no con el reloj del proceso.
     const tx = fakeTx(base((sql) =>
       /FROM collaboration_invitation/.test(sql)
-        ? [{ id: "inv-1", organization_id: "org-A", invited_organization_id: "org-A", status: "enviada", vencida: true }]
+        ? [{ id: "inv-1", organization_id: "org-A", invited_organization_id: "org-A", status: "enviada", vencida: true, challenge_status: "published" }]
         : null,
     ));
     await expect(responderInvitacion(tx, ctx, "inv-1", "aceptada")).rejects.toMatchObject({

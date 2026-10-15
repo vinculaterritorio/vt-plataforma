@@ -34,8 +34,8 @@
 -- SUBE; no se baja sin decir en el commit qué caso se quitó.
 -- juez: al menos 16 PASA
 --
--- Se ejecuta como `vt_app_runtime` (sin superusuario y sin BYPASSRLS), con el
--- inquilino de la Secretaría Técnica, sobre la base con el seed de desarrollo.
+-- Se ejecuta como `vt_migrator` (sin superusuario y sin BYPASSRLS; ver arriba),
+-- con el inquilino de la Secretaría Técnica, sobre la base con el seed de desarrollo.
 -- Todo dentro de una transacción que se deshace: no deja nada.
 --
 -- POR QUÉ LA SECRETARÍA TÉCNICA Y NO AGRÍCOLA (#353, 0100). Hasta la 0100 esta
@@ -49,6 +49,18 @@
 -- dueña, sin el alcance de matching ni los disparadores de la 0095, que no
 -- miran a la dueña). Ni un caso cambió de expectativa. El desafío no lleva
 -- necesidad de origen: una necesidad sólo la registra una empresa (0085).
+--
+-- Y POR QUÉ COMO `vt_migrator` (#353, H2 del CONTRA). Desde H2 la Secretaría
+-- Técnica dueña escribe por la aplicación con las reglas de la 0095: nace
+-- `propuesto` y a nombre de su persona, sella la lista corta con su persona,
+-- con la hora de su transacción. Esas políticas paran ANTES que las
+-- restricciones de la tabla casi todos los ataques de abajo (RF004-b daría
+-- 42501, no `…shortlist_con_persona`), y entonces el caso ya no mediría
+-- RF-004. Lo que hace el operador dueño por la aplicación lo mide
+-- `m04-la-empresa-lee-su-matching.sql` (EMP-06, EMP-09). Aquí escribe el dueño
+-- de las tablas —sujeto a RLS por FORCE, con el inquilino de la ST, por la
+-- política de operación de la 0100—, que no tiene más regla que las de la
+-- tabla: exactamente lo que esta suite ataca.
 
 \set ON_ERROR_STOP on
 -- Identificadores fijos, para no depender de \gset.
@@ -148,7 +160,7 @@ LANGUAGE sql AS $$
 $$;
 
 BEGIN;
-SET LOCAL ROLE vt_app_runtime;
+SET LOCAL ROLE vt_migrator;
 SELECT set_config('vt.organization_id', :'ST', true);
 
 -- El desafio nace ENVIADO a matching, y no en borrador como hasta el

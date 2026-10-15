@@ -140,8 +140,8 @@
     },
     "0099": {
       "issue": 358,
-      "quien": "sesión claude/lucid-gates-58krcc",
-      "estado": "reservada el 14-10 en la rama del PR #366 (sin integrar)",
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc, carril asignado por el dueño 14-10)",
+      "estado": "reservada el 14-10: un candidato sólo cuelga de un desafío de su propia organización (clave compuesta, como la 0089)",
       "fichero": "0099_el_candidato_cuelga_de_un_desafio_de_su_organizacion.sql"
     },
     "0100": {
