@@ -1668,7 +1668,10 @@ export const pendientes = async (tx: Tx, ctx: RequestContext) => {
       // `AAAA-MM-DD`, tal como lo dio la base. `expires_at` no es nulo, así que
       // el `null` sólo cubre un doble de prueba que no lo traiga.
       plazo: f.plazo_dia === null || f.plazo_dia === undefined ? null : String(f.plazo_dia),
-      organizacion: String(f.organization_name),
+      // El contrato: `organizacion` es null si es propio. En la autoinvitación
+      // la dueña es la misma organización, y «Te invita <ella misma>» además
+      // sería falso: la envió la Secretaría Técnica (H1 del CONTRA de #371).
+      organizacion: f.a_si_misma ? null : String(f.organization_name),
       desafioId: String(f.challenge_id),
     }));
   });

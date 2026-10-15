@@ -1187,6 +1187,8 @@ describe("la organización invitada (0089, #343)", () => {
     const [item] = await pendientes(tx, invitada);
     expect(item!.siguienteAccion).toMatch(/de tu propia organización/);
     expect(item!.siguienteAccion).not.toContain("Agrícola Las Vegas");
+    // Ni la pantalla dice «Te invita <ella misma>»: el contrato pide null si es propio.
+    expect(item!.organizacion).toBeNull();
     const consulta = tx.calls.find((c) => /FROM collaboration_invitation i/.test(c.sql))!;
     // Hasta #371 la consulta excluía a la dueña del desafío y la autoinvitación
     // no salía nunca. Quien invita a OTRA sigue fuera por `invited_organization_id`.

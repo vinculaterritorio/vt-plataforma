@@ -904,12 +904,14 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     // #371 (H6): y la empresa la tiene en «Mi trabajo», como cualquier invitada;
     // la Secretaría Técnica, que la envió, no.
     const enLaBandeja = async (sid: string) =>
-      (await ok<{ items: Array<{ tipo: string; id: string; siguienteAccion: string }> }>(await pedir("/work-queue", sid))).items.find(
+      (await ok<{ items: Array<{ tipo: string; id: string; siguienteAccion: string; organizacion?: string | null }> }>(await pedir("/work-queue", sid))).items.find(
         (x) => x.tipo === "collaboration_invitation" && x.id === propia,
       );
     const pendiente = await enLaBandeja(SID_EMPRESA);
     expect(pendiente, "la autoinvitación no está en la bandeja de la empresa").toBeDefined();
     expect(pendiente!.siguienteAccion).toContain("de tu propia organización");
+    // Y no dice «Te invita <la propia empresa>»: es propio, va null (contrato).
+    expect(pendiente!.organizacion ?? null).toBeNull();
     expect(await enLaBandeja(SID_OPERADOR)).toBeUndefined();
 
     /*
