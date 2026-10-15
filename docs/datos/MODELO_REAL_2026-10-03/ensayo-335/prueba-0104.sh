@@ -17,6 +17,7 @@
 #   sin reponer el FORCE → la postcondición aborta.
 # Mutaciones de control de la SUITE db/tests/m03-el-documento-es-de-su-necesidad.sql:
 #   m9  sin la clave compuesta: qué veredictos cambia;
+#   mC  la clave con ON UPDATE CASCADE: el lado referenciado (OBS-1 de la pieza 2);
 #   mR  la universidad sin región declarada: la precondición aborta la suite.
 #
 # uso: prueba-0104.sh <plantilla>
@@ -135,8 +136,16 @@ espera "sin mutar, la suite da todo PASA ($(echo "$base_v" | grep -c '^PASA'))" 
 clonar ${B}8 ${B}m >/dev/null
 sup ${B}m -q -v ON_ERROR_STOP=1 -c "ALTER TABLE file_asset DROP CONSTRAINT file_asset_need_misma_organizacion" >/dev/null
 c=$(veredictos ${B}m | grep '^FALLA' | awk '{print $2}' | tr '\n' ' '); echo "   m9 → cambian: ${c:-(ninguno)}"
-espera "m9 (sin clave compuesta) cambia exactamente E1, F3.d, F3.d2, F3.e, F3.e2, F3.f, F3.j, F3.k" \
-  "$([ "$c" = "336-E1 336-F3.d 336-F3.d2 336-F3.e 336-F3.e2 336-F3.f 336-F3.j 336-F3.k " ]; echo $?)"
+espera "m9 (sin clave compuesta) cambia exactamente E1, F3.d, F3.d2, F3.e, F3.e2, F3.f, F3.j, F3.k, F3.l, F3.m" \
+  "$([ "$c" = "336-E1 336-F3.d 336-F3.d2 336-F3.e 336-F3.e2 336-F3.f 336-F3.j 336-F3.k 336-F3.l 336-F3.m " ]; echo $?)"
+clonar ${B}8 ${B}m >/dev/null
+# mC (OBS-1, pieza 3): la misma clave con ON UPDATE CASCADE. Mover la necesidad
+# arrastraría sus documentos a la otra organización sin que nada lo rechace.
+sup ${B}m -q -v ON_ERROR_STOP=1 -c "ALTER TABLE file_asset DROP CONSTRAINT file_asset_need_misma_organizacion" \
+  -c "ALTER TABLE file_asset ADD CONSTRAINT file_asset_need_misma_organizacion FOREIGN KEY (need_id, organization_id) REFERENCES need (id, organization_id) ON UPDATE CASCADE" >/dev/null
+c=$(veredictos ${B}m | grep '^FALLA' | awk '{print $2}' | tr '\n' ' '); echo "   mC → cambian: ${c:-(ninguno)}"
+espera "mC (ON UPDATE CASCADE) cambia exactamente E1 y F3.l (mover la necesidad)" \
+  "$([ "$c" = "336-E1 336-F3.l " ]; echo $?)"
 clonar ${B}8 ${B}m >/dev/null
 # mR: la siembra de la suite declara la región; aquí se la quita a la universidad B.
 salida=$(sed "s/(:'ORG_B', 'Universidad B de la suite 336', 'universidad', 'Ñuble')/(:'ORG_B', 'Universidad B de la suite 336', 'universidad', NULL)/" "$SUITE" \

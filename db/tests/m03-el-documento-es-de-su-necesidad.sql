@@ -33,7 +33,7 @@
 -- hizo, y dice qué hizo el motor: 'aceptado', 'cero' (la RLS dejó la fila
 -- fuera), 'rechazado-rls', o 'rechazado-<SQLSTATE>-<restricción>'.
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 25 PASA
+-- juez: al menos 27 PASA
 
 \set ON_ERROR_STOP on
 
@@ -290,6 +290,19 @@ SELECT pg_temp.espera('336-F3.k2', 'vt_migrator con el inquilino de A pasa el do
     format('UPDATE file_asset SET need_id = %L WHERE id = %L', :'N_A8', :'F_A1')]),
   'aceptado') AS resultado;
 RESET ROLE;
+
+\echo '336-F3 — el lado referenciado: mover de organización la necesidad o el documento (superusuario, sin RLS)'
+-- OBS-1 del CONTRA de la pieza 2 (acta §5): sin estos dos casos, un
+-- `ON UPDATE CASCADE` en la clave pasaría sin que nadie lo viera. Antes de la
+-- 0104 los dos entraban.
+SELECT pg_temp.espera('336-F3.l', 'el superusuario pasa la necesidad a1, que tiene un documento, a la organización C',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('UPDATE need SET organization_id = %L WHERE id = %L', :'ORG_C', :'N_A1')]),
+  'rechazado-23503-file_asset_need_misma_organizacion') AS resultado;
+SELECT pg_temp.espera('336-F3.m', 'el superusuario pasa el documento de a1 a la organización C',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('UPDATE file_asset SET organization_id = %L WHERE id = %L', :'ORG_C', :'F_A1')]),
+  'rechazado-23503-file_asset_need_misma_organizacion') AS resultado;
 SET LOCAL ROLE vt_app_runtime;
 
 -- ===========================================================================
