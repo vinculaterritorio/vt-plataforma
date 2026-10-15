@@ -30,7 +30,7 @@
 -- hizo, y dice qué hizo el motor: 'aceptado', 'cero' (la RLS dejó la fila
 -- fuera), 'rechazado-rls', o 'rechazado-<SQLSTATE>-<restricción>'.
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 55 PASA
+-- juez: al menos 58 PASA
 
 \set ON_ERROR_STOP on
 
@@ -45,6 +45,7 @@
 \set ORG_E  'b3740000-0000-4000-8000-00000000000e'
 \set N_A3   'b3740000-0000-4000-8000-0000000000a3'
 \set N_C1   'b3740000-0000-4000-8000-0000000000c1'
+\set N_A1   'b3740000-0000-4000-8000-0000000000a1'
 -- Sujetos de A, uno por tipo (d3: desafío enviado; dd: desafío directo).
 \set D3     'b3740000-0000-4000-8000-0000000000d3'
 \set DD     'b3740000-0000-4000-8000-0000000000dd'
@@ -149,7 +150,8 @@ INSERT INTO organization (id, legal_name, kind, region) VALUES
 
 INSERT INTO need (id, organization_id, created_by, title, status) VALUES
   (:'N_A3', :'ORG_A', :'IDE1', 'A · convertida, desafío enviado', 'converted'),
-  (:'N_C1', :'ORG_C', :'IDE1', 'C · borrador',                    'draft');
+  (:'N_C1', :'ORG_C', :'IDE1', 'C · borrador',                    'draft'),
+  (:'N_A1', :'ORG_A', :'IDE1', 'A · borrador',                    'draft');
 INSERT INTO challenge (id, organization_id, need_id, created_by, title, objective, scope, status) VALUES
   (:'D3', :'ORG_A', :'N_A3', :'IDE1', 'Desafío de a3, enviado', 'Objetivo', 'Alcance', 'submitted'),
   (:'DD', :'ORG_A', NULL,    :'IDE1', 'Desafío directo de A',   'Objetivo', 'Alcance', 'draft'),
@@ -236,6 +238,9 @@ SELECT pg_temp.veredicto(
   (SELECT count(*) FROM pg_trigger t
     WHERE t.tgrelid = 'public.file_asset'::regclass AND t.tgname = 'file_asset_sujeto_valido'
       AND NOT t.tgisinternal AND t.tgenabled = 'O'
+      -- Atado a la función de public, sin cast (sin la 0107 el cast abortaría la suite).
+      AND t.tgfoid = (SELECT p.oid FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+                         AND p.proname = 'vt_file_asset_sujeto_valido' AND p.pronargs = 0)
       AND pg_get_triggerdef(t.oid) = 'CREATE TRIGGER file_asset_sujeto_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON public.file_asset FOR EACH ROW WHEN (((new.subject_type IS NOT NULL) AND (new.need_id IS NULL))) EXECUTE FUNCTION vt_file_asset_sujeto_valido()') = 1,
   '374-E1', '0107: el disparador, en INSERT y en UPDATE de subject_type, subject_id y organization_id, cuando hay sujeto y no necesidad',
   '0107: falta el disparador file_asset_sujeto_valido o no tiene la forma descrita') AS resultado;
@@ -315,6 +320,15 @@ SELECT pg_temp.espera('374-X.item', 'C adjunta al ítem de la postulación de A'
   'rechazado-23503-file_asset_sujeto_valido') AS resultado;
 SELECT pg_temp.espera('374-X.item-inverso', 'A adjunta al ítem de la postulación de C',
   pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[pg_temp.adjunta(:'ORG_A', 'funding_application_item', :'IT_C', :'IDE1', 'x.txt')]),
+  'rechazado-23503-file_asset_sujeto_valido') AS resultado;
+
+-- Q3.d del CONTRA: una sola sentencia con varias filas, una propia y una ajena:
+-- el disparador es por fila y la sentencia se rechaza entera.
+SELECT pg_temp.espera('374-X.varias-filas', 'A, en un INSERT … SELECT de dos filas: su reunión y el desafío dc de C',
+  pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[
+    format('INSERT INTO file_asset (organization_id, subject_type, subject_id, uploaded_by, file_name, mime_type, size_bytes, content) '
+           'SELECT %L, t, s, %L, %L, %L, 3, %L FROM (VALUES (%L::text, %L::uuid), (%L, %L)) v(t, s)',
+           :'ORG_A', :'IDE1', 'm.txt', 'text/plain', 'abc', 'meeting', :'M_A', 'challenge', :'DC')]),
   'rechazado-23503-file_asset_sujeto_valido') AS resultado;
 
 \echo '374-N — un sujeto que no existe, uno por tipo (en HEAD: aceptado)'
@@ -445,6 +459,22 @@ SELECT pg_temp.espera('374-P.super-inexistente', 'el superusuario reapunta el do
 SELECT pg_temp.espera('374-P.super-otra-columna', 'el superusuario cambia el nombre del documento: el disparador no se evalúa',
   pg_temp.intento(NULL, '', NULL, ARRAY[format('UPDATE file_asset SET file_name = %L WHERE id = %L', 'otro.txt', :'F_M')]),
   'aceptado') AS resultado;
+-- Q2.e del CONTRA: en dos pasos, primero a una necesidad propia (el disparador
+-- no mira: hay necesidad) y después a un sujeto ajeno. El segundo paso escribe
+-- subject_type y subject_id con need_id nulo, y el disparador lo ve.
+SELECT pg_temp.espera('374-P.dos-pasos', 'el superusuario pasa el documento a la necesidad a1 de A y luego al desafío dc de C',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('UPDATE file_asset SET need_id = %L, subject_type = NULL, subject_id = NULL WHERE id = %L', :'N_A1', :'F_M'),
+    format('UPDATE file_asset SET need_id = NULL, subject_type = %L, subject_id = %L WHERE id = %L', 'challenge', :'DC', :'F_M')]),
+  'rechazado-23503-file_asset_sujeto_valido') AS resultado;
+-- Q2.f del CONTRA: la rama DO UPDATE de un INSERT … ON CONFLICT es un UPDATE OF
+-- subject_type, subject_id: el disparador de UPDATE la ve.
+SELECT pg_temp.espera('374-P.on-conflict', 'el superusuario reapunta el documento por INSERT … ON CONFLICT DO UPDATE al desafío dc de C',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('INSERT INTO file_asset (id, organization_id, subject_type, subject_id, uploaded_by, file_name, mime_type, size_bytes, content) '
+           'VALUES (%L, %L, %L, %L, %L, %L, %L, 3, %L) ON CONFLICT (id) DO UPDATE SET subject_type = %L, subject_id = %L',
+           :'F_M', :'ORG_A', 'meeting', :'M_A', :'IDE1', 'x.txt', 'text/plain', 'abc', 'challenge', :'DC')]),
+  'rechazado-23503-file_asset_sujeto_valido') AS resultado;
 -- Límite escrito en la 0107 (I-20): no es integridad referencial. Mover el
 -- SUJETO de organización no lo mira nadie; si algún día se cierra, este caso
 -- cambia a propósito.
