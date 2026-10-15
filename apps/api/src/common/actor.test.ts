@@ -15,7 +15,7 @@ import {
   TIPOS_DE_ORGANIZACION,
   type RequestContext,
 } from "@vt/contracts";
-import { esEmpresa, esGobiernoRegional, esSecretariaTecnica, esUniversidad } from "./actor";
+import { esEmpresa, esGobiernoRegional, esOrganismoDelEstado, esSecretariaTecnica, esUniversidad } from "./actor";
 import { leeNecesidadesConvertidasDeSuRegion } from "../modules/needs/lectura-de-la-region";
 
 const ROLES = ["representante_empresarial", "gestor_institucional", "gestor_regional"] as const;
@@ -35,7 +35,7 @@ const PREDICADOS = {
   empresa: esEmpresa,
   universidad: esUniversidad,
   operador: esSecretariaTecnica,
-  estado: esGobiernoRegional,
+  estado: esOrganismoDelEstado,
 } as const;
 
 describe("common/actor — el predicado de actor, en un solo sitio", () => {
@@ -69,21 +69,21 @@ describe("common/actor — el predicado de actor, en un solo sitio", () => {
     const enEstado = ctx({ organizationKind: "estado", role: "gestor_regional" });
     const enOperador = ctx({ organizationKind: "operador", role: "gestor_regional" });
     expect(enEstado.role).toBe(enOperador.role);
-    expect(esGobiernoRegional(enEstado)).toBe(true);
+    expect(esOrganismoDelEstado(enEstado)).toBe(true);
     expect(esSecretariaTecnica(enEstado)).toBe(false);
-    expect(esGobiernoRegional(enOperador)).toBe(false);
+    expect(esOrganismoDelEstado(enOperador)).toBe(false);
     expect(esSecretariaTecnica(enOperador)).toBe(true);
   });
 
   it("sin tipo, sin organización o sin membresía no es nadie (la ausencia no autoriza)", () => {
     const base = { organizationKind: "estado", role: "gestor_regional" } as const;
-    expect(esGobiernoRegional(ctx(base))).toBe(true);
+    expect(esOrganismoDelEstado(ctx(base))).toBe(true);
     const sinTipo = ctx({ role: "gestor_regional" });
     expect(sinTipo.organizationKind).toBeUndefined();
-    expect(esGobiernoRegional(sinTipo)).toBe(false);
-    expect(esGobiernoRegional(ctx({ ...base, organizationId: "" }))).toBe(false);
-    expect(esGobiernoRegional(ctx({ ...base, membershipId: "" }))).toBe(false);
-    expect(esGobiernoRegional(ctx({ ...base, organizationKind: "ESTADO" }))).toBe(false);
+    expect(esOrganismoDelEstado(sinTipo)).toBe(false);
+    expect(esOrganismoDelEstado(ctx({ ...base, organizationId: "" }))).toBe(false);
+    expect(esOrganismoDelEstado(ctx({ ...base, membershipId: "" }))).toBe(false);
+    expect(esOrganismoDelEstado(ctx({ ...base, organizationKind: "ESTADO" }))).toBe(false);
     expect(esUniversidad(ctx({ organizationKind: "universidad", role: "gestor_institucional", membershipId: "" }))).toBe(false);
   });
 
@@ -124,9 +124,57 @@ describe("modules/needs/lectura-de-la-region — quién declara el alcance de re
     expect(queDeclaran).toEqual(["universidad+gestor_institucional"]);
   });
 
-  it("`esGobiernoRegional` existe y responde, pero no abre nada: no es la respuesta de quien lee", () => {
+  it("`esOrganismoDelEstado` responde, pero no abre nada: no es la respuesta de quien lee", () => {
     const enEstado = ctx({ organizationKind: "estado", role: "gestor_regional" });
-    expect(esGobiernoRegional(enEstado)).toBe(true);
+    expect(esOrganismoDelEstado(enEstado)).toBe(true);
     expect(leeNecesidadesConvertidasDeSuRegion(enEstado)).toBe(false);
+  });
+});
+
+/*
+ * #355 (0112, interina I-29): el gobierno regional es un organismo del Estado
+ * con el rol de su tipo Y con una relación de observación VIGENTE. Sin base
+ * (una transacción falsa que responde lo que se le diga); con la base de verdad
+ * lo mide `gobierno-regional-observa-http.test.ts`.
+ */
+describe("common/actor — esGobiernoRegional exige la relación de observación", () => {
+  const txQueResponde = (filas: unknown[]) => {
+    const llamadas: string[] = [];
+    return {
+      llamadas,
+      query: async (sql: string) => {
+        llamadas.push(sql);
+        return sql.includes("regional_observation") ? { rows: filas } : { rows: [] };
+      },
+    };
+  };
+  const enEstado = ctx({ organizationKind: "estado", role: "gestor_regional" });
+
+  it("estado + gestor_regional CON relación vigente: sí", async () => {
+    expect(await esGobiernoRegional(txQueResponde([{ vigente: 1 }]), enEstado)).toBe(true);
+  });
+
+  it("estado + gestor_regional SIN relación vigente (CORFO, SERCOTEC, o revocada): no", async () => {
+    expect(await esGobiernoRegional(txQueResponde([]), enEstado)).toBe(false);
+  });
+
+  it("la relación se lee con el inquilino de la sesión y sólo la vigente", async () => {
+    const tx = txQueResponde([{ vigente: 1 }]);
+    await esGobiernoRegional(tx, enEstado);
+    expect(tx.llamadas[0]).toContain("set_config('vt.organization_id'");
+    const consulta = tx.llamadas.find((q) => q.includes("regional_observation")) ?? "";
+    expect(consulta).toContain("observer_organization_id = vt_current_org()");
+    expect(consulta).toContain("revoked_at IS NULL");
+  });
+
+  it("con otro tipo o rol ni siquiera pregunta a la base, aunque hubiera una relación", async () => {
+    for (const tipo of TIPOS_DE_ORGANIZACION) {
+      for (const rol of ROLES) {
+        if (tipo === "estado" && rol === "gestor_regional") continue;
+        const tx = txQueResponde([{ vigente: 1 }]);
+        expect(await esGobiernoRegional(tx, ctx({ organizationKind: tipo, role: rol })), `${tipo} + ${rol}`).toBe(false);
+        expect(tx.llamadas, `${tipo} + ${rol}`).toEqual([]);
+      }
+    }
   });
 });

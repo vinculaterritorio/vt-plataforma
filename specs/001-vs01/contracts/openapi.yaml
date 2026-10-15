@@ -320,7 +320,7 @@ paths:
         - {name: communeCut, in: query, schema: {type: string, pattern: "^[0-9]{5}$"}, description: "Sólo las de esa comuna, por su CUT (#296)"}
         - {name: territorio, in: query, schema: {type: string, enum: [comuna, texto, ninguno]}, description: "comuna = con código; texto = texto libre sin conciliar; ninguno = no se indicó (#296)"}
       responses:
-        "200": {description: "Lista. Propias y, para quien corresponde, ajenas: se distinguen por ownedByActiveOrganization. Nunca lleva originalText", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/Need"}}}}}
+        "200": {description: "Lista. Propias y, para quien corresponde, ajenas: se distinguen por ownedByActiveOrganization. Nunca lleva originalText. Las que lee el gobierno regional por observación (#355) llegan como NeedObservada (observada = true): título, estado y región, nada más", content: {application/json: {schema: {type: array, items: {oneOf: [{$ref: "#/components/schemas/Need"}, {$ref: "#/components/schemas/NeedObservada"}]}}}}}
         "400": {description: "status o territorio fuera del catálogo, o communeCut mal formado o que no está en el catálogo de comunas (details[0].field) — VT_VALIDATION_FAILED", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.view"}
@@ -353,14 +353,17 @@ paths:
         desafío con envío vigente a la revisión de admisibilidad de la
         organización activa (0081, 0082); o está converted, es de una empresa y
         la lee una universidad de su misma región, declarada por las dos
-        organizaciones (0083, 0093). Un organismo del Estado no lee ninguna
-        necesidad ajena (quién es «gobierno regional» es una decisión que
-        falta). En cualquier otro caso —borrador, estructurada, archivada, otra
+        organizaciones (0083, 0093). El gobierno regional con relación de
+        observación vigente (#355, 0112) abre la converted de una empresa de la
+        región fijada en la relación y recibe NeedObservada (título, estado y
+        región): ni texto original, ni orígenes, ni desafío, y sus documentos,
+        sugerencias e historial siguen en 404. Otro organismo del Estado no lee
+        ninguna. En cualquier otro caso —borrador, estructurada, archivada, otra
         empresa, y para la universidad otra región o la región sin declarar en
         alguna de las dos— la respuesta es el mismo 404, con el mismo cuerpo,
         que el de una necesidad que no existe.
       responses:
-        "200": {description: Detalle, content: {application/json: {schema: {$ref: "#/components/schemas/Need"}}}}
+        "200": {description: "Detalle. Si la lee el gobierno regional por observación (#355), NeedObservada (observada = true)", content: {application/json: {schema: {oneOf: [{$ref: "#/components/schemas/Need"}, {$ref: "#/components/schemas/NeedObservada"}]}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.need.view"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -741,6 +744,47 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {description: "Sin capacidad de plataforma, o —con ella— modo soporte no disponible: el acceso act-as está cerrado y responde 403 diciéndolo — VT_AUTH_FORBIDDEN. Hoy NINGUNA petición obtiene el 200", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/organizations/{id}/regional-observation:
+    post:
+      tags: [admin]
+      operationId: grantRegionalObservation
+      summary: "Marcar a un organismo del Estado como gobierno regional que observa su región (#355, interina I-29; migración 0112) — platform.admin"
+      description: >-
+        Otorga la relación de observación (regional_observation). Sin cuerpo:
+        la organización es la de la ruta, la región se copia de la que declara
+        su ficha (organization.region, sin espacios de borde) y queda FIJADA en
+        la relación —cambiar después la ficha no mueve lo que observa—, y el
+        sello es la identidad de la sesión. Con la relación vigente, y sólo con
+        ella, la organización lee en sólo lectura las necesidades converted de
+        las empresas que declaran esa misma región, con ficha mínima
+        (NeedObservada). Deja en la bitácora de la organización afectada un
+        evento RegionalObservationGranted con sólo identificadores.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "201": {description: "Relación otorgada y vigente", content: {application/json: {schema: {$ref: "#/components/schemas/RegionalObservation"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_CONFLICT: la organización no es kind = estado; no declara región; o ya tiene una relación vigente (para cambiar la región se revoca y se vuelve a otorgar). No se escribe nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /admin/organizations/{id}/regional-observation/actions/revoke:
+    post:
+      tags: [admin]
+      operationId: revokeRegionalObservation
+      summary: "Revocar la relación de observación vigente de una organización (#355, I-29) — platform.admin"
+      description: >-
+        Desde ese momento la organización no lee ninguna necesidad ajena por
+        observación. La relación no se borra: queda con revokedAt, y se puede
+        otorgar otra. Deja en la bitácora de la organización afectada un evento
+        RegionalObservationRevoked con sólo identificadores.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: "Relación revocada", content: {application/json: {schema: {$ref: "#/components/schemas/RegionalObservation"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_CONFLICT: la organización no tiene una relación vigente; no hay nada que revocar", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/directory:
     get:
@@ -6836,6 +6880,29 @@ components:
         ownedByActiveOrganization: {type: boolean, readOnly: true, description: "En GET /needs y GET /needs/{id}: true cuando la necesidad es de la organización del contexto; false cuando es de otra y se lee —en sólo lectura: toda escritura sobre ella responde 404 o 403— por uno de estos motivos. En el listado (#327, migración 0092): está converted, es de una empresa de la misma región y la lee una universidad. Por id además: es el origen de un desafío con envío vigente a la revisión de admisibilidad de la organización activa (0081), o está converted, es de una empresa y la lee una universidad (0083, decisión del dueño del 02-10-2026). La interfaz decide con este campo qué ofrecer; no con una lista de roles. Las respuestas de escritura no lo llevan"}
         challengeId: {type: string, format: uuid, nullable: true, readOnly: true, description: "SÓLO en GET /needs/{id}: el desafío nacido de esta necesidad, si quien lee puede verlo. Null si no hay o si quien lee no puede verlo (la universidad que lee una necesidad convertida no ve su desafío)."}
         challengeStatus: {type: string, nullable: true, readOnly: true, enum: [draft, submitted, admissible, published, closed], description: "SÓLO en GET /needs/{id}: estado de ese desafío; null cuando challengeId es null"}
+    NeedObservada:
+      type: object
+      additionalProperties: false
+      required: [id, title, status, region, observada, ownedByActiveOrganization]
+      description: "#355 (interina I-29, migración 0112): la ficha MÍNIMA de una necesidad que lee el gobierno regional por observación, en GET /needs y GET /needs/{id}. Lo ya leído no se puede deshacer, así que hasta que el dueño decida qué campos ve (X-01) viajan sólo estos: ni descripción, ni texto original, ni comuna, ni fechas, ni versión, ni de quién es, ni el desafío."
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string, enum: [converted], description: "Sólo se observa lo convertido"}
+        region: {type: string, nullable: true, description: "La región que declara la organización dueña (organization.region), que es la que coincidió con la de la relación"}
+        observada: {type: boolean, enum: [true], description: "Siempre true: la necesidad es ajena y se lee por la relación de observación. Lo dice el servidor; la pantalla no lo deduce"}
+        ownedByActiveOrganization: {type: boolean, enum: [false]}
+    RegionalObservation:
+      type: object
+      additionalProperties: false
+      required: [regionalObservationId, organizationId, region, grantedAt, revokedAt]
+      description: "#355 (interina I-29, migración 0112): la relación de observación de un gobierno regional. Quién la otorgó o revocó queda en la base y en la bitácora; no viaja"
+      properties:
+        regionalObservationId: {type: string, format: uuid}
+        organizationId: {type: string, format: uuid, description: "La organización que observa (kind = estado)"}
+        region: {type: string, description: "La región fijada en la relación: la que declaraba la organización al otorgarla"}
+        grantedAt: {type: string, format: date-time}
+        revokedAt: {type: string, format: date-time, nullable: true, description: "null mientras está vigente"}
     ChallengeDraftInput:
       type: object
       properties:

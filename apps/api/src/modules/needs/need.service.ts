@@ -20,6 +20,7 @@ import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
 import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
 import { conLecturaDeLaRegion } from "./lectura-de-la-region";
+import { esGobiernoRegional } from "../../common/actor";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -387,9 +388,26 @@ const errorDeFiltroDeComuna = (que: string): DomainError =>
  * y la que cuenta el total. Copiarlo sería garantizar que un día digan cosas
  * distintas sobre las mismas filas.
  */
-const condicionesDeListado = (filtros: FiltrosDeListado) => {
+const condicionesDeListado = (filtros: FiltrosDeListado, ctx?: RequestContext) => {
   const condiciones: string[] = [];
   const params: unknown[] = [];
+  /*
+   * #355 (0112, I-29): quien OBSERVA —un organismo del Estado; lo que lee de
+   * otra organización es la ficha mínima (título, estado, región)— no filtra
+   * por lo que la ficha no le enseña. Si buscara en la descripción o filtrara
+   * por comuna, el recuento y la página le dirían qué palabras dice una
+   * necesidad o en qué comuna está sin enseñárselas: un oráculo. Se mira el
+   * TIPO y no la relación, a propósito: falla cerrado para cualquier organismo
+   * del Estado, que no tiene necesidades propias (0085).
+   */
+  const observa = ctx?.organizationKind === "estado";
+  if (observa && ((filtros.communeCut ?? "") !== "" || (filtros.territorio ?? "") !== "")) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "La lectura de un organismo del Estado no se filtra por comuna ni por territorio: filtra por estado o busca por título.",
+      [{ field: (filtros.communeCut ?? "") !== "" ? "communeCut" : "territorio" }],
+    );
+  }
 
   if (filtros.status !== undefined && filtros.status !== "") {
     if (!(ESTADOS_DE_NECESIDAD as readonly string[]).includes(filtros.status)) {
@@ -407,7 +425,12 @@ const condicionesDeListado = (filtros: FiltrosDeListado) => {
     // `to_tsquery('spanish', NULL)` es NULL y `busqueda @@ NULL` no trae filas,
     // que es la respuesta correcta a «no hay bastante que buscar».
     params.push(aConsulta(filtros.q));
-    condiciones.push(`busqueda @@ to_tsquery('spanish', $${params.length})`);
+    // Quien observa busca SÓLO en el título (ver arriba): la descripción no le llega.
+    condiciones.push(
+      observa
+        ? `to_tsvector('spanish', coalesce(title, '')) @@ to_tsquery('spanish', $${params.length})`
+        : `busqueda @@ to_tsquery('spanish', $${params.length})`,
+    );
   }
 
   if (filtros.communeCut !== undefined && filtros.communeCut !== "") {
@@ -471,7 +494,7 @@ export const listarNecesidades = async (
   filtros: FiltrosDeListado = {},
   opciones: OpcionesDeListado = {},
 ): Promise<Row[]> => {
-  const { donde, params } = condicionesDeListado(filtros);
+  const { donde, params } = condicionesDeListado(filtros, ctx);
 
   // El tope va en la CONSULTA, no en un slice después: traer diez mil filas para
   // devolver doscientas es el mismo trabajo para la base y el mismo tiempo para
@@ -503,7 +526,7 @@ export const listarNecesidades = async (
         // #327: el nombre de la organización DUEÑA, para que el listado diga de
         // quién es cada fila. `organization` es el directorio y no lleva RLS;
         // qué filas de `need` salen lo sigue decidiendo sólo su política.
-        `SELECT ${CON_COMUNA}, o.legal_name AS organization_name
+        `SELECT ${CON_COMUNA}, o.legal_name AS organization_name, btrim(o.region) AS organization_region
            FROM (SELECT * FROM need${donde} ORDER BY updated_at DESC, id DESC LIMIT ${limite} OFFSET ${desplazamiento}) n
            ${UNIR_COMUNA}
            JOIN organization o ON o.id = n.organization_id
@@ -535,7 +558,7 @@ export const contarNecesidades = async (
   // página enseñaría otras (#327).
   opciones: OpcionesDeListado = {},
 ): Promise<number> => {
-  const { donde, params } = condicionesDeListado(filtros);
+  const { donde, params } = condicionesDeListado(filtros, ctx);
   return contextoDelListado(opciones)(tx, ctx, async (t) => {
     const fila = rows(
       await t.query(`SELECT count(*)::text AS n FROM need${donde}`, params),
@@ -586,19 +609,25 @@ export const obtenerNecesidad = async (tx: Tx, ctx: RequestContext, id: string):
  * ni el enviado) y a quien revisa sólo el que tiene envío vigente.
  *
  * #327 NO cambia esta función: la ficha no declara el alcance de región para
- * nadie. La lectura por región de un organismo del Estado no está decidida
- * (C-3 del CONTRA, 13-10-2026), y lo mide `need.service.test.ts`, T8a.
+ * la universidad (lo mide `need.service.test.ts`, T8a).
+ *
+ * #355 (0112, interina I-29) SÍ la cambia para UN actor: el gobierno regional
+ * —organismo del Estado con el rol de su tipo Y relación de observación
+ * vigente (`esGobiernoRegional`)— abre la ficha con SU alcance, `observacion`
+ * (`conLecturaDeLaRegion`), y no con el de admisibilidad, que a un organismo
+ * del Estado no le abre nada (0081 exige operador; 0083, universidad). Lo que
+ * viaja a quien observa lo recorta el controlador: ficha mínima.
  */
 export const obtenerNecesidadParaLeer = async (
   tx: Tx,
   ctx: RequestContext,
   id: string,
 ): Promise<Row> =>
-  withAdmissibilityReviewContext(tx, ctx, async (t) => {
+  ((await esGobiernoRegional(tx, ctx)) ? conLecturaDeLaRegion : withAdmissibilityReviewContext)(tx, ctx, async (t) => {
     if (!ES_UUID.test(id)) noExiste();
     const need = rows(
       await t.query(
-        `SELECT ${CON_COMUNA}, o.legal_name AS organization_name,
+        `SELECT ${CON_COMUNA}, o.legal_name AS organization_name, btrim(o.region) AS organization_region,
                 ch.challenge_id, ch.challenge_status
            FROM need n ${UNIR_COMUNA}
            JOIN organization o ON o.id = n.organization_id

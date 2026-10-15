@@ -47,6 +47,33 @@ export interface Need {
   ownedByActiveOrganization?: boolean;
 }
 
+/**
+ * #355 (interina I-29, migración 0112): la ficha MÍNIMA de una necesidad que
+ * lee el gobierno regional por su relación de observación, en `GET /needs` y
+ * `GET /needs/{id}` (OpenAPI §NeedObservada). Se distingue de `Need` por
+ * `observada: true`; lo dice el servidor.
+ */
+export interface NeedObservada {
+  id: string;
+  title: string;
+  status: "converted";
+  /** La región que declara la organización dueña. */
+  region: string | null;
+  observada: true;
+  ownedByActiveOrganization: false;
+}
+
+/** #355: la relación de observación de un gobierno regional (OpenAPI §RegionalObservation). */
+export interface RegionalObservation {
+  regionalObservationId: string;
+  organizationId: string;
+  /** La región fijada en la relación al otorgarla. */
+  region: string;
+  grantedAt: string;
+  /** `null` mientras está vigente. */
+  revokedAt: string | null;
+}
+
 export interface NeedDraftInput {
   title?: string;
   description?: string;
