@@ -1,9 +1,10 @@
+la plantilla vt_335_m0 trae la 0108 (1/2): se revierte en la copia vt_335_u0
 plantilla vt_335_u0: documentos/entregables con evidencia/ítems con documento/postulaciones = 18/12/12/4; 93 recibos
 ════ 0108 con un entregable Y un ítem que apuntan a un documento de otra organización (H-1, I-25) ════
    PASA  la siembra dejó exactamente un entregable y un ítem violadores
    PASA  control: vt_migrator sin inquilino ve 0 entregables (la RLS forzada lo ciega)
-      │ psql:<stdin>:230: ERROR:  0108: 1 entregable(s) y 1 ítem(s) de postulación apuntan a un documento de otra organización.
-      │ DETAIL:  entregable 0ac21b1b-df58-4a8e-b09e-ccec458f64ac (organización 00000000-0000-4000-8000-000000000004) → documento 08ba7028-f7d8-4cde-aa30-5e7116140bd2 (organización 00000000-0000-4000-8000-000000000003) | ítem 121a748b-9164-4063-867f-a80348ea2736 (postulación fbbda032-6cf1-40b5-bca8-0ec27f026a6a, organización 00000000-0000-4000-8000-000000000004) → documento 1a560410-3c64-48d4-b5b5-34648a38ee7f (organización 00000000-0000-4000-8000-000000000003)
+      │ psql:<stdin>:238: ERROR:  0108: 1 entregable(s) y 1 ítem(s) de postulación apuntan a un documento de otra organización.
+      │ DETAIL:  entregable 135b70c5-7cae-4b98-a2b8-a7c58626e4ea (organización 00000000-0000-4000-8000-000000000004) → documento 2b247984-1f3e-40a4-87be-8e588b3ded65 (organización 00000000-0000-4000-8000-000000000003) | ítem 0022333f-7c8a-4938-a4e9-ccc0db1a7e9f (postulación c013136f-f167-4ad3-aaa9-27218fc8d31c, organización 00000000-0000-4000-8000-000000000003) → documento 01df5429-9e5e-4bf8-92dd-30ab7cad05bd (organización 00000000-0000-4000-8000-000000000004)
    PASA  0108 aborta (rc ≠ 0)
    PASA  …con el mensaje de la 0108: 1 entregable y 1 ítem
    PASA  …y el DETAIL nombra los dos por identificador

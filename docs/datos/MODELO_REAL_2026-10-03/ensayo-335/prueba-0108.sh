@@ -42,8 +42,10 @@
 # uso: prueba-0108.sh <plantilla>
 #   <plantilla>: base vt_335_* con las 93 migraciones (hasta la 0107) y las
 #   semillas de desarrollo, p. ej. `CREATE DATABASE vt_335_h0 TEMPLATE vt_ci_modulos`.
-#   Si `vt_ci_modulos` ya trae la 0108 (la puerta la construye con todas), se
-#   revierte en la copia como dice su cabecera y se borra su recibo.
+#   Si la plantilla ya trae la 0108 (`vt_ci_modulos` la trae: la puerta la
+#   construye con todas), se revierte en la COPIA ${B}0, nunca en la plantilla:
+#   las cuatro sentencias de «CÓMO SE REVIERTE» de su cabecera, y se borra su
+#   recibo. Si después de revertir queda alguna pieza, se niega (exit 2).
 #   Sólo escribe en bases vt_335_u*, que crea y borra.
 set -uo pipefail
 . "${LIB_335:-$(dirname "${BASH_SOURCE[0]}")/lib.sh}"
@@ -76,12 +78,21 @@ mutada() { sed -E "$2" "$M108" | docker exec -i "$CONT" psql -U vt_migrator -d "
 
 NOMBRE_PERSONAL='Informe-de-Juana-Perez-RUT-11111111-1'
 
-# La plantilla no debe traer ya la 0108.
-[ "$(piezas "$PLANTILLA")" = "0/0" ] || { echo "✗ la plantilla $PLANTILLA ya trae piezas de la 0108: revertirla antes (cabecera)"; exit 2; }
-
 # Plantilla con entregables e ítems VÁLIDOS en cantidad: sobre dos filas el
 # recuento no distingue «miró y está limpio» de «no miró».
 clonar "$PLANTILLA" ${B}0 >/dev/null
+# Si la plantilla ya trae la 0108, se revierte en la copia (cabecera de la 0108).
+if [ "$(piezas ${B}0)" != "0/0" ]; then
+  echo "la plantilla $PLANTILLA trae la 0108 ($(piezas ${B}0)): se revierte en la copia ${B}0"
+  sup ${B}0 -q -v ON_ERROR_STOP=1 \
+    -c "DROP TRIGGER IF EXISTS funding_application_item_documento_valido ON funding_application_item" \
+    -c "DROP FUNCTION IF EXISTS vt_funding_application_item_documento_valido()" \
+    -c "ALTER TABLE deliverable DROP CONSTRAINT IF EXISTS deliverable_evidencia_misma_organizacion" \
+    -c "ALTER TABLE file_asset DROP CONSTRAINT IF EXISTS file_asset_id_org_unica" \
+    -c "DELETE FROM schema_migration WHERE nombre LIKE '0108\_%'" >/dev/null || exit 1
+fi
+[ "$(piezas ${B}0)" = "0/0" ] && [ "$(uno ${B}0 "SELECT count(*) FROM schema_migration WHERE nombre LIKE '0108\_%'")" = "0" ] \
+  || { echo "✗ la copia ${B}0 sigue con piezas o recibo de la 0108 tras revertir"; borrar ${B}0; exit 2; }
 sup ${B}0 -q -v ON_ERROR_STOP=1 <<'SQL' || exit 1
 CREATE TEMP TABLE yo AS SELECT id FROM vt_identity ORDER BY id LIMIT 1;
 INSERT INTO project (organization_id, created_by, title)
