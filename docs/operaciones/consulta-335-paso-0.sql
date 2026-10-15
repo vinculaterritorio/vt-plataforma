@@ -29,7 +29,11 @@
 --       también la hace abortar, y es un error de configuración que se corrige
 --       antes (REVOKE de la membresía o ALTER ROLE), no en la ventana.
 --   D7: `cruzados` 0 en cada tipo de sujeto de file_asset (0107, #374; los
---       huérfanos no abortan, I-20) y `el_medido` true.
+--       huérfanos no abortan, I-20); `el_medido` true en los DOS CHECK
+--       (`file_asset_subject_type_check` y `file_asset_un_solo_dueno`); y las
+--       siete tablas que toca la 0107 con propietario conocido, RLS habilitada
+--       y forzada. Una deriva aquí aborta la 0107 dentro de la ventana: se ve
+--       antes.
 BEGIN READ ONLY;
 -- 0102 (D1): desafíos colgados de una necesidad de OTRA organización. Tiene que salir 0.
 SELECT 'D1 desafíos cruzados' AS que, count(*) AS n
@@ -108,8 +112,26 @@ SELECT 'D7 documentos con sujeto ' || r.tipo AS que,
        count(*) FILTER (WHERE r.org_sujeto IS NULL) AS huerfanos_no_abortan,
        count(*) AS total
   FROM ref r GROUP BY r.tipo ORDER BY 1;
--- D7: el CHECK del tipo tiene que ser exactamente el que la 0107 conoce; si no, aborta.
-SELECT 'D7 CHECK del tipo' AS que,
-       pg_get_constraintdef(k.oid) = 'CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY[''meeting''::text, ''project''::text, ''challenge''::text, ''agreement''::text, ''funding_application_item''::text]))))' AS el_medido
-  FROM pg_constraint k WHERE k.conrelid = 'public.file_asset'::regclass AND k.conname = 'file_asset_subject_type_check';
+-- D7: los dos CHECK de file_asset tienen que ser exactamente los que fija la
+-- 0107 (paso 0 y postcondición); si no, aborta. `el_medido` true en las dos filas,
+-- y que salgan las dos (una que falte tampoco vale).
+SELECT 'D7 CHECK ' || e.nombre AS que,
+       COALESCE(pg_get_constraintdef(k.oid) = e.definicion, false) AS el_medido
+  FROM (VALUES
+          ('file_asset_subject_type_check',
+           'CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY[''meeting''::text, ''project''::text, ''challenge''::text, ''agreement''::text, ''funding_application_item''::text]))))'),
+          ('file_asset_un_solo_dueno',
+           'CHECK ((((need_id IS NOT NULL) AND (subject_type IS NULL) AND (subject_id IS NULL)) OR ((need_id IS NULL) AND (subject_type IS NOT NULL) AND (subject_id IS NOT NULL))))')
+       ) AS e(nombre, definicion)
+  LEFT JOIN pg_constraint k ON k.conrelid = 'public.file_asset'::regclass AND k.conname = e.nombre
+ ORDER BY 1;
+-- D7: propietario y RLS de las siete tablas que la 0107 bloquea y desfuerza.
+-- Tienen que salir las siete, con `habilitada` y `forzada` true; si el
+-- propietario no es vt_migrator, la 0107 va a mano como superusuario (§4.2).
+SELECT 'D7 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('file_asset'), ('challenge'), ('meeting'), ('project'), ('agreement'),
+               ('funding_application'), ('funding_application_item')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
 ROLLBACK;
