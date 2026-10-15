@@ -86,6 +86,13 @@ BEGIN;
     ('33300000-0000-4000-8000-000000000021', 'Persona de prueba 333');
   INSERT INTO vt_identity (id, person_id) VALUES
     ('33300000-0000-4000-8000-000000000031', '33300000-0000-4000-8000-000000000021');
+  -- La administración de la plataforma: desde la 0113 (#388) el tipo de una
+  -- organización lo cambia sólo el alcance de plataforma, como hace el API.
+  INSERT INTO person (id, full_name) VALUES
+    ('33300000-0000-4000-8000-000000000022', 'Administración de prueba 333');
+  INSERT INTO vt_identity (id, person_id) VALUES
+    ('33300000-0000-4000-8000-000000000034', '33300000-0000-4000-8000-000000000022');
+  INSERT INTO platform_admin (vt_identity_id) VALUES ('33300000-0000-4000-8000-000000000034') ON CONFLICT DO NOTHING;
 
   INSERT INTO membership (id, vt_identity_id, organization_id, role, status, valid_from, valid_until) VALUES
     -- …11 activa: representante_empresarial en una universidad (el caso de producción).
@@ -489,11 +496,13 @@ SET ROLE vt_app_runtime;
 -- ---------------------------------------------------------------------------
 \echo '== (11) El tipo de una organización no cambia con membresías sin revocar o con necesidades =='
 -- Es el camino real del API (`PATCH /admin/organizations/:id`): un UPDATE de
--- organization dentro de `withTx`, SIN inquilino. membership y need llevan RLS
+-- organization dentro de `withTx`, SIN inquilino y, desde la 0113 (#388), con
+-- el alcance de plataforma. membership y need llevan RLS
 -- forzada: un disparador que contara sin fijar el inquilino vería 0 filas y
 -- dejaría pasar el cambio. La UBB (…005) tiene una membresía activa del seed,
 -- dos anteriores a la regla plantadas arriba y una necesidad.
 BEGIN;
+  SELECT set_config('vt.alcance', 'plataforma', true), set_config('vt.identity_id', '33300000-0000-4000-8000-000000000034', true);
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'empresa' WHERE id = '00000000-0000-4000-8000-000000000005'
     $$) = 'rechazada:23514:organization_tipo_no_cambia_con_historia'
@@ -506,6 +515,7 @@ ROLLBACK;
 -- dejar el inquilino como estaba.
 BEGIN;
   SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
+  SELECT set_config('vt.alcance', 'plataforma', true), set_config('vt.identity_id', '33300000-0000-4000-8000-000000000034', true);
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'empresa' WHERE id = '00000000-0000-4000-8000-000000000005'
     $$) = 'rechazada:23514:organization_tipo_no_cambia_con_historia'
@@ -517,12 +527,15 @@ ROLLBACK;
 
 -- Sólo necesidades, ninguna membresía: una empresa recién creada con su necesidad.
 BEGIN;
+  RESET ROLE;
   INSERT INTO organization (id, legal_name, kind) VALUES
     ('33300000-0000-4000-8000-000000000002', 'Empresa de prueba 333 con una necesidad', 'empresa');
+  SET ROLE vt_app_runtime;
   SELECT set_config('vt.organization_id', '33300000-0000-4000-8000-000000000002', true);
   INSERT INTO need (organization_id, created_by, title)
   VALUES ('33300000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000032', 'La única de esta empresa');
   SELECT set_config('vt.organization_id', '', true);
+  SELECT set_config('vt.alcance', 'plataforma', true), set_config('vt.identity_id', '33300000-0000-4000-8000-000000000034', true);
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'universidad' WHERE id = '33300000-0000-4000-8000-000000000002'
     $$) = 'rechazada:23514:organization_tipo_no_cambia_con_historia'
@@ -533,13 +546,16 @@ ROLLBACK;
 
 -- Sólo una membresía REVOCADA y ninguna necesidad: el tipo sí se puede corregir.
 BEGIN;
+  RESET ROLE;
   INSERT INTO organization (id, legal_name, kind) VALUES
     ('33300000-0000-4000-8000-000000000003', 'Organización de prueba 333 mal tipada', 'universidad');
+  SET ROLE vt_app_runtime;
   SELECT set_config('vt.organization_id', '33300000-0000-4000-8000-000000000003', true);
   INSERT INTO membership (vt_identity_id, organization_id, role, status, valid_until)
   VALUES ('00000000-0000-4000-8000-000000000033', '33300000-0000-4000-8000-000000000003',
           'gestor_institucional', 'revoked', now());
   SELECT set_config('vt.organization_id', '', true);
+  SELECT set_config('vt.alcance', 'plataforma', true), set_config('vt.identity_id', '33300000-0000-4000-8000-000000000034', true);
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'empresa' WHERE id = '33300000-0000-4000-8000-000000000003'
     $$) = 'aceptada:1'
@@ -550,6 +566,7 @@ ROLLBACK;
 
 -- Lo que NO es cambiar el tipo sigue pasando en una organización con miembros.
 BEGIN;
+  SELECT set_config('vt.alcance', 'plataforma', true), set_config('vt.identity_id', '33300000-0000-4000-8000-000000000034', true);
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = kind, legal_name = legal_name
        WHERE id = '00000000-0000-4000-8000-000000000005'
