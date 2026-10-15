@@ -2,6 +2,10 @@
  * Los procesos que CUENTA el gobierno regional — #331, interinas I-10 e I-34;
  * migración 0116, sobre la relación de la 0112 (#355, I-29).
  *
+ * Vive en el módulo de necesidades, junto a `lectura-de-la-region.ts`, porque
+ * ése es el único sitio que declara el alcance `observacion` (ADR-001: un
+ * módulo no importa el interior de otro).
+ *
  * ─────────────────────────────────────────────────────────── QUÉ SE ENTREGA
  *
  * De cada desafío PUBLICADO o CERRADO de una empresa de la región que observa,
@@ -29,7 +33,7 @@
  * k: se pasa `umbralSmallN(process.env)` (`common/small-n.ts`, la única fuente
  * de k del API). La base conserva el SUELO de 5 (P-16) como segunda llave: un
  * k menor no la desactiva. Que ese literal de la migración sea `K_SMALL_N` lo
- * fija un trinquete (`procesos-observados.service.test.ts`).
+ * fija un trinquete (`gobierno-regional-cuenta-sus-procesos-http.test.ts`, el primer caso).
  *
  * Aquí NO se vuelve a suprimir: los NULL de la base se entregan como `null`
  * («existe y no se dice cuánto»), nunca como 0. Rellenar un NULL con 0 sería
@@ -42,7 +46,7 @@ import { esGobiernoRegional } from "../../common/actor";
 import { MENSAJE_NO_OBSERVA } from "../../common/quien-observa";
 import { MENSAJE_ID_INEXISTENTE } from "../../common/uuid";
 import { umbralSmallN } from "../../common/small-n";
-import { conLecturaDeLaRegion } from "../needs/lectura-de-la-region";
+import { conLecturaDeLaRegion } from "./lectura-de-la-region";
 
 type Fila = Record<string, unknown>;
 const filasDe = (r: unknown): Fila[] =>

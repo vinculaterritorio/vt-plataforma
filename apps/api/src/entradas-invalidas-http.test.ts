@@ -137,7 +137,7 @@ function noServidas(operaciones: readonly string[], servidas: ReadonlySet<string
  * el catálogo (`SID_MARIA_ST`) y las dos con un cuerpo válido (`CUERPO_PROPIO`).
  *
  * Por eso la lista estuvo VACÍA, y vacía es su estado normal (desde el 15-10-2026
- * lleva una, la de postular, cerrada por I-30). Una entrada nueva
+ * lleva una, la de postular, cerrada por I-30; y desde #331, la del gobierno regional). Una entrada nueva
  * se justifica sólo si ninguna sesión del corpus tiene la política o si el
  * contrato manda validar el cuerpo antes de mirar el recurso, y no basta con
  * escribirla: `juzgarInexistentes` exige que la operación sea del contrato, que
@@ -161,6 +161,20 @@ const OTRA_RESPUESTA_AL_INEXISTENTE: Readonly<Record<string, OtraRespuesta>> = {
     motivo:
       "postular está cerrado hasta que el dueño decida quién postula (I-30): el contrato declara un 403 " +
       "que responde siempre, antes de mirar la oportunidad, el id de ruta o el cuerpo, y no escribe nada",
+  },
+  // #331 (0116), por la PRIMERA razón de arriba: ninguna sesión del corpus es el
+  // gobierno regional (un organismo del Estado con relación de observación
+  // vigente, que sólo otorga la administración, #355). Para cualquier otra
+  // sesión el contrato declara 403 antes de mirar el desafío. El 404 de un id
+  // que no existe —con el mismo cuerpo que el de uno que no se cuenta— lo mide
+  // `gobierno-regional-cuenta-sus-procesos-http.test.ts` (F1), con la sesión
+  // del gobierno regional que siembra.
+  "GET /regional-observation/challenges/{id}": {
+    estado: 403,
+    codigo: "VT_AUTH_FORBIDDEN",
+    motivo:
+      "la vista es sólo del gobierno regional con relación de observación vigente y ninguna sesión del " +
+      "corpus lo es: el contrato declara 403 (Forbidden.regional.observe) antes de mirar el desafío",
   },
 };
 

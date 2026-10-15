@@ -406,7 +406,7 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
     return archivos;
   };
 
-  it("A5b · el alcance de región lo declara UN solo módulo, y sólo el servicio de necesidades lo usa", () => {
+  it("A5b · el alcance de región lo declara UN solo módulo, y sólo lo usan el servicio de necesidades y los procesos observados (#331)", () => {
     // Las fuentes del API que no son pruebas.
     const fuentes = new Map([...todoElCodigoDelApi()].filter(([ruta]) => !ruta.endsWith(".test.ts")));
     const lasQue = (patron: RegExp) =>
@@ -418,9 +418,12 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
       "sólo un módulo del API fija vt.alcance; los otros dos alcances viven en @vt/auth",
     ).toEqual(["modules/needs/lectura-de-la-region.ts"]);
     // Quién USA la lectura de la región.
+    // #331 (0116): también los procesos que cuenta el gobierno regional, que
+    // declaran el alcance de observación por la MISMA función (no lo fijan solos).
     expect(lasQue(/\bconLecturaDeLaRegion\b/)).toEqual([
       "modules/needs/lectura-de-la-region.ts",
       "modules/needs/need.service.ts",
+      "modules/needs/procesos-observados.ts",
     ]);
     // Y quién la PIDE al listar: sólo el listado de necesidades. La exportación no.
     expect(lasQue(/conLasDeLaRegion\s*:\s*true/)).toEqual(["controllers/needs.controller.ts"]);

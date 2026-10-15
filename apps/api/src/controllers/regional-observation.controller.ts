@@ -27,7 +27,7 @@ import { IdDeRuta } from "../common/uuid";
 import {
   listarProcesosObservados,
   obtenerProcesoObservado,
-} from "../modules/observacion-regional/procesos-observados.service";
+} from "../modules/needs/procesos-observados";
 
 @Controller("regional-observation")
 export class RegionalObservationController {
