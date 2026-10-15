@@ -118,6 +118,10 @@ const DESAFIO = {
   // El API lo envía siempre; desde #350 la ficha sólo trata como propio el
   // desafío que lo trae en `true` (falla cerrado con el campo ausente).
   ownedByActiveOrganization: true,
+  // #352: la herramienta completa (buscar, proponer) sólo se monta para quien
+  // GESTIONA el matching, y eso lo dice el servidor. Sin el campo, la dueña ve
+  // la lista corta en lectura y aquí no habría «Buscar» que medir.
+  matchingAccess: "manage",
   priority: null,
   infoRequest: null,
   infoRequestedAt: null,

@@ -141,9 +141,16 @@ SELECT pg_temp.fila(2, n), pg_temp.fila(0, n), :'IDENT', pg_temp.fila(1, n), 'De
 INSERT INTO capability (id, organization_id, subject_type, title)
 SELECT pg_temp.fila(3, n), pg_temp.fila(0, n), 'organizacion', 'Capacidad de la organización ' || n FROM generate_series(1, 5) n;
 
-INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale)
+-- #353 (0100): el candidato nace EN LA LISTA CORTA. Desde la 0100 la dueña de
+-- un desafío que no es la Secretaría Técnica lee de sus candidatos sólo los de
+-- la lista corta (L-214, «Lista corta e invitaciones»): con uno `propuesto`,
+-- cada organización vería 0 propias y esta suite dejaría de medir el
+-- aislamiento de la tabla. Lo que se mide aquí no es el estado del candidato,
+-- sino que ninguna organización vea el ajeno.
+INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale,
+                             status, shortlisted_by, shortlisted_at)
 SELECT pg_temp.fila(4, n), pg_temp.fila(0, n), pg_temp.fila(2, n), pg_temp.fila(3, n), 'manual',
-       'Candidato de la partida de aislamiento.' FROM generate_series(1, 5) n;
+       'Candidato de la partida de aislamiento.', 'en_shortlist', :'REVISA', now() FROM generate_series(1, 5) n;
 
 INSERT INTO project (id, organization_id, challenge_id, created_by, title)
 SELECT pg_temp.fila(5, n), pg_temp.fila(0, n), pg_temp.fila(2, n), :'IDENT', 'Proyecto de la organización ' || n FROM generate_series(1, 5) n;

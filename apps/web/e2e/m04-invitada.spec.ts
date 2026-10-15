@@ -61,8 +61,8 @@
  * TERCERA REVISIÓN, 13-10-2026 (concilio, P7; W-1 y Q-1 del CONTRA). Tres
  * pruebas nuevas, al final, ESCRITAS Y NO EJECUTADAS (`playwright test --list`
  * las colecciona; correrlas es del supervisor):
- *  · P7: la dueña PUBLICA E INVITA POR LA PANTALLA —busca la capacidad, la propone, la
- *    pasa a la lista corta e invita—, la invitada entra por «Mi trabajo», lee
+ *  · P7: la dueña PUBLICA POR LA PANTALLA (desde #352 no busca, ni propone, ni
+ *    invita: desde #353 el API se lo niega con 403), la invitada entra por «Mi trabajo», lee
  *    y acepta, y la dueña lee la respuesta con su atribución. Se siembran el
  *    desafío admisible y la capacidad; la pantalla publica. El candidato y la invitación NO.
  *  · W-1 y Q-1: medían a la dueña registrando la respuesta. Desde I-19
@@ -615,16 +615,18 @@ const filaDelCandidato = (page: Page) => page.locator('[data-testid^="cand-"]').
  * P7 del concilio del 13-10-2026 (#343). Las demás pruebas de este fichero
  * SIEMBRAN el candidato y la invitación por SQL: prueban lo que ve la invitada,
  * pero no que la invitación que crea la pantalla de la dueña sea la misma cosa.
- * Aquí la invitación la crea el API, llamado por la pantalla, con la sesión de
- * la dueña; lo único sembrado es el desafío admisible y la capacidad de la
- * universidad. La dueña publica con «Enviar a matching»; necesidad,
- * conversión, envío y admisibilidad pertenecen a otra cadena de criterios.
+ * Hasta #352 la invitación la creaba el API, llamado por la pantalla, con la
+ * sesión de la dueña. Desde #353 (0100) la dueña recibe 403 al proponer —se
+ * mide aquí— y la candidatura y la invitación las siembra la Secretaría
+ * Técnica del seed por SQL (ver el paso 1). La dueña publica con «Enviar a
+ * matching»; necesidad, conversión, envío y admisibilidad pertenecen a otra
+ * cadena de criterios.
  *
  * Dos personas, dos contextos de navegador: cada una con su sesión, como en la
  * vida real, y la ficha de la dueña sigue abierta mientras la invitada responde.
  */
-test.describe("M04 · la dueña invita por la pantalla, la invitada responde y la dueña lo lee (P7, #343)", () => {
-  test("de punta a punta: buscar, proponer, lista corta e invitar por la pantalla; la invitada entra, lee y acepta; la dueña ve de qué lado vino la respuesta", async ({
+test.describe("M04 · la dueña publica, la invitada responde y la dueña lo lee (P7, #343; #352)", () => {
+  test("de punta a punta: la dueña publica por la pantalla y sigue su lista corta en lectura; la invitada entra, lee y acepta; la dueña ve de qué lado vino la respuesta", async ({
     browser,
   }) => {
     test.setTimeout(180_000);
@@ -652,33 +654,75 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
       ).toBe('published ecosystem');
       await expect(duena.getByRole("heading", { name: "Quién puede ayudar" })).toBeVisible();
 
-      // Buscar. Por id: «Buscar capacidades para este desafío» nombra también
-      // al formulario, y `getByLabel` resolvería a dos elementos. Intro envía.
-      await duena.locator("#match-buscar").fill(CAPACIDAD);
-      await duena.locator("#match-buscar").press("Enter");
+      /*
+       * #352 (decisión del dueño del 13-10-2026, L-214). Desde aquí la empresa
+       * ya no busca, ni propone, ni invita por la pantalla: lo gestiona la
+       * Secretaría Técnica, y ella ve la lista corta y las invitaciones. Su
+       * ficha lo dice y no ofrece la herramienta. Que la Secretaría Técnica lo
+       * haga por la pantalla se mide en `m04-secretaria-tecnica.spec.ts`.
+       *
+       * #353 (0100) cerró esas rutas a la dueña: aquí se mide, desde SU
+       * contexto de navegador, que proponer le responde 403 con la frase que
+       * dice a quién pedírselo, y que no queda nada escrito. La candidatura y la
+       * invitación las siembra entonces la Secretaría Técnica del seed (María),
+       * por SQL como superusuario, con los mismos tres actos —proponer, pasar a
+       * la lista corta, invitar— y el sello del motor: por el API no puede,
+       * porque Agrícola y la ST del seed no declaran región (D-13.4) y declararla
+       * cambiaría lo que leen los demás specs. Que la Secretaría Técnica lo haga
+       * por la pantalla, con región, lo mide `m04-secretaria-tecnica.spec.ts`.
+       * Lo que se mide después —la invitada entra, lee y responde; la dueña lo
+       * lee— no cambia.
+       */
+      const seccion = duena.getByRole("region", { name: "Quién puede ayudar" });
+      await expect(seccion).toContainText("Quién gestiona: la Secretaría Técnica de la región");
+      await expect(seccion).toContainText("Todavía no hay nadie en la lista corta");
+      await expect(duena.locator("#match-buscar")).toHaveCount(0);
+      await expect(seccion.getByRole("button", { name: /Proponer|lista corta|Invitar|Descartar/ })).toHaveCount(0);
 
-      // Proponer, con su fundamento. Proponer NO invita.
-      const compatible = duena.getByRole("listitem").filter({ hasText: CAPACIDAD });
-      await compatible.getByRole("button", { name: "Proponer como candidata" }).click();
-      await compatible.getByLabel("Por qué esta capacidad sirve").fill(FUNDAMENTO);
-      await compatible.getByRole("button", { name: "Proponer", exact: true }).click();
+      const negada = await ctxDuena.request.post(`/api/v1/challenges/${desafio}/candidates`, {
+        data: { capabilityId: capacidad, origin: "manual", rationale: FUNDAMENTO },
+      });
+      expect(negada.status(), `la dueña propone: ${await negada.text()}`).toBe(403);
+      expect(((await negada.json()) as { error: { message: string } }).error.message).toMatch(
+        /lo gestiona la Secretaría Técnica de tu región/,
+      );
+      expect(valor(`SELECT count(*)::text FROM match_candidate WHERE challenge_id=${lit(desafio)}`), "el 403 no escribió nada").toBe("0");
 
+      const MARIA_ST = MARIA; // María es también la gestora regional de la ST del seed.
+      const propuesto = insertar(
+        `INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, created_by)
+         VALUES (${lit(AGRICOLA)}::uuid, ${lit(desafio)}::uuid, ${lit(capacidad)}::uuid, 'manual', ${lit(FUNDAMENTO)},
+                 ${lit(MARIA_ST)}::uuid)
+         RETURNING id`,
+        "la propuesta de la Secretaría Técnica",
+      );
+      expect(valor(`SELECT count(*)::text ${deEsteDesafio}`), "proponer no debe invitar a nadie").toBe("0");
+      ejecutar(
+        `UPDATE match_candidate SET status='en_shortlist', shortlisted_by=${lit(MARIA_ST)}::uuid, shortlisted_at=now(), updated_at=now()
+          WHERE id=${lit(propuesto)}`,
+        "la lista corta de la Secretaría Técnica",
+      );
+      insertar(
+        `INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at)
+         VALUES (${lit(AGRICOLA)}::uuid, ${lit(propuesto)}::uuid, ${lit(MARIA_ST)}::uuid, ${EN_DOS_SEMANAS})
+         RETURNING id`,
+        "la invitación de la Secretaría Técnica",
+      );
+
+      // La ficha de la dueña, en lectura: el candidato en la lista corta, con
+      // el estado de su invitación y quién la responde.
+      await duena.reload({ waitUntil: "networkidle" });
       const candidato = filaDelCandidato(duena);
       await expect(candidato).toContainText(FUNDAMENTO);
-      expect(valor(`SELECT count(*)::text ${deEsteDesafio}`), "proponer no debe invitar a nadie").toBe("0");
-
-      // Lista corta, y sólo entonces invitar: dos decisiones, dos clics (RF-004).
-      await candidato.getByRole("button", { name: "Pasar a lista corta" }).click();
-      await candidato.getByRole("button", { name: "Invitar a colaborar" }).click();
-      await expect(duena.getByRole("status").filter({ hasText: "Invitación enviada." })).toBeVisible();
       await expect(candidato).toContainText("invitación enviada");
       // Sin respuesta no hay lado que decir.
       await expect(candidato).not.toContainText(/respondida por|anotada por/);
       // I-19 (#357): la dueña no registra la respuesta; la fila dice quién la da.
       await expect(candidato).toContainText("La responde la organización invitada");
-      await expect(candidato.getByRole("button", { name: /Registrar que/ })).toHaveCount(0);
+      await expect(candidato.getByRole("button")).toHaveCount(0);
 
-      // El oráculo: la creó el API con la sesión de Rodrigo, y el motor la selló.
+      // El oráculo: la envió la Secretaría Técnica (María) a nombre de Agrícola
+      // (#353), y el motor la selló.
       await expect.poll(() => valor(`SELECT count(*)::text ${deEsteDesafio}`), { timeout: 15_000 }).toBe("1");
       const invitacion = valor(`SELECT id::text ${deEsteDesafio}`);
       expect(
@@ -687,8 +731,8 @@ test.describe("M04 · la dueña invita por la pantalla, la invitada responde y l
                   invited_organization_id::text || '|' || capability_id::text || '|' ||
                   coalesce(responded_side, 'sin respuesta') ${deEsteDesafio}`,
         ),
-        "la invitación no quedó como la deja el API cuando la dueña invita desde su pantalla",
-      ).toBe(`enviada|${RODRIGO}|${AGRICOLA}|${UNACH}|${capacidad}|sin respuesta`);
+        "la invitación no quedó como la deja la Secretaría Técnica cuando invita a nombre de la dueña",
+      ).toBe(`enviada|${MARIA_ST}|${AGRICOLA}|${UNACH}|${capacidad}|sin respuesta`);
       await sinInfraccionesGraves(duena, "ficha de la dueña, con la invitación enviada");
 
       // ── 2. La INVITADA entra, lee y responde ──────────────────────────────

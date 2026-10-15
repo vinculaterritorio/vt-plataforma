@@ -6,6 +6,21 @@
  * la ponga en lista corta— lo impone el MOTOR. Las pruebas unitarias comprueban
  * que el servicio responde 409 con una frase entendible; éstas comprueban que,
  * aunque el servicio se equivocara, la base lo rechazaría igual.
+ *
+ * #353 (el corte, 0100; decisión del dueño L-214). REESCRITA A PROPÓSITO.
+ * Hasta el corte, UnACh gestionaba el matching de SU desafío de punta a punta.
+ * Desde el corte el matching lo gestiona la SECRETARÍA TÉCNICA de la región
+ * (0095), y la organización dueña que no es operador LEE su lista corta y sus
+ * invitaciones. Así que aquí hay dos sesiones donde había una:
+ *   · SID_ST: la Secretaría Técnica, que busca, propone, pone en lista corta,
+ *     descarta e invita;
+ *   · SID_DUENA: la universidad dueña del desafío, que lee, se lleva la copia
+ *     de su organización, recibe 403 al responder como quien invita (I-19) y
+ *     responde COMO INVITADA la invitación que la Secretaría Técnica le envió
+ *     por una capacidad suya (#352 H1).
+ * Las dos organizaciones son PROPIAS de la prueba, con la región declarada: la
+ * Secretaría Técnica gestiona lo de su región declarada por las dos (D-13.4), y
+ * las del seed no la declaran. Se retiran al terminar.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -15,19 +30,32 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { randomUUID } from "node:crypto";
 import {
-  MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
-  MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_RODRIGO_AGRICOLA,
-  ORG_UNACH,
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
-const SID_UNACH = "5f000000-0000-4000-8000-00000000d001";
+/** La Secretaría Técnica propia de la prueba: gestiona el matching (#353). */
+const SID_ST = "5f000000-0000-4000-8000-00000000d001";
 const SID_AGRICOLA = "5f000000-0000-4000-8000-00000000d002";
+/** La universidad dueña del desafío, propia de la prueba: lee (#353). */
+const SID_DUENA = "5f000000-0000-4000-8000-00000000d003";
+const MARCA = `mhttp-${Date.now().toString(36)}`;
+/** Las dos organizaciones propias, con su persona y su membresía. */
+const UNIV = randomUUID();
+const OPER = randomUUID();
+const alguien = () => ({ persona: randomUUID(), identidad: randomUUID(), membresia: randomUUID() });
+const propias = [
+  { org: UNIV, kind: "universidad", rol: "gestor_institucional", sid: SID_DUENA, ...alguien() },
+  { org: OPER, kind: "operador", rol: "gestor_regional", sid: SID_ST, ...alguien() },
+] as const;
+/** La persona de la universidad dueña y la de la Secretaría Técnica. */
+const PERSONA_DUENA = propias[0].identidad;
+const PERSONA_ST = propias[1].identidad;
 const FUNDAMENTO =
   "Tiene planta de frio a 40 km del predio y experiencia documentada en berries.";
 
@@ -46,8 +74,10 @@ describe("M04: matching por HTTP", () => {
   let baseUrl: string;
   // Con el tenant puesto: vt_migrator es dueño de las tablas, pero FORCE ROW
   // LEVEL SECURITY se lo aplica igual (ADR-043). El grueso de los datos es de
-  // UnACh —el desafío y todo lo que cuelga de él—, así que ése es el tenant por
-  // defecto; las dos capacidades son de Agrícola y van por `comoOrg`.
+  // la universidad dueña —el desafío y todo lo que cuelga de él, también lo que
+  // escribe la Secretaría Técnica (0095)—, así que ése es el tenant por
+  // defecto; las capacidades de Agrícola van por `comoOrg`. Desde la 0100 el
+  // migrador lee y borra lo de la dueña por su política de operación.
   let migrador: MigradorConTenant;
   let desafio = "";
   let capacidadCompartida = "";
@@ -59,8 +89,9 @@ describe("M04: matching por HTTP", () => {
   let capacidadTercera = "";
   // Con un «%» LITERAL en el título, para el caso del escape de comodines.
   let capacidadConPorcentaje = "";
-  // I-19 (#357). Una capacidad de la PROPIA UnACh: con ella UnACh se invita a
-  // sí misma, que es el único caso en que quien invita responde.
+  // I-19 (#357). Una capacidad de la PROPIA universidad dueña: con ella la
+  // Secretaría Técnica invita, en su nombre, a la propia dueña, que es el único
+  // caso en que la organización de la invitación la responde (como invitada).
   let capacidadPropia = "";
   // Las dos invitaciones que responden las pruebas de I-19, por su id: las de
   // más abajo las vuelven a poner vencidas y no pueden elegir otra al azar.
@@ -83,7 +114,7 @@ describe("M04: matching por HTTP", () => {
     });
 
   const proponer = (capabilityId: string, origin = "manual") =>
-    pedir(`/challenges/${desafio}/candidates`, SID_UNACH, {
+    pedir(`/challenges/${desafio}/candidates`, SID_ST, {
       method: "POST",
       body: JSON.stringify({ capabilityId, origin, rationale: FUNDAMENTO }),
     });
@@ -96,28 +127,41 @@ describe("M04: matching por HTTP", () => {
     await escucharEnLoopback(app);
     baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
 
+    migrador = migradorConTenant(UNIV, URL_MIGRADOR);
+
+    for (const o of propias) {
+      await migrador.sinTenant(`INSERT INTO organization (id, legal_name, kind, region) VALUES ($1, $2, $3, 'Ñuble')`, [
+        o.org,
+        `${MARCA} ${o.kind}`,
+        o.kind,
+      ]);
+      await migrador.sinTenant(`INSERT INTO person (id, full_name) VALUES ($1, $2)`, [o.persona, `${MARCA} persona`]);
+      await migrador.sinTenant(`INSERT INTO vt_identity (id, person_id) VALUES ($1, $2)`, [o.identidad, o.persona]);
+      await migrador.comoOrg(
+        o.org,
+        `INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES ($1, $2, $3, $4, 'active')`,
+        [o.membresia, o.identidad, o.org, o.rol],
+      );
+    }
+
     const svc = app.get(SessionService);
-    await svc.registerFixture(SID_UNACH, {
-      identityId: MARIA_VT_IDENTITY,
-      organizationId: ORG_UNACH,
-      membershipId: MEMBERSHIP_MARIA_UNACH,
-    });
+    for (const o of propias) {
+      await svc.registerFixture(o.sid, { identityId: o.identidad, organizationId: o.org, membershipId: o.membresia });
+    }
     await svc.registerFixture(SID_AGRICOLA, {
       identityId: RODRIGO_VT_IDENTITY,
       organizationId: ORG_AGRICOLA_LAS_VEGAS,
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
 
-    migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
-
-    // Un desafío de UnACh, del que colgarán los candidatos.
+    // Un desafío de la universidad dueña, del que colgarán los candidatos.
     const need = (
       // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
       await migrador.anteriorALaRegla(
-        ORG_UNACH,
+        UNIV,
         `INSERT INTO need (organization_id, created_by, title, original_text)
          VALUES ($1, $2, 'Perdidas post-cosecha', 'texto') RETURNING id`,
-        [ORG_UNACH, MARIA_VT_IDENTITY],
+        [UNIV, PERSONA_DUENA],
       )
     ).rows[0] as { id: string };
     // El desafío nace ENVIADO a matching, y no en borrador como hasta el
@@ -135,13 +179,13 @@ describe("M04: matching por HTTP", () => {
                                 sent_to_matching_at)
          VALUES ($1, $2, $3, 'Cadena de frio en Nuble',
                  'published', 'ecosystem', $4, now(), now()) RETURNING id`,
-        [ORG_UNACH, MARIA_VT_IDENTITY, need.id, RODRIGO_VT_IDENTITY],
+        [UNIV, PERSONA_DUENA, need.id, RODRIGO_VT_IDENTITY],
       )
     ).rows[0] as { id: string };
     desafio = ch.id;
     limpiar.push(
-      { tabla: "challenge", org: ORG_UNACH, ids: [ch.id] },
-      { tabla: "need", org: ORG_UNACH, ids: [need.id] },
+      { tabla: "challenge", org: UNIV, ids: [ch.id] },
+      { tabla: "need", org: UNIV, ids: [need.id] },
     );
 
     // Dos capacidades de Agrícola: una compartida, otra reservada a su casa.
@@ -199,35 +243,52 @@ describe("M04: matching por HTTP", () => {
       ids: [compartida.id, reservada.id, segunda.id, tercera.id, conPorcentaje.id],
     });
     // Sin «frio» ni «%» en el título: no entra en las búsquedas de más abajo.
+    // COMPARTIDA: la Secretaría Técnica la propone a nombre de la dueña, y lo
+    // que escribe a su nombre tiene que poder leerlo ella (0095, H2); la ST
+    // además la lee para proponerla.
     const propia = (
       await migrador.comoOrg(
-        ORG_UNACH,
+        UNIV,
         `INSERT INTO capability (organization_id, subject_type, title, visibility)
-         VALUES ($1, 'organizacion', 'Laboratorio propio de suelos', 'institucional') RETURNING id`,
-        [ORG_UNACH],
+         VALUES ($1, 'organizacion', 'Laboratorio propio de suelos', 'ecosistema') RETURNING id`,
+        [UNIV],
       )
     ).rows[0] as { id: string };
     capacidadPropia = propia.id;
-    limpiar.push({ tabla: "capability", org: ORG_UNACH, ids: [propia.id] });
+    limpiar.push({ tabla: "capability", org: UNIV, ids: [propia.id] });
   });
 
   afterAll(async () => {
     // El orden importa: las invitaciones apuntan a candidatos, y los candidatos
     // a capacidades y desafíos.
-    await migrador.query(`DELETE FROM collaboration_invitation WHERE organization_id = $1`, [
-      ORG_UNACH,
-    ]);
-    await migrador.query(`DELETE FROM match_candidate WHERE organization_id = $1`, [ORG_UNACH]);
+    await migrador.query(`DELETE FROM collaboration_invitation WHERE organization_id = $1`, [UNIV]);
+    await migrador.query(`DELETE FROM match_candidate WHERE organization_id = $1`, [UNIV]);
     for (const { tabla, org, ids } of limpiar) {
       await migrador.comoOrg(org, `DELETE FROM ${tabla} WHERE id = ANY($1::uuid[])`, [ids]);
     }
+    const todas = propias.map((o) => o.org);
+    for (const org of [...todas, ORG_AGRICOLA_LAS_VEGAS]) {
+      await migrador.comoOrg(
+        org,
+        `DELETE FROM audit_event WHERE organization_id = $1 AND (subject_id = $2 OR organization_id = ANY ($3::uuid[]))`,
+        [org, desafio, todas],
+      );
+      await migrador.comoOrg(org, `DELETE FROM field_origin WHERE organization_id = ANY ($1::uuid[])`, [todas]);
+    }
+    for (const o of propias) {
+      await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [o.identidad]);
+      await migrador.comoOrg(o.org, `DELETE FROM membership WHERE id = $1`, [o.membresia]);
+      await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [o.identidad]);
+      await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [o.persona]);
+    }
+    await migrador.sinTenant(`DELETE FROM organization WHERE id = ANY ($1::uuid[])`, [todas]);
     await migrador.end();
     await app.close();
     await closePool();
   });
 
   it("busca capacidades compatibles y encuentra la compartida, no la reservada (RF-001)", async () => {
-    const res = await pedir(`/challenges/${desafio}/compatible-capabilities?q=frio`, SID_UNACH);
+    const res = await pedir(`/challenges/${desafio}/compatible-capabilities?q=frio`, SID_ST);
     expect(res.status).toBe(200);
     const filas = (await res.json()) as { capabilityId: string }[];
     const ids = filas.map((f) => f.capabilityId);
@@ -247,7 +308,7 @@ describe("M04: matching por HTTP", () => {
      */
     const res = await pedir(
       `/challenges/${desafio}/compatible-capabilities?q=%25`,
-      SID_UNACH,
+      SID_ST,
     );
     expect(res.status).toBe(200);
     const ids = ((await res.json()) as { capabilityId: string }[]).map((f) => f.capabilityId);
@@ -268,7 +329,7 @@ describe("M04: matching por HTTP", () => {
      * señal de que el orden no era estable.
      */
     const leer = async () => {
-      const res = await pedir(`/challenges/${desafio}/compatible-capabilities?q=frio`, SID_UNACH);
+      const res = await pedir(`/challenges/${desafio}/compatible-capabilities?q=frio`, SID_ST);
       expect(res.status).toBe(200);
       return ((await res.json()) as { capabilityId: string }[]).map((f) => f.capabilityId);
     };
@@ -310,11 +371,11 @@ describe("M04: matching por HTTP", () => {
 
   it("invitar sin lista corta es 409, y la base lo rechazaria igual (RF-004, P0)", async () => {
     const c = (await (
-      await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+      await pedir(`/challenges/${desafio}/candidates`, SID_ST)
     ).json()) as Candidato[];
     const propuesto = c.find((x) => x.status === "propuesto")!;
 
-    const res = await pedir(`/match-candidates/${propuesto.id}/actions/invite`, SID_UNACH, {
+    const res = await pedir(`/match-candidates/${propuesto.id}/actions/invite`, SID_ST, {
       method: "POST",
       body: JSON.stringify({}),
     });
@@ -326,7 +387,7 @@ describe("M04: matching por HTTP", () => {
       migrador.query(
         `INSERT INTO collaboration_invitation (organization_id, candidate_id, expires_at)
          VALUES ($1, $2, now() + interval '14 days')`,
-        [ORG_UNACH, propuesto.id],
+        [UNIV, propuesto.id],
       ),
       "la clave foranea compuesta lo impide aunque el servicio se equivoque",
     ).rejects.toThrow(/foreign key|clave foránea/i);
@@ -334,13 +395,13 @@ describe("M04: matching por HTTP", () => {
 
   it("con lista corta se invita, y queda quien decidio y cuando (RF-005, RF-006)", async () => {
     const c = (await (
-      await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+      await pedir(`/challenges/${desafio}/candidates`, SID_ST)
     ).json()) as Candidato[];
     const propuesto = c.find((x) => x.status === "propuesto")!;
 
     const corta = await pedir(
       `/match-candidates/${propuesto.id}/actions/shortlist`,
-      SID_UNACH,
+      SID_ST,
       { method: "POST", body: "{}" },
     );
     expect(corta.status).toBe(200);
@@ -352,11 +413,11 @@ describe("M04: matching por HTTP", () => {
         [propuesto.id],
       )
     ).rows[0] as { shortlisted_by: string; shortlisted_at: Date; invitable: boolean };
-    expect(sello.shortlisted_by, "sale del contexto, no del cuerpo").toBe(MARIA_VT_IDENTITY);
+    expect(sello.shortlisted_by, "sale del contexto, no del cuerpo: la persona de la ST").toBe(PERSONA_ST);
     expect(sello.shortlisted_at).toBeTruthy();
     expect(sello.invitable).toBe(true);
 
-    const inv = await pedir(`/match-candidates/${propuesto.id}/actions/invite`, SID_UNACH, {
+    const inv = await pedir(`/match-candidates/${propuesto.id}/actions/invite`, SID_ST, {
       method: "POST",
       body: JSON.stringify({ message: "Nos interesa trabajar con ustedes." }),
     });
@@ -367,11 +428,13 @@ describe("M04: matching por HTTP", () => {
 
     invitacionALaOtra = invitacion.id;
 
-    // I-19 (#357). Quien INVITA —UnACh— ya no registra la respuesta de Agrícola:
-    // 403 con qué pasó y qué hacer, y la fila no se toca.
+    // I-19 (#357). La organización de la invitación —la universidad dueña, en
+    // cuyo nombre invitó la ST— no registra la respuesta de Agrícola: 403 con
+    // qué pasó y qué hacer, y la fila no se toca. Desde #353 la ruta es de
+    // `match.respond`: el 403 lo da el servicio, por el lado de quien invita.
     const porLaOtra = await pedir(
       `/collaboration-invitations/${invitacion.id}/actions/respond`,
-      SID_UNACH,
+      SID_DUENA,
       { method: "POST", body: JSON.stringify({ response: "aceptada", note: "Dijeron que sí por teléfono." }) },
     );
     expect(porLaOtra.status, await porLaOtra.clone().text()).toBe(403);
@@ -424,41 +487,46 @@ describe("M04: matching por HTTP", () => {
     // un 409 que le contara el estado. El estado lo ve en su lista.
     const despues = await pedir(
       `/collaboration-invitations/${invitacion.id}/actions/respond`,
-      SID_UNACH,
+      SID_DUENA,
       { method: "POST", body: JSON.stringify({ response: "rechazada" }) },
     );
     expect(despues.status).toBe(403);
     expect(((await despues.json()) as { error: { message: string } }).error.message).toBe(negada.error.message);
   });
 
-  it("I-19: quien se invitó a sí misma SÍ responde: es la invitada, y no responde por nadie", async () => {
+  it("I-19 y #353: la dueña invitada por la ST con una capacidad suya SÍ responde, como invitada", async () => {
     const alta = await proponer(capacidadPropia);
     expect(alta.status, await alta.clone().text()).toBe(201);
     const c = (await alta.json()) as Candidato;
     expect(
-      (await pedir(`/match-candidates/${c.id}/actions/shortlist`, SID_UNACH, { method: "POST", body: "{}" })).status,
+      (await pedir(`/match-candidates/${c.id}/actions/shortlist`, SID_ST, { method: "POST", body: "{}" })).status,
     ).toBe(200);
-    const inv = await pedir(`/match-candidates/${c.id}/actions/invite`, SID_UNACH, { method: "POST", body: "{}" });
+    const inv = await pedir(`/match-candidates/${c.id}/actions/invite`, SID_ST, { method: "POST", body: "{}" });
     expect(inv.status, await inv.clone().text()).toBe(201);
     invitacionASiMisma = ((await inv.json()) as { id: string }).id;
 
-    // La lista lo dice (B del CONTRA de #357): ésta es una invitación a sí
-    // misma, y la pantalla le ofrece responderla; la de Agrícola, no.
-    const lista = (await (await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)).json()) as Array<
+    // La lista de la DUEÑA lo dice (B del CONTRA de #357): ésta es una
+    // invitación a sí misma, y la pantalla le ofrece responderla; la de
+    // Agrícola, no. Y la dueña ve sólo la lista corta (#353): todo lo que hay
+    // aquí está en ella.
+    const lista = (await (await pedir(`/challenges/${desafio}/candidates`, SID_DUENA)).json()) as Array<
       Candidato & { invitationToOwnOrganization: boolean }
     >;
     expect(lista.find((x) => x.id === c.id)?.invitationToOwnOrganization).toBe(true);
     expect(lista.find((x) => x.invitationId === invitacionALaOtra)?.invitationToOwnOrganization).toBe(false);
     expect(lista.filter((x) => x.invitationId === null).every((x) => x.invitationToOwnOrganization === false)).toBe(true);
+    expect(lista.every((x) => x.status === "en_shortlist"), "la dueña sólo ve su lista corta (#353)").toBe(true);
 
-    const res = await pedir(`/collaboration-invitations/${invitacionASiMisma}/actions/respond`, SID_UNACH, {
+    const res = await pedir(`/collaboration-invitations/${invitacionASiMisma}/actions/respond`, SID_DUENA, {
       method: "POST",
       body: JSON.stringify({ response: "aceptada", note: NOTA_PROPIA }),
     });
     expect(res.status, await res.clone().text()).toBe(200);
     const fila = (await res.json()) as { status: string; respondedBy: string | null; responseNote: string | null };
-    // El camino de quien invita, como lo dejó escrito la 0089 para este caso.
-    expect(fila).toMatchObject({ status: "aceptada", respondedBy: "inviter", responseNote: NOTA_PROPIA });
+    // Responde como INVITADA, que es lo que es (H1 del CONTRA de #352; hasta
+    // ese día se escribía «quien_invita» y la pantalla decía que la invitada
+    // no la había respondido en la plataforma).
+    expect(fila).toMatchObject({ status: "aceptada", respondedBy: "invited", responseNote: NOTA_PROPIA });
     const autoria = (
       await migrador.query(
         `SELECT responded_side, responded_by, invited_organization_id, organization_id FROM collaboration_invitation WHERE id = $1`,
@@ -466,10 +534,10 @@ describe("M04: matching por HTTP", () => {
       )
     ).rows[0] as Record<string, string>;
     expect(autoria).toEqual({
-      responded_side: "quien_invita",
-      responded_by: MARIA_VT_IDENTITY,
-      invited_organization_id: ORG_UNACH,
-      organization_id: ORG_UNACH,
+      responded_side: "invitada",
+      responded_by: PERSONA_DUENA,
+      invited_organization_id: UNIV,
+      organization_id: UNIV,
     });
   });
 
@@ -484,7 +552,7 @@ describe("M04: matching por HTTP", () => {
      * en las filas que respondió la invitada: la que escribió esta organización
      * —aquí, la de la invitación que se hizo a sí misma— sí va.
      */
-    const res = await pedir("/mi-organizacion/datos", SID_UNACH);
+    const res = await pedir("/mi-organizacion/datos", SID_DUENA);
     expect(res.status, await res.clone().text()).toBe(200);
     const texto = await res.clone().text();
     const archivo = (await res.json()) as {
@@ -499,7 +567,7 @@ describe("M04: matching por HTTP", () => {
 
     // El lado sí viaja, en las dos.
     expect(deLaOtra).toMatchObject({ status: "aceptada", responded_side: "invitada" });
-    expect(propia).toMatchObject({ status: "aceptada", responded_side: "quien_invita" });
+    expect(propia).toMatchObject({ status: "aceptada", responded_side: "invitada" });
     // La nota de la invitada, no: la clave está, vacía, y su texto no aparece
     // en ninguna parte del archivo.
     expect(deLaOtra).toHaveProperty("response_note", null);
@@ -526,13 +594,22 @@ describe("M04: matching por HTTP", () => {
 
   it("el matching de otra organizacion no se ve ni se toca (RLS)", async () => {
     const res = await pedir(`/challenges/${desafio}/candidates`, SID_AGRICOLA);
-    expect(res.status, "el desafio es de UnACh").toBe(404);
+    expect(res.status, "el desafio es de la universidad dueña").toBe(404);
   });
 
-  it("caducar marca las vencidas sin sellar respuesta (RF-007)", async () => {
+  /*
+   * #353 (0100). REESCRITO A PROPÓSITO. Hasta el corte, la dueña caducaba sus
+   * vencidas (`expire-overdue`) y este caso medía que no sellara respuesta.
+   * Desde el corte la ruta es de `match.manage`: la dueña recibe 403. Y la
+   * Secretaría Técnica caduca con SU inquilino, así que no materializa las
+   * invitaciones de la dueña: eso es #368, fuera de esta pieza. Se fija aquí
+   * cómo queda —0 materializadas—, para que cerrar #368 sea un acto deliberado.
+   * La vigencia no depende de esto: la calcula el reloj (0014, 0089).
+   */
+  it("caducar: la dueña ya no caduca (403), y la ST no materializa las de la dueña (#368, sin resolver)", async () => {
     // Se fuerza una invitación ya vencida por SQL: esperar 14 días no es un test.
     const c = (await (
-      await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+      await pedir(`/challenges/${desafio}/candidates`, SID_ST)
     ).json()) as Candidato[];
     const conInvitacion = c.find((x) => x.invitationStatus !== null)!;
 
@@ -547,24 +624,29 @@ describe("M04: matching por HTTP", () => {
       [conInvitacion.id],
     );
 
-    const res = await pedir("/collaboration-invitations/actions/expire-overdue", SID_UNACH, {
+    const deLaDuena = await pedir("/collaboration-invitations/actions/expire-overdue", SID_DUENA, {
       method: "POST",
       body: "{}",
     });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as { expired: number }).expired).toBeGreaterThan(0);
+    expect(deLaDuena.status, "caducar es gestionar: de la ST (#353)").toBe(403);
+
+    const deLaST = await pedir("/collaboration-invitations/actions/expire-overdue", SID_ST, {
+      method: "POST",
+      body: "{}",
+    });
+    expect(deLaST.status).toBe(200);
+    expect(((await deLaST.json()) as { expired: number }).expired, "#368: la ST no materializa las de la dueña").toBe(0);
 
     const fila = (
       await migrador.query(
-        `SELECT status, responded_at FROM collaboration_invitation WHERE candidate_id = $1`,
+        `SELECT status, responded_at, expires_at < now() AS vencida FROM collaboration_invitation WHERE candidate_id = $1`,
         [conInvitacion.id],
       )
-    ).rows[0] as { status: string; responded_at: Date | null };
-    expect(fila.status).toBe("expirada");
-    expect(fila.responded_at, "no la respondio nadie").toBeNull();
+    ).rows[0] as { status: string; responded_at: Date | null; vencida: boolean };
+    expect(fila).toEqual({ status: "enviada", responded_at: null, vencida: true });
   });
 
-  it("una invitacion vencida no se acepta tarde (RF-007): ni la invitada (404), ni quien invita (403), ni quien se invitó a sí misma (409)", async () => {
+  it("una invitacion vencida no se acepta tarde (RF-007): ni la invitada (404), ni quien invita (403), ni la dueña invitada a sí misma (409)", async () => {
     // Las dos, por su id: vuelven a «enviada» y con el plazo vencido.
     for (const id of [invitacionALaOtra, invitacionASiMisma]) {
       expect(id, "las pruebas de I-19 no dejaron sus invitaciones").toBeTruthy();
@@ -587,11 +669,11 @@ describe("M04: matching por HTTP", () => {
     const invitada = await responder(invitacionALaOtra, SID_AGRICOLA);
     expect(invitada.status, await invitada.clone().text()).toBe(404);
     // Quien invita a otra: el 403 de I-19, también vencida.
-    const quienInvita = await responder(invitacionALaOtra, SID_UNACH);
+    const quienInvita = await responder(invitacionALaOtra, SID_DUENA);
     expect(quienInvita.status).toBe(403);
     expect(((await quienInvita.json()) as any).error.code).toBe("VT_AUTH_FORBIDDEN");
     // Quien se invitó a sí misma: lo que había, el 409 del plazo.
-    const aSiMisma = await responder(invitacionASiMisma, SID_UNACH);
+    const aSiMisma = await responder(invitacionASiMisma, SID_DUENA);
     expect(aSiMisma.status).toBe(409);
     expect(((await aSiMisma.json()) as any).error.message).toMatch(/venci/i);
 
@@ -618,7 +700,7 @@ describe("M04: matching por HTTP", () => {
   describe("una invitación en curso no se duplica", () => {
     const enShortlist = async (capabilityId: string) => {
       const c = (await (await proponer(capabilityId)).json()) as Candidato;
-      const corta = await pedir(`/match-candidates/${c.id}/actions/shortlist`, SID_UNACH, {
+      const corta = await pedir(`/match-candidates/${c.id}/actions/shortlist`, SID_ST, {
         method: "POST",
         body: "{}",
       });
@@ -628,7 +710,7 @@ describe("M04: matching por HTTP", () => {
 
     const filasDe = async (candidateId: string) => {
       const lista = (await (
-        await pedir(`/challenges/${desafio}/candidates`, SID_UNACH)
+        await pedir(`/challenges/${desafio}/candidates`, SID_ST)
       ).json()) as Candidato[];
       return lista.filter((x) => x.id === candidateId);
     };
@@ -636,13 +718,13 @@ describe("M04: matching por HTTP", () => {
     it("la segunda invitación seguida es 409 y el candidato sigue saliendo UNA vez", async () => {
       const id = await enShortlist(capacidadSegunda);
 
-      const primera = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+      const primera = await pedir(`/match-candidates/${id}/actions/invite`, SID_ST, {
         method: "POST",
         body: "{}",
       });
       expect(primera.status).toBe(201);
 
-      const segunda = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+      const segunda = await pedir(`/match-candidates/${id}/actions/invite`, SID_ST, {
         method: "POST",
         body: "{}",
       });
@@ -668,7 +750,7 @@ describe("M04: matching por HTTP", () => {
       // en un callejón sin salida: el propio API dice «envía una nueva».
       const id = await enShortlist(capacidadTercera);
       expect(
-        (await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+        (await pedir(`/match-candidates/${id}/actions/invite`, SID_ST, {
           method: "POST",
           body: "{}",
         })).status,
@@ -682,7 +764,7 @@ describe("M04: matching por HTTP", () => {
         [id],
       );
 
-      const otra = await pedir(`/match-candidates/${id}/actions/invite`, SID_UNACH, {
+      const otra = await pedir(`/match-candidates/${id}/actions/invite`, SID_ST, {
         method: "POST",
         body: "{}",
       });
@@ -703,13 +785,13 @@ describe("M04: matching por HTTP", () => {
         await migrador.query(
           `SELECT candidate_id FROM collaboration_invitation
             WHERE organization_id = $1 ORDER BY sent_at DESC LIMIT 1`,
-          [ORG_UNACH],
+          [UNIV],
         )
       ).rows[0] as { candidate_id: string };
 
       const res = await pedir(
         `/match-candidates/${conInvitacion.candidate_id}/actions/discard`,
-        SID_UNACH,
+        SID_ST,
         { method: "POST", body: JSON.stringify({ reason: "ya no hace falta" }) },
       );
       expect(res.status).toBe(409);
@@ -741,14 +823,23 @@ describe("M04: matching por HTTP", () => {
     const c = (await alta.json()) as Candidato;
     const motivo = "La capacidad no cubre el territorio del desafío.";
 
-    // Desde otra organización: el mismo 404, y no lo toca.
+    // Desde otra organización —una empresa—: desde #353 el guard responde antes
+    // (403: descartar es gestionar), y no lo toca. Hasta el corte era el 404 de
+    // lo ajeno; el 404 indistinguible de lo ajeno para quien SÍ gestiona lo
+    // mide m04-la-secretaria-tecnica-gestiona-el-matching-http.
     const ajeno = await pedir(`/match-candidates/${c.id}/actions/discard`, SID_AGRICOLA, {
       method: "POST",
       body: JSON.stringify({ reason: motivo }),
     });
-    expect(ajeno.status).toBe(404);
+    expect(ajeno.status).toBe(403);
+    // Ni la dueña: lo descarta quien gestiona.
+    const deLaDuena = await pedir(`/match-candidates/${c.id}/actions/discard`, SID_DUENA, {
+      method: "POST",
+      body: JSON.stringify({ reason: motivo }),
+    });
+    expect(deLaDuena.status).toBe(403);
 
-    const res = await pedir(`/match-candidates/${c.id}/actions/discard`, SID_UNACH, {
+    const res = await pedir(`/match-candidates/${c.id}/actions/discard`, SID_ST, {
       method: "POST",
       body: JSON.stringify({ reason: motivo }),
     });
@@ -765,7 +856,7 @@ describe("M04: matching por HTTP", () => {
   });
 
   it("un fundamento de relleno es 400 (RF-003)", async () => {
-    const res = await pedir(`/challenges/${desafio}/candidates`, SID_UNACH, {
+    const res = await pedir(`/challenges/${desafio}/candidates`, SID_ST, {
       method: "POST",
       body: JSON.stringify({
         capabilityId: capacidadCompartida,
@@ -784,7 +875,7 @@ describe("M04: matching por HTTP", () => {
     // El motivo se valida antes de buscar el candidato: basta un id con forma.
     const res = await pedir(
       "/match-candidates/00000000-0000-4000-8000-0000000028b0/actions/discard",
-      SID_UNACH,
+      SID_ST,
       {
         method: "POST",
         body: JSON.stringify({ reason: ` ${"x".repeat(MIN_MOTIVO_DESCARTE_CANDIDATO - 1)} ` }),

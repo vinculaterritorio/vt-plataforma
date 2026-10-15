@@ -83,6 +83,9 @@ export default defineConfig({
     "**/admin-users-ancho.spec.ts",
     // #289: la alerta de una acción, a la vista y con el foco (toBeInViewport).
     "**/alerta-a-la-vista.spec.ts",
+    // #352: la Secretaría Técnica gestiona el matching; la empresa lo sigue en
+    // lectura; la universidad invitada responde. 1440 y 390.
+    "**/m04-secretaria-tecnica.spec.ts",
     // La matriz rol × flujo de #234. Van con su carpeta en el patrón: la guardia
     // de specs declarados recorre ya las subcarpetas de `e2e/`.
     "**/roles/gestor-institucional.spec.ts",

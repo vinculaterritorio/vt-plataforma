@@ -34,6 +34,27 @@
  * necesidades—, y con la regla nueva el paso 1 responde 403. El recorrido pasa
  * a ser el del producto: empieza en una empresa (Rodrigo, Agrícola Las Vegas)
  * y la admisibilidad la da la Secretaría Técnica.
+ *
+ * #353 (el corte, 0100; decisión del dueño del 13-10-2026, L-214). REESCRITA A
+ * PROPÓSITO. Hasta #353 la empresa proponía el candidato y lo pasaba a la lista
+ * corta (pasos 3e y 3f con SID_EMPRESA). Desde el corte el matching lo gestiona
+ * la SECRETARÍA TÉCNICA y la empresa LEE la lista corta y las invitaciones:
+ *
+ *   · 3e/3f los hace la Secretaría Técnica (la misma persona que admitió: no
+ *     hay regla de cuatro ojos entre admitir y gestionar el matching);
+ *   · 3g: la empresa intenta proponer y recibe 403, con una frase que dice qué
+ *     pasó y a quién pedírselo. Es parte del recorrido, como el 403 de 3d;
+ *   · 3h: la empresa LEE su lista corta y encuentra el candidato que pasó la
+ *     Secretaría Técnica. Es la junta nueva de la cadena: lo que gestiona una
+ *     organización tiene que llegarle a la otra.
+ *
+ * Y por eso las dos organizaciones del recorrido son PROPIAS de la prueba, con
+ * su REGIÓN declarada: la Secretaría Técnica gestiona el matching de las
+ * organizaciones de su región, declarada por las dos (D-13.4, 0093/0095), y
+ * ni Agrícola ni la Secretaría Técnica del seed declaran región. Declararla en
+ * las del seed cambiaría lo que leen las demás suites, que corren en paralelo.
+ * La empresa es nueva y su representante también; la capacidad sigue siendo de
+ * la UBB del seed. Todo se retira al terminar.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -42,15 +63,8 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { AppModule } from "./app.module";
-import {
-  RODRIGO_VT_IDENTITY,
-  MEMBERSHIP_RODRIGO_AGRICOLA,
-  ORG_AGRICOLA_LAS_VEGAS,
-  ORG_ST_NUBLE,
-  CARLA_VT_IDENTITY,
-  MEMBERSHIP_CARLA_UBB,
-  ORG_UBB,
-} from "./mocks/mock-corpus";
+import { randomUUID } from "node:crypto";
+import { CARLA_VT_IDENTITY, MEMBERSHIP_CARLA_UBB, ORG_UBB } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
@@ -63,6 +77,10 @@ const SID_UNIVERSIDAD = "e2e00000-0000-4000-8000-00000000e005";
 
 const MARCA = `e2e-${Date.now().toString(36)}`;
 
+/** Las dos organizaciones propias del recorrido, con su región declarada (#353). */
+const EMPRESA = randomUUID();
+const SECRETARIA = randomUUID();
+
 describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto → resultado → conocimiento", () => {
   let app: INestApplication;
   let baseUrl: string;
@@ -71,6 +89,9 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
   let persona = "";
   let revisora = "";
   let membresiaRevisora = "";
+  let personaEmpresa = "";
+  let representante = "";
+  let membresiaRepresentante = "";
   let nodo = "";
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
@@ -95,10 +116,41 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
   };
 
   beforeAll(async () => {
-    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS, URL_MIGRADOR);
+    migrador = migradorConTenant(EMPRESA, URL_MIGRADOR);
 
-    // Lo único que el flujo no puede crearse a sí mismo. `person`,
-    // `vt_identity` y `membership` no llevan RLS: son identidad, no tenant.
+    // Lo único que el flujo no puede crearse a sí mismo: las dos organizaciones
+    // con su región (#353, D-13.4), sus personas y sus membresías. `person` y
+    // `vt_identity` no llevan RLS: son identidad, no tenant.
+    for (const [id, nombre, tipo] of [
+      [EMPRESA, `${MARCA} Empresa del recorrido`, "empresa"],
+      [SECRETARIA, `${MARCA} Secretaría Técnica del recorrido`, "operador"],
+    ] as const) {
+      await migrador.sinTenant(`INSERT INTO organization (id, legal_name, kind, region) VALUES ($1, $2, $3, 'Ñuble')`, [
+        id,
+        nombre,
+        tipo,
+      ]);
+    }
+    personaEmpresa = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO person (full_name) VALUES ($1) RETURNING id`,
+        [`${MARCA} Representante`],
+      )
+    ).rows[0]!.id;
+    representante = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO vt_identity (person_id) VALUES ($1) RETURNING id`,
+        [personaEmpresa],
+      )
+    ).rows[0]!.id;
+    membresiaRepresentante = (
+      await migrador.comoOrg<{ id: string }>(
+        EMPRESA,
+        `INSERT INTO membership (vt_identity_id, organization_id, role)
+         VALUES ($1, $2, 'representante_empresarial') RETURNING id`,
+        [representante, EMPRESA],
+      )
+    ).rows[0]!.id;
     persona = (
       await migrador.sinTenant<{ id: string }>(
         `INSERT INTO person (full_name) VALUES ($1) RETURNING id`,
@@ -113,14 +165,14 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     ).rows[0]!.id;
     // comoOrg y no sinTenant: desde 0073 (#254) membership se escribe con el
     // inquilino de su organización, también para vt_migrator.
-    // Quien revisa es de la Secretaría Técnica (tipo operador), y ahí el rol es
-    // gestor_regional.
+    // Quien revisa —y desde #353 gestiona el matching— es de la Secretaría
+    // Técnica (tipo operador), y ahí el rol es gestor_regional.
     membresiaRevisora = (
       await migrador.comoOrg<{ id: string }>(
-        ORG_ST_NUBLE,
+        SECRETARIA,
         `INSERT INTO membership (vt_identity_id, organization_id, role)
          VALUES ($1, $2, 'gestor_regional') RETURNING id`,
-        [revisora, ORG_ST_NUBLE],
+        [revisora, SECRETARIA],
       )
     ).rows[0]!.id;
     nodo = (
@@ -139,9 +191,9 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
 
     const svc = app.get(SessionService);
     await svc.registerFixture(SID_EMPRESA, {
-      identityId: RODRIGO_VT_IDENTITY,
-      organizationId: ORG_AGRICOLA_LAS_VEGAS,
-      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+      identityId: representante,
+      organizationId: EMPRESA,
+      membershipId: membresiaRepresentante,
       role: "representante_empresarial",
     });
     await svc.registerFixture(SID_UNIVERSIDAD, {
@@ -152,7 +204,7 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     });
     await svc.registerFixture(SID_REVISORA, {
       identityId: revisora,
-      organizationId: ORG_ST_NUBLE,
+      organizationId: SECRETARIA,
       membershipId: membresiaRevisora,
       role: "gestor_regional",
     });
@@ -169,6 +221,10 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     // desaparece porque alguien retire la capacidad que lo originó-. Si esta
     // línea faltara, el archivo saldría en rojo con la prueba en verde, que es
     // el patrón que ya mordió a documents.test.ts y a practicas-http.test.ts.
+    // Con el inquilino de la EMPRESA: el candidato es de la dueña del desafío,
+    // también si lo escribió la Secretaría Técnica (0095). El migrador lo borra
+    // por su política de operación (0100). La capacidad es de UBB y la empresa
+    // la lee (compartida): la subconsulta la encuentra.
     await migrador.query(
       `DELETE FROM match_candidate WHERE capability_id IN (SELECT id FROM capability WHERE title LIKE $1)`,
       [`${MARCA}%`],
@@ -184,26 +240,22 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     );
     await migrador.query(`DELETE FROM challenge WHERE title LIKE $1`, [`${MARCA}%`]);
     await migrador.query(`DELETE FROM need WHERE title LIKE $1`, [`${MARCA}%`]);
-    // Lo que firmó la revisora, esté en la bitácora de la empresa o en la de la
-    // Secretaría Técnica: sin borrarlo, su identidad no se puede retirar.
-    for (const org of [ORG_AGRICOLA_LAS_VEGAS, ORG_ST_NUBLE]) {
-      await migrador.comoOrg(
-        org,
-        `DELETE FROM audit_event WHERE organization_id = $1 AND actor_identity = $2`,
-        [org, revisora],
-      );
+    // Las dos organizaciones son de la prueba: su bitácora y el origen de sus
+    // campos (field_origin, que apunta a la persona que los decidió) se van con ellas.
+    for (const org of [EMPRESA, SECRETARIA]) {
+      await migrador.comoOrg(org, `DELETE FROM audit_event WHERE organization_id = $1`, [org]);
+      await migrador.comoOrg(org, `DELETE FROM field_origin WHERE organization_id = $1`, [org]);
     }
-    await migrador.query(
-      `DELETE FROM audit_event WHERE organization_id = $1
-          AND subject_type IN ('need','challenge','project','knowledge_asset','capability')
-          AND subject_id NOT IN (SELECT id FROM need)
-          AND subject_id NOT IN (SELECT id FROM challenge)`,
-      [ORG_AGRICOLA_LAS_VEGAS],
-    );
-    await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [revisora]);
-    await migrador.comoOrg(ORG_ST_NUBLE, `DELETE FROM membership WHERE id = $1`, [membresiaRevisora]);
-    await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [revisora]);
-    await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [persona]);
+    for (const [org, identidad, membresia, alguien] of [
+      [SECRETARIA, revisora, membresiaRevisora, persona],
+      [EMPRESA, representante, membresiaRepresentante, personaEmpresa],
+    ] as const) {
+      await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [identidad]);
+      await migrador.comoOrg(org, `DELETE FROM membership WHERE id = $1`, [membresia]);
+      await migrador.sinTenant(`DELETE FROM vt_identity WHERE id = $1`, [identidad]);
+      await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [alguien]);
+    }
+    await migrador.sinTenant(`DELETE FROM organization WHERE id = ANY ($1::uuid[])`, [[EMPRESA, SECRETARIA]]);
     await migrador.sinTenant(`DELETE FROM capability_taxonomy WHERE code LIKE $1`, [`${MARCA}%`]);
     await migrador.end();
     await app.close();
@@ -272,8 +324,9 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
     expect(publicado.visibility).toBe("ecosystem");
 
     // Una capacidad de una UNIVERSIDAD, compartida con el ecosistema, y el candidato
-    // con que la empresa la enlaza con ESTE desafío. La empresa ya no registra
-    // capacidades (#330): que lo intente y reciba 403 es parte del recorrido.
+    // con que la Secretaría Técnica la enlaza con ESTE desafío (#353). La empresa
+    // ya no registra capacidades (#330): que lo intente y reciba 403 es parte del
+    // recorrido.
     await paso(
       "3d · la empresa no registra capacidades",
       await pedir("/capabilities", SID_EMPRESA, {
@@ -303,9 +356,10 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
       }),
       200,
     );
+    // #353: el matching lo gestiona la Secretaría Técnica de la región.
     const candidato = await paso<{ id: string; status: string }>(
-      "3e · proponer el candidato",
-      await pedir(`/challenges/${desafio.id}/candidates`, SID_EMPRESA, {
+      "3e · proponer el candidato (la Secretaría Técnica)",
+      await pedir(`/challenges/${desafio.id}/candidates`, SID_REVISORA, {
         method: "POST",
         body: JSON.stringify({
           capabilityId: capacidad.id,
@@ -320,13 +374,40 @@ describe("VT-TST-E2E-001 · necesidad → desafío → matching → proyecto →
       "propuesto",
     );
     await paso(
-      "3f · shortlist",
-      await pedir(`/match-candidates/${candidato.id}/actions/shortlist`, SID_EMPRESA, {
+      "3f · shortlist (la Secretaría Técnica)",
+      await pedir(`/match-candidates/${candidato.id}/actions/shortlist`, SID_REVISORA, {
         method: "POST",
         body: JSON.stringify({}),
       }),
       200,
     );
+
+    // 3g · la empresa ya no gestiona su matching (#353): proponer es 403, con
+    // una frase que dice qué pasó y a quién pedírselo, sin nombres internos.
+    const negado = await paso<{ error: { code: string; message: string } }>(
+      "3g · la empresa no propone",
+      await pedir(`/challenges/${desafio.id}/candidates`, SID_EMPRESA, {
+        method: "POST",
+        body: JSON.stringify({
+          capabilityId: capacidad.id,
+          origin: "manual",
+          rationale: "la empresa intenta proponer por su cuenta una capacidad que ya conoce",
+        }),
+      }),
+      403,
+    );
+    expect(negado.error.code).toBe("VT_AUTH_FORBIDDEN");
+    expect(negado.error.message).toMatch(/Secretaría Técnica/);
+    expect(negado.error.message).not.toMatch(/match\.manage|gestor_regional|operador|policy/);
+
+    // 3h · y LEE su lista corta: el candidato que pasó la Secretaría Técnica
+    // le llega, con su estado. Es la junta nueva de la cadena.
+    const listaCorta = await paso<Array<{ id: string; status: string }>>(
+      "3h · la empresa lee su lista corta",
+      await pedir(`/challenges/${desafio.id}/candidates`, SID_EMPRESA),
+      200,
+    );
+    expect(listaCorta.map((c) => [c.id, c.status])).toEqual([[candidato.id, "en_shortlist"]]);
 
     // ── 4. PROYECTO, formulado DESDE el desafío.
     const proyecto = await paso<{ id: string; status: string }>(

@@ -7,10 +7,15 @@
  * sólo para fallar. Lo que la API no ofrece no se puede confundir (RF-007).
  */
 
-import type { ChallengeAccess, ChallengeVisibleTo, ReceivedInvitation } from "@vt/contracts";
+import type {
+  ChallengeAccess,
+  ChallengeMatchingAccess,
+  ChallengeVisibleTo,
+  ReceivedInvitation,
+} from "@vt/contracts";
 import { apiClient } from "./api";
 
-export type { ChallengeAccess, ChallengeVisibleTo };
+export type { ChallengeAccess, ChallengeMatchingAccess, ChallengeVisibleTo };
 
 /**
  * La invitación que la organización activa recibió, como la entrega el API.
@@ -60,6 +65,19 @@ export interface Challenge {
    * necesidad) se trata como hasta ahora, por `ownedByActiveOrganization`.
    */
   access?: ChallengeAccess;
+  /**
+   * #352 (decisión del dueño del 13-10-2026). Qué hace con el MATCHING de este
+   * desafío la organización activa, dicho por el servidor con la misma regla
+   * que aplican las rutas de matching (0095):
+   *   · `manage`: lo gestiona —buscar, proponer, lista corta, descartar,
+   *     invitar—. La Secretaría Técnica sobre un desafío publicado de su región.
+   *   · `shortlist`: lo sigue —la lista corta y el estado de cada invitación—.
+   *     La organización dueña.
+   *   · `null`: no lee el matching (sólo revisa, o es la invitada).
+   * Ausente (un API anterior a #352): la ficha no ofrece gestionar a nadie, y a
+   * la dueña le muestra la lista corta en lectura. Falla cerrado.
+   */
+  matchingAccess?: ChallengeMatchingAccess | null;
   /** Quién puede leerlo ahora, calculado por el servidor. */
   visibleTo?: ChallengeVisibleTo;
   /**

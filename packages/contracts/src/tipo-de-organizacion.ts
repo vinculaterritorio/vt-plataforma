@@ -109,3 +109,19 @@ export const TIPO_QUE_REGISTRA_CAPACIDADES: TipoDeOrganizacion = 'universidad';
  * (`vt_inquilino_mantiene_el_catalogo_de_financiamiento`).
  */
 export const TIPO_QUE_MANTIENE_EL_CATALOGO_DE_FINANCIAMIENTO: TipoDeOrganizacion = 'operador';
+
+/**
+ * Sólo la Secretaría Técnica (`operador`) gestiona el matching de un desafío
+ * —buscar compatibles, proponer, pasar a lista corta, descartar, invitar y
+ * caducar invitaciones— (#353; decisión del dueño del 13-10-2026, L-214).
+ *
+ * Es la mitad «tipo» de `match.manage`; la otra mitad, el rol
+ * (`gestor_regional`), la lleva cada aplicación. La empresa dueña del desafío
+ * LEE la lista corta y las invitaciones; no las gestiona.
+ *
+ * LA AUTORIDAD ES LA BASE: desde la migración 0100 la dueña de un desafío sólo
+ * escribe sus candidatos y sus invitaciones si su organización es `operador`
+ * (`vt_inquilino_gestiona_el_matching`), y quien gestiona lo ajeno lo hace por
+ * las políticas de la 0095, que exigen el mismo tipo y la región declarada.
+ */
+export const TIPO_QUE_GESTIONA_EL_MATCHING: TipoDeOrganizacion = 'operador';

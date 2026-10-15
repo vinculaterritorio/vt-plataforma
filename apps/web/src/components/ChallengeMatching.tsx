@@ -12,6 +12,29 @@
  *      propuesto  --(una persona decide)-->  en lista corta  --> invitado
  *
  * Y el origen se marca siempre: la IA propone, no decide.
+ *
+ * DOS MODOS (#352; decisión del dueño del 13-10-2026, L-214). El matching de un
+ * desafío publicado lo gestiona la Secretaría Técnica, y la empresa dueña ve la
+ * lista corta y las invitaciones. Qué modo toca lo decide la ficha con lo que
+ * manda el servidor (`Challenge.matchingAccess`), no con el tipo de
+ * organización ni con el rol (L-205):
+ *
+ *   gestion  la herramienta completa: buscar, proponer, lista corta, descartar
+ *            e invitar. Quien gestiona: la Secretaría Técnica de la región.
+ *   lectura  la lista corta y el estado de cada invitación, sin buscar,
+ *            proponer, descartar ni invitar. Quien la usa: la empresa dueña.
+ *            Los propuestos y los descartados no se pintan.
+ *
+ * En `lectura` queda UNA acción, y no es de gestión: si la invitación es para
+ * la propia organización que lee (`invitationToOwnOrganization`, I-19), esa
+ * organización es la invitada y la responde aquí, porque no la verá en ningún
+ * otro sitio.
+ *
+ * Desde #353 (0100) el corte está también en el servidor: el API ya no le
+ * manda a la empresa los propuestos ni los descartados (lo recorta la base), y
+ * cada ruta de gestión le responde 403. El filtro de `visibles` se queda como
+ * segunda barrera de la pantalla: si un día el API volviera a mandarlos, no
+ * se pintarían.
  */
 
 'use client';
@@ -83,7 +106,36 @@ const estadoHttp = (err: unknown): number | undefined =>
  */
 const SE_PUEDE_REINVITAR = ['expirada', 'rechazada'];
 
-export function ChallengeMatching({ challengeId }: { challengeId: string }) {
+/**
+ * H3 del CONTRA de #352. Lo que la empresa lee cuando la lista corta no se le
+ * puede servir por permiso (403) o porque el desafío ya no le es visible (404).
+ */
+const SIN_ACCESO: Readonly<Record<number, { que: string; queHacer: string }>> = {
+  403: {
+    que: 'Tu rol en esta organización no puede ver la lista corta de este desafío.',
+    queHacer: 'Si necesitas seguirla, pide a la administración de la plataforma que revise tu rol.',
+  },
+  404: {
+    que: 'La lista corta de este desafío ya no está disponible para tu organización.',
+    queHacer: 'Vuelve a Desafíos para ver los que tu organización puede leer.',
+  },
+};
+
+/** Qué ofrece la herramienta: ver la cabecera (#352). */
+export type ModoDelMatching = 'gestion' | 'lectura';
+
+/** Lo que la empresa ve en `lectura`: la lista corta. Los demás no se pintan. */
+const EN_LISTA_CORTA = 'en_shortlist';
+
+export function ChallengeMatching({
+  challengeId,
+  modo,
+}: {
+  challengeId: string;
+  /** Obligatorio a propósito: quien monta la herramienta dice qué ofrece. */
+  modo: ModoDelMatching;
+}) {
+  const gestiona = modo === 'gestion';
   const [candidatos, setCandidatos] = useState<MatchCandidate[]>([]);
   const [compatibles, setCompatibles] = useState<CompatibleCapability[]>([]);
   const [loading, setLoading] = useState(true);
@@ -116,7 +168,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
    * se pintaban a la vez el error y el texto de vacío, y el segundo afirmaba
    * «no hay» sobre algo que no se había podido leer.
    */
-  const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
+  const [fallo, setFallo] = useState<{ detalle: string | null; status?: number } | null>(null);
 
   const recargar = useCallback(async () => {
     setCandidatos(await listCandidates(challengeId));
@@ -128,16 +180,20 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
       // Antes de pintar: una invitación vencida hace semanas se mostraría como
       // «enviada» y alguien esperaría una respuesta que ya no puede llegar. Es
       // mantenimiento, así que si falla no se detiene nada.
-      await expireOverdueInvitations().catch(() => undefined);
+      //
+      // Sólo quien GESTIONA (H2 del CONTRA de #352): es una escritura de
+      // `match.manage`, que desde #353 es de la Secretaría Técnica (a la
+      // empresa le respondería 403), y la lectura no escribe nada al abrir.
+      if (gestiona) await expireOverdueInvitations().catch(() => undefined);
       await recargar();
       setError(null);
       setFallo(null);
     } catch (err) {
-      setFallo({ detalle: detalleDelFallo(err) });
+      setFallo({ detalle: detalleDelFallo(err), status: estadoHttp(err) });
     } finally {
       setLoading(false);
     }
-  }, [recargar]);
+  }, [recargar, gestiona]);
 
   useEffect(() => {
     void cargar();
@@ -190,7 +246,14 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
     }
   };
 
-  if (loading) return <Cargando>Cargando candidatos…</Cargando>;
+  if (loading) {
+    return (
+      <Cargando>{gestiona ? 'Cargando candidatos…' : 'Cargando la lista corta…'}</Cargando>
+    );
+  }
+
+  // En `lectura`, sólo la lista corta (#352). En `gestion`, todo.
+  const visibles = gestiona ? candidatos : candidatos.filter((c) => c.status === EN_LISTA_CORTA);
 
   return (
     <div>
@@ -203,23 +266,53 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
       )}
       {aviso && <p className={propio.aviso} role="status">{aviso}</p>}
 
-      {fallo ? (
+      {fallo && !gestiona && fallo.status !== undefined && SIN_ACCESO[fallo.status] ? (
+        /* H3 del CONTRA de #352. En lectura, un 403 o un 404 no se arreglan
+           reintentando: se dice qué pasó y qué hacer con una frase propia, sin
+           el texto del servidor y sin «Reintentar». */
+        <FalloDeCarga que={SIN_ACCESO[fallo.status]!.que} detalle={SIN_ACCESO[fallo.status]!.queHacer} />
+      ) : fallo ? (
         <FalloDeCarga
-          que="No se pudieron cargar los candidatos de este desafío."
+          que={
+            gestiona
+              ? 'No se pudieron cargar los candidatos de este desafío.'
+              : 'No se pudo cargar la lista corta de este desafío.'
+          }
           detalle={fallo.detalle}
           onReintentar={() => void cargar()}
         />
-      ) : candidatos.length === 0 ? (
-        <div className={styles.empty}>
-          <p>Todavía no hay candidatos para este desafío</p>
-          <p className={styles.emptyHint}>
-            Busca capacidades abajo y propón las que puedan servir. Proponer no
-            invita a nadie: después decides cuáles pasan a la lista corta.
-          </p>
-        </div>
+      ) : visibles.length === 0 ? (
+        gestiona ? (
+          <div className={styles.empty}>
+            <p>Todavía no hay candidatos para este desafío</p>
+            <p className={styles.emptyHint}>
+              Busca capacidades abajo y propón las que puedan servir. Proponer no
+              invita a nadie: después decides cuáles pasan a la lista corta.
+            </p>
+          </div>
+        ) : (
+          /* #352. Vacío de la empresa: no es un error ni algo que ella tenga
+             que hacer. Dice quién mueve esto y la única condición conocida
+             por la que nadie lo movería (D-13.4: sin región registrada no hay
+             Secretaría Técnica que gestione), con a quién pedírselo (L-196:
+             la ficha de la organización la mantiene la administración). */
+          <div className={styles.empty}>
+            <p>Todavía no hay nadie en la lista corta</p>
+            <p className={styles.emptyHint}>
+              Cuando la Secretaría Técnica pase una capacidad a la lista corta,
+              aparecerá aquí con el estado de su invitación. La Secretaría
+              Técnica sólo gestiona desafíos de organizaciones que tienen su
+              región registrada: si la tuya no la tiene, pídesela a la
+              administración de la plataforma.
+            </p>
+          </div>
+        )
       ) : (
-        <ul className={propio.lista}>
-          {candidatos.map((c) => (
+        <ul
+          className={propio.lista}
+          aria-label={gestiona ? 'Candidatos del desafío' : 'Lista corta del desafío'}
+        >
+          {visibles.map((c) => (
             <li key={c.id} className={propio.fila} data-testid={`cand-${c.id}`}>
               <span className={propio.texto}>
                 <span className={propio.titulo}>
@@ -236,7 +329,9 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   {c.discardedReason ? ` · ${c.discardedReason}` : ''}
                   {c.invitationStatus
                     ? ` · invitación ${invitationStatusLabel(c.invitationStatus)}${deQueLadoVino(c)}`
-                    : ''}
+                    : gestiona
+                      ? ''
+                      : ' · todavía sin invitación'}
                 </span>
               </span>
 
@@ -245,7 +340,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                   {matchCandidateStatusLabel(c.status)}
                 </Badge>
 
-                {c.status === 'propuesto' && (
+                {gestiona && c.status === 'propuesto' && (
                   <>
                     <Button
                       variant="secondary"
@@ -274,7 +369,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
 
                 {/* Invitar SÓLO desde la lista corta. Ofrecerlo antes convertiría
                     dos decisiones en un clic, que es justo lo que RF-004 prohíbe. */}
-                {c.status === 'en_shortlist' && !c.invitationStatus && (
+                {gestiona && c.status === 'en_shortlist' && !c.invitationStatus && (
                   <Button
                     variant="secondary"
                     disabled={enVuelo}
@@ -311,7 +406,9 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                 {c.invitationStatus === 'enviada' && c.invitationToOwnOrganization === true && c.invitationId && (
                   <>
                     <span className={propio.quienResponde}>
-                      Tu organización se invitó a sí misma: la respondes tú.
+                      {gestiona
+                        ? 'Tu organización se invitó a sí misma: la respondes tú.'
+                        : 'Esta invitación es para tu organización: la respondes tú.'}
                     </span>
                     <Button
                       variant="secondary"
@@ -348,7 +445,8 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
                 {/* RF-010: si venció o la rechazaron, se puede volver a intentar.
                     Antes esto era un callejón sin salida —el API decía «envía una
                     nueva» y la pantalla no daba por dónde—. */}
-                {c.status === 'en_shortlist' &&
+                {gestiona &&
+                  c.status === 'en_shortlist' &&
                   c.invitationStatus !== null &&
                   SE_PUEDE_REINVITAR.includes(c.invitationStatus) && (
                     <Button
@@ -365,7 +463,7 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
 
               {/* #280: el 3 era de esta pantalla sola; el API pedía «no
                   vacío». Ahora los dos leen `MIN_MOTIVO_DESCARTE_CANDIDATO`. */}
-              {descartando === c.id && (
+              {gestiona && descartando === c.id && (
                 <form
                   className={propio.formulario}
                   onSubmit={(e) => {
@@ -429,6 +527,10 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
         </ul>
       )}
 
+      {/* #352. Buscar y proponer es de quien gestiona. En `lectura` no se
+          pinta: un buscador sin «Proponer» invita a algo que no se puede hacer. */}
+      {gestiona && (
+      <>
       <ListFilters
         etiqueta="Buscar capacidades para este desafío"
         onSubmit={(e) => {
@@ -554,6 +656,8 @@ export function ChallengeMatching({ challengeId }: { challengeId: string }) {
           tope={TOPE_DE_COMPATIBLES}
           sugerencia="Afina el texto para acercar lo que buscas."
         />
+      )}
+      </>
       )}
     </div>
   );

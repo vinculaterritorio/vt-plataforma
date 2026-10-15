@@ -34,16 +34,39 @@
 -- SUBE; no se baja sin decir en el commit qué caso se quitó.
 -- juez: al menos 16 PASA
 --
--- Se ejecuta como `vt_app_runtime` (sin superusuario y sin BYPASSRLS), con el
--- inquilino de Agrícola, sobre la base con el seed de desarrollo. Todo dentro
--- de una transacción que se deshace: no deja nada.
+-- Se ejecuta como `vt_migrator` (sin superusuario y sin BYPASSRLS; ver arriba),
+-- con el inquilino de la Secretaría Técnica, sobre la base con el seed de desarrollo.
+-- Todo dentro de una transacción que se deshace: no deja nada.
+--
+-- POR QUÉ LA SECRETARÍA TÉCNICA Y NO AGRÍCOLA (#353, 0100). Hasta la 0100 esta
+-- suite escribía con el inquilino de Agrícola, dueña del desafío. Desde la 0100
+-- la dueña de un desafío sólo escribe sus candidatos y sus invitaciones si es
+-- `kind = 'operador'` (L-214: el matching lo gestiona la Secretaría Técnica); a
+-- Agrícola la base ya no le deja proponer ni invitar, y eso lo mide
+-- `m04-la-empresa-lee-su-matching.sql`. Las restricciones de RF-004 son de la
+-- TABLA y valen para quien escriba, así que aquí escribe la que puede: la
+-- Secretaría Técnica, sobre un desafío y una capacidad SUYOS (el camino de la
+-- dueña, sin el alcance de matching ni los disparadores de la 0095, que no
+-- miran a la dueña). Ni un caso cambió de expectativa. El desafío no lleva
+-- necesidad de origen: una necesidad sólo la registra una empresa (0085).
+--
+-- Y POR QUÉ COMO `vt_migrator` (#353, H2 del CONTRA). Desde H2 la Secretaría
+-- Técnica dueña escribe por la aplicación con las reglas de la 0095: nace
+-- `propuesto` y a nombre de su persona, sella la lista corta con su persona,
+-- con la hora de su transacción. Esas políticas paran ANTES que las
+-- restricciones de la tabla casi todos los ataques de abajo (RF004-b daría
+-- 42501, no `…shortlist_con_persona`), y entonces el caso ya no mediría
+-- RF-004. Lo que hace el operador dueño por la aplicación lo mide
+-- `m04-la-empresa-lee-su-matching.sql` (EMP-06, EMP-09). Aquí escribe el dueño
+-- de las tablas —sujeto a RLS por FORCE, con el inquilino de la ST, por la
+-- política de operación de la 0100—, que no tiene más regla que las de la
+-- tabla: exactamente lo que esta suite ataca.
 
 \set ON_ERROR_STOP on
 -- Identificadores fijos, para no depender de \gset.
-\set AGRI    '00000000-0000-4000-8000-000000000004'
+\set ST      '00000000-0000-4000-8000-000000000002'
 \set MARIA   '00000000-0000-4000-8000-000000000031'
 \set RODRIGO '00000000-0000-4000-8000-000000000032'
-\set NEC     'aaaa0000-0000-4000-8000-000000000001'
 \set DES     'bbbb0000-0000-4000-8000-000000000001'
 \set CAP     'cccc0000-0000-4000-8000-000000000001'
 \set CAND    'dddd0000-0000-4000-8000-000000000001'
@@ -137,11 +160,8 @@ LANGUAGE sql AS $$
 $$;
 
 BEGIN;
-SET LOCAL ROLE vt_app_runtime;
-SELECT set_config('vt.organization_id', :'AGRI', true);
-
-INSERT INTO need (id, organization_id, created_by, title, original_text)
-VALUES (:'NEC', :'AGRI', :'RODRIGO', 'Necesidad de prueba', 'texto');
+SET LOCAL ROLE vt_migrator;
+SELECT set_config('vt.organization_id', :'ST', true);
 
 -- El desafio nace ENVIADO a matching, y no en borrador como hasta el
 -- 06-09-2026. Desde la migracion 0037 un candidato solo puede colgar de un
@@ -150,19 +170,19 @@ VALUES (:'NEC', :'AGRI', :'RODRIGO', 'Necesidad de prueba', 'texto');
 -- imposible. El revisor tiene que ser distinto del creador (0036,
 -- challenge_revision_no_es_autorrevision) y `published` obliga a subir la
 -- visibilidad (challenge_visibilidad_sigue_al_estado).
-INSERT INTO challenge (id, organization_id, created_by, need_id, title,
+INSERT INTO challenge (id, organization_id, created_by, title,
                        status, visibility, reviewed_by, reviewed_at,
                        sent_to_matching_at)
-VALUES (:'DES', :'AGRI', :'RODRIGO', :'NEC', 'Desafio de prueba',
+VALUES (:'DES', :'ST', :'RODRIGO', 'Desafio de prueba',
         'published', 'ecosystem', :'MARIA', now(), now());
 
 INSERT INTO capability (id, organization_id, subject_type, title)
-VALUES (:'CAP', :'AGRI', 'organizacion', 'Capacidad de prueba');
+VALUES (:'CAP', :'ST', 'organizacion', 'Capacidad de prueba');
 
 -- ---------------------------------------------------------------------------
 \echo 'RF004-0 — la IA propone un candidato: nace propuesto y NO invitable'
 INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale)
-VALUES (:'CAND', :'AGRI', :'DES', :'CAP', 'ia', 'Coincide en cadena de frio y en territorio de Nuble.');
+VALUES (:'CAND', :'ST', :'DES', :'CAP', 'ia', 'Coincide en cadena de frio y en territorio de Nuble.');
 SELECT pg_temp.debe_quedar(
          pg_temp.candidato(:'CAND'),
          'status=propuesto shortlisted_by=nadie con_hora=false invitable=false', 'RF004-0',
@@ -175,7 +195,7 @@ SAVEPOINT ataque;
 SELECT pg_temp.debe_rechazarlo_por(
          pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (organization_id, candidate_id, expires_at) VALUES (%L, %L, now() + interval ''14 days'')',
-           :'AGRI', :'CAND')),
+           :'ST', :'CAND')),
          '23503 collaboration_invitation_candidato_en_shortlist', 'RF004-a',
          'no se invita a un candidato propuesto: lo rechaza la clave foránea compuesta') AS resultado;
 ROLLBACK TO ataque;
@@ -194,7 +214,7 @@ SAVEPOINT ataque;
 SELECT pg_temp.debe_rechazarlo_por(
          pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (organization_id, candidate_id, candidate_invitable, expires_at) VALUES (%L, %L, true, now() + interval ''14 days'')',
-           :'AGRI', :'CAND')),
+           :'ST', :'CAND')),
          '23503 collaboration_invitation_candidato_en_shortlist', 'RF004-c1',
          'decir «true» no lo hace invitable: lo invitable lo GENERA la base en el candidato, no quien inserta') AS resultado;
 ROLLBACK TO ataque;
@@ -208,7 +228,7 @@ SAVEPOINT ataque;
 SELECT pg_temp.debe_rechazarlo_por(
          pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (organization_id, candidate_id, candidate_invitable, expires_at) VALUES (%L, %L, false, now() + interval ''14 days'')',
-           :'AGRI', :'CAND')),
+           :'ST', :'CAND')),
          '23514 collaboration_invitation_invitable', 'RF004-c2',
          'ni decir «false» para casar con un candidato que no está en la lista corta') AS resultado;
 ROLLBACK TO ataque;
@@ -226,7 +246,7 @@ SELECT pg_temp.debe_quedar(
 SELECT pg_temp.debe_entrar(
          pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, expires_at) VALUES (%L, %L, %L, now() + interval ''14 days'')',
-           :'INV', :'AGRI', :'CAND')),
+           :'INV', :'ST', :'CAND')),
          'RF004-d3', 'y entonces la invitación entra') AS resultado;
 SELECT pg_temp.debe_quedar(
          pg_temp.invitacion(:'INV'),
@@ -248,7 +268,7 @@ SAVEPOINT ataque;
 SELECT pg_temp.debe_rechazarlo_por(
          pg_temp.intento_con_motivo(format(
            'INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale, status) VALUES (%L, %L, %L, ''manual'', ''Fundamento suficientemente largo para pasar.'', ''descartado'')',
-           :'AGRI', :'DES', :'CAP')),
+           :'ST', :'DES', :'CAP')),
          '23514 match_candidate_descarte_con_motivo', 'RF004-f',
          'un descarte lleva su motivo') AS resultado;
 ROLLBACK TO ataque;
@@ -258,7 +278,7 @@ SAVEPOINT ataque;
 SELECT pg_temp.debe_rechazarlo_por(
          pg_temp.intento_con_motivo(format(
            'INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale) VALUES (%L, %L, %L, ''manual'', ''  ok  '')',
-           :'AGRI', :'DES', :'CAP')),
+           :'ST', :'DES', :'CAP')),
          '23514 match_candidate_fundamento_no_vacio', 'RF004-g',
          'un fundamento vacío es lo mismo que no tenerlo') AS resultado;
 ROLLBACK TO ataque;
@@ -268,7 +288,7 @@ SAVEPOINT ataque;
 SELECT pg_temp.debe_rechazarlo_por(
          pg_temp.intento_con_motivo(format(
            'INSERT INTO collaboration_invitation (organization_id, candidate_id, expires_at) VALUES (%L, %L, now() - interval ''1 day'')',
-           :'AGRI', :'CAND')),
+           :'ST', :'CAND')),
          '23514 collaboration_invitation_vence_despues', 'RF004-h',
          'el plazo de una invitación es posterior a su envío') AS resultado;
 ROLLBACK TO ataque;

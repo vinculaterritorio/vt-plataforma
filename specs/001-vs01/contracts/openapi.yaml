@@ -4443,7 +4443,10 @@ paths:
       tags: [matching]
       operationId: listCompatibleCapabilities
       summary: Capacidades visibles que todavía no son candidatas del desafío (máximo 50)
-      x-vt-policy: match.view
+      # #353 (L-214). `match.manage` y no `match.view`: buscar compatibles es el
+      # primer paso de gestionar el matching, y lo gestiona la Secretaría
+      # Técnica. La empresa dueña lee su lista corta en GET /challenges/{id}/candidates.
+      x-vt-policy: match.manage
       parameters:
         - name: q
           in: query
@@ -4469,7 +4472,7 @@ paths:
                     validationStatus: {type: string, enum: [declarada, en_revision, validada, rechazada]}
                     score: {type: number, nullable: true, description: "Puntaje de compatibilidad con que se ordena; null si la búsqueda no lo calcula (nunca 0, #332). #312: el API lo servía y el contrato no lo declaraba"}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden.match.view"}
+        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
         "404":
           description: "Desafío inexistente o no visible — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además el desafío PUBLICADO de una organización de su región; cualquier otro desafío ajeno —borrador, en revisión, cerrado, de otra región, o para quien no es operador— es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -4519,7 +4522,7 @@ paths:
       x-vt-policy: match.view
       responses:
         "200":
-          description: Candidatos
+          description: "Candidatos. QUÉ CANDIDATOS DEPENDE DE QUIÉN PREGUNTA, y lo decide la base (0100, #353; decisión del dueño L-214, «Lista corta e invitaciones»): quien GESTIONA el matching —la Secretaría Técnica sobre un desafío publicado de su región (0095), o un operador sobre el suyo— recibe todos, en cualquier estado; la organización DUEÑA que no es operador (la empresa, o una universidad) recibe SÓLO los que están en lista corta (status en_shortlist), cada uno con el estado de su invitación. Un propuesto o un descartado no le llega, y por su id es el mismo 404 que algo que no existe. Toda invitación cuelga de un candidato en lista corta (RF-004), así que el listado de la dueña no pierde ninguna"
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/MatchCandidate"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.view"}
@@ -4632,9 +4635,19 @@ paths:
       #     RESPONDE LA INVITADA, y quien invita recibe 403 VT_AUTH_FORBIDDEN,
       #     sin escribir nada, sea cual sea el estado de la invitación. Hasta
       #     ese día anotaba aquí la respuesta que le dieron por otro medio;
-      #   · la organización activa se invitó a SÍ MISMA: es la invitada, y la
-      #     responde por el camino de quien invita, mientras SIGA enviada y en
-      #     plazo. Una respuesta ya dada no la pisa (C-2 de #343): 409.
+      #   · la organización activa es a la vez la DUEÑA de la invitación y la
+      #     INVITADA (la Secretaría Técnica invitó, en su nombre, una capacidad
+      #     suya; #352 H1): la responde COMO INVITADA (respondedBy = invited),
+      #     mientras SIGA enviada y en plazo. Una respuesta ya dada no la pisa
+      #     (C-2 de #343): 409. Desde #353 (0100) la escritura va por el
+      #     alcance de invitación: la dueña que no es operador ya no tiene
+      #     ninguna escritura sobre sus invitaciones. Y queda bajo las reglas
+      #     de la invitada (H1 del CONTRA de #353): con el desafío ya cerrado,
+      #     409, como la invitada.
+      #
+      # `match.respond` y no `match.manage` desde #353: gestionar el matching
+      # es de la Secretaría Técnica, y responder es de la INVITADA, que no lo
+      # es. El 403 de quien invita a otra lo da el servicio (I-19).
       # En los dos el evento CollaborationInvitationAnswered va a la bitácora
       # de la organización que responde, con el desafío como sujeto y, en
       # detail, sólo disposition, capabilityId y respondedBy. La nota vive en
@@ -4649,7 +4662,7 @@ paths:
       # misma, y lo conservan las respuestas que quien invita registró antes
       # de I-19.
       summary: "Responder una invitación: sólo la organización invitada (I-19, #357); quien invita a otra recibe 403"
-      x-vt-policy: match.manage
+      x-vt-policy: match.respond
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
         required: true
@@ -4668,13 +4681,13 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Lo lanza el servicio — VT_AUTH_FORBIDDEN: la organización activa ENVIÓ la invitación a otra organización, y desde la interina I-19 (#357) sólo responde la invitada. Vale también para la que envió la Secretaría Técnica en nombre de la organización activa (0095, #351): la invitación es de la dueña del desafío, y la 0098 lo exige además en la base. Lo recibe sea cual sea el estado de la invitación (pendiente, respondida o vencida), con la misma frase, que dice qué pasó y qué hacer; no se escribe nada ni queda rastro. Del guard: sin contexto de organización activo — VT_CONTEXT_INVALID. `match.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "Lo lanza el servicio — VT_AUTH_FORBIDDEN: la organización activa ENVIÓ la invitación a otra organización, y desde la interina I-19 (#357) sólo responde la invitada. Vale también para la que envió la Secretaría Técnica en nombre de la organización activa (0095, #351): la invitación es de la dueña del desafío, y la 0098 lo exige además en la base. Lo recibe sea cual sea el estado de la invitación (pendiente, respondida o vencida), con la misma frase, que dice qué pasó y qué hacer; no se escribe nada ni queda rastro. Del guard: sin contexto de organización activo — VT_CONTEXT_INVALID. `match.respond` no distingue roles: basta una membresía activa (#353: responder es de la invitada, no de quien gestiona). En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: "Invitación inexistente, o que la organización activa ni envió ni recibió, o que recibió y ya no está vigente (la rechazó, expiró o venció su plazo) — VT_NOT_FOUND; los casos no se distinguen. Es también lo que recibe la Secretaría Técnica por una invitación que ella envió en nombre de otra organización (0095, #351): no es suya ni la recibió. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que se invitó a SÍ MISMA: la invitación ya no está enviada —ya tiene respuesta o se marcó expirada— o venció su plazo; una respuesta ya dada no se cambia, tampoco si llegó mientras se escribía (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que es a la vez dueña e invitada: la invitación ya no está enviada —ya tiene respuesta o se marcó expirada—, venció su plazo, o el desafío ya no está abierto (#353, H1); una respuesta ya dada no se cambia, tampoco si llegó mientras se escribía (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -4684,6 +4697,10 @@ paths:
       tags: [matching]
       operationId: expireOverdueInvitations
       summary: Marcar como 'expirada' toda invitación enviada y vencida de la organización
+      # #353: de quien gestiona el matching (match.manage). La empresa ya no la
+      # llama (403); la vigencia de una invitación la sigue dando el reloj
+      # (0014, 0089). Que la Secretaría Técnica materialice las invitaciones de
+      # los desafíos que gestiona es #368: hoy caduca sólo las de su organización.
       x-vt-policy: match.manage
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       responses:
@@ -6508,10 +6525,10 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `knowledge.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.match.manage:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `match.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      description: "Desde #353 (decisión del dueño L-214) el matching lo gestiona la Secretaría Técnica: `match.manage` exige el rol gestor_regional EN una organización operador (rol y tipo atados, I-4). Cualquier otro contexto —la empresa dueña del desafío, una universidad, un organismo del Estado, o un gestor regional con el contexto de una organización que no es operador— recibe VT_AUTH_FORBIDDEN con una frase que dice qué pasó y qué hacer (a la empresa: que la lista corta y las invitaciones las consulta, y que lo demás se lo pide a la Secretaría Técnica). La regla la impone además la base (0100): una dueña que no es operador no escribe candidatos ni invitaciones aunque llegara al servicio. Sin contexto de organización activo — VT_CONTEXT_INVALID. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.match.view:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `match.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `match.view` no distingue roles: basta una membresía activa (lo que cada una LEE lo recorta la base: ver GET /challenges/{id}/candidates). En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.meeting.manage:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `meeting.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -6854,6 +6871,34 @@ components:
           readOnly: true
           enum: [owner, admissibility_review, invitation]
           description: "Por qué lee este desafío la organización activa. owner: es suyo. admissibility_review: se lo enviaron a revisar (0081): lee y decide en actions/review. invitation: la invitaron a colaborar (0089): sólo lee, y responde su invitación en /collaboration-invitations/{id}/actions/respond"
+        # #352 (decisión del dueño del 13-10-2026, L-214). Lo devuelve
+        # `comoDesafio` en TODAS las respuestas de /challenges, como `access`, y
+        # por lo mismo no está en `required`: POST /needs/{id}/actions/convert
+        # arma su Challenge aparte y no lo trae.
+        matchingAccess:
+          type: string
+          nullable: true
+          readOnly: true
+          enum: [manage, shortlist, null]
+          description: >-
+            Qué hace con el matching de este desafío la organización activa,
+            calculado en el servidor. manage: lo gestiona (buscar compatibles,
+            proponer, lista corta, descartar e invitar); es la Secretaría
+            Técnica (organization.kind = operador) sobre un desafío published de
+            otra organización de su misma región declarada —lo decide la base
+            con el alcance de matching de la 0095, el mismo que aceptan esas
+            rutas—, o un operador sobre su propio desafío. shortlist: la
+            organización dueña lo sigue; lee la lista corta y el estado de cada
+            invitación, y el matching lo gestiona la Secretaría Técnica. null:
+            no lee el matching (quien sólo revisa la admisibilidad desde otra
+            organización, y la invitada). La interfaz decide con este campo qué
+            ofrece, no con el tipo de organización ni con el rol. Desde #353
+            (0100) las rutas dicen lo mismo: manage exige además el rol
+            gestor_regional (la misma regla que match.manage, rol y tipo
+            atados), y con shortlist las rutas de gestión responden 403 y el
+            listado de candidatos trae sólo la lista corta. Que sea manage no
+            promete el 2xx: si el desafío se cierra o la organización cambia de
+            región, las rutas responden 404.
         # #350 (concilio del 13-10-2026). El par lo devuelve `comoDesafio` en
         # TODAS las respuestas de /challenges, como `access` y `visibleTo`, y por
         # lo mismo que ellos no está en `required`: POST
@@ -7505,7 +7550,7 @@ components:
         origin: {type: string, enum: [manual, ia]}
         rationale: {type: string}
         score: {type: string, description: "numeric de PostgreSQL: node-pg lo entrega como cadena", nullable: true}
-        status: {type: string, enum: [propuesto, en_shortlist, descartado]}
+        status: {type: string, enum: [propuesto, en_shortlist, descartado], description: "Quien gestiona el matching recibe los tres. La organización dueña que no es operador recibe SÓLO en_shortlist (0100, #353, L-214)"}
         shortlistedAt: {type: string, format: date-time, nullable: true}
         discardedReason: {type: string, nullable: true}
         invitationId: {type: string, format: uuid, nullable: true}
@@ -7519,7 +7564,7 @@ components:
         invitationToOwnOrganization:
           type: boolean
           readOnly: true
-          description: "true si la última invitación de este candidato es una que la organización activa se hizo a sí misma (la capacidad es suya): ahí es también la invitada, y es la única invitación que responde desde esta lista, en POST /collaboration-invitations/{id}/actions/respond. Por las demás responde la otra organización (I-19, #357: quien invita recibe 403). false si la invitación es a otra organización o si no hay invitación. Sale de invited_organization_id, que sella el motor al invitar. Para la Secretaría Técnica que lee los candidatos del desafío de otra organización (0095, #351) es siempre false: el candidato es de la dueña del desafío, no de la organización activa, y una invitación de esa dueña a sí misma la responde ella. Lo trae GET /challenges/{id}/candidates; en las respuestas de una acción sobre el candidato va false"
+          description: "true si la última invitación de este candidato es una que la organización activa se hizo a sí misma (la capacidad es suya): ahí es también la invitada, y es la única invitación que responde desde esta lista, en POST /collaboration-invitations/{id}/actions/respond, como invitada. Por las demás responde la otra organización (I-19, #357: quien invita recibe 403). false si la invitación es a otra organización o si no hay invitación. Sale de invited_organization_id, que sella el motor al invitar. «Sí misma» es la organización que LEE la lista (#352): para la Secretaría Técnica que lee los candidatos del desafío de otra organización (0095, #351) una invitación de la dueña a sí misma es false —la responde la dueña—, y sólo es true si la invitada es la propia Secretaría Técnica. Lo trae GET /challenges/{id}/candidates; en las respuestas de una acción sobre el candidato va false"
         createdAt: {type: string, format: date-time}
     CollaborationInvitation:
       type: object

@@ -10,6 +10,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { axe, toHaveNoViolations } from "jest-axe";
+import userEvent from "@testing-library/user-event";
 import { ChallengeMatching } from "./ChallengeMatching";
 import {
   listCandidates,
@@ -83,7 +84,7 @@ beforeEach(() => {
 describe("ChallengeMatching — RF-004", () => {
   it("un candidato propuesto NO ofrece invitar: primero hay que ponerlo en lista corta", async () => {
     candidatos.mockResolvedValue([cand() as never]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
 
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).getByRole("button", { name: /lista corta/i })).toBeDefined();
@@ -99,7 +100,7 @@ describe("ChallengeMatching — RF-004", () => {
     candidatos.mockResolvedValue([
       cand({ status: "en_shortlist", shortlistedAt: "2026-09-05T01:00:00.000Z" }) as never,
     ]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
 
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).getByRole("button", { name: /invitar/i })).toBeDefined();
@@ -107,14 +108,14 @@ describe("ChallengeMatching — RF-004", () => {
 
   it("marca de dónde salió el candidato: la IA propone, no decide", async () => {
     candidatos.mockResolvedValue([cand({ origin: "ia" }) as never]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).getByText(/sugerido por IA/i)).toBeDefined();
   });
 
   it("el fundamento se muestra siempre: es lo que permite discutir el match", async () => {
     candidatos.mockResolvedValue([cand() as never]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).getByText(/planta de frío a 40 km/)).toBeDefined();
   });
@@ -123,7 +124,7 @@ describe("ChallengeMatching — RF-004", () => {
     candidatos.mockResolvedValue([
       cand({ status: "descartado", discardedReason: "Sin capacidad en temporada alta." }) as never,
     ]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
 
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).getByText(/Sin capacidad en temporada alta/)).toBeDefined();
@@ -135,7 +136,7 @@ describe("ChallengeMatching — RF-004", () => {
     // Sin esto, una invitación vencida hace semanas se mostraría como «enviada»
     // y alguien esperaría una respuesta que ya no puede llegar.
     candidatos.mockResolvedValue([]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     await waitFor(() => expect(caducar).toHaveBeenCalled());
     expect(candidatos).toHaveBeenCalled();
   });
@@ -145,7 +146,7 @@ describe("ChallengeMatching — RF-004", () => {
     // blanco.
     caducar.mockImplementation(() => Promise.reject(new Error("sin permiso")));
     candidatos.mockResolvedValue([cand() as never]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     expect(await screen.findByTestId("cand-cand-1")).toBeDefined();
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -154,14 +155,14 @@ describe("ChallengeMatching — RF-004", () => {
     candidatos.mockImplementation(() =>
       Promise.reject(new Error("No se pudieron cargar los candidatos.")),
     );
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const aviso = await screen.findByRole("alert");
     expect(aviso.textContent).toContain("No se pudieron cargar los candidatos.");
   });
 
   it("sin candidatos explica el camino, sin parecer un error", async () => {
     candidatos.mockResolvedValue([]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     await waitFor(() => expect(screen.getByText(/Todavía no hay candidatos/)).toBeDefined());
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -184,7 +185,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     // que es exactamente lo que pasa con un doble clic real.
     invitar.mockImplementation(() => new Promise(() => {}));
 
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     const boton = within(fila).getByRole("button", { name: /invitar/i });
     fireEvent.click(boton);
@@ -206,7 +207,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
   describe("I-19: quien invita no registra la respuesta de la invitada", () => {
     it("con la invitación enviada NO se ofrece registrar la respuesta: dice que la responde la organización invitada", async () => {
       candidatos.mockResolvedValue([invitado("enviada") as never]);
-      render(<ChallengeMatching challengeId="ch-1" />);
+      render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       const fila = await screen.findByTestId("cand-cand-1");
       expect(within(fila).queryByRole("button", { name: /Registrar que/ })).toBeNull();
       expect(within(fila).queryByRole("button", { name: /aceptó|rechazó|rechazo/i })).toBeNull();
@@ -220,7 +221,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
 
     it("el texto no promete lo que no pasa: no dice que quien invita la registre, ni nombra a nadie", async () => {
       candidatos.mockResolvedValue([invitado("enviada") as never]);
-      render(<ChallengeMatching challengeId="ch-1" />);
+      render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       const fila = await screen.findByTestId("cand-cand-1");
       expect(fila.textContent).not.toMatch(/registra(r|rá)? (la|su) respuesta|anota(r|rá)?/i);
       expect(fila.textContent).not.toMatch(/María|Rodrigo|@/);
@@ -229,7 +230,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     it("sólo con la invitación enviada: con la respuesta dada, el texto ya no está", async () => {
       for (const estado of ["aceptada", "rechazada", "expirada"]) {
         candidatos.mockResolvedValue([{ ...invitado(estado), invitationRespondedBy: "invited" } as never]);
-        const vista = render(<ChallengeMatching challengeId="ch-1" />);
+        const vista = render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
         const fila = await screen.findByTestId("cand-cand-1");
         expect(fila.textContent, estado).not.toContain("La responde la organización invitada");
         vista.unmount();
@@ -238,7 +239,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
 
     it("axe sin violaciones con la invitación enviada", async () => {
       candidatos.mockResolvedValue([invitado("enviada") as never]);
-      const vista = render(<ChallengeMatching challengeId="ch-1" />);
+      const vista = render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       await screen.findByTestId("cand-cand-1");
       expect(await axe(vista.container)).toHaveNoViolations();
     });
@@ -256,7 +257,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
       it("ofrece Aceptar y Rechazar, dice por qué, y llama al API con su id", async () => {
         candidatos.mockResolvedValue([aSiMisma() as never]);
         responder.mockResolvedValue({ id: "inv-1", status: "aceptada" } as never);
-        render(<ChallengeMatching challengeId="ch-1" />);
+        render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
         const fila = await screen.findByTestId("cand-cand-1");
         expect(fila.textContent).toContain("Tu organización se invitó a sí misma: la respondes tú.");
         expect(fila.textContent).not.toContain("La responde la organización invitada");
@@ -268,7 +269,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
       it("rechazar llama al API con «rechazada»", async () => {
         candidatos.mockResolvedValue([aSiMisma() as never]);
         responder.mockResolvedValue({ id: "inv-1", status: "rechazada" } as never);
-        render(<ChallengeMatching challengeId="ch-1" />);
+        render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
         const fila = await screen.findByTestId("cand-cand-1");
         fireEvent.click(within(fila).getByRole("button", { name: "Rechazar la invitación" }));
         await waitFor(() => expect(responder).toHaveBeenCalledWith("inv-1", "rechazada"));
@@ -277,7 +278,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
       it("sin el dato del servidor (o en false) NO se ofrece: sólo quien se invitó a sí misma responde", async () => {
         for (const valor of [false, undefined]) {
           candidatos.mockResolvedValue([{ ...invitado("enviada"), invitationToOwnOrganization: valor } as never]);
-          const vista = render(<ChallengeMatching challengeId="ch-1" />);
+          const vista = render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
           const fila = await screen.findByTestId("cand-cand-1");
           expect(within(fila).queryAllByRole("button"), String(valor)).toHaveLength(0);
           expect(fila.textContent).toContain("La responde la organización invitada");
@@ -289,14 +290,14 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
         candidatos.mockResolvedValue([
           { ...invitado("aceptada"), invitationToOwnOrganization: true, invitationRespondedBy: "inviter" } as never,
         ]);
-        render(<ChallengeMatching challengeId="ch-1" />);
+        render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
         const fila = await screen.findByTestId("cand-cand-1");
         expect(within(fila).queryByRole("button", { name: /Aceptar la invitación|Rechazar la invitación/ })).toBeNull();
       });
 
       it("teclado: «Aceptar» va antes que «Rechazar», los dos en el orden de tabulación, y el texto no", async () => {
         candidatos.mockResolvedValue([aSiMisma() as never]);
-        render(<ChallengeMatching challengeId="ch-1" />);
+        render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
         const fila = await screen.findByTestId("cand-cand-1");
         const texto = within(fila).getByText(/Tu organización se invitó a sí misma/);
         const aceptar = within(fila).getByRole("button", { name: "Aceptar la invitación" });
@@ -311,7 +312,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
 
       it("axe sin violaciones con los botones de la invitación a sí misma", async () => {
         candidatos.mockResolvedValue([aSiMisma() as never]);
-        const vista = render(<ChallengeMatching challengeId="ch-1" />);
+        const vista = render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
         await screen.findByTestId("cand-cand-1");
         expect(await axe(vista.container)).toHaveNoViolations();
       });
@@ -319,7 +320,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
 
     it("teclado: el texto no entra en el orden de tabulación", async () => {
       candidatos.mockResolvedValue([invitado("enviada") as never]);
-      render(<ChallengeMatching challengeId="ch-1" />);
+      render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       const fila = await screen.findByTestId("cand-cand-1");
       const texto = within(fila).getByText(/La responde la organización invitada/);
       expect(texto.hasAttribute("tabindex")).toBe(false);
@@ -345,7 +346,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
       candidatos.mockResolvedValueOnce([enListaCorta() as never]).mockResolvedValue([invitado("enviada") as never]);
       invitar.mockRejectedValue(conflicto(EN_CURSO));
 
-      render(<ChallengeMatching challengeId="ch-1" />);
+      render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       const fila = await screen.findByTestId("cand-cand-1");
       fireEvent.click(within(fila).getByRole("button", { name: "Invitar a colaborar" }));
 
@@ -366,7 +367,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
         Object.assign(new Error("El servidor no pudo atender la solicitud en este momento."), { status: 503 }),
       );
 
-      render(<ChallengeMatching challengeId="ch-1" />);
+      render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       const fila = await screen.findByTestId("cand-cand-1");
       fireEvent.click(within(fila).getByRole("button", { name: "Invitar a colaborar" }));
 
@@ -387,7 +388,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
         .mockRejectedValue(new Error("No se pudo conectar con el servidor."));
       invitar.mockRejectedValue(conflicto(EN_CURSO));
 
-      render(<ChallengeMatching challengeId="ch-1" />);
+      render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       const fila = await screen.findByTestId("cand-cand-1");
       fireEvent.click(within(fila).getByRole("button", { name: "Invitar a colaborar" }));
 
@@ -415,7 +416,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
   describe("la respuesta dice de qué lado vino (P8)", () => {
     const filaCon = async (estado: string, lado: unknown) => {
       candidatos.mockResolvedValue([{ ...invitado(estado), invitationRespondedBy: lado } as never]);
-      render(<ChallengeMatching challengeId="ch-1" />);
+      render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       return (await screen.findByTestId("cand-cand-1")).textContent ?? "";
     };
 
@@ -462,7 +463,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
 
     it("no se nombra a ninguna persona, y no aparece ninguna acción nueva", async () => {
       candidatos.mockResolvedValue([{ ...invitado("aceptada"), invitationRespondedBy: "inviter" } as never]);
-      render(<ChallengeMatching challengeId="ch-1" />);
+      render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
       const fila = await screen.findByTestId("cand-cand-1");
       expect(fila.textContent).not.toMatch(/María|Rodrigo|@|identidad|usuario/i);
       // Con la respuesta ya dada, la fila no ofrece nada: ni antes ni ahora.
@@ -474,7 +475,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     // El otro lado: sin él, lo anterior se cumpliría ofreciendo los botones
     // siempre, y se pediría al API una respuesta que contesta 409.
     candidatos.mockResolvedValue([invitado("aceptada") as never]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).queryByRole("button", { name: /aceptó/i })).toBeNull();
     expect(within(fila).queryByRole("button", { name: /rechazó/i })).toBeNull();
@@ -488,7 +489,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
     // El propio API lo dice al rechazar una respuesta tardía: «si sigue
     // interesando, envía una nueva». La pantalla no daba por dónde.
     candidatos.mockResolvedValue([invitado("expirada") as never]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     fireEvent.click(within(fila).getByRole("button", { name: /invitar de nuevo/i }));
     await waitFor(() => expect(invitar).toHaveBeenCalledWith("cand-1"));
@@ -496,14 +497,14 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
 
   it("y si la rechazaron, también", async () => {
     candidatos.mockResolvedValue([invitado("rechazada") as never]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).getByRole("button", { name: /invitar de nuevo/i })).toBeDefined();
   });
 
   it("con una invitación viva NO se ofrece volver a invitar", async () => {
     candidatos.mockResolvedValue([invitado("enviada") as never]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).queryByRole("button", { name: /invitar de nuevo/i })).toBeNull();
   });
@@ -518,7 +519,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
         invitationStatus: "enviada",
       }) as never,
     ]);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     expect(within(fila).queryAllByRole("button")).toHaveLength(0);
     expect(fila.textContent).toContain("La responde la organización invitada");
@@ -533,7 +534,7 @@ describe("ChallengeMatching — el ciclo de la invitación", () => {
       }) as never,
     ]);
     invitar.mockResolvedValue({ id: "inv-1", status: "enviada" } as never);
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     const fila = await screen.findByTestId("cand-cand-1");
     fireEvent.click(within(fila).getByRole("button", { name: /invitar/i }));
     const aviso = await screen.findByRole("status");
@@ -560,7 +561,7 @@ describe("ChallengeMatching — la lista de compatibles no corta en silencio", (
     compatibles.mockResolvedValue(
       Array.from({ length: 50 }, (_, i) => compat(i)) as never,
     );
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
 
     // Las compatibles se cargan al buscar, no al montar.
     fireEvent.click(await screen.findByRole("button", { name: /^buscar$/i }));
@@ -574,7 +575,7 @@ describe("ChallengeMatching — la lista de compatibles no corta en silencio", (
     compatibles.mockResolvedValue(
       Array.from({ length: 49 }, (_, i) => compat(i)) as never,
     );
-    render(<ChallengeMatching challengeId="ch-1" />);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
 
     // Las compatibles se cargan al buscar, no al montar.
     fireEvent.click(await screen.findByRole("button", { name: /^buscar$/i }));
@@ -586,5 +587,205 @@ describe("ChallengeMatching — la lista de compatibles no corta en silencio", (
     const filas = await screen.findAllByRole("button", { name: /proponer como candidata/i });
     expect(filas).toHaveLength(49);
     expect(screen.queryByText(/se muestran las primeras/i)).toBeNull();
+  });
+});
+
+/**
+ * #352 (decisión del dueño del 13-10-2026, L-214). La empresa dueña ve la lista
+ * corta y el estado de cada invitación; quien busca, propone, decide e invita es
+ * la Secretaría Técnica. El modo lo elige la ficha con lo que manda el servidor
+ * (`matchingAccess`); aquí se mide qué pinta cada modo.
+ */
+describe("ChallengeMatching — #352, la empresa en lectura", () => {
+  const propuesto = cand({ id: "c-prop", capabilityTitle: "Propuesta sin decidir", status: "propuesto" });
+  const descartado = cand({
+    id: "c-desc",
+    capabilityTitle: "Descartada",
+    status: "descartado",
+    discardedReason: "Sin capacidad en temporada alta.",
+  });
+  const enLista = cand({
+    id: "c-lista",
+    capabilityTitle: "Laboratorio de poscosecha",
+    status: "en_shortlist",
+    shortlistedAt: "2026-10-12T12:00:00.000Z",
+  });
+  const enListaInvitado = cand({
+    id: "c-inv",
+    capabilityTitle: "Planta de procesos",
+    status: "en_shortlist",
+    shortlistedAt: "2026-10-12T12:00:00.000Z",
+    invitationId: "inv-9",
+    invitationStatus: "enviada",
+  });
+
+  it("pinta SÓLO la lista corta: ni los propuestos ni los descartados", async () => {
+    candidatos.mockResolvedValue([propuesto, descartado, enLista, enListaInvitado] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    const lista = await screen.findByRole("list", { name: "Lista corta del desafío" });
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByTestId("cand-c-prop")).toBeNull();
+    expect(screen.queryByTestId("cand-c-desc")).toBeNull();
+    expect(screen.queryByText(/Sin capacidad en temporada alta/)).toBeNull();
+  });
+
+  it("sin proponer, pasar a lista corta, descartar ni invitar; y sin buscador", async () => {
+    candidatos.mockResolvedValue([propuesto, enLista, cand({ ...enListaInvitado, invitationStatus: "rechazada" })] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    await screen.findByRole("list", { name: "Lista corta del desafío" });
+    for (const nombre of [/lista corta/i, /descartar/i, /invitar/i, /proponer/i, /^buscar$/i]) {
+      expect(screen.queryByRole("button", { name: nombre }), String(nombre)).toBeNull();
+    }
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.queryByLabelText(/Buscar capacidades/)).toBeNull();
+    expect(compatibles).not.toHaveBeenCalled();
+  });
+
+  it("dice el estado de cada invitación, y cuándo todavía no hay", async () => {
+    candidatos.mockResolvedValue([enLista, enListaInvitado] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    expect(within(await screen.findByTestId("cand-c-lista")).getByText(/todavía sin invitación/)).toBeDefined();
+    const invitada = screen.getByTestId("cand-c-inv");
+    expect(within(invitada).getByText(/invitación enviada/i)).toBeDefined();
+    expect(within(invitada).getByText(/La responde la organización invitada/)).toBeDefined();
+  });
+
+  it("vacío: quién lo mueve y qué hacer si nadie lo mueve, sin parecer un error", async () => {
+    candidatos.mockResolvedValue([propuesto, descartado] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    expect(await screen.findByText("Todavía no hay nadie en la lista corta")).toBeDefined();
+    expect(screen.getByText(/Cuando la Secretaría Técnica pase una capacidad a la lista corta/)).toBeDefined();
+    expect(screen.getByText(/pídesela a la administración de la plataforma/)).toBeDefined();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // Y no el vacío de quien gestiona, que manda a buscar abajo.
+    expect(screen.queryByText(/Busca capacidades abajo/)).toBeNull();
+  });
+
+  it("H2: en lectura NO caduca invitaciones al abrir (es una escritura de quien gestiona)", async () => {
+    candidatos.mockResolvedValue([enLista] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    await screen.findByTestId("cand-c-lista");
+    expect(caducar).not.toHaveBeenCalled();
+  });
+
+  it("y en gestión sí, como siempre", async () => {
+    candidatos.mockResolvedValue([enLista] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    await screen.findByTestId("cand-c-lista");
+    expect(caducar).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [codigo, frase, queHacer] of [
+    [403, "Tu rol en esta organización no puede ver la lista corta de este desafío.", "pide a la administración de la plataforma"],
+    [404, "La lista corta de este desafío ya no está disponible para tu organización.", "Vuelve a Desafíos"],
+  ] as const) {
+    it(`H3: un ${codigo} en lectura dice qué pasó y qué hacer, sin «Reintentar» ni el texto del servidor`, async () => {
+      candidatos.mockRejectedValue(Object.assign(new Error("SELECT * FROM match_candidate"), { status: codigo }));
+      render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+      const aviso = await screen.findByRole("alert");
+      expect(aviso.textContent).toContain(frase);
+      expect(aviso.textContent).toContain(queHacer);
+      expect(aviso.textContent).not.toContain("SELECT");
+      expect(screen.queryByRole("button", { name: /reintentar/i })).toBeNull();
+    });
+  }
+
+  it("H3: un 500 en lectura sí ofrece reintentar", async () => {
+    candidatos.mockRejectedValue(Object.assign(new Error("Falló el servidor."), { status: 500 }));
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    expect(await screen.findByRole("button", { name: /reintentar/i })).toBeDefined();
+  });
+
+  it("carga: lo dice con su propio nombre", async () => {
+    candidatos.mockImplementation(() => new Promise(() => undefined));
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    expect(await screen.findByText("Cargando la lista corta…")).toBeDefined();
+  });
+
+  it("error: qué pasó y cómo reintentar, no un «no hay»", async () => {
+    candidatos.mockRejectedValueOnce(new Error("sin red"));
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    expect(await screen.findByText(/No se pudo cargar la lista corta de este desafío/)).toBeDefined();
+    expect(screen.getByRole("button", { name: /reintentar|volver a intentar/i })).toBeDefined();
+    expect(screen.queryByText("Todavía no hay nadie en la lista corta")).toBeNull();
+  });
+
+  it("si la invitación es para su propia organización, la responde: es la invitada (I-19)", async () => {
+    candidatos.mockResolvedValue([
+      cand({ ...enListaInvitado, invitationToOwnOrganization: true }),
+    ] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    const fila = await screen.findByTestId("cand-c-inv");
+    expect(within(fila).getByText("Esta invitación es para tu organización: la respondes tú.")).toBeDefined();
+    expect(within(fila).getByRole("button", { name: "Aceptar la invitación" })).toBeDefined();
+    expect(within(fila).getByRole("button", { name: "Rechazar la invitación" })).toBeDefined();
+  });
+
+  it("teclado: con la invitación propia, el Tab recorre sus dos respuestas en orden y nada más", async () => {
+    candidatos.mockResolvedValue([
+      enLista,
+      cand({ ...enListaInvitado, invitationToOwnOrganization: true }),
+    ] as never);
+    const user = userEvent.setup();
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    await screen.findByTestId("cand-c-inv");
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("Aceptar la invitación");
+    await user.tab();
+    expect(document.activeElement?.textContent).toBe("Rechazar la invitación");
+    await user.tab();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("axe sin violaciones, con lista y vacía", async () => {
+    candidatos.mockResolvedValue([enLista, enListaInvitado] as never);
+    const llena = render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    await screen.findByTestId("cand-c-inv");
+    expect(await axe(llena.container)).toHaveNoViolations();
+    llena.unmount();
+
+    candidatos.mockResolvedValue([]);
+    const vacia = render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    await screen.findByText("Todavía no hay nadie en la lista corta");
+    expect(await axe(vacia.container)).toHaveNoViolations();
+  });
+});
+
+describe("ChallengeMatching — #352, quien gestiona tiene la herramienta completa", () => {
+  it("ve propuestos, lista corta y descartados, con sus acciones y el buscador", async () => {
+    candidatos.mockResolvedValue([
+      cand({ id: "c-prop", status: "propuesto" }),
+      cand({ id: "c-lista", status: "en_shortlist", shortlistedAt: "2026-10-12T12:00:00.000Z" }),
+      cand({ id: "c-desc", status: "descartado", discardedReason: "No calza." }),
+    ] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    const lista = await screen.findByRole("list", { name: "Candidatos del desafío" });
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(3);
+    const prop = screen.getByTestId("cand-c-prop");
+    expect(within(prop).getByRole("button", { name: "Pasar a lista corta" })).toBeDefined();
+    expect(within(prop).getByRole("button", { name: "Descartar" })).toBeDefined();
+    expect(within(screen.getByTestId("cand-c-lista")).getByRole("button", { name: "Invitar a colaborar" })).toBeDefined();
+    expect(document.getElementById("match-buscar")).not.toBeNull();
+  });
+
+  it("teclado: el Tab sigue el orden visual, de la fila al buscador", async () => {
+    candidatos.mockResolvedValue([cand({ id: "c-prop", status: "propuesto" })] as never);
+    const user = userEvent.setup();
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    await screen.findByTestId("cand-c-prop");
+    const orden: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      const el = document.activeElement as HTMLElement;
+      orden.push(el.tagName === "INPUT" ? `#${el.id}` : (el.textContent ?? "").trim());
+    }
+    expect(orden).toEqual(["Pasar a lista corta", "Descartar", "#match-buscar", "Buscar"]);
+  });
+
+  it("axe sin violaciones", async () => {
+    candidatos.mockResolvedValue([cand({ id: "c-prop", status: "propuesto" })] as never);
+    const { container } = render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    await screen.findByTestId("cand-c-prop");
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

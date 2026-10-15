@@ -615,6 +615,73 @@ Por eso:
 
 ---
 
+## La 0099 (#358): bloquea también las LECTURAS de desafíos
+
+> Añadido el 14-10-2026, por el CONTRA de #358.
+> `0099_el_candidato_cuelga_de_un_desafio_de_su_organizacion.sql` abre una
+> ventana sin FORCE (`ALTER TABLE … NO FORCE ROW LEVEL SECURITY`) sobre
+> `match_candidate` **y `challenge`**, y eso toma **ACCESS EXCLUSIVE** sobre las
+> dos hasta el COMMIT.
+
+- Mientras corre, **ninguna lectura ni escritura de `challenge` ni de
+  `match_candidate` avanza**: las de la aplicación esperan detrás de la
+  migración. Lo midió el CONTRA en `pg_locks`: un `SELECT count(*) FROM
+  challenge` concurrente cayó por su propio `lock_timeout`.
+- Su `lock_timeout` (la mitad de `deadlock_timeout`) **sólo protege a la
+  migración**: si una de las dos tablas ya está ocupada, aborta entera. No
+  protege a la aplicación de esperar detrás de ella.
+- Con 0 candidatos en producción (13-10-2026; bloque 4e de
+  `consulta-invitaciones-vivas.sql`) dura milisegundos. **Se aplica igual fuera
+  de horas de uso.**
+- Antes de aplicarla, el bloque 4e («Y CUÁLES son») tiene que salir vacío: con
+  un solo candidato cruzado la 0099 **aborta** nombrándolo, y no decide nada.
+
+---
+
+## La 0100 (#353): va con la 0099, y con el API de #353 en la misma ventana
+
+> Añadido el 14-10-2026, por el CONTRA de #353 (H3 y H5).
+> `0100_la_empresa_lee_su_matching.sql` le quita a la empresa dueña de un
+> desafío la escritura de sus candidatos e invitaciones (decisión del dueño,
+> L-214), y le deja leer la lista corta y las invitaciones.
+
+- **Nunca sola: con la 0099 o después.** Sin la clave compuesta de la 0099, un
+  operador podía colgar un candidato propio de un desafío AJENO (X-08 del
+  CONTRA). La 0100 lo cierra también por su lado —el operador dueño sólo escribe
+  sobre un desafío PUBLICADO de su organización—, pero la 0099 es la segunda
+  barrera, y la sección 0 de la 0100 **aborta** si falta. `migrar.mjs` las
+  aplica en orden; esto importa sólo si alguien piensa en aplicarlas sueltas.
+- **Migración y API de #353, en la MISMA ventana, migración primero.** Con la
+  base migrada y el API anterior: si una empresa responde la invitación que la
+  Secretaría Técnica le envió por su propia capacidad, el API viejo la escribe
+  por el camino de la dueña y la base la deja en cero filas (409 «ya no admite
+  respuesta»); y un `UPDATE` de gestión hecho a mano contra el API viejo
+  (proponer, lista corta, descartar, invitar desde la empresa: la pantalla no
+  los ofrece) toca cero filas, el API viejo **apunta el evento en la bitácora y
+  confirma antes de fallar** (500): queda un evento de algo que no ocurrió. Por
+  eso la ventana entre migrar y desplegar se cierra en el acto (paso 5). Al
+  revés —API nuevo sobre la base sin migrar— el guard ya da 403 a la empresa,
+  pero la base todavía le deja LEER propuestos y descartados.
+- **Bloqueo.** Toma `ACCESS EXCLUSIVE` sobre `match_candidate` y
+  `collaboration_invitation` (políticas y disparadores), con `lock_timeout` de
+  la mitad de `deadlock_timeout` (entre 100 ms y 1 s): si alguna está ocupada,
+  aborta entera, sin recibo, y se reintenta por `migrar.mjs`. Fuera de horas de
+  uso, como la 0099.
+- **Antes, en la copia** (como superusuario, sólo lectura), lo que la dueña
+  deja de leer:
+
+  ```sql
+  SELECT o.kind, mc.status, count(*) FROM match_candidate mc
+    JOIN organization o ON o.id = mc.organization_id GROUP BY 1, 2;
+  SELECT o.kind, count(*) FROM collaboration_invitation ci
+    JOIN organization o ON o.id = ci.organization_id GROUP BY 1;
+  ```
+
+  Y después, con `SET ROLE vt_app_runtime` y el inquilino de una empresa: cero
+  `propuesto` y cero `descartado`. Ninguna fila se borra ni se cambia.
+
+---
+
 ## `vt_schema_migration`: qué es y qué se hace con ella
 
 Producción tiene una tabla `vt_schema_migration(name, sha256, applied_at)` que

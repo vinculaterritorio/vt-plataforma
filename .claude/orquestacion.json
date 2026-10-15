@@ -91,7 +91,7 @@
       "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0099",
+    "siguiente_libre": "0101",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
@@ -137,6 +137,18 @@
       "issue": 357,
       "quien": "agente backend",
       "estado": "reservada el 14-10: la base exige I-19 (quien invita no responde por otra organización), hallazgo A del CONTRA"
+    },
+    "0099": {
+      "issue": 358,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc, carril asignado por el dueño 14-10)",
+      "estado": "reservada el 14-10: un candidato sólo cuelga de un desafío de su propia organización (clave compuesta, como la 0089)",
+      "fichero": "0099_el_candidato_cuelga_de_un_desafio_de_su_organizacion.sql"
+    },
+    "0100": {
+      "issue": 353,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-353, carril asignado por el dueño 14-10)",
+      "estado": "reservada el 14-10: el corte — la empresa lee la lista corta y las invitaciones; gestiona la Secretaría Técnica",
+      "fichero": "0100_la_empresa_lee_su_matching.sql"
     }
   },
   "produccion": {

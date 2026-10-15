@@ -74,6 +74,7 @@ import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { RequirePolicy } from "../guards/policy.guard";
 import { ladoDeLaRespuesta } from "../common/lado-de-la-respuesta";
 import { loQuePuedeDecidirQuienMira } from "../common/quien-decide-admisibilidad";
+import { gestionaElMatching } from "../common/quien-gestiona-el-matching";
 
 type Fila = Record<string, unknown>;
 
@@ -94,7 +95,49 @@ interface Lectores {
    * es lo que marca ese camino.
    */
   invitaciones?: Fila[];
+  /**
+   * #352. La organización del contexto gestiona el matching de este desafío
+   * AJENO: lo dijo la base con el alcance de matching
+   * (`matching.desafiosCuyoMatchingGestiona`, 0095). Ausente es «no».
+   */
+  gestionaMatching?: boolean;
 }
+
+/**
+ * #352 (decisión del dueño del 13-10-2026, L-214). Qué hace con el MATCHING de
+ * este desafío la organización del contexto. La pantalla decide con esto qué
+ * ofrece, y no con el tipo de organización ni con el rol (L-205):
+ *
+ *   manage     lo gestiona: busca compatibles, propone, pone en lista corta,
+ *              descarta e invita. La Secretaría Técnica sobre un desafío
+ *              PUBLICADO de su región declarada (lo dice la base, 0095), y el
+ *              operador sobre el suyo propio.
+ *   shortlist  lo sigue: la organización dueña lee la lista corta y el estado
+ *              de cada invitación. El matching lo gestiona la Secretaría
+ *              Técnica.
+ *   null       no lee el matching: quien sólo revisa la admisibilidad desde
+ *              otra organización (sin alcance de matching sobre ese desafío) y
+ *              la invitada.
+ *
+ * DESDE #353 (el corte, 0100) las rutas dicen lo mismo: `manage` exige la
+ * regla de `match.manage` —rol `gestor_regional` en una organización
+ * `operador`, `common/quien-gestiona-el-matching`—, y con `shortlist` las rutas
+ * de gestión responden 403 y el listado de candidatos trae sólo la lista corta
+ * (lo recorta la base). Un contexto de operador con otro rol (una membresía
+ * anterior a la 0085) no recibe `manage`: el guard le negaría cada botón.
+ */
+type AccesoAlMatching = "manage" | "shortlist" | null;
+
+const accesoAlMatching = (
+  propio: boolean,
+  porInvitacion: boolean,
+  ctx: RequestContext,
+  lectores: Lectores,
+): AccesoAlMatching => {
+  if (porInvitacion) return null;
+  if (propio) return gestionaElMatching(ctx) ? "manage" : "shortlist";
+  return lectores.gestionaMatching === true && gestionaElMatching(ctx) ? "manage" : null;
+};
 
 /** Lo que la invitada ve de SU invitación. Ni el candidato ni quién la envió. */
 const comoInvitacionRecibida = (f: Fila) => ({
@@ -156,6 +199,7 @@ function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
     organizationName: fila.organization_name ?? null,
     ownedByActiveOrganization: propio,
     access,
+    matchingAccess: accesoAlMatching(propio, porInvitacion, ctx, lectores),
     needId: soloParaLaDuenaYQuienRevisa(fila.need_id ?? null),
     title: fila.title,
     objective: fila.objective ?? null,
@@ -250,9 +294,21 @@ function comoDesafio(fila: Fila, ctx: RequestContext, lectores: Lectores = {}) {
 const responder = (ctx: RequestContext, operacion: (tx: Tx) => Promise<Fila>) =>
   enTransaccion(async (tx) => {
     const fila = await operacion(tx);
-    const invitadas = await matching.contarOrganizacionesInvitadas(tx, ctx, [String(fila.id)]);
-    return comoDesafio(fila, ctx, { invitadas: invitadas.get(String(fila.id)) ?? 0 });
+    return comoDesafioLeido(tx, ctx, fila);
   });
+
+/**
+ * Un desafío leído como dueña o por el alcance de revisión, con lo que su fila
+ * no trae: a cuántas organizaciones abre una invitación vigente y si la
+ * organización del contexto gestiona su matching (#352). Las tres lecturas en
+ * la misma transacción.
+ */
+const comoDesafioLeido = async (tx: Tx, ctx: RequestContext, fila: Fila) => {
+  const id = String(fila.id);
+  const invitadas = await matching.contarOrganizacionesInvitadas(tx, ctx, [id]);
+  const gestionados = await matching.desafiosCuyoMatchingGestiona(tx, ctx, [id]);
+  return comoDesafio(fila, ctx, { invitadas: invitadas.get(id) ?? 0, gestionaMatching: gestionados.has(id) });
+};
 
 /** Los valores que admite `?scope=` en el listado. Sin él, lo de siempre. */
 const ALCANCES_DEL_LISTADO = ["invited"] as const;
@@ -337,23 +393,27 @@ export class ChallengesController {
     // cabecera, contado con el mismo alcance que la página.
     // `conRevision` (0081): quien revisa la admisibilidad ve también los
     // desafíos que otra organización le envió. Página y total, mismo alcance.
-    const { filas, total, invitadas } = await enTransaccion(async (tx) => {
+    const { filas, total, invitadas, gestionados } = await enTransaccion(async (tx) => {
       const pagina = await challengeService.listarDesafios(tx, ctx, { limite, desplazamiento, conRevision: true });
+      const ids = pagina.map((fila) => String(fila.id));
       return {
         filas: pagina,
         total: await challengeService.contarDesafios(tx, ctx, { conRevision: true }),
         // Una sola consulta para toda la página, no una por fila.
-        invitadas: await matching.contarOrganizacionesInvitadas(
-          tx,
-          ctx,
-          pagina.map((fila) => String(fila.id)),
-        ),
+        invitadas: await matching.contarOrganizacionesInvitadas(tx, ctx, ids),
+        // #352: cuáles de los ajenos gestiona en su matching. Una consulta.
+        gestionados: await matching.desafiosCuyoMatchingGestiona(tx, ctx, ids),
       };
     });
     res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
-    return filas.map((fila) => comoDesafio(fila, ctx, { invitadas: invitadas.get(String(fila.id)) ?? 0 }));
+    return filas.map((fila) =>
+      comoDesafio(fila, ctx, {
+        invitadas: invitadas.get(String(fila.id)) ?? 0,
+        gestionaMatching: gestionados.has(String(fila.id)),
+      }),
+    );
   }
 
   /**
@@ -372,10 +432,7 @@ export class ChallengesController {
     exigirBaseDeDatos(req);
     return enTransaccion(async (tx) => {
       const fila = await challengeService.buscarDesafio(tx, ctx, id);
-      if (fila) {
-        const invitadas = await matching.contarOrganizacionesInvitadas(tx, ctx, [String(fila.id)]);
-        return comoDesafio(fila, ctx, { invitadas: invitadas.get(String(fila.id)) ?? 0 });
-      }
+      if (fila) return comoDesafioLeido(tx, ctx, fila);
       const porInvitacion = await matching.leerDesafioComoInvitada(tx, ctx, id);
       if (!porInvitacion) return challengeService.desafioNoEncontrado();
       return comoDesafio(porInvitacion.desafio, ctx, { invitaciones: porInvitacion.invitaciones });

@@ -310,8 +310,12 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     // catálogo de financiamiento, incidentes). Se repone en afterAll (#149).
     restaurarAdmins = await aislarPlatformAdmin(crudo, [MARIA_VT_IDENTITY]);
 
-    // Un desafío de UnACh que NO se envió a matching (borrador) y una capacidad
-    // de la misma casa: el caso de H-71-05 de matching.
+    // Un desafío que NO se envió a matching (borrador) y una capacidad de
+    // UnACh: el caso de H-71-05 de matching. Desde #353 (0100) el matching lo
+    // gestiona la Secretaría Técnica, y el 409 de «no se envió a matching» sólo
+    // lo alcanza un operador sobre un desafío SUYO (uno ajeno en borrador no lo
+    // alcanza: 404). Por eso el desafío es de la Secretaría Técnica y lo pide
+    // María con ese contexto. Sin necesidad de origen: la registra una empresa.
     const need = (
       // #333 (0085): fila ANTERIOR a la regla — su organización no es una empresa. Ver pruebas/anterior-a-la-regla.ts.
       await migrador.anteriorALaRegla(
@@ -323,10 +327,11 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     ).rows[0] as { id: string };
     creados.necesidad = need.id;
     const ch = (
-      await migrador.query(
-        `INSERT INTO challenge (organization_id, created_by, need_id, title)
-         VALUES ($1, $2, $3, 'ZQ-284 desafío en borrador') RETURNING id`,
-        [ORG_UNACH, MARIA_VT_IDENTITY, need.id],
+      await migrador.comoOrg(
+        ORG_ST_NUBLE,
+        `INSERT INTO challenge (organization_id, created_by, title)
+         VALUES ($1, $2, 'ZQ-284 desafío en borrador') RETURNING id`,
+        [ORG_ST_NUBLE, MARIA_VT_IDENTITY],
       )
     ).rows[0] as { id: string };
     creados.desafio = ch.id;
@@ -379,8 +384,8 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
         await migrador.query(`DELETE FROM project WHERE id = $1`, [creados.proyecto]);
       }
       if (creados.convenio) await migrador.query(`DELETE FROM agreement WHERE id = $1`, [creados.convenio]);
-      await migrador.query(`DELETE FROM match_candidate WHERE challenge_id = $1`, [creados.desafio]);
-      await migrador.query(`DELETE FROM challenge WHERE id = $1`, [creados.desafio]);
+      await migrador.comoOrg(ORG_ST_NUBLE, `DELETE FROM match_candidate WHERE challenge_id = $1`, [creados.desafio]);
+      await migrador.comoOrg(ORG_ST_NUBLE, `DELETE FROM challenge WHERE id = $1`, [creados.desafio]);
       await migrador.query(`DELETE FROM need WHERE id = $1`, [creados.necesidad]);
       await migrador.query(`DELETE FROM capability WHERE id = $1`, [creados.capacidad]);
       if (creados.nodo) {
@@ -820,7 +825,7 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
 
   describe("matching y taxonomía", () => {
     it("H-71-05: proponer sobre un desafío que no se envió a matching es 409 con qué hacer", async () => {
-      const res = await post(`/challenges/${creados.desafio}/candidates`, SID_MARIA, {
+      const res = await post(`/challenges/${creados.desafio}/candidates`, SID_MARIA_ST, {
         capabilityId: creados.capacidad,
         origin: "manual",
         rationale: "Tiene planta de frío cerca y experiencia documentada en berries.",
@@ -832,7 +837,7 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     });
 
     it("sin capabilityId es 400, no el 500 de `WHERE id = ''`", async () => {
-      const res = await post(`/challenges/${creados.desafio}/candidates`, SID_MARIA, {
+      const res = await post(`/challenges/${creados.desafio}/candidates`, SID_MARIA_ST, {
         origin: "manual",
         rationale: "Tiene planta de frío cerca y experiencia documentada en berries.",
       });
