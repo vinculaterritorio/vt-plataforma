@@ -48,6 +48,7 @@ import { RequirePolicy } from "../guards/policy.guard";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import { isUuid } from "../db/membership.repository";
 import { updateOrganization, type FichaOrganizacion } from "../db/platform-admin.repository";
+import { conLaReglaDeLaBase } from "../common/rol-y-tipo";
 import { registrarEvento } from "../modules/audit/audit.service";
 import { withTx } from "@vt/auth";
 import { aConsulta } from "../busqueda/consulta";
@@ -473,7 +474,8 @@ export class OrganizationsController {
       malo("No mandaste ningún campo que se pueda cambiar: abbreviation, email, website, description o comunaCut.");
     }
 
-    return withTx(async (tx) => {
+    // 0113 (#388): si la base rechaza por autoridad, 403 con una frase, no 500.
+    return conLaReglaDeLaBase(() => withTx(async (tx) => {
       /*
        * La comuna se comprueba contra el catálogo ANTES de escribir. La clave
        * foránea la cazaría igual, pero como «error interno del servidor»: quien
@@ -521,7 +523,7 @@ export class OrganizationsController {
         organizationName: org.legalName,
         kind: org.kind,
       };
-    });
+    }));
   }
 
   /**
