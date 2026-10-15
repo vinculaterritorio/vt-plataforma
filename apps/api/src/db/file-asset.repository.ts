@@ -68,7 +68,17 @@ export const needVisible = async (
     return rows(res).length > 0;
   });
 
-/** INSERT del documento. organization_id de ctx; WITH CHECK de RLS lo revalida. */
+/**
+ * INSERT del documento. organization_id de ctx; WITH CHECK de RLS lo revalida.
+ *
+ * Desde la 0104 la base exige además que la necesidad sea de esa misma
+ * organización (`file_asset_need_misma_organizacion`, 23503). No se traduce:
+ * el único llamador (`documents.controller.ts`) comprueba antes `needVisible`
+ * en alcance `propio`, y ahí sólo se ve lo de la organización del contexto, así
+ * que una necesidad ajena da 404 antes del INSERT. Quien llame a esto sin esa
+ * comprobación recibe un 500, no un documento cruzado
+ * (`m03-admisibilidad-entre-organizaciones-http.test.ts`, mutación medida).
+ */
 export const insertFileAsset = async (
   tx: Tx,
   ctx: RequestContext,
