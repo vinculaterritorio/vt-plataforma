@@ -390,7 +390,10 @@ describe("#283: M-08 cuenta las emitidas en un registro que no se pierde", () =>
     // No puede pasar por la API —`apply-suggestion` sólo acepta refs del juego
     // vigente—, así que se siembra en la bitácora: una emisión de UNA sugerencia
     // y disposiciones posteriores sobre TRES refs distintos.
-    const sujeto = (await migrador.sinTenant<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows[0]!.id;
+    // Una necesidad DE VERDAD de A: desde la 0105 (#335 SB-4) la bitácora no
+    // admite un evento sobre una necesidad que no existe o es de otra
+    // organización, ni siquiera sembrado por el propietario.
+    const sujeto = await crearNecesidad(SID_A, ORG_A, "Bitácora sembrada, una emisión");
     const antes = await leerM08(SID_A);
     await migrador.comoOrg(
       ORG_A,
@@ -423,8 +426,9 @@ describe("#283: M-08 cuenta las emitidas en un registro que no se pierde", () =>
   });
 
   it("una disposición ANTERIOR a la emisión no se le atribuye, y un contador ilegible cuenta cero sin tumbar la ruta", async () => {
-    const sujeto = (await migrador.sinTenant<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows[0]!.id;
-    const otro = (await migrador.sinTenant<{ id: string }>(`SELECT gen_random_uuid() AS id`)).rows[0]!.id;
+    // Necesidades de verdad de A (0105, #335 SB-4): ver el caso anterior.
+    const sujeto = await crearNecesidad(SID_A, ORG_A, "Bitácora sembrada, disposición anterior");
+    const otro = await crearNecesidad(SID_A, ORG_A, "Bitácora sembrada, contador ilegible");
     const antes = await leerM08(SID_A);
     // Descartada una hora ANTES de que se emitiera nada: es de un juego que el
     // registro no conoce.

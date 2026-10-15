@@ -28,6 +28,7 @@ import {
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000f201"; // dueña del activo
@@ -294,5 +295,107 @@ describe("M11: repositorio de conocimiento por HTTP", () => {
     expect(Number.isFinite(total), "falta X-Total-Count: la lista corta en silencio").toBe(true);
     expect(total, "el total dice menos de lo que devuelve").toBeGreaterThanOrEqual(cuerpo.length);
     expect(res.headers.get("X-Limit")).toBe("1");
+  });
+});
+
+/**
+ * #335 SB-4 (0105): la procedencia de un activo que nombra una NECESIDAD tiene
+ * que ser una necesidad de la organización que registra el activo.
+ *
+ * Antes de la 0105 el API no lo comprobaba («No se comprueba que exista», decía
+ * el contrato) y la base tampoco: una universidad dejaba un activo suyo «nacido»
+ * de la necesidad de una empresa, con su identificador, que después viaja a
+ * todo el ecosistema si el activo se publica. Con la 0105 la base lo rechaza
+ * (23503 `knowledge_asset_procedencia_need_valida`) y sin traducir eso era un
+ * 500. Aquí: 400, el mismo cuerpo para la necesidad ajena y para la que no
+ * existe —no hay oráculo de existencia—, y la dueña sigue pudiendo.
+ */
+describe("M11 · #335 SB-4: la procedencia «necesidad» es una necesidad propia", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let migrador: MigradorConTenant;
+  let necesidadDeAgricola = "";
+  const SID_U = "5f000000-0000-4000-8000-00000000f211";
+  const SID_A = "5f000000-0000-4000-8000-00000000f212";
+  const TITULO = "Activo 335 SB-4";
+
+  const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
+    fetch(`${baseUrl}/api/v1${ruta}`, {
+      ...init,
+      headers: { cookie: `vt_sid=${sid}`, "content-type": "application/json", ...(init.headers ?? {}) },
+    });
+  const activoDesde = (sid: string, sourceId: string) =>
+    pedir("/knowledge/assets", sid, {
+      method: "POST",
+      body: JSON.stringify({ kind: "informe", title: TITULO, sourceType: "need", sourceId }),
+    });
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("api/v1");
+    await app.init();
+    await escucharEnLoopback(app);
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+    migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS);
+
+    const svc = app.get(SessionService);
+    await svc.registerFixture(SID_U, {
+      identityId: MARIA_VT_IDENTITY,
+      organizationId: ORG_UNACH,
+      membershipId: MEMBERSHIP_MARIA_UNACH,
+    });
+    await svc.registerFixture(SID_A, {
+      identityId: RODRIGO_VT_IDENTITY,
+      organizationId: ORG_AGRICOLA_LAS_VEGAS,
+      membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
+    });
+
+    const n = await pedir("/needs", SID_A, {
+      method: "POST",
+      body: JSON.stringify({ title: "Necesidad de la agrícola para #335 SB-4", description: "Medir el frío." }),
+    });
+    expect(n.status).toBe(201);
+    necesidadDeAgricola = ((await n.json()) as { id: string }).id;
+  });
+
+  afterAll(async () => {
+    await migrador.comoOrg(ORG_UNACH, `DELETE FROM knowledge_asset WHERE title = $1`, [TITULO]);
+    await migrador.query(`DELETE FROM knowledge_asset WHERE title = $1`, [TITULO]);
+    if (necesidadDeAgricola) {
+      await migrador.query(`DELETE FROM need WHERE id = $1`, [necesidadDeAgricola]).catch(() => undefined);
+    }
+    await migrador.end();
+    await app.close();
+    await closePool();
+  });
+
+  it("la universidad no registra un activo con procedencia la necesidad de la empresa: 400, no 201 ni 500", async () => {
+    const res = await activoDesde(SID_U, necesidadDeAgricola);
+    const cuerpo = (await res.json()) as { error?: { code?: string; message?: string } };
+    expect(res.status, JSON.stringify(cuerpo)).toBe(400);
+    expect(cuerpo.error?.code).toBe("VT_VALIDATION_FAILED");
+    const filas = await migrador.comoOrg(ORG_UNACH, `SELECT count(*)::int AS n FROM knowledge_asset WHERE title = $1`, [TITULO]);
+    expect(filas.rows[0]?.n, "el activo no debe quedar escrito").toBe(0);
+  });
+
+  it("la necesidad ajena y la que no existe dan la MISMA respuesta (sin oráculo de existencia)", async () => {
+    const ajena = await activoDesde(SID_U, necesidadDeAgricola);
+    const inexistente = await activoDesde(SID_U, "5f000000-0000-4000-8000-0000000dead1");
+    expect(ajena.status).toBe(400);
+    expect(inexistente.status).toBe(400);
+    const a = (await ajena.json()) as { error?: { code?: string; message?: string } };
+    const i = (await inexistente.json()) as { error?: { code?: string; message?: string } };
+    expect(a.error?.message, "el 400 dice qué pasó").toBeTruthy();
+    expect(i.error?.code).toBe(a.error?.code);
+    expect(i.error?.message).toBe(a.error?.message);
+  });
+
+  it("la empresa sí registra un activo con procedencia su propia necesidad", async () => {
+    const res = await activoDesde(SID_A, necesidadDeAgricola);
+    expect(res.status).toBe(201);
+    const a = (await res.json()) as Activo;
+    expect(a.sourceType).toBe("need");
+    expect(a.sourceId).toBe(necesidadDeAgricola);
   });
 });
