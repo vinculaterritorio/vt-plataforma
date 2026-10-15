@@ -1,15 +1,20 @@
--- m05-el-hijo-es-de-su-proyecto.sql — suite de ATAQUE de la migración 0109
--- (#377; hallazgo H-375-1 del constructor de #375).
+-- m05-el-hijo-es-de-su-proyecto.sql — suite de ATAQUE de las migraciones 0109
+-- y 0110 (#377; hallazgo H-375-1 del constructor de #375; interina I-28).
 --
 --   0109  `milestone`, `deliverable` y `project_risk` (project_id,
 --         organization_id) → `project (id, organization_id)` (tres claves
 --         compuestas sobre la única nueva `project_id_org_unica`): el hito, el
 --         entregable y el riesgo son de la organización de su proyecto, sin
 --         rama de alcance.
+--   0110  `funding_application (project_id, organization_id)` → `project (id,
+--         organization_id)`, MATCH SIMPLE; y en `agreement_project`, las
+--         políticas de alta y cambio exigen el proyecto propio y el disparador
+--         `agreement_project_proyecto_valido` (convenio y proyecto de la misma
+--         organización, también para el propietario y el superusuario).
 --
--- Sobre una base sin la 0109 esta suite sale en ROJO: los casos que la
--- migración cambia de ACEPTA a RECHAZA dan FALLA (medido sobre las 94
--- migraciones hasta la 0108). Condiciones del acta del 15-10
+-- Sobre una base sin la 0109 y la 0110 esta suite sale en ROJO: los casos que
+-- las migraciones cambian de ACEPTA a RECHAZA dan FALLA (medido sobre las 94
+-- migraciones hasta la 0108, y sobre las 95 hasta la 0109). Condiciones del acta del 15-10
 -- (`gobernanza/gates/CONCILIO_2026-10-15_ACTA_335.md`):
 --   · la siembra declara la MISMA región en A, B, C y el operador E; que C y E
 --     NO vean el proyecto de A con ningún alcance, y que cada organización vea
@@ -18,13 +23,14 @@
 --   · cada RECHAZA esperado comprueba SQLSTATE Y nombre de la restricción: un
 --     rechazo de la RLS o de otra clave no cuenta.
 --
--- También deja MEDIDO lo que la 0109 no cierra (`P.limite-*`): que un convenio
--- o una postulación de C enlace el proyecto de A lo acepta la base (decisión
--- del dueño), y que C se agregue como parte del proyecto de A ya lo rechaza la
--- RLS de la 0084. Si algún día se cierra, esos casos cambian a propósito.
+-- Los casos `P.limite-*` midieron hasta la 0109 que la base aceptaba que un
+-- convenio o una postulación de C enlazaran el proyecto de A; desde la 0110
+-- (I-28) son RECHAZA, a propósito. Que C se agregue como parte del proyecto de
+-- A ya lo rechaza la RLS de la 0084. Lo que la 0110 no mira (mover después el
+-- convenio de organización, I-20) queda medido como LÍMITE en `Q.limite-*`.
 --
 -- Requisitos: VT-SEC-TEN-001/004 (aislamiento entre organizaciones);
--- VT-M05-RF-005, VT-M05-RF-006 y VT-M05-RF-007.
+-- VT-M05-RF-005, VT-M05-RF-006, VT-M05-RF-007, VT-M05-RF-011 y VT-M06-RF-005.
 --
 -- Todo ocurre en UNA transacción que termina en ROLLBACK. La partida se siembra
 -- como superusuario, con organizaciones, personas e identidades propias; los
@@ -36,7 +42,7 @@
 -- hizo, y dice qué hizo el motor: 'aceptado', 'cero' (la RLS dejó la fila
 -- fuera), 'rechazado-rls', o 'rechazado-<SQLSTATE>-<restricción>'.
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 65 PASA
+-- juez: al menos 88 PASA
 
 \set ON_ERROR_STOP on
 
@@ -72,6 +78,10 @@
 \set R_C    'c3770000-0000-4000-8000-0000000005c1'
 -- Lo que la 0109 no cierra: convenio y postulación de C.
 \set AG_C   'c3770000-0000-4000-8000-0000000006c1'
+\set AG_A   'c3770000-0000-4000-8000-0000000006a1'
+\set P_AF   'c3770000-0000-4000-8000-0000000002a6'
+\set FA_A   'c3770000-0000-4000-8000-0000000008a1'
+\set FA_C   'c3770000-0000-4000-8000-0000000008c1'
 \set FS     'c3770000-0000-4000-8000-0000000007f1'
 \set FI     'c3770000-0000-4000-8000-0000000007f2'
 \set FC     'c3770000-0000-4000-8000-0000000007f3'
@@ -175,6 +185,7 @@ INSERT INTO project (id, organization_id, created_by, title) VALUES
   (:'P_AH', :'ORG_A', :'IDE1', 'Proyecto de A con un hito'),
   (:'P_AE', :'ORG_A', :'IDE1', 'Proyecto de A con un entregable'),
   (:'P_AR', :'ORG_A', :'IDE1', 'Proyecto de A con un riesgo'),
+  (:'P_AF', :'ORG_A', :'IDE1', 'Proyecto de A con una postulación y un convenio'),
   (:'P_C',  :'ORG_C', :'IDE1', 'Proyecto de C'),
   (:'P_E',  :'ORG_E', :'IDE2', 'Proyecto de E');
 INSERT INTO milestone (id, project_id, organization_id, title, planned_on) VALUES
@@ -190,21 +201,32 @@ INSERT INTO project_risk (id, project_id, organization_id, description, likeliho
   (:'R_A',  :'P_A',  :'ORG_A', 'Riesgo de A', 'baja', 'bajo'),
   (:'R_AR', :'P_AR', :'ORG_A', 'Riesgo de A', 'baja', 'bajo'),
   (:'R_C',  :'P_C',  :'ORG_C', 'Riesgo de C', 'baja', 'bajo');
-INSERT INTO agreement (id, organization_id, title) VALUES (:'AG_C', :'ORG_C', 'Convenio de C');
+INSERT INTO agreement (id, organization_id, title) VALUES
+  (:'AG_C', :'ORG_C', 'Convenio de C'),
+  (:'AG_A', :'ORG_A', 'Convenio de A');
 INSERT INTO funding_source (id, name, kind, official_url, verified_on) VALUES
   (:'FS', 'Fuente de la suite 377', 'estado', 'https://example.org/377', CURRENT_DATE);
 INSERT INTO funding_instrument (id, source_id, name, official_url, verified_on) VALUES
   (:'FI', :'FS', 'Instrumento de la suite 377', 'https://example.org/377/i', CURRENT_DATE);
 INSERT INTO funding_call (id, instrument_id, name, official_url, verified_on) VALUES
   (:'FC', :'FI', 'Convocatoria de la suite 377', 'https://example.org/377/c', CURRENT_DATE);
+INSERT INTO funding_application (id, organization_id, call_id, project_id, title) VALUES
+  (:'FA_A', :'ORG_A', :'FC', :'P_AF', 'Postulación de A'),
+  (:'FA_C', :'ORG_C', :'FC', NULL,    'Postulación de C, sin proyecto');
+-- El vínculo de A, con su inquilino, como el API.
+SELECT pg_temp.fijar(:'ORG_A', '', :'IDE1');
+INSERT INTO agreement_project (agreement_id, project_id) VALUES (:'AG_A', :'P_AF');
+SELECT pg_temp.fijar(NULL, NULL, NULL);
 
 SELECT pg_temp.veredicto(
   (SELECT count(*) FROM organization WHERE id IN (:'ORG_A', :'ORG_B', :'ORG_C', :'ORG_E') AND region = 'Ñuble') = 4
-  AND (SELECT count(*) FROM project WHERE id IN (:'P_A', :'P_A2', :'P_AH', :'P_AE', :'P_AR', :'P_C', :'P_E')) = 7
+  AND (SELECT count(*) FROM project WHERE id IN (:'P_A', :'P_A2', :'P_AH', :'P_AE', :'P_AR', :'P_AF', :'P_C', :'P_E')) = 8
+  AND (SELECT count(*) FROM funding_application WHERE id IN (:'FA_A', :'FA_C')) = 2
+  AND (SELECT count(*) FROM agreement_project WHERE agreement_id = :'AG_A' AND project_id = :'P_AF') = 1
   AND (SELECT count(*) FROM milestone WHERE id IN (:'H_A', :'H_AH', :'H_C')) = 3
   AND (SELECT count(*) FROM deliverable WHERE id IN (:'D_A', :'D_AE', :'D_C', :'D_E')) = 4
   AND (SELECT count(*) FROM project_risk WHERE id IN (:'R_A', :'R_AR', :'R_C')) = 3,
-  '377-00a', 'la partida existe: 4 organizaciones de Ñuble, 7 proyectos, 3 hitos, 4 entregables y 3 riesgos',
+  '377-00a', 'la partida existe: 4 organizaciones de Ñuble, 8 proyectos, 3 hitos, 4 entregables, 3 riesgos, 2 postulaciones y 1 vínculo de convenio',
   'la partida no se sembró como se describe: el resto de la suite sería vacuo') AS resultado;
 
 SET LOCAL ROLE vt_app_runtime;
@@ -212,7 +234,7 @@ SET LOCAL ROLE vt_app_runtime;
 \echo '377-00b — PRECONDICIONES: C y E no ven el proyecto de A con ningún alcance; cada una ve lo suyo. Si no, aborta.'
 SELECT pg_temp.veredicto(
   (SELECT sum(pg_temp.cuenta(o.org, a.alcance, o.ide,
-            format('SELECT count(*) FROM project WHERE id IN (%L, %L, %L, %L, %L)', :'P_A', :'P_A2', :'P_AH', :'P_AE', :'P_AR')))
+            format('SELECT count(*) FROM project WHERE id IN (%L, %L, %L, %L, %L, %L)', :'P_A', :'P_A2', :'P_AH', :'P_AE', :'P_AR', :'P_AF')))
      FROM (VALUES (:'ORG_C'::uuid, :'IDE1'::uuid), (:'ORG_E'::uuid, :'IDE2'::uuid)) o(org, ide),
           (VALUES (''), ('admisibilidad'), ('region'), ('matching'), ('invitacion'), ('plataforma')) a(alcance)) = 0,
   '377-00b', 'ni C ni E ven un proyecto de A, con ningún alcance (sin alcance, admisibilidad, region, matching, invitacion, plataforma)',
@@ -285,6 +307,33 @@ SELECT pg_temp.veredicto(
       AND c.relrowsecurity AND c.relforcerowsecurity) = 4,
   '377-E4', 'las cuatro tablas siguen con la RLS habilitada y forzada',
   'alguna de las cuatro tablas quedó sin la RLS forzada') AS resultado;
+SELECT pg_temp.veredicto(
+  (SELECT count(*) FROM pg_constraint k
+    WHERE k.conrelid = 'public.funding_application'::regclass AND k.conname = 'funding_application_proyecto_misma_organizacion'
+      AND k.contype = 'f' AND k.convalidated AND k.confdeltype = 'a' AND k.confupdtype = 'a' AND k.confmatchtype = 's'
+      AND pg_get_constraintdef(k.oid) = 'FOREIGN KEY (project_id, organization_id) REFERENCES project(id, organization_id)') = 1,
+  '377-E5', '0110: la clave compuesta de la postulación, validada, MATCH SIMPLE y sin acción',
+  '0110: falta funding_application_proyecto_misma_organizacion o no tiene la forma descrita') AS resultado;
+SELECT pg_temp.veredicto(
+  (SELECT count(*) FROM pg_policy p
+    WHERE p.polrelid = 'public.agreement_project'::regclass
+      AND p.polname IN ('agreement_project_lo_vincula_la_duena', 'agreement_project_lo_cambia_la_duena')
+      AND pg_get_expr(p.polwithcheck, p.polrelid) = '((EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) AND (EXISTS ( SELECT 1
+   FROM project p
+  WHERE ((p.id = agreement_project.project_id) AND (p.organization_id = vt_current_org())))))') = 2,
+  '377-E6', '0110: las políticas de alta y de cambio del vínculo exigen convenio Y proyecto propios',
+  '0110: las políticas de escritura de agreement_project no exigen el proyecto propio') AS resultado;
+SELECT pg_temp.veredicto(
+  (SELECT count(*) FROM pg_trigger t
+    WHERE t.tgrelid = 'public.agreement_project'::regclass AND t.tgname = 'agreement_project_proyecto_valido'
+      AND NOT t.tgisinternal AND t.tgenabled = 'O'
+      AND t.tgfoid = (SELECT p.oid FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
+                         AND p.proname = 'vt_agreement_project_proyecto_valido' AND p.pronargs = 0 AND NOT p.prosecdef)
+      AND pg_get_triggerdef(t.oid) = 'CREATE TRIGGER agreement_project_proyecto_valido BEFORE INSERT OR UPDATE OF agreement_id, project_id ON public.agreement_project FOR EACH ROW EXECUTE FUNCTION vt_agreement_project_proyecto_valido()') = 1,
+  '377-E7', '0110: el disparador del vínculo, de invocador, en INSERT y en UPDATE de agreement_id y project_id',
+  '0110: falta el disparador agreement_project_proyecto_valido o no tiene la forma descrita') AS resultado;
 
 SET LOCAL ROLE vt_app_runtime;
 
@@ -479,15 +528,17 @@ SELECT pg_temp.espera('377-P.super-borra', 'el superusuario borra el proyecto de
 -- ===========================================================================
 \echo '377-P.limite — los otros hijos de project'
 SET LOCAL ROLE vt_app_runtime;
-SELECT pg_temp.espera('377-P.limite-convenio', 'LÍMITE (decisión del dueño): C enlaza el proyecto de A a SU convenio (agreement_project)',
+-- Hasta la 0109 estos dos eran «aceptado» (LÍMITE). Desde la 0110 (I-28)
+-- cambiaron a propósito.
+SELECT pg_temp.espera('377-P.limite-convenio', 'desde la 0110: C enlaza el proyecto de A a SU convenio (agreement_project, como el API)',
   pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
-    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L)', :'AG_C', :'P_A')]),
-  'aceptado') AS resultado;
-SELECT pg_temp.espera('377-P.limite-postulacion', 'LÍMITE (decisión del dueño): C crea SU postulación para el proyecto de A (funding_application.project_id)',
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L) ON CONFLICT DO NOTHING', :'AG_C', :'P_A')]),
+  'rechazado-23503-agreement_project_proyecto_valido') AS resultado;
+SELECT pg_temp.espera('377-P.limite-postulacion', 'desde la 0110: C crea SU postulación para el proyecto de A (funding_application.project_id)',
   pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
     format('INSERT INTO funding_application (organization_id, call_id, project_id, title) VALUES (%L, %L, %L, %L)',
            :'ORG_C', :'FC', :'P_A', 'Postulación de C')]),
-  'aceptado') AS resultado;
+  'rechazado-23503-funding_application_proyecto_misma_organizacion') AS resultado;
 SELECT pg_temp.espera('377-P.ya-parte', 'YA CUBIERTO (0084): C se agrega como parte del proyecto de A: la RLS',
   pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
     format('INSERT INTO project_organization (project_id, organization_id, role) VALUES (%L, %L, %L)', :'P_A', :'ORG_C', 'coejecutora')]),
@@ -499,18 +550,133 @@ SELECT pg_temp.espera('377-P.ya-parte-legitima', 'A agrega a C como co-ejecutora
 RESET ROLE;
 
 -- ===========================================================================
+-- Q · la 0110: postulación y convenio con un proyecto propio (I-28).
+-- ===========================================================================
+SET LOCAL ROLE vt_app_runtime;
+\echo '377-Q — lo legítimo sigue valiendo'
+SELECT pg_temp.espera('377-Q.postulacion-propia', 'A crea una postulación para SU proyecto (crearPostulacion)',
+  pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[
+    format('INSERT INTO funding_application (organization_id, call_id, project_id, title, created_by) VALUES (%L, %L, %L, %L, %L)',
+           :'ORG_A', :'FC', :'P_A', 'Otra de A', :'IDE1')]), 'aceptado') AS resultado;
+SELECT pg_temp.espera('377-Q.postulacion-sin-proyecto', 'C crea una postulación sin proyecto (MATCH SIMPLE: project_id NULL vale)',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO funding_application (organization_id, call_id, project_id, title, created_by) VALUES (%L, %L, NULL, %L, %L)',
+           :'ORG_C', :'FC', 'Sin proyecto', :'IDE1')]), 'aceptado') AS resultado;
+SELECT pg_temp.espera('377-Q.postulacion-a-su-proyecto', 'C pone SU proyecto a SU postulación (UPDATE)',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('UPDATE funding_application SET project_id = %L WHERE id = %L', :'P_C', :'FA_C')]), 'aceptado') AS resultado;
+SELECT pg_temp.espera('377-Q.convenio-propio', 'C vincula SU proyecto a SU convenio (relacionarProyecto, ON CONFLICT DO NOTHING)',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L) ON CONFLICT DO NOTHING', :'AG_C', :'P_C')]),
+  'aceptado') AS resultado;
+SELECT pg_temp.espera('377-Q.convenio-repetido', 'A vuelve a vincular el mismo proyecto (ON CONFLICT DO NOTHING: 0 filas, sin error)',
+  pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L) ON CONFLICT DO NOTHING', :'AG_A', :'P_AF')]),
+  'cero') AS resultado;
+SELECT pg_temp.espera('377-Q.convenio-desvincula', 'A desvincula su proyecto de su convenio',
+  pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[
+    format('DELETE FROM agreement_project WHERE agreement_id = %L AND project_id = %L', :'AG_A', :'P_AF')]), 'aceptado') AS resultado;
+
+\echo '377-Q — C enlaza el proyecto de A (23503)'
+SELECT pg_temp.espera('377-Q.postulacion-update', 'C pone el proyecto de A a SU postulación (UPDATE)',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('UPDATE funding_application SET project_id = %L WHERE id = %L', :'P_A', :'FA_C')]),
+  'rechazado-23503-funding_application_proyecto_misma_organizacion') AS resultado;
+SELECT pg_temp.espera('377-Q.postulacion-mixta', 'C, en un INSERT … SELECT de dos postulaciones: una con SU proyecto y otra con el de A',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO funding_application (organization_id, call_id, project_id, title) '
+           'SELECT %L, %L, p, %L FROM (VALUES (%L::uuid), (%L::uuid)) v(p)', :'ORG_C', :'FC', 'Mixta', :'P_C', :'P_A')]),
+  'rechazado-23503-funding_application_proyecto_misma_organizacion') AS resultado;
+SELECT pg_temp.espera('377-Q.convenio-mixto', 'C, en un INSERT … SELECT de dos vínculos: SU proyecto y el de A',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) SELECT %L, p FROM (VALUES (%L::uuid), (%L::uuid)) v(p)',
+           :'AG_C', :'P_C', :'P_A')]),
+  'rechazado-23503-agreement_project_proyecto_valido') AS resultado;
+SELECT pg_temp.espera('377-Q.convenio-plataforma', 'C (plataforma) enlaza el proyecto de A a SU convenio',
+  pg_temp.intento(:'ORG_C', 'plataforma', :'IDE1', ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L)', :'AG_C', :'P_A')]),
+  'rechazado-23503-agreement_project_proyecto_valido') AS resultado;
+SELECT pg_temp.espera('377-Q.postulacion-admisibilidad', 'E (admisibilidad) crea SU postulación para el proyecto de A',
+  pg_temp.intento(:'ORG_E', 'admisibilidad', :'IDE2', ARRAY[
+    format('INSERT INTO funding_application (organization_id, call_id, project_id, title) VALUES (%L, %L, %L, %L)',
+           :'ORG_E', :'FC', :'P_A', 'De E')]),
+  'rechazado-23503-funding_application_proyecto_misma_organizacion') AS resultado;
+-- La política, medida por sí sola: el disparador corre antes y respondería él.
+-- Se apaga sólo para estos dos casos, dentro de la transacción (patrón de EMI-04).
+RESET ROLE;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'agreement_project_proyecto_valido') THEN
+    ALTER TABLE agreement_project DISABLE TRIGGER agreement_project_proyecto_valido;
+  END IF;
+END $$;
+SET LOCAL ROLE vt_app_runtime;
+SELECT pg_temp.espera('377-Q.convenio-politica', 'sin el disparador: C enlaza el proyecto de A a SU convenio y la política lo rechaza',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L)', :'AG_C', :'P_A')]),
+  'rechazado-rls') AS resultado;
+SELECT pg_temp.espera('377-Q.convenio-politica-propio', 'sin el disparador: C vincula SU proyecto y la política lo deja',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L)', :'AG_C', :'P_C')]),
+  'aceptado') AS resultado;
+RESET ROLE;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'agreement_project_proyecto_valido') THEN
+    ALTER TABLE agreement_project ENABLE TRIGGER agreement_project_proyecto_valido;
+  END IF;
+END $$;
+
+\echo '377-Q — el propietario y el superusuario'
+SET LOCAL ROLE vt_migrator;
+SELECT pg_temp.espera('377-Q.mig-convenio', 'vt_migrator con el inquilino de C enlaza el proyecto de A a SU convenio',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L)', :'AG_C', :'P_A')]),
+  'rechazado-23503-agreement_project_proyecto_valido') AS resultado;
+SELECT pg_temp.espera('377-Q.mig-postulacion', 'vt_migrator con el inquilino de C crea SU postulación para el proyecto de A',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO funding_application (organization_id, call_id, project_id, title) VALUES (%L, %L, %L, %L)',
+           :'ORG_C', :'FC', :'P_A', 'De C')]),
+  'rechazado-23503-funding_application_proyecto_misma_organizacion') AS resultado;
+RESET ROLE;
+SELECT pg_temp.espera('377-Q.super-convenio', 'el superusuario enlaza el proyecto de A al convenio de C',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L)', :'AG_C', :'P_A')]),
+  'rechazado-23503-agreement_project_proyecto_valido') AS resultado;
+SELECT pg_temp.espera('377-Q.super-convenio-cambia', 'el superusuario pasa el vínculo de A al convenio de C (UPDATE de agreement_id)',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('UPDATE agreement_project SET agreement_id = %L WHERE agreement_id = %L', :'AG_C', :'AG_A')]),
+  'rechazado-23503-agreement_project_proyecto_valido') AS resultado;
+SELECT pg_temp.espera('377-Q.super-postulacion-org', 'el superusuario pasa la postulación de A (con su proyecto) a C',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('UPDATE funding_application SET organization_id = %L WHERE id = %L', :'ORG_C', :'FA_A')]),
+  'rechazado-23503-funding_application_proyecto_misma_organizacion') AS resultado;
+SELECT pg_temp.espera('377-Q.super-proyecto-con-postulacion', 'el superusuario pasa a C el proyecto de A que tiene una postulación',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('UPDATE project SET organization_id = %L WHERE id = %L', :'ORG_C', :'P_AF')]),
+  'rechazado-23503-funding_application_proyecto_misma_organizacion') AS resultado;
+-- Límite escrito en la 0110 (I-20): mover el CONVENIO de organización no lo
+-- mira nadie; si algún día se cierra, este caso cambia a propósito.
+SELECT pg_temp.espera('377-Q.limite-mover-convenio', 'LÍMITE (I-20): el superusuario pasa a C el convenio de A, con su proyecto vinculado',
+  pg_temp.intento(NULL, '', NULL, ARRAY[
+    format('UPDATE agreement SET organization_id = %L WHERE id = %L', :'ORG_C', :'AG_A')]),
+  'aceptado') AS resultado;
+
+-- ===========================================================================
 -- L · lo que no se rompe.
 -- ===========================================================================
 \echo '377-L — los intentos se deshicieron'
 SELECT pg_temp.veredicto(
-  (SELECT count(*) FROM project WHERE id IN (:'P_A', :'P_A2', :'P_AH', :'P_AE', :'P_AR') AND organization_id = :'ORG_A') = 5
+  (SELECT count(*) FROM project WHERE id IN (:'P_A', :'P_A2', :'P_AH', :'P_AE', :'P_AR', :'P_AF') AND organization_id = :'ORG_A') = 6
   AND (SELECT count(*) FROM milestone   WHERE organization_id IN (:'ORG_A', :'ORG_C', :'ORG_E')) = 3
   AND (SELECT count(*) FROM deliverable WHERE organization_id IN (:'ORG_A', :'ORG_C', :'ORG_E')) = 4
   AND (SELECT count(*) FROM project_risk WHERE organization_id IN (:'ORG_A', :'ORG_C', :'ORG_E')) = 3
   AND (SELECT project_id FROM milestone WHERE id = :'H_C') = :'P_C'::uuid
   AND (SELECT count(*) FROM agreement_project WHERE agreement_id = :'AG_C') = 0
+  AND (SELECT count(*) FROM agreement_project WHERE agreement_id = :'AG_A' AND project_id = :'P_AF') = 1
+  AND (SELECT project_id FROM funding_application WHERE id = :'FA_C') IS NULL
+  AND (SELECT organization_id FROM agreement WHERE id = :'AG_A') = :'ORG_A'::uuid
+  AND (SELECT count(*) FROM pg_trigger WHERE tgname = 'agreement_project_proyecto_valido' AND tgenabled <> 'O') = 0
   AND (SELECT count(*) FROM project_organization WHERE project_id = :'P_A') = 0,
-  '377-L1', 'al final la partida está como se sembró: 5 proyectos de A, 3 hitos, 4 entregables, 3 riesgos y nada enlazado',
+  '377-L1', 'al final la partida está como se sembró: 6 proyectos de A, 3 hitos, 4 entregables, 3 riesgos, el vínculo de A y nada de C enlazado; el disparador encendido',
   'quedó algo de un intento: el arnés no deshizo lo que ejecutó') AS resultado;
 
 ROLLBACK;
