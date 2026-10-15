@@ -46,6 +46,7 @@ import {
   createInstrument,
   createCall,
   updateCall,
+  updateInstrument,
   formatDay,
   FUNDING_SOURCE_KINDS,
   ROL_QUE_MANTIENE_EL_CATALOGO,
@@ -120,7 +121,10 @@ export default function FundingPage() {
   const [consulta, setConsulta] = useState('');
   const [soloAbiertas, setSoloAbiertas] = useState(true);
 
-  /** Qué formulario está abierto: 'fuente' | 'instrumento' | `editar:<id>`. */
+  /**
+   * Qué formulario está abierto: 'fuente' | 'instrumento' | 'convocatoria' |
+   * `editar:<id>` (convocatoria) | `instrumento:<id>` (corregir un instrumento).
+   */
   const [abierto, setAbierto] = useState<string | null>(null);
 
   const [nombre, setNombre] = useState('');
@@ -132,6 +136,7 @@ export default function FundingPage() {
   const [abre, setAbre] = useState('');
   const [cierra, setCierra] = useState('');
   const [monto, setMonto] = useState('');
+  const [descripcion, setDescripcion] = useState('');
 
   const recargar = useCallback(async () => {
     const [c, f, i] = await Promise.all([
@@ -706,6 +711,122 @@ export default function FundingPage() {
                 Añadir convocatoria
               </Button>
             </div>
+          )}
+
+          {/*
+            * #314 G4b (I-31). Corregir un instrumento, en la misma sección y sin
+            * modal, igual que se corrige una convocatoria. Si cambian la
+            * dirección o el nombre, el API exige la fecha en que se volvió a
+            * mirar: la pantalla la trae puesta en hoy y la deja cambiar.
+            */}
+          {instrumentos.length > 0 && (
+            <>
+              <h3 className={propio.titulo}>Instrumentos</h3>
+              <p className={propio.meta} id="instrumento-quien-lo-ve">
+                Los cambios se ven en el catálogo de financiamiento de todo el ecosistema.
+                Guardar no avisa a nadie.
+              </p>
+              <ul className={propio.lista}>
+                {instrumentos.map((i) => {
+                  const editando = abierto === `instrumento:${i.id}`;
+                  const corto = nombre.trim().length < MIN_NOMBRE_FINANCIAMIENTO;
+                  return (
+                    <li key={i.id} className={propio.fila} data-testid={`instrumento-${i.id}`}>
+                      <span className={propio.texto}>
+                        <span className={propio.titulo}>{i.name}</span>
+                        <span className={propio.meta}>
+                          {i.sourceName ?? 'Sin fuente'}
+                          {` · comprobado el ${formatDay(i.verifiedOn)}`}
+                        </span>
+                        {editando && (
+                          <form
+                            className={propio.formulario}
+                            aria-label={`Corregir el instrumento ${i.name}`}
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (corto) return avisarNombreCorto('El instrumento');
+                              void accion(
+                                () =>
+                                  updateInstrument(i.id, {
+                                    name: nombre.trim(),
+                                    description: descripcion.trim(),
+                                    officialUrl: url.trim(),
+                                    verifiedOn: verificadaEl,
+                                  }),
+                                'Instrumento corregido, con la fecha en que se volvió a mirar. Ya lo ve todo el ecosistema.',
+                              );
+                            }}
+                          >
+                            <RequiredLegend />
+                            <Input
+                              id={`instrumento-editar-nombre-${i.id}`}
+                              label="Nombre del instrumento"
+                              value={nombre}
+                              onChange={(e) => setNombre(e.target.value)}
+                              required
+                              aria-describedby={corto ? `instrumento-editar-motivo-${i.id}` : undefined}
+                            />
+                            <Input
+                              id={`instrumento-editar-descripcion-${i.id}`}
+                              label="Descripción (opcional)"
+                              value={descripcion}
+                              onChange={(e) => setDescripcion(e.target.value)}
+                            />
+                            <Input
+                              id={`instrumento-editar-url-${i.id}`}
+                              label="Página oficial del instrumento"
+                              type="url"
+                              value={url}
+                              onChange={(e) => setUrl(e.target.value)}
+                              required
+                            />
+                            <Input
+                              id={`instrumento-editar-verificado-${i.id}`}
+                              label="Comprobado el"
+                              type="date"
+                              value={verificadaEl}
+                              onChange={(e) => setVerificadaEl(e.target.value)}
+                              required
+                            />
+                            {notaNombre(`instrumento-editar-motivo-${i.id}`, 'el instrumento')}
+                            <div className={propio.acciones}>
+                              <Button
+                                type="submit"
+                                disabled={guardando || corto}
+                                aria-describedby={`instrumento-quien-lo-ve${corto ? ` instrumento-editar-motivo-${i.id}` : ''}`}
+                              >
+                                Guardar instrumento
+                              </Button>
+                              <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                                Cancelar
+                              </Button>
+                            </div>
+                          </form>
+                        )}
+                      </span>
+                      <span className={propio.acciones}>
+                        {!editando && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            aria-label={`Corregir el instrumento ${i.name}`}
+                            onClick={() => {
+                              setAbierto(`instrumento:${i.id}`);
+                              setNombre(i.name);
+                              setDescripcion(i.description ?? '');
+                              setUrl(i.officialUrl);
+                              setVerificadaEl(hoy());
+                            }}
+                          >
+                            Corregir
+                          </Button>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
 
           {/* Las fuentes sin instrumento son trabajo pendiente a la vista: sin

@@ -137,11 +137,8 @@ export const SIN_PANTALLA = new Map([
   // M11 conocimiento
   ["GET /knowledge/assets/:id", "#314 · ficha de un activo de conocimiento: el front no la llama"],
   ["PATCH /knowledge/assets/:id", "#314 · editar un activo de conocimiento: el front no la llama"],
-  ["GET /knowledge/assets/:id/lessons", "#314 · lecciones de un activo: servicio sin llamador, listLessons()"],
-  ["POST /knowledge/assets/:id/lessons", "#314 · registrar una lección aprendida: servicio sin llamador, recordLesson()"],
   // M13 financiamiento
   ["PATCH /funding/sources/:id", "#314 · editar una fuente de financiamiento: servicio sin llamador, updateSource()"],
-  ["PATCH /funding/instruments/:id", "#314 · editar un instrumento de financiamiento: el front no la llama"],
   // M07 reuniones
   ["POST /meetings/:id/participants", "#314 · sumar un participante a una reunión: servicio sin llamador, addParticipant()"],
 ]);
