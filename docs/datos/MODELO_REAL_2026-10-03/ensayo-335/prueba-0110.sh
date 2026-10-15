@@ -22,12 +22,14 @@
 #     DEFINER; los disparadores de integridad referencial de
 #     funding_application apagados por el superusuario (H-1 del CONTRA) →
 #     cada una aborta;
+#   la política de lectura abierta (O-1), dentro de la migración o antes;
 #   la política de la 0084 cambiada, o una clave llana de partida cambiada,
 #     antes de aplicar → el paso 0 aborta.
 # Mutaciones de control de la SUITE db/tests/m05-el-hijo-es-de-su-proyecto.sql:
 #   mF   sin la clave compuesta de la postulación;
 #   mT   sin el disparador del vínculo;
-#   mW   las dos políticas con su forma de la 0084;
+#   mW   las dos políticas con su forma de la 0084 (cambian el caso de catálogo
+#        y los dos de comportamiento: alta y cambio);
 #   mO   la función del disparador no compara la organización (sólo cambia
 #        lo del superusuario: a los demás el proyecto ajeno ya es invisible).
 #
@@ -187,6 +189,12 @@ forma_mal "la política de alta RESTRICTIVE" "$POL" \
   "CREATE POLICY agreement_project_lo_vincula_la_duena ON agreement_project
   FOR INSERT" "CREATE POLICY agreement_project_lo_vincula_la_duena ON agreement_project
   AS RESTRICTIVE FOR INSERT"
+# O-1 del CONTRA de la 0110: la política de LECTURA abierta (USING (true))
+# dejaba la postcondición en 0. Ahora se compara su USING exacto.
+forma_mal "O-1: la política de lectura del vínculo abierta (USING (true))" "$POL" \
+  "ALTER TABLE agreement_project   FORCE ROW LEVEL SECURITY;" "ALTER TABLE agreement_project   FORCE ROW LEVEL SECURITY;
+DROP POLICY agreement_project_se_lee_con_su_convenio ON agreement_project;
+CREATE POLICY agreement_project_se_lee_con_su_convenio ON agreement_project FOR SELECT USING (true);"
 forma_mal "el disparador sólo en INSERT" "$DISP" \
   "BEFORE INSERT OR UPDATE OF agreement_id, project_id ON agreement_project" "BEFORE INSERT ON agreement_project"
 forma_mal "la función sin comparar la organización" "$FUN" \
@@ -212,7 +220,14 @@ sup ${B}5 -q -c "DROP POLICY agreement_project_lo_vincula_la_duena ON agreement_
             -c "CREATE POLICY agreement_project_lo_vincula_la_duena ON agreement_project FOR INSERT WITH CHECK (true)" >/dev/null
 salida=$(aplica ${B}5 vt_migrator "$M110"); rc=$?
 espera "la política de alta no es la de la 0084 (WITH CHECK (true)): aborta antes de tocar nada" \
-  "$([ $rc -ne 0 ] && echo "$salida" | grep -q '0110: las políticas de escritura de agreement_project no son las de la 0084' && [ "$(piezas ${B}5)" = "0/0/0" ]; echo $?)"
+  "$([ $rc -ne 0 ] && echo "$salida" | grep -q '0110: las cuatro políticas de agreement_project no son las de la 0084' && [ "$(piezas ${B}5)" = "0/0/0" ]; echo $?)"
+
+clonar ${B}0 ${B}5 >/dev/null
+sup ${B}5 -q -c "DROP POLICY agreement_project_se_lee_con_su_convenio ON agreement_project" \
+            -c "CREATE POLICY agreement_project_se_lee_con_su_convenio ON agreement_project FOR SELECT USING (true)" >/dev/null
+salida=$(aplica ${B}5 vt_migrator "$M110"); rc=$?
+espera "O-1: la política de lectura llega abierta (USING (true)): aborta antes de tocar nada" \
+  "$([ $rc -ne 0 ] && echo "$salida" | grep -q '0110: las cuatro políticas de agreement_project no son las de la 0084' && [ "$(piezas ${B}5)" = "0/0/0" ]; echo $?)"
 
 echo "════ N-2: agreement_project de otro propietario ════"
 clonar ${B}0 ${B}7 >/dev/null
@@ -238,8 +253,8 @@ espera "una clave, un disparador y dos políticas con el proyecto" "$([ "$(pieza
 
 echo "════ la suite sobre la cadena SIN la 0110 sale en rojo ════"
 c=$(cambian ${B}0); echo "   HEAD → cambian: $c"
-espera "sin la 0110 dan FALLA 17 casos: E5-E7, P.limite (2) y Q (12)" \
-  "$([ "$(echo "$c" | wc -w)" = "17" ] && echo "$c" | grep -q '377-P.limite-convenio' && echo "$c" | grep -q '377-Q.convenio-politica ' && echo "$c" | grep -q '377-Q.super-proyecto-con-postulacion'; echo $?)"
+espera "sin la 0110 dan FALLA 18 casos: E5-E7, P.limite (2) y Q (13)" \
+  "$([ "$(echo "$c" | wc -w)" = "18" ] && echo "$c" | grep -q '377-P.limite-convenio' && echo "$c" | grep -q '377-Q.convenio-politica ' && echo "$c" | grep -q '377-Q.super-proyecto-con-postulacion'; echo $?)"
 
 echo "════ mutaciones de control de la suite ════"
 base_v=$(veredictos ${B}8 | sort)
@@ -256,7 +271,7 @@ mutacion mF "377-E5 377-P.limite-postulacion 377-Q.postulacion-update 377-Q.post
   sup ${B}m -q -c "ALTER TABLE funding_application DROP CONSTRAINT funding_application_proyecto_misma_organizacion"
 mutacion mT "377-E7 377-P.limite-convenio 377-Q.convenio-mixto 377-Q.convenio-plataforma 377-Q.mig-convenio 377-Q.super-convenio 377-Q.super-convenio-cambia " \
   sup ${B}m -q -c "DROP TRIGGER agreement_project_proyecto_valido ON agreement_project"
-mutacion mW "377-E6 377-Q.convenio-politica " \
+mutacion mW "377-E6 377-Q.convenio-politica 377-Q.convenio-politica-cambio " \
   sup ${B}m -q -v ON_ERROR_STOP=1 -c "$POL084"
 # mO: para la aplicación y el propietario con inquilino, el proyecto ajeno ya
 # es invisible y el disparador no lo encuentra aunque no compare la

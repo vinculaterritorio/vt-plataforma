@@ -107,6 +107,8 @@
 --   ALTER TABLE funding_application DROP CONSTRAINT IF EXISTS funding_application_proyecto_misma_organizacion;
 --   y recrear `agreement_project_lo_vincula_la_duena` y
 --   `agreement_project_lo_cambia_la_duena` con el texto de la 0084.
+--   La 0110 se revierte ANTES que la 0109: su clave cuelga de
+--   `project_id_org_unica`.
 --
 -- Idempotente: DROP … IF EXISTS antes de cada alta y CREATE OR REPLACE.
 -- =============================================================================
@@ -136,6 +138,9 @@ DECLARE
   WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) AND (EXISTS ( SELECT 1
    FROM project p
   WHERE ((p.id = agreement_project.project_id) AND (p.organization_id = vt_current_org())))))';
+  pol_lee    text := '(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE (a.id = agreement_project.agreement_id)))';
 BEGIN
   SELECT count(*),
          string_agg(format('%I (de %I)', c.relname, pg_get_userbyid(c.relowner)), ', ' ORDER BY c.relname)
@@ -193,8 +198,17 @@ BEGIN
                   WHERE p.polrelid = 'public.agreement_project'::regclass AND p.polname = 'agreement_project_lo_cambia_la_duena'
                     AND p.polcmd = 'w' AND p.polpermissive AND p.polroles = '{0}'::oid[]
                     AND pg_get_expr(p.polqual, p.polrelid) = pol_084
-                    AND pg_get_expr(p.polwithcheck, p.polrelid) IN (pol_084, pol_110)) THEN
-    RAISE EXCEPTION '0110: las políticas de escritura de agreement_project no son las de la 0084 (ni las de esta migración). Se mide otra vez antes de aplicar.';
+                    AND pg_get_expr(p.polwithcheck, p.polrelid) IN (pol_084, pol_110))
+     OR NOT EXISTS (SELECT 1 FROM pg_policy p
+                  WHERE p.polrelid = 'public.agreement_project'::regclass AND p.polname = 'agreement_project_se_lee_con_su_convenio'
+                    AND p.polcmd = 'r' AND p.polpermissive AND p.polroles = '{0}'::oid[] AND p.polwithcheck IS NULL
+                    AND pg_get_expr(p.polqual, p.polrelid) = pol_lee)
+     OR NOT EXISTS (SELECT 1 FROM pg_policy p
+                  WHERE p.polrelid = 'public.agreement_project'::regclass AND p.polname = 'agreement_project_lo_desvincula_la_duena'
+                    AND p.polcmd = 'd' AND p.polpermissive AND p.polroles = '{0}'::oid[] AND p.polwithcheck IS NULL
+                    AND pg_get_expr(p.polqual, p.polrelid) = pol_084)
+     OR (SELECT count(*) FROM pg_policy p WHERE p.polrelid = 'public.agreement_project'::regclass) <> 4 THEN
+    RAISE EXCEPTION '0110: las cuatro políticas de agreement_project no son las de la 0084 (ni, en las de escritura, las de esta migración). Se mide otra vez antes de aplicar.';
   END IF;
 END
 $propietario$;
@@ -346,6 +360,9 @@ DECLARE
   WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) AND (EXISTS ( SELECT 1
    FROM project p
   WHERE ((p.id = agreement_project.project_id) AND (p.organization_id = vt_current_org())))))';
+  pol_lee    text := '(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE (a.id = agreement_project.agreement_id)))';
 BEGIN
   SELECT string_agg(c.relname, ', ' ORDER BY c.relname) INTO sin_forzar
     FROM pg_class c
@@ -404,7 +421,8 @@ BEGIN
                     AND pg_get_expr(p.polqual, p.polrelid) = pol_084)
      OR NOT EXISTS (SELECT 1 FROM pg_policy p
                   WHERE p.polrelid = 'public.agreement_project'::regclass AND p.polname = 'agreement_project_se_lee_con_su_convenio'
-                    AND p.polcmd = 'r' AND p.polpermissive AND p.polroles = '{0}'::oid[] AND p.polwithcheck IS NULL) THEN
+                    AND p.polcmd = 'r' AND p.polpermissive AND p.polroles = '{0}'::oid[] AND p.polwithcheck IS NULL
+                    AND pg_get_expr(p.polqual, p.polrelid) = pol_lee) THEN
     RAISE EXCEPTION '0110: postcondición: las cuatro políticas de agreement_project no son exactamente las escritas (la de alta y la de cambio exigen el proyecto propio).';
   END IF;
 

@@ -269,8 +269,8 @@ espera "borrar un proyecto de ensayo (superusuario) sigue borrando sus hijos: la
 
 echo "════ la suite sobre la cadena SIN la 0109 (ni la 0110) sale en rojo ════"
 c=$(cambian ${B}0); echo "   HEAD → cambian: $c"
-espera "sin la 0109 ni la 0110 dan FALLA 52 casos: los 35 de la 0109 (E1, E2 (3), X (12), S (7), P (12)) y los 17 de la 0110" \
-  "$([ "$(echo "$c" | wc -w)" = "52" ] && echo "$c" | grep -q '377-X.entregable-alta' && echo "$c" | grep -q '377-S.plataforma' && echo "$c" | grep -q '377-P.super-proyecto-con-riesgo'; echo $?)"
+espera "sin la 0109 ni la 0110 dan FALLA 53 casos: los 35 de la 0109 (E1, E2 (3), X (12), S (7), P (12)) y los 18 de la 0110" \
+  "$([ "$(echo "$c" | wc -w)" = "53" ] && echo "$c" | grep -q '377-X.entregable-alta' && echo "$c" | grep -q '377-S.plataforma' && echo "$c" | grep -q '377-P.super-proyecto-con-riesgo'; echo $?)"
 
 echo "════ mutaciones de control de la suite ════"
 [ -n "$M110" ] && { aplica ${B}8 vt_migrator "$M110" >/dev/null || echo "✗ la 0110 no aplicó sobre ${B}8"; }
