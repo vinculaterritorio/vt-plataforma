@@ -51,6 +51,20 @@
 --    sesión, las columnas de la relación no cambian y la única transición es
 --    revocar.
 --
+-- 1b. `organization_tipo_no_cambia_si_observa` (CONTRA de #355, O-2): el
+--    `kind` de una organización con una relación de observación VIGENTE no
+--    cambia (23514, con ese nombre en `CONSTRAINT`). El disparador de la
+--    relación sólo mira el tipo al otorgar, y el de la 0085
+--    (`organization_tipo_no_cambia_con_historia`) cuenta membresías y
+--    necesidades, no relaciones: un gobierno regional sin membresías ni
+--    necesidades podía pasar a `universidad` con la relación vigente (medido en
+--    el CONTRA, A3). Para cambiarle el tipo, primero se revoca. La función de la
+--    0085 no se toca (está aplicada en producción): es un disparador NUEVO, con
+--    el mismo modo de leer que aquél —fija el inquilino de la propia
+--    organización para ver su fila de `regional_observation`, forzada, y repone
+--    el que había—. La regla de lectura comprueba además el tipo de quien lee
+--    (`lectora.kind = 'estado'`): son dos barreras.
+--
 -- 2. `vt_empresas_que_observa()`: de INVOCADOR y STABLE. Las empresas cuyas
 --    necesidades convertidas lee el inquilino: vacío salvo que el API declare
 --    `vt.alcance = 'observacion'` (un alcance PROPIO, no `region` ni
@@ -98,6 +112,8 @@
 --   DROP POLICY IF EXISTS need_convertida_la_lee_quien_observa_su_region ON need;
 --   DROP FUNCTION IF EXISTS vt_empresas_que_observa();
 -- La tabla puede quedarse (sin la política no abre nada) o, si se decide,
+--   DROP TRIGGER IF EXISTS organization_tipo_no_cambia_si_observa ON organization;
+--   DROP FUNCTION IF EXISTS vt_organization_tipo_no_cambia_si_observa();
 --   DROP TABLE IF EXISTS regional_observation;  -- pierde la historia
 --   DROP FUNCTION IF EXISTS vt_regional_observation_valida();
 -- Lo ya leído no se deshace: por eso la ficha que entrega el API es mínima.
@@ -293,6 +309,54 @@ CREATE TRIGGER regional_observation_valida
   EXECUTE FUNCTION vt_regional_observation_valida();
 
 -- ---------------------------------------------------------------------------
+-- 1b. El tipo de una organización que observa no cambia mientras la relación
+--     esté vigente. Lee `regional_observation` (forzada) con el inquilino de
+--     la PROPIA organización, como la 0085 lee membership y need, y lo repone.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION vt_organization_tipo_no_cambia_si_observa()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+  v_inquilino_previo text := current_setting('vt.organization_id', true);
+  v_observa          boolean;
+BEGIN
+  IF NEW.kind IS NOT DISTINCT FROM OLD.kind THEN
+    RETURN NEW;
+  END IF;
+
+  PERFORM set_config('vt.organization_id', OLD.id::text, true);
+  SELECT EXISTS (SELECT 1 FROM public.regional_observation ro
+                  WHERE ro.observer_organization_id = OLD.id AND ro.revoked_at IS NULL)
+    INTO v_observa;
+  PERFORM set_config('vt.organization_id', coalesce(v_inquilino_previo, ''), true);
+
+  IF v_observa THEN
+    RAISE EXCEPTION
+      'El tipo de una organización no cambia mientras observe su región: revoca primero la relación de observación.'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'organization_tipo_no_cambia_si_observa',
+            TABLE = 'organization',
+            COLUMN = 'kind';
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+COMMENT ON FUNCTION vt_organization_tipo_no_cambia_si_observa() IS
+  'Disparador de organization (#355, I-29; CONTRA O-2): kind no cambia mientras la organización tenga '
+  'una regional_observation vigente. Lee con el inquilino de la propia organización, que fija y repone '
+  'dentro de la transacción, porque regional_observation lleva RLS forzada (como la 0085).';
+
+ALTER FUNCTION vt_organization_tipo_no_cambia_si_observa() OWNER TO vt_migrator;
+
+DROP TRIGGER IF EXISTS organization_tipo_no_cambia_si_observa ON organization;
+CREATE TRIGGER organization_tipo_no_cambia_si_observa
+  BEFORE UPDATE OF kind ON organization
+  FOR EACH ROW EXECUTE FUNCTION vt_organization_tipo_no_cambia_si_observa();
+
+-- ---------------------------------------------------------------------------
 -- 2. La regla de lectura, en un solo sitio.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION vt_empresas_que_observa()
@@ -422,6 +486,30 @@ BEGIN
                     AND NOT p.prosecdef AND p.proconfig IS NULL
                     AND md5(p.prosrc) = '11b46a944410a7af78de697f66bbfef2') THEN
     RAISE EXCEPTION '0112: postcondición: la función vt_regional_observation_valida no es exactamente la escrita (cuerpo o forma).';
+  END IF;
+
+  -- El tipo de quien observa no cambia (1b): el disparador de organization,
+  -- exacto, y el de la 0085 sigue en su sitio con su función.
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger x
+                  WHERE x.tgrelid = 'public.organization'::regclass
+                    AND x.tgname = 'organization_tipo_no_cambia_si_observa' AND NOT x.tgisinternal
+                    AND x.tgenabled = 'O'
+                    AND x.tgfoid = 'public.vt_organization_tipo_no_cambia_si_observa()'::regprocedure
+                    AND pg_get_triggerdef(x.oid) =
+                        'CREATE TRIGGER organization_tipo_no_cambia_si_observa BEFORE UPDATE OF kind ON public.organization FOR EACH ROW EXECUTE FUNCTION vt_organization_tipo_no_cambia_si_observa()')
+     OR NOT EXISTS (SELECT 1 FROM pg_proc p
+                  WHERE p.oid = 'public.vt_organization_tipo_no_cambia_si_observa()'::regprocedure
+                    AND p.prolang = (SELECT oid FROM pg_language WHERE lanname = 'plpgsql')
+                    AND NOT p.prosecdef AND p.proconfig = '{"search_path=pg_catalog, public, pg_temp"}'::text[]
+                    AND md5(p.prosrc) = '05de991ec4aecfef8b4a609bfa03df72') THEN
+    RAISE EXCEPTION '0112: postcondición: el disparador organization_tipo_no_cambia_si_observa no existe, está apagado o no es exactamente el escrito (cuerpo o forma).';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger x
+                  WHERE x.tgrelid = 'public.organization'::regclass
+                    AND x.tgname = 'organization_tipo_no_cambia_con_historia' AND NOT x.tgisinternal
+                    AND x.tgenabled = 'O'
+                    AND x.tgfoid = 'public.vt_organization_tipo_no_cambia_con_historia()'::regprocedure) THEN
+    RAISE EXCEPTION '0112: postcondición: el disparador de la 0085 organization_tipo_no_cambia_con_historia no está encendido con su función.';
   END IF;
 
   -- La regla: de invocador, STABLE, ejecutable por la aplicación y exacta.

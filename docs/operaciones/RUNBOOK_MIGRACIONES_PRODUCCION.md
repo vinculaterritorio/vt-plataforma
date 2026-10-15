@@ -717,7 +717,7 @@ el acto (paso 5):
 | 0109 | `project`, `milestone`, `deliverable`, `project_risk` (construye la única `project_id_org_unica`) | 10 s |
 | 0110 | `project`, `funding_application`, `agreement`, `agreement_project` | 10 s |
 | 0111 | `internship_opportunity`, `internship_application`, `membership` (`membership` la lee cada petición con sesión: mientras corre, nadie entra) | 10 s |
-| 0112 | `need` (crea una política; ninguna fila) y la tabla nueva `regional_observation` | 10 s |
+| 0112 | `need` (crea una política; ninguna fila), la tabla nueva `regional_observation` y `SHARE ROW EXCLUSIVE` sobre `organization` (crea el disparador `organization_tipo_no_cambia_si_observa`; mientras espera, nadie escribe organizaciones) | 10 s |
 
 Mientras corren, **nadie lee ni escribe necesidades, desafíos, documentos,
 proyectos (con sus hitos, entregables y riesgos), postulaciones ni historia**, y durante la 0111 tampoco **prácticas ni membresías** (nadie entra: cada petición con sesión lee `membership`): las lecturas de la aplicación esperan detrás. Si una tabla está

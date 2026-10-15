@@ -27,9 +27,14 @@
 --            revoca una vez, no se borra; y quién la lee.
 --   355-W-…  el gobierno regional no escribe la necesidad observada ni le
 --            cuelga hijos, y no lee ninguna tabla hija.
+--   355-T-…  el tipo de quien observa (CONTRA O-2): con la relación vigente no
+--            cambia (23514, `organization_tipo_no_cambia_si_observa`); revocada,
+--            sí; y si cambiara igual (disparador apagado), la regla lee 0 porque
+--            exige `lectora.kind = 'estado'`.
 --   355-C-…  control: la universidad lee lo mismo con y sin la política nueva.
 --   355-M-…  mutaciones de la regla, dentro de un SAVEPOINT: sin el EXISTS de
---            la relación, CORFO lee; sin `revoked_at IS NULL`, la revocada lee.
+--            la relación, CORFO lee; sin `revoked_at IS NULL`, la revocada lee;
+--            sin `lectora.kind = 'estado'`, la observadora que cambió de tipo lee.
 --
 -- Todo ocurre en UNA transacción que termina en ROLLBACK. La partida se siembra
 -- como superusuario con sus propias organizaciones e identidades; los casos
@@ -39,7 +44,7 @@
 -- 'aceptado', 'cero', 'rechazado-rls', 'rechazado-permiso' o 'rechazado-' y su
 -- SQLSTATE.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 80 PASA
+-- juez: al menos 88 PASA
 
 \set ON_ERROR_STOP on
 
@@ -159,6 +164,23 @@ BEGIN
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM pg_temp.limpiar();
   RETURN n;
+END
+$$;
+
+-- Qué restricción rechazó la sentencia: «SQLSTATE:nombre», o «aceptado». Deshace siempre.
+CREATE FUNCTION pg_temp.restriccion(p_sql text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE nombre text;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+    RAISE EXCEPTION USING ERRCODE = 'VT000';
+  EXCEPTION
+    WHEN SQLSTATE 'VT000' THEN RETURN 'aceptado';
+    WHEN OTHERS THEN
+      GET STACKED DIAGNOSTICS nombre = CONSTRAINT_NAME;
+      RETURN SQLSTATE || ':' || COALESCE(nombre, '');
+  END;
 END
 $$;
 
@@ -502,6 +524,63 @@ SELECT pg_temp.veredicto(
          AND d.refobjid = 'public.vt_empresas_que_observa()'::regprocedure) = 1,
   '355-P-1', 'need sigue con una sola política de escritura (la del inquilino) y la regla la usa una sola política',
   'need tiene otra política de escritura, o la regla abre otra tabla') AS resultado;
+
+-- ===========================================================================
+-- 355-T — EL TIPO DE QUIEN OBSERVA (CONTRA de #355, O-2).
+-- ===========================================================================
+\echo '355-T — con la relación vigente, el tipo de la observadora no cambia; revocada, sí'
+SET LOCAL ROLE vt_app_runtime;
+SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', t.tipo, :'GORE')) = '23514:organization_tipo_no_cambia_si_observa',
+  '355-T-1' || t.letra, 'el gobierno regional con relación vigente no pasa a «' || t.tipo || '»: 23514 organization_tipo_no_cambia_si_observa',
+  'el gobierno regional pasó a «' || t.tipo || '» con la relación vigente: ' || pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', t.tipo, :'GORE'))) AS resultado
+  FROM (VALUES ('a', 'universidad'), ('b', 'empresa'), ('c', 'operador')) AS t(letra, tipo)
+ ORDER BY t.letra;
+SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', 'universidad', :'GORE_R')) = 'aceptado',
+  '355-T-2', 'con la relación revocada, el tipo sí cambia (no hay membresías ni necesidades)',
+  'con la relación revocada el tipo no cambia: ' || pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', 'universidad', :'GORE_R'))) AS resultado;
+SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET legal_name = legal_name || %L WHERE id = %L', ' (editada)', :'GORE')) = 'aceptado',
+  '355-T-3', 'editar otra columna de la observadora sigue permitido',
+  'el disparador también frena lo que no es el tipo') AS resultado;
+RESET ROLE;
+SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', 'universidad', :'GORE')) = '23514:organization_tipo_no_cambia_si_observa',
+  '355-T-4', 'tampoco el superusuario cambia el tipo sin revocar antes',
+  'el superusuario cambió el tipo con la relación vigente') AS resultado;
+
+\echo '355-T-5 — si el tipo cambiara igual (disparador apagado), la observadora lee 0: la regla exige lectora.kind = estado'
+SAVEPOINT cambia_de_tipo;
+  ALTER TABLE organization DISABLE TRIGGER organization_tipo_no_cambia_si_observa;
+  UPDATE organization SET kind = 'universidad' WHERE id = :'GORE';
+  ALTER TABLE organization ENABLE TRIGGER organization_tipo_no_cambia_si_observa;
+  SET LOCAL ROLE vt_app_runtime;
+  SELECT pg_temp.veredicto(pg_temp.ajenas(:'GORE', 'observacion') = 0,
+    '355-T-5', 'la observadora que pasó a universidad con la relación vigente lee 0 con «observacion»',
+    'la observadora que dejó de ser del Estado sigue leyendo: ' || pg_temp.ajenas(:'GORE', 'observacion') || ' ajena(s)') AS resultado;
+  RESET ROLE;
+
+  \echo '355-M-3 — mutación: sin «lectora.kind = estado», esa observadora lee'
+  CREATE OR REPLACE FUNCTION vt_empresas_que_observa() RETURNS uuid[] LANGUAGE sql STABLE AS $$
+    SELECT CASE
+      WHEN current_setting('vt.alcance', true) IS DISTINCT FROM 'observacion' THEN '{}'::uuid[]
+      ELSE COALESCE((
+        SELECT array_agg(duena.id)
+          FROM organization lectora
+          JOIN organization duena ON duena.id <> lectora.id
+         WHERE lectora.id = NULLIF(current_setting('vt.organization_id', true), '')::uuid
+           AND duena.kind = 'empresa'
+           AND NULLIF(btrim(duena.region), '') IS NOT NULL
+           AND EXISTS (SELECT 1 FROM regional_observation ro
+                        WHERE ro.observer_organization_id = lectora.id
+                          AND ro.revoked_at IS NULL
+                          AND lower(btrim(ro.region)) = lower(btrim(duena.region)))
+      ), '{}'::uuid[])
+    END
+  $$;
+  SET LOCAL ROLE vt_app_runtime;
+  SELECT pg_temp.veredicto(pg_temp.ajenas(:'GORE', 'observacion') > 0,
+    '355-M-3', 'la suite detecta la mutación: sin el tipo de quien lee, la observadora que pasó a universidad lee',
+    'sin el tipo de quien lee sigue en 0: 355-T-5 no mide esa condición') AS resultado;
+  RESET ROLE;
+ROLLBACK TO SAVEPOINT cambia_de_tipo;
 
 -- ===========================================================================
 -- 355-C — CONTROL: LA UNIVERSIDAD LEE LO MISMO CON Y SIN LA POLÍTICA NUEVA.

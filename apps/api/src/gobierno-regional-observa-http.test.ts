@@ -70,6 +70,8 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
   let admin: { persona: string; identidad: string };
   const SID_ADMIN = randomUUID();
   let estadoSinRegion: string;
+  /** Un organismo del Estado de la región SIN membresías ni necesidades: la 0085 no le frena el tipo (O-2). */
+  let estadoSolo: string;
 
   let convertida: string;
   let borrador: string;
@@ -160,6 +162,13 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       )
     ).rows[0]!.id;
 
+    estadoSolo = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO organization (legal_name, kind, region) VALUES ($1, 'estado', $2) RETURNING id`,
+        [`${MARCA} Organismo solo`, p.region],
+      )
+    ).rows[0]!.id;
+
     convertida = await crear(
       p.sid.empresa,
       `${MARCA} ${PALABRA_DEL_TITULO} convertida`,
@@ -180,7 +189,7 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
 
   afterAll(async () => {
     try {
-      const nuestras = [...Object.values(p?.org ?? {}), estadoSinRegion].filter((id): id is string =>
+      const nuestras = [...Object.values(p?.org ?? {}), estadoSinRegion, estadoSolo].filter((id): id is string =>
         typeof id === "string" && ES_UUID.test(id),
       );
       if (nuestras.length > 0) {
@@ -193,8 +202,11 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
         );
       }
       await p?.limpiar();
-      if (estadoSinRegion) {
-        await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [estadoSinRegion]);
+      for (const id of [estadoSinRegion, estadoSolo]) {
+        if (id) {
+          await migrador.comoOrg(id, `DELETE FROM audit_event WHERE organization_id = $1`, [id]);
+          await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [id]);
+        }
       }
       if (admin) {
         await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = $1`, [admin.identidad]);
@@ -393,6 +405,27 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       expect(filas[0]).not.toHaveProperty("observada");
       expect(filas[0]).toMatchObject({ ownedByActiveOrganization: false });
       expect(filas[0]).toHaveProperty("version");
+    });
+  });
+
+  describe("T · el tipo de quien observa no cambia (CONTRA O-2)", () => {
+    const cambiarTipo = (org: string, kind: string) => enviar(`/admin/organizations/${org}`, SID_ADMIN, { kind }, "PATCH");
+    const tipo = async (org: string) =>
+      (await migrador.sinTenant<{ kind: string }>(`SELECT kind FROM organization WHERE id = $1`, [org])).rows[0]?.kind;
+
+    it("T1 · con la relación vigente, cambiarle el tipo es 409 que dice qué hacer, y el tipo sigue", async () => {
+      expect((await otorgar(estadoSolo)).status).toBe(201);
+      const res = await cambiarTipo(estadoSolo, "universidad");
+      expect(res.status, await res.clone().text()).toBe(409);
+      expect((await json<ErrorDelApi>(res)).error.message).toMatch(/Revoca primero la relación de observación/);
+      expect(await tipo(estadoSolo)).toBe("estado");
+    });
+
+    it("T2 · revocada, el tipo sí cambia (no tiene membresías ni necesidades)", async () => {
+      expect((await revocar(estadoSolo)).status).toBe(200);
+      const res = await cambiarTipo(estadoSolo, "universidad");
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect(await tipo(estadoSolo)).toBe("universidad");
     });
   });
 
