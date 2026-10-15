@@ -425,6 +425,11 @@ export const desligarParte = async (
  * RF-005. El proyecto tiene que ser VISIBLE: la clave foránea lo aceptaría
  * igual, porque las comprobaciones de integridad de PostgreSQL no atraviesan
  * RLS —medido el 05-09-2026 con la evidencia de entregables—.
+ *
+ * Desde la 0110 (#377, I-28) la base también lo exige: el disparador
+ * `agreement_project_proyecto_valido` (23503) y la política de alta piden que
+ * el proyecto sea de la organización del convenio. No se traduce: esta
+ * comprobación va antes y responde 404 al proyecto ajeno.
  */
 export const relacionarProyecto = async (
   tx: Tx,

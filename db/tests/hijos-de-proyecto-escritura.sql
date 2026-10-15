@@ -119,6 +119,18 @@ CREATE POLICY simulacion_observador ON funding_application FOR SELECT
 CREATE POLICY simulacion_observador ON agreement FOR SELECT
   USING (vt_current_org() = 'e6000000-0000-4000-8000-000000000001'::uuid);
 
+-- Esta suite mide las POLÍTICAS de la 0084. Desde la 0110 (#377, I-28) el
+-- disparador `agreement_project_proyecto_valido` corre ANTES que la política y
+-- rechazaría con 23503 (no con RLS) los vínculos a un convenio ajeno que el
+-- observador ve por la simulación (HIJ-02o, HIJ-02p, HIJ-05d). Se apaga sólo
+-- dentro de esta transacción (patrón de EMI-04); el disparador lo mide
+-- `m05-el-hijo-es-de-su-proyecto.sql`.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'agreement_project_proyecto_valido') THEN
+    ALTER TABLE agreement_project DISABLE TRIGGER agreement_project_proyecto_valido;
+  END IF;
+END $$;
+
 SET LOCAL ROLE vt_app_runtime;
 SELECT set_config('vt.identity_id', :'IDENT', true);
 

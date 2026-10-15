@@ -712,9 +712,13 @@ el acto (paso 5):
 | 0104 | `need`, `file_asset` | 10 s |
 | 0105 | `need`, `audit_event`, `ai_interaction`, `field_origin`, `meeting`, `knowledge_asset` | 10 s |
 | 0106 | ninguna fila: sólo `REVOKE`/`GRANT` sobre `need` y `challenge` | 10 s |
+| 0107 | `file_asset`, `challenge`, `meeting`, `project`, `agreement`, `funding_application`, `funding_application_item` | 10 s |
+| 0108 | `file_asset`, `deliverable`, `funding_application`, `funding_application_item` | 10 s |
+| 0109 | `project`, `milestone`, `deliverable`, `project_risk` (construye la única `project_id_org_unica`) | 10 s |
+| 0110 | `project`, `funding_application`, `agreement`, `agreement_project` | 10 s |
 
-Mientras corren, **nadie lee ni escribe necesidades, desafíos, documentos ni
-historia**: las lecturas de la aplicación esperan detrás. Si una tabla está
+Mientras corren, **nadie lee ni escribe necesidades, desafíos, documentos,
+proyectos (con sus hitos, entregables y riesgos), postulaciones ni historia**: las lecturas de la aplicación esperan detrás. Si una tabla está
 ocupada, la migración aborta entera, sin recibo, y se reintenta. La duración
 con tráfico real es NO MEDIDO.
 
@@ -747,6 +751,7 @@ ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' < docs/operacione
 | D6 | 0106: propietario de `need` y `challenge`, columnas de `need`, quién concedió qué | ver abajo |
 | D7 | 0107 (#374): documentos cuyo sujeto (desafío, reunión, proyecto, convenio, ítem de postulación) es de otra organización, por tipo; los dos CHECK de `file_asset` (`file_asset_subject_type_check` y `file_asset_un_solo_dueno`); propietario y RLS de las siete tablas que toca (`file_asset`, `challenge`, `meeting`, `project`, `agreement`, `funding_application`, `funding_application_item`) | `cruzados` 0 en todos (los huérfanos no abortan, I-20); `el_medido` true en los dos CHECK; las siete con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0107 va a mano como superusuario (§4.2) |
 | D8 | 0108 (#375): entregables cuya evidencia y ítems de postulación cuyo documento son de otra organización; las tres claves de partida (`deliverable_evidence_file_id_fkey`, `funding_application_item_file_id_fkey`, `file_asset_pkey`); propietario y RLS de las cuatro tablas que toca (`file_asset`, `deliverable`, `funding_application`, `funding_application_item`); informativos: entregables en un proyecto de otra organización, entregables e ítems que apuntan a un documento de necesidad (#375 OBS-1/OBS-2) y filas y tamaño de `file_asset` (la clave única se construye bajo ACCESS EXCLUSIVE) | `cruzados` 0 en las dos; `el_medido` true en las tres claves; las cuatro con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0108 va a mano como superusuario (§4.2). Los informativos no abortan la 0108; con entregables o ítems sobre documentos de necesidad, mover esa necesidad aborta y qué hacer lo decide el dueño |
+| D9 | 0109 (#377): hitos, entregables y riesgos de otra organización que su proyecto; las cuatro claves de partida (`milestone_project_id_fkey`, `deliverable_project_id_fkey`, `project_risk_project_id_fkey`, `project_pkey`) y las siete columnas NOT NULL de la clave; propietario y RLS de las cuatro tablas que toca (`project`, `milestone`, `deliverable`, `project_risk`); filas y tamaño de `project` (la clave única se construye bajo ACCESS EXCLUSIVE). Para la 0110 (I-28): convenios y postulaciones que enlazan un proyecto de otra organización, sus tres claves llanas de partida, las dos políticas de la 0084 que recrea y propietario y RLS de `project`, `funding_application`, `agreement` y `agreement_project` | `cruzados` 0 en los cinco (los dos de convenios y postulaciones no abortan la 0109, sí la 0110); `el_medido` true en las siete claves, las siete columnas y las dos políticas; las tablas con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0109 o la 0110 va a mano como superusuario (§4.2) |
 
 D6 decide **cómo** se aplica la 0106. Si `need` o `challenge` no son de
 `vt_migrator`, las cinco abortan por su cable trampa y van **a mano como
@@ -819,6 +824,36 @@ entonces:
   decisión (I-20, I-25), no un paso de este procedimiento.
 - La aplicación no puede hacer nada de esto: desde la 0106 no tiene `UPDATE`
   sobre `need.organization_id`.
+
+### Después de la 0109: mover un proyecto de organización
+
+> #377. Medido el 15-10 sobre un clon con las 95 (suite
+> `db/tests/m05-el-hijo-es-de-su-proyecto.sql`, casos `377-P.super-*`).
+
+`milestone`, `deliverable` y `project_risk` apuntan a `project (id,
+organization_id)` con claves compuestas, sin acción. Desde entonces:
+
+- `UPDATE project SET organization_id = …` **suelto** falla con 23503 si el
+  proyecto tiene un hito, un entregable o un riesgo, también como
+  superusuario. La aplicación no puede hacerlo en ningún caso: lo rechaza el
+  `WITH CHECK` de `project_tenant_isolation`.
+- No hay guion: ninguna operación de este runbook mueve proyectos. Si el dueño
+  lo ordena, se hace como superusuario en UNA sentencia (CTE) que mueva el
+  proyecto y sus tres tipos de hijo, contando antes y abortando si algún
+  `UPDATE` no toca exactamente lo contado (el patrón de
+  `mover-necesidad-de-organizacion.sql`). Un entregable con evidencia choca
+  además con la 0108: la evidencia es de la organización vieja. Desde la 0110
+  (I-28), una postulación con ese proyecto también choca
+  (`funding_application_proyecto_misma_organizacion`), y un convenio que lo
+  ampara no choca pero queda cruzado (el disparador sólo mira al escribir el
+  vínculo, I-20): las dos cosas van en la misma sentencia o las decide el
+  dueño.
+- Mover una NECESIDAD (`mover-necesidad-de-organizacion.sql`) no toca
+  proyectos y no choca con la 0109: el proyecto que nació de su desafío se
+  queda en su organización (es lo que ya pasaba).
+- Borrar un proyecto (sólo propietario o superusuario; la aplicación no tiene
+  `DELETE`) sigue borrando sus hijos: la cascada es de la clave llana, que se
+  conserva.
 
 ### Después de la 0105: los guiones sin inquilino
 

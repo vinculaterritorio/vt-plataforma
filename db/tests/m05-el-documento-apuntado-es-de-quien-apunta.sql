@@ -466,8 +466,12 @@ SELECT pg_temp.espera('375-P.super-item-mueve', 'el superusuario pasa el ítem d
 SELECT pg_temp.espera('375-P.super-entrega', 'el superusuario pone la evidencia de A en el entregable de C',
   pg_temp.intento(NULL, '', NULL, ARRAY[pg_temp.entrega(:'E_C', :'F_PA')]),
   'rechazado-23503-deliverable_evidencia_misma_organizacion') AS resultado;
-SELECT pg_temp.espera('375-P.super-entregable-org', 'el superusuario pasa el entregable entregado de A (con su evidencia) a C',
-  pg_temp.intento(NULL, '', NULL, ARRAY[format('UPDATE deliverable SET organization_id = %L WHERE id = %L', :'ORG_C', :'E_A2')]),
+-- Con su proyecto: desde la 0109 (#377) el entregable es además de la
+-- organización de su proyecto, y pasarlo a C sin moverlo de proyecto chocaría
+-- también con `deliverable_misma_organizacion_que_su_proyecto`. Pasándolo al
+-- proyecto de C, la única clave que lo frena es la de la evidencia.
+SELECT pg_temp.espera('375-P.super-entregable-org', 'el superusuario pasa el entregable entregado de A (con su evidencia) a C y a su proyecto',
+  pg_temp.intento(NULL, '', NULL, ARRAY[format('UPDATE deliverable SET organization_id = %L, project_id = %L WHERE id = %L', :'ORG_C', :'P_C', :'E_A2')]),
   'rechazado-23503-deliverable_evidencia_misma_organizacion') AS resultado;
 -- El lado referenciado del entregable: mover la evidencia de organización. La
 -- 0107 lo frena antes (el documento tiene sujeto); para medir la CLAVE, el
@@ -496,12 +500,15 @@ SELECT pg_temp.espera('375-P.limite-postulacion', 'LÍMITE (I-20): el superusuar
   pg_temp.intento(NULL, '', NULL, ARRAY[format('UPDATE funding_application SET organization_id = %L WHERE id = %L', :'ORG_C', :'FA_A')]),
   'aceptado') AS resultado;
 SET LOCAL ROLE vt_app_runtime;
--- Límite escrito en la 0108: que el entregable sea de la organización de su
--- proyecto no lo exige la base (clave llana a project). Fuera de #375.
-SELECT pg_temp.espera('375-P.limite-proyecto', 'LÍMITE: C da de alta un entregable suyo, sin evidencia, en el proyecto de A',
+-- Límite escrito en la 0108 y cerrado por la 0109 (#377): que el entregable
+-- sea de la organización de su proyecto lo exige ahora la clave compuesta
+-- `deliverable_misma_organizacion_que_su_proyecto`. El caso cambió a propósito
+-- de «aceptado» a este rechazo; la suite de la 0109 es
+-- `m05-el-hijo-es-de-su-proyecto.sql`.
+SELECT pg_temp.espera('375-P.limite-proyecto', 'desde la 0109: C da de alta un entregable suyo, sin evidencia, en el proyecto de A',
   pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
     format('INSERT INTO deliverable (project_id, organization_id, title) VALUES (%L, %L, %L)', :'P_A', :'ORG_C', 'En proyecto ajeno')]),
-  'aceptado') AS resultado;
+  'rechazado-23503-deliverable_misma_organizacion_que_su_proyecto') AS resultado;
 
 -- ===========================================================================
 -- L · lo que no se rompe.

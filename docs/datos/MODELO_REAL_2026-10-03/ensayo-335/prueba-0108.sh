@@ -47,6 +47,9 @@
 #   las cuatro sentencias de «CÓMO SE REVIERTE» de su cabecera, y se borra su
 #   recibo. Si después de revertir queda alguna pieza, se niega (exit 2).
 #   Sólo escribe en bases vt_335_u*, que crea y borra.
+#   Desde la 0109 (#377) la suite espera la 0109 en la plantilla (su caso
+#   375-P.limite-proyecto pasó a RECHAZA): una plantilla sin ella da ese caso en
+#   FALLA en las dos corridas y cambia las cuentas de abajo.
 set -uo pipefail
 . "${LIB_335:-$(dirname "${BASH_SOURCE[0]}")/lib.sh}"
 # lib.sh calcula la raíz con tres «..» (la carpeta vivía fuera del árbol): aquí son cuatro.
