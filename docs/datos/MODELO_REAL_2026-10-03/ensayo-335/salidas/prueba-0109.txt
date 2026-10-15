@@ -1,10 +1,11 @@
+la plantilla vt_335_m0 trae la 0110: se revierte en la copia vt_335_w0
 la plantilla vt_335_m0 trae la 0109 (4 piezas): se revierte en la copia vt_335_w0
 plantilla vt_335_w0: proyectos/hitos/entregables/riesgos = 6/12/12/12; 94 recibos
 ════ 0109 con un hito, un entregable Y un riesgo de otra organización que su proyecto (H-1, I-25) ════
    PASA  la siembra dejó exactamente un hito, un entregable y un riesgo violadores
    PASA  control: vt_migrator sin inquilino ve 0 hitos (la RLS forzada lo ciega)
-      │ psql:<stdin>:257: ERROR:  0109: 1 hito(s), 1 entregable(s) y 1 riesgo(s) son de otra organización que su proyecto.
-      │ DETAIL:  hito 1fa9c059-ec1d-4d41-b33b-4fe43f310fb6 (organización 00000000-0000-4000-8000-000000000004) → proyecto 5c70634c-db80-46a2-bd0f-ad080aef982f (organización 00000000-0000-4000-8000-000000000003) | entregable 4ecb8773-7050-44d9-8a2c-eba27308eecd (organización 00000000-0000-4000-8000-000000000004) → proyecto 5e343c26-c6fb-4ecb-87ba-00419909048c (organización 00000000-0000-4000-8000-000000000003) | riesgo 1227a604-0ef7-470d-834e-580260be1852 (organización 00000000-0000-4000-8000-000000000004) → proyecto 5e343c26-c6fb-4ecb-87ba-00419909048c (organización 00000000-0000-4000-8000-000000000003)
+      │ psql:<stdin>:259: ERROR:  0109: 1 hito(s), 1 entregable(s) y 1 riesgo(s) son de otra organización que su proyecto.
+      │ DETAIL:  hito 0ef5f339-d273-47ae-9151-93156bf3410e (organización 00000000-0000-4000-8000-000000000004) → proyecto 34d1da89-ea08-4700-9817-635b8147ff21 (organización 00000000-0000-4000-8000-000000000003) | entregable 34f2bbe0-e0e3-411b-8089-372e8ecaa5e5 (organización 00000000-0000-4000-8000-000000000004) → proyecto 50e4ca21-3bd2-4869-9270-7c22fa99a105 (organización 00000000-0000-4000-8000-000000000003) | riesgo 659ce0a9-0458-4c10-8bb0-bab206f12300 (organización 00000000-0000-4000-8000-000000000004) → proyecto 34d1da89-ea08-4700-9817-635b8147ff21 (organización 00000000-0000-4000-8000-000000000003)
    PASA  0109 aborta (rc ≠ 0)
    PASA  …con el mensaje de la 0109: 1 hito, 1 entregable y 1 riesgo
    PASA  …y el DETAIL nombra los tres por identificador
@@ -27,6 +28,7 @@ plantilla vt_335_w0: proyectos/hitos/entregables/riesgos = 6/12/12/12; 94 recibo
    PASA  sin la clave llana del entregable (se pierde la cascada): aborta
    PASA  las claves atadas a OTRO índice único (mismas columnas, creado antes): por conindid: aborta
    PASA  control: la misma mutación SIN la condición conindid ENTRA (por eso está)
+   PASA  H-1: el superusuario apaga los disparadores de milestone (DISABLE TRIGGER ALL): aborta
 ════ el paso 0 exige las claves de partida y las columnas medidas ════
    PASA  la clave llana del riesgo sin ON DELETE CASCADE: aborta antes de tocar nada
    PASA  deliverable.organization_id sin NOT NULL (la clave MATCH SIMPLE no miraría): aborta antes de tocar nada
@@ -42,11 +44,11 @@ plantilla vt_335_w0: proyectos/hitos/entregables/riesgos = 6/12/12/12; 94 recibo
    PASA  una única y tres claves compuestas
    PASA  control: vt_migrator sin inquilino vuelve a ver 0 hitos
    PASA  borrar un proyecto de ensayo (superusuario) sigue borrando sus hijos: la cascada de la clave llana
-════ la suite sobre la cadena SIN la 0109 sale en rojo ════
-   HEAD → cambian: 377-E1 377-E2.milestone 377-E2.deliverable 377-E2.project_risk 377-X.hito-alta 377-X.entregable-alta 377-X.riesgo-alta 377-X.hito-update 377-X.entregable-update 377-X.riesgo-update 377-X.hito-on-conflict 377-X.entregable-on-conflict 377-X.riesgo-on-conflict 377-X.hito-mixto 377-X.entregable-mixto 377-X.riesgo-mixto 377-S.admisibilidad 377-S.region 377-S.matching 377-S.invitacion 377-S.plataforma 377-S.E-hito 377-S.E-riesgo 377-P.mig-hito 377-P.mig-entregable 377-P.mig-riesgo 377-P.super-hito 377-P.super-entregable 377-P.super-riesgo 377-P.super-hito-org 377-P.super-entregable-org 377-P.super-riesgo-org 377-P.super-proyecto-con-hito 377-P.super-proyecto-con-entregable 377-P.super-proyecto-con-riesgo 
-   PASA  sin la 0109 dan FALLA 35 casos: E1, E2 (3), X (12), S (7), P (12)
+════ la suite sobre la cadena SIN la 0109 (ni la 0110) sale en rojo ════
+   HEAD → cambian: 377-E1 377-E2.milestone 377-E2.deliverable 377-E2.project_risk 377-E5 377-E6 377-E7 377-X.hito-alta 377-X.entregable-alta 377-X.riesgo-alta 377-X.hito-update 377-X.entregable-update 377-X.riesgo-update 377-X.hito-on-conflict 377-X.entregable-on-conflict 377-X.riesgo-on-conflict 377-X.hito-mixto 377-X.entregable-mixto 377-X.riesgo-mixto 377-S.admisibilidad 377-S.region 377-S.matching 377-S.invitacion 377-S.plataforma 377-S.E-hito 377-S.E-riesgo 377-P.mig-hito 377-P.mig-entregable 377-P.mig-riesgo 377-P.super-hito 377-P.super-entregable 377-P.super-riesgo 377-P.super-hito-org 377-P.super-entregable-org 377-P.super-riesgo-org 377-P.super-proyecto-con-hito 377-P.super-proyecto-con-entregable 377-P.super-proyecto-con-riesgo 377-P.limite-convenio 377-P.limite-postulacion 377-Q.postulacion-update 377-Q.postulacion-mixta 377-Q.convenio-mixto 377-Q.convenio-plataforma 377-Q.postulacion-admisibilidad 377-Q.convenio-politica 377-Q.mig-convenio 377-Q.mig-postulacion 377-Q.super-convenio 377-Q.super-convenio-cambia 377-Q.super-postulacion-org 377-Q.super-proyecto-con-postulacion 
+   PASA  sin la 0109 ni la 0110 dan FALLA 52 casos: los 35 de la 0109 (E1, E2 (3), X (12), S (7), P (12)) y los 17 de la 0110
 ════ mutaciones de control de la suite ════
-   PASA  sin mutar, la suite da todo PASA (65 de 65)
+   PASA  sin mutar, la suite da todo PASA (88 de 88)
    mH → cambian: 377-E2.milestone 377-X.hito-alta 377-X.hito-update 377-X.hito-on-conflict 377-X.hito-mixto 377-S.E-hito 377-P.mig-hito 377-P.super-hito 377-P.super-hito-org 377-P.super-proyecto-con-hito 
    PASA  mH cambia exactamente: 377-E2.milestone 377-X.hito-alta 377-X.hito-update 377-X.hito-on-conflict 377-X.hito-mixto 377-S.E-hito 377-P.mig-hito 377-P.super-hito 377-P.super-hito-org 377-P.super-proyecto-con-hito 
    mR → cambian: 377-E2.project_risk 377-X.riesgo-alta 377-X.riesgo-update 377-X.riesgo-on-conflict 377-X.riesgo-mixto 377-S.E-riesgo 377-P.mig-riesgo 377-P.super-riesgo 377-P.super-riesgo-org 377-P.super-proyecto-con-riesgo 
@@ -54,4 +56,4 @@ plantilla vt_335_w0: proyectos/hitos/entregables/riesgos = 6/12/12/12; 94 recibo
    mK → cambian: 377-E2.deliverable 377-P.super-proyecto-con-entregable 
    PASA  mK cambia exactamente: 377-E2.deliverable 377-P.super-proyecto-con-entregable 
    PASA  mP (todos leen los proyectos): la precondición ABORTA la suite (rc ≠ 0) antes de los casos
-prueba de la 0109: 0 fallan | 40 pasan
+prueba de la 0109: 0 fallan | 41 pasan
