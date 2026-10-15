@@ -394,7 +394,7 @@ SELECT pg_temp.espera('374-R.espacio', 'tipo escrito «challenge » (espacio fin
   pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[pg_temp.adjunta(:'ORG_C', 'challenge ', :'DD', :'IDE1', 'g.txt')]),
   'rechazado-23514-file_asset_subject_type_check') AS resultado;
 SELECT pg_temp.espera('374-R.nbsp', 'tipo escrito «agreement» con U+00A0: lo rechaza el CHECK',
-  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[pg_temp.adjunta(:'ORG_C', E'agreement ', :'G_A', :'IDE1', 'g.txt')]),
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[pg_temp.adjunta(:'ORG_C', E'agreement\u00a0', :'G_A', :'IDE1', 'g.txt')]),
   'rechazado-23514-file_asset_subject_type_check') AS resultado;
 SELECT pg_temp.espera('374-R.inventado', 'tipo inventado «funding_item»: lo rechaza el CHECK',
   pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[pg_temp.adjunta(:'ORG_A', 'funding_item', :'IT_A', :'IDE1', 'g.txt')]),
