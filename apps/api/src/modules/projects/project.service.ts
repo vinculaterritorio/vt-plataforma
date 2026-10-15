@@ -445,7 +445,16 @@ const marcarActividad = async (t: Tx, projectId: string): Promise<void> => {
   await t.query(`UPDATE project SET updated_at = now() WHERE id = $1`, [projectId]);
 };
 
-/** Proyecto visible o 404. Se usa antes de crear cualquier hijo. */
+/**
+ * Proyecto visible o 404. Se usa antes de crear cualquier hijo.
+ *
+ * Desde la 0109 (#377) la base también lo exige: el hito, el entregable y el
+ * riesgo son de la organización de su proyecto (claves compuestas
+ * `<tabla>_misma_organizacion_que_su_proyecto`, 23503). No se traduce: esta
+ * comprobación va antes y responde 404 al proyecto ajeno, y el hijo se escribe
+ * con `ctx.organizationId`; quien escriba sin ella recibe un 500, no un hijo
+ * colgado de un proyecto ajeno (`m05-el-hijo-es-de-su-proyecto.sql`).
+ */
 const exigirProyecto = async (t: Tx, projectId: string): Promise<Row> =>
   (await leerProyecto(t, projectId)) ?? noEncontrado();
 

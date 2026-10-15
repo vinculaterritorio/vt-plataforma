@@ -1,5 +1,5 @@
 -- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
--- la 0107 (#374) y de la 0108 (#375), en
+-- la 0107 (#374), de la 0108 (#375) y de la 0109 (#377), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
@@ -46,6 +46,17 @@
 --       mover esa necesidad de organización aborta; lo decide el dueño), y
 --       filas y tamaño de `file_asset`, para estimar cuánto dura la clave
 --       única bajo ACCESS EXCLUSIVE.
+--   D9: `cruzados` 0 en hitos, entregables y riesgos (0109, #377: el hijo es
+--       de otra organización que su proyecto; no hay huérfanos: la clave
+--       llana lo impide); `el_medido` true en las cuatro claves de partida
+--       (`milestone_project_id_fkey`, `deliverable_project_id_fkey`,
+--       `project_risk_project_id_fkey`, `project_pkey`) y en las siete
+--       columnas NOT NULL de la clave; y las cuatro tablas que toca la 0109
+--       (`project`, `milestone`, `deliverable`, `project_risk`) con
+--       propietario conocido, RLS habilitada y forzada. Informativos (no
+--       abortan la 0109, decisión del dueño): convenios y postulaciones que
+--       enlazan un proyecto de otra organización; y filas y tamaño de
+--       `project`, para estimar la clave única bajo ACCESS EXCLUSIVE.
 BEGIN READ ONLY;
 -- 0102 (D1): desafíos colgados de una necesidad de OTRA organización. Tiene que salir 0.
 SELECT 'D1 desafíos cruzados' AS que, count(*) AS n
@@ -159,7 +170,7 @@ SELECT 'D8 ítems de postulación con documento' AS que,
   JOIN funding_application a ON a.id = i.application_id
   JOIN file_asset f ON f.id = i.file_id;
 -- D8, informativo (no aborta la 0108): entregables cuya organización no es la
--- de su proyecto.
+-- de su proyecto. Desde la 0109 (#377) sí aborta aquella: lo cuenta D9.
 SELECT 'D8 entregables en un proyecto de otra organización (informativo)' AS que, count(*) AS n
   FROM deliverable d JOIN project p ON p.id = d.project_id
  WHERE p.organization_id <> d.organization_id;
@@ -201,6 +212,58 @@ SELECT 'D8 clave ' || e.nombre AS que,
 SELECT 'D8 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
        c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
   FROM (VALUES ('file_asset'), ('deliverable'), ('funding_application'), ('funding_application_item')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
+-- 0109 (D9, #377): hitos, entregables y riesgos de OTRA organización que su
+-- proyecto. `cruzados` tiene que salir 0 en los tres.
+SELECT 'D9 hitos' AS que, count(*) FILTER (WHERE p.organization_id <> h.organization_id) AS cruzados, count(*) AS total
+  FROM milestone h JOIN project p ON p.id = h.project_id;
+SELECT 'D9 entregables' AS que, count(*) FILTER (WHERE p.organization_id <> d.organization_id) AS cruzados, count(*) AS total
+  FROM deliverable d JOIN project p ON p.id = d.project_id;
+SELECT 'D9 riesgos' AS que, count(*) FILTER (WHERE p.organization_id <> r.organization_id) AS cruzados, count(*) AS total
+  FROM project_risk r JOIN project p ON p.id = r.project_id;
+-- D9, informativo (no aborta la 0109; si un convenio o una postulación de una
+-- organización puede amparar el proyecto de otra lo decide el dueño).
+SELECT 'D9 convenios que enlazan un proyecto de otra organización (informativo)' AS que, count(*) AS n
+  FROM agreement_project ap JOIN agreement a ON a.id = ap.agreement_id JOIN project p ON p.id = ap.project_id
+ WHERE a.organization_id <> p.organization_id;
+SELECT 'D9 postulaciones para un proyecto de otra organización (informativo)' AS que, count(*) AS n
+  FROM funding_application fa JOIN project p ON p.id = fa.project_id
+ WHERE fa.organization_id <> p.organization_id;
+-- D9, para estimar la ventana: la 0109 construye `project_id_org_unica` bajo
+-- ACCESS EXCLUSIVE (nadie lee ni escribe proyectos mientras tanto).
+SELECT 'D9 tamaño de project' AS que, count(*) AS filas,
+       pg_relation_size('public.project') AS bytes_monton,
+       pg_size_pretty(pg_relation_size('public.project')) AS monton
+  FROM project;
+-- D9: las cuatro claves de partida tienen que ser exactamente las que exige el
+-- paso 0 de la 0109. `el_medido` true en las cuatro, y que salgan las cuatro.
+SELECT 'D9 clave ' || e.nombre AS que,
+       COALESCE(pg_get_constraintdef(k.oid) = e.definicion, false) AS el_medido
+  FROM (VALUES
+          ('milestone', 'milestone_project_id_fkey', 'FOREIGN KEY (project_id) REFERENCES project(id) ON DELETE CASCADE'),
+          ('deliverable', 'deliverable_project_id_fkey', 'FOREIGN KEY (project_id) REFERENCES project(id) ON DELETE CASCADE'),
+          ('project_risk', 'project_risk_project_id_fkey', 'FOREIGN KEY (project_id) REFERENCES project(id) ON DELETE CASCADE'),
+          ('project', 'project_pkey', 'PRIMARY KEY (id)')
+       ) AS e(tabla, nombre, definicion)
+  LEFT JOIN pg_class c ON c.relname = e.tabla AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+  LEFT JOIN pg_constraint k ON k.conrelid = c.oid AND k.conname = e.nombre
+ ORDER BY 1;
+-- D9: las siete columnas de la clave, NOT NULL. `el_medido` true en las siete.
+SELECT 'D9 columna ' || e.tabla || '.' || e.columna AS que, COALESCE(a.attnotnull, false) AS el_medido
+  FROM (VALUES ('milestone', 'project_id'), ('milestone', 'organization_id'),
+               ('deliverable', 'project_id'), ('deliverable', 'organization_id'),
+               ('project_risk', 'project_id'), ('project_risk', 'organization_id'),
+               ('project', 'organization_id')) AS e(tabla, columna)
+  LEFT JOIN pg_class c ON c.relname = e.tabla AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+  LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = e.columna AND NOT a.attisdropped
+ ORDER BY 1;
+-- D9: propietario y RLS de las cuatro tablas que la 0109 bloquea y desfuerza.
+-- Tienen que salir las cuatro, con `habilitada` y `forzada` true; si el
+-- propietario no es vt_migrator, la 0109 va a mano como superusuario (§4.2).
+SELECT 'D9 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('project'), ('milestone'), ('deliverable'), ('project_risk')) AS t(relname)
   LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
  ORDER BY 2;
 ROLLBACK;
