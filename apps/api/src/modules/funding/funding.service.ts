@@ -472,6 +472,9 @@ export const crearPostulacion = async (
     if (!title) validacion("La postulación necesita un título.");
     await exigirConvocatoria(t, callId);
 
+    // Proyecto visible = propio. Desde la 0110 (#377, I-28) la base también lo
+    // exige (`funding_application_proyecto_misma_organizacion`, 23503); no se
+    // traduce: esto va antes y responde 404 al proyecto ajeno.
     if (input.projectId) {
       const proyecto = rows(
         await t.query(`SELECT 1 FROM project WHERE id = $1`, [input.projectId]),

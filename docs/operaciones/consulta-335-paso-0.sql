@@ -1,5 +1,5 @@
 -- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
--- la 0107 (#374), de la 0108 (#375) y de la 0109 (#377), en
+-- la 0107 (#374), de la 0108 (#375) y de la 0109 y la 0110 (#377), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
@@ -56,10 +56,14 @@
 --       `project_risk_project_id_fkey`, `project_pkey`) y en las siete
 --       columnas NOT NULL de la clave; y las cuatro tablas que toca la 0109
 --       (`project`, `milestone`, `deliverable`, `project_risk`) con
---       propietario conocido, RLS habilitada y forzada. Informativos (no
---       abortan la 0109, decisión del dueño): convenios y postulaciones que
---       enlazan un proyecto de otra organización; y filas y tamaño de
---       `project`, para estimar la clave única bajo ACCESS EXCLUSIVE.
+--       propietario conocido, RLS habilitada y forzada. Para la 0110 (I-28):
+--       `cruzados` 0 en convenios y postulaciones que enlazan un proyecto de
+--       otra organización (no abortan la 0109, sí la 0110), `el_medido` true
+--       en sus tres claves llanas de partida y en sus dos políticas de la
+--       0084, y las cuatro tablas que toca (`project`, `funding_application`,
+--       `agreement`, `agreement_project`) con RLS habilitada y forzada. Y
+--       filas y tamaño de `project`, para estimar la clave única bajo ACCESS
+--       EXCLUSIVE.
 BEGIN READ ONLY;
 -- Sin superusuario ni BYPASSRLS, la RLS forzada esconde filas y cada recuento
 -- sale 0 sin error: un «0 cruzados» falso (CONTRA de #377, H-2). Con
@@ -230,14 +234,39 @@ SELECT 'D9 entregables' AS que, count(*) FILTER (WHERE p.organization_id <> d.or
   FROM deliverable d JOIN project p ON p.id = d.project_id;
 SELECT 'D9 riesgos' AS que, count(*) FILTER (WHERE p.organization_id <> r.organization_id) AS cruzados, count(*) AS total
   FROM project_risk r JOIN project p ON p.id = r.project_id;
--- D9, informativo (no aborta la 0109; si un convenio o una postulación de una
--- organización puede amparar el proyecto de otra lo decide el dueño).
-SELECT 'D9 convenios que enlazan un proyecto de otra organización (informativo)' AS que, count(*) AS n
-  FROM agreement_project ap JOIN agreement a ON a.id = ap.agreement_id JOIN project p ON p.id = ap.project_id
- WHERE a.organization_id <> p.organization_id;
-SELECT 'D9 postulaciones para un proyecto de otra organización (informativo)' AS que, count(*) AS n
-  FROM funding_application fa JOIN project p ON p.id = fa.project_id
- WHERE fa.organization_id <> p.organization_id;
+-- D9, para la 0110 (I-28; no abortan la 0109, sí la 0110): convenios y
+-- postulaciones que enlazan un proyecto de otra organización. `cruzados` tiene
+-- que salir 0 en los dos.
+SELECT 'D9 convenios con un proyecto de otra organización (0110)' AS que,
+       count(*) FILTER (WHERE a.organization_id <> p.organization_id) AS cruzados, count(*) AS total
+  FROM agreement_project ap JOIN agreement a ON a.id = ap.agreement_id JOIN project p ON p.id = ap.project_id;
+SELECT 'D9 postulaciones con un proyecto de otra organización (0110)' AS que,
+       count(*) FILTER (WHERE fa.organization_id <> p.organization_id) AS cruzados, count(*) AS total
+  FROM funding_application fa JOIN project p ON p.id = fa.project_id;
+-- D9, para la 0110: sus claves llanas de partida y las dos políticas de la
+-- 0084 que recrea. `el_medido` true en las cinco, y que salgan las cinco.
+SELECT 'D9 clave ' || e.nombre AS que,
+       COALESCE(pg_get_constraintdef(k.oid) = e.definicion, false) AS el_medido
+  FROM (VALUES
+          ('funding_application', 'funding_application_project_id_fkey', 'FOREIGN KEY (project_id) REFERENCES project(id)'),
+          ('agreement_project', 'agreement_project_project_id_fkey', 'FOREIGN KEY (project_id) REFERENCES project(id) ON DELETE CASCADE'),
+          ('agreement_project', 'agreement_project_agreement_id_fkey', 'FOREIGN KEY (agreement_id) REFERENCES agreement(id) ON DELETE CASCADE')
+       ) AS e(tabla, nombre, definicion)
+  LEFT JOIN pg_class c ON c.relname = e.tabla AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+  LEFT JOIN pg_constraint k ON k.conrelid = c.oid AND k.conname = e.nombre
+ ORDER BY 1;
+SELECT 'D9 política ' || e.nombre AS que,
+       COALESCE(pg_get_expr(p.polwithcheck, p.polrelid) = '(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))', false) AS el_medido
+  FROM (VALUES ('agreement_project_lo_vincula_la_duena'), ('agreement_project_lo_cambia_la_duena')) AS e(nombre)
+  LEFT JOIN pg_policy p ON p.polrelid = 'public.agreement_project'::regclass AND p.polname = e.nombre
+ ORDER BY 1;
+SELECT 'D9 dueño (0110)' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('project'), ('funding_application'), ('agreement'), ('agreement_project')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
 -- D9, para estimar la ventana: la 0109 construye `project_id_org_unica` bajo
 -- ACCESS EXCLUSIVE (nadie lee ni escribe proyectos mientras tanto).
 SELECT 'D9 tamaño de project' AS que, count(*) AS filas,

@@ -50,6 +50,10 @@ set -uo pipefail
 REPO="${REPO_335:-$(cd "$F2/../../../.." && pwd)}"
 PLANTILLA="${1:?uso: prueba-0109.sh <plantilla vt_335_*>}"; solo335 "$PLANTILLA"
 M109=$(ls "$REPO"/db/migrations/0109_*.sql)
+# La 0110 (#377, I-28) cuelga de la única de la 0109: si la plantilla la trae,
+# se revierte antes; y la suite, que mide las dos, corre sus mutaciones con la
+# 0110 aplicada encima.
+M110=$(ls "$REPO"/db/migrations/0110_*.sql 2>/dev/null || true)
 SUITE="$REPO/db/tests/m05-el-hijo-es-de-su-proyecto.sql"
 B=vt_335_w
 TABLAS="'project','milestone','deliverable','project_risk'"
@@ -81,6 +85,25 @@ NOMBRE_PERSONAL='Informe-de-Juana-Perez-RUT-11111111-1'
 # Plantilla con hitos, entregables y riesgos VÁLIDOS en cantidad: sobre dos
 # filas el recuento no distingue «miró y está limpio» de «no miró».
 clonar "$PLANTILLA" ${B}0 >/dev/null
+# Si la plantilla ya trae la 0110, se revierte primero (cabecera de la 0110).
+if [ "$(uno ${B}0 "SELECT count(*) FROM pg_constraint WHERE conname = 'funding_application_proyecto_misma_organizacion'")" != "0" ]; then
+  echo "la plantilla $PLANTILLA trae la 0110: se revierte en la copia ${B}0"
+  sup ${B}0 -q -v ON_ERROR_STOP=1 <<'SQL' >/dev/null || exit 1
+BEGIN;
+DROP TRIGGER IF EXISTS agreement_project_proyecto_valido ON agreement_project;
+DROP FUNCTION IF EXISTS vt_agreement_project_proyecto_valido();
+ALTER TABLE funding_application DROP CONSTRAINT IF EXISTS funding_application_proyecto_misma_organizacion;
+DROP POLICY IF EXISTS agreement_project_lo_vincula_la_duena ON agreement_project;
+CREATE POLICY agreement_project_lo_vincula_la_duena ON agreement_project FOR INSERT
+  WITH CHECK (EXISTS (SELECT 1 FROM agreement a WHERE a.id = agreement_id AND a.organization_id = vt_current_org()));
+DROP POLICY IF EXISTS agreement_project_lo_cambia_la_duena ON agreement_project;
+CREATE POLICY agreement_project_lo_cambia_la_duena ON agreement_project FOR UPDATE
+  USING      (EXISTS (SELECT 1 FROM agreement a WHERE a.id = agreement_id AND a.organization_id = vt_current_org()))
+  WITH CHECK (EXISTS (SELECT 1 FROM agreement a WHERE a.id = agreement_id AND a.organization_id = vt_current_org()));
+DELETE FROM schema_migration WHERE nombre LIKE '0110\_%';
+COMMIT;
+SQL
+fi
 # Si la plantilla ya trae la 0109, se revierte en la copia (cabecera de la 0109).
 if [ "$(piezas ${B}0)" != "0" ]; then
   echo "la plantilla $PLANTILLA trae la 0109 ($(piezas ${B}0) piezas): se revierte en la copia ${B}0"
@@ -244,12 +267,13 @@ espera "control: vt_migrator sin inquilino vuelve a ver 0 hitos" "$([ "$(como_mi
 espera "borrar un proyecto de ensayo (superusuario) sigue borrando sus hijos: la cascada de la clave llana" \
   "$(sup ${B}8 -q -v ON_ERROR_STOP=1 -c "BEGIN; DELETE FROM project WHERE title = 'Ensayo 0109 · 1'; ROLLBACK;" >/dev/null 2>&1; echo $?)"
 
-echo "════ la suite sobre la cadena SIN la 0109 sale en rojo ════"
+echo "════ la suite sobre la cadena SIN la 0109 (ni la 0110) sale en rojo ════"
 c=$(cambian ${B}0); echo "   HEAD → cambian: $c"
-espera "sin la 0109 dan FALLA 35 casos: E1, E2 (3), X (12), S (7), P (12)" \
-  "$([ "$(echo "$c" | wc -w)" = "35" ] && echo "$c" | grep -q '377-X.entregable-alta' && echo "$c" | grep -q '377-S.plataforma' && echo "$c" | grep -q '377-P.super-proyecto-con-riesgo'; echo $?)"
+espera "sin la 0109 ni la 0110 dan FALLA 52 casos: los 35 de la 0109 (E1, E2 (3), X (12), S (7), P (12)) y los 17 de la 0110" \
+  "$([ "$(echo "$c" | wc -w)" = "52" ] && echo "$c" | grep -q '377-X.entregable-alta' && echo "$c" | grep -q '377-S.plataforma' && echo "$c" | grep -q '377-P.super-proyecto-con-riesgo'; echo $?)"
 
 echo "════ mutaciones de control de la suite ════"
+[ -n "$M110" ] && { aplica ${B}8 vt_migrator "$M110" >/dev/null || echo "✗ la 0110 no aplicó sobre ${B}8"; }
 base_v=$(veredictos ${B}8 | sort)
 espera "sin mutar, la suite da todo PASA ($(echo "$base_v" | grep -c '^PASA') de $TOTAL)" \
   "$([ "$(echo "$base_v" | grep -c '^PASA')" = "$TOTAL" ] && ! echo "$base_v" | grep -q '^FALLA'; echo $?)"
