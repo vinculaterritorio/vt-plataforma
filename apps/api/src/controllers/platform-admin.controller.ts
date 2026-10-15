@@ -62,6 +62,13 @@ import { loadOidcConfig, OidcConfigError, type OidcConfig } from "../auth/oidc.c
 import { oidcIsLocalMock } from "../modules/auth/oidc.config";
 import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
 import { importarOrganizaciones } from "../modules/organizaciones/ingesta.service";
+import { enPlataforma } from "./plataforma";
+import {
+  otorgarObservacion,
+  revocarObservacion,
+  RechazoDeObservacion,
+  type RelacionDeObservacion,
+} from "../modules/observacion-regional/observacion-regional.service";
 import {
   conLaReglaDeLaBase,
   exigirRolDelTipo,
@@ -662,6 +669,98 @@ export class PlatformAdminController {
         correlationId: cid(req),
       },
     });
+  }
+
+  /**
+   * #355 (interina I-29; migración 0112): la administración de la plataforma
+   * marca a un organismo del Estado como GOBIERNO REGIONAL que observa su
+   * región. Con esa relación vigente, y sólo con ella, lee en sólo lectura las
+   * necesidades `converted` de las empresas de esa región, con ficha mínima
+   * (`needs.controller.ts`, `comoNecesidadObservada`). CORFO, SERCOTEC y la
+   * Secretaría Técnica no leen nada por esta vía.
+   *
+   * La organización es la de la RUTA y la elige quien administra; el cuerpo no
+   * lleva nada: la región se copia de la ficha de la organización y el sello es
+   * la identidad de la sesión (ADR-026). La bitácora queda en la organización
+   * AFECTADA, como el alta de membresía de más abajo, con sólo identificadores
+   * (CLAVES_DE_DETALLE): la región es texto y no entra.
+   */
+  @Post("organizations/:id/regional-observation")
+  @HttpCode(201)
+  @RequirePolicy("platform.admin")
+  async grantRegionalObservation(@Param("id") id: string, @Req() req: Request) {
+    return this.observacion(req, id, "RegionalObservationGranted", otorgarObservacion);
+  }
+
+  /** #355: revocar la relación. Lee 0 al instante; no se borra: queda la historia. */
+  @Post("organizations/:id/regional-observation/actions/revoke")
+  @HttpCode(200)
+  @RequirePolicy("platform.admin")
+  async revokeRegionalObservation(@Param("id") id: string, @Req() req: Request) {
+    return this.observacion(req, id, "RegionalObservationRevoked", revocarObservacion);
+  }
+
+  private async observacion(
+    req: Request,
+    organizationId: string,
+    evento: "RegionalObservationGranted" | "RegionalObservationRevoked",
+    acto: (tx: Tx, organizationId: string) => Promise<RelacionDeObservacion>,
+  ): Promise<RelacionDeObservacion> {
+    try {
+      return await enPlataforma(req, async (tx, ctx) => {
+        const relacion = await acto(tx, organizationId);
+        await registrarEvento(
+          tx,
+          { ...ctx, organizationId },
+          {
+            eventType: evento,
+            subjectType: "regional_observation",
+            subjectId: relacion.regionalObservationId,
+            detail: { organizationId },
+          },
+        );
+        return relacion;
+      });
+    } catch (error) {
+      if (!(error instanceof RechazoDeObservacion)) throw error;
+      const cuerpo = (code: string, message: string) => ({ error: { code, message, correlationId: cid(req) } });
+      switch (error.motivo) {
+        case "no_existe":
+          throw new NotFoundException(
+            cuerpo("VT_NOT_FOUND", "Esa organización no está en el directorio. Vuelve al listado de organizaciones y elígela de nuevo."),
+          );
+        case "no_es_del_estado":
+          throw new ConflictException(
+            cuerpo(
+              "VT_CONFLICT",
+              "Sólo un organismo del Estado puede observar su región, y esta organización no lo es. " +
+                "Si es el gobierno regional, corrige primero su tipo en la ficha.",
+            ),
+          );
+        case "sin_region":
+          throw new ConflictException(
+            cuerpo(
+              "VT_CONFLICT",
+              "Esta organización no declara región, y la relación observa la región que ella declara. " +
+                "Declara su región en la ficha y vuelve a intentarlo.",
+            ),
+          );
+        case "ya_observa":
+          throw new ConflictException(
+            cuerpo(
+              "VT_CONFLICT",
+              "Esta organización ya observa su región. Para cambiar la región, revoca la relación y vuelve a otorgarla.",
+            ),
+          );
+        case "no_observa":
+          throw new ConflictException(
+            cuerpo(
+              "VT_CONFLICT",
+              "Esta organización no tiene una relación de observación vigente: no hay nada que revocar. Recarga la ficha para ver su estado.",
+            ),
+          );
+      }
+    }
   }
 
   @Get("persons/directory")

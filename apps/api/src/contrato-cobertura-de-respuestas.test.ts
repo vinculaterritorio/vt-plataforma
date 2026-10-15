@@ -85,7 +85,16 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         de la cifra anterior; si la corrida completa imprime otra, manda la
  *         que imprima. Al abrir la ruta vuelve a 201.
  */
-const VALIDADAS = 200;
+/*
+ *   202 · 15-10-2026 (#355, interina I-29): SUBE con dos operaciones nuevas,
+ *         `POST /admin/organizations/{id}/regional-observation`
+ *         (`grantRegionalObservation`, 201) y su `…/actions/revoke`
+ *         (`revokeRegionalObservation`, 200), validadas con filas por
+ *         `gobierno-regional-observa-http.test.ts`. De 213: 202 + 6 + 5.
+ *         DERIVADO de la cifra anterior; si la corrida completa imprime otra,
+ *         manda la que imprima.
+ */
+const VALIDADAS = 202;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

@@ -508,6 +508,67 @@ describe("#327 — qué alcance declara cada lectura", () => {
     }
   });
 
+  /*
+   * #355 (0112, interina I-29): el gobierno regional —organismo del Estado con
+   * el rol de su tipo Y una relación de observación VIGENTE— declara SU alcance,
+   * `observacion`, en el listado y en la ficha. Sin la relación (CORFO), lo de
+   * siempre. Aquí la base es falsa y responde si hay relación; con la de verdad
+   * lo mide `gobierno-regional-observa-http.test.ts`.
+   */
+  it("T8f: el gobierno regional CON relación vigente declara `observacion` en el listado y en la ficha; sin ella, no", async () => {
+    const conRelacion = (hay: boolean, fila: Record<string, unknown>) =>
+      fakeTx((sql) => (sql.includes("regional_observation") ? (hay ? [{ vigente: 1 }] : []) : sql.includes("FROM need") ? [fila] : []));
+    const estado = de("estado", "gestor_regional");
+
+    const ficha = conRelacion(true, needRow());
+    await obtenerNecesidadParaLeer(ficha, estado, NEED_ID);
+    expect(alcancesDeclarados(ficha), "ficha con relación").toEqual(["observacion"]);
+    const lista = conRelacion(true, needRow());
+    await listarNecesidades(lista, estado, {}, { conLasDeLaRegion: true });
+    expect(alcancesDeclarados(lista), "listado con relación").toEqual(["observacion"]);
+    const total = conRelacion(true, { n: "1" });
+    await contarNecesidades(total, estado, {}, { conLasDeLaRegion: true });
+    expect(alcancesDeclarados(total), "total con relación").toEqual(["observacion"]);
+
+    const fichaSin = conRelacion(false, needRow());
+    await obtenerNecesidadParaLeer(fichaSin, estado, NEED_ID);
+    expect(alcancesDeclarados(fichaSin), "ficha sin relación (CORFO)").toEqual(["admisibilidad"]);
+    const listaSin = conRelacion(false, needRow());
+    await listarNecesidades(listaSin, estado, {}, { conLasDeLaRegion: true });
+    expect(alcancesDeclarados(listaSin), "listado sin relación (CORFO)").toEqual([]);
+
+    // La exportación (sin la opción) no declara nada, ni con relación.
+    const exportacion = conRelacion(true, needRow());
+    await listarNecesidades(exportacion, estado);
+    expect(alcancesDeclarados(exportacion), "exportación").toEqual([]);
+
+    // Y ningún otro actor pregunta por la relación: ni la universidad, ni el operador, ni una membresía de rol ajeno.
+    for (const [tipo, rol] of [["universidad", "gestor_institucional"], ["operador", "gestor_regional"], ["empresa", "representante_empresarial"], ["estado", "representante_empresarial"]] as const) {
+      const tx = conRelacion(true, needRow());
+      await listarNecesidades(tx, de(tipo, rol), {}, { conLasDeLaRegion: true });
+      expect(tx.calls.some((c) => c.sql.includes("regional_observation")), `${tipo} + ${rol}`).toBe(false);
+      expect(alcancesDeclarados(tx), `${tipo} + ${rol}`).not.toContain("observacion");
+    }
+  });
+
+  it("T8g: quien observa no filtra por comuna ni por territorio (400), y busca sólo en el título", async () => {
+    const estado = de("estado", "gestor_regional");
+    for (const filtro of [{ communeCut: "16101" }, { territorio: "comuna" }]) {
+      await expect(listarNecesidades(fakeTx(() => []), estado, filtro), JSON.stringify(filtro)).rejects.toMatchObject({
+        code: "VT_VALIDATION_FAILED",
+      });
+    }
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? [needRow()] : []));
+    await listarNecesidades(tx, estado, { q: "riego" });
+    const consulta = tx.calls.find((c) => c.sql.includes("FROM need"))!.sql;
+    expect(consulta).toContain("to_tsvector('spanish', coalesce(title, ''))");
+    expect(consulta).not.toContain("busqueda @@");
+    // La empresa sigue buscando en título y descripción (el índice de la 0047).
+    const suya = fakeTx((sql) => (sql.includes("FROM need") ? [needRow()] : []));
+    await listarNecesidades(suya, de("empresa", "representante_empresarial"), { q: "riego" });
+    expect(suya.calls.find((c) => c.sql.includes("FROM need"))!.sql).toContain("busqueda @@");
+  });
+
   it("T8e: y para quien lee, al terminar RESTAURA el alcance que había — también si `fn` lanza", async () => {
     const universidad = de("universidad", "gestor_institucional");
     const dentroDe = (previo: string | null) =>

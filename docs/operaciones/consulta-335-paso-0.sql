@@ -76,6 +76,13 @@
 --       propietario conocido, RLS habilitada y forzada. Informativo: cuántas
 --       postulaciones hay por estado y cuántas membresías (la 0111 bloquea
 --       `membership` mientras cuenta).
+--   D11: 0112 (#355, I-29): `regional_observation` NO existe todavía
+--       (`existe` false) y nada lleva ya los nombres que la 0112 crea
+--       (`ocupados` 0); `need` con propietario conocido, RLS habilitada y
+--       forzada; `organization` SIN RLS (la regla la lee como quien consulta);
+--       `el_medido` true en `need_tenant_isolation` (la de la 0003).
+--       Informativo: organismos del Estado por región declarada (los candidatos
+--       a observar; la 0112 no marca a ninguno: ese alta es del dueño).
 BEGIN READ ONLY;
 -- Sin superusuario ni BYPASSRLS, la RLS forzada esconde filas y cada recuento
 -- sale 0 sin error: un «0 cruzados» falso (CONTRA de #377, H-2). Con
@@ -385,4 +392,25 @@ SELECT 'D10 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietari
   FROM (VALUES ('internship_application'), ('internship_opportunity'), ('membership')) AS t(relname)
   LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
  ORDER BY 2;
+-- 0112 (D11, #355, I-29): lo que la 0112 exige antes de crear la relación.
+SELECT 'D11 regional_observation' AS que, to_regclass('public.regional_observation') IS NOT NULL AS existe;
+SELECT 'D11 nombres que crea la 0112' AS que,
+       (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+          AND proname IN ('vt_empresas_que_observa', 'vt_regional_observation_valida'))
+     + (SELECT count(*) FROM pg_policy WHERE polname = 'need_convertida_la_lee_quien_observa_su_region') AS ocupados;
+SELECT 'D11 política need_tenant_isolation' AS que,
+       COALESCE(bool_and(p.polcmd = '*' AND p.polpermissive
+                AND pg_get_expr(p.polqual, p.polrelid) = '(organization_id = vt_current_org())'
+                AND pg_get_expr(p.polwithcheck, p.polrelid) = '(organization_id = vt_current_org())'), false) AS el_medido
+  FROM pg_policy p WHERE p.polrelid = 'public.need'::regclass AND p.polname = 'need_tenant_isolation';
+-- D11: propietario y RLS. `need` habilitada y forzada; `organization` sin RLS.
+-- Si alguna no es de vt_migrator, la 0112 va a mano como superusuario (§4.2).
+SELECT 'D11 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('need'), ('organization'), ('vt_identity')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
+SELECT 'D11 organismos del Estado por región declarada (informativo)' AS que,
+       COALESCE(NULLIF(btrim(region), ''), '(sin región)') AS region, count(*) AS organizaciones
+  FROM organization WHERE kind = 'estado' GROUP BY 2 ORDER BY 2;
 ROLLBACK;
