@@ -75,8 +75,10 @@
 --     `FORCE` otra vez;
 --   · postcondición sobre el catálogo que aborta, por valores exactos:
 --     `pg_get_constraintdef`, `convalidated`, `confdeltype/confupdtype`,
---     `confmatchtype` y `conindid` de las tres claves; la única; y las tres
---     claves llanas de partida intactas (de ellas cuelga el borrado en cascada).
+--     `confmatchtype` y `conindid` de las tres claves; la única; las tres
+--     claves llanas de partida intactas (de ellas cuelga el borrado en
+--     cascada); y los cuatro disparadores de integridad referencial de cada
+--     clave, internos y encendidos (`tgenabled`, CONTRA de #377 H-1).
 -- Mientras corre, NADIE lee ni escribe proyectos, hitos, entregables ni
 -- riesgos: va RETENIDA (`RETENIDAS.txt`).
 --
@@ -301,8 +303,10 @@ ALTER TABLE project_risk FORCE ROW LEVEL SECURITY;
 -- 3. Postcondición sobre el catálogo, por VALORES EXACTOS (nada de LIKE): las
 --    cuatro tablas forzadas; la única exacta; cada clave compuesta exacta
 --    (`pg_get_constraintdef`, que diría NOT VALID si lo fuera), validada, sin
---    acción, MATCH SIMPLE y atada por `conindid` al índice de la única; y las
---    tres llanas de partida intactas (el borrado en cascada).
+--    acción, MATCH SIMPLE y atada por `conindid` al índice de la única; las
+--    tres llanas de partida intactas (el borrado en cascada); y los cuatro
+--    disparadores de integridad referencial de cada una de las seis claves,
+--    internos y encendidos (CONTRA de #377, H-1).
 -- ---------------------------------------------------------------------------
 DO $post$
 DECLARE
@@ -345,6 +349,24 @@ BEGIN
                       AND k.contype = 'f' AND k.convalidated AND k.confdeltype = 'c'
                       AND pg_get_constraintdef(k.oid) = 'FOREIGN KEY (project_id) REFERENCES project(id) ON DELETE CASCADE') THEN
       RAISE EXCEPTION '0109: postcondición: la clave llana %_project_id_fkey (borrado en cascada) no es la de partida.', t;
+    END IF;
+    -- Una clave cuyos disparadores de integridad referencial están apagados
+    -- (`ALTER TABLE … DISABLE TRIGGER ALL`, sólo superusuario) sigue en el
+    -- catálogo, validada, y no mira nada (CONTRA de #377, H-1). Cada clave,
+    -- la compuesta y la llana, lleva exactamente cuatro, internos y
+    -- encendidos: dos en el hijo (alta y cambio) y dos en project (borrado y
+    -- cambio). Medido sobre la puerta del 15-10.
+    IF EXISTS (SELECT 1
+                 FROM pg_constraint k
+                 LEFT JOIN pg_trigger g ON g.tgconstraint = k.oid
+                WHERE k.conrelid = format('public.%I', t)::regclass
+                  AND k.conname IN (t || '_misma_organizacion_que_su_proyecto', t || '_project_id_fkey')
+                GROUP BY k.oid
+               HAVING count(g.oid) <> 4
+                   OR count(g.oid) FILTER (WHERE g.tgenabled = 'O' AND g.tgisinternal) <> 4
+                   OR count(g.oid) FILTER (WHERE g.tgrelid = k.conrelid) <> 2
+                   OR count(g.oid) FILTER (WHERE g.tgrelid = 'public.project'::regclass) <> 2) THEN
+      RAISE EXCEPTION '0109: postcondición: las claves de % hacia project no tienen sus cuatro disparadores de integridad referencial internos y encendidos.', t;
     END IF;
   END LOOP;
 END

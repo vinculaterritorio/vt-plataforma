@@ -22,6 +22,8 @@
 #     CASCADE, con ON DELETE CASCADE, MATCH FULL; la única sobre otras columnas;
 #     la clave llana de partida retirada (se pierde el borrado en cascada) →
 #     cada una aborta;
+#   los disparadores de integridad referencial de milestone apagados por el
+#     superusuario (H-1 del CONTRA) → aborta por `tgenabled`;
 #   la clave atada a OTRO índice único con las mismas columnas, creado antes →
 #     aborta por `conindid`; y el control: sin la condición `conindid` esa
 #     misma mutación ENTRA;
@@ -194,6 +196,16 @@ salida=$(reemplaza "ALTER TABLE project ADD CONSTRAINT project_id_org_unica UNIQ
   | docker exec -i "$CONT" psql -U vt_migrator -d ${B}5 -X -q -v ON_ERROR_STOP=1 -f - 2>&1); rc=$?
 espera "control: la misma mutación SIN la condición conindid ENTRA (por eso está)" \
   "$([ $rc -eq 0 ] && [ "$(uno ${B}5 "SELECT count(DISTINCT conindid::regclass) FROM pg_constraint WHERE conname LIKE '%\_misma\_organizacion\_que\_su\_proyecto' AND conindid = 'project_id_org_otro'::regclass")" = "1" ]; echo $?)"
+
+# H-1 del CONTRA: los disparadores de integridad referencial apagados (sólo
+# superusuario: al propietario el motor no le deja). La clave sigue en el
+# catálogo, validada, y no mira nada: la postcondición mira `tgenabled`.
+clonar ${B}0 ${B}5 >/dev/null
+salida=$(sed 's/^ALTER TABLE project_risk FORCE ROW LEVEL SECURITY;$/&\nALTER TABLE milestone DISABLE TRIGGER ALL;/' "$M109" \
+  | docker exec -i "$CONT" psql -U postgres -d ${B}5 -X -q -v ON_ERROR_STOP=1 -f - 2>&1); rc=$?
+espera "H-1: el superusuario apaga los disparadores de milestone (DISABLE TRIGGER ALL): aborta" \
+  "$([ $rc -ne 0 ] && echo "$salida" | grep -q '0109: postcondición: las claves de milestone hacia project no tienen sus cuatro disparadores' && [ "$(piezas ${B}5)" = "0" ] \
+     && [ "$(uno ${B}5 "SELECT count(*) FROM pg_trigger WHERE tgrelid = 'public.milestone'::regclass AND tgenabled <> 'O'")" = "0" ]; echo $?)"
 
 echo "════ el paso 0 exige las claves de partida y las columnas medidas ════"
 clonar ${B}0 ${B}5 >/dev/null
