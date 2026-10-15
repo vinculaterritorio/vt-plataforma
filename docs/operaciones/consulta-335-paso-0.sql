@@ -9,6 +9,9 @@
 --
 --   psql "<url del superusuario>/vt" -X -v ON_ERROR_STOP=1 -f docs/operaciones/consulta-335-paso-0.sql
 --
+-- Sólo como superusuario (o un rol con BYPASSRLS): con otro rol se detiene con
+-- ERROR en la primera consulta, en vez de dar ceros.
+--
 -- Abre una transacción READ ONLY y termina en ROLLBACK: no escribe nada. Sólo
 -- saca identificadores y recuentos, nunca títulos ni textos (pueden llevar
 -- datos personales).
@@ -58,6 +61,11 @@
 --       enlazan un proyecto de otra organización; y filas y tamaño de
 --       `project`, para estimar la clave única bajo ACCESS EXCLUSIVE.
 BEGIN READ ONLY;
+-- Sin superusuario ni BYPASSRLS, la RLS forzada esconde filas y cada recuento
+-- sale 0 sin error: un «0 cruzados» falso (CONTRA de #377, H-2). Con
+-- `row_security = off`, lo que la RLS filtraría da ERROR y el guion se para en
+-- la primera consulta.
+SET LOCAL row_security = off;
 -- 0102 (D1): desafíos colgados de una necesidad de OTRA organización. Tiene que salir 0.
 SELECT 'D1 desafíos cruzados' AS que, count(*) AS n
   FROM challenge c JOIN need n ON n.id = c.need_id
