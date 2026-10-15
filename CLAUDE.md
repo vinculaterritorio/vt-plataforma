@@ -24,6 +24,7 @@ Referencia completa: `docs/agent-memory/README.md` (SCHEMA.md para validadores).
 ## Arranque (Claude Code / Cursor)
 
 ```
+Antes de leer nada: `pnpm preflight` y mira `arbol-al-dia` (#382). Trae origin/main con el token del .env y cuenta cuántos commits va detrás HEAD. NO LISTO = detrás con reglas cambiadas (CLAUDE.md, PROMPT_*, orquestación, skills, migraciones): avanza el árbol o trabaja en uno de origin/main. Las reglas de un árbol viejo no son las vigentes. Sin red da NO MEDIDO, y entonces `pnpm gate` y `pnpm e2e` no corren. La rama de un agente que quede detrás de una regla o una migración nueva mezcla `origin/main` antes de su puerta.
 Lee MAPA.md, spec.md, gobernanza/PROMPT_NUBLE.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
 Revisa: docs/agent-memory/README.md (protocolo L4) + docs/agent-memory/INDEX.md (lecciones vigentes).
 WIP=1. No contestes P-01..P-26. No edites definicion/.
