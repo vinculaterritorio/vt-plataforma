@@ -28,7 +28,9 @@
 #   mP   «quien publica» no mira la organización de la oportunidad;
 #   mA   el alta no exige ser la organización postulante;
 #   mV   el alta no exige ver la oportunidad;
-#   mS   el alta no exige `postulada`.
+#   mS   el alta no exige `postulada`;
+#   mL   «sello libre»: ni el alta exige `registered_by` ni la selección
+#        `selected_by` igual a la identidad de la sesión (CONTRA, H1).
 #
 # uso: prueba-0111.sh <plantilla>
 #   <plantilla>: base vt_335_* con las migraciones hasta la 0110 (o la 0111) y
@@ -212,17 +214,20 @@ espera "un disparador y una función" "$([ "$(piezas ${B}8)" = "1/1" ]; echo $?)
 
 echo "════ la suite sobre la cadena SIN la 0111 sale en rojo ════"
 c=$(cambian ${B}0); echo "   HEAD → cambian: $c"
-espera "sin la 0111 dan FALLA 31 casos: A (8), B1-B5, C1-C12, D1-D5 y K1" \
-  "$([ "$(echo "$c" | wc -w)" = "31" ] && echo "$c" | grep -q '314-A8 ' && echo "$c" | grep -q '314-C12 ' && echo "$c" | grep -q '314-K1 '; echo $?)"
+espera "sin la 0111 dan FALLA 39 casos: A (8), B1-B5, B8-B12, C1-C12, C23-C25, D1-D5 y K1" \
+  "$([ "$(echo "$c" | wc -w)" = "39" ] && echo "$c" | grep -q '314-A8 ' && echo "$c" | grep -q '314-B12 ' && echo "$c" | grep -q '314-C25 ' && echo "$c" | grep -q '314-K1 '; echo $?)"
 
 echo "════ mutaciones de control de la suite ════"
 base_v=$(veredictos ${B}8 | sort)
 espera "sin mutar, la suite da todo PASA ($(echo "$base_v" | grep -c '^PASA') de $TOTAL)" \
   "$([ "$(echo "$base_v" | grep -c '^PASA')" = "$TOTAL" ] && ! echo "$base_v" | grep -q '^FALLA'; echo $?)"
-mutacion() { # nombre, esperado, sed sobre la función
-  local nombre="$1" esperado="$2" cambio="$3"
+mutacion() { # nombre, esperado, «viejo|||nuevo» [, «viejo|||nuevo» …] sobre la función
+  local nombre="$1" esperado="$2"; shift 2
   clonar ${B}8 ${B}m >/dev/null
-  local f; f=$(echo "$FUNCION" | python3 -c 'import sys; s=sys.stdin.read(); a,b=sys.argv[1],sys.argv[2]; assert s.count(a)==1, a; sys.stdout.write(s.replace(a,b))' "${cambio%%|||*}" "${cambio#*|||}") || { no "$nombre: la mutación no aplica"; return; }
+  local f="$FUNCION" cambio
+  for cambio in "$@"; do
+    f=$(printf '%s' "$f" | python3 -c 'import sys; s=sys.stdin.read(); a,b=sys.argv[1],sys.argv[2]; assert s.count(a)==1, a; sys.stdout.write(s.replace(a,b))' "${cambio%%|||*}" "${cambio#*|||}") || { no "$nombre: la mutación no aplica"; return; }
+  done
   echo "$f" | sup ${B}m -q -v ON_ERROR_STOP=1 >/dev/null || { no "$nombre: la función mutada no compila"; return; }
   local c; c=$(cambian ${B}m); echo "   $nombre → cambian: ${c:-(ninguno)}"
   espera "$nombre cambia exactamente: $esperado" "$([ "$c" = "$esperado" ]; echo $?)"
@@ -230,14 +235,22 @@ mutacion() { # nombre, esperado, sed sobre la función
 mutacion mI "314-A2 314-A6 314-D1 " \
   "       OR NEW.motivation IS DISTINCT FROM OLD.motivation
 |||"
-mutacion mP "314-C1 314-C2 314-C3 314-D5 " \
+# Desde el CONTRA (H1, H3) varias barreras se solapan a propósito: C2 y D5
+# los frena también el sello de la sesión; B2 y D2, la firma del alta; B3, el
+# alta sin sello. Las mutaciones mP, mA y mS ven sólo lo que nada más frena.
+mutacion mP "314-C1 314-C3 " \
   "     WHERE o.id = NEW.opportunity_id AND o.organization_id = org);|||     WHERE o.id = NEW.opportunity_id);"
-mutacion mA "314-B1 314-B2 314-D2 " \
+mutacion mA "314-B1 " \
   "    IF postula AND NEW.status = 'postulada'|||    IF NEW.status = 'postulada'"
 mutacion mV "314-B4 " \
   "       AND EXISTS (SELECT 1 FROM public.internship_opportunity o WHERE o.id = NEW.opportunity_id) THEN|||       THEN"
-mutacion mS "314-B3 314-B5 " \
+mutacion mS "314-B5 " \
   "    IF postula AND NEW.status = 'postulada'|||    IF postula"
+mutacion mL "314-B8 314-B9 314-B12 314-C23 314-C24 " \
+  "       AND NEW.registered_by IS NOT NULL AND NEW.registered_by = public.vt_current_identity()
+|||" \
+  "        AND NEW.selected_by IS NOT NULL AND NEW.selected_by = public.vt_current_identity()
+|||"
 
 for b in 0 1 2 3 4 5 7 8 m; do borrar ${B}$b; done
 echo "prueba de la 0111: $fallan fallan | $pasan pasan"

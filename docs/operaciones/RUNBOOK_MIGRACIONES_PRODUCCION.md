@@ -881,6 +881,16 @@ para `vt_migrator` y para el superusuario:
 - **Sin inquilino nadie es parte**: un guion que cambie el estado o dé de alta
   fija `vt.organization_id` de la parte que hace el acto (la que publica
   selecciona o descarta; la postulante da de alta y se retira).
+- **Sin identidad nadie firma**: dar de alta exige `registered_by =
+  vt_current_identity()` y seleccionar `selected_by = vt_current_identity()`
+  (y `selected_at`, `created_at` = `now()`): el guion fija además
+  `vt.identity_id` de la persona que firma el acto.
+- **Por qué `membership` va con ACCESS EXCLUSIVE y no con SHARE**: el
+  recuento la lee como propietario, y eso exige quitarle el forzado (`NO
+  FORCE`), que toma ACCESS EXCLUSIVE igual. Bajarlo a SHARE sólo valdría
+  aplicándola como superusuario, con otra rama y otra postcondición; no se
+  hizo (CONTRA de la 0111, mejora opcional). La ventana es la del cuadro de
+  arriba.
 - Borrar una oportunidad (sólo el propietario) sigue borrando sus
   postulaciones en cascada: `DELETE` no dispara.
 - **Revertir**: su «CÓMO SE REVIERTE» (dos `DROP`), sin pérdida de datos. El
