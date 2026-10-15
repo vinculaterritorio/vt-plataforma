@@ -53,3 +53,9 @@ Es XL: base, API y suites; migración con RLS y privilegios; puerta nueva (N-6);
 **Hallazgo de BI, fuera de #335:** `GET /indicators/snapshot` calcula M-03, M-05 y M-06 en vivo sobre la OLTP (`snapshot.service.ts:174,194,229`). Cualquier corrección cambia hacia atrás meses ya publicados, contra VT-INT-BI-001. Falta una proyección con corte fijo.
 
 **NO MEDIDO:** el ensayo sobre 87; propietarios y D1–D7 en producción; la duración del bloqueo con tráfico real.
+
+## 4. CONTRA de la pieza 1 (0102 y 0103) — OBSERVADO, 15-10
+
+- **H1, adoptado como condición de la pieza 4:** `vt_app_runtime` tiene `DELETE` sobre `challenge` (`0003_roles_rls.sql:28`). Medido: borrar el desafío y crear otro sobre la misma necesidad pasa por el motor, así que I-23 («una sola vez») no está completa hasta la 0106. Ninguna ruta del API borra desafíos; sólo lo hace el montaje de pruebas (`apps/api/src/pruebas/partida-de-region.ts:183`). **La 0106 añade `REVOKE DELETE ON challenge FROM vt_app_runtime`** junto al de `need`, con un caso F2 de «borrar y volver a crear» en `m03-el-desafio-es-de-su-necesidad.sql`, comprobado por SQLSTATE. Si el dueño admite borrar borradores, se cambia por un `BEFORE DELETE` que rechace cuando `need_id IS NOT NULL`. Las cinco migraciones van retenidas y se aplican juntas, así que no hay ventana en la que la 0103 esté sin la 0106.
+- **H2, menor, para la pieza 4:** el caso de `m03-autorrevision` debe decir que el `UPDATE` lo frena el disparador de inmutabilidad, y el `INSERT`, la clave.
+- **Resiste:** ninguna ruta, guion, semilla ni e2e da 500. La carrera HTTP es real (mutación sin índice: 201). Re-ensayo 27 de 27; 39 de 39 suites SQL; 25 ficheros del API, 507 en verde.
