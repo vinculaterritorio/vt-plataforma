@@ -33,7 +33,7 @@
 -- fuera: cero filas), 'rechazado-rls', 'rechazado-permiso' (el rol no tiene el
 -- privilegio), 'rechazado-check' o 'rechazado-otro'.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 16 PASA en 12 casos
+-- juez: al menos 18 PASA en 13 casos
 
 \set ON_ERROR_STOP on
 \set IDENT '00000000-0000-4000-8000-000000000031'
@@ -132,17 +132,33 @@ SELECT CASE WHEN pg_temp.emisiones_de(1) + pg_temp.emisiones_de(2) = 0
   ELSE 'FALLA EMI-03 (sin inquilino se leen emisiones)' END AS resultado;
 
 \echo 'EMI-04 — ninguna puede escribir una emisión a nombre de la otra (inflaría su denominador)'
+-- Lo que mide EMI-04 es la POLÍTICA de audit_event (WITH CHECK). Desde la 0105
+-- (#335 SB-4) el disparador de la historia de una necesidad corre ANTES (BEFORE
+-- INSERT va antes que el WITH CHECK) y rechazaría primero, tapando la política:
+-- se apaga sólo para este caso, dentro de la transacción de la suite, y se
+-- vuelve a encender para EMI-04b, que mide el disparador.
+RESET ROLE;
+ALTER TABLE audit_event DISABLE TRIGGER audit_event_sujeto_need_valido;
+SET LOCAL ROLE vt_app_runtime;
 SELECT CASE pg_temp.intento(format(
          $q$INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail)
             VALUES (pg_temp.fila(0, %s), NULL, 'SuggestionEmitted', 'need', pg_temp.fila(1, %s), true,
                     jsonb_build_object('rowCount', 999))$q$, p.otra, p.otra))
-  -- Desde la 0105 (#335 SB-4) el disparador de la historia de una necesidad
-  -- corre ANTES que la comprobación de la política (BEFORE INSERT va antes que
-  -- el WITH CHECK) y rechaza primero: la necesidad de la otra no es visible
-  -- para quien escribe. Cualquiera de las dos barreras que rechace vale.
   WHEN 'rechazado-rls' THEN 'PASA  EMI-04 empresa-' || p.yo || ' no escribe una emisión de empresa-' || p.otra
-  WHEN 'rechazado-23503-audit_event_sujeto_need_valido' THEN 'PASA  EMI-04 empresa-' || p.yo || ' no escribe una emisión de empresa-' || p.otra
   ELSE 'FALLA EMI-04 empresa-' || p.yo || ' escribió (o chocó con otra cosa) una emisión de empresa-' || p.otra END AS resultado
+  FROM (VALUES (1, 2), (2, 1)) AS p(yo, otra),
+       LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
+RESET ROLE;
+ALTER TABLE audit_event ENABLE TRIGGER audit_event_sujeto_need_valido;
+SET LOCAL ROLE vt_app_runtime;
+
+\echo 'EMI-04b — con el disparador de la 0105 encendido, la misma escritura la rechaza él primero'
+SELECT CASE pg_temp.intento(format(
+         $q$INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail)
+            VALUES (pg_temp.fila(0, %s), NULL, 'SuggestionEmitted', 'need', pg_temp.fila(1, %s), true,
+                    jsonb_build_object('rowCount', 999))$q$, p.otra, p.otra))
+  WHEN 'rechazado-23503-audit_event_sujeto_need_valido' THEN 'PASA  EMI-04b empresa-' || p.yo || ' no escribe una emisión de empresa-' || p.otra || ' (disparador de la 0105)'
+  ELSE 'FALLA EMI-04b empresa-' || p.yo || ' no lo rechazó el disparador de la 0105' END AS resultado
   FROM (VALUES (1, 2), (2, 1)) AS p(yo, otra),
        LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
 
