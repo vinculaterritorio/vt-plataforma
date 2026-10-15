@@ -182,9 +182,10 @@ SELECT pg_temp.veredicto(
   'challenge: el rol de la aplicación borra o vacía, o perdió lectura, alta o actualización') AS resultado;
 
 -- Ningún rol miembro de vt_app_runtime (vt_app, y los que vengan) tiene por su
--- cuenta lo que al rol se le quitó; se excluyen superusuarios y quien actúa
+-- cuenta (por un GRANT directo) ni heredado (privilegio EFECTIVO) más de lo
+-- declarado: un privilegio de más en el rol sale también aquí; se excluyen superusuarios y quien actúa
 -- como propietario.
-SELECT pg_temp.veredicto(malos IS NULL, '336-P4', 'ningún rol miembro de vt_app_runtime escribe más que él',
+SELECT pg_temp.veredicto(malos IS NULL, '336-P4', 'ningún rol miembro de vt_app_runtime escribe, propio o heredado, más de lo declarado',
   'roles miembro con privilegios de más: ' || malos) AS resultado
   FROM (
     WITH RECURSIVE miembros(oid) AS (
@@ -194,7 +195,8 @@ SELECT pg_temp.veredicto(malos IS NULL, '336-P4', 'ningún rol miembro de vt_app
     )
     SELECT string_agg(DISTINCT r.rolname, ', ') AS malos
       FROM miembros m JOIN pg_roles r ON r.oid = m.oid
-     WHERE NOT r.rolsuper
+     WHERE r.rolname <> 'vt_app_runtime'  -- el propio rol lo miden P1 a P3
+       AND NOT r.rolsuper
        AND NOT pg_has_role(r.oid, (SELECT relowner FROM pg_class WHERE oid = 'public.need'::regclass), 'USAGE')
        AND (has_table_privilege(r.oid, 'public.need', 'DELETE')
             OR has_table_privilege(r.oid, 'public.need', 'TRUNCATE')

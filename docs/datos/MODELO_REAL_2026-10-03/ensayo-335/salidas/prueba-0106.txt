@@ -1,0 +1,49 @@
+plantilla vt_335_hm: 91 recibos; need/challenge = 2/0
+════ la suite de la 0106 sobre la plantilla SIN la 0106: en rojo ════
+      │ m03-la-aplicacion-no-borra-ni-reescribe.sql: 21 PASA, 28 FALLA · mínimo declarado 49 — 28 problema(s)
+   PASA  sin la 0106 la suite sale en rojo
+════ datos válidos: aplica, dos veces, sin tocar filas, y los privilegios son los declarados ════
+   PASA  0106, y otra vez, como vt_migrator: rc 0
+   PASA  no cambia ninguna fila (2/0)
+   PASA  vt_app_runtime ya no borra need
+      │ m03-la-aplicacion-no-borra-ni-reescribe.sql: 49 PASA, 0 FALLA · mínimo declarado 49
+   PASA  la suite de la 0106 en verde
+      │ m03-el-desafio-es-de-su-necesidad.sql: 37 PASA, 0 FALLA · mínimo declarado 37
+   PASA  m03-el-desafio-es-de-su-necesidad en verde (F2.g)
+════ N-2: need de otro propietario ════
+   PASA  0106 aborta diciendo de quién es la tabla
+   PASA  …y el esquema queda idéntico
+   PASA  …y el superusuario, a mano, sí la aplica (runbook §4.2)
+════ N-2b: un DELETE concedido por OTRO rol con opción de concesión ════
+      │ psql:<stdin>:264: ERROR:  0106: postcondición: los privilegios de need y challenge no son los declarados: [vt_app conserva DELETE sobre need] [vt_app_runtime conserva DELETE sobre need]
+   PASA  la postcondición aborta y lo nombra: vt_app_runtime conserva DELETE sobre need
+   PASA  …y los privilegios quedan como estaban (huella de las ACL)
+   PASA  mutación: sin la postcondición, ENTRA sin error y el rol conserva el DELETE (el falso verde de N-2)
+════ N-2c: un GRANT directo a vt_app (miembro) o a PUBLIC ════
+   PASA  GRANT DELETE ON challenge TO vt_app: aborta y nombra a vt_app
+   PASA  GRANT UPDATE (original_text) a PUBLIC: aborta nombrando a PUBLIC
+════ N-6: una columna de need sin clasificar ════
+   PASA  aborta: columnas de need sin clasificar: columna_nueva
+      │ m03-la-aplicacion-no-borra-ni-reescribe.sql: 48 PASA, 1 FALLA · mínimo declarado 49 — 1 problema(s)
+   PASA  …y en la puerta, con la 0106 ya aplicada: la suite nombra la columna (336-P0)
+════ mutaciones de la migración: cada una aborta en la postcondición ════
+   PASA  sin el REVOKE de challenge: aborta con «[vt_app_runtime conserva DELETE sobre challenge]»
+   PASA  con original_text en el UPDATE: aborta con «[vt_app_runtime UPDATE(original_text) = t]»
+   PASA  con visibility en el INSERT: aborta con «[vt_app_runtime INSERT(visibility) = t]»
+   PASA  sin el REVOKE de need: aborta con «[vt_app_runtime conserva DELETE sobre need]»
+════ mutaciones de control de las suites (se devuelve un privilegio, como superusuario) ════
+   mC (DELETE en challenge) → cambian: 336-P3 336-P4 336-D2 
+   PASA  mC (DELETE en challenge) cambia exactamente: 336-P3 336-P4 336-D2 
+   mC en la suite de F2 → cambian: 335-F2.g 335-F2.g2 
+   PASA  mC en la suite de F2 cambia exactamente: 335-F2.g 335-F2.g2 
+   mO (UPDATE de original_text) → cambian: 336-P1.original_text 336-P4 336-C.original_text 336-C.junto-al-titulo 
+   PASA  mO (UPDATE de original_text) cambia exactamente: 336-P1.original_text 336-P4 336-C.original_text 336-C.junto-al-titulo 
+   mV (INSERT de visibility) → cambian: 336-P1.visibility 336-P4 336-B.visibility 
+   PASA  mV (INSERT de visibility) cambia exactamente: 336-P1.visibility 336-P4 336-B.visibility 
+   mN (DELETE en need) → cambian: 336-P2 336-P4 336-D1 
+   PASA  mN (DELETE en need) cambia exactamente: 336-P2 336-P4 336-D1 
+   mA (vt_app con DELETE propio sobre need) → cambian: 336-P4 
+   PASA  mA (vt_app con DELETE propio sobre need) cambia exactamente: 336-P4 
+   mU (se retira el UPDATE de title: rompería el guardado) → cambian: 336-P1.title 336-A3 
+   PASA  mU (se retira el UPDATE de title: rompería el guardado) cambia exactamente: 336-P1.title 336-A3 
+prueba de la 0106: 0 fallan | 27 pasan
