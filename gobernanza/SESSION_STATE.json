@@ -1,8 +1,8 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-15 (L-233 · #377 en main por #379 + seguimiento O-1/O-2; 0099–0110 RETENIDAS)",
-  "rama": "claude/lucid-gates-58krcc-377",
-  "sha": "79a5e33d608139ea815003665c1e9a9620148461",
+  "actualizado": "2026-10-15 (L-233 · #377 en main por #379 + seguimiento O-1/O-2; 0099–0110 RETENIDAS); 15-10 sesión WSL: rama vuelta a main (la del merge #380 decía claude/lucid-gates-58krcc-377 y check-session-state fallaba en main)",
+  "rama": "main",
+  "sha": "22d552f613e48a8bd6c6ee6a33fb61425e5dc2ac",
   "pr": null,
   "modulo_en_curso": "main integrado con #377. Producción: API en 15142f0b; 0099–0110 RETENIDAS a la espera de orden del dueño (paso 0, migrar, desplegar el API). Pendientes del dueño: #355, #314, I-20..I-28.",
   "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
