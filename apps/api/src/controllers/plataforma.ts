@@ -64,3 +64,27 @@ export async function enPlataforma<T>(
     withPlatformContext(tx, String(ctx.identityId), (t) => fn(t, ctx)),
   );
 }
+
+/**
+ * Corre `fn` con el alcance de PLATAFORMA dentro de una transacción que ya
+ * existe, y lo RETIRA al terminar — #388, migración 0113.
+ *
+ * Desde la 0113 la base sólo deja dar de alta una organización, y cambiar su
+ * nombre legal, su tipo o su región, con `vt_alcance_de_plataforma()`: el alta,
+ * la importación y la edición de `/admin/organizations` escriben aquí dentro.
+ * Lo demás de esas rutas (la bitácora, que va con el inquilino de la
+ * organización) corre después, sin el alcance: no hereda una autoridad que no
+ * necesita. `identityId` sale de la sesión (`domainCtx`), nunca del cliente
+ * (ADR-026), y la base comprueba por su cuenta que administre la plataforma.
+ */
+export async function conAlcanceDePlataforma<T>(
+  tx: Tx,
+  identityId: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const resultado = await withPlatformContext(tx, identityId, fn);
+  await tx.query(
+    "SELECT set_config('vt.alcance', '', true) AS _ctx_set, set_config('vt.identity_id', '', true) AS _id_set",
+  );
+  return resultado;
+}

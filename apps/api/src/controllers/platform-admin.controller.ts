@@ -62,7 +62,7 @@ import { loadOidcConfig, OidcConfigError, type OidcConfig } from "../auth/oidc.c
 import { oidcIsLocalMock } from "../modules/auth/oidc.config";
 import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
 import { importarOrganizaciones } from "../modules/organizaciones/ingesta.service";
-import { enPlataforma } from "./plataforma";
+import { conAlcanceDePlataforma, enPlataforma } from "./plataforma";
 import {
   otorgarObservacion,
   revocarObservacion,
@@ -369,11 +369,14 @@ export class PlatformAdminController {
           });
         }
       }
-      const org = await createOrganization(tx, {
-        legalName,
-        kind,
-        comunaCut: comunaCut || null,
-      });
+      // 0113 (#388): el alta la escribe sólo el alcance de plataforma.
+      const org = await conAlcanceDePlataforma(tx, String(ctx.identityId), (t) =>
+        createOrganization(t, {
+          legalName,
+          kind,
+          comunaCut: comunaCut || null,
+        }),
+      );
       const auditCtx = { ...ctx, organizationId: org.organizationId };
       await registrarEvento(tx, auditCtx, {
         eventType: "OrganizationCreated",
@@ -436,7 +439,10 @@ export class PlatformAdminController {
 
     const ctx = await domainCtx(req);
     return withTx(async (tx) => {
-      const informe = await importarOrganizaciones(tx, csv, escribir);
+      // 0113 (#388): el alta la escribe sólo el alcance de plataforma.
+      const informe = await conAlcanceDePlataforma(tx, String(ctx.identityId), (t) =>
+        importarOrganizaciones(t, csv, escribir),
+      );
       /*
        * La bitácora se escribe AQUÍ y no dentro del servicio, y no es preferencia:
        * ADR-001 prohíbe que un módulo importe el interior de otro, y la puerta
@@ -586,7 +592,10 @@ export class PlatformAdminController {
         }
       }
 
-      const org = await updateOrganization(tx, id, ficha);
+      // 0113 (#388): nombre legal, tipo y región, sólo con el alcance de plataforma.
+      const org = await conAlcanceDePlataforma(tx, String(ctx.identityId), (t) =>
+        updateOrganization(t, id, ficha),
+      );
       if (!org) {
         throw new NotFoundException({
           error: {
