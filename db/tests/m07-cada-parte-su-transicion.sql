@@ -6,10 +6,12 @@
 --         de una postulación son inmutables (`id`, `opportunity_id`,
 --         `applicant_person_id`, `applicant_organization_id`, `registered_by`,
 --         `motivation`, `created_at`), y cada parte sólo hace su transición:
---         quien PUBLICA selecciona (desde `postulada`) o descarta (desde
---         `postulada` o `seleccionada`); la POSTULANTE se retira (desde las
---         mismas) y es la única que da de alta, en `postulada` y sobre una
---         oportunidad que ve.
+--         quien PUBLICA selecciona (desde `postulada`, con el sello de la
+--         identidad de la sesión) o descarta (desde `postulada` o
+--         `seleccionada`); la POSTULANTE se retira (desde las mismas) y es la
+--         única que da de alta: en `postulada`, sobre una oportunidad que ve,
+--         sin sello, con `created_at = now()` y con `registered_by` igual a la
+--         identidad de la sesión (CONTRA de la 0111, H1 y H3).
 --
 -- Sobre una base sin la 0111 esta suite sale en ROJO: los casos que la
 -- migración cambia de ACEPTA a RECHAZA dan FALLA (medido sobre las 96
@@ -34,7 +36,7 @@
 -- hizo, y dice qué hizo el motor: 'aceptado', 'cero' (la RLS dejó la fila
 -- fuera), 'rechazado-rls', o 'rechazado-<SQLSTATE>-<restricción>'.
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 47 PASA
+-- juez: al menos 55 PASA
 
 \set ON_ERROR_STOP on
 
@@ -266,6 +268,24 @@ SELECT pg_temp.espera('314-B4', 'la postulante postula a una oportunidad en borr
 SELECT pg_temp.espera('314-B5', 'la postulante nace retirada (no es un alta)',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U', ', status', ', ''retirada''')]),
   'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+SELECT pg_temp.espera('314-B8', 'X2: la postulante da de alta firmando con la identidad de alguien de A',
+  pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_A', '', '')]),
+  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+SELECT pg_temp.espera('314-B9', 'la postulante da de alta SIN identidad en la sesión',
+  pg_temp.intento(:'ORG_U', '', NULL, ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U', '', '')]),
+  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+SELECT pg_temp.espera('314-B10', 'X3: la postulante retrofecha el alta (created_at)',
+  pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U',
+    ', created_at', ', now() - interval ''30 days''')]),
+  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+SELECT pg_temp.espera('314-B11', 'X4: la postulante nace postulada con un sello puesto (selected_by)',
+  pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U',
+    ', selected_by', format(', %L', :'IDE_A'))]),
+  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+SELECT pg_temp.espera('314-B12', 'la postulante da de alta sin registered_by',
+  pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[replace(pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U', '', ''),
+    format('%L', :'IDE_U'), 'NULL')]),
+  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
 SELECT pg_temp.espera('314-B6', 'LEGÍTIMO: la postulante da de alta en postulada sobre la publicada de A',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.alta(:'O_A', :'PER6', :'ORG_U', :'IDE_U', '', '')]),
   'aceptado') AS resultado;
@@ -311,6 +331,16 @@ SELECT pg_temp.espera('314-C11', 'la postulante vuelve a postulada una retirada'
   'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
 SELECT pg_temp.espera('314-C12', 'la postulante se retira de una ya descartada (borra el motivo)',
   pg_temp.intento(:'ORG_U', '', :'IDE_U', ARRAY[pg_temp.retira(:'P3')]),
+  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+SELECT pg_temp.espera('314-C23', 'X1: quien publica selecciona con el sello de la identidad de U',
+  pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.selecciona(:'P1', :'IDE_U')]),
+  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+SELECT pg_temp.espera('314-C24', 'quien publica selecciona SIN identidad en la sesión',
+  pg_temp.intento(:'ORG_A', '', NULL, ARRAY[pg_temp.selecciona(:'P1', :'IDE_A')]),
+  'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
+SELECT pg_temp.espera('314-C25', 'quien publica retrofecha la selección (selected_at)',
+  pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.cambia(:'P1',
+    format('status = ''seleccionada'', selected_by = %L, selected_at = now() - interval ''30 days''', :'IDE_A'))]),
   'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
 SELECT pg_temp.espera('314-C13', 'LEGÍTIMO: quien publica selecciona una postulada',
   pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.selecciona(:'P1', :'IDE_A')]), 'aceptado') AS resultado;
@@ -359,8 +389,8 @@ SELECT pg_temp.espera('314-D4', 'el superusuario SIN inquilino reescribe la pers
 SELECT pg_temp.espera('314-D5', 'el superusuario con el inquilino de U se marca seleccionada',
   pg_temp.intento(:'ORG_U', '', NULL, ARRAY[pg_temp.selecciona(:'P1', :'IDE_U')]),
   'rechazado-42501-internship_application_cada_parte_su_transicion') AS resultado;
-SELECT pg_temp.espera('314-D6', 'LEGÍTIMO: el superusuario con el inquilino de A selecciona',
-  pg_temp.intento(:'ORG_A', '', NULL, ARRAY[pg_temp.selecciona(:'P1', :'IDE_A')]), 'aceptado') AS resultado;
+SELECT pg_temp.espera('314-D6', 'LEGÍTIMO: el superusuario con el inquilino y la identidad de A selecciona',
+  pg_temp.intento(:'ORG_A', '', :'IDE_A', ARRAY[pg_temp.selecciona(:'P1', :'IDE_A')]), 'aceptado') AS resultado;
 
 -- ===========================================================================
 \echo '314-K — el catálogo: lo que deja la 0111. Sin casts de nombres nuevos.'

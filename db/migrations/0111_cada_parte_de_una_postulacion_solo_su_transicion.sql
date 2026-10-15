@@ -54,10 +54,19 @@
 --     Una postulación seleccionada y ASIGNADA no se descarta ni se retira: la
 --     clave compuesta de `internship_assignment` (0019) lo impide igual.
 --   · INSERT: sólo la organización POSTULANTE (`applicant_organization_id =
---     vt_current_org()`), sobre una oportunidad que VE (propia o publicada), y
---     en `postulada`. Quien publica ya no da de alta a nombre de otra.
--- Sin inquilino nadie es parte: el propietario y el superusuario sin
--- `vt.organization_id` no dan de alta ni cambian el estado (ver COSTE).
+--     vt_current_org()`), sobre una oportunidad que VE (propia o publicada),
+--     en `postulada`, sin sello ni motivo de descarte (`selected_by`,
+--     `selected_at`, `rejected_reason` nulos), con `created_at = now()` (no se
+--     retrofecha) y con `registered_by` NO nulo e igual a la identidad de la
+--     sesión (`vt_current_identity()`, 0075; el API la fija con
+--     `withIdentityContext`, como en la 0089). Quien publica ya no da de alta
+--     a nombre de otra, y nadie firma el alta con la identidad de otro.
+--   · Seleccionar exige además `selected_by` NO nulo e igual a la identidad de
+--     la sesión, y `selected_at = now()`: el sello humano (RF-006) es de quien
+--     selecciona, no un valor que se escribe (CONTRA de la 0111, H1).
+-- Sin inquilino nadie es parte, y sin identidad nadie da de alta ni
+-- selecciona: el propietario y el superusuario sin `vt.organization_id` (y
+-- `vt.identity_id`) no lo hacen (ver COSTE).
 --
 -- Rechazo: SQLSTATE y nombre propio en `CONSTRAINT` (23514
 -- `internship_application_inmutable`; 42501
@@ -86,9 +95,10 @@
 -- membresías las lee cada petición con sesión): va RETENIDA (`RETENIDAS.txt`).
 --
 -- ─── COSTE ACEPTADO ─────────────────────────────────────────────────────────
--- Quien escriba una postulación SIN inquilino (el propietario en un guion, o
--- un fixture de prueba) es rechazado: fija el inquilino de la parte que hace
--- el acto, como en la 0105, la 0107, la 0108 y la 0110. Una columna nueva en
+-- Quien escriba una postulación SIN inquilino o, para dar de alta y
+-- seleccionar, SIN identidad (el propietario en un guion, o un fixture de
+-- prueba) es rechazado: fija el inquilino de la parte que hace el acto y la
+-- identidad de quien lo firma, como en la 0105, la 0107, la 0108 y la 0110. Una columna nueva en
 -- `internship_application` hace abortar la postcondición de quien vuelva a
 -- aplicar esta migración: así no entra sin decidir si es inmutable.
 --
@@ -102,6 +112,12 @@
 --     DELETE) sigue borrando sus postulaciones en cascada; DELETE no dispara.
 --   · Mover la oportunidad de organización (superusuario) cambia quién es
 --     «quien publica» de sus postulaciones: el disparador mira al escribir.
+--   · El PLAZO de la oportunidad (`applications_close_on`) no lo mira la base:
+--     dar de alta con el plazo vencido lo frena sólo el servicio
+--     (`registrarPostulacion`, 409; hoy la ruta está cerrada). CONTRA X6.
+--   · Que la identidad de la sesión tenga membresía en la parte que actúa no
+--     lo mira el disparador (lo garantiza la sesión del API): lo cuenta el
+--     recuento de arriba para las filas ya escritas.
 --
 -- ─── LO QUE NO SE TRADUCE ───────────────────────────────────────────────────
 -- Ninguna ruta escribe una columna inmutable, ni una transición ajena:
@@ -307,10 +323,15 @@ BEGIN
 
   IF TG_OP = 'INSERT' THEN
     IF postula AND NEW.status = 'postulada'
+       AND NEW.registered_by IS NOT NULL AND NEW.registered_by = public.vt_current_identity()
+       AND NEW.selected_by IS NULL AND NEW.selected_at IS NULL AND NEW.rejected_reason IS NULL
+       AND NEW.created_at = now()
        AND EXISTS (SELECT 1 FROM public.internship_opportunity o WHERE o.id = NEW.opportunity_id) THEN
       RETURN NEW;
     END IF;
-  ELSIF OLD.status = 'postulada' AND NEW.status = 'seleccionada' AND publica THEN
+  ELSIF OLD.status = 'postulada' AND NEW.status = 'seleccionada' AND publica
+        AND NEW.selected_by IS NOT NULL AND NEW.selected_by = public.vt_current_identity()
+        AND NEW.selected_at = now() THEN
     RETURN NEW;
   ELSIF OLD.status IN ('postulada', 'seleccionada') AND NEW.status = 'descartada' AND publica THEN
     RETURN NEW;
@@ -387,7 +408,7 @@ BEGIN
                     AND p.pronargs = 0 AND p.prorettype = 'trigger'::regtype
                     AND p.prolang = (SELECT oid FROM pg_language WHERE lanname = 'plpgsql')
                     AND NOT p.prosecdef AND p.proconfig IS NULL
-                    AND md5(p.prosrc) = 'bd0e636c103fe47054f3404bb3d69ad7') THEN
+                    AND md5(p.prosrc) = 'c54374474dd4822ba0365e3ccfdc9474') THEN
     RAISE EXCEPTION '0111: postcondición: la función vt_internship_application_cada_parte no es exactamente la escrita (cuerpo o forma).';
   END IF;
 END
