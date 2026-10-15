@@ -76,6 +76,19 @@ describe("mover categoría: los ciclos", () => {
   /** Responde como la base para un árbol dado por su mapa de padres. */
   const arbol = (padres: Record<string, string | null>) =>
     fakeTx((sql, params) => {
+      // El recorrido hacia la raíz es UNA consulta recursiva desde el CONTRA
+      // de #314 (R2): se responde como la base, con su guarda de ciclo.
+      if (sql.includes("WITH RECURSIVE")) {
+        const [candidato, desde] = [String(params[0]), String(params[1])];
+        const vistos = new Set<string>();
+        let actual: string | null = desde in padres ? desde : null;
+        while (actual && !vistos.has(actual)) {
+          if (actual === candidato) return [{ desciende: true }];
+          vistos.add(actual);
+          actual = padres[actual] ?? null;
+        }
+        return [{ desciende: false }];
+      }
       if (sql.includes("SELECT parent_id")) {
         return [{ parent_id: padres[String(params[0])] ?? null }];
       }

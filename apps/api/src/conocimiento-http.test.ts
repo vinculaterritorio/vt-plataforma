@@ -13,7 +13,12 @@
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { MIN_APRENDIZAJE, MIN_RAZON_ACTIVO } from "@vt/contracts";
+import {
+  MAX_APRENDIZAJE,
+  MAX_CONTEXTO_APRENDIZAJE,
+  MIN_APRENDIZAJE,
+  MIN_RAZON_ACTIVO,
+} from "@vt/contracts";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
@@ -254,6 +259,129 @@ describe("M11: repositorio de conocimiento por HTTP", () => {
 
     const lista = await pedir(`/knowledge/assets/${activo}/lessons`, SID_UNACH);
     expect(((await lista.json()) as unknown[]).length).toBe(1);
+  });
+
+  /*
+   * #314 G3 (I-31, concilio del 15-10-2026). Las cuatro de abajo fallaban
+   * antes del cambio: registrar no dejaba evento, `context` aceptaba una lista
+   * (se guardaba como literal de arreglo) y cualquier largo, y `statement` no
+   * tenía tope. El 404 de la ajena ya existía; se fija aquí para que no se
+   * pierda al tocar `leerPropio`.
+   */
+  describe("#314 G3: registrar una lección", () => {
+    const leccion = (cuerpo: Record<string, unknown>, sid = SID_UNACH) =>
+      pedir(`/knowledge/assets/${activo}/lessons`, sid, {
+        method: "POST",
+        body: JSON.stringify(cuerpo),
+      });
+    const cuantas = async () =>
+      Number(
+        (
+          await migrador.query<{ n: number }>(
+            `SELECT count(*)::int AS n FROM knowledge_lesson WHERE asset_id = $1`,
+            [activo],
+          )
+        ).rows[0]!.n,
+      );
+
+    it("deja KnowledgeLessonRecorded en la bitácora, sólo con identificadores", async () => {
+      const res = await leccion({
+        statement: "Coordinar la recepción con el turno de noche evita perder la cadena.",
+        context: "Temporada 2026, planta de Chillán",
+      });
+      expect(res.status, await res.clone().text()).toBe(201);
+      const creada = (await res.json()) as { id: string; context: string | null };
+      expect(creada.context).toBe("Temporada 2026, planta de Chillán");
+
+      // `audit_event` lleva RLS forzada: se lee con el inquilino de la dueña.
+      const cliente = await migrador.connect();
+      let eventos: { subject_type: string; subject_id: string; detail: Record<string, unknown> }[];
+      try {
+        await cliente.query("BEGIN");
+        await cliente.query("SELECT set_config('vt.organization_id', $1, true)", [ORG_UNACH]);
+        eventos = (
+          await cliente.query(
+            `SELECT e.subject_type, e.subject_id, e.detail
+               FROM audit_event e
+              WHERE e.event_type = 'KnowledgeLessonRecorded' AND e.detail->>'lessonId' = $1`,
+            [creada.id],
+          )
+        ).rows;
+      } finally {
+        await cliente.query("ROLLBACK");
+        cliente.release();
+      }
+      expect(eventos).toHaveLength(1);
+      expect(eventos[0]!.subject_type).toBe("knowledge_asset");
+      expect(eventos[0]!.subject_id).toBe(activo);
+      // Ni el enunciado ni el contexto: sólo ids.
+      expect(eventos[0]!.detail).toEqual({ subjectId: activo, lessonId: creada.id });
+    });
+
+    it("el contexto tiene que ser texto: una lista es 400 y no se guarda nada", async () => {
+      const antes = await cuantas();
+      const res = await leccion({
+        statement: "Un enunciado suficientemente largo para pasar el mínimo.",
+        context: ["temporada", "2026"],
+      });
+      expect(res.status).toBe(400);
+      expect(await cuantas()).toBe(antes);
+    });
+
+    it("el contexto y el enunciado tienen tope, a los dos lados del máximo", async () => {
+      const antes = await cuantas();
+      const largo = await leccion({
+        statement: "x".repeat(MAX_APRENDIZAJE + 1),
+      });
+      expect(largo.status).toBe(400);
+      expect(((await largo.json()) as { error: { message: string } }).error.message).toContain(
+        `hasta ${MAX_APRENDIZAJE} caracteres`,
+      );
+      const contextoLargo = await leccion({
+        statement: "Un enunciado suficientemente largo para pasar el mínimo.",
+        context: "c".repeat(MAX_CONTEXTO_APRENDIZAJE + 1),
+      });
+      expect(contextoLargo.status).toBe(400);
+      expect(await cuantas()).toBe(antes);
+
+      const justo = await leccion({
+        statement: "y".repeat(MAX_APRENDIZAJE),
+        context: "c".repeat(MAX_CONTEXTO_APRENDIZAJE),
+      });
+      expect(justo.status, await justo.clone().text()).toBe(201);
+    });
+
+    it("el enunciado con marcas HTML es 400", async () => {
+      const res = await leccion({ statement: "<img src=x onerror=alert(1)> y algo más de texto" });
+      expect(res.status).toBe(400);
+    });
+
+    it("una organización ajena recibe el MISMO 404 que un activo inexistente, aunque esté publicado", async () => {
+      // El activo está publicado al ecosistema: la ajena lo LEE.
+      expect((await pedir(`/knowledge/assets/${activo}`, SID_AGRICOLA)).status).toBe(200);
+      const antes = await cuantas();
+
+      const ajena = await leccion(
+        { statement: "Una lección que la otra organización intenta colgar aquí." },
+        SID_AGRICOLA,
+      );
+      const inexistente = await pedir(
+        `/knowledge/assets/00000000-0000-4000-8000-00000000beef/lessons`,
+        SID_AGRICOLA,
+        {
+          method: "POST",
+          body: JSON.stringify({ statement: "Una lección que la otra organización intenta colgar aquí." }),
+        },
+      );
+      expect(ajena.status).toBe(404);
+      expect(inexistente.status).toBe(404);
+      const mensaje = async (r: Response) =>
+        ((await r.json()) as { error: { code: string; message: string } }).error;
+      const [a, b] = [await mensaje(ajena), await mensaje(inexistente)];
+      expect(a.code).toBe(b.code);
+      expect(a.message).toBe(b.message);
+      expect(await cuantas()).toBe(antes);
+    });
   });
 
   it("retirar exige motivo, y lo retirado conserva que estuvo publicado", async () => {
