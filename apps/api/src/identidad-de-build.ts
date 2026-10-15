@@ -47,6 +47,8 @@ export function comoSha(valor: unknown): string | null {
 
 function leerFichero(ruta: string): string | null {
   try {
+    // Sólo se llama con FICHERO_DE_COMMIT (`:39`, `:65`), compuesta de __dirname y un nombre constante; sin entrada externa.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     return readFileSync(ruta, "utf8");
   } catch {
     return null;

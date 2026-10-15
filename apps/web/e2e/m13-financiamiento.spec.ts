@@ -217,6 +217,8 @@ test.describe('M13 — cómo se llega y qué se ve', () => {
     await page.getByRole('link', { name: TITULO_PROYECTO }).first().click();
 
     // Presupuesto de navegación y no de aserción: ver `busqueda.spec.ts`.
+    // `proyectoId` es el uuid que devolvió el propio API al crear el proyecto de la prueba.
+    // eslint-disable-next-line security/detect-non-literal-regexp
     await page.waitForURL(new RegExp(`/projects/${proyectoId}`));
     await expect(page.getByRole('heading', { name: 'Financiamiento', exact: true })).toBeVisible({
       timeout: 15_000,

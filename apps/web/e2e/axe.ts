@@ -41,6 +41,8 @@ let guardado: string | null = null;
 function fuenteDeAxe(): string {
   if (guardado) return guardado;
   const almacen = resolve(__dirname, "../../../node_modules/.pnpm");
+  // `almacen` es __dirname más una ruta constante; sin entrada externa.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   const candidatos = readdirSync(almacen)
     .filter((d) => d.startsWith("axe-core@"))
     .sort()
@@ -48,6 +50,8 @@ function fuenteDeAxe(): string {
   for (const dir of candidatos) {
     const ruta = join(almacen, dir, "node_modules", "axe-core", "axe.min.js");
     try {
+      // `ruta` se compone de `almacen` y nombres de directorio que lista ese mismo almacén; sin entrada externa.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       guardado = readFileSync(ruta, "utf8");
       return guardado;
     } catch {
