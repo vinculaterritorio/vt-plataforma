@@ -16,7 +16,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   MAX_APRENDIZAJE,
   MAX_CONTEXTO_APRENDIZAJE,
@@ -42,6 +42,17 @@ export function AssetLessons({ assetId, assetTitle }: { assetId: string; assetTi
   const [enunciado, setEnunciado] = useState('');
   const [contexto, setContexto] = useState('');
   const [guardando, setGuardando] = useState(false);
+  /*
+   * #314 CONTRA O4: el foco. Al guardar, el botón se apaga (el campo queda
+   * vacío) y al fallar no había a dónde ir: en los dos casos caía en BODY. Tras
+   * un error va a la alerta; tras guardar, al campo, listo para la siguiente
+   * lección (la confirmación se anuncia por su `role="status"`).
+   */
+  const alertaRef = useRef<HTMLDivElement>(null);
+  const [enfocarCampo, setEnfocarCampo] = useState(false);
+  useEffect(() => {
+    if (error) alertaRef.current?.focus();
+  }, [error]);
 
   const cargar = useCallback(async () => {
     try {
@@ -58,6 +69,12 @@ export function AssetLessons({ assetId, assetTitle }: { assetId: string; assetTi
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    if (!enfocarCampo) return;
+    document.getElementById(`${base}-enunciado`)?.focus();
+    setEnfocarCampo(false);
+  }, [enfocarCampo, base]);
 
   const corto = esCorto(enunciado, MIN_APRENDIZAJE);
   const idAviso = `${base}-aviso`;
@@ -80,6 +97,7 @@ export function AssetLessons({ assetId, assetTitle }: { assetId: string; assetTi
       setContexto('');
       setAviso('Lección registrada. Queda tal como se escribió: si hay que precisarla, se añade otra.');
       await cargar();
+      setEnfocarCampo(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo registrar la lección.');
     } finally {
@@ -118,7 +136,7 @@ export function AssetLessons({ assetId, assetTitle }: { assetId: string; assetTi
       )}
 
       {error && (
-        <div className={styles.error} role="alert">
+        <div ref={alertaRef} tabIndex={-1} className={styles.error} role="alert">
           {error}
         </div>
       )}

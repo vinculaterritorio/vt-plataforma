@@ -69,6 +69,17 @@ const hoy = () => {
   return `${d.getFullYear()}-${mes}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+/*
+ * #314 CONTRA O1. La fecha de comprobación ya no se precarga al corregir: es
+ * lo que renueva el sello, y puesta sola lo renovaba sin que nadie hubiera
+ * vuelto a mirar la página oficial. Sólo es obligatoria si cambia lo
+ * publicado; el API exige además que sea posterior a la vigente o de hoy.
+ */
+const NOTA_SELLO =
+  'Escribe el día en que miraste la página oficial sólo si la miraste ahora. Si cambias la dirección o lo publicado, es obligatorio: tiene que ser posterior a la comprobación anterior, o de hoy.';
+const AVISO_SELLO = (que: string) =>
+  `Cambiaste ${que}: escribe en «Comprobado el» el día en que miraste la nueva publicación. Sin esa fecha, el catálogo seguiría diciendo que se comprobó algo que nadie miró.`;
+
 const TIPOS = FUNDING_SOURCE_KINDS.map((k) => ({ value: k, label: k }));
 
 export default function FundingPage() {
@@ -167,7 +178,24 @@ export default function FundingPage() {
     void cargar();
   }, [cargar]);
 
-  const accion = async (fn: () => Promise<unknown>, exito: string) => {
+  /*
+   * #314 CONTRA O4: el foco. Al abrir «Corregir» el botón se desmonta, y al
+   * guardar se desmonta el formulario: en los dos casos el foco caía en BODY y
+   * quien navega con teclado tenía que volver a empezar desde arriba. Se pide
+   * aquí el id del elemento que debe recibirlo y se lo da el primer render en
+   * que existe. El error ya lleva el foco a su alerta (`errorRef`).
+   */
+  const [enfocar, setEnfocar] = useState<string | null>(null);
+  useEffect(() => {
+    if (!enfocar) return;
+    const el = document.getElementById(enfocar);
+    if (el) {
+      el.focus();
+      setEnfocar(null);
+    }
+  });
+
+  const accion = async (fn: () => Promise<unknown>, exito: string, volverA?: string) => {
     setError(null);
     setAviso(null);
     setGuardando(true);
@@ -176,6 +204,7 @@ export default function FundingPage() {
       await recargar();
       setAbierto(null);
       setAviso(exito);
+      if (volverA) setEnfocar(volverA);
     } catch (err) {
       // El API explica la regla —de quién es el catálogo, por qué no vale una
       // fecha futura— mejor de lo que puede hacerlo esta pantalla.
@@ -340,17 +369,26 @@ export default function FundingPage() {
                 {mantieneElCatalogo && abierto === `editar:${c.id}` && (
                   <form
                     className={propio.formulario}
+                    aria-label={`Corregir la convocatoria ${c.name}`}
                     onSubmit={(e) => {
                       e.preventDefault();
+                      const cambia =
+                        abre !== (c.opensOn ?? '') ||
+                        cierra !== (c.closesOn ?? '') ||
+                        url.trim() !== c.officialUrl;
+                      if (cambia && !verificadaEl) {
+                        return setError(AVISO_SELLO('las fechas o las bases de la convocatoria'));
+                      }
                       void accion(
                         () =>
                           updateCall(c.id, {
                             opensOn: abre || null,
                             closesOn: cierra || null,
-                            verifiedOn: verificadaEl,
                             officialUrl: url.trim(),
+                            ...(verificadaEl ? { verifiedOn: verificadaEl } : {}),
                           }),
-                        'Convocatoria corregida, con la fecha en que se volvió a mirar.',
+                        'Convocatoria corregida. Ya la ve todo el ecosistema.',
+                        `corregir-convocatoria-${c.id}`,
                       );
                     }}
                   >
@@ -383,13 +421,28 @@ export default function FundingPage() {
                       type="date"
                       value={verificadaEl}
                       onChange={(e) => setVerificadaEl(e.target.value)}
-                      required
+                      required={
+                        abre !== (c.opensOn ?? '') ||
+                        cierra !== (c.closesOn ?? '') ||
+                        url.trim() !== c.officialUrl
+                      }
+                      aria-describedby={`editar-verificado-nota-${c.id}`}
                     />
+                    <p id={`editar-verificado-nota-${c.id}`} className={propio.meta}>
+                      {NOTA_SELLO}
+                    </p>
                     <div className={propio.acciones}>
                       <Button type="submit" disabled={guardando}>
                         Guardar
                       </Button>
-                      <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => {
+                          setAbierto(null);
+                          setEnfocar(`corregir-convocatoria-${c.id}`);
+                        }}
+                      >
                         Cancelar
                       </Button>
                     </div>
@@ -402,12 +455,17 @@ export default function FundingPage() {
                   <Button
                     type="button"
                     variant="secondary"
+                    id={`corregir-convocatoria-${c.id}`}
+                    aria-label={`Corregir la convocatoria ${c.name}`}
                     onClick={() => {
                       setAbierto(`editar:${c.id}`);
                       setAbre(c.opensOn ?? '');
                       setCierra(c.closesOn ?? '');
                       setUrl(c.officialUrl);
-                      setVerificadaEl(hoy());
+                      // CONTRA O1: sin precargar. Una fecha puesta sola renovaba
+                      // el sello sin que nadie hubiera vuelto a mirar la página.
+                      setVerificadaEl('');
+                      setEnfocar(`editar-abre-${c.id}`);
                     }}
                   >
                     Corregir
@@ -730,6 +788,8 @@ export default function FundingPage() {
                 {instrumentos.map((i) => {
                   const editando = abierto === `instrumento:${i.id}`;
                   const corto = nombre.trim().length < MIN_NOMBRE_FINANCIAMIENTO;
+                  const cambiaLoPublicado =
+                    editando && (nombre.trim() !== i.name || url.trim() !== i.officialUrl);
                   return (
                     <li key={i.id} className={propio.fila} data-testid={`instrumento-${i.id}`}>
                       <span className={propio.texto}>
@@ -745,15 +805,19 @@ export default function FundingPage() {
                             onSubmit={(e) => {
                               e.preventDefault();
                               if (corto) return avisarNombreCorto('El instrumento');
+                              if (cambiaLoPublicado && !verificadaEl) {
+                                return setError(AVISO_SELLO('la página oficial o el nombre del instrumento'));
+                              }
                               void accion(
                                 () =>
                                   updateInstrument(i.id, {
                                     name: nombre.trim(),
                                     description: descripcion.trim(),
                                     officialUrl: url.trim(),
-                                    verifiedOn: verificadaEl,
+                                    ...(verificadaEl ? { verifiedOn: verificadaEl } : {}),
                                   }),
-                                'Instrumento corregido, con la fecha en que se volvió a mirar. Ya lo ve todo el ecosistema.',
+                                'Instrumento corregido. Ya lo ve todo el ecosistema.',
+                                `corregir-instrumento-${i.id}`,
                               );
                             }}
                           >
@@ -786,8 +850,12 @@ export default function FundingPage() {
                               type="date"
                               value={verificadaEl}
                               onChange={(e) => setVerificadaEl(e.target.value)}
-                              required
+                              required={cambiaLoPublicado}
+                              aria-describedby={`instrumento-editar-verificado-nota-${i.id}`}
                             />
+                            <p id={`instrumento-editar-verificado-nota-${i.id}`} className={propio.meta}>
+                              {NOTA_SELLO}
+                            </p>
                             {notaNombre(`instrumento-editar-motivo-${i.id}`, 'el instrumento')}
                             <div className={propio.acciones}>
                               <Button
@@ -797,7 +865,14 @@ export default function FundingPage() {
                               >
                                 Guardar instrumento
                               </Button>
-                              <Button type="button" variant="secondary" onClick={() => setAbierto(null)}>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => {
+                                  setAbierto(null);
+                                  setEnfocar(`corregir-instrumento-${i.id}`);
+                                }}
+                              >
                                 Cancelar
                               </Button>
                             </div>
@@ -809,13 +884,16 @@ export default function FundingPage() {
                           <Button
                             type="button"
                             variant="secondary"
+                            id={`corregir-instrumento-${i.id}`}
                             aria-label={`Corregir el instrumento ${i.name}`}
                             onClick={() => {
                               setAbierto(`instrumento:${i.id}`);
                               setNombre(i.name);
                               setDescripcion(i.description ?? '');
                               setUrl(i.officialUrl);
-                              setVerificadaEl(hoy());
+                              // CONTRA O1: sin precargar la fecha (ver la convocatoria).
+                              setVerificadaEl('');
+                              setEnfocar(`instrumento-editar-nombre-${i.id}`);
                             }}
                           >
                             Corregir

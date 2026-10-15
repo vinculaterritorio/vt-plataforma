@@ -120,6 +120,9 @@ describe('#314 G3 · lecciones dentro del activo', () => {
     );
     expect(await within(panel).findByText(/Lección registrada/)).toBeTruthy();
     expect(listLessons).toHaveBeenCalledTimes(2);
+    // CONTRA O4: el foco no cae en BODY; vuelve al campo, vacío y listo.
+    await waitFor(() => expect(document.activeElement).toBe(within(panel).getByLabelText(/^Qué se aprendió/)));
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('los campos llevan el tope del contrato', async () => {
@@ -140,8 +143,11 @@ describe('#314 G3 · lecciones dentro del activo', () => {
     const campo = within(panel).getByLabelText(/^Qué se aprendió/) as HTMLTextAreaElement;
     await user.type(campo, 'Una lección suficientemente larga.');
     await user.click(within(panel).getByRole('button', { name: 'Registrar lección' }));
-    expect((await within(panel).findByRole('alert')).textContent).toContain('etiquetas HTML');
+    const alerta = await within(panel).findByRole('alert');
+    expect(alerta.textContent).toContain('etiquetas HTML');
     expect(campo.value).toBe('Una lección suficientemente larga.');
+    // CONTRA O4: el foco va a la alerta, no a BODY.
+    await waitFor(() => expect(document.activeElement).toBe(alerta));
   });
 
   it('se opera con teclado: Enter abre, Tab recorre campo, contexto y botón en orden', async () => {
