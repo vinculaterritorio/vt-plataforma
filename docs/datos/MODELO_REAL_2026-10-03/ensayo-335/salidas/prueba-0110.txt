@@ -2,8 +2,8 @@ la plantilla vt_335_m0 trae la 0110 (1/1/2): se revierte en la copia vt_335_v0
 plantilla vt_335_v0: proyectos/postulaciones con proyecto/vínculos = 6/6/6; 95 recibos
 ════ 0110 con una postulación Y un vínculo que enlazan un proyecto de otra organización (H-1, I-25) ════
    PASA  la siembra dejó exactamente una postulación y un vínculo violadores
-      │ psql:<stdin>:261: ERROR:  0110: 1 postulación(es) y 1 vínculo(s) de convenio enlazan un proyecto de otra organización.
-      │ DETAIL:  postulación 3625bd28-60e8-4237-af83-a3e458aad31a (organización 00000000-0000-4000-8000-000000000004) → proyecto 68d121e9-dd0c-4cc3-8ecc-a0ff0517730b (organización 00000000-0000-4000-8000-000000000003) | convenio 41685f9a-5365-422c-b4e8-71df5e727cbf (organización 00000000-0000-4000-8000-000000000003) → proyecto 927138ce-6c96-4841-9dfc-c5eecd67337f (organización 00000000-0000-4000-8000-000000000004)
+      │ psql:<stdin>:275: ERROR:  0110: 1 postulación(es) y 1 vínculo(s) de convenio enlazan un proyecto de otra organización.
+      │ DETAIL:  postulación 047bfb62-0bcb-4f57-84b2-23b026e8606e (organización 00000000-0000-4000-8000-000000000003) → proyecto 0e923c61-cf7d-4fa0-a795-30dba517f429 (organización 00000000-0000-4000-8000-000000000004) | convenio 0584d972-1e01-4da4-8c97-b7f953ad7d03 (organización 00000000-0000-4000-8000-000000000004) → proyecto 28ed8bf0-c2fe-4fc8-9ff3-7455e201cf12 (organización 00000000-0000-4000-8000-000000000003)
    PASA  0110 aborta (rc ≠ 0)
    PASA  …con el mensaje de la 0110: 1 postulación y 1 vínculo
    PASA  …y el DETAIL nombra los dos por identificador
@@ -22,6 +22,7 @@ plantilla vt_335_v0: proyectos/postulaciones con proyecto/vínculos = 6/6/6; 95 
    PASA  la clave MATCH FULL (rechazaría las postulaciones sin proyecto): aborta
    PASA  la política de alta sin la condición del proyecto: aborta
    PASA  la política de alta RESTRICTIVE: aborta
+   PASA  O-1: la política de lectura del vínculo abierta (USING (true)): aborta
    PASA  el disparador sólo en INSERT: aborta
    PASA  la función sin comparar la organización: aborta
    PASA  la función SECURITY DEFINER: aborta
@@ -29,6 +30,7 @@ plantilla vt_335_v0: proyectos/postulaciones con proyecto/vínculos = 6/6/6; 95 
 ════ el paso 0 exige lo medido ════
    PASA  la clave llana del vínculo sin ON DELETE CASCADE: aborta antes de tocar nada
    PASA  la política de alta no es la de la 0084 (WITH CHECK (true)): aborta antes de tocar nada
+   PASA  O-1: la política de lectura llega abierta (USING (true)): aborta antes de tocar nada
 ════ N-2: agreement_project de otro propietario ════
    PASA  0110 aborta diciendo de quién es la tabla
    PASA  …y el esquema queda idéntico
@@ -40,16 +42,16 @@ plantilla vt_335_v0: proyectos/postulaciones con proyecto/vínculos = 6/6/6; 95 
    PASA  las cuatro tablas forzadas
    PASA  una clave, un disparador y dos políticas con el proyecto
 ════ la suite sobre la cadena SIN la 0110 sale en rojo ════
-   HEAD → cambian: 377-E5 377-E6 377-E7 377-P.limite-convenio 377-P.limite-postulacion 377-Q.postulacion-update 377-Q.postulacion-mixta 377-Q.convenio-mixto 377-Q.convenio-plataforma 377-Q.postulacion-admisibilidad 377-Q.convenio-politica 377-Q.mig-convenio 377-Q.mig-postulacion 377-Q.super-convenio 377-Q.super-convenio-cambia 377-Q.super-postulacion-org 377-Q.super-proyecto-con-postulacion 
-   PASA  sin la 0110 dan FALLA 17 casos: E5-E7, P.limite (2) y Q (12)
+   HEAD → cambian: 377-E5 377-E6 377-E7 377-P.limite-convenio 377-P.limite-postulacion 377-Q.postulacion-update 377-Q.postulacion-mixta 377-Q.convenio-mixto 377-Q.convenio-plataforma 377-Q.postulacion-admisibilidad 377-Q.convenio-politica 377-Q.convenio-politica-cambio 377-Q.mig-convenio 377-Q.mig-postulacion 377-Q.super-convenio 377-Q.super-convenio-cambia 377-Q.super-postulacion-org 377-Q.super-proyecto-con-postulacion 
+   PASA  sin la 0110 dan FALLA 18 casos: E5-E7, P.limite (2) y Q (13)
 ════ mutaciones de control de la suite ════
-   PASA  sin mutar, la suite da todo PASA (88 de 88)
+   PASA  sin mutar, la suite da todo PASA (89 de 89)
    mF → cambian: 377-E5 377-P.limite-postulacion 377-Q.postulacion-update 377-Q.postulacion-mixta 377-Q.postulacion-admisibilidad 377-Q.mig-postulacion 377-Q.super-postulacion-org 377-Q.super-proyecto-con-postulacion 
    PASA  mF cambia exactamente: 377-E5 377-P.limite-postulacion 377-Q.postulacion-update 377-Q.postulacion-mixta 377-Q.postulacion-admisibilidad 377-Q.mig-postulacion 377-Q.super-postulacion-org 377-Q.super-proyecto-con-postulacion 
    mT → cambian: 377-E7 377-P.limite-convenio 377-Q.convenio-mixto 377-Q.convenio-plataforma 377-Q.mig-convenio 377-Q.super-convenio 377-Q.super-convenio-cambia 
    PASA  mT cambia exactamente: 377-E7 377-P.limite-convenio 377-Q.convenio-mixto 377-Q.convenio-plataforma 377-Q.mig-convenio 377-Q.super-convenio 377-Q.super-convenio-cambia 
-   mW → cambian: 377-E6 377-Q.convenio-politica 
-   PASA  mW cambia exactamente: 377-E6 377-Q.convenio-politica 
+   mW → cambian: 377-E6 377-Q.convenio-politica 377-Q.convenio-politica-cambio 
+   PASA  mW cambia exactamente: 377-E6 377-Q.convenio-politica 377-Q.convenio-politica-cambio 
    mO → cambian: 377-Q.super-convenio 377-Q.super-convenio-cambia 
    PASA  mO cambia exactamente: 377-Q.super-convenio 377-Q.super-convenio-cambia 
-prueba de la 0110: 0 fallan | 37 pasan
+prueba de la 0110: 0 fallan | 39 pasan
