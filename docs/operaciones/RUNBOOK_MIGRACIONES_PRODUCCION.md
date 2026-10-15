@@ -745,6 +745,7 @@ ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' < docs/operacione
 | D3 | 0104: documentos de una necesidad de otra organización | 0 |
 | D5 | 0105: historia (cinco tablas) que nombra una necesidad de otra organización | `cruzadas` 0 en las cinco; las huérfanas no abortan (I-20) |
 | D6 | 0106: propietario de `need` y `challenge`, columnas de `need`, quién concedió qué | ver abajo |
+| D7 | 0107 (#374): documentos cuyo sujeto (desafío, reunión, proyecto, convenio, ítem de postulación) es de otra organización, por tipo; y el CHECK del tipo | `cruzados` 0 en todos (los huérfanos no abortan, I-20); `el_medido` true |
 
 D6 decide **cómo** se aplica la 0106. Si `need` o `challenge` no son de
 `vt_migrator`, las cinco abortan por su cable trampa y van **a mano como

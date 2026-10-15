@@ -1,4 +1,5 @@
--- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), en
+-- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335) y de
+-- la 0107 (#374), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
@@ -27,6 +28,8 @@
 --       rol de login miembro del propietario, superusuario o con BYPASSRLS (A8)
 --       también la hace abortar, y es un error de configuración que se corrige
 --       antes (REVOKE de la membresía o ALTER ROLE), no en la ventana.
+--   D7: `cruzados` 0 en cada tipo de sujeto de file_asset (0107, #374; los
+--       huérfanos no abortan, I-20) y `el_medido` true.
 BEGIN READ ONLY;
 -- 0102 (D1): desafíos colgados de una necesidad de OTRA organización. Tiene que salir 0.
 SELECT 'D1 desafíos cruzados' AS que, count(*) AS n
@@ -84,4 +87,29 @@ SELECT 'D6 actúan como vt_app_runtime' AS que, r.rolname, r.rolsuper, r.rolbypa
        (r.rolsuper OR r.rolbypassrls OR EXISTS (SELECT 1 FROM duenos d WHERE pg_has_role(r.oid, d.oid, 'MEMBER')))
          AND r.oid NOT IN (SELECT oid FROM duenos) AS puerta_del_propietario
   FROM miembros m JOIN pg_roles r ON r.oid = m.oid ORDER BY r.rolname;
+-- 0107 (D7, #374): documentos cuyo sujeto polimórfico (challenge, meeting,
+-- project, agreement, funding_application_item) es de OTRA organización, por
+-- tipo. `cruzados` tiene que salir 0 en todos; los huérfanos no abortan (I-20).
+WITH ref AS (
+  SELECT f.subject_type AS tipo, f.organization_id,
+         CASE f.subject_type
+           WHEN 'challenge' THEN (SELECT s.organization_id FROM challenge s WHERE s.id = f.subject_id)
+           WHEN 'meeting'   THEN (SELECT s.organization_id FROM meeting s   WHERE s.id = f.subject_id)
+           WHEN 'project'   THEN (SELECT s.organization_id FROM project s   WHERE s.id = f.subject_id)
+           WHEN 'agreement' THEN (SELECT s.organization_id FROM agreement s WHERE s.id = f.subject_id)
+           WHEN 'funding_application_item' THEN
+             (SELECT a.organization_id FROM funding_application_item i
+                JOIN funding_application a ON a.id = i.application_id WHERE i.id = f.subject_id)
+         END AS org_sujeto
+    FROM file_asset f WHERE f.subject_type IS NOT NULL
+)
+SELECT 'D7 documentos con sujeto ' || r.tipo AS que,
+       count(*) FILTER (WHERE r.org_sujeto IS NOT NULL AND r.org_sujeto <> r.organization_id) AS cruzados,
+       count(*) FILTER (WHERE r.org_sujeto IS NULL) AS huerfanos_no_abortan,
+       count(*) AS total
+  FROM ref r GROUP BY r.tipo ORDER BY 1;
+-- D7: el CHECK del tipo tiene que ser exactamente el que la 0107 conoce; si no, aborta.
+SELECT 'D7 CHECK del tipo' AS que,
+       pg_get_constraintdef(k.oid) = 'CHECK (((subject_type IS NULL) OR (subject_type = ANY (ARRAY[''meeting''::text, ''project''::text, ''challenge''::text, ''agreement''::text, ''funding_application_item''::text]))))' AS el_medido
+  FROM pg_constraint k WHERE k.conrelid = 'public.file_asset'::regclass AND k.conname = 'file_asset_subject_type_check';
 ROLLBACK;
