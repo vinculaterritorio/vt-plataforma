@@ -23,39 +23,33 @@
  * `ctx.organizationKind` lo lee el servidor de `organization.kind` al resolver
  * la sesión; jamás viene del cliente (ADR-026).
  *
- * ─────────────────────────────────────── LO QUE `esGobiernoRegional` NO SABE
+ * ───────────────────────────── EL GOBIERNO REGIONAL: TIPO, ROL Y RELACIÓN (#355)
  *
- * No distingue al gobierno regional de OTRO organismo del Estado. La interina
- * I-2 dice que GORE es una organización `estado` «con relación de observación»
- * y que CORFO y SERCOTEC son `estado` que no observan; esa relación no existe
- * en el modelo, así que para este predicado las tres son lo mismo.
+ * El tipo y el rol NO distinguen al gobierno regional de OTRO organismo del
+ * Estado: la interina I-2 dice que GORE es una organización `estado` «con
+ * relación de observación» y que CORFO y SERCOTEC son `estado` que no observan.
+ * Hasta el 15-10-2026 esa relación no existía y `esGobiernoRegional` miraba sólo
+ * tipo y rol, así que llamaba gobierno regional a CORFO, a SERCOTEC y a una
+ * Secretaría Técnica dada de alta como `estado` (en la copia de producción del
+ * 01-10-2026 la ÚNICA organización `estado` era la Secretaría Técnica de
+ * Vinculación Ñuble). Por eso no tenía llamadores.
  *
- * Y un dato medido, que es por lo que nadie debe abrir nada con él sin leer
- * esto: en la copia local de producción del 01-10-2026 (producción misma, NO
- * MEDIDA) la ÚNICA organización `estado` es la Secretaría Técnica de
- * Vinculación Ñuble, con cuatro membresías activas `gestor_regional`, y no hay
- * ninguna `operador`. Con esos datos `esGobiernoRegional` responde `true` para
- * la Secretaría Técnica y `esSecretariaTecnica` no responde `true` para nadie.
- * Es un defecto del dato, no del predicado, y corregirlo es del dueño.
+ * Desde la 0112 (#355, interina I-29 del concilio del 15-10-2026) la relación
+ * existe: `regional_observation`, que escribe sólo la administración de la
+ * plataforma. Así que hay DOS predicados y no se confunden:
  *
- * ─────────────────────────────────── NO SE USA PARA ABRIR NADA, Y HOY NO SE USA
- *
- * `esGobiernoRegional` NO DEBE USARSE PARA ABRIR NADA —ni una lectura, ni un
- * alcance, ni una pantalla— hasta que el dueño decida quién es «gobierno
- * regional» en los datos (`gobernanza/DECISIONES_DUENO_2026-10-13.md`: sin
- * decidir). Es condición NECESARIA, no suficiente: lo que falta —la «relación
- * de observación» de I-2— no existe en el modelo, y sin ella el predicado dice
- * que sí a quien no debe.
- *
- * Desde el 13-10-2026 (C-3 del CONTRA de #327) NO TIENE NINGÚN LLAMADOR en el
- * código del API: sólo lo ejercita su prueba (`common/actor.test.ts`). Queda
- * escrito, con este aviso, porque #332 pidió el predicado en un solo sitio para
- * no reinventarlo con el mismo defecto; quien lo llame por primera vez tiene
- * que traer la decisión y decir aquí cuál fue. La lectura de necesidades por
- * región la decide `modules/needs/lectura-de-la-region.ts`, y sólo para la
- * universidad; la 0092 tampoco instala la política del gobierno regional.
+ *   · `esOrganismoDelEstado(ctx)` — `estado` + `gestor_regional`. Síncrono, sin
+ *     base. Es condición NECESARIA y NO abre nada: CORFO también lo es.
+ *   · `esGobiernoRegional(tx, ctx)` — lo anterior Y una relación de observación
+ *     VIGENTE de esa organización, leída en la base con su inquilino (la RLS de
+ *     `regional_observation` deja a cada observadora ver sólo la suya). Es lo
+ *     que declara el alcance `observacion` en
+ *     `modules/needs/lectura-de-la-region.ts`. La base comprueba además, por su
+ *     cuenta, el tipo, la relación, la región y el estado de cada necesidad
+ *     (`vt_empresas_que_observa`, 0112): son dos llaves.
  */
 import { rolCorrespondeAlTipo, type RequestContext, type TipoDeOrganizacion } from "@vt/contracts";
+import { withTenantContext, type Tx } from "@vt/auth";
 
 /** Contexto activo con membresía real, en una organización de ese tipo y con el rol de ese tipo. */
 const conElRolDeSuTipo = (ctx: RequestContext, tipo: TipoDeOrganizacion): boolean =>
@@ -74,9 +68,38 @@ export const esUniversidad = (ctx: RequestContext): boolean => conElRolDeSuTipo(
 export const esSecretariaTecnica = (ctx: RequestContext): boolean => conElRolDeSuTipo(ctx, "operador");
 
 /**
- * `estado` + `gestor_regional`. NO USAR PARA ABRIR NADA hasta que el dueño
- * decida quién es gobierno regional: responde `true` también para CORFO,
- * SERCOTEC y una Secretaría Técnica dada de alta como `estado`. Sin llamadores
- * en el código del API (ver la cabecera).
+ * `estado` + `gestor_regional`: un organismo del Estado. NO ABRE NADA: CORFO y
+ * SERCOTEC también lo son (I-2). Para el gobierno regional, `esGobiernoRegional`.
  */
-export const esGobiernoRegional = (ctx: RequestContext): boolean => conElRolDeSuTipo(ctx, "estado");
+export const esOrganismoDelEstado = (ctx: RequestContext): boolean => conElRolDeSuTipo(ctx, "estado");
+
+/** Las filas de lo que devuelve `Tx.query`, sea un arreglo o `{ rows }`. */
+const filasDe = (resultado: unknown): unknown[] =>
+  Array.isArray(resultado) ? resultado : ((resultado as { rows?: unknown[] } | null)?.rows ?? []);
+
+/**
+ * ¿Tiene la organización del CONTEXTO una relación de observación VIGENTE
+ * (`regional_observation`, 0112)? Se lee con su inquilino: la RLS de la tabla
+ * sólo le deja ver la suya, y la condición lo repite. Sin organización, no.
+ */
+export const tieneObservacionVigente = async (tx: Tx, ctx: RequestContext): Promise<boolean> => {
+  if (!ctx.organizationId) return false;
+  return withTenantContext(tx, ctx, async (t) => {
+    const filas = filasDe(
+      await t.query(
+        `SELECT 1 AS vigente FROM regional_observation
+          WHERE observer_organization_id = vt_current_org() AND revoked_at IS NULL
+          LIMIT 1`,
+      ),
+    );
+    return filas.length > 0;
+  });
+};
+
+/**
+ * El GOBIERNO REGIONAL (#355, I-29): un organismo del Estado con el rol de su
+ * tipo Y con una relación de observación vigente. Sólo pregunta a la base si
+ * lo primero se cumple.
+ */
+export const esGobiernoRegional = async (tx: Tx, ctx: RequestContext): Promise<boolean> =>
+  esOrganismoDelEstado(ctx) && (await tieneObservacionVigente(tx, ctx));

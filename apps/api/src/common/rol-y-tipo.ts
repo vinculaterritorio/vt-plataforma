@@ -31,6 +31,8 @@ export const RESTRICCION_ROL_Y_TIPO = "membership_rol_corresponde_al_tipo";
 export const RESTRICCION_NECESIDAD_DE_EMPRESA = "need_la_registra_una_empresa";
 /** Y el de `organization`: el tipo no cambia con membresías sin revocar o necesidades. */
 export const RESTRICCION_TIPO_CON_HISTORIA = "organization_tipo_no_cambia_con_historia";
+/** 0112 (#355, CONTRA O-2): el tipo de una organización con relación de observación vigente no cambia. */
+export const RESTRICCION_TIPO_SI_OBSERVA = "organization_tipo_no_cambia_si_observa";
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -194,5 +196,11 @@ export const conLaReglaDeLaBase = <T>(fn: () => Promise<T>): Promise<T> =>
         "No se cambió el tipo de esta organización: tiene membresías sin revocar o necesidades, y del " +
         "tipo dependen el rol de cada persona y quién puede registrar necesidades. Revoca primero sus " +
         "membresías; si tiene necesidades, registra la organización correcta y da de alta ahí a sus personas.",
+    },
+    [RESTRICCION_TIPO_SI_OBSERVA]: {
+      codigo: ErrorCodes.CONFLICT,
+      mensaje:
+        "No se cambió el tipo de esta organización: observa su región como gobierno regional. " +
+        "Revoca primero la relación de observación y vuelve a cambiar el tipo.",
     },
   });

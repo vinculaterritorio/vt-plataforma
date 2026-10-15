@@ -144,6 +144,22 @@ export const SIN_PANTALLA = new Map([
   ["PATCH /funding/instruments/:id", "#314 · editar un instrumento de financiamiento: el front no la llama"],
   // M07 reuniones
   ["POST /meetings/:id/participants", "#314 · sumar un participante a una reunión: servicio sin llamador, addParticipant()"],
+
+  /*
+   * #355 (interina I-29, concilio del 15-10-2026): la relación de observación
+   * del gobierno regional. El acta parte la pieza en tres: (a) base, (b) API
+   * y (c) web, DESPUÉS de (b): una sección en `admin/organizations/[id]`. Estas
+   * dos rutas son la (b) y su pantalla es la (c), que aún no se construye. Salen
+   * de aquí el día que la (c) las llame.
+   */
+  [
+    "POST /admin/organizations/:id/regional-observation",
+    "#355 · otorgar la relación de observación: la pantalla es la pieza (c) del acta del 15-10-2026, aún sin construir",
+  ],
+  [
+    "POST /admin/organizations/:id/regional-observation/actions/revoke",
+    "#355 · revocar la relación de observación: la pantalla es la pieza (c) del acta del 15-10-2026, aún sin construir",
+  ],
 ]);
 
 /**

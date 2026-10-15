@@ -19,20 +19,34 @@
  *      (`vt_empresas_cuya_necesidad_convertida_lee`). Declarar el alcance desde
  *      una empresa o un operador da cero filas ajenas.
  *
- * El GOBIERNO REGIONAL tiene las DOS llaves quitadas (C-3 del CONTRA,
- * 13-10-2026). La ratificación de I-5 dice que lo lee «GORE», pero QUIÉN es
- * gobierno regional en los datos quedó sin decidir
- * (`gobernanza/DECISIONES_DUENO_2026-10-13.md`), y `esGobiernoRegional`
- * —organización `estado` con `gestor_regional`— llamaría así a CORFO, a
- * SERCOTEC y a una Secretaría Técnica dada de alta como `estado`. Ni este
- * archivo declara el alcance para un organismo del Estado ni la 0092 instala su
- * política. Abrirlo, el día que se decida, es tocar los dos sitios a conciencia.
+ * EL GOBIERNO REGIONAL (#355, interina I-29 del concilio del 15-10-2026; migración
+ * 0112). Hasta el 15-10-2026 tenía las dos llaves quitadas (C-3 del CONTRA del
+ * 13-10): sólo había tipo y rol, y eso llamaba gobierno regional a CORFO, a
+ * SERCOTEC y a una Secretaría Técnica dada de alta como `estado`. Desde la 0112
+ * hay una RELACIÓN de observación (`regional_observation`) que escribe sólo la
+ * administración de la plataforma, y el gobierno regional lee con un alcance
+ * PROPIO, `observacion` (no `region`, que es el de la universidad, ni
+ * `admisibilidad`):
  *
+ *   1. El API declara `observacion` sólo para un organismo del Estado con el rol
+ *      de su tipo Y con la relación vigente (`esGobiernoRegional`,
+ *      `common/actor.ts`, que la lee en la base con su inquilino).
+ *   2. La base comprueba por su cuenta el tipo, la relación vigente, la región
+ *      FIJADA en la relación contra la declarada por la empresa, y el estado
+ *      (`vt_empresas_que_observa`, 0112). Declarar `observacion` desde CORFO da
+ *      cero filas ajenas.
+ *
+ * Lo que le llega es una FICHA MÍNIMA (título, estado y región), y la arma el
+ * controlador (`needs.controller.ts`, `comoNecesidadObservada`): ni el texto
+ * original, ni los documentos, ni la historia, ni el desafío (acta, §1; X-01).
+
  * ──────────────────────────────────────────────────── QUIÉN LO DECLARA, Y NO
  *
- * Lo declara UNA lectura: el listado `GET /needs`. La ficha `GET /needs/{id}`
- * no lo declara para nadie: sigue por el alcance de admisibilidad, que es el de
- * la 0081 y la 0083 (la universidad ya abría por id la necesidad convertida).
+ * El de REGIÓN lo declara UNA lectura: el listado `GET /needs`. La ficha
+ * `GET /needs/{id}` no lo declara para la universidad: sigue por el alcance de
+ * admisibilidad, que es el de la 0081 y la 0083. El de OBSERVACIÓN lo declaran
+ * las dos —el listado y la ficha (`obtenerNecesidadParaLeer`)— y sólo para el
+ * gobierno regional, que no tiene otro modo de abrir la ficha.
  *
  * NO lo declaran, y por eso no traen nada ajeno: la exportación en CSV (que usa
  * el mismo `listarNecesidades`, sin la opción), la búsqueda, los indicadores,
@@ -57,10 +71,13 @@
  */
 import type { RequestContext } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
-import { esUniversidad } from "../../common/actor";
+import { esGobiernoRegional, esUniversidad } from "../../common/actor";
 
 /** El valor que la 0092 compara. Si cambia aquí, cambia en la migración. */
 export const ALCANCE_DE_REGION = "region";
+
+/** El valor que la 0112 compara (#355). Si cambia aquí, cambia en la migración. */
+export const ALCANCE_DE_OBSERVACION = "observacion";
 
 /**
  * ¿Declara el API el alcance de región para esta sesión?
@@ -73,6 +90,18 @@ export const ALCANCE_DE_REGION = "region";
 export const leeNecesidadesConvertidasDeSuRegion = (ctx: RequestContext): boolean =>
   esUniversidad(ctx);
 
+/**
+ * Qué alcance de lectura ajena declara esta sesión, o `null` si ninguno: el de
+ * región para la universidad con el rol de su tipo; el de observación para el
+ * gobierno regional, que exige además la relación vigente en la base (#355).
+ * Para cualquier otra sesión, `null`, y no se pregunta nada a la base.
+ */
+export async function alcanceDeLecturaAjena(tx: Tx, ctx: RequestContext): Promise<string | null> {
+  if (leeNecesidadesConvertidasDeSuRegion(ctx)) return ALCANCE_DE_REGION;
+  if (await esGobiernoRegional(tx, ctx)) return ALCANCE_DE_OBSERVACION;
+  return null;
+}
+
 /** El valor de `vt.alcance` de la transacción, leído de lo que devuelve `Tx.query`. */
 const alcanceLeido = (resultado: unknown): string => {
   const filas = Array.isArray(resultado)
@@ -84,7 +113,9 @@ const alcanceLeido = (resultado: unknown): string => {
 
 /**
  * Ejecuta `fn` con el inquilino fijado y, SÓLO SI LA SESIÓN ES DE QUIEN LEE, con
- * el alcance de región declarado.
+ * el alcance de lectura ajena que le corresponde: `region` para la universidad
+ * (0092) u `observacion` para el gobierno regional con relación vigente (0112,
+ * #355). Nunca los dos: el GUC lleva un solo valor.
  *
  * LA LLAVE VA AQUÍ DENTRO (C-6 del CONTRA, 13-10-2026). Esta función es
  * exportada, y hasta ese día declaraba el alcance para quien fuera: que sólo lo
@@ -117,14 +148,19 @@ export async function conLecturaDeLaRegion<T>(
   ctx: RequestContext,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  if (!leeNecesidadesConvertidasDeSuRegion(ctx)) return withTenantContext(tx, ctx, fn);
+  // Sin rol ni tipo de quien lee, ni una consulta más que el inquilino: lo de siempre.
+  if (!leeNecesidadesConvertidasDeSuRegion(ctx) && ctx.organizationKind !== "estado") {
+    return withTenantContext(tx, ctx, fn);
+  }
   return withTenantContext(tx, ctx, async (t) => {
-    const fijar = (alcance: string) =>
-      t.query("SELECT set_config('vt.alcance', $1, true) AS _ctx_set", [alcance]);
+    const alcance = await alcanceDeLecturaAjena(t, ctx);
+    if (alcance === null) return fn(t);
+    const fijar = (valor: string) =>
+      t.query("SELECT set_config('vt.alcance', $1, true) AS _ctx_set", [valor]);
     const anterior = alcanceLeido(
       await t.query("SELECT current_setting('vt.alcance', true) AS alcance"),
     );
-    await fijar(ALCANCE_DE_REGION);
+    await fijar(alcance);
     let resultado: T;
     try {
       resultado = await fn(t);

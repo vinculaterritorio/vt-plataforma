@@ -192,7 +192,10 @@ BASE_TENANTS="${BASE}_tenants"   # migraciones a secas → cross-tenant.sql
 # —dónde OPERA una organización, que no es dónde está—. Y las vistas pasan de 2 a 3
 # con `organization_cobertura_comuna`, que expande las filas de región a sus comunas
 # para que ese OR viva en un sitio y no en cada servicio. Ver `docs/adr/ADR-075`.
-TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-73}"
+# 74 desde el 15-10-2026 (eran 73): la migración 0112 añade `regional_observation`,
+# la relación de observación del gobierno regional (#355, interina I-29), con
+# RLS forzada (`db/huella-rls.txt`).
+TABLAS_ESPERADAS="${TABLAS_ESPERADAS:-74}"
 VISTAS_ESPERADAS="${VISTAS_ESPERADAS:-3}"
 
 fallos=0

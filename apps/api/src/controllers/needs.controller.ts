@@ -108,6 +108,38 @@ export function comoNecesidadDeListado(fila: Fila) {
   return resto;
 }
 
+/**
+ * #355 (0112, interina I-29): la FICHA MÍNIMA de una necesidad que lee quien la
+ * OBSERVA —el gobierno regional—. Título, estado y región (la que declara la
+ * organización dueña, que es la que la 0112 comparó), y `observada: true` para
+ * que la pantalla lo diga. NADA más: ni descripción, ni texto original, ni
+ * comuna, ni fechas, ni versión, ni de quién es, ni el desafío. Lo ya leído no
+ * se puede deshacer (acta del 15-10-2026, §1, «Reversa»), y por eso es mínima
+ * hasta que el dueño decida qué campos ve (X-01).
+ */
+export function comoNecesidadObservada(fila: Fila) {
+  return {
+    id: fila.id,
+    title: fila.title,
+    status: fila.status,
+    region: fila.organization_region ?? null,
+    observada: true as const,
+    ownedByActiveOrganization: false as const,
+  };
+}
+
+/**
+ * ¿Es AJENA y la lee un organismo del Estado? Entonces va la ficha mínima.
+ *
+ * Falla cerrado: se mira el TIPO de quien lee, no si la relación de observación
+ * está vigente. Un organismo del Estado sólo lee necesidades ajenas por la 0112
+ * (la 0081 exige operador; la 0083 y la 0092, universidad), y uno que leyera
+ * una ajena por otra vía que se abra mañana recibiría igual la ficha mínima,
+ * hasta que alguien la nombre aquí.
+ */
+export const laLeeQuienObserva = (fila: Fila, ctx: RequestContext): boolean =>
+  String(fila.organization_id) !== String(ctx.organizationId) && ctx.organizationKind === "estado";
+
 /** Fila de `need` → forma del contrato (OpenAPI §Need). */
 export function comoNecesidad(fila: Fila) {
   return {
@@ -320,14 +352,18 @@ export class NeedsController {
     res.setHeader("X-Total-Count", String(total));
     res.setHeader("X-Limit", String(limite));
     res.setHeader("X-Offset", String(desplazamiento));
-    return filas.map((fila) => ({
+    return filas.map((fila) =>
+      laLeeQuienObserva(fila, ctx)
+        ? comoNecesidadObservada(fila)
+        : {
       ...comoNecesidadDeListado(fila),
       // De quién es cada fila y si es de la organización del contexto: lo dice
       // el servidor, no una lista de roles en la pantalla. El `organizationId`
       // no viaja, y de quien la creó no viaja nada (ni su id ni su nombre).
       organizationName: fila.organization_name ?? null,
       ownedByActiveOrganization: String(fila.organization_id) === String(ctx.organizationId),
-    }));
+          },
+    );
   }
 
   @Post()
@@ -412,6 +448,9 @@ export class NeedsController {
       origenes: await origenesDe(tx, ctx, "need", id),
     }));
     const propia = String(fila.organization_id) === String(ctx.organizationId);
+    // #355 (0112, I-29): el gobierno regional recibe la ficha mínima, y nada de
+    // lo que sigue (ni orígenes, ni desafío): ver `comoNecesidadObservada`.
+    if (laLeeQuienObserva(fila, ctx)) return comoNecesidadObservada(fila);
     /*
      * #329 — DECISIÓN INTERINA del concilio del 13-10-2026 (D2), hasta que el
      * dueño decida: el TEXTO ORIGINAL y el origen de cada campo de una

@@ -20,7 +20,12 @@
 --               D-REG  región sin declarar en una o en las dos, o escrita de dos
 --                      formas (es texto libre) → no se lee;
 --               D-OPE  la Secretaría Técnica (`operador`) no entra;
---               D-GOB  el gobierno regional: su política no está instalada;
+--               D-GOB  el gobierno regional: la política de la 0092 no está
+--                      instalada. Desde la 0112 (#355, I-29) lee por una
+--                      RELACIÓN de observación y con su propio alcance,
+--                      `observacion`, no con `region`: eso lo mide
+--                      `gobierno-regional-observa-su-region.sql`, y aquí sigue
+--                      siendo cierto que con `region` no lee nada;
 --               D-HIJ  no se abre ninguna tabla hija;
 --               D-EST  estados posteriores a `converted` (archivada) → no;
 --               D-DUE  necesidades convertidas cuya dueña no es empresa → no.
@@ -28,6 +33,9 @@
 --   327-G-…   Lo mismo que D-GOB, del otro lado: qué haría la política del
 --             gobierno regional, que la 0092 deja ESCRITA Y SIN EJECUTAR. La
 --             suite la crea dentro de su transacción y la deshace.
+--             Es la OPCIÓN A de #355, la que el concilio del 15-10-2026
+--             descartó: 327-G-13 mide por qué (no distingue al gobierno
+--             regional de CORFO). La que se instaló es la 0112.
 --
 --   327-C-…   La FICHA (0083, que no es de esta migración). Era un contraste:
 --             por id la universidad leía aunque no se declarara región. Desde
@@ -427,7 +435,7 @@ SAVEPOINT desafio_enviado;
     'la universidad leyó el desafío de la empresa') AS resultado;
 ROLLBACK TO SAVEPOINT desafio_enviado;
 
-\echo '327-D-GOB — DECISIÓN QUE FALTA: quién es «gobierno regional» en la base. Por defecto su política NO está instalada y no lee'
+\echo '327-D-GOB — la política de la 0092 para el gobierno regional NO está instalada: con «region» ningún organismo del Estado lee (el gobierno regional lee por relación desde la 0112, con «observacion»)'
 RESET ROLE;
 SELECT pg_temp.veredicto(
   (SELECT count(*) FROM pg_policy WHERE polname = 'need_convertida_la_lee_el_gobierno_regional') = 0,
