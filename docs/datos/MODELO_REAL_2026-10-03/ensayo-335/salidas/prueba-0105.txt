@@ -1,0 +1,47 @@
+plantilla vt_335_s0: need/audit/ia/origen/reunión/activo = 42/40/40/40/40/40; todas de su organización; 90 recibos
+════ 0105 con una reunión que nombra la necesidad de otra organización (H-1, I-25) ════
+   PASA  control: vt_migrator sin inquilino ve 0 reuniones (la RLS forzada lo ciega)
+      │ psql:<stdin>:198: ERROR:  0105: 1 fila(s) de historia nombran una necesidad de otra organización.
+      │ DETAIL:  meeting b3370000-0000-4000-8000-0000000f0001 (organización 00000000-0000-4000-8000-000000000003) → necesidad 08df2390-1840-4033-bb75-6202280536d6
+   PASA  0105 aborta (rc ≠ 0)
+   PASA  …y nombra la reunión violadora
+   PASA  …con el mensaje de la 0105
+   PASA  …y NO saca el título (puede llevar datos personales)
+   PASA  el esquema queda idéntico (huella del volcado)
+   PASA  las seis tablas siguen forzadas
+   PASA  la violadora sigue ahí (no se corrige ni se borra)
+════ mutaciones de la migración, sobre la base con la violadora ════
+   PASA  sin el NO FORCE de audit_event: el cable trampa da error (no cero filas)
+   PASA  sin el recuento: ENTRA con la violadora dentro (los disparadores no miran lo ya escrito)
+   PASA  sin reponer el FORCE de meeting: la postcondición aborta
+   PASA  …y meeting sigue forzada
+   PASA  con la rama OR vt.alcance (resolución del 06-10): la postcondición aborta (I-27)
+   PASA  …y no deja disparadores
+════ I-20: una huérfana no aborta ════
+   PASA  0105 aplica con una huérfana dentro y la cuenta en el aviso
+════ N-2: audit_event de otro propietario ════
+   PASA  0105 aborta diciendo de quién es la tabla
+   PASA  …y el esquema queda idéntico
+   PASA  …y el superusuario, a mano, sí la aplica (runbook §4.2)
+════ datos válidos: aplica, dos veces, sin perder filas ════
+   PASA  0105, y otra vez, como vt_migrator: rc 0
+   PASA  no se pierde ninguna fila (42/40/40/40/40/40)
+   PASA  las seis tablas forzadas
+   PASA  cinco disparadores, uno por tabla
+   PASA  control: vt_migrator sin inquilino vuelve a ver 0 eventos
+════ mutaciones de control de la suite ════
+   PASA  sin mutar, la suite da todo PASA (68)
+   m1 → cambian: 337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-F.region.reunion 337-F.region.activo 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.vacio 337-S.admisibilidad 337-S.region 337-S.invitacion 337-S.matching 337-S.plataforma 
+   PASA  m1 cambia exactamente: 337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-F.region.reunion 337-F.region.activo 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.vacio 337-S.admisibilidad 337-S.region 337-S.invitacion 337-S.matching 337-S.plataforma 
+   m3a → cambian: 337-E2 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.admisibilidad 
+   PASA  m3a cambia exactamente: 337-E2 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.admisibilidad 
+   m3b → cambian: 337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-F.region.reunion 337-F.region.activo 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.admisibilidad 337-S.region 337-S.invitacion 337-S.matching 337-S.plataforma 
+   PASA  m3b cambia exactamente: 337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-F.region.reunion 337-F.region.activo 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.admisibilidad 337-S.region 337-S.invitacion 337-S.matching 337-S.plataforma 
+   m6 → cambian: 337-E1 337-U.origen-cruzado 337-U.origen-huerfano 337-U.origen-tipo 
+   PASA  m6 cambia exactamente: 337-E1 337-U.origen-cruzado 337-U.origen-huerfano 337-U.origen-tipo 
+   m10 → cambian: 337-B.ia-sin-id 
+   PASA  m10 cambia exactamente: 337-B.ia-sin-id 
+   m11 → cambian: 337-E1 337-P.audit-update 337-P.activo-update 
+   PASA  m11 cambia exactamente: 337-E1 337-P.audit-update 337-P.activo-update 
+   PASA  mR (universidad sin región): la precondición ABORTA la suite (rc ≠ 0) antes de los casos
+prueba de la 0105: 0 fallan | 31 pasan
