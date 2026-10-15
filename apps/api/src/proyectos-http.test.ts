@@ -437,10 +437,12 @@ describe("M05: proyectos por HTTP", () => {
   });
 
   it("un entregable no se entrega con evidencia de otro tenant (RF-006)", async () => {
-    // La comprobacion NO la hace la base: medido el 05-09-2026, el INSERT con un
-    // file_asset ajeno pasa porque las claves foraneas de PostgreSQL no atraviesan
-    // RLS. Por eso el archivo es real y de Agricola, no un uuid inventado: un uuid
-    // inventado daria 404 por no existir y el test pasaria sin probar nada.
+    // Hasta la 0108 la comprobacion NO la hacia la base: medido el 05-09-2026, el
+    // INSERT con un file_asset ajeno pasaba porque las claves foraneas de
+    // PostgreSQL no atraviesan RLS. Desde la 0108 (#375) la base da 23503, pero el
+    // 404 sigue siendo del servicio, que comprueba antes. Por eso el archivo es
+    // real y de Agricola, no un uuid inventado: un uuid inventado daria 404 por no
+    // existir y el test pasaria sin probar nada.
     const ajena = await subirEvidenciaAgricola();
 
     const p = (await (await crear(SID_UNACH, { title: "Con entregables" })).json()) as {
@@ -459,7 +461,7 @@ describe("M05: proyectos por HTTP", () => {
       method: "POST",
       body: JSON.stringify({ evidenceFileId: ajena }),
     });
-    expect(conAjena.status, "la FK lo aceptaria; la regla vive en el servicio").toBe(404);
+    expect(conAjena.status, "el servicio responde 404 antes de que la base lo rechace").toBe(404);
 
     // Sin evidencia si se entrega: la evidencia es opcional, lo prohibido es la ajena.
     const sinEvidencia = await pedir(`/deliverables/${ent.id}/actions/deliver`, SID_UNACH, {

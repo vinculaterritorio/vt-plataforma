@@ -222,6 +222,9 @@ export const adjuntarDocumento = async (
     if (!fila) throw new Error("file_asset INSERT vacío");
 
     // El puntero al vigente. `done` NO se toca: adjuntar no es cumplir.
+    // Desde la 0108 (#375) la base exige que `file_id` sea un documento de la
+    // organización de la postulación (`funding_application_item_documento_valido`,
+    // 23503); aquí siempre lo es: es el que se acaba de crear con ctx.
     await t.query(
       `UPDATE funding_application_item SET file_id = $2, updated_at = now()
         WHERE id = $1 AND application_id = $3`,
