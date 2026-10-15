@@ -4,15 +4,16 @@
  * §1). Sección de la ficha de administración de una organización.
  *
  * Úsalo cuando quien administra la plataforma mira la ficha de UNA
- * organización (`/admin/organizations/[id]`): es lo único que la monta. No lo
- * uses en la ficha pública de la organización ni para nadie sin
- * `platform.admin`: el API responde 403 y la sección no tendría nada que decir.
+ * organización del Estado (`/admin/organizations/[id]` con `kind = 'estado'`):
+ * es lo único que la monta. No lo uses para otros tipos (sólo un organismo del
+ * Estado observa; la ficha no la monta), en la ficha pública de la
+ * organización ni para nadie sin `platform.admin` (el API responde 403).
  *
  * Qué hace. Lee del servidor si la organización observa (la relación vigente)
  * y qué región fijaría (`declaredRegion`), y ofrece UN botón real:
  *   · «Marcar como gobierno regional», si no observa. Sólo se habilita si la
- *     organización es del Estado y declara región; si no, el botón queda
- *     deshabilitado y el texto de al lado dice por qué y qué hacer.
+ *     organización declara región; si no, el botón queda deshabilitado y el
+ *     texto de al lado dice por qué y quién puede escribirla hoy.
  *   · «Dejar de observar», si observa.
  * Cada uno abre una confirmación EN LÍNEA —no un modal: ninguno de los dos es
  * irreversible, se otorga y se revoca otra vez— que dice qué abre o qué corta.
@@ -39,7 +40,6 @@ import {
   revokeRegionalObservation,
   type RegionalObservationStatus,
 } from '@/services/platform';
-import { organizationKindLabel } from '@/services/labels';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
 import styles from './ObservacionRegional.module.css';
@@ -48,8 +48,6 @@ export interface ObservacionRegionalProps {
   organizationId: string;
   /** El nombre de la organización, para las frases. */
   organizacion: string;
-  /** El tipo que dice la ficha (`organization.kind`). */
-  tipo: string;
 }
 
 type Acto = 'otorgar' | 'revocar';
@@ -64,8 +62,10 @@ function fecha(iso: string): string {
 
 /**
  * Lo que pasó, en palabras, según el código del API. El 409 trae la frase del
- * servidor, que ya dice qué hacer (no es del Estado, no declara región, ya
- * observa, no hay nada que revocar), y se usa tal cual.
+ * servidor, que ya dice qué hacer (no declara región, ya observa, otro organismo
+ * ya observa esa región, no hay nada que revocar), y se usa tal cual, sin
+ * añadirle nada (H4 del CONTRA: «recarga» del servidor y «abajo se muestra»
+ * de aquí se contradecían). Tras un 409 la sección relee el estado sola.
  */
 export function mensajeDelRechazo(err: unknown, acto: Acto): string {
   const status = (err as { status?: number } | null)?.status;
@@ -77,7 +77,7 @@ export function mensajeDelRechazo(err: unknown, acto: Acto): string {
     return 'Esta organización ya no está en el directorio, así que no se cambió nada. Vuelve al listado de organizaciones y elígela de nuevo.';
   }
   if (status === 409) {
-    return `${delServidor ?? 'El estado de la relación cambió mientras mirabas.'} Abajo se muestra el estado actual.`;
+    return delServidor ?? 'El estado de la relación cambió mientras mirabas. Abajo se muestra el estado actual.';
   }
   return (
     delServidor ??
@@ -87,7 +87,7 @@ export function mensajeDelRechazo(err: unknown, acto: Acto): string {
   );
 }
 
-export function ObservacionRegional({ organizationId, organizacion, tipo }: ObservacionRegionalProps) {
+export function ObservacionRegional({ organizationId, organizacion }: ObservacionRegionalProps) {
   const base = useId();
   const idTitulo = `${base}-titulo`;
   const idMotivo = `${base}-motivo`;
@@ -230,12 +230,15 @@ export function ObservacionRegional({ organizationId, organizacion, tipo }: Obse
     );
   } else {
     const region = estado.declaredRegion?.trim() || null;
+    /*
+     * H3 del CONTRA: el motivo nombra la vía real. La región que se fija es el
+     * texto `organization.region`; elegir una comuna no la escribe, y ninguna
+     * pantalla la edita hoy.
+     */
     const motivo =
-      tipo !== 'estado'
-        ? `Sólo un organismo del Estado puede observar su región, y esta organización es de tipo «${organizationKindLabel(tipo)}». Si es el gobierno regional, corrige primero su tipo.`
-        : region === null
-          ? 'Esta organización no declara región, y la relación observa la región que ella declara. Esta ficha todavía no permite escribirla (elegir una comuna no la fija): hay que cargarla antes de marcarla.'
-          : null;
+      region === null
+        ? 'Esta organización no declara región, y la relación observa la región que ella declara. Ninguna pantalla permite escribirla hoy (elegir una comuna no la fija): sólo la administración de la plataforma puede cargarla, por el API. Cuando esté cargada, vuelve a esta ficha.'
+        : null;
     cuerpo = (
       <>
         <p className={styles.estado}>

@@ -7,8 +7,9 @@
  *     no vigente, o «no se pudo saber», que no es «no observa».
  *  2. Botón real para marcar y desmarcar, con confirmación EN LÍNEA (no modal)
  *     que dice qué abre o qué corta, con el texto del acta.
- *  3. Deshabilitado, con el texto que lo explica, si la organización no es del
- *     Estado o no declara región (la que fijaría el servidor, no la de la ficha).
+ *  3. Deshabilitado, con el texto que lo explica y la vía real, si la
+ *     organización no declara región (la que fijaría el servidor, no la de la
+ *     ficha). Que no sea del Estado lo decide la ficha: no monta la sección.
  *  4. 403, 404 y 409 traducidos a qué pasó y qué hacer; tras un 409 se relee.
  *  5. Teclado (foco que entra, que vuelve, que llega al aviso) y axe.
  */
@@ -46,14 +47,8 @@ const RELACION = {
 const errorDelApi = (status: number, message: string) =>
   Object.assign(new Error(message), { status });
 
-const montar = (tipo = 'estado') =>
-  render(
-    <ObservacionRegional
-      organizationId="org-gore"
-      organizacion="Gobierno Regional de Ñuble"
-      tipo={tipo}
-    />,
-  );
+const montar = () =>
+  render(<ObservacionRegional organizationId="org-gore" organizacion="Gobierno Regional de Ñuble" />);
 
 const FRASE_DEL_ACTA =
   'Podrá leer, sin cambiar, las necesidades convertidas de empresas de Ñuble: título, estado y región';
@@ -135,15 +130,6 @@ describe('#355 (c) · marcar', () => {
     expect(otorgar).not.toHaveBeenCalled();
   });
 
-  it('no es del Estado: deshabilitado, y el texto dice por qué y qué hacer', async () => {
-    leer.mockResolvedValue({ current: null, declaredRegion: 'Ñuble' });
-    montar('universidad');
-    const boton = await screen.findByRole('button', { name: 'Marcar como gobierno regional' });
-    expect((boton as HTMLButtonElement).disabled).toBe(true);
-    const motivo = document.getElementById(boton.getAttribute('aria-describedby') ?? '');
-    expect(motivo?.textContent).toMatch(/Sólo un organismo del Estado.*«Universidad».*corrige primero su tipo/);
-  });
-
   it('no declara región (la que fijaría el servidor): deshabilitado con su motivo', async () => {
     leer.mockResolvedValue({ current: null, declaredRegion: null });
     montar();
@@ -151,6 +137,8 @@ describe('#355 (c) · marcar', () => {
     expect((boton as HTMLButtonElement).disabled).toBe(true);
     const motivo = document.getElementById(boton.getAttribute('aria-describedby') ?? '');
     expect(motivo?.textContent).toMatch(/no declara región/);
+    // H3: nombra la vía real, sin prometer un camino que la ficha no tiene.
+    expect(motivo?.textContent).toMatch(/Ninguna pantalla permite escribirla hoy.*administración de la plataforma.*API/);
   });
 });
 
@@ -186,7 +174,7 @@ describe('#355 (c) · errores traducidos', () => {
     await waitFor(() => expect(document.activeElement).toBe(alerta));
   });
 
-  it('409: la frase del servidor y el estado actual, releído', async () => {
+  it('409: la frase del servidor, sin añadirle otra (H4), y el estado actual, releído', async () => {
     leer
       .mockResolvedValueOnce({ current: null, declaredRegion: 'Ñuble' })
       .mockResolvedValueOnce({ current: RELACION, declaredRegion: 'Ñuble' });
@@ -197,7 +185,9 @@ describe('#355 (c) · errores traducidos', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Marcar como gobierno regional' }));
     await userEvent.click(screen.getByRole('button', { name: 'Sí, observar Ñuble' }));
     const alerta = await screen.findByRole('alert');
-    expect(alerta.textContent).toMatch(/ya observa su región.*Abajo se muestra el estado actual/);
+    expect(alerta.textContent).toBe(
+      'Esta organización ya observa su región. Para cambiar la región, revoca la relación y vuelve a otorgarla.',
+    );
     expect(await screen.findByRole('button', { name: 'Dejar de observar' })).toBeTruthy();
     expect(leer).toHaveBeenCalledTimes(2);
   });
@@ -219,12 +209,12 @@ describe('#355 (c) · teclado y axe', () => {
   });
 
   it.each([
-    ['no observa', { current: null, declaredRegion: 'Ñuble' }, 'estado'],
-    ['vigente', { current: RELACION, declaredRegion: 'Ñuble' }, 'estado'],
-    ['deshabilitado', { current: null, declaredRegion: null }, 'empresa'],
-  ] as const)('axe sin violaciones: %s', async (_n, estado, tipo) => {
+    ['no observa', { current: null, declaredRegion: 'Ñuble' }],
+    ['vigente', { current: RELACION, declaredRegion: 'Ñuble' }],
+    ['deshabilitado', { current: null, declaredRegion: null }],
+  ] as const)('axe sin violaciones: %s', async (_n, estado) => {
     leer.mockResolvedValue(estado);
-    const { container } = montar(tipo);
+    const { container } = montar();
     await screen.findByRole('button');
     expect(await axe(container)).toHaveNoViolations();
   });

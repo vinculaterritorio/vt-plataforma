@@ -65,18 +65,39 @@ describe('#355 (c) · ficha de administración de una organización', () => {
     expect(boton.getAttribute('type')).toBe('button');
   });
 
-  it('con una organización que no es del Estado, el botón llega deshabilitado', async () => {
+  it('con una organización que no es del Estado, la sección no se muestra ni se pide (H3)', async () => {
     vi.mocked(obtenerOrganizacion).mockResolvedValue({ ...FICHA, kind: 'empresa' } as never);
     render(<AdminOrganizationDetailPage />);
-    const boton = await screen.findByRole('button', { name: 'Marcar como gobierno regional' });
-    expect((boton as HTMLButtonElement).disabled).toBe(true);
+    await screen.findByRole('button', { name: 'Guardar cambios' });
+    expect(screen.queryByRole('region', { name: 'Observa las necesidades convertidas de su región' })).toBeNull();
+    expect(getRegionalObservation).not.toHaveBeenCalled();
   });
 
-  it('axe: la sección no añade violaciones', async () => {
+  it('H6: todos los campos llevan etiqueta visible; la descripción es un Textarea con su etiqueta', async () => {
+    render(<AdminOrganizationDetailPage />);
+    await screen.findByRole('button', { name: 'Guardar cambios' });
+    const descripcion = screen.getByLabelText('Descripción (opcional)');
+    expect(descripcion.tagName).toBe('TEXTAREA');
+    expect(descripcion.getAttribute('placeholder')).toBeNull();
+    for (const etiqueta of ['Abreviatura (opcional)', 'Correo de contacto (opcional)', 'Sitio web (opcional)']) {
+      expect(screen.getByLabelText(etiqueta)).toBeTruthy();
+    }
+    // Ninguna clase indefinida: cada className del formulario existe en su módulo.
+    const form = descripcion.closest('form')!;
+    expect(form.className).not.toBe('');
+    expect(form.className).not.toContain('undefined');
+  });
+
+  it('H3: no afirma que el nombre legal y el tipo se cambien aquí', async () => {
+    render(<AdminOrganizationDetailPage />);
+    await screen.findByRole('button', { name: 'Guardar cambios' });
+    expect(document.body.textContent).not.toMatch(/se modifican solo aquí/);
+    expect(document.body.textContent).toMatch(/El nombre legal y el tipo no se cambian desde esta ficha/);
+  });
+
+  it('axe: la ficha entera, con la sección, sin violaciones', async () => {
     const { container } = render(<AdminOrganizationDetailPage />);
     await screen.findByRole('button', { name: 'Marcar como gobierno regional' });
-    const seccion = screen.getByRole('region', { name: 'Observa las necesidades convertidas de su región' });
-    expect(await axe(seccion)).toHaveNoViolations();
-    expect(container).toBeTruthy();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

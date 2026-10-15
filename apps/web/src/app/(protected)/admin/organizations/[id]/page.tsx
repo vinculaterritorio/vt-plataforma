@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Button, Input, Combobox } from '@vt/ui';
+import { Button, Input, Combobox, Textarea } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
 import { obtenerOrganizacion, type OrganizationFicha } from '@/services/organizations';
 import { updateOrganizationAdmin } from '@/services/platform';
@@ -18,8 +18,8 @@ import { getComunas, getRegiones } from '@/services/territorio';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
 import { ObservacionRegional } from '@/components/ObservacionRegional';
-import styles from '../../../needs/[id]/page.module.css';
-import formStyles from '../../../needs/[id]/page.module.css';
+import { organizationKindLabel } from '@/services/labels';
+import styles from './page.module.css';
 
 export default function AdminOrganizationDetailPage() {
   const params = useParams() as { id: string };
@@ -168,34 +168,36 @@ export default function AdminOrganizationDetailPage() {
       <h1 className={styles.title}>{ficha.legalName}</h1>
       <p className={styles.caption}>
         {ficha.comuna
-          ? `${ficha.comuna}, ${ficha.region ?? ''} · ${ficha.kind}`
+          ? `${ficha.comuna}, ${ficha.region ?? ''} · ${organizationKindLabel(ficha.kind)}`
           : ficha.region
-            ? `${ficha.region} · ${ficha.kind}`
-            : `Sin territorio · ${ficha.kind}`}
+            ? `${ficha.region} · ${organizationKindLabel(ficha.kind)}`
+            : `Sin territorio · ${organizationKindLabel(ficha.kind)}`}
       </p>
 
       {error && (
-        <div className={formStyles.error} role="alert">
+        <div className={styles.error} role="alert">
           {error}
         </div>
       )}
       {notice && (
-        <p className={formStyles.notice} role="status">
+        <p className={styles.notice} role="status">
           {notice}
         </p>
       )}
 
       <form
-        className={formStyles.form}
+        className={styles.form}
         onSubmit={(e) => {
           e.preventDefault();
           void onSave();
         }}
       >
         <h2 className={styles.sectionTitle}>Información de la organización</h2>
-        <p className={formStyles.caption}>
-          Campos editables bajo administración de plataforma. El nombre legal y tipo se
-          modifican solo aquí para verificación contra registros.
+        {/* #355, H3 del CONTRA: decía que el nombre legal y el tipo «se modifican
+            solo aquí», y esta ficha no los ofrece. */}
+        <p className={styles.ayuda}>
+          Sólo quien administra la plataforma edita estos campos. El nombre legal y el tipo no se
+          cambian desde esta ficha.
         </p>
 
         <Input
@@ -220,10 +222,9 @@ export default function AdminOrganizationDetailPage() {
           onChange={(e) => setWebsite(e.target.value)}
           maxLength={400}
         />
-        <textarea
+        <Textarea
           id="org-description"
-          className={formStyles.textarea}
-          placeholder="Descripción (opcional)"
+          label="Descripción (opcional)"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           maxLength={2000}
@@ -239,7 +240,7 @@ export default function AdminOrganizationDetailPage() {
             onReintentar={cargarComunas}
           />
         ) : comunas.length === 0 ? (
-          <p className={formStyles.caption}>
+          <p className={styles.subtitle}>
             El catálogo de comunas está vacío: no hay ubicación que elegir.
           </p>
         ) : (
@@ -254,7 +255,7 @@ export default function AdminOrganizationDetailPage() {
           />
         )}
 
-        <div className={formStyles.actions}>
+        <div className={styles.actions}>
           <Button type="submit" loading={guardando}>
             Guardar cambios
           </Button>
@@ -272,11 +273,11 @@ export default function AdminOrganizationDetailPage() {
           regional, las necesidades convertidas de su región. Fuera del
           formulario: se otorga y se revoca con su propio botón, no con
           «Guardar cambios». */}
-      <ObservacionRegional
-        organizationId={params.id}
-        organizacion={ficha.legalName}
-        tipo={ficha.kind}
-      />
+      {/* Sólo un organismo del Estado puede observar (H3 del CONTRA): para
+          los demás tipos la sección no tiene nada que ofrecer. */}
+      {ficha.kind === 'estado' && (
+        <ObservacionRegional organizationId={params.id} organizacion={ficha.legalName} />
+      )}
     </div>
   );
 }
