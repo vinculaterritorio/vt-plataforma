@@ -1,5 +1,6 @@
 -- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
--- la 0107 (#374), de la 0108 (#375) y de la 0109 y la 0110 (#377), en
+-- la 0107 (#374), de la 0108 (#375), de la 0109 y la 0110 (#377) y de la
+-- 0111 (#314 grupo 2), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
@@ -64,6 +65,17 @@
 --       `agreement`, `agreement_project`) con RLS habilitada y forzada. Y
 --       filas y tamaño de `project`, para estimar la clave única bajo ACCESS
 --       EXCLUSIVE.
+--   D10: 0111 (#314 g2, I-30): `violadoras` 0 en las dos (postulaciones
+--       seleccionadas por una identidad sin membresía en la organización que
+--       publica, y registradas por una sin membresía en la organización
+--       postulante); `el_medido` true en la política
+--       `internship_application_partes` (única: `politicas` = 1), en las trece
+--       columnas, en los dos CHECK y en la clave de la oportunidad;
+--       `disparadores` 0 (ninguno de usuario en internship_application); y
+--       `internship_application`, `internship_opportunity` y `membership` con
+--       propietario conocido, RLS habilitada y forzada. Informativo: cuántas
+--       postulaciones hay por estado y cuántas membresías (la 0111 bloquea
+--       `membership` mientras cuenta).
 BEGIN READ ONLY;
 -- Sin superusuario ni BYPASSRLS, la RLS forzada esconde filas y cada recuento
 -- sale 0 sin error: un «0 cruzados» falso (CONTRA de #377, H-2). Con
@@ -315,6 +327,62 @@ SELECT 'D9 columna ' || e.tabla || '.' || e.columna AS que, COALESCE(a.attnotnul
 SELECT 'D9 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
        c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
   FROM (VALUES ('project'), ('milestone'), ('deliverable'), ('project_risk')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
+-- 0111 (D10, #314 g2, I-30): lo que la 0111 cuenta y aborta. `violadoras`
+-- tiene que salir 0 en las dos. Sólo identificadores salen en la 0111; aquí,
+-- sólo recuentos.
+SELECT 'D10 seleccionadas por quien no es de la organización que publica' AS que,
+       count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM membership m
+                                           WHERE m.vt_identity_id = a.selected_by
+                                             AND m.organization_id = o.organization_id)) AS violadoras,
+       count(*) AS total
+  FROM internship_application a JOIN internship_opportunity o ON o.id = a.opportunity_id
+ WHERE a.status = 'seleccionada';
+SELECT 'D10 registradas por quien no es de la organización postulante' AS que,
+       count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM membership m
+                                           WHERE m.vt_identity_id = a.registered_by
+                                             AND m.organization_id = a.applicant_organization_id)) AS violadoras,
+       count(*) AS total
+  FROM internship_application a
+ WHERE a.registered_by IS NOT NULL;
+SELECT 'D10 postulaciones por estado (informativo)' AS que, status, count(*) AS filas
+  FROM internship_application GROUP BY status ORDER BY status;
+SELECT 'D10 membresías (informativo: la 0111 bloquea membership)' AS que, count(*) AS filas FROM membership;
+-- D10: la política de la 0019, única y exacta; las trece columnas; los dos
+-- CHECK y la clave de la oportunidad. `el_medido` true en todas.
+SELECT 'D10 política internship_application_partes' AS que,
+       COALESCE(bool_and(p.polcmd = '*' AND p.polpermissive AND p.polroles = '{0}'::oid[]
+                AND pg_get_expr(p.polqual, p.polrelid) = e.esperado
+                AND pg_get_expr(p.polwithcheck, p.polrelid) = e.esperado), false) AS el_medido
+  FROM (VALUES ('((applicant_organization_id = vt_current_org()) OR (EXISTS ( SELECT 1
+   FROM internship_opportunity o
+  WHERE ((o.id = internship_application.opportunity_id) AND (o.organization_id = vt_current_org())))))')) AS e(esperado)
+  LEFT JOIN pg_policy p ON p.polrelid = 'public.internship_application'::regclass
+                       AND p.polname = 'internship_application_partes';
+SELECT 'D10 políticas de internship_application' AS que, count(*) AS politicas
+  FROM pg_policy WHERE polrelid = 'public.internship_application'::regclass;
+SELECT 'D10 columnas de internship_application' AS que,
+       COALESCE(string_agg(a.attname, ',' ORDER BY a.attnum)
+         = 'id,opportunity_id,applicant_person_id,applicant_organization_id,registered_by,motivation,status,selected_by,selected_at,assignable,rejected_reason,created_at,updated_at', false) AS el_medido
+  FROM pg_attribute a
+ WHERE a.attrelid = 'public.internship_application'::regclass AND a.attnum > 0 AND NOT a.attisdropped;
+SELECT 'D10 restricción ' || e.nombre AS que,
+       COALESCE(pg_get_constraintdef(k.oid) = e.definicion, false) AS el_medido
+  FROM (VALUES
+          ('internship_application_status_check', 'CHECK ((status = ANY (ARRAY[''postulada''::text, ''seleccionada''::text, ''descartada''::text, ''retirada''::text])))'),
+          ('internship_application_seleccion_humana', 'CHECK (((status = ''seleccionada''::text) = ((selected_by IS NOT NULL) AND (selected_at IS NOT NULL))))'),
+          ('internship_application_opportunity_id_fkey', 'FOREIGN KEY (opportunity_id) REFERENCES internship_opportunity(id) ON DELETE CASCADE')
+       ) AS e(nombre, definicion)
+  LEFT JOIN pg_constraint k ON k.conrelid = 'public.internship_application'::regclass AND k.conname = e.nombre
+ ORDER BY 1;
+SELECT 'D10 disparadores de usuario en internship_application' AS que, count(*) AS disparadores
+  FROM pg_trigger WHERE tgrelid = 'public.internship_application'::regclass AND NOT tgisinternal;
+-- D10: propietario y RLS de las tres tablas que la 0111 bloquea y desfuerza.
+-- Si alguna no es de vt_migrator, la 0111 va a mano como superusuario (§4.2).
+SELECT 'D10 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('internship_application'), ('internship_opportunity'), ('membership')) AS t(relname)
   LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
  ORDER BY 2;
 ROLLBACK;
