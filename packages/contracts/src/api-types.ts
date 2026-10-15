@@ -74,6 +74,14 @@ export interface RegionalObservation {
   revokedAt: string | null;
 }
 
+/** #355: si la organización observa su región ahora (OpenAPI §RegionalObservationStatus). */
+export interface RegionalObservationStatus {
+  /** La relación vigente; `null` si no observa. */
+  current: RegionalObservation | null;
+  /** La región que se fijaría al otorgar; `null` si no declara (otorgar daría 409). */
+  declaredRegion: string | null;
+}
+
 export interface NeedDraftInput {
   title?: string;
   description?: string;

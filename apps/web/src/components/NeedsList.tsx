@@ -7,6 +7,13 @@
  * Cada fila dice de qué organización es y si es la tuya, con texto. Lo decide
  * `ownedByActiveOrganization`, que manda el servidor, y falla cerrado
  * (`lib/propiedad.ts`): sin `true` explícito la fila no se trata como propia.
+ *
+ * #355 (interina I-29). Al gobierno regional con la relación de observación
+ * vigente el API le sirve, además, las convertidas de empresas de su región
+ * como FICHA MÍNIMA (`observada: true`): título, estado y región, sin fechas,
+ * sin territorio y sin de quién es. La fila lleva la marca «Observada · sólo
+ * lectura» y no inventa lo que no llegó. Lo decide `observada` del servidor,
+ * nunca el tipo de la organización activa.
  */
 
 'use client';
@@ -17,7 +24,7 @@ import { listNeeds, TOPE_DEL_LISTADO } from '@/services/needs';
 import type { Need, TipoDeTerritorio } from '@/services/needs';
 import { listChallenges, type Challenge } from '@/services/challenges';
 import { lecturaDeQuienRevisa, needStatusLabel, quienVeLaNecesidad } from '@/services/labels';
-import { esPropia, propiedadDe, type Propiedad } from '@/lib/propiedad';
+import { esObservada, esPropia, propiedadDe, type Propiedad } from '@/lib/propiedad';
 import { SegmentedFilter } from '@vt/ui';
 import { Download } from 'lucide-react';
 import { EnlaceAccion } from './EnlaceAccion';
@@ -26,6 +33,7 @@ import { ListaCortada } from './ListaCortada';
 import { CabeceraOrdenable, puestoEnCiclo, useOrden, type ColumnaOrdenable } from './TablaOrdenable';
 import styles from './NeedsList.module.css';
 import { Cargando } from './Cargando';
+import { MarcaObservada } from './MarcaObservada';
 
 interface NeedsListProps {
   status?: 'draft' | 'structured' | 'converted' | 'archived';
@@ -60,6 +68,14 @@ interface NeedsListProps {
    * justo lo que falta.
    */
   conFiltroDeEstado?: boolean;
+  /**
+   * ¿Se ofrece el filtro de territorio? (#355) El API lo rechaza con 400 para
+   * cualquier organización `estado` (`need.service.ts`, `condicionesDeListado`):
+   * su lectura no se filtra por comuna ni por territorio. Lo decide quien monta
+   * la lista con el tipo de la organización activa, que manda el servidor; no
+   * concede nada, sólo deja de ofrecer lo que se rechaza. Por defecto, sí.
+   */
+  conFiltroDeTerritorio?: boolean;
 }
 
 /**
@@ -118,6 +134,21 @@ const QUIEN_VE_LA_QUE_NO_ES_PROPIA: Record<Exclude<Propiedad, 'propia'>, string>
   'sin-confirmar': 'No se pudo confirmar de quién es; se muestra en sólo lectura',
 };
 
+/** #355. La observada: quién más la lee no se sabe aquí, y no se enumera. */
+const QUIEN_VE_LA_OBSERVADA =
+  'Su organización; la tuya la lee porque observa su región, sin poder cambiarla';
+
+/**
+ * La fecha de una fila, o una raya. La ficha observada no trae fechas (#355):
+ * sin esto la celda decía «Invalid Date».
+ */
+function fechaDeFila(iso: string | undefined): string {
+  if (!iso) return '—';
+  const fecha = new Date(iso);
+  if (Number.isNaN(fecha.getTime())) return '—';
+  return fecha.toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
 /**
  * El orden por defecto es «Actualizado, más reciente primero», que es el
  * `ORDER BY updated_at DESC` de `need.service.ts`: al entrar se ve la primera
@@ -128,8 +159,12 @@ const COLUMNAS_DE_NECESIDADES: Record<ColumnaDeNecesidades, ColumnaOrdenable<Nee
   // Sin nombre va al final, como todo «no hay dato» (ver `TablaOrdenable`).
   organization: { valor: (n) => n.organizationName },
   status: { valor: (n) => puestoEnCiclo(CICLO_DE_LA_NECESIDAD, n.status) },
-  territory: { valor: (n) => n.territory },
-  updated: { valor: (n) => new Date(n.updatedAt).getTime(), primera: 'desc' },
+  territory: { valor: (n) => n.territory ?? n.region },
+  // Sin fecha (la ficha observada no la trae, #355) va al final, como todo «no hay dato».
+  updated: {
+    valor: (n) => (n.updatedAt ? new Date(n.updatedAt).getTime() : null),
+    primera: 'desc',
+  },
 };
 
 export function NeedsList({
@@ -138,6 +173,7 @@ export function NeedsList({
   canExport = false,
   titulo,
   conFiltroDeEstado = false,
+  conFiltroDeTerritorio = true,
 }: NeedsListProps) {
   const idTitulo = useId();
   /**
@@ -257,13 +293,20 @@ export function NeedsList({
             value={estado ?? null}
             onChange={(v) => setEstado(v ?? undefined)}
           />
-          <SegmentedFilter
-            label="Filtrar por territorio"
-            allLabel="Cualquier territorio"
-            options={TERRITORIOS_FILTRABLES}
-            value={territorio ?? null}
-            onChange={(v) => setTerritorio(v ?? undefined)}
-          />
+          {/*
+            #355. Quien observa no filtra por territorio: el API responde 400
+            («no se filtra por comuna ni por territorio»), porque su ficha no
+            enseña comuna. Un filtro que siempre falla no se ofrece.
+          */}
+          {!conFiltroDeTerritorio || needs.some(esObservada) ? null : (
+            <SegmentedFilter
+              label="Filtrar por territorio"
+              allLabel="Cualquier territorio"
+              options={TERRITORIOS_FILTRABLES}
+              value={territorio ?? null}
+              onChange={(v) => setTerritorio(v ?? undefined)}
+            />
+          )}
           {/*
             El recuento sale de `X-Total-Count` cuando el API lo manda, y sólo
             entonces. Si no llegó, se cuenta lo que hay en pantalla y se dice
@@ -277,11 +320,14 @@ export function NeedsList({
             con pocas empresas en una región sería un conteo de pocos casos
             (small-N, k = 5).
           */}
+          {/* Con error no hay recuento: «0 visibles» afirmaría algo que no se leyó. */}
           <span className={styles.recuento} aria-live="polite">
-            {total !== null
-              ? `${total} ${total === 1 ? 'necesidad' : 'necesidades'}`
-              : `${needs.length} ${needs.length === 1 ? 'necesidad visible' : 'necesidades visibles'}`}
-            {needs.some((n) => !esPropia(n)) ? ', contando las de otras organizaciones' : ''}
+            {error
+              ? ''
+              : total !== null
+                ? `${total} ${total === 1 ? 'necesidad' : 'necesidades'}`
+                : `${needs.length} ${needs.length === 1 ? 'necesidad visible' : 'necesidades visibles'}`}
+            {!error && needs.some((n) => !esPropia(n)) ? ', contando las de otras organizaciones' : ''}
           </span>
           {/*
             LA DESCARGA SE LLEVA EL FILTRO QUE SE ESTÁ MIRANDO.
@@ -314,9 +360,17 @@ export function NeedsList({
   }
 
   if (error) {
+    /*
+     * Los filtros se pintan también aquí (#355, H1 del CONTRA): un filtro que
+     * el API rechaza dejaba la pantalla sin salida, porque esta rama no los
+     * pintaba y para volver a «Todas» había que recargar.
+     */
     return (
-      <div className={styles.error} role="alert">
-        {error}
+      <div className={styles.list}>
+        {barraDeFiltro}
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
       </div>
     );
   }
@@ -453,6 +507,7 @@ export function NeedsList({
         <tbody>
           {ordenadas.map((need) => {
             const propiedad = propiedadDe(need);
+            const observada = esObservada(need);
             return (
               <tr key={need.id}>
                 <td data-label="Título">
@@ -463,8 +518,21 @@ export function NeedsList({
                 <td data-label="Organización" className={styles.organizacion}>
                   {/* El nombre lo manda el servidor. Sin él no se inventa uno ni
                       se pone el de la organización activa. */}
-                  {need.organizationName?.trim() || 'Sin dato'}
-                  <span className={styles.propiedad}>{ROTULO_DE_PROPIEDAD[propiedad]}</span>
+                  {observada ? (
+                    <>
+                      {/* La ficha observada no dice de quién es (#355): no se pinta
+                          «Sin dato», que se leería como un fallo de carga. */}
+                      No se muestra
+                      <span className={styles.propiedad}>
+                        <MarcaObservada />
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      {need.organizationName?.trim() || 'Sin dato'}
+                      <span className={styles.propiedad}>{ROTULO_DE_PROPIEDAD[propiedad]}</span>
+                    </>
+                  )}
                 </td>
                 <td data-label="Estado">
                   <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
@@ -475,7 +543,8 @@ export function NeedsList({
                   {/* Sin territorio se escribe una raya y no se deja en blanco:
                       una celda vacía se lee como «no cargó», y esto es «no se
                       indicó». El campo es opcional en `need`. */}
-                  {need.territory?.trim() || '—'}
+                  {/* La observada trae la región, no la comuna (#355). */}
+                  {(observada ? need.region?.trim() : need.territory?.trim()) || '—'}
                   {/* #296. Un territorio SIN código es texto escrito antes de que
                       la comuna se eligiera de la lista: los indicadores no lo
                       cuentan como comuna. Se dice con palabras —no con color— y
@@ -486,16 +555,14 @@ export function NeedsList({
                   ) : null}
                 </td>
                 <td data-label="Actualizado" className={styles.date}>
-                  {new Date(need.updatedAt).toLocaleDateString('es-CL', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                  })}
+                  {fechaDeFila(need.updatedAt)}
                 </td>
                 <td data-label="Quién puede verlo" className={styles.visibility}>
                   {/* No el valor guardado, sino quién la lee de verdad. De una
                       fila que no es propia no se dice «tu organización» (#329). */}
-                  {propiedad === 'propia'
+                  {observada
+                    ? QUIEN_VE_LA_OBSERVADA
+                    : propiedad === 'propia'
                     ? quienVeLaNecesidad(
                         need,
                         lecturaDeQuienRevisa(

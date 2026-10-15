@@ -1,0 +1,109 @@
+/*
+ * #355 (c). La sección «Observa las necesidades convertidas de su región» de la
+ * ficha de administración. Sólo tokens semánticos: cero literales de color y
+ * cero --vt-p-*. Sin animación de entrada: la confirmación aparece en su sitio.
+ */
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  margin-top: var(--vt-space-xl);
+  padding: var(--vt-space-lg);
+  max-width: calc(var(--vt-measure-form) * 2);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--vt-type-h2);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.ayuda,
+.motivo,
+.confirmacionNota {
+  margin: 0;
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.estado {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--vt-space-sm);
+  margin: 0;
+  font-size: var(--vt-type-body);
+  color: var(--vt-sem-text-primary);
+}
+
+.icono {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+  color: var(--vt-sem-text-secondary);
+}
+
+/*
+ * La confirmación en línea: una barra lateral (forma, no sólo color) que la
+ * separa del resto, sobre la superficie hundida.
+ */
+.confirmacion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  background: var(--vt-sem-bg-sunken);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-left: var(--vt-border-thick) solid var(--vt-sem-border-strong);
+  border-radius: var(--vt-radius-md);
+}
+
+.confirmacionTexto {
+  margin: 0;
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-body);
+  color: var(--vt-sem-text-primary);
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-md);
+}
+
+.error {
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-danger-text);
+  font-size: var(--vt-type-ui);
+}
+
+.aviso {
+  margin: 0;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-sunken);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+/* Bajo 768 px los botones se apilan a todo el ancho (objetivo táctil ≥ 44 px). */
+@media (max-width: 767px) {
+  .acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .acciones > button {
+    width: 100%;
+    min-height: var(--vt-density-control);
+  }
+}

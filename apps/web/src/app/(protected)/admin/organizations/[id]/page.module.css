@@ -1,0 +1,118 @@
+/*
+ * Ficha de ADMINISTRACIÓN de una organización. Módulo propio (#355, H6 del
+ * CONTRA): hasta el 15-10-2026 importaba la hoja de la ficha de necesidad y
+ * usaba seis clases que ahí no existen (form, actions, textarea, caption,
+ * sectionTitle, subtitle): campos sin separación, botones pegados y un
+ * textarea nativo. Sólo tokens semánticos: cero literales de color, cero
+ * --vt-p-*.
+ */
+.page {
+  width: 100%;
+}
+
+.breadcrumb {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: var(--vt-type-micro);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.breadcrumb a {
+  color: var(--vt-sem-text-secondary);
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.title {
+  margin: 0 0 var(--vt-space-xs);
+  font-size: var(--vt-type-h1);
+  font-weight: 700;
+  color: var(--vt-sem-text-primary);
+}
+
+.subtitle,
+.caption {
+  margin: 0;
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.caption {
+  margin-bottom: var(--vt-space-xl);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+  max-width: calc(var(--vt-measure-form) * 2);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--vt-type-h2);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.ayuda {
+  margin: calc(var(--vt-space-md) * -1) 0 0;
+  max-width: var(--vt-measure-prose);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-md);
+}
+
+.error {
+  max-width: calc(var(--vt-measure-form) * 2);
+  margin: 0 0 var(--vt-space-lg);
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  border-radius: var(--vt-radius-md);
+  color: var(--vt-sem-fb-danger-text);
+  font-size: var(--vt-type-ui);
+}
+
+.notice {
+  max-width: calc(var(--vt-measure-form) * 2);
+  margin: 0 0 var(--vt-space-lg);
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-sunken);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+/* Bajo 768 px los botones se apilan a todo el ancho (objetivo táctil ≥ 44 px). */
+@media (max-width: 767px) {
+  .form {
+    padding: var(--vt-space-md);
+  }
+
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .actions > button {
+    width: 100%;
+    min-height: var(--vt-density-control);
+  }
+}

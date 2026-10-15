@@ -746,6 +746,24 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/{id}/regional-observation:
+    get:
+      tags: [admin]
+      operationId: getRegionalObservation
+      summary: "Si la organización observa su región, y qué región fijaría (#355, I-29) — platform.admin"
+      description: >-
+        Lo que la ficha de administración necesita para ofrecer otorgar o
+        revocar la relación: la relación vigente (o null) y la región que se
+        fijaría al otorgarla (organization.region sin espacios de borde, la
+        misma que copia grantRegionalObservation; no la que la ficha pública
+        resuelve por comuna). Sólo identificadores, región y fechas. No deja
+        evento en la bitácora: no cambia nada.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: "Estado de la relación de observación de la organización", content: {application/json: {schema: {$ref: "#/components/schemas/RegionalObservationStatus"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [admin]
       operationId: grantRegionalObservation
@@ -766,7 +784,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "409": {description: "VT_CONFLICT: la organización no es kind = estado; no declara región; o ya tiene una relación vigente (para cambiar la región se revoca y se vuelve a otorgar). No se escribe nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_CONFLICT: la organización no es kind = estado; no declara región; ya tiene una relación vigente (para cambiar la región se revoca y se vuelve a otorgar); u OTRA organización ya observa esa región (un solo observador por región, decisión interina del concilio del 15-10-2026; se compara lower(btrim(region)) bajo un candado por región: «Ya hay un organismo que observa {región}: revoca primero esa relación»). No se escribe nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/{id}/regional-observation/actions/revoke:
     post:
@@ -6903,6 +6921,14 @@ components:
         region: {type: string, description: "La región fijada en la relación: la que declaraba la organización al otorgarla"}
         grantedAt: {type: string, format: date-time}
         revokedAt: {type: string, format: date-time, nullable: true, description: "null mientras está vigente"}
+    RegionalObservationStatus:
+      type: object
+      additionalProperties: false
+      required: [current, declaredRegion]
+      description: "#355: si la organización observa su región ahora, y la región que fijaría una relación nueva"
+      properties:
+        current: {allOf: [{$ref: "#/components/schemas/RegionalObservation"}], nullable: true, description: "La relación vigente; null si no observa"}
+        declaredRegion: {type: string, nullable: true, description: "organization.region sin espacios de borde; null si no declara región (otorgar respondería 409)"}
     ChallengeDraftInput:
       type: object
       properties:

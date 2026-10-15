@@ -64,6 +64,7 @@ import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
 import { importarOrganizaciones } from "../modules/organizaciones/ingesta.service";
 import { enPlataforma } from "./plataforma";
 import {
+  leerObservacion,
   otorgarObservacion,
   revocarObservacion,
   RechazoDeObservacion,
@@ -681,6 +682,32 @@ export class PlatformAdminController {
   }
 
   /**
+   * #355, pieza (c): la ficha de administración lee si la organización observa
+   * su región, para pintar la sección y ofrecer otorgar o revocar. Sólo
+   * `platform.admin`, bajo el alcance de plataforma (la RLS de
+   * `regional_observation` sólo deja leer ahí, o a la propia observadora). 404
+   * si la organización no existe; si existe y no observa, `current: null`.
+   */
+  @Get("organizations/:id/regional-observation")
+  @RequirePolicy("platform.admin")
+  async regionalObservation(@Param("id") id: string, @Req() req: Request) {
+    try {
+      return await enPlataforma(req, (tx) => leerObservacion(tx, id));
+    } catch (error) {
+      if (error instanceof RechazoDeObservacion && error.motivo === "no_existe") {
+        throw new NotFoundException({
+          error: {
+            code: "VT_NOT_FOUND",
+            message: "Esa organización no está en el directorio. Vuelve al listado de organizaciones y elígela de nuevo.",
+            correlationId: cid(req),
+          },
+        });
+      }
+      throw error;
+    }
+  }
+
+  /**
    * #355 (interina I-29; migración 0112): la administración de la plataforma
    * marca a un organismo del Estado como GOBIERNO REGIONAL que observa su
    * región. Con esa relación vigente, y sólo con ella, lee en sólo lectura las
@@ -693,6 +720,10 @@ export class PlatformAdminController {
    * la identidad de la sesión (ADR-026). La bitácora queda en la organización
    * AFECTADA, como el alta de membresía de más abajo, con sólo identificadores
    * (CLAVES_DE_DETALLE): la región es texto y no entra.
+   *
+   * Un solo observador por región (decisión interina del concilio, H8 del
+   * CONTRA de la pieza c): si otra organización ya observa esa región, 409.
+   * Lo decide `otorgarObservacion` bajo un candado por región.
    */
   @Post("organizations/:id/regional-observation")
   @HttpCode(201)
@@ -752,6 +783,13 @@ export class PlatformAdminController {
               "VT_CONFLICT",
               "Esta organización no declara región, y la relación observa la región que ella declara. " +
                 "Declara su región en la ficha y vuelve a intentarlo.",
+            ),
+          );
+        case "region_observada":
+          throw new ConflictException(
+            cuerpo(
+              "VT_CONFLICT",
+              `Ya hay un organismo que observa ${error.region ?? "esa región"}: revoca primero esa relación.`,
             ),
           );
         case "ya_observa":
