@@ -52,8 +52,17 @@ done
 git rev-parse --verify --quiet "$RAMA^{commit}" >/dev/null || { echo "✗ no existe la rama o el commit «$RAMA»." >&2; exit 2; }
 
 # 0. El candado: el mismo fichero que verify, gate y e2e (por repositorio, también desde un worktree).
-if [ "${VT_MEDIR_RAMA_EN_CANDADO:-}" != "1" ]; then
-  export VT_MEDIR_RAMA_EN_CANDADO=1
+# Se corre dentro sólo si el candado lo tiene de verdad un proceso vivo cuyo PID
+# heredamos (VT_CANDADO_SUITE_PID); una variable exportada a mano no basta (CONTRA H4).
+dueno_del_candado() {
+  node --input-type=module -e "
+    import { rutaDelCandado } from '$PRINCIPAL/scripts/candado-suite.mjs';
+    import { readFileSync } from 'node:fs';
+    try { process.stdout.write(String(JSON.parse(readFileSync(rutaDelCandado(), 'utf8')).pid ?? '')); } catch {}
+  " 2>/dev/null || true
+}
+if [ -z "${VT_CANDADO_SUITE_PID:-}" ] || ! kill -0 "$VT_CANDADO_SUITE_PID" 2>/dev/null \
+   || [ "$(dueno_del_candado)" != "$VT_CANDADO_SUITE_PID" ]; then
   exec node "$PRINCIPAL/scripts/candado-suite.mjs" medir-rama -- bash "$PRINCIPAL/scripts/medir-rama.sh" "${ARGS[@]}"
 fi
 
@@ -61,7 +70,10 @@ huella_principal() { git -C "$PRINCIPAL" rev-parse HEAD; git -C "$PRINCIPAL" sta
 ANTES="$(huella_principal)"
 
 SUFIJO="$(date +%Y%m%d_%H%M%S)_$$"
-APARTE="$PRINCIPAL/.worktrees/medir-${SUFIJO//_/-}"
+# El árbol aparte vive FUERA del repositorio (CONTRA H2): dentro, Node, los @types
+# de TypeScript y los plugins de ESLint suben hasta $PRINCIPAL/node_modules y una
+# rama a la que le falta una dependencia daría verde con las de main.
+APARTE=""
 BASE="vt_e2e_mr_${SUFIJO}"
 REGISTROS="$(mktemp -d)"
 BASE_CREADA=0
@@ -73,7 +85,7 @@ limpiar() {
   cd "$PRINCIPAL" 2>/dev/null || true
   echo "▸ limpieza:"
   if [ "$BASE_CREADA" = 1 ]; then
-    if node "$PRINCIPAL/scripts/medir-rama-base.mjs" borrar "$BASE"; then
+    if "${BASICO[@]}" node "$PRINCIPAL/scripts/medir-rama-base.mjs" borrar "$BASE"; then
       echo "  ✓ base $BASE borrada"
     else
       echo "  ✗ NO se pudo borrar la base $BASE: bórrala a mano (DROP DATABASE $BASE WITH (FORCE))" >&2
@@ -82,7 +94,7 @@ limpiar() {
   else
     echo "  · no se creó base"
   fi
-  if [ "$ARBOL_CREADO" = 1 ]; then
+  if [ "$ARBOL_CREADO" = 1 ] && [ -n "$APARTE" ]; then
     git -C "$PRINCIPAL" worktree remove --force "$APARTE" >/dev/null 2>&1 || true
     rm -rf "$APARTE" 2>/dev/null || true
     git -C "$PRINCIPAL" worktree prune >/dev/null 2>&1 || true
@@ -120,16 +132,19 @@ if ! node "$PRINCIPAL/scripts/preflight-entorno.mjs" --e2e; then
   exit 3
 fi
 
-# 2. Árbol aparte en la punta de la rama, sin fusionar.
-mkdir -p "$PRINCIPAL/.worktrees"
-[ ! -e "$APARTE" ] || { echo "✗ ya existe $APARTE; no se reutiliza una carpeta." >&2; exit 3; }
+# 2. Árbol aparte en la punta de la rama, sin fusionar, en una carpeta nueva y vacía.
 ARBOL_CREADO=1
+APARTE="$(mktemp -d "${TMPDIR:-/tmp}/vt-medir-${SUFIJO//_/-}-XXXXXX")"
+case "$APARTE" in "$PRINCIPAL"/*) echo "✗ el árbol aparte cayó dentro del repositorio ($APARTE); pon TMPDIR fuera." >&2; exit 3 ;; esac
 git worktree add --quiet --detach "$APARTE" "$RAMA"
 cd "$APARTE"
 en_el_aparte
 echo "▸ árbol aparte: $APARTE ($(git rev-parse --short HEAD))"
 
-# Entorno limpio: sólo lo imprescindible para encontrar node/pnpm.
+# Entorno limpio: sólo lo imprescindible para encontrar node/pnpm/docker. También
+# para el ayudante de la base (CONTRA H6): PGHOST_APP, PSQL_BIN, VT_PG_CONTENEDOR,
+# SUPERUSUARIO o VT_E2E_PG_PORT de la shell de quien lanza no deciden a qué base se va.
+BASICO=(env -i "PATH=$PATH" "HOME=$HOME" "LANG=${LANG:-C.UTF-8}")
 LIMPIO=(env -i "PATH=$PATH" "HOME=$HOME" "TERM=${TERM:-dumb}" "LANG=${LANG:-C.UTF-8}")
 for v in PNPM_HOME XDG_CACHE_HOME XDG_DATA_HOME PLAYWRIGHT_BROWSERS_PATH; do
   [ -z "${!v:-}" ] || LIMPIO+=("$v=${!v}")
@@ -145,39 +160,25 @@ en_el_aparte
 if [ "$SIN_API" = 0 ] || [ -n "$SPEC" ]; then
   echo "▸ base $BASE desde db/migrations de la rama"
   BASE_CREADA=1
-  node "$PRINCIPAL/scripts/medir-rama-base.mjs" crear "$APARTE" "$BASE" || { echo "✗ la base no se pudo construir: la rama no migra sobre una base vacía" >&2; exit 5; }
-  mapfile -t VARS_BASE < <(node "$PRINCIPAL/scripts/medir-rama-base.mjs" entorno "$BASE")
+  "${BASICO[@]}" node "$PRINCIPAL/scripts/medir-rama-base.mjs" crear "$APARTE" "$BASE" || { echo "✗ la base no se pudo construir: la rama no migra sobre una base vacía" >&2; exit 5; }
+  # Sin sustitución de proceso: si `entorno` falla, set -e lo ve (CONTRA H7).
+  VARS_TXT="$("${BASICO[@]}" node "$PRINCIPAL/scripts/medir-rama-base.mjs" entorno "$BASE")"
+  mapfile -t VARS_BASE <<<"$VARS_TXT"
+  [ "${#VARS_BASE[@]}" -ge 2 ] || { echo "✗ el ayudante no devolvió las variables de la base" >&2; exit 5; }
 fi
 
 # 5 y 6. Mediciones, de una en una. Un rojo no detiene las siguientes: se cuentan.
 FALLOS=0
 RESUMEN=()
-medir() { # medir "<rótulo>" "<regex de la línea de cuenta>" <orden…>
-  local rotulo="$1" cuenta="$2"; shift 2
-  local log="$REGISTROS/medicion.log" estado=0 linea
-  echo "▸ $rotulo"
-  en_el_aparte
-  "$@" >"$log" 2>&1 || estado=$?
-  linea="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E "$cuenta" | sed 's/^ *//' | awk 'NR>1{printf " · "}{printf "%s", $0}' | cut -c1-200 || true)"
-  if [ "$estado" = 0 ] && [ -n "$linea" ]; then
-    echo "  ✓ $linea"
-    RESUMEN+=("✓ $rotulo: $linea")
-  else
-    [ "$estado" != 0 ] || echo "  ✗ salió 0 pero no imprimió cuántas corrieron: no cuenta como verde"
-    echo "  ✗ $rotulo (salida $estado) ${linea:+— $linea}"
-    sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^ FAIL|^ +[×✘] |error TS|[0-9]+:[0-9]+ +error|ERR_|Error:' | cut -c1-180 | head -12 | sed 's/^/      /'
-    RESUMEN+=("✗ $rotulo (salida $estado)")
-    FALLOS=$((FALLOS + 1))
-  fi
-}
+source "$PRINCIPAL/scripts/medir-rama-medir.sh"
 
-medir "tipos (turbo typecheck)" 'Tasks:' "${LIMPIO[@]}" pnpm run typecheck
-medir "lint (turbo lint)" 'Tasks:' "${LIMPIO[@]}" pnpm run lint
+medir "tipos (turbo typecheck)" 'Tasks:' 'Tasks: +[1-9][0-9]* successful, [1-9][0-9]* total' "${LIMPIO[@]}" pnpm run typecheck
+medir "lint (turbo lint)" 'Tasks:' 'Tasks: +[1-9][0-9]* successful, [1-9][0-9]* total' "${LIMPIO[@]}" pnpm run lint
 if [ "$SIN_WEB" = 0 ]; then
-  medir "tests · web" '^ *(Test Files|Tests) ' "${LIMPIO[@]}" NODE_ENV=test pnpm --dir apps/web exec vitest run
+  medir "tests · web" '^ *(Test Files|Tests) ' '^ *Tests +[1-9][0-9]* passed' "${LIMPIO[@]}" NODE_ENV=test pnpm --dir apps/web exec vitest run
 fi
 if [ "$SIN_API" = 0 ]; then
-  medir "tests · api contra $BASE" '^ *(Test Files|Tests) ' "${LIMPIO[@]}" NODE_ENV=test "${VARS_BASE[@]}" pnpm --dir apps/api exec vitest run
+  medir "tests · api contra $BASE" '^ *(Test Files|Tests) ' '^ *Tests +[1-9][0-9]* passed' "${LIMPIO[@]}" NODE_ENV=test "${VARS_BASE[@]}" pnpm --dir apps/api exec vitest run
 fi
 if [ -n "$SPEC" ]; then
   SPEC_WEB="${SPEC#apps/web/}"
@@ -187,7 +188,7 @@ if [ -n "$SPEC" ]; then
     echo "  ✗ Playwright no tiene chromium instalado: pnpm --dir apps/web exec playwright install chromium"
     RESUMEN+=("✗ spec $SPEC: falta chromium de Playwright"); FALLOS=$((FALLOS + 1))
   else
-    medir "spec $SPEC_WEB (CI=1)" '^ *[0-9]+ (passed|failed|flaky|skipped)' \
+    medir "spec $SPEC_WEB (CI=1)" '^ *[0-9]+ (passed|failed|flaky|skipped)' '^ *[1-9][0-9]* passed' \
       "${LIMPIO[@]}" CI=1 "${VARS_BASE[@]}" bash -c 'cd "$1/apps/web" && exec node node_modules/@playwright/test/cli.js test "$2"' _ "$APARTE" "$SPEC_WEB"
   fi
 fi

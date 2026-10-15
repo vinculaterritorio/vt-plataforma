@@ -277,15 +277,27 @@ async function principal() {
 
   let hijo = null;
   const soltar = () => toma && liberar({ ruta });
+  // Con una señal, el candado NO se suelta hasta que el hijo salga (CONTRA H5 de
+  // #383): soltarlo en el acto dejaba minutos en los que otra suite lo tomaba
+  // mientras la nuestra —y su limpieza— seguía corriendo. Tope: 120 s.
+  let saliendo = false;
   for (const senal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(senal, () => {
+      if (saliendo) return;
+      saliendo = true;
+      const terminar = () => {
+        soltar();
+        process.exit(130);
+      };
+      if (!hijo || hijo.exitCode !== null || hijo.signalCode !== null) return terminar();
+      hijo.once("exit", terminar);
+      setTimeout(terminar, 120_000);
       try {
-        hijo?.kill(senal);
+        hijo.kill(senal);
       } catch {
         // El hijo ya no está: no hay nada que parar.
+        terminar();
       }
-      soltar();
-      process.exit(130);
     });
   }
   process.on("exit", soltar);

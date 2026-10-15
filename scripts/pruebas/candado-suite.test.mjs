@@ -238,3 +238,27 @@ test("ruta conserva override y noGit; metadata rota y bare cierran", async (t) =
   assert.equal(r.status, 0, r.stderr);
   assert.throws(() => rutaDelCandado(base, env), /bare/);
 });
+
+test("CLI: con una señal, el candado no se suelta hasta que el hijo termina su limpieza (#383, CONTRA H5)", async (t) => {
+  const ruta = candadoTemporal(t);
+  const marca = join(ruta, "..", "limpieza-hecha");
+  // El hijo tarda 1,5 s en limpiar al recibir SIGTERM; mientras tanto el candado sigue tomado.
+  const hijo = `process.on("SIGTERM", () => setTimeout(() => { require("fs").writeFileSync(${JSON.stringify(marca)}, "x"); process.exit(0); }, 1500)); setTimeout(() => {}, 30000);`;
+  const primera = spawn(process.execPath, [CLI, "medir-rama", "--", "node", "-e", hijo], {
+    env: { ...process.env, VT_CANDADO_SUITE: ruta, VT_CANDADO_SUITE_PID: "" },
+    stdio: "ignore",
+  });
+  t.after(() => primera.kill("SIGKILL"));
+  for (let i = 0; i < 100 && !existsSync(ruta); i += 1) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(existsSync(ruta), true, "la primera tomó el candado");
+  await new Promise((r) => setTimeout(r, 300));
+
+  const salida = new Promise((r) => primera.on("exit", (codigo) => r(codigo)));
+  primera.kill("SIGTERM");
+  await new Promise((r) => setTimeout(r, 500));
+  assert.equal(existsSync(ruta), true, "a los 0,5 s el hijo sigue limpiando: el candado sigue tomado");
+  assert.equal(cli(ruta, "gate", "--", "node", "-e", "process.exit(0)").status, CODIGO_OCUPADO, "otra suite se niega mientras tanto");
+  assert.equal(await salida, 130);
+  assert.equal(existsSync(marca), true, "la limpieza del hijo terminó antes de soltar");
+  assert.equal(existsSync(ruta), false, "y después se soltó");
+});
