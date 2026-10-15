@@ -394,10 +394,24 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
       expect(await res.json()).toEqual([]);
     });
 
-    it("activo PUBLICADO al ecosistema ajeno: 200, sin sus aprendizajes", async () => {
-      const res = await pedir(`/knowledge/assets/${ACTIVO_PUBLICADO}/lessons`, SID_MARIA);
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual([]);
+    /*
+     * CONTRA O5 de #314 (15-10-2026): antes era 200 con `[]` y el POST daba
+     * 404; la diferencia con un activo inexistente decía que existía. Ahora el
+     * mismo 404, con el mismo cuerpo salvo el identificador de correlación.
+     */
+    it("activo PUBLICADO al ecosistema ajeno: el MISMO 404 que uno que no existe", async () => {
+      const ajeno = await pedir(`/knowledge/assets/${ACTIVO_PUBLICADO}/lessons`, SID_MARIA);
+      const inexistente = await pedir(
+        `/knowledge/assets/00000000-0000-4000-8000-00000000dead/lessons`,
+        SID_MARIA,
+      );
+      expect(ajeno.status).toBe(404);
+      expect(inexistente.status).toBe(404);
+      const error = async (r: Response) => {
+        const { code, message } = ((await r.json()) as { error: { code: string; message: string } }).error;
+        return { code, message };
+      };
+      expect(await error(ajeno)).toEqual(await error(inexistente));
     });
   });
 

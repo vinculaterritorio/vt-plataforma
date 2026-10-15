@@ -746,6 +746,24 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/{id}/regional-observation:
+    get:
+      tags: [admin]
+      operationId: getRegionalObservation
+      summary: "Si la organización observa su región, y qué región fijaría (#355, I-29) — platform.admin"
+      description: >-
+        Lo que la ficha de administración necesita para ofrecer otorgar o
+        revocar la relación: la relación vigente (o null) y la región que se
+        fijaría al otorgarla (organization.region sin espacios de borde, la
+        misma que copia grantRegionalObservation; no la que la ficha pública
+        resuelve por comuna). Sólo identificadores, región y fechas. No deja
+        evento en la bitácora: no cambia nada.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: "Estado de la relación de observación de la organización", content: {application/json: {schema: {$ref: "#/components/schemas/RegionalObservationStatus"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
     post:
       tags: [admin]
       operationId: grantRegionalObservation
@@ -766,7 +784,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "409": {description: "VT_CONFLICT: la organización no es kind = estado; no declara región; o ya tiene una relación vigente (para cambiar la región se revoca y se vuelve a otorgar). No se escribe nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_CONFLICT: la organización no es kind = estado; no declara región; ya tiene una relación vigente (para cambiar la región se revoca y se vuelve a otorgar); u OTRA organización ya observa esa región (un solo observador por región, decisión interina del concilio del 15-10-2026; se compara lower(btrim(region)) bajo un candado por región: «Ya hay un organismo que observa {región}: revoca primero esa relación»). No se escribe nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/{id}/regional-observation/actions/revoke:
     post:
@@ -2083,7 +2101,7 @@ paths:
     patch:
       tags: [funding]
       operationId: updateFundingSource
-      summary: Editar fuente. Campo ausente = se conserva; verifiedOn ausente conserva la verificación anterior
+      summary: Editar fuente. Campo ausente = se conserva; verifiedOn ausente conserva la verificación anterior si no cambian la URL ni el nombre
       x-vt-policy: funding.manage
       requestBody:
         required: true
@@ -2094,17 +2112,17 @@ paths:
               properties:
                 name: {type: string, minLength: 3}
                 kind: {type: string, enum: [estado, regional, internacional, privado, universidad]}
-                officialUrl: {type: string, pattern: ^https?://\S+$}
+                officialUrl: {type: string, pattern: ^https?://\S+$, maxLength: 2048, description: "Sin espacios ni caracteres invisibles (incluido U+0085), sin usuario ni contraseña delante del host, hasta 2048"}
                 verifiedOn:
                   type: string
                   format: date
-                  description: Día en que alguien comprobó la publicación oficial. No puede ser futuro
+                  description: "Día en que alguien comprobó la publicación oficial. No puede ser futuro. Sello de verificación (#314 CONTRA O1/O2): si el cuerpo cambia `officialUrl` o `name`, `verifiedOn` es OBLIGATORIO y tiene que ser posterior al vigente o el de hoy; en ningún caso puede ser anterior al vigente"
       responses:
         "200":
           description: Fuente
           content: {application/json: {schema: {$ref: "#/components/schemas/FundingSource"}}}
         "400":
-          description: Mismas reglas que el alta, sobre los campos enviados — VT_VALIDATION_FAILED
+          description: Mismas reglas que el alta, sobre los campos enviados; o el sello sin renovar al cambiar la URL o el nombre — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -2197,17 +2215,17 @@ paths:
               properties:
                 name: {type: string, minLength: 3}
                 description: {type: string}
-                officialUrl: {type: string, pattern: ^https?://\S+$}
+                officialUrl: {type: string, pattern: ^https?://\S+$, maxLength: 2048, description: "Sin espacios ni caracteres invisibles (incluido U+0085), sin usuario ni contraseña delante del host, hasta 2048"}
                 verifiedOn:
                   type: string
                   format: date
-                  description: Día en que alguien comprobó la publicación oficial. No puede ser futuro
+                  description: "Día en que alguien comprobó la publicación oficial. No puede ser futuro. OBLIGATORIO si el cuerpo cambia `officialUrl` o `name` respecto de lo guardado (#314 G4b, I-31), y posterior al vigente o el de hoy (CONTRA O1); nunca anterior al vigente. La bitácora (`FundingInstrumentUpdated`) guarda entonces `previousUrl` y `officialUrl` con sólo esquema, host y ruta, sin consulta ni fragmento (O3); una URL anterior que no cumpla la regla va sólo con su host"
       responses:
         "200":
           description: Instrumento
           content: {application/json: {schema: {$ref: "#/components/schemas/FundingInstrument"}}}
         "400":
-          description: Mismas reglas que el alta — VT_VALIDATION_FAILED
+          description: "Mismas reglas que el alta — VT_VALIDATION_FAILED. También: cambia la dirección oficial o el nombre sin `verifiedOn` (#314 G4b)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -2257,6 +2275,7 @@ paths:
       tags: [funding]
       operationId: updateFundingCall
       summary: Editar convocatoria (campo ausente = se conserva; null en fechas o monto los vacía)
+      description: "Sello de verificación (#314 CONTRA O1/O2): si el cuerpo cambia `officialUrl`, `name`, `opensOn`, `closesOn`, `amountMax` o `currency`, `verifiedOn` es OBLIGATORIO y tiene que ser posterior al vigente o el de hoy; en ningún caso puede ser anterior al vigente."
       x-vt-policy: funding.manage
       requestBody: {required: false, content: {application/json: {schema: {$ref: "#/components/schemas/FundingCallInput"}}}}
       responses:
@@ -2264,7 +2283,7 @@ paths:
           description: Convocatoria
           content: {application/json: {schema: {$ref: "#/components/schemas/FundingCall"}}}
         "400":
-          description: Mismas reglas que el alta — VT_VALIDATION_FAILED
+          description: Mismas reglas que el alta; o el sello sin renovar al cambiar lo publicado — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -4007,7 +4026,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.manage"}
         "404":
-          description: Activo inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: Activo inexistente o de otra organización, aunque esté publicado y se pueda leer; las dos con el mismo cuerpo — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -4093,7 +4112,9 @@ paths:
             schema:
               type: object
               required: [statement]
-              properties: {statement: {type: string, minLength: 10}, context: {type: string}}
+              properties:
+                statement: {type: string, minLength: 10, maxLength: 2000, description: "Sin marcas HTML. MIN_APRENDIZAJE y MAX_APRENDIZAJE de @vt/contracts"}
+                context: {type: string, maxLength: 500, description: "Texto o ausente; una lista u otro tipo es 400 (#314 G3). MAX_CONTEXTO_APRENDIZAJE"}
       responses:
         "201":
           description: Aprendizaje
@@ -4109,7 +4130,7 @@ paths:
                   context: {type: string, nullable: true}
                   recordedAt: {type: string, format: date-time}
         "400":
-          description: "Enunciado < 10 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Enunciado < 10 o > 2000, contexto > 500 o que no es texto, o marcas HTML — VT_VALIDATION_FAILED. También: Idempotency-Key malformada. Registrar deja `KnowledgeLessonRecorded` en la bitácora, sólo con identificadores (#314 G3)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.manage"}
@@ -4126,7 +4147,7 @@ paths:
       tags: [knowledge]
       operationId: listKnowledgeLessons
       summary: Aprendizajes de un activo, más recientes primero
-      description: "Los aprendizajes los ve sólo la organización dueña del activo. Un activo publicado al ecosistema por otra organización responde 200 con lista vacía. Un activo que no existe, o que quien pregunta no ve, responde 404 (#323)."
+      description: "Los aprendizajes los ve sólo la organización dueña del activo. Un activo de otra organización —aunque esté publicado al ecosistema y se pueda leer— responde el mismo 404 que uno que no existe (#323; CONTRA O5 de #314: antes era 200 con lista vacía y servía de oráculo de existencia)."
       x-vt-policy: knowledge.view
       responses:
         "200":
@@ -4414,7 +4435,7 @@ paths:
               required: [code, label]
               properties:
                 code: {type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"}
-                label: {type: string}
+                label: {type: string, maxLength: 120, description: "Sin marcas HTML. MAX_ETIQUETA_TAXONOMIA de @vt/contracts (#314 G4a)"}
                 parentId: {type: string, format: uuid, nullable: true}
       responses:
         "201":
@@ -4430,7 +4451,7 @@ paths:
                   label: {type: string}
                   parentId: {type: string, format: uuid, nullable: true}
         "400":
-          description: Código con otra forma o sin etiqueta — VT_VALIDATION_FAILED
+          description: Código con otra forma, sin etiqueta o con etiqueta de más de 120 caracteres — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -4470,7 +4491,7 @@ paths:
                   label: {type: string}
                   parentId: {type: string, format: uuid, nullable: true}
         "400":
-          description: Colgarla de sí misma o de un descendiente (ciclo) — VT_VALIDATION_FAILED
+          description: "Colgarla de sí misma o de un descendiente (ciclo) — VT_VALIDATION_FAILED. La comprobación corre bajo un candado de transacción: dos traslados concurrentes se serializan y el segundo ve al primero (#314 G4a)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -6911,6 +6932,14 @@ components:
         region: {type: string, description: "La región fijada en la relación: la que declaraba la organización al otorgarla"}
         grantedAt: {type: string, format: date-time}
         revokedAt: {type: string, format: date-time, nullable: true, description: "null mientras está vigente"}
+    RegionalObservationStatus:
+      type: object
+      additionalProperties: false
+      required: [current, declaredRegion]
+      description: "#355: si la organización observa su región ahora, y la región que fijaría una relación nueva"
+      properties:
+        current: {allOf: [{$ref: "#/components/schemas/RegionalObservation"}], nullable: true, description: "La relación vigente; null si no observa"}
+        declaredRegion: {type: string, nullable: true, description: "organization.region sin espacios de borde; null si no declara región (otorgar respondería 409)"}
     ChallengeDraftInput:
       type: object
       properties:
@@ -7310,7 +7339,7 @@ components:
           description: Número > 0 (acepta cadena numérica) o vacío
           nullable: true
         currency: {type: string}
-        officialUrl: {type: string, pattern: ^https?://\S+$}
+        officialUrl: {type: string, pattern: ^https?://\S+$, maxLength: 2048, description: "Sin espacios ni caracteres invisibles (incluido U+0085), sin usuario ni contraseña delante del host, hasta 2048"}
         verifiedOn:
           type: string
           format: date

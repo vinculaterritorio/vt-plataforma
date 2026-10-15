@@ -11,9 +11,10 @@
  * sería decidirla desde el código.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import { DomainError, ErrorCodes, MAX_ETIQUETA_TAXONOMIA } from "@vt/contracts";
 import type { Tx } from "@vt/auth";
 import { ES_UUID } from "../../common/uuid";
+import { validarCampoDeTexto } from "../../common/sanitize";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -50,20 +51,30 @@ export const listarTaxonomia = async (tx: Tx): Promise<Row[]> =>
 
 /**
  * Un ciclo (a -> b -> a) cuelga cualquier recorrido del árbol y no lo puede
- * impedir un CHECK: la base sólo evita que un nodo sea su propio padre. El
- * recorrido hacia la raíz vive aquí, con tope duro por si ya hubiera un ciclo
- * guardado de antes.
+ * impedir un CHECK: la base sólo evita que un nodo sea su propio padre.
+ *
+ * Hasta el CONTRA de #314 (R2, 15-10-2026) esto subía hacia la raíz con un
+ * tope de 64 saltos y, al agotarlo, contestaba «no desciende»: con una cadena
+ * de 66 nodos se pudo colgar la raíz de la hoja más honda y quedó un ciclo
+ * guardado (medido). Ahora es UNA consulta recursiva sin tope de profundidad,
+ * con `CYCLE` para que un ciclo que ya estuviera guardado de antes no la
+ * cuelgue: termina siempre y no decide nada por haberse cansado.
  */
 const desciendeDe = async (tx: Tx, candidato: string, posibleHijo: string): Promise<boolean> => {
-  let actual: string | null = posibleHijo;
-  for (let saltos = 0; actual && saltos < 64; saltos++) {
-    if (actual === candidato) return true;
-    const padre: Row | undefined = rows(
-      await tx.query(`SELECT parent_id FROM capability_taxonomy WHERE id = $1`, [actual]),
-    )[0];
-    actual = (padre?.parent_id as string | undefined) ?? null;
-  }
-  return false;
+  const fila = rows(
+    await tx.query(
+      `WITH RECURSIVE hacia_la_raiz(id, parent_id) AS (
+         SELECT id, parent_id FROM capability_taxonomy WHERE id = $2
+         UNION ALL
+         SELECT t.id, t.parent_id
+           FROM capability_taxonomy t
+           JOIN hacia_la_raiz h ON t.id = h.parent_id
+       ) CYCLE id SET hay_ciclo USING recorrido
+       SELECT EXISTS (SELECT 1 FROM hacia_la_raiz WHERE id = $1) AS desciende`,
+      [candidato, posibleHijo],
+    ),
+  )[0];
+  return fila?.desciende === true;
 };
 
 /**
@@ -87,6 +98,8 @@ export const crearNodo = async (
   _ctx: RequestContext,
   input: NodoInput,
 ): Promise<Row> => {
+  validarCampoDeTexto("code", input.code);
+  validarCampoDeTexto("label", input.label);
   const code = String(input.code ?? "").trim().toLowerCase();
   const label = String(input.label ?? "").trim();
   if (!CODIGO.test(code)) {
@@ -95,6 +108,14 @@ export const crearNodo = async (
     );
   }
   if (!label) validacion("La categoría necesita una etiqueta legible.");
+  // #314 G4a (I-31): la etiqueta es un rótulo de filtro, con tope. Sin él cabía
+  // el cuerpo entero de la petición en un catálogo que ve todo el ecosistema.
+  if (label.length > MAX_ETIQUETA_TAXONOMIA) {
+    validacion(
+      `La etiqueta admite hasta ${MAX_ETIQUETA_TAXONOMIA} caracteres y tiene ${label.length}. ` +
+        "Escribe un rótulo corto: es lo que se lee en el filtro de capacidades.",
+    );
+  }
 
   if (input.parentId) await exigirPadre(tx, String(input.parentId));
 
@@ -125,6 +146,16 @@ export const moverNodo = async (
   id: string,
   parentId: string | null,
 ): Promise<Row> => {
+  /*
+   * #314 G4a (I-31): el ciclo se comprueba BAJO CANDADO. Sin él, dos traslados
+   * concurrentes —a bajo b y b bajo a— leían cada uno el árbol de antes del
+   * otro, los dos veían que no había ciclo, y los dos escribían: quedaba
+   * a -> b -> a guardado, que la base no puede impedir. El candado es de
+   * transacción y por el árbol entero: los traslados son raros y de plataforma,
+   * y serializarlos no le cuesta nada a nadie. En READ COMMITTED, cada
+   * consulta de después del candado ve lo que el otro traslado ya confirmó.
+   */
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext('capability_taxonomy.mover'))`, []);
   const nodo = rows(await tx.query(`SELECT 1 FROM capability_taxonomy WHERE id = $1`, [id]));
   if (nodo.length === 0) {
     throw new DomainError(ErrorCodes.NOT_FOUND, "Esa categoría no existe.");

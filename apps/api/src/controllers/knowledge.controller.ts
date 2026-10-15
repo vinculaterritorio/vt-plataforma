@@ -175,7 +175,7 @@ export class KnowledgeController {
   @RequirePolicy("knowledge.manage")
   async aprender(
     @Param("id", IdDeRuta) id: string,
-    @Body() body: { statement?: string; context?: string },
+    @Body() body: { statement?: unknown; context?: unknown },
     @Req() req: Request,
   ) {
     const ctx = exigirContexto(req);

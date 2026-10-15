@@ -11,6 +11,13 @@
  *   A  ADMINISTRACIÓN: otorgar y revocar, sólo `platform.admin` (403), 404 de una
  *      organización que no existe, 409 de una que no es del Estado, no declara
  *      región, ya observa o no observa; 201/200 con la relación.
+ *   L  LECTURA del estado (pieza c, la ficha de administración): sólo
+ *      `platform.admin`; 404 de una que no existe; `current` null o la vigente,
+ *      y `declaredRegion`, la región que se fijaría (no la del catálogo).
+ *   U  UNO POR REGIÓN (decisión interina del concilio, H8 del CONTRA de la
+ *      pieza c): con el gobierno regional vigente, otro organismo de la misma
+ *      región —también escrita con otras mayúsculas o espacios— da 409; tras
+ *      revocar el primero, sí se puede.
  *   B  BITÁCORA: un evento por acto, en la organización afectada, con SÓLO
  *      identificadores (CLAVES_DE_DETALLE): ni la región, ni nombres.
  *   G  EL GOBIERNO REGIONAL con relación vigente: lista y abre la convertida de
@@ -70,8 +77,14 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
   let admin: { persona: string; identidad: string };
   const SID_ADMIN = randomUUID();
   let estadoSinRegion: string;
-  /** Un organismo del Estado de la región SIN membresías ni necesidades: la 0085 no le frena el tipo (O-2). */
+  /**
+   * Un organismo del Estado SIN membresías ni necesidades: la 0085 no le frena
+   * el tipo (O-2). Declara OTRA región que la de la partida: un solo observador
+   * por región (H8), y la de la partida la observa el gobierno regional.
+   */
   let estadoSolo: string;
+  /** Un organismo de la región de la partida, escrita con otras mayúsculas y espacios (H8). */
+  let estadoMismaRegionOtraEscritura: string;
 
   let convertida: string;
   let borrador: string;
@@ -89,6 +102,7 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
   const sinCorrelacion = async (r: Response) =>
     JSON.stringify(await r.json()).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>");
 
+  const leer = (org: string, sid = SID_ADMIN) => pedir(`/admin/organizations/${org}/regional-observation`, sid);
   const otorgar = (org: string, sid = SID_ADMIN) => enviar(`/admin/organizations/${org}/regional-observation`, sid);
   const revocar = (org: string, sid = SID_ADMIN) =>
     enviar(`/admin/organizations/${org}/regional-observation/actions/revoke`, sid);
@@ -165,7 +179,14 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
     estadoSolo = (
       await migrador.sinTenant<{ id: string }>(
         `INSERT INTO organization (legal_name, kind, region) VALUES ($1, 'estado', $2) RETURNING id`,
-        [`${MARCA} Organismo solo`, p.region],
+        [`${MARCA} Organismo solo`, `${MARCA} Otra región`],
+      )
+    ).rows[0]!.id;
+
+    estadoMismaRegionOtraEscritura = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO organization (legal_name, kind, region) VALUES ($1, 'estado', $2) RETURNING id`,
+        [`${MARCA} Organismo en mayúsculas`, `  ${p.region.toUpperCase()} `],
       )
     ).rows[0]!.id;
 
@@ -189,7 +210,7 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
 
   afterAll(async () => {
     try {
-      const nuestras = [...Object.values(p?.org ?? {}), estadoSinRegion, estadoSolo].filter((id): id is string =>
+      const nuestras = [...Object.values(p?.org ?? {}), estadoSinRegion, estadoSolo, estadoMismaRegionOtraEscritura].filter((id): id is string =>
         typeof id === "string" && ES_UUID.test(id),
       );
       if (nuestras.length > 0) {
@@ -202,7 +223,7 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
         );
       }
       await p?.limpiar();
-      for (const id of [estadoSinRegion, estadoSolo]) {
+      for (const id of [estadoSinRegion, estadoSolo, estadoMismaRegionOtraEscritura]) {
         if (id) {
           await migrador.comoOrg(id, `DELETE FROM audit_event WHERE organization_id = $1`, [id]);
           await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [id]);
@@ -283,6 +304,24 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       }
     });
 
+    it("L1 · leer el estado: sin platform.admin 403; inexistente o no uuid 404; sin relación, current null", async () => {
+      for (const sid of [p.sid.universidad, p.sid.organismoDelEstado, p.sid.operador]) {
+        expect((await leer(p.org.organismoDelEstado, sid)).status).toBe(403);
+      }
+      for (const id of [INEXISTENTE, "no-es-un-uuid"]) {
+        const res = await leer(id);
+        expect(res.status, id).toBe(404);
+        expect((await json<ErrorDelApi>(res)).error.message).toMatch(/elígela de nuevo/);
+      }
+      const res = await leer(p.org.organismoDelEstado);
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect(await json(res)).toEqual({ current: null, declaredRegion: p.region });
+      const sinRegion = await leer(estadoSinRegion);
+      expect(await json(sinRegion)).toEqual({ current: null, declaredRegion: null });
+      // Leer no escribe: ni relación ni bitácora.
+      expect((await eventos(p.org.organismoDelEstado)).rows).toEqual([]);
+    });
+
     it("A4 · otorgar al gobierno regional: 201 con la relación, la región fijada es la que declara", async () => {
       const res = await otorgar(p.org.organismoDelEstado);
       expect(res.status, await res.clone().text()).toBe(201);
@@ -294,10 +333,31 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       expect(Object.keys(r).sort()).toEqual(["grantedAt", "organizationId", "region", "regionalObservationId", "revokedAt"]);
     });
 
+    it("L2 · leer el estado con la relación vigente: current es la misma que se otorgó", async () => {
+      const res = await leer(p.org.organismoDelEstado);
+      expect(res.status).toBe(200);
+      const estado = await json<{ current: Relacion | null; declaredRegion: string | null }>(res);
+      expect(estado.declaredRegion).toBe(p.region);
+      expect(estado.current).toMatchObject({ organizationId: p.org.organismoDelEstado, region: p.region, revokedAt: null });
+      expect(Object.keys(estado.current!).sort()).toEqual(["grantedAt", "organizationId", "region", "regionalObservationId", "revokedAt"]);
+    });
+
     it("A5 · otorgar otra vez: 409, ya observa", async () => {
       const res = await otorgar(p.org.organismoDelEstado);
       expect(res.status).toBe(409);
       expect((await json<ErrorDelApi>(res)).error.message).toMatch(/ya observa su región/);
+    });
+
+    it("U1 · un segundo organismo de la misma región (CORFO, u otra escritura de la región): 409, y no se escribe nada", async () => {
+      for (const org of [p.org.otroOrganismoDelEstado, estadoMismaRegionOtraEscritura]) {
+        const res = await otorgar(org);
+        expect(res.status, org).toBe(409);
+        const cuerpo = await json<ErrorDelApi>(res);
+        expect(cuerpo.error.code).toBe("VT_CONFLICT");
+        expect(cuerpo.error.message).toBe(`Ya hay un organismo que observa ${p.region}: revoca primero esa relación.`);
+        expect(await json(await leer(org)), org).toMatchObject({ current: null });
+        expect((await eventos(org)).rows, org).toEqual([]);
+      }
     });
 
     it("B1 · la bitácora de la organización afectada tiene UN evento, con sólo identificadores", async () => {
@@ -440,6 +500,17 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       await esElMismo404(`/needs/${convertida}`, p.sid.organismoDelEstado, "revocada");
     });
 
+    it("L3 · leer el estado tras revocar: current null otra vez", async () => {
+      expect(await json(await leer(p.org.organismoDelEstado))).toEqual({ current: null, declaredRegion: p.region });
+    });
+
+    it("U2 · revocado el gobierno regional, otro organismo de la región sí se puede marcar (y se revoca para seguir)", async () => {
+      const res = await otorgar(p.org.otroOrganismoDelEstado);
+      expect(res.status, await res.clone().text()).toBe(201);
+      expect((await json<Relacion>(res)).region).toBe(p.region);
+      expect((await revocar(p.org.otroOrganismoDelEstado)).status).toBe(200);
+    });
+
     it("R2 · revocar otra vez: 409, no hay nada que revocar", async () => {
       const res = await revocar(p.org.organismoDelEstado);
       expect(res.status).toBe(409);
@@ -461,6 +532,16 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
         `SELECT count(*)::text AS n FROM regional_observation WHERE observer_organization_id = vt_current_org()`,
       );
       expect(n.rows[0]?.n).toBe("2");
+    });
+
+    it("U3 · dos otorgamientos simultáneos en la misma región: uno 201 y el otro 409; queda un solo observador", async () => {
+      expect((await revocar(p.org.organismoDelEstado)).status).toBe(200);
+      const [a, b] = await Promise.all([otorgar(p.org.organismoDelEstado), otorgar(p.org.otroOrganismoDelEstado)]);
+      expect([a.status, b.status].sort()).toEqual([201, 409]);
+      const estados = await Promise.all(
+        [p.org.organismoDelEstado, p.org.otroOrganismoDelEstado].map(async (org) => json<{ current: unknown }>(await leer(org))),
+      );
+      expect(estados.filter((e) => e.current !== null)).toHaveLength(1);
     });
   });
 });

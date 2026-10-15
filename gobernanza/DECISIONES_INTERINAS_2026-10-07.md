@@ -176,6 +176,15 @@ Decididas por el concilio del 15-10 (`gobernanza/gates/CONCILIO_2026-10-15_ACTA_
 | I-29 | #355: el gobierno regional se reconoce por una relación `regional_observation` que escribe sólo la administración de la plataforma. La región va fijada en la relación y el alcance de sesión es propio (`observacion`). Lee sólo las necesidades `converted` de su región, con ficha mínima (título, estado, región), sin hijas ni exportación. Producción: 0 filas hasta que se marque un gobierno regional real | 3 de 3 (B); la forma es la del CONTRA | Revocar la relación, o `DROP POLICY` de la lectura |
 | I-30 | #314 g2: `apply` responde 403 hasta que el dueño decida quién postula. La base fija como inmutables la identidad y el contenido de la postulación y deja a cada parte sólo su transición. La empresa no ve el nombre antes de seleccionar. La portabilidad no saca datos personales ajenos | 2 de 3 en cerrar (`backend` prefería abrirla sólo a universidades); desempata la regla del 07-10 | Quitar la guarda 403 de `apply`. El disparador y la ocultación del nombre se mantienen: son correcciones |
 
+| I-29b | #355, H8 del CONTRA de la web: un solo organismo observador vigente por región. Otorgar una segunda relación en la misma región (comparación `lower(btrim())`) da 409 «revoca primero esa relación», con candado por región en el servicio | Concilio del 15-10, por quien preside, con la regla del 07-10 | Quitar la comprobación del servicio (`otorgarObservacion`) |
+
+## I-31 a I-33 — concilio del 15-10-2026, noche (`gobernanza/gates/CONCILIO_2026-10-15_ACTA_314_391_384.md`)
+
+| # | Decisión interina | Voto | Qué se desharía si el dueño decide lo contrario |
+|---|---|---|---|
+| I-31 | #314 g3/g4: pantalla para lecciones, taxonomía e instrumento, cada una con su endurecimiento: bitácora, topes, ciclo bajo candado y el sello de verificación que se limpia al cambiar el contenido. La firma del indicador no tiene pantalla hasta exigir las cuatro piezas, impedir que se vuelva a firmar una retirada (API y base, 0114) y registrar en la bitácora | 3 de 3 | Ocultar las rutas en la web. Los endurecimientos se quedan |
+| I-32 | #391: `comuna_cut` y la cobertura sólo las escribe la plataforma, también en la base (0115) | 3 de 3 | Otra migración que devuelva la condición de la 0113 y la política de la 0062 |
+| I-33 | #384: el conflicto de la Secretaría Técnica oferente se hace visible (`offeredByManager`, `selfOffer` en la bitácora, marca en la web); no se bloquea. Compatible con «Sin regla por ahora» | 3 de 3; el CONTRA pone una condición: que la empresa decida después de ver la marca | Quitar el campo y la etiqueta |
 ## Ratificadas por el concilio del 15-10-2026 (tarde), por mandato del dueño
 
 Acta: `gobernanza/gates/CONCILIO_2026-10-15_ACTA_DECISIONES_PENDIENTES.md` (D6). El dueño puede revertir cualquiera. Ratificar no autoriza ninguna migración retenida.
@@ -184,3 +193,4 @@ Acta: `gobernanza/gates/CONCILIO_2026-10-15_ACTA_DECISIONES_PENDIENTES.md` (D6).
 - **Ratificada con condición:** I-11 (k = 5, grano región; ninguna comparación entre organizaciones fuera de `small-n.ts`).
 - **Ratificada en su regla (3–2):** I-4, para altas nuevas; las 4 membresías fuera de regla siguen siendo del dueño (D-6).
 - **Siguen interinas:** I-23 (hasta la nota de M-06 en P-03), I-28 (4–1), I-29, I-30.
+- **Concordancia** con el concilio de la otra sesión del mismo día (I-31, I-32, I-33): I-33 es la opción B de D3 (#384); I-31 coincide con D4 en lecciones e instrumento y endurece la firma del indicador. Donde difieran, manda la más protectora, y ante la duda la posterior.

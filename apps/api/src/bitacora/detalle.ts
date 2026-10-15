@@ -44,6 +44,7 @@
  */
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { LADOS_DE_LA_RESPUESTA } from "../common/lado-de-la-respuesta";
+import { esUrlDeBitacora } from "../common/url-oficial";
 
 /**
  * Identificador o código estable: sin espacios, sin arroba, y CORTO.
@@ -71,6 +72,9 @@ export const CLAVES_DE_DETALLE = new Set([
   "fileAssetId", "substitutionId", "successorMembershipId", "unitId", "taxonomyId",
   "capabilityId", "suggestionId", "parentId", "agreementId", "applicationId",
   "offerId", "targetIdentityId", "outgoing",
+  // La lección aprendida que se registró (#314 G3, I-31). Su texto vive en
+  // `knowledge_lesson.statement`; aquí sólo el identificador.
+  "lessonId",
   // QUIÉN DECIDIÓ, cuando la decisión de admisibilidad la toma otra organización
   // (0081). El evento vive en la bitácora de la dueña del desafío, y sin esta
   // clave su historial no podría decir qué organización lo revisó. Es un uuid de
@@ -109,6 +113,12 @@ export const CLAVES_DE_DETALLE = new Set([
   "provider", "model", "agentCode", "totalTokens", "latencyMs",
   // Del archivo, nunca su nombre.
   "mimeType",
+  // La dirección oficial de un instrumento de financiamiento antes y después de
+  // corregirla (#314 G4b, I-31). Es la página pública donde lo publica CORFO,
+  // SERCOTEC o quien sea: catálogo, no dato de nadie. La forma de URL sólo la
+  // admite el detalle cerrado de `FundingInstrumentUpdated`; en cualquier otro
+  // evento valen como un código más, con `VALOR_SEGURO`.
+  "previousUrl", "officialUrl",
 ]);
 
 /**
@@ -173,6 +183,30 @@ const RESPUESTA_A_UNA_INVITACION: Readonly<Record<string, Regla>> = {
   respondedBy: esLadoDeLaRespuesta,
 };
 
+/*
+ * La CORRECCIÓN de un instrumento de financiamiento (#314 G4b, I-31). Cambiar la
+ * dirección oficial cambia lo que el catálogo cita, y el concilio pidió que la
+ * bitácora diga de cuál a cuál. Sólo eso: el identificador y las dos URL. Ni el
+ * nombre ni la descripción, que viven en su fila.
+ *
+ * Una URL no cabe en `VALOR_SEGURO` (pasa de 64 y lleva `@` o `%`), así que
+ * estas dos claves llevan su propia regla y SUSTITUYEN la forma genérica. Es la
+ * MISMA regla del alta y la edición (`common/url-oficial.ts`, CONTRA R1): si
+ * fueran dos, una URL legítima pasaría una y la otra la rechazaría. Y además
+ * sin consulta ni fragmento (O3): ahí viajan correos, RUT y tokens, y esta
+ * tabla no se borra. Quien escribe recorta con `urlParaBitacora`.
+ */
+const esUrlDeCatalogo: Regla = (v) => esUrlDeBitacora(v);
+
+const CORRECCION_DE_INSTRUMENTO: Readonly<Record<string, Regla>> = {
+  subjectId: esUuid,
+  previousUrl: esUrlDeCatalogo,
+  officialUrl: esUrlDeCatalogo,
+};
+
+/** Las reglas que, cumplidas, reemplazan la forma genérica del valor. */
+const REGLAS_CON_FORMA_PROPIA: ReadonlySet<Regla> = new Set([esUrlDeCatalogo]);
+
 export const DETALLE_CERRADO: Readonly<Record<string, Readonly<Record<string, Regla>>>> = {
   ChallengeSubmitted: TRANSICION_DE_DESAFIO,
   ChallengeAdmitted: TRANSICION_DE_DESAFIO,
@@ -181,6 +215,7 @@ export const DETALLE_CERRADO: Readonly<Record<string, Readonly<Record<string, Re
   ChallengeSentToMatching: TRANSICION_DE_DESAFIO,
   ChallengeClosed: TRANSICION_DE_DESAFIO,
   CollaborationInvitationAnswered: RESPUESTA_A_UNA_INVITACION,
+  FundingInstrumentUpdated: CORRECCION_DE_INSTRUMENTO,
 };
 
 const rechaza = (mensaje: string): never => {
@@ -223,6 +258,9 @@ export const validarDetalle = (
       );
     }
     if (valor === null || valor === undefined) continue;
+    // Una URL del catálogo ya pasó su regla, más estricta que la genérica para
+    // lo que importa (sin espacios ni arroba), y la genérica la rechazaría.
+    if (cerrado && REGLAS_CON_FORMA_PROPIA.has(cerrado[clave]!)) continue;
     if (typeof valor === "boolean" || typeof valor === "number") continue;
 
     if (typeof valor !== "string") {

@@ -24,6 +24,7 @@
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
+import { MAX_ETIQUETA_TAXONOMIA } from "@vt/contracts";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
@@ -287,6 +288,27 @@ describe("#286 · H-71-07: plataforma sin contexto de organización", () => {
       );
       expect(noExiste.status, noExiste.texto).toBe(404);
       expect(noExiste.cuerpo.error?.code).toBe("VT_NOT_FOUND");
+    });
+
+    /*
+     * #314 G4a (I-31): la etiqueta es un rótulo de filtro con tope. Antes cabía
+     * el cuerpo entero de la petición en un catálogo que ve todo el ecosistema.
+     */
+    it("taxonomía: una etiqueta por encima de MAX_ETIQUETA_TAXONOMIA es 400 y no deja fila; justo en el tope, 201", async () => {
+      const largo = await pedir("POST", "/capability-taxonomy", SID_PLATAFORMA, {
+        code: `${MARCA}.larga`,
+        label: "e".repeat(MAX_ETIQUETA_TAXONOMIA + 1),
+      });
+      expect(largo.status, largo.texto).toBe(400);
+      expect(largo.cuerpo.error?.message).toContain(`hasta ${MAX_ETIQUETA_TAXONOMIA} caracteres`);
+      const filas = await migrador.query(`SELECT 1 FROM capability_taxonomy WHERE code = $1`, [`${MARCA}.larga`]);
+      expect(filas.rowCount).toBe(0);
+
+      const justo = await pedir("POST", "/capability-taxonomy", SID_PLATAFORMA, {
+        code: `${MARCA}.justa`,
+        label: "e".repeat(MAX_ETIQUETA_TAXONOMIA),
+      });
+      expect(justo.status, justo.texto).toBe(201);
     });
 
     /*

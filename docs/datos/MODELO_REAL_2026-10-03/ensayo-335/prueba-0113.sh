@@ -6,7 +6,11 @@
 #   N-2   con `organization` a nombre de otro propietario, aborta diciendo de
 #         quién, y el superusuario, a mano, sí la aplica;
 #   N-2b  con un UPDATE concedido por OTRO rol (el propietario no lo revoca),
-#         la postcondición aborta y lo nombra;
+#         la postcondición aborta y lo nombra; y lo mismo con una concesión
+#         POR COLUMNA de otro rol, aunque el privilegio efectivo sea el
+#         declarado (CONTRA O-4);
+#   O-4   un GRANT directo a vt_app (aunque sea de una columna de la ficha)
+#         aborta;
 #   paso 0: con RLS en `organization`, con un disparador desconocido, o con el
 #         rol de login miembro del propietario, aborta antes de tocar nada;
 #   y que sobre la cadena aplica, dos veces, sin perder filas ni tocar ninguna.
@@ -56,6 +60,7 @@ if [ "$(piezas ${B}0)" != "0/0/1" ]; then
   { echo "BEGIN;
 DROP TRIGGER IF EXISTS organization_la_escribe_su_duena_o_la_plataforma ON organization;
 DROP FUNCTION IF EXISTS vt_organization_la_escribe_su_duena_o_la_plataforma();
+REVOKE INSERT, UPDATE ON organization FROM vt_app_runtime;
 GRANT INSERT, UPDATE ON organization TO vt_app_runtime;
 DELETE FROM schema_migration WHERE nombre LIKE '0113\_%';
 COMMIT;"; } | sup ${B}0 -q -v ON_ERROR_STOP=1 >/dev/null || exit 1
@@ -108,6 +113,9 @@ forma_mal "INSERT de region para la aplicación" "vt_app_runtime INSERT(region) 
 forma_mal "DELETE para la aplicación" "0113: postcondición: los privilegios de organization no son los declarados" \
   "GRANT INSERT (legal_name, kind, comuna_cut) ON organization TO vt_app_runtime;" "GRANT INSERT (legal_name, kind, comuna_cut) ON organization TO vt_app_runtime;
 GRANT DELETE ON organization TO vt_app_runtime;"
+forma_mal "un GRANT directo a vt_app (O-4)" "vt_app tiene entradas directas: organization.description UPDATE" \
+  "GRANT INSERT (legal_name, kind, comuna_cut) ON organization TO vt_app_runtime;" "GRANT INSERT (legal_name, kind, comuna_cut) ON organization TO vt_app_runtime;
+GRANT UPDATE (description) ON organization TO vt_app;"
 forma_mal "el cuerpo sin la región en la lista de autoridad" "0113: postcondición: la función vt_organization_la_escribe_su_duena_o_la_plataforma" \
   "     OR NEW.region IS DISTINCT FROM OLD.region
 " ""
@@ -149,10 +157,16 @@ sup ${B}8 -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE ON organization TO vt_335_terce
   -c "SET ROLE vt_335_tercero" -c "GRANT UPDATE ON organization TO vt_app_runtime" >/dev/null || no "N-2b: no se pudo plantar la concesión de otro rol"
 salida=$(aplica ${B}8 vt_migrator "$M113"); rc=$?
 espera "0113 aborta en la postcondición: el propietario no revoca lo que concedió otro" "$([ $rc -ne 0 ] && echo "$salida" | grep -q '0113: postcondición: los privilegios de organization no son los declarados' && [ "$(piezas ${B}8)" = "0/0/1" ]; echo $?)"
+echo "════ O-4: una concesión POR COLUMNA hecha por otro rol, con el privilegio efectivo declarado ════"
+clonar ${B}0 ${B}9 >/dev/null
+sup ${B}9 -q -v ON_ERROR_STOP=1 -c "GRANT UPDATE (description) ON organization TO vt_335_tercero WITH GRANT OPTION" \
+  -c "SET ROLE vt_335_tercero" -c "GRANT UPDATE (description) ON organization TO vt_app_runtime" >/dev/null || no "O-4: no se pudo plantar la concesión por columna de otro rol"
+salida=$(aplica ${B}9 vt_migrator "$M113"); rc=$?
+espera "0113 aborta y nombra al concedente (organization.description UPDATE a vt_app_runtime concedido por vt_335_tercero)" "$([ $rc -ne 0 ] && echo "$salida" | grep -q 'concedido por quien no es el propietario: organization.description UPDATE a vt_app_runtime concedido por vt_335_tercero' && [ "$(piezas ${B}9)" = "0/0/1" ]; echo $?)"
 salida=$(aplica ${B}7 postgres "$M113"); rc=$?
 espera "…y con la tabla del superusuario, él, a mano, sí la aplica (runbook §4.2)" "$([ $rc -eq 0 ] && [ "$(piezas ${B}7)" = "1/1/0" ]; echo $?)"
 
-for b in 0 1 5 6 7 8; do borrar ${B}$b; done
+for b in 0 1 5 6 7 8 9; do borrar ${B}$b; done
 admin -qc "DROP ROLE IF EXISTS vt_335_tercero" >/dev/null 2>&1
 echo "prueba de la 0113: $fallan fallan | $pasan pasan"
 [ "$fallan" -eq 0 ]

@@ -303,6 +303,23 @@ export function createCall(
 }
 
 /**
+ * Un instrumento se corrige, no se duplica (#314 G4b, I-31). Si cambian la
+ * dirección oficial o el nombre, el API exige `verifiedOn` nuevo: el sello de
+ * verificación tiene que hablar de lo que hay ahora, no de lo que había.
+ */
+export function updateInstrument(
+  id: string,
+  input: Partial<{
+    name: string;
+    description: string;
+    officialUrl: string;
+    verifiedOn: string;
+  }>,
+): Promise<FundingInstrument> {
+  return apiClient.patch<FundingInstrument>(`/funding/instruments/${id}`, input);
+}
+
+/**
  * Una convocatoria se corrige, no se duplica: la fecha de cierre cambia y
  * `verifiedOn` dice cuándo se volvió a mirar la página oficial.
  */

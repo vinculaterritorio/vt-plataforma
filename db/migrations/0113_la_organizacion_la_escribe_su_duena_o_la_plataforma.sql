@@ -69,22 +69,36 @@
 --
 -- ─── LO QUE NO CIERRA ───────────────────────────────────────────────────────
 --   · `comuna_cut` sigue siendo de la ficha propia (la organización declara su
---     comuna, organizations.controller.ts): ninguna política de RLS la lee hoy.
---     Si una regla de lectura llegara a usarla, pasa a la lista de autoridad.
+--     comuna, organizations.controller.ts). Ninguna política de RLS la lee,
+--     pero la APLICACIÓN sí: para la afinidad territorial del matching
+--     (`match.service.ts:640-648`) y para el umbral territorial de la red
+--     (`umbral-territorial.ts:68`). Que una organización declare otra comuna
+--     mueve lo que esas lecturas le atribuyen. No es una regresión (antes de la
+--     0113 también la escribía cualquiera); si debe pasar a la lista de
+--     autoridad es una decisión aparte (CONTRA de #388, O-3).
 --   · `updated_at` lo pone el API (NOW()); la base no lo fija.
 --   · No ata al propietario (ADR-042).
 --
--- ─── PRODUCCIÓN ─────────────────────────────────────────────────────────────
+-- ─── PRODUCCIÓN: EL API ANTES QUE LA MIGRACIÓN ──────────────────────────────
+-- EXCEPCIÓN al orden general (migraciones → API): **se despliega primero el
+-- API de #388 y después se aplica la 0113.** El API de #388 funciona igual
+-- sobre la base sin la 0113 (medido en el CONTRA); el API anterior sobre la
+-- base migrada da 500 en cuatro rutas:
+--   · PATCH /organizations/mine            (escribía sin inquilino);
+--   · POST  /admin/organizations           (sin alcance de plataforma);
+--   · POST  /admin/organizations/import    con aplicar=1 (ídem);
+--   · PATCH /admin/organizations/:id       (ídem).
 -- No toca filas. Va RETENIDA detrás de la 0112 (`RETENIDAS.txt`), con el paso 0
--- (D12) del runbook y con el API de esta pieza EN LA MISMA VENTANA y después:
--- con la base migrada y el API anterior, la ficha propia (sin inquilino) y las
--- tres rutas de administración (sin alcance de plataforma) dan 500. El API de
--- esta pieza funciona igual sobre la base sin la 0113.
+-- (D12) del runbook.
 --
 -- ─── CÓMO SE REVIERTE (como propietario; no se pierde ningún dato) ──────────
 --   DROP TRIGGER IF EXISTS organization_la_escribe_su_duena_o_la_plataforma ON organization;
 --   DROP FUNCTION IF EXISTS vt_organization_la_escribe_su_duena_o_la_plataforma();
 --   GRANT INSERT, UPDATE ON organization TO vt_app_runtime;
+-- El GRANT de tabla devuelve el privilegio; las concesiones por columna de
+-- esta migración quedan en `attacl` (redundantes: no abren nada más). Para
+-- dejar el catálogo como antes, además, `REVOKE INSERT, UPDATE ON organization
+-- FROM vt_app_runtime` ANTES del GRANT de tabla (retira las de columna).
 --
 -- Idempotente: el REVOKE a nivel de tabla retira también los privilegios por
 -- columna, los GRANT dejan siempre las mismas listas, CREATE OR REPLACE y
@@ -275,6 +289,47 @@ BEGIN
     ) p;
   IF publicos IS NOT NULL THEN
     fallos := fallos || format(' [PUBLIC tiene %s]', publicos);
+  END IF;
+
+  -- Quién concedió (CONTRA de #388, O-4): toda entrada de escritura de
+  -- `vt_app_runtime` o de un rol que actúa como él, de tabla o de columna, la
+  -- concedió el propietario (lo que concedió otro, el propietario no lo
+  -- revoca); y `vt_app` no tiene ninguna entrada directa (lo suyo le llega por
+  -- ser miembro de `vt_app_runtime`).
+  WITH RECURSIVE miembros(oid) AS (
+    SELECT r.oid FROM pg_roles r WHERE r.rolname = 'vt_app_runtime'
+    UNION
+    SELECT am.member FROM pg_auth_members am JOIN miembros m ON am.roleid = m.oid
+  ), entradas AS (
+    SELECT 'organization'::text AS donde, e.grantee, e.grantor, e.privilege_type AS privilegio, c.relowner AS dueno
+      FROM pg_class c, aclexplode(c.relacl) e
+     WHERE c.oid = rel
+    UNION ALL
+    SELECT 'organization.' || a.attname, e.grantee, e.grantor, e.privilege_type, c.relowner
+      FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid, aclexplode(a.attacl) e
+     WHERE a.attrelid = rel AND a.attnum > 0 AND NOT a.attisdropped
+  )
+  SELECT string_agg(DISTINCT format('%s %s a %s concedido por %s', x.donde, x.privilegio,
+                                    pg_get_userbyid(x.grantee), pg_get_userbyid(x.grantor)), ', ') INTO publicos
+    FROM entradas x
+   WHERE x.grantee IN (SELECT oid FROM miembros)
+     AND x.privilegio = ANY (escritura) AND x.grantor <> x.dueno;
+  IF publicos IS NOT NULL THEN
+    fallos := fallos || format(' [concedido por quien no es el propietario: %s]', publicos);
+  END IF;
+  SELECT string_agg(DISTINCT x.donde || ' ' || x.privilegio, ', ') INTO publicos
+    FROM (
+      SELECT 'organization'::text AS donde, e.privilege_type AS privilegio
+        FROM pg_class c, aclexplode(c.relacl) e
+       WHERE c.oid = rel AND e.grantee = (SELECT oid FROM pg_roles WHERE rolname = 'vt_app')
+      UNION ALL
+      SELECT 'organization.' || a.attname, e.privilege_type
+        FROM pg_attribute a, aclexplode(a.attacl) e
+       WHERE a.attrelid = rel AND a.attnum > 0 AND NOT a.attisdropped
+         AND e.grantee = (SELECT oid FROM pg_roles WHERE rolname = 'vt_app')
+    ) x;
+  IF publicos IS NOT NULL THEN
+    fallos := fallos || format(' [vt_app tiene entradas directas: %s]', publicos);
   END IF;
 
   -- `vt_app_runtime` y todo rol que actúe como él: exactamente las listas.

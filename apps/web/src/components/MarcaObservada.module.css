@@ -1,0 +1,24 @@
+/*
+ * #355. La marca de una necesidad observada. Sólo tokens semánticos: cero
+ * literales de color y cero --vt-p-*. Contorno y texto secundario sobre la
+ * superficie: el par text-secondary / bg-surface ya está medido en check:contrast,
+ * y el contorno usa border-control (3:1 de control).
+ */
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+  margin-top: var(--vt-space-hair);
+  padding: var(--vt-space-hair) var(--vt-space-sm);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-control);
+  border-radius: var(--vt-radius-sm);
+  font-size: var(--vt-type-micro);
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+}
+
+.icono {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}

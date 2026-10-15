@@ -79,3 +79,25 @@ describe('Necesidades · a quién se le ofrece registrar (#333)', () => {
     expect(canRegister()).toBe(false);
   });
 });
+
+describe('Necesidades · una organización `estado` (#355, H1 y H2 del CONTRA)', () => {
+  const props = () => {
+    render(<NeedsPage />);
+    return propsDeLaLista.ultimas!;
+  };
+
+  it('no se le ofrece el filtro de territorio (el API lo rechaza con 400) ni la descarga, que saldría vacía', () => {
+    sesion.role = 'gestor_regional';
+    sesion.organizationKind = 'estado';
+    expect(props().conFiltroDeTerritorio).toBe(false);
+    expect(props().canExport).toBe(false);
+  });
+
+  it('control: el mismo rol en una universidad sí descarga y sí filtra por territorio', () => {
+    sesion.role = 'gestor_regional';
+    sesion.organizationKind = 'universidad';
+    expect(props().conFiltroDeTerritorio).toBe(true);
+    expect(props().canExport).toBe(true);
+  });
+});
+

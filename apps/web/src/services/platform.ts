@@ -135,6 +135,50 @@ export function updateOrganizationAdmin(
   return apiClient.patch(`/admin/organizations/${encodeURIComponent(organizationId)}`, cambios);
 }
 
+/**
+ * #355 (interina I-29): la relación de observación del gobierno regional.
+ * La organización es la de la RUTA, elegida por quien administra; ni la región
+ * ni el sello viajan en el cuerpo: los pone el servidor.
+ */
+export interface RegionalObservation {
+  regionalObservationId: string;
+  organizationId: string;
+  /** La región FIJADA en la relación al otorgarla. */
+  region: string;
+  grantedAt: string;
+  /** `null` mientras está vigente. */
+  revokedAt: string | null;
+}
+
+export interface RegionalObservationStatus {
+  /** La relación vigente; `null` si no observa. */
+  current: RegionalObservation | null;
+  /**
+   * La región que se fijaría al otorgar: la que la organización declara, sin la
+   * que la ficha pública resuelve por comuna. `null` = no declara, y otorgar
+   * respondería 409.
+   */
+  declaredRegion: string | null;
+}
+
+export function getRegionalObservation(organizationId: string): Promise<RegionalObservationStatus> {
+  return apiClient.get<RegionalObservationStatus>(
+    `/admin/organizations/${encodeURIComponent(organizationId)}/regional-observation`,
+  );
+}
+
+export function grantRegionalObservation(organizationId: string): Promise<RegionalObservation> {
+  return apiClient.post<RegionalObservation>(
+    `/admin/organizations/${encodeURIComponent(organizationId)}/regional-observation`,
+  );
+}
+
+export function revokeRegionalObservation(organizationId: string): Promise<RegionalObservation> {
+  return apiClient.post<RegionalObservation>(
+    `/admin/organizations/${encodeURIComponent(organizationId)}/regional-observation/actions/revoke`,
+  );
+}
+
 export function actAsOrganization(organizationId: string): Promise<Session> {
   return apiClient.post<Session>(
     `/admin/organizations/${organizationId}/actions/act-as`,

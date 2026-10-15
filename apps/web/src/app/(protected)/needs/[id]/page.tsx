@@ -34,6 +34,13 @@
  * «sin confirmar» no se piden: no se sabe con qué alcance se leería. D2
  * (interina): a quien lee por región el API le manda `originalText: null`, y
  * la ficha dice que aquí no se muestra, sin afirmar por qué.
+ *
+ * #355 (interina I-29). Tercer caso: el gobierno regional con la relación de
+ * observación vigente abre una convertida de una empresa de su región. El API
+ * le manda la FICHA MÍNIMA (`observada: true`): título, estado y región. La
+ * ficha enseña eso y nada más, con la marca «Observada · sólo lectura»; no
+ * pide documentos, historial, desafíos ni asistente (el API los niega) y no
+ * dice de quién es. Lo decide `observada` del servidor, no el rol ni el tipo.
  */
 
 /*
@@ -80,9 +87,10 @@ import { ConvertStepper } from '@/components/ConvertStepper';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
 import { NeedAssistant } from '@/components/NeedAssistant';
 import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
+import { MarcaObservada } from '@/components/MarcaObservada';
 import { AvisoDeConflicto } from '@/components/AvisoDeConflicto';
 import { esConflictoDeVersion } from '@/lib/conflicto-de-version';
-import { esPropia, propiedadDe } from '@/lib/propiedad';
+import { esObservada, esPropia, propiedadDe } from '@/lib/propiedad';
 import { useAlertaALaVista } from '@/lib/useAlertaALaVista';
 import { Cargando } from '@/components/Cargando';
 import { useSession } from '@/contexts/SessionContext';
@@ -241,6 +249,17 @@ export default function NeedDetailPage() {
      * carga. Los documentos se piden de la propia y de la AJENA (D1: se leen y
      * se descargan); de una sin confirmar no se pide nada.
      */
+    /*
+     * #355. De la observada no se pide NADA más: su ficha es mínima y el API
+     * niega documentos, historial y desafíos a quien observa. Pedirlos daría
+     * un «no se pudieron cargar los documentos» de algo que no existe aquí.
+     */
+    if (esObservada(needData)) {
+      setLectura('no');
+      setEvents([]);
+      setDocuments([]);
+      return;
+    }
     const propiedad = propiedadDe(needData);
     const esDeAqui = propiedad === 'propia';
     /*
@@ -510,6 +529,55 @@ export default function NeedDetailPage() {
    * «Sólo lectura» va en texto y en negrita, no en un color: es lo primero que
    * se lee bajo el título.
    */
+  /*
+   * #355. La necesidad observada: título, estado y región, que es todo lo que
+   * el servidor manda. Sin dueña, sin descripción, sin texto original, sin
+   * documentos, sin historial y sin ninguna acción: se lee y ya.
+   */
+  if (esObservada(need)) {
+    const region = need.region?.trim() || null;
+    return (
+      <div className={styles.page}>
+        <p className={styles.breadcrumb}>
+          <Link href="/needs">Necesidades</Link>
+        </p>
+        <PageHeader
+          organizacion="Necesidad observada"
+          titulo={need.title || 'Sin título'}
+          accion={
+            <Badge status={(need.status as 'draft' | 'structured' | 'converted') || 'draft'}>
+              {needStatusLabel(need.status)}
+            </Badge>
+          }
+          bajada={
+            <>
+              <strong>Sólo lectura.</strong> {orgName} la lee porque observa las necesidades
+              convertidas de las empresas de {region ?? 'su región'}. Aquí se muestran sólo su
+              título, su estado y su región; no se puede modificar, y su texto, sus documentos y
+              su historial no se muestran.
+            </>
+          }
+        />
+        <div className={styles.columna}>
+          <section className={styles.paso} aria-labelledby="necesidad-observada-titulo">
+            <h2 id="necesidad-observada-titulo" className={styles.pasoTitulo}>
+              Lo que se puede leer
+            </h2>
+            <MarcaObservada />
+            <dl className={styles.details}>
+              <dt>Título</dt>
+              <dd>{need.title || 'Sin título'}</dd>
+              <dt>Estado</dt>
+              <dd>{needStatusLabel(need.status)}</dd>
+              <dt>Región</dt>
+              <dd>{region ?? 'Sin región declarada'}</dd>
+            </dl>
+          </section>
+        </div>
+      </div>
+    );
+  }
+
   if (!propia) {
     const ajena = propiedadDe(need) === 'ajena';
     const duena = need.organizationName?.trim() || null;

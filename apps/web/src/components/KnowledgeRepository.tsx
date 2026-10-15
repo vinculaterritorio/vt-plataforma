@@ -39,6 +39,7 @@ import { knowledgeKindLabel, knowledgeStatusLabel, provenanceLabel } from '@/ser
 import { Badge } from './Badge';
 import { ListFilters } from './ListFilters';
 import { BloqueAlta } from './BloqueAlta';
+import { AssetLessons } from './AssetLessons';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
 import { Cargando } from './Cargando';
@@ -67,6 +68,8 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
    */
   const [retirando, setRetirando] = useState<string | null>(null);
   const [motivoRetiro, setMotivoRetiro] = useState('');
+  /** El activo cuyas lecciones están desplegadas (#314 G3). Uno a la vez. */
+  const [conLecciones, setConLecciones] = useState<string | null>(null);
 
   const cargar = useCallback(async (topic?: string) => {
     const { activos: lista, total } = await listAssets(topic ? { topic } : {});
@@ -225,6 +228,18 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                   <Badge status={a.status === 'publicado' ? 'converted' : 'draft'}>
                     {knowledgeStatusLabel(a.status)}
                   </Badge>
+                  {/* #314 G3: las lecciones son de la dueña del activo (0020);
+                      en uno ajeno no se ofrecen porque la base no las deja ver. */}
+                  {esMio && (
+                    <Button
+                      variant="tertiary"
+                      aria-expanded={conLecciones === a.id}
+                      aria-controls={conLecciones === a.id ? `lecciones-${a.id}` : undefined}
+                      onClick={() => setConLecciones((v) => (v === a.id ? null : a.id))}
+                    >
+                      {conLecciones === a.id ? 'Ocultar lecciones' : 'Lecciones'}
+                    </Button>
+                  )}
                   {esMio && a.status === 'borrador' && (
                     <Button variant="secondary" onClick={() => setPublicando(a.id)}>
                       Publicar
@@ -242,6 +257,12 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
                     </Button>
                   )}
                 </span>
+
+                {esMio && conLecciones === a.id && (
+                  <div id={`lecciones-${a.id}`}>
+                    <AssetLessons assetId={a.id} assetTitle={a.title} />
+                  </div>
+                )}
 
                 {publicando === a.id && (
                   <form

@@ -21,6 +21,7 @@ import {
 } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { esUrlOficial, problemaDeUrlOficial, urlParaBitacora } from "../../common/url-oficial";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -113,7 +114,6 @@ const TABLA_DE_SUJETO: Record<string, string> = {
   organization: "organization",
 };
 
-const URL_VALIDA = /^https?:\/\/\S+$/;
 const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
 /** El 23505 de PostgreSQL es «ya existe», no «error del servidor». */
@@ -131,13 +131,16 @@ const enConflicto = async <T>(fn: () => Promise<T>, mensaje: string): Promise<T>
 
 const exigirUrl = (url: unknown, que: string): string => {
   const v = String(url ?? "").trim();
-  if (!URL_VALIDA.test(v)) {
+  if (!/^https?:\/\//i.test(v)) {
     validacion(
       `${que} necesita la dirección oficial donde se publicó, empezando por ` +
         "http:// o https://. Sin fuente comprobable es un rumor, y un rumor no " +
         "se puede citar en una postulación.",
     );
   }
+  // La MISMA regla que la bitácora (common/url-oficial.ts, CONTRA R1 de #314).
+  const problema = problemaDeUrlOficial(v);
+  if (problema) validacion(`La dirección oficial ${problema}. Corrígela y vuelve a guardar.`);
   return v;
 };
 
@@ -161,6 +164,73 @@ const exigirFechaDeVerificacion = async (t: Tx, valor: unknown): Promise<string>
     );
   }
   return v;
+};
+
+/**
+ * El sello de verificación de una fila del catálogo al CORREGIRLA (#314 G4b,
+ * CONTRA O1 y O2 del 15-10-2026).
+ *
+ * Si cambia lo publicado —la dirección, el nombre, y en una convocatoria
+ * también sus fechas y su monto—, el sello tiene que renovarse: hace falta
+ * `verifiedOn` y tiene que ser POSTERIOR al vigente, o de hoy. Con la fecha de
+ * antes, o una más vieja, el catálogo seguiría diciendo «comprobado el X» de
+ * algo que nadie miró (el CONTRA lo esquivó así). Hoy se admite aunque el
+ * sello vigente también sea de hoy: corregir una errata el mismo día en que se
+ * dio de alta es mirar la página otra vez, no esquivar nada.
+ *
+ * Sin cambio de contenido, la fecha sigue siendo opcional, pero nunca
+ * retrocede. Devuelve el día, o `null` si no viene (se conserva el vigente).
+ */
+const detalleDeUrls = (anterior: string, nueva: string): Record<string, string> => {
+  const d: Record<string, string> = {};
+  const a = urlParaBitacora(anterior);
+  const n = urlParaBitacora(nueva);
+  if (a) d.previousUrl = a;
+  if (n) d.officialUrl = n;
+  return d;
+};
+
+type TablaDelCatalogo = "funding_source" | "funding_instrument" | "funding_call";
+const selloAlCorregir = async (
+  t: Tx,
+  tabla: TablaDelCatalogo,
+  id: string,
+  cambiaLoPublicado: boolean,
+  valor: unknown,
+  queCambio: string,
+): Promise<string | null> => {
+  if (valor === undefined || valor === null || valor === "") {
+    if (cambiaLoPublicado) {
+      validacion(
+        `Cambiaste ${queCambio}: di también el día en que comprobaste la nueva publicación. ` +
+          "Sin esa fecha, el sello de verificación hablaría de lo que había antes, no de lo que hay ahora.",
+      );
+    }
+    return null;
+  }
+  const dia = await exigirFechaDeVerificacion(t, valor);
+  const r = rows(
+    await t.query(
+      `SELECT ($2::date > verified_on) AS posterior, ($2::date = CURRENT_DATE) AS hoy,
+              ($2::date < verified_on) AS anterior, verified_on::text AS vigente
+         FROM ${tabla} WHERE id = $1`,
+      [id, dia],
+    ),
+  )[0];
+  if (r?.anterior === true) {
+    validacion(
+      `«${dia}» es anterior a la última comprobación (${String(r.vigente)}): el sello de ` +
+        "verificación no retrocede. Escribe el día en que volviste a mirar la página oficial.",
+    );
+  }
+  if (cambiaLoPublicado && r?.posterior !== true && r?.hoy !== true) {
+    validacion(
+      `Cambiaste ${queCambio}, y «${dia}» es la fecha de la comprobación anterior. ` +
+        "Escribe el día en que miraste la nueva publicación: posterior al ${vigente} o el de hoy."
+          .replace("${vigente}", String(r?.vigente)),
+    );
+  }
+  return dia;
 };
 
 const exigirDiaOpcional = (valor: unknown, que: string): string | null => {
@@ -565,7 +635,7 @@ export const registrarResultadoOficial = async (
           "va como pre-evaluación, que no vincula a nadie.",
       );
     }
-    if (!input.sourceUrl || !URL_VALIDA.test(input.sourceUrl)) {
+    if (!input.sourceUrl || !esUrlOficial(input.sourceUrl)) {
       validacion(
         "Un resultado oficial necesita la dirección donde se publicó. «Lo dijo un " +
           "correo» no es una fuente que otra persona pueda comprobar.",
@@ -907,11 +977,16 @@ export const editarFuente = async (
         ? String(actual!.official_url)
         : exigirUrl(input.officialUrl, "La fuente");
     // Cambiar la URL sin volver a decir cuándo se miró dejaría una fecha que ya
-    // no habla de lo que hay ahí.
-    const verifiedOn =
-      input.verifiedOn === undefined
-        ? null
-        : await exigirFechaDeVerificacion(t, input.verifiedOn);
+    // no habla de lo que hay ahí (#314 CONTRA O2: hasta hoy sólo lo decía este
+    // comentario; la fecha no se exigía).
+    const verifiedOn = await selloAlCorregir(
+      t,
+      "funding_source",
+      id,
+      officialUrl !== String(actual!.official_url) || name !== String(actual!.name),
+      input.verifiedOn,
+      "la dirección oficial o el nombre de la fuente",
+    );
 
     const fila = await enConflicto(
       async () =>
@@ -1003,10 +1078,27 @@ export const editarInstrumento = async (
       input.officialUrl === undefined
         ? String(actual!.official_url)
         : exigirUrl(input.officialUrl, "El instrumento");
-    const verifiedOn =
-      input.verifiedOn === undefined
-        ? null
-        : await exigirFechaDeVerificacion(t, input.verifiedOn);
+    /*
+     * #314 G4b (I-31, concilio del 15-10-2026). El CONTRA midió que el sello
+     * sobrevivía a un cambio de contenido: se cambiaba la dirección oficial o el
+     * nombre sin fecha nueva y el catálogo seguía diciendo «comprobado el X»
+     * sobre algo que nadie había mirado. Se EXIGE la fecha nueva, en vez de
+     * limpiar el sello, por dos razones: `verified_on` es NOT NULL (0018), así
+     * que limpiarlo pediría una migración, y un instrumento sin fecha dejaría de
+     * poder citarse en una postulación. Pedir la fecha deja el sello verdadero
+     * siempre; limpiarlo lo dejaría verdadero sólo hasta la siguiente edición.
+     */
+    const urlAnterior = String(actual!.official_url);
+    const cambiaLaUrl = officialUrl !== urlAnterior;
+    const cambiaElNombre = name !== String(actual!.name);
+    const verifiedOn = await selloAlCorregir(
+      t,
+      "funding_instrument",
+      id,
+      cambiaLaUrl || cambiaElNombre,
+      input.verifiedOn,
+      "la dirección oficial o el nombre del instrumento",
+    );
     const description =
       input.description === undefined
         ? (actual!.description as string | null)
@@ -1031,6 +1123,12 @@ export const editarInstrumento = async (
       eventType: "FundingInstrumentUpdated",
       subjectType: "funding_instrument",
       subjectId: id,
+      // De qué dirección a qué dirección, y sólo eso (detalle cerrado en
+      // `bitacora/detalle.ts`). Si la URL no cambió, no se repite. Sólo
+      // esquema, host y ruta (CONTRA O3): la consulta puede llevar un correo o
+      // un token, y la bitácora no se borra. Una URL anterior a la regla va
+      // sólo con su host, para que la fila se pueda corregir igual.
+      ...(cambiaLaUrl ? { detail: detalleDeUrls(urlAnterior, officialUrl) } : {}),
     });
     return fila!;
   });
@@ -1136,10 +1234,6 @@ export const editarConvocatoria = async (
       input.officialUrl === undefined
         ? String(actual!.official_url)
         : exigirUrl(input.officialUrl, "La convocatoria");
-    const verifiedOn =
-      input.verifiedOn === undefined
-        ? null
-        : await exigirFechaDeVerificacion(t, input.verifiedOn);
     const opensOn =
       input.opensOn === undefined
         ? dia(actual!.opens_on)
@@ -1157,6 +1251,22 @@ export const editarConvocatoria = async (
           ? null
           : Number(actual!.amount_max)
         : importe(input.amountMax);
+    const moneda = String(input.currency ?? "").trim() || null;
+    const montoAnterior =
+      actual!.amount_max === null || actual!.amount_max === undefined ? null : Number(actual!.amount_max);
+    const verifiedOn = await selloAlCorregir(
+      t,
+      "funding_call",
+      id,
+      name !== String(actual!.name) ||
+        officialUrl !== String(actual!.official_url) ||
+        opensOn !== dia(actual!.opens_on) ||
+        closesOn !== dia(actual!.closes_on) ||
+        amountMax !== montoAnterior ||
+        (moneda !== null && moneda !== String(actual!.currency)),
+      input.verifiedOn,
+      "la dirección, el nombre, las fechas o el monto de la convocatoria",
+    );
 
     await enConflicto(
       async () =>
@@ -1174,7 +1284,7 @@ export const editarConvocatoria = async (
               opensOn,
               closesOn,
               amountMax,
-              String(input.currency ?? "").trim() || null,
+              moneda,
               officialUrl,
               verifiedOn,
               ctx.identityId,

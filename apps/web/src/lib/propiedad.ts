@@ -32,3 +32,15 @@ export function propiedadDe(recurso: { ownedByActiveOrganization?: unknown }): P
 export function esPropia(recurso: { ownedByActiveOrganization?: unknown }): boolean {
   return propiedadDe(recurso) === 'propia';
 }
+
+/**
+ * ¿La lee el gobierno regional por observación? Sólo `true` explícito del
+ * servidor (#355, interina I-29). Una necesidad observada es, además, ajena:
+ * `esPropia` ya la deja en sólo lectura; esto decide además que su ficha es la
+ * MÍNIMA (título, estado y región) y que no se pidan documentos, historial ni
+ * desafíos, que el API niega a quien observa. Nunca se deduce del tipo de la
+ * organización activa ni del rol.
+ */
+export function esObservada(recurso: { observada?: unknown }): boolean {
+  return recurso.observada === true;
+}
