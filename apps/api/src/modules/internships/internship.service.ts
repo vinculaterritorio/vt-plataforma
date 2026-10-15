@@ -247,6 +247,18 @@ export const MENSAJE_POSTULANTE_EN_EL_CUERPO =
  * esta organización—: decir cuál sería contar algo de la cuenta a quien quizá
  * no es su dueño.
  */
+/**
+ * #314 grupo 2 · interina I-30 (acta del concilio del 15-10-2026, §2). Quién
+ * postula —la estudiante con cuenta propia o la institución en su nombre— lo
+ * decide el dueño, y hasta entonces la ruta de postular responde 403 con este
+ * mensaje ANTES de cualquier otra validación salvo la sesión (la guarda
+ * `PostulacionCerrada` del controlador). Dice qué pasó y qué hacer, sin
+ * internos. La reversa es quitar la guarda.
+ */
+export const MENSAJE_POSTULACION_CERRADA =
+  "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
+  "práctica, contacta directamente a la organización que la publica.";
+
 export const MENSAJE_SESION_SIN_POSTULANTE =
   "No pudimos confirmar que esta sesión sea de una persona con una membresía vigente " +
   "en la organización activa, así que no puede postular. Vuelve a elegir tu " +
@@ -463,7 +475,17 @@ export const descartarPostulacion = async (
           "Sin él, quien postuló no sabe qué mejorar para la próxima.",
       );
     }
-    await exigirPostulacionDeMiOportunidad(t, ctx, id);
+    const actual = await exigirPostulacionDeMiOportunidad(t, ctx, id);
+    // 0111 (#314 g2): se descarta desde `postulada` o `seleccionada`, nada más.
+    // Descartar una ya descartada reescribía su motivo, y una retirada borraba
+    // la decisión de la persona; la base ahora lo rechaza, y sin esta guarda
+    // saldría un 500.
+    if (actual.status !== "postulada" && actual.status !== "seleccionada") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        `Esa postulación está «${actual.status}»: sólo se descarta una que sigue en pie.`,
+      );
+    }
 
     return rows(
       await t.query(
@@ -484,15 +506,26 @@ export const listarPostulaciones = async (
   withTenantContext(tx, ctx, async (t) => {
     // Sin comprobación de propiedad: RLS ya deja ver sólo a las dos partes, y
     // quien acompaña a la postulante TIENE que poder ver su postulación.
+    //
+    // #314 g2 · interina I-30: el NOMBRE de la persona lo recibe la
+    // organización postulante siempre, y la que publica sólo cuando la
+    // postulación está `seleccionada`. Antes de decidir, la empresa ve la
+    // institución que acompaña y la motivación (que es lo que se le dirige
+    // para que decida), no quién es. Lo decide la base en la misma consulta:
+    // el nombre que no debe salir tampoco llega a este proceso. Ni
+    // `applicant_person_id` ni `registered_by` salen de `comoPostulacion`.
     const filas = rows(
       await t.query(
-        `SELECT a.*, p.full_name, org.legal_name AS applicant_organization_name
+        `SELECT a.*,
+                CASE WHEN a.applicant_organization_id = $2 OR a.status = 'seleccionada'
+                     THEN p.full_name END AS full_name,
+                org.legal_name AS applicant_organization_name
            FROM internship_application a
            JOIN person p        ON p.id = a.applicant_person_id
            JOIN organization org ON org.id = a.applicant_organization_id
           WHERE a.opportunity_id = $1
           ORDER BY a.created_at`,
-        [opportunityId],
+        [opportunityId, ctx.organizationId],
       ),
     );
     /*

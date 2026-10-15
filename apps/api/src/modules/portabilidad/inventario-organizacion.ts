@@ -241,12 +241,6 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
   },
 ];
 
-/** Las columnas excluidas, aplanadas con su tabla — para declararlas y probarlas. */
-export const COLUMNAS_EXCLUIDAS: readonly (ColumnaExcluida & { tabla: string })[] =
-  INVENTARIO_ORGANIZACION.flatMap((e) =>
-    e.sirve && e.sinColumnas ? e.sinColumnas.map((c) => ({ tabla: e.tabla, ...c })) : [],
-  );
-
 /** Las tablas que la exportación sirve, en orden. */
 export const TABLAS_SERVIDAS: readonly TablaServida[] = INVENTARIO_ORGANIZACION.filter(
   (e): e is TablaServida => e.sirve,
@@ -290,6 +284,8 @@ export interface TablaColgada {
   /** La tabla padre (de primer nivel) y la columna de ÉSTA que apunta a su `id`. */
   via: { padre: string; columna: string };
   orden: string;
+  /** Columnas que NO salen aunque la tabla sí, como en el primer nivel. Van DESPUÉS de `via`. */
+  sinColumnas?: readonly ColumnaExcluida[];
 }
 
 export interface ColgadaOmitida {
@@ -325,11 +321,51 @@ export const INVENTARIO_COLGADAS: readonly EntradaColgada[] = [
     via: { padre: "funding_prescreen", columna: "prescreen_id" },
     orden: "prescreen_id, id",
   },
+  // #314 grupo 2 · interina I-30. Las postulaciones a las prácticas que ofrece
+  // esta organización: la fila es suya en la decisión (estado, sello, motivo de
+  // descarte), pero quién es la persona, quién la registró y lo que escribió
+  // son de la organización postulante. Esas tres columnas van vacías (null)
+  // en las filas que registró otra organización; en las que registró ésta
+  // (sus propias postulantes a su propia práctica) van enteras.
   {
     tabla: "internship_application",
     sirve: true,
     via: { padre: "internship_opportunity", columna: "opportunity_id" },
     orden: "created_at, id",
+    sinColumnas: [
+      {
+        columna: "applicant_person_id",
+        soloCuando: (o) =>
+          `${o}.applicant_organization_id IS DISTINCT FROM ` +
+          `(SELECT op.organization_id FROM internship_opportunity op WHERE op.id = ${o}.opportunity_id)`,
+        motivo:
+          "Postulación que registró OTRA organización (la postulante) a una práctica que " +
+          "ofrece ésta (#314 grupo 2, interina I-30): el identificador de la persona que " +
+          "postula es un dato personal de alguien de otra organización, y la copia de ésta no " +
+          "es por donde sale. Va vacío (null) sólo en las filas de otra organización postulante",
+      },
+      {
+        columna: "registered_by",
+        soloCuando: (o) =>
+          `${o}.applicant_organization_id IS DISTINCT FROM ` +
+          `(SELECT op.organization_id FROM internship_opportunity op WHERE op.id = ${o}.opportunity_id)`,
+        motivo:
+          "Postulación que registró OTRA organización (la postulante) a una práctica que " +
+          "ofrece ésta (#314 grupo 2, interina I-30): la identidad de quien la registró es de una " +
+          "persona de otra organización. Va vacía (null) sólo en esas filas",
+      },
+      {
+        columna: "motivation",
+        soloCuando: (o) =>
+          `${o}.applicant_organization_id IS DISTINCT FROM ` +
+          `(SELECT op.organization_id FROM internship_opportunity op WHERE op.id = ${o}.opportunity_id)`,
+        motivo:
+          "Postulación que registró OTRA organización (la postulante) a una práctica que " +
+          "ofrece ésta (#314 grupo 2, interina I-30): la motivación la escribió la organización " +
+          "postulante sobre su persona y puede llevar datos personales. Va vacía (null) sólo en " +
+          "esas filas; el estado, el sello y el motivo de descarte, que son de ésta, salen enteros",
+      },
+    ],
   },
   {
     tabla: "internship_assignment",
@@ -379,6 +415,20 @@ export const INVENTARIO_COLGADAS: readonly EntradaColgada[] = [
     via: { padre: "training_offer", columna: "offer_id" },
     orden: "linked_at, offer_id",
   },
+];
+
+/**
+ * Las columnas excluidas, aplanadas con su tabla — para declararlas y probarlas.
+ * Las del primer nivel y las de las colgadas (desde #314 g2): por eso va
+ * después de las dos listas.
+ */
+export const COLUMNAS_EXCLUIDAS: readonly (ColumnaExcluida & { tabla: string })[] = [
+  ...INVENTARIO_ORGANIZACION.flatMap((e) =>
+    e.sirve && e.sinColumnas ? e.sinColumnas.map((c) => ({ tabla: e.tabla, ...c })) : [],
+  ),
+  ...INVENTARIO_COLGADAS.flatMap((e) =>
+    e.sirve && e.sinColumnas ? e.sinColumnas.map((c) => ({ tabla: e.tabla, ...c })) : [],
+  ),
 ];
 
 /** Las colgadas que se sirven, en orden. */

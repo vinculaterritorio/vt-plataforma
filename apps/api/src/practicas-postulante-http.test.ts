@@ -1,22 +1,28 @@
 /**
- * #364 — quién postula a una práctica lo dice la SESIÓN, nunca el cuerpo.
+ * #364 y #314 grupo 2 — quién postula a una práctica.
  *
- * Lo encontró el CONTRA del concilio del 14-10-2026 (acta
- * `gobernanza/gates/CONCILIO_2026-10-14_ACTA.md`, #314 grupo 2): el alta de una
- * postulación tomaba `applicantPersonId` del cuerpo y sólo miraba que esa
- * persona existiera en `person`. Cualquiera con una membresía activa podía
- * postular a nombre de una persona de OTRA organización, sin que ella lo
- * supiera, y el 201 le devolvía su nombre completo: `person` no lleva RLS, así
- * que el servicio era la única barrera y no ponía ninguna.
+ * #364 (CONTRA del concilio del 14-10-2026): el alta tomaba `applicantPersonId`
+ * del cuerpo y sólo miraba que esa persona existiera en `person`. Cualquiera
+ * con una membresía activa podía postular a nombre de una persona de OTRA
+ * organización, y el 201 le devolvía su nombre completo. Se arregló haciendo
+ * que la postulante sea la persona de la sesión y que un cuerpo que nombra a
+ * alguien sea 400.
  *
- * Mientras el dueño no decida quién postula —la estudiante con cuenta propia o
- * la institución en su nombre (#314, grupo 2)— la postulante es la persona de
- * la sesión, en la organización del contexto (ADR-026). Un cuerpo que nombra a
- * alguien es 400 y no se mira a quién nombra.
+ * #314 grupo 2, interina I-30 (acta `gobernanza/gates/CONCILIO_2026-10-15_ACTA_355_314.md`,
+ * §2): mientras el dueño no decida quién postula —la estudiante con cuenta
+ * propia o la institución en su nombre—, la ruta responde **403** «La
+ * postulación todavía no está disponible en la plataforma» ANTES de cualquier
+ * otra validación salvo la sesión, y no escribe nada. El 400 de #364 ya no es
+ * alcanzable por HTTP: sigue en `registrarPostulacion` y lo miden las pruebas
+ * del servicio (internship.service.test.ts), para que valga el día que se
+ * quite la guarda. Aquí se mide que el 403 no deja de ser un oráculo: la
+ * respuesta es la misma nombre el cuerpo a quien nombre.
  *
- * Tres organizaciones del corpus, como en `practicas-http.test.ts`: la que
- * publica (Agrícola Las Vegas) y DOS que postulan (UnACh y la UBB), para probar
- * el hueco por los dos lados.
+ * Tres organizaciones del corpus: la que publica (Agrícola Las Vegas) y DOS que
+ * postulan (UnACh y la UBB). Las postulaciones que hacen falta para medir la
+ * lectura se siembran en la base con el inquilino de cada postulante, como lo
+ * haría el servicio (la 0111 sólo deja dar de alta a la organización
+ * postulante).
  *
  * Datos: las oportunidades de este fichero se borran por id en `afterAll`, y
  * con ellas, en cascada, sus postulaciones.
@@ -43,6 +49,7 @@ import {
   ORG_UBB,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { MENSAJE_POSTULACION_CERRADA } from "./modules/internships/internship.service";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_AGRICOLA = "36400000-0000-4000-8000-000000000001"; // publica
@@ -65,11 +72,8 @@ interface Fila {
   applicant_organization_id: string;
   registered_by: string;
 }
-interface ErrorDelApi {
-  error: { code: string; message: string; details?: Record<string, string>[] };
-}
 
-describe("#364: la persona que postula sale de la sesión, no del cuerpo", () => {
+describe("#364 y #314 g2: postular está cerrado (403) y la empresa no recibe el nombre antes de seleccionar", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: MigradorConTenant;
@@ -171,119 +175,113 @@ describe("#364: la persona que postula sale de la sesión, no del cuerpo", () =>
     await closePool();
   });
 
-  it("lado UnACh: la gestora de UnACh no postula a una persona de la UBB", async () => {
+  /** La respuesta de la ruta cerrada, sin el identificador de correlación (es de cada petición). */
+  const sinCorrelacion = async (res: Response) => {
+    const texto = await res.text();
+    const { correlationId: _cadaPeticion, ...resto } =
+      ((JSON.parse(texto) as { error?: Record<string, unknown> }).error ?? {});
+    return { estado: res.status, ...resto, texto };
+  };
+  const CERRADA = { estado: 403, code: "VT_AUTH_FORBIDDEN", message: MENSAJE_POSTULACION_CERRADA, details: [] };
+  const esperaCerrada = async (res: Response, que: string, nombreQueNoSale?: string) => {
+    const { texto, ...r } = await sinCorrelacion(res);
+    expect(r, `${que}: ${texto}`).toEqual(CERRADA);
+    if (nombreQueNoSale) expect(texto, `${que}: la respuesta trae un nombre`).not.toContain(nombreQueNoSale);
+  };
+
+  it("lado UnACh: nombrar a una persona de la UBB en el cuerpo es el mismo 403, sin fila", async () => {
     const oportunidad = await publicada("ZQ-364 práctica, lado UnACh");
-    const res = await postular(oportunidad, SID_UNACH, {
-      applicantPersonId: carla.persona,
-      motivation: "Postulación a nombre de otra persona.",
-    });
-    const texto = await res.clone().text();
-    expect(res.status, `respuesta: ${texto}`).toBe(400);
-    const { error } = (await res.json()) as ErrorDelApi;
-    expect(error.code).toBe("VT_VALIDATION_FAILED");
-    expect(error.details).toEqual([{ field: "applicantPersonId" }]);
-    expect(await filasDe(oportunidad), "la base guardó una postulación a nombre de otra persona").toEqual([]);
+    await esperaCerrada(
+      await postular(oportunidad, SID_UNACH, { applicantPersonId: carla.persona, motivation: "A nombre de otra." }),
+      "UnACh nombra a Carla",
+      carla.nombre,
+    );
+    expect(await filasDe(oportunidad), "la base guardó una postulación").toEqual([]);
   });
 
-  it("lado UBB: la gestora de la UBB tampoco postula a una persona de UnACh", async () => {
+  it("lado UBB: nombrar a una persona de UnACh en el cuerpo es el mismo 403, sin fila", async () => {
     const oportunidad = await publicada("ZQ-364 práctica, lado UBB");
-    const res = await postular(oportunidad, SID_UBB, { applicantPersonId: maria.persona });
-    const texto = await res.clone().text();
-    expect(res.status, `respuesta: ${texto}`).toBe(400);
-    expect(((await res.json()) as ErrorDelApi).error.code).toBe("VT_VALIDATION_FAILED");
-    expect(await filasDe(oportunidad), "la base guardó una postulación a nombre de otra persona").toEqual([]);
+    await esperaCerrada(await postular(oportunidad, SID_UBB, { applicantPersonId: maria.persona }), "UBB nombra a María", maria.nombre);
+    expect(await filasDe(oportunidad), "la base guardó una postulación").toEqual([]);
   });
 
-  it("`person` no se lee fuera de su alcance: una persona ajena y una inexistente reciben la misma respuesta, sin nombre", async () => {
-    /*
-     * Antes del arreglo esto era un oráculo: la persona ajena daba 201 con su
-     * nombre completo en `applicantName` y la inexistente, 404. Cualquiera con
-     * una membresía podía comprobar qué identificadores son personas de la
-     * plataforma y leer cómo se llaman.
-     */
+  it("no es un oráculo: persona ajena, inexistente, la propia, ninguna o un array dan la MISMA respuesta", async () => {
     const oportunidad = await publicada("ZQ-364 práctica, oráculo");
-    const ajena = await postular(oportunidad, SID_UNACH, { applicantPersonId: carla.persona });
-    const inexistente = await postular(oportunidad, SID_UNACH, { applicantPersonId: randomUUID() });
-    const textoAjena = await ajena.text();
-    const textoInexistente = await inexistente.text();
-
-    const ambas = `ajena: ${textoAjena}\ninexistente: ${textoInexistente}`;
-
-    expect(textoAjena, "la respuesta trae el nombre de una persona de otra organización").not.toContain(carla.nombre);
-    expect(ajena.status, ambas).toBe(inexistente.status);
-    expect(ajena.status, ambas).toBe(400);
-    // El identificador de correlación es de cada petición; lo demás, idéntico.
-    const sinCorrelacion = (texto: string) => {
-      const { correlationId: _cadaPeticion, ...resto } =
-        ((JSON.parse(texto) as { error?: Record<string, unknown> }).error ?? {});
-      return resto;
-    };
-    expect(sinCorrelacion(textoAjena), ambas).toEqual(sinCorrelacion(textoInexistente));
+    const cuerpos: [string, unknown][] = [
+      ["ajena", { applicantPersonId: carla.persona }],
+      ["inexistente", { applicantPersonId: randomUUID() }],
+      ["la propia", { applicantPersonId: maria.persona }],
+      ["sin persona", { motivation: "Quiero hacer la práctica." }],
+      ["vacío", {}],
+      ["array", [{ applicantPersonId: carla.persona }]],
+    ];
+    const respuestas = [];
+    for (const [que, cuerpo] of cuerpos) {
+      const { texto, ...r } = await sinCorrelacion(await postular(oportunidad, SID_UNACH, cuerpo));
+      expect(texto, `${que}: la respuesta trae el nombre de una persona de otra organización`).not.toContain(carla.nombre);
+      respuestas.push(r);
+    }
+    expect(new Set(respuestas.map((r) => JSON.stringify(r))).size, JSON.stringify(respuestas)).toBe(1);
+    expect(respuestas[0]).toEqual(CERRADA);
     expect(await filasDe(oportunidad)).toEqual([]);
   });
 
-  it("cada sesión postula a SU persona, en SU organización, y la otra parte no la ve", async () => {
-    const oportunidad = await publicada("ZQ-364 práctica, cada una la suya");
-
-    const deMaria = await postular(oportunidad, SID_UNACH, { motivation: "Quiero hacer la práctica." });
-    expect(deMaria.status, await deMaria.clone().text()).toBe(201);
-    const deCarla = await postular(oportunidad, SID_UBB, {});
-    expect(deCarla.status, await deCarla.clone().text()).toBe(201);
-
-    // La base: la persona y la organización salen de cada sesión.
-    expect(await filasDe(oportunidad)).toEqual([
-      { applicant_person_id: maria.persona, applicant_organization_id: ORG_UNACH, registered_by: MARIA_VT_IDENTITY },
-      { applicant_person_id: carla.persona, applicant_organization_id: ORG_UBB, registered_by: CARLA_VT_IDENTITY },
-    ]);
-
-    // RF-009 por los dos lados: cada postulante ve la suya y no la de la otra.
-    const veUnach = (await (await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_UNACH)).json()) as Postulacion[];
-    expect(veUnach.map((p) => p.applicantName)).toEqual([maria.nombre]);
-    const veUbb = (await (await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_UBB)).json()) as Postulacion[];
-    expect(veUbb.map((p) => p.applicantName)).toEqual([carla.nombre]);
-    // Y quien publicó ve las dos, para poder seleccionar.
-    const veAgricola = (await (await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_AGRICOLA)).json()) as Postulacion[];
-    expect(veAgricola.map((p) => p.applicantName).sort()).toEqual([maria.nombre, carla.nombre].sort());
-
-    // El 201 de Carla tampoco le enseñó la de María.
-    const respuestaCarla = (await deCarla.json()) as Postulacion[];
-    expect(respuestaCarla.map((p) => p.applicantName)).toEqual([carla.nombre]);
-
-    // Postular dos veces la misma persona sigue siendo 409.
-    const otraVez = await postular(oportunidad, SID_UNACH, {});
-    expect(otraVez.status, await otraVez.clone().text()).toBe(409);
+  it("con Idempotency-Key tampoco escribe: ni postulación ni reserva de la clave", async () => {
+    const oportunidad = await publicada("ZQ-314 práctica, idempotencia");
+    const clave = `zq-314-${randomUUID()}`;
+    const res = await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_UNACH, {
+      method: "POST",
+      body: "{}",
+      headers: { "Idempotency-Key": clave },
+    });
+    await esperaCerrada(res, "con Idempotency-Key");
+    expect(await filasDe(oportunidad)).toEqual([]);
+    const reservas = await migrador.comoOrg<{ n: string }>(
+      ORG_UNACH,
+      `SELECT count(*) AS n FROM idempotency_record WHERE key = $1`,
+      [clave],
+    );
+    expect(Number(reservas.rows[0]!.n), "la guarda corre después del interceptor de idempotencia").toBe(0);
   });
 
-  it("la misma persona desde OTRA de sus organizaciones no postula dos veces: 409 con mensaje, no 500", async () => {
-    // Desde la Secretaría Técnica la RLS no deja ver la postulación que María
-    // registró desde UnACh; la que lo impide es la UNIQUE de 0019.
+  it("la misma persona desde OTRA de sus organizaciones: el mismo 403, sin fila", async () => {
     const oportunidad = await publicada("ZQ-364 práctica, dos organizaciones");
-    const desdeUnach = await postular(oportunidad, SID_UNACH, {});
-    expect(desdeUnach.status, await desdeUnach.clone().text()).toBe(201);
-    const desdeSt = await postular(oportunidad, SID_MARIA_ST, {});
-    const texto = await desdeSt.clone().text();
-    expect(desdeSt.status, texto).toBe(409);
-    expect(((await desdeSt.json()) as ErrorDelApi).error.message).toMatch(/Ya postulaste/);
-    expect(texto, "el error deja ver el nombre de una restricción").not.toMatch(/internship_application/);
-    expect(await filasDe(oportunidad)).toEqual([
-      { applicant_person_id: maria.persona, applicant_organization_id: ORG_UNACH, registered_by: MARIA_VT_IDENTITY },
-    ]);
-  });
-
-  it("nombrar a la PROPIA persona en el cuerpo también es 400: el campo no existe", async () => {
-    // Si se aceptara cuando coincide con la sesión, el campo volvería a ser una
-    // entrada que el servidor compara, y la diferencia de respuesta entre
-    // «soy yo» y «no soy yo» diría de quién es cada identificador.
-    const oportunidad = await publicada("ZQ-364 práctica, la propia en el cuerpo");
-    const res = await postular(oportunidad, SID_UNACH, { applicantPersonId: maria.persona });
-    expect(res.status, await res.clone().text()).toBe(400);
+    await esperaCerrada(await postular(oportunidad, SID_UNACH, {}), "desde UnACh");
+    await esperaCerrada(await postular(oportunidad, SID_MARIA_ST, {}), "desde la Secretaría Técnica");
     expect(await filasDe(oportunidad)).toEqual([]);
   });
 
-  it("un cuerpo que es un array (con el campo dentro) es 400 y no crea fila (CONTRA de #364)", async () => {
-    const oportunidad = await publicada("ZQ-364 práctica, cuerpo array");
-    const res = await postular(oportunidad, SID_UNACH, [{ applicantPersonId: carla.persona }]);
-    expect(res.status, await res.clone().text()).toBe(400);
-    expect(await filasDe(oportunidad)).toEqual([]);
+  it("RF-009 por los dos lados, con dos postulantes: cada una ve la suya con nombre; quien publica, las dos sin nombre hasta seleccionar (I-30)", async () => {
+    const oportunidad = await publicada("ZQ-314 práctica, cada una la suya");
+    const sembrar = async (org: string, persona: Persona) =>
+      (
+        await migrador.comoOrg<{ id: string }>(
+          org,
+          `INSERT INTO internship_application
+             (opportunity_id, applicant_person_id, applicant_organization_id, registered_by)
+           VALUES ($1, $2, $3, $4) RETURNING id`,
+          [oportunidad, persona.persona, org, persona.identidad],
+        )
+      ).rows[0]!.id;
+    const deMaria = await sembrar(ORG_UNACH, maria);
+    await sembrar(ORG_UBB, carla);
+
+    const lista = async (sid: string) =>
+      (await (await pedir(`/internships/opportunities/${oportunidad}/applications`, sid)).json()) as Postulacion[];
+    expect((await lista(SID_UNACH)).map((p) => p.applicantName)).toEqual([maria.nombre]);
+    expect((await lista(SID_UBB)).map((p) => p.applicantName)).toEqual([carla.nombre]);
+    const antes = await lista(SID_AGRICOLA);
+    expect(antes.map((p) => p.applicantName), "la empresa recibe nombres antes de seleccionar").toEqual([null, null]);
+    expect(antes.every((p) => p.applicantOrganizationName), "la institución que acompaña sí se ve").toBe(true);
+
+    const elige = await pedir(`/internships/applications/${deMaria}/actions/select`, SID_AGRICOLA, {
+      method: "POST",
+      body: "{}",
+    });
+    expect(elige.status, await elige.clone().text()).toBe(200);
+    // Seleccionada, recibe ese nombre y sólo ése.
+    const despues = await lista(SID_AGRICOLA);
+    expect(despues.map((p) => p.applicantName).sort()).toEqual([maria.nombre, null].sort());
+    expect(JSON.stringify(despues), "el nombre de la no seleccionada viaja").not.toContain(carla.nombre);
   });
 });

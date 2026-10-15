@@ -75,7 +75,17 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         201 + 6 + 4. MEDIDO: es la cifra que imprimió la puerta sobre la rama
  *         de #368, que salió en rojo por decir 200.
  */
-const VALIDADAS = 201;
+/*
+ *   200 · 15-10-2026 (#314 grupo 2, interina I-30): BAJA en una, sin que el
+ *         contrato pierda ninguna operación. `POST
+ *         /internships/opportunities/{id}/applications`
+ *         (`applyToInternshipOpportunity`) responde 403 SIEMPRE mientras el
+ *         dueño no decida quién postula, y pasa a SIN_2XX_QUE_VALIDAR como
+ *         «2xx-inalcanzable», igual que act-as. De 211: 200 + 6 + 5. DERIVADO
+ *         de la cifra anterior; si la corrida completa imprime otra, manda la
+ *         que imprima. Al abrir la ruta vuelve a 201.
+ */
+const VALIDADAS = 200;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;
@@ -107,6 +117,15 @@ const SIN_2XX_QUE_VALIDAR: Readonly<
       "condiciones y dos no se pueden entregar): responde 403 SIEMPRE, también con capacidad de plataforma. " +
       "El contrato conserva el 200 para el día que se abra y lo dice: «Hoy NINGUNA petición obtiene el 200». " +
       "El 403 estable se afirma en platform-admin.test.ts (3)",
+  },
+  "POST /internships/opportunities/{id}/applications": {
+    clase: "2xx-inalcanzable",
+    motivo:
+      "postular está cerrado a propósito (#314 grupo 2, interina I-30; acta del concilio del 15-10-2026, §2) " +
+      "hasta que el dueño decida quién postula: responde 403 SIEMPRE, antes de mirar la oportunidad o el " +
+      "cuerpo, y no escribe nada. El contrato conserva el 201 para el día que se abra y lo dice: «Hoy " +
+      "NINGUNA petición obtiene el 201». El 403 se afirma en practicas-http.test.ts y en " +
+      "practicas-postulante-http.test.ts",
   },
 };
 
