@@ -5,8 +5,8 @@
 -- `vt_procesos_que_observa(k)`: de cada desafío publicado o cerrado de una
 -- empresa de su región, enviado a matching y con al menos una invitación
 -- (I-10), el título, el estado, la región, dos fechas y cuántas invitaciones
--- hay por estado, con small-N (k = max(p_k, 5), supresión complementaria del
--- total). Ninguna fila de challenge, match_candidate ni collaboration_invitation
+-- hay por estado, con small-N (k = max(p_k, 5); el total sólo sin ninguna celda
+-- escondida, R-1 del CONTRA). Ninguna fila de challenge, match_candidate ni collaboration_invitation
 -- se le abre por SELECT directo. Sobre una base sin la 0116 esta suite aborta
 -- en 331-00.
 --
@@ -16,9 +16,10 @@
 --   331-R-…  el gobierno regional con relación cuenta los procesos de su región,
 --            y sólo ésos (sin invitación, borrador, en revisión, admisible y
 --            otra región: fuera).
---   331-N-…  small-N: celdas de 1 a 4 y el 0 salen NULL; el total sólo con
---            supresión complementaria; el suelo de 5 no lo baja un p_k menor;
---            un p_k mayor endurece.
+--   331-N-…  small-N: celdas de 1 a 4 y el 0 salen NULL; el total sólo sin
+--            ninguna celda escondida (con escondidas, el total y la cota k−1 de
+--            cada una las reconstruyen: casos de cotas del CONTRA, R-1); el
+--            suelo de 5 no lo baja un p_k menor; un p_k mayor endurece.
 --   331-Q-…  quién no cuenta: otra región, CORFO sin relación, la Secretaría
 --            Técnica, la universidad, la empresa ajena, la propia empresa, la
 --            relación revocada, sin inquilino y con otros alcances.
@@ -36,7 +37,7 @@
 -- `vt_app_runtime`, con inquilino, alcance e identidad en los GUC, como los
 -- fija el API.
 -- Para el juez de la puerta (#361): una sentencia, un veredicto.
--- juez: al menos 54 PASA
+-- juez: al menos 58 PASA
 
 \set ON_ERROR_STOP on
 
@@ -78,6 +79,13 @@
 \set C_BIO  'b3310000-0000-4000-8000-000000000035'
 \set C_DES  'b3310000-0000-4000-8000-000000000036'
 \set C_PRO  'b3310000-0000-4000-8000-000000000037'
+-- Los del ataque de cotas (CONTRA de #331, R-1) y uno con todo publicable.
+\set D_X    'b3310000-0000-4000-8000-0000000000a1'
+\set D_Y    'b3310000-0000-4000-8000-0000000000a2'
+\set D_Z    'b3310000-0000-4000-8000-0000000000a3'
+\set C_X    'b3310000-0000-4000-8000-0000000000b1'
+\set C_Y    'b3310000-0000-4000-8000-0000000000b2'
+\set C_Z    'b3310000-0000-4000-8000-0000000000b3'
 
 BEGIN;
 
@@ -303,6 +311,12 @@ INSERT INTO challenge (id, organization_id, created_by, title, objective, scope,
   (:'D_N2',  :'EMP_N2', :'IDENT', 'Logística de despacho 331', 'Objetivo', 'Alcance', 'published', 'ecosystem',
      now(), :'REV', now(), now(), NULL, NULL, NULL),
   (:'D_BIO', :'EMP_B',  :'IDENT', 'Madera del Biobío 331',    'Objetivo', 'Alcance', 'published', 'ecosystem',
+     now(), :'REV', now(), now(), NULL, NULL, NULL),
+  (:'D_X',   :'EMP_N',  :'IDENT', 'Cotas X 331',              'Objetivo', 'Alcance', 'published', 'ecosystem',
+     now(), :'REV', now(), now(), NULL, NULL, NULL),
+  (:'D_Y',   :'EMP_N',  :'IDENT', 'Cotas Y 331',              'Objetivo', 'Alcance', 'published', 'ecosystem',
+     now(), :'REV', now(), now(), NULL, NULL, NULL),
+  (:'D_Z',   :'EMP_N',  :'IDENT', 'Todo publicable 331',      'Objetivo', 'Alcance', 'published', 'ecosystem',
      now(), :'REV', now(), now(), NULL, NULL, NULL);
 
 INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, origin, rationale, status,
@@ -313,7 +327,10 @@ INSERT INTO match_candidate (id, organization_id, challenge_id, capability_id, o
   (:'C_GRA', :'EMP_N',  :'D_GRA', :'K1', 'manual', 'Fundamento confidencial de la institución.', 'en_shortlist', :'IDENT', now(), NULL, :'IDENT'),
   (:'C_CER', :'EMP_N',  :'D_CER', :'K1', 'manual', 'Fundamento confidencial de la institución.', 'en_shortlist', :'IDENT', now(), NULL, :'IDENT'),
   (:'C_N2',  :'EMP_N2', :'D_N2',  :'K1', 'manual', 'Fundamento confidencial de la institución.', 'en_shortlist', :'IDENT', now(), NULL, :'IDENT'),
-  (:'C_BIO', :'EMP_B',  :'D_BIO', :'K1', 'manual', 'Fundamento confidencial de la institución.', 'en_shortlist', :'IDENT', now(), NULL, :'IDENT');
+  (:'C_BIO', :'EMP_B',  :'D_BIO', :'K1', 'manual', 'Fundamento confidencial de la institución.', 'en_shortlist', :'IDENT', now(), NULL, :'IDENT'),
+  (:'C_X',   :'EMP_N',  :'D_X',   :'K1', 'manual', 'Fundamento confidencial de la institución.', 'en_shortlist', :'IDENT', now(), NULL, :'IDENT'),
+  (:'C_Y',   :'EMP_N',  :'D_Y',   :'K1', 'manual', 'Fundamento confidencial de la institución.', 'en_shortlist', :'IDENT', now(), NULL, :'IDENT'),
+  (:'C_Z',   :'EMP_N',  :'D_Z',   :'K1', 'manual', 'Fundamento confidencial de la institución.', 'en_shortlist', :'IDENT', now(), NULL, :'IDENT');
 
 -- D_PUB: 6 enviadas, 5 aceptadas, 1 rechazada, 0 expiradas (total 12).
 SELECT pg_temp.invitar(:'EMP_N', :'D_PUB', :'C_PUB', :'K1', :'UNI_N', 'enviada',   6, :'IDENT');
@@ -329,6 +346,19 @@ SELECT pg_temp.invitar(:'EMP_N', :'D_CER', :'C_CER', :'K1', :'UNI_N', 'aceptada'
 -- D_N2 (otra empresa de Ñuble) y D_BIO (Biobío): 5 enviadas cada uno.
 SELECT pg_temp.invitar(:'EMP_N2', :'D_N2',  :'C_N2',  :'K1', :'UNI_N', 'enviada', 5, :'IDENT');
 SELECT pg_temp.invitar(:'EMP_B',  :'D_BIO', :'C_BIO', :'K1', :'UNI_N', 'enviada', 5, :'IDENT');
+-- D_X: 5/4/4/5 (total 18). D_Y: 4/4/4/4 (total 16). D_Z: 5/5/5/5 (total 20).
+SELECT pg_temp.invitar(:'EMP_N', :'D_X', :'C_X', :'K1', :'UNI_N', 'enviada',   5, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_X', :'C_X', :'K1', :'UNI_N', 'aceptada',  4, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_X', :'C_X', :'K1', :'UNI_N', 'rechazada', 4, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_X', :'C_X', :'K1', :'UNI_N', 'expirada',  5, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_Y', :'C_Y', :'K1', :'UNI_N', 'enviada',   4, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_Y', :'C_Y', :'K1', :'UNI_N', 'aceptada',  4, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_Y', :'C_Y', :'K1', :'UNI_N', 'rechazada', 4, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_Y', :'C_Y', :'K1', :'UNI_N', 'expirada',  4, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_Z', :'C_Z', :'K1', :'UNI_N', 'enviada',   5, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_Z', :'C_Z', :'K1', :'UNI_N', 'aceptada',  5, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_Z', :'C_Z', :'K1', :'UNI_N', 'rechazada', 5, :'IDENT');
+SELECT pg_temp.invitar(:'EMP_N', :'D_Z', :'C_Z', :'K1', :'UNI_N', 'expirada',  5, :'IDENT');
 
 ALTER TABLE challenge ENABLE TRIGGER USER;
 ALTER TABLE match_candidate ENABLE TRIGGER USER;
@@ -352,9 +382,9 @@ SELECT pg_temp.veredicto(
 -- 331-R — EL GOBIERNO REGIONAL CUENTA LOS PROCESOS DE SU REGIÓN.
 -- ===========================================================================
 \echo '331-R — el gobierno regional de Ñuble cuenta los procesos de su región que llegaron a invitación'
-SELECT pg_temp.veredicto(pg_temp.procesos(:'GORE', 'observacion', 5) = 4,
-  '331-R-1', 'cuenta EXACTAMENTE 4 procesos (3 de una empresa, 1 de otra con la región escrita « ñuble »)',
-  'cuenta ' || pg_temp.procesos(:'GORE', 'observacion', 5) || ' procesos; debían ser 4') AS resultado;
+SELECT pg_temp.veredicto(pg_temp.procesos(:'GORE', 'observacion', 5) = 7,
+  '331-R-1', 'cuenta EXACTAMENTE 7 procesos (6 de una empresa, 1 de otra con la región escrita « ñuble »)',
+  'cuenta ' || pg_temp.procesos(:'GORE', 'observacion', 5) || ' procesos; debían ser 7') AS resultado;
 SELECT pg_temp.veredicto(pg_temp.cuenta_el(:'GORE', 'observacion', :'D_PUB') = 1,
   '331-R-2', 'el publicado con invitaciones está', 'el publicado con invitaciones no está') AS resultado;
 SELECT pg_temp.veredicto(pg_temp.cuenta_el(:'GORE', 'observacion', :'D_CER') = 1,
@@ -390,9 +420,9 @@ SELECT pg_temp.veredicto(pg_temp.cuenta_el(:'GORE_B', 'observacion', :'D_BIO') =
 SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_PUB') = '6/5/-/-/-',
   '331-N-1', 'D_PUB 6/5/1/0: la rechazada (1) y la expirada (0) se suprimen; el total también (las dos escondidas suman 1 < k)',
   'D_PUB salió «' || pg_temp.celdas(:'GORE', 5, :'D_PUB') || '»; debía ser 6/5/-/-/-') AS resultado;
-SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_GRA') = '5/5/-/-/15',
-  '331-N-2', 'D_GRA 5/5/3/2: se suprimen 3 y 2; el total (15) sale porque las escondidas son dos y suman k',
-  'D_GRA salió «' || pg_temp.celdas(:'GORE', 5, :'D_GRA') || '»; debía ser 5/5/-/-/15') AS resultado;
+SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_GRA') = '5/5/-/-/-',
+  '331-N-2', 'D_GRA 5/5/3/2: se suprimen 3 y 2, y el total también (con 15 se deduciría que ninguna escondida es 0)',
+  'D_GRA salió «' || pg_temp.celdas(:'GORE', 5, :'D_GRA') || '»; debía ser 5/5/-/-/-') AS resultado;
 SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_CER') = '-/-/-/-/-',
   '331-N-3', 'D_CER con 1 aceptada: todo suprimido, ningún 0 publicado (existe, y no se dice cuánto)',
   'D_CER salió «' || pg_temp.celdas(:'GORE', 5, :'D_CER') || '»; debía ser todo suprimido') AS resultado;
@@ -402,12 +432,26 @@ SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_N2') = '5/-/-/-/-',
 SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 1, :'D_PUB') = '6/5/-/-/-',
   '331-N-5', 'con p_k = 1 rige el suelo de 5: la rechazada (1) sigue suprimida',
   'con p_k = 1 D_PUB salió «' || pg_temp.celdas(:'GORE', 1, :'D_PUB') || '»: un k menor desactivó la protección') AS resultado;
-SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 0, :'D_GRA') = '5/5/-/-/15' AND pg_temp.celdas(:'GORE', NULL, :'D_GRA') = '5/5/-/-/15',
+SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 0, :'D_GRA') = '5/5/-/-/-' AND pg_temp.celdas(:'GORE', NULL, :'D_GRA') = '5/5/-/-/-',
   '331-N-6', 'con p_k = 0 o NULL rige el suelo de 5',
   'con p_k = 0 o NULL no rige el suelo') AS resultado;
-SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 6, :'D_PUB') = '6/-/-/-/12',
-  '331-N-7', 'con p_k = 6 se endurece: las 5 aceptadas también se suprimen, y el total (12) sale porque las tres escondidas suman 6, no menos que k',
+SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 6, :'D_PUB') = '6/-/-/-/-',
+  '331-N-7', 'con p_k = 6 se endurece: las 5 aceptadas también se suprimen, y el total no sale (hay escondidas)',
   'con p_k = 6 D_PUB salió «' || pg_temp.celdas(:'GORE', 6, :'D_PUB') || '»') AS resultado;
+-- Los tres casos de cotas del CONTRA (R-1): con la regla vieja (el total con dos
+-- o más escondidas que suman k) el total y la cota k−1 reconstruían las celdas.
+SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_X') NOT LIKE '%/18',
+  '331-N-cotas-1', 'D_X 5/4/4/5: el total no sale (dos escondidas, cada una <= 4, que suman 8 se deducen 4 y 4)',
+  'D_X salió «' || pg_temp.celdas(:'GORE', 5, :'D_X') || '»: 18-5-5 = 8 = 4+4, celdas exactas') AS resultado;
+SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_Y') = '-/-/-/-/-',
+  '331-N-cotas-2', 'D_Y 4/4/4/4: el total no sale',
+  'D_Y salió «' || pg_temp.celdas(:'GORE', 5, :'D_Y') || '»: 16 = 4·4, las cuatro celdas exactas') AS resultado;
+SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_GRA') NOT LIKE '%/15',
+  '331-N-cotas-3', 'D_GRA 5/5/3/2: el total no sale',
+  'D_GRA salió «' || pg_temp.celdas(:'GORE', 5, :'D_GRA') || '»: r+e = 5 con r,e <= 4 prueba r >= 1 y e >= 1') AS resultado;
+SELECT pg_temp.veredicto(pg_temp.celdas(:'GORE', 5, :'D_Z') = '5/5/5/5/20',
+  '331-N-8', 'D_Z 5/5/5/5: sin ninguna escondida, las cuatro celdas y el total (20) se publican',
+  'D_Z salió «' || pg_temp.celdas(:'GORE', 5, :'D_Z') || '»; debía ser 5/5/5/5/20 (la regla no es suprimirlo todo)') AS resultado;
 
 -- ===========================================================================
 -- 331-Q — QUIÉN NO CUENTA.
@@ -521,13 +565,13 @@ SELECT pg_temp.veredicto(:'mutada'::boolean AND pg_temp.celdas(:'GORE', 1, :'D_P
 RESET ROLE;
 ROLLBACK TO SAVEPOINT m1;
 
-\echo '331-M-2 — mutación: sin la supresión complementaria, el total de D_PUB (12) sale'
+\echo '331-M-2 — mutación: sin exigir cero escondidas, el total de D_PUB (12) sale'
 SAVEPOINT m2;
-SELECT pg_temp.mutar('AND (e.n_escondidas = 0 OR (e.n_escondidas >= 2 AND e.suma_escondida >= v_k))', '') AS mutada \gset
+SELECT pg_temp.mutar(' AND e.n_escondidas = 0 THEN', ' THEN') AS mutada \gset
 SET LOCAL ROLE vt_app_runtime;
 SELECT pg_temp.veredicto(:'mutada'::boolean AND pg_temp.celdas(:'GORE', 5, :'D_PUB') = '6/5/-/-/12',
-  '331-M-2', 'la suite detecta la mutación: sin la complementaria, D_PUB publica el total y la diferencia revela lo escondido',
-  'sin la complementaria nada cambia: 331-N-1 no la mide') AS resultado;
+  '331-M-2', 'la suite detecta la mutación: sin exigir cero escondidas, D_PUB publica el total y la diferencia revela lo escondido',
+  'sin exigir cero escondidas nada cambia: 331-N-1 no lo mide') AS resultado;
 RESET ROLE;
 ROLLBACK TO SAVEPOINT m2;
 
@@ -596,8 +640,8 @@ ROLLBACK TO SAVEPOINT m6;
 
 \echo '331-M-0 — control: sin mutar, el gobierno regional cuenta lo mismo que al principio'
 SET LOCAL ROLE vt_app_runtime;
-SELECT pg_temp.veredicto(pg_temp.procesos(:'GORE', 'observacion', 5) = 4 AND pg_temp.celdas(:'GORE', 5, :'D_PUB') = '6/5/-/-/-',
-  '331-M-0', 'tras deshacer las mutaciones, 4 procesos y D_PUB 6/5/-/-/-',
+SELECT pg_temp.veredicto(pg_temp.procesos(:'GORE', 'observacion', 5) = 7 AND pg_temp.celdas(:'GORE', 5, :'D_PUB') = '6/5/-/-/-',
+  '331-M-0', 'tras deshacer las mutaciones, 7 procesos y D_PUB 6/5/-/-/-',
   'las mutaciones no se deshicieron') AS resultado;
 RESET ROLE;
 

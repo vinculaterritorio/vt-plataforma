@@ -63,9 +63,14 @@
 --      que pasara 0 o 1 no desactiva la protección—, y un trinquete del API
 --      compara ese literal con `K_SMALL_N`. Cada celda con n < k sale NULL
 --      (también el 0: «nunca 0 por vacío», y un 0 publicado diría cuántas
---      hay). El TOTAL sale sólo si alcanza k y, además, no hay ninguna celda
---      escondida o las escondidas son dos o más y suman k o más (supresión
---      complementaria: con el total y una sola escondida, se restaría).
+--      hay). El TOTAL sale sólo si alcanza k Y NO HAY NINGUNA CELDA ESCONDIDA.
+--      Con una sola escondida se despeja restando; y con varias tampoco basta
+--      que sumen k o más (la regla que llevaba la primera versión, R-1 del
+--      CONTRA de #331): cada escondida está acotada entre 0 y k−1, así que el
+--      total y esas cotas las reconstruyen. Medido con k = 5: 5/4/4/5 publicaba
+--      5/-/-/5/18 y se deducen 4 y 4; 4/4/4/4 publicaba -/-/-/-/16 y se deducen
+--      las cuatro; 5/5/3/2 publicaba 5/5/-/-/15 y se deduce que ninguna es 0.
+--      Lo mismo cierra pedir con otro k y restar (O-1).
 --
 -- ─── DOS LLAVES ─────────────────────────────────────────────────────────────
 -- El API declara `observacion` sólo para un organismo del Estado con el rol de
@@ -86,9 +91,22 @@
 -- ninguna tabla. NO lleva `SET LOCAL row_security = off` (no lo necesita, y
 -- con él PostgreSQL 18 valida los cuerpos SQL contra la RLS, como en la 0112).
 --
+-- ─── TBD DEL DUEÑO (O-3 del CONTRA de #331) ─────────────────────────────────
+-- El TÍTULO del desafío sale tal cual, y es texto libre que escribe la empresa:
+-- puede llevar un nombre de persona, de cliente o un dato confidencial. I-34
+-- lo incluye; si el gobierno regional ha de ver el título, otro rótulo o
+-- ninguno es decisión del dueño. Pregunta concreta: «¿el gobierno regional ve
+-- el título que escribió la empresa, o sólo un identificador y el estado?».
+--
 -- ─── PRODUCCIÓN ─────────────────────────────────────────────────────────────
 -- Exige la 0112 (la relación y `vt_empresas_que_observa`). Va RETENIDA detrás
--- de la 0113 (`RETENIDAS.txt`), con el paso 0 D13. Con 0 relaciones vigentes
+-- de la 0113 (`RETENIDAS.txt`), con el paso 0 D13. En las bases ya migradas
+-- queda ANTES que la 0114 y la 0115 (su número es mayor, pero se aplicó
+-- primero): si una de las dos cambia lo que este cable trampa comprueba
+-- (propietarios, RLS de organization y de las tablas del proceso, la regla de
+-- la 0112 o las dos políticas por las que cuenta), una nueva aplicación de la
+-- 0116 aborta, y eso es lo que se quiere (O-5). Orden: 0112 → 0116, las dos
+-- antes de que la administración marque a ningún gobierno regional (O-4). Con 0 relaciones vigentes
 -- devuelve 0 filas a todo el mundo: nadie cuenta nada hasta que se marque un
 -- gobierno regional real (alta del dueño).
 --
@@ -226,11 +244,7 @@ BEGIN
       ), escondidas AS (
         SELECT cu.*,
                ((cu.enviadas < v_k)::int + (cu.aceptadas < v_k)::int
-                + (cu.rechazadas < v_k)::int + (cu.expiradas < v_k)::int) AS n_escondidas,
-               (CASE WHEN cu.enviadas   < v_k THEN cu.enviadas   ELSE 0 END
-                + CASE WHEN cu.aceptadas  < v_k THEN cu.aceptadas  ELSE 0 END
-                + CASE WHEN cu.rechazadas < v_k THEN cu.rechazadas ELSE 0 END
-                + CASE WHEN cu.expiradas  < v_k THEN cu.expiradas  ELSE 0 END) AS suma_escondida
+                + (cu.rechazadas < v_k)::int + (cu.expiradas < v_k)::int) AS n_escondidas
           FROM cuenta cu
       )
       SELECT e.id, e.title, e.status, e.region, e.sent_to_matching_at, e.closed_at,
@@ -238,9 +252,7 @@ BEGIN
              CASE WHEN e.aceptadas  >= v_k THEN e.aceptadas  END,
              CASE WHEN e.rechazadas >= v_k THEN e.rechazadas END,
              CASE WHEN e.expiradas  >= v_k THEN e.expiradas  END,
-             CASE WHEN e.total >= v_k
-                   AND (e.n_escondidas = 0 OR (e.n_escondidas >= 2 AND e.suma_escondida >= v_k))
-                  THEN e.total END
+             CASE WHEN e.total >= v_k AND e.n_escondidas = 0 THEN e.total END
         FROM escondidas e;
 
     PERFORM set_config('vt.organization_id', v_inquilino, true);
@@ -258,7 +270,7 @@ COMMENT ON FUNCTION vt_procesos_que_observa(integer) IS
   'Procesos que cuenta el gobierno regional (#331, I-10 e I-34): de los desafíos published/closed, enviados '
   'a matching y con al menos una invitación, de las empresas que observa (vt_empresas_que_observa, 0112, con '
   'el contexto de quien llama y vt.alcance = observacion), el título, el estado, la región, sus fechas y '
-  'cuántas invitaciones hay por estado, con small-N k = max(p_k, 5) y supresión complementaria del total. '
+  'cuántas invitaciones hay por estado, con small-N k = max(p_k, 5); el total sólo sin ninguna celda escondida. '
   'De invocador: cuenta con el inquilino de cada empresa y repone el de quien llama. Ningún candidato.';
 
 ALTER FUNCTION vt_procesos_que_observa(integer) OWNER TO vt_migrator;
@@ -283,7 +295,7 @@ BEGIN
               'TABLE(challenge_id uuid, title text, status text, region text, published_at timestamp with time zone, '
               'closed_at timestamp with time zone, invitaciones_enviadas integer, invitaciones_aceptadas integer, '
               'invitaciones_rechazadas integer, invitaciones_expiradas integer, invitaciones_total integer)'
-          AND md5(p.prosrc) = '996907d791285e6a900ac68f68ee3c98') THEN
+          AND md5(p.prosrc) = '4c213bee5baae0e3e58f25c87333e601') THEN
     RAISE EXCEPTION '0116: postcondición: vt_procesos_que_observa no es exactamente la escrita (cuerpo, forma, columnas o propietario).';
   END IF;
 

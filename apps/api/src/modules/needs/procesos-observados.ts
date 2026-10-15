@@ -27,8 +27,9 @@
  *      relación, región, estado e invitación, NO ABRE FILAS (ninguna política
  *      nueva: el gobierno regional sigue leyendo 0 filas de `challenge`,
  *      `match_candidate` y `collaboration_invitation`) y devuelve los recuentos
- *      YA SUPRIMIDOS: cada celda con n < k es NULL y el total sólo sale con
- *      supresión complementaria.
+ *      YA SUPRIMIDOS: cada celda con n < k es NULL y el total sólo sale si
+ *      ninguna celda está suprimida (R-1 del CONTRA: con el total y la cota
+ *      k−1 de cada escondida, se reconstruían).
  *
  * k: se pasa `umbralSmallN(process.env)` (`common/small-n.ts`, la única fuente
  * de k del API). La base conserva el SUELO de 5 (P-16) como segunda llave: un

@@ -15,6 +15,9 @@
 #   la función SECURITY DEFINER; STABLE; sin el suelo de k (otro cuerpo); con
 #   EXECUTE para PUBLIC; con una columna de texto más (el objetivo); una política
 #   nueva que abre collaboration_invitation al gobierno regional.
+# Mutación de control de la SUITE, sobre la base ya migrada: la regla vieja del
+#   total (dos o más escondidas que suman k, R-1 del CONTRA) → FALLA en 331-N-2,
+#   331-N-6, 331-N-7, los tres casos de cotas y 331-M-2, y sólo ésos.
 # La SUITE db/tests/m04-el-gobierno-regional-cuenta-sus-procesos.sql: sin la
 # 0116 sale en rojo (aborta tras 331-00); con ella, todo PASA. Sus mutaciones de
 # la función van dentro de la suite (331-M-1 a 331-M-6).
@@ -73,6 +76,30 @@ espera "no se pierde ninguna fila ($antes)" "$([ "$(filas ${B}1)" = "$antes" ]; 
 espera "la función y las MISMAS políticas (${SIN#0/})" "$([ "$(piezas ${B}1)" = "1/${SIN#0/}" ]; echo $?)"
 v=$(juzga ${B}1 "$SUITE"); echo "      │ $v"
 espera "con la 0116 la suite da todo PASA" "$(echo "$v" | grep -qE ': [0-9]+ PASA, 0 FALLA · mínimo declarado [0-9]+$'; echo $?)"
+
+echo "════ mutación de control de la suite: la regla vieja del total (R-1 del CONTRA) ════"
+# La primera versión publicaba el total con dos o más escondidas que sumaran k;
+# el total y la cota k−1 de cada escondida las reconstruían. Con esa regla,
+# sobre la base ya migrada, la suite tiene que dar FALLA exactamente en los
+# casos que la miden (y en 331-M-2, cuya mutación ya no encuentra su texto).
+fallas() { sup "$1" -f - < "$SUITE" 2>/dev/null | grep -oE '^ *FALLA +331-[^ ]+' | awk '{print $2}' | sort | tr '\n' ' '; }
+clonar ${B}1 ${B}m >/dev/null
+VIEJA=$(sed -n '/^CREATE OR REPLACE FUNCTION vt_procesos_que_observa/,/^\$\$;/p' "$M116" | python3 -c '
+import sys
+s = sys.stdin.read()
+a = " AND e.n_escondidas = 0 THEN"
+assert s.count(a) == 1, "no aparece la regla nueva"
+suma = ("(CASE WHEN e.enviadas < v_k THEN e.enviadas ELSE 0 END + CASE WHEN e.aceptadas < v_k THEN e.aceptadas ELSE 0 END"
+        " + CASE WHEN e.rechazadas < v_k THEN e.rechazadas ELSE 0 END + CASE WHEN e.expiradas < v_k THEN e.expiradas ELSE 0 END)")
+sys.stdout.write(s.replace(a, " AND (e.n_escondidas = 0 OR (e.n_escondidas >= 2 AND " + suma + " >= v_k)) THEN"))')
+if printf '%s\n' "$VIEJA" | sup ${B}m -q -v ON_ERROR_STOP=1 >/dev/null; then
+  f=$(fallas ${B}m); echo "   la regla vieja → FALLA: ${f:-(ninguna)}"
+  ESPERADO="331-M-2 331-N-2 331-N-6 331-N-7 331-N-cotas-1 331-N-cotas-2 331-N-cotas-3 "
+  espera "la regla vieja pone en rojo exactamente: $ESPERADO" "$([ "$f" = "$ESPERADO" ]; echo $?)"
+else
+  no "la regla vieja: la mutación no aplica"
+fi
+borrar ${B}m
 
 echo "════ mutaciones de forma: cada una aborta en la postcondición ════"
 forma_mal() { # nombre, patrón, viejo, nuevo [, usuario]
