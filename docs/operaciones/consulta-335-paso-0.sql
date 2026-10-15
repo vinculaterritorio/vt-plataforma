@@ -83,6 +83,15 @@
 --       `el_medido` true en `need_tenant_isolation` (la de la 0003).
 --       Informativo: organismos del Estado por región declarada (los candidatos
 --       a observar; la 0112 no marca a ninguno: ese alta es del dueño).
+--   D12: 0113 (#388): quién tiene qué privilegio sobre `organization`, de
+--       tabla y por columna, y quién lo concedió (`concedio` tiene que ser el
+--       propietario: lo que concedió otro, el propietario no lo revoca); las
+--       columnas de `organization` (exactamente las trece que la 0113
+--       clasifica); `organization` SIN RLS; sus disparadores de usuario (sólo
+--       los de la 0085 y la 0112: `desconocidos` 0); nadie lleva ya el nombre
+--       que la 0113 crea (`ocupados` 0); y `vt_app_runtime` y quien actúa como
+--       él sin superusuario, BYPASSRLS ni membresía del propietario
+--       (`puerta_del_propietario` false en todas las filas).
 BEGIN READ ONLY;
 -- Sin superusuario ni BYPASSRLS, la RLS forzada esconde filas y cada recuento
 -- sale 0 sin error: un «0 cruzados» falso (CONTRA de #377, H-2). Con
@@ -413,4 +422,40 @@ SELECT 'D11 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietari
 SELECT 'D11 organismos del Estado por región declarada (informativo)' AS que,
        COALESCE(NULLIF(btrim(region), ''), '(sin región)') AS region, count(*) AS organizaciones
   FROM organization WHERE kind = 'estado' GROUP BY 2 ORDER BY 2;
+-- 0113 (D12, #388): quién escribe organization.
+SELECT 'D12 dueño' AS que, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM pg_class c WHERE c.oid = 'public.organization'::regclass;
+SELECT 'D12 columnas de organization' AS que, string_agg(attname, ', ' ORDER BY attnum) AS columnas, count(*) AS n
+  FROM pg_attribute WHERE attrelid = 'public.organization'::regclass AND attnum > 0 AND NOT attisdropped;
+SELECT 'D12 concesiones' AS que, COALESCE(pg_get_userbyid(NULLIF(e.grantee, 0)), 'PUBLIC') AS a_quien,
+       pg_get_userbyid(e.grantor) AS concedio, e.privilege_type, e.is_grantable
+  FROM pg_class c, aclexplode(c.relacl) e
+ WHERE c.oid = 'public.organization'::regclass
+   AND pg_get_userbyid(e.grantee) IS DISTINCT FROM pg_get_userbyid(c.relowner)
+ ORDER BY 2, 4;
+SELECT 'D12 concesiones por columna' AS que, a.attname, COALESCE(pg_get_userbyid(NULLIF(e.grantee, 0)), 'PUBLIC') AS a_quien,
+       pg_get_userbyid(e.grantor) AS concedio, e.privilege_type
+  FROM pg_attribute a, aclexplode(a.attacl) e
+ WHERE a.attrelid = 'public.organization'::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 2, 3, 5;
+SELECT 'D12 disparadores de organization' AS que,
+       count(*) FILTER (WHERE t.tgname NOT IN ('organization_tipo_no_cambia_con_historia',
+                                               'organization_tipo_no_cambia_si_observa',
+                                               'organization_la_escribe_su_duena_o_la_plataforma')) AS desconocidos,
+       string_agg(t.tgname || ':' || t.tgenabled::text, ', ' ORDER BY t.tgname) AS cuales
+  FROM pg_trigger t WHERE t.tgrelid = 'public.organization'::regclass AND NOT t.tgisinternal;
+SELECT 'D12 nombres que crea la 0113' AS que,
+       (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace
+          AND proname = 'vt_organization_la_escribe_su_duena_o_la_plataforma')
+     + (SELECT count(*) FROM pg_trigger WHERE tgname = 'organization_la_escribe_su_duena_o_la_plataforma') AS ocupados;
+WITH RECURSIVE miembros(oid) AS (
+  SELECT oid FROM pg_roles WHERE rolname = 'vt_app_runtime'
+  UNION
+  SELECT am.member FROM pg_auth_members am JOIN miembros m ON am.roleid = m.oid
+)
+SELECT 'D12 actúan como vt_app_runtime' AS que, r.rolname, r.rolsuper, r.rolbypassrls,
+       (r.rolsuper OR r.rolbypassrls
+        OR pg_has_role(r.oid, (SELECT relowner FROM pg_class WHERE oid = 'public.organization'::regclass), 'MEMBER'))
+         AS puerta_del_propietario
+  FROM miembros m JOIN pg_roles r ON r.oid = m.oid ORDER BY r.rolname;
 ROLLBACK;

@@ -493,7 +493,11 @@ export class OrganizationsController {
         }
       }
 
-      const org = await updateOrganization(tx, ctx.organizationId, ficha);
+      // 0113 (#388): la base sólo deja editar la ficha de la organización del
+      // inquilino. Antes corría sin inquilino y la base no podía distinguirla.
+      const org = await withTenantContext(tx, ctx, (t) =>
+        updateOrganization(t, ctx.organizationId, ficha),
+      );
       if (!org) throw noExiste(req);
 
       /*
