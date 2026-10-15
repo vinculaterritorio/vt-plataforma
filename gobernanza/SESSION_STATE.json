@@ -1,10 +1,10 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-15 (L-234 · concilio #355/#314: I-29, I-30; 0111 y 0112 reservadas)",
+  "actualizado": "2026-10-15 (L-235 · #314 g2 integrándose; 0099–0111 RETENIDAS)",
   "rama": "claude/lucid-gates-58krcc-314",
   "sha": "79a5e33d608139ea815003665c1e9a9620148461",
   "pr": null,
-  "modulo_en_curso": "#314 g2 (I-30, 0111) en construcción en claude/lucid-gates-58krcc-314; después #355 (I-29, 0112). Producción: API en 15142f0b; 0099–0110 RETENIDAS.",
+  "modulo_en_curso": "Siguiente: #355 (I-29, 0112) por piezas. Producción: API en 15142f0b; 0099–0111 RETENIDAS a la espera de orden del dueño.",
   "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
   "wip": 1,
   "bounded_loop_max": 3,
