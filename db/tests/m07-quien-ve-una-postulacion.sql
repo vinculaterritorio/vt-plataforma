@@ -7,6 +7,9 @@
 \set IDENT '00000000-0000-4000-8000-000000000031'
 BEGIN;
 SET LOCAL ROLE vt_app_runtime;
+-- Desde la 0111 (#314 g2) el alta y la selección los firma la identidad de la
+-- sesión, como la fija el API: registered_by y selected_by son :'IDENT'.
+SELECT set_config('vt.identity_id', :'IDENT', true);
 -- Agricola publica la oportunidad; UnACh registra a la postulante.
 SELECT set_config('vt.organization_id', :'AGRI', true);
 INSERT INTO internship_opportunity (id, organization_id, kind, title, status, applications_close_on, created_by)

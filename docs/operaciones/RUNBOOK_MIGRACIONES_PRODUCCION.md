@@ -716,9 +716,10 @@ el acto (paso 5):
 | 0108 | `file_asset`, `deliverable`, `funding_application`, `funding_application_item` | 10 s |
 | 0109 | `project`, `milestone`, `deliverable`, `project_risk` (construye la única `project_id_org_unica`) | 10 s |
 | 0110 | `project`, `funding_application`, `agreement`, `agreement_project` | 10 s |
+| 0111 | `internship_opportunity`, `internship_application`, `membership` (`membership` la lee cada petición con sesión: mientras corre, nadie entra) | 10 s |
 
 Mientras corren, **nadie lee ni escribe necesidades, desafíos, documentos,
-proyectos (con sus hitos, entregables y riesgos), postulaciones ni historia**: las lecturas de la aplicación esperan detrás. Si una tabla está
+proyectos (con sus hitos, entregables y riesgos), postulaciones ni historia**, y durante la 0111 tampoco **prácticas ni membresías** (nadie entra: cada petición con sesión lee `membership`): las lecturas de la aplicación esperan detrás. Si una tabla está
 ocupada, la migración aborta entera, sin recibo, y se reintenta. La duración
 con tráfico real es NO MEDIDO.
 
@@ -752,6 +753,7 @@ ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' < docs/operacione
 | D7 | 0107 (#374): documentos cuyo sujeto (desafío, reunión, proyecto, convenio, ítem de postulación) es de otra organización, por tipo; los dos CHECK de `file_asset` (`file_asset_subject_type_check` y `file_asset_un_solo_dueno`); propietario y RLS de las siete tablas que toca (`file_asset`, `challenge`, `meeting`, `project`, `agreement`, `funding_application`, `funding_application_item`) | `cruzados` 0 en todos (los huérfanos no abortan, I-20); `el_medido` true en los dos CHECK; las siete con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0107 va a mano como superusuario (§4.2) |
 | D8 | 0108 (#375): entregables cuya evidencia y ítems de postulación cuyo documento son de otra organización; las tres claves de partida (`deliverable_evidence_file_id_fkey`, `funding_application_item_file_id_fkey`, `file_asset_pkey`); propietario y RLS de las cuatro tablas que toca (`file_asset`, `deliverable`, `funding_application`, `funding_application_item`); informativos: entregables en un proyecto de otra organización, entregables e ítems que apuntan a un documento de necesidad (#375 OBS-1/OBS-2) y filas y tamaño de `file_asset` (la clave única se construye bajo ACCESS EXCLUSIVE) | `cruzados` 0 en las dos; `el_medido` true en las tres claves; las cuatro con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0108 va a mano como superusuario (§4.2). Los informativos no abortan la 0108; con entregables o ítems sobre documentos de necesidad, mover esa necesidad aborta y qué hacer lo decide el dueño |
 | D9 | 0109 (#377): hitos, entregables y riesgos de otra organización que su proyecto; las cuatro claves de partida (`milestone_project_id_fkey`, `deliverable_project_id_fkey`, `project_risk_project_id_fkey`, `project_pkey`) y las siete columnas NOT NULL de la clave; propietario y RLS de las cuatro tablas que toca (`project`, `milestone`, `deliverable`, `project_risk`); filas y tamaño de `project` (la clave única se construye bajo ACCESS EXCLUSIVE). Para la 0110 (I-28): convenios y postulaciones que enlazan un proyecto de otra organización, sus tres claves llanas de partida, las cuatro políticas de `agreement_project` (las dos que recrea y las de leer y desvincular, que exige intactas) y propietario y RLS de `project`, `funding_application`, `agreement` y `agreement_project` | `cruzados` 0 en los cinco (los dos de convenios y postulaciones no abortan la 0109, sí la 0110); `el_medido` true en las siete claves, las siete columnas y las cuatro políticas, y `politicas` = 4; las tablas con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0109 o la 0110 va a mano como superusuario (§4.2) |
+| D10 | 0111 (#314 grupo 2, I-30): postulaciones seleccionadas por una identidad sin membresía en la organización que publica y registradas por una sin membresía en la organización postulante; la política `internship_application_partes` (única), las trece columnas, los dos CHECK (`internship_application_status_check`, `internship_application_seleccion_humana`) y la clave de la oportunidad; disparadores de usuario en `internship_application`; propietario y RLS de `internship_application`, `internship_opportunity` y `membership`; informativos: postulaciones por estado y membresías | `violadoras` 0 en las dos; `el_medido` true en la política, las columnas y las tres restricciones, `politicas` = 1 y `disparadores` 0; las tres con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0111 va a mano como superusuario (§4.2). Con violadoras, la 0111 aborta y las nombra: qué hacer lo decide el dueño (I-25) |
 
 D6 decide **cómo** se aplica la 0106. Si `need` o `challenge` no son de
 `vt_migrator`, las cinco abortan por su cable trampa y van **a mano como
@@ -859,6 +861,41 @@ organization_id)` con claves compuestas, sin acción. Desde entonces:
   de `project_id_org_unica`. Se revierte antes la 0110 (su «CÓMO SE
   REVIERTE») y después la 0109; para reaplicar, las dos en orden (CONTRA de la
   0110, O-2).
+
+### Después de la 0111: escribir una postulación a mano
+
+> #314 grupo 2, interina I-30. Suite `db/tests/m07-cada-parte-su-transicion.sql`.
+
+El disparador `internship_application_cada_parte_su_transicion` vale también
+para `vt_migrator` y para el superusuario:
+
+- **La identidad y el contenido no se cambian** (`id`, `opportunity_id`,
+  `applicant_person_id`, `applicant_organization_id`, `registered_by`,
+  `motivation`, `created_at`; 23514, `internship_application_inmutable`). Si
+  el dueño ordena corregir una (o anonimizar al retirarse, Ley 21.719, cuando
+  se abra la postulación), se hace como superusuario en una transacción que
+  apaga el disparador (`ALTER TABLE internship_application DISABLE TRIGGER
+  internship_application_cada_parte_su_transicion`), corrige contando antes y
+  abortando si no toca exactamente lo contado, lo vuelve a encender y deja
+  constancia en el LEDGER.
+- **Sin inquilino nadie es parte**: un guion que cambie el estado o dé de alta
+  fija `vt.organization_id` de la parte que hace el acto (la que publica
+  selecciona o descarta; la postulante da de alta y se retira).
+- **Sin identidad nadie firma**: dar de alta exige `registered_by =
+  vt_current_identity()` y seleccionar `selected_by = vt_current_identity()`
+  (y `selected_at`, `created_at` = `now()`): el guion fija además
+  `vt.identity_id` de la persona que firma el acto.
+- **Por qué `membership` va con ACCESS EXCLUSIVE y no con SHARE**: el
+  recuento la lee como propietario, y eso exige quitarle el forzado (`NO
+  FORCE`), que toma ACCESS EXCLUSIVE igual. Bajarlo a SHARE sólo valdría
+  aplicándola como superusuario, con otra rama y otra postcondición; no se
+  hizo (CONTRA de la 0111, mejora opcional). La ventana es la del cuadro de
+  arriba.
+- Borrar una oportunidad (sólo el propietario) sigue borrando sus
+  postulaciones en cascada: `DELETE` no dispara.
+- **Revertir**: su «CÓMO SE REVIERTE» (dos `DROP`), sin pérdida de datos. El
+  API de #314 g2 no depende de la 0111 para funcionar: la ruta de postular
+  está cerrada y seleccionar o descartar ya comprueban la parte.
 
 ### Después de la 0105: los guiones sin inquilino
 

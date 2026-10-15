@@ -94,6 +94,19 @@ export interface MigradorConTenant {
     params?: unknown[],
   ): Promise<QueryResult<T>>;
   /**
+   * Consulta con el inquilino de `organizationId` Y la identidad de la sesión
+   * (`vt.identity_id`) de `identityId`. Para lo que la base firma con la
+   * identidad de quien lo hace: desde la 0111 (#314 g2) dar de alta una
+   * postulación exige `registered_by = vt_current_identity()` y seleccionarla
+   * `selected_by = vt_current_identity()`.
+   */
+  comoOrgEIdentidad<T extends QueryResultRow = QueryResultRow>(
+    organizationId: string,
+    identityId: string,
+    sql: string,
+    params?: unknown[],
+  ): Promise<QueryResult<T>>;
+  /**
    * Planta UNA fila ANTERIOR a la regla de #333 (migración 0085): una
    * necesidad en una organización que no es empresa, o una membresía con un
    * rol que no es el del tipo de su organización. La base ya no deja crearlas,
@@ -184,6 +197,8 @@ export function migradorConTenant(
       return filas;
     },
     comoIdentidad: (identityId, sql, params) => enTransaccion(null, sql, params, identityId),
+    comoOrgEIdentidad: (organizationId, identityId, sql, params) =>
+      enTransaccion(organizationId, sql, params, identityId),
     anteriorALaRegla: <T extends QueryResultRow>(organizationId: string, sql: string, params?: unknown[]) =>
       plantarAnteriorALaRegla(pool, async (f) => {
         await f.enOrganizacion(organizationId);

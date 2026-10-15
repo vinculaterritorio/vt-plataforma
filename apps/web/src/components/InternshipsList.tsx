@@ -194,7 +194,11 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
 
                   {leidas.map((p) => (
                     <span key={p.id} className={propio.fundamento}>
-                      {p.applicantName}
+                      {/* #314 g2 (I-30): quien publica no recibe el nombre (ni la
+                          motivación) hasta seleccionar; el API manda null y
+                          aquí se dice en texto por qué falta, no se deja un
+                          hueco que empiece en «·». */}
+                      {p.applicantName ?? 'El nombre se muestra al seleccionar'}
                       {p.applicantOrganizationName ? ` · ${p.applicantOrganizationName}` : ''}{' '}
                       <Badge status={p.status === 'seleccionada' ? 'converted' : 'draft'}>
                         {applicationStatusM07Label(p.status)}

@@ -39,6 +39,7 @@ import {
 import { identificadorSeguro } from "./modules/portabilidad/portabilidad.service";
 import {
   MARIA_VT_IDENTITY,
+  CARLA_VT_IDENTITY,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_MARIA_UNACH_REPRESENTANTE,
   MEMBERSHIP_MARIA_ST_NUBLE,
@@ -388,6 +389,88 @@ describe("Portabilidad de la organización por HTTP", () => {
     const ajenas = a.datos.membership!.filter((m) => m.organization_id !== ORG_UNACH);
     expect(ajenas).toEqual([]);
     expect(a.datos.membership!.some((m) => m.id === MEMBERSHIP_MARIA_ST_NUBLE)).toBe(false);
+  });
+
+  it("#314 g2 (I-30): la postulación de OTRA organización a una práctica propia sale sin sus datos personales", async () => {
+    /*
+     * UnACh publica una práctica. La Secretaría Técnica registra una
+     * postulación a ella (la persona es Carla, de la UBB: alguien de otra
+     * organización para UnACh) y UnACh registra otra suya (María). El archivo
+     * de UnACh trae las dos filas —la decisión es suya—, pero de la ajena no
+     * trae ni la persona, ni quién la registró, ni la motivación. De la propia,
+     * todo.
+     */
+    const OPORTUNIDAD = "5e000000-0000-4000-8000-00000000f501";
+    const AJENA = "5e000000-0000-4000-8000-00000000f502";
+    const PROPIA = "5e000000-0000-4000-8000-00000000f503";
+    const MOTIVO_AJENO = "Motivación ZQ-314 escrita por la Secretaría Técnica";
+    const MOTIVO_PROPIO = "Motivación ZQ-314 escrita por la UnACh";
+    const personas = await migrador.query<{ identidad: string; persona: string }>(
+      `SELECT vi.id AS identidad, vi.person_id AS persona FROM vt_identity vi WHERE vi.id = ANY($1::uuid[])`,
+      [[MARIA_VT_IDENTITY, CARLA_VT_IDENTITY]],
+    );
+    const personaDe = (id: string) => personas.rows.find((r) => r.identidad === id)!.persona;
+    const borrar = () =>
+      conTenant(ORG_UNACH, async (c) => {
+        await c.query(`DELETE FROM internship_opportunity WHERE id = $1`, [OPORTUNIDAD]);
+      });
+    await borrar();
+    try {
+      await conTenant(ORG_UNACH, async (c) => {
+        await c.query(
+          `INSERT INTO internship_opportunity (id, organization_id, kind, title, status, applications_close_on, created_by)
+           VALUES ($1, $2, 'practica', 'ZQ-314 práctica de la UnACh', 'publicada', CURRENT_DATE + 30, $3)`,
+          [OPORTUNIDAD, ORG_UNACH, MARIA_VT_IDENTITY],
+        );
+        // Desde la 0111 el alta la firma la identidad de la sesión. Se fija y
+        // se quita en la misma conexión (`conTenant` fija por sesión, no por
+        // transacción).
+        await c.query(`SELECT set_config('vt.identity_id', $1, false)`, [MARIA_VT_IDENTITY]);
+        await c.query(
+          `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [PROPIA, OPORTUNIDAD, personaDe(MARIA_VT_IDENTITY), ORG_UNACH, MARIA_VT_IDENTITY, MOTIVO_PROPIO],
+        );
+        await c.query(`SELECT set_config('vt.identity_id', '', false)`);
+      });
+      // La da de alta la organización postulante, con su inquilino y la
+      // identidad de quien la registra (0111).
+      await conTenant(ORG_ST_NUBLE, async (c) => {
+        await c.query(`SELECT set_config('vt.identity_id', $1, false)`, [MARIA_VT_IDENTITY]);
+        await c.query(
+          `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
+           VALUES ($1, $2, $3, $4, $5, $6)`,
+          [AJENA, OPORTUNIDAD, personaDe(CARLA_VT_IDENTITY), ORG_ST_NUBLE, MARIA_VT_IDENTITY, MOTIVO_AJENO],
+        );
+        await c.query(`SELECT set_config('vt.identity_id', '', false)`);
+      });
+
+      const r = await pedir(SID_GESTORA);
+      expect(r.status, await r.clone().text()).toBe(200);
+      const texto = await r.text();
+      const a = JSON.parse(texto) as Archivo;
+      const filas = a.datos.internship_application!;
+      const ajena = filas.find((f) => f.id === AJENA);
+      const propia = filas.find((f) => f.id === PROPIA);
+      expect(ajena, "la postulación ajena a una práctica propia no salió: el archivo entrega de menos").toBeTruthy();
+      expect(propia).toBeTruthy();
+      expect(
+        { persona: ajena!.applicant_person_id, registro: ajena!.registered_by, motivo: ajena!.motivation },
+        "la postulación de otra organización trae datos de su persona",
+      ).toEqual({ persona: null, registro: null, motivo: null });
+      // Lo que es de quien publica, sí: la decisión y de quién es la fila.
+      expect(ajena!.status).toBe("postulada");
+      expect(ajena!.applicant_organization_id).toBe(ORG_ST_NUBLE);
+      expect(texto, "la motivación ajena viaja en otra parte del archivo").not.toContain(MOTIVO_AJENO);
+      expect(texto, "la persona ajena viaja en otra parte del archivo").not.toContain(personaDe(CARLA_VT_IDENTITY));
+      // La propia, entera: excluir de más también es incumplir el derecho.
+      expect({ persona: propia!.applicant_person_id, motivo: propia!.motivation }).toEqual({
+        persona: personaDe(MARIA_VT_IDENTITY),
+        motivo: MOTIVO_PROPIO,
+      });
+    } finally {
+      await borrar();
+    }
   });
 
   // ────────────────────────────────────────────────────── las credenciales

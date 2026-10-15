@@ -136,7 +136,8 @@ function noServidas(operaciones: readonly string[], servidas: ReadonlySet<string
  * PDF)—. Las siete llegan hoy a su 404: las cinco con la sesión que SÍ mantiene
  * el catálogo (`SID_MARIA_ST`) y las dos con un cuerpo válido (`CUERPO_PROPIO`).
  *
- * Por eso la lista está VACÍA, y vacía es su estado normal. Una entrada nueva
+ * Por eso la lista estuvo VACÍA, y vacía es su estado normal (desde el 15-10-2026
+ * lleva una, la de postular, cerrada por I-30). Una entrada nueva
  * se justifica sólo si ninguna sesión del corpus tiene la política o si el
  * contrato manda validar el cuerpo antes de mirar el recurso, y no basta con
  * escribirla: `juzgarInexistentes` exige que la operación sea del contrato, que
@@ -148,7 +149,20 @@ interface OtraRespuesta {
   codigo: string;
   motivo: string;
 }
-const OTRA_RESPUESTA_AL_INEXISTENTE: Readonly<Record<string, OtraRespuesta>> = {};
+const OTRA_RESPUESTA_AL_INEXISTENTE: Readonly<Record<string, OtraRespuesta>> = {
+  // #314 grupo 2, interina I-30 (acta del concilio del 15-10-2026, §2). Única
+  // entrada desde que la lista se vació, y por la segunda razón de arriba: el
+  // contrato manda responder 403 ANTES de mirar el recurso, el id o el cuerpo
+  // (`PostulacionCerrada`), para todas las sesiones. Lo mismo con un id
+  // malformado (prueba H-71-09). Sale de aquí el día que se abra la ruta.
+  "POST /internships/opportunities/{id}/applications": {
+    estado: 403,
+    codigo: "VT_AUTH_FORBIDDEN",
+    motivo:
+      "postular está cerrado hasta que el dueño decida quién postula (I-30): el contrato declara un 403 " +
+      "que responde siempre, antes de mirar la oportunidad, el id de ruta o el cuerpo, y no escribe nada",
+  },
+};
 
 /** Un motivo es una frase que alguien pueda discutir, no «rol» ni «n/a». */
 const LARGO_MINIMO_DEL_MOTIVO = 40;
@@ -472,6 +486,15 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     const otros: string[] = [];
     for (const op of CON_PARAMETRO) {
       const res = await pedirOperacion(op, NO_UUID);
+      // La lista nominal vale también aquí, con su estado y su código EXACTOS:
+      // una operación que el contrato cierra antes de mirar el id (I-30) no
+      // llega al pipe que da el 404.
+      const nominal = OTRA_RESPUESTA_AL_INEXISTENTE[op];
+      if (nominal && res.status === nominal.estado) {
+        const { error } = await envelope(res);
+        if (error.code !== nominal.codigo) otros.push(`${op} → ${res.status} con ${error.code}`);
+        continue;
+      }
       if (res.status >= 500) quinientos.push(`${op} → ${res.status}`);
       else if (res.status !== 404) otros.push(`${op} → ${res.status}`);
       else {
@@ -794,15 +817,20 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
     });
 
     it("H-71-05: la segunda asignación de la misma postulación es 409, no 500", async () => {
-      // Postula la persona de la sesión, María (#364): el cuerpo no dice quién.
-      const p = await post(`/internships/opportunities/${creados.oportunidad}/applications`, SID_MARIA, {
-        motivation: "Postulación de la prueba #284.",
-      });
-      expect(p.status, await p.clone().text()).toBe(201);
-      // Responde la LISTA de postulaciones de la oportunidad; ésta es la única.
-      const lista = (await p.json()) as { id: string }[];
-      expect(lista).toHaveLength(1);
-      postulacion = lista[0]!.id;
+      // #314 g2 (I-30): postular por HTTP está cerrado (403). La postulación se
+      // siembra como lo haría el servicio: la persona de la sesión de María, desde
+      // UnACh y en `postulada` (lo único que la 0111 deja dar de alta).
+      const sembrada = await migrador.comoOrgEIdentidad<{ id: string }>(
+        ORG_UNACH,
+        MARIA_VT_IDENTITY,
+        `INSERT INTO internship_application
+           (opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
+         SELECT $1, vi.person_id, $2, vi.id, $4 FROM vt_identity vi WHERE vi.id = $3
+         RETURNING id`,
+        [creados.oportunidad, ORG_UNACH, MARIA_VT_IDENTITY, "Postulación de la prueba #284."],
+      );
+      expect(sembrada.rows).toHaveLength(1);
+      postulacion = sembrada.rows[0]!.id;
       expect((await post(`/internships/applications/${postulacion}/actions/select`, SID_RODRIGO)).status).toBe(
         200,
       );
