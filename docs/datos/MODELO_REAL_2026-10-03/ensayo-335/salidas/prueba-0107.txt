@@ -1,0 +1,64 @@
+plantilla vt_335_t0: documentos/desafíos/reuniones/proyectos/convenios/ítems = 40/8/8/8/8/8; 40 documentos con sujeto, todos de su organización; 92 recibos
+════ 0107 con un documento de un sujeto ajeno en CADA uno de los cinco tipos (H-1, I-25) ════
+   PASA  control: vt_migrator sin inquilino ve 0 documentos (la RLS forzada lo ciega)
+      │ psql:<stdin>:230: ERROR:  0107: 5 documento(s) cuelgan de un sujeto de otra organización.
+      │ DETAIL:  documento b3740000-0000-4000-8000-0000000f0001 (organización 00000000-0000-4000-8000-000000000003) → agreement 1f08dac4-71ec-439d-becc-a0e80ee26d3b; documento b3740000-0000-4000-8000-0000000f0002 (organización 00000000-0000-4000-8000-000000000004) → challenge cb49e829-a9f4-4d6e-80a6-3769f33b7d7a; documento b3740000-0000-4000-8000-0000000f0003 (organización 00000000-0000-4000-8000-000000000003) → funding_application_item 4827cfe3-c1f3-48e7-9a45-65aaa77203df; documento b3740000-0000-4000-8000-0000000f0004 (organización 00000000-0000-4000-8000-000000000003) → meetin
+   PASA  0107 aborta (rc ≠ 0)
+   PASA  …con el mensaje de la 0107: 5 documentos
+   PASA  …y el DETAIL nombra los cinco, uno por tipo
+   PASA  …y NO saca el nombre del fichero (puede llevar datos personales)
+   PASA  el esquema queda idéntico (huella del volcado)
+   PASA  las siete tablas siguen forzadas
+   PASA  las violadoras siguen ahí (no se corrigen ni se borran): 45/8/8/8/8/8
+════ mutaciones de la migración, sobre la base con las violadoras ════
+   PASA  sin el NO FORCE de file_asset: el cable trampa da error (no cero filas)
+   PASA  sin el NO FORCE de meeting: el cable trampa da error (no cero filas)
+   PASA  sin el recuento: ENTRA con las violadoras dentro (el disparador no mira lo ya escrito)
+   PASA  sin reponer el FORCE de agreement: la postcondición aborta
+   PASA  …y agreement sigue forzada
+════ mutaciones de forma: cada una aborta en la postcondición (valores exactos, sin LIKE) ════
+   PASA  WHEN cambiado (subject_type = 'meeting'): aborta (disparador)
+   PASA  WHEN sin la condición de need_id: aborta (disparador)
+   PASA  UPDATE OF sin organization_id: aborta (disparador)
+   PASA  sólo INSERT: aborta (disparador)
+   PASA  rama de escape por alcance (I-27): aborta (función)
+   PASA  rama de escape SIN la palabra «alcance»: aborta (función)
+   PASA  el texto exigido sólo dentro de un comentario: aborta (función)
+   PASA  SECURITY DEFINER (saltaría la RLS de quien escribe): aborta (función)
+   PASA  disparador atado a otro.vt_file_asset_sujeto_valido (mismo cuerpo, otro esquema): aborta (tgfoid)
+   PASA  control: la misma mutación SIN la condición tgfoid ENTRA (por eso está)
+════ el paso 0 exige los CHECK medidos ════
+   PASA  CHECK del tipo ampliado (deliverable) sin ampliar la función: aborta antes de tocar nada
+   PASA  sin el CHECK un_solo_dueno (del que depende la condición de need_id): aborta
+════ I-20: un huérfano no aborta ════
+   PASA  0107 aplica con un huérfano dentro y lo cuenta en el aviso
+════ N-2: meeting de otro propietario ════
+   PASA  0107 aborta diciendo de quién es la tabla
+   PASA  …y el esquema queda idéntico
+   PASA  …y el superusuario, a mano, sí la aplica (runbook §4.2)
+════ datos válidos: aplica, dos veces, sin perder filas ════
+   PASA  …el aviso cuenta los documentos con sujeto y ningún huérfano
+   PASA  0107, y otra vez, como vt_migrator: rc 0
+   PASA  no se pierde ninguna fila (40/8/8/8/8/8)
+   PASA  las siete tablas forzadas
+   PASA  un solo disparador
+   PASA  control: vt_migrator sin inquilino vuelve a ver 0 documentos
+════ la suite sobre la cadena SIN la 0107 (HEAD de #335) sale en rojo ════
+   HEAD → cambian: 374-E1 374-E2 374-E3 374-X.desafio 374-X.reunion 374-X.proyecto 374-X.convenio 374-X.item 374-X.item-inverso 374-X.varias-filas 374-N.desafio 374-N.reunion 374-N.proyecto 374-N.convenio 374-N.item 374-N.tipo-cruzado 374-S.admisibilidad 374-S.matching 374-S.invitacion 374-S.region 374-S.plataforma 374-R.rls-disparador 374-P.alta-cruzada 374-P.reapunta 374-P.sin-inquilino 374-P.super-alta 374-P.super-organizacion 374-P.super-inexistente 374-P.dos-pasos 374-P.on-conflict 
+   PASA  sin la 0107 dan FALLA 30 casos: E1-E3, X (7), N (6), S (5), R.rls-disparador y P (8)
+════ mutaciones de control de la suite ════
+   PASA  sin mutar, la suite da todo PASA (58)
+   mO → cambian: 374-S.admisibilidad 374-P.super-alta 374-P.super-organizacion 374-P.dos-pasos 374-P.on-conflict 
+   PASA  mO cambia exactamente: 374-S.admisibilidad 374-P.super-alta 374-P.super-organizacion 374-P.dos-pasos 374-P.on-conflict 
+   mA → cambian: 374-S.admisibilidad 
+   PASA  mA cambia exactamente: 374-S.admisibilidad 
+   mI → cambian: 374-E1 374-P.reapunta 374-P.super-organizacion 374-P.super-inexistente 374-P.dos-pasos 374-P.on-conflict 
+   PASA  mI cambia exactamente: 374-E1 374-P.reapunta 374-P.super-organizacion 374-P.super-inexistente 374-P.dos-pasos 374-P.on-conflict 
+   mW → cambian: 374-E1 374-R.dos-duenos-cruzado 
+   PASA  mW cambia exactamente: 374-E1 374-R.dos-duenos-cruzado 
+   mT → cambian: 374-E3 374-X.proyecto 374-N.proyecto 374-P.alta-cruzada 
+   PASA  mT cambia exactamente: 374-E3 374-X.proyecto 374-N.proyecto 374-P.alta-cruzada 
+   mD → cambian: 374-E2 
+   PASA  mD cambia exactamente: 374-E2 
+   PASA  mP (d3 sin enviar): la precondición ABORTA la suite (rc ≠ 0) antes de los casos
+prueba de la 0107: 0 fallan | 44 pasan
