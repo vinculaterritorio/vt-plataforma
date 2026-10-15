@@ -536,8 +536,8 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
     const deNecesidad = {} as Record<Resultado, string>;
     /** Otro, para la ficha. */
     let paraLaFicha: string;
-    /** Un desafío de la empresa cuya necesidad de origen quien revisa NO puede leer. */
-    let conNecesidadIlegible: string;
+    /** Un desafío directo de la empresa, para intentar colgarlo de una necesidad ajena (0102). */
+    let directo: string;
 
     const TEXTOS = {
       objective: "reducir la pérdida de fruta antes del despacho",
@@ -578,22 +578,12 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
       for (const resultado of RESULTADOS) deNecesidad[resultado] = await convertidoYEnviado(`para ${resultado}`);
       paraLaFicha = await convertidoYEnviado("para la ficha");
 
-      // La necesidad es de OTRA empresa: la política de la 0081/0082 sólo
-      // abre a quien revisa la necesidad de un desafío de la MISMA organización
-      // que la necesidad. La FK no lo impide; la lectura sí.
-      const ajena = await altaDeNecesidad(ORG_AGRICOLA_LAS_VEGAS, CARLA_VT_IDENTITY, "que quien revisa no lee");
       const res = await enviar("/challenges", SID_COLEGA_EMPRESA, {
-        title: `${MARCA} con necesidad ilegible`,
+        title: `${MARCA} directo que no se cuelga de una necesidad ajena`,
         ...TEXTOS,
       });
       expect(res.status, await res.clone().text()).toBe(201);
-      conNecesidadIlegible = (await json<Desafio>(res)).id;
-      await migrador.comoOrg(ORG_ANDES_SPA, `UPDATE challenge SET need_id = $2 WHERE id = $1`, [
-        conNecesidadIlegible,
-        ajena,
-      ]);
-      const envio = await enviar(`/challenges/${conNecesidadIlegible}/actions/submit`, SID_COLEGA_EMPRESA);
-      expect(envio.status, await envio.clone().text()).toBe(200);
+      directo = (await json<Desafio>(res)).id;
     });
 
     it("la premisa: el desafío lo creó la colega, viene de una necesidad, y la registradora lo lee como Secretaría Técnica", async () => {
@@ -661,25 +651,43 @@ describe("M03 (#350): quien creó el desafío no decide su admisibilidad", () =>
       expect((await enLaBase(id)).status).toBe(ESTADO_TRAS[resultado]);
     });
 
-    it("falla cerrado: si quien revisa no puede leer la necesidad de origen, no decide, aunque no haya presentado nada", async () => {
-      // La premisa, por las rutas de verdad: María lee el desafío y NO su necesidad.
-      const d = (await json<Desafio>(await pedir(`/challenges/${conNecesidadIlegible}`, SID_MARIA_ST))) as Desafio & {
-        needId: string | null;
+    /*
+     * Hasta la 0102 (#335 SB-1) aquí se montaba un desafío de Andes colgado de
+     * una necesidad de OTRA empresa (`UPDATE challenge SET need_id = <ajena>`),
+     * para medir que quien revisa, sin poder leer esa necesidad, falla cerrado
+     * y no decide. Ese estado ya no existe: la clave compuesta
+     * `challenge_need_misma_organizacion` obliga a que la necesidad sea de la
+     * organización del desafío, y la lectura de quien revisa (0081/0082) abre
+     * la necesidad de todo desafío enviado de esa organización, así que con la
+     * 0102 quien lee el desafío lee su necesidad. Lo que se mide ahora es que
+     * la base no deja montarlo, por ninguna de las dos vías. La regla de fallar
+     * cerrado sigue en el código y la cubre `quien-decide-admisibilidad.test.ts`
+     * (`need_legible` distinto de `true` niega).
+     */
+    it("la base no admite un desafío colgado de una necesidad ajena (0102): ni reapuntándolo ni al crearlo", async () => {
+      const ajena = await altaDeNecesidad(ORG_AGRICOLA_LAS_VEGAS, CARLA_VT_IDENTITY, "que no se cuelga de Andes");
+      const rechazo = async (p: Promise<unknown>) => {
+        try {
+          await p;
+        } catch (e) {
+          const err = e as { code?: string; constraint?: string };
+          return `${err.code}-${err.constraint}`;
+        }
+        return "aceptado";
       };
-      expect(d.status).toBe("submitted");
-      expect(d.access).toBe("admissibility_review");
-      expect(d.needId).not.toBeNull();
-      expect((await pedir(`/needs/${d.needId}`, SID_MARIA_ST)).status).toBe(404);
-
-      expect(d.puedeDecidirAdmisibilidad).toBe(false);
-      expect(d.motivoNoPuedeDecidirAdmisibilidad).toBe(QUIEN_PRESENTA_NO_DECIDE);
-      for (const resultado of RESULTADOS) {
-        const res = await revisar(conNecesidadIlegible, SID_MARIA_ST, resultado);
-        expect(res.status, `${resultado}: ${await res.clone().text()}`).toBe(403);
-        expect((await json<Envelope>(res)).error?.message).toBe(QUIEN_PRESENTA_NO_DECIDE);
-        expect((await enLaBase(conNecesidadIlegible)).status).toBe("submitted");
-      }
-      expect(await decisionesAnotadas(conNecesidadIlegible)).toEqual([]);
+      expect(
+        await rechazo(migrador.comoOrg(ORG_ANDES_SPA, `UPDATE challenge SET need_id = $2 WHERE id = $1`, [directo, ajena])),
+      ).toBe("23514-challenge_need_id_inmutable");
+      expect(
+        await rechazo(
+          migrador.comoOrg(
+            ORG_ANDES_SPA,
+            `INSERT INTO challenge (organization_id, need_id, created_by, title) VALUES ($1, $2, $3, $4)`,
+            [ORG_ANDES_SPA, ajena, colega, `${MARCA} cruzado`],
+          ),
+        ),
+      ).toBe("23503-challenge_need_misma_organizacion");
+      expect((await origen(directo)).need_id).toBeNull();
     });
   });
 

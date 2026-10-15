@@ -740,6 +740,29 @@ export const guardarBorrador = async (tx: Tx, ctx: RequestContext, id: string, i
   });
 };
 
+/** Qué pasó y qué hacer, sin nombres internos: lo dicen las dos vías del 409 de la conversión. */
+const YA_CONVERTIDA =
+  "Esta necesidad ya fue convertida en desafío. Una necesidad se convierte una sola vez: abre el desafío que nació de ella.";
+
+/**
+ * La violación del índice `challenge_una_conversion_por_necesidad` (0103, #335
+ * SB-2) es la misma respuesta que la comprobación de arriba: 409
+ * `VT_NEED_ALREADY_CONVERTED`, no un 500. Hoy sólo la provoca un escritor que no
+ * toma el candado de la fila de la necesidad —el `FOR UPDATE` de abajo
+ * serializa las conversiones del API—, y la carrera se prueba con dos
+ * conexiones en `m03-una-conversion-por-necesidad-http.test.ts`.
+ *
+ * La clave compuesta de la 0102 (`challenge_need_misma_organizacion`, 23503)
+ * NO se traduce: desde esta ruta no es alcanzable. La necesidad se lee con
+ * `FOR UPDATE`, que exige la política de UPDATE de `need`, y ésa es sólo la del
+ * inquilino (`need_tenant_isolation`): una necesidad de otra organización da
+ * 404 antes del INSERT. Si algún día llegara, seguiría siendo un 500, que es lo
+ * honesto para un caso que nadie previó.
+ */
+const RESTRICCIONES_DE_LA_CONVERSION = {
+  challenge_una_conversion_por_necesidad: { mensaje: YA_CONVERTIDA, codigo: ErrorCodes.NEED_ALREADY_CONVERTED },
+} as const;
+
 /** Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002). */
 export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
@@ -747,12 +770,15 @@ export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: st
     if (!ES_UUID.test(needId)) noExiste();
     const need = rows(await t.query(`SELECT * FROM need WHERE id = $1 FOR UPDATE`, [needId]))[0];
     if (!need) noExiste();
-    if (need!.status === "converted")
-      throw new DomainError(ErrorCodes.NEED_ALREADY_CONVERTED, "Esta necesidad ya fue convertida en desafío.");
-    const res = await t.query(
-      `INSERT INTO challenge (organization_id, need_id, created_by, title, objective, scope)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [ctx.organizationId, needId, ctx.identityId, input.title ?? need!.title, input.objective ?? null, input.scope ?? null],
+    if (need!.status === "converted") throw new DomainError(ErrorCodes.NEED_ALREADY_CONVERTED, YA_CONVERTIDA);
+    const res = await traducirRestricciones(
+      () =>
+        t.query(
+          `INSERT INTO challenge (organization_id, need_id, created_by, title, objective, scope)
+           VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+          [ctx.organizationId, needId, ctx.identityId, input.title ?? need!.title, input.objective ?? null, input.scope ?? null],
+        ),
+      RESTRICCIONES_DE_LA_CONVERSION,
     );
     const challenge = rows(res)[0];
     if (!challenge) throw new DomainError(ErrorCodes.CONFLICT, "El desafío no pudo crearse.");
