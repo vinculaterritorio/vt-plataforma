@@ -166,3 +166,27 @@ export const MIN_MOTIVO_DESAFIO = 10;
  * carácter.
  */
 export const MIN_NOMBRE_LEGAL_ORGANIZACION = 2;
+
+/*
+ * ─── Máximos (#314, I-31, concilio del 15-10-2026) ─────────────────────────
+ *
+ * Los mismos dos lados que los mínimos: el servicio rechaza por encima y la
+ * pantalla no deja escribir más. Sin tope, un campo de texto libre admite el
+ * cuerpo entero de la petición (1 MB), y lo que se guarda en una tabla que no
+ * se corrige —una lección aprendida— se queda así para siempre.
+ */
+
+/**
+ * knowledge.service.ts · `registrarAprendizaje`. Dos mil caracteres son una
+ * página: una lección más larga es un informe y va como activo.
+ */
+export const MAX_APRENDIZAJE = 2000;
+
+/** knowledge.service.ts · `registrarAprendizaje`, el contexto opcional. */
+export const MAX_CONTEXTO_APRENDIZAJE = 500;
+
+/**
+ * taxonomy.service.ts · `crearNodo`. Una categoría del árbol es un rótulo que
+ * se lee en un filtro, no una descripción.
+ */
+export const MAX_ETIQUETA_TAXONOMIA = 120;

@@ -11,9 +11,10 @@
  * sería decidirla desde el código.
  */
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import { DomainError, ErrorCodes, MAX_ETIQUETA_TAXONOMIA } from "@vt/contracts";
 import type { Tx } from "@vt/auth";
 import { ES_UUID } from "../../common/uuid";
+import { validarCampoDeTexto } from "../../common/sanitize";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -87,6 +88,8 @@ export const crearNodo = async (
   _ctx: RequestContext,
   input: NodoInput,
 ): Promise<Row> => {
+  validarCampoDeTexto("code", input.code);
+  validarCampoDeTexto("label", input.label);
   const code = String(input.code ?? "").trim().toLowerCase();
   const label = String(input.label ?? "").trim();
   if (!CODIGO.test(code)) {
@@ -95,6 +98,14 @@ export const crearNodo = async (
     );
   }
   if (!label) validacion("La categoría necesita una etiqueta legible.");
+  // #314 G4a (I-31): la etiqueta es un rótulo de filtro, con tope. Sin él cabía
+  // el cuerpo entero de la petición en un catálogo que ve todo el ecosistema.
+  if (label.length > MAX_ETIQUETA_TAXONOMIA) {
+    validacion(
+      `La etiqueta admite hasta ${MAX_ETIQUETA_TAXONOMIA} caracteres y tiene ${label.length}. ` +
+        "Escribe un rótulo corto: es lo que se lee en el filtro de capacidades.",
+    );
+  }
 
   if (input.parentId) await exigirPadre(tx, String(input.parentId));
 
@@ -125,6 +136,16 @@ export const moverNodo = async (
   id: string,
   parentId: string | null,
 ): Promise<Row> => {
+  /*
+   * #314 G4a (I-31): el ciclo se comprueba BAJO CANDADO. Sin él, dos traslados
+   * concurrentes —a bajo b y b bajo a— leían cada uno el árbol de antes del
+   * otro, los dos veían que no había ciclo, y los dos escribían: quedaba
+   * a -> b -> a guardado, que la base no puede impedir. El candado es de
+   * transacción y por el árbol entero: los traslados son raros y de plataforma,
+   * y serializarlos no le cuesta nada a nadie. En READ COMMITTED, cada
+   * consulta de después del candado ve lo que el otro traslado ya confirmó.
+   */
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext('capability_taxonomy.mover'))`, []);
   const nodo = rows(await tx.query(`SELECT 1 FROM capability_taxonomy WHERE id = $1`, [id]));
   if (nodo.length === 0) {
     throw new DomainError(ErrorCodes.NOT_FOUND, "Esa categoría no existe.");

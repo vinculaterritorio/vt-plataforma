@@ -608,6 +608,92 @@ describe("M13: financiamiento por HTTP", () => {
       });
     });
 
+    /*
+     * #314 G4b (I-31, concilio del 15-10-2026). El CONTRA midió que el sello
+     * de verificación sobrevivía a un cambio de contenido: se cambiaba la URL
+     * oficial y el catálogo seguía diciendo «comprobado el 04-09» de una página
+     * que nadie había mirado. Y el evento no decía de qué URL a qué URL.
+     */
+    it("#314 G4b: cambiar la URL o el nombre sin fecha nueva es 400 y no toca la fila", async () => {
+      const antes = await migrador.sinTenant<{ name: string; official_url: string; dia: string }>(
+        `SELECT name, official_url, verified_on::text AS dia FROM funding_instrument WHERE id = $1`,
+        [instrumentoAlta],
+      );
+      for (const cuerpo of [
+        { officialUrl: "https://www.sercotec.cl/capital-semilla-nueva" },
+        { name: "Capital Semilla Emprende" },
+      ]) {
+        const res = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+          method: "PATCH",
+          body: JSON.stringify(cuerpo),
+        });
+        expect(res.status, JSON.stringify(cuerpo)).toBe(400);
+        expect(((await res.json()) as { error: { message: string } }).error.message).toContain(
+          "comprobaste la nueva publicación",
+        );
+      }
+      const despues = await migrador.sinTenant(
+        `SELECT name, official_url, verified_on::text AS dia FROM funding_instrument WHERE id = $1`,
+        [instrumentoAlta],
+      );
+      expect(despues.rows[0]).toEqual(antes.rows[0]);
+    });
+
+    it("#314 G4b: con fecha nueva cambia, renueva el sello y la bitácora guarda la URL de antes y la de después", async () => {
+      const nueva = "https://www.sercotec.cl/capital-semilla?anio=2026&tramo=1";
+      const res = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ officialUrl: nueva, verifiedOn: "2026-09-06" }),
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect(await res.json()).toMatchObject({ officialUrl: nueva, verifiedOn: "2026-09-06" });
+
+      const fila = await migrador.sinTenant<{ dia: string; verified_by: string }>(
+        `SELECT verified_on::text AS dia, verified_by FROM funding_instrument WHERE id = $1`,
+        [instrumentoAlta],
+      );
+      expect(fila.rows[0]).toEqual({ dia: "2026-09-06", verified_by: MARIA_VT_IDENTITY });
+
+      const eventos = await migrador.comoOrg<{ detail: Record<string, unknown> }>(
+        ORG_ST_NUBLE,
+        `SELECT detail FROM audit_event
+          WHERE event_type = 'FundingInstrumentUpdated' AND subject_id = $1
+          ORDER BY id DESC LIMIT 1`,
+        [instrumentoAlta],
+      );
+      expect(eventos.rows[0]?.detail).toEqual({
+        subjectId: instrumentoAlta,
+        previousUrl: "https://www.sercotec.cl/capital-semilla",
+        officialUrl: nueva,
+      });
+
+      // Y corregir sólo la descripción no exige fecha ni repite las URL.
+      const desc = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ description: "Subsidio para iniciar un negocio, versión 2026." }),
+      });
+      expect(desc.status, await desc.clone().text()).toBe(200);
+      const ultimo = await migrador.comoOrg<{ detail: Record<string, unknown> }>(
+        ORG_ST_NUBLE,
+        `SELECT detail FROM audit_event
+          WHERE event_type = 'FundingInstrumentUpdated' AND subject_id = $1
+          ORDER BY id DESC LIMIT 1`,
+        [instrumentoAlta],
+      );
+      expect(ultimo.rows[0]?.detail).toEqual({ subjectId: instrumentoAlta });
+
+      // Se deja como estaba para las pruebas que siguen.
+      const vuelta = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({
+          officialUrl: "https://www.sercotec.cl/capital-semilla",
+          verifiedOn: "2026-09-06",
+          description: "Subsidio para iniciar un negocio.",
+        }),
+      });
+      expect(vuelta.status).toBe(200);
+    });
+
     it("y otras dos organizaciones ven EXACTAMENTE ese catálogo, no uno propio", async () => {
       const vistas: string[] = [];
       for (const sid of [SID_UNACH, SID_AGRICOLA]) {

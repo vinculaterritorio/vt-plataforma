@@ -33,6 +33,8 @@ import type { RequestContext } from "@vt/contracts";
 import {
   DomainError,
   ErrorCodes,
+  MAX_APRENDIZAJE,
+  MAX_CONTEXTO_APRENDIZAJE,
   MIN_APRENDIZAJE,
   MIN_RAZON_ACTIVO,
   MIN_TITULO_ACTIVO,
@@ -40,6 +42,7 @@ import {
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { traducirRestricciones } from "../../common/errores-pg";
+import { validarCampoDeTexto } from "../../common/sanitize";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -451,15 +454,34 @@ export const obtenerActivo = async (
     return fila!;
   });
 
-/** RF-007. Se añade uno; no se corrige el anterior (la base no da UPDATE). */
+/**
+ * RF-007. Se añade uno; no se corrige el anterior (la base no da UPDATE).
+ *
+ * #314 G3 (I-31, concilio del 15-10-2026). Hasta hoy registrar no dejaba nada
+ * en la bitácora, `context` entraba con cualquier tipo y sin tope, y
+ * `statement` sin largo máximo ni comprobación de marcas. Las tres cosas en una
+ * tabla que no se corrige: lo que entra se queda. Ahora:
+ *
+ *  - los dos campos son texto o se rechazan (`validarCampoDeTexto`), sin marcas
+ *    HTML ni U+0000, y con tope (`MAX_APRENDIZAJE`, `MAX_CONTEXTO_APRENDIZAJE`);
+ *  - el registro deja `KnowledgeLessonRecorded` con los identificadores y nada
+ *    más: el texto vive en su columna (data/privacidad.md §2.2);
+ *  - una organización ajena recibe el mismo 404 que un activo inexistente,
+ *    aunque el activo esté publicado y lo pueda leer (`leerPropio`).
+ *
+ * Corregir o borrar una lección (Ley 21.719) es del dueño (acta §1).
+ */
 export const registrarAprendizaje = async (
   tx: Tx,
   ctx: RequestContext,
   activoId: string,
-  input: { statement?: string; context?: string },
+  input: { statement?: unknown; context?: unknown },
 ): Promise<Row> =>
   withTenantContext(tx, ctx, async (t) => {
     await leerPropio(t, ctx, activoId);
+
+    validarCampoDeTexto("statement", input.statement);
+    validarCampoDeTexto("context", input.context);
 
     const texto = String(input.statement ?? "").trim();
     if (texto.length < MIN_APRENDIZAJE) {
@@ -468,15 +490,36 @@ export const registrarAprendizaje = async (
           `nada que le sirva a quien lo lea el año que viene.`,
       );
     }
+    if (texto.length > MAX_APRENDIZAJE) {
+      validacion(
+        `Un aprendizaje admite hasta ${MAX_APRENDIZAJE} caracteres y éste tiene ${texto.length}. ` +
+          `Acórtalo, o regístralo como un activo de conocimiento aparte.`,
+      );
+    }
+    const contexto = typeof input.context === "string" ? input.context.trim() || null : null;
+    if (contexto && contexto.length > MAX_CONTEXTO_APRENDIZAJE) {
+      validacion(
+        `El contexto admite hasta ${MAX_CONTEXTO_APRENDIZAJE} caracteres y tiene ${contexto.length}. ` +
+          `Déjalo en una o dos frases: el detalle va en el aprendizaje.`,
+      );
+    }
 
-    return rows(
+    const fila = rows(
       await t.query(
         `INSERT INTO knowledge_lesson (asset_id, statement, context, recorded_by)
          VALUES ($1, $2, $3, $4)
          RETURNING *`,
-        [activoId, texto, input.context ?? null, ctx.identityId],
+        [activoId, texto, contexto, ctx.identityId],
       ),
     )[0]!;
+
+    await registrarEvento(t, ctx, {
+      eventType: "KnowledgeLessonRecorded",
+      subjectType: "knowledge_asset",
+      subjectId: activoId,
+      detail: { lessonId: String(fila.id) },
+    });
+    return fila;
   });
 
 export const listarAprendizajes = async (

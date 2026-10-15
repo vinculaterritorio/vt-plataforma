@@ -118,7 +118,7 @@ describe("#287 · el detalle cerrado de las transiciones del desafío", () => {
     // Si alguien añade un evento a la lista, esto cae hasta que diga de qué
     // familia es y le escriba sus dos lados.
     expect(Object.keys(DETALLE_CERRADO).sort()).toEqual(
-      [...TRANSICIONES, "CollaborationInvitationAnswered"].sort(),
+      [...TRANSICIONES, "CollaborationInvitationAnswered", "FundingInstrumentUpdated"].sort(),
     );
   });
 
@@ -352,5 +352,48 @@ describe("las TRES puertas lo aplican", () => {
       auditar(tx, ctx, "NeedCreated", "need", SUJETO, false, { contacto: "ana" } as never),
     ).rejects.toThrow();
     expect(llamadas).toHaveLength(0);
+  });
+});
+
+/**
+ * #314 G4b (I-31). Corregir un instrumento de financiamiento deja de qué URL a
+ * qué URL. Una URL no cabe en `VALOR_SEGURO`, así que las dos claves llevan su
+ * propia regla dentro del detalle cerrado del evento, y sólo ahí.
+ */
+describe("#314 G4b · el detalle cerrado de la corrección de un instrumento", () => {
+  const EVENTO = "FundingInstrumentUpdated";
+  const INSTRUMENTO = "f3140000-0000-4000-8000-000000000001";
+
+  it("EL LADO QUE DEBE PASAR: la URL de antes y la de después, con consulta y largo", () => {
+    const larga = `https://www.corfo.cl/sites/cpp/convocatorias/voucher?anio=2026&tramo=1&x=${"a".repeat(80)}`;
+    expect(VALOR_SEGURO.test(larga)).toBe(false);
+    expect(() =>
+      validarDetalle({ subjectId: INSTRUMENTO, previousUrl: "https://a.cl/x", officialUrl: larga }, EVENTO),
+    ).not.toThrow();
+    expect(() => validarDetalle({ subjectId: INSTRUMENTO }, EVENTO)).not.toThrow();
+  });
+
+  it("EL LADO QUE DEBE CAER: texto, un correo dentro de la URL, otra clave y lo que no es http", () => {
+    for (const malo of [
+      { previousUrl: "Página vieja de CORFO" },
+      { officialUrl: "https://usuario@corfo.cl/voucher" },
+      { officialUrl: "mailto:ana@corfo.cl" },
+      { officialUrl: "javascript:alert(1)" },
+      { officialUrl: `https://a.cl/${"x".repeat(2100)}` },
+      { name: "Voucher" },
+      { reason: "Confidencial" },
+      { subjectId: "undefined" },
+    ]) {
+      expect(() => validarDetalle(malo, EVENTO), JSON.stringify(malo).slice(0, 80)).toThrow();
+    }
+  });
+
+  it("fuera de ese evento, una URL con consulta sigue sin entrar", () => {
+    expect(() => validarDetalle({ officialUrl: "https://a.cl/x?y=1" }, "FundingSourceUpdated")).toThrow();
+  });
+
+  it("y al LEER sale igual que se escribió", () => {
+    const detalle = { subjectId: INSTRUMENTO, previousUrl: "https://a.cl/x?y=1", officialUrl: "https://b.cl/z" };
+    expect(detalleParaLeer(EVENTO, detalle)).toEqual(detalle);
   });
 });

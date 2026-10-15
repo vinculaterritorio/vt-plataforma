@@ -2219,13 +2219,13 @@ paths:
                 verifiedOn:
                   type: string
                   format: date
-                  description: Día en que alguien comprobó la publicación oficial. No puede ser futuro
+                  description: "Día en que alguien comprobó la publicación oficial. No puede ser futuro. OBLIGATORIO si el cuerpo cambia `officialUrl` o `name` respecto de lo guardado (#314 G4b, I-31): sin fecha nueva el sello hablaría de lo que había antes. La bitácora (`FundingInstrumentUpdated`) guarda entonces `previousUrl` y `officialUrl`, y nada más"
       responses:
         "200":
           description: Instrumento
           content: {application/json: {schema: {$ref: "#/components/schemas/FundingInstrument"}}}
         "400":
-          description: Mismas reglas que el alta — VT_VALIDATION_FAILED
+          description: "Mismas reglas que el alta — VT_VALIDATION_FAILED. También: cambia la dirección oficial o el nombre sin `verifiedOn` (#314 G4b)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -4025,7 +4025,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.manage"}
         "404":
-          description: Activo inexistente o de otra organización — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
+          description: Activo inexistente o de otra organización, aunque esté publicado y se pueda leer; las dos con el mismo cuerpo — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -4111,7 +4111,9 @@ paths:
             schema:
               type: object
               required: [statement]
-              properties: {statement: {type: string, minLength: 10}, context: {type: string}}
+              properties:
+                statement: {type: string, minLength: 10, maxLength: 2000, description: "Sin marcas HTML. MIN_APRENDIZAJE y MAX_APRENDIZAJE de @vt/contracts"}
+                context: {type: string, maxLength: 500, description: "Texto o ausente; una lista u otro tipo es 400 (#314 G3). MAX_CONTEXTO_APRENDIZAJE"}
       responses:
         "201":
           description: Aprendizaje
@@ -4127,7 +4129,7 @@ paths:
                   context: {type: string, nullable: true}
                   recordedAt: {type: string, format: date-time}
         "400":
-          description: "Enunciado < 10 — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Enunciado < 10 o > 2000, contexto > 500 o que no es texto, o marcas HTML — VT_VALIDATION_FAILED. También: Idempotency-Key malformada. Registrar deja `KnowledgeLessonRecorded` en la bitácora, sólo con identificadores (#314 G3)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.manage"}
@@ -4432,7 +4434,7 @@ paths:
               required: [code, label]
               properties:
                 code: {type: string, pattern: "^[a-z0-9][a-z0-9._-]{1,63}$"}
-                label: {type: string}
+                label: {type: string, maxLength: 120, description: "Sin marcas HTML. MAX_ETIQUETA_TAXONOMIA de @vt/contracts (#314 G4a)"}
                 parentId: {type: string, format: uuid, nullable: true}
       responses:
         "201":
@@ -4448,7 +4450,7 @@ paths:
                   label: {type: string}
                   parentId: {type: string, format: uuid, nullable: true}
         "400":
-          description: Código con otra forma o sin etiqueta — VT_VALIDATION_FAILED
+          description: Código con otra forma, sin etiqueta o con etiqueta de más de 120 caracteres — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -4488,7 +4490,7 @@ paths:
                   label: {type: string}
                   parentId: {type: string, format: uuid, nullable: true}
         "400":
-          description: Colgarla de sí misma o de un descendiente (ciclo) — VT_VALIDATION_FAILED
+          description: "Colgarla de sí misma o de un descendiente (ciclo) — VT_VALIDATION_FAILED. La comprobación corre bajo un candado de transacción: dos traslados concurrentes se serializan y el segundo ve al primero (#314 G4a)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":

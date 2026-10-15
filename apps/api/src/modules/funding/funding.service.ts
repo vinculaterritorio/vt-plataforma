@@ -1003,6 +1003,26 @@ export const editarInstrumento = async (
       input.officialUrl === undefined
         ? String(actual!.official_url)
         : exigirUrl(input.officialUrl, "El instrumento");
+    /*
+     * #314 G4b (I-31, concilio del 15-10-2026). El CONTRA midió que el sello
+     * sobrevivía a un cambio de contenido: se cambiaba la dirección oficial o el
+     * nombre sin fecha nueva y el catálogo seguía diciendo «comprobado el X»
+     * sobre algo que nadie había mirado. Se EXIGE la fecha nueva, en vez de
+     * limpiar el sello, por dos razones: `verified_on` es NOT NULL (0018), así
+     * que limpiarlo pediría una migración, y un instrumento sin fecha dejaría de
+     * poder citarse en una postulación. Pedir la fecha deja el sello verdadero
+     * siempre; limpiarlo lo dejaría verdadero sólo hasta la siguiente edición.
+     */
+    const urlAnterior = String(actual!.official_url);
+    const cambiaLaUrl = officialUrl !== urlAnterior;
+    const cambiaElNombre = name !== String(actual!.name);
+    if ((cambiaLaUrl || cambiaElNombre) && input.verifiedOn === undefined) {
+      validacion(
+        "Cambiaste la dirección oficial o el nombre del instrumento: di también el día en que " +
+          "comprobaste la nueva publicación (verifiedOn). Sin esa fecha, el sello de verificación " +
+          "hablaría de lo que había antes, no de lo que hay ahora.",
+      );
+    }
     const verifiedOn =
       input.verifiedOn === undefined
         ? null
@@ -1031,6 +1051,9 @@ export const editarInstrumento = async (
       eventType: "FundingInstrumentUpdated",
       subjectType: "funding_instrument",
       subjectId: id,
+      // De qué dirección a qué dirección, y sólo eso (detalle cerrado en
+      // `bitacora/detalle.ts`). Si la URL no cambió, no se repite.
+      detail: cambiaLaUrl ? { previousUrl: urlAnterior, officialUrl } : undefined,
     });
     return fila!;
   });
