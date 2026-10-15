@@ -1302,8 +1302,8 @@ const suites = readdirSync(SUITES)
 const juzgadas = suites.filter((s) => s.nombre !== 'seed-test-tenants.sql');
 const declaracionesDe = (texto) => texto.split('\n').filter((l) => DECLARACION.test(l));
 
-test('las 38 suites de db/tests declaran su mínimo (#361): ninguna se juzga sin saber cuántos casos tenía que dar', () => {
-  assert.equal(juzgadas.length, 38, 'cambió el número de suites: la nueva también declara su mínimo, y este número sube');
+test('las 42 suites de db/tests declaran su mínimo (#361): ninguna se juzga sin saber cuántos casos tenía que dar', () => {
+  assert.equal(juzgadas.length, 42, 'cambió el número de suites: la nueva también declara su mínimo, y este número sube');
   const sinDeclarar = juzgadas.filter((s) => declaracionesDe(s.texto).length === 0).map((s) => s.nombre);
   assert.deepEqual(sinDeclarar, [], `no declaran «-- juez: al menos N PASA»: ${sinDeclarar.join(', ')}`);
 });
@@ -1374,6 +1374,12 @@ for (const nombre of [
   'rf004-no-hay-invitacion-sin-persona.sql',
   // #351: la misma forma, una sentencia por veredicto.
   'm04-la-secretaria-tecnica-gestiona-el-matching.sql',
+  // #335 (0102, 0103): la misma forma.
+  'm03-el-desafio-es-de-su-necesidad.sql',
+  // #335 (0104): la misma forma.
+  'm03-el-documento-es-de-su-necesidad.sql',
+  // #335 (0105): la misma forma.
+  'm03-la-historia-es-de-su-necesidad.sql',
 ]) {
   test(`${nombre}: el mínimo declarado es el número de veredictos que la suite imprime`, () => {
     const { texto } = juzgadas.find((s) => s.nombre === nombre);

@@ -24,6 +24,7 @@ import {
   RODRIGO_VT_IDENTITY,
 } from "./mocks/mock-corpus";
 import { celdaPublicable, umbralSmallN } from "./common/small-n";
+import { migradorConTenant } from "./pruebas/migrador-con-tenant";
 
 describe("#286 · cifras de plataforma bajo RLS", () => {
   afterAll(async () => {
@@ -89,13 +90,17 @@ describe("#286 · cifras de plataforma bajo RLS", () => {
       "el supuesto: hay al menos una celda publicable; si no, esta prueba no distingue el cero",
     ).toBe(true);
     } finally {
-      await withTx(async (tx) => {
-        await tx.query(`SELECT set_config('vt.organization_id', $1, true)`, [ORG_AGRICOLA_LAS_VEGAS]);
-        await tx.query(`DELETE FROM need WHERE organization_id = $1 AND title LIKE $2`, [
+      // Desde la 0106 (#335, I-21) la aplicación no borra necesidades: la
+      // limpieza va como el propietario, con el inquilino (FORCE).
+      const migrador = migradorConTenant(ORG_AGRICOLA_LAS_VEGAS);
+      try {
+        await migrador.query(`DELETE FROM need WHERE organization_id = $1 AND title LIKE $2`, [
           ORG_AGRICOLA_LAS_VEGAS,
           `${marca}%`,
         ]);
-      });
+      } finally {
+        await migrador.end();
+      }
     }
   });
 

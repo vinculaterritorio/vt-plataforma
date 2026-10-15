@@ -33,7 +33,7 @@
 -- fuera: cero filas), 'rechazado-rls', 'rechazado-permiso' (el rol no tiene el
 -- privilegio), 'rechazado-check' o 'rechazado-otro'.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 16 PASA en 12 casos
+-- juez: al menos 18 PASA en 13 casos
 
 \set ON_ERROR_STOP on
 \set IDENT '00000000-0000-4000-8000-000000000031'
@@ -47,7 +47,7 @@ $$ SELECT format('e2830000-0000-4000-8000-0000000000%s%s', t, n)::uuid $$;
 
 CREATE FUNCTION pg_temp.intento(p_sql text) RETURNS text
 LANGUAGE plpgsql AS $$
-DECLARE n bigint;
+DECLARE n bigint; restriccion text;
 BEGIN
   BEGIN
     EXECUTE p_sql;
@@ -56,6 +56,9 @@ BEGIN
   EXCEPTION
     WHEN SQLSTATE 'VT000' THEN n := SQLERRM::bigint;
     WHEN check_violation THEN RETURN 'rechazado-check';
+    WHEN foreign_key_violation THEN
+      GET STACKED DIAGNOSTICS restriccion = CONSTRAINT_NAME;
+      RETURN 'rechazado-23503-' || COALESCE(restriccion, '');
     WHEN OTHERS THEN
       IF SQLERRM LIKE '%row-level security%' THEN RETURN 'rechazado-rls'; END IF;
       IF SQLERRM LIKE '%permission denied%'  THEN RETURN 'rechazado-permiso'; END IF;
@@ -129,12 +132,33 @@ SELECT CASE WHEN pg_temp.emisiones_de(1) + pg_temp.emisiones_de(2) = 0
   ELSE 'FALLA EMI-03 (sin inquilino se leen emisiones)' END AS resultado;
 
 \echo 'EMI-04 — ninguna puede escribir una emisión a nombre de la otra (inflaría su denominador)'
+-- Lo que mide EMI-04 es la POLÍTICA de audit_event (WITH CHECK). Desde la 0105
+-- (#335 SB-4) el disparador de la historia de una necesidad corre ANTES (BEFORE
+-- INSERT va antes que el WITH CHECK) y rechazaría primero, tapando la política:
+-- se apaga sólo para este caso, dentro de la transacción de la suite, y se
+-- vuelve a encender para EMI-04b, que mide el disparador.
+RESET ROLE;
+ALTER TABLE audit_event DISABLE TRIGGER audit_event_sujeto_need_valido;
+SET LOCAL ROLE vt_app_runtime;
 SELECT CASE pg_temp.intento(format(
          $q$INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail)
             VALUES (pg_temp.fila(0, %s), NULL, 'SuggestionEmitted', 'need', pg_temp.fila(1, %s), true,
                     jsonb_build_object('rowCount', 999))$q$, p.otra, p.otra))
   WHEN 'rechazado-rls' THEN 'PASA  EMI-04 empresa-' || p.yo || ' no escribe una emisión de empresa-' || p.otra
   ELSE 'FALLA EMI-04 empresa-' || p.yo || ' escribió (o chocó con otra cosa) una emisión de empresa-' || p.otra END AS resultado
+  FROM (VALUES (1, 2), (2, 1)) AS p(yo, otra),
+       LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
+RESET ROLE;
+ALTER TABLE audit_event ENABLE TRIGGER audit_event_sujeto_need_valido;
+SET LOCAL ROLE vt_app_runtime;
+
+\echo 'EMI-04b — con el disparador de la 0105 encendido, la misma escritura la rechaza él primero'
+SELECT CASE pg_temp.intento(format(
+         $q$INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail)
+            VALUES (pg_temp.fila(0, %s), NULL, 'SuggestionEmitted', 'need', pg_temp.fila(1, %s), true,
+                    jsonb_build_object('rowCount', 999))$q$, p.otra, p.otra))
+  WHEN 'rechazado-23503-audit_event_sujeto_need_valido' THEN 'PASA  EMI-04b empresa-' || p.yo || ' no escribe una emisión de empresa-' || p.otra || ' (disparador de la 0105)'
+  ELSE 'FALLA EMI-04b empresa-' || p.yo || ' no lo rechazó el disparador de la 0105' END AS resultado
   FROM (VALUES (1, 2), (2, 1)) AS p(yo, otra),
        LATERAL set_config('vt.organization_id', pg_temp.fila(0, p.yo)::text, true);
 
@@ -166,8 +190,13 @@ SELECT CASE WHEN (SELECT count(*) FROM ai_suggestion WHERE need_id = pg_temp.fil
   ELSE 'FALLA EMI-07 (reemplazar el juego se llevó la emisión, o no se reemplazó)' END AS resultado;
 
 \echo 'EMI-08 — borrar la necesidad arrastra ai_suggestion en cascada; la emisión sigue'
+-- Desde la 0106 (#335, SB-6; I-21) la aplicación no borra necesidades: el
+-- borrado lo hace sólo el propietario, a mano. Se borra como él.
+RESET ROLE;
+SET LOCAL ROLE vt_migrator;
 SELECT set_config('vt.organization_id', pg_temp.fila(0, 2)::text, true);
 DELETE FROM need WHERE id = pg_temp.fila(1, 2);
+SET LOCAL ROLE vt_app_runtime;
 SELECT CASE WHEN (SELECT count(*) FROM need WHERE id = pg_temp.fila(1, 2)) = 0
              AND (SELECT count(*) FROM ai_suggestion WHERE need_id = pg_temp.fila(1, 2)) = 0
              AND pg_temp.emisiones_de(2) = 1

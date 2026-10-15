@@ -1,0 +1,68 @@
+plantilla vt_335_s0: need/audit/ia/origen/reunión/activo = 42/40/40/40/40/40; todas de su organización; 90 recibos
+════ 0105 con una fila de historia cruzada en CADA una de las cinco tablas (H-1, I-25) ════
+   PASA  control: vt_migrator sin inquilino ve 0 reuniones (la RLS forzada lo ciega)
+      │ psql:<stdin>:206: ERROR:  0105: 5 fila(s) de historia nombran una necesidad de otra organización.
+      │ DETAIL:  ai_interaction b3370000-0000-4000-8000-0000000f0002 (organización 00000000-0000-4000-8000-000000000004) → necesidad 007211c6-4272-496b-97d3-24daf050acfa; audit_event 41 (organización 00000000-0000-4000-8000-000000000004) → necesidad 007211c6-4272-496b-97d3-24daf050acfa; field_origin 007211c6-4272-496b-97d3-24daf050acfa/description (organización 00000000-0000-4000-8000-000
+   PASA  0105 aborta (rc ≠ 0)
+   PASA  …con el mensaje de la 0105: 5 filas
+   PASA  …y el DETAIL nombra las cinco: audit_event (tipo 'Need'), ai_interaction, field_origin, meeting y knowledge_asset
+   PASA  …y NO saca títulos (pueden llevar datos personales)
+   PASA  el esquema queda idéntico (huella del volcado)
+   PASA  las seis tablas siguen forzadas
+   PASA  las violadoras siguen ahí (no se corrigen ni se borran)
+════ el recuento mira audit_event, con su grafía: una sola violadora, de tipo 'Need' ════
+   PASA  0105 aborta y la nombra
+   PASA  mutación: sin la rama de audit_event en el recuento, ENTRA con la violadora dentro
+   PASA  mutación: el recuento sin normalizar la grafía no ve la de tipo 'Need' y ENTRA
+════ mutaciones de la migración, sobre la base con la violadora ════
+   PASA  sin el NO FORCE de audit_event: el cable trampa da error (no cero filas)
+   PASA  sin el recuento: ENTRA con la violadora dentro (los disparadores no miran lo ya escrito)
+   PASA  sin reponer el FORCE de meeting: la postcondición aborta
+   PASA  …y meeting sigue forzada
+   PASA  con la rama OR vt.alcance (resolución del 06-10): la postcondición aborta (I-27)
+   PASA  …y no deja disparadores
+════ mutaciones de forma: cada una aborta en la postcondición (valores exactos, sin LIKE) ════
+   PASA  WHEN cambiado (subject_type = 'nada') en meeting: aborta nombrando meeting_sujeto_need_valido
+   PASA  UPDATE OF con otras columnas (title) en meeting: aborta nombrando meeting_sujeto_need_valido
+   PASA  sólo INSERT en meeting: aborta nombrando meeting_sujeto_need_valido
+   PASA  sólo INSERT en ai_interaction: aborta nombrando ai_interaction_sujeto_need_valido
+   PASA  sin organization_id en el UPDATE OF de audit_event: aborta nombrando audit_event_sujeto_need_valido
+   PASA  rama de escape SIN la palabra «alcance»: aborta (cuerpo de la función)
+   PASA  el texto exigido sólo dentro de un comentario: aborta (cuerpo de la función)
+════ I-20: una huérfana no aborta ════
+   PASA  0105 aplica con una huérfana dentro y la cuenta en el aviso
+════ N-2: audit_event de otro propietario ════
+   PASA  0105 aborta diciendo de quién es la tabla
+   PASA  …y el esquema queda idéntico
+   PASA  …y el superusuario, a mano, sí la aplica (runbook §4.2)
+════ datos válidos: aplica, dos veces, sin perder filas ════
+   PASA  0105, y otra vez, como vt_migrator: rc 0
+   PASA  no se pierde ninguna fila (42/40/40/40/40/40)
+   PASA  las seis tablas forzadas
+   PASA  cinco disparadores, uno por tabla
+   PASA  control: vt_migrator sin inquilino vuelve a ver 0 eventos
+════ mutaciones de control de la suite ════
+   PASA  sin mutar, la suite da todo PASA (76)
+   m1 → cambian: 337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-F.region.reunion 337-F.region.activo 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.vacio 337-S.admisibilidad 337-S.region 337-S.invitacion 337-S.matching 337-S.plataforma 
+   PASA  m1 cambia exactamente: 337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-F.region.reunion 337-F.region.activo 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.vacio 337-S.admisibilidad 337-S.region 337-S.invitacion 337-S.matching 337-S.plataforma 
+   m3a → cambian: 337-E2 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.admisibilidad 
+   PASA  m3a cambia exactamente: 337-E2 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.admisibilidad 
+   m3b → cambian: 337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-F.region.reunion 337-F.region.activo 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.admisibilidad 337-S.region 337-S.invitacion 337-S.matching 337-S.plataforma 
+   PASA  m3b cambia exactamente: 337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-F.region.reunion 337-F.region.activo 337-F.adm-u.audit 337-F.adm-u.ia 337-F.adm-u.origen 337-F.adm-u.reunion 337-F.adm-u.activo 337-F.adm-o.audit 337-F.adm-o.ia 337-F.adm-o.origen 337-F.adm-o.reunion 337-F.adm-o.activo 337-S.admisibilidad 337-S.region 337-S.invitacion 337-S.matching 337-S.plataforma 
+   m6 → cambian: 337-E1 337-U.origen-cruzado 337-U.origen-huerfano 337-U.origen-tipo 
+   PASA  m6 cambia exactamente: 337-E1 337-U.origen-cruzado 337-U.origen-huerfano 337-U.origen-tipo 
+   m10 → cambian: 337-B.ia-sin-id 
+   PASA  m10 cambia exactamente: 337-B.ia-sin-id 
+   m11 → cambian: 337-E1 337-P.audit-update 337-P.activo-update 
+   PASA  m11 cambia exactamente: 337-E1 337-P.audit-update 337-P.activo-update 
+   mG → cambian: 337-G.audit-Need 337-G.audit-NEED 337-G.audit-espacio 337-G.audit-retorno 337-G.audit-nbsp 337-G.ia-Need 
+   PASA  mG cambia exactamente: 337-G.audit-Need 337-G.audit-NEED 337-G.audit-espacio 337-G.audit-retorno 337-G.audit-nbsp 337-G.ia-Need 
+════ m08-registro-de-emisiones.sql: EMI-04 mide la política y EMI-04b el disparador ════
+      │ m08-registro-de-emisiones.sql: 18 PASA, 0 FALLA · mínimo declarado 18 en 13 casos
+   PASA  sin mutar: m08 18 de 18
+      │ m08-registro-de-emisiones.sql: 16 PASA, 2 FALLA · mínimo declarado 18 en 13 casos — 2 problema(s)
+   PASA  mP (WITH CHECK (true) en audit_tenant_isolation): EMI-04 en rojo, las dos filas, y nada más
+      │ m08-registro-de-emisiones.sql: 16 PASA, 2 FALLA · mínimo declarado 18 en 13 casos — 2 problema(s)
+   PASA  mT (disparador que nunca actúa): EMI-04b en rojo, las dos filas, y nada más
+   PASA  mR (universidad sin región): la precondición ABORTA la suite (rc ≠ 0) antes de los casos
+prueba de la 0105: 0 fallan | 45 pasan

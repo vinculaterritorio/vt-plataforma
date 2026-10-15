@@ -39,6 +39,7 @@ import {
 } from "@vt/contracts";
 import { withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
+import { traducirRestricciones } from "../../common/errores-pg";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -151,8 +152,12 @@ export const crearActivo = async (
       validacion(`Procedencia inválida. Válidas: ${PROCEDENCIAS.join(", ")}.`);
     }
 
+    // #335 SB-4 (0105): una procedencia «need» tiene que ser una necesidad de
+    // ESTA organización; la base lo comprueba al escribir. Se traduce a 400 con
+    // el mismo mensaje para la ajena y para la que no existe: decir cuál de las
+    // dos es sería un oráculo de existencia de necesidades de otros.
     const fila = rows(
-      await t.query(
+      await traducirRestricciones(() => t.query(
         `INSERT INTO knowledge_asset
            (organization_id, created_by, kind, title, summary, visibility, topics,
             source_type, source_id, source_note)
@@ -170,7 +175,14 @@ export const crearActivo = async (
           sourceId,
           input.sourceNote ?? null,
         ],
-      ),
+      ), {
+        knowledge_asset_procedencia_need_valida: {
+          mensaje:
+            "La necesidad de procedencia no existe o no es de tu organización. Indica una necesidad " +
+            "de tu organización o registra el activo sin esa procedencia.",
+          codigo: ErrorCodes.VALIDATION_FAILED,
+        },
+      }),
     )[0];
 
     await registrarEvento(t, ctx, {

@@ -1,0 +1,87 @@
+-- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), en
+-- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
+-- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
+--
+-- Cómo se corre: como superusuario (ve todo, sin RLS), contra la base `vt` de
+-- producción —confirma host y base: la instancia tiene también `postgres` y
+-- `railway`—, o contra la copia del ensayo:
+--
+--   psql "<url del superusuario>/vt" -X -v ON_ERROR_STOP=1 -f docs/operaciones/consulta-335-paso-0.sql
+--
+-- Abre una transacción READ ONLY y termina en ROLLBACK: no escribe nada. Sólo
+-- saca identificadores y recuentos, nunca títulos ni textos (pueden llevar
+-- datos personales).
+--
+-- Qué tiene que salir para poder aplicar:
+--   D1, D2, D3: 0. Si no, la 0102, la 0103 o la 0104 abortan nombrando las filas.
+--   D5: `cruzadas` 0 en las cinco tablas (las huérfanas no abortan, I-20).
+--   D6: el propietario de need y challenge, para saber si migrar.mjs puede
+--       aplicarlas como vt_migrator o van a mano (runbook, §4.2); las columnas
+--       de need, que tienen que ser exactamente las catorce que clasifica la
+--       0106; y quién concedió qué: una concesión de OTRO rol que no sea el
+--       propietario (columna `concedio`), o una de escritura a PUBLIC, o una
+--       directa a vt_app o a otro miembro de vt_app_runtime, hace abortar la
+--       postcondición de la 0106 aunque se aplique como superusuario: se
+--       revoca antes, a mano, quien la concedió. Y en «actúan como
+--       vt_app_runtime», `puerta_del_propietario` false en todas las filas: un
+--       rol de login miembro del propietario, superusuario o con BYPASSRLS (A8)
+--       también la hace abortar, y es un error de configuración que se corrige
+--       antes (REVOKE de la membresía o ALTER ROLE), no en la ventana.
+BEGIN READ ONLY;
+-- 0102 (D1): desafíos colgados de una necesidad de OTRA organización. Tiene que salir 0.
+SELECT 'D1 desafíos cruzados' AS que, count(*) AS n
+  FROM challenge c JOIN need n ON n.id = c.need_id
+ WHERE n.organization_id <> c.organization_id;
+-- 0103 (D2): necesidades con más de un desafío. Tiene que salir 0.
+SELECT 'D2 necesidades con dos desafíos' AS que, count(*) AS n
+  FROM (SELECT need_id FROM challenge WHERE need_id IS NOT NULL GROUP BY need_id HAVING count(*) > 1) x;
+-- 0104 (D3): documentos de una necesidad de OTRA organización. Tiene que salir 0.
+SELECT 'D3 documentos cruzados' AS que, count(*) AS n
+  FROM file_asset f JOIN need n ON n.id = f.need_id
+ WHERE n.organization_id <> f.organization_id;
+-- 0105 (D5): historia que nombra la necesidad de OTRA organización, por tabla. Tiene que salir 0.
+WITH ref AS (
+  SELECT 'audit_event'::text AS tabla, e.organization_id, e.subject_id AS need_id FROM audit_event e
+   WHERE lower(regexp_replace(e.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND e.subject_id IS NOT NULL
+  UNION ALL SELECT 'ai_interaction', i.organization_id, i.subject_id FROM ai_interaction i
+   WHERE lower(regexp_replace(i.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND i.subject_id IS NOT NULL
+  UNION ALL SELECT 'field_origin', f.organization_id, f.subject_id FROM field_origin f WHERE f.subject_type = 'need'
+  UNION ALL SELECT 'meeting', m.organization_id, m.subject_id FROM meeting m WHERE m.subject_type = 'need' AND m.subject_id IS NOT NULL
+  UNION ALL SELECT 'knowledge_asset', k.organization_id, k.source_id FROM knowledge_asset k WHERE k.source_type = 'need' AND k.source_id IS NOT NULL
+)
+SELECT 'D5 historia ' || r.tabla AS que,
+       count(*) FILTER (WHERE n.id IS NOT NULL AND n.organization_id <> r.organization_id) AS cruzadas,
+       count(*) FILTER (WHERE n.id IS NULL) AS huerfanas_no_abortan
+  FROM ref r LEFT JOIN need n ON n.id = r.need_id GROUP BY r.tabla ORDER BY 1;
+-- 0106 (D6): dueños, columnas y privilegios de need y challenge.
+SELECT 'D6 dueño' AS que, c.relname, pg_get_userbyid(c.relowner) AS propietario, c.relforcerowsecurity AS forzada
+  FROM pg_class c WHERE c.oid IN ('public.need'::regclass, 'public.challenge'::regclass);
+SELECT 'D6 columnas de need' AS que, string_agg(attname, ', ' ORDER BY attnum) AS columnas
+  FROM pg_attribute WHERE attrelid = 'public.need'::regclass AND attnum > 0 AND NOT attisdropped;
+SELECT 'D6 concesiones' AS que, c.relname, COALESCE(pg_get_userbyid(NULLIF(e.grantee, 0)), 'PUBLIC') AS a_quien,
+       pg_get_userbyid(e.grantor) AS concedio, e.privilege_type, e.is_grantable
+  FROM pg_class c, aclexplode(c.relacl) e
+ WHERE c.oid IN ('public.need'::regclass, 'public.challenge'::regclass)
+   AND pg_get_userbyid(e.grantee) IS DISTINCT FROM pg_get_userbyid(c.relowner)
+ ORDER BY 2, 3, 5;
+SELECT 'D6 concesiones por columna' AS que, a.attname, COALESCE(pg_get_userbyid(NULLIF(e.grantee, 0)), 'PUBLIC') AS a_quien,
+       pg_get_userbyid(e.grantor) AS concedio, e.privilege_type
+  FROM pg_attribute a, aclexplode(a.attacl) e
+ WHERE a.attrelid = 'public.need'::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 2, 3, 5;
+-- D6 (A8): vt_app_runtime y todo rol que actúa como él (el de login del API,
+-- vt_app; `pool.ts` sigue como ese rol si falla el SET ROLE). Ninguno puede ser
+-- superusuario, tener BYPASSRLS ni ser miembro del propietario de need o
+-- challenge: `puerta_del_propietario` tiene que salir false en todas las filas.
+WITH RECURSIVE miembros(oid) AS (
+  SELECT oid FROM pg_roles WHERE rolname = 'vt_app_runtime'
+  UNION
+  SELECT am.member FROM pg_auth_members am JOIN miembros m ON am.roleid = m.oid
+), duenos AS (
+  SELECT relowner AS oid FROM pg_class WHERE oid IN ('public.need'::regclass, 'public.challenge'::regclass)
+)
+SELECT 'D6 actúan como vt_app_runtime' AS que, r.rolname, r.rolsuper, r.rolbypassrls,
+       EXISTS (SELECT 1 FROM duenos d WHERE pg_has_role(r.oid, d.oid, 'MEMBER')) AS miembro_del_propietario,
+       (r.rolsuper OR r.rolbypassrls OR EXISTS (SELECT 1 FROM duenos d WHERE pg_has_role(r.oid, d.oid, 'MEMBER')))
+         AND r.oid NOT IN (SELECT oid FROM duenos) AS puerta_del_propietario
+  FROM miembros m JOIN pg_roles r ON r.oid = m.oid ORDER BY r.rolname;
+ROLLBACK;

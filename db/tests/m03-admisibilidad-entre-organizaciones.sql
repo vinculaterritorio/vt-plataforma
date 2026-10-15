@@ -22,7 +22,7 @@
 -- una subtransacción y dice qué hizo el motor: 'rechazado' (ERROR), 'cero' (RLS
 -- dejó la fila fuera de alcance: cero filas afectadas) o 'aceptado'.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 76 PASA
+-- juez: al menos 78 PASA
 
 \set ON_ERROR_STOP on
 \set ST      '00000000-0000-4000-8000-000000000002'
@@ -51,6 +51,27 @@ BEGIN
     GET DIAGNOSTICS n = ROW_COUNT;
   EXCEPTION WHEN OTHERS THEN
     RETURN 'rechazado';
+  END;
+  IF n = 0 THEN RETURN 'cero'; END IF;
+  RETURN 'aceptado';
+END
+$$;
+
+-- Como `intento`, pero distingue el PRIVILEGIO (42501 «permission denied») de
+-- cualquier otro rechazo, incluida la RLS (también 42501, otro mensaje).
+CREATE FUNCTION pg_temp.intento_sin_privilegio(p_sql text) RETURNS text
+LANGUAGE plpgsql AS $$
+DECLARE n bigint;
+BEGIN
+  BEGIN
+    EXECUTE p_sql;
+    GET DIAGNOSTICS n = ROW_COUNT;
+  EXCEPTION
+    WHEN insufficient_privilege THEN
+      IF SQLERRM LIKE 'permission denied for table %' THEN RETURN 'sin-privilegio'; END IF;
+      RETURN 'rechazado';
+    WHEN OTHERS THEN
+      RETURN 'rechazado';
   END;
   IF n = 0 THEN RETURN 'cero'; END IF;
   RETURN 'aceptado';
@@ -188,12 +209,22 @@ BEGIN;
     WHEN 'rechazado' THEN 'PASA  ADM-07a (firma ajena)' ELSE 'FALLA ADM-07a (registró la decisión a nombre de otra persona)' END AS resultado;
   SELECT CASE pg_temp.intento($q$INSERT INTO challenge (organization_id, created_by, title) VALUES ('00000000-0000-4000-8000-000000000004', '00000000-0000-4000-8000-000000000031', 'Inyectado')$q$)
     WHEN 'rechazado' THEN 'PASA  ADM-07b (crear en lo ajeno)' ELSE 'FALLA ADM-07b (creó un desafío en otra organización)' END AS resultado;
-  SELECT CASE pg_temp.intento($q$DELETE FROM challenge WHERE id = 'c1000000-0000-4000-8000-000000000001'$q$)
-    WHEN 'cero' THEN 'PASA  ADM-07c (borrar: 0 filas)' ELSE 'FALLA ADM-07c (borró un desafío ajeno)' END AS resultado;
+  -- Desde la 0106 (#335, SB-6 y H1; I-21) la aplicación no tiene DELETE ni
+  -- sobre challenge ni sobre need: lo frena el privilegio (07c, 07e). La
+  -- política se sigue midiendo con el propietario (07c2, 07e2), que conserva el
+  -- DELETE y, por FORCE, está sujeto a ella.
+  SELECT CASE pg_temp.intento_sin_privilegio($q$DELETE FROM challenge WHERE id = 'c1000000-0000-4000-8000-000000000001'$q$)
+    WHEN 'sin-privilegio' THEN 'PASA  ADM-07c (borrar: sin DELETE, 42501)' ELSE 'FALLA ADM-07c (borró un desafío ajeno, o no lo frenó el privilegio)' END AS resultado;
   SELECT CASE pg_temp.intento($q$UPDATE need SET title = 'Reescrita' WHERE id = 'a1000000-0000-4000-8000-000000000001'$q$)
     WHEN 'cero' THEN 'PASA  ADM-07d (escribir la necesidad: 0 filas)' ELSE 'FALLA ADM-07d (escribió la necesidad de origen)' END AS resultado;
+  SELECT CASE pg_temp.intento_sin_privilegio($q$DELETE FROM need WHERE id = 'a1000000-0000-4000-8000-000000000001'$q$)
+    WHEN 'sin-privilegio' THEN 'PASA  ADM-07e (borrar la necesidad: sin DELETE, 42501)' ELSE 'FALLA ADM-07e (borró la necesidad de origen, o no lo frenó el privilegio)' END AS resultado;
+  SET LOCAL ROLE vt_migrator;
+  SELECT CASE pg_temp.intento($q$DELETE FROM challenge WHERE id = 'c1000000-0000-4000-8000-000000000001'$q$)
+    WHEN 'cero' THEN 'PASA  ADM-07c2 (el propietario con el contexto de quien revisa: la política no deja borrar el desafío ajeno)' ELSE 'FALLA ADM-07c2 (la política dejó borrar el desafío ajeno)' END AS resultado;
   SELECT CASE pg_temp.intento($q$DELETE FROM need WHERE id = 'a1000000-0000-4000-8000-000000000001'$q$)
-    WHEN 'cero' THEN 'PASA  ADM-07e (borrar la necesidad: 0 filas)' ELSE 'FALLA ADM-07e (borró la necesidad de origen)' END AS resultado;
+    WHEN 'cero' THEN 'PASA  ADM-07e2 (el propietario con el contexto de quien revisa: la política no deja borrar la necesidad ajena)' ELSE 'FALLA ADM-07e2 (la política dejó borrar la necesidad ajena)' END AS resultado;
+  SET LOCAL ROLE vt_app_runtime;
   SELECT CASE pg_temp.intento($q$INSERT INTO file_asset (organization_id, need_id, uploaded_by, file_name, mime_type, size_bytes, content) VALUES ('00000000-0000-4000-8000-000000000004', 'a1000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000031', 'x.txt', 'text/plain', 1, 'x')$q$)
     WHEN 'rechazado' THEN 'PASA  ADM-07f (adjuntar en lo ajeno)' ELSE 'FALLA ADM-07f (adjuntó un documento a la necesidad ajena)' END AS resultado;
 
@@ -396,10 +427,15 @@ BEGIN;
   -- quien revisa sigue leyendo con la región sin declarar.
   UPDATE organization SET region = 'Biobío' WHERE id IN (:'UBB', :'AGRI', :'UNACH');
   SELECT set_config('vt.organization_id', :'AGRI', true);
-  INSERT INTO need (id, organization_id, created_by, title, status) VALUES
-    (:'N3', :'AGRI', :'RODRIGO', 'Necesidad convertida',   'converted'),
-    (:'N5', :'AGRI', :'RODRIGO', 'Necesidad estructurada', 'structured'),
-    (:'N6', :'AGRI', :'RODRIGO', 'Necesidad archivada',    'archived');
+  -- Desde la 0106 (#335, SB-5) una necesidad no NACE con estado elegido: nace
+  -- en borrador y el estado se cambia después, como hace el API.
+  INSERT INTO need (id, organization_id, created_by, title) VALUES
+    (:'N3', :'AGRI', :'RODRIGO', 'Necesidad convertida'),
+    (:'N5', :'AGRI', :'RODRIGO', 'Necesidad estructurada'),
+    (:'N6', :'AGRI', :'RODRIGO', 'Necesidad archivada');
+  UPDATE need SET status = v.status
+    FROM (VALUES (:'N3'::uuid, 'converted'), (:'N5'::uuid, 'structured'), (:'N6'::uuid, 'archived')) AS v(id, status)
+   WHERE need.id = v.id;
   INSERT INTO file_asset (id, organization_id, need_id, uploaded_by, file_name, mime_type, size_bytes, content) VALUES
     (:'D4', :'AGRI', :'N3', :'RODRIGO', 'convertida.txt',   'text/plain', 3, 'abc'),
     (:'D5', :'AGRI', :'N5', :'RODRIGO', 'estructurada.txt', 'text/plain', 3, 'abc'),

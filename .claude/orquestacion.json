@@ -91,7 +91,7 @@
       "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0102",
+    "siguiente_libre": "0107",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
@@ -155,6 +155,31 @@
       "quien": "agente backend (sesión claude/lucid-gates-58krcc-368)",
       "estado": "reservada el 15-10: la ST materializa el vencimiento de las invitaciones que envía (enviada → vencida, sólo vencidas, bajo alcance matching)",
       "fichero": "0101_la_secretaria_tecnica_vence_lo_que_envia.sql"
+    },
+    "0102": {
+      "issue": 335,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-335)",
+      "estado": "reservada el 15-10: SB-1 de la segunda barrera (pieza 1; concilio CONCILIO_2026-10-15_ACTA_335.md); entra RETENIDA, detrás de 0099–0101"
+    },
+    "0103": {
+      "issue": 335,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-335)",
+      "estado": "reservada el 15-10: SB-2 de la segunda barrera (pieza 1; concilio CONCILIO_2026-10-15_ACTA_335.md); entra RETENIDA, detrás de 0099–0101"
+    },
+    "0104": {
+      "issue": 335,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-335)",
+      "estado": "reservada el 15-10: SB-3 de la segunda barrera (pieza 2; concilio CONCILIO_2026-10-15_ACTA_335.md); entra RETENIDA, detrás de 0099–0101"
+    },
+    "0105": {
+      "issue": 335,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-335)",
+      "estado": "reservada el 15-10: SB-4 de la segunda barrera (pieza 3; concilio CONCILIO_2026-10-15_ACTA_335.md); entra RETENIDA, detrás de 0099–0101"
+    },
+    "0106": {
+      "issue": 335,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-335)",
+      "estado": "reservada el 15-10: SB-6 de la segunda barrera (pieza 4; concilio CONCILIO_2026-10-15_ACTA_335.md); entra RETENIDA, detrás de 0099–0101"
     }
   },
   "produccion": {

@@ -1,0 +1,156 @@
+BEGIN
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+== Partida: empresa A, universidad B, empresa C y operador E, todas de Ñuble ==
+INSERT 0 2
+INSERT 0 2
+INSERT 0 4
+INSERT 0 4
+INSERT 0 2
+INSERT 0 3
+                                                       resultado                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ PASA  336-00a (la partida existe: 4 organizaciones de Ñuble, 4 necesidades, 3 documentos de A y d3 con envío sellado)
+(1 row)
+
+SET
+336-00b — PRECONDICIONES: la universidad B lee a8 y su documento; el operador E lee a3. Si no, aborta.
+                                                                        resultado                                                                        
+---------------------------------------------------------------------------------------------------------------------------------------------------------
+ PASA  336-00b (F1.p: la universidad de la misma región lee la convertida a8 (alcance region, 0092) y su documento (alcance admisibilidad, 0083): 1 y 1)
+(1 row)
+
+                                  resultado                                   
+------------------------------------------------------------------------------
+ PASA  336-00c (el operador lee la necesidad a3 del desafío enviado (1 fila))
+(1 row)
+
+DO
+RESET
+336-E — la migración está en esta base
+                                                   resultado                                                   
+---------------------------------------------------------------------------------------------------------------
+ FALLA 336-E1 (0104: falta la clave compuesta file_asset_need_misma_organizacion o no tiene la forma descrita)
+(1 row)
+
+                                resultado                                
+-------------------------------------------------------------------------
+ PASA  336-E2 (need y file_asset siguen con la RLS habilitada y forzada)
+(1 row)
+
+                         resultado                          
+------------------------------------------------------------
+ PASA  336-E3 (el CHECK file_asset_un_solo_dueno no cambia)
+(1 row)
+
+SET
+336-F3 — lo que sigue valiendo
+                                      resultado                                      
+-------------------------------------------------------------------------------------
+ PASA  336-F3.a (la dueña sube un documento a su borrador a1, como el API: aceptado)
+(1 row)
+
+                                 resultado                                 
+---------------------------------------------------------------------------
+ PASA  336-F3.a2 (la dueña sube un documento a su convertida a8: aceptado)
+(1 row)
+
+                                        resultado                                         
+------------------------------------------------------------------------------------------
+ PASA  336-F3.b (documento de un desafío (need_id nulo): la clave no se evalúa: aceptado)
+(1 row)
+
+                                    resultado                                     
+----------------------------------------------------------------------------------
+ PASA  336-F3.c (need_id inexistente: 23503 por una de las dos claves hacia need)
+(1 row)
+
+336-F3 — la clave lleva la organización (en HEAD se aceptaba: 23503 file_asset_need_misma_organizacion)
+                                                                                       resultado                                                                                       
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ FALLA 336-F3.d (la empresa C sube un documento suyo a la necesidad a1 de A, sin alcance: se esperaba «rechazado-23503-file_asset_need_misma_organizacion» y el motor dijo «aceptado»)
+(1 row)
+
+                                                                                 resultado                                                                                 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ FALLA 336-F3.d2 (la empresa A sube un documento suyo a la necesidad c1 de C: se esperaba «rechazado-23503-file_asset_need_misma_organizacion» y el motor dijo «aceptado»)
+(1 row)
+
+                                                                                  resultado                                                                                  
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ FALLA 336-F3.e (la universidad B, que LEE a8, sube un documento propio a ella: se esperaba «rechazado-23503-file_asset_need_misma_organizacion» y el motor dijo «aceptado»)
+(1 row)
+
+                                                                        resultado                                                                         
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ FALLA 336-F3.e2 (…y con el alcance de admisibilidad, igual: se esperaba «rechazado-23503-file_asset_need_misma_organizacion» y el motor dijo «aceptado»)
+(1 row)
+
+                                                                                      resultado                                                                                      
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ FALLA 336-F3.f (el operador E, que LEE a3 al revisar, sube un documento propio a ella: se esperaba «rechazado-23503-file_asset_need_misma_organizacion» y el motor dijo «aceptado»)
+(1 row)
+
+336-F3 — lo que ya se rechazaba se sigue rechazando por lo mismo
+                                            resultado                                             
+--------------------------------------------------------------------------------------------------
+ PASA  336-F3.g (la universidad sube a a8 a nombre de la dueña: lo rechaza la RLS: rechazado-rls)
+(1 row)
+
+                                                            resultado                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ PASA  336-F3.h (necesidad ajena Y sujeto a la vez: lo rechaza el CHECK, que va antes: rechazado-23514-file_asset_un_solo_dueno)
+(1 row)
+
+                                           resultado                                            
+------------------------------------------------------------------------------------------------
+ PASA  336-F3.i (la aplicación no reescribe un documento (sin UPDATE: 42501): rechazado-42501-)
+(1 row)
+
+336-F3 — el propietario de las tablas, con inquilino, tampoco cruza (la clave ata a todos)
+RESET
+SET
+                                                                                    resultado                                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ FALLA 336-F3.j (vt_migrator con el inquilino de C sube un documento de C a a1 de A: se esperaba «rechazado-23503-file_asset_need_misma_organizacion» y el motor dijo «aceptado»)
+(1 row)
+
+                                                                                           resultado                                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ FALLA 336-F3.k (vt_migrator con el inquilino de A reapunta el documento de a1 a c1 de C (UPDATE): se esperaba «rechazado-23503-file_asset_need_misma_organizacion» y el motor dijo «aceptado»)
+(1 row)
+
+                                                     resultado                                                      
+--------------------------------------------------------------------------------------------------------------------
+ PASA  336-F3.k2 (vt_migrator con el inquilino de A pasa el documento de a1 a su a8 (UPDATE dentro de A): aceptado)
+(1 row)
+
+RESET
+SET
+336-L — las lecturas siguen como estaban
+                                         resultado                                          
+--------------------------------------------------------------------------------------------
+ PASA  336-L1 (la universidad lee el documento de la convertida a8 y no el del borrador a1)
+(1 row)
+
+                                      resultado                                      
+-------------------------------------------------------------------------------------
+ PASA  336-L2 (la dueña ve sus 3 documentos (los intentos de arriba se deshicieron))
+(1 row)
+
+                        resultado                        
+---------------------------------------------------------
+ PASA  336-L3 (la empresa C no ve ningún documento de A)
+(1 row)
+
+RESET
+                                   resultado                                   
+-------------------------------------------------------------------------------
+ PASA  336-L4 (al final hay 3 documentos en la partida y el de a1 sigue en a1)
+(1 row)
+
+ROLLBACK

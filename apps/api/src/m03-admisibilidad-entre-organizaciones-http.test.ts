@@ -447,6 +447,18 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
         expect((await ruta.llamar(sid)).status, `${ruta.nombre}`).toBe(404);
       }
     }
+    // Un documento PROPIO de la universidad colgado de la necesidad ajena no se ve
+    // en la lista de la dueña: se cuenta en la organización de quien lo intentó.
+    // Que sea 0 es lo que hace inalcanzable desde esta ruta la clave de la 0104
+    // (`file_asset_need_misma_organizacion`): el 404 sale antes del INSERT.
+    for (const org of [ORG_UBB, ORG_UNACH]) {
+      const propios = await migrador.comoOrg<{ n: string }>(
+        org,
+        `SELECT count(*)::text AS n FROM file_asset WHERE need_id = $1`,
+        [necesidad],
+      );
+      expect(propios.rows[0]?.n, `documentos de ${org} sobre la necesidad ajena`).toBe("0");
+    }
     const n = await json<Necesidad>(await pedir(`/needs/${necesidad}`, SID_RODRIGO));
     expect(n.title).toBe(`${MARCA} pérdida de fruta`);
     expect(n.status).toBe("converted");
@@ -590,6 +602,13 @@ describe("M03: la Secretaría Técnica revisa la admisibilidad del desafío de u
       const editoraRes = await ruta.llamar(SID_ST_EDITORA);
       expect(editoraRes.status, `${ruta.nombre} con un rol que edita`).toBe(404);
     }
+    // Ni un documento de la Secretaría Técnica colgado de la necesidad ajena (0104).
+    const propiosDeLaSt = await migrador.comoOrg<{ n: string }>(
+      ORG_ST_NUBLE,
+      `SELECT count(*)::text AS n FROM file_asset WHERE need_id = $1`,
+      [necesidad],
+    );
+    expect(propiosDeLaSt.rows[0]?.n, "documentos de la Secretaría Técnica sobre la necesidad ajena").toBe("0");
     // La clasificación no se comparte: ni para leerla.
     expect((await pedir(`/challenges/${desafio}/taxonomies`, SID_ST)).status).toBe(404);
 

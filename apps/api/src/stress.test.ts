@@ -186,33 +186,28 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
     const orgs = new Set(createdNeeds.map((n) => n.orgId));
     dbg(`Cleanup: ${createdNeeds.length} needs en ${orgs.size} orgs`);
 
+    // N-7 (#335): desde la 0106 el rol de la aplicación no tiene DELETE sobre
+    // `need` ni `challenge` (I-21). La limpieza va como el PROPIETARIO, con el
+    // inquilino de cada organización (FORCE), y un fallo NO se traga: una
+    // limpieza que falla en silencio deja filas que tumban otras pruebas.
+    const fallos: string[] = [];
     for (const orgId of orgs) {
       const needIds = createdNeeds.filter((n) => n.orgId === orgId).map((n) => n.id);
-      if (needIds.length > 0) {
-        try {
-          // Eliminar challenges primero (por FK: challenge.need_id → need.id)
-          await pgTenant(orgId, async (tx) => {
-            const delChal = (await tx.query("DELETE FROM challenge WHERE need_id = ANY($1::uuid[])", [
-              needIds,
-            ])) as unknown[];
-            dbg(`Deleted challenges for org ${orgId}`, {
-              needCount: needIds.length,
-              deletedChallenges: delChal.length,
-            });
-          });
-
-          // Luego eliminar needs
-          await pgTenant(orgId, async (tx) => {
-            const delNeeds = (await tx.query("DELETE FROM need WHERE id = ANY($1::uuid[])", [
-              needIds,
-            ])) as unknown[];
-            dbg(`Deleted needs for org ${orgId}`, {
-              deletedNeeds: delNeeds.length,
-            });
-          });
-        } catch (err) {
-          console.error(`Cleanup error for org ${orgId}:`, err);
-        }
+      if (needIds.length === 0) continue;
+      try {
+        // Los desafíos primero (clave challenge.need_id → need.id).
+        const delChal = await enOrganizacion(
+          migradorDeFixtures,
+          orgId,
+          "DELETE FROM challenge WHERE need_id = ANY($1::uuid[])",
+          [needIds],
+        );
+        const delNeeds = await enOrganizacion(migradorDeFixtures, orgId, "DELETE FROM need WHERE id = ANY($1::uuid[])", [
+          needIds,
+        ]);
+        dbg(`Cleanup org ${orgId}`, { desafios: delChal.rowCount, necesidades: delNeeds.rowCount });
+      } catch (err) {
+        fallos.push(`${orgId}: ${err instanceof Error ? err.message : String(err)}`);
       }
     }
 
@@ -224,6 +219,7 @@ describe("T-STRESS — Concurrencia, carga y RLS", () => {
 
     await app.close();
     await closePool();
+    if (fallos.length > 0) throw new Error(`La limpieza de T-STRESS falló: ${fallos.join("; ")}`);
   });
 
   // ────────────────────────────────────────────────────────── Concurrencia

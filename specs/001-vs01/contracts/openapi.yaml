@@ -3866,14 +3866,14 @@ paths:
                   type: string
                   enum: [project, challenge, need, meeting, externo]
                   description: Va con sourceId o ninguno de los dos
-                sourceId: {type: string, format: uuid, description: No se comprueba que exista}
+                sourceId: {type: string, format: uuid, description: "Con sourceType need, tiene que ser una necesidad de la organización del contexto (la base lo comprueba al escribir, 0105); con los demás tipos no se comprueba que exista"}
                 sourceNote: {type: string}
       responses:
         "201":
           description: Activo en 'borrador'
           content: {application/json: {schema: {$ref: "#/components/schemas/KnowledgeAsset"}}}
         "400":
-          description: "Título < 3, tipo/visibilidad/procedencia fuera del catálogo, o sólo uno de sourceType/sourceId — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
+          description: "Título < 3, tipo/visibilidad/procedencia fuera del catálogo, sólo uno de sourceType/sourceId, o sourceType need con una necesidad que no existe o no es de la organización (mismo cuerpo en los dos casos) — VT_VALIDATION_FAILED. También: Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.knowledge.manage"}

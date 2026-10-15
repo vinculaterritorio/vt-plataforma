@@ -682,6 +682,157 @@ Por eso:
 
 ---
 
+## De la 0099 a la 0106: una sola ventana, en orden (#358, #353, #368 y #335)
+
+> Añadido el 15-10-2026, pieza 4 de #335 (acta
+> `gobernanza/gates/CONCILIO_2026-10-15_ACTA_335.md`, §2, §4 y §5 OBS-2).
+> Las ocho están en `RETENIDAS.txt`. Ninguna se aplica en producción sin la
+> orden del dueño.
+
+**Orden.** `0099 → 0100 → 0101 → 0102 → 0103 → 0104 → 0105 → 0106`. `migrar.mjs`
+las aplica en ese orden; lo que importa es no liberar unas sin las otras:
+
+- la 0100 va con o después de la 0099, y la 0101 con o después de las dos
+  (secciones de arriba);
+- **las cinco de #335 (0102 a 0106) se liberan juntas, en el mismo commit que
+  retira sus cinco líneas de `RETENIDAS.txt`**: la 0103 («una conversión por
+  necesidad», I-23) no está completa sin la 0106, que quita a la aplicación el
+  `DELETE` sobre `challenge` (H1: borrar el desafío y crear otro esquivaba el
+  índice). Tampoco se deja la 0102 sin la 0104, ni la 0105 sin las anteriores.
+
+**Ventana.** Fuera de horas de uso y sin tráfico, con el despliegue del API en
+el acto (paso 5):
+
+| Migración | Toma `ACCESS EXCLUSIVE` sobre | Espera como máximo |
+|---|---|---|
+| 0099 | `match_candidate`, `challenge` | entre 100 ms y 1 s |
+| 0100, 0101 | `match_candidate`, `collaboration_invitation` | entre 100 ms y 1 s |
+| 0102 | `need`, `challenge` | 10 s |
+| 0103 | `challenge` (índice único) | 10 s |
+| 0104 | `need`, `file_asset` | 10 s |
+| 0105 | `need`, `audit_event`, `ai_interaction`, `field_origin`, `meeting`, `knowledge_asset` | 10 s |
+| 0106 | ninguna fila: sólo `REVOKE`/`GRANT` sobre `need` y `challenge` | 10 s |
+
+Mientras corren, **nadie lee ni escribe necesidades, desafíos, documentos ni
+historia**: las lecturas de la aplicación esperan detrás. Si una tabla está
+ocupada, la migración aborta entera, sin recibo, y se reintenta. La duración
+con tráfico real es NO MEDIDO.
+
+**El API va en la misma ventana, migraciones primero.** El de #335 traduce
+`VT_NEED_ALREADY_CONVERTED` (0103) y `knowledge_asset_procedencia_need_valida`
+(0105) a respuestas legibles; con la base migrada y el API anterior, esos dos
+rechazos salen sin traducir (lo dicen las piezas 1 y 3; no se volvió a medir
+para este runbook). Ninguna ruta del API escribe una columna que la 0106
+cierre (`need.service.ts`: alta y guardado; `tools/conciliar-territorio.ts`) ni
+borra necesidades o desafíos.
+
+### Paso 0, en sólo lectura y en producción, antes de aplicar
+
+Lo exige el acta (I-25): las cinco abortan y NOMBRAN las filas que violan, y no
+corrigen nada. Se mide antes, en producción, con
+`docs/operaciones/consulta-335-paso-0.sql` (transacción `READ ONLY` que termina
+en `ROLLBACK`; sólo identificadores y recuentos), como superusuario y contra la
+base `vt`:
+
+```bash
+ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' < docs/operaciones/consulta-335-paso-0.sql
+```
+
+| Bloque | Para | Tiene que salir |
+|---|---|---|
+| D1 | 0102: desafíos colgados de una necesidad de otra organización | 0 |
+| D2 | 0103: necesidades con más de un desafío | 0 |
+| D3 | 0104: documentos de una necesidad de otra organización | 0 |
+| D5 | 0105: historia (cinco tablas) que nombra una necesidad de otra organización | `cruzadas` 0 en las cinco; las huérfanas no abortan (I-20) |
+| D6 | 0106: propietario de `need` y `challenge`, columnas de `need`, quién concedió qué | ver abajo |
+
+D6 decide **cómo** se aplica la 0106. Si `need` o `challenge` no son de
+`vt_migrator`, las cinco abortan por su cable trampa y van **a mano como
+superusuario, con su recibo** (§4.2). Las columnas de `need` tienen que ser
+exactamente las catorce que la 0106 clasifica; una de más o de menos la hace
+abortar. Y una concesión hecha por un rol que no es el propietario (columna
+`concedio`), una de escritura a `PUBLIC`, o una directa a `vt_app` o a otro
+miembro de `vt_app_runtime`, también: el propietario no revoca lo que concedió
+otro, ni con aviso (N-2). Esa concesión la revoca antes, a mano, quien la hizo.
+Y la última consulta de D6 lista `vt_app_runtime` y todo rol que actúa como él
+(el de login del API, `vt_app`: si su `SET ROLE` falla, `apps/api/src/db/pool.ts`
+sigue con la conexión como ese rol). `puerta_del_propietario` tiene que salir
+`false` en todas las filas: uno que sea superusuario, tenga BYPASSRLS o sea
+miembro del propietario de `need` o `challenge` borra y reescribe por esa puerta
+(A8 del CONTRA de la pieza 4), y la postcondición de la 0106 aborta
+nombrándolo. Se corrige antes de la ventana (`REVOKE` de la membresía o
+`ALTER ROLE … NOBYPASSRLS`), nunca relajando la regla.
+
+Lo que no sale en 0 no se arregla en la ventana: es del dueño (I-25), y la
+ventana se aplaza.
+
+### Después de la 0102 y la 0104: mover una necesidad de organización
+
+> OBS-2 del CONTRA de la pieza 2, corregido por el CONTRA de la pieza 4.
+> Medido el 15-10 sobre clones con las 92.
+
+`challenge (need_id, organization_id)` y `file_asset (need_id, organization_id)`
+apuntan a `need (id, organization_id)` con claves compuestas, sin acción. Desde
+entonces:
+
+- `UPDATE need SET organization_id = …` **suelto** falla con 23503 si la
+  necesidad tiene un desafío o un documento, también como superusuario.
+- **Se hace SÓLO como superusuario (o un rol con BYPASSRLS)**, con
+  `docs/operaciones/mover-necesidad-de-organizacion.sql`. Como propietario no
+  sirve, por el `FORCE` (CONTRA de la pieza 4, medido sobre un clon): como
+  `vt_migrator` sin inquilino, `UPDATE 0` y luego `COMMIT` sin mover nada (un
+  verde falso); con el inquilino de origen, lo rechaza el `WITH CHECK`.
+
+  ```bash
+  ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v necesidad=<uuid> -v nueva=<uuid>' \
+    < docs/operaciones/mover-necesidad-de-organizacion.sql
+  ```
+
+  En una transacción: apaga `challenge_quien_revisa_solo_decide` («Un desafío
+  no cambia de organización»), mueve la necesidad, sus desafíos y sus
+  documentos en UNA sentencia (las claves compuestas se comprueban al final de
+  ella) y vuelve a encender el disparador. Un `DO` **aborta** si quien lo corre
+  no es superusuario ni tiene BYPASSRLS, si la necesidad no existe, o si alguno
+  de los tres `UPDATE` no tocó exactamente lo esperado (1 necesidad, y todos
+  los desafíos y documentos contados antes). Medido el 15-10 sobre un clon:
+
+  | Quién | Resultado |
+  |---|---|
+  | superusuario | mueve necesidad, desafío y documento; disparador encendido |
+  | `vt_migrator` sin inquilino | aborta («no es superusuario ni tiene BYPASSRLS»); nada se mueve, sin `COMMIT` |
+  | `vt_migrator` con el inquilino de origen | aborta igual; sin la comprobación del rol, lo rechaza el `WITH CHECK` |
+  | mutación: un `UPDATE` que no toca los documentos | aborta («0 de 1 documento(s)») |
+
+- La otra vía es retirar las dos claves a mano y volver a crearlas, que es una
+  migración, no una corrección.
+- **La historia no se mueve sola.** Las filas de `audit_event`,
+  `ai_interaction`, `field_origin`, `meeting` y `knowledge_asset` que nombran
+  la necesidad se quedan con la organización vieja. Moverlas o no es una
+  decisión (I-20, I-25), no un paso de este procedimiento.
+- La aplicación no puede hacer nada de esto: desde la 0106 no tiene `UPDATE`
+  sobre `need.organization_id`.
+
+### Después de la 0105: los guiones sin inquilino
+
+Todo guion que escriba historia de una necesidad (`audit_event`,
+`ai_interaction`, `field_origin`, `meeting` o `knowledge_asset` con tipo
+`need`) **sin inquilino** se rechaza: el disparador lee `need` con la RLS de
+quien escribe, y sin inquilino no ve ninguna necesidad (23503,
+`<tabla>_sujeto_need_valido`). Incluye a `vt_migrator`. Un guion de
+`scripts/datos/*` que lo necesite fija `vt.organization_id` organización a
+organización, como la 0082. Hoy ninguno lo hace: los dos de `scripts/datos/`
+(#359) escriben `audit_event` de tipo `membership` y `organization`, no `need`.
+El que se escriba después se ensaya antes sobre la copia.
+
+### Después de la 0106: borrar una necesidad o un desafío
+
+La aplicación ya no borra ninguno de los dos (I-21). Si alguna vez hay que
+borrar, lo hace el propietario, a mano, con el inquilino de la organización
+(por el `FORCE`, sin él no ve ninguna fila) y con su constancia en el LEDGER.
+La historia que la nombraba se queda (I-20).
+
+---
+
 ## `vt_schema_migration`: qué es y qué se hace con ella
 
 Producción tiene una tabla `vt_schema_migration(name, sha256, applied_at)` que

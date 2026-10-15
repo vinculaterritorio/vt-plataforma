@@ -6,7 +6,7 @@
 -- aislamiento falla en silencio cuando falla.
 -- Se ejecuta como vt_app_runtime. Cualquier fallo aquí bloquea la liberación.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 61 PASA en 20 casos
+-- juez: al menos 62 PASA en 21 casos
 
 \set ON_ERROR_STOP on
 SET ROLE vt_app_runtime;
@@ -92,14 +92,40 @@ BEGIN;
     ELSE 'FALLA VT-TST-VS01-015a'
   END AS resultado FROM intento;
 
+COMMIT;
+
+-- Desde la 0106 (#335, SB-6; I-21) el rol de la aplicación NO tiene DELETE sobre
+-- `need`: el borrado lo frena el PRIVILEGIO antes que la política. 015b lo mide
+-- por SQLSTATE y mensaje (42501 «permission denied», no «row-level security»).
+-- La política de borrado se sigue midiendo en 015c con el propietario, que
+-- conserva el DELETE y, por FORCE, está sujeto a ella.
+BEGIN;
+  SELECT set_config('vt.organization_id', (SELECT id::text FROM organization WHERE legal_name='Org A'), true);
+  SAVEPOINT intento;
+  DO $$
+  BEGIN
+    BEGIN
+      DELETE FROM need WHERE title = 'Necesidad privada de B';
+      RAISE EXCEPTION 'FALLA VT-TST-VS01-015b — el rol de la aplicación tiene DELETE sobre need';
+    EXCEPTION WHEN insufficient_privilege THEN
+      IF SQLERRM NOT LIKE 'permission denied for table need%' THEN
+        RAISE;
+      END IF;
+    END;
+  END
+  $$;
+  SELECT 'PASA  VT-TST-VS01-015b (DELETE sobre need: el rol de la aplicación no tiene el privilegio, 42501)' AS resultado;
+  ROLLBACK TO SAVEPOINT intento;
+
+  SET LOCAL ROLE vt_migrator;
   WITH intento AS (
     DELETE FROM need WHERE title = 'Necesidad privada de B' RETURNING 1
   )
   SELECT CASE WHEN count(*) = 0
-    THEN 'PASA  VT-TST-VS01-015b (DELETE sobre fila de B no afecta ninguna fila)'
-    ELSE 'FALLA VT-TST-VS01-015b'
+    THEN 'PASA  VT-TST-VS01-015c (DELETE del propietario con contexto de A sobre fila de B: la política no deja borrar ninguna)'
+    ELSE 'FALLA VT-TST-VS01-015c (el propietario con contexto de A borró la fila de B)'
   END AS resultado FROM intento;
-COMMIT;
+ROLLBACK;
 
 -- ---------------------------------------------------------------------------
 \echo 'ADR-043 — vt_app_runtime no puede ejecutar DDL ni desactivar RLS'
@@ -225,12 +251,12 @@ SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Borrador de C') = 0
  ORDER BY o.org, a.alcance;
 
 \echo '327-A4 — NADIE ESCRIBE una necesidad ajena, la lea o no: modificarla, cambiarle el estado, apropiársela y borrarla'
--- El borrado admite DOS respuestas y no «cualquier cosa que no sea aceptado»:
--- 'cero' (la RLS deja la fila fuera; es lo que pasa hoy, el rol tiene DELETE) o
--- 'rechazado-permiso' (si un día se le retira). Un 'rechazado-23503' —la RLS
--- dejó pasar el borrado y lo frenó la clave de un desafío o de un documento—
--- es una FALLA.
-SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'cero' AND x.borrado IN ('cero', 'rechazado-permiso')
+-- Desde la 0106 (#335, SB-5 y SB-6; I-21) el rol de la aplicación no tiene
+-- DELETE sobre need ni UPDATE de `organization_id`: apropiársela y borrarla los
+-- frena el PRIVILEGIO ('rechazado-permiso'), antes que la política. 'cero' es
+-- ahora una FALLA: querría decir que el privilegio volvió. Modificar el título
+-- y el estado siguen concedidos a la dueña y los frena la política ('cero').
+SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'rechazado-permiso' AND x.borrado = 'rechazado-permiso'
   THEN 'PASA  327-A4 ' || x.org || ', alcance «' || x.alcance || '»: no la modifica, no le cambia el estado, no se la apropia y no la borra'
   ELSE 'FALLA 327-A4 ' || x.org || ', alcance «' || x.alcance || '»: título=' || x.titulo || ' estado=' || x.estado
        || ' dueña=' || x.duena || ' borrado=' || x.borrado END AS resultado

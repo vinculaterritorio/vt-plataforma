@@ -318,9 +318,11 @@ SELECT pg_temp.veredicto(pg_temp.intento(:'UNI_N', 'region', e.sentencia) = ANY 
         format('UPDATE need SET title = %L WHERE id = %L', 'reescrita', :'N_CONV')),
     (2, 'no le cambia el estado: 0 filas', ARRAY['cero'],
         format('UPDATE need SET status = %L WHERE id = %L', 'draft', :'N_CONV')),
-    (3, 'no se la apropia: 0 filas', ARRAY['cero'],
+    -- Desde la 0106 (#335, SB-5) `organization_id` no está en el UPDATE de la
+    -- aplicación ni para la dueña: lo frena el privilegio, antes que la política.
+    (3, 'no se la apropia: sin privilegio sobre organization_id', ARRAY['rechazado-permiso'],
         format('UPDATE need SET organization_id = vt_current_org() WHERE id = %L', :'N_CONV')),
-    (4, 'no la borra', ARRAY['cero', 'rechazado-permiso'],
+    (4, 'no la borra: sin DELETE (0106, I-21)', ARRAY['rechazado-permiso'],
         format('DELETE FROM need WHERE id = %L', :'N_CONV')),
     (5, 'no crea una necesidad en la empresa: lo rechaza la RLS', ARRAY['rechazado-rls'],
         format('INSERT INTO need (organization_id, created_by, title) VALUES (%L, %L, %L)', :'EMP_N', :'IDENT', 'colada')),
