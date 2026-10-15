@@ -92,6 +92,14 @@
 --     que se escribe en el ítem (I-20, igual que la 0105 y la 0107). Mover el
 --     DOCUMENTO del ítem sí lo frena la 0107 cuando su sujeto es ese ítem, que
 --     es como lo escribe el API.
+--   · Mover una NECESIDAD de organización (superusuario) con un ítem que
+--     apunta a un documento de esa necesidad (sólo posible por SQL: el API
+--     apunta al documento del ítem) deja el ítem cruzado sin aviso: la 0107 no
+--     mira documentos de necesidad y esta sólo mira al escribir el ítem. Lo
+--     frena el guion `docs/operaciones/mover-necesidad-de-organizacion.sql`,
+--     que cuenta esos ítems y aborta (CONTRA de #375, OBS-2). Con un entregable
+--     cuya evidencia es documento de la necesidad, la clave compuesta hace
+--     abortar el movimiento (OBS-1). Qué se hace con esas filas, el dueño.
 --   · Que `deliverable.organization_id` sea la de su proyecto no lo exige la
 --     base (la clave a `project` es llana): es otra barrera, fuera de #375.
 --   · Que el documento del ítem tenga por sujeto ESE ítem tampoco: aquí sólo
