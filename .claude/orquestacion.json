@@ -91,7 +91,7 @@
       "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0111",
+    "siguiente_libre": "0113",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
@@ -131,7 +131,7 @@
     "0097": {
       "issue": 355,
       "quien": "agente backend",
-      "estado": "reservada el 14-10: relación de observación del gobierno regional (opción B del concilio del 14-10)"
+      "estado": "reservada el 14-10: relación de observación del gobierno regional (opción B del concilio del 14-10) · LIBERADA el 15-10 sin usar: #355 toma la 0112 (el número no se reutiliza)"
     },
     "0098": {
       "issue": 357,
@@ -200,6 +200,16 @@
       "issue": 377,
       "quien": "agente backend (sesión claude/lucid-gates-58krcc-377)",
       "estado": "reservada el 15-10: I-28 — convenio y postulación sólo enlazan un proyecto de su organización; entra RETENIDA, detrás de 0099–0109"
+    },
+    "0111": {
+      "issue": 314,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-314)",
+      "estado": "reservada el 15-10: I-30, la postulación a prácticas fija identidad y contenido y cada parte sólo su transición; entra RETENIDA"
+    },
+    "0112": {
+      "issue": 355,
+      "quien": "agente backend",
+      "estado": "reservada el 15-10: I-29, relación regional_observation y lectura del gobierno regional; entra RETENIDA"
     }
   },
   "produccion": {
