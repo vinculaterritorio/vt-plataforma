@@ -292,7 +292,9 @@ ALTER TABLE funding_application_item FORCE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------------
 -- 4. Postcondición sobre el catálogo, por VALORES EXACTOS (nada de LIKE):
---    el disparador (`pg_get_triggerdef`, encendido), la función (`md5(prosrc)`,
+--    el disparador (`pg_get_triggerdef`, encendido, y atado por `tgfoid` a
+--    `public.vt_file_asset_sujeto_valido()`: el texto del catálogo no dice el
+--    esquema si está en el search_path), la función (`md5(prosrc)`,
 --    de invocador, plpgsql, sin `SET` propio, devolviendo trigger) y los dos
 --    CHECK de los que depende. Si se cambia el cuerpo, su md5 se recalcula aquí.
 -- ---------------------------------------------------------------------------
@@ -314,6 +316,7 @@ BEGIN
                   WHERE t.tgrelid = 'public.file_asset'::regclass
                     AND t.tgname = 'file_asset_sujeto_valido' AND NOT t.tgisinternal
                     AND t.tgenabled = 'O'
+                    AND t.tgfoid = 'public.vt_file_asset_sujeto_valido()'::regprocedure
                     AND pg_get_triggerdef(t.oid) =
                         'CREATE TRIGGER file_asset_sujeto_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON public.file_asset FOR EACH ROW WHEN (((new.subject_type IS NOT NULL) AND (new.need_id IS NULL))) EXECUTE FUNCTION vt_file_asset_sujeto_valido()') THEN
     RAISE EXCEPTION '0107: postcondición: el disparador file_asset_sujeto_valido no existe, está apagado o no es exactamente el escrito.';
