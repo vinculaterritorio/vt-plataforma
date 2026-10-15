@@ -137,7 +137,9 @@ describe("ChallengeMatching — RF-004", () => {
     // y alguien esperaría una respuesta que ya no puede llegar.
     candidatos.mockResolvedValue([]);
     render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
-    await waitFor(() => expect(caducar).toHaveBeenCalled());
+    // #368: las de ESE desafío, por la ruta que alcanza lo que la Secretaría
+    // Técnica envió en nombre de la empresa.
+    await waitFor(() => expect(caducar).toHaveBeenCalledWith("ch-1"));
     expect(candidatos).toHaveBeenCalled();
   });
 
@@ -673,6 +675,33 @@ describe("ChallengeMatching — #352, la empresa en lectura", () => {
     render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
     await screen.findByTestId("cand-c-lista");
     expect(caducar).toHaveBeenCalledTimes(1);
+    expect(caducar).toHaveBeenCalledWith("ch-1");
+  });
+
+  it("#368 O2: la empresa en lectura lee «vencida» la que el API proyecta vencida, y no se le ofrece responderla aunque sea suya", async () => {
+    candidatos.mockResolvedValue([{ ...invitado("expirada"), invitationToOwnOrganization: true }] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    expect(within(fila).getByText(/invitación vencida/)).toBeDefined();
+    expect(within(fila).queryByRole("button", { name: /Aceptar la invitación|Rechazar la invitación|Invitar de nuevo/ })).toBeNull();
+    expect(caducar).not.toHaveBeenCalled();
+  });
+
+  it("#368: la vencida, ya materializada, llega «expirada» y se ofrece «Invitar de nuevo»; mientras figure «enviada», no", async () => {
+    // El síntoma de #368: la Secretaría Técnica veía «enviada» una invitación
+    // vencida que envió en nombre de la empresa, porque nadie la materializaba,
+    // y la fila no le ofrecía volver a invitar. Caducar va ANTES de listar.
+    candidatos.mockResolvedValue([invitado("expirada")] as never);
+    const { unmount } = render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    expect(within(fila).getByRole("button", { name: "Invitar de nuevo" })).toBeDefined();
+    expect(caducar.mock.invocationCallOrder[0]).toBeLessThan(candidatos.mock.invocationCallOrder[0]);
+    unmount();
+
+    candidatos.mockResolvedValue([invitado("enviada")] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    const sinCaducar = await screen.findByTestId("cand-cand-1");
+    expect(within(sinCaducar).queryByRole("button", { name: "Invitar de nuevo" })).toBeNull();
   });
 
   for (const [codigo, frase, queHacer] of [

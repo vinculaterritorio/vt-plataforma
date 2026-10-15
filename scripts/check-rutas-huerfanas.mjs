@@ -74,7 +74,17 @@ export const SIN_PANTALLA = new Map([
    * arreglar el lector --su camino real no lleva el prefijo `challenges`-- y
    * resultó que el front SÍ lo llama. No hacía falta declararla: hacía falta leer
    * bien.
+   *
+   * Y volvió el 15-10-2026 (#368), esta vez con razón: la pantalla de quien
+   * gestiona el matching llama ahora a la ruta POR DESAFÍO, que alcanza lo que
+   * la Secretaría Técnica envía en nombre de la empresa (0101). La global queda
+   * sin llamador.
    */
+  [
+    "POST /collaboration-invitations/actions/expire-overdue",
+    "#368 · la pantalla llama a la ruta por desafío (POST /challenges/:id/collaboration-invitations/actions/expire-overdue); " +
+      "la global se conserva para una web desplegada antes de #368 —sin ella, su llamada daría 404— y su retiro lo decide el concilio",
+  ],
   [
     "GET /auth/callback",
     "vuelta del ingreso OIDC: la llama el navegador redirigido por el proveedor de identidad, no una pantalla",

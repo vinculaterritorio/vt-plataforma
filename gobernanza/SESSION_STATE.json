@@ -1,10 +1,10 @@
 {
   "proyecto": "VinculaTerritorio",
-  "actualizado": "2026-10-15 (L-223 · #358, #352 y #353 en claude/lucid-gates-58krcc-353; 0099 y 0100 retenidas; sin mezclar)",
-  "rama": "claude/lucid-gates-58krcc-353",
+  "actualizado": "2026-10-15 (L-224 · #368 en claude/lucid-gates-58krcc-368, apilada sobre #369; 0099, 0100 y 0101 retenidas; sin mezclar)",
+  "rama": "claude/lucid-gates-58krcc-368",
   "sha": "79a5e33d608139ea815003665c1e9a9620148461",
   "pr": null,
-  "modulo_en_curso": "#352 (web de matching de la Secretaría Técnica) en construcción por un agente frontend en su árbol (rama claude/352, sin entregar al cerrar la sesión). #358 la construye OTRA sesión en origin/claude/lucid-gates-58krcc (reservó la 0099 sólo en su rama). Al retomar: mirar si claude/352 tiene commits, hacer CONTRA y puerta, integrar y cerrar; después #353 y luego #358.",
+  "modulo_en_curso": "#368 entregada en claude/lucid-gates-58krcc-368 (PR apilado sobre #369). Pendiente: integrar #369 y luego #368; aplicar 0099→0100→0101 en producción con orden del dueño.",
   "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
   "wip": 1,
   "bounded_loop_max": 3,

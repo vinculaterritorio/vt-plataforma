@@ -68,8 +68,14 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         por `capacidades-http.test.ts`. De 210: 200 + 6 + 4, ninguna fuera,
  *         ninguna «sólo vacía». MEDIDO: es la cifra que imprimió la corrida
  *         completa sobre `main` (`9d0bc33`), que salió en rojo por decir 199.
+ *   201 · 15-10-2026 (#368): SUBE con una operación nueva,
+ *         `POST /challenges/{id}/collaboration-invitations/actions/expire-overdue`
+ *         (`expireOverdueChallengeInvitations`), validada con filas por
+ *         `m04-la-secretaria-tecnica-vence-lo-que-envia-http.test.ts`. De 211:
+ *         201 + 6 + 4. MEDIDO: es la cifra que imprimió la puerta sobre la rama
+ *         de #368, que salió en rojo por decir 200.
  */
-const VALIDADAS = 200;
+const VALIDADAS = 201;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

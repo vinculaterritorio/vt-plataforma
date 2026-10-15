@@ -988,7 +988,9 @@ BEGIN;
   SELECT pg_temp.debe_quedar(
            (SELECT string_agg(cmd, ',' ORDER BY cmd) FROM pg_policies
              WHERE tablename = 'collaboration_invitation' AND policyname LIKE '%quien\_gestiona\_el\_matching'),
-           'INSERT,SELECT', 'MAT-14b', 'sobre las invitaciones, lee e inserta; no actualiza ni borra') AS resultado;
+           -- Desde la 0101 (#368), un UPDATE: sólo vencer lo vencido (lo mide
+           -- m04-la-secretaria-tecnica-vence-lo-que-envia.sql). Ni borra.
+           'INSERT,SELECT,UPDATE', 'MAT-14b', 'sobre las invitaciones, lee, inserta y sólo vence lo vencido (0101); no borra') AS resultado;
   SELECT pg_temp.debe_quedar(
            (SELECT string_agg(cmd, ',' ORDER BY cmd) FROM pg_policies
              WHERE tablename = 'match_candidate' AND policyname LIKE '%quien\_gestiona\_el\_matching'),

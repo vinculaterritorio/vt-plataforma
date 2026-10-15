@@ -4699,8 +4699,9 @@ paths:
       summary: Marcar como 'expirada' toda invitación enviada y vencida de la organización
       # #353: de quien gestiona el matching (match.manage). La empresa ya no la
       # llama (403); la vigencia de una invitación la sigue dando el reloj
-      # (0014, 0089). Que la Secretaría Técnica materialice las invitaciones de
-      # los desafíos que gestiona es #368: hoy caduca sólo las de su organización.
+      # (0014, 0089). Caduca sólo las de la organización del contexto: lo que la
+      # Secretaría Técnica envió en nombre de una empresa lo vence la ruta por
+      # desafío (#368, 0101), que es la que llama la pantalla.
       x-vt-policy: match.manage
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       responses:
@@ -4713,6 +4714,36 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "409":
+          description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /challenges/{id}/collaboration-invitations/actions/expire-overdue:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [matching]
+      operationId: expireOverdueChallengeInvitations
+      summary: Marcar como 'expirada' toda invitación enviada y vencida de ESE desafío
+      # #368 (0101). Por el camino de quien llama: el operador dueño sobre lo
+      # suyo, o la Secretaría Técnica que gestiona el matching del desafío
+      # PUBLICADO de una organización de su región, con el alcance de matching.
+      # Las invitaciones que ella envía son de la empresa dueña; la base sólo
+      # le deja pasarlas de 'enviada' vencida a 'expirada', sin tocar nada más.
+      x-vt-policy: match.manage
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      responses:
+        "200":
+          description: Cuántas se caducaron (0 si no había ninguna vencida)
+          content:
+            application/json: {schema: {type: object, required: [expired], properties: {expired: {type: integer, minimum: 0}}}}
+        "400":
+          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.match.manage"}
+        "404":
+          description: "Desafío inexistente, no visible o cuyo matching no gestiona la organización activa (otra región, ajeno, no publicado) — VT_NOT_FOUND, indistinguible. También un id de ruta que no es uuid."
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: Idempotency-Key en curso o reutilizada con otro cuerpo — VT_CONFLICT
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -7554,7 +7585,7 @@ components:
         shortlistedAt: {type: string, format: date-time, nullable: true}
         discardedReason: {type: string, nullable: true}
         invitationId: {type: string, format: uuid, nullable: true}
-        invitationStatus: {type: string, enum: [enviada, aceptada, rechazada, expirada], nullable: true}
+        invitationStatus: {type: string, enum: [enviada, aceptada, rechazada, expirada], nullable: true, description: "Estado de la última invitación TAL COMO SE LEE (#368): una enviada cuyo plazo pasó sale expirada aunque nadie la haya materializado. Leer no escribe."}
         invitationExpiresAt: {type: string, format: date-time, nullable: true}
         invitationRespondedBy:
           type: string

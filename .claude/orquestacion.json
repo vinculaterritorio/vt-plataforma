@@ -91,7 +91,7 @@
       "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0101",
+    "siguiente_libre": "0102",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
@@ -149,6 +149,12 @@
       "quien": "agente backend (sesión claude/lucid-gates-58krcc-353, carril asignado por el dueño 14-10)",
       "estado": "reservada el 14-10: el corte — la empresa lee la lista corta y las invitaciones; gestiona la Secretaría Técnica",
       "fichero": "0100_la_empresa_lee_su_matching.sql"
+    },
+    "0101": {
+      "issue": 368,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-368)",
+      "estado": "reservada el 15-10: la ST materializa el vencimiento de las invitaciones que envía (enviada → vencida, sólo vencidas, bajo alcance matching)",
+      "fichero": "0101_la_secretaria_tecnica_vence_lo_que_envia.sql"
     }
   },
   "produccion": {

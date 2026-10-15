@@ -97,12 +97,14 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
  * operador, se prueba el gestionado. Si tampoco hay fila, el 404 es el mismo,
  * palabra por palabra, que el de algo que no existe.
  *
- * Las operaciones que lo declaran son seis: buscar compatibles, proponer,
- * listar candidatos, poner en lista corta, descartar e invitar. NO lo declaran
- * responder ni caducar invitaciones: la 0095 no le abre al operador ninguna
- * escritura sobre una invitación ya enviada (no hay política de UPDATE para
- * él), responder es sólo de la invitada (I-19, #357; la 0098 lo exige en la
- * base), y para él esas rutas siguen siendo las de su organización.
+ * Las operaciones que lo declaran son siete: buscar compatibles, proponer,
+ * listar candidatos, poner en lista corta, descartar, invitar y —desde #368
+ * (0101)— dar por vencidas las invitaciones vencidas de ESE desafío
+ * (`caducarVencidasDelDesafio`). NO lo declara responder: es sólo de la
+ * invitada (I-19, #357; la 0098 lo exige en la base). La ruta global de
+ * caducar (`caducarVencidas`) sigue siendo la de su organización, sin alcance.
+ * De una invitación ajena, la 0101 sólo le deja pasar `enviada` vencida a
+ * `expirada`, sin tocar ninguna otra columna.
  *
  * Lo que escribe el operador queda a nombre de la DUEÑA del desafío
  * (`organization_id`, leído de la base bajo RLS, nunca del cliente) y de la
@@ -212,11 +214,22 @@ const conElCandidato = async <T>(
 };
 
 /**
+ * #368 (concilio, O2). El estado de una invitación TAL COMO SE LEE: una
+ * `enviada` cuyo plazo pasó se devuelve `expirada`, la haya materializado
+ * alguien o no. Proyección, no escritura: la vigencia la da el reloj (0014,
+ * 0089), y sin esto la empresa en lectura —que no escribe (0100)—, o la de un
+ * desafío cerrado —que ya nadie gestiona—, leían «enviada» una que venció.
+ * `now()` es el de la sentencia, el mismo que usa la RLS de la invitada.
+ */
+const ESTADO_PROYECTADO = (alias: string): string =>
+  `CASE WHEN ${alias}.status = 'enviada' AND ${alias}.expires_at <= now() THEN 'expirada' ELSE ${alias}.status END`;
+
+/**
  * Lo que una invitada lee de SU invitación. Ni el candidato ni quién la envió.
  * De quién la respondió, sólo el LADO (`responded_side`): la persona
  * (`responded_by`) no se trae, para que no pueda salir.
  */
-const INVITACION_RECIBIDA = `SELECT i.id, i.challenge_id, i.status, i.message, i.sent_at, i.expires_at,
+const INVITACION_RECIBIDA = `SELECT i.id, i.challenge_id, ${ESTADO_PROYECTADO("i")} AS status, i.message, i.sent_at, i.expires_at,
             i.responded_at, i.response_note, i.responded_side, i.capability_id, k.title AS capability_title
        FROM collaboration_invitation i
        LEFT JOIN capability k ON k.id = i.capability_id`;
@@ -1271,6 +1284,41 @@ export const caducarVencidas = async (tx: Tx, ctx: RequestContext): Promise<numb
     return filas.length;
   });
 
+/**
+ * #368. La misma salida de RF-007, acotada a UN desafío y por el camino que le
+ * toca a quien llama (`enElMatchingDelDesafio`): el propio —el operador dueño,
+ * con el inquilino— o, para la Secretaría Técnica que gestiona el matching de
+ * un desafío ajeno, con el alcance de matching declarado. Las invitaciones que
+ * envía la Secretaría Técnica son de la empresa dueña (`organization_id`), y
+ * la ruta global, que corre con el inquilino, no las alcanzaba: quedaban
+ * «enviada» con el plazo pasado y la pantalla no ofrecía «Invitar de nuevo».
+ *
+ * La base decide qué alcanza (0101): una invitación `enviada` cuyo plazo pasó,
+ * de un desafío publicado cuyo matching se gestiona, y sólo hacia `expirada`.
+ * Un desafío que no se alcanza por ningún camino es el mismo 404 que uno que no
+ * existe. `expires_at <= now()` es el reloj de la base, como en la política.
+ *
+ * Sin evento de bitácora, como la ruta global: no lo decide nadie, lo marca el
+ * reloj. Devuelve cuántas quedaron vencidas.
+ */
+export const caducarVencidasDelDesafio = async (
+  tx: Tx,
+  ctx: RequestContext,
+  challengeId: string,
+): Promise<number> =>
+  enElMatchingDelDesafio(tx, ctx, challengeId, async (t) => {
+    const filas = rows(
+      await t.query(
+        `UPDATE collaboration_invitation
+            SET status = 'expirada'
+          WHERE challenge_id = $1 AND status = 'enviada' AND expires_at <= now()
+        RETURNING id`,
+        [challengeId],
+      ),
+    );
+    return filas.length;
+  });
+
 export const listarCandidatos = async (
   tx: Tx,
   ctx: RequestContext,
@@ -1330,7 +1378,8 @@ export const listarCandidatos = async (
            LEFT JOIN capability c   ON c.id = mc.capability_id
            LEFT JOIN organization o ON o.id = c.organization_id
            LEFT JOIN LATERAL (
-                  SELECT ci.id, ci.status, ci.expires_at, ci.responded_side, ci.invited_organization_id
+                  SELECT ci.id, ${ESTADO_PROYECTADO("ci")} AS status, ci.expires_at, ci.responded_side,
+                         ci.invited_organization_id
                     FROM collaboration_invitation ci
                    WHERE ci.candidate_id = mc.id
                    ORDER BY ci.sent_at DESC, ci.id DESC

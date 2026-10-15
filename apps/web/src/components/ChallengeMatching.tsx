@@ -184,7 +184,11 @@ export function ChallengeMatching({
       // Sólo quien GESTIONA (H2 del CONTRA de #352): es una escritura de
       // `match.manage`, que desde #353 es de la Secretaría Técnica (a la
       // empresa le respondería 403), y la lectura no escribe nada al abrir.
-      if (gestiona) await expireOverdueInvitations().catch(() => undefined);
+      //
+      // Por ESTE desafío (#368): la ruta por desafío alcanza también lo que la
+      // Secretaría Técnica envió en nombre de la empresa (0101), y sin eso la
+      // vencida seguía «enviada» y no se ofrecía «Invitar de nuevo».
+      if (gestiona) await expireOverdueInvitations(challengeId).catch(() => undefined);
       await recargar();
       setError(null);
       setFallo(null);
@@ -193,7 +197,7 @@ export function ChallengeMatching({
     } finally {
       setLoading(false);
     }
-  }, [recargar, gestiona]);
+  }, [recargar, gestiona, challengeId]);
 
   useEffect(() => {
     void cargar();
