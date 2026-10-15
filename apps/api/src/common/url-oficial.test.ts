@@ -23,11 +23,11 @@ describe("url-oficial", () => {
     for (const v of [
       "https://a.cl/a b",
       "https://a.cl/a\u0085b",
-      "https://a.cl/a b",
-      "https://a.cl/a​b",
-      "https://a.cl/a b",
+      "https://a.cl/a\u00a0b",
+      "https://a.cl/a\u200bb",
+      "https://a.cl/a\u2028b",
       "https://a.cl/a\u0000b",
-      "https://a.cl/a﻿b",
+      "https://a.cl/a\ufeffb",
       "https://ana@a.cl/x",
       "https://ana:clave@a.cl/x",
       `https://a.cl/${"a".repeat(2100)}`,
