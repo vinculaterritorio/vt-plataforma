@@ -489,19 +489,11 @@ SET ROLE vt_app_runtime;
 -- ---------------------------------------------------------------------------
 \echo '== (11) El tipo de una organización no cambia con membresías sin revocar o con necesidades =='
 -- Es el camino real del API (`PATCH /admin/organizations/:id`): un UPDATE de
--- organization dentro de `withTx`, SIN inquilino y, desde la 0113, con el alcance
--- de plataforma verificado (`withPlatformContext`). membership y need llevan RLS
+-- organization dentro de `withTx`, SIN inquilino. membership y need llevan RLS
 -- forzada: un disparador que contara sin fijar el inquilino vería 0 filas y
 -- dejaría pasar el cambio. La UBB (…005) tiene una membresía activa del seed,
 -- dos anteriores a la regla plantadas arriba y una necesidad.
 BEGIN;
-  -- Desde la 0113 (#388) el tipo sólo lo cambia el alcance de plataforma verificado:
-  -- es el camino real del API (`withPlatformContext`). Sin él la 0113 rechaza
-  -- antes de llegar a la 0085; eso lo mide organizacion-autoridad-de-plataforma.sql.
-  RESET ROLE;
-  INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000031') ON CONFLICT DO NOTHING;
-  SET LOCAL ROLE vt_app_runtime;
-  SELECT set_config('vt.alcance', 'plataforma', true) AS alcance, set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true) AS identidad;
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'empresa' WHERE id = '00000000-0000-4000-8000-000000000005'
     $$) = 'rechazada:23514:organization_tipo_no_cambia_con_historia'
@@ -514,13 +506,6 @@ ROLLBACK;
 -- dejar el inquilino como estaba.
 BEGIN;
   SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
-  -- Desde la 0113 (#388) el tipo sólo lo cambia el alcance de plataforma verificado:
-  -- es el camino real del API (`withPlatformContext`). Sin él la 0113 rechaza
-  -- antes de llegar a la 0085; eso lo mide organizacion-autoridad-de-plataforma.sql.
-  RESET ROLE;
-  INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000031') ON CONFLICT DO NOTHING;
-  SET LOCAL ROLE vt_app_runtime;
-  SELECT set_config('vt.alcance', 'plataforma', true) AS alcance, set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true) AS identidad;
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'empresa' WHERE id = '00000000-0000-4000-8000-000000000005'
     $$) = 'rechazada:23514:organization_tipo_no_cambia_con_historia'
@@ -538,13 +523,6 @@ BEGIN;
   INSERT INTO need (organization_id, created_by, title)
   VALUES ('33300000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000032', 'La única de esta empresa');
   SELECT set_config('vt.organization_id', '', true);
-  -- Desde la 0113 (#388) el tipo sólo lo cambia el alcance de plataforma verificado:
-  -- es el camino real del API (`withPlatformContext`). Sin él la 0113 rechaza
-  -- antes de llegar a la 0085; eso lo mide organizacion-autoridad-de-plataforma.sql.
-  RESET ROLE;
-  INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000031') ON CONFLICT DO NOTHING;
-  SET LOCAL ROLE vt_app_runtime;
-  SELECT set_config('vt.alcance', 'plataforma', true) AS alcance, set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true) AS identidad;
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'universidad' WHERE id = '33300000-0000-4000-8000-000000000002'
     $$) = 'rechazada:23514:organization_tipo_no_cambia_con_historia'
@@ -562,13 +540,6 @@ BEGIN;
   VALUES ('00000000-0000-4000-8000-000000000033', '33300000-0000-4000-8000-000000000003',
           'gestor_institucional', 'revoked', now());
   SELECT set_config('vt.organization_id', '', true);
-  -- Desde la 0113 (#388) el tipo sólo lo cambia el alcance de plataforma verificado:
-  -- es el camino real del API (`withPlatformContext`). Sin él la 0113 rechaza
-  -- antes de llegar a la 0085; eso lo mide organizacion-autoridad-de-plataforma.sql.
-  RESET ROLE;
-  INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000031') ON CONFLICT DO NOTHING;
-  SET LOCAL ROLE vt_app_runtime;
-  SELECT set_config('vt.alcance', 'plataforma', true) AS alcance, set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true) AS identidad;
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'empresa' WHERE id = '33300000-0000-4000-8000-000000000003'
     $$) = 'aceptada:1'

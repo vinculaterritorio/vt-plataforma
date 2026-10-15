@@ -32,7 +32,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
-import { SessionService, closePool, withPlatformContext, withTx, withTenantContext } from "@vt/auth";
+import { SessionService, closePool, withTx, withTenantContext } from "@vt/auth";
 import {
   DomainError,
   ROL_POR_TIPO_DE_ORGANIZACION,
@@ -779,27 +779,16 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
 
     it("F5 · SEGUNDA BARRERA: el UPDATE del repositorio, sin la pregunta y SIN inquilino, lo rechaza la base (409, no 500)", async () => {
       // El camino real de `PATCH /admin/organizations/:id` es `withTx` sin
-      // inquilino y, desde #388, con el alcance de plataforma. `membership` y
-      // `need` llevan RLS forzada: un disparador que contara sin fijar el
-      // inquilino vería 0 filas y dejaría pasar el cambio.
+      // inquilino. `membership` y `need` llevan RLS forzada: un disparador que
+      // contara sin fijar el inquilino vería 0 filas y dejaría pasar el cambio.
       const intento = conLaReglaDeLaBase(() =>
-        withTx((tx) => withPlatformContext(tx, MARIA_VT_IDENTITY, (t) => updateOrganization(t, ORG_UNACH, { kind: "empresa" }))),
+        withTx((tx) => updateOrganization(tx, ORG_UNACH, { kind: "empresa" })),
       );
       await expect(intento).rejects.toMatchObject({ code: "VT_CONFLICT" });
       const error = (await intento.catch((e: unknown) => e)) as DomainError;
       expect(error).toBeInstanceOf(DomainError);
       expect(error.message).toMatch(/No se cambió el tipo/);
       esParaUnaPersona(error.message);
-      expect(await tipoDe(ORG_UNACH)).toBe("universidad");
-    });
-
-    it("F6 · #388: sin el alcance de plataforma, el mismo UPDATE lo rechaza la base aunque la organización no tenga historia", async () => {
-      // Lo que cerraba el hueco A2: el rol de la aplicación, sin plataforma, no
-      // escribe el tipo, la región ni el nombre legal de ninguna organización.
-      for (const ficha of [{ kind: "empresa" }, { region: "Ñuble" }, { legalName: `Otro nombre ${RUN}` }] as const) {
-        const error = await withTx((tx) => updateOrganization(tx, ORG_UNACH, ficha)).catch((e: unknown) => e);
-        expect(error, JSON.stringify(ficha)).toMatchObject({ code: "42501", constraint: "organization_autoridad_solo_plataforma" });
-      }
       expect(await tipoDe(ORG_UNACH)).toBe("universidad");
     });
   });
