@@ -42,7 +42,7 @@
 -- hizo, y dice qué hizo el motor: 'aceptado', 'cero' (la RLS dejó la fila
 -- fuera), 'rechazado-rls', o 'rechazado-<SQLSTATE>-<restricción>'.
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 88 PASA
+-- juez: al menos 89 PASA
 
 \set ON_ERROR_STOP on
 
@@ -618,6 +618,17 @@ SELECT pg_temp.espera('377-Q.convenio-politica-propio', 'sin el disparador: C vi
   pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
     format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L)', :'AG_C', :'P_C')]),
   'aceptado') AS resultado;
+-- La política de CAMBIO, por comportamiento (CONTRA de la 0110): la aplicación
+-- no tiene UPDATE sobre el vínculo, así que se mide con el propietario, al que
+-- la RLS forzada sí alcanza. Con la política en su forma de la 0084 sale
+-- «aceptado».
+RESET ROLE;
+SET LOCAL ROLE vt_migrator;
+SELECT pg_temp.espera('377-Q.convenio-politica-cambio', 'sin el disparador: vt_migrator con el inquilino de C pasa el vínculo de SU convenio al proyecto de A y la política de cambio lo rechaza',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO agreement_project (agreement_id, project_id) VALUES (%L, %L)', :'AG_C', :'P_C'),
+    format('UPDATE agreement_project SET project_id = %L WHERE agreement_id = %L AND project_id = %L', :'P_A', :'AG_C', :'P_C')]),
+  'rechazado-rls') AS resultado;
 RESET ROLE;
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'agreement_project_proyecto_valido') THEN

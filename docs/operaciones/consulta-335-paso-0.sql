@@ -243,8 +243,9 @@ SELECT 'D9 convenios con un proyecto de otra organización (0110)' AS que,
 SELECT 'D9 postulaciones con un proyecto de otra organización (0110)' AS que,
        count(*) FILTER (WHERE fa.organization_id <> p.organization_id) AS cruzados, count(*) AS total
   FROM funding_application fa JOIN project p ON p.id = fa.project_id;
--- D9, para la 0110: sus claves llanas de partida y las dos políticas de la
--- 0084 que recrea. `el_medido` true en las cinco, y que salgan las cinco.
+-- D9, para la 0110: sus claves llanas de partida, las dos políticas de la
+-- 0084 que recrea y la de lectura y la de desvincular, que exige intactas.
+-- `el_medido` true en las siete, que salgan las siete, y `politicas` = 4.
 SELECT 'D9 clave ' || e.nombre AS que,
        COALESCE(pg_get_constraintdef(k.oid) = e.definicion, false) AS el_medido
   FROM (VALUES
@@ -256,12 +257,25 @@ SELECT 'D9 clave ' || e.nombre AS que,
   LEFT JOIN pg_constraint k ON k.conrelid = c.oid AND k.conname = e.nombre
  ORDER BY 1;
 SELECT 'D9 política ' || e.nombre AS que,
-       COALESCE(pg_get_expr(p.polwithcheck, p.polrelid) = '(EXISTS ( SELECT 1
+       COALESCE(pg_get_expr(CASE e.campo WHEN 'check' THEN p.polwithcheck ELSE p.polqual END, p.polrelid) = e.esperado, false) AS el_medido
+  FROM (VALUES
+          ('agreement_project_lo_vincula_la_duena', 'check', '(EXISTS ( SELECT 1
    FROM agreement a
-  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))', false) AS el_medido
-  FROM (VALUES ('agreement_project_lo_vincula_la_duena'), ('agreement_project_lo_cambia_la_duena')) AS e(nombre)
+  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))'),
+          ('agreement_project_lo_cambia_la_duena', 'check', '(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))'),
+          ('agreement_project_lo_desvincula_la_duena', 'qual', '(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))'),
+          ('agreement_project_se_lee_con_su_convenio', 'qual', '(EXISTS ( SELECT 1
+   FROM agreement a
+  WHERE (a.id = agreement_project.agreement_id)))')
+       ) AS e(nombre, campo, esperado)
   LEFT JOIN pg_policy p ON p.polrelid = 'public.agreement_project'::regclass AND p.polname = e.nombre
  ORDER BY 1;
+SELECT 'D9 políticas de agreement_project' AS que, count(*) AS politicas
+  FROM pg_policy WHERE polrelid = 'public.agreement_project'::regclass;
 SELECT 'D9 dueño (0110)' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
        c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
   FROM (VALUES ('project'), ('funding_application'), ('agreement'), ('agreement_project')) AS t(relname)

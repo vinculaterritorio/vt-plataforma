@@ -109,8 +109,14 @@
 --   ALTER TABLE deliverable  DROP CONSTRAINT IF EXISTS deliverable_misma_organizacion_que_su_proyecto;
 --   ALTER TABLE project_risk DROP CONSTRAINT IF EXISTS project_risk_misma_organizacion_que_su_proyecto;
 --   ALTER TABLE project      DROP CONSTRAINT IF EXISTS project_id_org_unica;
+-- Si la 0110 está aplicada, se revierte ANTES la 0110 (su «CÓMO SE
+-- REVIERTE»): `funding_application_proyecto_misma_organizacion` depende de
+-- `project_id_org_unica` y el último DROP fallaría.
 --
--- Idempotente: DROP … IF EXISTS antes de cada alta.
+-- Idempotente: DROP … IF EXISTS antes de cada alta. Con la 0110 aplicada,
+-- volver a aplicar la 0109 falla en el DROP de `project_id_org_unica` (tiene
+-- dependientes) y no toca nada: se revierte antes la 0110 y se aplican las dos
+-- en orden (CONTRA de la 0110, O-2).
 -- =============================================================================
 
 BEGIN;
