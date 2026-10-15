@@ -38,6 +38,13 @@
 -- ninguna ruta escribe historia ajena, y aceptarla dejaba abierto por omisión lo
 -- que P-32 no decidió. Reversa: `CREATE OR REPLACE` con la rama del alcance.
 --
+-- Grafías: `audit_event` y `ai_interaction` no tienen CHECK del tipo, así que
+-- su disparador normaliza (minúsculas, sin espacios ni caracteres de control,
+-- ni U+00A0, U+200B, U+FEFF): `'Need'`, `'NEED'`, `'need '` o `E'need\r'` no lo
+-- esquivan. El recuento de abajo normaliza igual. No se añade un CHECK: cambiaría
+-- filas existentes de otros tipos sin decisión. En las otras tres tablas el CHECK
+-- del tipo ya obliga a `'need'` exacto.
+--
 -- `audit_event` de tipo `need` exige el id (un id nulo no encuentra necesidad);
 -- `ai_interaction` de tipo `need` con id nulo se sigue admitiendo (nulable por
 -- diseño, `usage.service.ts`). Lo que no es de tipo `need` no cambia.
@@ -61,7 +68,8 @@
 --   · `SET LOCAL row_security = off`: lo que la RLS filtraría da ERROR;
 --   · `LOCK … ACCESS EXCLUSIVE` con `lock_timeout` de 10 s antes de mover nada;
 --   · `NO FORCE`, recuento, disparadores, `FORCE` otra vez;
---   · postcondición sobre el catálogo que aborta.
+--   · postcondición sobre el catálogo que aborta, por valores exactos:
+--     `pg_get_triggerdef` de cada disparador y `md5(prosrc)` de cada función.
 -- Mientras corre, NADIE lee ni escribe necesidades ni historia: va RETENIDA,
 -- en la ventana sin tráfico de la 0102 a la 0104 (`RETENIDAS.txt`).
 --
@@ -150,10 +158,10 @@ DECLARE
 BEGIN
   WITH ref AS (
     SELECT 'audit_event'::text AS tabla, e.id::text AS fila, e.organization_id, e.subject_id AS need_id
-      FROM audit_event e WHERE e.subject_type = 'need' AND e.subject_id IS NOT NULL
+      FROM audit_event e WHERE lower(regexp_replace(e.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND e.subject_id IS NOT NULL
     UNION ALL
     SELECT 'ai_interaction', i.id::text, i.organization_id, i.subject_id
-      FROM ai_interaction i WHERE i.subject_type = 'need' AND i.subject_id IS NOT NULL
+      FROM ai_interaction i WHERE lower(regexp_replace(i.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND i.subject_id IS NOT NULL
     UNION ALL
     SELECT 'field_origin', f.subject_id::text || '/' || f.field, f.organization_id, f.subject_id
       FROM field_origin f WHERE f.subject_type = 'need'
@@ -182,9 +190,9 @@ BEGIN
                 'decide el dueño (I-25). La migración no aplica nada.';
   END IF;
 
-  SELECT (SELECT count(*) FROM audit_event e WHERE e.subject_type = 'need' AND e.subject_id IS NOT NULL
+  SELECT (SELECT count(*) FROM audit_event e WHERE lower(regexp_replace(e.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND e.subject_id IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM need n WHERE n.id = e.subject_id))
-       + (SELECT count(*) FROM ai_interaction i WHERE i.subject_type = 'need' AND i.subject_id IS NOT NULL
+       + (SELECT count(*) FROM ai_interaction i WHERE lower(regexp_replace(i.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND i.subject_id IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM need n WHERE n.id = i.subject_id))
        + (SELECT count(*) FROM field_origin f WHERE f.subject_type = 'need'
              AND NOT EXISTS (SELECT 1 FROM need n WHERE n.id = f.subject_id))
@@ -249,13 +257,13 @@ COMMENT ON FUNCTION vt_procedencia_need_valida() IS
 DROP TRIGGER IF EXISTS audit_event_sujeto_need_valido ON audit_event;
 CREATE TRIGGER audit_event_sujeto_need_valido
   BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON audit_event
-  FOR EACH ROW WHEN (NEW.subject_type = 'need')
+  FOR EACH ROW WHEN (lower(regexp_replace(NEW.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need')
   EXECUTE FUNCTION vt_sujeto_need_valido();
 
 DROP TRIGGER IF EXISTS ai_interaction_sujeto_need_valido ON ai_interaction;
 CREATE TRIGGER ai_interaction_sujeto_need_valido
   BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON ai_interaction
-  FOR EACH ROW WHEN (NEW.subject_type = 'need' AND NEW.subject_id IS NOT NULL)
+  FOR EACH ROW WHEN (lower(regexp_replace(NEW.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND NEW.subject_id IS NOT NULL)
   EXECUTE FUNCTION vt_sujeto_need_valido();
 
 DROP TRIGGER IF EXISTS field_origin_sujeto_need_valido ON field_origin;
@@ -285,14 +293,18 @@ ALTER TABLE knowledge_asset FORCE ROW LEVEL SECURITY;
 -- De aquí al COMMIT nada lee filas de estas tablas.
 
 -- ---------------------------------------------------------------------------
--- 4. Postcondición sobre el catálogo. tgtype 23 = por fila (1) + BEFORE (2) +
---    INSERT (4) + UPDATE (16); tres columnas en el UPDATE OF. Las funciones son
---    de invocador y su cuerpo compara la organización SIN rama de alcance.
+-- 4. Postcondición sobre el catálogo, por VALORES EXACTOS (nada de LIKE):
+--    · cada disparador, con `pg_get_triggerdef` igual al texto esperado
+--      (momento, eventos, columnas del UPDATE OF, condición WHEN, función) y
+--      encendido;
+--    · cada función, con `md5(prosrc)` igual al del cuerpo escrito arriba: un
+--      cambio de una letra en el cuerpo —una rama de escape, un comentario—
+--      aborta; de invocador, plpgsql, sin `SET` propio y devolviendo trigger.
+--    Si se cambia el cuerpo de una función, su md5 se recalcula aquí.
 -- ---------------------------------------------------------------------------
 DO $post$
 DECLARE
   esperado   record;
-  hallado    record;
   malos      text := '';
   sin_forzar text;
 BEGIN
@@ -307,28 +319,41 @@ BEGIN
 
   FOR esperado IN
     SELECT * FROM (VALUES
-      ('audit_event',     'audit_event_sujeto_need_valido',          'vt_sujeto_need_valido'),
-      ('ai_interaction',  'ai_interaction_sujeto_need_valido',       'vt_sujeto_need_valido'),
-      ('field_origin',    'field_origin_sujeto_need_valido',         'vt_sujeto_need_valido'),
-      ('meeting',         'meeting_sujeto_need_valido',              'vt_sujeto_need_valido'),
-      ('knowledge_asset', 'knowledge_asset_procedencia_need_valida', 'vt_procedencia_need_valida')
-    ) AS e(tabla, disparador, funcion)
+      ('audit_event', 'audit_event_sujeto_need_valido',
+       'CREATE TRIGGER audit_event_sujeto_need_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON public.audit_event FOR EACH ROW WHEN ((lower(regexp_replace(new.subject_type, ''[[:space:][:cntrl:]\u00a0\u200b\ufeff]''::text, ''''::text, ''g''::text)) = ''need''::text)) EXECUTE FUNCTION vt_sujeto_need_valido()'),
+      ('ai_interaction', 'ai_interaction_sujeto_need_valido',
+       'CREATE TRIGGER ai_interaction_sujeto_need_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON public.ai_interaction FOR EACH ROW WHEN (((lower(regexp_replace(new.subject_type, ''[[:space:][:cntrl:]\u00a0\u200b\ufeff]''::text, ''''::text, ''g''::text)) = ''need''::text) AND (new.subject_id IS NOT NULL))) EXECUTE FUNCTION vt_sujeto_need_valido()'),
+      ('field_origin', 'field_origin_sujeto_need_valido',
+       'CREATE TRIGGER field_origin_sujeto_need_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON public.field_origin FOR EACH ROW WHEN ((new.subject_type = ''need''::text)) EXECUTE FUNCTION vt_sujeto_need_valido()'),
+      ('meeting', 'meeting_sujeto_need_valido',
+       'CREATE TRIGGER meeting_sujeto_need_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON public.meeting FOR EACH ROW WHEN ((new.subject_type = ''need''::text)) EXECUTE FUNCTION vt_sujeto_need_valido()'),
+      ('knowledge_asset', 'knowledge_asset_procedencia_need_valida',
+       'CREATE TRIGGER knowledge_asset_procedencia_need_valida BEFORE INSERT OR UPDATE OF source_type, source_id, organization_id ON public.knowledge_asset FOR EACH ROW WHEN ((new.source_type = ''need''::text)) EXECUTE FUNCTION vt_procedencia_need_valida()')
+    ) AS e(tabla, disparador, definicion)
   LOOP
-    SELECT t.tgenabled, t.tgtype, cardinality(t.tgattr::int2[]) AS columnas, p.proname, p.prosecdef,
-           p.prosrc
-      INTO hallado
-      FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
-     WHERE t.tgrelid = ('public.' || esperado.tabla)::regclass
-       AND t.tgname = esperado.disparador AND NOT t.tgisinternal;
-    IF NOT FOUND OR hallado.tgenabled <> 'O' OR hallado.tgtype <> 23 OR hallado.columnas <> 3
-       OR hallado.proname <> esperado.funcion OR hallado.prosecdef
-       OR hallado.prosrc NOT LIKE '%n.organization_id = NEW.organization_id%'
-       OR hallado.prosrc LIKE '%alcance%' THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger t
+                    WHERE t.tgrelid = ('public.' || esperado.tabla)::regclass
+                      AND t.tgname = esperado.disparador AND NOT t.tgisinternal
+                      AND t.tgenabled = 'O'
+                      AND pg_get_triggerdef(t.oid) = esperado.definicion) THEN
       malos := malos || ' ' || esperado.disparador;
     END IF;
   END LOOP;
   IF malos <> '' THEN
-    RAISE EXCEPTION '0105: postcondición: no existen, están apagados, no tienen la forma esperada o su función tiene rama de alcance:%.', malos;
+    RAISE EXCEPTION '0105: postcondición: disparadores que no existen, están apagados o no son exactamente los escritos:%.', malos;
+  END IF;
+
+  SELECT string_agg(f.nombre, ' ') INTO malos
+    FROM (VALUES ('vt_sujeto_need_valido',      'babde65fd5dfa82b37e2c4761207d26f'),
+                 ('vt_procedencia_need_valida', 'e8d7808d1fd9d353130a61476f80e8a0')) AS f(nombre, huella)
+   WHERE NOT EXISTS (SELECT 1 FROM pg_proc p
+                      WHERE p.pronamespace = 'public'::regnamespace AND p.proname = f.nombre
+                        AND p.pronargs = 0 AND p.prorettype = 'trigger'::regtype
+                        AND p.prolang = (SELECT oid FROM pg_language WHERE lanname = 'plpgsql')
+                        AND NOT p.prosecdef AND p.proconfig IS NULL
+                        AND md5(p.prosrc) = f.huella);
+  IF malos IS NOT NULL THEN
+    RAISE EXCEPTION '0105: postcondición: funciones cuyo cuerpo o forma no es exactamente el escrito: %.', malos;
   END IF;
 END
 $post$;

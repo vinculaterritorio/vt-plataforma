@@ -40,7 +40,7 @@
 -- hizo, y dice qué hizo el motor: 'aceptado', 'cero' (ninguna fila),
 -- 'rechazado-rls', o 'rechazado-<SQLSTATE>-<restricción>'.
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 68 PASA
+-- juez: al menos 76 PASA
 
 \set ON_ERROR_STOP on
 
@@ -355,6 +355,48 @@ SELECT pg_temp.espera('337-D.reunion', 'C cuelga una reunión suya de a1 de A',
 SELECT pg_temp.espera('337-D.activo', 'C registra un activo con procedencia a1 de A',
   pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[pg_temp.escribe('knowledge_asset', :'ORG_C', :'N_A1', :'IDE1')]),
   pg_temp.rechazo('knowledge_asset')) AS resultado;
+
+\echo '337-G — grafías del tipo: audit_event y ai_interaction no tienen CHECK; no esquivan el disparador'
+SELECT pg_temp.espera('337-G.audit-Need', 'C escribe un evento suyo sobre a1 de A con el tipo escrito Need',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id) VALUES (%L, %L, %L, %s, %L)',
+           :'ORG_C', :'IDE1', 'NeedUpdated', $g$'Need'$g$, :'N_A1')]),
+  pg_temp.rechazo('audit_event')) AS resultado;
+SELECT pg_temp.espera('337-G.audit-NEED', 'C escribe un evento suyo sobre a1 de A con el tipo escrito NEED',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id) VALUES (%L, %L, %L, %s, %L)',
+           :'ORG_C', :'IDE1', 'NeedUpdated', $g$'NEED'$g$, :'N_A1')]),
+  pg_temp.rechazo('audit_event')) AS resultado;
+SELECT pg_temp.espera('337-G.audit-espacio', 'C escribe un evento suyo sobre a1 de A con el tipo escrito espacio',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id) VALUES (%L, %L, %L, %s, %L)',
+           :'ORG_C', :'IDE1', 'NeedUpdated', $g$'need '$g$, :'N_A1')]),
+  pg_temp.rechazo('audit_event')) AS resultado;
+SELECT pg_temp.espera('337-G.audit-retorno', 'C escribe un evento suyo sobre a1 de A con el tipo escrito retorno',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id) VALUES (%L, %L, %L, %s, %L)',
+           :'ORG_C', :'IDE1', 'NeedUpdated', $g$E'need\r'$g$, :'N_A1')]),
+  pg_temp.rechazo('audit_event')) AS resultado;
+SELECT pg_temp.espera('337-G.audit-nbsp', 'C escribe un evento suyo sobre a1 de A con el tipo escrito nbsp',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id) VALUES (%L, %L, %L, %s, %L)',
+           :'ORG_C', :'IDE1', 'NeedUpdated', $g$'need' || chr(160)$g$, :'N_A1')]),
+  pg_temp.rechazo('audit_event')) AS resultado;
+SELECT pg_temp.espera('337-G.ia-Need', 'C registra consumo de IA sobre a1 de A con el tipo escrito Need',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO ai_interaction (organization_id, requested_by, purpose, subject_type, subject_id, provider, model, outcome) VALUES (%L, %L, %L, %L, %L, %L, %L, %L)',
+           :'ORG_C', :'IDE1', 'AI-01', 'Need', :'N_A1', 'mock', 'mock', 'ok')]),
+  pg_temp.rechazo('ai_interaction')) AS resultado;
+SELECT pg_temp.espera('337-G.ia-NEED-propia', 'control: A registra consumo de IA sobre su a1 con el tipo escrito NEED',
+  pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[
+    format('INSERT INTO ai_interaction (organization_id, requested_by, purpose, subject_type, subject_id, provider, model, outcome) VALUES (%L, %L, %L, %L, %L, %L, %L, %L)',
+           :'ORG_A', :'IDE1', 'AI-01', 'NEED', :'N_A1', 'mock', 'mock', 'ok')]),
+  'aceptado') AS resultado;
+SELECT pg_temp.espera('337-G.needs', 'un tipo que sólo se parece (needs) no es need: fuera de SB-4',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id) VALUES (%L, %L, %L, %L, %L)',
+           :'ORG_C', :'IDE1', 'NeedUpdated', 'needs', :'N_A1')]),
+  'aceptado') AS resultado;
 
 -- ===========================================================================
 -- 337-F · Cruzada CON alcance sobre una necesidad LEGIBLE. I-27: se rechaza
