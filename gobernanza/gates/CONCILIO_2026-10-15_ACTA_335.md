@@ -66,3 +66,11 @@ Es XL: base, API y suites; migración con RLS y privilegios; puerta nueva (N-6);
 - **OBS-2, al runbook en la pieza 4:** desde la 0102 y la 0104, mover una necesidad de organización exige una sola sentencia (CTE) o retirar las claves a mano.
 - **H-X, fuera de #335:** el sujeto polimórfico de `file_asset` (desafío, reunión, proyecto, convenio, ítem de postulación) no tiene barrera en la base. Hoy no es alcanzable por HTTP. Abierta la issue #374.
 - **Resiste:** ninguna ruta, semilla, guion ni e2e toca `file_asset.need_id` ni la organización. La clave aguanta a la aplicación, al propietario y al superusuario. La mutación «sin `needVisible`» da 500 genérico, sin oráculo. No hay análogo de H1 de la pieza 1.
+
+## 6. CONTRA de la pieza 3 (0105) — OBSERVADO, corregido el 15-10
+
+- **H1, corregido:** EMI-04 (m08) ya no medía la RLS de `audit_event`, porque el disparador rechazaba antes. Ahora EMI-04 exige `rechazado-rls`, con el disparador apagado sólo para ese caso dentro de la transacción. EMI-04b exige el 23503. El supervisor relajó la política (`WITH CHECK (true)`) y midió que pone EMI-04 en rojo (16 PASA, 2 FALLA).
+- **H2, corregido:** la postcondición se engañaba con un WHEN cambiado, una rama de escape, texto dentro de un comentario o un `UPDATE OF` con otras columnas. Ahora compara en el catálogo valores exactos: `pg_get_triggerdef` y `md5(prosrc)`. Cada variante tiene su mutación y aborta. Si producción imprimiera distinto, aborta: falla del lado seguro.
+- **H3, corregido:** grafías como `'Need'` o `'need '` esquivaban el disparador. El WHEN y el recuento normalizan mayúsculas, espacios y controles. Queda NO MEDIDO lo homoglifo (letras de otros alfabetos).
+- **H4, corregido:** el re-ensayo siembra una violadora por cada tabla, el DETAIL nombra las cinco y se añadieron las mutaciones que faltaban: 45 de 45.
+- **Resiste:** ninguna escritura legítima falla (76 ficheros del API, 1559 en verde). El disparador cuesta unos 60 µs por fila.
