@@ -78,3 +78,9 @@ Es XL: base, API y suites; migración con RLS y privilegios; puerta nueva (N-6);
 ## 7. Rectificación de I-22 (D-1 del constructor de la pieza 4), 15-10
 
 La tabla del §1 dice que I-22 cierra `original_text`, `title` y `description`. **Fue un error de redacción de quien preside.** La opinión de `backend` y el diseño (§4.5) sólo cierran `original_text`. El guardado de la necesidad (S-005, `PATCH /needs/{id}`, `need.service.ts:686-687`) escribe `title` y `description`: cerrarlos rompería la edición. **I-22 queda así:** `original_text` fuera del UPDATE de la aplicación, por privilegio de columna, nunca por disparador. La 0106 lo construye de esa forma y lo dice en su cabecera. La tabla del §1 no se reescribe; manda esta rectificación.
+
+## 8. CONTRA de la pieza 4 (0106) — OBSERVADO, corregido el 15-10
+
+- **H1, corregido:** el procedimiento OBS-2 del runbook, corrido «como propietario», daba `UPDATE 0` y luego `COMMIT`: un verde falso. Ahora vive en `docs/operaciones/mover-necesidad-de-organizacion.sql`, sólo para superusuario o un rol con BYPASSRLS, y aborta si un UPDATE no toca exactamente lo contado. Se midieron sus tres variantes y dos mutaciones.
+- **H2, corregido:** con `GRANT vt_migrator TO vt_app` (A8), la suite y la postcondición seguían en verde, y el pool sigue usando el rol de login si falla `SET ROLE`. Ahora la 0106 aborta y nombra el rol, y la suite marca 336-P4 y 336-P6 en rojo. El supervisor lo reprodujo: 48 de 50, con la membresía revocada después. D6 del paso 0 lo detecta antes de la ventana.
+- **Resiste:** ninguna escritura legítima da 42501 (43 ficheros del API, 930 en verde; semillas, guiones y e2e). Las suites cambiadas siguen midiendo lo mismo. El paso 0 es de sólo lectura.
