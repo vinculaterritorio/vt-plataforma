@@ -51,6 +51,18 @@ export interface Need {
    * conserva el valor que leyó, no lo pisa con «ausente».
    */
   ownedByActiveOrganization?: boolean;
+  /**
+   * #355 (interina I-29): `true` cuando la lee el gobierno regional por su
+   * relación de observación. Entonces la respuesta es la FICHA MÍNIMA
+   * (`NeedObservada` del contrato): sólo `id`, `title`, `status`, `region`,
+   * `observada` y `ownedByActiveOrganization: false`. Todo lo demás de este
+   * tipo —descripción, texto original, territorio, fechas, versión, de quién
+   * es, el desafío— NO llega, y la pantalla no lo pide ni lo inventa.
+   * Lo dice el servidor; nunca se deduce del tipo de organización ni del rol.
+   */
+  observada?: boolean;
+  /** Sólo en la ficha observada: la región que declara la empresa dueña. */
+  region?: string | null;
   /** Desafío nacido de esta necesidad, si quien lee puede verlo; si no, nulo. */
   challengeId?: string | null;
   challengeStatus?: 'draft' | 'submitted' | 'admissible' | 'published' | 'closed' | null;

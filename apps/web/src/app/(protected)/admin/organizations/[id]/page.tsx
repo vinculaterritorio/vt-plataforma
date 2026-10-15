@@ -17,6 +17,7 @@ import { updateOrganizationAdmin } from '@/services/platform';
 import { getComunas, getRegiones } from '@/services/territorio';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { ObservacionRegional } from '@/components/ObservacionRegional';
 import styles from '../../../needs/[id]/page.module.css';
 import formStyles from '../../../needs/[id]/page.module.css';
 
@@ -266,6 +267,16 @@ export default function AdminOrganizationDetailPage() {
           </Button>
         </div>
       </form>
+
+      {/* #355 (interina I-29): si esta organización observa, como gobierno
+          regional, las necesidades convertidas de su región. Fuera del
+          formulario: se otorga y se revoca con su propio botón, no con
+          «Guardar cambios». */}
+      <ObservacionRegional
+        organizationId={params.id}
+        organizacion={ficha.legalName}
+        tipo={ficha.kind}
+      />
     </div>
   );
 }
