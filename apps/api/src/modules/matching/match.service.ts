@@ -100,8 +100,9 @@ const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
  * Las operaciones que lo declaran son seis: buscar compatibles, proponer,
  * listar candidatos, poner en lista corta, descartar e invitar. NO lo declaran
  * responder ni caducar invitaciones: la 0095 no le abre al operador ninguna
- * escritura sobre una invitación ya enviada (el disparador de la 0089/0094 la
- * rechazaría), y para él esas rutas siguen siendo las de su organización.
+ * escritura sobre una invitación ya enviada (no hay política de UPDATE para
+ * él), responder es sólo de la invitada (I-19, #357; la 0098 lo exige en la
+ * base), y para él esas rutas siguen siendo las de su organización.
  *
  * Lo que escribe el operador queda a nombre de la DUEÑA del desafío
  * (`organization_id`, leído de la base bajo RLS, nunca del cliente) y de la
@@ -1053,9 +1054,17 @@ export const invitar = async (
  * persona. Una organización que se invitó a sí misma entra por el primer
  * camino, y eso es lo que queda escrito.
  *
- * Lo que esto NO decide: reinvitar tras un rechazo, retirar una aceptada (C-7)
- * ni a quién se atribuye la invitación cuando invite la Secretaría Técnica
- * (#351). Son del dueño. Lo que I-19 retira se deshace quitando la condición
+ * CUANDO INVITA LA SECRETARÍA TÉCNICA (0095, #351). La invitación queda a
+ * nombre de la empresa dueña del desafío (`organization_id`) y de la persona
+ * de la Secretaría Técnica que la envió (`sent_by`). Para esta ruta eso no
+ * cambia nada: la empresa entra por el primer camino y recibe el 403 de I-19
+ * —salvo que la invitada sea ella misma—, y la Secretaría Técnica, que no es
+ * dueña de la fila ni la invitada, recibe el 404 de lo ajeno. Responder no
+ * declara el alcance de matching. La 0098 lo exige también en la base (H1 del
+ * concilio del 14-10-2026).
+ *
+ * Lo que esto NO decide: reinvitar tras un rechazo ni retirar una aceptada
+ * (C-7). Son del dueño. Lo que I-19 retira se deshace quitando la condición
  * marcada con «I-19» en el primer camino.
  */
 export const responderInvitacion = async (
@@ -1267,7 +1276,7 @@ export const listarCandidatos = async (
   ctx: RequestContext,
   challengeId: string,
 ): Promise<Row[]> =>
-  enElMatchingDelDesafio(tx, ctx, challengeId, async (t) => {
+  enElMatchingDelDesafio(tx, ctx, challengeId, async (t, lado) => {
 
     // El nombre de la persona NO se trae aunque la capacidad sea de persona: el
     // recorte de RF-006 vale igual aquí, y traerlo «por si acaso» es cómo se
@@ -1294,17 +1303,32 @@ export const listarCandidatos = async (
     // los candidatos de un desafío ajeno, comparar con `mc.organization_id` le
     // decía «te invitaste a ti misma» cuando invitaba a la empresa dueña. Para
     // la dueña no cambia nada: su organización es `mc.organization_id`.
+    //
+    // LA CAPACIDAD QUE QUIEN GESTIONA NO LEE (CONTRA de #351). La capacidad se
+    // cruza con la RLS de quien pregunta. Una institucional de la empresa no la
+    // lee la Secretaría Técnica (0013), y con un JOIN obligatorio ese candidato
+    // DESAPARECÍA de su lista sin aviso: gestionaba sobre una lista incompleta
+    // sin saberlo. Por el camino de quien gestiona el JOIN es LEFT: el
+    // candidato sale —la base ya se lo deja leer (0095)— sin título, tipo ni
+    // organización de la capacidad, y con `capability_visible = false`. La
+    // lectura de la capacidad NO se abre: lo que no se lee llega nulo.
+    //
+    // Por el camino propio NO cambia: la empresa sigue sin ver el candidato de
+    // una capacidad que dejó de leer (una compartida que su dueña retiró). Es
+    // la misma omisión, anterior a #351; abrirla cambia la pantalla de la
+    // empresa, que hoy está en producción, y se decide aparte.
     return rows(
       await t.query(
         `SELECT mc.*, c.title AS capability_title, c.subject_type, o.legal_name,
+                (c.id IS NOT NULL) AS capability_visible,
                 i.id AS invitation_id, i.status AS invitation_status,
                 i.expires_at AS invitation_expires_at,
                 i.responded_side AS invitation_responded_side,
                 COALESCE(i.invited_organization_id = $2::uuid, false)
                   AS invitation_to_own_organization
            FROM match_candidate mc
-           JOIN capability c   ON c.id = mc.capability_id
-           JOIN organization o ON o.id = c.organization_id
+           LEFT JOIN capability c   ON c.id = mc.capability_id
+           LEFT JOIN organization o ON o.id = c.organization_id
            LEFT JOIN LATERAL (
                   SELECT ci.id, ci.status, ci.expires_at, ci.responded_side, ci.invited_organization_id
                     FROM collaboration_invitation ci
@@ -1313,8 +1337,9 @@ export const listarCandidatos = async (
                    LIMIT 1
                 ) i ON true
           WHERE mc.challenge_id = $1
+            AND (c.id IS NOT NULL OR $3::boolean)
           ORDER BY mc.status, mc.created_at`,
-        [challengeId, ctx.organizationId],
+        [challengeId, ctx.organizationId, lado.ajeno],
       ),
     );
   });

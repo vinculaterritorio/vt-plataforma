@@ -1,0 +1,27 @@
+{
+  "files.watcherExclude": {
+    "**/.claude/worktrees/**": true,
+    "**/.worktrees/**": true,
+    "**/node_modules/**": true,
+    "**/.next/**": true,
+    "**/.turbo/**": true,
+    "**/dist/**": true,
+    "**/test-results/**": true,
+    "**/playwright-report/**": true
+  },
+  "search.exclude": {
+    "**/.claude/worktrees": true,
+    "**/.worktrees": true,
+    "**/node_modules": true,
+    "**/.next": true,
+    "**/.turbo": true,
+    "**/dist": true
+  },
+  "files.exclude": {
+    "**/.claude/worktrees": true,
+    "**/.worktrees": true
+  },
+  "typescript.tsserver.maxTsServerMemory": 4096,
+  "git.autoRepositoryDetection": "openEditors",
+  "git.detectSubmodules": false
+}

@@ -32,6 +32,15 @@ const comoCandidato = (f: Row) => ({
   challengeId: f.challenge_id,
   capabilityId: f.capability_id,
   capabilityTitle: f.capability_title ?? null,
+  /*
+   * CONTRA de #351. ¿Lee la organización activa la capacidad de este
+   * candidato? `false` cuando la Secretaría Técnica gestiona el matching de un
+   * desafío ajeno y la capacidad es institucional de la empresa: el candidato
+   * sale igual, con título, tipo y organización en null, para que no
+   * desaparezca de su lista. Sólo lo calcula el listado; en la respuesta de
+   * una acción va `null`, como `capabilityTitle`.
+   */
+  capabilityVisible: typeof f.capability_visible === "boolean" ? f.capability_visible : null,
   // El nombre de la persona NO viaja aunque la capacidad sea de persona: el
   // recorte de RF-006 no depende de por qué endpoint se pregunte.
   subjectType: f.subject_type ?? null,

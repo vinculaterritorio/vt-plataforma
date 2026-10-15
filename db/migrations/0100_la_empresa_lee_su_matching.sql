@@ -890,31 +890,39 @@ END
 $$;
 
 
+-- Los comentarios de las dos tablas los reescribe la 0100, la ÚLTIMA que las
+-- toca en las dos historias (base desde cero y producción, donde la 0095 llegó
+-- después de la 0098). El de `collaboration_invitation` parte del de la 0098 y
+-- conserva su texto de I-19; lo que hace quien gestiona el matching (#351) va
+-- comentado en cada política suya, y aquí sólo se nombra. MAT-14f/g de
+-- `m04-la-secretaria-tecnica-gestiona-el-matching.sql` lo miden.
 COMMENT ON TABLE match_candidate IS
   'Candidato de matching (VT-M04-RF-001 a RF-005). RLS forzada: es de la organización DUEÑA DEL '
   'DESAFÍO (0014). Desde la 0100 (#353, L-214) la dueña sólo LEE sus candidatos en lista corta '
   '(«Lista corta e invitaciones»: ni propuestos ni descartados) y no escribe ninguno, salvo que sea '
-  'ella misma kind = operador. Desde la 0095, y sólo si el API declara vt.alcance = matching, la '
-  'organización que gestiona el matching (kind = operador; D-13.4: misma región declarada por las '
-  'dos) lo LEE, lo PROPONE (nace propuesto, a nombre de la persona de la sesión, con una capacidad '
-  'que la dueña lee) y DECIDE (lista corta con el sello de la persona de la sesión, descarte) '
-  'mientras el desafío está publicado, siempre con la hora de su transacción; el disparador '
-  'match_candidate_quien_gestiona_solo_decide impide que reescriba el contenido. La fila conserva '
-  'organization_id = la dueña del desafío.';
+  'ella misma kind = operador, y entonces con las reglas de quien gestiona el matching (desafío '
+  'publicado, persona de la sesión, hora de la transacción; match_candidate_el_operador_dueno_solo_decide). '
+  'Quien gestiona el matching de un desafío ajeno (#351, kind = operador, misma región declarada; '
+  'sólo con vt.alcance = matching) lo lee, lo propone y decide por sus propias políticas, comentadas '
+  'en ellas. La fila conserva organization_id = la dueña del desafío.';
 
 COMMENT ON TABLE collaboration_invitation IS
   'Invitación de colaboración (VT-M04-RF-006/007). RLS forzada: es de la organización que invita '
-  '(0014). Desde la 0100 (#353, L-214) esa organización la LEE con su estado y no la escribe, salvo '
-  'que sea ella misma kind = operador. Desde la 0089, y sólo si el API declara vt.alcance = '
-  'invitacion, la organización invitada (invited_organization_id, sellada por el motor) LEE la suya '
-  'mientras está vigente y la RESPONDE mientras está enviada y en plazo (DECISIÓN INTERINA I-10, '
-  '#343) —también cuando la invitada es la propia dueña—; el disparador '
+  '(0014). Desde la 0089, y sólo si el API declara vt.alcance = invitacion, la organización invitada '
+  '(invited_organization_id, sellada por el motor) LEE la suya mientras está vigente y la RESPONDE '
+  'mientras está enviada y en plazo (DECISIÓN INTERINA I-10, #343); el disparador '
   'collaboration_invitation_la_invitada_solo_responde impide que toque nada más. Toda respuesta '
-  'lleva de qué lado vino (responded_side) y qué persona la registró (responded_by), comprobados '
-  'contra quien escribe; una invitación a otra organización la responde la invitada (I-19, 0098). '
-  'Desde la 0095, y sólo si el API declara vt.alcance = matching, la organización que gestiona el '
-  'matching (L-214, kind = operador) la LEE y la ENVÍA en nombre de la dueña del desafío publicado; '
-  'no la actualiza.';
+  'lleva de qué lado vino (responded_side: invitada o quien_invita) y qué persona la registró '
+  '(responded_by), comprobados contra quien escribe; desde la 0098 (I-19, #357) el lado quien_invita '
+  'sólo vale en una invitación que la organización se hizo a sí misma. Una respuesta llega en plazo '
+  'y después del envío (0096). A una respuesta ya dada no se le cambia el estado por la otra '
+  'respuesta, ni la hora, ni la nota, ni quién la dio, la escriba quien la escriba. Desde la 0100 '
+  '(#353, L-214) la organización que invita la LEE con su estado y no la escribe, salvo que sea ella '
+  'misma kind = operador (y entonces sin reescribir lo enviado: '
+  'collaboration_invitation_sin_reescribir_la_del_operador_dueno); la que se invitó a sí misma la '
+  'responde COMO INVITADA, bajo sus reglas. Quien gestiona el matching (#351) la lee y la envía en '
+  'nombre de la dueña por sus propias políticas; no la actualiza. El desafío de una invitación es '
+  'siempre de la organización que invita (clave compuesta contra challenge).';
 
 -- ---------------------------------------------------------------------------
 -- 6. Postcondición. Aborta —y deshace todo— si el mecanismo no quedó como se

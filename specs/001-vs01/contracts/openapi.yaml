@@ -4510,7 +4510,7 @@ paths:
           description: "Desafío o capacidad no visibles — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) propone también en el desafío PUBLICADO de una organización de su región, y el candidato queda a nombre de la dueña del desafío. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Esa capacidad ya es candidata del desafío, o el desafío todavía no se envió a matching —el mensaje dice que se envíe desde su ficha— (la FK de 0037; antes 500, H-71-05; #284) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "Esa capacidad ya es candidata del desafío, o el desafío todavía no se envió a matching —el mensaje dice que se envíe desde su ficha— (la FK de 0037; antes 500, H-71-05; #284) — VT_CONFLICT. Desde la 0095 (#351), cuando propone la Secretaría Técnica en el desafío de otra organización: la capacidad no está compartida con la organización dueña del desafío, que no la vería entre sus candidatos (H2), o la base no reconoció la hora de la propuesta (H3; por las rutas no se alcanza). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -4551,7 +4551,7 @@ paths:
           description: "Candidato inexistente o de otra organización — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además los candidatos de un desafío PUBLICADO de una organización de su región, y lo que escribe queda a nombre de la dueña del desafío; para todo lo demás es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Descartado, o ya en la lista corta — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "Descartado, o ya en la lista corta — VT_CONFLICT. Desde la 0095 (#351), cuando decide la Secretaría Técnica sobre el candidato de otra organización: el candidato cambió entre la lectura y la escritura (otra persona lo puso en la lista corta o lo descartó), o la base no reconoció la hora de la decisión (H3; por las rutas no se alcanza). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /match-candidates/{id}/actions/discard:
@@ -4583,7 +4583,7 @@ paths:
           description: "Candidato inexistente o de otra organización — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además los candidatos de un desafío PUBLICADO de una organización de su región, y lo que escribe queda a nombre de la dueña del desafío; para todo lo demás es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Tiene una invitación enviada — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "Tiene una invitación enviada — VT_CONFLICT. Desde la 0095 (#351), cuando descarta la Secretaría Técnica el candidato de otra organización: el candidato cambió entre la lectura y la escritura, o la base no reconoció la hora (H3; por las rutas no se alcanza). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -4616,7 +4616,7 @@ paths:
           description: "Candidato inexistente o de otra organización — VT_NOT_FOUND. Desde la 0095 (#351) la organización operador (Secretaría Técnica) alcanza además los candidatos de un desafío PUBLICADO de una organización de su región, y lo que escribe queda a nombre de la dueña del desafío; para todo lo demás es este mismo 404. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "El candidato no está en la lista corta, ya tiene una invitación en curso, o su capacidad dejó de estar compartida con la organización (0089: no se invita por una capacidad retirada) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "El candidato no está en la lista corta, ya tiene una invitación en curso, o su capacidad dejó de estar compartida con la organización (0089: no se invita por una capacidad retirada) — VT_CONFLICT. Desde la 0095 (#351), cuando invita la Secretaría Técnica en nombre de la organización dueña del desafío: la capacidad del candidato ya no está compartida con esa organización (H2), o la base no reconoció la hora del envío (H3; por las rutas no se alcanza). La invitación que envía la Secretaría Técnica queda a nombre de la organización dueña del desafío, y la responde sólo la invitada (I-19). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -4681,10 +4681,10 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "Lo lanza el servicio — VT_AUTH_FORBIDDEN: la organización activa ENVIÓ la invitación a otra organización, y desde la interina I-19 (#357) sólo responde la invitada. Lo recibe sea cual sea el estado de la invitación (pendiente, respondida o vencida), con la misma frase, que dice qué pasó y qué hacer; no se escribe nada ni queda rastro. Del guard: sin contexto de organización activo — VT_CONTEXT_INVALID. `match.respond` no distingue roles: basta una membresía activa (#353: responder es de la invitada, no de quien gestiona). En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "Lo lanza el servicio — VT_AUTH_FORBIDDEN: la organización activa ENVIÓ la invitación a otra organización, y desde la interina I-19 (#357) sólo responde la invitada. Vale también para la que envió la Secretaría Técnica en nombre de la organización activa (0095, #351): la invitación es de la dueña del desafío, y la 0098 lo exige además en la base. Lo recibe sea cual sea el estado de la invitación (pendiente, respondida o vencida), con la misma frase, que dice qué pasó y qué hacer; no se escribe nada ni queda rastro. Del guard: sin contexto de organización activo — VT_CONTEXT_INVALID. `match.respond` no distingue roles: basta una membresía activa (#353: responder es de la invitada, no de quien gestiona). En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: "Invitación inexistente, o que la organización activa ni envió ni recibió, o que recibió y ya no está vigente (la rechazó, expiró o venció su plazo) — VT_NOT_FOUND; los casos no se distinguen. También un id de ruta que no es uuid (#284)."
+          description: "Invitación inexistente, o que la organización activa ni envió ni recibió, o que recibió y ya no está vigente (la rechazó, expiró o venció su plazo) — VT_NOT_FOUND; los casos no se distinguen. Es también lo que recibe la Secretaría Técnica por una invitación que ella envió en nombre de otra organización (0095, #351): no es suya ni la recibió. También un id de ruta que no es uuid (#284)."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "VT_CONFLICT; error.message dice cuál de los casos es y qué hacer. Para la organización que es a la vez dueña e invitada: la invitación ya no está enviada —ya tiene respuesta o se marcó expirada—, venció su plazo, o el desafío ya no está abierto (#353, H1); una respuesta ya dada no se cambia, tampoco si llegó mientras se escribía (C-2 de #343). Para la INVITADA: ya la aceptó, o el desafío de la invitación se cerró (la que rechazó y la que venció son 404: dejó de leerlas). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
@@ -7539,7 +7539,12 @@ components:
         id: {type: string, format: uuid}
         challengeId: {type: string, format: uuid}
         capabilityId: {type: string, format: uuid}
-        capabilityTitle: {type: string, description: Sólo en el listado, nullable: true}
+        capabilityTitle: {type: string, description: "Sólo en el listado. null también cuando la organización activa no puede leer la capacidad (capabilityVisible false)", nullable: true}
+        capabilityVisible:
+          type: boolean
+          nullable: true
+          readOnly: true
+          description: "Si la organización activa puede leer la capacidad de este candidato (CONTRA de #351). false cuando la Secretaría Técnica gestiona el matching del desafío de otra organización (0095) y la capacidad es institucional de esa organización: el candidato sale en GET /challenges/{id}/candidates para que la lista no quede incompleta, pero con capabilityTitle, subjectType y organizationName en null, y la capacidad sigue sin poder leerse (GET /capabilities/{id} da 404). Para la organización dueña del desafío es siempre true: un candidato cuya capacidad dejó de leer no sale en su lista. Sólo lo trae el listado; en las respuestas de una acción sobre el candidato va null"
         subjectType: {type: string, nullable: true}
         organizationName: {type: string, nullable: true}
         origin: {type: string, enum: [manual, ia]}
@@ -7559,7 +7564,7 @@ components:
         invitationToOwnOrganization:
           type: boolean
           readOnly: true
-          description: "true si la última invitación de este candidato es una que la organización activa se hizo a sí misma (la capacidad es suya): ahí es también la invitada, y es la única invitación que responde desde esta lista, en POST /collaboration-invitations/{id}/actions/respond, como invitada. Por las demás responde la otra organización (I-19, #357: quien invita recibe 403). false si la invitación es a otra organización o si no hay invitación. Sale de invited_organization_id, que sella el motor al invitar. Lo trae GET /challenges/{id}/candidates; en las respuestas de una acción sobre el candidato va false"
+          description: "true si la última invitación de este candidato es una que la organización activa se hizo a sí misma (la capacidad es suya): ahí es también la invitada, y es la única invitación que responde desde esta lista, en POST /collaboration-invitations/{id}/actions/respond, como invitada. Por las demás responde la otra organización (I-19, #357: quien invita recibe 403). false si la invitación es a otra organización o si no hay invitación. Sale de invited_organization_id, que sella el motor al invitar. «Sí misma» es la organización que LEE la lista (#352): para la Secretaría Técnica que lee los candidatos del desafío de otra organización (0095, #351) una invitación de la dueña a sí misma es false —la responde la dueña—, y sólo es true si la invitada es la propia Secretaría Técnica. Lo trae GET /challenges/{id}/candidates; en las respuestas de una acción sobre el candidato va false"
         createdAt: {type: string, format: date-time}
     CollaborationInvitation:
       type: object

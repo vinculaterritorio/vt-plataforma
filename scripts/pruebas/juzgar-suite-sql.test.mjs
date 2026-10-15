@@ -1369,7 +1369,12 @@ for (const { nombre, texto } of juzgadas) {
 // cuenta sin correrlas. En las demás no se puede —hay veredictos por parámetro,
 // bloques y `AS veredicto`—: ahí el número lo fijó la corrida del 14-10-2026, y
 // la puerta exige que no baje.
-for (const nombre of ['m04-la-invitada-lee-y-responde.sql', 'rf004-no-hay-invitacion-sin-persona.sql']) {
+for (const nombre of [
+  'm04-la-invitada-lee-y-responde.sql',
+  'rf004-no-hay-invitacion-sin-persona.sql',
+  // #351: la misma forma, una sentencia por veredicto.
+  'm04-la-secretaria-tecnica-gestiona-el-matching.sql',
+]) {
   test(`${nombre}: el mínimo declarado es el número de veredictos que la suite imprime`, () => {
     const { texto } = juzgadas.find((s) => s.nombre === nombre);
     const minimo = MINIMO.exec(declaracionesDe(texto)[0] ?? '');

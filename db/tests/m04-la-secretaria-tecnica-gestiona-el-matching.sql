@@ -26,6 +26,14 @@
 --     suite —lo que hace la Secretaría Técnica— no cambió. Los dos candidatos
 --     que «propuso Agrícola» en la partida (CE, CC) los planta el superusuario:
 --     son historia anterior a la 0100, que la base conserva.
+--   · H1 del concilio del 14-10-2026 (MAT-19, MAT-20): la invitación que envía
+--     la Secretaría Técnica queda a nombre de la empresa, y aun así SÓLO
+--     RESPONDE LA INVITADA (I-19, que la 0098 exige en la base): ni la empresa
+--     ni la Secretaría Técnica responden por UBB. Si la invitada es la propia
+--     empresa, la responde ella.
+--   · y que la 0095 no reescribe nada compartido (MAT-14f a MAT-14h): con ella
+--     RETENIDA, en producción llega después de la 0096 y la 0098, y un
+--     comentario de tabla suyo pisaría el de ellas.
 --
 -- Requisitos: VT-M04-RF-001 a RF-007, VT-M04-RF-004 (P0), VT-M03-RF-008 (P0),
 -- VT-SEC-TEN-001, VT-SEC-TEN-004.
@@ -42,7 +50,7 @@
 -- declara, la suite está en rojo aunque no haya ninguna FALLA. Al añadir casos
 -- el número SUBE; no se baja sin decir en el commit qué caso se quitó.
 
--- juez: al menos 93 PASA
+-- juez: al menos 122 PASA
 
 \set ON_ERROR_STOP on
 -- Los mensajes del motor en su idioma de origen: los rechazos de RLS no nombran
@@ -59,6 +67,13 @@ SET lc_messages = 'C';
 \set CARLA   '00000000-0000-4000-8000-000000000033'
 -- Un operador de OTRA región, que sólo existe en esta suite.
 \set OP2     '09510000-0000-4000-8000-0000000000b2'
+-- Una universidad, una empresa y un organismo del Estado de la MISMA región
+-- que la ST y Agrícola (MAT-21). Las del seed no declaran región, y entonces
+-- la regla territorial las deja fuera aunque la de tipo faltara: medido el
+-- 14-10-2026, quitar `kind = 'operador'` de la 0095 dejaba la suite en verde.
+\set UNI2    '09510000-0000-4000-8000-0000000000b3'
+\set EMP2    '09510000-0000-4000-8000-0000000000b4'
+\set EST2    '09510000-0000-4000-8000-0000000000b5'
 
 -- Capacidades: K1 y K3 de UnACh, K2 de UBB (todas compartidas con el ecosistema).
 \set K1 '09510000-0000-4000-8000-0000000000a1'
@@ -99,6 +114,11 @@ SET lc_messages = 'C';
 \set IP '09510000-0000-4000-8000-000000000f02'
 \set IQ '09510000-0000-4000-8000-000000000f03'
 \set TAX '09510000-0000-4000-8000-0000000000aa'
+-- KA: de la propia Agrícola, compartida. CK: la propone la ST en P1, e IK es
+-- la invitación que la ST envía por ella: Agrícola es ahí la invitada (MAT-20).
+\set KA '09510000-0000-4000-8000-0000000000a8'
+\set CK '09510000-0000-4000-8000-000000000c07'
+\set IK '09510000-0000-4000-8000-000000000f07'
 
 -- De INVOCADOR y creadas antes de bajar de rol: lo que ejecutan lo ejecuta
 -- `vt_app_runtime`, con su RLS. `intento_con_motivo` devuelve 'aceptado',
@@ -222,7 +242,10 @@ $$;
 -- Lo que la aplicación no deja hacer a una organización, como superusuario.
 INSERT INTO organization (id, legal_name, kind, region) VALUES
   (:'OP2', 'Secretaría Técnica de prueba (0095)', 'operador', 'Biobío'),
-  (:'OP0', 'Secretaría Técnica sin región (0095)', 'operador', NULL);
+  (:'OP0', 'Secretaría Técnica sin región (0095)', 'operador', NULL),
+  (:'UNI2', 'Universidad de Ñuble de prueba (0095)', 'universidad', 'Ñuble'),
+  (:'EMP2', 'Empresa de Ñuble de prueba (0095)', 'empresa', 'Ñuble'),
+  (:'EST2', 'Organismo del Estado de Ñuble de prueba (0095)', 'estado', 'Ñuble');
 -- La ST y Agrícola declaran la misma región. Andes NO declara ninguna: por
 -- D-13.4 (0093) nadie gestiona su matching.
 UPDATE organization SET region = 'Ñuble' WHERE id IN (:'ST', :'AGRI');
@@ -233,7 +256,8 @@ INSERT INTO capability (id, organization_id, subject_type, title, visibility, cr
   (:'K4',  :'UBB',   'organizacion', 'Laboratorio de logistica (0095)',   'ecosistema',    :'CARLA'),
   (:'KI',  :'UNACH', 'organizacion', 'Grupo interno de UnACh (0095)',     'institucional', :'MARIA'),
   (:'KS',  :'ST',    'organizacion', 'Mesa tecnica interna (0095)',       'institucional', :'MARIA'),
-  (:'KSE', :'ST',    'organizacion', 'Mesa tecnica regional (0095)',      'ecosistema',    :'MARIA');
+  (:'KSE', :'ST',    'organizacion', 'Mesa tecnica regional (0095)',      'ecosistema',    :'MARIA'),
+  (:'KA',  :'AGRI',  'organizacion', 'Planta piloto de Agricola (0095)',  'ecosistema',    :'RODRIGO');
 INSERT INTO capability_taxonomy (id, code, label) VALUES (:'TAX', 'MAT-351', 'Poscosecha (0095)');
 
 SET ROLE vt_app_runtime;
@@ -532,7 +556,75 @@ BEGIN;
            pg_temp.intento_con_motivo(format(
              'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L',
              :'MARIA', :'IO')),
-           'MAT-07h', 'ni anota una respuesta en nombre de Agrícola (C-3, del dueño)') AS resultado;
+           'MAT-07h', 'ni anota una respuesta en nombre de Agrícola (I-19: sólo responde la invitada)') AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+\echo 'MAT-19 — H1 del concilio: lo que la ST envía a nombre de Agrícola sólo lo responde la invitada (0098)'
+BEGIN;
+  -- Agrícola es, para la base, quien invita en IO (organization_id), aunque la
+  -- envió la Secretaría Técnica. Hasta la 0096 eso le bastaba para anotar la
+  -- respuesta de UBB. Cada intento va bien formado —su lado, su persona, la
+  -- hora de la transacción, en plazo— y sólo lo rechaza la regla de la 0098.
+  --
+  -- #353 (0100). Desde el corte Agrícola, que no es operador, no tiene
+  -- política de escritura sobre sus invitaciones: por la aplicación estos
+  -- intentos ya no llegan al disparador (cero filas; MAT-19g). Para que
+  -- MAT-19a/b/c sigan midiendo la regla de la 0098 —que es de la TABLA y vale
+  -- para quien escriba— se intentan como superusuario con el inquilino de
+  -- Agrícola: sin RLS, y con los mismos disparadores.
+  RESET ROLE;
+  SELECT pg_temp.soy(:'AGRI', '', :'RODRIGO');
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L',
+             :'RODRIGO', :'IO')),
+           '23514 collaboration_invitation_solo_responde_la_invitada', 'MAT-19a',
+           'Agrícola, a cuyo nombre la ST envió la invitación, no registra que UBB la aceptó') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE collaboration_invitation SET status = ''rechazada'', responded_at = now(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L',
+             :'RODRIGO', :'IO')),
+           '23514 collaboration_invitation_solo_responde_la_invitada', 'MAT-19b',
+           'ni que la rechazó') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at, status, responded_at, responded_side, responded_by) '
+             'VALUES (%L, %L, %L, now() + interval ''14 days'', ''aceptada'', now(), ''quien_invita'', %L)',
+             :'AGRI', :'CQ', :'RODRIGO', :'RODRIGO')),
+           '23514 collaboration_invitation_solo_responde_la_invitada', 'MAT-19c',
+           'ni inserta, para el candidato que puso la ST en lista corta, una invitación a UBB que nazca aceptada') AS resultado;
+  SET ROLE vt_app_runtime;
+  -- Y por la aplicación, desde la 0100: Agrícola ni llega a intentarlo.
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L',
+             :'RODRIGO', :'IO')),
+           'MAT-19g', 'por la aplicación, Agrícola no tiene escritura sobre IO: cero filas (0100)') AS resultado;
+COMMIT;
+BEGIN;
+  -- La Secretaría Técnica no es la invitada: con ningún alcance la responde.
+  SELECT pg_temp.soy(:'ST', 'invitacion', :'MARIA');
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''invitada'', responded_by = %L WHERE id = %L',
+             :'MARIA', :'IO')),
+           'MAT-19d', 'la ST, con el alcance de invitación, no la responde como invitada: no lo es') AS resultado;
+  SELECT pg_temp.soy(:'ST', '', :'MARIA');
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L',
+             :'MARIA', :'IO')),
+           'MAT-19e', 'ni sin alcance, como si fuera suya') AS resultado;
+COMMIT;
+BEGIN;
+  SELECT pg_temp.soy(:'AGRI', '', '');
+  SELECT pg_temp.debe_quedar(
+           (SELECT status || '/' || COALESCE(responded_side, 'sin lado') || '/'
+                   || (SELECT count(*) FROM collaboration_invitation WHERE candidate_id = :'CQ')::text
+              FROM collaboration_invitation WHERE id = :'IO'),
+           'enviada/sin lado/1', 'MAT-19f',
+           'IO sigue enviada y sin respuesta, y CQ conserva sólo la invitación de la ST: ningún intento dejó huella') AS resultado;
 COMMIT;
 
 \echo 'MAT-08 — la universidad invitada por la Secretaría Técnica lee y responde (0089 intacta)'
@@ -789,6 +881,64 @@ BEGIN;
 COMMIT;
 
 -- ---------------------------------------------------------------------------
+\echo 'MAT-21 — en la MISMA región declarada, quien no es operador no gestiona (la regla de tipo, sola)'
+BEGIN;
+  SELECT pg_temp.soy(:'UNI2', 'matching', :'CARLA');
+  SELECT pg_temp.debe_quedar(pg_temp.alcance_sobre_agricola(), 'desafios=0 candidatos=0 invitaciones=0',
+         'MAT-21a', 'una universidad de Ñuble, con el alcance declarado, no lee nada de Agrícola, de Ñuble') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(pg_temp.proponer(gen_random_uuid()::text, :'AGRI', :'P2', :'K1', 'propuesto', :'CARLA')),
+           '42501 «new row violates row-level security policy for table "match_candidate"»', 'MAT-21b',
+           'ni propone') AS resultado;
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE match_candidate SET status = ''descartado'', discarded_reason = ''No es mio.'', updated_at = now() WHERE id = %L', :'CQ')),
+           'MAT-21c', 'ni descarta') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at) '
+             'VALUES (%L, %L, %L, now() + interval ''14 days'')', :'AGRI', :'CQ', :'CARLA')),
+           '23514 collaboration_invitation_candidato_legible', 'MAT-21d',
+           'ni invita: el candidato no es legible para ella') AS resultado;
+
+  SELECT pg_temp.soy(:'EMP2', 'matching', :'RODRIGO');
+  SELECT pg_temp.debe_quedar(pg_temp.alcance_sobre_agricola(), 'desafios=0 candidatos=0 invitaciones=0',
+         'MAT-21e', 'otra empresa de Ñuble tampoco lee el matching de Agrícola') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(pg_temp.proponer(gen_random_uuid()::text, :'AGRI', :'P2', :'K1', 'propuesto', :'RODRIGO')),
+           '42501 «new row violates row-level security policy for table "match_candidate"»', 'MAT-21f',
+           'ni propone a nombre de Agrícola') AS resultado;
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE match_candidate SET status = ''descartado'', discarded_reason = ''No es mio.'', updated_at = now() WHERE id = %L', :'CQ')),
+           'MAT-21g', 'ni descarta') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at) '
+             'VALUES (%L, %L, %L, now() + interval ''14 days'')', :'AGRI', :'CQ', :'RODRIGO')),
+           '23514 collaboration_invitation_candidato_legible', 'MAT-21h',
+           'ni invita') AS resultado;
+
+  SELECT pg_temp.soy(:'EST2', 'matching', :'MARIA');
+  SELECT pg_temp.debe_quedar(pg_temp.alcance_sobre_agricola(), 'desafios=0 candidatos=0 invitaciones=0',
+         'MAT-21i', 'un organismo del Estado de Ñuble (el gobierno regional observa, no gestiona: #331) no lee nada') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(pg_temp.proponer(gen_random_uuid()::text, :'AGRI', :'P2', :'K1', 'propuesto', :'MARIA')),
+           '42501 «new row violates row-level security policy for table "match_candidate"»', 'MAT-21j',
+           'ni propone') AS resultado;
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE match_candidate SET status = ''descartado'', discarded_reason = ''No es mio.'', updated_at = now() WHERE id = %L', :'CQ')),
+           'MAT-21k', 'ni descarta') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (organization_id, candidate_id, sent_by, expires_at) '
+             'VALUES (%L, %L, %L, now() + interval ''14 days'')', :'AGRI', :'CQ', :'MARIA')),
+           '23514 collaboration_invitation_candidato_legible', 'MAT-21l',
+           'ni invita') AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
 \echo 'MAT-13 — cerrado el desafío, la Secretaría Técnica deja de alcanzarlo'
 BEGIN;
   SELECT pg_temp.soy(:'AGRI', '', '');
@@ -853,4 +1003,69 @@ BEGIN;
            (SELECT cmd || ' ' || qual FROM pg_policies WHERE tablename = 'collaboration_invitation' AND policyname = 'collaboration_invitation_la_lee_su_duena'),
            'SELECT (organization_id = vt_current_org())', 'MAT-14e',
            'y sobre sus invitaciones, de lectura (0100)') AS resultado;
+  -- El orden (cabecera de la 0095, «EL ORDEN»): con la 0095 retenida, en
+  -- producción llega después de la 0096 y la 0098. Lo que esta migración
+  -- comenta es suyo; el comentario de cada tabla es el que dejó quien lo
+  -- escribió, en las dos historias.
+  SELECT pg_temp.debe_quedar(
+           CASE WHEN position('desde la 0098 (I-19' IN obj_description('public.collaboration_invitation'::regclass, 'pg_class')) > 0
+                 AND position('0095' IN obj_description('public.collaboration_invitation'::regclass, 'pg_class')) = 0
+                THEN 'el de la 0098' ELSE 'otro' END,
+           'el de la 0098', 'MAT-14f',
+           'el comentario de collaboration_invitation conserva el de la 0098 (I-19): la 0095 no lo pisa, llegue antes o después (desde la 0100, que lo reescribe la última, parte de él)') AS resultado;
+  SELECT pg_temp.debe_quedar(
+           (SELECT count(*) FROM pg_class c
+             WHERE c.oid IN ('public.challenge'::regclass, 'public.challenge_taxonomy'::regclass,
+                             'public.match_candidate'::regclass, 'public.collaboration_invitation'::regclass)
+               AND position('0095' IN COALESCE(obj_description(c.oid, 'pg_class'), '')) > 0)::text,
+           '0', 'MAT-14g', 'ninguna de las cuatro tablas lleva un comentario escrito por la 0095') AS resultado;
+  SELECT pg_temp.debe_quedar(
+           (SELECT count(*) FROM pg_policy p
+             WHERE p.polname LIKE '%quien\_gestiona\_el\_matching'
+               AND position('0095' IN COALESCE(obj_description(p.oid, 'pg_policy'), '')) > 0)::text,
+           '7', 'MAT-14h', 'lo que hace cada una de las siete políticas va comentado en ella') AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+\echo 'MAT-20 — si la invitada es la propia empresa, la responde ella; la ST, tampoco aquí'
+BEGIN;
+  SELECT pg_temp.soy(:'ST', 'matching', :'MARIA');
+  SELECT pg_temp.debe_entrar(
+           pg_temp.intento_con_motivo(pg_temp.proponer(:'CK', :'AGRI', :'P1', :'KA', 'propuesto', :'MARIA')),
+           'MAT-20a', 'la ST propone en P1 una capacidad de la propia Agrícola: la dueña la lee, es suya') AS resultado;
+  SELECT pg_temp.debe_entrar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE match_candidate SET status = ''en_shortlist'', shortlisted_by = %L, shortlisted_at = now(), updated_at = now() WHERE id = %L',
+             :'MARIA', :'CK')),
+           'MAT-20b', 'la pone en lista corta') AS resultado;
+  SELECT pg_temp.debe_entrar(
+           pg_temp.intento_con_motivo(format(
+             'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) '
+             'VALUES (%L, %L, %L, %L, now() + interval ''14 days'')', :'IK', :'AGRI', :'CK', :'MARIA')),
+           'MAT-20c', 'y la invita') AS resultado;
+  SELECT pg_temp.debe_quedar(pg_temp.invitacion(:'IK'),
+           'org=' || :'AGRI' || ' invitada=' || :'AGRI' || ' desafio=' || :'P1' || ' status=enviada envio=' || :'MARIA',
+           'MAT-20d', 'el motor sella a Agrícola como invitada: es una invitación de Agrícola a sí misma, que envió la ST') AS resultado;
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L',
+             :'MARIA', :'IK')),
+           'MAT-20e', 'la ST no la responde') AS resultado;
+COMMIT;
+BEGIN;
+  -- #353 (0100; H1 del CONTRA de #352). Agrícola ya no escribe como dueña:
+  -- sin alcance, ni como quien invita, cero filas. La responde COMO INVITADA,
+  -- con el alcance de invitación, que es lo que hace el API.
+  SELECT pg_temp.soy(:'AGRI', '', :'RODRIGO');
+  SELECT pg_temp.debe_no_alcanzar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L',
+             :'RODRIGO', :'IK')),
+           'MAT-20g', 'Agrícola, sin alcance, ya no la anota como quien invita (0100)') AS resultado;
+  SELECT pg_temp.soy(:'AGRI', 'invitacion', :'RODRIGO');
+  SELECT pg_temp.debe_entrar(
+           pg_temp.intento_con_motivo(format(
+             'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''invitada'', responded_by = %L WHERE id = %L',
+             :'RODRIGO', :'IK')),
+           'MAT-20f', 'Agrícola, que es la invitada, la acepta COMO INVITADA: la única excepción de I-19 sigue en pie en el camino de la ST') AS resultado;
 COMMIT;

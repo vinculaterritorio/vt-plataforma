@@ -31,6 +31,12 @@
  * lo que leen otras suites. Se retiran al terminar. La del seed sólo hace lo que
  * ya hacía: revisar la admisibilidad (0081), que no exige región.
  *
+ * SÓLO RESPONDE LA INVITADA (I-19, #357; la 0098 en la base). La invitación
+ * que envía la Secretaría Técnica queda a nombre de la empresa, y la empresa no
+ * la responde por la universidad (H1 del concilio del 14-10-2026); si la
+ * invitada es la propia empresa, la responde ella, como invitada (#352). La Secretaría Técnica no
+ * responde ninguna.
+ *
  * Las pruebas van EN ORDEN y cada una parte del estado que dejó la anterior.
  */
 import "reflect-metadata";
@@ -79,6 +85,8 @@ const SID_OTRA_EMPRESA = "c3510000-0000-4000-8000-00000000a005";
  * se esquiva cambiando de contexto.
  */
 const SID_DOBLE = "c3510000-0000-4000-8000-00000000a009";
+/** Un organismo del Estado de la MISMA región que la empresa (propio; de #351 en main). */
+const SID_ESTADO = "c3510000-0000-4000-8000-00000000a00a";
 
 const MARCA = `mat-${Date.now().toString(36)}`;
 const FUNDAMENTO = "Tienen cámara de frío experimental y equipo que ya trabajó con berries.";
@@ -110,6 +118,7 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
   const OTRO_OPERADOR = randomUUID();
   const OPERADOR = randomUUID();
   const OPERADOR_SIN_REGION = randomUUID();
+  const ESTADO = randomUUID();
   const EMPRESA_SIN_REGION = randomUUID();
   const alguien = () => ({ persona: randomUUID(), identidad: randomUUID(), membresia: randomUUID() });
   const propias = [
@@ -118,6 +127,7 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     { org: OPERADOR, kind: "operador", region: "Ñuble", rol: "gestor_regional", sid: SID_OPERADOR, ...alguien() },
     { org: OPERADOR_SIN_REGION, kind: "operador", region: null, rol: "gestor_regional", sid: SID_OPERADOR_SIN_REGION, ...alguien() },
     { org: EMPRESA_SIN_REGION, kind: "empresa", region: null, rol: "representante_empresarial", sid: SID_EMPRESA_SIN_REGION, ...alguien() },
+    { org: ESTADO, kind: "estado", region: "Ñuble", rol: "gestor_regional", sid: SID_ESTADO, ...alguien() },
   ] as const;
   /** La persona del operador del recorrido: la que firma lo que él hace. */
   const PERSONA_OPERADOR = propias[2].identidad;
@@ -357,6 +367,7 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       await migrador.comoOrg(org, `DELETE FROM match_candidate WHERE challenge_id = ANY ($1::uuid[])`, [desafios]);
       await migrador.comoOrg(org, `DELETE FROM challenge WHERE id = ANY ($1::uuid[])`, [desafios]);
     }
+    // La empresa también tiene una: la invitación a sí misma (I-19).
     for (const org of [ORG_UBB, ORG_UNACH, OPERADOR, EMPRESA]) {
       await migrador.comoOrg(org, `DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
     }
@@ -529,6 +540,38 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     expect(deLaEmpresa.find((f) => f.id === p)).toMatchObject({ matchingAccess: "shortlist" });
   });
 
+  it("H1: la empresa no responde por la universidad lo que la Secretaría Técnica envió a su nombre (403 de I-19), la Secretaría Técnica tampoco (404), y no queda nada escrito", async () => {
+    const deLaEmpresa = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_EMPRESA, {
+      response: "aceptada",
+    });
+    expect(deLaEmpresa.status).toBe(403);
+    const cuerpo = (await deLaEmpresa.json()) as { error: { code: string; message: string } };
+    expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+    expect(cuerpo.error.message).toContain("la responde la organización invitada");
+
+    const deLaST = await comparable(
+      await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_OPERADOR, { response: "aceptada" }),
+    );
+    const inventada = await comparable(
+      await enviar(`/collaboration-invitations/${randomUUID()}/actions/respond`, SID_OPERADOR, { response: "aceptada" }),
+    );
+    expect(deLaST).toEqual(inventada);
+
+    const fila = await filaDeLaEmpresa<Record<string, unknown>>(
+      `SELECT status, responded_side, responded_by, responded_at FROM collaboration_invitation WHERE id = $1`,
+      [invitacion],
+    );
+    expect(fila).toEqual({ status: "enviada", responded_side: null, responded_by: null, responded_at: null });
+    for (const org of [EMPRESA, OPERADOR]) {
+      const eventos = await migrador.comoOrg(
+        org,
+        `SELECT 1 FROM audit_event WHERE organization_id = $1 AND subject_id = $2 AND event_type = 'CollaborationInvitationAnswered'`,
+        [org, p],
+      );
+      expect(eventos.rowCount, `sin rastro de respuesta en la bitácora de ${org === EMPRESA ? "la empresa" : "la ST"}`).toBe(0);
+    }
+  });
+
   it("la universidad invitada lee el desafío y responde la invitación que le envió la Secretaría Técnica", async () => {
     const ficha = await ok<{ id: string; access: string }>(await pedir(`/challenges/${p}`, SID_UNIVERSIDAD));
     expect(ficha).toMatchObject({ id: p, access: "invitation" });
@@ -662,6 +705,75 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     expect(despues.find((k) => k.id === creado.id)).toMatchObject({ status: "en_shortlist", capabilityId: capOperadorCompartida });
   });
 
+  /*
+   * CONTRA de #351. Un candidato de una capacidad SUYA e institucional: la
+   * Secretaría Técnica no puede leerla (0013). Con un JOIN obligatorio contra
+   * `capability`, ese candidato desaparecía sin aviso de la lista de la
+   * Secretaría, que gestionaba sobre una lista incompleta sin saberlo. Ahora
+   * aparece, sin los datos de la capacidad y con la marca que lo dice; la
+   * lectura de la capacidad NO se abre.
+   */
+  it("un candidato con capacidad institucional de la empresa: la empresa lo ve con su título; la Secretaría Técnica también lo ve, sin título y marcado como no visible", async () => {
+    const titulo = `${MARCA} Laboratorio interno de la empresa`;
+    const capInterna = (
+      await migrador.comoOrg<{ id: string }>(
+        EMPRESA,
+        `INSERT INTO capability (organization_id, subject_type, title, visibility)
+         VALUES ($1, 'organizacion', $2, 'institucional') RETURNING id`,
+        [EMPRESA, titulo],
+      )
+    ).rows[0]!.id;
+    /*
+     * #353 (el corte, 0100). La empresa ya no propone ni pone en lista corta,
+     * y sólo LEE sus candidatos en lista corta. El caso de #351 se conserva
+     * plantando el candidato con el migrador —como lo dejaba la empresa antes
+     * del corte, o como queda un dato anterior—, ya en lista corta, que es lo
+     * que la empresa ve. Lo que mide no cambia: la empresa lo ve con su título
+     * y la Secretaría, sin título y marcado.
+     */
+    const candidato = (
+      await migrador.comoOrg<{ id: string }>(
+        EMPRESA,
+        `INSERT INTO match_candidate (organization_id, challenge_id, capability_id, origin, rationale,
+                                      status, shortlisted_by, shortlisted_at, created_by)
+         VALUES ($1, $2, $3, 'manual', $4, 'en_shortlist', $5, now(), $5) RETURNING id`,
+        [EMPRESA, p, capInterna, FUNDAMENTO, propias[0].identidad],
+      )
+    ).rows[0]!.id;
+
+    type ConCapacidad = Candidato & {
+      capabilityTitle: string | null;
+      organizationName: string | null;
+      subjectType: string | null;
+      capabilityVisible: boolean | null;
+    };
+    const deLaEmpresa = await ok<ConCapacidad[]>(await pedir(`/challenges/${p}/candidates`, SID_EMPRESA));
+    expect(deLaEmpresa.find((k) => k.id === candidato)).toMatchObject({
+      capabilityId: capInterna,
+      capabilityTitle: titulo,
+      capabilityVisible: true,
+    });
+
+    const deLaST = await ok<ConCapacidad[]>(await pedir(`/challenges/${p}/candidates`, SID_OPERADOR));
+    const visto = deLaST.find((k) => k.id === candidato);
+    expect(visto, "la Secretaría Técnica no pierde el candidato de su lista").toBeDefined();
+    expect(visto).toMatchObject({
+      capabilityId: capInterna,
+      status: "en_shortlist",
+      capabilityTitle: null,
+      organizationName: null,
+      subjectType: null,
+      capabilityVisible: false,
+    });
+    // Nada de la capacidad viaja en la respuesta de la Secretaría.
+    expect(JSON.stringify(deLaST)).not.toContain(titulo);
+    // Las que sí lee, siguen con su título y su marca.
+    expect(deLaST.filter((k) => k.id !== candidato).every((k) => k.capabilityVisible === true && k.capabilityTitle !== null)).toBe(true);
+    // Y la lectura de la capacidad sigue cerrada para ella.
+    const lectura = await pedir(`/capabilities/${capInterna}`, SID_OPERADOR);
+    expect(lectura.status).toBe(404);
+  });
+
   // -------------------------------------------------------------------------
   // Los negativos: el mismo 404, cuerpo entero, que lo que no existe.
 
@@ -699,6 +811,13 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
 
   it("una universidad —la misma que fue invitada— no gestiona el matching: 404 indistinguible", async () => {
     expect(await loQueRecibe(SID_UNIVERSIDAD, p, candidatoDeLaST)).toEqual(await varaDeLoQueNoExiste(SID_UNIVERSIDAD));
+  });
+
+  it("un organismo del Estado de la MISMA región, con gestor_regional, tampoco: 404 indistinguible en las seis rutas", async () => {
+    // El rol es el del operador y la región también: lo que lo deja fuera es
+    // el tipo de organización (el gobierno regional observa, no gestiona:
+    // #331). En la base lo mide MAT-21 de la suite SQL.
+    expect(await loQueRecibe(SID_ESTADO, p, candidatoDeLaST)).toEqual(await varaDeLoQueNoExiste(SID_ESTADO));
   });
 
   it("otra empresa tampoco: 404 indistinguible", async () => {
@@ -752,7 +871,18 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       )
     ).id;
     await ok(await enviar(`/match-candidates/${candidato}/actions/shortlist`, SID_OPERADOR));
-    await ok(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, {}), 201);
+    const propia = (
+      await ok<Invitacion>(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, {}), 201)
+    ).id;
+    // De #351 en main («I-19 en el camino de la Secretaría Técnica»): la
+    // invitación es de la empresa, la invitada es la empresa y la envió la
+    // persona de la ST.
+    expect(
+      await filaDeLaEmpresa<Record<string, unknown>>(
+        `SELECT organization_id, invited_organization_id, sent_by FROM collaboration_invitation WHERE id = $1`,
+        [propia],
+      ),
+    ).toEqual({ organization_id: EMPRESA, invited_organization_id: EMPRESA, sent_by: PERSONA_OPERADOR });
 
     type ConPropia = Candidato & { invitationToOwnOrganization: boolean; invitationRespondedBy: string | null };
     const vista = async (sid: string) =>
@@ -760,6 +890,16 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     // Hasta #352 la Secretaría Técnica recibía `true`: se comparaba con la dueña.
     expect((await vista(SID_OPERADOR)).invitationToOwnOrganization).toBe(false);
     expect((await vista(SID_EMPRESA)).invitationToOwnOrganization).toBe(true);
+    expect(
+      (await ok<ConPropia[]>(await pedir(`/challenges/${p}/candidates`, SID_OPERADOR))).every((k) => k.invitationToOwnOrganization === false),
+      "para la ST ninguna es «a sí misma»",
+    ).toBe(true);
+    // Y la ST no la responde: el mismo 404 que una que no existe (I-19).
+    expect(
+      await comparable(await enviar(`/collaboration-invitations/${propia}/actions/respond`, SID_OPERADOR, { response: "aceptada" })),
+    ).toEqual(
+      await comparable(await enviar(`/collaboration-invitations/${randomUUID()}/actions/respond`, SID_OPERADOR, { response: "aceptada" })),
+    );
 
     /*
      * H1 del CONTRA de #352. La empresa la RESPONDE: es la invitada. Hasta ese

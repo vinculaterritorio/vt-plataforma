@@ -19,3 +19,4 @@
 # docs/operaciones/RUNBOOK_MIGRACIONES_PRODUCCION.md).
 #
 # Las líneas vacías y las que empiezan por «#» no cuentan.
+
