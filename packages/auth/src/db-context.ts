@@ -75,6 +75,31 @@ export async function withPlatformContext<T>(
 }
 
 /**
+ * El alcance de PLATAFORMA sólo mientras corre `fn`, dentro de una transacción
+ * que sigue después — #388, migración 0113.
+ *
+ * Desde la 0113 la base deja dar de alta una organización, y cambiar su nombre
+ * legal, su tipo o su región, sólo con `vt_alcance_de_plataforma()`. Las rutas
+ * de `/admin/organizations` escriben aquí dentro y después, en la misma
+ * transacción, apuntan la bitácora con el inquilino de la organización: eso no
+ * tiene por qué heredar una autoridad que no necesita. Por eso, a diferencia de
+ * `withPlatformContext`, al terminar `fn` se RETIRAN el alcance y la identidad.
+ * Si `fn` lanza, la transacción se deshace entera y no hay nada que retirar.
+ * NO se llama dentro de un `Promise.all`.
+ */
+export async function withPlatformScope<T>(
+  tx: Tx,
+  identityId: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const resultado = await withPlatformContext(tx, identityId, fn);
+  await tx.query(
+    "SELECT set_config('vt.alcance', '', true) AS _ctx_set, set_config('vt.identity_id', '', true) AS _id_set",
+  );
+  return resultado;
+}
+
+/**
  * Declara el alcance de REVISIÓN DE ADMISIBILIDAD para la transacción — 0081.
  *
  * Enviar un desafío a revisión es un acto explícito de compartir con quien

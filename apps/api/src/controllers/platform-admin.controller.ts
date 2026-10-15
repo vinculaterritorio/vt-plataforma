@@ -35,7 +35,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { Request } from "express";
-import { SessionService, withPlatformContext, withTenantContext, withTx, type Tx } from "@vt/auth";
+import { SessionService, withPlatformContext, withPlatformScope, withTenantContext, withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { MIN_NOMBRE_LEGAL_ORGANIZACION } from "@vt/contracts";
 import { requireCtx, domainCtx } from "./support";
@@ -369,11 +369,14 @@ export class PlatformAdminController {
           });
         }
       }
-      const org = await createOrganization(tx, {
-        legalName,
-        kind,
-        comunaCut: comunaCut || null,
-      });
+      // 0113 (#388): el alta la escribe sólo el alcance de plataforma.
+      const org = await withPlatformScope(tx, String(ctx.identityId), (t) =>
+        createOrganization(t, {
+          legalName,
+          kind,
+          comunaCut: comunaCut || null,
+        }),
+      );
       const auditCtx = { ...ctx, organizationId: org.organizationId };
       await registrarEvento(tx, auditCtx, {
         eventType: "OrganizationCreated",
@@ -436,7 +439,10 @@ export class PlatformAdminController {
 
     const ctx = await domainCtx(req);
     return withTx(async (tx) => {
-      const informe = await importarOrganizaciones(tx, csv, escribir);
+      // 0113 (#388): el alta la escribe sólo el alcance de plataforma.
+      const informe = await withPlatformScope(tx, String(ctx.identityId), (t) =>
+        importarOrganizaciones(t, csv, escribir),
+      );
       /*
        * La bitácora se escribe AQUÍ y no dentro del servicio, y no es preferencia:
        * ADR-001 prohíbe que un módulo importe el interior de otro, y la puerta
@@ -586,7 +592,10 @@ export class PlatformAdminController {
         }
       }
 
-      const org = await updateOrganization(tx, id, ficha);
+      // 0113 (#388): nombre legal, tipo y región, sólo con el alcance de plataforma.
+      const org = await withPlatformScope(tx, String(ctx.identityId), (t) =>
+        updateOrganization(t, id, ficha),
+      );
       if (!org) {
         throw new NotFoundException({
           error: {

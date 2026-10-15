@@ -339,6 +339,27 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     expect(editadas.rowCount, "editar la ficha deja su constancia").toBe(1);
     // Cuántos campos, no sus valores: la bitácora no lleva texto libre.
     expect(JSON.stringify(editadas.rows[0].detail)).not.toMatch(/CÑS|cooperativa-nuble-sur/);
+
+    /*
+     * La AUTORIDAD de la ficha (#388, migración 0113): nombre legal, tipo y
+     * región los escribe sólo la administración, y la base lo exige con el
+     * alcance de plataforma. Sin él, este PATCH da 500 sobre la base migrada.
+     */
+    const autoridad = await patch(SID_MARIA, {
+      legalName: "Cooperativa Ñuble Sur Ltda.",
+      kind: "universidad",
+      region: "Ñuble",
+    });
+    expect(autoridad.status, await autoridad.clone().text()).toBe(200);
+    const conAutoridad = await migrator.query(
+      `SELECT legal_name, kind, region FROM organization WHERE id = $1`,
+      [created.organizationId],
+    );
+    expect(conAutoridad.rows[0]).toEqual({
+      legal_name: "Cooperativa Ñuble Sur Ltda.",
+      kind: "universidad",
+      region: "Ñuble",
+    });
     await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [
       created.organizationId,
     ]);

@@ -529,7 +529,10 @@ SELECT pg_temp.veredicto(
 -- 355-T — EL TIPO DE QUIEN OBSERVA (CONTRA de #355, O-2).
 -- ===========================================================================
 \echo '355-T — con la relación vigente, el tipo de la observadora no cambia; revocada, sí'
+-- Desde la 0113 (#388) el tipo lo escribe sólo el alcance de plataforma, que
+-- es el camino del API (`PATCH /admin/organizations/:id`).
 SET LOCAL ROLE vt_app_runtime;
+SELECT pg_temp.fijar(NULL, 'plataforma', :'ADMIN');
 SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', t.tipo, :'GORE')) = '23514:organization_tipo_no_cambia_si_observa',
   '355-T-1' || t.letra, 'el gobierno regional con relación vigente no pasa a «' || t.tipo || '»: 23514 organization_tipo_no_cambia_si_observa',
   'el gobierno regional pasó a «' || t.tipo || '» con la relación vigente: ' || pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', t.tipo, :'GORE'))) AS resultado
@@ -541,6 +544,7 @@ SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET kin
 SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET legal_name = legal_name || %L WHERE id = %L', ' (editada)', :'GORE')) = 'aceptado',
   '355-T-3', 'editar otra columna de la observadora sigue permitido',
   'el disparador también frena lo que no es el tipo') AS resultado;
+SELECT pg_temp.limpiar();
 RESET ROLE;
 SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', 'universidad', :'GORE')) = '23514:organization_tipo_no_cambia_si_observa',
   '355-T-4', 'tampoco el superusuario cambia el tipo sin revocar antes',

@@ -1,10 +1,10 @@
 {
  "proyecto": "VinculaTerritorio",
- "actualizado": "2026-10-15 (L-237 a L-241): origin/main e446e456 mezclado (#355, 0112); #382, #385, #381 y #383 cerradas, concilio D1–D6; #388 en vuelta 2; main local sin empujar",
+ "actualizado": "2026-10-15 (L-237 a L-242): origin/main c93367de mezclado (#389, 0113 de #388 por la otra sesión); mi 0113 duplicada revertida y guardada en rescate/388-wsl-0113-20261015; main local sin empujar",
  "rama": "main",
  "sha": "5e55ff52ca04fdb253c6d089db4068b319f9d812",
  "pr": null,
- "modulo_en_curso": "#388 (0113, RETENIDA) en vuelta 2 tras el CONTRA. Producción: API en 15142f0b; 0099–0113 RETENIDAS a la espera de orden del dueño (concilio 15-10: por tramos).",
+ "modulo_en_curso": "Cola de este ciclo vacía: #388 la construye y la cierra la otra sesión (PR #389 mezclado). Producción: API en 15142f0b; 0099–0113 RETENIDAS a la espera de orden del dueño (concilio 15-10: por tramos).",
  "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
  "wip": 1,
  "bounded_loop_max": 3,
