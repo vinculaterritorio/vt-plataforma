@@ -17,8 +17,12 @@ const RAIZ = join(__dirname);
 const fuentes = (): string[] => {
   const salida: string[] = [];
   const recorrer = (d: string) => {
+    // Las rutas salen de __dirname y de lo que devuelve el propio directorio
+    // de fuentes: no hay entrada externa.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     for (const n of readdirSync(d)) {
       const p = join(d, n);
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       if (statSync(p).isDirectory()) recorrer(p);
       else if (p.endsWith(".ts") && !p.endsWith(".test.ts")) salida.push(p);
     }
@@ -31,6 +35,7 @@ describe("#388 · withPlatformScope sólo bajo @RequirePolicy(\"platform.admin\"
   it("cada uso tiene como política más cercana platform.admin", () => {
     const usos: { donde: string; politica: string | null }[] = [];
     for (const f of fuentes()) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       const lineas = readFileSync(f, "utf8").split("\n");
       lineas.forEach((l, i) => {
         if (!/\bwithPlatformScope\(/.test(l)) return;
