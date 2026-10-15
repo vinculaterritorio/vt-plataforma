@@ -30,7 +30,7 @@
 -- hizo, y dice qué hizo el motor: 'aceptado', 'cero' (la RLS dejó la fila
 -- fuera), 'rechazado-rls', o 'rechazado-<SQLSTATE>-<restricción>'.
 -- Para el juez de la puerta: una sentencia `… AS resultado;` por veredicto.
--- juez: al menos 54 PASA
+-- juez: al menos 55 PASA
 
 \set ON_ERROR_STOP on
 
@@ -44,6 +44,7 @@
 \set ORG_C  'b3740000-0000-4000-8000-00000000000c'
 \set ORG_E  'b3740000-0000-4000-8000-00000000000e'
 \set N_A3   'b3740000-0000-4000-8000-0000000000a3'
+\set N_C1   'b3740000-0000-4000-8000-0000000000c1'
 -- Sujetos de A, uno por tipo (d3: desafío enviado; dd: desafío directo).
 \set D3     'b3740000-0000-4000-8000-0000000000d3'
 \set DD     'b3740000-0000-4000-8000-0000000000dd'
@@ -147,7 +148,8 @@ INSERT INTO organization (id, legal_name, kind, region) VALUES
   (:'ORG_E', 'Operador E de la suite 374',    'operador',    'Ñuble');
 
 INSERT INTO need (id, organization_id, created_by, title, status) VALUES
-  (:'N_A3', :'ORG_A', :'IDE1', 'A · convertida, desafío enviado', 'converted');
+  (:'N_A3', :'ORG_A', :'IDE1', 'A · convertida, desafío enviado', 'converted'),
+  (:'N_C1', :'ORG_C', :'IDE1', 'C · borrador',                    'draft');
 INSERT INTO challenge (id, organization_id, need_id, created_by, title, objective, scope, status) VALUES
   (:'D3', :'ORG_A', :'N_A3', :'IDE1', 'Desafío de a3, enviado', 'Objetivo', 'Alcance', 'submitted'),
   (:'DD', :'ORG_A', NULL,    :'IDE1', 'Desafío directo de A',   'Objetivo', 'Alcance', 'draft'),
@@ -173,8 +175,12 @@ INSERT INTO funding_application (id, organization_id, call_id, title) VALUES
 INSERT INTO funding_application_item (id, application_id, label) VALUES
   (:'IT_A', :'FA_A', 'Carta de apoyo de A'),
   (:'IT_C', :'FA_C', 'Carta de apoyo de C');
+-- Con el inquilino de A, como lo escribiría el API: así la siembra no depende de
+-- que quien siembra salte la RLS (una función de definidor no lo haría).
+SELECT pg_temp.fijar(:'ORG_A', '', :'IDE1');
 INSERT INTO file_asset (id, organization_id, need_id, subject_type, subject_id, uploaded_by, file_name, mime_type, size_bytes, content) VALUES
   (:'F_M', :'ORG_A', NULL, 'meeting', :'M_A', :'IDE1', 'acta.txt', 'text/plain', 3, 'abc');
+SELECT pg_temp.fijar(NULL, NULL, NULL);
 
 SELECT pg_temp.veredicto(
   (SELECT count(*) FROM organization WHERE id IN (:'ORG_A', :'ORG_B', :'ORG_C', :'ORG_E') AND region = 'Ñuble') = 4
@@ -397,6 +403,11 @@ SELECT pg_temp.espera('374-R.dos-duenos', 'necesidad Y sujeto a la vez: lo recha
   pg_temp.intento(:'ORG_A', '', :'IDE1', ARRAY[
     format('INSERT INTO file_asset (organization_id, need_id, subject_type, subject_id, uploaded_by, file_name, mime_type, size_bytes, content) VALUES (%L, %L, %L, %L, %L, %L, %L, 3, %L)',
            :'ORG_A', :'N_A3', 'challenge', :'DD', :'IDE1', 'd.txt', 'text/plain', 'abc')]),
+  'rechazado-23514-file_asset_un_solo_dueno') AS resultado;
+SELECT pg_temp.espera('374-R.dos-duenos-cruzado', 'C: su necesidad Y el desafío de A a la vez: lo sigue rechazando el CHECK, no el disparador',
+  pg_temp.intento(:'ORG_C', '', :'IDE1', ARRAY[
+    format('INSERT INTO file_asset (organization_id, need_id, subject_type, subject_id, uploaded_by, file_name, mime_type, size_bytes, content) VALUES (%L, %L, %L, %L, %L, %L, %L, 3, %L)',
+           :'ORG_C', :'N_C1', 'challenge', :'DD', :'IDE1', 'd.txt', 'text/plain', 'abc')]),
   'rechazado-23514-file_asset_un_solo_dueno') AS resultado;
 
 -- ===========================================================================
