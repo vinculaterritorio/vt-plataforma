@@ -56,8 +56,10 @@ describe('#355 (c) · ficha de administración de una organización', () => {
       name: 'Observa las necesidades convertidas de su región',
     });
     expect(seccion.closest('form')).toBeNull();
-    expect(getRegionalObservation).toHaveBeenCalledWith('org-gore');
+    // El botón sólo existe tras leer el estado: después de él, la llamada ya ocurrió
+    // (los efectos pasivos pueden correr después de que la sección se pinte).
     const boton = await screen.findByRole('button', { name: 'Marcar como gobierno regional' });
+    expect(getRegionalObservation).toHaveBeenCalledWith('org-gore');
     expect((boton as HTMLButtonElement).disabled).toBe(false);
     // Es un botón propio: no envía el formulario de la ficha.
     expect(boton.getAttribute('type')).toBe('button');
