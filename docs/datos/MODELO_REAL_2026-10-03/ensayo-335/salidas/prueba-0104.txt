@@ -1,0 +1,38 @@
+plantilla vt_335_r0: 42 necesidades, 40 documentos de necesidad, 10 de otro sujeto; todos válidos; 89 recibos
+════ 0104 con un documento cruzado (H-1, I-25) ════
+   PASA  control: vt_migrator sin inquilino ve 0 documentos (la RLS forzada lo ciega)
+      │ psql:<stdin>:151: ERROR:  0104: 1 documento(s) nombran una necesidad que no es de su organización.
+      │ DETAIL:  documento b3360000-0000-4000-8000-0000000f0001 (organización 00000000-0000-4000-8000-000000000003) → necesidad 091f349e-97e6-428f-b201-dd57b600f042
+   PASA  0104 aborta (rc ≠ 0)
+   PASA  …y nombra el documento violador
+   PASA  …con el mensaje de la 0104
+   PASA  …y NO saca el nombre del fichero (puede llevar datos personales)
+   PASA  el esquema queda idéntico (huella del volcado)
+   PASA  need y file_asset siguen forzadas
+   PASA  la violadora sigue ahí (no se corrige ni se borra)
+════ control: la forma ingenua da el falso verde (por eso la 0104 no la usa) ════
+   PASA  ADD CONSTRAINT a secas, como vt_migrator con la RLS forzada: ENTRA con la violadora dentro
+   PASA  …y queda convalidated = t (falso verde H-1, V4)
+   PASA  NOT VALID + VALIDATE como vt_migrator: ENTRA y valida sin mirar (W1, I-25)
+════ mutaciones de la migración, sobre la base con la violadora ════
+   PASA  sin el NO FORCE de file_asset: el cable trampa da error (no cero filas)
+   PASA  sin el recuento: aborta igual, por la validación real de la clave (23503), sin nombrar el documento
+   PASA  …y el esquema queda idéntico
+   PASA  sin reponer el FORCE de file_asset: la postcondición aborta
+   PASA  …y file_asset sigue forzada
+════ N-2: file_asset de otro propietario ════
+   PASA  0104 aborta diciendo de quién es la tabla
+   PASA  …y el esquema queda idéntico
+   PASA  …y el superusuario, a mano, sí la aplica (runbook §4.2)
+════ datos válidos: aplica, dos veces, sin perder filas ════
+   PASA  0104, y otra vez, como vt_migrator: rc 0
+   PASA  no se pierde ninguna fila (42/50)
+   PASA  need y file_asset forzadas
+   PASA  una sola clave file_asset_need_misma_organizacion
+   PASA  control: vt_migrator sin inquilino vuelve a ver 0 documentos
+════ mutaciones de control de la suite ════
+   PASA  sin mutar, la suite da todo PASA (25)
+   m9 → cambian: 336-E1 336-F3.d 336-F3.d2 336-F3.e 336-F3.e2 336-F3.f 336-F3.j 336-F3.k 
+   PASA  m9 (sin clave compuesta) cambia exactamente E1, F3.d, F3.d2, F3.e, F3.e2, F3.f, F3.j, F3.k
+   PASA  mR (universidad sin región): la precondición ABORTA la suite (rc ≠ 0) antes de los casos F3
+prueba de la 0104: 0 fallan | 27 pasan
