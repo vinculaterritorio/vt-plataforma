@@ -179,6 +179,27 @@ describe("InternshipsList", () => {
     await waitFor(() => expect(within(fila).getByText(/Universidad del Biobío/)).toBeDefined());
   });
 
+  it("#314 g2: sin nombre (quien publica, antes de seleccionar) lo dice en texto, no empieza en «·»", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockResolvedValue([post({ applicantName: null, motivation: null }) as never]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-op-1");
+    const linea = await within(fila).findByText(/El nombre se muestra al seleccionar/);
+    expect(linea.textContent).toMatch(/^El nombre se muestra al seleccionar · Universidad del Biobío/);
+    expect(within(fila).queryByText(/^\s*·/)).toBeNull();
+  });
+
+  it("y con nombre (la postulante, o ya seleccionada) lo muestra", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockResolvedValue([post() as never]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-op-1");
+    await waitFor(() => expect(within(fila).getByText(/Ana Soto · Universidad del Biobío/)).toBeDefined());
+    expect(within(fila).queryByText(/El nombre se muestra al seleccionar/)).toBeNull();
+  });
+
   it("sin oportunidades lo explica", async () => {
     oportunidades.mockResolvedValue({ oportunidades: [], total: 0 });
     render(<InternshipsList organizationId={MI_ORG} />);

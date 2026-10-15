@@ -1,10 +1,10 @@
 /**
  * InternshipsController — M07.
  *
- * El nombre de la postulante SÍ viaja, y es correcto: RLS ya limitó quién puede
- * ver esa fila a las dos organizaciones que tienen que verla —la que publica,
- * para poder seleccionar, y la que acompaña—. Ocultarlo a esas dos no protegería
- * a nadie e impediría el trabajo; ocultárselo a las demás ya lo hace la política.
+ * El nombre de la postulante lo limita primero la RLS a las dos organizaciones
+ * que tienen que ver la fila —la que publica y la que acompaña—, y desde #314
+ * grupo 2 (interina I-30) la que publica lo recibe sólo cuando la postulación
+ * está `seleccionada` (`listarPostulaciones`). La que acompaña lo ve siempre.
  */
 import {
   Controller,
@@ -14,7 +14,11 @@ import {
   Param,
   Req,
   HttpCode,  Res,  Query,
+  Injectable,
+  UseGuards,
+  type CanActivate,
 } from "@nestjs/common";
+import { DomainError, ErrorCodes } from "@vt/contracts";
 import { Request, Response } from "express";
 import { acotarLimite, acotarDesplazamiento } from "../listado/tope";
 import * as practicas from "../modules/internships/internship.service";
@@ -64,6 +68,25 @@ const comoAsignacion = (f: Row) => ({
   status: f.status,
   closingNote: f.closing_note ?? null,
 });
+
+/**
+ * #314 grupo 2 · interina I-30. Postular queda CERRADO hasta que el dueño
+ * decida quién postula: 403 con un mensaje que dice qué pasó y qué hacer.
+ *
+ * Es una guarda, y no la primera línea del handler, para que corra antes que
+ * todo lo demás salvo la sesión: los guardias globales (sesión y política,
+ * `PolicyGuard`) van primero, y después ésta, ANTES del interceptor de
+ * idempotencia (que guardaría la clave) y de los pipes (el id de ruta, el
+ * cuerpo). Así la respuesta no depende de la oportunidad que se nombre ni del
+ * cuerpo —tampoco del `applicantPersonId` de #364, cuyo 400 sigue en el
+ * servicio para el día que se abra— y nada se escribe.
+ */
+@Injectable()
+export class PostulacionCerrada implements CanActivate {
+  canActivate(): boolean {
+    throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, practicas.MENSAJE_POSTULACION_CERRADA);
+  }
+}
 
 @Controller("internships")
 export class InternshipsController {
@@ -132,10 +155,14 @@ export class InternshipsController {
    * RF-005 · #364. Postula la persona de la SESIÓN, en la organización del
    * contexto: el cuerpo no dice quién (ADR-026). Un `applicantPersonId` en el
    * cuerpo es 400; el servicio explica por qué.
+   *
+   * CERRADA desde #314 g2 (I-30): `PostulacionCerrada` responde 403 antes de
+   * llegar aquí. El cuerpo de abajo se conserva para el día que se abra.
    */
   @Post("opportunities/:id/applications")
   @HttpCode(201)
   @RequirePolicy("internship.apply")
+  @UseGuards(PostulacionCerrada)
   async postular(
     @Param("id", IdDeRuta) id: string,
     @Body() body: practicas.PostulacionInput,

@@ -1,0 +1,56 @@
+plantilla vt_335_w0: oportunidades/postulaciones/membresías = 1/4/6; 96 recibos
+════ 0111 con una postulación seleccionada por la postulante y otra registrada por quien publica (H-1, I-25) ════
+   PASA  la siembra dejó exactamente dos violadoras
+      │ psql:<stdin>:285: ERROR:  0111: 1 postulación(es) seleccionada(s) por quien no es de la organización que publica y 1 registrada(s) por quien no es de la organización postulante.
+      │ DETAIL:  postulación c3140000-0000-4000-8000-0000000e0b01 (oportunidad c3140000-0000-4000-8000-0000000e0a01 de la organización 00000000-0000-4000-8000-000000000004) seleccionada por la identidad 00000000-0000-4000-8000-000000000031 | postulación c3140000-0000-4000-8000-0000000e0b02 (organización postulante 00000000-0000-4000-8000-000000000001) registrada por la identidad 00000000-0000-4000-8000-000000000032
+   PASA  0111 aborta (rc ≠ 0)
+   PASA  …con el mensaje de la 0111: 1 seleccionada y 1 registrada por otra parte
+   PASA  …y el DETAIL nombra las dos por identificador
+   PASA  …y NO saca la motivación ni nombres (datos personales)
+   PASA  el esquema queda idéntico (huella del volcado)
+   PASA  las tres tablas siguen forzadas
+   PASA  las violadoras siguen ahí: 1/6/6
+════ mutaciones de la migración ════
+   PASA  sin el NO FORCE de membership: el recuento da error (no cero filas)
+   PASA  sin el recuento: ENTRA con las violadoras dentro (el disparador no mira lo ya escrito)
+   PASA  sin reponer el FORCE de internship_application: la postcondición aborta
+════ mutaciones de forma: cada una aborta en la postcondición ════
+   PASA  el disparador sólo en UPDATE: aborta
+   PASA  la función SECURITY DEFINER: aborta
+   PASA  la función sin la motivación entre las inmutables: aborta
+   PASA  el superusuario apaga el disparador dentro de la ventana: aborta
+   PASA  una segunda política abierta (USING (true)) dentro de la ventana: aborta
+════ el paso 0 exige lo medido ════
+   PASA  la política de la 0019 con WITH CHECK (true): aborta antes de tocar nada
+   PASA  una segunda política (de lectura abierta): aborta antes de tocar nada
+   PASA  una columna de más en internship_application: aborta antes de tocar nada
+   PASA  otro disparador de usuario: aborta antes de tocar nada
+   PASA  el CHECK del sello cambiado: aborta antes de tocar nada
+════ N-2: membership de otro propietario ════
+   PASA  0111 aborta diciendo de quién es la tabla
+   PASA  …y el esquema queda idéntico
+   PASA  …y el superusuario, a mano, sí la aplica (runbook §4.2)
+════ datos válidos: aplica, dos veces, sin perder filas ════
+   PASA  …el aviso cuenta las postulaciones por estado, ninguna de otra parte
+   PASA  0111, y otra vez, como vt_migrator: rc 0
+   PASA  no se pierde ninguna fila (1/4/6)
+   PASA  las tres tablas forzadas
+   PASA  un disparador y una función
+════ la suite sobre la cadena SIN la 0111 sale en rojo ════
+   HEAD → cambian: 314-A1 314-A2 314-A3 314-A4 314-A5 314-A6 314-A7 314-A8 314-B1 314-B2 314-B3 314-B4 314-B5 314-B8 314-B9 314-B10 314-B11 314-B12 314-C1 314-C2 314-C3 314-C4 314-C5 314-C6 314-C7 314-C8 314-C9 314-C10 314-C11 314-C12 314-C23 314-C24 314-C25 314-D1 314-D2 314-D3 314-D4 314-D5 314-K1 
+   PASA  sin la 0111 dan FALLA 39 casos: A (8), B1-B5, B8-B12, C1-C12, C23-C25, D1-D5 y K1
+════ mutaciones de control de la suite ════
+   PASA  sin mutar, la suite da todo PASA (55 de 55)
+   mI → cambian: 314-A2 314-A6 314-D1 
+   PASA  mI cambia exactamente: 314-A2 314-A6 314-D1 
+   mP → cambian: 314-C1 314-C3 
+   PASA  mP cambia exactamente: 314-C1 314-C3 
+   mA → cambian: 314-B1 
+   PASA  mA cambia exactamente: 314-B1 
+   mV → cambian: 314-B4 
+   PASA  mV cambia exactamente: 314-B4 
+   mS → cambian: 314-B5 
+   PASA  mS cambia exactamente: 314-B5 
+   mL → cambian: 314-B8 314-B9 314-B12 314-C23 314-C24 
+   PASA  mL cambia exactamente: 314-B8 314-B9 314-B12 314-C23 314-C24 
+prueba de la 0111: 0 fallan | 37 pasan
