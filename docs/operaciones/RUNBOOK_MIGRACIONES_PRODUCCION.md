@@ -757,7 +757,7 @@ ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' < docs/operacione
 | D9 | 0109 (#377): hitos, entregables y riesgos de otra organización que su proyecto; las cuatro claves de partida (`milestone_project_id_fkey`, `deliverable_project_id_fkey`, `project_risk_project_id_fkey`, `project_pkey`) y las siete columnas NOT NULL de la clave; propietario y RLS de las cuatro tablas que toca (`project`, `milestone`, `deliverable`, `project_risk`); filas y tamaño de `project` (la clave única se construye bajo ACCESS EXCLUSIVE). Para la 0110 (I-28): convenios y postulaciones que enlazan un proyecto de otra organización, sus tres claves llanas de partida, las cuatro políticas de `agreement_project` (las dos que recrea y las de leer y desvincular, que exige intactas) y propietario y RLS de `project`, `funding_application`, `agreement` y `agreement_project` | `cruzados` 0 en los cinco (los dos de convenios y postulaciones no abortan la 0109, sí la 0110); `el_medido` true en las siete claves, las siete columnas y las cuatro políticas, y `politicas` = 4; las tablas con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0109 o la 0110 va a mano como superusuario (§4.2) |
 | D10 | 0111 (#314 grupo 2, I-30): postulaciones seleccionadas por una identidad sin membresía en la organización que publica y registradas por una sin membresía en la organización postulante; la política `internship_application_partes` (única), las trece columnas, los dos CHECK (`internship_application_status_check`, `internship_application_seleccion_humana`) y la clave de la oportunidad; disparadores de usuario en `internship_application`; propietario y RLS de `internship_application`, `internship_opportunity` y `membership`; informativos: postulaciones por estado y membresías | `violadoras` 0 en las dos; `el_medido` true en la política, las columnas y las tres restricciones, `politicas` = 1 y `disparadores` 0; las tres con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0111 va a mano como superusuario (§4.2). Con violadoras, la 0111 aborta y las nombra: qué hacer lo decide el dueño (I-25) |
 | D11 | 0112 (#355, I-29): que `regional_observation` no exista y que nadie lleve ya los nombres que crea (sus dos funciones y la política de `need`); la política `need_tenant_isolation` de la 0003; propietario y RLS de `need`, `organization` y `vt_identity`; informativo: organismos del Estado por región declarada | `existe` false, `ocupados` 0, `el_medido` true; `need` con `habilitada` y `forzada` true y `organization` con las dos false. Si alguna no es de `vt_migrator`, la 0112 va a mano como superusuario (§4.2). Aplicada, nadie lee nada nuevo: la relación nace vacía y marcar un gobierno regional real es del dueño |
-| D12 | 0113 (#388): propietario y RLS de `organization`; sus trece columnas; quién tiene qué privilegio sobre ella, de tabla y por columna, y quién lo concedió; sus disparadores de usuario; que nadie lleve ya el nombre que crea; y `vt_app_runtime` y quien actúa como él | `organization` de `vt_migrator`, con `habilitada` y `forzada` false; `n` 13 (`id, legal_name, kind, ecosystem_id, created_at, busqueda, abbreviation, region, email, website, description, updated_at, comuna_cut`); `concedio` el propietario en todas las filas de `vt_app_runtime` (hoy: SELECT, INSERT y UPDATE de tabla) y ninguna de escritura a `PUBLIC` ni directa a `vt_app`; `desconocidos` 0; `ocupados` 0; `puerta_del_propietario` false en todas las filas. Si `organization` no es de `vt_migrator`, la 0113 va a mano como superusuario (§4.2); una concesión hecha por otro rol la revoca antes, a mano, quien la hizo (la postcondición de la 0113 aborta y la nombra). Aplicada: con el API de #388 en el acto (paso 5); con el API anterior, la ficha propia y el alta y la edición de `/admin/organizations` dan 500 |
+| D12 | 0113 (#388): propietario y RLS de `organization`; sus trece columnas; quién tiene qué privilegio sobre ella, de tabla y por columna, y quién lo concedió; sus disparadores de usuario; que nadie lleve ya el nombre que crea; y `vt_app_runtime` y quien actúa como él | `organization` de `vt_migrator`, con `habilitada` y `forzada` false; `n` 13 (`id, legal_name, kind, ecosystem_id, created_at, busqueda, abbreviation, region, email, website, description, updated_at, comuna_cut`); `concedio` el propietario en todas las filas de `vt_app_runtime` (hoy: SELECT, INSERT y UPDATE de tabla) y ninguna de escritura a `PUBLIC` ni directa a `vt_app`; `desconocidos` 0; `ocupados` 0; `puerta_del_propietario` false en todas las filas. Si `organization` no es de `vt_migrator`, la 0113 va a mano como superusuario (§4.2); una concesión hecha por otro rol la revoca antes, a mano, quien la hizo (la postcondición de la 0113 aborta y la nombra). **Excepción al orden migraciones → API: el API de #388 se despliega ANTES de aplicar la 0113** (funciona igual sin ella); con el API anterior, la base migrada da 500 en `PATCH /organizations/mine`, `POST /admin/organizations`, `POST /admin/organizations/import` con `aplicar=1` y `PATCH /admin/organizations/:id` |
 
 D6 decide **cómo** se aplica la 0106. Si `need` o `challenge` no son de
 `vt_migrator`, las cinco abortan por su cable trampa y van **a mano como
@@ -933,18 +933,26 @@ sigla, correo, web, descripción, comuna y `updated_at`. Nombre legal, tipo y
 región, sólo la plataforma; `id`, `ecosystem_id` y `created_at`, nadie desde la
 aplicación; `DELETE`, nadie.
 
-- **El API va en la misma ventana, migración primero.** El de #388 escribe la
-  ficha propia con el inquilino y el alta, la importación y la edición de
-  `/admin/organizations` con el alcance de plataforma. Con la base migrada y el
-  API anterior, esas cuatro rutas dan 500 (medido: 17 pruebas en rojo sobre un
-  clon con la 0113 y los controladores anteriores). Al revés —API nuevo sobre la
-  base sin migrar— todo funciona igual.
+- **EXCEPCIÓN al orden general (migraciones → API): primero el API, después
+  la 0113.** El API de #388 escribe la ficha propia con el inquilino y el
+  alta, la importación y la edición de `/admin/organizations` con el alcance
+  de plataforma, y funciona igual sobre la base sin la 0113 (medido en el
+  CONTRA). Al revés no: con la base migrada y el API anterior dan 500
+  `PATCH /organizations/mine`, `POST /admin/organizations`,
+  `POST /admin/organizations/import` con `aplicar=1` y
+  `PATCH /admin/organizations/:id`. Orden: `bash scripts/desplegar-api.sh`,
+  `pnpm vigilar` (el API anuncia el commit de #388) y sólo entonces la 0113.
+- **Rechazos traducidos.** Si una escritura llegara a la base sin el inquilino
+  o el alcance que corresponde, el API responde 403 con una frase
+  (`conLaReglaDeLaBase`), no 500.
 - **Corregir a mano** el tipo, la región o el nombre de una organización
   (`scripts/datos/359-*`, una corrección del dueño): como propietario o como
   superusuario, con su recibo. El disparador exime a esos dos; los de la 0085 y
   la 0112 (tipo con historia, tipo de quien observa) siguen mandando.
-- **Revertir** (como propietario; no se pierde ningún dato): las tres líneas de
-  «CÓMO SE REVIERTE» de la cabecera de la 0113.
+- **Revertir** (como propietario; no se pierde ningún dato): las líneas de
+  «CÓMO SE REVIERTE» de la cabecera de la 0113. El `GRANT` de tabla deja en
+  `attacl` las concesiones por columna (redundantes); para dejar el catálogo
+  como antes, un `REVOKE INSERT, UPDATE` antes del `GRANT`.
 
 ## `vt_schema_migration`: qué es y qué se hace con ella
 
