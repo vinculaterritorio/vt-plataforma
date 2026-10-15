@@ -255,8 +255,9 @@ describe("#364 y #314 g2: postular está cerrado (403) y la empresa no recibe el
     const oportunidad = await publicada("ZQ-314 práctica, cada una la suya");
     const sembrar = async (org: string, persona: Persona) =>
       (
-        await migrador.comoOrg<{ id: string }>(
+        await migrador.comoOrgEIdentidad<{ id: string }>(
           org,
+          persona.identidad,
           `INSERT INTO internship_application
              (opportunity_id, applicant_person_id, applicant_organization_id, registered_by)
            VALUES ($1, $2, $3, $4) RETURNING id`,

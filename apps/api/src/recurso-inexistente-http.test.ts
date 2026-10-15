@@ -222,7 +222,10 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
               ($3, $4, 'practica', 'ZQ-323 cerrada', 'publicada', CURRENT_DATE - 1, $5)`,
       [OPORTUNIDAD_BORRADOR, OPORTUNIDAD_PUBLICADA, OPORTUNIDAD_CERRADA, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
     );
-    await agricola.query(
+    // Desde la 0111 el alta la firma la identidad de la sesión: se fija.
+    await agricola.comoOrgEIdentidad(
+      ORG_AGRICOLA_LAS_VEGAS,
+      RODRIGO_VT_IDENTITY,
       `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by)
        VALUES ($1, $2, $3, $4, $5)`,
       [POSTULACION_PROPIA, OPORTUNIDAD_BORRADOR, PERSONA_POSTULANTE, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
@@ -231,8 +234,9 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
     // Desde la 0111 (#314 g2) la da de alta la organización POSTULANTE, sobre
     // una oportunidad que ve: se registra mientras está publicada y después
     // Agrícola la cierra, que es como ocurre de verdad.
-    await agricola.comoOrg(
+    await agricola.comoOrgEIdentidad(
       ORG_UNACH,
+      MARIA_VT_IDENTITY,
       `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by)
        VALUES ($1, $2, $3, $4, $5)`,
       [POSTULACION_DE_UNACH, OPORTUNIDAD_CERRADA, PERSONA_POSTULANTE, ORG_UNACH, MARIA_VT_IDENTITY],
@@ -240,13 +244,17 @@ describe("#323: un recurso inexistente es 404, y el ajeno es el mismo 404", () =
     await agricola.query(`UPDATE internship_opportunity SET status = 'cerrada' WHERE id = $1`, [OPORTUNIDAD_CERRADA]);
     // Una asignación con su seguimiento, entera de Agrícola. Nace `postulada` y
     // se selecciona después: la 0111 no deja nacer seleccionada.
-    await agricola.query(
+    await agricola.comoOrgEIdentidad(
+      ORG_AGRICOLA_LAS_VEGAS,
+      RODRIGO_VT_IDENTITY,
       `INSERT INTO internship_application
          (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by)
        VALUES ($1, $2, $3, $4, $5)`,
       [POSTULACION_ASIGNADA, OPORTUNIDAD_PUBLICADA, PERSONA_POSTULANTE, ORG_AGRICOLA_LAS_VEGAS, RODRIGO_VT_IDENTITY],
     );
-    await agricola.query(
+    await agricola.comoOrgEIdentidad(
+      ORG_AGRICOLA_LAS_VEGAS,
+      RODRIGO_VT_IDENTITY,
       `UPDATE internship_application SET status = 'seleccionada', selected_by = $2, selected_at = now() WHERE id = $1`,
       [POSTULACION_ASIGNADA, RODRIGO_VT_IDENTITY],
     );

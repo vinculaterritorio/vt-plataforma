@@ -2882,7 +2882,7 @@ paths:
       x-vt-policy: internship.view
       responses:
         "200":
-          description: "Postulaciones en orden de llegada. applicantName es PII (person.full_name): la organización postulante lo recibe siempre; la que publica la oportunidad, sólo en las postulaciones `seleccionada` (null en las demás; #314 grupo 2, I-30)"
+          description: "Postulaciones en orden de llegada. applicantName (person.full_name) y motivation son PII: la organización postulante los recibe siempre; la que publica la oportunidad, sólo en las postulaciones `seleccionada` (null en las demás; #314 grupo 2, I-30)"
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipApplication"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
@@ -2939,7 +2939,7 @@ paths:
           description: Postulación inexistente, o su oportunidad no es de la organización del contexto — VT_NOT_FOUND. También un id de ruta que no es uuid (#284).
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "La postulación no está en 'postulada' ni en 'seleccionada' (ya descartada o retirada; 0111, #314 grupo 2) — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "La postulación no está en 'postulada' ni en 'seleccionada' (ya descartada o retirada; 0111, #314 grupo 2), o está seleccionada y ya tiene práctica asignada («Esa postulación ya tiene una práctica asignada: ciérrala primero desde Asignaciones.») — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -7336,7 +7336,10 @@ components:
           description: "PII. Null en las respuestas de selección/descarte (la fila no la trae), y en el listado para la organización que publica mientras la postulación no está `seleccionada` (#314 grupo 2, I-30)"
           nullable: true
         applicantOrganizationName: {type: string, nullable: true}
-        motivation: {type: string, nullable: true}
+        motivation:
+          type: string
+          description: "PII: texto libre sobre la persona (puede llevar localidad o teléfono). Como applicantName: en el listado, null para la organización que publica mientras la postulación no está `seleccionada` (#314 grupo 2, I-30; CONTRA de la 0111, H4)"
+          nullable: true
         status: {type: string, enum: [postulada, seleccionada, descartada, retirada]}
         selectedAt: {type: string, format: date-time, nullable: true}
         rejectedReason: {type: string, nullable: true}

@@ -33,7 +33,7 @@ import {
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
 } from "@vt/contracts";
-import { withTenantContext, type Tx } from "@vt/auth";
+import { withIdentityContext, withTenantContext, type Tx } from "@vt/auth";
 import { registrarEvento } from "../audit/audit.service";
 import { esFecha, esFechaOVacia } from "../../common/fecha";
 import { ES_UUID } from "../../common/uuid";
@@ -259,6 +259,10 @@ export const MENSAJE_POSTULACION_CERRADA =
   "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
   "práctica, contacta directamente a la organización que la publica.";
 
+/** Descartar una postulación que ya tiene práctica asignada (CONTRA de la 0111, H2). */
+export const MENSAJE_POSTULACION_ASIGNADA =
+  "Esa postulación ya tiene una práctica asignada: ciérrala primero desde Asignaciones.";
+
 export const MENSAJE_SESION_SIN_POSTULANTE =
   "No pudimos confirmar que esta sesión sea de una persona con una membresía vigente " +
   "en la organización activa, así que no puede postular. Vuelve a elegir tu " +
@@ -380,10 +384,12 @@ export const registrarPostulacion = async (
      * traducir, salía 500 con el nombre de la restricción dentro (B3 §32). Es
      * su propia postulación, así que decírselo no cuenta nada ajeno.
      */
+    // 0111: el alta la firma la identidad de la SESIÓN (`registered_by =
+    // vt_current_identity()`); se fija aquí, en la misma transacción.
     const fila = rows(
       await traducirRestricciones(
         () =>
-          t.query(
+          withIdentityContext(t, String(ctx.identityId ?? ""), (ti) => ti.query(
             `INSERT INTO internship_application
                (opportunity_id, applicant_person_id, applicant_organization_id,
                 registered_by, motivation)
@@ -396,7 +402,7 @@ export const registrarPostulacion = async (
               ctx.identityId,
               input.motivation ?? null,
             ],
-          ),
+          )),
         { internship_application_unica: { mensaje: MENSAJE_YA_POSTULASTE } },
       ),
     )[0];
@@ -443,13 +449,17 @@ export const seleccionarPostulacion = async (
       );
     }
 
+    // 0111: el sello es de la identidad de la SESIÓN (`selected_by =
+    // vt_current_identity()`, `selected_at = now()`); la base lo comprueba.
     const fila = rows(
-      await t.query(
-        `UPDATE internship_application
-            SET status = 'seleccionada', selected_by = $2, selected_at = now(),
-                rejected_reason = NULL, updated_at = now()
-          WHERE id = $1 RETURNING *`,
-        [id, ctx.identityId],
+      await withIdentityContext(t, String(ctx.identityId ?? ""), (ti) =>
+        ti.query(
+          `UPDATE internship_application
+              SET status = 'seleccionada', selected_by = $2, selected_at = now(),
+                  rejected_reason = NULL, updated_at = now()
+            WHERE id = $1 RETURNING *`,
+          [id, ctx.identityId],
+        ),
       ),
     )[0];
 
@@ -486,6 +496,15 @@ export const descartarPostulacion = async (
         `Esa postulación está «${actual.status}»: sólo se descarta una que sigue en pie.`,
       );
     }
+    // CONTRA de la 0111 (H2): una seleccionada que ya tiene práctica asignada
+    // no se descarta; la clave compuesta de la asignación lo impide y, sin
+    // esta guarda, salía 500 con el nombre de la restricción.
+    const asignada = rows(
+      await t.query(`SELECT 1 FROM internship_assignment WHERE application_id = $1`, [id]),
+    );
+    if (asignada.length > 0) {
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_POSTULACION_ASIGNADA);
+    }
 
     return rows(
       await t.query(
@@ -507,18 +526,23 @@ export const listarPostulaciones = async (
     // Sin comprobación de propiedad: RLS ya deja ver sólo a las dos partes, y
     // quien acompaña a la postulante TIENE que poder ver su postulación.
     //
-    // #314 g2 · interina I-30: el NOMBRE de la persona lo recibe la
-    // organización postulante siempre, y la que publica sólo cuando la
-    // postulación está `seleccionada`. Antes de decidir, la empresa ve la
-    // institución que acompaña y la motivación (que es lo que se le dirige
-    // para que decida), no quién es. Lo decide la base en la misma consulta:
-    // el nombre que no debe salir tampoco llega a este proceso. Ni
-    // `applicant_person_id` ni `registered_by` salen de `comoPostulacion`.
+    // #314 g2 · interina I-30: el NOMBRE de la persona y la MOTIVACIÓN (texto
+    // libre sobre ella: se midió que lleva localidad y teléfono; CONTRA de la
+    // 0111, H4) los recibe la organización postulante siempre, y la que
+    // publica sólo cuando la postulación está `seleccionada`. Antes de
+    // decidir, la empresa ve la institución que acompaña y el estado. Lo
+    // decide la base en la misma consulta: lo que no debe salir tampoco llega
+    // a este proceso. Por eso las columnas van por nombre y no `a.*`: ni
+    // `applicant_person_id` ni `registered_by` ni la motivación en crudo
+    // llegan aquí.
     const filas = rows(
       await t.query(
-        `SELECT a.*,
+        `SELECT a.id, a.opportunity_id, a.applicant_organization_id, a.status,
+                a.selected_at, a.rejected_reason, a.created_at,
                 CASE WHEN a.applicant_organization_id = $2 OR a.status = 'seleccionada'
                      THEN p.full_name END AS full_name,
+                CASE WHEN a.applicant_organization_id = $2 OR a.status = 'seleccionada'
+                     THEN a.motivation END AS motivation,
                 org.legal_name AS applicant_organization_name
            FROM internship_application a
            JOIN person p        ON p.id = a.applicant_person_id

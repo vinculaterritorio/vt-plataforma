@@ -238,7 +238,9 @@ describe("#285: conformidad con el contrato de #71", () => {
     // #314 g2 (I-30): postular por HTTP está cerrado (403). La postulación se
     // siembra como lo haría el servicio: la persona de la sesión de María, desde
     // UnACh y en `postulada` (lo único que la 0111 deja dar de alta).
-    const sembrada = await migrador.query<{ id: string }>(
+    const sembrada = await migrador.comoOrgEIdentidad<{ id: string }>(
+      ORG_UNACH,
+      MARIA_VT_IDENTITY,
       `INSERT INTO internship_application
          (opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
        SELECT $1, vi.person_id, $2, vi.id, $4 FROM vt_identity vi WHERE vi.id = $3

@@ -422,19 +422,27 @@ describe("Portabilidad de la organización por HTTP", () => {
            VALUES ($1, $2, 'practica', 'ZQ-314 práctica de la UnACh', 'publicada', CURRENT_DATE + 30, $3)`,
           [OPORTUNIDAD, ORG_UNACH, MARIA_VT_IDENTITY],
         );
+        // Desde la 0111 el alta la firma la identidad de la sesión. Se fija y
+        // se quita en la misma conexión (`conTenant` fija por sesión, no por
+        // transacción).
+        await c.query(`SELECT set_config('vt.identity_id', $1, false)`, [MARIA_VT_IDENTITY]);
         await c.query(
           `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
            VALUES ($1, $2, $3, $4, $5, $6)`,
           [PROPIA, OPORTUNIDAD, personaDe(MARIA_VT_IDENTITY), ORG_UNACH, MARIA_VT_IDENTITY, MOTIVO_PROPIO],
         );
+        await c.query(`SELECT set_config('vt.identity_id', '', false)`);
       });
-      // La da de alta la organización postulante, con su inquilino (0111).
+      // La da de alta la organización postulante, con su inquilino y la
+      // identidad de quien la registra (0111).
       await conTenant(ORG_ST_NUBLE, async (c) => {
+        await c.query(`SELECT set_config('vt.identity_id', $1, false)`, [MARIA_VT_IDENTITY]);
         await c.query(
           `INSERT INTO internship_application (id, opportunity_id, applicant_person_id, applicant_organization_id, registered_by, motivation)
            VALUES ($1, $2, $3, $4, $5, $6)`,
           [AJENA, OPORTUNIDAD, personaDe(CARLA_VT_IDENTITY), ORG_ST_NUBLE, MARIA_VT_IDENTITY, MOTIVO_AJENO],
         );
+        await c.query(`SELECT set_config('vt.identity_id', '', false)`);
       });
 
       const r = await pedir(SID_GESTORA);
