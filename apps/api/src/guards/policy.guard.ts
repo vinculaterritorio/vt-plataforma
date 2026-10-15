@@ -34,6 +34,8 @@ import {
   SetMetadata,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { esOrganismoDelEstado } from "../common/actor";
+import { MENSAJE_NO_OBSERVA } from "../common/quien-observa";
 import { TIPO_QUE_REGISTRA_NECESIDADES, type RequestContext } from "@vt/contracts";
 import {
   impedimentoParaMantenerCapacidades,
@@ -142,6 +144,13 @@ const DOMAIN_POLICIES = [
   // servicio decide por DE QUIÉN es la invitación (403 a quien invita a otra
   // organización, I-19) y la base por el alcance de invitación (0089).
   "match.respond",
+  // #331 (0116, I-10 e I-34). VER los procesos de la región observada —sólo
+  // recuentos suprimidos, sin candidatos ni textos— es del gobierno regional:
+  // un organismo del Estado con el rol de su tipo (aquí) y con la relación de
+  // observación vigente (en el servicio, que la lee en la base). No es
+  // `match.view`: ésa la tiene cualquier membresía, y lo que cada una lee lo
+  // recorta la base por su organización; ésta abre una vía ajena.
+  "regional.observe",
   "capability.view",
   "capability.create",
   "capability.update",
@@ -799,6 +808,19 @@ export class PolicyGuard implements CanActivate {
           },
         });
       }
+    }
+
+    // #331: los procesos de la región observada, sólo para un organismo del
+    // Estado con el rol de su tipo. La relación vigente la exige el servicio
+    // (vive en la base), con la misma frase.
+    if (requiredPolicy === "regional.observe" && !esOrganismoDelEstado(ctx)) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: MENSAJE_NO_OBSERVA,
+          correlationId,
+        },
+      });
     }
 
     // #330: capability.create y capability.update exigen gestor_institucional

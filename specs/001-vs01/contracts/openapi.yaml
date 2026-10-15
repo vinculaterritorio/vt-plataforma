@@ -804,6 +804,48 @@ paths:
         "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: "VT_CONFLICT: la organización no tiene una relación vigente; no hay nada que revocar", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /regional-observation/challenges:
+    get:
+      tags: [matching]
+      operationId: listRegionalObservedProcesses
+      summary: "Los procesos de la región que observa el gobierno regional, sólo con recuentos (#331, I-10 e I-34) — regional.observe"
+      x-vt-policy: regional.observe
+      description: >-
+        De cada desafío publicado o cerrado de una empresa de la región que el
+        gobierno regional observa (relación de observación vigente, #355),
+        enviado a matching y que llegó a invitación (I-10): título, estado,
+        región, fecha de publicación y de cierre, y cuántas invitaciones hay en
+        cada estado con small-N (k = 5 o más; una celda bajo k sale null, nunca
+        0, y el total sólo se publica con supresión complementaria). Sin
+        candidatos, sin nombres de organizaciones ni de capacidades, sin textos
+        (objetivo, alcance, motivo de cierre, mensajes, notas) y sin personas.
+        La base decide lo que sale (vt_procesos_que_observa, 0116) y no abre
+        ninguna fila de challenge, match_candidate ni collaboration_invitation.
+        Sólo lectura: gobernar un candidato o una invitación es match.manage
+        (403 para el gobierno regional). No deja evento en la bitácora.
+      responses:
+        "200": {description: "Los procesos, del más reciente al más antiguo (puede ser una lista vacía)", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/RegionalObservedProcess"}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.regional.observe"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /regional-observation/challenges/{id}:
+    get:
+      tags: [matching]
+      operationId: getRegionalObservedProcess
+      summary: "Un proceso de la región que observa el gobierno regional, sólo con recuentos (#331) — regional.observe"
+      x-vt-policy: regional.observe
+      description: >-
+        Lo mismo que el listado, para un desafío. Si no está entre los que el
+        gobierno regional cuenta (de otra región, de una organización que no es
+        empresa, en borrador o en revisión, sin invitación) responde 404 con el
+        mismo cuerpo que un id inexistente o malformado.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: "El proceso", content: {application/json: {schema: {$ref: "#/components/schemas/RegionalObservedProcess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.regional.observe"}
+        "404": {description: "No está entre los que se cuentan, no existe o el id no es un uuid — VT_NOT_FOUND, con el mismo mensaje en los tres casos", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/directory:
     get:
       tags: [admin]
@@ -6658,6 +6700,9 @@ components:
     Forbidden.platform.admin:
       description: Sin capacidad de plataforma — VT_AUTH_FORBIDDEN
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.regional.observe:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. #331: la vista es del gobierno regional, un organismo del Estado (kind estado) con el rol gestor_regional Y con una relación de observación vigente (#355); cualquier otro contexto —una empresa, una universidad, la Secretaría Técnica, CORFO u otro organismo del Estado sin relación, o uno con la relación revocada— recibe VT_AUTH_FORBIDDEN con la misma frase. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.project.create:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `project.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -6932,6 +6977,29 @@ components:
       properties:
         current: {allOf: [{$ref: "#/components/schemas/RegionalObservation"}], nullable: true, description: "La relación vigente; null si no observa"}
         declaredRegion: {type: string, nullable: true, description: "organization.region sin espacios de borde; null si no declara región (otorgar respondería 409)"}
+    RegionalObservedProcess:
+      type: object
+      additionalProperties: false
+      required: [challengeId, title, status, region, publishedAt, closedAt, invitations]
+      description: "#331 (0116, I-10 e I-34): un proceso que cuenta el gobierno regional. Sin candidatos, nombres de organizaciones o capacidades, textos ni personas"
+      properties:
+        challengeId: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string, enum: [published, closed]}
+        region: {type: string, nullable: true, description: "La región que declara la empresa dueña (la observada)"}
+        publishedAt: {type: string, format: date-time, nullable: true, description: "Cuándo se envió a matching"}
+        closedAt: {type: string, format: date-time, nullable: true}
+        invitations:
+          type: object
+          additionalProperties: false
+          required: [enviada, aceptada, rechazada, expirada, total]
+          description: "Recuentos de invitaciones por estado con small-N (k = 5 o más): null = suprimido, existe y no se dice cuánto; nunca 0 por vacío. El total sólo sale si alcanza k y lo escondido no se puede despejar restando"
+          properties:
+            enviada: {type: integer, nullable: true, minimum: 5}
+            aceptada: {type: integer, nullable: true, minimum: 5}
+            rechazada: {type: integer, nullable: true, minimum: 5}
+            expirada: {type: integer, nullable: true, minimum: 5}
+            total: {type: integer, nullable: true, minimum: 5}
     ChallengeDraftInput:
       type: object
       properties:
