@@ -126,6 +126,12 @@ export function validarArchivo(entrada: {
  * Adjunta. `organization_id` sale de ctx y nunca del cliente (ADR-026), y
  * `need_id` va NULL: el CHECK `file_asset_un_solo_dueno` no admite las dos
  * pertenencias a la vez.
+ *
+ * Desde la 0107 la base exige además que el convenio exista y sea de esa misma
+ * organización (`file_asset_sujeto_valido`, 23503). No se traduce: antes va
+ * `exigirConvenioVisible`, que da 404 a un convenio ajeno o inexistente, y un
+ * convenio no se borra; quien escriba sin esa comprobación recibe un 500, no un
+ * documento colgado de un convenio ajeno (`m03-el-documento-es-de-su-sujeto.sql`).
  */
 export const adjuntarDocumento = async (
   tx: Tx,

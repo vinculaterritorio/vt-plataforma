@@ -180,6 +180,12 @@ const exigirItem = async (
  * `organization_id` sale de ctx y nunca del cliente (ADR-026), y `need_id` va
  * NULL porque el CHECK `file_asset_un_solo_dueno` no admite las dos pertenencias
  * a la vez.
+ *
+ * Desde la 0107 la base exige además que el ítem exista y que su postulación sea
+ * de esa misma organización (`file_asset_sujeto_valido`, 23503). No se traduce:
+ * antes va `exigirItem`, que da 404 a un ítem ajeno o inexistente, y ninguna
+ * ruta borra ítems; quien escriba sin esa comprobación recibe un 500, no un
+ * documento colgado de una postulación ajena (`m03-el-documento-es-de-su-sujeto.sql`).
  */
 export const adjuntarDocumento = async (
   tx: Tx,
