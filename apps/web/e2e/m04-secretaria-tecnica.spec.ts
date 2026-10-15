@@ -572,3 +572,79 @@ test.describe("M04 · la Secretaría Técnica gestiona el matching, la empresa l
     }
   });
 });
+
+test.describe("M04 · #368: la Secretaría Técnica ve vencida la invitación que envió y la vuelve a enviar — 1440", () => {
+  test("vencido el plazo, al abrir el matching la invitación queda «vencida» y se ofrece «Invitar de nuevo»; la empresa la lee vencida", async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const CAP_VENCIDA = `${MARCA} Grupo de logística en frío`;
+    const capVencida = insertar(
+      `INSERT INTO capability (organization_id, subject_type, title, visibility)
+       VALUES (${lit(universidad)}::uuid, 'organizacion', ${lit(CAP_VENCIDA)}, 'ecosistema')
+       RETURNING id`,
+      CAP_VENCIDA,
+    );
+    // La Secretaría Técnica propone, pone en lista corta e invita, por el API.
+    const candidato = (
+      await porElApi(
+        sesionST,
+        `/challenges/${desafio}/candidates`,
+        { capabilityId: capVencida, origin: "manual", rationale: FUNDAMENTO },
+        201,
+      )
+    ).id;
+    await porElApi(sesionST, `/match-candidates/${candidato}/actions/shortlist`, {}, 200);
+    const invitacion = (await porElApi(sesionST, `/match-candidates/${candidato}/actions/invite`, {}, 201)).id;
+    // Nadie responde en catorce días: el reloj, adelantado en la base (por las
+    // rutas una invitación no nace vencida).
+    expect(
+      valor(
+        `with vencida as (
+           update collaboration_invitation set sent_at = now() - interval '15 days', expires_at = now() - interval '1 day'
+            where id = ${lit(invitacion)} returning status)
+         select status from vencida`,
+      ),
+    ).toBe("enviada");
+
+    const { ctx, page } = await abrir(browser, sesionST, 1440);
+    try {
+      await page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      const fila = filaDe(page, CAP_VENCIDA);
+      await expect(fila).toContainText("invitación vencida");
+      const deNuevo = fila.getByRole("button", { name: "Invitar de nuevo" });
+      await expect(deNuevo).toBeVisible();
+      // La base: la materializó la pantalla de la ST al abrir; el resto, como se envió.
+      expect(
+        valor(
+          `select status || '|' || organization_id::text || '|' || sent_by::text from collaboration_invitation where id = ${lit(invitacion)}`,
+        ),
+      ).toBe(`expirada|${empresa}|${personaST}`);
+      await sinInfracciones(page, "ficha de la Secretaría Técnica con una invitación vencida");
+      await conTeclado(deNuevo);
+      await expect(page.getByRole("status").filter({ hasText: "Nueva invitación enviada." })).toBeVisible();
+      await expect(fila).toContainText("invitación enviada");
+    } finally {
+      await ctx.close();
+    }
+
+    // La empresa lee la vencida como vencida (y la nueva como enviada) sin escribir nada al abrir.
+    const emp = await abrir(browser, sesionEmpresa, 1440);
+    try {
+      const escrituras: string[] = [];
+      emp.page.on("request", (r) => {
+        if (r.url().includes("/api/v1/") && r.method() !== "GET") escrituras.push(`${r.method()} ${new URL(r.url()).pathname}`);
+      });
+      await emp.page.goto(`/challenges/${desafio}`, { waitUntil: "networkidle" });
+      expect(escrituras, "la ficha en lectura escribió al abrir").toEqual([]);
+      await expect(filaDe(emp.page, CAP_VENCIDA)).toContainText("invitación enviada");
+      expect(
+        valor(
+          `select string_agg(status, ',' order by sent_at) from collaboration_invitation where candidate_id = ${lit(candidato)}`,
+        ),
+      ).toBe("expirada,enviada");
+    } finally {
+      await emp.ctx.close();
+    }
+  });
+});

@@ -165,6 +165,24 @@ export class MatchingController {
     return comoCandidato(fila);
   }
 
+  /**
+   * #368. RF-007 sobre UN desafío: da por vencidas sus invitaciones enviadas
+   * cuyo plazo pasó. La llama la pantalla de quien GESTIONA al abrir el
+   * matching (`ChallengeMatching.tsx`, sólo en modo gestión). Es la que alcanza
+   * lo que envió la Secretaría Técnica en nombre de la empresa (0101); la ruta
+   * global de abajo corre con el inquilino y no lo alcanza. Idempotente. Un
+   * desafío que no se gestiona —otra región, ajeno— es el 404 de siempre.
+   */
+  @Post(":id/collaboration-invitations/actions/expire-overdue")
+  @HttpCode(200)
+  @RequirePolicy("match.manage")
+  async caducarDelDesafio(@Param("id", IdDeRuta) id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const cuantas = await enTransaccion((tx) => matching.caducarVencidasDelDesafio(tx, ctx, id));
+    return { expired: cuantas };
+  }
+
   @Get(":id/candidates")
   @RequirePolicy("match.view")
   async listar(@Param("id", IdDeRuta) id: string, @Req() req: Request) {

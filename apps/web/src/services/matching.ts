@@ -158,13 +158,18 @@ export function respondInvitation(
 }
 
 /**
- * Materializa las invitaciones vencidas. Se llama al abrir la pantalla: no hay
- * tarea programada en este despliegue, y una expiración que depende de un cron
- * que nadie montó es una expiración que no ocurre.
+ * Materializa las invitaciones vencidas DE ESE DESAFÍO. Se llama al abrir la
+ * pantalla: no hay tarea programada en este despliegue, y una expiración que
+ * depende de un cron que nadie montó es una expiración que no ocurre.
+ *
+ * Por desafío y no la ruta global (#368): lo que la Secretaría Técnica envía al
+ * gestionar el matching de un desafío ajeno es de la empresa dueña, y la ruta
+ * global sólo alcanza las invitaciones de la organización del contexto. La
+ * ruta por desafío declara el alcance de matching cuando el desafío es ajeno.
  */
-export function expireOverdueInvitations(): Promise<{ expired: number }> {
+export function expireOverdueInvitations(challengeId: string): Promise<{ expired: number }> {
   return apiClient.post<{ expired: number }>(
-    "/collaboration-invitations/actions/expire-overdue",
+    `/challenges/${challengeId}/collaboration-invitations/actions/expire-overdue`,
     {},
   );
 }

@@ -288,7 +288,7 @@ BEGIN;
          'no invita, ni al candidato de su lista corta') AS resultado;
   SELECT pg_temp.debe_no_alcanzar(pg_temp.intento_con_motivo(
            'UPDATE collaboration_invitation SET status = ''expirada'' WHERE status = ''enviada'''),
-         'EMP-03f', 'no caduca sus invitaciones (la vigencia la sigue dando el reloj; materializarla es #368)') AS resultado;
+         'EMP-03f', 'no caduca sus invitaciones (la vigencia la sigue dando el reloj; materializarla es de quien gestiona, 0101, #368)') AS resultado;
   SELECT pg_temp.debe_no_alcanzar(pg_temp.intento_con_motivo(format(
            'UPDATE collaboration_invitation SET status = ''aceptada'', responded_at = now(), responded_side = ''quien_invita'', responded_by = %L WHERE id = %L',
            :'RODRIGO', :'IL')),
@@ -405,13 +405,14 @@ BEGIN;
            'collaboration_invitation.collaboration_invitation_la_envia_el_operador_dueno:INSERT,'
            'collaboration_invitation.collaboration_invitation_la_envia_quien_gestiona_el_matching:INSERT,'
            'collaboration_invitation.collaboration_invitation_la_responde_la_invitada:UPDATE,'
+           'collaboration_invitation.collaboration_invitation_la_vence_quien_gestiona_el_matching:UPDATE,'
            'collaboration_invitation.collaboration_invitation_operacion_con_inquilino:ALL,'
            'match_candidate.match_candidate_lo_decide_el_operador_dueno:UPDATE,'
            'match_candidate.match_candidate_lo_decide_quien_gestiona_el_matching:UPDATE,'
            'match_candidate.match_candidate_lo_propone_el_operador_dueno:INSERT,'
            'match_candidate.match_candidate_lo_propone_quien_gestiona_el_matching:INSERT,'
            'match_candidate.match_candidate_operacion_con_inquilino:ALL',
-           'EMP-07a', 'escriben quien gestiona (0095), la invitada al responder (0089), el operador dueño (0100) y operación con inquilino; la dueña que no es operador, nada') AS resultado;
+           'EMP-07a', 'escriben quien gestiona (0095; y desde la 0101 vence lo vencido, #368), la invitada al responder (0089), el operador dueño (0100) y operación con inquilino; la dueña que no es operador, nada') AS resultado;
   -- Las de operación son de `vt_migrator` y de nadie más; la aplicación no lo hereda.
   SELECT pg_temp.debe_quedar(
            (SELECT string_agg(policyname || ':' || array_to_string(roles, ','), ',' ORDER BY policyname)

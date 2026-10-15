@@ -22,3 +22,4 @@
 
 0099_el_candidato_cuelga_de_un_desafio_de_su_organizacion.sql · #358: clave compuesta del candidato; toma ACCESS EXCLUSIVE sobre challenge (bloquea lecturas) · orden del dueño, ensayo sobre copia fiel y bloque 4e vacío
 0100_la_empresa_lee_su_matching.sql · #353: el corte (la empresa sólo lee su matching); va con o después de la 0099 y en la MISMA ventana que el API de #353 · orden del dueño, ensayo sobre copia fiel y despliegue del API en el acto
+0101_la_secretaria_tecnica_vence_lo_que_envia.sql · #368: la Secretaría Técnica vence lo que envía (política de UPDATE y redefine el disparador de la 0100); va con o después de la 0100 y de la 0099 · orden del dueño, ensayo sobre copia fiel y en la misma ventana o después de la 0100
