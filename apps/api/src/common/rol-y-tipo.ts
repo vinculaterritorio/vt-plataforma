@@ -33,6 +33,8 @@ export const RESTRICCION_NECESIDAD_DE_EMPRESA = "need_la_registra_una_empresa";
 export const RESTRICCION_TIPO_CON_HISTORIA = "organization_tipo_no_cambia_con_historia";
 /** 0112 (#355, CONTRA O-2): el tipo de una organización con relación de observación vigente no cambia. */
 export const RESTRICCION_TIPO_SI_OBSERVA = "organization_tipo_no_cambia_si_observa";
+/** 0113 (#388): el nombre legal, el tipo y la región sólo los cambia el alcance de plataforma. */
+export const RESTRICCION_AUTORIDAD_DE_PLATAFORMA = "organization_autoridad_solo_plataforma";
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -202,5 +204,12 @@ export const conLaReglaDeLaBase = <T>(fn: () => Promise<T>): Promise<T> =>
       mensaje:
         "No se cambió el tipo de esta organización: observa su región como gobierno regional. " +
         "Revoca primero la relación de observación y vuelve a cambiar el tipo.",
+    },
+    [RESTRICCION_AUTORIDAD_DE_PLATAFORMA]: {
+      codigo: ErrorCodes.AUTH_FORBIDDEN,
+      mensaje:
+        "No se guardó el cambio: el nombre legal, el tipo y la región de una organización sólo los cambia " +
+        "la administración de la plataforma. Pídeselo a la administración; desde la ficha propia se editan " +
+        "la abreviatura, el correo, el sitio, la descripción y la comuna.",
     },
   });

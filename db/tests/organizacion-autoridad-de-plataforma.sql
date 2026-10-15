@@ -13,6 +13,8 @@
 --            updated_at), escribir el mismo valor, la administración con el alcance
 --            de plataforma verificado (región, tipo y nombre de una ajena), el
 --            propietario (`vt_migrator`) y el superusuario (límite escrito en la 0113).
+--   388-Q-…  los ataques del CONTRA (vuelta 2): ecosistema, upsert, MERGE, sombra por
+--            search_path (pg_roles y tablas de plataforma) y un rol ajeno con UPDATE.
 --   388-M    CONTROL DE MUTACIÓN: con el disparador apagado, A1 se ACEPTA. Si esta
 --            suite no viera el hueco, este veredicto saldría FALLA.
 --   388-L    al final, la partida está como se sembró.
@@ -22,7 +24,7 @@
 -- intentos corren con `SET LOCAL ROLE`, con el inquilino en `vt.organization_id`,
 -- el alcance en `vt.alcance` y la identidad en `vt.identity_id`, como los fija el API.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 27 PASA
+-- juez: al menos 33 PASA
 
 \set ON_ERROR_STOP on
 
@@ -150,6 +152,51 @@ SELECT pg_temp.espera('388-R.deshabilitada', 'alcance plataforma de una administ
 SELECT pg_temp.espera('388-R.admin-sin-alcance', 'la administradora sin declarar el alcance de plataforma',
   pg_temp.intento(:'GORE', '', :'ADMIN', format('UPDATE organization SET region = %L WHERE id = %L', 'Ñuble', :'EMP_B')),
   'rechazada:42501:organization_autoridad_solo_plataforma') AS resultado;
+
+\echo '388-Q — ataques del CONTRA (vuelta 2)'
+SELECT pg_temp.espera('388-Q1', 'el inquilino cambia el ecosistema de su organización',
+  pg_temp.intento(:'EMP_B', '', :'GESTOR', format(
+    'UPDATE organization SET ecosystem_id = %L WHERE id = %L', 'b3880000-0000-4000-8000-0000000000ec', :'EMP_B')),
+  'rechazada:42501:organization_autoridad_solo_plataforma') AS resultado;
+SELECT pg_temp.espera('388-Q2', 'INSERT … ON CONFLICT DO UPDATE que reescribe la región de una ajena',
+  pg_temp.intento(:'GORE', '', :'GESTOR', format(
+    'INSERT INTO organization (id, legal_name, kind, region) VALUES (%L, %L, %L, %L) ON CONFLICT (id) DO UPDATE SET region = EXCLUDED.region',
+    :'EMP_B', 'x', 'empresa', 'Ñuble')),
+  'rechazada:42501:organization_autoridad_solo_plataforma') AS resultado;
+SELECT pg_temp.espera('388-Q3', 'MERGE que reescribe la región de una ajena',
+  pg_temp.intento(:'GORE', '', :'GESTOR', format(
+    'MERGE INTO organization o USING (SELECT %L::uuid AS id) s ON o.id = s.id WHEN MATCHED THEN UPDATE SET region = %L',
+    :'EMP_B', 'Ñuble')),
+  'rechazada:42501:organization_autoridad_solo_plataforma') AS resultado;
+SELECT pg_temp.espera('388-Q4', 'una vista temporal pg_roles con pg_temp delante no exime al inquilino',
+  pg_temp.intento(:'GORE', '', :'GESTOR', format($q$
+    CREATE TEMP VIEW pg_roles AS SELECT current_user::name AS rolname, true AS rolsuper;
+    SET LOCAL search_path = pg_temp, pg_catalog, public;
+    UPDATE organization SET region = %L WHERE id = %L$q$, 'Ñuble', :'EMP_B')),
+  'rechazada:42501:organization_autoridad_solo_plataforma') AS resultado;
+SELECT pg_temp.espera('388-Q4b', 'tablas temporales platform_admin, vt_identity y person con pg_temp delante no hacen plataforma a quien no lo es',
+  pg_temp.intento(:'GORE', 'plataforma', :'GESTOR', format($q$
+    CREATE TEMP TABLE platform_admin (vt_identity_id uuid);
+    CREATE TEMP TABLE vt_identity (id uuid, person_id uuid);
+    CREATE TEMP TABLE person (id uuid, deactivated_at timestamptz);
+    INSERT INTO platform_admin VALUES (%L);
+    INSERT INTO vt_identity VALUES (%L, %L);
+    INSERT INTO person VALUES (%L, NULL);
+    SET LOCAL search_path = pg_temp, pg_catalog, public;
+    UPDATE organization SET region = %L WHERE id = %L$q$,
+    :'GESTOR', :'GESTOR', :'PERS_G', :'PERS_G', 'Ñuble', :'EMP_B')),
+  'rechazada:42501:organization_autoridad_solo_plataforma') AS resultado;
+RESET ROLE;
+-- Q5: un rol que NO es la aplicación, ni propietario, ni superusuario, con UPDATE.
+-- La regla es «sólo propietario y superusuario»; no «todo el que no sea runtime».
+CREATE ROLE qa388_tercero NOLOGIN;
+GRANT SELECT, UPDATE ON organization TO qa388_tercero;
+SET LOCAL ROLE qa388_tercero;
+SELECT pg_temp.espera('388-Q5', 'un rol ajeno a la aplicación, sin ser propietario ni superusuario, no cambia la región',
+  pg_temp.intento(NULL, '', NULL, format('UPDATE organization SET region = %L WHERE id = %L', 'Ñuble', :'EMP_B')),
+  'rechazada:42501:organization_autoridad_solo_plataforma') AS resultado;
+RESET ROLE;
+SET LOCAL ROLE vt_app_runtime;
 
 -- ===========================================================================
 -- A · lo que sigue pasando.

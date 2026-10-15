@@ -793,14 +793,47 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
       expect(await tipoDe(ORG_UNACH)).toBe("universidad");
     });
 
-    it("F6 · #388: sin el alcance de plataforma, el mismo UPDATE lo rechaza la base aunque la organización no tenga historia", async () => {
+    it("F6 · #388: sin el alcance de plataforma, el mismo UPDATE lo rechaza la base, y el API lo dice como 403 con qué hacer", async () => {
       // Lo que cerraba el hueco A2: el rol de la aplicación, sin plataforma, no
       // escribe el tipo, la región ni el nombre legal de ninguna organización.
       for (const ficha of [{ kind: "empresa" }, { region: "Ñuble" }, { legalName: `Otro nombre ${RUN}` }] as const) {
-        const error = await withTx((tx) => updateOrganization(tx, ORG_UNACH, ficha)).catch((e: unknown) => e);
-        expect(error, JSON.stringify(ficha)).toMatchObject({ code: "42501", constraint: "organization_autoridad_solo_plataforma" });
+        const crudo = await withTx((tx) => updateOrganization(tx, ORG_UNACH, ficha)).catch((e: unknown) => e);
+        expect(crudo, JSON.stringify(ficha)).toMatchObject({ code: "42501", constraint: "organization_autoridad_solo_plataforma" });
+        const traducido = await conLaReglaDeLaBase(() => withTx((tx) => updateOrganization(tx, ORG_UNACH, ficha))).catch((e: unknown) => e);
+        expect(traducido).toBeInstanceOf(DomainError);
+        expect(traducido, JSON.stringify(ficha)).toMatchObject({ code: "VT_AUTH_FORBIDDEN" });
+        expect((traducido as DomainError).message).toMatch(/sólo los cambia la administración de la plataforma/);
+        esParaUnaPersona((traducido as DomainError).message);
       }
       expect(await tipoDe(ORG_UNACH)).toBe("universidad");
+    });
+
+    it("F7 · #388: PATCH /admin/organizations/:id con la región: 200 para la administración (con plataforma) y 403 para quien no lo es", async () => {
+      const alta = await pedir("/admin/organizations", SID_GESTORA, {
+        method: "POST",
+        body: JSON.stringify({ legalName: `Organización ${RUN} sin región`, kind: "empresa" }),
+      });
+      expect(alta.status).toBe(201);
+      const { organizationId } = (await alta.json()) as { organizationId: string };
+      const regionDe = async () =>
+        (await migrador.query<{ region: string | null }>(`SELECT region FROM organization WHERE id = $1`, [organizationId])).rows[0]!.region;
+      try {
+        const ajena = await pedir(`/admin/organizations/${organizationId}`, SID_EMPRESA, {
+          method: "PATCH",
+          body: JSON.stringify({ region: "Ñuble" }),
+        });
+        expect(ajena.status).toBe(403);
+        expect(await regionDe()).toBeNull();
+        const res = await pedir(`/admin/organizations/${organizationId}`, SID_GESTORA, {
+          method: "PATCH",
+          body: JSON.stringify({ region: "Ñuble" }),
+        });
+        expect(res.status).toBe(200);
+        expect(await regionDe()).toBe("Ñuble");
+      } finally {
+        await enOrganizacion(migrador, organizationId, `DELETE FROM audit_event WHERE organization_id = $1`, [organizationId]).catch(() => undefined);
+        await migrador.query(`DELETE FROM organization WHERE id = $1`, [organizationId]).catch(() => undefined);
+      }
     });
   });
 

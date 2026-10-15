@@ -25,7 +25,10 @@ export interface Traduccion {
   codigo?: ErrorCode;
 }
 
-const CODIGOS_DE_RESTRICCION = new Set(["23505", "23503", "23514"]);
+// 42501 sólo cuando el rechazo lleva el nombre de una restricción que quien
+// llama traduce (#388, la 0113 firma `organization_autoridad_solo_plataforma`):
+// un 42501 sin nombre conocido —una RLS, un GRANT que falta— se relanza igual.
+const CODIGOS_DE_RESTRICCION = new Set(["23505", "23503", "23514", "42501"]);
 
 const campo = (e: unknown, clave: "code" | "constraint"): string =>
   typeof e === "object" && e !== null && clave in e

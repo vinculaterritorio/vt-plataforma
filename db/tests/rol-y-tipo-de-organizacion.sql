@@ -48,7 +48,12 @@
 --   · (segunda vuelta) el disparador de organization existe y no comprueba
 --     nada → 4 FALLA (333-24, 25, 26 y 29);
 --   · ese disparador cuenta SIN fijar el inquilino de la organización
---     → 4 FALLA (333-24, 25, 26 y 29): con RLS forzada no ve las filas;
+--     → 4 FALLA (333-24, 25, 26 y 29): con RLS forzada no ve las filas.
+--     Desde la 0113 (#388), 333-24 a 333-27 corren con el alcance de plataforma
+--     (el camino real del API), y con él `membership_se_lee_en_plataforma`
+--     deja contar membresías sin inquilino: para la rama de MEMBRESÍAS esta
+--     mutación ya sólo la cazan 333-29 (`vt_migrator`, sin alcance) y, para la
+--     de necesidades, 333-26. Sin medir de nuevo cuántas caen;
 --   · el de membership deja de mirar el cambio de persona → 1 FALLA (333-30).
 --
 -- Veredictos esperados: 32 PASA, 0 FALLA. Cada veredicto sale de una consulta
@@ -498,14 +503,14 @@ BEGIN;
   -- Desde la 0113 (#388) el tipo sólo lo cambia el alcance de plataforma verificado:
   -- es el camino real del API (`withPlatformContext`). Sin él la 0113 rechaza
   -- antes de llegar a la 0085; eso lo mide organizacion-autoridad-de-plataforma.sql.
-  RESET ROLE;
+  SET LOCAL ROLE NONE;
   INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000031') ON CONFLICT DO NOTHING;
   SET LOCAL ROLE vt_app_runtime;
   SELECT set_config('vt.alcance', 'plataforma', true) AS alcance, set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true) AS identidad;
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE organization SET kind = 'empresa' WHERE id = '00000000-0000-4000-8000-000000000005'
     $$) = 'rechazada:23514:organization_tipo_no_cambia_con_historia'
-    THEN 'PASA  333-24 (sin inquilino: pasar a empresa una universidad con miembros y necesidades, rechazado)'
+    THEN 'PASA  333-24 (sin inquilino y con alcance de plataforma: pasar a empresa una universidad con miembros y necesidades, rechazado)'
     ELSE 'FALLA 333-24 (sin inquilino el disparador no vio las filas y el tipo cambió: la membresía antigua vuelve a registrar necesidades)'
   END AS resultado;
 ROLLBACK;
@@ -517,7 +522,7 @@ BEGIN;
   -- Desde la 0113 (#388) el tipo sólo lo cambia el alcance de plataforma verificado:
   -- es el camino real del API (`withPlatformContext`). Sin él la 0113 rechaza
   -- antes de llegar a la 0085; eso lo mide organizacion-autoridad-de-plataforma.sql.
-  RESET ROLE;
+  SET LOCAL ROLE NONE;
   INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000031') ON CONFLICT DO NOTHING;
   SET LOCAL ROLE vt_app_runtime;
   SELECT set_config('vt.alcance', 'plataforma', true) AS alcance, set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true) AS identidad;
@@ -541,7 +546,7 @@ BEGIN;
   -- Desde la 0113 (#388) el tipo sólo lo cambia el alcance de plataforma verificado:
   -- es el camino real del API (`withPlatformContext`). Sin él la 0113 rechaza
   -- antes de llegar a la 0085; eso lo mide organizacion-autoridad-de-plataforma.sql.
-  RESET ROLE;
+  SET LOCAL ROLE NONE;
   INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000031') ON CONFLICT DO NOTHING;
   SET LOCAL ROLE vt_app_runtime;
   SELECT set_config('vt.alcance', 'plataforma', true) AS alcance, set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true) AS identidad;
@@ -565,7 +570,7 @@ BEGIN;
   -- Desde la 0113 (#388) el tipo sólo lo cambia el alcance de plataforma verificado:
   -- es el camino real del API (`withPlatformContext`). Sin él la 0113 rechaza
   -- antes de llegar a la 0085; eso lo mide organizacion-autoridad-de-plataforma.sql.
-  RESET ROLE;
+  SET LOCAL ROLE NONE;
   INSERT INTO platform_admin (vt_identity_id) VALUES ('00000000-0000-4000-8000-000000000031') ON CONFLICT DO NOTHING;
   SET LOCAL ROLE vt_app_runtime;
   SELECT set_config('vt.alcance', 'plataforma', true) AS alcance, set_config('vt.identity_id', '00000000-0000-4000-8000-000000000031', true) AS identidad;

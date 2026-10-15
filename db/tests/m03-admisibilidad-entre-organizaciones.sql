@@ -238,7 +238,7 @@ COMMIT;
 -- ---------------------------------------------------------------------------
 \echo 'ADM-09 — con regiones distintas y no nulas, la Secretaría Técnica no ve nada; con la misma, sí'
 BEGIN;
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = 'Ñuble'  WHERE id = :'ST';
   UPDATE organization SET region = 'Biobío' WHERE id = :'AGRI';
   SET LOCAL ROLE vt_app_runtime;
@@ -253,13 +253,13 @@ BEGIN;
   SELECT CASE pg_temp.intento($q$UPDATE challenge SET status = 'admissible', reviewed_by = '00000000-0000-4000-8000-000000000031', reviewed_at = now() WHERE id = 'c1000000-0000-4000-8000-000000000001'$q$)
     WHEN 'cero' THEN 'PASA  ADM-09b (regiones distintas: no decide)'
     ELSE 'FALLA ADM-09b (decidió sobre un desafío de otra región)' END AS resultado;
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = ' ñuble ' WHERE id = :'AGRI';
   SET LOCAL ROLE vt_app_runtime;
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE organization_id = :'AGRI') = 2
     THEN 'PASA  ADM-09c (misma región: los ve)'
     ELSE 'FALLA ADM-09c (misma región y no los ve)' END AS resultado;
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = NULL WHERE id = :'AGRI';
   SET LOCAL ROLE vt_app_runtime;
   SELECT CASE WHEN (SELECT count(*) FROM challenge WHERE organization_id = :'AGRI') = 2
@@ -431,7 +431,7 @@ BEGIN;
   -- universidad dueña de N4, para que ADM-15f siga midiendo que lo que la deja
   -- fuera es no ser empresa y no la región. La 0081 (ADM-01 a ADM-14) no cambia:
   -- quien revisa sigue leyendo con la región sin declarar.
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = 'Biobío' WHERE id IN (:'UBB', :'AGRI', :'UNACH');
   SET LOCAL ROLE vt_app_runtime;
   SELECT set_config('vt.organization_id', :'AGRI', true);
@@ -560,7 +560,7 @@ COMMIT;
 
 \echo 'ADM-18 — 0083 y 0093: con regiones distintas la universidad no lee; con la misma, sí; sin declarar o en blanco, no'
 BEGIN;
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = 'Biobío' WHERE id = :'UBB';
   UPDATE organization SET region = 'Ñuble'  WHERE id = :'AGRI';
   SET LOCAL ROLE vt_app_runtime;
@@ -571,7 +571,7 @@ BEGIN;
                  + (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 0
     THEN 'PASA  ADM-18a (regiones distintas: 0 filas)'
     ELSE 'FALLA ADM-18a (la universidad leyó una necesidad de otra región)' END AS resultado;
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = ' biobío ' WHERE id = :'AGRI';
   SET LOCAL ROLE vt_app_runtime;
   SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI') = 1
@@ -581,14 +581,14 @@ BEGIN;
   -- 0093: sin región declarada en una, en las dos, o con las dos en blanco, la
   -- universidad ya no lee (la 0083 abría en los tres casos). El detalle, caso a
   -- caso, está en `la-ficha-exige-region-declarada.sql`.
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = NULL WHERE id = :'AGRI';
   SET LOCAL ROLE vt_app_runtime;
   SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI')
                  + (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 0
     THEN 'PASA  ADM-18c (0093: la dueña no declara región: 0 filas)'
     ELSE 'FALLA ADM-18c (la universidad leyó la necesidad de una empresa que no declara región)' END AS resultado;
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = 'Biobío' WHERE id = :'AGRI';
   UPDATE organization SET region = NULL WHERE id = :'UBB';
   SET LOCAL ROLE vt_app_runtime;
@@ -596,7 +596,7 @@ BEGIN;
                  + (SELECT count(*) FROM file_asset WHERE organization_id = :'AGRI') = 0
     THEN 'PASA  ADM-18d (0093: quien lee no declara región: 0 filas)'
     ELSE 'FALLA ADM-18d (una universidad que no declara región leyó una necesidad ajena)' END AS resultado;
-  RESET ROLE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región
+  SET LOCAL ROLE NONE;  -- la partida la siembra el superusuario: desde la 0113 (#388) un inquilino no cambia la región; LOCAL: vuelve sola al terminar la transacción
   UPDATE organization SET region = '  ' WHERE id IN (:'UBB', :'AGRI');
   SET LOCAL ROLE vt_app_runtime;
   SELECT CASE WHEN (SELECT count(*) FROM need WHERE organization_id = :'AGRI')
