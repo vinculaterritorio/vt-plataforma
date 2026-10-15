@@ -210,8 +210,10 @@ INSERT INTO deliverable (id, project_id, organization_id, title) VALUES
   (:'E_E', :'P_E', :'ORG_E', 'Entregable de E');
 INSERT INTO deliverable (id, project_id, organization_id, title, status, evidence_file_id, delivered_at) VALUES
   (:'E_A2', :'P_A', :'ORG_A', 'Entregable de A, entregado', 'entregado', :'F_PA', now());
--- El ítem de A ya apunta a su documento.
+-- El ítem de A ya apunta a su documento, con el inquilino de A como el API.
+SELECT pg_temp.fijar(:'ORG_A', '', :'IDE1');
 UPDATE funding_application_item SET file_id = :'F_IA' WHERE id = :'IT_A';
+SELECT pg_temp.fijar(NULL, NULL, NULL);
 
 SELECT pg_temp.veredicto(
   (SELECT count(*) FROM organization WHERE id IN (:'ORG_A', :'ORG_B', :'ORG_C', :'ORG_E') AND region = 'Ñuble') = 4

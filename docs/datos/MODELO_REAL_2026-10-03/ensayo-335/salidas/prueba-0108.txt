@@ -1,0 +1,68 @@
+plantilla vt_335_u0: documentos/entregables con evidencia/ítems con documento/postulaciones = 18/12/12/4; 93 recibos
+════ 0108 con un entregable Y un ítem que apuntan a un documento de otra organización (H-1, I-25) ════
+   PASA  la siembra dejó exactamente un entregable y un ítem violadores
+   PASA  control: vt_migrator sin inquilino ve 0 entregables (la RLS forzada lo ciega)
+      │ psql:<stdin>:230: ERROR:  0108: 1 entregable(s) y 1 ítem(s) de postulación apuntan a un documento de otra organización.
+      │ DETAIL:  entregable 0ac21b1b-df58-4a8e-b09e-ccec458f64ac (organización 00000000-0000-4000-8000-000000000004) → documento 08ba7028-f7d8-4cde-aa30-5e7116140bd2 (organización 00000000-0000-4000-8000-000000000003) | ítem 121a748b-9164-4063-867f-a80348ea2736 (postulación fbbda032-6cf1-40b5-bca8-0ec27f026a6a, organización 00000000-0000-4000-8000-000000000004) → documento 1a560410-3c64-48d4-b5b5-34648a38ee7f (organización 00000000-0000-4000-8000-000000000003)
+   PASA  0108 aborta (rc ≠ 0)
+   PASA  …con el mensaje de la 0108: 1 entregable y 1 ítem
+   PASA  …y el DETAIL nombra los dos por identificador
+   PASA  …y NO saca el título, la etiqueta ni el nombre del fichero (pueden llevar datos personales)
+   PASA  el esquema queda idéntico (huella del volcado)
+   PASA  las cuatro tablas siguen forzadas
+   PASA  las violadoras siguen ahí (no se corrigen ni se borran): 18/12/12/4
+════ mutaciones de la migración, sobre la base con las violadoras ════
+   PASA  sin el NO FORCE de deliverable: el cable trampa da error (no cero filas)
+   PASA  sin el NO FORCE de funding_application: el cable trampa da error (no cero filas)
+   PASA  sin el recuento, con sólo el ítem violador: ENTRA con él dentro (el disparador no mira lo ya escrito)
+   PASA  sin el recuento, con sólo el entregable violador: la validación de la clave compuesta aborta (23503)
+   PASA  sin reponer el FORCE de deliverable: la postcondición aborta
+   PASA  …y deliverable sigue forzada
+════ mutaciones de forma: cada una aborta en la postcondición (valores exactos, sin LIKE) ════
+   PASA  la clave NOT VALID: aborta
+   PASA  la clave con ON UPDATE CASCADE: aborta
+   PASA  la clave con ON DELETE CASCADE: aborta
+   PASA  la única sobre (organization_id, id): aborta
+   PASA  WHEN cambiado (file_id IS NOT NULL AND done): aborta
+   PASA  UPDATE OF sin application_id: aborta
+   PASA  sólo INSERT: aborta
+   PASA  la función sin comparar la organización: aborta
+   PASA  rama de escape por alcance (I-27): aborta
+   PASA  el texto exigido sólo dentro de un comentario: aborta
+   PASA  SECURITY DEFINER (saltaría la RLS de quien escribe): aborta
+   PASA  disparador atado a otro.vt_funding_application_item_documento_valido (mismo cuerpo, otro esquema): por tgfoid: aborta
+   PASA  control: la misma mutación SIN la condición tgfoid ENTRA (por eso está)
+════ el paso 0 exige las claves de partida medidas ════
+   PASA  sin la clave llana del ítem (el recuento supone que el documento existe): aborta antes de tocar nada
+════ N-2: deliverable de otro propietario ════
+   PASA  0108 aborta diciendo de quién es la tabla
+   PASA  …y el esquema queda idéntico
+   PASA  …y el superusuario, a mano, sí la aplica (runbook §4.2)
+════ datos válidos: aplica, dos veces, sin perder filas ════
+   PASA  …el aviso cuenta entregables con evidencia e ítems con documento, ninguno cruzado
+   PASA  0108, y otra vez, como vt_migrator: rc 0
+   PASA  no se pierde ninguna fila (18/12/12/4)
+   PASA  las cuatro tablas forzadas
+   PASA  un disparador y dos claves
+   PASA  control: vt_migrator sin inquilino vuelve a ver 0 entregables
+════ la suite sobre la cadena SIN la 0108 sale en rojo ════
+   HEAD → cambian: 375-E1 375-E2 375-E3 375-E4 375-X.item-reapunta 375-X.item-alta 375-X.item-on-conflict 375-X.item-mixto 375-X.entrega 375-X.entregable-alta 375-X.entregable-on-conflict 375-X.entregable-mixto 375-S.admisibilidad-item 375-S.admisibilidad-entrega 375-S.matching 375-S.region 375-S.plataforma 375-N.item 375-P.mig-item 375-P.mig-entrega 375-P.mig-sin-inquilino 375-P.super-item 375-P.super-item-mueve 375-P.super-entrega 375-P.super-entregable-org 375-P.super-documento-org 
+   PASA  sin la 0108 dan FALLA 26 casos: E1-E4, X (8), S (5), N.item y P (8)
+════ mutaciones de control de la suite ════
+   PASA  sin mutar, la suite da todo PASA (51)
+   mO → cambian: 375-S.admisibilidad-item 375-P.super-item 375-P.super-item-mueve 
+   PASA  mO cambia exactamente: 375-S.admisibilidad-item 375-P.super-item 375-P.super-item-mueve 
+   mA → cambian: 375-S.admisibilidad-item 375-S.matching 375-S.region 375-S.plataforma 
+   PASA  mA cambia exactamente: 375-S.admisibilidad-item 375-S.matching 375-S.region 375-S.plataforma 
+   mI → cambian: 375-E3 375-X.item-reapunta 375-X.item-on-conflict 375-S.admisibilidad-item 375-S.matching 375-S.region 375-S.plataforma 375-N.item 375-P.mig-item 375-P.super-item 375-P.super-item-mueve 
+   PASA  mI cambia exactamente: 375-E3 375-X.item-reapunta 375-X.item-on-conflict 375-S.admisibilidad-item 375-S.matching 375-S.region 375-S.plataforma 375-N.item 375-P.mig-item 375-P.super-item 375-P.super-item-mueve 
+   mU → cambian: 375-E3 375-P.super-item-mueve 
+   PASA  mU cambia exactamente: 375-E3 375-P.super-item-mueve 
+   mD → cambian: 375-E4 
+   PASA  mD cambia exactamente: 375-E4 
+   mF → cambian: 375-E2 375-X.entrega 375-X.entregable-alta 375-X.entregable-on-conflict 375-X.entregable-mixto 375-S.admisibilidad-entrega 375-P.mig-entrega 375-P.super-entrega 375-P.super-entregable-org 375-P.super-documento-org 
+   PASA  mF cambia exactamente: 375-E2 375-X.entrega 375-X.entregable-alta 375-X.entregable-on-conflict 375-X.entregable-mixto 375-S.admisibilidad-entrega 375-P.mig-entrega 375-P.super-entrega 375-P.super-entregable-org 375-P.super-documento-org 
+   mK → cambian: 375-E2 375-P.super-documento-org 
+   PASA  mK cambia exactamente: 375-E2 375-P.super-documento-org 
+   PASA  mP (d3 sin enviar): la precondición ABORTA la suite (rc ≠ 0) antes de los casos
+prueba de la 0108: 0 fallan | 48 pasan
