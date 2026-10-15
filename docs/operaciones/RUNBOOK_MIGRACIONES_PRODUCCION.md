@@ -754,13 +754,22 @@ abortar. Y una concesión hecha por un rol que no es el propietario (columna
 `concedio`), una de escritura a `PUBLIC`, o una directa a `vt_app` o a otro
 miembro de `vt_app_runtime`, también: el propietario no revoca lo que concedió
 otro, ni con aviso (N-2). Esa concesión la revoca antes, a mano, quien la hizo.
+Y la última consulta de D6 lista `vt_app_runtime` y todo rol que actúa como él
+(el de login del API, `vt_app`: si su `SET ROLE` falla, `apps/api/src/db/pool.ts`
+sigue con la conexión como ese rol). `puerta_del_propietario` tiene que salir
+`false` en todas las filas: uno que sea superusuario, tenga BYPASSRLS o sea
+miembro del propietario de `need` o `challenge` borra y reescribe por esa puerta
+(A8 del CONTRA de la pieza 4), y la postcondición de la 0106 aborta
+nombrándolo. Se corrige antes de la ventana (`REVOKE` de la membresía o
+`ALTER ROLE … NOBYPASSRLS`), nunca relajando la regla.
 
 Lo que no sale en 0 no se arregla en la ventana: es del dueño (I-25), y la
 ventana se aplaza.
 
 ### Después de la 0102 y la 0104: mover una necesidad de organización
 
-> OBS-2 del CONTRA de la pieza 2. Medido el 15-10 sobre una copia con las 92.
+> OBS-2 del CONTRA de la pieza 2, corregido por el CONTRA de la pieza 4.
+> Medido el 15-10 sobre clones con las 92.
 
 `challenge (need_id, organization_id)` y `file_asset (need_id, organization_id)`
 apuntan a `need (id, organization_id)` con claves compuestas, sin acción. Desde
@@ -768,28 +777,31 @@ entonces:
 
 - `UPDATE need SET organization_id = …` **suelto** falla con 23503 si la
   necesidad tiene un desafío o un documento, también como superusuario.
-- **Con documentos y sin desafío**: una sola sentencia, porque la clave se
-  comprueba al final de ella:
+- **Se hace SÓLO como superusuario (o un rol con BYPASSRLS)**, con
+  `docs/operaciones/mover-necesidad-de-organizacion.sql`. Como propietario no
+  sirve, por el `FORCE` (CONTRA de la pieza 4, medido sobre un clon): como
+  `vt_migrator` sin inquilino, `UPDATE 0` y luego `COMMIT` sin mover nada (un
+  verde falso); con el inquilino de origen, lo rechaza el `WITH CHECK`.
 
-  ```sql
-  WITH f AS (UPDATE file_asset SET organization_id = :'nueva' WHERE need_id = :'necesidad' RETURNING 1)
-  UPDATE need SET organization_id = :'nueva' WHERE id = :'necesidad';
+  ```bash
+  ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v necesidad=<uuid> -v nueva=<uuid>' \
+    < docs/operaciones/mover-necesidad-de-organizacion.sql
   ```
 
-- **Con desafío**, ni eso basta: el disparador `challenge_quien_revisa_solo_decide`
-  («Un desafío no cambia de organización») rechaza el `UPDATE` del desafío. Hay
-  que apagarlo dentro de la transacción y volverlo a encender, como
-  propietario, con su constancia en el LEDGER:
+  En una transacción: apaga `challenge_quien_revisa_solo_decide` («Un desafío
+  no cambia de organización»), mueve la necesidad, sus desafíos y sus
+  documentos en UNA sentencia (las claves compuestas se comprueban al final de
+  ella) y vuelve a encender el disparador. Un `DO` **aborta** si quien lo corre
+  no es superusuario ni tiene BYPASSRLS, si la necesidad no existe, o si alguno
+  de los tres `UPDATE` no tocó exactamente lo esperado (1 necesidad, y todos
+  los desafíos y documentos contados antes). Medido el 15-10 sobre un clon:
 
-  ```sql
-  BEGIN;
-  ALTER TABLE challenge DISABLE TRIGGER challenge_quien_revisa_solo_decide;
-  WITH d AS (UPDATE challenge  SET organization_id = :'nueva' WHERE need_id = :'necesidad' RETURNING 1),
-       f AS (UPDATE file_asset SET organization_id = :'nueva' WHERE need_id = :'necesidad' RETURNING 1)
-  UPDATE need SET organization_id = :'nueva' WHERE id = :'necesidad';
-  ALTER TABLE challenge ENABLE TRIGGER challenge_quien_revisa_solo_decide;
-  COMMIT;
-  ```
+  | Quién | Resultado |
+  |---|---|
+  | superusuario | mueve necesidad, desafío y documento; disparador encendido |
+  | `vt_migrator` sin inquilino | aborta («no es superusuario ni tiene BYPASSRLS»); nada se mueve, sin `COMMIT` |
+  | `vt_migrator` con el inquilino de origen | aborta igual; sin la comprobación del rol, lo rechaza el `WITH CHECK` |
+  | mutación: un `UPDATE` que no toca los documentos | aborta («0 de 1 documento(s)») |
 
 - La otra vía es retirar las dos claves a mano y volver a crearlas, que es una
   migración, no una corrección.

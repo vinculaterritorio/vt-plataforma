@@ -22,7 +22,11 @@
 --       propietario (columna `concedio`), o una de escritura a PUBLIC, o una
 --       directa a vt_app o a otro miembro de vt_app_runtime, hace abortar la
 --       postcondición de la 0106 aunque se aplique como superusuario: se
---       revoca antes, a mano, quien la concedió.
+--       revoca antes, a mano, quien la concedió. Y en «actúan como
+--       vt_app_runtime», `puerta_del_propietario` false en todas las filas: un
+--       rol de login miembro del propietario, superusuario o con BYPASSRLS (A8)
+--       también la hace abortar, y es un error de configuración que se corrige
+--       antes (REVOKE de la membresía o ALTER ROLE), no en la ventana.
 BEGIN READ ONLY;
 -- 0102 (D1): desafíos colgados de una necesidad de OTRA organización. Tiene que salir 0.
 SELECT 'D1 desafíos cruzados' AS que, count(*) AS n
@@ -64,6 +68,20 @@ SELECT 'D6 concesiones por columna' AS que, a.attname, COALESCE(pg_get_userbyid(
        pg_get_userbyid(e.grantor) AS concedio, e.privilege_type
   FROM pg_attribute a, aclexplode(a.attacl) e
  WHERE a.attrelid = 'public.need'::regclass AND a.attnum > 0 AND NOT a.attisdropped ORDER BY 2, 3, 5;
-SELECT 'D6 miembros de vt_app_runtime' AS que, pg_get_userbyid(am.member) AS miembro
-  FROM pg_auth_members am WHERE am.roleid = 'vt_app_runtime'::regrole;
+-- D6 (A8): vt_app_runtime y todo rol que actúa como él (el de login del API,
+-- vt_app; `pool.ts` sigue como ese rol si falla el SET ROLE). Ninguno puede ser
+-- superusuario, tener BYPASSRLS ni ser miembro del propietario de need o
+-- challenge: `puerta_del_propietario` tiene que salir false en todas las filas.
+WITH RECURSIVE miembros(oid) AS (
+  SELECT oid FROM pg_roles WHERE rolname = 'vt_app_runtime'
+  UNION
+  SELECT am.member FROM pg_auth_members am JOIN miembros m ON am.roleid = m.oid
+), duenos AS (
+  SELECT relowner AS oid FROM pg_class WHERE oid IN ('public.need'::regclass, 'public.challenge'::regclass)
+)
+SELECT 'D6 actúan como vt_app_runtime' AS que, r.rolname, r.rolsuper, r.rolbypassrls,
+       EXISTS (SELECT 1 FROM duenos d WHERE pg_has_role(r.oid, d.oid, 'MEMBER')) AS miembro_del_propietario,
+       (r.rolsuper OR r.rolbypassrls OR EXISTS (SELECT 1 FROM duenos d WHERE pg_has_role(r.oid, d.oid, 'MEMBER')))
+         AND r.oid NOT IN (SELECT oid FROM duenos) AS puerta_del_propietario
+  FROM miembros m JOIN pg_roles r ON r.oid = m.oid ORDER BY r.rolname;
 ROLLBACK;
