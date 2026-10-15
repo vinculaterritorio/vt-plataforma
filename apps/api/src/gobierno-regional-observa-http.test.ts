@@ -14,6 +14,10 @@
  *   L  LECTURA del estado (pieza c, la ficha de administración): sólo
  *      `platform.admin`; 404 de una que no existe; `current` null o la vigente,
  *      y `declaredRegion`, la región que se fijaría (no la del catálogo).
+ *   U  UNO POR REGIÓN (decisión interina del concilio, H8 del CONTRA de la
+ *      pieza c): con el gobierno regional vigente, otro organismo de la misma
+ *      región —también escrita con otras mayúsculas o espacios— da 409; tras
+ *      revocar el primero, sí se puede.
  *   B  BITÁCORA: un evento por acto, en la organización afectada, con SÓLO
  *      identificadores (CLAVES_DE_DETALLE): ni la región, ni nombres.
  *   G  EL GOBIERNO REGIONAL con relación vigente: lista y abre la convertida de
@@ -73,8 +77,14 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
   let admin: { persona: string; identidad: string };
   const SID_ADMIN = randomUUID();
   let estadoSinRegion: string;
-  /** Un organismo del Estado de la región SIN membresías ni necesidades: la 0085 no le frena el tipo (O-2). */
+  /**
+   * Un organismo del Estado SIN membresías ni necesidades: la 0085 no le frena
+   * el tipo (O-2). Declara OTRA región que la de la partida: un solo observador
+   * por región (H8), y la de la partida la observa el gobierno regional.
+   */
   let estadoSolo: string;
+  /** Un organismo de la región de la partida, escrita con otras mayúsculas y espacios (H8). */
+  let estadoMismaRegionOtraEscritura: string;
 
   let convertida: string;
   let borrador: string;
@@ -169,7 +179,14 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
     estadoSolo = (
       await migrador.sinTenant<{ id: string }>(
         `INSERT INTO organization (legal_name, kind, region) VALUES ($1, 'estado', $2) RETURNING id`,
-        [`${MARCA} Organismo solo`, p.region],
+        [`${MARCA} Organismo solo`, `${MARCA} Otra región`],
+      )
+    ).rows[0]!.id;
+
+    estadoMismaRegionOtraEscritura = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO organization (legal_name, kind, region) VALUES ($1, 'estado', $2) RETURNING id`,
+        [`${MARCA} Organismo en mayúsculas`, `  ${p.region.toUpperCase()} `],
       )
     ).rows[0]!.id;
 
@@ -193,7 +210,7 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
 
   afterAll(async () => {
     try {
-      const nuestras = [...Object.values(p?.org ?? {}), estadoSinRegion, estadoSolo].filter((id): id is string =>
+      const nuestras = [...Object.values(p?.org ?? {}), estadoSinRegion, estadoSolo, estadoMismaRegionOtraEscritura].filter((id): id is string =>
         typeof id === "string" && ES_UUID.test(id),
       );
       if (nuestras.length > 0) {
@@ -206,7 +223,7 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
         );
       }
       await p?.limpiar();
-      for (const id of [estadoSinRegion, estadoSolo]) {
+      for (const id of [estadoSinRegion, estadoSolo, estadoMismaRegionOtraEscritura]) {
         if (id) {
           await migrador.comoOrg(id, `DELETE FROM audit_event WHERE organization_id = $1`, [id]);
           await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [id]);
@@ -329,6 +346,18 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       const res = await otorgar(p.org.organismoDelEstado);
       expect(res.status).toBe(409);
       expect((await json<ErrorDelApi>(res)).error.message).toMatch(/ya observa su región/);
+    });
+
+    it("U1 · un segundo organismo de la misma región (CORFO, u otra escritura de la región): 409, y no se escribe nada", async () => {
+      for (const org of [p.org.otroOrganismoDelEstado, estadoMismaRegionOtraEscritura]) {
+        const res = await otorgar(org);
+        expect(res.status, org).toBe(409);
+        const cuerpo = await json<ErrorDelApi>(res);
+        expect(cuerpo.error.code).toBe("VT_CONFLICT");
+        expect(cuerpo.error.message).toBe(`Ya hay un organismo que observa ${p.region}: revoca primero esa relación.`);
+        expect(await json(await leer(org)), org).toMatchObject({ current: null });
+        expect((await eventos(org)).rows, org).toEqual([]);
+      }
     });
 
     it("B1 · la bitácora de la organización afectada tiene UN evento, con sólo identificadores", async () => {
@@ -475,6 +504,13 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       expect(await json(await leer(p.org.organismoDelEstado))).toEqual({ current: null, declaredRegion: p.region });
     });
 
+    it("U2 · revocado el gobierno regional, otro organismo de la región sí se puede marcar (y se revoca para seguir)", async () => {
+      const res = await otorgar(p.org.otroOrganismoDelEstado);
+      expect(res.status, await res.clone().text()).toBe(201);
+      expect((await json<Relacion>(res)).region).toBe(p.region);
+      expect((await revocar(p.org.otroOrganismoDelEstado)).status).toBe(200);
+    });
+
     it("R2 · revocar otra vez: 409, no hay nada que revocar", async () => {
       const res = await revocar(p.org.organismoDelEstado);
       expect(res.status).toBe(409);
@@ -496,6 +532,16 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
         `SELECT count(*)::text AS n FROM regional_observation WHERE observer_organization_id = vt_current_org()`,
       );
       expect(n.rows[0]?.n).toBe("2");
+    });
+
+    it("U3 · dos otorgamientos simultáneos en la misma región: uno 201 y el otro 409; queda un solo observador", async () => {
+      expect((await revocar(p.org.organismoDelEstado)).status).toBe(200);
+      const [a, b] = await Promise.all([otorgar(p.org.organismoDelEstado), otorgar(p.org.otroOrganismoDelEstado)]);
+      expect([a.status, b.status].sort()).toEqual([201, 409]);
+      const estados = await Promise.all(
+        [p.org.organismoDelEstado, p.org.otroOrganismoDelEstado].map(async (org) => json<{ current: unknown }>(await leer(org))),
+      );
+      expect(estados.filter((e) => e.current !== null)).toHaveLength(1);
     });
   });
 });

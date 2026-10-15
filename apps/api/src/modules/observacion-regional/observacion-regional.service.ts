@@ -18,7 +18,14 @@
  *   · declara región (409): la región se FIJA en la relación, copiada de la
  *     ficha de la organización (`btrim(organization.region)`), y cambiar la
  *     ficha después no mueve la ventana (CONTRA);
- *   · no tiene otra relación vigente (409, otorgar) o sí la tiene (409, revocar).
+ *   · no tiene otra relación vigente (409, otorgar) o sí la tiene (409, revocar);
+ *   · ninguna OTRA organización observa ya esa región (409, otorgar): un solo
+ *     observador por región, decisión interina del concilio (H8 del CONTRA de
+ *     la pieza c, 15-10-2026). Se compara `lower(btrim(region))` y se decide
+ *     bajo un candado de transacción por región, para que dos otorgamientos
+ *     simultáneos a dos organismos de la misma región no pasen los dos. La
+ *     base (0112) no lo impone: es una regla del servicio, y revocar la
+ *     decisión es borrar esta comprobación.
  * El sello (`granted_by`, `revoked_by`) es `vt_current_identity()`: la identidad
  * de la sesión, que fija `withPlatformContext`. No viaja en el cuerpo.
  */
@@ -38,12 +45,15 @@ export type MotivoDeRechazo =
   | "no_es_del_estado"
   | "sin_region"
   | "ya_observa"
+  | "region_observada"
   | "no_observa";
 
 export class RechazoDeObservacion extends Error {
   constructor(
     readonly motivo: MotivoDeRechazo,
     readonly tipo: string | null = null,
+    /** Sólo en `region_observada`: la región que ya tiene observador, para la frase. */
+    readonly region: string | null = null,
   ) {
     super(motivo);
   }
@@ -98,6 +108,24 @@ export async function otorgarObservacion(tx: Tx, organizationId: string): Promis
   if (org.tipo !== "estado") throw new RechazoDeObservacion("no_es_del_estado", org.tipo);
   if (org.region === null) throw new RechazoDeObservacion("sin_region");
   if (await vigente(tx, organizationId)) throw new RechazoDeObservacion("ya_observa");
+  /*
+   * Un solo observador por región. El candado es por región normalizada y
+   * dura hasta el fin de la transacción: el segundo otorgamiento simultáneo
+   * espera aquí y, al seguir, ve la relación del primero.
+   */
+  await tx.query(`SELECT pg_advisory_xact_lock(hashtext('vt.regional_observation:' || lower(btrim($1::text))))`, [
+    org.region,
+  ]);
+  const otra = filas(
+    await tx.query(
+      `SELECT region FROM regional_observation
+        WHERE revoked_at IS NULL
+          AND lower(btrim(region)) = lower(btrim($1::text))
+          AND observer_organization_id <> $2`,
+      [org.region, organizationId],
+    ),
+  )[0];
+  if (otra) throw new RechazoDeObservacion("region_observada", null, String(otra.region));
   try {
     const fila = filas(
       await tx.query(

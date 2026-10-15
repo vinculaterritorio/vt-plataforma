@@ -682,20 +682,6 @@ export class PlatformAdminController {
   }
 
   /**
-   * #355 (interina I-29; migración 0112): la administración de la plataforma
-   * marca a un organismo del Estado como GOBIERNO REGIONAL que observa su
-   * región. Con esa relación vigente, y sólo con ella, lee en sólo lectura las
-   * necesidades `converted` de las empresas de esa región, con ficha mínima
-   * (`needs.controller.ts`, `comoNecesidadObservada`). CORFO, SERCOTEC y la
-   * Secretaría Técnica no leen nada por esta vía.
-   *
-   * La organización es la de la RUTA y la elige quien administra; el cuerpo no
-   * lleva nada: la región se copia de la ficha de la organización y el sello es
-   * la identidad de la sesión (ADR-026). La bitácora queda en la organización
-   * AFECTADA, como el alta de membresía de más abajo, con sólo identificadores
-   * (CLAVES_DE_DETALLE): la región es texto y no entra.
-   */
-  /**
    * #355, pieza (c): la ficha de administración lee si la organización observa
    * su región, para pintar la sección y ofrecer otorgar o revocar. Sólo
    * `platform.admin`, bajo el alcance de plataforma (la RLS de
@@ -721,6 +707,24 @@ export class PlatformAdminController {
     }
   }
 
+  /**
+   * #355 (interina I-29; migración 0112): la administración de la plataforma
+   * marca a un organismo del Estado como GOBIERNO REGIONAL que observa su
+   * región. Con esa relación vigente, y sólo con ella, lee en sólo lectura las
+   * necesidades `converted` de las empresas de esa región, con ficha mínima
+   * (`needs.controller.ts`, `comoNecesidadObservada`). CORFO, SERCOTEC y la
+   * Secretaría Técnica no leen nada por esta vía.
+   *
+   * La organización es la de la RUTA y la elige quien administra; el cuerpo no
+   * lleva nada: la región se copia de la ficha de la organización y el sello es
+   * la identidad de la sesión (ADR-026). La bitácora queda en la organización
+   * AFECTADA, como el alta de membresía de más abajo, con sólo identificadores
+   * (CLAVES_DE_DETALLE): la región es texto y no entra.
+   *
+   * Un solo observador por región (decisión interina del concilio, H8 del
+   * CONTRA de la pieza c): si otra organización ya observa esa región, 409.
+   * Lo decide `otorgarObservacion` bajo un candado por región.
+   */
   @Post("organizations/:id/regional-observation")
   @HttpCode(201)
   @RequirePolicy("platform.admin")
@@ -779,6 +783,13 @@ export class PlatformAdminController {
               "VT_CONFLICT",
               "Esta organización no declara región, y la relación observa la región que ella declara. " +
                 "Declara su región en la ficha y vuelve a intentarlo.",
+            ),
+          );
+        case "region_observada":
+          throw new ConflictException(
+            cuerpo(
+              "VT_CONFLICT",
+              `Ya hay un organismo que observa ${error.region ?? "esa región"}: revoca primero esa relación.`,
             ),
           );
         case "ya_observa":

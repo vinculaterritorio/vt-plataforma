@@ -784,7 +784,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "409": {description: "VT_CONFLICT: la organización no es kind = estado; no declara región; o ya tiene una relación vigente (para cambiar la región se revoca y se vuelve a otorgar). No se escribe nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: "VT_CONFLICT: la organización no es kind = estado; no declara región; ya tiene una relación vigente (para cambiar la región se revoca y se vuelve a otorgar); u OTRA organización ya observa esa región (un solo observador por región, decisión interina del concilio del 15-10-2026; se compara lower(btrim(region)) bajo un candado por región: «Ya hay un organismo que observa {región}: revoca primero esa relación»). No se escribe nada", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/{id}/regional-observation/actions/revoke:
     post:
