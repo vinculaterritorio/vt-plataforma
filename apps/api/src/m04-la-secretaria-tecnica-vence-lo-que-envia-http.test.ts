@@ -24,6 +24,11 @@
  *     de la ruta (no gestionan), igual que para un desafío que no existe. Y la
  *     lectura de la empresa no escribe (H2 del CONTRA de #352).
  *
+ * Y lo que añadió el concilio tras el CONTRA: la ruta vence SÓLO ese desafío
+ * (O1: otro desafío publicado de la misma empresa conserva su vencida), y la
+ * LECTURA proyecta el vencimiento sin escribir (O2: la empresa, también en un
+ * desafío cerrado, lee «expirada» una que nadie materializó).
+ *
  * La base se ataca aparte, bajo `vt_app_runtime`, en
  * `db/tests/m04-la-secretaria-tecnica-vence-lo-que-envia.sql`.
  *
@@ -95,6 +100,11 @@ describe("M04: la Secretaría Técnica vence lo que envía en nombre de la empre
   let desafio: string;
   let candidato: string;
   let invitacion: string;
+  const desafios: string[] = [];
+  /** O1: otro desafío publicado de la misma empresa, con su propia vencida. */
+  let otro: { desafio: string; candidato: string; invitacion: string };
+  /** O2: un desafío que la empresa cerró, con su vencida sin materializar. */
+  let cerrado: { desafio: string; candidato: string; invitacion: string };
   /** La fila tal como se envió, para comprobar que vencerla no toca nada más. */
   let comoSeEnvio: Record<string, unknown>;
 
@@ -130,8 +140,58 @@ describe("M04: la Secretaría Técnica vence lo que envía en nombre de la empre
         [id],
       )
     ).rows[0]!;
-  const invitacionEnLaLista = async (sid: string) =>
-    (await ok<Candidato[]>(await pedir(`/challenges/${desafio}/candidates`, sid))).find((c) => c.id === candidato);
+  const invitacionEnLaLista = async (sid: string, d = desafio, c = candidato) =>
+    (await ok<Candidato[]>(await pedir(`/challenges/${d}/candidates`, sid))).find((x) => x.id === c);
+
+  /**
+   * Un desafío de la empresa por las rutas de verdad (crea y envía; la
+   * Secretaría Técnica del seed lo admite; la empresa lo abre), y la
+   * Secretaría Técnica de la región propone, pone en lista corta e invita. El
+   * reloj lo adelanta el dueño de las tablas con el inquilino de la empresa:
+   * por las rutas una invitación no nace vencida (0095 H3), y `sent_at` va
+   * también al pasado por `vence_despues` (0014).
+   */
+  const desafioConVencida = async (titulo: string, message?: string) => {
+    const d = (
+      await ok<{ id: string }>(
+        await enviar("/challenges", SID_EMPRESA, {
+          title: `${MARCA} ${titulo}`,
+          objective: "reducir la pérdida de fruta antes del despacho",
+          scope: "packing de Chillán, temporada 2027",
+        }),
+        201,
+      )
+    ).id;
+    desafios.push(d);
+    await ok(await enviar(`/challenges/${d}/actions/submit`, SID_EMPRESA));
+    await ok(await enviar(`/challenges/${d}/actions/review`, SID_ST, { outcome: "admisible" }));
+    await ok(await enviar(`/challenges/${d}/actions/send-to-matching`, SID_EMPRESA));
+    const c = (
+      await ok<Candidato>(
+        await enviar(`/challenges/${d}/candidates`, SID_OPERADOR, {
+          capabilityId: capUniversidad,
+          origin: "manual",
+          rationale: "Tienen cámara de frío experimental y equipo que ya trabajó con berries.",
+        }),
+        201,
+      )
+    ).id;
+    await ok(await enviar(`/match-candidates/${c}/actions/shortlist`, SID_OPERADOR));
+    const inv = (
+      await ok<{ id: string }>(
+        await enviar(`/match-candidates/${c}/actions/invite`, SID_OPERADOR, message ? { message } : {}),
+        201,
+      )
+    ).id;
+    await migrador.comoOrg(
+      EMPRESA,
+      `UPDATE collaboration_invitation
+          SET sent_at = now() - interval '15 days', expires_at = now() - interval '1 day'
+        WHERE id = $1`,
+      [inv],
+    );
+    return { desafio: d, candidato: c, invitacion: inv };
+  };
 
   beforeAll(async () => {
     migrador = migradorConTenant(EMPRESA, URL_MIGRADOR);
@@ -181,67 +241,29 @@ describe("M04: la Secretaría Técnica vence lo que envía en nombre de la empre
       membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
     });
 
-    // El desafío, por las rutas de verdad: la empresa lo crea y lo envía; la
-    // Secretaría Técnica del seed lo declara admisible; la empresa lo abre.
-    desafio = (
-      await ok<{ id: string }>(
-        await enviar("/challenges", SID_EMPRESA, {
-          title: `${MARCA} Frío en poscosecha`,
-          objective: "reducir la pérdida de fruta antes del despacho",
-          scope: "packing de Chillán, temporada 2027",
-        }),
-        201,
-      )
-    ).id;
-    await ok(await enviar(`/challenges/${desafio}/actions/submit`, SID_EMPRESA));
-    await ok(await enviar(`/challenges/${desafio}/actions/review`, SID_ST, { outcome: "admisible" }));
-    await ok(await enviar(`/challenges/${desafio}/actions/send-to-matching`, SID_EMPRESA));
-
-    // La Secretaría Técnica de la región propone, pone en lista corta e invita.
-    candidato = (
-      await ok<Candidato>(
-        await enviar(`/challenges/${desafio}/candidates`, SID_OPERADOR, {
-          capabilityId: capUniversidad,
-          origin: "manual",
-          rationale: "Tienen cámara de frío experimental y equipo que ya trabajó con berries.",
-        }),
-        201,
-      )
-    ).id;
-    await ok(await enviar(`/match-candidates/${candidato}/actions/shortlist`, SID_OPERADOR));
-    invitacion = (
-      await ok<{ id: string }>(
-        await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, { message: MENSAJE }),
-        201,
-      )
-    ).id;
-
-    // El reloj: nadie responde en catorce días. Lo adelanta el dueño de las
-    // tablas con el inquilino de la empresa (por las rutas una invitación no
-    // nace vencida, 0095 H3); `sent_at` también, por `vence_despues` (0014).
-    await migrador.comoOrg(
-      EMPRESA,
-      `UPDATE collaboration_invitation
-          SET sent_at = now() - interval '15 days', expires_at = now() - interval '1 day'
-        WHERE id = $1`,
-      [invitacion],
-    );
+    // Tres desafíos de la misma empresa, cada uno con una invitación que envió
+    // la Secretaría Técnica y que venció: el del recorrido, OTRO publicado (el
+    // filtro por desafío, O1 del concilio) y uno que la empresa CIERRA (O2).
+    ({ desafio, candidato, invitacion } = await desafioConVencida("Frío en poscosecha", MENSAJE));
+    otro = await desafioConVencida("Logística de despacho");
+    cerrado = await desafioConVencida("Riego tecnificado");
+    await ok(await enviar(`/challenges/${cerrado.desafio}/actions/close`, SID_EMPRESA, { reason: "Resuelto con un proveedor local." }));
     comoSeEnvio = await fila(invitacion);
   });
 
   afterAll(async () => {
     for (const org of [EMPRESA]) {
-      await migrador.comoOrg(org, `DELETE FROM collaboration_invitation WHERE challenge_id = $1`, [desafio]);
-      await migrador.comoOrg(org, `DELETE FROM match_candidate WHERE challenge_id = $1`, [desafio]);
-      await migrador.comoOrg(org, `DELETE FROM challenge WHERE id = $1`, [desafio]);
+      await migrador.comoOrg(org, `DELETE FROM collaboration_invitation WHERE challenge_id = ANY ($1::uuid[])`, [desafios]);
+      await migrador.comoOrg(org, `DELETE FROM match_candidate WHERE challenge_id = ANY ($1::uuid[])`, [desafios]);
+      await migrador.comoOrg(org, `DELETE FROM challenge WHERE id = ANY ($1::uuid[])`, [desafios]);
     }
     await migrador.comoOrg(ORG_UBB, `DELETE FROM capability WHERE title LIKE $1`, [`${MARCA}%`]);
     const todas = propias.map((o) => o.org);
     for (const org of [...todas, ORG_ST_NUBLE, ORG_UBB, ORG_AGRICOLA_LAS_VEGAS]) {
       await migrador.comoOrg(
         org,
-        `DELETE FROM audit_event WHERE organization_id = $1 AND (subject_id = $2 OR organization_id = ANY ($3::uuid[]))`,
-        [org, desafio, todas],
+        `DELETE FROM audit_event WHERE organization_id = $1 AND (subject_id = ANY ($2::uuid[]) OR organization_id = ANY ($3::uuid[]))`,
+        [org, desafios, todas],
       );
     }
     for (const o of propias) {
@@ -256,22 +278,30 @@ describe("M04: la Secretaría Técnica vence lo que envía en nombre de la empre
     await closePool();
   });
 
-  it("el síntoma: vencido el plazo, la Secretaría Técnica la ve «enviada», y la ruta global no la alcanza", async () => {
+  it("el síntoma: vencido el plazo, la base la guarda «enviada» y la ruta global no la alcanza; la lectura ya la PROYECTA vencida (O2)", async () => {
     expect(comoSeEnvio).toMatchObject({ status: "enviada", organization_id: EMPRESA, invited_organization_id: ORG_UBB });
-    expect((await invitacionEnLaLista(SID_OPERADOR))?.invitationStatus).toBe("enviada");
     // La ruta global corre con el inquilino de la Secretaría Técnica: la
     // invitación es de la empresa.
     expect(await ok<{ expired: number }>(await enviar("/collaboration-invitations/actions/expire-overdue", SID_OPERADOR))).toEqual({
       expired: 0,
     });
     expect((await fila(invitacion)).status).toBe("enviada");
+    // Leer no escribe, pero dice la verdad: el plazo pasó.
+    expect((await invitacionEnLaLista(SID_OPERADOR))?.invitationStatus).toBe("expirada");
+    expect((await fila(invitacion)).status).toBe("enviada");
   });
 
-  it("la lectura de la empresa no escribe (H2 del CONTRA de #352): ve «enviada» y la ruta de vencer le da 403", async () => {
-    expect((await invitacionEnLaLista(SID_EMPRESA))?.invitationStatus).toBe("enviada");
+  it("O2: la empresa en lectura lee «expirada» una vencida que nadie materializó, sin escribir (H2 de #352); vencer le da 403", async () => {
+    expect((await invitacionEnLaLista(SID_EMPRESA))?.invitationStatus).toBe("expirada");
     const res = await vencer(desafio, SID_EMPRESA);
     expect(res.status).toBe(403);
     expect((await fila(invitacion)).status).toBe("enviada");
+  });
+
+  it("O2: en un desafío CERRADO, que ya nadie gestiona, la empresa la lee «expirada»; la ST no la alcanza (404) y la base sigue «enviada»", async () => {
+    expect((await invitacionEnLaLista(SID_EMPRESA, cerrado.desafio, cerrado.candidato))?.invitationStatus).toBe("expirada");
+    expect((await vencer(cerrado.desafio, SID_OPERADOR)).status).toBe(404);
+    expect((await fila(cerrado.invitacion)).status).toBe("enviada");
   });
 
   it("un operador de otra región y uno sin región reciben el 404 de un desafío que no existe, y no la vencen", async () => {
@@ -299,7 +329,11 @@ describe("M04: la Secretaría Técnica vence lo que envía en nombre de la empre
   });
 
   it("el arreglo: la Secretaría Técnica de la región, por la ruta del desafío, la deja «expirada» y nada más", async () => {
-    expect(await ok<{ expired: number }>(await vencer(desafio, SID_OPERADOR))).toEqual({ expired: 1 });
+    const vencidas = await ok<{ expired: number }>(await vencer(desafio, SID_OPERADOR));
+    // O1: SÓLO ese desafío. La vencida de otro desafío publicado de la misma
+    // empresa, que la ST también gestiona, sigue como estaba.
+    expect((await fila(otro.invitacion)).status, "la ruta de un desafío venció la de otro").toBe("enviada");
+    expect(vencidas).toEqual({ expired: 1 });
     const despues = await fila(invitacion);
     expect(despues).toEqual({ ...comoSeEnvio, status: "expirada" });
     expect(despues.sent_by).toBe(PERSONA_OPERADOR);

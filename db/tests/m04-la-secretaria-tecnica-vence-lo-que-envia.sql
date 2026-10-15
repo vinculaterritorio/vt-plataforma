@@ -30,7 +30,7 @@
 -- Imprime un veredicto por caso, con identificador ÚNICO. Una sola FALLA, o un
 -- ERROR suelto, bloquea; y también que falten veredictos (lo lee
 -- `scripts/juzgar-suite-sql.mjs`). Al añadir casos el número SUBE.
--- juez: al menos 35 PASA
+-- juez: al menos 41 PASA
 
 \set ON_ERROR_STOP on
 SET lc_messages = 'C';
@@ -414,4 +414,41 @@ BEGIN;
              WHERE tablename = 'collaboration_invitation'
                AND policyname = 'collaboration_invitation_la_vence_quien_gestiona_el_matching'),
            'true', 'VEN-06b', 'alcanza sólo enviadas vencidas y sólo las deja expiradas, sin respuesta') AS resultado;
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+\echo 'VEN-07 — el OPERADOR DUEÑO: sólo vence lo vencido y nada vuelve a enviada (QA-24 del CONTRA de #368)'
+\set IO2 '01010000-0000-4000-8000-0000000000f9'
+BEGIN;
+  SELECT pg_temp.soy(:'ST', '', :'MARIA');
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''expirada'' WHERE id = %L', :'IO')),
+         '23514 collaboration_invitation_solo_vence_lo_vencido', 'VEN-07a',
+         'el operador dueño no da por vencida su invitación vigente') AS resultado;
+  SELECT pg_temp.debe_quedar(
+           (SELECT count(*) FROM collaboration_invitation
+             WHERE candidate_id = :'CO' AND status = 'enviada' AND expires_at > now())::text,
+           '1', 'VEN-07b', 'y por eso no puede tener dos enviadas vigentes al mismo candidato: sigue habiendo una') AS resultado;
+COMMIT;
+RESET ROLE;
+UPDATE collaboration_invitation
+   SET sent_at = now() - interval '15 days', expires_at = now() - interval '1 day'
+ WHERE id = :'IO';
+SET ROLE vt_app_runtime;
+BEGIN;
+  SELECT pg_temp.soy(:'ST', '', :'MARIA');
+  SELECT pg_temp.debe_entrar(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''expirada'' WHERE id = %L', :'IO')),
+         'VEN-07c', 'vencido el plazo, el operador dueño sí la da por vencida') AS resultado;
+  SELECT pg_temp.debe_entrar(pg_temp.intento_con_motivo(format(
+           'INSERT INTO collaboration_invitation (id, organization_id, candidate_id, sent_by, expires_at) '
+           'VALUES (%L, %L, %L, %L, now() + interval ''14 days'')', :'IO2', :'ST', :'CO', :'MARIA')),
+         'VEN-07d', 'e invita de nuevo (RF-010)') AS resultado;
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
+           'UPDATE collaboration_invitation SET status = ''enviada'' WHERE id = %L', :'IO')),
+         '23514 collaboration_invitation_no_vuelve_a_enviada', 'VEN-07e',
+         'la vieja no vuelve a enviada (QA-24d: eran dos enviadas al mismo candidato)') AS resultado;
+  SELECT pg_temp.debe_quedar(
+           (SELECT string_agg(status, ',' ORDER BY sent_at) FROM collaboration_invitation WHERE candidate_id = :'CO'),
+           'expirada,enviada', 'VEN-07f', 'queda una vencida y una enviada') AS resultado;
 COMMIT;

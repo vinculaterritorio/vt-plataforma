@@ -678,6 +678,15 @@ describe("ChallengeMatching — #352, la empresa en lectura", () => {
     expect(caducar).toHaveBeenCalledWith("ch-1");
   });
 
+  it("#368 O2: la empresa en lectura lee «vencida» la que el API proyecta vencida, y no se le ofrece responderla aunque sea suya", async () => {
+    candidatos.mockResolvedValue([{ ...invitado("expirada"), invitationToOwnOrganization: true }] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    const fila = await screen.findByTestId("cand-cand-1");
+    expect(within(fila).getByText(/invitación vencida/)).toBeDefined();
+    expect(within(fila).queryByRole("button", { name: /Aceptar la invitación|Rechazar la invitación|Invitar de nuevo/ })).toBeNull();
+    expect(caducar).not.toHaveBeenCalled();
+  });
+
   it("#368: la vencida, ya materializada, llega «expirada» y se ofrece «Invitar de nuevo»; mientras figure «enviada», no", async () => {
     // El síntoma de #368: la Secretaría Técnica veía «enviada» una invitación
     // vencida que envió en nombre de la empresa, porque nadie la materializaba,

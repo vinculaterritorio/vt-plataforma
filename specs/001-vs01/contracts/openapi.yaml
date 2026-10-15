@@ -7585,7 +7585,7 @@ components:
         shortlistedAt: {type: string, format: date-time, nullable: true}
         discardedReason: {type: string, nullable: true}
         invitationId: {type: string, format: uuid, nullable: true}
-        invitationStatus: {type: string, enum: [enviada, aceptada, rechazada, expirada], nullable: true}
+        invitationStatus: {type: string, enum: [enviada, aceptada, rechazada, expirada], nullable: true, description: "Estado de la última invitación TAL COMO SE LEE (#368): una enviada cuyo plazo pasó sale expirada aunque nadie la haya materializado. Leer no escribe."}
         invitationExpiresAt: {type: string, format: date-time, nullable: true}
         invitationRespondedBy:
           type: string

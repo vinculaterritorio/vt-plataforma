@@ -584,9 +584,14 @@ BEGIN;
            'UPDATE collaboration_invitation SET expires_at = expires_at + interval ''30 days'' WHERE id = %L', :'IS')),
          '23514 collaboration_invitation_el_operador_dueno_no_la_reescribe', 'EMP-09r',
          'ni alarga el plazo') AS resultado;
-  SELECT pg_temp.debe_entrar(pg_temp.intento_con_motivo(format(
+  -- #368 (0101, QA-24 del CONTRA): IS sigue VIGENTE. Darla por vencida antes
+  -- de su plazo dejaba invitar de nuevo y devolverla a enviada (dos vigentes).
+  -- Materializar una vencida de verdad lo mide VEN-07 en
+  -- m04-la-secretaria-tecnica-vence-lo-que-envia.sql.
+  SELECT pg_temp.debe_rechazarlo_por(pg_temp.intento_con_motivo(format(
            'UPDATE collaboration_invitation SET status = ''expirada'' WHERE id = %L', :'IS')),
-         'EMP-09s', 'materializar el vencimiento (sólo el estado) le sigue entrando') AS resultado;
+         '23514 collaboration_invitation_solo_vence_lo_vencido', 'EMP-09s',
+         'no da por vencida una invitación cuyo plazo no pasó (0101)') AS resultado;
 
   -- Con su desafío cerrado, el operador dueño ya no decide ni propone en él.
   RESET ROLE;

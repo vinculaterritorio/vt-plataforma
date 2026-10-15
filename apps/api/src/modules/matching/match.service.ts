@@ -214,11 +214,22 @@ const conElCandidato = async <T>(
 };
 
 /**
+ * #368 (concilio, O2). El estado de una invitación TAL COMO SE LEE: una
+ * `enviada` cuyo plazo pasó se devuelve `expirada`, la haya materializado
+ * alguien o no. Proyección, no escritura: la vigencia la da el reloj (0014,
+ * 0089), y sin esto la empresa en lectura —que no escribe (0100)—, o la de un
+ * desafío cerrado —que ya nadie gestiona—, leían «enviada» una que venció.
+ * `now()` es el de la sentencia, el mismo que usa la RLS de la invitada.
+ */
+const ESTADO_PROYECTADO = (alias: string): string =>
+  `CASE WHEN ${alias}.status = 'enviada' AND ${alias}.expires_at <= now() THEN 'expirada' ELSE ${alias}.status END`;
+
+/**
  * Lo que una invitada lee de SU invitación. Ni el candidato ni quién la envió.
  * De quién la respondió, sólo el LADO (`responded_side`): la persona
  * (`responded_by`) no se trae, para que no pueda salir.
  */
-const INVITACION_RECIBIDA = `SELECT i.id, i.challenge_id, i.status, i.message, i.sent_at, i.expires_at,
+const INVITACION_RECIBIDA = `SELECT i.id, i.challenge_id, ${ESTADO_PROYECTADO("i")} AS status, i.message, i.sent_at, i.expires_at,
             i.responded_at, i.response_note, i.responded_side, i.capability_id, k.title AS capability_title
        FROM collaboration_invitation i
        LEFT JOIN capability k ON k.id = i.capability_id`;
@@ -1367,7 +1378,8 @@ export const listarCandidatos = async (
            LEFT JOIN capability c   ON c.id = mc.capability_id
            LEFT JOIN organization o ON o.id = c.organization_id
            LEFT JOIN LATERAL (
-                  SELECT ci.id, ci.status, ci.expires_at, ci.responded_side, ci.invited_organization_id
+                  SELECT ci.id, ${ESTADO_PROYECTADO("ci")} AS status, ci.expires_at, ci.responded_side,
+                         ci.invited_organization_id
                     FROM collaboration_invitation ci
                    WHERE ci.candidate_id = mc.id
                    ORDER BY ci.sent_at DESC, ci.id DESC

@@ -44,6 +44,25 @@
 --     Sin este cambio la política no serviría: la rama de la invitada de esa
 --     misma función rechaza a toda organización que no es la invitada
 --     (`collaboration_invitation_responde_quien_fue_invitada`).
+--   · (CONTRA de #368, QA-24, defecto de la 0100) El OPERADOR DUEÑO pasaba su
+--     invitación VIGENTE a `expirada`, invitaba de nuevo y devolvía la vieja a
+--     `enviada`: dos `enviada` vigentes al mismo candidato. Se redefine
+--     `collaboration_invitation_el_operador_dueno_no_la_reescribe` (la de la
+--     0100, tal cual, con UN bloque «#368 (0101)»): nada vuelve a `enviada`
+--     (23514 `collaboration_invitation_no_vuelve_a_enviada`) y a `expirada`
+--     sólo desde `enviada` con el plazo vencido (23514
+--     `collaboration_invitation_solo_vence_lo_vencido`).
+--
+-- ─── SUPUESTOS, ACEPTADOS POR EL CONCILIO (S1, S2) ──────────────────────────
+--   · S1. La ruta global `POST /collaboration-invitations/actions/expire-overdue`
+--     se conserva, declarada sin pantalla (`check-rutas-huerfanas.mjs`), para
+--     no romper una web desplegada antes de #368. La pantalla llama a la ruta
+--     por desafío.
+--   · S2. Vencer no escribe bitácora: lo marca el reloj, no lo decide nadie
+--     (como la ruta global). Además, el API PROYECTA el vencimiento al leer
+--     (`enviada` con el plazo pasado se devuelve `expirada`), así que la
+--     empresa, la invitada y un desafío cerrado la leen vencida aunque nadie
+--     la haya materializado.
 --
 -- ─── POR QUÉ EN ESA FUNCIÓN Y NO EN UN DISPARADOR NUEVO ─────────────────────
 -- Los BEFORE corren por orden alfabético y `…_la_invitada_solo_responde` es el
@@ -96,8 +115,8 @@
 --     `{expired: 0}`. Sin error y sin evento.
 --
 -- ─── #339 / LEARN-061 ───────────────────────────────────────────────────────
--- Esta migración NO lee ni toca filas: crea una política, reemplaza una
--- función de disparador y tres comentarios, y comprueba el catálogo. No añade
+-- Esta migración NO lee ni toca filas: crea una política, reemplaza dos
+-- funciones de disparador y cuatro comentarios, y comprueba el catálogo. No añade
 -- ni valida claves ni hace UPDATE, DELETE o INSERT … SELECT. Por eso no lleva
 -- `SET LOCAL row_security = off`. La postcondición lee el catálogo.
 --
@@ -112,8 +131,9 @@
 --
 -- ─── CÓMO SE REVIERTE (como dueño de las tablas, en una transacción) ────────
 --   DROP POLICY IF EXISTS collaboration_invitation_la_vence_quien_gestiona_el_matching ON collaboration_invitation;
---   y se vuelve a ejecutar el CREATE OR REPLACE FUNCTION
---   collaboration_invitation_la_invitada_solo_responde() de la 0100, tal cual,
+--   y se vuelven a ejecutar los CREATE OR REPLACE FUNCTION
+--   collaboration_invitation_la_invitada_solo_responde() y
+--   collaboration_invitation_el_operador_dueno_no_la_reescribe() de la 0100, tal cual,
 --   con los COMMENT ON de la 0100 (tabla) y de la 0095 (política de envío).
 -- No pierde datos: las invitaciones que quedaron `expirada` ya lo eran por el
 -- reloj.
@@ -159,6 +179,11 @@ BEGIN
      OR position('IS DISTINCT FROM ''invitacion''' IN
                  pg_get_functiondef('public.collaboration_invitation_la_invitada_solo_responde()'::regprocedure)) = 0 THEN
     RAISE EXCEPTION '0101: falta la 0100 (el corte, con el H1 del CONTRA de #353): esta migración redefine su disparador partiendo de ella';
+  END IF;
+  IF to_regprocedure('public.collaboration_invitation_el_operador_dueno_no_la_reescribe()') IS NULL
+     OR position('collaboration_invitation_el_operador_dueno_no_la_reescribe' IN
+                 pg_get_functiondef('public.collaboration_invitation_el_operador_dueno_no_la_reescribe()'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION '0101: falta la función del operador dueño de la 0100 (H2): esta migración la redefine partiendo de ella';
   END IF;
   SELECT c.relowner INTO dueno FROM pg_class c WHERE c.oid = 'public.collaboration_invitation'::regclass;
   IF NOT (pg_has_role(current_user, dueno, 'USAGE')
@@ -479,6 +504,93 @@ $$;
 
 
 -- ---------------------------------------------------------------------------
+-- 2b. El disparador del OPERADOR DUEÑO (0100, H2): la función de la 0100, tal
+--     cual, con UN bloque marcado «#368 (0101)» al final del camino de UPDATE.
+--     Su disparador (`collaboration_invitation_sin_reescribir_la_del_operador_
+--     dueno`) no se toca.
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION collaboration_invitation_el_operador_dueno_no_la_reescribe()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+  inquilino uuid := NULLIF(current_setting('vt.organization_id', true), '')::uuid;
+BEGIN
+  IF inquilino IS NULL
+     OR NEW.organization_id IS DISTINCT FROM inquilino
+     OR pg_has_role(current_user, 'vt_migrator', 'MEMBER')
+     OR NOT public.vt_inquilino_gestiona_el_matching() THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    IF NOT public.vt_capacidad_la_lee(NEW.capability_id, NEW.organization_id) THEN
+      RAISE EXCEPTION
+        'La capacidad de ese candidato ya no es tuya ni está compartida con el ecosistema: no se '
+        'invita por ella.'
+        USING ERRCODE = 'check_violation',
+              CONSTRAINT = 'collaboration_invitation_capacidad_que_la_duena_no_lee',
+              TABLE = 'collaboration_invitation';
+    END IF;
+    IF NEW.sent_at IS DISTINCT FROM now() OR NOT (NEW.expires_at > now()) THEN
+      RAISE EXCEPTION
+        'Una invitación se envía con la hora en que se envía y vence en el futuro.'
+        USING ERRCODE = 'check_violation',
+              CONSTRAINT = 'collaboration_invitation_envio_con_su_hora',
+              TABLE = 'collaboration_invitation';
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  IF NEW.message       IS DISTINCT FROM OLD.message
+     OR NEW.sent_by    IS DISTINCT FROM OLD.sent_by
+     OR NEW.sent_at    IS DISTINCT FROM OLD.sent_at
+     OR NEW.expires_at IS DISTINCT FROM OLD.expires_at THEN
+    RAISE EXCEPTION
+      'Una invitación enviada no se reescribe: el mensaje, quién la envió, cuándo y su plazo quedan '
+      'como se enviaron.'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'collaboration_invitation_el_operador_dueno_no_la_reescribe',
+            TABLE = 'collaboration_invitation';
+  END IF;
+
+  -- #368 (0101). EL ESTADO DE LO QUE SE ENVIÓ SÓLO AVANZA. Medido por el CONTRA
+  -- de #368 (QA-24) sobre la 0100: el operador dueño pasaba a `expirada` su
+  -- invitación VIGENTE, invitaba de nuevo y devolvía la vieja a `enviada`: dos
+  -- `enviada` vigentes al mismo candidato. Ahora:
+  --   · nada vuelve a `enviada` desde otro estado;
+  --   · a `expirada` sólo se pasa desde `enviada` y con el plazo ya vencido
+  --     (es el reloj quien vence, no una decisión; y una respuesta dada no se
+  --     borra pasándola a vencida).
+  IF OLD.status IS DISTINCT FROM 'enviada' AND NEW.status = 'enviada' THEN
+    RAISE EXCEPTION
+      'Una invitación que ya no está pendiente no vuelve a enviarse: si sigue interesando, envía una nueva.'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'collaboration_invitation_no_vuelve_a_enviada',
+            TABLE = 'collaboration_invitation';
+  END IF;
+  IF NEW.status = 'expirada' AND OLD.status IS DISTINCT FROM 'expirada'
+     AND (OLD.status IS DISTINCT FROM 'enviada' OR OLD.expires_at > now()) THEN
+    RAISE EXCEPTION
+      'Una invitación sólo vence cuando su plazo pasó, y sólo si seguía pendiente.'
+      USING ERRCODE = 'check_violation',
+            CONSTRAINT = 'collaboration_invitation_solo_vence_lo_vencido',
+            TABLE = 'collaboration_invitation';
+  END IF;
+  RETURN NEW;
+END
+$$;
+
+COMMENT ON FUNCTION collaboration_invitation_el_operador_dueno_no_la_reescribe() IS
+  'Disparador de collaboration_invitation (0100, #353; H2 del CONTRA; 0101, #368). Cuando escribe, por la '
+  'aplicación, la organización operador DUEÑA de la fila: envía por una capacidad que lee, con la '
+  'hora de su transacción y un plazo futuro (como la 0095); al actualizar no cambia el mensaje, quién '
+  'la envió, cuándo ni el plazo; y (0101) nada vuelve a enviada desde otro estado, y a expirada sólo '
+  'se pasa desde enviada con el plazo ya vencido. Las reglas de la respuesta son de '
+  'collaboration_invitation_la_invitada_solo_responde. No mira a vt_migrator ni a sus miembros.';
+
+-- ---------------------------------------------------------------------------
 -- 3. Lo que cada objeto dice de sí mismo. El comentario de la política de envío
 --    de la 0095 decía «no la caduca»; el de la tabla (0100), «no la actualiza».
 --    Los dos se reescriben aquí, que es la ÚLTIMA migración que los toca en las
@@ -608,13 +720,32 @@ BEGIN
      OR position('collaboration_invitation_responde_quien_fue_invitada' IN def) = 0 THEN
     RAISE EXCEPTION '0101: collaboration_invitation_la_invitada_solo_responde() no quedó con la regla de #368 sobre la de la 0100';
   END IF;
+  -- El operador dueño (EXTRA del CONTRA de #368): lo de la 0100 y lo nuevo.
+  def := pg_get_functiondef('public.collaboration_invitation_el_operador_dueno_no_la_reescribe()'::regprocedure);
+  IF position('collaboration_invitation_el_operador_dueno_no_la_reescribe' IN def) = 0
+     OR position('collaboration_invitation_envio_con_su_hora' IN def) = 0
+     OR position('collaboration_invitation_no_vuelve_a_enviada' IN def) = 0
+     OR position('collaboration_invitation_solo_vence_lo_vencido' IN def) = 0 THEN
+    RAISE EXCEPTION '0101: collaboration_invitation_el_operador_dueno_no_la_reescribe() no quedó con la regla de #368 sobre la de la 0100';
+  END IF;
   SELECT count(*) INTO n
     FROM pg_proc p
-   WHERE p.oid = 'public.collaboration_invitation_la_invitada_solo_responde()'::regprocedure
+   WHERE p.oid IN ('public.collaboration_invitation_la_invitada_solo_responde()'::regprocedure,
+                   'public.collaboration_invitation_el_operador_dueno_no_la_reescribe()'::regprocedure)
      AND NOT p.prosecdef
      AND p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp'];
+  IF n <> 2 THEN
+    RAISE EXCEPTION '0101: las funciones de disparador deberían ser de invocador y con search_path fijo';
+  END IF;
+  SELECT count(*) INTO n
+    FROM pg_trigger g
+   WHERE g.tgrelid = 'public.collaboration_invitation'::regclass
+     AND g.tgname = 'collaboration_invitation_sin_reescribir_la_del_operador_dueno'
+     AND g.tgfoid = 'public.collaboration_invitation_el_operador_dueno_no_la_reescribe()'::regprocedure
+     AND NOT g.tgisinternal AND g.tgenabled = 'O'
+     AND (g.tgtype & (1 | 2 | 4 | 16)) = (1 | 2 | 4 | 16);
   IF n <> 1 THEN
-    RAISE EXCEPTION '0101: la función del disparador debería ser de invocador y con search_path fijo';
+    RAISE EXCEPTION '0101: el disparador del operador dueño no está habilitado BEFORE INSERT OR UPDATE por fila';
   END IF;
 
   -- Su disparador sigue habilitado, BEFORE UPDATE por fila, y es el PRIMERO de
