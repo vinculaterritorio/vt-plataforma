@@ -576,6 +576,12 @@ export const crearEntregable = async (
  * invisible al leer -0 filas bajo RLS- y aun así el INSERT que lo enlaza pasa,
  * porque las comprobaciones de integridad referencial de PostgreSQL no atraviesan
  * RLS. Sin esta consulta quedaría una referencia cruzada entre tenants.
+ *
+ * Desde la 0108 (#375) la base también la rechaza: la clave compuesta
+ * `deliverable_evidencia_misma_organizacion` exige que la evidencia sea de la
+ * organización del entregable (23503). No se traduce: esta consulta va antes y
+ * responde 404 a la ajena o inexistente; quien escriba sin ella recibe un 500,
+ * no una referencia cruzada (`m05-el-documento-apuntado-es-de-quien-apunta.sql`).
  */
 export const entregarEntregable = async (
   tx: Tx,

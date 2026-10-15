@@ -746,6 +746,7 @@ ssh vt-pg 'psql "${DATABASE_URL%/*}/vt" -X -v ON_ERROR_STOP=1' < docs/operacione
 | D5 | 0105: historia (cinco tablas) que nombra una necesidad de otra organización | `cruzadas` 0 en las cinco; las huérfanas no abortan (I-20) |
 | D6 | 0106: propietario de `need` y `challenge`, columnas de `need`, quién concedió qué | ver abajo |
 | D7 | 0107 (#374): documentos cuyo sujeto (desafío, reunión, proyecto, convenio, ítem de postulación) es de otra organización, por tipo; los dos CHECK de `file_asset` (`file_asset_subject_type_check` y `file_asset_un_solo_dueno`); propietario y RLS de las siete tablas que toca (`file_asset`, `challenge`, `meeting`, `project`, `agreement`, `funding_application`, `funding_application_item`) | `cruzados` 0 en todos (los huérfanos no abortan, I-20); `el_medido` true en los dos CHECK; las siete con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0107 va a mano como superusuario (§4.2) |
+| D8 | 0108 (#375): entregables cuya evidencia y ítems de postulación cuyo documento son de otra organización; las tres claves de partida (`deliverable_evidence_file_id_fkey`, `funding_application_item_file_id_fkey`, `file_asset_pkey`); propietario y RLS de las cuatro tablas que toca (`file_asset`, `deliverable`, `funding_application`, `funding_application_item`); informativos: entregables en un proyecto de otra organización, entregables e ítems que apuntan a un documento de necesidad (#375 OBS-1/OBS-2) y filas y tamaño de `file_asset` (la clave única se construye bajo ACCESS EXCLUSIVE) | `cruzados` 0 en las dos; `el_medido` true en las tres claves; las cuatro con `habilitada` y `forzada` true. Si alguna no es de `vt_migrator`, la 0108 va a mano como superusuario (§4.2). Los informativos no abortan la 0108; con entregables o ítems sobre documentos de necesidad, mover esa necesidad aborta y qué hacer lo decide el dueño |
 
 D6 decide **cómo** se aplica la 0106. Si `need` o `challenge` no son de
 `vt_migrator`, las cinco abortan por su cable trampa y van **a mano como
@@ -793,9 +794,15 @@ entonces:
   no cambia de organización»), mueve la necesidad, sus desafíos y sus
   documentos en UNA sentencia (las claves compuestas se comprueban al final de
   ella) y vuelve a encender el disparador. Un `DO` **aborta** si quien lo corre
-  no es superusuario ni tiene BYPASSRLS, si la necesidad no existe, o si alguno
-  de los tres `UPDATE` no tocó exactamente lo esperado (1 necesidad, y todos
-  los desafíos y documentos contados antes). Medido el 15-10 sobre un clon:
+  no es superusuario ni tiene BYPASSRLS, si la necesidad no existe, si un ítem
+  de postulación apunta a un documento de esa necesidad (#375 OBS-2: los nombra
+  por id), si un entregable tiene por evidencia un documento de esa necesidad
+  (desde la 0108, #375 OBS-1: el `UPDATE` de `file_asset` choca con
+  `deliverable_evidencia_misma_organizacion`, 23503; `entregarEntregable`
+  admite como evidencia un documento de necesidad), o si alguno de los tres
+  `UPDATE` no tocó exactamente lo esperado (1 necesidad, y todos los desafíos y
+  documentos contados antes). Qué se hace con esos ítems y esas evidencias lo
+  decide el dueño; el guion no los toca. D8 del paso 0 los cuenta. Medido el 15-10 sobre un clon:
 
   | Quién | Resultado |
   |---|---|

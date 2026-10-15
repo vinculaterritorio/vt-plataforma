@@ -1,5 +1,5 @@
--- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335) y de
--- la 0107 (#374), en
+-- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
+-- la 0107 (#374) y de la 0108 (#375), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
@@ -34,6 +34,18 @@
 --       siete tablas que toca la 0107 con propietario conocido, RLS habilitada
 --       y forzada. Una deriva aquí aborta la 0107 dentro de la ventana: se ve
 --       antes.
+--   D8: `cruzados` 0 en entregables y en ítems de postulación (0108, #375:
+--       el documento apuntado es de otra organización; no hay huérfanos: la
+--       clave llana lo impide); `el_medido` true en las tres claves de partida
+--       (`deliverable_evidence_file_id_fkey`, `funding_application_item_file_id_fkey`,
+--       `file_asset_pkey`); y las cuatro tablas que toca la 0108 con
+--       propietario conocido, RLS habilitada y forzada. «Entregables en un
+--       proyecto de otra organización» es informativo: la 0108 no lo mira y no
+--       aborta por ello (otra barrera, fuera de #375). También informativos:
+--       entregables e ítems que apuntan a un documento de NECESIDAD (si hay,
+--       mover esa necesidad de organización aborta; lo decide el dueño), y
+--       filas y tamaño de `file_asset`, para estimar cuánto dura la clave
+--       única bajo ACCESS EXCLUSIVE.
 BEGIN READ ONLY;
 -- 0102 (D1): desafíos colgados de una necesidad de OTRA organización. Tiene que salir 0.
 SELECT 'D1 desafíos cruzados' AS que, count(*) AS n
@@ -132,6 +144,63 @@ SELECT 'D7 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario
        c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
   FROM (VALUES ('file_asset'), ('challenge'), ('meeting'), ('project'), ('agreement'),
                ('funding_application'), ('funding_application_item')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
+-- 0108 (D8, #375): entregables e ítems de postulación que apuntan a un
+-- documento de OTRA organización. `cruzados` tiene que salir 0 en los dos.
+SELECT 'D8 entregables con evidencia' AS que,
+       count(*) FILTER (WHERE f.organization_id <> d.organization_id) AS cruzados,
+       count(*) AS total
+  FROM deliverable d JOIN file_asset f ON f.id = d.evidence_file_id;
+SELECT 'D8 ítems de postulación con documento' AS que,
+       count(*) FILTER (WHERE f.organization_id <> a.organization_id) AS cruzados,
+       count(*) AS total
+  FROM funding_application_item i
+  JOIN funding_application a ON a.id = i.application_id
+  JOIN file_asset f ON f.id = i.file_id;
+-- D8, informativo (no aborta la 0108): entregables cuya organización no es la
+-- de su proyecto.
+SELECT 'D8 entregables en un proyecto de otra organización (informativo)' AS que, count(*) AS n
+  FROM deliverable d JOIN project p ON p.id = d.project_id
+ WHERE p.organization_id <> d.organization_id;
+-- D8, informativo (no aborta la 0108; #375 OBS-1 y OBS-2): entregables cuya
+-- evidencia es un documento de NECESIDAD, e ítems de postulación que apuntan a
+-- uno. Desde la 0108, mover esa necesidad de organización
+-- (`mover-necesidad-de-organizacion.sql`) aborta: los entregables por la clave
+-- `deliverable_evidencia_misma_organizacion` y los ítems por la comprobación
+-- del guion. Qué se hace con ellos lo decide el dueño.
+SELECT 'D8 entregables con evidencia de una necesidad (informativo)' AS que, count(*) AS n
+  FROM deliverable d JOIN file_asset f ON f.id = d.evidence_file_id
+ WHERE f.need_id IS NOT NULL;
+SELECT 'D8 ítems con documento de una necesidad (informativo)' AS que, count(*) AS n
+  FROM funding_application_item i JOIN file_asset f ON f.id = i.file_id
+ WHERE f.need_id IS NOT NULL;
+-- D8, para estimar la ventana: la 0108 construye `file_asset_id_org_unica`
+-- bajo ACCESS EXCLUSIVE (nadie lee ni escribe documentos mientras tanto). El
+-- índice lee (id, organization_id) de cada fila: cuenta filas y tamaño del
+-- montón (sin TOAST, donde va `content`).
+SELECT 'D8 tamaño de file_asset' AS que, count(*) AS filas,
+       pg_relation_size('public.file_asset') AS bytes_monton,
+       pg_size_pretty(pg_relation_size('public.file_asset')) AS monton
+  FROM file_asset;
+-- D8: las tres claves de partida tienen que ser exactamente las que exige el
+-- paso 0 de la 0108. `el_medido` true en las tres, y que salgan las tres.
+SELECT 'D8 clave ' || e.nombre AS que,
+       COALESCE(pg_get_constraintdef(k.oid) = e.definicion, false) AS el_medido
+  FROM (VALUES
+          ('deliverable', 'deliverable_evidence_file_id_fkey', 'FOREIGN KEY (evidence_file_id) REFERENCES file_asset(id)'),
+          ('funding_application_item', 'funding_application_item_file_id_fkey', 'FOREIGN KEY (file_id) REFERENCES file_asset(id)'),
+          ('file_asset', 'file_asset_pkey', 'PRIMARY KEY (id)')
+       ) AS e(tabla, nombre, definicion)
+  LEFT JOIN pg_class c ON c.relname = e.tabla AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+  LEFT JOIN pg_constraint k ON k.conrelid = c.oid AND k.conname = e.nombre
+ ORDER BY 1;
+-- D8: propietario y RLS de las cuatro tablas que la 0108 bloquea y desfuerza.
+-- Tienen que salir las cuatro, con `habilitada` y `forzada` true; si el
+-- propietario no es vt_migrator, la 0108 va a mano como superusuario (§4.2).
+SELECT 'D8 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('file_asset'), ('deliverable'), ('funding_application'), ('funding_application_item')) AS t(relname)
   LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
  ORDER BY 2;
 ROLLBACK;
