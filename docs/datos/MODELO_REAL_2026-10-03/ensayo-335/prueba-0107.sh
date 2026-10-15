@@ -22,6 +22,9 @@
 #     need_id, UPDATE OF sin organization_id, sólo INSERT, rama de escape por
 #     alcance, rama de escape sin esa palabra, el texto exigido sólo en un
 #     comentario, función SECURITY DEFINER → cada una aborta;
+#   el disparador atado a una función con el mismo cuerpo en OTRO esquema,
+#     delante en el search_path → aborta por `tgfoid` (O2 del CONTRA); y el
+#     control: sin la condición `tgfoid` esa misma mutación ENTRA;
 #   el CHECK del tipo ampliado, o el CHECK un_solo_dueno retirado, antes de
 #     aplicar → el paso 0 aborta.
 # Mutaciones de control de la SUITE db/tests/m03-el-documento-es-de-su-sujeto.sql:
@@ -36,6 +39,9 @@
 # uso: prueba-0107.sh <plantilla>
 #   <plantilla>: base vt_335_* con las 92 migraciones (hasta la 0106) y las
 #   semillas de desarrollo, p. ej. `CREATE DATABASE vt_335_h0 TEMPLATE vt_ci_modulos`.
+#   Si `vt_ci_modulos` ya trae la 0107 (la puerta la construye con todas), se
+#   revierte en la copia como dice su cabecera (DROP TRIGGER, DROP FUNCTION) y
+#   se borra su recibo: así se corrió el 15-10 tras el CONTRA.
 #   Sólo escribe en bases vt_335_t*, que crea y borra.
 set -uo pipefail
 . "${LIB_335:-$(dirname "${BASH_SOURCE[0]}")/lib.sh}"
@@ -187,6 +193,35 @@ fun_mal "SECURITY DEFINER (saltaría la RLS de quien escribe)" \
 LANGUAGE plpgsql AS \$\$" "CREATE OR REPLACE FUNCTION vt_file_asset_sujeto_valido() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER AS \$\$"
 
+# O2 del CONTRA: una función con el MISMO cuerpo en otro esquema, delante en el
+# search_path. `pg_get_triggerdef` imprime el nombre sin esquema y el md5 de la
+# de public sigue intacto: sólo `tgfoid` lo distingue.
+clonar ${B}0 ${B}5 >/dev/null
+salida=$(mutada_txt ${B}5 "DROP TRIGGER IF EXISTS file_asset_sujeto_valido ON file_asset;
+CREATE TRIGGER file_asset_sujeto_valido" "CREATE SCHEMA IF NOT EXISTS otro;
+DO \$o\$ BEGIN
+  EXECUTE format('CREATE OR REPLACE FUNCTION otro.vt_file_asset_sujeto_valido() RETURNS trigger LANGUAGE plpgsql AS %L',
+                 (SELECT prosrc FROM pg_proc WHERE oid = 'public.vt_file_asset_sujeto_valido()'::regprocedure));
+END \$o\$;
+SET LOCAL search_path = otro, public;
+DROP TRIGGER IF EXISTS file_asset_sujeto_valido ON file_asset;
+CREATE TRIGGER file_asset_sujeto_valido"); rc=$?
+espera "disparador atado a otro.vt_file_asset_sujeto_valido (mismo cuerpo, otro esquema): aborta (tgfoid)" \
+  "$([ $rc -ne 0 ] && echo "$salida" | grep -q '0107: postcondición: el disparador file_asset_sujeto_valido' && [ "$(disparador ${B}5)" = "0" ]; echo $?)"
+clonar ${B}0 ${B}5 >/dev/null
+salida=$(reemplaza "DROP TRIGGER IF EXISTS file_asset_sujeto_valido ON file_asset;
+CREATE TRIGGER file_asset_sujeto_valido" "CREATE SCHEMA IF NOT EXISTS otro;
+DO \$o\$ BEGIN
+  EXECUTE format('CREATE OR REPLACE FUNCTION otro.vt_file_asset_sujeto_valido() RETURNS trigger LANGUAGE plpgsql AS %L',
+                 (SELECT prosrc FROM pg_proc WHERE oid = 'public.vt_file_asset_sujeto_valido()'::regprocedure));
+END \$o\$;
+SET LOCAL search_path = otro, public;
+DROP TRIGGER IF EXISTS file_asset_sujeto_valido ON file_asset;
+CREATE TRIGGER file_asset_sujeto_valido" | sed "/AND t.tgfoid = 'public.vt_file_asset_sujeto_valido()'::regprocedure/d" \
+  | docker exec -i "$CONT" psql -U vt_migrator -d ${B}5 -X -q -v ON_ERROR_STOP=1 -f - 2>&1); rc=$?
+espera "control: la misma mutación SIN la condición tgfoid ENTRA (por eso está)" \
+  "$([ $rc -eq 0 ] && [ "$(uno ${B}5 "SELECT tgfoid::regprocedure::text FROM pg_trigger WHERE tgname = 'file_asset_sujeto_valido'")" = "otro.vt_file_asset_sujeto_valido()" ]; echo $?)"
+
 echo "════ el paso 0 exige los CHECK medidos ════"
 clonar ${B}0 ${B}5 >/dev/null
 sup ${B}5 -q -c "ALTER TABLE file_asset DROP CONSTRAINT file_asset_subject_type_check" \
@@ -231,8 +266,8 @@ espera "control: vt_migrator sin inquilino vuelve a ver 0 documentos" "$([ "$(co
 
 echo "════ la suite sobre la cadena SIN la 0107 (HEAD de #335) sale en rojo ════"
 c=$(cambian ${B}0); echo "   HEAD → cambian: $c"
-espera "sin la 0107 dan FALLA 27 casos: E1-E3, X (6), N (6), S (5), R.rls-disparador y P (6)" \
-  "$([ "$(echo "$c" | wc -w)" = "27" ] && echo "$c" | grep -q '374-X.convenio' && echo "$c" | grep -q '374-N.item' && echo "$c" | grep -q '374-S.admisibilidad'; echo $?)"
+espera "sin la 0107 dan FALLA 30 casos: E1-E3, X (7), N (6), S (5), R.rls-disparador y P (8)" \
+  "$([ "$(echo "$c" | wc -w)" = "30" ] && echo "$c" | grep -q '374-X.convenio' && echo "$c" | grep -q '374-N.item' && echo "$c" | grep -q '374-S.admisibilidad'; echo $?)"
 
 echo "════ mutaciones de control de la suite ════"
 base_v=$(veredictos ${B}8 | sort)
@@ -248,11 +283,11 @@ mutacion() { # nombre, esperado, preparación…
   local c; c=$(cambian ${B}m); echo "   $nombre → cambian: ${c:-(ninguno)}"
   espera "$nombre cambia exactamente: $esperado" "$([ "$c" = "$esperado" ]; echo $?)"
 }
-mutacion mO "374-S.admisibilidad 374-P.super-alta 374-P.super-organizacion " \
+mutacion mO "374-S.admisibilidad 374-P.super-alta 374-P.super-organizacion 374-P.dos-pasos 374-P.on-conflict " \
   funcion ${B}m "s=s.replace('AND s.organization_id = NEW.organization_id','').replace('AND a.organization_id = NEW.organization_id','')"
 mutacion mA "374-S.admisibilidad " \
   funcion ${B}m "s=s.replace('AND s.organization_id = NEW.organization_id',\"AND (s.organization_id = NEW.organization_id OR COALESCE(current_setting('vt.alcance', true), '') <> '')\")"
-mutacion mI "374-E1 374-P.reapunta 374-P.super-organizacion 374-P.super-inexistente " \
+mutacion mI "374-E1 374-P.reapunta 374-P.super-organizacion 374-P.super-inexistente 374-P.dos-pasos 374-P.on-conflict " \
   sup ${B}m -q -c "DROP TRIGGER file_asset_sujeto_valido ON file_asset" -c "CREATE TRIGGER file_asset_sujeto_valido BEFORE INSERT ON file_asset FOR EACH ROW WHEN (NEW.subject_type IS NOT NULL AND NEW.need_id IS NULL) EXECUTE FUNCTION vt_file_asset_sujeto_valido()"
 mutacion mW "374-E1 374-R.dos-duenos-cruzado " \
   sup ${B}m -q -c "DROP TRIGGER file_asset_sujeto_valido ON file_asset" -c "CREATE TRIGGER file_asset_sujeto_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON file_asset FOR EACH ROW WHEN (NEW.subject_type IS NOT NULL) EXECUTE FUNCTION vt_file_asset_sujeto_valido()"
