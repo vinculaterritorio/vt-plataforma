@@ -1,10 +1,10 @@
 {
   "proyecto": "VinculaTerritorio",
   "actualizado": "2026-10-15 (L-230 · #335 construida entera, 0102–0106 retenidas, PR #373; pila #369→#370→#372→#373)",
-  "rama": "claude/lucid-gates-58krcc-335",
+  "rama": "claude/lucid-gates-58krcc-374",
   "sha": "79a5e33d608139ea815003665c1e9a9620148461",
   "pr": null,
-  "modulo_en_curso": "Pila sin mezclar: #369 (0099, 0100) → #370 (0101) → #372 (#371) → #373 (#335: 0102–0106). Todas las migraciones 0099–0106 RETENIDAS hasta orden del dueño, con paso 0 (docs/operaciones/consulta-335-paso-0.sql). Siguiente desbloqueada: #374.",
+  "modulo_en_curso": "Pila sin mezclar: #369 (0099, 0100) → #370 (0101) → #372 (#371) → #373 (#335: 0102–0106). Todas las migraciones 0099–0106 RETENIDAS hasta orden del dueño, con paso 0 (docs/operaciones/consulta-335-paso-0.sql). En construcción: #374 (0107) en claude/lucid-gates-58krcc-374, apilada sobre #373.",
   "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
   "wip": 1,
   "bounded_loop_max": 3,

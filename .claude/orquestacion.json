@@ -91,7 +91,7 @@
       "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0107",
+    "siguiente_libre": "0108",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
@@ -180,6 +180,11 @@
       "issue": 335,
       "quien": "agente backend (sesión claude/lucid-gates-58krcc-335)",
       "estado": "reservada el 15-10: SB-6 de la segunda barrera (pieza 4; concilio CONCILIO_2026-10-15_ACTA_335.md); entra RETENIDA, detrás de 0099–0101"
+    },
+    "0107": {
+      "issue": 374,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-374)",
+      "estado": "reservada el 15-10: barrera en la base para el sujeto polimórfico de file_asset; entra RETENIDA, detrás de 0099–0106"
     }
   },
   "produccion": {
