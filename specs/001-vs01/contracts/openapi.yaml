@@ -6705,7 +6705,15 @@ components:
             properties:
               nombre: {type: string, description: "base-de-datos | asistencia-ia"}
               estado: {type: string, enum: [ok, degradado, caido]}
-              latenciaMs: {type: integer, minimum: 0}
+              latenciaMs:
+                type: integer
+                minimum: 0
+                nullable: true
+                description: >-
+                  Milisegundos medidos, o null cuando no se midió nada: la IA no
+                  llama al proveedor (#75) y sin base configurada no hay consulta.
+                  Hasta el 15-10-2026 salía 0, que se leía como latencia medida
+                  (#332, S-30).
               nota: {type: string, description: "Sólo cuando no es ok: «esquema incompleto» (la base contesta sin las tablas mínimas, #175) o «interruptor de emergencia activado» (IA). Los nombres de tabla nunca salen"}
         commit:
           type: string

@@ -24,7 +24,7 @@ import { escucharEnLoopback } from "./pruebas/escuchar";
 interface Comprobacion {
   nombre: string;
   estado: string;
-  latenciaMs: number;
+  latenciaMs: number | null;
   nota?: string;
 }
 interface Salud {
@@ -75,6 +75,15 @@ describe("VT-NFR-OBS-001 · salud del servicio", () => {
     expect(base?.estado).toBe("ok");
     expect(base?.latenciaMs).toBeGreaterThanOrEqual(0);
     expect(cuerpo.estado).toBe("ok");
+  });
+
+  it("lo que no se midió no lleva latencia: la IA dice null, no «0 ms» (#332, S-30)", async () => {
+    const cuerpo = (await (await pedir("/health/ready")).json()) as Salud;
+    const ia = cuerpo.comprobaciones.find((c) => c.nombre === "asistencia-ia");
+
+    expect(ia).toBeDefined();
+    // `toBeNull`, no `toBeFalsy`: un 0 también es falsy y es justo lo que se retira.
+    expect(ia?.latenciaMs).toBeNull();
   });
 
   it("con el interruptor de la IA puesto queda DEGRADADO, no caído", async () => {
@@ -166,7 +175,10 @@ describe("VT-NFR-OBS-001 · salud del servicio", () => {
     expect(res.status).toBe(503);
     const cuerpo = (await res.json()) as Salud;
     expect(cuerpo.estado).toBe("caido");
-    expect(cuerpo.comprobaciones.find((c) => c.nombre === "base-de-datos")?.estado).toBe("caido");
+    const base = cuerpo.comprobaciones.find((c) => c.nombre === "base-de-datos");
+    expect(base?.estado).toBe("caido");
+    // Sin base configurada no hay consulta que medir (#332, S-30).
+    expect(base?.latenciaMs).toBeNull();
 
     // Y esto es lo que separa las dos rutas: el proceso sigue vivo, así que el
     // alojamiento tiene que sacarlo del tráfico, no reiniciarlo.

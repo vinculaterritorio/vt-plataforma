@@ -175,8 +175,10 @@ no sólo que la conexión responde. Antes hacía `SELECT 1` y una base vacía lo
 pasaba igual. Si falta esquema: `caido` + `nota: "esquema incompleto"` + **503**,
 y los nombres de tabla al log, nunca a la respuesta.
 
-`asistencia-ia: ok` con **0 ms** no prueba Gemini real (#75): mide el interruptor
-propio, no llama al proveedor.
+`asistencia-ia: ok` no prueba Gemini real (#75): mide el interruptor propio, no
+llama al proveedor. Por eso su `latenciaMs` es `null`, igual que la de la base
+cuando no hay base configurada; hasta el 15-10 salía `0`, y «0 ms» se leía como
+una latencia medida (#332, S-30).
 
 ## Variables de Entorno — REGLA CRÍTICA
 
