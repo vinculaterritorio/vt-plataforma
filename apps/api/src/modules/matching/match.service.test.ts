@@ -1178,6 +1178,24 @@ describe("la organización invitada (0089, #343)", () => {
     expect(alcances(tx).map((m) => m.valor)).toEqual(["invitacion", "retirado"]);
   });
 
+  it("#371 (H6): la invitación a sí misma también es un pendiente, con un texto que no se nombra a sí misma; y sólo con el desafío publicado", async () => {
+    const tx = fakeTx((sql) =>
+      /FROM collaboration_invitation i/.test(sql)
+        ? [{ id: INVITACION, plazo_dia: "2026-10-22", challenge_id: DESAFIO_SELLADO, title: "Frío en poscosecha", organization_name: "Agrícola Las Vegas Ltda.", a_si_misma: true }]
+        : [{ id: "x" }],
+    );
+    const [item] = await pendientes(tx, invitada);
+    expect(item!.siguienteAccion).toMatch(/de tu propia organización/);
+    expect(item!.siguienteAccion).not.toContain("Agrícola Las Vegas");
+    const consulta = tx.calls.find((c) => /FROM collaboration_invitation i/.test(c.sql))!;
+    // Hasta #371 la consulta excluía a la dueña del desafío y la autoinvitación
+    // no salía nunca. Quien invita a OTRA sigue fuera por `invited_organization_id`.
+    expect(consulta.sql).not.toContain("i.organization_id <> $1");
+    expect(consulta.sql).toContain("i.invited_organization_id = $1");
+    // Responder exige el desafío publicado (409); la bandeja, lo mismo.
+    expect(consulta.sql).toContain("c.status = 'published'");
+  });
+
   it("el plazo de una invitación es el DÍA DE CHILE en que vence, y lo calcula la base: no el huso de este proceso", async () => {
     /*
      * `expires_at` es un INSTANTE, no un día. Hasta el 13-10-2026 el plazo de la

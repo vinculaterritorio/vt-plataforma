@@ -901,6 +901,17 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       await comparable(await enviar(`/collaboration-invitations/${randomUUID()}/actions/respond`, SID_OPERADOR, { response: "aceptada" })),
     );
 
+    // #371 (H6): y la empresa la tiene en «Mi trabajo», como cualquier invitada;
+    // la Secretaría Técnica, que la envió, no.
+    const enLaBandeja = async (sid: string) =>
+      (await ok<{ items: Array<{ tipo: string; id: string; siguienteAccion: string }> }>(await pedir("/work-queue", sid))).items.find(
+        (x) => x.tipo === "collaboration_invitation" && x.id === propia,
+      );
+    const pendiente = await enLaBandeja(SID_EMPRESA);
+    expect(pendiente, "la autoinvitación no está en la bandeja de la empresa").toBeDefined();
+    expect(pendiente!.siguienteAccion).toContain("de tu propia organización");
+    expect(await enLaBandeja(SID_OPERADOR)).toBeUndefined();
+
     /*
      * H1 del CONTRA de #352. La empresa la RESPONDE: es la invitada. Hasta ese
      * día el servicio escribía «quien_invita», y las dos pantallas decían
@@ -912,6 +923,7 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       await enviar(`/collaboration-invitations/${invitacionALaEmpresa}/actions/respond`, SID_EMPRESA, { response: "aceptada" }),
     );
     expect(respondida).toMatchObject({ status: "aceptada", respondedBy: "invited" });
+    expect(await enLaBandeja(SID_EMPRESA), "respondida, sale de la bandeja").toBeUndefined();
     const fila = await filaDeLaEmpresa<{ responded_side: string; responded_by: string }>(
       `SELECT responded_side, responded_by FROM collaboration_invitation WHERE id = $1`,
       [invitacionALaEmpresa],
@@ -1005,6 +1017,12 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       await ok<{ id: string }>(await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, {}), 201)
     ).id;
 
+    const enLaBandeja = async () =>
+      (await ok<{ items: Array<{ tipo: string; id: string }> }>(await pedir("/work-queue", SID_EMPRESA))).items.some(
+        (x) => x.tipo === "collaboration_invitation" && x.id === invitacion,
+      );
+    expect(await enLaBandeja(), "#371: abierta, la autoinvitación está en la bandeja").toBe(true);
+
     // La empresa cierra su desafío, y después intenta responder.
     await ok(await enviar(`/challenges/${p}/actions/close`, SID_EMPRESA, { reason: "Ya encontramos con quien trabajar." }));
     const res = await enviar(`/collaboration-invitations/${invitacion}/actions/respond`, SID_EMPRESA, { response: "aceptada" });
@@ -1018,6 +1036,8 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       [invitacion],
     );
     expect(fila).toEqual({ status: "enviada", responded_at: null });
+    // #371: y la bandeja ya no la pide, porque responder daría ese mismo 409.
+    expect(await enLaBandeja(), "cerrado el desafío, la autoinvitación no se pide responder").toBe(false);
   });
 
   it("cerrado el desafío, la Secretaría Técnica deja de alcanzar sus candidatos", async () => {
