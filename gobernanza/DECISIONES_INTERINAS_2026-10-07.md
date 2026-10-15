@@ -162,3 +162,9 @@ Decididas por el concilio del 15-10 (`gobernanza/gates/CONCILIO_2026-10-15_ACTA_
 | I-25 | Una fila que viola en producción aborta el paso y se nombra; no se corrige ni se retira; el paso 0 se mide antes, en sólo lectura | 3 de 3 | Guion versionado de corrección, declarado en las exclusiones de las métricas |
 | I-26 | Publicar o compartir no existe: `visibility` cerrada en alta y edición | 3 de 3 | `GRANT UPDATE (visibility)` en la migración del acto (#328) |
 | I-27 | Nadie escribe historia sobre una necesidad ajena: la función compara siempre la organización. Reemplaza la resolución del 06-10 | 3 de 3 | `CREATE OR REPLACE` de la función con la rama `OR vt.alcance` |
+
+## I-28 — #377: convenio y postulación sólo enlazan un proyecto de su organización (15-10-2026)
+
+| # | Decisión interina | Voto | Qué se desharía si el dueño decide lo contrario |
+|---|---|---|---|
+| I-28 | Un convenio (`agreement_project`) y una postulación (`funding_application.project_id`) sólo enlazan un proyecto de su misma organización. Hoy el API ya lo exige (`agreement.service.ts:156,441`, `funding.service.ts:474-478`). La base no lo exigía: como `vt_app_runtime`, C enlazaba el proyecto de A. Ningún documento de `specs/`, `docs/adr/` ni `data/` dice que un convenio o postulación ampare un proyecto ajeno (VT-M06-RF-002/005 y VT-ES-0040 hablan de relacionar organizaciones, no de amparar el objeto de otra) | Empate (`backend`: dejarlo abierto; `qa` en CONTRA: cerrarlo). Desempata quien preside con la regla del dueño del 07-10, la opción más protectora y reversible | Migración 0110: `DROP CONSTRAINT` de la clave compuesta de `funding_application` y `DROP/CREATE POLICY` de las dos políticas de `agreement_project` con su forma de la 0084. Antes de aplicarla, medir en producción los dos informativos de D9 |

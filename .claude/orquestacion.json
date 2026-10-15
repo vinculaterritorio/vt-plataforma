@@ -91,7 +91,7 @@
       "estado": "en main (13-10, sello c5b92465) y aplicada en producción (13-10-2026, L-213)",
       "fichero": "0089_la_invitada_lee_el_desafio_y_responde.sql"
     },
-    "siguiente_libre": "0110",
+    "siguiente_libre": "0111",
     "0091": {
       "issue": 344,
       "quien": "agente backend",
@@ -195,6 +195,11 @@
       "issue": 377,
       "quien": "agente backend (sesión claude/lucid-gates-58krcc-377)",
       "estado": "reservada el 15-10: el entregable (y demás hijos de project) son de la organización de su proyecto; entra RETENIDA, detrás de 0099–0108"
+    },
+    "0110": {
+      "issue": 377,
+      "quien": "agente backend (sesión claude/lucid-gates-58krcc-377)",
+      "estado": "reservada el 15-10: I-28 — convenio y postulación sólo enlazan un proyecto de su organización; entra RETENIDA, detrás de 0099–0109"
     }
   },
   "produccion": {
