@@ -1,0 +1,44 @@
+plantilla vt_335_q0: 42 necesidades, 20 desafíos con necesidad, 2 directos; todos válidos; 87 recibos
+════ 0102 con un desafío cruzado (H-1, I-25) ════
+   PASA  control: vt_migrator sin inquilino ve 0 desafíos (la RLS forzada lo ciega)
+      │ psql:<stdin>:140: ERROR:  0102: 1 desafío(s) nombran una necesidad que no es de su organización.
+      │ DETAIL:  desafío b3350000-0000-4000-8000-0000000c0001 (organización 00000000-0000-4000-8000-000000000004) → necesidad 2c4a1b00-9f85-4a0d-beb9-c114445fc07a
+   PASA  0102 aborta (rc ≠ 0)
+   PASA  …y nombra el desafío violador
+   PASA  …con SQLSTATE de clave foránea y el mensaje de la 0102
+   PASA  el esquema queda idéntico (huella del volcado)
+   PASA  need y challenge siguen forzadas
+   PASA  la violadora sigue ahí (no se corrige nada)
+════ control: la forma ingenua da el falso verde (por eso la 0102 no la usa) ════
+   PASA  ADD CONSTRAINT a secas, como vt_migrator con la RLS forzada: ENTRA con la violadora dentro
+   PASA  …y queda convalidated = t (falso verde H-1)
+   PASA  NOT VALID + VALIDATE como vt_migrator: ENTRA y valida sin mirar (W1, I-25)
+════ 0103 con una necesidad con dos desafíos, uno CERRADO (I-23) ════
+      │ psql:<stdin>:121: ERROR:  0103: 1 necesidad(es) tienen más de un desafío.
+      │ DETAIL:  necesidad 0053d835-af8b-40a7-bd82-3d2ebdc282ac → desafíos 4ca31382-1de8-4785-8539-421db7bcfa57 (draft), b3350000-0000-4000-8000-0000000c0002 (closed)
+   PASA  0103 aborta: el incondicional cuenta también el cerrado
+   PASA  …y nombra la necesidad y sus dos desafíos
+   PASA  el esquema queda idéntico
+   PASA  challenge sigue forzada
+════ 0103 sin la 0102 ════
+   PASA  0103 aborta y dice que falta la 0102
+════ N-2: challenge de otro propietario ════
+   PASA  0102 aborta diciendo de quién es la tabla
+   PASA  …y el esquema queda idéntico
+   PASA  0103 aborta diciendo de quién es la tabla
+════ datos válidos: aplican, dos veces, sin perder filas ════
+   PASA  0102 y 0103, y otra vez las dos, como vt_migrator: rc 0
+   PASA  no se pierde ninguna fila (42/22)
+   PASA  need y challenge forzadas
+   PASA  control: vt_migrator sin inquilino vuelve a ver 0 desafíos
+════ mutaciones de control de la suite ════
+   PASA  sin mutar, la suite da todo PASA (35)
+   → 335-E1 335-F1.o 335-F1.q 335-F1.q2 335-F1.o2 
+   PASA  m8 (sin clave compuesta) cambia exactamente E1, F1.o, F1.q, F1.q2, F1.o2
+   → 335-E2 335-F1.h 335-F1.i 335-F1.k 335-F1.m 335-F1.s 335-F1.t 
+   PASA  m4 (need_id mutable) cambia exactamente E2, F1.h, F1.i, F1.k, F1.m, F1.s, F1.t
+   → 335-E3 335-F2.d 
+   PASA  m5p (índice parcial de §4.2) cambia exactamente E3 y F2.d
+   → 335-E3 335-F2.i 335-F2.a 335-F2.d 335-F2.e 
+   PASA  m0 (sin índice) cambia E3, F2.i, F2.a, F2.d, F2.e
+prueba de la 0102 y la 0103: 0 fallan | 27 pasan
