@@ -38,9 +38,9 @@ SELECT 'D3 documentos cruzados' AS que, count(*) AS n
 -- 0105 (D5): historia que nombra la necesidad de OTRA organización, por tabla. Tiene que salir 0.
 WITH ref AS (
   SELECT 'audit_event'::text AS tabla, e.organization_id, e.subject_id AS need_id FROM audit_event e
-   WHERE lower(regexp_replace(e.subject_type, '[[:space:][:cntrl:] ​﻿]', '', 'g')) = 'need' AND e.subject_id IS NOT NULL
+   WHERE lower(regexp_replace(e.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND e.subject_id IS NOT NULL
   UNION ALL SELECT 'ai_interaction', i.organization_id, i.subject_id FROM ai_interaction i
-   WHERE lower(regexp_replace(i.subject_type, '[[:space:][:cntrl:] ​﻿]', '', 'g')) = 'need' AND i.subject_id IS NOT NULL
+   WHERE lower(regexp_replace(i.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND i.subject_id IS NOT NULL
   UNION ALL SELECT 'field_origin', f.organization_id, f.subject_id FROM field_origin f WHERE f.subject_type = 'need'
   UNION ALL SELECT 'meeting', m.organization_id, m.subject_id FROM meeting m WHERE m.subject_type = 'need' AND m.subject_id IS NOT NULL
   UNION ALL SELECT 'knowledge_asset', k.organization_id, k.source_id FROM knowledge_asset k WHERE k.source_type = 'need' AND k.source_id IS NOT NULL
