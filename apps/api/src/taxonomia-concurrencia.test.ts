@@ -124,4 +124,39 @@ describe("#314 G4a · el traslado de la taxonomía va bajo candado", () => {
     expect(padre[a]).toBe(b);
     expect(padre[b]).toBeNull();
   });
+
+  /*
+   * CONTRA R2 (15-10-2026): el recorrido hacia la raíz tenía un tope de 64
+   * saltos y, al agotarlo, decía «no desciende». Con 66 nodos en cadena se
+   * colgó la raíz de la hoja más honda y quedó un ciclo guardado (medido).
+   */
+  it("una cadena de 66: colgar la raíz de la hoja más honda se rechaza y no deja ciclo", async () => {
+    const ids: string[] = [];
+    let padre: string | null = null;
+    for (let i = 0; i < 66; i++) {
+      const n = await withTx((tx) =>
+        withPlatformContext(tx, CARLA_VT_IDENTITY, (t) =>
+          taxonomia.crearNodo(t, CARLA, { code: `${MARCA}-cadena-${i}`, label: `Eslabón ${i}`, parentId: padre }),
+        ),
+      );
+      ids.push(String(n.id));
+      padre = String(n.id);
+    }
+    await expect(
+      withTx((tx) =>
+        withPlatformContext(tx, CARLA_VT_IDENTITY, (t) => taxonomia.moverNodo(t, CARLA, ids[0]!, ids[65]!)),
+      ),
+    ).rejects.toThrow(/ciclo/);
+    const raiz = await migrador.query<{ parent_id: string | null }>(
+      `SELECT parent_id FROM capability_taxonomy WHERE id = $1`,
+      [ids[0]],
+    );
+    expect(raiz.rows[0]!.parent_id).toBeNull();
+
+    // Y el lado que debe pasar: mover la hoja honda a la raíz, sí.
+    const hoja = await withTx((tx) =>
+      withPlatformContext(tx, CARLA_VT_IDENTITY, (t) => taxonomia.moverNodo(t, CARLA, ids[65]!, null)),
+    );
+    expect(hoja.parent_id).toBeNull();
+  });
 });

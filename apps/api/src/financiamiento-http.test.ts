@@ -77,6 +77,10 @@ describe("M13: financiamiento por HTTP", () => {
   let convocatoria = "";
   let proyecto = "";
 
+  /** El día de la base: el mismo reloj con el que el servicio compara (CURRENT_DATE). */
+  const hoyEnLaBase = async (): Promise<string> =>
+    (await migrador.sinTenant<{ dia: string }>(`SELECT CURRENT_DATE::text AS dia`)).rows[0]!.dia;
+
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
       ...init,
@@ -639,8 +643,11 @@ describe("M13: financiamiento por HTTP", () => {
       expect(despues.rows[0]).toEqual(antes.rows[0]);
     });
 
-    it("#314 G4b: con fecha nueva cambia, renueva el sello y la bitácora guarda la URL de antes y la de después", async () => {
-      const nueva = "https://www.sercotec.cl/capital-semilla?anio=2026&tramo=1";
+    it("#314 G4b: con fecha nueva cambia, renueva el sello y la bitácora guarda la URL de antes y la de después, sin la consulta", async () => {
+      // Con un correo, un RUT y un token en la consulta (CONTRA O3): la tabla de
+      // la bitácora no se borra, así que la consulta no entra.
+      const nueva =
+        "https://www.sercotec.cl/capital-semilla?email=ana.perez%40gmail.com&rut=12345678-9&token=eyJhbGciOiJIUzI1NiJ9.e30.x#seccion";
       const res = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
         method: "PATCH",
         body: JSON.stringify({ officialUrl: nueva, verifiedOn: "2026-09-06" }),
@@ -654,18 +661,23 @@ describe("M13: financiamiento por HTTP", () => {
       );
       expect(fila.rows[0]).toEqual({ dia: "2026-09-06", verified_by: MARIA_VT_IDENTITY });
 
-      const eventos = await migrador.comoOrg<{ detail: Record<string, unknown> }>(
-        ORG_ST_NUBLE,
-        `SELECT detail FROM audit_event
-          WHERE event_type = 'FundingInstrumentUpdated' AND subject_id = $1
-          ORDER BY id DESC LIMIT 1`,
-        [instrumentoAlta],
-      );
-      expect(eventos.rows[0]?.detail).toEqual({
+      const ultimoEvento = async () =>
+        (
+          await migrador.comoOrg<{ detail: Record<string, unknown> }>(
+            ORG_ST_NUBLE,
+            `SELECT detail FROM audit_event
+              WHERE event_type = 'FundingInstrumentUpdated' AND subject_id = $1
+              ORDER BY id DESC LIMIT 1`,
+            [instrumentoAlta],
+          )
+        ).rows[0]?.detail;
+      const detalle = await ultimoEvento();
+      expect(detalle).toEqual({
         subjectId: instrumentoAlta,
         previousUrl: "https://www.sercotec.cl/capital-semilla",
-        officialUrl: nueva,
+        officialUrl: "https://www.sercotec.cl/capital-semilla",
       });
+      expect(JSON.stringify(detalle)).not.toMatch(/%40|eyJ|rut=|#/);
 
       // Y corregir sólo la descripción no exige fecha ni repite las URL.
       const desc = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
@@ -673,25 +685,194 @@ describe("M13: financiamiento por HTTP", () => {
         body: JSON.stringify({ description: "Subsidio para iniciar un negocio, versión 2026." }),
       });
       expect(desc.status, await desc.clone().text()).toBe(200);
-      const ultimo = await migrador.comoOrg<{ detail: Record<string, unknown> }>(
-        ORG_ST_NUBLE,
-        `SELECT detail FROM audit_event
-          WHERE event_type = 'FundingInstrumentUpdated' AND subject_id = $1
-          ORDER BY id DESC LIMIT 1`,
-        [instrumentoAlta],
-      );
-      expect(ultimo.rows[0]?.detail).toEqual({ subjectId: instrumentoAlta });
+      expect(await ultimoEvento()).toEqual({ subjectId: instrumentoAlta });
 
-      // Se deja como estaba para las pruebas que siguen.
+      // Se deja como estaba para las pruebas que siguen: con la fecha de HOY,
+      // que se admite aunque el sello vigente sea de antes.
       const vuelta = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
         method: "PATCH",
         body: JSON.stringify({
           officialUrl: "https://www.sercotec.cl/capital-semilla",
-          verifiedOn: "2026-09-06",
+          verifiedOn: await hoyEnLaBase(),
           description: "Subsidio para iniciar un negocio.",
         }),
       });
-      expect(vuelta.status).toBe(200);
+      expect(vuelta.status, await vuelta.clone().text()).toBe(200);
+    });
+
+    /*
+     * CONTRA O1 (15-10-2026): el 400 se esquivaba mandando la fecha que ya
+     * estaba, o una más vieja. El sello tiene que ser posterior al vigente o el
+     * de hoy cuando cambia lo publicado, y no retrocede nunca.
+     */
+    it("#314 O1: la fecha de antes o una más vieja no renuevan el sello; la de hoy sí, aunque ya fuera de hoy", async () => {
+      // Un sello vigente de antes de hoy, para que «la fecha de antes» no sea hoy.
+      const vigente = "2026-09-06";
+      await migrador.comoOrg(
+        ORG_ST_NUBLE,
+        `UPDATE funding_instrument SET verified_on = $2::date WHERE id = $1`,
+        [instrumentoAlta, vigente],
+      );
+      for (const verifiedOn of [vigente, "2020-01-01"]) {
+        const res = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+          method: "PATCH",
+          body: JSON.stringify({ officialUrl: "https://www.sercotec.cl/otra", verifiedOn }),
+        });
+        expect(res.status, verifiedOn).toBe(400);
+      }
+      // Sin cambio de contenido tampoco retrocede.
+      const atras = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ verifiedOn: "2020-01-01" }),
+      });
+      expect(atras.status).toBe(400);
+      const fila = await migrador.sinTenant<{ official_url: string; dia: string }>(
+        `SELECT official_url, verified_on::text AS dia FROM funding_instrument WHERE id = $1`,
+        [instrumentoAlta],
+      );
+      expect(fila.rows[0]).toEqual({ official_url: "https://www.sercotec.cl/capital-semilla", dia: vigente });
+
+      // Hoy vale; y con el vigente ya de hoy, hoy otra vez también.
+      const hoy = await hoyEnLaBase();
+      const mismoDia = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ officialUrl: "https://www.sercotec.cl/capital-semilla/", verifiedOn: hoy }),
+      });
+      expect(mismoDia.status, await mismoDia.clone().text()).toBe(200);
+      const deVuelta = await pedir(`/funding/instruments/${instrumentoAlta}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ officialUrl: "https://www.sercotec.cl/capital-semilla", verifiedOn: hoy }),
+      });
+      expect(deVuelta.status).toBe(200);
+    });
+
+    /*
+     * CONTRA R1 (15-10-2026): una URL que el alta admitía rompía la corrección
+     * (400 que nombraba la clave y el evento) o daba 500 (U+0085, que la base
+     * tiene por espacio y JavaScript no). Ahora hay una sola regla.
+     */
+    it("#314 R1: una URL con arroba en la ruta se da de alta, se corrige y queda en la bitácora", async () => {
+      const alta = await pedir(`/funding/sources/${fuenteAlta}/instruments`, SID_ST_NUBLE, {
+        method: "POST",
+        body: JSON.stringify({
+          name: "ALTA-TEST con arroba",
+          officialUrl: "https://medium.com/@sercotec/fondo",
+          verifiedOn: "2026-09-04",
+        }),
+      });
+      expect(alta.status, await alta.clone().text()).toBe(201);
+      const id = ((await alta.json()) as { id: string }).id;
+      const res = await pedir(`/funding/instruments/${id}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ officialUrl: "https://www.youtube.com/@sercotec", verifiedOn: "2026-09-05" }),
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      const ev = await migrador.comoOrg<{ detail: Record<string, unknown> }>(
+        ORG_ST_NUBLE,
+        `SELECT detail FROM audit_event WHERE event_type = 'FundingInstrumentUpdated' AND subject_id = $1
+          ORDER BY id DESC LIMIT 1`,
+        [id],
+      );
+      expect(ev.rows[0]?.detail).toEqual({
+        subjectId: id,
+        previousUrl: "https://medium.com/@sercotec/fondo",
+        officialUrl: "https://www.youtube.com/@sercotec",
+      });
+    });
+
+    it("#314 R1: una URL ANTERIOR a la regla no impide corregir: en la bitácora va sólo su host", async () => {
+      const id = (
+        await migrador.sinTenant<{ id: string }>(
+          `INSERT INTO funding_instrument (source_id, name, official_url, verified_on)
+           VALUES ($1, 'ALTA-TEST con credencial vieja', 'https://ana:secreto@sercotec.cl/vieja', DATE '2026-09-04')
+           RETURNING id`,
+          [fuenteAlta],
+        )
+      ).rows[0]!.id;
+      const res = await pedir(`/funding/instruments/${id}`, SID_ST_NUBLE, {
+        method: "PATCH",
+        body: JSON.stringify({ officialUrl: "https://www.sercotec.cl/nueva", verifiedOn: "2026-09-05" }),
+      });
+      expect(res.status, await res.clone().text()).toBe(200);
+      const ev = await migrador.comoOrg<{ detail: Record<string, unknown> }>(
+        ORG_ST_NUBLE,
+        `SELECT detail FROM audit_event WHERE event_type = 'FundingInstrumentUpdated' AND subject_id = $1
+          ORDER BY id DESC LIMIT 1`,
+        [id],
+      );
+      expect(ev.rows[0]?.detail).toEqual({
+        subjectId: id,
+        previousUrl: "https://sercotec.cl",
+        officialUrl: "https://www.sercotec.cl/nueva",
+      });
+    });
+
+    it("#314 R1: caracteres invisibles, credencial o más de 2048 son 400 con mensaje del dominio, nunca 500", async () => {
+      const malas = [
+        "https://www.sercotec.cl/a\u0085b",
+        "https://www.sercotec.cl/a\u200bb",
+        "https://www.sercotec.cl/a\u00a0b",
+        "https://www.sercotec.cl/a\u2028b",
+        "https://ana@www.sercotec.cl/a",
+        `https://www.sercotec.cl/${"a".repeat(2100)}`,
+      ];
+      for (const officialUrl of malas) {
+        for (const [metodo, ruta] of [
+          ["PATCH", `/funding/instruments/${instrumentoAlta}`],
+          ["PATCH", `/funding/sources/${fuenteAlta}`],
+          ["POST", `/funding/sources/${fuenteAlta}/instruments`],
+        ] as const) {
+          const res = await pedir(ruta, SID_ST_NUBLE, {
+            method: metodo,
+            body: JSON.stringify({ name: "ALTA-TEST invisible", officialUrl, verifiedOn: await hoyEnLaBase() }),
+          });
+          const cuerpo = await res.text();
+          expect(res.status, `${metodo} ${ruta} ${JSON.stringify(officialUrl).slice(0, 40)}: ${cuerpo}`).toBe(400);
+          expect(cuerpo).toMatch(/La dirección oficial/);
+          expect(cuerpo).not.toMatch(/previousUrl|officialUrl|FundingInstrument|vocabulario|audit|CHECK/);
+        }
+      }
+    });
+
+    /*
+     * CONTRA O2 (15-10-2026): el mismo hueco del sello en la fuente y en la
+     * convocatoria.
+     */
+    it("#314 O2: la fuente y la convocatoria tampoco cambian lo publicado sin renovar el sello", async () => {
+      const fuenteAntes = await migrador.sinTenant(
+        `SELECT name, official_url, verified_on::text AS dia FROM funding_source WHERE id = $1`,
+        [fuenteAlta],
+      );
+      const convAntes = await migrador.sinTenant(
+        `SELECT name, official_url, closes_on::text AS cierra, verified_on::text AS dia FROM funding_call WHERE id = $1`,
+        [convocatoriaAlta],
+      );
+      for (const [ruta, cuerpo] of [
+        [`/funding/sources/${fuenteAlta}`, { officialUrl: "https://www.sercotec.cl/fuente-nueva" }],
+        [`/funding/sources/${fuenteAlta}`, { officialUrl: "https://www.sercotec.cl/fuente-nueva", verifiedOn: "2020-01-01" }],
+        [`/funding/calls/${convocatoriaAlta}`, { officialUrl: "https://www.sercotec.cl/c-nueva" }],
+        [`/funding/calls/${convocatoriaAlta}`, { closesOn: "2026-11-30" }],
+        [`/funding/calls/${convocatoriaAlta}`, { amountMax: 9000000 }],
+      ] as const) {
+        const res = await pedir(ruta, SID_ST_NUBLE, { method: "PATCH", body: JSON.stringify(cuerpo) });
+        expect(res.status, `${ruta} ${JSON.stringify(cuerpo)}`).toBe(400);
+      }
+      expect(
+        (
+          await migrador.sinTenant(
+            `SELECT name, official_url, verified_on::text AS dia FROM funding_source WHERE id = $1`,
+            [fuenteAlta],
+          )
+        ).rows[0],
+      ).toEqual(fuenteAntes.rows[0]);
+      expect(
+        (
+          await migrador.sinTenant(
+            `SELECT name, official_url, closes_on::text AS cierra, verified_on::text AS dia FROM funding_call WHERE id = $1`,
+            [convocatoriaAlta],
+          )
+        ).rows[0],
+      ).toEqual(convAntes.rows[0]);
     });
 
     it("y otras dos organizaciones ven EXACTAMENTE ese catálogo, no uno propio", async () => {

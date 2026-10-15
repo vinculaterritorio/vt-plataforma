@@ -364,19 +364,22 @@ describe("#314 G4b · el detalle cerrado de la corrección de un instrumento", (
   const EVENTO = "FundingInstrumentUpdated";
   const INSTRUMENTO = "f3140000-0000-4000-8000-000000000001";
 
-  it("EL LADO QUE DEBE PASAR: la URL de antes y la de después, con consulta y largo", () => {
-    const larga = `https://www.corfo.cl/sites/cpp/convocatorias/voucher?anio=2026&tramo=1&x=${"a".repeat(80)}`;
+  it("EL LADO QUE DEBE PASAR: la URL de antes y la de después, largas y con arroba en la ruta", () => {
+    const larga = `https://www.corfo.cl/sites/cpp/convocatorias/voucher/${"a".repeat(80)}`;
     expect(VALOR_SEGURO.test(larga)).toBe(false);
     expect(() =>
-      validarDetalle({ subjectId: INSTRUMENTO, previousUrl: "https://a.cl/x", officialUrl: larga }, EVENTO),
+      validarDetalle({ subjectId: INSTRUMENTO, previousUrl: "https://medium.com/@sercotec/fondo", officialUrl: larga }, EVENTO),
     ).not.toThrow();
     expect(() => validarDetalle({ subjectId: INSTRUMENTO }, EVENTO)).not.toThrow();
   });
 
-  it("EL LADO QUE DEBE CAER: texto, un correo dentro de la URL, otra clave y lo que no es http", () => {
+  it("EL LADO QUE DEBE CAER: texto, credencial, consulta o fragmento (O3), invisibles y lo que no es http", () => {
     for (const malo of [
       { previousUrl: "Página vieja de CORFO" },
       { officialUrl: "https://usuario@corfo.cl/voucher" },
+      { officialUrl: "https://corfo.cl/v?email=ana%40gmail.com" },
+      { officialUrl: "https://corfo.cl/v#token" },
+      { officialUrl: "https://corfo.cl/a\u0085b" },
       { officialUrl: "mailto:ana@corfo.cl" },
       { officialUrl: "javascript:alert(1)" },
       { officialUrl: `https://a.cl/${"x".repeat(2100)}` },
@@ -392,8 +395,12 @@ describe("#314 G4b · el detalle cerrado de la corrección de un instrumento", (
     expect(() => validarDetalle({ officialUrl: "https://a.cl/x?y=1" }, "FundingSourceUpdated")).toThrow();
   });
 
-  it("y al LEER sale igual que se escribió", () => {
-    const detalle = { subjectId: INSTRUMENTO, previousUrl: "https://a.cl/x?y=1", officialUrl: "https://b.cl/z" };
+  it("y al LEER sale igual que se escribió; una fila con consulta no sale", () => {
+    const detalle = { subjectId: INSTRUMENTO, previousUrl: "https://a.cl/x", officialUrl: "https://b.cl/@z" };
     expect(detalleParaLeer(EVENTO, detalle)).toEqual(detalle);
+    expect(detalleParaLeer(EVENTO, { ...detalle, previousUrl: "https://a.cl/x?t=1" })).toEqual({
+      subjectId: INSTRUMENTO,
+      officialUrl: "https://b.cl/@z",
+    });
   });
 });

@@ -2101,7 +2101,7 @@ paths:
     patch:
       tags: [funding]
       operationId: updateFundingSource
-      summary: Editar fuente. Campo ausente = se conserva; verifiedOn ausente conserva la verificación anterior
+      summary: Editar fuente. Campo ausente = se conserva; verifiedOn ausente conserva la verificación anterior si no cambian la URL ni el nombre
       x-vt-policy: funding.manage
       requestBody:
         required: true
@@ -2112,17 +2112,17 @@ paths:
               properties:
                 name: {type: string, minLength: 3}
                 kind: {type: string, enum: [estado, regional, internacional, privado, universidad]}
-                officialUrl: {type: string, pattern: ^https?://\S+$}
+                officialUrl: {type: string, pattern: ^https?://\S+$, maxLength: 2048, description: "Sin espacios ni caracteres invisibles (incluido U+0085), sin usuario ni contraseña delante del host, hasta 2048"}
                 verifiedOn:
                   type: string
                   format: date
-                  description: Día en que alguien comprobó la publicación oficial. No puede ser futuro
+                  description: "Día en que alguien comprobó la publicación oficial. No puede ser futuro. Sello de verificación (#314 CONTRA O1/O2): si el cuerpo cambia `officialUrl` o `name`, `verifiedOn` es OBLIGATORIO y tiene que ser posterior al vigente o el de hoy; en ningún caso puede ser anterior al vigente"
       responses:
         "200":
           description: Fuente
           content: {application/json: {schema: {$ref: "#/components/schemas/FundingSource"}}}
         "400":
-          description: Mismas reglas que el alta, sobre los campos enviados — VT_VALIDATION_FAILED
+          description: Mismas reglas que el alta, sobre los campos enviados; o el sello sin renovar al cambiar la URL o el nombre — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -2215,11 +2215,11 @@ paths:
               properties:
                 name: {type: string, minLength: 3}
                 description: {type: string}
-                officialUrl: {type: string, pattern: ^https?://\S+$}
+                officialUrl: {type: string, pattern: ^https?://\S+$, maxLength: 2048, description: "Sin espacios ni caracteres invisibles (incluido U+0085), sin usuario ni contraseña delante del host, hasta 2048"}
                 verifiedOn:
                   type: string
                   format: date
-                  description: "Día en que alguien comprobó la publicación oficial. No puede ser futuro. OBLIGATORIO si el cuerpo cambia `officialUrl` o `name` respecto de lo guardado (#314 G4b, I-31): sin fecha nueva el sello hablaría de lo que había antes. La bitácora (`FundingInstrumentUpdated`) guarda entonces `previousUrl` y `officialUrl`, y nada más"
+                  description: "Día en que alguien comprobó la publicación oficial. No puede ser futuro. OBLIGATORIO si el cuerpo cambia `officialUrl` o `name` respecto de lo guardado (#314 G4b, I-31), y posterior al vigente o el de hoy (CONTRA O1); nunca anterior al vigente. La bitácora (`FundingInstrumentUpdated`) guarda entonces `previousUrl` y `officialUrl` con sólo esquema, host y ruta, sin consulta ni fragmento (O3); una URL anterior que no cumpla la regla va sólo con su host"
       responses:
         "200":
           description: Instrumento
@@ -2275,6 +2275,7 @@ paths:
       tags: [funding]
       operationId: updateFundingCall
       summary: Editar convocatoria (campo ausente = se conserva; null en fechas o monto los vacía)
+      description: "Sello de verificación (#314 CONTRA O1/O2): si el cuerpo cambia `officialUrl`, `name`, `opensOn`, `closesOn`, `amountMax` o `currency`, `verifiedOn` es OBLIGATORIO y tiene que ser posterior al vigente o el de hoy; en ningún caso puede ser anterior al vigente."
       x-vt-policy: funding.manage
       requestBody: {required: false, content: {application/json: {schema: {$ref: "#/components/schemas/FundingCallInput"}}}}
       responses:
@@ -2282,7 +2283,7 @@ paths:
           description: Convocatoria
           content: {application/json: {schema: {$ref: "#/components/schemas/FundingCall"}}}
         "400":
-          description: Mismas reglas que el alta — VT_VALIDATION_FAILED
+          description: Mismas reglas que el alta; o el sello sin renovar al cambiar lo publicado — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
@@ -4146,7 +4147,7 @@ paths:
       tags: [knowledge]
       operationId: listKnowledgeLessons
       summary: Aprendizajes de un activo, más recientes primero
-      description: "Los aprendizajes los ve sólo la organización dueña del activo. Un activo publicado al ecosistema por otra organización responde 200 con lista vacía. Un activo que no existe, o que quien pregunta no ve, responde 404 (#323)."
+      description: "Los aprendizajes los ve sólo la organización dueña del activo. Un activo de otra organización —aunque esté publicado al ecosistema y se pueda leer— responde el mismo 404 que uno que no existe (#323; CONTRA O5 de #314: antes era 200 con lista vacía y servía de oráculo de existencia)."
       x-vt-policy: knowledge.view
       responses:
         "200":
@@ -7330,7 +7331,7 @@ components:
           description: Número > 0 (acepta cadena numérica) o vacío
           nullable: true
         currency: {type: string}
-        officialUrl: {type: string, pattern: ^https?://\S+$}
+        officialUrl: {type: string, pattern: ^https?://\S+$, maxLength: 2048, description: "Sin espacios ni caracteres invisibles (incluido U+0085), sin usuario ni contraseña delante del host, hasta 2048"}
         verifiedOn:
           type: string
           format: date

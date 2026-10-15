@@ -44,6 +44,7 @@
  */
 import { DomainError, ErrorCodes } from "@vt/contracts";
 import { LADOS_DE_LA_RESPUESTA } from "../common/lado-de-la-respuesta";
+import { esUrlDeBitacora } from "../common/url-oficial";
 
 /**
  * Identificador o código estable: sin espacios, sin arroba, y CORTO.
@@ -188,13 +189,14 @@ const RESPUESTA_A_UNA_INVITACION: Readonly<Record<string, Regla>> = {
  * bitácora diga de cuál a cuál. Sólo eso: el identificador y las dos URL. Ni el
  * nombre ni la descripción, que viven en su fila.
  *
- * Una URL no cabe en `VALOR_SEGURO` (lleva `?`, `&`, `%` y pasa de 64), así que
- * estas dos claves llevan su propia regla y SUSTITUYEN la forma genérica: http
- * o https, sin espacios —lo mismo que pide el motor (0040)— y sin arroba, para
- * que un correo no viaje dentro de una dirección.
+ * Una URL no cabe en `VALOR_SEGURO` (pasa de 64 y lleva `@` o `%`), así que
+ * estas dos claves llevan su propia regla y SUSTITUYEN la forma genérica. Es la
+ * MISMA regla del alta y la edición (`common/url-oficial.ts`, CONTRA R1): si
+ * fueran dos, una URL legítima pasaría una y la otra la rechazaría. Y además
+ * sin consulta ni fragmento (O3): ahí viajan correos, RUT y tokens, y esta
+ * tabla no se borra. Quien escribe recorta con `urlParaBitacora`.
  */
-const URL_DE_CATALOGO = /^https?:\/\/[^\s@]{1,2048}$/;
-const esUrlDeCatalogo: Regla = (v) => typeof v === "string" && URL_DE_CATALOGO.test(v);
+const esUrlDeCatalogo: Regla = (v) => esUrlDeBitacora(v);
 
 const CORRECCION_DE_INSTRUMENTO: Readonly<Record<string, Regla>> = {
   subjectId: esUuid,

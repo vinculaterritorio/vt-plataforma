@@ -528,24 +528,25 @@ export const listarAprendizajes = async (
   activoId: string,
 ): Promise<Row[]> =>
   withTenantContext(tx, ctx, async (t) => {
+    /*
+     * #323 y CONTRA O5 de #314 (15-10-2026). Las lecciones son de la dueña del
+     * activo (RLS de la 0020). Hasta hoy, de un activo PUBLICADO ajeno el GET
+     * respondía 200 con `[]` y el POST 404: la diferencia con un activo
+     * inexistente servía para saber que existía. Ahora se mira primero de
+     * quién es, igual que al registrar, y lo ajeno —publicado o no— y lo
+     * inexistente salen con el MISMO 404.
+     */
+    const padre = rows(
+      await t.query(`SELECT organization_id FROM knowledge_asset WHERE id = $1`, [activoId]),
+    )[0];
+    if (!padre || String(padre.organization_id) !== ctx.organizationId) {
+      noEncontrado(QUE_HACER_CON_UN_LISTADO);
+    }
     const filas = rows(
       await t.query(
         `SELECT * FROM knowledge_lesson WHERE asset_id = $1 ORDER BY recorded_at DESC`,
         [activoId],
       ),
     );
-    /*
-     * #323. Sin filas hay dos casos y antes se respondía igual a los dos, 200
-     * con `[]`: el activo existe y no tiene nada, o no existe —o es de otra
-     * organización, que para quien pregunta es lo mismo—. La existencia se
-     * mira AQUÍ, bajo el inquilino: es la RLS quien decide qué «existe», y por
-     * eso lo ajeno y lo inexistente salen con el mismo 404. Se mira sólo cuando
-     * no hay filas: quien ve alguna fila ya tiene derecho a la lista, y
-     * exigirle además ver el padre le quitaría una lectura que la política le da.
-     */
-    if (filas.length === 0) {
-      const padre = rows(await t.query(`SELECT 1 FROM knowledge_asset WHERE id = $1`, [activoId]));
-      if (padre.length === 0) noEncontrado(QUE_HACER_CON_UN_LISTADO);
-    }
     return filas;
   });
