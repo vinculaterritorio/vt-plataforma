@@ -546,7 +546,12 @@ export class PlatformAdminController {
     const ctx = await domainCtx(req);
     // `conLaReglaDeLaBase`: si el cambio de tipo llegara a la base sin la
     // pregunta de abajo, el rechazo del disparador de la 0085 sale como 409.
-    return conLaReglaDeLaBase(() => withTx(async (tx) => {
+    //
+    // `withPlatformContext` (#388): desde la 0113 el nombre legal, el tipo y la
+    // región sólo los cambia el alcance de plataforma verificado en la base
+    // (`vt_alcance_de_plataforma()`, contra `platform_admin`). Sin declararlo,
+    // esta misma ruta quedaría rechazada por la segunda barrera.
+    return conLaReglaDeLaBase(() => withTx((txp) => withPlatformContext(txp, String(ctx.identityId), async (tx) => {
       /*
        * #333 (I-4, hallazgo de QA): el TIPO no cambia mientras la organización
        * tenga membresías sin revocar o necesidades. Pasar una universidad a
@@ -608,7 +613,7 @@ export class PlatformAdminController {
         organizationName: org.legalName,
         kind: org.kind,
       };
-    }));
+    })));
   }
 
   /**
