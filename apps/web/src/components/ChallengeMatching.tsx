@@ -27,8 +27,8 @@
  *
  * En `lectura` queda UNA acción, y no es de gestión: si la invitación es para
  * la propia organización que lee (`invitationToOwnOrganization`, I-19), esa
- * organización es la invitada y la responde aquí, porque no la verá en ningún
- * otro sitio.
+ * organización es la invitada y la responde aquí; desde #371 también le sale
+ * en «Mi trabajo», que lleva a esta misma ficha.
  *
  * Desde #353 (0100) el corte está también en el servidor: el API ya no le
  * manda a la empresa los propuestos ni los descartados (lo recorta la base), y
@@ -401,9 +401,9 @@ export function ChallengeMatching({
 
                     LA EXCEPCIÓN (B del CONTRA de #357): la invitación que la
                     organización se hizo A SÍ MISMA. Ahí es también la
-                    invitada, el API la deja responder y no la verá en ningún
-                    otro sitio —la lista de recibidas aparta las propias—, así
-                    que se ofrece aquí. Lo dice el servidor
+                    invitada, el API la deja responder y la lista de recibidas
+                    aparta las propias, así que se ofrece aquí; «Mi trabajo»
+                    la trae desde #371 y enlaza a esta ficha. Lo dice el servidor
                     (`invitationToOwnOrganization`); sin el dato no se ofrece.
                     Rechazarla no es irreversible: tras un rechazo la fila
                     ofrece «Invitar de nuevo». Por eso no pasa por un diálogo. */}

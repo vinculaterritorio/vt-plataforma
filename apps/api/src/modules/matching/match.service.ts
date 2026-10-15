@@ -1625,6 +1625,16 @@ export const desafiosCuyoMatchingGestiona = async (
  *
  * `desafioId` viaja porque el pendiente es la invitación y la ficha a la que
  * lleva es la del desafío.
+ *
+ * LA INVITACIÓN A SÍ MISMA TAMBIÉN ES UN PENDIENTE (#371, H6 del CONTRA de
+ * #353). Hasta el 15-10-2026 la consulta excluía `i.organization_id = $1`:
+ * `organization_id` es la DUEÑA del desafío, y cuando la Secretaría Técnica
+ * invita a la empresa por una capacidad de la propia empresa las dos columnas
+ * coinciden. La empresa la responde como invitada (I-19, #352), y no la veía
+ * en «Mi trabajo». La invitación que la dueña envía a OTRA organización sigue
+ * fuera: la filtra `invited_organization_id`. Como la dueña lee su desafío
+ * aunque esté cerrado, la consulta exige además `published`, la misma regla
+ * con la que responder da 409: no se pide hacer lo que se va a rechazar.
  */
 export const pendientes = async (tx: Tx, ctx: RequestContext) => {
   if (!conOrganizacion(ctx)) return [];
@@ -1632,14 +1642,15 @@ export const pendientes = async (tx: Tx, ctx: RequestContext) => {
     const filas = rows(
       await t.query(
         `SELECT i.id, to_char(${diaEnChileSQL("i.expires_at")}, 'YYYY-MM-DD') AS plazo_dia,
-                c.id AS challenge_id, c.title, o.legal_name AS organization_name
+                c.id AS challenge_id, c.title, o.legal_name AS organization_name,
+                (i.organization_id = i.invited_organization_id) AS a_si_misma
            FROM collaboration_invitation i
            JOIN challenge c    ON c.id = i.challenge_id
            JOIN organization o ON o.id = c.organization_id
           WHERE i.invited_organization_id = $1
-            AND i.organization_id <> $1
             AND i.status = 'enviada'
             AND i.expires_at > now()
+            AND c.status = 'published'
           ORDER BY i.expires_at ASC, i.id ASC`,
         [ctx.organizationId],
       ),
@@ -1649,13 +1660,18 @@ export const pendientes = async (tx: Tx, ctx: RequestContext) => {
       id: String(f.id),
       titulo: String(f.title),
       estado: "enviada",
-      siguienteAccion:
-        `Responder la invitación de ${String(f.organization_name)} a colaborar en este desafío: ` +
-        "aceptarla o rechazarla antes de que venza el plazo.",
+      siguienteAccion: f.a_si_misma
+        ? "Responder la invitación a colaborar, con una capacidad de tu organización, en este desafío " +
+          "de tu propia organización: aceptarla o rechazarla antes de que venza el plazo."
+        : `Responder la invitación de ${String(f.organization_name)} a colaborar en este desafío: ` +
+          "aceptarla o rechazarla antes de que venza el plazo.",
       // `AAAA-MM-DD`, tal como lo dio la base. `expires_at` no es nulo, así que
       // el `null` sólo cubre un doble de prueba que no lo traiga.
       plazo: f.plazo_dia === null || f.plazo_dia === undefined ? null : String(f.plazo_dia),
-      organizacion: String(f.organization_name),
+      // El contrato: `organizacion` es null si es propio. En la autoinvitación
+      // la dueña es la misma organización, y «Te invita <ella misma>» además
+      // sería falso: la envió la Secretaría Técnica (H1 del CONTRA de #371).
+      organizacion: f.a_si_misma ? null : String(f.organization_name),
       desafioId: String(f.challenge_id),
     }));
   });
