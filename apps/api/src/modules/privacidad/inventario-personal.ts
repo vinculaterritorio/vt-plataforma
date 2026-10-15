@@ -107,6 +107,10 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   // sólo les dice de qué LADO vino la respuesta.
   "responded_by",
   "reviewed_by",
+  // 0112: quién revocó una relación de observación del gobierno regional
+  // (#355, I-29). Es la identidad de la administración de la plataforma que
+  // lo hizo, como `granted_by` en la misma tabla.
+  "revoked_by",
   "selected_by",
   "sent_by",
   "shortlisted_by",

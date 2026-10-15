@@ -81,4 +81,20 @@ CROSS JOIN (VALUES ('Necesidad convertida de C', 'converted'),
                    ('Borrador de C',             'draft')) AS v(titulo, estado)
 WHERE o.legal_name='Org C';
 
+-- #355 (0112, interina I-29): el gobierno regional se reconoce por una RELACIÓN
+-- de observación, no por ser `estado`. Organismo E la tiene, otorgada como la
+-- otorga la administración (sello de la sesión, región declarada de la
+-- organización); Organismo F es otro `estado` de la misma región, sin relación
+-- (CORFO, SERCOTEC). Se siembra como superusuario, con la identidad fijada para
+-- que el disparador de la 0112 reciba su sello.
+INSERT INTO organization (legal_name, kind, region) VALUES ('Organismo F', 'estado', 'Ñuble');
+INSERT INTO person (full_name) VALUES ('Persona P');
+INSERT INTO vt_identity (person_id) SELECT id FROM person WHERE full_name = 'Persona P';
+SELECT set_config('vt.identity_id',
+                  (SELECT i.id::text FROM vt_identity i JOIN person p ON p.id = i.person_id WHERE p.full_name = 'Persona P'),
+                  true);
+INSERT INTO regional_observation (observer_organization_id, region, granted_by)
+SELECT o.id, btrim(o.region), vt_current_identity()
+  FROM organization o WHERE o.legal_name = 'Organismo E';
+
 COMMIT;

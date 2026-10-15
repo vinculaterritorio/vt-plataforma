@@ -14,10 +14,16 @@
 # alguien lo vea. Se regenera a proposito, como el sello de las migraciones:
 #   docker exec vt_ci_pg psql -U postgres -d vt_ci -tAF"|" -c "SELECT relname, relrowsecurity::int, relforcerowsecurity::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=|public| AND c.relkind=|r| ORDER BY relname"
 #
-# Hoy: 73 tablas, 54 con FORCE RLS, 19 sin (identidad, catalogos y sesiones,
+# Hoy: 74 tablas, 55 con FORCE RLS, 19 sin (identidad, catalogos y sesiones,
 # que son globales por diseno). CONTADO sobre las lineas de abajo, no sumado de
 # cabeza: esta cabecera decia «47 con FORCE, 26 sin» y las lineas ya sumaban 48
 # y 25 antes de la 0079.
+#
+# 15-10-2026 · 54 -> 55 (migracion 0112, #355, interina I-29): tabla nueva
+# regional_observation, 1|1. La relacion de observacion del gobierno regional:
+# la lee su observadora (inquilino) y la lee, otorga y revoca solo el alcance
+# de plataforma. Contrastada con la consulta de arriba sobre una copia con la
+# cadena entera.
 #
 # 08-10-2026 · 51 -> 54 (migracion 0088, #342): el catalogo comun de
 # financiamiento -funding_source, funding_instrument y funding_call- pasa de
@@ -129,6 +135,7 @@ project_risk|1|1
 project|1|1
 rate_limit_counter|0|0
 region|0|0
+regional_observation|1|1
 role_grant|0|0
 schema_migration|0|0
 security_incident|1|1

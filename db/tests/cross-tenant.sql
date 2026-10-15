@@ -6,7 +6,7 @@
 -- aislamiento falla en silencio cuando falla.
 -- Se ejecuta como vt_app_runtime. Cualquier fallo aquí bloquea la liberación.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 62 PASA en 21 casos
+-- juez: al menos 81 PASA en 23 casos
 
 \set ON_ERROR_STOP on
 SET ROLE vt_app_runtime;
@@ -167,10 +167,12 @@ COMMIT;
 -- La partida (`seed-test-tenants.sql`) es la más abierta posible: Org C es una
 -- empresa con una necesidad CONVERTIDA y un borrador, y otra empresa (Org D),
 -- una universidad, un organismo del Estado y un operador declaran SU MISMA
--- región. Org A, la empresa de arriba, no declara ninguna. Los tres
--- alcances que el API puede declarar son: ninguno, `admisibilidad` (0081, 0083)
--- y `region` (0092; en una base sin ella es un valor que ninguna política
--- conoce).
+-- región. Org A, la empresa de arriba, no declara ninguna. Los alcances de
+-- lectura ajena que el API puede declarar son: ninguno, `admisibilidad` (0081,
+-- 0083), `region` (0092) y, desde #355, `observacion` (0112; en una base sin
+-- ella es un valor que ninguna política conoce). Organismo E tiene la relación
+-- de observación vigente de su región (0112, I-29); Organismo F es otro `estado`
+-- de la misma región, sin ella.
 --
 -- `pg_temp.ve` y `pg_temp.intento` fijan el inquilino y el alcance y los
 -- retiran. Las dos corren como `vt_app_runtime`, con su RLS. `intento` deshace
@@ -233,7 +235,7 @@ SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Necesidad convertida de C') = 0
   THEN 'PASA  327-A1 ' || o.org || ' (' || o.que || '), alcance «' || a.alcance || '»: 0 filas'
   ELSE 'FALLA 327-A1 ' || o.org || ' (' || o.que || '), alcance «' || a.alcance || '»: leyó la necesidad convertida de otra empresa' END AS resultado
   FROM (VALUES ('Org D', 'empresa de la misma región'), ('Org A', 'empresa sin región declarada')) AS o(org, que),
-       (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
+       (VALUES (''), ('admisibilidad'), ('region'), ('observacion')) AS a(alcance)
  ORDER BY o.org DESC, a.alcance;
 
 \echo '327-A2 — SIN alcance declarado nadie lee una necesidad ajena, ni convertida ni de su región (listados, exportación, búsqueda, indicadores)'
@@ -247,7 +249,7 @@ SELECT CASE WHEN pg_temp.ve(o.org, a.alcance, 'Borrador de C') = 0
   THEN 'PASA  327-A3 ' || o.org || ', alcance «' || a.alcance || '»: 0 filas'
   ELSE 'FALLA 327-A3 ' || o.org || ', alcance «' || a.alcance || '»: leyó el borrador de otra organización' END AS resultado
   FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org),
-       (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
+       (VALUES (''), ('admisibilidad'), ('region'), ('observacion')) AS a(alcance)
  ORDER BY o.org, a.alcance;
 
 \echo '327-A4 — NADIE ESCRIBE una necesidad ajena, la lea o no: modificarla, cambiarle el estado, apropiársela y borrarla'
@@ -266,7 +268,7 @@ SELECT CASE WHEN x.titulo = 'cero' AND x.estado = 'cero' AND x.duena = 'rechazad
                pg_temp.intento(o.org, a.alcance, $q$UPDATE need SET organization_id = vt_current_org() WHERE title = 'Necesidad convertida de C'$q$) AS duena,
                pg_temp.intento(o.org, a.alcance, $q$DELETE FROM need WHERE title = 'Necesidad convertida de C'$q$) AS borrado
           FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org),
-               (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)) x
+               (VALUES (''), ('admisibilidad'), ('region'), ('observacion')) AS a(alcance)) x
  ORDER BY x.org, x.alcance;
 
 \echo '327-A5 — y nadie crea una necesidad a nombre de otra organización'
@@ -274,7 +276,7 @@ SELECT CASE pg_temp.intento(o.org, a.alcance, $q$INSERT INTO need (organization_
   WHEN 'rechazado-rls' THEN 'PASA  327-A5 ' || o.org || ', alcance «' || a.alcance || '»: lo rechaza la RLS'
   ELSE 'FALLA 327-A5 ' || o.org || ', alcance «' || a.alcance || '»: creó (o falló por otra causa) una necesidad en Org C' END AS resultado
   FROM (VALUES ('Universidad U'), ('Organismo E'), ('Operador O'), ('Org D')) AS o(org),
-       (VALUES (''), ('admisibilidad'), ('region')) AS a(alcance)
+       (VALUES (''), ('admisibilidad'), ('region'), ('observacion')) AS a(alcance)
  ORDER BY o.org, a.alcance;
 
 \echo '327-A6 — tras todos los intentos, las dos necesidades de C siguen como estaban'
@@ -325,11 +327,32 @@ SELECT CASE WHEN pg_temp.ajenas('Org D', 'region') = 0
   THEN 'PASA  327-R2 (Org D: 0 necesidades ajenas)'
   ELSE 'FALLA 327-R2 (Org D leyó necesidades de otra empresa)' END AS resultado;
 
-\echo '327-D — DECISIONES QUE FALTAN, cerradas por defecto: ni el organismo del Estado (su política no está instalada) ni el operador leen ninguna'
+\echo '327-D — con el alcance de REGIÓN (el de la universidad, 0092) ni el gobierno regional ni el operador leen ninguna: el del gobierno regional es otro (0112)'
 SELECT CASE WHEN pg_temp.ajenas(o.org, 'region') = 0
-  THEN 'PASA  327-D' || o.n || ' ' || o.org || ' (' || o.que || '): 0 necesidades ajenas'
-  ELSE 'FALLA 327-D' || o.n || ' ' || o.org || ' (' || o.que || '): leyó necesidades ajenas; si la decisión se tomó, este veredicto se cambia a conciencia' END AS resultado
+  THEN 'PASA  327-D' || o.n || ' ' || o.org || ' (' || o.que || '): 0 necesidades ajenas con «region»'
+  ELSE 'FALLA 327-D' || o.n || ' ' || o.org || ' (' || o.que || '): leyó necesidades ajenas con el alcance de la universidad' END AS resultado
   FROM (VALUES (1, 'Organismo E', 'gobierno regional'), (2, 'Operador O', 'Secretaría Técnica')) AS o(n, org, que)
  ORDER BY o.n;
+
+-- ---------------------------------------------------------------------------
+-- #355 (0112, interina I-29): el gobierno regional SÍ, otro organismo del
+-- Estado NO. El detalle (revocada, sin región, la ventana fija, la relación
+-- que sólo escribe la plataforma, las hijas y las mutaciones) está en
+-- `db/tests/gobierno-regional-observa-su-region.sql`.
+-- ---------------------------------------------------------------------------
+\echo '355-G1 — el gobierno regional (Organismo E, con relación vigente) lee con «observacion» la convertida de Org C, y sólo ésa'
+SELECT CASE WHEN pg_temp.ve('Organismo E', 'observacion', 'Necesidad convertida de C') = 1
+             AND pg_temp.ajenas('Organismo E', 'observacion') = 1
+  THEN 'PASA  355-G1 (Organismo E lee la convertida de Org C: 1 necesidad ajena, y es ésa)'
+  ELSE 'FALLA 355-G1 (Organismo E ve ' || pg_temp.ajenas('Organismo E', 'observacion')
+       || ' necesidad(es) ajena(s) con «observacion»; debía ver 1. ¿Está aplicada la 0112 y sembrada su relación?)' END AS resultado;
+
+\echo '355-G2 — otro organismo del Estado de la misma región (Organismo F, sin relación), el operador, la universidad y Org D: ninguna con «observacion»'
+SELECT CASE WHEN pg_temp.ajenas(o.org, 'observacion') = 0
+  THEN 'PASA  355-G2 ' || o.org || ' (' || o.que || '): 0 necesidades ajenas'
+  ELSE 'FALLA 355-G2 ' || o.org || ' (' || o.que || '): leyó necesidades ajenas con el alcance de observación' END AS resultado
+  FROM (VALUES ('Organismo F', 'otro organismo del Estado, sin relación'), ('Operador O', 'Secretaría Técnica'),
+               ('Universidad U', 'universidad'), ('Org D', 'empresa')) AS o(org, que)
+ ORDER BY o.org;
 
 RESET ROLE;
