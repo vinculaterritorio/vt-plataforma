@@ -517,7 +517,16 @@ describe("#327 — qué alcance declara cada lectura", () => {
    */
   it("T8f: el gobierno regional CON relación vigente declara `observacion` en el listado y en la ficha; sin ella, no", async () => {
     const conRelacion = (hay: boolean, fila: Record<string, unknown>) =>
-      fakeTx((sql) => (sql.includes("regional_observation") ? (hay ? [{ vigente: 1 }] : []) : sql.includes("FROM need") ? [fila] : []));
+      fakeTx((sql) =>
+        // La tabla de la 0112 existe (sin ella es «sin relación»: actor.test.ts, O-4 de #331).
+        sql.includes("to_regclass('public.regional_observation')")
+          ? [{ existe: true }]
+          : sql.includes("FROM regional_observation")
+            ? (hay ? [{ vigente: 1 }] : [])
+            : sql.includes("FROM need")
+              ? [fila]
+              : [],
+      );
     const estado = de("estado", "gestor_regional");
 
     const ficha = conRelacion(true, needRow());

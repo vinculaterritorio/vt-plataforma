@@ -85,6 +85,16 @@ const filasDe = (resultado: unknown): unknown[] =>
 export const tieneObservacionVigente = async (tx: Tx, ctx: RequestContext): Promise<boolean> => {
   if (!ctx.organizationId) return false;
   return withTenantContext(tx, ctx, async (t) => {
+    // La 0112 va RETENIDA (O-4 del CONTRA de #331): con el API desplegado y la
+    // base sin ella, consultar la tabla daba 42P01 y un 500 en GET /needs para
+    // todo organismo del Estado. Sin la tabla no hay relación posible: es «sin
+    // relación», no un error. Se pregunta ANTES, con `to_regclass`, que no
+    // falla: un 42P01 capturado dejaría la transacción abortada para lo que
+    // venga después en ella.
+    const tabla = filasDe(
+      await t.query(`SELECT to_regclass('public.regional_observation') IS NOT NULL AS existe`),
+    );
+    if ((tabla[0] as { existe?: unknown } | undefined)?.existe !== true) return false;
     const filas = filasDe(
       await t.query(
         `SELECT 1 AS vigente FROM regional_observation

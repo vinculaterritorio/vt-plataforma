@@ -45,6 +45,7 @@ import { TrainingController } from "./controllers/training.controller";
 import { AuditController } from "./controllers/audit.controller";
 import { AdminMembershipsController } from "./controllers/admin-memberships.controller";
 import { PlatformAdminController } from "./controllers/platform-admin.controller";
+import { RegionalObservationController } from "./controllers/regional-observation.controller";
 import { IndicatorsController } from "./controllers/indicators.controller";
 import { DocumentsController } from "./controllers/documents.controller";
 import { TestSessionController, hayAcunacionDePruebas } from "./controllers/test-session.controller";
@@ -239,6 +240,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
   imports: [AuthModule],
   controllers: [
     TerritorioController,
+    RegionalObservationController,
     DatosPersonalesController,
     SessionController,
     ContextController,
