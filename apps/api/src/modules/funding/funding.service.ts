@@ -1053,7 +1053,7 @@ export const editarInstrumento = async (
       subjectId: id,
       // De qué dirección a qué dirección, y sólo eso (detalle cerrado en
       // `bitacora/detalle.ts`). Si la URL no cambió, no se repite.
-      detail: cambiaLaUrl ? { previousUrl: urlAnterior, officialUrl } : undefined,
+      ...(cambiaLaUrl ? { detail: { previousUrl: urlAnterior, officialUrl } } : {}),
     });
     return fila!;
   });
