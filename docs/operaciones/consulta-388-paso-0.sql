@@ -35,20 +35,4 @@ SELECT r.rolname,
 \echo 'D388-4 — vt_alcance_de_plataforma() existe y no es SECURITY DEFINER (esperado: 1 fila, f)'
 SELECT p.proname, p.prosecdef FROM pg_proc p WHERE p.oid = 'public.vt_alcance_de_plataforma()'::regprocedure;
 
-\echo 'D388-5 — quién tiene UPDATE sobre organization, de tabla o de columna (esperado: vt_migrator y vt_app_runtime; cualquier otro queda SUJETO a la regla, no exento)'
-SELECT grantee, privilege_type, 'tabla' AS nivel
-  FROM information_schema.role_table_grants
- WHERE table_schema = 'public' AND table_name = 'organization' AND privilege_type = 'UPDATE'
-UNION ALL
-SELECT DISTINCT grantee, privilege_type, 'columna'
-  FROM information_schema.column_privileges
- WHERE table_schema = 'public' AND table_name = 'organization' AND privilege_type = 'UPDATE'
- ORDER BY 1, 3;
-
-\echo 'D388-6 — con qué usuario conecta de verdad el API a vt (esperado: el usuario de DATABASE_URL del servicio, miembro de vt_app_runtime según D388-3)'
-SELECT DISTINCT usename, application_name FROM pg_stat_activity WHERE datname = 'vt' ORDER BY 1;
-
-\echo 'D388-7 — parámetros concedidos (esperado: 0 filas; session_replication_role concedido apagaría los disparadores)'
-SELECT * FROM pg_parameter_acl;
-
 ROLLBACK;
