@@ -3,8 +3,9 @@
 # cadena actual (90 migraciones, hasta la 0104) — 15-10-2026.
 #
 # Lo que una migración «que aplicó sin error» no dice:
-#   H-1   con una fila de historia que nombra la necesidad de OTRA organización,
-#         el paso ABORTA, la NOMBRA (sólo identificadores: títulos y detalle
+#   H-1   con una fila de historia que nombra la necesidad de OTRA organización
+#         en CADA una de las cinco tablas (la de audit_event con el tipo escrito
+#         'Need'), el paso ABORTA, las NOMBRA a las cinco (sólo identificadores: títulos y detalle
 #         pueden llevar datos personales y no salen) y deja el esquema
 #         exactamente como estaba (huella del volcado), con las seis tablas
 #         forzadas y la fila en su sitio;
@@ -16,7 +17,12 @@
 #   sin el recuento → ENTRA con la violadora dentro (los disparadores sólo miran
 #     lo que se escribe después): el recuento es lo único que la ve;
 #   sin reponer el FORCE → la postcondición aborta;
-#   con la rama `OR vt.alcance` (la resolución del 06-10) → la postcondición aborta (I-27).
+#   con la rama `OR vt.alcance` (la resolución del 06-10) → la postcondición aborta (I-27);
+#   de forma (postcondición por valores exactos, CONTRA de la pieza 3): WHEN
+#     cambiado, UPDATE OF con otras columnas, sólo INSERT en meeting y en
+#     ai_interaction, sin organization_id en el UPDATE OF, rama de escape sin la
+#     palabra «alcance», el texto exigido sólo en un comentario → cada una aborta;
+#   el recuento sin la rama de audit_event, o sin normalizar la grafía → ENTRA.
 # Mutaciones de control de la SUITE db/tests/m03-la-historia-es-de-su-necesidad.sql:
 #   m1   la función no compara la organización;
 #   m3a  vuelve la rama del alcance de admisibilidad (el borrador del 06-10);
@@ -24,7 +30,11 @@
 #   m6   field_origin sólo en INSERT;
 #   m10  ai_interaction exige el id;
 #   m11  audit_event y knowledge_asset sólo en INSERT;
+#   mG   audit_event y ai_interaction sin normalizar la grafía del tipo;
 #   mR   la universidad sin región declarada: la precondición aborta la suite.
+# Y de db/tests/m08-registro-de-emisiones.sql: mP (WITH CHECK (true) en la
+# política de audit_event) pone EMI-04 en rojo; mT (disparador que no actúa),
+# EMI-04b.
 #
 # uso: prueba-0105.sh <plantilla>
 #   <plantilla>: base vt_335_* con las 90 migraciones (hasta la 0104) y las
@@ -54,8 +64,16 @@ veredictos() { sup "$1" -f - < "$SUITE" 2>/dev/null | grep -oE '^ (PASA|FALLA) +
 cambian() { veredictos "$1" | grep '^FALLA' | awk '{print $2}' | tr '\n' ' '; }
 # Una variante de la 0105 con una línea quitada o cambiada (sed), aplicada como vt_migrator.
 mutada() { sed -E "$2" "$M105" | docker exec -i "$CONT" psql -U vt_migrator -d "$1" -X -q -v ON_ERROR_STOP=1 -f - 2>&1; }
+# Igual, con un reemplazo literal de texto (que tiene que aparecer exactamente una vez).
+reemplaza() { python3 -c 'import sys; s=open(sys.argv[1],encoding="utf8").read(); a,b=sys.argv[2],sys.argv[3]; assert s.count(a)==1, ("no aparece una vez", a); sys.stdout.write(s.replace(a,b))' "$M105" "$1" "$2"; }
+mutada_txt() { reemplaza "$2" "$3" | docker exec -i "$CONT" psql -U vt_migrator -d "$1" -X -q -v ON_ERROR_STOP=1 -f - 2>&1; }
+SUITE_M08="$REPO/db/tests/m08-registro-de-emisiones.sql"
+juez_m08() { sup "$1" -f - < "$SUITE_M08" 2>/tmp/m08-$$.err | node "$REPO/scripts/juzgar-suite-sql.mjs" "$SUITE_M08" /tmp/m08-$$.err; }
+NORM="lower(regexp_replace(NEW.subject_type, '[[:space:][:cntrl:]\\u00a0\\u200b\\ufeff]', '', 'g')) = 'need'"
 
 VIOL_MEET='b3370000-0000-4000-8000-0000000f0001'
+VIOL_IA='b3370000-0000-4000-8000-0000000f0002'
+VIOL_KA='b3370000-0000-4000-8000-0000000f0003'
 TITULO_PERSONAL='Reunion con Juana Perez RUT 11111111-1'
 
 # Plantilla con historia VÁLIDA en cantidad: sobre dos filas el recuento no
@@ -79,24 +97,60 @@ INSERT INTO knowledge_asset (organization_id, created_by, kind, title, source_ty
 SQL
 echo "plantilla ${B}0: need/audit/ia/origen/reunión/activo = $(filas ${B}0); todas de su organización; $(uno ${B}0 'SELECT count(*) FROM schema_migration') recibos"
 
-echo "════ 0105 con una reunión que nombra la necesidad de otra organización (H-1, I-25) ════"
+echo "════ 0105 con una fila de historia cruzada en CADA una de las cinco tablas (H-1, I-25) ════"
 clonar ${B}0 ${B}1 >/dev/null
-sup ${B}1 -q -v ON_ERROR_STOP=1 -c "INSERT INTO meeting (id, organization_id, created_by, title, held_at, modality, subject_type, subject_id)
-  SELECT '$VIOL_MEET', o.id, n.created_by, '$TITULO_PERSONAL', now(), 'presencial', 'need', n.id
+# La de audit_event lleva el tipo escrito 'Need': el recuento normaliza la grafía.
+sup ${B}1 -q -v ON_ERROR_STOP=1 <<SQL || exit 1
+CREATE TEMP TABLE cruce AS
+  SELECT n.id AS need_id, n.created_by, o.id AS otra
     FROM need n JOIN organization o ON o.id <> n.organization_id AND o.kind = 'empresa'
-   WHERE n.title LIKE 'Ensayo 0105 · %' ORDER BY n.id, o.id LIMIT 1" || exit 1
+   WHERE n.title LIKE 'Ensayo 0105 · %' ORDER BY n.id, o.id LIMIT 1;
+INSERT INTO audit_event (organization_id, event_type, subject_type, subject_id)
+  SELECT otra, 'Ensayo0105Cruzada', 'Need', need_id FROM cruce;
+INSERT INTO ai_interaction (id, organization_id, purpose, subject_type, subject_id, provider, model, outcome)
+  SELECT '$VIOL_IA', otra, 'AI-01', 'need', need_id, 'mock', 'mock', 'ok' FROM cruce;
+INSERT INTO field_origin (organization_id, subject_type, subject_id, field, origin)
+  SELECT otra, 'need', need_id, 'description', 'manual' FROM cruce;
+INSERT INTO meeting (id, organization_id, created_by, title, held_at, modality, subject_type, subject_id)
+  SELECT '$VIOL_MEET', otra, created_by, '$TITULO_PERSONAL', now(), 'presencial', 'need', need_id FROM cruce;
+INSERT INTO knowledge_asset (id, organization_id, created_by, kind, title, source_type, source_id)
+  SELECT '$VIOL_KA', otra, created_by, 'informe', '$TITULO_PERSONAL', 'need', need_id FROM cruce;
+SQL
+VIOL_AUDIT=$(uno ${B}1 "SELECT id FROM audit_event WHERE event_type = 'Ensayo0105Cruzada'")
+VIOL_NEED=$(uno ${B}1 "SELECT subject_id FROM meeting WHERE id = '$VIOL_MEET'")
 espera "control: vt_migrator sin inquilino ve 0 reuniones (la RLS forzada lo ciega)" \
   "$([ "$(como_mig ${B}1 'SELECT count(*) FROM meeting')" = "0" ]; echo $?)"
 h0=$(huella ${B}1)
 salida=$(aplica ${B}1 vt_migrator "$M105"); rc=$?
-echo "$salida" | grep -E "ERROR|DETAIL" | sed 's/^/      │ /' | cut -c1-240
+echo "$salida" | grep -E "ERROR|DETAIL" | sed 's/^/      │ /' | cut -c1-400
 espera "0105 aborta (rc ≠ 0)" "$([ $rc -ne 0 ]; echo $?)"
-espera "…y nombra la reunión violadora" "$(echo "$salida" | grep -q "meeting $VIOL_MEET"; echo $?)"
-espera "…con el mensaje de la 0105" "$(echo "$salida" | grep -q '0105: 1 fila(s) de historia nombran una necesidad de otra organización'; echo $?)"
-espera "…y NO saca el título (puede llevar datos personales)" "$(echo "$salida" | grep -q 'Juana'; [ $? -ne 0 ]; echo $?)"
+espera "…con el mensaje de la 0105: 5 filas" "$(echo "$salida" | grep -q '0105: 5 fila(s) de historia nombran una necesidad de otra organización'; echo $?)"
+espera "…y el DETAIL nombra las cinco: audit_event (tipo 'Need'), ai_interaction, field_origin, meeting y knowledge_asset" \
+  "$(echo "$salida" | grep -q "audit_event $VIOL_AUDIT " && echo "$salida" | grep -q "ai_interaction $VIOL_IA " \
+     && echo "$salida" | grep -q "field_origin $VIOL_NEED/description " && echo "$salida" | grep -q "meeting $VIOL_MEET " \
+     && echo "$salida" | grep -q "knowledge_asset $VIOL_KA "; echo $?)"
+espera "…y NO saca títulos (pueden llevar datos personales)" "$(echo "$salida" | grep -q 'Juana'; [ $? -ne 0 ]; echo $?)"
 espera "el esquema queda idéntico (huella del volcado)" "$([ "$(huella ${B}1)" = "$h0" ]; echo $?)"
 espera "las seis tablas siguen forzadas" "$([ "$(forzadas ${B}1)" = "6" ]; echo $?)"
-espera "la violadora sigue ahí (no se corrige ni se borra)" "$([ "$(uno ${B}1 "SELECT count(*) FROM meeting WHERE id = '$VIOL_MEET'")" = "1" ]; echo $?)"
+espera "las violadoras siguen ahí (no se corrigen ni se borran)" "$([ "$(uno ${B}1 "SELECT count(*) FROM meeting WHERE id = '$VIOL_MEET'")" = "1" ] && [ "$(uno ${B}1 "SELECT count(*) FROM audit_event WHERE id = $VIOL_AUDIT")" = "1" ]; echo $?)"
+
+echo "════ el recuento mira audit_event, con su grafía: una sola violadora, de tipo 'Need' ════"
+clonar ${B}0 ${B}9 >/dev/null
+sup ${B}9 -q -v ON_ERROR_STOP=1 -c "INSERT INTO audit_event (organization_id, event_type, subject_type, subject_id)
+  SELECT o.id, 'Ensayo0105Cruzada', 'Need', n.id
+    FROM need n JOIN organization o ON o.id <> n.organization_id AND o.kind = 'empresa'
+   WHERE n.title LIKE 'Ensayo 0105 · %' ORDER BY n.id, o.id LIMIT 1" || exit 1
+clonar ${B}9 ${B}a >/dev/null
+salida=$(aplica ${B}a vt_migrator "$M105"); rc=$?
+espera "0105 aborta y la nombra" "$([ $rc -ne 0 ] && echo "$salida" | grep -q '0105: 1 fila(s)' && echo "$salida" | grep -q 'audit_event '; echo $?)"
+clonar ${B}9 ${B}a >/dev/null
+salida=$(mutada_txt ${B}a "      FROM audit_event e WHERE lower(" "      FROM audit_event e WHERE false AND lower("); rc=$?
+espera "mutación: sin la rama de audit_event en el recuento, ENTRA con la violadora dentro" "$([ $rc -eq 0 ] && [ "$(disparadores ${B}a)" = "5" ]; echo $?)"
+clonar ${B}9 ${B}a >/dev/null
+salida=$(mutada_txt ${B}a "      FROM audit_event e WHERE lower(regexp_replace(e.subject_type, '[[:space:][:cntrl:]\u00a0\u200b\ufeff]', '', 'g')) = 'need' AND e.subject_id IS NOT NULL
+    UNION ALL" "      FROM audit_event e WHERE e.subject_type = 'need' AND e.subject_id IS NOT NULL
+    UNION ALL"); rc=$?
+espera "mutación: el recuento sin normalizar la grafía no ve la de tipo 'Need' y ENTRA" "$([ $rc -eq 0 ]; echo $?)"
 
 echo "════ mutaciones de la migración, sobre la base con la violadora ════"
 clonar ${B}1 ${B}2 >/dev/null
@@ -113,8 +167,41 @@ espera "…y meeting sigue forzada" "$([ "$(forzadas ${B}4)" = "6" ]; echo $?)"
 clonar ${B}0 ${B}5 >/dev/null
 salida=$(mutada ${B}5 "s/^( +AND n.organization_id = NEW.organization_id);/\1 OR current_setting('vt.alcance', true) = 'admisibilidad';/"); rc=$?
 espera "con la rama OR vt.alcance (resolución del 06-10): la postcondición aborta (I-27)" \
-  "$([ $rc -ne 0 ] && echo "$salida" | grep -q 'su función tiene rama de alcance: audit_event_sujeto_need_valido ai_interaction_sujeto_need_valido field_origin_sujeto_need_valido meeting_sujeto_need_valido knowledge_asset_procedencia_need_valida'; echo $?)"
+  "$([ $rc -ne 0 ] && echo "$salida" | grep -q '0105: postcondición: funciones cuyo cuerpo o forma no es exactamente el escrito: vt_sujeto_need_valido vt_procedencia_need_valida'; echo $?)"
 espera "…y no deja disparadores" "$([ "$(disparadores ${B}5)" = "0" ]; echo $?)"
+
+echo "════ mutaciones de forma: cada una aborta en la postcondición (valores exactos, sin LIKE) ════"
+disp_mal() { # nombre, viejo, nuevo, disparador que tiene que nombrar
+  clonar ${B}0 ${B}5 >/dev/null
+  salida=$(mutada_txt ${B}5 "$2" "$3"); rc=$?
+  espera "$1: aborta nombrando $4" "$([ $rc -ne 0 ] && echo "$salida" | grep -q "0105: postcondición: disparadores .*$4" && [ "$(disparadores ${B}5)" = "0" ]; echo $?)"
+}
+fun_mal() { # nombre, viejo, nuevo
+  clonar ${B}0 ${B}5 >/dev/null
+  salida=$(mutada_txt ${B}5 "$2" "$3"); rc=$?
+  espera "$1: aborta (cuerpo de la función)" "$([ $rc -ne 0 ] && echo "$salida" | grep -q "0105: postcondición: funciones cuyo cuerpo o forma no es exactamente el escrito: vt_sujeto_need_valido" && [ "$(disparadores ${B}5)" = "0" ]; echo $?)"
+}
+disp_mal "WHEN cambiado (subject_type = 'nada') en meeting" \
+  "ON meeting
+  FOR EACH ROW WHEN (NEW.subject_type = 'need')" "ON meeting
+  FOR EACH ROW WHEN (NEW.subject_type = 'nada')" meeting_sujeto_need_valido
+disp_mal "UPDATE OF con otras columnas (title) en meeting" \
+  "UPDATE OF subject_type, subject_id, organization_id ON meeting" "UPDATE OF title ON meeting" meeting_sujeto_need_valido
+disp_mal "sólo INSERT en meeting" \
+  "BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON meeting" "BEFORE INSERT ON meeting" meeting_sujeto_need_valido
+disp_mal "sólo INSERT en ai_interaction" \
+  "BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON ai_interaction" "BEFORE INSERT ON ai_interaction" ai_interaction_sujeto_need_valido
+disp_mal "sin organization_id en el UPDATE OF de audit_event" \
+  "UPDATE OF subject_type, subject_id, organization_id ON audit_event" "UPDATE OF subject_type, subject_id ON audit_event" audit_event_sujeto_need_valido
+fun_mal "rama de escape SIN la palabra «alcance»" \
+  "    WHERE n.id = NEW.subject_id
+      AND n.organization_id = NEW.organization_id;" "    WHERE n.id = NEW.subject_id
+      AND (n.organization_id = NEW.organization_id OR current_setting('vt.atajo', true) = 'si');"
+fun_mal "el texto exigido sólo dentro de un comentario" \
+  "    WHERE n.id = NEW.subject_id
+      AND n.organization_id = NEW.organization_id;" "    WHERE n.id = NEW.subject_id
+      -- AND n.organization_id = NEW.organization_id
+      ;"
 
 echo "════ I-20: una huérfana no aborta ════"
 clonar ${B}0 ${B}6 >/dev/null
@@ -179,10 +266,28 @@ mutacion m3b "337-E2 337-F.region.audit 337-F.region.ia 337-F.region.origen 337-
 mutacion m6 "337-E1 337-U.origen-cruzado 337-U.origen-huerfano 337-U.origen-tipo " \
   sup ${B}m -q -c "DROP TRIGGER field_origin_sujeto_need_valido ON field_origin" -c "CREATE TRIGGER field_origin_sujeto_need_valido BEFORE INSERT ON field_origin FOR EACH ROW WHEN (NEW.subject_type = 'need') EXECUTE FUNCTION vt_sujeto_need_valido()"
 mutacion m10 "337-B.ia-sin-id " \
-  sup ${B}m -q -c "DROP TRIGGER ai_interaction_sujeto_need_valido ON ai_interaction" -c "CREATE TRIGGER ai_interaction_sujeto_need_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON ai_interaction FOR EACH ROW WHEN (NEW.subject_type = 'need') EXECUTE FUNCTION vt_sujeto_need_valido()"
+  sup ${B}m -q -c "DROP TRIGGER ai_interaction_sujeto_need_valido ON ai_interaction" -c "CREATE TRIGGER ai_interaction_sujeto_need_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON ai_interaction FOR EACH ROW WHEN ($NORM) EXECUTE FUNCTION vt_sujeto_need_valido()"
 mutacion m11 "337-E1 337-P.audit-update 337-P.activo-update " \
-  sup ${B}m -q -c "DROP TRIGGER audit_event_sujeto_need_valido ON audit_event" -c "CREATE TRIGGER audit_event_sujeto_need_valido BEFORE INSERT ON audit_event FOR EACH ROW WHEN (NEW.subject_type = 'need') EXECUTE FUNCTION vt_sujeto_need_valido()" \
+  sup ${B}m -q -c "DROP TRIGGER audit_event_sujeto_need_valido ON audit_event" -c "CREATE TRIGGER audit_event_sujeto_need_valido BEFORE INSERT ON audit_event FOR EACH ROW WHEN ($NORM) EXECUTE FUNCTION vt_sujeto_need_valido()" \
      -c "DROP TRIGGER knowledge_asset_procedencia_need_valida ON knowledge_asset" -c "CREATE TRIGGER knowledge_asset_procedencia_need_valida BEFORE INSERT ON knowledge_asset FOR EACH ROW WHEN (NEW.source_type = 'need') EXECUTE FUNCTION vt_procedencia_need_valida()"
+mutacion mG "337-G.audit-Need 337-G.audit-NEED 337-G.audit-espacio 337-G.audit-retorno 337-G.audit-nbsp 337-G.ia-Need " \
+  sup ${B}m -q -c "DROP TRIGGER audit_event_sujeto_need_valido ON audit_event" -c "CREATE TRIGGER audit_event_sujeto_need_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON audit_event FOR EACH ROW WHEN (NEW.subject_type = 'need') EXECUTE FUNCTION vt_sujeto_need_valido()" \
+     -c "DROP TRIGGER ai_interaction_sujeto_need_valido ON ai_interaction" -c "CREATE TRIGGER ai_interaction_sujeto_need_valido BEFORE INSERT OR UPDATE OF subject_type, subject_id, organization_id ON ai_interaction FOR EACH ROW WHEN (NEW.subject_type = 'need' AND NEW.subject_id IS NOT NULL) EXECUTE FUNCTION vt_sujeto_need_valido()"
+
+echo "════ m08-registro-de-emisiones.sql: EMI-04 mide la política y EMI-04b el disparador ════"
+clonar ${B}8 ${B}m >/dev/null
+v=$(juez_m08 ${B}m); echo "      │ $(echo "$v" | head -1)"
+espera "sin mutar: m08 18 de 18" "$(echo "$v" | head -1 | grep -q '18 PASA, 0 FALLA'; echo $?)"
+clonar ${B}8 ${B}m >/dev/null
+sup ${B}m -q -c "ALTER POLICY audit_tenant_isolation ON audit_event WITH CHECK (true)" >/dev/null
+v=$(juez_m08 ${B}m); echo "      │ $(echo "$v" | head -1)"
+espera "mP (WITH CHECK (true) en audit_tenant_isolation): EMI-04 en rojo, las dos filas, y nada más" \
+  "$(echo "$v" | head -1 | grep -q '16 PASA, 2 FALLA' && [ "$(echo "$v" | grep -c 'FALLA EMI-04 ')" = "2" ]; echo $?)"
+clonar ${B}8 ${B}m >/dev/null
+sup ${B}m -q -c "DROP TRIGGER audit_event_sujeto_need_valido ON audit_event" -c "CREATE TRIGGER audit_event_sujeto_need_valido BEFORE INSERT ON audit_event FOR EACH ROW WHEN (false) EXECUTE FUNCTION vt_sujeto_need_valido()" >/dev/null
+v=$(juez_m08 ${B}m); echo "      │ $(echo "$v" | head -1)"
+espera "mT (disparador que nunca actúa): EMI-04b en rojo, las dos filas, y nada más" \
+  "$(echo "$v" | head -1 | grep -q '16 PASA, 2 FALLA' && [ "$(echo "$v" | grep -c 'FALLA EMI-04b ')" = "2" ]; echo $?)"
 clonar ${B}8 ${B}m >/dev/null
 # mR: la siembra de la suite declara la región; aquí se la quita a la universidad B.
 salida=$(sed "s/(:'ORG_B', 'Universidad B de la suite 337', 'universidad', 'Ñuble')/(:'ORG_B', 'Universidad B de la suite 337', 'universidad', NULL)/" "$SUITE" \
@@ -190,6 +295,6 @@ salida=$(sed "s/(:'ORG_B', 'Universidad B de la suite 337', 'universidad', 'Ñub
 espera "mR (universidad sin región): la precondición ABORTA la suite (rc ≠ 0) antes de los casos" \
   "$([ $rc -ne 0 ] && echo "$salida" | grep -q 'precondición' && ! echo "$salida" | grep -q '337-A.audit'; echo $?)"
 
-for b in 0 1 2 3 4 5 6 7 8 m; do borrar ${B}$b; done
+for b in 0 1 2 3 4 5 6 7 8 9 a m; do borrar ${B}$b; done; rm -f /tmp/m08-$$.err
 echo "prueba de la 0105: $fallan fallan | $pasan pasan"
 [ "$fallan" -eq 0 ]
