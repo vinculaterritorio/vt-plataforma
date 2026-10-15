@@ -35,7 +35,7 @@ import {
   Query,
 } from "@nestjs/common";
 import { Request } from "express";
-import { SessionService, withPlatformContext, withTenantContext, withTx, type Tx } from "@vt/auth";
+import { SessionService, withPlatformContext, withPlatformScope, withTenantContext, withTx, type Tx } from "@vt/auth";
 import { RequirePolicy } from "../guards/policy.guard";
 import { MIN_NOMBRE_LEGAL_ORGANIZACION } from "@vt/contracts";
 import { requireCtx, domainCtx } from "./support";
@@ -62,7 +62,7 @@ import { loadOidcConfig, OidcConfigError, type OidcConfig } from "../auth/oidc.c
 import { oidcIsLocalMock } from "../modules/auth/oidc.config";
 import { entradaDeDesarrolloHabilitada } from "../auth/dev-login";
 import { importarOrganizaciones } from "../modules/organizaciones/ingesta.service";
-import { conAlcanceDePlataforma, enPlataforma } from "./plataforma";
+import { enPlataforma } from "./plataforma";
 import {
   otorgarObservacion,
   revocarObservacion,
@@ -370,7 +370,7 @@ export class PlatformAdminController {
         }
       }
       // 0113 (#388): el alta la escribe sólo el alcance de plataforma.
-      const org = await conAlcanceDePlataforma(tx, String(ctx.identityId), (t) =>
+      const org = await withPlatformScope(tx, String(ctx.identityId), (t) =>
         createOrganization(t, {
           legalName,
           kind,
@@ -440,7 +440,7 @@ export class PlatformAdminController {
     const ctx = await domainCtx(req);
     return withTx(async (tx) => {
       // 0113 (#388): el alta la escribe sólo el alcance de plataforma.
-      const informe = await conAlcanceDePlataforma(tx, String(ctx.identityId), (t) =>
+      const informe = await withPlatformScope(tx, String(ctx.identityId), (t) =>
         importarOrganizaciones(t, csv, escribir),
       );
       /*
@@ -593,7 +593,7 @@ export class PlatformAdminController {
       }
 
       // 0113 (#388): nombre legal, tipo y región, sólo con el alcance de plataforma.
-      const org = await conAlcanceDePlataforma(tx, String(ctx.identityId), (t) =>
+      const org = await withPlatformScope(tx, String(ctx.identityId), (t) =>
         updateOrganization(t, id, ficha),
       );
       if (!org) {

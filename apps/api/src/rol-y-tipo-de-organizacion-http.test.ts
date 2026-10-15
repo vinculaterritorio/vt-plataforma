@@ -32,7 +32,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
-import { SessionService, closePool, withTx, withTenantContext } from "@vt/auth";
+import { SessionService, closePool, withTx, withTenantContext, withPlatformScope } from "@vt/auth";
 import {
   DomainError,
   ROL_POR_TIPO_DE_ORGANIZACION,
@@ -59,7 +59,6 @@ import {
   registrarInvitacionesFueraDeRegla,
 } from "./auth/auth.events";
 import { conLaReglaDeLaBase } from "./common/rol-y-tipo";
-import { conAlcanceDePlataforma } from "./controllers/plataforma";
 import {
   CARLA_VT_IDENTITY,
   MARIA_VT_IDENTITY,
@@ -785,7 +784,7 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
       // fijar el inquilino vería 0 filas y dejaría pasar el cambio.
       const intento = conLaReglaDeLaBase(() =>
         withTx((tx) =>
-          conAlcanceDePlataforma(tx, MARIA_VT_IDENTITY, (t) => updateOrganization(t, ORG_UNACH, { kind: "empresa" })),
+          withPlatformScope(tx, MARIA_VT_IDENTITY, (t) => updateOrganization(t, ORG_UNACH, { kind: "empresa" })),
         ),
       );
       await expect(intento).rejects.toMatchObject({ code: "VT_CONFLICT" });
