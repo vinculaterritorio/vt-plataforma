@@ -12,10 +12,12 @@
  * tabla se relanza tal cual: seguirá siendo un 500, que es lo honesto para un
  * caso que nadie previó (#284, hallazgos H-71-05 y H-71-06).
  *
- * Los tres códigos que pueden llegar desde una escritura normal:
+ * Los códigos que pueden llegar desde una escritura normal:
  *   23505 unique_violation      → 409 VT_CONFLICT
  *   23503 foreign_key_violation → 409 VT_CONFLICT (o 404 si la tabla lo dice)
  *   23514 check_violation       → 400 VT_VALIDATION_FAILED
+ *   42501 insufficient_privilege, sólo con una restricción nombrada en la tabla de
+ *         quien llama (0113, #388) → el código que esa tabla diga (403)
  */
 import { DomainError, ErrorCodes, type ErrorCode } from "@vt/contracts";
 
