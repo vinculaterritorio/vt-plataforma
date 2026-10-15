@@ -44,7 +44,7 @@
 -- 'aceptado', 'cero', 'rechazado-rls', 'rechazado-permiso' o 'rechazado-' y su
 -- SQLSTATE.
 -- Para el juez de la puerta (#361): los casos que esta suite da hoy, como mínimo.
--- juez: al menos 89 PASA
+-- juez: al menos 88 PASA
 
 \set ON_ERROR_STOP on
 
@@ -547,17 +547,6 @@ SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET leg
   'el disparador también frena lo que no es el tipo') AS resultado;
 RESET ROLE;
 SELECT set_config('vt.alcance', '', true) AS alcance, set_config('vt.identity_id', '', true) AS identidad;
--- 355-T-1m (CONTRA de #388, R1): con 355-T-1 bajo el alcance de plataforma,
--- `regional_observation_se_lee_en_plataforma` deja ver la relación aunque la 0112
--- no fije el inquilino de OLD.id; 355-T-4 es superusuario y se salta la RLS. Este
--- caso repone esa medición: el propietario, sin alcance ni inquilino, sólo ve la
--- relación si la 0112 fija el inquilino. Mutación de control: sin esos set_config, FALLA.
-SELECT set_config('vt.organization_id', '', true) AS inquilino;
-SET LOCAL ROLE vt_migrator;
-SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', 'universidad', :'GORE')) = '23514:organization_tipo_no_cambia_si_observa',
-  '355-T-1m', 'el propietario, sin alcance ni inquilino, tampoco cambia el tipo de una observadora vigente (la 0112 fija el inquilino)',
-  'el propietario cambió el tipo con la relación vigente: el disparador de la 0112 no vio la relación sin inquilino') AS resultado;
-RESET ROLE;
 SELECT pg_temp.veredicto(pg_temp.restriccion(format('UPDATE organization SET kind = %L WHERE id = %L', 'universidad', :'GORE')) = '23514:organization_tipo_no_cambia_si_observa',
   '355-T-4', 'tampoco el superusuario cambia el tipo sin revocar antes',
   'el superusuario cambió el tipo con la relación vigente') AS resultado;

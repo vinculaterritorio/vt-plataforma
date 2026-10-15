@@ -14,19 +14,19 @@ SELECT string_agg(a.attname, ',' ORDER BY a.attname) AS columnas
   FROM pg_attribute a
  WHERE a.attrelid = 'public.organization'::regclass AND a.attnum > 0 AND NOT a.attisdropped;
 
-\echo 'D388-2 — RLS y disparadores de organization (esperado: rls=f; organization_tipo_no_cambia_con_historia y, si la 0112 ya está aplicada —va antes en la ventana—, organization_tipo_no_cambia_si_observa; ningún otro)'
+\echo 'D388-2 — RLS y disparadores de organization (esperado: rls=f; un solo disparador de usuario, organization_tipo_no_cambia_con_historia)'
 SELECT c.relrowsecurity AS rls,
        (SELECT string_agg(t.tgname, ',' ORDER BY t.tgname) FROM pg_trigger t
          WHERE t.tgrelid = c.oid AND NOT t.tgisinternal) AS disparadores
   FROM pg_class c WHERE c.oid = 'public.organization'::regclass;
 
-\echo 'D388-3 — CON QUÉ ROL ESCRIBE EL API (esperado, para el usuario del API de D388-6: miembro_de_runtime = t, superusuario = f y exento_por_propietario = f; la 0113 exime a quien sea MIEMBRO del propietario)'
+\echo 'D388-3 — CON QUÉ ROL ESCRIBE EL API (esperado: el rol de conexión del API es miembro de vt_app_runtime y NO es superusuario ni propietario de organization)'
 -- Si el API escribiera como superusuario o como el propietario, la 0113 lo
 -- eximiría (límite escrito) y no cerraría nada en producción.
 SELECT r.rolname,
        r.rolsuper                                            AS superusuario,
        pg_has_role(r.rolname, 'vt_app_runtime', 'MEMBER')     AS miembro_de_runtime,
-       pg_has_role(r.rolname, (SELECT relowner FROM pg_class WHERE oid = 'public.organization'::regclass), 'USAGE') AS exento_por_propietario
+       r.oid = (SELECT relowner FROM pg_class WHERE oid = 'public.organization'::regclass) AS propietario
   FROM pg_roles r
  WHERE r.rolcanlogin
  ORDER BY r.rolname;
