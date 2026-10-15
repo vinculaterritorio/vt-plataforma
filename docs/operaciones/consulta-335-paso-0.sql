@@ -41,7 +41,11 @@
 --       `file_asset_pkey`); y las cuatro tablas que toca la 0108 con
 --       propietario conocido, RLS habilitada y forzada. «Entregables en un
 --       proyecto de otra organización» es informativo: la 0108 no lo mira y no
---       aborta por ello (otra barrera, fuera de #375).
+--       aborta por ello (otra barrera, fuera de #375). También informativos:
+--       entregables e ítems que apuntan a un documento de NECESIDAD (si hay,
+--       mover esa necesidad de organización aborta; lo decide el dueño), y
+--       filas y tamaño de `file_asset`, para estimar cuánto dura la clave
+--       única bajo ACCESS EXCLUSIVE.
 BEGIN READ ONLY;
 -- 0102 (D1): desafíos colgados de una necesidad de OTRA organización. Tiene que salir 0.
 SELECT 'D1 desafíos cruzados' AS que, count(*) AS n
@@ -159,6 +163,26 @@ SELECT 'D8 ítems de postulación con documento' AS que,
 SELECT 'D8 entregables en un proyecto de otra organización (informativo)' AS que, count(*) AS n
   FROM deliverable d JOIN project p ON p.id = d.project_id
  WHERE p.organization_id <> d.organization_id;
+-- D8, informativo (no aborta la 0108; #375 OBS-1 y OBS-2): entregables cuya
+-- evidencia es un documento de NECESIDAD, e ítems de postulación que apuntan a
+-- uno. Desde la 0108, mover esa necesidad de organización
+-- (`mover-necesidad-de-organizacion.sql`) aborta: los entregables por la clave
+-- `deliverable_evidencia_misma_organizacion` y los ítems por la comprobación
+-- del guion. Qué se hace con ellos lo decide el dueño.
+SELECT 'D8 entregables con evidencia de una necesidad (informativo)' AS que, count(*) AS n
+  FROM deliverable d JOIN file_asset f ON f.id = d.evidence_file_id
+ WHERE f.need_id IS NOT NULL;
+SELECT 'D8 ítems con documento de una necesidad (informativo)' AS que, count(*) AS n
+  FROM funding_application_item i JOIN file_asset f ON f.id = i.file_id
+ WHERE f.need_id IS NOT NULL;
+-- D8, para estimar la ventana: la 0108 construye `file_asset_id_org_unica`
+-- bajo ACCESS EXCLUSIVE (nadie lee ni escribe documentos mientras tanto). El
+-- índice lee (id, organization_id) de cada fila: cuenta filas y tamaño del
+-- montón (sin TOAST, donde va `content`).
+SELECT 'D8 tamaño de file_asset' AS que, count(*) AS filas,
+       pg_relation_size('public.file_asset') AS bytes_monton,
+       pg_size_pretty(pg_relation_size('public.file_asset')) AS monton
+  FROM file_asset;
 -- D8: las tres claves de partida tienen que ser exactamente las que exige el
 -- paso 0 de la 0108. `el_medido` true en las tres, y que salgan las tres.
 SELECT 'D8 clave ' || e.nombre AS que,

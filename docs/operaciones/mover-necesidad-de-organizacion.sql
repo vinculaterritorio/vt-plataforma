@@ -12,9 +12,18 @@
 --        -f docs/operaciones/mover-necesidad-de-organizacion.sql
 --
 -- Aborta, y no mueve nada, si: quien lo corre no es superusuario ni tiene
--- BYPASSRLS; la necesidad no existe o ya es de esa organización; o alguno de
--- los tres UPDATE no tocó exactamente las filas esperadas (1 necesidad, todos
--- sus desafíos y todos sus documentos, contados antes). El disparador
+-- BYPASSRLS; la necesidad no existe o ya es de esa organización; un ítem de
+-- postulación (`funding_application_item.file_id`) apunta a un documento de
+-- esa necesidad (#375, OBS-2: se nombran por id; moverlo dejaría el ítem con un
+-- documento de otra organización sin que nada avise, porque la 0107 no mira
+-- documentos de necesidad y la 0108 sólo mira al escribir el ítem); un
+-- entregable tiene por evidencia un documento de esa necesidad (desde la 0108,
+-- #375 OBS-1: el UPDATE de file_asset choca con la clave
+-- `deliverable_evidencia_misma_organizacion`, 23503); o alguno de los tres
+-- UPDATE no tocó exactamente las filas esperadas (1 necesidad, todos sus
+-- desafíos y todos sus documentos, contados antes). Qué se hace con esos ítems
+-- y esas evidencias (soltarlos, moverlos con la necesidad o no mover) lo
+-- decide el dueño; este guion no los toca. El disparador
 -- `challenge_quien_revisa_solo_decide` se apaga sólo dentro de la transacción;
 -- si algo falla, el ROLLBACK lo deja encendido.
 --
@@ -33,6 +42,8 @@ DECLARE
   v_origen    uuid;
   e_desafios  bigint;
   e_docs      bigint;
+  n_items     bigint;
+  items       text;
   n_desafios  bigint;
   n_docs      bigint;
   n_need      bigint;
@@ -47,6 +58,19 @@ BEGIN
   IF v_origen = v_nueva THEN RAISE EXCEPTION 'mover necesidad: ya es de %.', v_nueva; END IF;
   SELECT count(*) INTO e_desafios FROM challenge  WHERE need_id = v_necesidad;
   SELECT count(*) INTO e_docs     FROM file_asset WHERE need_id = v_necesidad;
+
+  -- #375 OBS-2: un ítem de postulación que apunta a un documento de esta
+  -- necesidad quedaría cruzado sin aviso. Se nombran por id y se aborta.
+  SELECT count(*), string_agg(format('ítem %s → documento %s', i.id, i.file_id), '; ' ORDER BY i.id)
+    INTO n_items, items
+    FROM funding_application_item i JOIN file_asset f ON f.id = i.file_id
+   WHERE f.need_id = v_necesidad;
+  IF n_items > 0 THEN
+    RAISE EXCEPTION USING
+      MESSAGE = format('mover necesidad: %s ítem(s) de postulación apuntan a documentos de esta necesidad; moverla los dejaría con un documento de otra organización. No se mueve nada.', n_items),
+      DETAIL  = items,
+      HINT    = 'Qué se hace con esos ítems lo decide el dueño (#375).';
+  END IF;
 
   WITH d AS (UPDATE challenge  SET organization_id = v_nueva WHERE need_id = v_necesidad RETURNING 1),
        f AS (UPDATE file_asset SET organization_id = v_nueva WHERE need_id = v_necesidad RETURNING 1),
