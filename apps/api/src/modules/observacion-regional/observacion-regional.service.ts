@@ -118,6 +118,26 @@ export async function otorgarObservacion(tx: Tx, organizationId: string): Promis
   }
 }
 
+/**
+ * Lo que la ficha de administración necesita para pintar la sección (#355,
+ * pieza c): la relación VIGENTE, si la hay, y la región que se fijaría al
+ * otorgarla (`btrim(organization.region)`, la misma que copia
+ * `otorgarObservacion`). No es la región que enseña la ficha pública, que la
+ * resuelve el catálogo por comuna: si la pantalla usara ésa, ofrecería otorgar
+ * a una organización que el API rechaza con «no declara región».
+ * Sólo identificadores, región y fechas; quién otorgó no viaja.
+ */
+export interface EstadoDeObservacion {
+  current: RelacionDeObservacion | null;
+  declaredRegion: string | null;
+}
+
+export async function leerObservacion(tx: Tx, organizationId: string): Promise<EstadoDeObservacion> {
+  const org = await laOrganizacion(tx, organizationId);
+  const actual = await vigente(tx, organizationId);
+  return { current: actual ? comoRelacion(actual) : null, declaredRegion: org.region };
+}
+
 /** Revoca la relación vigente. No se borra: queda la historia. */
 export async function revocarObservacion(tx: Tx, organizationId: string): Promise<RelacionDeObservacion> {
   await laOrganizacion(tx, organizationId);

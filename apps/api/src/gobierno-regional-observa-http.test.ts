@@ -11,6 +11,9 @@
  *   A  ADMINISTRACIÓN: otorgar y revocar, sólo `platform.admin` (403), 404 de una
  *      organización que no existe, 409 de una que no es del Estado, no declara
  *      región, ya observa o no observa; 201/200 con la relación.
+ *   L  LECTURA del estado (pieza c, la ficha de administración): sólo
+ *      `platform.admin`; 404 de una que no existe; `current` null o la vigente,
+ *      y `declaredRegion`, la región que se fijaría (no la del catálogo).
  *   B  BITÁCORA: un evento por acto, en la organización afectada, con SÓLO
  *      identificadores (CLAVES_DE_DETALLE): ni la región, ni nombres.
  *   G  EL GOBIERNO REGIONAL con relación vigente: lista y abre la convertida de
@@ -89,6 +92,7 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
   const sinCorrelacion = async (r: Response) =>
     JSON.stringify(await r.json()).replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>");
 
+  const leer = (org: string, sid = SID_ADMIN) => pedir(`/admin/organizations/${org}/regional-observation`, sid);
   const otorgar = (org: string, sid = SID_ADMIN) => enviar(`/admin/organizations/${org}/regional-observation`, sid);
   const revocar = (org: string, sid = SID_ADMIN) =>
     enviar(`/admin/organizations/${org}/regional-observation/actions/revoke`, sid);
@@ -283,6 +287,24 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       }
     });
 
+    it("L1 · leer el estado: sin platform.admin 403; inexistente o no uuid 404; sin relación, current null", async () => {
+      for (const sid of [p.sid.universidad, p.sid.organismoDelEstado, p.sid.operador]) {
+        expect((await leer(p.org.organismoDelEstado, sid)).status).toBe(403);
+      }
+      for (const id of [INEXISTENTE, "no-es-un-uuid"]) {
+        const res = await leer(id);
+        expect(res.status, id).toBe(404);
+        expect((await json<ErrorDelApi>(res)).error.message).toMatch(/elígela de nuevo/);
+      }
+      const res = await leer(p.org.organismoDelEstado);
+      expect(res.status, await res.clone().text()).toBe(200);
+      expect(await json(res)).toEqual({ current: null, declaredRegion: p.region });
+      const sinRegion = await leer(estadoSinRegion);
+      expect(await json(sinRegion)).toEqual({ current: null, declaredRegion: null });
+      // Leer no escribe: ni relación ni bitácora.
+      expect((await eventos(p.org.organismoDelEstado)).rows).toEqual([]);
+    });
+
     it("A4 · otorgar al gobierno regional: 201 con la relación, la región fijada es la que declara", async () => {
       const res = await otorgar(p.org.organismoDelEstado);
       expect(res.status, await res.clone().text()).toBe(201);
@@ -292,6 +314,15 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       expect(r.revokedAt).toBeNull();
       expect(r.regionalObservationId).toMatch(ES_UUID);
       expect(Object.keys(r).sort()).toEqual(["grantedAt", "organizationId", "region", "regionalObservationId", "revokedAt"]);
+    });
+
+    it("L2 · leer el estado con la relación vigente: current es la misma que se otorgó", async () => {
+      const res = await leer(p.org.organismoDelEstado);
+      expect(res.status).toBe(200);
+      const estado = await json<{ current: Relacion | null; declaredRegion: string | null }>(res);
+      expect(estado.declaredRegion).toBe(p.region);
+      expect(estado.current).toMatchObject({ organizationId: p.org.organismoDelEstado, region: p.region, revokedAt: null });
+      expect(Object.keys(estado.current!).sort()).toEqual(["grantedAt", "organizationId", "region", "regionalObservationId", "revokedAt"]);
     });
 
     it("A5 · otorgar otra vez: 409, ya observa", async () => {
@@ -438,6 +469,10 @@ describe("#355 · el gobierno regional observa su región (0112, I-29)", () => {
       expect(r.region).toBe(p.region);
       expect(await listaDeLaPartida(p.sid.organismoDelEstado)).toEqual([]);
       await esElMismo404(`/needs/${convertida}`, p.sid.organismoDelEstado, "revocada");
+    });
+
+    it("L3 · leer el estado tras revocar: current null otra vez", async () => {
+      expect(await json(await leer(p.org.organismoDelEstado))).toEqual({ current: null, declaredRegion: p.region });
     });
 
     it("R2 · revocar otra vez: 409, no hay nada que revocar", async () => {
