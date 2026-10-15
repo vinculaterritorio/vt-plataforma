@@ -139,3 +139,39 @@ describe("#355 · NeedsList — la necesidad observada", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe("#355 · H1 del CONTRA — el filtro de territorio no deja sin salida", () => {
+  it("organización `estado` (conFiltroDeTerritorio=false), cero filas y filtro de estado puesto: no se ofrece el de territorio", async () => {
+    mock.mockResolvedValue({ items: [] as never, total: 0 });
+    render(<NeedsList conFiltroDeEstado conFiltroDeTerritorio={false} />);
+    await screen.findByText("No hay necesidades aún");
+    expect(screen.queryByRole("group", { name: "Filtrar por territorio" })).toBeNull();
+    const estados = screen.getByRole("group", { name: "Filtrar por estado" });
+    await userEvent.click(within(estados).getByRole("button", { name: "Borrador" }));
+    await screen.findByText(/Ninguna necesidad en estado «Borrador»/);
+    expect(screen.queryByRole("group", { name: "Filtrar por territorio" })).toBeNull();
+    // Nunca se pidió un filtro de territorio.
+    for (const llamada of mock.mock.calls) expect(llamada[1]).toBeUndefined();
+  });
+
+  it("si el servidor rechaza un filtro, el error conserva los filtros y se sale sin recargar", async () => {
+    mock
+      .mockResolvedValueOnce({ items: [AJENA] as never, total: 1 })
+      .mockRejectedValueOnce(new Error("La lectura de un organismo del Estado no se filtra por comuna ni por territorio."))
+      .mockResolvedValueOnce({ items: [AJENA] as never, total: 1 });
+    render(<NeedsList conFiltroDeEstado />);
+    await screen.findByRole("table");
+    const territorio = screen.getByRole("group", { name: "Filtrar por territorio" });
+    await userEvent.click(within(territorio).getByRole("button", { name: "Con comuna" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/no se filtra por comuna/);
+    expect(screen.getByRole("group", { name: "Filtrar por estado" })).toBeTruthy();
+    // Sin recuento inventado («0 visibles») mientras hay error.
+    expect(document.body.textContent).not.toMatch(/0 necesidades visibles/);
+    await userEvent.click(
+      within(screen.getByRole("group", { name: "Filtrar por territorio" })).getByRole("button", {
+        name: "Cualquier territorio",
+      }),
+    );
+    expect(await screen.findByRole("table")).toBeTruthy();
+  });
+});

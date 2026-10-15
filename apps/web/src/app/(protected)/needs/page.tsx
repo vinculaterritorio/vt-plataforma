@@ -74,8 +74,16 @@ export default function NeedsPage() {
       <NeedsList
         // #333 (I-4): rol Y tipo de organización; el tipo lo manda el servidor.
         canRegister={canRegisterNeed(org.role, org.organizationKind)}
-        canExport={canExportCatalogue(org.role)}
+        /*
+         * #355 (H1 y H2 del CONTRA). Una organización `estado` no tiene
+         * necesidades propias (0085), y lo que lee por observación no sale
+         * en la exportación: el CSV saldría siempre vacío, así que no se le
+         * ofrece. El API, además, le rechaza (400) el filtro de territorio.
+         * Lo decide el tipo que manda el servidor; no concede nada.
+         */
+        canExport={canExportCatalogue(org.role) && org.organizationKind !== 'estado'}
         conFiltroDeEstado
+        conFiltroDeTerritorio={org.organizationKind !== 'estado'}
       />
     </div>
   );

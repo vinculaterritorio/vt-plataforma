@@ -68,6 +68,14 @@ interface NeedsListProps {
    * justo lo que falta.
    */
   conFiltroDeEstado?: boolean;
+  /**
+   * ¿Se ofrece el filtro de territorio? (#355) El API lo rechaza con 400 para
+   * cualquier organización `estado` (`need.service.ts`, `condicionesDeListado`):
+   * su lectura no se filtra por comuna ni por territorio. Lo decide quien monta
+   * la lista con el tipo de la organización activa, que manda el servidor; no
+   * concede nada, sólo deja de ofrecer lo que se rechaza. Por defecto, sí.
+   */
+  conFiltroDeTerritorio?: boolean;
 }
 
 /**
@@ -165,6 +173,7 @@ export function NeedsList({
   canExport = false,
   titulo,
   conFiltroDeEstado = false,
+  conFiltroDeTerritorio = true,
 }: NeedsListProps) {
   const idTitulo = useId();
   /**
@@ -289,7 +298,7 @@ export function NeedsList({
             («no se filtra por comuna ni por territorio»), porque su ficha no
             enseña comuna. Un filtro que siempre falla no se ofrece.
           */}
-          {needs.some(esObservada) ? null : (
+          {!conFiltroDeTerritorio || needs.some(esObservada) ? null : (
             <SegmentedFilter
               label="Filtrar por territorio"
               allLabel="Cualquier territorio"
@@ -311,11 +320,14 @@ export function NeedsList({
             con pocas empresas en una región sería un conteo de pocos casos
             (small-N, k = 5).
           */}
+          {/* Con error no hay recuento: «0 visibles» afirmaría algo que no se leyó. */}
           <span className={styles.recuento} aria-live="polite">
-            {total !== null
-              ? `${total} ${total === 1 ? 'necesidad' : 'necesidades'}`
-              : `${needs.length} ${needs.length === 1 ? 'necesidad visible' : 'necesidades visibles'}`}
-            {needs.some((n) => !esPropia(n)) ? ', contando las de otras organizaciones' : ''}
+            {error
+              ? ''
+              : total !== null
+                ? `${total} ${total === 1 ? 'necesidad' : 'necesidades'}`
+                : `${needs.length} ${needs.length === 1 ? 'necesidad visible' : 'necesidades visibles'}`}
+            {!error && needs.some((n) => !esPropia(n)) ? ', contando las de otras organizaciones' : ''}
           </span>
           {/*
             LA DESCARGA SE LLEVA EL FILTRO QUE SE ESTÁ MIRANDO.
@@ -348,9 +360,17 @@ export function NeedsList({
   }
 
   if (error) {
+    /*
+     * Los filtros se pintan también aquí (#355, H1 del CONTRA): un filtro que
+     * el API rechaza dejaba la pantalla sin salida, porque esta rama no los
+     * pintaba y para volver a «Todas» había que recargar.
+     */
     return (
-      <div className={styles.error} role="alert">
-        {error}
+      <div className={styles.list}>
+        {barraDeFiltro}
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
       </div>
     );
   }
