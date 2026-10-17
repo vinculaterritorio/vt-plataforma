@@ -1,0 +1,7 @@
+✗ candado de suite: ya hay una suite pesada corriendo sobre este repositorio.
+  la tiene : PID 108870 · pnpm aceptacion-api-2026-10-17-r3 · desde 2026-10-17T11:33:43.591Z · c4all
+  candado  : /mnt/f/Code/VT/.vt-suite.lock
+Una sola a la vez: dos suites del mismo repositorio y la misma base se contaminan
+y ninguna mide nada (01-10-2026). Espera a que termine. Si ese PID no es una suite
+—el sistema reutiliza los números—, borra el fichero a mano y vuelve.
+EXIT_CODE:75

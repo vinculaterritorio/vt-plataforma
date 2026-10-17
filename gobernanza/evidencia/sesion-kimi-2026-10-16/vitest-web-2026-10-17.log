@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /mnt/f/Code/VT/apps/web
+
+ ✓ src/aceptacion/ux-estados-ia-fomento-y-admin.test.tsx (10 tests) 449ms
+ ✓ src/aceptacion/ux-contexto-y-navegacion.test.tsx (18 tests) 722ms
+
+ Test Files  2 passed (2)
+      Tests  28 passed (28)
+   Start at  09:11:25
+   Duration  36.40s (transform 5.26s, setup 9.45s, collect 12.56s, tests 1.17s, environment 40.66s, prepare 5.16s)
+
+EXIT_CODE:0

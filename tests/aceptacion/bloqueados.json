@@ -1,0 +1,103 @@
+{
+  "$schema": "Entradas manuales de requisitos cuya obligación NO puede demostrarse con una prueba automatizada en este repositorio (operación de despliegue, decisiones humanas, procesos de gobernanza). Cada entrada cierra el requisito como justificado, no como verde: la suite mide la brecha real. `issue` (#N) o `doc` (ruta bajo gobernanza/) dan el seguimiento; `razon` dice qué falta.",
+  "VT-SEC-AUTH-001": {
+    "issue": "#348",
+    "razon": "MFA en funciones privilegiadas: el segundo factor se verifica en el IdP (Auth0), no en este repositorio. La API ya no afirma nada sobre 2FA (postura-de-seguridad.test.ts, /admin/security responde 'no se puede comprobar'), y la expresión operativa real (exigir MFA a quien actúa como plataforma) depende de la política del tenant de producción, que es decisión/despliegue humano pendiente (#15, cuenta de producto #348)."
+  },
+  "VT-SEC-BACK-001": {
+    "issue": "#348",
+    "razon": "Backups automáticos de datos críticos: es operación de infraestructura (volúmenes/scheduled jobs del despliegue). Nada en el código de la aplicación la ejecuta ni la puede simular: falta el despliegue con su política de respaldo y su evidencia de ejecución; se acredita con el humo autenticado en producción (#348, continúa #67)."
+  },
+  "VT-SEC-BACK-002": {
+    "issue": "#348",
+    "razon": "Probar la restauración de backups: requiere un backup real del entorno productivo y un proceso de restore supervisado por una persona, con evidencia fuera de este repositorio. Una prueba automatizada contra la base de pruebas no demuestra restauración de datos productivos; falta el ejercicio de recuperación documentado (segue de #348)."
+  },
+  "VT-SEC-CRYPT-001": {
+    "issue": "#348",
+    "razon": "Cifrado en tránsito en producción (TLS): depende del terminador del despliegue (Vercel/Railway) y su configuración, no del código. En local el compose deliberado usa HTTP entre contenedores; lo que falta es la verificación del despliegue real (PGSSLMODE y TLS del dominio, véase #178) con la plataforma en producción (#348)."
+  },
+  "VT-SEC-ADM-001": {
+    "issue": "#348",
+    "razon": "Acceso de soporte excepcional, justificado, temporal y auditado: es un proceso humano de gobernanza (quién autoriza, con qué justificación, por cuánto tiempo y quién revisa la bitácora). El sistema ya audita quién hace qué (audit_event.actor_identity) pero la excepción de soporte DV no existe como función del producto y su ejercicio real es operación de soporte, no prueba automática (cuenta de producto pendiente #348)."
+  },
+  "VT-SEC-VULN-001": {
+    "issue": "#348",
+    "razon": "Liberar V1.0 sin vulnerabilidades críticas conocidas: lo mide la puerta de release con pnpm audit sobre el árbol de dependencias (hallazgo histórico en #60), no una prueba de este repositorio; la decisión de bloquear o liberar con un hallazgo es humana y corresponde al gate de producto (#348). La mitad de la medición sí existe en repo —scripts/auditoria-dependencias.mjs (#319) corre `pnpm audit --audit-level=high` y falla si un aviso ignorado no está registrado en gobernanza/RIESGOS_ACEPTADOS.json o su revisión caducó—, pero aplicar ese resultado a la decisión de liberar la versión es la puerta del despliegue, no una aserción estable de la suite (la base de vulnerabilidades cambia en el tiempo; una prueba de comportamiento no puede fijarla)."
+  },
+  "VT-SEC-INT-001": {
+    "issue": "#348",
+    "razon": "Vincular credenciales de integración a ámbitos definidos: en V1.0 no existe la función de credenciales de integración por ámbito (no hay API keys, webhooks ni tokens de terceros con alcance configurable en la API; las únicas credenciales son las server-side de OIDC y del proveedor de IA, fuera del árbol y sin superficie de gestión). No hay nada que atar a un ámbito: falta la función y su diseño, decisión del dueño (#348)."
+  },
+  "VT-SEC-IAM-003": {
+    "issue": "#348",
+    "razon": "Exigir MFA para funciones privilegiadas y administrativas críticas: la exigencia efectiva del segundo factor se configura en la política del tenant del proveedor de identidad (Google como conexión social, ADR-069); es el bloqueo A6 y una decisión humana pendiente que este repositorio no puede tomar ni medir. La plataforma ya no miente sobre 2FA (postura-de-seguridad.test.ts fija que /admin/security responde «no se puede comprobar»), lo cual evita la afirmación falsa pero no demuestra la exigencia. Mismo fondo que VT-SEC-AUTH-001 (#348; issue histórica del bloqueo A6: #15)."
+  },
+  "VT-SEC-IAM-004": {
+    "issue": "#348",
+    "razon": "Acceso de soporte de Digital Ventures excepcional, temporal, justificado y auditado: el modo soporte (act-as) está cerrado a propósito por decisión del dueño del 05-09-2026 —de las cinco condiciones que VT-US-0017 exige (aprobación de un segundo responsable, temporalidad, justificación, notificación a la organización afectada, bitácora) dos no existen en el producto—, así que no hay función de soporte temporal cuyas cuatro propiedades pueda demostrar una prueba reproducible. Lo demostrable hoy (el intento se deniega sin fuga y los accesos privilegiados que sí existen quedan auditados) se ejecuta en apps/api/src/aceptacion/iam-seguridad-privilegios.test.ts bajo VT-SEC-IAM-005/006. Mismo fondo que VT-SEC-ADM-001 (#348)."
+  },
+  "VT-AI-GOV-005": {
+    "issue": "#94",
+    "razon": "Impedir cambios críticos de agentes directamente a producción sin pruebas y aprobación: la mitad del control existe en repo (el catálogo de agentes vive bajo migración, así que cambiarlo deja rastro; la puerta local falla con algo roto), pero la promoción con evaluación aprobada, aprobación humana nominal registrada y reversibilidad es un PROCESO de canalización: GitHub Actions está bloqueado por facturación (#94) y hoy la corre una persona a mano. Declarado en scripts/trazabilidad-declarada.mjs («es proceso»). Automatizar la aprobación humana nominal sería falsarla; falta la canalización ejecutándose en cada cambio."
+  },
+  "VT-AI-EVAL-001": {
+    "issue": "#348",
+    "razon": "Evaluar agentes de impacto relevante antes de producción: exige un conjunto dorado de casos esperados del cliente —un fixture propio no es oráculo; ya pasó en este proyecto con RUT generados por un script propio pasando por oráculo del módulo 11—, que es la misma dependencia externa documentada para VT-M12-RF-008 en scripts/trazabilidad-declarada.mjs («necesita algo de fuera»). La infraestructura de registro sí está (ai_interaction guarda proveedor, modelo y versión de prompt por invocación), pero sin el conjunto dorado aprobado por el cliente cualquier umbral mediría lo que el equipo cree que debería salir. Falta: conjunto dorado + decisión del dueño del umbral por agente."
+  },
+  "VT-NFR-DR-001": {
+    "issue": "#348",
+    "razon": "RPO ≤15 min en datos críticos: es una propiedad del alojamiento de la base y su política de copias (PITR/replicación con retardo monitoreado y alerta), no del código de esta aplicación —así está declarado en scripts/trazabilidad-declarada.mjs («no es código de esta aplicación», pareja de VT-SEC-BACK-001). Nada en el repositorio configura ni ejecuta la retención de WAL ni la réplica; la capacidad sólo se demuestra en la prueba de restauración del despliegue real, con la plataforma en producción (#348, continúa #67)."
+  },
+  "VT-NFR-DR-002": {
+    "issue": "#348",
+    "razon": "RTO ≤4 h del core: es un compromiso de operación que sólo se sabe cumplido ENSAYANDO la recuperación —un runbook con pasos y responsables y un ejercicio de recuperación cronometrado y registrado—, que es operación del entorno desplegado con sus volúmenes, dominio y base real (scripts/trazabilidad-declarada.mjs: «es proceso»; ver VT-TST-DR-001). Una prueba automatizada contra la base local no mide el tiempo de recuperación del servicio productivo; falta el ensayo documentado en el despliegue (#348)."
+  },
+  "VT-NFR-DR-003": {
+    "issue": "#348",
+    "razon": "Backups críticos automáticos acordes al RPO: es la misma carencia que VT-SEC-BACK-001 contada desde el objetivo de recuperación —copias programadas, cifradas, con historial y alerta de fallo, cosas que ejecuta la infraestructura del despliegue y que ningún código de este repositorio puede simular ni acreditar (no hay job de respaldo en el repo; scripts/trazabilidad-declarada.mjs: «no es código de esta aplicación»). Falta el despliegue con su política de respaldo y la evidencia de ejecución (#348, continúa #67)."
+  },
+  "VT-NFR-MAIN-003": {
+    "issue": "#94",
+    "razon": "Someter código de alto riesgo a revisión humana antes de producción: la revisión humana nominal no la puede imponer ni fingir un test automatizado —automatarla sería falsarla—; lo que la sostiene es la canalización (rama protegida + revisión registrada de una persona competente identificada en rutas de autorización, tenencia, datos personales, migraciones y despliegue), y GitHub Actions está bloqueado por facturación en esta cuenta (#94), con las gates corriendo a mano hoy. scripts/trazabilidad-declarada.mjs lo declara: «es proceso, y hoy no hay producción». Lo demostrable en repo (toda ruta declara su policy; nada llega al dominio sin ella) ya se ejerce en politicas-cableadas.test.ts; falta la canalización ejecutándose en cada cambio."
+  },
+  "VT-NFR-DEP-002": {
+    "issue": "#94",
+    "razon": "Impedir cambios ordinarios no trazados directamente en producción: el escenario prohibido es un acto sobre el ENTORNO productivo (escritura manual de código o configuración en producción fuera de la canalización), y no hay despliegue en este entorno contra el que ejecutar el caso negativo ni puerta que lo bloquee en cada push. La mitad del control existe en repo —la construcción es repetible desde migraciones numeradas y scripts/desplegar-api.sh estampa el commit de cada despliegue (#173, #237)—, pero la canalización que sólo promueve artefactos construidos desde rama protegida depende de GitHub Actions, bloqueado por facturación (#94); hoy la promoción la corre una persona a mano. Falta la canalización ejecutándose (#94)."
+  },
+  "VT-TST-DR-001": {
+    "issue": "#348",
+    "razon": "Ejecutar la prueba completa de backup y restore: requiere un backup real del entorno y un ejercicio de restauración supervisado por una persona, con evidencia fuera de este repositorio —una prueba automatizada contra la base de pruebas no demuestra la restauración del despliegue real (mismo fondo que VT-SEC-BACK-002 y VT-NFR-DR-002: «es proceso», scripts/trazabilidad-declarada.mjs). Lo que el código sí garantiza (migraciones numeradas reproducibles, construcción idempotente) no sustituye el ensayo de recuperación; falta el ejercicio documentado con la plataforma en producción (#348, continúa #67)."
+  },
+  "VT-TST-CORE-001": {
+    "issue": "#94",
+    "razon": "Ejecutar la smoke suite tras deployments relevantes: es una actividad del ENTORNO desplegado —corre contra la plataforma levantada por la canalización, no contra la base de pruebas de este repositorio—, y hoy no hay despliegue en este entorno: GitHub Actions está bloqueado por facturación (#94) y la promoción la corre una persona a mano, con el humo autenticado en producción pendiente de evidencia (#348, continúa #67). Lo ejecutable en repo (la suite entera verde antes de promover) ya corre en cada cambio; falta el despliegue con su smoke documentado tras cada promoción."
+  },
+  "VT-TST-GATE-001": {
+    "issue": "#94",
+    "razon": "Impedir release por calendario cuando exista bloqueo crítico: el caso negativo es una decisión de la puerta de release del ENTORNO (la canalización no promueve si hay bloqueo crítico abierto aunque el calendario diga sí), y esa puerta vive en la canalización, no en el código de este repositorio —ningún test local puede impedir ni permitir un release real—. Con GitHub Actions bloqueado por facturación (#94), la gate corre a mano y su evidencia reproducible queda atada a la canalización ejecutándose; la obligación humana de no liberar con bloqueo crítico no la puede automatizar una prueba sin falsarla."
+  },
+  "VT-REQ-GOV-001": {
+    "doc": "gobernanza/LEDGER.md",
+    "razon": "Prohibir cambios semánticos silenciosos después del Baseline: es una regla del PROCESO de gestión documental (change control sobre el DMR/MRR: qué cambió, quién lo aprobó y por qué), no una propiedad que el código de la aplicación ejecute ni pueda demostrar —la aplicación no contiene el DMR. Lo que el repositorio sí acredita es la bitácora append-only de la gobernanza (gobernanza/LEDGER.md: las entradas no se editan, se corrigen con una entrada nueva que cita la anterior) y el RTM trazado a definicion/ (VT-REQ-GOV-003, prueba dedicada); el control de que ningún cambio semántico ocurra sin registro es revisión humana del change control, seguimiento documental."
+  },
+  "VT-REQ-GOV-002": {
+    "doc": "gobernanza/LEDGER.md",
+    "razon": "Resolver formalmente ambigüedades significativas antes de implementar: es un acto humano de gobernanza —formular la ambigüedad, registrar la pregunta y cerrarla con una decisión del dueño antes de construir— que este repositorio acredita como práctica (gobernanza/LEDGER.md y gobernanza/DECISIONES_DUENO_*.md documentan preguntas P-## resueltas con decisión nominal antes de implementar, p. ej. L-214/#353), pero no es ejecutable como prueba: una suite no puede decidir si una ambigüedad era significativa ni si su resolución llegó antes que la implementación sin juicio humano. Se verifica en auditoría de gobernanza, no con un test."
+  },
+  "VT-REQ-GOV-006": {
+    "doc": "gobernanza/gates/",
+    "razon": "No declarar Baseline con open issues críticos que puedan alterar el producto: el caso negativo (declarar baseline pese a un bloqueo crítico abierto) es una decisión humana del gate de baseline sobre el proceso de definición —los artefactos del baseline viven en definicion/ (solo lectura para los agentes) y el control es la acta del gate, no una función del producto—. El repositorio guarda el precedente: G-F0 se cerró APPROVE_WITH_FINDINGS con los findings abiertos declarados (gobernanza/gates/G-F0.md), que es exactamente la disciplina que el requisito pide; una prueba automatizada no puede bloquear ni fingir una declaración de baseline."
+  },
+  "VT-REQ-PRI-001": {
+    "doc": "gobernanza/LEDGER.md",
+    "razon": "No diferir P0 únicamente para cumplir calendario: es una obligación del proceso de planificación —la prioridad P0 del baseline no se negocia por fecha; si un P0 no cabe, se mueve el alcance o la fecha con decisión del dueño registrada— y su verificación es documental (la traza de por qué cada P0 entró o se reordenó vive en LEDGER y actas de concilio), no una propiedad ejecutable: ningún test puede demostrar el motivo de una decisión de priorización. La presión real que la sostiene en repo es el trinquete de cobertura (tests/aceptacion/cobertura.test.mjs: un P0 sin cobertura pone la suite en rojo sin excepciones de calendario)."
+  },
+  "VT-REQ-BLD-001": {
+    "doc": "gobernanza/LEDGER.md",
+    "razon": "Que todo el backlog rastree al DMR o a una tarea técnica derivada justificada: la RTM y el backlog consolidado viven en definicion/ (solo lectura para los agentes) y la verificación es una revisión de trazabilidad del proceso de gobernanza —cada fila del backlog declara sus Requirements/Verification (definicion/03_Ejecucion/D1_Backlog/D1_Backlog_P0.csv) y la cobertura 1:1 se mide en tests/aceptacion—, pero comprobar que la justificación de cada tarea técnica derivada es válida requiere juicio humano sobre el contenido, no una aserción automática. Evidencia parcial ejecutable en VT-REQ-GOV-003 (los IDs de requisitos heredados siguen trazando al backlog)."
+  },
+  "VT-REQ-BLD-002": {
+    "doc": "gobernanza/LEDGER.md",
+    "razon": "Que todo componente crítico tenga responsable humano capaz de comprenderlo y mantenerlo: es una propiedad del equipo y del proceso de asignación de dueños (quien comprende y mantiene cada componente crítico), no del código —ningún test puede medir la competencia de una persona ni su existencia. Lo acreditable en repo es la práctica (cada módulo declara su dueño en cabeceras y actas de concilio; las decisiones del dueño quedan registradas en gobernanza/DECISIONES_DUENO_*.md y LEDGER.md); la verificación es revisión de gobernanza, no prueba ejecutable."
+  }
+}
