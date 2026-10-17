@@ -7,7 +7,7 @@ requisitos: `tests/aceptacion/requisitos.json` (baseline de `definicion/`,
 ANX-01 + ANX-02). El nombre del archivo conserva la fecha del encargo; este
 documento se regenera, no se edita a mano.
 
-**Recibo de comportamiento:** Corrida única del 17-10-2026 (candado scripts/candado-suite.mjs, base dedicada vt_postgres_acep :55433): API apps/api/src/aceptacion/ 25/25 ficheros, 152 tests en verde + 11 xfail (gobernanza/evidencia/sesion-kimi-2026-10-16/vitest-api-2026-10-17-r3.log); web apps/web/src/aceptacion 2/2 ficheros, 28/28 en verde (vitest-web-2026-10-17.log). Dos requisitos reparados en esta sesión: VT-BPM-010 (el escenario del Biobío se completa hasta invitación — la vista 0116 solo cuenta desafíos con collaboration_invitation) y el teardown de p1-procesos-bpm (DELETE de ai_interaction, FK ai_interaction_requested_by_fkey).
+**Recibo de comportamiento:** Corrida única del 17-10-2026 bajo candado de suite, sobre la base dedicada (127.0.0.1:55433): API — `vitest run src/aceptacion` en apps/api, 25/25 ficheros, 152 passed · 11 skipped (xfail documentados), log `gobernanza/evidencia/sesion-kimi-2026-10-16/vitest-api-2026-10-17-r3.log` · Web — `vitest run src/aceptacion` en apps/web, 2/2 ficheros, 28 passed, log `gobernanza/evidencia/sesion-kimi-2026-10-16/vitest-web-2026-10-17.log`.
 
 ## Resumen por prioridad
 
