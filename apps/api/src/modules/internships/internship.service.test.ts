@@ -12,6 +12,7 @@ import type { RequestContext } from "@vt/contracts";
 import {
   crearOportunidad,
   publicarOportunidad,
+  listarOportunidades,
   registrarPostulacion,
   seleccionarPostulacion,
   descartarPostulacion,
@@ -65,6 +66,7 @@ const base = (over: (sql: string) => unknown[] | null = () => null) => (sql: str
   if (/FROM internship_assignment/.test(sql))
     return [{ id: "as-1", application_id: "ap-1", status: "en_curso" }];
   if (/FROM person/.test(sql)) return [{ id: "p-1" }];
+  if (/FROM organization/.test(sql)) return [{ legal_name: "Agrícola Las Vegas Ltda." }];
   return [{ id: "x" }];
 };
 
@@ -108,6 +110,42 @@ describe("oportunidades (RF-001 a RF-004)", () => {
     await expect(
       publicarOportunidad(tx, ctx, "op-1", { applicationsCloseOn: "2026-10-31" }),
     ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
+  });
+
+  /*
+   * #400 — la convención de plataforma: la oportunidad viaja con
+   * `organizationName` resuelto, como desafíos, capacidades, matching y
+   * convenios. En las escrituras el `RETURNING *` no lo trae: lo añade
+   * `conOrganizacion`. En el listado viene del JOIN, con alias
+   * `organization_name`.
+   */
+  it("#400: crear devuelve la oportunidad con el nombre de la organización", async () => {
+    const tx = fakeTx(base());
+    const fila = await crearOportunidad(tx, ctx, {
+      kind: "practica",
+      title: "Práctica en packing",
+    });
+    expect(fila.organization_name).toBe("Agrícola Las Vegas Ltda.");
+  });
+
+  it("#400: publicar devuelve la oportunidad con el nombre de la organización", async () => {
+    const tx = fakeTx(base());
+    const fila = await publicarOportunidad(tx, ctx, "op-1", {
+      applicationsCloseOn: "2026-10-31",
+    });
+    expect(fila.organization_name).toBe("Agrícola Las Vegas Ltda.");
+  });
+
+  it("#400: el listado trae el nombre de la organización con alias organization_name", async () => {
+    const tx = fakeTx(base((sql) =>
+      /FROM internship_opportunity/.test(sql)
+        ? [{ ...oportunidad, organization_name: "Agrícola Las Vegas Ltda." }]
+        : null,
+    ));
+    const [fila] = await listarOportunidades(tx, ctx);
+    expect(fila!.organization_name).toBe("Agrícola Las Vegas Ltda.");
+    const sel = tx.calls.find((c) => c.sql.includes("FROM internship_opportunity"))!;
+    expect(sel.sql).toContain("AS organization_name");
   });
 });
 

@@ -33,7 +33,7 @@ type Row = Record<string, unknown>;
 const comoOportunidad = (f: Row) => ({
   id: f.id,
   organizationId: f.organization_id,
-  organizationName: f.legal_name ?? null,
+  organizationName: f.organization_name ?? null,
   kind: f.kind,
   title: f.title,
   description: f.description ?? null,

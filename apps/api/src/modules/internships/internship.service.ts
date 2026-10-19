@@ -113,6 +113,22 @@ const exigirOportunidadPropia = async (
   return fila!;
 };
 
+/**
+ * #400 — el nombre de la organización acompaña a la oportunidad, como en
+ * desafíos, capacidades, matching y convenios. Los `INSERT/UPDATE … RETURNING *`
+ * no lo traen, y la respuesta tiene que tener la misma forma venga de una
+ * lectura o de una acción. Mismo truco que `conOrganizacion` de
+ * challenge.service.
+ */
+const conOrganizacion = async (t: Tx, fila: Row): Promise<Row> => {
+  const org = rows(
+    await t.query(`SELECT legal_name FROM organization WHERE id = $1`, [
+      fila.organization_id,
+    ]),
+  )[0];
+  return { ...fila, organization_name: org?.legal_name ?? null };
+};
+
 /** RF-001 a RF-003. Nace en borrador: publicar es otro acto. */
 export const crearOportunidad = async (
   tx: Tx,
@@ -156,7 +172,7 @@ export const crearOportunidad = async (
       subjectType: input.subjectType ?? "organization",
       subjectId: String(input.subjectId ?? ctx.organizationId),
     });
-    return fila!;
+    return conOrganizacion(t, fila!);
   });
 
 export const publicarOportunidad = async (
@@ -190,7 +206,7 @@ export const publicarOportunidad = async (
       subjectType: "organization",
       subjectId: String(ctx.organizationId),
     });
-    return fila!;
+    return conOrganizacion(t, fila!);
   });
 
 /** Lo que se ve: la propia y las publicadas de las demás (política FOR SELECT). */
@@ -216,7 +232,7 @@ export const listarOportunidades = async (
   withTenantContext(tx, ctx, async (t) =>
     rows(
       await t.query(
-        `SELECT o.*, org.legal_name
+        `SELECT o.*, org.legal_name AS organization_name
            FROM internship_opportunity o
            JOIN organization org ON org.id = o.organization_id
           -- Desempate por id: ver capability.service. Sin el, paginar repite filas.
