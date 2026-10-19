@@ -31,6 +31,8 @@ const SID_TERCERA = "5f000000-0000-4000-8000-00000000f103"; // ni una cosa ni la
 
 interface Oportunidad {
   id: string;
+  organizationId: string;
+  organizationName: string | null;
   status: string;
   applicationsCloseOn: string | null;
 }
@@ -248,6 +250,12 @@ describe("M07: prácticas por HTTP", () => {
     const o = (await res.json()) as Oportunidad;
     oportunidad = o.id;
     expect(o.status).toBe("borrador");
+    // #400 — la convención de plataforma: el nombre de quien publica viaja
+    // resuelto en la oportunidad, no sólo su identificador.
+    expect(o.organizationId).toBe(ORG_AGRICOLA_LAS_VEGAS);
+    expect(o.organizationName, "el alta devuelve la oportunidad con organizationName").toBe(
+      "Agrícola Las Vegas Ltda.",
+    );
 
     const sinPlazo = await pedir(
       `/internships/opportunities/${oportunidad}/actions/publish`,
@@ -263,6 +271,10 @@ describe("M07: prácticas por HTTP", () => {
       { method: "POST", body: JSON.stringify({ applicationsCloseOn: enDias(30) }) },
     );
     expect(conPlazo.status).toBe(200);
+    expect(
+      ((await conPlazo.json()) as Oportunidad).organizationName,
+      "publicar devuelve la misma forma que el alta",
+    ).toBe("Agrícola Las Vegas Ltda.");
   });
 
   it("la publicada la ve otra organización, pero no la edita", async () => {
@@ -272,6 +284,11 @@ describe("M07: prácticas por HTTP", () => {
     expect(lista.some((o) => o.id === oportunidad), "una práctica que no se ve no se postula").toBe(
       true,
     );
+    // #400 — el listado también resuelve el nombre, igual que el alta.
+    expect(
+      lista.find((o) => o.id === oportunidad)!.organizationName,
+      "el listado devuelve la oportunidad con organizationName",
+    ).toBe("Agrícola Las Vegas Ltda.");
 
     const intruso = await pedir(
       `/internships/opportunities/${oportunidad}/actions/publish`,
