@@ -62,7 +62,6 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/services/organizations', async (o) => ({
   ...((await o()) as object),
   listarDirectorio: vi.fn(),
-  obtenerOrganizacion: vi.fn(),
 }));
 vi.mock('@/services/funding', async (o) => ({
   ...((await o()) as object),
@@ -93,6 +92,8 @@ vi.mock('@/services/platform', async (o) => ({
   getMetrics: vi.fn(),
   listOrganizationsAudit: vi.fn(),
   listMembershipsAudit: vi.fn(),
+  // #392: la ficha de administración la pide por la ruta de plataforma.
+  getOrganizationAsAdmin: vi.fn(),
 }));
 vi.mock('@/services/territorio', () => ({
   getRegiones: vi.fn(),
@@ -132,7 +133,7 @@ const fichaDeOrganizacion = {
 /** Todo responde bien y VACÍO. Cada caso rompe sólo lo que mide. */
 beforeEach(() => {
   vi.mocked(organizations.listarDirectorio).mockReset().mockResolvedValue({ filas: [], total: 0 });
-  vi.mocked(organizations.obtenerOrganizacion)
+  vi.mocked(platform.getOrganizationAsAdmin)
     .mockReset()
     .mockResolvedValue(fichaDeOrganizacion as never);
   vi.mocked(funding.listCalls).mockReset().mockResolvedValue({ convocatorias: [], total: 0 });
@@ -365,7 +366,7 @@ describe('un selector opcional que no carga lo dice, no desaparece', () => {
 
 describe('/admin/organizations/[id] — «no existe» no es «no se pudo leer»', () => {
   it('un 500 NO se pinta como «Organización no encontrada»', async () => {
-    vi.mocked(organizations.obtenerOrganizacion).mockRejectedValue(CAIDO);
+    vi.mocked(platform.getOrganizationAsAdmin).mockRejectedValue(CAIDO);
     const { container } = render(<AdminOrganizationDetailPage />);
     expect(await screen.findByText(/No se pudo cargar la ficha de esta organización/)).toBeDefined();
     expect(container.textContent ?? '').not.toMatch(/no encontrada|no existe/i);
@@ -373,7 +374,7 @@ describe('/admin/organizations/[id] — «no existe» no es «no se pudo leer»'
   });
 
   it('un 404 sí: dice que no existe, y no ofrece reintentar', async () => {
-    vi.mocked(organizations.obtenerOrganizacion).mockRejectedValue(NO_EXISTE);
+    vi.mocked(platform.getOrganizationAsAdmin).mockRejectedValue(NO_EXISTE);
     const { container } = render(<AdminOrganizationDetailPage />);
     expect(await screen.findByRole('heading', { name: /Organización no encontrada/ })).toBeDefined();
     expect(container.textContent ?? '').not.toMatch(/No se pudo cargar la ficha/);
@@ -381,7 +382,7 @@ describe('/admin/organizations/[id] — «no existe» no es «no se pudo leer»'
   });
 
   it('mientras carga lo dice en una región de estado', () => {
-    vi.mocked(organizations.obtenerOrganizacion).mockReturnValue(new Promise(() => {}));
+    vi.mocked(platform.getOrganizationAsAdmin).mockReturnValue(new Promise(() => {}));
     render(<AdminOrganizationDetailPage />);
     expect(screen.getByRole('status').textContent).toMatch(/Cargando organización/);
   });

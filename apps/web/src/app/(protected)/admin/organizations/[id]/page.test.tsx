@@ -1,13 +1,17 @@
 /**
- * #355, pieza (c) · La ficha de administración monta la sección de observación
- * del gobierno regional, fuera del formulario de la ficha, con el tipo que
- * dice la ficha y la organización de la RUTA.
+ * #355, pieza (c) + #392 · La ficha de administración monta la sección de
+ * observación del gobierno regional, fuera del formulario de la ficha, con el
+ * tipo que dice la ficha y la organización de la RUTA.
+ *
+ * #392: la ficha la pide a `GET /admin/organizations/:id`
+ * (`getOrganizationAsAdmin`), no a la ficha pública: quien administra sin
+ * membresías no tiene contexto que activar y la pública le responde 403.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import AdminOrganizationDetailPage from './page';
-import { obtenerOrganizacion } from '@/services/organizations';
+import { getOrganizationAsAdmin } from '@/services/platform';
 import { getRegionalObservation } from '@/services/platform';
 
 expect.extend(toHaveNoViolations);
@@ -16,8 +20,8 @@ vi.mock('next/navigation', () => ({ useParams: () => ({ id: 'org-gore' }) }));
 vi.mock('@/contexts/SessionContext', () => ({
   useSession: () => ({ session: { platformAdmin: true, activeContext: null } }),
 }));
-vi.mock('@/services/organizations', () => ({ obtenerOrganizacion: vi.fn() }));
 vi.mock('@/services/platform', () => ({
+  getOrganizationAsAdmin: vi.fn(),
   updateOrganizationAdmin: vi.fn(),
   getRegionalObservation: vi.fn(),
   grantRegionalObservation: vi.fn(),
@@ -45,11 +49,17 @@ const FICHA = {
 };
 
 beforeEach(() => {
-  vi.mocked(obtenerOrganizacion).mockReset().mockResolvedValue(FICHA as never);
+  vi.mocked(getOrganizationAsAdmin).mockReset().mockResolvedValue(FICHA as never);
   vi.mocked(getRegionalObservation).mockReset().mockResolvedValue({ current: null, declaredRegion: 'Ñuble' });
 });
 
-describe('#355 (c) · ficha de administración de una organización', () => {
+describe('#355 (c) + #392 · ficha de administración de una organización', () => {
+  it('la ficha la pide por la ruta de plataforma (#392), con la organización de la ruta', async () => {
+    render(<AdminOrganizationDetailPage />);
+    await screen.findByRole('button', { name: 'Guardar cambios' });
+    expect(getOrganizationAsAdmin).toHaveBeenCalledWith('org-gore');
+  });
+
   it('monta la sección, fuera del formulario, y lee el estado de la organización de la ruta', async () => {
     render(<AdminOrganizationDetailPage />);
     const seccion = await screen.findByRole('region', {
@@ -66,7 +76,7 @@ describe('#355 (c) · ficha de administración de una organización', () => {
   });
 
   it('con una organización que no es del Estado, la sección no se muestra ni se pide (H3)', async () => {
-    vi.mocked(obtenerOrganizacion).mockResolvedValue({ ...FICHA, kind: 'empresa' } as never);
+    vi.mocked(getOrganizationAsAdmin).mockResolvedValue({ ...FICHA, kind: 'empresa' } as never);
     render(<AdminOrganizationDetailPage />);
     await screen.findByRole('button', { name: 'Guardar cambios' });
     expect(screen.queryByRole('region', { name: 'Observa las necesidades convertidas de su región' })).toBeNull();
