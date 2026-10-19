@@ -7765,6 +7765,11 @@ components:
           type: boolean
           readOnly: true
           description: "true si la última invitación de este candidato es una que la organización activa se hizo a sí misma (la capacidad es suya): ahí es también la invitada, y es la única invitación que responde desde esta lista, en POST /collaboration-invitations/{id}/actions/respond, como invitada. Por las demás responde la otra organización (I-19, #357: quien invita recibe 403). false si la invitación es a otra organización o si no hay invitación. Sale de invited_organization_id, que sella el motor al invitar. «Sí misma» es la organización que LEE la lista (#352): para la Secretaría Técnica que lee los candidatos del desafío de otra organización (0095, #351) una invitación de la dueña a sí misma es false —la responde la dueña—, y sólo es true si la invitada es la propia Secretaría Técnica. Lo trae GET /challenges/{id}/candidates; en las respuestas de una acción sobre el candidato va false"
+        offeredByManager:
+          type: boolean
+          nullable: true
+          readOnly: true
+          description: "Sólo en el listado; en las respuestas de una acción sobre el candidato va null (#384, I-33, opción B; concilio del 15-10-2026). true si la capacidad de este candidato es de la MISMA organización que gestiona el matching del desafío —la Secretaría Técnica es también la oferente—: el dueño de la capacidad es operador, declara la misma región que la dueña del desafío y no es la dueña (regla territorial de la 0095). Lo calcula el servidor; la pantalla no lo deduce. Visible y sin bloqueo: la empresa decide con este dato en pantalla, y ninguna acción de la fila cambia. Para quien gestiona su propio desafío es false aunque la capacidad sea suya: allí «invitación a sí misma» es invitationToOwnOrganization"
         createdAt: {type: string, format: date-time}
     CollaborationInvitation:
       type: object
