@@ -455,6 +455,19 @@ export async function snapshotOperacional(tx: Tx, ctx: RequestContext): Promise<
     //
     // El desempate por nombre hace el orden determinista: `agruparBajoUmbral`
     // elige por posición cuando hay empate.
+    //
+    // EL TOTAL DEL MES VIAJA EN ESTA MISMA RESPUESTA: M-03 publica su numerador
+    // y es la suma exacta de estas celdas (misma tabla, misma ventana), y el
+    // denominador de M-05 también. Con S publicada, la resta contra las celdas
+    // visibles da la suma escondida, y el resto publica además su n (`celdas`):
+    // con S = n·(k−1) las celdas escondidas salen exactas. No se cambia porque
+    // el snapshot es del propio contexto (quien lo lee puede recontar cada celda
+    // desde su listado de necesidades, que lleva `communeCut`) y el diseño «las
+    // M-xx se publican con `bajoUmbral` como aviso» está ratizado. El análisis
+    // completo es el inventario de #395 §3 (docs/architecture/
+    // INVENTARIO_SMALL_N_TOTALES_395.md): si este artefacto deja algún día de
+    // ser propio contexto, la regla a aplicar es la de la 0116 — el total sólo
+    // sale si no hay celdas escondidas.
     const terrRows = rows(
       await t.query(
         `SELECT COALESCE(c.nombre, NULLIF(TRIM(n.territory), ''), 'Sin territorio') AS territorio,

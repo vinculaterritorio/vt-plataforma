@@ -361,6 +361,30 @@ describe("GET /network: la red de vínculos del contexto", () => {
     }
   });
 
+  /*
+   * #395 — el contrato NO publica un total de las celdas de `byRegion`. Si un
+   * día un campo nuevo (p. ej. «totalOrganizaciones») suma esas celdas junto a
+   * las suprimidas, la supresión complementaria se despeja por cotas con sólo
+   * leer esta respuesta, y este caso tiene que pararlo y mandarlo al
+   * inventario de #395 (docs/architecture/INVENTARIO_SMALL_N_TOTALES_395.md).
+   * `totalVinculos` cuenta aristas del tenant y `nodes` sólo las organizaciones
+   * con aristas devueltas: ninguno es la suma del territorio.
+   */
+  it("byRegion: la respuesta no trae ningún campo que totalice el territorio (#395)", async () => {
+    const crudo = (await (await pedir(SID_UNACH)).json()) as Record<string, unknown>;
+    expect(Object.keys(crudo).sort()).toEqual([
+      "byRegion",
+      "edges",
+      "nodes",
+      "realzaCobertura",
+      "totalVinculos",
+      "truncado",
+      "umbralSmallN",
+    ]);
+    expect(typeof crudo.totalVinculos).toBe("number");
+    expect(Array.isArray(crudo.nodes)).toBe(true);
+  });
+
   it("byRegion: VT_SMALL_N_THRESHOLD=1 no rebaja k; =7 lo endurece", async () => {
     const previo = process.env.VT_SMALL_N_THRESHOLD;
     try {

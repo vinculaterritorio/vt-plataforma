@@ -28,6 +28,21 @@
  *
  * Quien necesite otro valor por debajo de 5 no lo cambia aquí: es una decisión
  * del dueño (P-16) y se registra antes.
+ *
+ * ──────────────────────────────── LA GARANTÍA NO CUBRE UN TOTAL CONOCIDO (#395)
+ *
+ * Lo que estas funciones garantizan es que lo escondido reúne dos o más celdas
+ * que suman al menos k (o no se publica nada). ESO NO BASTA si quien lee
+ * conoce la SUMA de lo escondido: cada celda escondida vale menos de k, así
+ * que con n escondidas y suma S conocida, cada una queda acotada entre
+ * S−(n−1)(k−1) y k−1, y con S = n·(k−1) salen exactas (medido en la 0116:
+ * 4/4/4/4 con total 16 publicado → las cuatro celdas exactas). Ninguna de las
+ * dos funciones PUBLICA un total; el agujero sólo se abre si quien las llama
+ * publica junto a las celdas una cifra que sea su suma. Regla para ese caso,
+ * la corregida de la 0116: el total sólo se publica si no hay ninguna celda
+ * escondida. El inventario de cada llamador y dónde se conoce cada total está
+ * en `docs/architecture/INVENTARIO_SMALL_N_TOTALES_395.md`; la aritmética del
+ * agujero, medida contra estas funciones, en `small-n.test.ts` («#395 · cotas»).
  */
 
 /** k decidido por el dueño (P-16, #245). No se reparte como literal: se importa. */
@@ -72,6 +87,11 @@ export function celdaPublicable(n: number, k: number): number | null {
  *
  * Con cero escondidas no hay nada que proteger. Si se acaban las publicadas,
  * queda todo escondido: no hay con qué complementar.
+ *
+ * La garantía no cubre un total conocido por otra vía: con la suma S de lo
+ * escondido publicada, cada celda queda acotada (S = n·(k−1) las revela
+ * exactas). Ver la cabecera del fichero y #395 antes de publicar un total
+ * junto a la salida.
  */
 export function suprimirConComplemento<T extends { total: number }>(
   celdas: readonly T[],
@@ -109,6 +129,13 @@ export function suprimirConComplemento<T extends { total: number }>(
  * `total: null`: existe, y no se dice cuánto.
  *
  * `resto` es `null` cuando ninguna celda queda bajo k.
+ *
+ * El `resto` publica `celdas` (n) y, cuando puede, `total` (S): son las dos
+ * piezas con las que, si S llega a ser conocible por otra vía, cada celda del
+ * grupo queda acotada (S = n·(k−1) las revela exactas). Hoy la única usuaria es
+ * el snapshot de la propia organización, donde esa suma ya se puede recontar
+ * desde el listado de necesidades; ver #395 y el inventario citado en la
+ * cabecera del fichero antes de reutilizarlo junto a un total.
  */
 export function agruparBajoUmbral<T extends { total: number }>(
   celdas: readonly T[],
