@@ -53,6 +53,7 @@ const ESPERADO: Record<string, 2 | 3> = {
   'components/InternshipsList.tsx': 2, // /internships: PageHeader
   'components/KnowledgeRepository.tsx': 2, // /knowledge: PageHeader
   'components/ProjectsList.tsx': 2, // /projects: PageHeader
+  'components/ProcesosObservadosList.tsx': 2, // /procesos: PageHeader
   'components/SinContexto.tsx': 2, // su propio PageHeader
   'components/TrainingGaps.tsx': 3, // /training: <h2>Brechas formativas</h2>
   'components/TrainingOffers.tsx': 3, // /training: <h2>Oferta formativa</h2>

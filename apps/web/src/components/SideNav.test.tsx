@@ -262,6 +262,72 @@ describe('la dirección 40 · acción primaria y tarjeta de contexto', () => {
   });
 });
 
+/**
+ * La bandeja de procesos de la región (#331). La ve el gobierno regional —
+ * gestor regional en una organización `estado` (I-2/I-3/I-4)— y nadie más:
+ * la Secretaría Técnica comparte el rol pero no la fila de la tabla del dueño.
+ */
+describe('procesos de la región — la puerta del gobierno regional (#331)', () => {
+  const GORE: SesionDePrueba = {
+    displayName: 'Paola Soto',
+    activeContext: {
+      organizationId: 'org-gore',
+      organizationName: 'Gobierno Regional de Ñuble',
+      organizationKind: 'estado',
+      role: 'gestor_regional',
+    },
+    platformAdmin: false,
+  };
+
+  it('gestor regional en un organismo del Estado la ve, bajo Territorio', () => {
+    sesion = GORE;
+    render(<SideNav />);
+    const enlace = within(nav()).getByRole('link', { name: 'Procesos de la región' });
+    expect(enlace.getAttribute('href')).toBe('/procesos');
+  });
+
+  it('la Secretaría Técnica —el MISMO rol en una organización operador— no la ve (I-2)', () => {
+    sesion = {
+      ...GORE,
+      activeContext: { ...GORE.activeContext!, organizationKind: 'operador' },
+    };
+    render(<SideNav />);
+    expect(within(nav()).queryByRole('link', { name: 'Procesos de la región' })).toBeNull();
+  });
+
+  it.each(['representante_empresarial', 'gestor_institucional'])(
+    'otro rol (%s), aunque la organización sea del Estado: no la ve',
+    (rol) => {
+      sesion = {
+        ...GORE,
+        activeContext: { ...GORE.activeContext!, role: rol },
+      };
+      render(<SideNav />);
+      expect(within(nav()).queryByRole('link', { name: 'Procesos de la región' })).toBeNull();
+    },
+  );
+
+  it('gestor regional en otra organización (empresa, universidad): no la ve', () => {
+    for (const tipo of ['empresa', 'universidad']) {
+      sesion = {
+        ...GORE,
+        activeContext: { ...GORE.activeContext!, organizationKind: tipo },
+      };
+      const { unmount } = render(<SideNav />);
+      expect(within(nav()).queryByRole('link', { name: 'Procesos de la región' })).toBeNull();
+      unmount();
+    }
+  });
+
+  it('si el API no manda el tipo de la organización, no se ofrece — y el resto del menú sigue', () => {
+    const { organizationKind: _sinTipo, ...contextoSinTipo } = GORE.activeContext!;
+    sesion = { ...GORE, activeContext: contextoSinTipo };
+    render(<SideNav />);
+    expect(within(nav()).queryByRole('link', { name: 'Procesos de la región' })).toBeNull();
+    expect(within(nav()).getAllByRole('link').length).toBeGreaterThan(0);
+  });
+});
+
 describe('administrar membresías tiene puerta de menú (#255)', () => {
   // Desde #342 (decisión del dueño, L-196) ningún rol de organización administra
   // su organización: la puerta es de la administración de la plataforma, y sólo
