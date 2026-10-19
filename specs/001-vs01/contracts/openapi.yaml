@@ -6324,6 +6324,22 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [admin]
+      operationId: getOrganizationAsAdmin
+      summary: Ficha completa de una organización para quien administra la plataforma (sin contexto de inquilino)
+      description: Misma forma de respuesta que `GET /organizations/{id}` (la ficha pública), pero bajo `platform.admin` y sin exigir contexto activo — quien administra sin membresías no tiene ninguno que activar (#392). Va aquí y no como excepción de alcance en la ruta pública porque la edición y la observación regional de la misma ficha ya viven bajo `/admin/organizations/{id}`.
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Ficha (OrganizationProfile)
+          content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationProfile"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404":
+          description: No está en el directorio o el id no es uuid — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
     patch:
       tags: [admin]
       operationId: updateOrganizationAsAdmin

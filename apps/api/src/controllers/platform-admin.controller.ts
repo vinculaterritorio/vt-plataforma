@@ -40,6 +40,7 @@ import { RequirePolicy } from "../guards/policy.guard";
 import { MIN_NOMBRE_LEGAL_ORGANIZACION } from "@vt/contracts";
 import { requireCtx, domainCtx } from "./support";
 import { resolveIdentity } from "../db/identity.repository";
+import { isUuid } from "../db/membership.repository";
 import { registrarEvento } from "../modules/audit/audit.service";
 import {
   contarSesionesAbiertas,
@@ -997,6 +998,85 @@ export class PlatformAdminController {
   @RequirePolicy("platform.admin")
   async organizationsAudit(@Req() req: Request) {
     return comoPlataforma(req, (tx) => listOrganizationsAdmin(tx, 1, 100));
+  }
+
+  /**
+   * #392: la ficha completa de una organización para quien administra la
+   * plataforma, SIN contexto de inquilino. La pantalla
+   * `admin/organizations/[id]` pedía esta ficha a `GET /organizations/:id`,
+   * que exige contexto activo (`organization.view`): quien administra la
+   * plataforma sin membresías no tiene ninguno que activar y recibía 403
+   * «Activa un contexto para continuar», con la ficha —y la sección de
+   * observación regional de #355, que vive en esta pantalla y tampoco exige
+   * contexto— fuera de su alcance (H5 del CONTRA de #355).
+   *
+   * Va AQUÍ y no como una excepción de alcance en `GET /organizations/:id`
+   * porque el patrón del repo son las RUTAS de plataforma, no los alcances
+   * cruzados: la edición de esta ficha ya vive en
+   * `PATCH /admin/organizations/:id` y su observación regional en
+   * `GET /admin/organizations/:id/regional-observation`, ambas bajo
+   * `platform.admin` y sin `exigirContexto`. Leer la ficha es la tercera
+   * cara del mismo dado: misma authority, misma familia de rutas.
+   *
+   * La `organization` no lleva RLS —son las tablas con `organization_id` las
+   * forzadas—, así que basta `withTx` como en `GET /admin/organizations`.
+   * El SELECT es el de la ficha pública: misma forma de respuesta
+   * (`OrganizationProfile`), misma resolución de región por catálogo. 404 con
+   * el mismo cuerpo que la ficha pública cuando el id no es uuid o no existe:
+   * «no existe» y «no se pudo leer» no son lo mismo (#310).
+   *
+   * OJO AL ORDEN: esta ruta se declara DESPUÉS de `organizations/audit` a
+   * propósito. Express registra en orden de declaración y
+   * `/admin/organizations/audit` es de dos segmentos: si `:id` se registrara
+   * antes, «audit» casaría como id y el listado respondería 404. El caso de
+   * regresión va en `ficha-de-administracion-http.test.ts`.
+   */
+  @Get("organizations/:id")
+  @RequirePolicy("platform.admin")
+  async fichaDeOrganizacion(@Param("id") id: string, @Req() req: Request) {
+    const noExiste = () =>
+      new NotFoundException({
+        error: {
+          code: "VT_NOT_FOUND",
+          message: "Esa organización no está en el directorio.",
+          correlationId: cid(req),
+        },
+      });
+    // Un id que no es uuid se responde 404 y no se manda a la base: el cast
+    // `$1::uuid` reventaría con 22P02 y el cliente vería un 500 donde lo que
+    // pasa es que pidió algo que no existe. (Mismo criterio que la ficha pública.)
+    if (!isUuid(id)) throw noExiste();
+    const filas = await withTx((tx) =>
+      tx.query(
+        `SELECT o.id, o.legal_name, o.kind, o.abbreviation,
+                COALESCE(r.nombre_corto, o.region) AS region,
+                c.nombre AS comuna, o.comuna_cut,
+                o.email, o.website, o.description, o.created_at, o.updated_at
+           FROM organization o
+           LEFT JOIN comuna c ON c.cut = o.comuna_cut
+           LEFT JOIN region r ON r.codigo = c.region_codigo
+          WHERE o.id = $1::uuid`,
+        [id],
+      ),
+    );
+    const fila = (Array.isArray(filas) ? filas : [])[0] as
+      | Record<string, unknown>
+      | undefined;
+    if (!fila) throw noExiste();
+    return {
+      id: fila.id,
+      legalName: fila.legal_name,
+      kind: fila.kind,
+      abbreviation: fila.abbreviation ?? null,
+      region: fila.region ?? null,
+      comuna: fila.comuna ?? null,
+      comunaCut: fila.comuna_cut ?? null,
+      email: fila.email ?? null,
+      website: fila.website ?? null,
+      description: fila.description ?? null,
+      createdAt: fila.created_at,
+      updatedAt: fila.updated_at,
+    };
   }
 
   /** Membresías de todas las organizaciones. Primera página de 100, ver nota. */

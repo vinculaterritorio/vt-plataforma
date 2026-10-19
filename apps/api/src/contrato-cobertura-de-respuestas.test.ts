@@ -113,7 +113,15 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         DERIVADO de la cifra anterior; si la corrida completa imprime otra,
  *         manda la que imprima.
  */
-const VALIDADAS = 205;
+/*
+ *   206 · 19-10-2026 (#392): SUBE con una operación nueva,
+ *         `GET /admin/organizations/{id}` (`getOrganizationAsAdmin`), la ficha
+ *         completa de administración sin contexto de inquilino; validada con
+ *         filas por `ficha-de-administracion-http.test.ts`. De 217: 206 + 6 + 5.
+ *         DERIVADO de la cifra anterior; si la corrida completa imprime otra,
+ *         manda la que imprima.
+ */
+const VALIDADAS = 206;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;
