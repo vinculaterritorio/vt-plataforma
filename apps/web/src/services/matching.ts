@@ -60,6 +60,14 @@ export interface MatchCandidate {
    * API anterior al 14-10-2026: entonces no se ofrece responder.
    */
   invitationToOwnOrganization?: boolean;
+  /**
+   * #384 (I-33, opción B). La capacidad de este candidato es de la MISMA
+   * organización que gestiona el matching del desafío: «la Secretaría Técnica
+   * es también la oferente». Lo calcula el servidor (ADR-026): la pantalla no
+   * lo deduce de nombres. `null` en la respuesta de una acción; ausente con un
+   * API anterior al 19-10-2026: entonces no se pinta la marca.
+   */
+  offeredByManager?: boolean | null;
   createdAt: string;
 }
 
