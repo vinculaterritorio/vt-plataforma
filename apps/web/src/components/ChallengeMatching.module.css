@@ -111,3 +111,20 @@
   font-size: var(--vt-type-ui);
   color: var(--vt-sem-text-secondary);
 }
+
+/*
+ * #384 (I-33, opción B): la marca de que la Secretaría Técnica es también la
+ * oferente del candidato. Misma familia que el aviso de «a dónde vuelve» de
+ * CapabilitiesSearch: superficie de advertencia con borde grueso al inicio,
+ * que es «decide con este dato», no «algo falló». Sólo tokens.
+ */
+.marcaDeLaSecretaria {
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-fb-warning-text);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid transparent;
+  border-inline-start-width: var(--vt-border-thick);
+  border-color: var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-md);
+  padding: var(--vt-space-sm) var(--vt-space-md);
+}

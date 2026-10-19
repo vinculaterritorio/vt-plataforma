@@ -696,13 +696,30 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
       }),
       201,
     );
+    // #384 (I-33, opción B). En la respuesta de UNA ACCIÓN la marca no se
+    // calcula: va `null`, como `capabilityVisible`. La decide el listado.
+    expect((creado as Candidato & { offeredByManager: boolean | null }).offeredByManager).toBeNull();
     // #353: mientras está PROPUESTO la empresa no lo ve (L-214)…
     const antes = await ok<Candidato[]>(await pedir(`/challenges/${p}/candidates`, SID_EMPRESA));
     expect(antes.map((k) => k.id)).not.toContain(creado.id);
     // …y cuando la Secretaría Técnica lo pasa a la lista corta, sí, con su capacidad.
     await ok(await enviar(`/match-candidates/${creado.id}/actions/shortlist`, SID_OPERADOR));
-    const despues = await ok<Candidato[]>(await pedir(`/challenges/${p}/candidates`, SID_EMPRESA));
+    type ConMarca = Candidato & { offeredByManager: boolean | null };
+    const despues = await ok<ConMarca[]>(await pedir(`/challenges/${p}/candidates`, SID_EMPRESA));
     expect(despues.find((k) => k.id === creado.id)).toMatchObject({ status: "en_shortlist", capabilityId: capOperadorCompartida });
+    /*
+     * #384 (I-33, opción B): la empresa ve la marca —la Secretaría Técnica es
+     * también la oferente— en el candidato de la capacidad propia, y NO la ve
+     * en el de la universidad. La ST, que gestiona, la ve igual: la calcula el
+     * servidor para quien lee, no quien pregunta.
+     */
+    expect(despues.find((k) => k.id === creado.id)!.offeredByManager, "la empresa ve la marca en la capacidad propia de la ST").toBe(true);
+    expect(
+      despues.find((k) => k.id === candidatoDeLaST)!.offeredByManager,
+      "con una capacidad ajena no hay marca",
+    ).toBe(false);
+    const deLaST = await ok<ConMarca[]>(await pedir(`/challenges/${p}/candidates`, SID_OPERADOR));
+    expect(deLaST.find((k) => k.id === creado.id)!.offeredByManager, "la ST también la ve en su gestión").toBe(true);
   });
 
   /*
@@ -772,6 +789,103 @@ describe("M04: la Secretaría Técnica gestiona el matching de los desafíos pub
     // Y la lectura de la capacidad sigue cerrada para ella.
     const lectura = await pedir(`/capabilities/${capInterna}`, SID_OPERADOR);
     expect(lectura.status).toBe(404);
+  });
+
+  /*
+   * #384 (I-33, opción B; concilio del 15-10-2026). La Secretaría Técnica se
+   * propone, invita y acepta a sí misma una capacidad propia: ninguna de las
+   * tres cosas se bloquea, y la MARCA —«la Secretaría Técnica es también la
+   * oferente»— la ve la empresa en su lista corta y junto a la invitación. El
+   * CONTRA condicionó la opción B a que la empresa tenga un punto de decisión
+   * DESPUÉS de ver la marca: aquí decide cerrando su propio desafío, y el API
+   * responde 200 — la marca no introduce un 409 que la prevenga. El recorrido
+   * va sobre un desafío nuevo, para no tocar el `p` que siguen usando las
+   * demás pruebas.
+   */
+  it("#384 (I-33, opción B): la Secretaría Técnica se propone, invita y se acepta a sí misma una capacidad propia; la empresa ve la marca y decide después, con la transición abierta", async () => {
+    const desafio = await desafioHasta("Suelo y riego del predio", "published");
+
+    // La ST propone SU capacidad compartida (hoy: «sin regla por ahora», #351 H2).
+    const candidato = (
+      await ok<Candidato>(
+        await enviar(`/challenges/${desafio}/candidates`, SID_OPERADOR, {
+          capabilityId: capOperadorCompartida,
+          origin: "manual",
+          rationale: FUNDAMENTO,
+        }),
+        201,
+      )
+    ).id;
+    await ok(await enviar(`/match-candidates/${candidato}/actions/shortlist`, SID_OPERADOR));
+
+    type ConMarca = Candidato & { offeredByManager: boolean | null };
+    // La empresa ve la marca en su lista corta.
+    const deLaEmpresa = await ok<ConMarca[]>(await pedir(`/challenges/${desafio}/candidates`, SID_EMPRESA));
+    expect(deLaEmpresa.find((k) => k.id === candidato)!.offeredByManager, "la empresa ve la marca en su lista corta").toBe(true);
+
+    // La ST invita: la invitada es ella misma, la oferente. Y se acepta a sí
+    // misma: la transición sigue abierta (200), sin bloqueo por la marca.
+    const invitacion = await ok<Invitacion>(
+      await enviar(`/match-candidates/${candidato}/actions/invite`, SID_OPERADOR, {}),
+      201,
+    );
+    expect(
+      await filaDeLaEmpresa<{ invited_organization_id: string }>(
+        `SELECT invited_organization_id FROM collaboration_invitation WHERE id = $1`,
+        [invitacion.id],
+      ),
+    ).toEqual({ invited_organization_id: OPERADOR });
+    const respondida = await ok<{ status: string; respondedBy: string }>(
+      await enviar(`/collaboration-invitations/${invitacion.id}/actions/respond`, SID_OPERADOR, { response: "aceptada" }),
+    );
+    expect(respondida).toMatchObject({ status: "aceptada", respondedBy: "invited" });
+
+    // Y la empresa ve la marca JUNTO a la invitación aceptada.
+    const otraVez = await ok<ConMarca[]>(await pedir(`/challenges/${desafio}/candidates`, SID_EMPRESA));
+    expect(otraVez.find((k) => k.id === candidato)).toMatchObject({
+      offeredByManager: true,
+      invitationStatus: "aceptada",
+    });
+
+    // El punto de decisión de la empresa sigue abierto tras ver la marca: cierra
+    // su desafío y el API responde 200. Lo que decide la empresa, con el dato
+    // en pantalla, no lo bloquea la marca.
+    await ok(
+      await enviar(`/challenges/${desafio}/actions/close`, SID_EMPRESA, {
+        reason: "Prefiere un equipo sin conflicto de interés.",
+      }),
+    );
+
+    // Los cuatro actos quedan en la bitácora de la ST con la MISMA persona y la
+    // marca `selfOffer` — la issue lo preguntaba: una sola persona puede hacer
+    // las tres cosas, y ahora la bitácora lo deja explícito.
+    const eventos = await migrador.comoOrg<{
+      event_type: string;
+      actor_identity: string;
+      detail: Record<string, unknown>;
+    }>(
+      OPERADOR,
+      `SELECT event_type, actor_identity, detail
+         FROM audit_event
+        WHERE organization_id = $1 AND subject_id = $2
+          AND event_type IN ('MatchCandidateProposed', 'MatchCandidateShortlisted',
+                             'CollaborationInvitationSent', 'CollaborationInvitationAnswered')
+        ORDER BY occurred_at, id`,
+      [OPERADOR, desafio],
+    );
+    expect(eventos.rows.map((e) => e.event_type)).toEqual([
+      "MatchCandidateProposed",
+      "MatchCandidateShortlisted",
+      "CollaborationInvitationSent",
+      "CollaborationInvitationAnswered",
+    ]);
+    for (const e of eventos.rows) {
+      expect(e.actor_identity, e.event_type).toBe(PERSONA_OPERADOR);
+      expect(e.detail.selfOffer, `${e.event_type} lleva la marca`).toBe(true);
+    }
+
+    // Otra empresa no ve nada: el mismo 404 de siempre.
+    expect((await pedir(`/challenges/${desafio}/candidates`, SID_OTRA_EMPRESA)).status).toBe(404);
   });
 
   // -------------------------------------------------------------------------
