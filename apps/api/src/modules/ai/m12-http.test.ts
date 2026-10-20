@@ -181,7 +181,7 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
   });
 
   afterAll(async () => {
-    await habilitarAgente(true).catch(() => undefined);
+    await habilitarAgente(true);
     // El dueño de la tabla sí puede borrar; la aplicación no (0022). Sólo lo
     // de esta corrida, y por id exacto.
     for (const [org, id] of [
@@ -190,15 +190,13 @@ describe("M12 — IA por HTTP real (RF-002, RF-003, RF-005)", () => {
     ] as const) {
       if (!id) continue;
       await migrador
-        .comoOrg(org, "DELETE FROM ai_interaction WHERE subject_id = $1", [id])
-        .catch(() => undefined);
-      await migrador.comoOrg(org, "DELETE FROM need WHERE id = $1", [id]).catch(() => undefined);
+        .comoOrg(org, "DELETE FROM ai_interaction WHERE subject_id = $1", [id]);
+      await migrador.comoOrg(org, "DELETE FROM need WHERE id = $1", [id]);
     }
     await migrador
       .comoOrg(ORG_UNACH, "DELETE FROM ai_interaction WHERE subject_id = $1", [
         NEED_FRAMBUESA_UNACH,
-      ])
-      .catch(() => undefined);
+      ]);
     await migrador.end();
     await app.close();
     await closePool();
