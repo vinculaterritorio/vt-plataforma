@@ -1,7 +1,7 @@
 -- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
 -- la 0107 (#374), de la 0108 (#375), de la 0109 y la 0110 (#377) y de la
 -- 0111 (#314 grupo 2), de la 0112 (#355), de la 0113 (#388), de la 0114
--- (#314 grupo 4c), de la 0115 (#391) y de la 0116 (#331), en
+-- (#314 grupo 4c), de la 0115 (#391), de la 0116 (#331) y de la 0117 (#332), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
