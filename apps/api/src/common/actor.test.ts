@@ -40,13 +40,22 @@ const PREDICADOS = {
 
 describe("common/actor — el predicado de actor, en un solo sitio", () => {
   it("cada actor se reconoce con el rol de SU tipo, y sólo uno de los cuatro predicados responde", () => {
-    for (const tipo of TIPOS_DE_ORGANIZACION) {
+    // Los cuatro predicados existen porque un COMPORTAMIENTO los pidió (ST
+    // revisa, el Estado observa…). `territorial` (#005, 0118) todavía no:
+    // hasta que una conducta lo nombre, no es ninguno de los cuatro — igual
+    // que esGobiernoRegional llegó cuando la observación lo pidió (#355).
+    for (const tipo of ["empresa", "universidad", "operador", "estado"] as const) {
       const c = ctx({ organizationKind: tipo, role: ROL_POR_TIPO_DE_ORGANIZACION[tipo] });
       const verdaderos = Object.entries(PREDICADOS)
         .filter(([, es]) => es(c))
         .map(([nombre]) => nombre);
       expect(verdaderos, `${tipo} con ${c.role}`).toEqual([tipo]);
     }
+    const territorial = ctx({ organizationKind: "territorial", role: "gestor_regional" });
+    expect(
+      Object.values(PREDICADOS).filter((es) => es(territorial)),
+      "territorial con su rol no es ninguno de los cuatro predicados todavía",
+    ).toEqual([]);
   });
 
   it("un rol que NO es el de su tipo no es ningún actor: las 8 combinaciones cruzadas responden falso", () => {
@@ -61,8 +70,9 @@ describe("common/actor — el predicado de actor, en un solo sitio", () => {
         }
       }
     }
-    // 4 tipos × 3 roles − las 4 que encajan.
-    expect(cruzadas).toBe(8);
+    // (tipos del catálogo) × 3 roles − las que encajan: eran 8 con cuatro
+    // tipos (#333) y 10 con cinco, desde que la 0118 (#005) abrió `territorial`.
+    expect(cruzadas).toBe(10);
   });
 
   it("gobierno regional y Secretaría Técnica llevan el MISMO rol: sólo el tipo los separa", () => {
