@@ -1,6 +1,6 @@
 # Atlas de datos generado — NO EDITAR A MANO
 
-Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-08T13:32:28.312Z desde el catálogo de `vt` y `docs/architecture/clusters.json`.
+Generado por `node scripts/inventario-arquitectura.mjs` el 2026-10-20T02:38:13.006Z desde el catálogo de `vt` y `docs/architecture/clusters.json`.
 Es el **modelo relacional físico**: tablas, PK, FK, nulabilidad, RLS. El modelo conceptual (MER) y el porqué están en `05-clusters-core.md` y `06-clusters-domain.md`.
 
 **Leyenda común.** Clase en la etiqueta y en el color: núcleo · dominio · puente (PK compuesta sólo de FK) · catálogo · plataforma · externo (tabla de otro clúster).
@@ -33,13 +33,13 @@ flowchart BT
   D03 -->|"1"| D10
   D04 -->|"7"| D01
   D04 -->|"1"| D03
-  D04 -->|"1"| D12
-  D05 -->|"9"| D01
-  D05 -->|"2"| D03
+  D04 -->|"2"| D12
+  D05 -->|"12"| D01
+  D05 -->|"4"| D03
   D06 -->|"10"| D01
   D06 -->|"1"| D04
   D07 -->|"8"| D01
-  D07 -->|"1"| D04
+  D07 -->|"2"| D04
   D07 -->|"1"| D12
   D08 -->|"18"| D01
   D09 -->|"7"| D01
@@ -47,7 +47,7 @@ flowchart BT
   D11 -->|"4"| D01
   D11 -->|"1"| D03
   D12 -->|"7"| D01
-  D12 -->|"1"| D03
+  D12 -->|"2"| D03
   classDef nucleo fill:#E8F1FA,stroke:#1F4E79,color:#1F4E79
   classDef dominio fill:#EAF6EE,stroke:#1E6B3A,color:#1E6B3A
   classDef puente fill:#FFF6E0,stroke:#8A5A00,color:#6B4600,stroke-dasharray:4 2
@@ -60,16 +60,16 @@ flowchart BT
 |---|---|---|---|---|---|---|
 | D01 Identidad y tenencia | 11 | 21 | 1 | 3 | 4 | 0001, 0005, 0009, 0038, 0039, 0052, 0060 |
 | D02 Sesión y acceso | 5 | 0 | 9 | 0 | 2 | 0004, 0008 |
-| D03 Necesidad y desafío | 3 | 2 | 10 | 3 | 3 | 0002, 0036 |
-| D04 Proyectos | 6 | 5 | 9 | 6 | 5 | 0012 |
-| D05 Capacidades y matching | 4 | 4 | 11 | 4 | 3 | 0013, 0014 |
+| D03 Necesidad y desafío | 3 | 3 | 10 | 3 | 3 | 0002, 0036 |
+| D04 Proyectos | 6 | 8 | 10 | 6 | 5 | 0012 |
+| D05 Capacidades y matching | 4 | 5 | 16 | 4 | 3 | 0013, 0014 |
 | D06 Convenios y reuniones | 7 | 5 | 11 | 7 | 4 | 0016, 0017 |
-| D07 Financiamiento | 8 | 7 | 10 | 5 | 3 | 0018 |
+| D07 Financiamiento | 8 | 7 | 11 | 8 | 3 | 0018 |
 | D08 Formación y prácticas | 11 | 9 | 18 | 11 | 5 | 0019, 0021 |
 | D09 Conocimiento e indicadores | 4 | 2 | 7 | 4 | 2 | 0015, 0020 |
 | D10 Territorio | 3 | 3 | 1 | 1 | 1 | 0057, 0062 |
 | D11 IA y origen del dato | 4 | 1 | 5 | 3 | 3 | 0022, 0024, 0044, 0055 |
-| D12 Plataforma | 7 | 0 | 8 | 4 | 3 | 0002, 0007, 0041, 0042, 0043, 0054, 0058 |
+| D12 Plataforma | 7 | 0 | 9 | 4 | 3 | 0002, 0007, 0041, 0042, 0043, 0054, 0058 |
 
 **FUENTE:** `pg_constraint` (contype='f') de la base consultada + `clusters.json`.
 
@@ -83,16 +83,16 @@ Fila = clúster que tiene la FK; columna = clúster al que apunta. Diagonal = FK
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | D01 | 21 | · | · | · | · | · | · | · | · | 1 | · | · |
 | D02 | 9 | · | · | · | · | · | · | · | · | · | · | · |
-| D03 | 8 | · | 2 | · | 1 | · | · | · | · | 1 | · | · |
-| D04 | 7 | · | 1 | 5 | · | · | · | · | · | · | · | 1 |
-| D05 | 9 | · | 2 | · | 4 | · | · | · | · | · | · | · |
+| D03 | 8 | · | 3 | · | 1 | · | · | · | · | 1 | · | · |
+| D04 | 7 | · | 1 | 8 | · | · | · | · | · | · | · | 2 |
+| D05 | 12 | · | 4 | · | 5 | · | · | · | · | · | · | · |
 | D06 | 10 | · | · | 1 | · | 5 | · | · | · | · | · | · |
-| D07 | 8 | · | · | 1 | · | · | 7 | · | · | · | · | 1 |
+| D07 | 8 | · | · | 2 | · | · | 7 | · | · | · | · | 1 |
 | D08 | 18 | · | · | · | · | · | · | 9 | · | · | · | · |
 | D09 | 7 | · | · | · | · | · | · | · | 2 | · | · | · |
 | D10 | 1 | · | · | · | · | · | · | · | · | 3 | · | · |
 | D11 | 4 | · | 1 | · | · | · | · | · | · | · | 1 | · |
-| D12 | 7 | · | 1 | · | · | · | · | · | · | · | · | · |
+| D12 | 7 | · | 2 | · | · | · | · | · | · | · | · | · |
 
 **FUENTE:** `generated/fk-inventory.json`.
 
@@ -185,8 +185,8 @@ PII       full_name (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  3 rutas: POST /api/v1/admin/persons/:id/actions/deactivate; POST /api/v1/admin/persons/:id/actions/reactivate; GET /api/v1/auth/callback
-LEEN      49 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
-PÁGINAS   /admin/memberships, /admin/seguridad, /agreements, /capabilities, /capabilities/new, /challenges/[id], /indicators, /internships, /memberships, /needs/[id], /needs/new, /projects, /projects/[id], /projects/new
+LEEN      53 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
+PÁGINAS   /admin/memberships, /admin/seguridad, /agreements, /capabilities, /capabilities/[id]/editar, /capabilities/new, /challenges/[id], /indicators, /internships, /memberships, /needs/[id], /needs/new, /projects, /projects/[id], /projects/new
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
 
@@ -200,8 +200,8 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: INSERT,SELECT
 ESCRIBEN  1 rutas: GET /api/v1/auth/callback
-LEEN      44 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
-PÁGINAS   /admin/memberships, /admin/seguridad, /agreements, /capabilities, /capabilities/new, /challenges/[id], /indicators, /memberships, /needs/[id], /needs/new, /projects, /projects/[id], /projects/new
+LEEN      48 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
+PÁGINAS   /admin/memberships, /admin/seguridad, /agreements, /capabilities, /capabilities/[id]/editar, /capabilities/new, /challenges/[id], /indicators, /internships, /memberships, /needs/[id], /needs/new, /projects, /projects/[id], /projects/new
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
 
@@ -215,8 +215,8 @@ PII       email, email_verified (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  1 rutas: GET /api/v1/auth/callback
-LEEN      37 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
-PÁGINAS   /admin/memberships, /admin/seguridad, /capabilities, /capabilities/new, /challenges/[id], /indicators, /memberships, /needs/[id], /needs/new
+LEEN      40 rutas: GET /api/v1/admin/memberships; POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; GET /api/v1/admin/memberships/invitations; …
+PÁGINAS   /admin/memberships, /admin/seguridad, /capabilities, /capabilities/[id]/editar, /capabilities/new, /challenges/[id], /indicators, /memberships, /needs/[id], /needs/new
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
 
@@ -228,10 +228,10 @@ TENANT    no aplica: sin organization_id
 CICLO     kind: universidad · empresa · estado · operador
 PII       email (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
-GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
+GRANTS    vt_app_runtime: SELECT
 ESCRIBEN  4 rutas: PATCH /api/v1/organizations/mine; POST /api/v1/admin/organizations; POST /api/v1/admin/organizations/import; PATCH /api/v1/admin/organizations/:id
-LEEN      64 rutas: POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; PATCH /api/v1/admin/memberships/:id/role; POST /api/v1/admin/memberships/:id/actions/reactivate; POST /api/v1/agreements/:id/organizations; …
-PÁGINAS   /admin/memberships, /admin/organizations/[id], /agreements, /capabilities, /capabilities/new, /challenges, /challenges/[id], /funding, /indicators, /internships, /knowledge, /memberships, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects, /projects/[id], /projects/new, /red, /training
+LEEN      69 rutas: POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; PATCH /api/v1/admin/memberships/:id/role; POST /api/v1/admin/memberships/:id/actions/reactivate; POST /api/v1/agreements/:id/organizations; …
+PÁGINAS   /admin/memberships, /agreements, /capabilities, /capabilities/[id]/editar, /capabilities/new, /challenges, /challenges/[id], /funding, /indicators, /internships, /knowledge, /memberships, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations/[id], /projects, /projects/[id], /projects/new, /red, /training
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
 
@@ -245,8 +245,8 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · membership_se_borra_en_su_organizacion(DELETE), membership_se_cambia_en_su_organizacion(UPDATE), membership_se_crea_en_su_organizacion(INSERT), membership_se_lee_en_plataforma(SELECT), membership_se_lee_en_su_organizacion(SELECT), membership_se_lee_la_de_coejecutoras(SELECT), membership_se_leen_las_propias(SELECT) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  8 rutas: POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; PATCH /api/v1/admin/memberships/:id/role; POST /api/v1/admin/memberships/:id/actions/reactivate; POST /api/v1/contexts/actions/activate; …
-LEEN      21 rutas: GET /api/v1/admin/memberships; GET /api/v1/audit/:subjectType/:subjectId; POST /api/v1/capabilities; GET /api/v1/mis-datos-personales; GET /api/v1/meetings; POST /api/v1/meetings/:id/participants; …
-PÁGINAS   /admin/memberships, /agreements, /capabilities, /capabilities/new, /challenges/[id], /memberships, /needs/[id], /projects, /projects/[id], /projects/new
+LEEN      22 rutas: GET /api/v1/admin/memberships; GET /api/v1/audit/:subjectType/:subjectId; POST /api/v1/capabilities; GET /api/v1/mis-datos-personales; POST /api/v1/internships/opportunities/:id/applications; GET /api/v1/meetings; …
+PÁGINAS   /admin/memberships, /agreements, /capabilities, /capabilities/[id]/editar, /capabilities/new, /challenges/[id], /internships, /memberships, /needs/[id], /projects, /projects/[id], /projects/new
 ORIGEN    db/migrations/0001_identity_core.sql
 ```
 
@@ -318,8 +318,8 @@ TENANT    no aplica: sin organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
-GRANTS    vt_app_runtime: DELETE,INSERT,SELECT
-ESCRIBEN  1 rutas: GET /api/v1/auth/callback
+GRANTS    vt_app_runtime: SELECT
+ESCRIBEN  0 rutas
 LEEN      3 rutas: POST /api/v1/contexts/actions/activate; GET /api/v1/mis-datos-personales; GET /api/v1/auth/status
 PÁGINAS   ninguna alcanzable
 ORIGEN    db/migrations/0009_platform_admin.sql
@@ -334,8 +334,8 @@ CICLO     sin máquina de estados en CHECK
 PII       email (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: SELECT
-ESCRIBEN  1 rutas: GET /api/v1/auth/callback
-LEEN      0 rutas
+ESCRIBEN  0 rutas
+LEEN      1 rutas: GET /api/v1/auth/callback
 PÁGINAS   ninguna alcanzable
 ORIGEN    db/migrations/0052_platform_admin_varios.sql
 ```
@@ -485,7 +485,7 @@ flowchart BT
   capability_taxonomy["capability_taxonomy<br/>tipo: externo (D05)"]:::externo
   comuna["comuna<br/>tipo: externo (D10)"]:::externo
   challenge -->|"3 FK"| vt_identity
-  challenge -.->|"need_id · N : 1"| need
+  challenge -.->|"2 FK"| need
   challenge -->|"organization_id · N : 1"| organization
   challenge_taxonomy -.->|"added_by · N : 1"| vt_identity
   challenge_taxonomy -->|"challenge_id,organization_id · N : 1"| challenge
@@ -512,7 +512,8 @@ Una fila por FK. Esta tabla es lo verificable; el dibujo es la vista.
 |---|---|---|---|---|---|---|---|---|---|
 | challenge | closed_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0002_need_challenge_audit.sql | VERIFIED_DB |
 | challenge | created_by | vt_identity | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0002_need_challenge_audit.sql | VERIFIED_DB |
-| challenge | need_id | need | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0002_need_challenge_audit.sql | VERIFIED_DB |
+| challenge | need_id | need | sí | sí | NO ACTION | 1 : 1 | FK UNIQUE y nulable → 1:1 opcional | 0002_need_challenge_audit.sql | VERIFIED_DB |
+| challenge | need_id,organization_id | need | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0002_need_challenge_audit.sql | VERIFIED_DB |
 | challenge | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0002_need_challenge_audit.sql | VERIFIED_DB |
 | challenge | reviewed_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0002_need_challenge_audit.sql | VERIFIED_DB |
 | challenge_taxonomy | added_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0036_ciclo_del_desafio.sql | VERIFIED_DB |
@@ -532,25 +533,25 @@ PK        id · 14 columnas · 4 índices
 TENANT    organization_id
 CICLO     status: draft · structured · converted · archived | visibility: private · ecosystem · public
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · need_convertida_la_lee_la_universidad(SELECT), need_la_lee_quien_revisa_su_desafio(SELECT), need_tenant_isolation(ALL) → aislada por vt_current_org()
-GRANTS    vt_app_runtime: DELETE,INSERT,SELECT,UPDATE
+RLS       FORCE · need_convertida_la_lee_la_universidad(SELECT), need_convertida_la_lee_la_universidad_de_su_region(SELECT), need_convertida_la_lee_quien_observa_su_region(SELECT), need_la_lee_quien_revisa_su_desafio(SELECT), need_tenant_isolation(ALL) → aislada por vt_current_org()
+GRANTS    vt_app_runtime: SELECT
 ESCRIBEN  4 rutas: POST /api/v1/needs; PATCH /api/v1/needs/:id; POST /api/v1/needs/:id/actions/apply-suggestion; POST /api/v1/needs/:id/actions/convert
-LEEN      14 rutas: GET /api/v1/search; POST /api/v1/needs/:id/documents; GET /api/v1/needs/:id/documents; GET /api/v1/needs/:id/documents/:docId/content; GET /api/v1/exports/needs.csv; GET /api/v1/indicators/snapshot; …
-PÁGINAS   /challenges/[id], /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new
+LEEN      17 rutas: GET /api/v1/search; GET /api/v1/challenges; GET /api/v1/challenges/:id; POST /api/v1/challenges/:id/actions/review; POST /api/v1/needs/:id/documents; GET /api/v1/needs/:id/documents; …
+PÁGINAS   /challenges, /challenges/[id], /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new, /projects/[id]
 ORIGEN    db/migrations/0002_need_challenge_audit.sql
 ```
 
 #### `challenge`
 
 ```text
-PK        id · 24 columnas · 7 índices
+PK        id · 24 columnas · 8 índices
 TENANT    organization_id
 CICLO     status: admissible · published | status: submitted · admissible · published · draft | status: published · published · closed | status: draft · submitted · admissible · published · closed | status: published · private · published · closed · private | visibility: private · ecosystem · public
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · challenge_lo_decide_quien_revisa_admisibilidad(UPDATE), challenge_lo_lee_quien_revisa_admisibilidad(SELECT), challenge_tenant_isolation(ALL) → aislada por vt_current_org()
-GRANTS    vt_app_runtime: DELETE,INSERT,SELECT,UPDATE
+RLS       FORCE · challenge_lo_decide_quien_revisa_admisibilidad(UPDATE), challenge_lo_lee_la_organizacion_invitada(SELECT), challenge_lo_lee_quien_gestiona_el_matching(SELECT), challenge_lo_lee_quien_revisa_admisibilidad(SELECT), challenge_tenant_isolation(ALL) → aislada por vt_current_org()
+GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  8 rutas: POST /api/v1/challenges; PATCH /api/v1/challenges/:id; POST /api/v1/challenges/:id/actions/submit; POST /api/v1/challenges/:id/actions/review; POST /api/v1/challenges/:id/actions/send-to-matching; POST /api/v1/challenges/:id/actions/close; …
-LEEN      15 rutas: GET /api/v1/work-queue; GET /api/v1/search; GET /api/v1/challenges; GET /api/v1/challenges/:id; GET /api/v1/challenges/:id/taxonomies; POST /api/v1/challenges/:id/taxonomies; …
+LEEN      17 rutas: GET /api/v1/work-queue; GET /api/v1/search; GET /api/v1/challenges; GET /api/v1/challenges/:id; GET /api/v1/challenges/:id/taxonomies; POST /api/v1/challenges/:id/taxonomies; …
 PÁGINAS   /agreements, /challenges, /challenges/[id], /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new, /projects, /projects/[id], /projects/new
 ORIGEN    db/migrations/0002_need_challenge_audit.sql
 ```
@@ -562,7 +563,7 @@ PK        challenge_id,taxonomy_id · 5 columnas · 3 índices
 TENANT    organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · challenge_taxonomy_tenant_isolation(ALL) → aislada por vt_current_org()
+RLS       FORCE · challenge_taxonomy_la_lee_quien_gestiona_el_matching(SELECT), challenge_taxonomy_tenant_isolation(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT
 ESCRIBEN  2 rutas: POST /api/v1/challenges/:id/taxonomies; DELETE /api/v1/challenges/:id/taxonomies/:taxonomyId
 LEEN      2 rutas: GET /api/v1/challenges/:id/taxonomies; GET /api/v1/challenges/:id/compatible-capabilities
@@ -583,19 +584,19 @@ flowchart BT
   project["project<br/>tipo: dominio<br/>PK id<br/>FK challenge_id, created_by, organization_id"]:::dominio
   project_member["project_member<br/>tipo: puente<br/>PK project_id,membership_id"]:::puente
   project_organization["project_organization<br/>tipo: puente<br/>PK project_id,organization_id"]:::puente
-  project_risk["project_risk<br/>tipo: dominio<br/>PK id<br/>FK organization_id, project_id"]:::dominio
-  milestone["milestone<br/>tipo: dominio<br/>PK id<br/>FK organization_id, project_id"]:::dominio
+  project_risk["project_risk<br/>tipo: dominio<br/>PK id<br/>FK project_id, organization_id"]:::dominio
+  milestone["milestone<br/>tipo: dominio<br/>PK id<br/>FK project_id, organization_id"]:::dominio
   deliverable["deliverable<br/>tipo: dominio<br/>PK id<br/>FK evidence_file_id, organization_id, project_id"]:::dominio
   file_asset["file_asset<br/>tipo: externo (D12)"]:::externo
   organization["organization<br/>tipo: externo (D01)"]:::externo
   challenge["challenge<br/>tipo: externo (D03)"]:::externo
   vt_identity["vt_identity<br/>tipo: externo (D01)"]:::externo
   membership["membership<br/>tipo: externo (D01)"]:::externo
-  deliverable -.->|"evidence_file_id · N : 1"| file_asset
+  deliverable -.->|"2 FK"| file_asset
+  deliverable -->|"2 FK"| project
   deliverable -->|"organization_id · N : 1"| organization
-  deliverable -->|"project_id · N : 1"| project
+  milestone -->|"2 FK"| project
   milestone -->|"organization_id · N : 1"| organization
-  milestone -->|"project_id · N : 1"| project
   project -.->|"challenge_id · N : 1"| challenge
   project -->|"created_by · N : 1"| vt_identity
   project -->|"organization_id · N : 1"| organization
@@ -603,8 +604,8 @@ flowchart BT
   project_member -->|"project_id · N : 1"| project
   project_organization -->|"organization_id · N : 1"| organization
   project_organization -->|"project_id · N : 1"| project
+  project_risk -->|"2 FK"| project
   project_risk -->|"organization_id · N : 1"| organization
-  project_risk -->|"project_id · N : 1"| project
   classDef nucleo fill:#E8F1FA,stroke:#1F4E79,color:#1F4E79
   classDef dominio fill:#EAF6EE,stroke:#1E6B3A,color:#1E6B3A
   classDef puente fill:#FFF6E0,stroke:#8A5A00,color:#6B4600,stroke-dasharray:4 2
@@ -622,8 +623,11 @@ Una fila por FK. Esta tabla es lo verificable; el dibujo es la vista.
 | desde | columna | hacia | nulable | UNIQUE | ON DELETE | cardinalidad | razonamiento | tabla creada en | confianza |
 |---|---|---|---|---|---|---|---|---|---|
 | deliverable | evidence_file_id | file_asset | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
+| deliverable | evidence_file_id,organization_id | file_asset | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
+| deliverable | project_id,organization_id | project | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | deliverable | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | deliverable | project_id | project | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
+| milestone | project_id,organization_id | project | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | milestone | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | milestone | project_id | project | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | project | challenge_id | challenge | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
@@ -633,6 +637,7 @@ Una fila por FK. Esta tabla es lo verificable; el dibujo es la vista.
 | project_member | project_id | project | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | project_organization | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | project_organization | project_id | project | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
+| project_risk | project_id,organization_id | project | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | project_risk | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 | project_risk | project_id | project | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0012_proyectos.sql | VERIFIED_DB |
 
@@ -641,7 +646,7 @@ Una fila por FK. Esta tabla es lo verificable; el dibujo es la vista.
 #### `project`
 
 ```text
-PK        id · 14 columnas · 4 índices
+PK        id · 14 columnas · 5 índices
 TENANT    organization_id
 CICLO     status: revision · formulacion · aprobacion · ejecucion · observacion · suspendido · cierre · evaluacion
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
@@ -738,24 +743,26 @@ ORIGEN    db/migrations/0012_proyectos.sql
 
 ```mermaid
 flowchart BT
-  capability["capability<br/>tipo: dominio<br/>PK id<br/>FK created_by, organization_id, subject_person_id, taxonomy_id, validated_by"]:::dominio
+  capability["capability<br/>tipo: dominio<br/>PK id<br/>FK created_by, last_edited_by, organization_id, subject_person_id, taxonomy_id, validated_by"]:::dominio
   capability_taxonomy["capability_taxonomy<br/>tipo: dominio<br/>PK id<br/>FK parent_id"]:::dominio
-  match_candidate["match_candidate<br/>tipo: dominio<br/>PK id<br/>FK capability_id, challenge_id, created_by, desafio_en_matching, organization_id, shortlisted_by"]:::dominio
-  collaboration_invitation["collaboration_invitation<br/>tipo: dominio<br/>PK id<br/>FK candidate_id, candidate_invitable, organization_id, sent_by"]:::dominio
+  match_candidate["match_candidate<br/>tipo: dominio<br/>PK id<br/>FK capability_id, challenge_id, created_by, organization_id, desafio_en_matching, shortlisted_by"]:::dominio
+  collaboration_invitation["collaboration_invitation<br/>tipo: dominio<br/>PK id<br/>FK candidate_id, candidate_invitable, capability_id, challenge_id, organization_id, invited_organization_id, responded_by, sent_by"]:::dominio
   vt_identity["vt_identity<br/>tipo: externo (D01)"]:::externo
   organization["organization<br/>tipo: externo (D01)"]:::externo
   person["person<br/>tipo: externo (D01)"]:::externo
   challenge["challenge<br/>tipo: externo (D03)"]:::externo
-  capability -.->|"2 FK"| vt_identity
+  capability -.->|"3 FK"| vt_identity
   capability -->|"organization_id · N : 1"| organization
   capability -.->|"subject_person_id · N : 1"| person
   capability -.->|"taxonomy_id · N : 1"| capability_taxonomy
   capability_taxonomy -.->|"parent_id · N : 1"| capability_taxonomy
   collaboration_invitation -->|"candidate_id,candidate_invitable · N : 1"| match_candidate
-  collaboration_invitation -->|"organization_id · N : 1"| organization
-  collaboration_invitation -.->|"sent_by · N : 1"| vt_identity
+  collaboration_invitation -->|"capability_id · N : 1"| capability
+  collaboration_invitation -->|"challenge_id,organization_id · N : 1"| challenge
+  collaboration_invitation -->|"2 FK"| organization
+  collaboration_invitation -.->|"2 FK"| vt_identity
   match_candidate -->|"capability_id · N : 1"| capability
-  match_candidate -->|"2 FK"| challenge
+  match_candidate -->|"3 FK"| challenge
   match_candidate -.->|"2 FK"| vt_identity
   match_candidate -->|"organization_id · N : 1"| organization
   classDef nucleo fill:#E8F1FA,stroke:#1F4E79,color:#1F4E79
@@ -775,17 +782,23 @@ Una fila por FK. Esta tabla es lo verificable; el dibujo es la vista.
 | desde | columna | hacia | nulable | UNIQUE | ON DELETE | cardinalidad | razonamiento | tabla creada en | confianza |
 |---|---|---|---|---|---|---|---|---|---|
 | capability | created_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0013_capacidades.sql | VERIFIED_DB |
+| capability | last_edited_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0013_capacidades.sql | VERIFIED_DB |
 | capability | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0013_capacidades.sql | VERIFIED_DB |
 | capability | subject_person_id | person | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0013_capacidades.sql | VERIFIED_DB |
 | capability | taxonomy_id | capability_taxonomy | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0013_capacidades.sql | VERIFIED_DB |
 | capability | validated_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0013_capacidades.sql | VERIFIED_DB |
 | capability_taxonomy | parent_id | capability_taxonomy | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0013_capacidades.sql | VERIFIED_DB |
 | collaboration_invitation | candidate_id,candidate_invitable | match_candidate | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
+| collaboration_invitation | capability_id | capability | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
+| collaboration_invitation | challenge_id,organization_id | challenge | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
+| collaboration_invitation | invited_organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
 | collaboration_invitation | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
+| collaboration_invitation | responded_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0014_matching.sql | VERIFIED_DB |
 | collaboration_invitation | sent_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0014_matching.sql | VERIFIED_DB |
 | match_candidate | capability_id | capability | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
 | match_candidate | challenge_id | challenge | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
 | match_candidate | created_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0014_matching.sql | VERIFIED_DB |
+| match_candidate | challenge_id,organization_id | challenge | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
 | match_candidate | challenge_id,desafio_en_matching | challenge | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
 | match_candidate | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0014_matching.sql | VERIFIED_DB |
 | match_candidate | shortlisted_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0014_matching.sql | VERIFIED_DB |
@@ -795,15 +808,15 @@ Una fila por FK. Esta tabla es lo verificable; el dibujo es la vista.
 #### `capability`
 
 ```text
-PK        id · 17 columnas · 6 índices
+PK        id · 18 columnas · 6 índices
 TENANT    organization_id
 CICLO     visibility: institucional · ecosistema
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · capability_ecosistema_lectura(SELECT), capability_propia(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
-ESCRIBEN  3 rutas: POST /api/v1/capabilities; PATCH /api/v1/capabilities/:id/validation; PATCH /api/v1/capabilities/:id/visibility
-LEEN      7 rutas: GET /api/v1/search; GET /api/v1/capabilities; GET /api/v1/capabilities/:id; GET /api/v1/mis-datos-personales; GET /api/v1/challenges/:id/compatible-capabilities; POST /api/v1/challenges/:id/candidates; …
-PÁGINAS   /capabilities, /capabilities/new, /challenges/[id]
+ESCRIBEN  4 rutas: POST /api/v1/capabilities; PATCH /api/v1/capabilities/:id; PATCH /api/v1/capabilities/:id/validation; PATCH /api/v1/capabilities/:id/visibility
+LEEN      11 rutas: GET /api/v1/search; GET /api/v1/capabilities; GET /api/v1/capabilities/:id; GET /api/v1/challenges; GET /api/v1/challenges/:id; GET /api/v1/mis-datos-personales; …
+PÁGINAS   /capabilities, /capabilities/[id]/editar, /capabilities/new, /challenges, /challenges/[id], /mi-trabajo, /needs, /needs/[id], /projects/[id]
 ORIGEN    db/migrations/0013_capacidades.sql
 ```
 
@@ -817,8 +830,8 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · capability_taxonomy_la_lee_cualquiera(SELECT), capability_taxonomy_la_opera_el_migrador(ALL), capability_taxonomy_se_cambia_en_plataforma(UPDATE), capability_taxonomy_se_crea_en_plataforma(INSERT) → RLS con condición distinta de vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/capability-taxonomy; PATCH /api/v1/capability-taxonomy/:id/parent
-LEEN      11 rutas: GET /api/v1/audit/:subjectType/:subjectId; POST /api/v1/capabilities; GET /api/v1/capabilities; GET /api/v1/capabilities/:id; PATCH /api/v1/capabilities/:id/validation; PATCH /api/v1/capabilities/:id/visibility; …
-PÁGINAS   /capabilities, /capabilities/new, /challenges, /challenges/[id], /memberships, /mi-trabajo, /needs, /needs/[id], /projects/[id]
+LEEN      12 rutas: GET /api/v1/audit/:subjectType/:subjectId; POST /api/v1/capabilities; GET /api/v1/capabilities; GET /api/v1/capabilities/:id; PATCH /api/v1/capabilities/:id; PATCH /api/v1/capabilities/:id/validation; …
+PÁGINAS   /capabilities, /capabilities/[id]/editar, /capabilities/new, /challenges, /challenges/[id], /memberships, /mi-trabajo, /needs, /needs/[id], /projects/[id]
 ORIGEN    db/migrations/0013_capacidades.sql
 ```
 
@@ -829,10 +842,10 @@ PK        id · 16 columnas · 6 índices
 TENANT    organization_id
 CICLO     status: propuesto · en_shortlist · descartado
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · match_candidate_tenant_isolation(ALL) → aislada por vt_current_org()
+RLS       FORCE · match_candidate_la_duena_lee_su_lista_corta(SELECT), match_candidate_lo_decide_el_operador_dueno(UPDATE), match_candidate_lo_decide_quien_gestiona_el_matching(UPDATE), match_candidate_lo_lee_el_operador_dueno(SELECT), match_candidate_lo_lee_quien_gestiona_el_matching(SELECT), match_candidate_lo_propone_el_operador_dueno(INSERT), match_candidate_lo_propone_quien_gestiona_el_matching(INSERT), match_candidate_operacion_con_inquilino(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  3 rutas: POST /api/v1/challenges/:id/candidates; POST /api/v1/match-candidates/:id/actions/shortlist; POST /api/v1/match-candidates/:id/actions/discard
-LEEN      2 rutas: GET /api/v1/challenges/:id/compatible-capabilities; GET /api/v1/challenges/:id/candidates
+LEEN      3 rutas: GET /api/v1/challenges/:id/compatible-capabilities; GET /api/v1/challenges/:id/candidates; POST /api/v1/match-candidates/:id/actions/invite
 PÁGINAS   /challenges/[id]
 ORIGEN    db/migrations/0014_matching.sql
 ```
@@ -840,15 +853,15 @@ ORIGEN    db/migrations/0014_matching.sql
 #### `collaboration_invitation`
 
 ```text
-PK        id · 11 columnas · 4 índices
+PK        id · 16 columnas · 7 índices
 TENANT    organization_id
-CICLO     status: aceptada · rechazada | status: enviada · aceptada · rechazada · expirada
+CICLO     status: aceptada · rechazada · aceptada · rechazada | status: aceptada · rechazada | status: enviada · aceptada · rechazada · expirada
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       FORCE · collaboration_invitation_tenant_isolation(ALL) → aislada por vt_current_org()
+RLS       FORCE · collaboration_invitation_la_actualiza_el_operador_dueno(UPDATE), collaboration_invitation_la_envia_el_operador_dueno(INSERT), collaboration_invitation_la_envia_quien_gestiona_el_matching(INSERT), collaboration_invitation_la_lee_la_invitada(SELECT), collaboration_invitation_la_lee_quien_gestiona_el_matching(SELECT), collaboration_invitation_la_lee_su_duena(SELECT), collaboration_invitation_la_responde_la_invitada(UPDATE), collaboration_invitation_la_vence_quien_gestiona_el_matching(UPDATE), collaboration_invitation_operacion_con_inquilino(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
-ESCRIBEN  3 rutas: POST /api/v1/match-candidates/:id/actions/invite; POST /api/v1/collaboration-invitations/:id/actions/respond; POST /api/v1/collaboration-invitations/actions/expire-overdue
-LEEN      2 rutas: GET /api/v1/challenges/:id/candidates; POST /api/v1/match-candidates/:id/actions/discard
-PÁGINAS   /challenges/[id]
+ESCRIBEN  4 rutas: POST /api/v1/challenges/:id/collaboration-invitations/actions/expire-overdue; POST /api/v1/match-candidates/:id/actions/invite; POST /api/v1/collaboration-invitations/:id/actions/respond; POST /api/v1/collaboration-invitations/actions/expire-overdue
+LEEN      12 rutas: GET /api/v1/work-queue; POST /api/v1/challenges; GET /api/v1/challenges; GET /api/v1/challenges/:id; PATCH /api/v1/challenges/:id; POST /api/v1/challenges/:id/actions/submit; …
+PÁGINAS   /challenges, /challenges/[id], /mi-trabajo, /needs, /needs/[id], /projects/[id]
 ORIGEN    db/migrations/0014_matching.sql
 ```
 
@@ -1054,7 +1067,7 @@ flowchart BT
   funding_application -->|"call_id · N : 1"| funding_call
   funding_application -.->|"created_by · N : 1"| vt_identity
   funding_application -->|"organization_id · N : 1"| organization
-  funding_application -.->|"project_id · N : 1"| project
+  funding_application -.->|"2 FK"| project
   funding_application_item -->|"application_id · N : 1"| funding_application
   funding_application_item -.->|"file_id · N : 1"| file_asset
   funding_application_party -->|"application_id · N : 1"| funding_application
@@ -1088,6 +1101,7 @@ Una fila por FK. Esta tabla es lo verificable; el dibujo es la vista.
 | funding_application | created_by | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0018_financiamiento.sql | VERIFIED_DB |
 | funding_application | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0018_financiamiento.sql | VERIFIED_DB |
 | funding_application | project_id | project | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0018_financiamiento.sql | VERIFIED_DB |
+| funding_application | project_id,organization_id | project | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0018_financiamiento.sql | VERIFIED_DB |
 | funding_application_item | application_id | funding_application | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0018_financiamiento.sql | VERIFIED_DB |
 | funding_application_item | file_id | file_asset | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0018_financiamiento.sql | VERIFIED_DB |
 | funding_application_party | application_id | funding_application | no | no | CASCADE | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0018_financiamiento.sql | VERIFIED_DB |
@@ -1111,7 +1125,7 @@ PK        id · 7 columnas · 2 índices
 TENANT    no aplica: sin organization_id
 CICLO     kind: estado · regional · internacional · privado · universidad
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       sin RLS → sin discriminador ni RLS
+RLS       FORCE · funding_source_la_cambia_la_secretaria_tecnica(UPDATE), funding_source_la_crea_la_secretaria_tecnica(INSERT), funding_source_la_lee_cualquiera(SELECT), funding_source_la_opera_el_migrador(ALL) → RLS con condición distinta de vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/funding/sources; PATCH /api/v1/funding/sources/:id
 LEEN      6 rutas: GET /api/v1/funding/sources; GET /api/v1/funding/instruments; POST /api/v1/funding/sources/:id/instruments; POST /api/v1/funding/instruments/:id/calls; PATCH /api/v1/funding/calls/:id; GET /api/v1/funding/calls
@@ -1126,7 +1140,7 @@ PK        id · 8 columnas · 3 índices
 TENANT    no aplica: sin organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       sin RLS → sin discriminador ni RLS
+RLS       FORCE · funding_instrument_lo_cambia_la_secretaria_tecnica(UPDATE), funding_instrument_lo_crea_la_secretaria_tecnica(INSERT), funding_instrument_lo_lee_cualquiera(SELECT), funding_instrument_lo_opera_el_migrador(ALL) → RLS con condición distinta de vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/funding/sources/:id/instruments; PATCH /api/v1/funding/instruments/:id
 LEEN      6 rutas: GET /api/v1/funding/sources; GET /api/v1/funding/instruments; POST /api/v1/funding/instruments/:id/calls; PATCH /api/v1/funding/calls/:id; GET /api/v1/funding/calls; GET /api/v1/funding/applications
@@ -1141,7 +1155,7 @@ PK        id · 11 columnas · 5 índices
 TENANT    no aplica: sin organization_id
 CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
-RLS       sin RLS → sin discriminador ni RLS
+RLS       FORCE · funding_call_la_cambia_la_secretaria_tecnica(UPDATE), funding_call_la_crea_la_secretaria_tecnica(INSERT), funding_call_la_lee_cualquiera(SELECT), funding_call_la_opera_el_migrador(ALL) → RLS con condición distinta de vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/funding/instruments/:id/calls; PATCH /api/v1/funding/calls/:id
 LEEN      5 rutas: GET /api/v1/funding/calls; POST /api/v1/funding/calls/:id/prescreens; GET /api/v1/funding/prescreens; POST /api/v1/funding/calls/:id/applications; GET /api/v1/funding/applications
@@ -1454,7 +1468,7 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · internship_assignment_partes(ALL) → aislada vía padre (internship_application)
 GRANTS    vt_app_runtime: INSERT,SELECT,UPDATE
 ESCRIBEN  2 rutas: POST /api/v1/internships/applications/:id/assignment; POST /api/v1/internships/assignments/:id/actions/close
-LEEN      3 rutas: GET /api/v1/internships/assignments; POST /api/v1/internships/assignments/:id/checkpoints; GET /api/v1/internships/assignments/:id/checkpoints
+LEEN      4 rutas: POST /api/v1/internships/applications/:id/actions/discard; GET /api/v1/internships/assignments; POST /api/v1/internships/assignments/:id/checkpoints; GET /api/v1/internships/assignments/:id/checkpoints
 PÁGINAS   /internships
 ORIGEN    db/migrations/0019_practicas_y_tesis.sql
 ```
@@ -1637,8 +1651,8 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: SELECT
 ESCRIBEN  0 rutas
-LEEN      14 rutas: GET /api/v1/exports/needs.csv; GET /api/v1/needs; POST /api/v1/needs; GET /api/v1/needs/:id; PATCH /api/v1/needs/:id; POST /api/v1/needs/:id/actions/structure-with-ai; …
-PÁGINAS   /admin/organizations, /admin/organizations/[id], /agreements, /challenges/[id], /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects/[id], /red
+LEEN      16 rutas: GET /api/v1/exports/needs.csv; GET /api/v1/needs; POST /api/v1/needs; GET /api/v1/needs/:id; PATCH /api/v1/needs/:id; POST /api/v1/needs/:id/actions/structure-with-ai; …
+PÁGINAS   /admin/organizations, /admin/organizations/[id], /challenges/[id], /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations/[id], /red
 ORIGEN    db/migrations/0057_territorio_de_chile.sql
 ```
 
@@ -1652,8 +1666,8 @@ PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       sin RLS → sin discriminador ni RLS
 GRANTS    vt_app_runtime: SELECT
 ESCRIBEN  0 rutas
-LEEN      17 rutas: GET /api/v1/exports/needs.csv; GET /api/v1/indicators/snapshot; GET /api/v1/needs; POST /api/v1/needs; GET /api/v1/needs/:id; PATCH /api/v1/needs/:id; …
-PÁGINAS   /admin/organizations, /admin/organizations/[id], /agreements, /challenges/[id], /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects/[id], /red
+LEEN      19 rutas: GET /api/v1/exports/needs.csv; GET /api/v1/indicators/snapshot; GET /api/v1/needs; POST /api/v1/needs; GET /api/v1/needs/:id; PATCH /api/v1/needs/:id; …
+PÁGINAS   /admin/organizations, /admin/organizations/[id], /challenges/[id], /indicators, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations/[id], /red
 ORIGEN    db/migrations/0057_territorio_de_chile.sql
 ```
 
@@ -1668,7 +1682,7 @@ RLS       FORCE · cobertura_la_lee_cualquiera(SELECT), cobertura_solo_la_propia
 GRANTS    vt_app_runtime: DELETE,INSERT,SELECT
 ESCRIBEN  1 rutas: PUT /api/v1/organizations/mine/cobertura
 LEEN      3 rutas: GET /api/v1/challenges/:id/compatible-capabilities; GET /api/v1/network; GET /api/v1/organizations/mine/cobertura
-PÁGINAS   /admin/organizations/[id], /agreements, /challenges/[id], /organizations, /organizations/[id], /projects/[id], /red
+PÁGINAS   /challenges/[id], /red
 ORIGEN    db/migrations/0062_cobertura_territorial.sql
 ```
 
@@ -1802,7 +1816,7 @@ flowchart BT
   need["need<br/>tipo: externo (D03)"]:::externo
   audit_event -.->|"actor_identity · N : 1"| vt_identity
   audit_event -->|"organization_id · N : 1"| organization
-  file_asset -.->|"need_id · N : 1"| need
+  file_asset -.->|"2 FK"| need
   file_asset -->|"organization_id · N : 1"| organization
   file_asset -->|"uploaded_by · N : 1"| vt_identity
   idempotency_record -->|"organization_id · N : 1"| organization
@@ -1827,6 +1841,7 @@ Una fila por FK. Esta tabla es lo verificable; el dibujo es la vista.
 | audit_event | actor_identity | vt_identity | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0002_need_challenge_audit.sql | VERIFIED_DB |
 | audit_event | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0002_need_challenge_audit.sql | VERIFIED_DB |
 | file_asset | need_id | need | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0007_file_asset.sql | VERIFIED_DB |
+| file_asset | need_id,organization_id | need | sí | no | NO ACTION | N : 1 | FK nulable sin UNIQUE → hijo opcional, N del lado hijo | 0007_file_asset.sql | VERIFIED_DB |
 | file_asset | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0007_file_asset.sql | VERIFIED_DB |
 | file_asset | uploaded_by | vt_identity | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0007_file_asset.sql | VERIFIED_DB |
 | idempotency_record | organization_id | organization | no | no | NO ACTION | N : 1 | FK NOT NULL sin UNIQUE → N obligatorio del lado hijo | 0041_idempotencia.sql | VERIFIED_DB |
@@ -1844,16 +1859,16 @@ CICLO     sin máquina de estados en CHECK
 PII       ninguna identificada por nombre de columna (INFERRED por nombre)
 RLS       FORCE · audit_event_decision_de_admisibilidad(INSERT), audit_tenant_isolation(ALL) → aislada por vt_current_org()
 GRANTS    vt_app_runtime: INSERT,SELECT
-ESCRIBEN  93 rutas: POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; DELETE /api/v1/admin/memberships/invitations/:id; PATCH /api/v1/admin/memberships/:id/role; …
+ESCRIBEN  97 rutas: POST /api/v1/admin/memberships; POST /api/v1/admin/memberships/:id/actions/revoke; POST /api/v1/admin/memberships/:id/actions/replace; POST /api/v1/admin/memberships/invitations; DELETE /api/v1/admin/memberships/invitations/:id; PATCH /api/v1/admin/memberships/:id/role; …
 LEEN      5 rutas: GET /api/v1/audit/:subjectType/:subjectId; GET /api/v1/audit/exports; GET /api/v1/audit/:subjectType/:subjectId/times; GET /api/v1/indicators/snapshot; GET /api/v1/needs/:id/suggestions
-PÁGINAS   /admin/memberships, /admin/organizations/[id], /agreements, /capabilities, /capabilities/new, /challenges, /challenges/[id], /funding, /indicators, /internships, /knowledge, /memberships, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations, /organizations/[id], /projects, /projects/[id], /projects/new, /training, /units
+PÁGINAS   /admin/memberships, /agreements, /capabilities, /capabilities/[id]/editar, /capabilities/new, /challenges, /challenges/[id], /funding, /indicators, /internships, /knowledge, /memberships, /mi-trabajo, /needs, /needs/[id], /needs/new, /organizations/[id], /projects, /projects/[id], /projects/new, /training, /units
 ORIGEN    db/migrations/0002_need_challenge_audit.sql
 ```
 
 #### `file_asset`
 
 ```text
-PK        id · 11 columnas · 4 índices
+PK        id · 11 columnas · 5 índices
 TENANT    organization_id
 CICLO     sin máquina de estados en CHECK
 PII       content (INFERRED por nombre)

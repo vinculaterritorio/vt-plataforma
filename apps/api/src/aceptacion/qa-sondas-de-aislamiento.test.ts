@@ -21,6 +21,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { RequestContext } from "@vt/contracts";
 import { withTx } from "@vt/auth";
 import { arrancar, type AplicacionDePrueba, type PersonaPropia } from "./arnes";
+import { sembrarGobiernoRegional } from "../pruebas/gobierno-regional";
 import { CARLA_VT_IDENTITY } from "../mocks/mock-corpus";
 import { sustituirOperador } from "../modules/organizations/substitution.service";
 import { olvidarSalud } from "../controllers/health.controller";
@@ -59,6 +60,11 @@ interface Convocatoria {
   id: string;
   officialUrl: string;
   verifiedOn: string;
+}
+interface Comparacion {
+  rows: { organizationId: string; organizationName: string; value: number; sampleSize: number }[];
+  hiddenBySmallN: number;
+  threshold: number;
 }
 interface ResultadoSalud {
   estado: string;
@@ -640,6 +646,53 @@ describe("Aceptación QA — sondeos de aislamiento, revocación y resiliencia",
       ),
     );
     expect(serieA.map((m) => m.value), "la serie de A es sólo suya").toEqual([42]);
+
+    /*
+     * El lado que permite (#332): quien SÍ compara —el gobierno regional con
+     * relación vigente— tampoco ve las filas de las DOS organizaciones que
+     * midieron (A con 42, B con 99): sólo la suya, porque la comparación corre
+     * con la RLS del contexto (RF-007 no está implementado). Y la celda bajo el
+     * umbral small-N no se publica estimada: se esconde y se declara.
+     */
+    const gore = await sembrarGobiernoRegional({
+      migrador: api.migrador,
+      sesiones: api.sesiones,
+      baseUrl: api.baseUrl,
+      marca: `${MARCA}-gore`,
+    });
+    try {
+      for (const [code, valor, muestra] of [
+        [`${MARCA}-COMP`, 55, 6],
+        [`${MARCA}-SMALL`, 3, 2],
+      ] as const) {
+        await api.migrador.comoOrg(
+          gore.org,
+          `INSERT INTO indicator_measurement
+             (definition_id, scope_level, organization_id, period_start, period_end, value, sample_size, source)
+           VALUES ((SELECT id FROM indicator_definition WHERE code = $1), 'organizacion', $2, '2026-09-01', '2026-09-30', $3, $4, $5)`,
+          [code, gore.org, valor, muestra, `${MARCA} medición del gobierno regional`],
+        );
+      }
+      const delGore = await api.ok<Comparacion>(
+        await api.pedir(`/indicators/definitions/${MARCA}-COMP/comparison?from=2026-09-01&to=2026-09-30`, gore.sid),
+      );
+      expect(delGore.rows.map((r) => [r.organizationId, r.value]), "sólo la fila del ámbito autorizado").toEqual([
+        [gore.org, 55],
+      ]);
+      expect(JSON.stringify(delGore), "ninguna de las dos organizaciones aparece").not.toMatch(
+        /Empresa de los sondeos|Universidad de los sondeos|"value":(42|99)\b/,
+      );
+      expect(delGore.hiddenBySmallN, "con su celda visible no se escondió nada").toBe(0);
+
+      const conSmallN = await api.ok<Comparacion>(
+        await api.pedir(`/indicators/definitions/${MARCA}-SMALL/comparison?from=2026-09-01&to=2026-09-30`, gore.sid),
+      );
+      expect(conSmallN.rows, "la celda bajo umbral no se publica").toEqual([]);
+      expect(conSmallN.hiddenBySmallN, "y se dice cuántas se escondieron").toBe(1);
+      expect(conSmallN.threshold).toBe(5);
+    } finally {
+      await gore.limpiar();
+    }
   });
 
   it("VT-TST-SEC-OPER-001 · sustituir al operador regional: el sucesor queda puesto antes de revocar, el saliente pierde el acceso en su petición siguiente y el acto queda registrado", async () => {

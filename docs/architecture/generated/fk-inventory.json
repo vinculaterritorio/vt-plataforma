@@ -177,6 +177,17 @@
   },
   {
     "from": "capability",
+    "columns": "last_edited_by",
+    "to": "vt_identity",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "capability_last_edited_by_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "capability",
     "columns": "organization_id",
     "to": "organization",
     "nullable": false,
@@ -257,9 +268,20 @@
     "columns": "need_id",
     "to": "need",
     "nullable": true,
-    "unique": false,
+    "unique": true,
     "on_delete": "NO ACTION",
     "name": "challenge_need_id_fkey",
+    "cardinality": "0..1 : 1 (1:1 opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "challenge",
+    "columns": "need_id,organization_id",
+    "to": "need",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "challenge_need_misma_organizacion",
     "cardinality": "0..N : 0..1 (hijo opcional)",
     "part_of_composite_pk": false
   },
@@ -342,6 +364,39 @@
   },
   {
     "from": "collaboration_invitation",
+    "columns": "capability_id",
+    "to": "capability",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "collaboration_invitation_capacidad_fkey",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "collaboration_invitation",
+    "columns": "challenge_id,organization_id",
+    "to": "challenge",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "collaboration_invitation_desafio_fkey",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "collaboration_invitation",
+    "columns": "invited_organization_id",
+    "to": "organization",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "collaboration_invitation_invitada_fkey",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "collaboration_invitation",
     "columns": "organization_id",
     "to": "organization",
     "nullable": false,
@@ -349,6 +404,17 @@
     "on_delete": "NO ACTION",
     "name": "collaboration_invitation_organization_id_fkey",
     "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "collaboration_invitation",
+    "columns": "responded_by",
+    "to": "vt_identity",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "collaboration_invitation_responded_by_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
     "part_of_composite_pk": false
   },
   {
@@ -382,6 +448,28 @@
     "on_delete": "NO ACTION",
     "name": "deliverable_evidence_file_id_fkey",
     "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "deliverable",
+    "columns": "evidence_file_id,organization_id",
+    "to": "file_asset",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "deliverable_evidencia_misma_organizacion",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "deliverable",
+    "columns": "project_id,organization_id",
+    "to": "project",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "deliverable_misma_organizacion_que_su_proyecto",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
     "part_of_composite_pk": false
   },
   {
@@ -436,6 +524,17 @@
     "unique": false,
     "on_delete": "NO ACTION",
     "name": "file_asset_need_id_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "file_asset",
+    "columns": "need_id,organization_id",
+    "to": "need",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "file_asset_need_misma_organizacion",
     "cardinality": "0..N : 0..1 (hijo opcional)",
     "part_of_composite_pk": false
   },
@@ -502,6 +601,17 @@
     "unique": false,
     "on_delete": "NO ACTION",
     "name": "funding_application_project_id_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "funding_application",
+    "columns": "project_id,organization_id",
+    "to": "project",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "funding_application_proyecto_misma_organizacion",
     "cardinality": "0..N : 0..1 (hijo opcional)",
     "part_of_composite_pk": false
   },
@@ -947,6 +1057,17 @@
   },
   {
     "from": "match_candidate",
+    "columns": "challenge_id,organization_id",
+    "to": "challenge",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "CASCADE",
+    "name": "match_candidate_desafio_de_su_organizacion",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "match_candidate",
     "columns": "challenge_id,desafio_en_matching",
     "to": "challenge",
     "nullable": false,
@@ -1200,6 +1321,17 @@
   },
   {
     "from": "milestone",
+    "columns": "project_id,organization_id",
+    "to": "project",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "milestone_misma_organizacion_que_su_proyecto",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "milestone",
     "columns": "organization_id",
     "to": "organization",
     "nullable": false,
@@ -1431,6 +1563,17 @@
   },
   {
     "from": "project_risk",
+    "columns": "project_id,organization_id",
+    "to": "project",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "project_risk_misma_organizacion_que_su_proyecto",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "project_risk",
     "columns": "organization_id",
     "to": "organization",
     "nullable": false,
@@ -1449,6 +1592,39 @@
     "on_delete": "CASCADE",
     "name": "project_risk_project_id_fkey",
     "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "regional_observation",
+    "columns": "granted_by",
+    "to": "vt_identity",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "regional_observation_granted_by_fkey",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "regional_observation",
+    "columns": "observer_organization_id",
+    "to": "organization",
+    "nullable": false,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "regional_observation_observer_organization_id_fkey",
+    "cardinality": "1..N : 1 (hijo obligatorio)",
+    "part_of_composite_pk": false
+  },
+  {
+    "from": "regional_observation",
+    "columns": "revoked_by",
+    "to": "vt_identity",
+    "nullable": true,
+    "unique": false,
+    "on_delete": "NO ACTION",
+    "name": "regional_observation_revoked_by_fkey",
+    "cardinality": "0..N : 0..1 (hijo opcional)",
     "part_of_composite_pk": false
   },
   {

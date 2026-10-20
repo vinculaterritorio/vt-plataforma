@@ -129,7 +129,18 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         207 + 6 + 5. DERIVADO de la cifra anterior; si la corrida completa
  *         imprime otra, manda la que imprima.
  */
-const VALIDADAS = 207;
+/*
+ *   207 · 19-10-2026 (#332, en la rama, antes de mezclar la pieza C): SUBE con
+ *         `GET /network/by-region` (`getNetworkByRegion`) y vuelve a validar
+ *         `GET /indicators/definitions/{code}/comparison`. De 218: 207 + 6 + 5.
+ *         MEDIDO en la corrida completa de `claude/332-cobertura-por-rol`.
+ */
+/*
+ *   208 · 20-10-2026: al mezclar esa rama con main. Las dos habían subido
+ *         206→207 por operaciones distintas (`getNetworkByRegion` y
+ *         `getTerritorialIndicators`). Juntas: 208 + 6 + 5 = 219.
+ */
+const VALIDADAS = 208;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

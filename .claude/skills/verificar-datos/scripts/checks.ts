@@ -19,6 +19,13 @@ export interface Contexto {
   api: Api | null;
   /** Por qué no hay API, para decirlo en cada criterio que la necesita. */
   motivoSinApi: string;
+  /**
+   * Una sesión que SÍ lee la analítica territorial (#332: gobierno regional
+   * con relación vigente o plataforma con contexto), para la comparación y
+   * `/network/by-region`. `null` = no hay ninguna, y lo que la necesita es NO MEDIDO.
+   */
+  apiTerritorial?: Api | null;
+  motivoSinApiTerritorial?: string;
   criterios: Record<string, Criterio>;
   inventario: Inventario;
   env: NodeJS.ProcessEnv;
@@ -208,6 +215,18 @@ export async function smallN(ctx: Contexto): Promise<Resultado> {
   const id = "V-05";
   if (mutado(id)) return verdeMutado(id, ctx.criterios[id]!.nombre, ctx.criterios[id]!.umbral);
   if (!ctx.api) return sinApi(ctx, id);
+  /*
+   * #332: la comparación y el conteo territorial son de quien tiene
+   * `regional.analytics.view`. Con la sesión común responden 403, que no mide
+   * nada. Sin sesión territorial, NO MEDIDO con el motivo; nunca verde.
+   */
+  const territorial = ctx.apiTerritorial ?? null;
+  if (!territorial) {
+    return base(ctx, id, "NO MEDIDO", "ninguna sesión puede leer la analítica territorial", [
+      `~ ${ctx.motivoSinApiTerritorial ?? "sin sesión de gobierno regional ni de plataforma con contexto"}`,
+      "ℹ desde #332 la comparación y /network/by-region son del gobierno regional con relación vigente y de la plataforma",
+    ]);
+  }
   const detalle: string[] = [];
   let k: number | null = null;
   let violaciones = 0;
@@ -216,9 +235,9 @@ export async function smallN(ctx: Contexto): Promise<Resultado> {
   // Fallar cerrado SÍ es una medición: no publica nada, y lo dice.
   let fallaCerrado = false;
 
-  const todos = await codigos(ctx.api);
+  const todos = await codigos(territorial);
   for (const code of todos) {
-    const r = await pedir(ctx.api, `/indicators/definitions/${code}/comparison?from=2000-01-01&to=2100-12-31`);
+    const r = await pedir(territorial, `/indicators/definitions/${code}/comparison?from=2000-01-01&to=2100-12-31`);
     const cuerpo = r.cuerpo as { threshold?: number; rows?: { sampleSize: number | null }[] };
     if (r.status === 200 && typeof cuerpo?.threshold === "number") {
       k = cuerpo.threshold;
@@ -250,10 +269,33 @@ export async function smallN(ctx: Contexto): Promise<Resultado> {
     );
   }
 
-  // Las demás celdas entre instituciones que declara el inventario.
+  // Las demás celdas entre instituciones que declara el inventario. La ruta sale
+  // del propio inventario («GET /network/by-region» desde #332), no de aquí.
+  let territorioSinMedir = false;
   for (const n of ctx.inventario.numeros.filter((x) => x.celda_entre_instituciones && x.campo === "byRegion[].total")) {
-    const r = await pedir(ctx.api, "/network");
-    const todas = (r.cuerpo as { byRegion?: { region: string | null; total: number | null }[] })?.byRegion ?? [];
+    const ruta = n.endpoint.replace(/^GET\s+/, "");
+    const r = await pedir(territorial, ruta);
+    const lista = (r.cuerpo as { byRegion?: unknown } | null)?.byRegion;
+    /*
+     * Un campo ausente, una respuesta que no es 200 o una lista vacía no prueban
+     * nada: sin celdas no hay celda indebida que encontrar. Hasta #332 esto leía
+     * `byRegion ?? []` de GET /network, y cuando el campo salió de ahí el
+     * control seguía en ✓ con «0 celdas publicadas».
+     */
+    if (r.status !== 200 || !Array.isArray(lista) || lista.length === 0) {
+      territorioSinMedir = true;
+      detalle.push(
+        `~ ${n.id} (${n.endpoint} → ${n.campo}): ` +
+          (r.status !== 200
+            ? `respondió ${r.status}`
+            : !Array.isArray(lista)
+              ? "la respuesta no trae byRegion"
+              : "byRegion vino vacío") +
+          " — NO MEDIDO",
+      );
+      continue;
+    }
+    const todas = lista as { region: string | null; total: number | null }[];
     // Desde #265 una celda bajo k sale con `total: null`: existe y se calla.
     const suprimidas = todas.filter((c) => c.total === null).length;
     const celdas = todas.filter((c) => Number(c.total) > 0);
@@ -273,6 +315,9 @@ export async function smallN(ctx: Contexto): Promise<Resultado> {
   if (violaciones > 0) return base(ctx, id, "ROJO", valor, detalle);
   if (comparacionSinMedir) {
     return base(ctx, id, "NO MEDIDO", "la comparación no devolvió ninguna fila: sin datos no hay prueba", detalle);
+  }
+  if (territorioSinMedir) {
+    return base(ctx, id, "NO MEDIDO", "el conteo territorial no trajo celdas que medir", detalle);
   }
   return base(ctx, id, "VERDE", valor, detalle);
 }
@@ -406,7 +451,15 @@ export async function latencia(ctx: Contexto): Promise<Resultado> {
     }
     let ruta = e.ruta.replace(":code", code ?? "");
     if (ruta.endsWith("/comparison")) ruta += "?from=2000-01-01&to=2100-12-31";
-    const { p95, estados } = await medirLatencia(ctx.api, ruta, n);
+    // #332: las rutas territoriales sólo las sirve una sesión territorial; con
+    // la común darían 403 y no medirían el handler.
+    const esTerritorial = ruta.includes("/comparison") || ruta.startsWith("/network/by-region");
+    const sesion = esTerritorial ? (ctx.apiTerritorial ?? null) : ctx.api;
+    if (!sesion) {
+      detalle.push(`? GET ${ruta}: sin sesión territorial — ${ctx.motivoSinApiTerritorial ?? "no se midió"}`);
+      continue;
+    }
+    const { p95, estados } = await medirLatencia(sesion, ruta, n);
     const conError = [...estados].some((s) => s >= 500);
     const sinSesion = [...estados].some((s) => s === 401 || s === 403);
     if (sinSesion) {

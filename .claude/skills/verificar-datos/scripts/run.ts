@@ -17,7 +17,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  DIR_SKILL, abrirSesionLocal, baseResponde, gitIdentidad, leerCriterios, pedir, resolverConexion,
+  DIR_SKILL, abrirSesionLocal, abrirSesionTerritorial, baseResponde, gitIdentidad, leerCriterios, pedir, resolverConexion,
   type Api, type Conexion, type Resultado,
 } from "./lib.ts";
 import * as checks from "./checks.ts";
@@ -108,6 +108,9 @@ async function principal(): Promise<number> {
   let api: Api | null = null;
   let motivoSinApi = "";
   let cerrar: (() => Promise<void>) | null = null;
+  let apiTerritorial: Api | null = null;
+  let motivoSinApiTerritorial = "";
+  let cerrarTerritorial: (() => Promise<void>) | null = null;
   const pideApi = args.criterios.some((c) => ["api", "ambas"].includes(criterios[c]!.necesita));
   if (!pideApi) motivoSinApi = "ningún criterio pedido la necesita";
   else if (!conexion) motivoSinApi = "sin base no se puede abrir sesión";
@@ -120,11 +123,20 @@ async function principal(): Promise<number> {
       else {
         api = s.api;
         cerrar = s.cerrar;
+        const t = await abrirSesionTerritorial(conexion, apiBase, process.env);
+        if ("error" in t) motivoSinApiTerritorial = t.error;
+        else {
+          apiTerritorial = t.api;
+          cerrarTerritorial = t.cerrar;
+        }
       }
     }
   }
 
-  const ctx: Contexto = { conexion, api, motivoSinApi, criterios, inventario, env: process.env };
+  if (!apiTerritorial && !motivoSinApiTerritorial) motivoSinApiTerritorial = motivoSinApi;
+  const ctx: Contexto = {
+    conexion, api, motivoSinApi, apiTerritorial, motivoSinApiTerritorial, criterios, inventario, env: process.env,
+  };
   const resultados: Resultado[] = [];
   try {
     for (const c of args.criterios) {
@@ -139,7 +151,11 @@ async function principal(): Promise<number> {
       }
     }
   } finally {
-    if (cerrar) await cerrar();
+    try {
+      if (cerrarTerritorial) await cerrarTerritorial();
+    } finally {
+      if (cerrar) await cerrar();
+    }
   }
 
   const veredicto = !conexion ? "NO MEDIDO" : resultados.every((r) => r.estado === "VERDE") ? "VERDE" : "ROJO";

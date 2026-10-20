@@ -50,6 +50,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 import { arrancar, type AplicacionDePrueba, type PersonaPropia } from "./arnes";
+import { sembrarGobiernoRegional } from "../pruebas/gobierno-regional";
 
 const MARCA = `ia3hitl-${Date.now().toString(36)}`;
 
@@ -71,6 +72,12 @@ interface Candidato {
   origin: string;
   invitationId: string | null;
 }
+interface Comparacion {
+  rows: { organizationId: string; organizationName: string; value: number; sampleSize: number }[];
+  hiddenBySmallN: number;
+  threshold: number;
+}
+
 describe("Aceptación IA — HITL, evaluación multiinstitucional, memoria y narrativa", () => {
   let api: AplicacionDePrueba;
   /** Empresa A: registra dos necesidades para las pruebas de memoria/ámbito. */
@@ -542,6 +549,51 @@ describe("Aceptación IA — HITL, evaluación multiinstitucional, memoria y nar
         sid,
       );
       expect(res.status, codigo).toBe(403);
+    }
+
+    /*
+     * Del lado que permite: el gobierno regional con relación vigente sí
+     * compara. «Autorizados» lo garantiza la RLS del contexto —ve SU fila, ni
+     * la de Poscosecha (42) ni la de Secado (99)— y «disponibles», el umbral:
+     * su celda con muestra 2 no se estima, se declara escondida.
+     */
+    const gore = await sembrarGobiernoRegional({
+      migrador: api.migrador,
+      sesiones: api.sesiones,
+      baseUrl: api.baseUrl,
+      marca: `${MARCA}-gore`,
+    });
+    try {
+      for (const [def, valor, muestra] of [
+        [defA, 61, 6],
+        [defB, 4, 2],
+      ] as const) {
+        await api.migrador.comoOrg(
+          gore.org,
+          `INSERT INTO indicator_measurement
+             (definition_id, scope_level, organization_id, period_start, period_end, value, sample_size, source)
+           VALUES ($1, 'organizacion', $2, '2026-09-01', '2026-09-30', $3, $4, $5)`,
+          [def, gore.org, valor, muestra, `${MARCA} medición del gobierno regional`],
+        );
+      }
+      const propia = await api.ok<Comparacion>(
+        await api.pedir(`/indicators/definitions/${MARCA}-COMP-A/comparison?from=2026-09-01&to=2026-09-30`, gore.sid),
+      );
+      expect(propia.rows.map((r) => [r.organizationId, r.value]), "sólo la fila del ámbito autorizado").toEqual([
+        [gore.org, 61],
+      ]);
+      expect(JSON.stringify(propia), "las organizaciones ajenas no aparecen por ningún lado").not.toMatch(
+        /Universidad de Poscosecha|Universidad del Secado/,
+      );
+      expect(propia.hiddenBySmallN, "con celdas visibles no se escondió nada").toBe(0);
+
+      const conSmallN = await api.ok<Comparacion>(
+        await api.pedir(`/indicators/definitions/${MARCA}-COMP-B/comparison?from=2026-09-01&to=2026-09-30`, gore.sid),
+      );
+      expect(conSmallN.rows, "la celda bajo umbral no se publica").toEqual([]);
+      expect(conSmallN.hiddenBySmallN, "y se dice cuántas se escondieron").toBe(1);
+    } finally {
+      await gore.limpiar();
     }
   });
 });

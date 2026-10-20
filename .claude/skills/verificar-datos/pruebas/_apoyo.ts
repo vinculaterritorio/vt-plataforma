@@ -59,6 +59,8 @@ export function contexto(partes: Partial<Contexto>): Contexto {
     conexion: null,
     api: null,
     motivoSinApi: "prueba sin API",
+    apiTerritorial: null,
+    motivoSinApiTerritorial: "prueba sin sesión territorial",
     criterios: leerCriterios(),
     inventario: inventarioReal(),
     env: process.env,

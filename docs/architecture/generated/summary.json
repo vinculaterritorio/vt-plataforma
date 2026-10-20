@@ -1,23 +1,23 @@
 {
-  "generated_at": "2026-10-08T13:32:28.312Z",
+  "generated_at": "2026-10-20T02:38:13.006Z",
   "database": {
     "name": "vt",
     "version": "18.6"
   },
   "api": {
-    "controllers_with_decorator": 36,
-    "routes_total": 210,
-    "routes_registered_prod": 209,
+    "controllers_with_decorator": 37,
+    "routes_total": 219,
+    "routes_registered_prod": 218,
     "routes_test_only": 1,
     "routes_not_registered": 0,
     "by_method": {
-      "GET": 95,
-      "POST": 92,
+      "GET": 100,
+      "POST": 95,
       "DELETE": 6,
-      "PATCH": 16,
+      "PATCH": 17,
       "PUT": 1
     },
-    "with_policy": 197,
+    "with_policy": 206,
     "public_by_design": 12,
     "checked_in_controller": 0,
     "open_unjustified": [],
@@ -44,10 +44,12 @@
       "knowledge.publish",
       "knowledge.view",
       "match.manage",
+      "match.respond",
       "match.view",
       "meeting.manage",
       "meeting.view",
       "membership.manage",
+      "membership.view",
       "need.convert",
       "need.create",
       "need.export",
@@ -60,38 +62,41 @@
       "project.create",
       "project.update",
       "project.view",
+      "regional.analytics.view",
+      "regional.observe",
       "self.data.view",
       "training.manage",
       "training.view",
       "unit.manage",
       "unit.view"
     ],
-    "openapi_ops": 209,
-    "implemented_documented": 209,
+    "openapi_ops": 218,
+    "implemented_documented": 218,
     "implemented_undocumented": 0,
     "documented_not_implemented": [],
-    "persistence_traced": 206,
+    "persistence_traced": 215,
     "persistence_unknown": 4,
-    "writes_audit_traced": 93,
-    "referenced_in_tests": 202,
-    "used_by_web": 182,
+    "writes_audit_traced": 97,
+    "referenced_in_tests": 211,
+    "used_by_web": 194,
     "web_calls_without_route": []
   },
   "db": {
-    "tables": 73,
+    "tables": 74,
     "views": 3,
-    "columns": 676,
-    "foreign_keys": 159,
-    "fk_nullable": 69,
-    "fk_one_to_one": 2,
-    "unique_indexes": 109,
-    "check_constraints": 209,
-    "functions": 28,
+    "columns": 689,
+    "foreign_keys": 175,
+    "fk_nullable": 76,
+    "fk_one_to_one": 3,
+    "unique_indexes": 114,
+    "check_constraints": 215,
+    "functions": 59,
     "security_definer": [
-      "membership_reactivada_cierra_sustitucion"
+      "membership_reactivada_cierra_sustitucion",
+      "vt_conceder_plataforma_pendiente"
     ],
-    "triggers": 16,
-    "indexes": 210,
+    "triggers": 36,
+    "indexes": 218,
     "roles": [
       {
         "name": "postgres",
@@ -126,23 +131,23 @@
         "member_of": null
       }
     ],
-    "migrations_applied": 73,
+    "migrations_applied": 100,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
   "rls": {
-    "tables": 73,
-    "rls_enabled": 51,
-    "force_rls": 51,
+    "tables": 74,
+    "rls_enabled": 55,
+    "force_rls": 55,
     "with_organization_id": 38,
-    "policies": 96,
-    "isolated_by_vt_current_org": 41,
+    "policies": 132,
+    "isolated_by_vt_current_org": 42,
     "isolated_via_parent": 7,
     "by_classification": {
-      "aislada por vt_current_org()": 41,
+      "aislada por vt_current_org()": 42,
       "aislada vía padre (agreement)": 1,
-      "sin discriminador ni RLS": 19,
-      "RLS con condición distinta de vt_current_org()": 3,
+      "sin discriminador ni RLS": 16,
+      "RLS con condición distinta de vt_current_org()": 6,
       "aislada vía padre (funding_application)": 1,
       "aislada vía padre (funding_prescreen)": 1,
       "aislada vía padre (internship_application)": 1,
@@ -157,13 +162,16 @@
     ],
     "rls_other_condition": [
       "capability_taxonomy",
+      "funding_call",
+      "funding_instrument",
+      "funding_source",
       "indicator_definition",
       "security_incident"
     ],
     "rls_without_policies": []
   },
   "migrations": {
-    "files": 73,
+    "files": 101,
     "duplicated_numbers": [
       "0004",
       "0005"
@@ -182,41 +190,54 @@
       68,
       77,
       78,
-      80
+      80,
+      90,
+      97,
+      114
     ],
-    "tables_ever_created": 73,
-    "tables_expected_after_replay": 73,
+    "tables_ever_created": 74,
+    "tables_expected_after_replay": 74,
     "tables_dropped_or_renamed": [],
     "expected_missing_in_db": [],
     "in_db_not_in_migrations": [],
     "objects_expected_missing_in_db": {
-      "policies": [],
+      "policies": [
+        "cobertura_la_declara_la_plataforma",
+        "cobertura_la_retira_la_plataforma"
+      ],
       "functions": [],
       "triggers": [],
       "views": []
     },
     "objects_in_db_not_in_migrations": {
-      "policies": [],
+      "policies": [
+        "cobertura_solo_la_propia_se_escribe",
+        "cobertura_solo_la_propia_se_retira"
+      ],
       "functions": [],
       "triggers": [],
       "views": []
     },
-    "files_without_receipt": [],
+    "files_without_receipt": [
+      "0115_la_comuna_y_la_cobertura_las_escribe_la_plataforma.sql"
+    ],
     "receipts_without_file": [],
     "with_dynamic_sql": [
-      "0036_ciclo_del_desafio.sql"
+      "0036_ciclo_del_desafio.sql",
+      "0100_la_empresa_lee_su_matching.sql"
     ]
   },
   "web": {
-    "pages": 33,
+    "pages": 35,
     "layouts": 2,
-    "protected_pages": 30,
-    "distinct_api_calls": 181,
+    "protected_pages": 32,
+    "distinct_api_calls": 193,
     "pages_without_api_calls": [
       "/admin/dashboard",
       "/admin",
       "/admin/users",
       "/cuenta",
+      "/organizations",
       "/auth/callback",
       "/contexto",
       "/login"
@@ -233,12 +254,15 @@
     "async_mechanisms": 0
   },
   "traceability": {
-    "tables_with_writer_route": 64,
+    "tables_with_writer_route": 62,
     "tables_only_read": [
       "ai_agent",
       "comuna",
       "identity_link_request",
+      "platform_admin",
+      "platform_admin_pendiente",
       "region",
+      "regional_observation",
       "session"
     ],
     "tables_without_route": [
@@ -247,13 +271,15 @@
       "rate_limit_counter",
       "schema_migration"
     ],
-    "tables_reaching_a_page": 61,
-    "routes_used_by_no_page": 28,
+    "tables_reaching_a_page": 62,
+    "routes_used_by_no_page": 25,
     "pages_calling_unknown_route": []
   },
   "atlas": {
     "clusters": 12,
-    "unassigned": [],
+    "unassigned": [
+      "regional_observation"
+    ],
     "duplicated": [],
     "assigned_not_in_db": []
   }

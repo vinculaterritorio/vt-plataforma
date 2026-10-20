@@ -263,6 +263,24 @@ export async function abrirSesionLocal(
   const [membresia, identidad, organizacion] = filas[0] ?? [];
   if (!membresia || !identidad || !organizacion) return { error: "La base no tiene ninguna membresía activa." };
 
+  const { api, cerrar } = await escribirSesion(c, apiBase, { membresia, identidad, organizacion });
+
+  // ¿El API usa ESTA base? Si la sesión no le sirve, mide otra base y todo lo
+  // que diga sería de otra parte.
+  const prueba = await pedir(api, "/indicators/definitions").catch(() => null);
+  if (!prueba || prueba.status === 401) {
+    await cerrar();
+    return { error: `El API no reconoce una sesión escrita en «${c.base}»: está usando otra base.` };
+  }
+  return { api, cerrar };
+}
+
+/** La fila de `vt_session` de una membresía, con su `sid` resumido; `cerrar` la borra. */
+async function escribirSesion(
+  c: Conexion,
+  apiBase: string,
+  m: { membresia: string; identidad: string; organizacion: string },
+): Promise<{ api: Api; cerrar: () => Promise<void> }> {
   const sid = randomBytes(32).toString("hex");
   const hash = createHash("sha256").update(sid, "utf8").digest("hex");
   await psql(
@@ -270,21 +288,74 @@ export async function abrirSesionLocal(
     `INSERT INTO vt_session (sid_hash, vt_identity_id, active_membership_id, organization_id,
                              idle_expires_at, absolute_expires_at)
      VALUES (:'h', :'i', :'m', :'o', now() + interval '20 minutes', now() + interval '20 minutes');`,
-    { h: hash, i: identidad, m: membresia, o: organizacion },
+    { h: hash, i: m.identidad, m: m.membresia, o: m.organizacion },
   );
   const cerrar = async () => {
     await psql(c, `DELETE FROM vt_session WHERE sid_hash = :'h';`, { h: hash });
   };
+  return { api: { base: apiBase, sid, organizationId: m.organizacion }, cerrar };
+}
 
-  // ¿El API usa ESTA base? Si la sesión no le sirve, mide otra base y todo lo
-  // que diga sería de otra parte.
-  const api: Api = { base: apiBase, sid, organizationId: organizacion };
-  const prueba = await pedir(api, "/indicators/definitions").catch(() => null);
-  if (!prueba || prueba.status === 401) {
-    await cerrar();
-    return { error: `El API no reconoce una sesión escrita en «${c.base}»: está usando otra base.` };
+/** La ruta que marca si una sesión ve la analítica territorial (#332). */
+export const RUTA_TERRITORIAL = "/network/by-region";
+
+/**
+ * Una sesión que PUEDE leer la analítica agregada del territorio — #332 (I-11).
+ *
+ * Desde #407 la comparación entre organizaciones y `GET /network/by-region`
+ * son de `regional.analytics.view`: el gobierno regional (organismo del Estado
+ * con `gestor_regional` y relación de observación vigente) o la administración
+ * de la plataforma, con contexto. La sesión de `abrirSesionLocal` —la
+ * organización con más necesidades— suele ser una empresa y recibe 403, y un
+ * 403 no mide el small-N.
+ *
+ * No se decide desde aquí quién es gobierno regional: la relación vive con la
+ * RLS forzada y la regla en el API. Se prueban candidatas —membresías activas
+ * de una identidad de `platform_admin`, y las de `gestor_regional` en un
+ * organismo del Estado— y se queda la primera a la que el API responde 200 en
+ * `RUTA_TERRITORIAL`. Las demás se borran en el acto. `VD_ORGANIZACION_TERRITORIAL`
+ * fija la organización. Sin ninguna, `error` dice por qué: los controles que
+ * la necesitan salen NO MEDIDO, nunca verdes.
+ */
+export async function abrirSesionTerritorial(
+  c: Conexion,
+  apiBase: string,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<{ api: Api; cerrar: () => Promise<void> } | { error: string }> {
+  const host = new URL(apiBase).hostname;
+  if (!LOCALES.has(host)) return { error: `El API no es local (${host}): no se abre sesión fuera de esta máquina.` };
+  if (env.NODE_ENV === "production") return { error: "NODE_ENV=production: no se abre sesión." };
+
+  const fija = env.VD_ORGANIZACION_TERRITORIAL;
+  const candidatas = await psql(
+    c,
+    `SELECT am.id, am.vt_identity_id, am.organization_id
+       FROM active_membership am
+       JOIN organization o ON o.id = am.organization_id
+      WHERE (am.vt_identity_id IN (SELECT vt_identity_id FROM platform_admin)
+             OR (o.kind = 'estado' AND am.role = 'gestor_regional'))
+        ${fija ? "AND am.organization_id = :'org'" : ""}
+      ORDER BY (am.vt_identity_id IN (SELECT vt_identity_id FROM platform_admin)) DESC,
+               am.organization_id, am.id
+      LIMIT 25;`,
+    fija ? { org: fija } : {},
+  );
+  const vistos: string[] = [];
+  for (const [membresia, identidad, organizacion] of candidatas) {
+    if (!membresia || !identidad || !organizacion) continue;
+    const s = await escribirSesion(c, apiBase, { membresia, identidad, organizacion });
+    const r = await pedir(s.api, RUTA_TERRITORIAL).catch(() => null);
+    if (r?.status === 200) return s;
+    vistos.push(String(r?.status ?? "sin respuesta"));
+    await s.cerrar();
   }
-  return { api, cerrar };
+  return {
+    error:
+      candidatas.length === 0
+        ? "La base no tiene ninguna membresía de plataforma ni de gobierno regional: nadie puede leer la analítica territorial."
+        : `Ninguna de ${candidatas.length} candidata(s) lee ${RUTA_TERRITORIAL} (respuestas: ${[...new Set(vistos)].join(", ")}): ` +
+          "falta un gobierno regional con relación vigente o una plataforma con contexto.",
+  };
 }
 
 // ──────────────────────────────────────────────────────────────── utilidades

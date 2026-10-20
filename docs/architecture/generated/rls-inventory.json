@@ -1,17 +1,17 @@
 {
   "summary": {
-    "tables": 73,
-    "rls_enabled": 51,
-    "force_rls": 51,
+    "tables": 74,
+    "rls_enabled": 55,
+    "force_rls": 55,
     "with_organization_id": 38,
-    "policies": 96,
-    "isolated_by_vt_current_org": 41,
+    "policies": 132,
+    "isolated_by_vt_current_org": 42,
     "isolated_via_parent": 7,
     "by_classification": {
-      "aislada por vt_current_org()": 41,
+      "aislada por vt_current_org()": 42,
       "aislada vía padre (agreement)": 1,
-      "sin discriminador ni RLS": 19,
-      "RLS con condición distinta de vt_current_org()": 3,
+      "sin discriminador ni RLS": 16,
+      "RLS con condición distinta de vt_current_org()": 6,
       "aislada vía padre (funding_application)": 1,
       "aislada vía padre (funding_prescreen)": 1,
       "aislada vía padre (internship_application)": 1,
@@ -26,6 +26,9 @@
     ],
     "rls_other_condition": [
       "capability_taxonomy",
+      "funding_call",
+      "funding_instrument",
+      "funding_source",
       "indicator_definition",
       "security_incident"
     ],
@@ -85,7 +88,7 @@
             "public"
           ],
           "using": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))",
-          "with_check": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))"
+          "with_check": "((EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) AND (EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = agreement_project.project_id) AND (p.organization_id = vt_current_org())))))"
         },
         {
           "name": "agreement_project_lo_desvincula_la_duena",
@@ -103,7 +106,7 @@
             "public"
           ],
           "using": null,
-          "with_check": "(EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org()))))"
+          "with_check": "((EXISTS ( SELECT 1\n   FROM agreement a\n  WHERE ((a.id = agreement_project.agreement_id) AND (a.organization_id = vt_current_org())))) AND (EXISTS ( SELECT 1\n   FROM project p\n  WHERE ((p.id = agreement_project.project_id) AND (p.organization_id = vt_current_org())))))"
         },
         {
           "name": "agreement_project_se_lee_con_su_convenio",
@@ -320,6 +323,24 @@
           "with_check": "((organization_id = ANY (( SELECT vt_organizaciones_en_revision() AS vt_organizaciones_en_revision)::uuid[])) AND (status = ANY (ARRAY['admissible'::text, 'draft'::text, 'closed'::text])))"
         },
         {
+          "name": "challenge_lo_lee_la_organizacion_invitada",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'published'::text) AND (sent_to_matching_at IS NOT NULL) AND (id = ANY (( SELECT vt_desafios_con_invitacion_vigente() AS vt_desafios_con_invitacion_vigente)::uuid[])))",
+          "with_check": null
+        },
+        {
+          "name": "challenge_lo_lee_quien_gestiona_el_matching",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'published'::text) AND (sent_to_matching_at IS NOT NULL) AND (organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])))",
+          "with_check": null
+        },
+        {
           "name": "challenge_lo_lee_quien_revisa_admisibilidad",
           "cmd": "SELECT",
           "roles": [
@@ -339,7 +360,7 @@
         }
       ],
       "tenant_policy": true,
-      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "runtime_grants": "INSERT,SELECT,UPDATE",
       "classification": "aislada por vt_current_org()"
     },
     {
@@ -348,6 +369,15 @@
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
+        {
+          "name": "challenge_taxonomy_la_lee_quien_gestiona_el_matching",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id))",
+          "with_check": null
+        },
         {
           "name": "challenge_taxonomy_tenant_isolation",
           "cmd": "ALL",
@@ -369,10 +399,82 @@
       "force_rls": true,
       "policies": [
         {
-          "name": "collaboration_invitation_tenant_isolation",
-          "cmd": "ALL",
+          "name": "collaboration_invitation_la_actualiza_el_operador_dueno",
+          "cmd": "UPDATE",
           "roles": [
             "public"
+          ],
+          "using": "((organization_id = vt_current_org()) AND ( SELECT vt_inquilino_gestiona_el_matching() AS vt_inquilino_gestiona_el_matching))",
+          "with_check": "((organization_id = vt_current_org()) AND ( SELECT vt_inquilino_gestiona_el_matching() AS vt_inquilino_gestiona_el_matching))"
+        },
+        {
+          "name": "collaboration_invitation_la_envia_el_operador_dueno",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "((organization_id = vt_current_org()) AND vt_desafio_publicado_del_operador_dueno(challenge_id, organization_id) AND (status = 'enviada'::text) AND (responded_at IS NULL) AND (sent_by = vt_current_identity()))"
+        },
+        {
+          "name": "collaboration_invitation_la_envia_quien_gestiona_el_matching",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id) AND (status = 'enviada'::text) AND (responded_at IS NULL) AND (sent_by = vt_current_identity()))"
+        },
+        {
+          "name": "collaboration_invitation_la_lee_la_invitada",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((invited_organization_id = ( SELECT vt_organizacion_invitada() AS vt_organizacion_invitada)) AND (vt_invitacion_vigente(status, expires_at) OR ((status = 'rechazada'::text) AND (responded_at = now()))))",
+          "with_check": null
+        },
+        {
+          "name": "collaboration_invitation_la_lee_quien_gestiona_el_matching",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id))",
+          "with_check": null
+        },
+        {
+          "name": "collaboration_invitation_la_lee_su_duena",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "(organization_id = vt_current_org())",
+          "with_check": null
+        },
+        {
+          "name": "collaboration_invitation_la_responde_la_invitada",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "((invited_organization_id = ( SELECT vt_organizacion_invitada() AS vt_organizacion_invitada)) AND (status = 'enviada'::text) AND (expires_at > now()))",
+          "with_check": "((invited_organization_id = ( SELECT vt_organizacion_invitada() AS vt_organizacion_invitada)) AND (status = ANY (ARRAY['aceptada'::text, 'rechazada'::text])) AND (responded_at = now()))"
+        },
+        {
+          "name": "collaboration_invitation_la_vence_quien_gestiona_el_matching",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id) AND (status = 'enviada'::text) AND (expires_at <= now()))",
+          "with_check": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id) AND (status = 'expirada'::text) AND (expires_at <= now()) AND (responded_at IS NULL))"
+        },
+        {
+          "name": "collaboration_invitation_operacion_con_inquilino",
+          "cmd": "ALL",
+          "roles": [
+            "vt_migrator"
           ],
           "using": "(organization_id = vt_current_org())",
           "with_check": "(organization_id = vt_current_org())"
@@ -560,22 +662,96 @@
     {
       "table": "funding_call",
       "has_organization_id": false,
-      "rls_enabled": false,
-      "force_rls": false,
-      "policies": [],
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "funding_call_la_cambia_la_secretaria_tecnica",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()",
+          "with_check": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()"
+        },
+        {
+          "name": "funding_call_la_crea_la_secretaria_tecnica",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()"
+        },
+        {
+          "name": "funding_call_la_lee_cualquiera",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": null
+        },
+        {
+          "name": "funding_call_la_opera_el_migrador",
+          "cmd": "ALL",
+          "roles": [
+            "vt_migrator"
+          ],
+          "using": "true",
+          "with_check": "true"
+        }
+      ],
       "tenant_policy": false,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "sin discriminador ni RLS"
+      "classification": "RLS con condición distinta de vt_current_org()"
     },
     {
       "table": "funding_instrument",
       "has_organization_id": false,
-      "rls_enabled": false,
-      "force_rls": false,
-      "policies": [],
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "funding_instrument_lo_cambia_la_secretaria_tecnica",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()",
+          "with_check": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()"
+        },
+        {
+          "name": "funding_instrument_lo_crea_la_secretaria_tecnica",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()"
+        },
+        {
+          "name": "funding_instrument_lo_lee_cualquiera",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": null
+        },
+        {
+          "name": "funding_instrument_lo_opera_el_migrador",
+          "cmd": "ALL",
+          "roles": [
+            "vt_migrator"
+          ],
+          "using": "true",
+          "with_check": "true"
+        }
+      ],
       "tenant_policy": false,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "sin discriminador ni RLS"
+      "classification": "RLS con condición distinta de vt_current_org()"
     },
     {
       "table": "funding_prescreen",
@@ -620,12 +796,49 @@
     {
       "table": "funding_source",
       "has_organization_id": false,
-      "rls_enabled": false,
-      "force_rls": false,
-      "policies": [],
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "funding_source_la_cambia_la_secretaria_tecnica",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()",
+          "with_check": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()"
+        },
+        {
+          "name": "funding_source_la_crea_la_secretaria_tecnica",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "vt_inquilino_mantiene_el_catalogo_de_financiamiento()"
+        },
+        {
+          "name": "funding_source_la_lee_cualquiera",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": null
+        },
+        {
+          "name": "funding_source_la_opera_el_migrador",
+          "cmd": "ALL",
+          "roles": [
+            "vt_migrator"
+          ],
+          "using": "true",
+          "with_check": "true"
+        }
+      ],
       "tenant_policy": false,
       "runtime_grants": "INSERT,SELECT,UPDATE",
-      "classification": "sin discriminador ni RLS"
+      "classification": "RLS con condición distinta de vt_current_org()"
     },
     {
       "table": "idempotency_record",
@@ -907,10 +1120,73 @@
       "force_rls": true,
       "policies": [
         {
-          "name": "match_candidate_tenant_isolation",
-          "cmd": "ALL",
+          "name": "match_candidate_la_duena_lee_su_lista_corta",
+          "cmd": "SELECT",
           "roles": [
             "public"
+          ],
+          "using": "((organization_id = vt_current_org()) AND (status = 'en_shortlist'::text))",
+          "with_check": null
+        },
+        {
+          "name": "match_candidate_lo_decide_el_operador_dueno",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = vt_current_org()) AND vt_desafio_publicado_del_operador_dueno(challenge_id, organization_id))",
+          "with_check": "((organization_id = vt_current_org()) AND vt_desafio_publicado_del_operador_dueno(challenge_id, organization_id) AND ((status <> 'en_shortlist'::text) OR (shortlisted_by = vt_current_identity())))"
+        },
+        {
+          "name": "match_candidate_lo_decide_quien_gestiona_el_matching",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id))",
+          "with_check": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id) AND ((status <> 'en_shortlist'::text) OR (shortlisted_by = vt_current_identity())))"
+        },
+        {
+          "name": "match_candidate_lo_lee_el_operador_dueno",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = vt_current_org()) AND ( SELECT vt_inquilino_gestiona_el_matching() AS vt_inquilino_gestiona_el_matching))",
+          "with_check": null
+        },
+        {
+          "name": "match_candidate_lo_lee_quien_gestiona_el_matching",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id))",
+          "with_check": null
+        },
+        {
+          "name": "match_candidate_lo_propone_el_operador_dueno",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "((organization_id = vt_current_org()) AND vt_desafio_publicado_del_operador_dueno(challenge_id, organization_id) AND (status = 'propuesto'::text) AND (created_by = vt_current_identity()))"
+        },
+        {
+          "name": "match_candidate_lo_propone_quien_gestiona_el_matching",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "((organization_id = ANY (( SELECT vt_organizaciones_cuyo_matching_gestiona() AS vt_organizaciones_cuyo_matching_gestiona)::uuid[])) AND vt_desafio_en_matching_gestionado(challenge_id, organization_id) AND (status = 'propuesto'::text) AND (created_by = vt_current_identity()))"
+        },
+        {
+          "name": "match_candidate_operacion_con_inquilino",
+          "cmd": "ALL",
+          "roles": [
+            "vt_migrator"
           ],
           "using": "(organization_id = vt_current_org())",
           "with_check": "(organization_id = vt_current_org())"
@@ -1140,6 +1416,24 @@
           "with_check": null
         },
         {
+          "name": "need_convertida_la_lee_la_universidad_de_su_region",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'converted'::text) AND (organization_id = ANY (( SELECT vt_empresas_cuya_necesidad_convertida_lee('universidad'::text) AS vt_empresas_cuya_necesidad_convertida_lee)::uuid[])))",
+          "with_check": null
+        },
+        {
+          "name": "need_convertida_la_lee_quien_observa_su_region",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "((status = 'converted'::text) AND (organization_id = ANY (( SELECT vt_empresas_que_observa() AS vt_empresas_que_observa)::uuid[])))",
+          "with_check": null
+        },
+        {
           "name": "need_la_lee_quien_revisa_su_desafio",
           "cmd": "SELECT",
           "roles": [
@@ -1159,7 +1453,7 @@
         }
       ],
       "tenant_policy": true,
-      "runtime_grants": "DELETE,INSERT,SELECT,UPDATE",
+      "runtime_grants": "SELECT",
       "classification": "aislada por vt_current_org()"
     },
     {
@@ -1169,7 +1463,7 @@
       "force_rls": false,
       "policies": [],
       "tenant_policy": false,
-      "runtime_grants": "INSERT,SELECT,UPDATE",
+      "runtime_grants": "SELECT",
       "classification": "sin discriminador ni RLS"
     },
     {
@@ -1227,7 +1521,7 @@
       "force_rls": false,
       "policies": [],
       "tenant_policy": false,
-      "runtime_grants": "DELETE,INSERT,SELECT",
+      "runtime_grants": "SELECT",
       "classification": "sin discriminador ni RLS"
     },
     {
@@ -1403,6 +1697,53 @@
       "tenant_policy": false,
       "runtime_grants": "SELECT",
       "classification": "sin discriminador ni RLS"
+    },
+    {
+      "table": "regional_observation",
+      "has_organization_id": false,
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "regional_observation_la_lee_su_observadora",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "(observer_organization_id = vt_current_org())",
+          "with_check": null
+        },
+        {
+          "name": "regional_observation_se_lee_en_plataforma",
+          "cmd": "SELECT",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_alcance_de_plataforma()",
+          "with_check": null
+        },
+        {
+          "name": "regional_observation_se_otorga_en_plataforma",
+          "cmd": "INSERT",
+          "roles": [
+            "public"
+          ],
+          "using": null,
+          "with_check": "vt_alcance_de_plataforma()"
+        },
+        {
+          "name": "regional_observation_se_revoca_en_plataforma",
+          "cmd": "UPDATE",
+          "roles": [
+            "public"
+          ],
+          "using": "vt_alcance_de_plataforma()",
+          "with_check": "vt_alcance_de_plataforma()"
+        }
+      ],
+      "tenant_policy": true,
+      "runtime_grants": "INSERT,SELECT",
+      "classification": "aislada por vt_current_org()"
     },
     {
       "table": "role_grant",

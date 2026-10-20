@@ -5693,7 +5693,7 @@ paths:
       tags: [indicators]
       operationId: compareIndicatorAcrossOrganizations
       summary: Comparación entre organizaciones con supresión small-N (P-16)
-      description: "El periodo (from y to) es obligatorio. El umbral small-N es k = 5 (P-16, decidida el 28-09-2026); VT_SMALL_N_THRESHOLD sólo puede endurecerlo. Nunca ordena como ranking (ranked: false). #332 (I-11): es la analítica agregada del territorio —la ve el gobierno regional con relación vigente (#355, 0112) y quien administra la plataforma; cualquier otra membresía recibe 403."
+      description: "El periodo (from y to) es obligatorio. El umbral small-N es k = 5 (P-16, decidida el 28-09-2026); VT_SMALL_N_THRESHOLD sólo puede endurecerlo. Nunca ordena como ranking (ranked: false). #332 (I-11): es la analítica agregada del territorio —la ve el gobierno regional con relación vigente (#355, 0112) y quien administra la plataforma; cualquier otra membresía recibe 403. RF-007 no está implementado: la consulta corre con la RLS del contexto, así que `rows` y `hiddenBySmallN` cuentan sólo las mediciones de la organización del contexto, no las de otras (lo congelan analitica-territorial-http.test.ts e indicadores-m10-http.test.ts)."
       x-vt-policy: regional.analytics.view
       parameters:
         - {name: from, in: query, required: true, schema: {type: string, format: date}}
@@ -5724,7 +5724,7 @@ paths:
                   ranked: {type: boolean, enum: [false]}
                   threshold: {type: integer, minimum: 1}
         "400":
-          description: "Falta from o to, o alguno no es un día que exista escrito AAAA-MM-DD; el mensaje dice cuál — VT_VALIDATION_FAILED (#323). Se responde antes de mirar el código"
+          description: "Falta from o to, o alguno no es un día que exista escrito AAAA-MM-DD; el mensaje dice cuál — VT_VALIDATION_FAILED (#323). Se responde antes de mirar el código, pero DESPUÉS del permiso (#332): a quien no tiene regional.analytics.view le llega el 403 aunque falten los parámetros"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.regional.analytics.view"}
@@ -6775,7 +6775,7 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. #331: la vista es del gobierno regional, un organismo del Estado (kind estado) con el rol gestor_regional Y con una relación de observación vigente (#355); cualquier otro contexto —una empresa, una universidad, la Secretaría Técnica, CORFO u otro organismo del Estado sin relación, o uno con la relación revocada— recibe VT_AUTH_FORBIDDEN con la misma frase. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.regional.analytics.view:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. #332 (I-11): el agregado del territorio —la comparación entre organizaciones de M10, el conteo por región de GET /network/by-region y las cifras de GET /regional-observation/indicators (#332 pieza C)— es del gobierno regional, un organismo del Estado (kind estado) con el rol gestor_regional Y con una relación de observación vigente (#355, 0112), y de quien administra la plataforma. Cualquier otro contexto —una empresa, una universidad, la Secretaría Técnica, CORFO u otro organismo del Estado sin relación o con la relación revocada— recibe VT_AUTH_FORBIDDEN con la misma frase que regional.observe. Las cifras de la propia organización (snapshot, serie, agregado) siguen siendo de cualquier membresía: I-1 conserva lo de cada uno sobre lo suyo."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. #332 (I-11): el agregado del territorio —la comparación entre organizaciones de M10, el conteo por región de GET /network/by-region y las cifras de GET /regional-observation/indicators (#332 pieza C)— es del gobierno regional, un organismo del Estado (kind estado) con el rol gestor_regional Y con una relación de observación vigente (#355, 0112), y de quien administra la plataforma, que también necesita un contexto activo (sin él, VT_CONTEXT_INVALID, no VT_AUTH_FORBIDDEN). Cualquier otro contexto —una empresa, una universidad, la Secretaría Técnica, CORFO u otro organismo del Estado sin relación o con la relación revocada— recibe VT_AUTH_FORBIDDEN con la misma frase que regional.observe. Las cifras de la propia organización (snapshot, serie, agregado) siguen siendo de cualquier membresía: I-1 conserva lo de cada uno sobre lo suyo."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.project.create:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `project.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
