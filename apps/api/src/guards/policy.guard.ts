@@ -35,8 +35,9 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { esOrganismoDelEstado } from "../common/actor";
+import { consultar } from "../db/pool";
 import { MENSAJE_ESTADO_NO_REGISTRA_MEDICIONES, MENSAJE_NO_OBSERVA } from "../common/quien-observa";
-import { TIPO_QUE_REGISTRA_NECESIDADES, type RequestContext } from "@vt/contracts";
+import { type RequestContext } from "@vt/contracts";
 import {
   impedimentoParaMantenerCapacidades,
   mensajeDeNoMantenerCapacidades,
@@ -83,6 +84,10 @@ const DOMAIN_POLICIES = [
   "need.view",
   "need.update",
   "need.convert",
+  // #005 (FR-007, Q2=A): admitir, pedir antecedentes, archivar y fijar la
+  // visibilidad de un borrador del canal. Lo decide el MANDATO (canal_validador,
+  // 0122), no el rol: la revisión la hace la organización con mandato vigente.
+  "need.validate",
   // VT-INT-EXP-001 (P0), «distinguir permiso de visualización de permiso de
   // exportación masiva». Es una policy aparte y no un parámetro de need.view
   // justamente porque el requisito pide que se puedan separar: ver una ficha
@@ -390,14 +395,20 @@ const NEED_CREATE_ROLES = ["representante_empresarial"] as const;
  *
  * `ctx.organizationKind` lo lee el servidor de `organization.kind` al resolver
  * la sesión (session.store.ts); jamás viene del cliente (ADR-026). Si falta,
- * no es una empresa: se deniega.
+ * no es ninguna de las dos: se deniega.
+ *
+ * #005 (canal territorial, 0118/0120): el alta la registra una empresa O una
+ * organización territorial — el quinto tipo entra al catálogo con su rol y el
+ * disparador del alta admite los mismos dos. Esta lista es la primera
+ * barrera; la segunda es el disparador `need_la_registra_una_empresa`, que
+ * admite exactamente los mismos tipos.
  *
  * Segunda barrera, independiente (ADR-042): el disparador
  * `need_la_registra_una_empresa` de la 0085 rechaza el INSERT aunque este
  * guard fallara. PARA REVERTIR la decisión: quitar la comprobación de
  * `canActivate` y ese disparador.
  */
-const NEED_CREATE_ORGANIZATION_KIND = TIPO_QUE_REGISTRA_NECESIDADES;
+const NEED_CREATE_ORGANIZATION_KINDS = ["empresa", "territorial"] as const;
 
 /*
  * `capability.create` y `capability.update` exigen el rol `gestor_institucional`
@@ -482,7 +493,10 @@ export class PolicyGuard implements CanActivate {
   // RequestContextMiddleware con SessionService) — sin esto, reflector llega undefined.
   constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  // boolean para las policies de contexto puro; Promise SÓLO en need.validate,
+  // que consulta el mandato (canal_validador, 0122). Así las demás rutas —y sus
+  // pruebas sincrónicas— no cambian de forma.
+  canActivate(context: ExecutionContext): boolean | Promise<boolean> {
     const requiredPolicy = this.reflector.get<string>(REQUIRE_POLICY, context.getHandler());
     if (!requiredPolicy) return true; // Handler sin policy (auth/session/contexts operan pre-contexto)
 
@@ -753,22 +767,49 @@ export class PolicyGuard implements CanActivate {
       });
     }
 
-    // #333: el rol encaja, pero la organización del contexto no es una empresa.
-    // Es el caso de una membresía anterior a la regla (I-4). El mensaje dice qué
-    // pasó y qué hacer, sin nombrar tipos internos ni códigos.
+    // #333: el rol encaja, pero la organización del contexto no registra
+    // necesidades (no es empresa ni territorial). Es el caso de una membresía
+    // anterior a la regla (I-4). El mensaje dice qué pasó y qué hacer, sin
+    // nombrar tipos internos ni códigos.
     if (
       requiredPolicy === "need.create" &&
-      ctx.organizationKind !== NEED_CREATE_ORGANIZATION_KIND
+      !(NEED_CREATE_ORGANIZATION_KINDS as readonly string[]).includes(ctx.organizationKind ?? "")
     ) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message:
-            "Las necesidades las registra una empresa, y la organización con la que estás trabajando no lo es. " +
-            "Si representas a una empresa, cambia a ese contexto desde la barra superior; " +
+            "Las necesidades las registra una empresa o una organización territorial, y la organización con la que estás trabajando no lo es. " +
+            "Si representas a una empresa o a una organización territorial, cambia a ese contexto desde la barra superior; " +
             "si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.",
           correlationId,
         },
+      });
+    }
+
+    // #005 (FR-007, Q2=A): validar el canal es del mandato. La organización del
+    // contexto tiene que tener una fila VIGENTE en canal_validador (0122) — en
+    // el piloto, sólo UNACH-VCM. El mandato es dato, no código; sin mandato la
+    // ruta se niega como cualquier otra 403. La lectura cruza inquilinos a
+    // propósito: la tabla no lleva RLS y el guard la consulta por la conexión
+    // del pool, nunca con nada del cliente (ADR-026).
+    if (requiredPolicy === "need.validate") {
+      return consultar(
+        `SELECT 1 AS uno FROM canal_validador WHERE organization_id = $1 AND vigente LIMIT 1`,
+        [ctx.organizationId ?? ""],
+      ).then((mandato) => {
+        if (mandato.length === 0) {
+          throw new ForbiddenException({
+            error: {
+              code: "VT_AUTH_FORBIDDEN",
+              message:
+                "La revisión del canal territorial la hace la organización que tiene el mandato del piloto, y la tuya no lo tiene. " +
+                "Si crees que es un error, escribe a quien administra la plataforma.",
+              correlationId,
+            },
+          });
+        }
+        return true;
       });
     }
 

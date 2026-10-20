@@ -307,8 +307,8 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
     [RESTRICCION_NECESIDAD_DE_EMPRESA]: {
       codigo: ErrorCodes.AUTH_FORBIDDEN,
       mensaje:
-        "Las necesidades las registra una empresa, y la organización con la que estás trabajando no lo es. " +
-        "Si representas a una empresa, cambia a ese contexto desde la barra superior; " +
+        "Las necesidades las registra una empresa o una organización territorial, y la organización con la que estás trabajando no lo es. " +
+        "Si representas a una empresa o a una organización territorial, cambia a ese contexto desde la barra superior; " +
         "si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.",
     },
   });
