@@ -54,6 +54,8 @@ export interface AuthEvent {
   // `vt_conceder_plataforma_pendiente()`; hasta entonces, cuatro sentencias de
   // db/platform-admin.repository.ts—. Por aquí saldría sin actor, por otra
   // conexión y sin poder rechazar: un otorgamiento con evento a medias.
+  // El décimo, `IndicatorDefinitionSigned` (#314 G4c, migración 0114), tampoco,
+  // por lo mismo: lo escribe `firmarDefinicion` en la transacción de la firma.
   vtIdentityId?: string | null;
   connection?: string | null;
   outcomeCode?: string | null;

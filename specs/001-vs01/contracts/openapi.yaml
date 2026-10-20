@@ -5488,24 +5488,24 @@ paths:
       tags: [indicators]
       operationId: signIndicatorDefinition
       summary: Firmar la fórmula de un indicador
-      description: "Acto de plataforma: la definición no pertenece a ninguna organización y la firma guarda la identidad de la sesión. No exige contexto de organización (#286, H-71-07)."
+      description: "Acto de plataforma: la definición no pertenece a ninguna organización y la firma guarda la identidad de la sesión. No exige contexto de organización (#286, H-71-07). Sólo se firma una definición en `propuesta` y con sus seis piezas (numerador y ventana, más denominador, exclusiones, frescura y fuente: #314 G4c, I-31). Una firma no se pisa ni se rehace: una definición firmada o retirada no se vuelve a firmar (409), y la base lo impide también (migración 0114). Firmar deja el evento `IndicatorDefinitionSigned` en la bitácora de plataforma (`auth_event`), con la identidad, el código del indicador y la petición; nada más."
       x-vt-policy: platform.admin
       responses:
         "200":
           description: Definición 'firmada' con signedAt
           content: {application/json: {schema: {$ref: "#/components/schemas/IndicatorDefinition"}}}
         "400":
-          description: Sin fórmula de numerador o sin ventana — VT_VALIDATION_FAILED
+          description: "Definición incompleta — VT_VALIDATION_FAILED. El mensaje nombra lo que falta y `error.details` lleva un `{field}` por pieza ausente: formulaNumerator, formulaDenominator, exclusions, windowLabel, freshnessHours o sourceRef (#314 G4c, I-31). Un texto sólo con espacios cuenta como ausente"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
           description: "Sin capacidad de plataforma — VT_AUTH_FORBIDDEN. No exige contexto de organización: basta la sesión de quien administra la plataforma (#286, H-71-07)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
-          description: No existe un indicador con ese código — VT_NOT_FOUND
+          description: "No existe un indicador con ese código — VT_NOT_FOUND. El mensaje no repite el código pedido (#314 G4c)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: Ya firmada — VT_CONFLICT
+          description: "No es una propuesta — VT_CONFLICT: ya firmada; retirada (no se vuelve a firmar: se registra otra definición); o dejó de ser propuesta mientras se firmaba (el UPDATE va con `AND status = 'propuesta'` y no tocó ninguna fila). En los tres casos la firma que hubiera queda intacta y no se escribe evento (#314 G4c, I-31)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /indicators/measurements:

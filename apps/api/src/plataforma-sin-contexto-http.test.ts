@@ -156,9 +156,12 @@ describe("#286 · H-71-07: plataforma sin contexto de organización", () => {
     await svc.registerFixture(SID_SIN_NADA, { identityId: CARLA_VT_IDENTITY });
 
     await migrador.query(
+      // Completa (#314 G4c, I-31): sin las seis piezas la firma es 400.
       `INSERT INTO indicator_definition
-         (code, name, formula_numerator, window_label, unit, scope_level, source_ref)
-       VALUES ($1, 'Definición de prueba #286', 'nº de cosas', 'Mes', 'conteo', 'organizacion', 'prueba #286')`,
+         (code, name, formula_numerator, formula_denominator, exclusions, window_label,
+          freshness_hours, unit, scope_level, source_ref)
+       VALUES ($1, 'Definición de prueba #286', 'nº de cosas', 'nº de casos', 'las de prueba', 'Mes',
+               24, 'tasa', 'organizacion', 'prueba #286')`,
       [CODIGO_INDICADOR],
     );
   });

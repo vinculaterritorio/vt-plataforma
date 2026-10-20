@@ -229,7 +229,12 @@ const leerDefinicion = async (t: Tx, code: string): Promise<Row> => {
     await t.query(`SELECT * FROM indicator_definition WHERE code = $1`, [code]),
   )[0];
   if (!fila) {
-    throw new DomainError(ErrorCodes.NOT_FOUND, `No existe el indicador "${code}".`);
+    // Sin el código pedido dentro (#314 G4c, I-31): un 404 que repite lo que
+    // llegó por la URL le da a quien prueba un sitio donde pintar su texto.
+    throw new DomainError(
+      ErrorCodes.NOT_FOUND,
+      "No existe ese indicador. Revisa el código en el catálogo de indicadores.",
+    );
   }
   return fila;
 };
@@ -401,28 +406,88 @@ export const firmarDefinicion = async (
   if (def.status === "firmada") {
     throw new DomainError(ErrorCodes.CONFLICT, "Ese indicador ya está firmado.");
   }
-  // El CHECK de la base ya lo impide, pero reventaría con el nombre de la
-  // restricción dentro (B3 §32). Aquí se dice qué falta.
-  if (!def.formula_numerator) {
-    validacion(
-      "No se firma una fórmula sin numerador: sin él dos personas calcularían " +
-        "números distintos y ambas creerían tener razón.",
+  // #314 G4c (I-31): una retirada no se vuelve a firmar. Hasta aquí sólo se
+  // miraba `firmada`, y el UPDATE de abajo —sin condición de estado— firmaba
+  // la retirada otra vez y PISABA quién y cuándo. La base lo impide desde la
+  // 0114; aquí se dice con un 409 que se entiende.
+  if (def.status === "retirada") {
+    throw new DomainError(
+      ErrorCodes.CONFLICT,
+      "Ese indicador está retirado y no se vuelve a firmar. Si hace falta medirlo otra vez, " +
+        "se registra una definición nueva con otro código.",
     );
   }
-  if (!def.window_label) {
-    validacion("No se firma una fórmula sin ventana: «12» no significa nada sin «al mes».");
+
+  // Lo que falta, todo junto y por su nombre. El numerador y la ventana los
+  // exige además el CHECK de la 0015 (reventaría con el nombre de la
+  // restricción dentro, B3 §32); las otras cuatro piezas las exige I-31.
+  const faltan = PIEZAS_DE_LA_FIRMA.filter((p) => !estaEscrita(def[p.columna]));
+  if (faltan.length > 0) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      `No se firma una definición incompleta: le falta ${enumerar(faltan.map((p) => p.nombre))}. ` +
+        "Sin las seis piezas dos personas calcularían números distintos y ambas creerían tener " +
+        "razón. Complétala mientras es propuesta y vuelve a firmarla.",
+      faltan.map((p) => ({ field: p.campo })),
+    );
   }
 
-  return rows(
+  // `AND status = 'propuesta'`: si otra firma (o una retirada) entró entre la
+  // lectura de arriba y esta escritura, no se pisa: cero filas y 409. En READ
+  // COMMITTED el UPDATE espera a la otra transacción y vuelve a mirar la
+  // condición sobre la fila ya confirmada.
+  const firmada = rows(
     await tx.query(
       `UPDATE indicator_definition
           SET status = 'firmada', signed_by = $2, signed_at = now(), updated_at = now()
-        WHERE code = $1
+        WHERE code = $1 AND status = 'propuesta'
       RETURNING *`,
       [code, ctx.identityId],
     ),
-  )[0]!;
+  )[0];
+  if (!firmada) {
+    throw new DomainError(
+      ErrorCodes.CONFLICT,
+      "Ese indicador cambió mientras se firmaba: ya no es una propuesta. Recarga el catálogo y mira su estado.",
+    );
+  }
+
+  // El evento, en la MISMA transacción: si no se escribe, la firma se deshace.
+  // Va en `auth_event` y no en `audit_event` (0114): la definición no es de
+  // ninguna organización y `audit_event` exige una; `enPlataforma` no fija
+  // inquilino. Sólo identificadores: quién (la identidad de la sesión, la
+  // misma que `signed_by`), el código del indicador (catálogo) y la petición.
+  await tx.query(
+    `INSERT INTO auth_event (event_type, vt_identity_id, outcome_code, correlation_id)
+     VALUES ('IndicatorDefinitionSigned', $1, $2, $3)`,
+    [ctx.identityId, String(firmada.code), ctx.correlationId || null],
+  );
+  return firmada;
 };
+
+/**
+ * Las seis piezas que una definición necesita para firmarse (#314 G4c, I-31).
+ * Numerador y ventana vienen de la 0015 (`firma_completa`); denominador,
+ * exclusiones, frescura y fuente, del acta del 15-10-2026. `campo` es el
+ * nombre que publica el API (`details[].field`), nunca el valor.
+ */
+const PIEZAS_DE_LA_FIRMA = [
+  { columna: "formula_numerator", campo: "formulaNumerator", nombre: "el numerador" },
+  { columna: "formula_denominator", campo: "formulaDenominator", nombre: "el denominador" },
+  { columna: "exclusions", campo: "exclusions", nombre: "las exclusiones" },
+  { columna: "window_label", campo: "windowLabel", nombre: "la ventana" },
+  { columna: "freshness_hours", campo: "freshnessHours", nombre: "la frescura" },
+  { columna: "source_ref", campo: "sourceRef", nombre: "la fuente" },
+] as const;
+
+/** Escrita: un número, o un texto que no sea sólo espacios. */
+const estaEscrita = (v: unknown): boolean =>
+  typeof v === "number" ? Number.isFinite(v) : String(v ?? "").trim().length > 0;
+
+const enumerar = (partes: readonly string[]): string =>
+  partes.length <= 1
+    ? (partes[0] ?? "")
+    : `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}`;
 
 export interface FilaComparada {
   organizationId: string;

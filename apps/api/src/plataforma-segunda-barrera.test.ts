@@ -83,9 +83,12 @@ describe("#300 · H-286-A: segunda barrera de las tablas de plataforma ", () => 
     // Una definición propia, sin firmar y completa: la del catálogo sembrado no
     // se toca, porque firmarla es irreversible y otra suite la necesita.
     await migrador.query(
+      // Completa (#314 G4c, I-31): sin las seis piezas la firma es 400.
       `INSERT INTO indicator_definition
-         (code, name, formula_numerator, window_label, unit, scope_level)
-       VALUES ($1, 'Indicador de la prueba 300', 'filas de la prueba', 'mes', 'conteo', 'organizacion')`,
+         (code, name, formula_numerator, formula_denominator, exclusions, window_label,
+          freshness_hours, unit, scope_level, source_ref)
+       VALUES ($1, 'Indicador de la prueba 300', 'filas de la prueba', 'filas posibles', 'ninguna', 'mes',
+               24, 'tasa', 'organizacion', 'prueba 300')`,
       [CODIGO_INDICADOR],
     );
   });

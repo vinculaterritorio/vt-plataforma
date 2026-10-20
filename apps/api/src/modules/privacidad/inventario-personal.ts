@@ -244,7 +244,9 @@ export const INVENTARIO: readonly EntradaInventario[] = [
     columna: "vt_identity_id",
     clase: "operativo",
     alcance: "por-identidad",
-    porque: "Cada intento de acceso, con su resultado.",
+    porque:
+      "Cada intento de acceso, con su resultado; y los actos de plataforma sin organización " +
+      "(otorgar la administración, firmar un indicador: 0076, 0114).",
   },
 
   {

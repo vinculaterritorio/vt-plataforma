@@ -388,40 +388,95 @@ describe("registrar medición (RF-002, RF-003)", () => {
 });
 
 describe("firmar definición (RF-001)", () => {
-  it("sella quién y cuándo desde el contexto", async () => {
-    const tx = fakeTx((sql) =>
-      /FROM indicator_definition/.test(sql)
-        ? [{ id: "def-1", code: "M-03", status: "propuesta", formula_numerator: "x", window_label: "Mes" }]
-        : [{ id: "def-1" }],
+  // Una propuesta con las seis piezas (0015 + I-31, #314 G4c).
+  const completa = {
+    id: "def-1",
+    code: "M-03",
+    status: "propuesta",
+    formula_numerator: "x",
+    formula_denominator: "y",
+    exclusions: "las de prueba",
+    window_label: "Mes",
+    freshness_hours: 24,
+    source_ref: "Estrategia §11.25",
+  };
+  const conDefinicion = (def: Record<string, unknown>, actualizadas: unknown[] = [{ id: "def-1", code: "M-03" }]) =>
+    fakeTx((sql) =>
+      /^SELECT \* FROM indicator_definition/.test(sql.trim())
+        ? [def]
+        : /UPDATE indicator_definition/.test(sql)
+          ? actualizadas
+          : [],
     );
+
+  it("sella quién y cuándo desde el contexto, sólo sobre una propuesta, y deja el evento", async () => {
+    const tx = conDefinicion(completa);
     await firmarDefinicion(tx, ctx, "M-03");
     const upd = tx.calls.find((c) => c.sql.includes("UPDATE indicator_definition"))!;
     expect(upd.params).toContain("id-maria");
     expect(upd.sql).toContain("signed_at");
+    expect(upd.sql).toMatch(/AND status = 'propuesta'/);
+    const ev = tx.calls.find((c) => c.sql.includes("INSERT INTO auth_event"))!;
+    expect(ev.sql).toContain("IndicatorDefinitionSigned");
+    // Sólo identificadores: la identidad, el código del catálogo y la petición.
+    expect(ev.params).toEqual(["id-maria", "M-03", "corr-1"]);
   });
 
   it("una definición sin numerador o sin ventana no se firma", async () => {
     // El CHECK de la base ya lo impide, pero reventaria con el nombre de la
     // restriccion dentro. Aqui se dice qué falta.
-    const tx = fakeTx((sql) =>
-      /FROM indicator_definition/.test(sql)
-        ? [{ id: "def-1", code: "M-03", status: "propuesta", formula_numerator: null, window_label: "Mes" }]
-        : [],
-    );
+    const tx = conDefinicion({ ...completa, formula_numerator: null }, []);
     await expect(firmarDefinicion(tx, ctx, "M-03")).rejects.toMatchObject({
       code: "VT_VALIDATION_FAILED",
     });
     await expect(firmarDefinicion(tx, ctx, "M-03")).rejects.toThrow(/numerador/i);
   });
 
-  it("firmar dos veces es 409", async () => {
-    const tx = fakeTx((sql) =>
-      /FROM indicator_definition/.test(sql)
-        ? [{ id: "def-1", code: "M-03", status: "firmada", formula_numerator: "x", window_label: "Mes" }]
-        : [],
+  it("#314 G4c: sin denominador, exclusiones, frescura ni fuente no se firma, y dice las cuatro", async () => {
+    const tx = conDefinicion(
+      { ...completa, formula_denominator: null, exclusions: "   ", freshness_hours: null, source_ref: "" },
+      [],
     );
+    const error = await firmarDefinicion(tx, ctx, "M-03").catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      code: "VT_VALIDATION_FAILED",
+      details: [
+        { field: "formulaDenominator" },
+        { field: "exclusions" },
+        { field: "freshnessHours" },
+        { field: "sourceRef" },
+      ],
+    });
+    expect(String((error as Error).message)).toMatch(
+      /el denominador, las exclusiones, la frescura y la fuente/,
+    );
+    expect(tx.calls.some((c) => c.sql.includes("UPDATE"))).toBe(false);
+  });
+
+  it("firmar dos veces es 409", async () => {
+    const tx = conDefinicion({ ...completa, status: "firmada" }, []);
     await expect(firmarDefinicion(tx, ctx, "M-03")).rejects.toMatchObject({
       code: "VT_CONFLICT",
     });
+  });
+
+  it("#314 G4c: una retirada no se vuelve a firmar (409) y no se intenta el UPDATE", async () => {
+    const tx = conDefinicion({ ...completa, status: "retirada", signed_by: "id-otra" });
+    await expect(firmarDefinicion(tx, ctx, "M-03")).rejects.toMatchObject({ code: "VT_CONFLICT" });
+    expect(tx.calls.some((c) => c.sql.includes("UPDATE"))).toBe(false);
+    expect(tx.calls.some((c) => c.sql.includes("auth_event"))).toBe(false);
+  });
+
+  it("#314 G4c: si el UPDATE no toca ninguna fila es 409, sin evento", async () => {
+    const tx = conDefinicion(completa, []);
+    await expect(firmarDefinicion(tx, ctx, "M-03")).rejects.toMatchObject({ code: "VT_CONFLICT" });
+    expect(tx.calls.some((c) => c.sql.includes("auth_event"))).toBe(false);
+  });
+
+  it("#314 G4c: el 404 no repite el código pedido", async () => {
+    const tx = fakeTx(() => []);
+    const error = await firmarDefinicion(tx, ctx, "<b>ZQ-ECO</b>").catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: "VT_NOT_FOUND" });
+    expect(String((error as Error).message)).not.toContain("ZQ-ECO");
   });
 });
