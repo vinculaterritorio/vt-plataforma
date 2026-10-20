@@ -31,6 +31,7 @@ import {
 } from "./mocks/mock-corpus";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { afirmarSinResiduos, borrarBitacoraDeActores } from "./pruebas/sin-residuos";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000c001";
@@ -240,17 +241,28 @@ describe("M02: capacidades por HTTP", () => {
         ]);
       }
     }
-    await migrador.comoOrg(ORG_AGRICOLA_LAS_VEGAS, `DELETE FROM capability WHERE id = '${CAP_AGRICOLA_PREVIA}'`).catch(() => {});
-    await migrador.comoOrg(ORG_CORFO_ESTADO, `DELETE FROM capability WHERE id = '${CAP_ESTADO_PREVIA}'`).catch(() => {});
-    await migrador.comoOrg(ORG_AGRICOLA_LAS_VEGAS, `DELETE FROM membership WHERE id = '${MEMBERSHIP_AGRICOLA_GESTOR}'`).catch(() => {});
-    await migrador.comoOrg(ORG_CORFO_ESTADO, `DELETE FROM membership WHERE id = '${MEMBERSHIP_ESTADO_GESTOR}'`).catch(() => {});
+    /*
+     * El gestor no universitario y su organización «estado» (A4). Sin `.catch`
+     * (#404): hasta el 19-10 cada borrado lo llevaba y se tragaba el error de
+     * la membresía —«violates foreign key constraint
+     * vt_session_active_membership_id_fkey»: la sesión fixture apunta a ella—,
+     * y con él caían la identidad, la persona y la organización, que quedaban
+     * tras cada corrida y tumbaban VT-SEC-SDLC-001. El orden es el de las
+     * claves foráneas, de la hoja a la raíz: capacidades → sesiones → membresías
+     * → bitácora (con el inquilino de cada organización) → identidad → persona → organización.
+     */
+    await migrador.comoOrg(ORG_AGRICOLA_LAS_VEGAS, `DELETE FROM capability WHERE id = '${CAP_AGRICOLA_PREVIA}'`);
+    await migrador.comoOrg(ORG_CORFO_ESTADO, `DELETE FROM capability WHERE id = '${CAP_ESTADO_PREVIA}'`);
+    await migrador.sinTenant(`DELETE FROM vt_session WHERE vt_identity_id = '${GESTOR_NO_UNIV_IDENTITY}'`);
+    await migrador.comoOrg(ORG_AGRICOLA_LAS_VEGAS, `DELETE FROM membership WHERE id = '${MEMBERSHIP_AGRICOLA_GESTOR}'`);
+    await migrador.comoOrg(ORG_CORFO_ESTADO, `DELETE FROM membership WHERE id = '${MEMBERSHIP_ESTADO_GESTOR}'`);
+    // `audit_event` lleva RLS forzada: sin inquilino, el DELETE por actor borraba 0 filas.
+    await borrarBitacoraDeActores(migrador, [GESTOR_NO_UNIV_IDENTITY]);
     await migrador.sinTenant(`
-      DELETE FROM vt_session WHERE vt_identity_id = '${GESTOR_NO_UNIV_IDENTITY}';
-      DELETE FROM audit_event WHERE actor_identity = '${GESTOR_NO_UNIV_IDENTITY}';
       DELETE FROM vt_identity WHERE id = '${GESTOR_NO_UNIV_IDENTITY}';
       DELETE FROM person WHERE id = '${GESTOR_NO_UNIV_PERSON}';
       DELETE FROM organization WHERE id = '${ORG_CORFO_ESTADO}';
-    `).catch(() => {});
+    `);
     await migrador.comoOrg(ORG_UNACH, `
       DELETE FROM vt_session WHERE vt_identity_id = '${DIEGO_VT_IDENTITY}';
       DELETE FROM audit_event WHERE actor_identity = '${DIEGO_VT_IDENTITY}';
@@ -265,6 +277,11 @@ describe("M02: capacidades por HTTP", () => {
       DELETE FROM vt_identity WHERE id = '${ELENA_VT_IDENTITY}';
       DELETE FROM person WHERE id = '${ELENA_PERSON}';
     `);
+    await afirmarSinResiduos(migrador, "capacidades-http", {
+      personas: [GESTOR_NO_UNIV_PERSON, DIEGO_PERSON, ELENA_PERSON],
+      identidades: [GESTOR_NO_UNIV_IDENTITY, DIEGO_VT_IDENTITY, ELENA_VT_IDENTITY],
+      organizaciones: [ORG_CORFO_ESTADO],
+    });
     await migrador.end();
     await app.close();
     await closePool();
