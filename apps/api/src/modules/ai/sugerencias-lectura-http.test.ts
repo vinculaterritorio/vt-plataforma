@@ -172,9 +172,8 @@ describe("GET /needs/:id/suggestions — las sugerencias sobreviven a recargar",
     ] as const) {
       if (!id) continue;
       await migrador
-        .comoOrg(org, "DELETE FROM ai_interaction WHERE subject_id = $1", [id])
-        .catch(() => undefined);
-      await migrador.comoOrg(org, "DELETE FROM need WHERE id = $1", [id]).catch(() => undefined);
+        .comoOrg(org, "DELETE FROM ai_interaction WHERE subject_id = $1", [id]);
+      await migrador.comoOrg(org, "DELETE FROM need WHERE id = $1", [id]);
     }
     await migrador.end();
     await app.close();

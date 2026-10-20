@@ -4,7 +4,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { dentroDelRepo, elegirCampo, juzgar, leerCookie } from "../smoke-prod-burp-set.mjs";
+import { readFileSync, readdirSync } from "node:fs";
+import { dentroDelRepo, elegirCampo, filasPara, juzgar, leerCookie, listaEsperada } from "../smoke-prod-burp-set.mjs";
+import { denominador } from "../denominador-del-humo.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FUERA = join(RAIZ, "..", "vt-fuera-del-repo", "vt_sid.txt");
@@ -93,4 +95,49 @@ test("la cookie: tolera lo que deja el Bloc de notas y nunca devuelve una vacía
     },
   );
   assert.match(ilegible.error, /no se pudo leer/);
+});
+
+test("con rol, un 200 donde ese rol debía 403 falla, y el 403 pasa", () => {
+  const estricta = {
+    ...fila,
+    por_rol: { representante_empresarial: [403], administracion_plataforma: [200] },
+  };
+  const deMas = juzgar(estricta, "esperado_tras_redeploy", { status: 200, ...json({}) }, "representante_empresarial");
+  assert.equal(deMas.ok, false);
+  assert.match(deMas.motivo, /403/);
+  const justo = juzgar(estricta, "esperado_tras_redeploy", { status: 403, ...json({}) }, "representante_empresarial");
+  assert.equal(justo.ok, true);
+  assert.deepEqual(listaEsperada(estricta, "esperado_tras_redeploy", "administracion_plataforma"), [200]);
+  assert.deepEqual(listaEsperada(fila, "esperado_tras_redeploy"), [200, 403]);
+});
+
+test("el aislamiento de un rol no se le sondea a otro", () => {
+  const set = {
+    core_vs01: [fila],
+    diseno_skew_404: [],
+    aislamiento: [
+      { rol: "representante_empresarial", method: "GET", path: "/api/v1/needs/ajena", esperado_tras_redeploy: [404] },
+      { rol: "administracion_plataforma", method: "GET", path: "/api/v1/needs/otra", esperado_tras_redeploy: [404] },
+    ],
+  };
+  const deLaEmpresa = filasPara(set, "representante_empresarial").map((f) => f.path);
+  assert.deepEqual(deLaEmpresa, ["/api/v1/units", "/api/v1/needs/ajena"]);
+});
+
+test("el denominador escrito coincide con un recuento de los servicios", () => {
+  const set = JSON.parse(readFileSync(join(RAIZ, "docs/api/smoke-prod-burp-set.json"), "utf8"));
+  const dir = join(RAIZ, "apps/web/src/services");
+  const textos = readdirSync(dir)
+    .filter((nombre) => nombre.endsWith(".ts"))
+    .map((nombre) => readFileSync(join(dir, nombre), "utf8"));
+  const filas = [...set.core_vs01, ...set.diseno_skew_404, ...set.web_main, ...set.aislamiento];
+  const d = denominador({ textos, filas });
+  assert.equal(set.denominador.rutas_distintas_que_llama_la_web, d.rutasDistintasQueLlamaLaWeb);
+  assert.equal(set.denominador.cubiertas, d.cubiertas);
+  assert.equal(set.denominador.sin_cubrir, d.sinCubrir.length);
+  assert.equal(set.roles_exigidos.length, 5);
+  const red = set.web_main.find((f) => f.path === "/api/v1/network/by-region");
+  assert.deepEqual(red.por_rol.representante_empresarial, [403]);
+  assert.deepEqual(red.por_rol.gestor_regional_gore, [200]);
+  assert.deepEqual(red.por_rol.administracion_plataforma, [200]);
 });

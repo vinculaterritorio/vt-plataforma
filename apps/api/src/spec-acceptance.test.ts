@@ -23,6 +23,7 @@ import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-co
 import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "./app.module";
 import { enOrganizacion } from "./pruebas/en-organizacion";
+import { afirmarSinResiduos } from "./pruebas/sin-residuos";
 import { resolveOrProvisionIdentity } from "./db/identity.repository";
 import {
   ORG_UNACH,
@@ -174,20 +175,17 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
     const pool = getPool();
     const fixtureClient = await pool.connect();
     try {
-      // 1. Insertar person (requerido para vt_identity)
-      await fixtureClient.query(
-        `INSERT INTO person (id, full_name, deactivated_at)
-         VALUES ($1, 'María Fuentes (Fixture)', NULL)
-         ON CONFLICT (id) DO NOTHING`,
-        [MARIA_VT_IDENTITY]
+      // 1-2. La identidad de María es del corpus C1 (db/seed-dev.sql: identidad
+      // …031 → persona …021). Hasta el 19-10 aquí se insertaba una persona con
+      // el id de la IDENTIDAD («María Fuentes (Fixture)», ON CONFLICT DO
+      // NOTHING): como la identidad ya existe, esa persona nacía huérfana, nadie
+      // la borraba y tumbaba VT-SEC-SDLC-001 tras cada corrida (#404). Se exige
+      // el corpus en vez de sembrar una copia.
+      const identidad = await fixtureClient.query<{ person_id: string }>(
+        `SELECT person_id FROM vt_identity WHERE id = $1`,
+        [MARIA_VT_IDENTITY],
       );
-      // 2. Insertar vt_identity (requerido para resolveIdentity)
-      await fixtureClient.query(
-        `INSERT INTO vt_identity (id, person_id)
-         VALUES ($1, $2)
-         ON CONFLICT (id) DO NOTHING`,
-        [MARIA_VT_IDENTITY, MARIA_VT_IDENTITY]
-      );
+      expect(identidad.rows, "precondición: la identidad de María es la del corpus C1").toHaveLength(1);
       // 3. Insertar membership (requerido para findActiveMembership). Con el
       // inquilino de ST Ñuble: desde 0073 (#254) membership se escribe sólo en
       // la organización del contexto, y WITH CHECK rechaza la fila sin él.
@@ -228,6 +226,17 @@ describe("T-QA2: aceptación por spec S-001..S-009 (HTTP real + PG real)", () =>
           await migrador.comoOrg(orgId, "DELETE FROM need WHERE id = ANY($1::uuid[])", [needIds]);
         }
       }
+      /*
+       * El residuo que dejaban las corridas anteriores a #404: la persona
+       * huérfana con el id de la identidad de María. Sólo si sigue huérfana y
+       * con ese nombre: no es del corpus (la de María es …021) ni la usa nadie.
+       */
+      await migrador.sinTenant(
+        `DELETE FROM person WHERE id = $1 AND full_name = 'María Fuentes (Fixture)'
+            AND NOT EXISTS (SELECT 1 FROM vt_identity WHERE person_id = $1)`,
+        [MARIA_VT_IDENTITY],
+      );
+      await afirmarSinResiduos(migrador, "spec-acceptance", { personas: [MARIA_VT_IDENTITY] });
     } finally {
       await migrador.end();
     }

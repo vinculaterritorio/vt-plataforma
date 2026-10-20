@@ -36,6 +36,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { afirmarSinResiduos, borrarOrganizacionesSembradas } from "./pruebas/sin-residuos";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import { CARLA_VT_IDENTITY, RODRIGO_VT_IDENTITY } from "./mocks/mock-corpus";
 import { VALOR_SEGURO } from "./bitacora/detalle";
@@ -236,22 +237,25 @@ describe("#283: M-08 cuenta las emitidas en un registro que no se pierde", () =>
   });
 
   afterAll(async () => {
-    // La bitácora se queda: es lo que esta suite demuestra. Lo demás se retira.
+    // Sin `.catch` (#404): un borrado que falla pone el fichero en rojo.
     for (const { org, id } of necesidades) {
-      await migrador.comoOrg(org, `DELETE FROM ai_interaction WHERE subject_id = $1`, [id]).catch(() => undefined);
-      await migrador.comoOrg(org, `DELETE FROM field_origin WHERE subject_id = $1`, [id]).catch(() => undefined);
-      await migrador.comoOrg(org, `DELETE FROM need WHERE id = $1`, [id]).catch(() => undefined);
+      await migrador.comoOrg(org, `DELETE FROM ai_interaction WHERE subject_id = $1`, [id]);
+      await migrador.comoOrg(org, `DELETE FROM field_origin WHERE subject_id = $1`, [id]);
+      await migrador.comoOrg(org, `DELETE FROM need WHERE id = $1`, [id]);
     }
     // Las membresías de prueba no pueden quedar vivas: otras suites cuentan los
-    // contextos de Rodrigo y de Carla. Las organizaciones se quedan —la bitácora
-    // las referencia—, sin comuna y sin miembros.
+    // contextos de Rodrigo y de Carla. Y las organizaciones tampoco (#404): se
+    // quedaban, con nombre sin marca de corrida, y tumbaban VT-SEC-SDLC-001. La
+    // bitácora se borra con ellas: lo que esta suite demuestra ya se afirmó.
     for (const [org, membresia] of [
       [ORG_A, MEMBRESIA_A],
       [ORG_B, MEMBRESIA_B],
     ] as const) {
-      await migrador.sinTenant(`DELETE FROM vt_session WHERE organization_id = $1`, [org]).catch(() => undefined);
-      await migrador.comoOrg(org, `DELETE FROM membership WHERE id = $1`, [membresia]).catch(() => undefined);
+      await migrador.sinTenant(`DELETE FROM vt_session WHERE organization_id = $1`, [org]);
+      await migrador.comoOrg(org, `DELETE FROM membership WHERE id = $1`, [membresia]);
     }
+    await borrarOrganizacionesSembradas(migrador, [ORG_A, ORG_B]);
+    await afirmarSinResiduos(migrador, "indicadores-m08-emisiones-http", { organizaciones: [ORG_A, ORG_B] });
     await migrador.end();
     await app.close();
     await closePool();

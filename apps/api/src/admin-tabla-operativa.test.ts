@@ -179,14 +179,14 @@ describe("#282 · la tabla de plataforma lleva el umbral small-N y no es publica
       expect(laCorta!.totalNeeds).toBeNull();
     } finally {
       for (const org of organizaciones) {
-        await migrador.comoOrg(org, `DELETE FROM membership WHERE organization_id = $1`, [org]).catch(() => undefined);
+        await migrador.comoOrg(org, `DELETE FROM membership WHERE organization_id = $1`, [org]);
       }
       for (const persona of personas) {
-        await migrador.sinTenant(`DELETE FROM vt_identity WHERE person_id = $1`, [persona]).catch(() => undefined);
-        await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [persona]).catch(() => undefined);
+        await migrador.sinTenant(`DELETE FROM vt_identity WHERE person_id = $1`, [persona]);
+        await migrador.sinTenant(`DELETE FROM person WHERE id = $1`, [persona]);
       }
       for (const org of organizaciones) {
-        await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [org]).catch(() => undefined);
+        await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [org]);
       }
       await migrador.end();
     }

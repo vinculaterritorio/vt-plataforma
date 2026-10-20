@@ -4,36 +4,439 @@
   "captured_at": "2026-09-11T13:49:00Z",
   "source": "Burp/Network www.vinculaterritorio.cl (owner); no persistir vt_sid",
   "core_vs01": [
-    { "method": "GET", "path": "/api/v1/session", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/contexts", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/needs?limit=200", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/challenges?limit=200", "esperado_ahora": [200], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/admin/organizations", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/admin/memberships/audit", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/admin/metrics", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/admin/organizations/audit", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/admin/persons/directory", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/indicators/snapshot", "esperado_ahora": [200, 403], "esperado_tras_redeploy": [200, 403] }
+    {
+      "method": "GET",
+      "path": "/api/v1/session",
+      "esperado_ahora": [
+        200
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/contexts",
+      "esperado_ahora": [
+        200
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/needs?limit=200",
+      "esperado_ahora": [
+        200
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/challenges?limit=200",
+      "esperado_ahora": [
+        200
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/organizations",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          403
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/memberships/audit",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          403
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/metrics",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          403
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/organizations/audit",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          403
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/persons/directory",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          403
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/indicators/snapshot",
+      "esperado_ahora": [
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    }
   ],
   "diseno_skew_404": [
-    { "method": "GET", "path": "/api/v1/search?q=riego", "esperado_ahora": [404], "esperado_tras_redeploy": [200] },
-    { "method": "GET", "path": "/api/v1/indicators/definitions", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/knowledge/assets?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/training/gaps?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/training/clusters", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/training/offers", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/internships/opportunities?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/funding/instruments", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/funding/calls?open=true&limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/funding/sources", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/agreements?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/projects?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/units", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/organizations?limit=50", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/capability-taxonomy", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/capabilities?limit=200", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "GET", "path": "/api/v1/work-queue", "esperado_ahora": [404], "esperado_tras_redeploy": [200, 403] },
-    { "method": "POST", "path": "/api/v1/admin/memberships/00000000-0000-4000-8000-000000000001/actions/replace", "esperado_ahora": [404], "esperado_tras_redeploy": [400, 401, 403, 409], "nota": "L-109: sustituir membresía; body vacío → no 404 tras redeploy" }
+    {
+      "method": "GET",
+      "path": "/api/v1/search?q=riego",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/indicators/definitions",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/knowledge/assets?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/gaps?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/clusters",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/training/offers",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/internships/opportunities?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/funding/instruments",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/funding/calls?open=true&limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/funding/sources",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/agreements?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/units",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations?limit=50",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/capability-taxonomy",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/capabilities?limit=200",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          200
+        ],
+        "representante_empresarial": [
+          200
+        ],
+        "gestor_regional_secretaria": [
+          200
+        ],
+        "gestor_regional_gore": [
+          200
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/work-queue",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          200
+        ],
+        "representante_empresarial": [
+          200
+        ],
+        "gestor_regional_secretaria": [
+          200
+        ],
+        "gestor_regional_gore": [
+          200
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/memberships/00000000-0000-4000-8000-000000000001/actions/replace",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        400,
+        401,
+        403,
+        409
+      ],
+      "nota": "L-109: sustituir membresía; body vacío → no 404 tras redeploy"
+    }
   ],
   "hallazgos_l109_aceptados": [
     "135 rutas literales web → 30 viven en API pre-diseño (401/200), 105 en main sin deploy (404)",
@@ -47,5 +450,348 @@
       "path": "/api/v1/search?q=",
       "nota": "Spam por BuscadorGlobal al montar; corregido en L-110 (no llama con q vacío / < minimo)"
     }
-  ]
+  ],
+  "roles_exigidos": [
+    "gestor_institucional_universidad",
+    "representante_empresarial",
+    "gestor_regional_secretaria",
+    "gestor_regional_gore",
+    "administracion_plataforma"
+  ],
+  "web_main": [
+    {
+      "method": "GET",
+      "path": "/api/v1/network",
+      "esperado_ahora": [
+        404,
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          200
+        ],
+        "representante_empresarial": [
+          200
+        ],
+        "gestor_regional_secretaria": [
+          200
+        ],
+        "gestor_regional_gore": [
+          200
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      },
+      "nota": "la red propia, de cualquier membresía"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/network/by-region",
+      "esperado_ahora": [
+        404,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          200
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      },
+      "nota": "el conteo por región es del gobierno regional que observa y de la administración"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/challenges?scope=invited&limit=200",
+      "esperado_ahora": [
+        404,
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          200
+        ],
+        "representante_empresarial": [
+          200
+        ],
+        "gestor_regional_secretaria": [
+          200
+        ],
+        "gestor_regional_gore": [
+          200
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      },
+      "nota": "invitaciones recibidas"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/meetings?limit=200",
+      "esperado_ahora": [
+        404,
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          200
+        ],
+        "representante_empresarial": [
+          200
+        ],
+        "gestor_regional_secretaria": [
+          200
+        ],
+        "gestor_regional_gore": [
+          200
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/territorio/regiones",
+      "esperado_ahora": [
+        404,
+        200,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          200
+        ],
+        "representante_empresarial": [
+          200
+        ],
+        "gestor_regional_secretaria": [
+          200
+        ],
+        "gestor_regional_gore": [
+          200
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/memberships/invitations",
+      "esperado_ahora": [
+        404,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          403
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/memberships/substitutions",
+      "esperado_ahora": [
+        404,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          403
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/capabilities/00000000-0000-4000-8000-000000000099",
+      "esperado_ahora": [
+        404,
+        400,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        400,
+        403,
+        404
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          400,
+          404
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          403
+        ],
+        "administracion_plataforma": [
+          403
+        ]
+      },
+      "nota": "editar una capacidad: sólo la gestora de una universidad; este id no existe, así que no puede acabar en 200"
+    }
+  ],
+  "aislamiento": [
+    {
+      "rol": "gestor_institucional_universidad",
+      "method": "GET",
+      "path": "/api/v1/needs/00000000-0000-4000-8000-000000000052",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        404
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          404
+        ]
+      },
+      "nota": "fila de otra organización: 404 indistinguible"
+    },
+    {
+      "rol": "representante_empresarial",
+      "method": "GET",
+      "path": "/api/v1/needs/00000000-0000-4000-8000-000000000051",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        404
+      ],
+      "por_rol": {
+        "representante_empresarial": [
+          404
+        ]
+      },
+      "nota": "fila de otra organización: 404 indistinguible"
+    },
+    {
+      "rol": "gestor_regional_secretaria",
+      "method": "GET",
+      "path": "/api/v1/needs/00000000-0000-4000-8000-000000000051",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        404
+      ],
+      "por_rol": {
+        "gestor_regional_secretaria": [
+          404
+        ]
+      },
+      "nota": "fila de otra organización: 404 indistinguible"
+    },
+    {
+      "rol": "gestor_regional_gore",
+      "method": "GET",
+      "path": "/api/v1/needs/00000000-0000-4000-8000-000000000051",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        404
+      ],
+      "por_rol": {
+        "gestor_regional_gore": [
+          404
+        ]
+      },
+      "nota": "fila de otra organización: 404 indistinguible"
+    },
+    {
+      "rol": "administracion_plataforma",
+      "method": "GET",
+      "path": "/api/v1/needs/00000000-0000-4000-8000-000000000052",
+      "esperado_ahora": [
+        404
+      ],
+      "esperado_tras_redeploy": [
+        404
+      ],
+      "por_rol": {
+        "administracion_plataforma": [
+          404
+        ]
+      },
+      "nota": "fila de otra organización: 404 indistinguible"
+    }
+  ],
+  "denominador": {
+    "medido_el": "2026-10-19",
+    "rutas_distintas_que_llama_la_web": 50,
+    "rutas_del_set": 41,
+    "cubiertas": 29,
+    "sin_cubrir": 21,
+    "nota": "Se recalcula con node scripts/denominador-del-humo.mjs. Lo que queda sin cubrir pide el id de una fila propia o es una acción; el set cubre el listado y, donde la autorización cambia de rol, dice el estado de cada uno."
+  }
 }
