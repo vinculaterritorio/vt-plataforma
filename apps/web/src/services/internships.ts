@@ -97,19 +97,25 @@ export function listApplications(opportunityId: string): Promise<Application[]> 
 }
 
 /**
- * Postula la persona de la SESIÓN, en la organización activa (#364): el API ya
- * no acepta que el cliente diga quién postula, y responde 400 si lo intenta.
- * Quién postula —la estudiante o su institución en su nombre— lo decide el
- * dueño (#314, grupo 2). Hoy ninguna pantalla llama a esto.
+ * Postula la universidad del contexto a su estudiante, por su nombre (#314 g2,
+ * decisión del dueño D-20.1). La organización postulante la pone el servidor
+ * (ADR-026); el cuerpo no puede elegir a una persona de la plataforma (#364).
+ * Sólo lo ofrece la pantalla a un gestor institucional de una universidad
+ * (`canApplyToInternships`).
  */
 export function apply(
   opportunityId: string,
-  input: { motivation?: string } = {},
+  input: { applicantName: string; motivation?: string },
 ): Promise<Application[]> {
   return apiClient.post<Application[]>(
     `/internships/opportunities/${opportunityId}/applications`,
     input,
   );
+}
+
+/** La universidad retira su postulación; el nombre y la motivación se borran (0118). */
+export function withdrawApplication(id: string): Promise<Application> {
+  return apiClient.post<Application>(`/internships/applications/${id}/actions/withdraw`, {});
 }
 
 export function selectApplication(id: string): Promise<Application> {

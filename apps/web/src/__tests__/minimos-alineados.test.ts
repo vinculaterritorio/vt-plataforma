@@ -84,7 +84,7 @@ const PANTALLAS: Array<{ ruta: string; constantes: string[] }> = [
   },
   { ruta: 'components/KnowledgeRepository.tsx', constantes: ['MIN_TITULO_ACTIVO', 'MIN_RAZON_ACTIVO'] },
   { ruta: 'components/AgreementsList.tsx', constantes: ['MIN_MOTIVO_TERMINO_CONVENIO'] },
-  { ruta: 'components/InternshipsList.tsx', constantes: ['MIN_MOTIVO_DESCARTE_POSTULACION'] },
+  { ruta: 'components/InternshipsList.tsx', constantes: ['MIN_MOTIVO_DESCARTE_POSTULACION', 'MIN_NOMBRE_ESTUDIANTE'] },
   { ruta: 'components/ProjectMeetings.tsx', constantes: ['MIN_ACUERDO', 'MIN_ACTA'] },
   { ruta: 'components/IndicatorCatalog.tsx', constantes: ['MIN_FUENTE_MEDICION'] },
   { ruta: 'app/(protected)/projects/[id]/page.tsx', constantes: ['MIN_NOTA_CIERRE_PROYECTO'] },

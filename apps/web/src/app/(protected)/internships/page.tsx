@@ -12,6 +12,7 @@
 import { InternshipsList } from '@/components/InternshipsList';
 import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
+import { canApplyToInternships } from '@/services/roles';
 import { PageHeader } from '@/components/PageHeader';
 import styles from '../capabilities/page.module.css';
 import { SinContexto } from '@/components/SinContexto';
@@ -50,9 +51,12 @@ export default function InternshipsPage() {
       <PageHeader
         organizacion={org.organizationName}
         titulo="Prácticas y tesis"
-        bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo. La postulación todavía no está disponible en la plataforma: quién postula está por decidir."
+        bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo. A una oportunidad publicada postula la universidad de la persona estudiante; quien la publicó ve su nombre sólo si la selecciona."
       />
-      <InternshipsList organizationId={org.organizationId} />
+      <InternshipsList
+        organizationId={org.organizationId}
+        puedePostular={canApplyToInternships(org.role, org.organizationKind)}
+      />
     </div>
   );
 }

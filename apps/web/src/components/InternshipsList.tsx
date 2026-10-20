@@ -11,6 +11,11 @@
  *  - Una oportunidad con el plazo vencido se muestra cerrada y no ofrece
  *    postular. Aceptar tarde crea una expectativa que nadie va a cumplir, y
  *    ofrecerlo para luego rechazarlo es la peor de las dos opciones.
+ *  - Postular (y retirar) sólo se ofrece a un gestor institucional de una
+ *    universidad (`puedePostular`, #314 g2, decisión del dueño D-20.1), sobre
+ *    una oportunidad publicada de OTRA organización. La estudiante no tiene
+ *    cuenta: va por el nombre que escribe su universidad, y el formulario dice
+ *    quién lo verá (la empresa, sólo si la selecciona).
  */
 
 'use client';
@@ -18,7 +23,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select, Textarea } from '@vt/ui';
 import { Briefcase } from 'lucide-react';
 import {
   listOpportunities,
@@ -27,6 +32,8 @@ import {
   listApplications,
   selectApplication,
   discardApplication,
+  apply,
+  withdrawApplication,
   type Opportunity,
   type Application,
 } from '@/services/internships';
@@ -37,7 +44,11 @@ import {
 } from '@/services/labels';
 import { Badge } from './Badge';
 import { BloqueAlta } from './BloqueAlta';
-import { MIN_MOTIVO_DESCARTE_POSTULACION } from '@vt/contracts';
+import {
+  MAX_NOMBRE_ESTUDIANTE,
+  MIN_MOTIVO_DESCARTE_POSTULACION,
+  MIN_NOMBRE_ESTUDIANTE,
+} from '@vt/contracts';
 import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
@@ -53,7 +64,20 @@ const plazoCerrado = (o: Opportunity): boolean =>
   o.applicationsCloseOn !== null &&
   o.applicationsCloseOn.slice(0, 10) < new Date().toISOString().slice(0, 10);
 
-export function InternshipsList({ organizationId }: { organizationId: string }) {
+/** Lo que se muestra en lugar del nombre cuando el API no lo manda. */
+const sinNombre = (p: Application): string =>
+  p.status === 'retirada'
+    ? 'Postulación retirada: el nombre y la motivación se borraron'
+    : 'El nombre se muestra al seleccionar';
+
+export function InternshipsList({
+  organizationId,
+  puedePostular = false,
+}: {
+  organizationId: string;
+  /** Gestor institucional en una universidad (`canApplyToInternships`). Lo decide el servidor; esto sólo evita ofrecerlo. */
+  puedePostular?: boolean;
+}) {
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
   /** Cuantos hay en total. `null` es «no lo se», y no es cero. */
   const [totalOportunidades, setTotalOportunidades] = useState<number | null>(null);
@@ -80,6 +104,12 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
   const [descartando, setDescartando] = useState<string | null>(null);
   const [motivo, setMotivo] = useState('');
   const [plazo, setPlazo] = useState('');
+  /** La oportunidad a la que se está postulando, y lo que se escribe. */
+  const [postulando, setPostulando] = useState<string | null>(null);
+  const [estudiante, setEstudiante] = useState('');
+  const [motivacion, setMotivacion] = useState('');
+  /** La postulación cuyo retiro se está confirmando (borra datos: no se deshace). */
+  const [retirando, setRetirando] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     const { oportunidades: lista, total } = await listOpportunities();
@@ -152,7 +182,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
           headingLevel={2}
           icon={<Briefcase aria-hidden="true" focusable="false" />}
           title="No hay oportunidades de práctica ni tesis"
-          description="Aquí se ven las tuyas y las que otras instituciones han publicado. La primera se crea en el bloque de abajo. La postulación todavía no está disponible en la plataforma."
+          description="Aquí se ven las tuyas y las que otras instituciones han publicado. La primera se crea en el bloque de abajo. A las publicadas postula la universidad de la persona estudiante."
         />
       ) : (
         <>
@@ -198,7 +228,7 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                           motivación) hasta seleccionar; el API manda null y
                           aquí se dice en texto por qué falta, no se deja un
                           hueco que empiece en «·». */}
-                      {p.applicantName ?? 'El nombre se muestra al seleccionar'}
+                      {p.applicantName ?? sinNombre(p)}
                       {p.applicantOrganizationName ? ` · ${p.applicantOrganizationName}` : ''}{' '}
                       <Badge status={p.status === 'seleccionada' ? 'converted' : 'draft'}>
                         {applicationStatusM07Label(p.status)}
@@ -288,6 +318,39 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                           </Button>
                         </form>
                       )}
+                      {/* #314 g2: retirar es de la universidad que postuló (las
+                          que ve en una oportunidad ajena son las suyas, RLS). */}
+                      {!esMia &&
+                        puedePostular &&
+                        (p.status === 'postulada' || p.status === 'seleccionada') &&
+                        retirando !== p.id && (
+                          <Button variant="tertiary" onClick={() => setRetirando(p.id)}>
+                            Retirar
+                          </Button>
+                        )}
+                      {retirando === p.id && (
+                        <span className={propio.formulario} role="group" aria-labelledby={`retiro-${p.id}-aviso`}>
+                          <span id={`retiro-${p.id}-aviso`}>
+                            Retirar la postulación borra el nombre y la motivación de la plataforma; no se
+                            puede deshacer. {o.organizationName ?? 'La organización que publica'} verá que
+                            fue retirada.
+                          </span>
+                          <Button
+                            variant="secondary"
+                            onClick={() =>
+                              accion(async () => {
+                                await withdrawApplication(p.id);
+                                setRetirando(null);
+                              })
+                            }
+                          >
+                            Retirar y borrar sus datos
+                          </Button>
+                          <Button variant="tertiary" onClick={() => setRetirando(null)}>
+                            Dejarla como está
+                          </Button>
+                        </span>
+                      )}
                     </span>
                   ))}
                 </span>
@@ -301,7 +364,91 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                       Publicar
                     </Button>
                   )}
+                  {!esMia && puedePostular && o.status === 'publicada' && !cerrada && postulando !== o.id && (
+                    <Button
+                      variant="secondary"
+                      onClick={() => {
+                        setPostulando(o.id);
+                        setEstudiante('');
+                        setMotivacion('');
+                      }}
+                    >
+                      Postular a una persona estudiante
+                    </Button>
+                  )}
                 </span>
+
+                {postulando === o.id && (
+                  <form
+                    className={propio.formulario}
+                    aria-label={`Postular a ${o.title}`}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (esCorto(estudiante, MIN_NOMBRE_ESTUDIANTE)) {
+                        setError(avisoDelMinimo('El nombre de la persona estudiante', MIN_NOMBRE_ESTUDIANTE));
+                        return;
+                      }
+                      void accion(async () => {
+                        await apply(o.id, {
+                          applicantName: estudiante.trim(),
+                          ...(motivacion.trim() ? { motivation: motivacion.trim() } : {}),
+                        });
+                        setPostulando(null);
+                        setEstudiante('');
+                        setMotivacion('');
+                      });
+                    }}
+                  >
+                    <p id={`postular-${o.id}-quien-ve`}>
+                      {o.organizationName ?? 'La organización que publica'} verá que la postula tu
+                      universidad y en qué estado está. El nombre y la motivación los verá sólo si la
+                      selecciona; tu universidad los ve siempre. La persona estudiante no tiene cuenta
+                      en la plataforma: postúlala sólo si sabe que lo haces.
+                    </p>
+                    <Input
+                      id={`estudiante-${o.id}`}
+                      required
+                      label="Nombre de la persona estudiante"
+                      size="compact"
+                      maxLength={MAX_NOMBRE_ESTUDIANTE}
+                      value={estudiante}
+                      onChange={(e) => setEstudiante(e.target.value)}
+                      aria-describedby={
+                        esCorto(estudiante, MIN_NOMBRE_ESTUDIANTE)
+                          ? `postular-${o.id}-quien-ve estudiante-${o.id}-motivo`
+                          : `postular-${o.id}-quien-ve`
+                      }
+                    />
+                    {esCorto(estudiante, MIN_NOMBRE_ESTUDIANTE) && (
+                      <NotaDelMinimo
+                        id={`estudiante-${o.id}-motivo`}
+                        minimo={MIN_NOMBRE_ESTUDIANTE}
+                        para="enviar la postulación"
+                      />
+                    )}
+                    <Textarea
+                      id={`motivacion-${o.id}`}
+                      label="Motivación (opcional)"
+                      size="compact"
+                      rows={3}
+                      value={motivacion}
+                      onChange={(e) => setMotivacion(e.target.value)}
+                    />
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={esCorto(estudiante, MIN_NOMBRE_ESTUDIANTE)}
+                      aria-describedby={
+                        esCorto(estudiante, MIN_NOMBRE_ESTUDIANTE) ? `estudiante-${o.id}-motivo` : undefined
+                      }
+                    >
+                      Enviar postulación
+                    </Button>
+                    <Button variant="tertiary" onClick={() => setPostulando(null)}>
+                      Cancelar
+                    </Button>
+                  </form>
+                )}
 
                 {publicando === o.id && (
                   <span className={propio.formulario}>

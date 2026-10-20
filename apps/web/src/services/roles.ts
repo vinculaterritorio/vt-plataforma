@@ -17,6 +17,7 @@ export { ROLE_LABELS } from '@vt/contracts';
 import {
   ROLE_LABELS,
   TIPO_QUE_REGISTRA_NECESIDADES,
+  TIPO_QUE_POSTULA_A_PRACTICAS,
   TIPO_QUE_REGISTRA_CAPACIDADES,
   esTipoDeOrganizacion,
   rolesValidosParaTipo,
@@ -88,6 +89,19 @@ export function canManageCapabilities(
   organizationKind: string | undefined | null,
 ): boolean {
   return role === 'gestor_institucional' && organizationKind === TIPO_QUE_REGISTRA_CAPACIDADES;
+}
+
+/**
+ * Postular a una práctica o tesis (y retirar esa postulación): un gestor
+ * institucional de una universidad (#314 g2, decisión del dueño D-20.1,
+ * «Postula la universidad»). La misma regla que `common/quien-postula-a-practicas`
+ * del API; la pantalla no ofrece el botón a quien el API respondería 403.
+ */
+export function canApplyToInternships(
+  role: string | undefined,
+  organizationKind: string | undefined | null,
+): boolean {
+  return role === 'gestor_institucional' && organizationKind === TIPO_QUE_POSTULA_A_PRACTICAS;
 }
 
 
