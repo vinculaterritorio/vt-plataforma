@@ -6,6 +6,7 @@
  *   universidad → gestor_institucional
  *   operador    → gestor_regional
  *   estado      → gestor_regional      (I-3)
+ *   territorial → gestor_regional      (0118, canal territorial #005, Q1=A)
  *
  * El catálogo sigue en tres roles. Lo que cambia es que el rol ya no se elige
  * suelto: lo fija el tipo de la organización en la que se da.
@@ -20,8 +21,9 @@
  * servidor va a rechazar). Escrito dos veces se desincroniza.
  *
  * LA AUTORIDAD ES LA BASE, no este archivo: la función
- * `vt_rol_que_corresponde_al_tipo` de la migración 0085 es la que impone la
- * regla en `membership`. `apps/api/src/rol-y-tipo-de-organizacion-http.test.ts`
+ * `vt_rol_que_corresponde_al_tipo` de la migración 0085 (quinta fila añadida
+ * por la 0118) es la que impone la regla en `membership`.
+ * `apps/api/src/rol-y-tipo-de-organizacion-http.test.ts`
  * (E1) compara las dos tablas, tipo por tipo, para que cambiar una sin la otra
  * ponga una prueba en rojo.
  *
@@ -30,8 +32,8 @@
  * ninguna fila existente.
  */
 
-/** Los cuatro valores del CHECK de `organization.kind` (migración 0010). */
-export const TIPOS_DE_ORGANIZACION = ['universidad', 'empresa', 'estado', 'operador'] as const;
+/** Los cinco valores del CHECK de `organization.kind` (0010, quinto en 0118). */
+export const TIPOS_DE_ORGANIZACION = ['universidad', 'empresa', 'estado', 'operador', 'territorial'] as const;
 
 export type TipoDeOrganizacion = (typeof TIPOS_DE_ORGANIZACION)[number];
 
@@ -41,6 +43,7 @@ export const ROL_POR_TIPO_DE_ORGANIZACION: Readonly<Record<TipoDeOrganizacion, s
   universidad: 'gestor_institucional',
   operador: 'gestor_regional',
   estado: 'gestor_regional',
+  territorial: 'gestor_regional',
 };
 
 /** Cómo se nombra cada tipo en una frase («en una universidad…»). */
@@ -49,6 +52,7 @@ export const TIPO_DE_ORGANIZACION_EN_FRASE: Readonly<Record<TipoDeOrganizacion, 
   universidad: 'una universidad',
   operador: 'una secretaría técnica',
   estado: 'un organismo del Estado',
+  territorial: 'una organización territorial',
 };
 
 export function esTipoDeOrganizacion(valor: unknown): valor is TipoDeOrganizacion {
