@@ -160,6 +160,7 @@ No se construye una segunda plataforma, una aplicación móvil ni un circuito pa
 |---|---|
 | Pedido original | `gobernanza/propuestas/PROPUESTA_CANAL_TERRITORIAL_2026-10-19.md` |
 | Esta especificación | `gobernanza/propuestas/ESPECIFICACION_CANAL_TERRITORIAL_2026-10-20.md` |
+| Relato en lenguaje llano, con el caso de Chillán | `specs/005-canal-territorial/en-palabras.md` |
 | Comportamiento (qué y por qué) | `specs/005-canal-territorial/spec.md` |
 | Cómo se construye | `specs/005-canal-territorial/plan.md` |
 | Datos | `specs/005-canal-territorial/data-model.md` |
