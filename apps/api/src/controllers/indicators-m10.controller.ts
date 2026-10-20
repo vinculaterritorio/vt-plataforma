@@ -130,9 +130,16 @@ export class IndicatorsM10Controller {
   /**
    * RF-007 y RF-008. El umbral es k = 5 (P-16, decidida el 28-09-2026, #245);
    * `VT_SMALL_N_THRESHOLD` sólo puede endurecerlo (`common/small-n.ts`).
+   *
+   * #332 (I-11): es la analítica AGREGADA del territorio —comparar entre
+   * organizaciones—, así que la policy no es `indicator.view`: es
+   * `regional.analytics.view`, la del gobierno regional con relación vigente
+   * (#355, 0112) y de la administración de plataforma. Las cifras de la propia
+   * organización (serie y agregado de arriba) siguen siendo de cualquier
+   * membresía: I-1 conserva lo de cada uno sobre lo suyo.
    */
   @Get("definitions/:code/comparison")
-  @RequirePolicy("indicator.view")
+  @RequirePolicy("regional.analytics.view")
   async comparacion(
     @Param("code") code: string,
     @Req() req: Request,

@@ -21,8 +21,10 @@
  */
 import { withTenantContext, type Tx } from "@vt/auth";
 import { realzaCoberturaEnLaRed } from "../../territorio/alcance";
-import type { RequestContext } from "@vt/contracts";
+import { DomainError, ErrorCodes, type RequestContext } from "@vt/contracts";
 import { suprimirConComplemento, umbralSmallN } from "../../common/small-n";
+import { puedeVerAgregadosTerritoriales } from "../../common/actor";
+import { MENSAJE_NO_OBSERVA } from "../../common/quien-observa";
 
 export interface NodoRed {
   id: string;
@@ -47,14 +49,6 @@ export interface AristaRed {
 export interface Red {
   nodes: NodoRed[];
   edges: AristaRed[];
-  /**
-   * Organizaciones por región. `total` es `null` cuando la región tiene menos de
-   * `umbralSmallN` organizaciones (P-16, #245): la celda existe —hay al menos
-   * una—, y lo que se calla es cuántas.
-   */
-  byRegion: { region: string | null; total: number | null }[];
-  /** El k con el que se suprimió `byRegion`, para que la pantalla diga «menos de k». */
-  umbralSmallN: number;
   /** Cuántos vínculos hay en total (bajo RLS), antes de aplicar el tope. */
   totalVinculos: number;
   /** true si `edges` viene recortado al tope: no son todos. */
@@ -115,6 +109,12 @@ const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
  * vía; cuáles son esas vías y por qué quedan abiertas está inventariado en
  * #395 (`docs/architecture/INVENTARIO_SMALL_N_TOTALES_395.md`, §1) y medido en
  * `network-http.test.ts`.
+ *
+ * DESDE #332 (I-11) ESTE CONTEO SÓLO SE SIRVE en `territorioDeLaRed` —la
+ * coropleta territorial de `/red`—, bajo `regional.analytics.view`: el
+ * agregado del territorio es del gobierno regional y de quien administra la
+ * plataforma. El directorio (`GET /organizations`) sigue abierto por decisión
+ * del dueño (#281); lo que I-11 reserva es la vista agregada presentada.
  *
  * El orden es por NOMBRE y no por total: ordenar por el conteo real delataría,
  * por la posición, cuál de dos regiones suprimidas tiene más organizaciones.
@@ -253,7 +253,6 @@ const UNION_VINCULOS = `
 
 export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> =>
   withTenantContext(tx, ctx, async (t) => {
-    const k = umbralSmallN(process.env);
     /*
      * Las aristas, de las dos fuentes, ya acotadas por RLS. `agreement` y
      * `project` sólo devuelven las del tenant; sus tablas de partes también.
@@ -296,23 +295,18 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
      */
     const ids = [...new Set(aristas.flatMap((e) => [e.desde, e.hasta]))];
     if (ids.length === 0)
+      /*
+       * Sin vínculos no hay red: listas vacías, sin consultar de más. El
+       * territorio —el conteo de organizaciones por región— sigue existiendo,
+       * pero ya no sale por aquí: desde #332 (I-11) vive en
+       * `territorioDeLaRed`, servido sólo al gobierno regional y a quien
+       * administra la plataforma (`GET /network/by-region`).
+       */
       return {
         nodes: [],
         edges: [],
-        /*
-         * SIN VÍNCULOS EL TERRITORIO SIGUE EXISTIENDO, y aquí estaba el fallo
-         * que vio el dueño: esta salida temprana devolvía `byRegion: []`, así
-         * que en cuanto no había ni una arista el mapa se quedaba en blanco
-         * aunque hubiera organizaciones ubicadas. Es el caso NORMAL de una
-         * plataforma que empieza, no el raro.
-         */
-        byRegion: await contarPorRegion(t, k),
-        umbralSmallN: k,
         totalVinculos,
         truncado,
-        // También aquí: la política es la misma con red y sin ella, y una salida
-        // temprana que omite un campo del contrato es una forma silenciosa de
-        // que la pantalla reciba `undefined` sólo en el caso raro.
         realzaCobertura: realzaCoberturaEnLaRed(process.env),
       };
 
@@ -360,10 +354,47 @@ export const redDelContexto = async (tx: Tx, ctx: RequestContext): Promise<Red> 
     return {
       nodes,
       edges: aristas,
-      byRegion: await contarPorRegion(t, k),
-      umbralSmallN: k,
       totalVinculos,
       truncado,
       realzaCobertura: realzaCoberturaEnLaRed(process.env),
     };
   });
+
+/**
+ * El conteo territorial —organizaciones por región de TODO el país— que la
+ * coropleta de `/red` pinta. Es la analítica agregada del territorio de la
+ * interina I-11 (#332, 07-10-2026): la ve el gobierno regional —un organismo
+ * del Estado con el rol de su tipo Y con la relación de observación vigente
+ * (0112, #355)— y la administración de la plataforma. El resto recibe 403 con
+ * la misma frase que `regional.observe` (#331).
+ *
+ * El guard (`regional.analytics.view`) ya exigió organismo del Estado con el
+ * rol de su tipo o plataforma; la relación vigente vive en la base y se
+ * comprueba aquí, igual que `exigirQueObserva` en `procesos-observados`.
+ *
+ * VIVIÓ DENTRO DE `/network`: cualquier membresía lo leía porque `organization`
+ * no lleva RLS (el directorio ya lista a todas). Lo que I-11 reserva no es la
+ * lectura de la tabla —abierta por decisión del dueño (#281)— sino el AGREGADO
+ * presentado: por eso se sirve aparte y bajo su propia policy, y `/network`
+ * (la red propia del contexto, RLS mediante) se queda sin él. La cuenta y su
+ * supresión small-N no cambian: es la misma `contarPorRegion` de siempre,
+ * con el mismo k (`common/small-n.ts`) y sin publicar el total.
+ */
+export interface TerritorioDeLaRed {
+  byRegion: { region: string | null; total: number | null }[];
+  /** El k con el que se suprimió `byRegion`, para que la pantalla diga «menos de k». */
+  umbralSmallN: number;
+}
+
+export const territorioDeLaRed = async (
+  tx: Tx,
+  ctx: RequestContext,
+): Promise<TerritorioDeLaRed> => {
+  if (!(await puedeVerAgregadosTerritoriales(tx, ctx))) {
+    throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_NO_OBSERVA);
+  }
+  return withTenantContext(tx, ctx, async (t) => {
+    const k = umbralSmallN(process.env);
+    return { byRegion: await contarPorRegion(t, k), umbralSmallN: k };
+  });
+};

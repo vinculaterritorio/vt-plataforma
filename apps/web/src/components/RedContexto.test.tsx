@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { RedContexto } from "./RedContexto";
-import { getNetwork } from "@/services/network";
+import { getNetwork, getTerritorioDeLaRed } from "@/services/network";
 import { CATALOGO_REGIONES } from "@/mocks/catalogo-territorial";
 
-vi.mock("@/services/network", () => ({ getNetwork: vi.fn() }));
+vi.mock("@/services/network", () => ({
+  getNetwork: vi.fn(),
+  getTerritorioDeLaRed: vi.fn(),
+}));
 const red = vi.mocked(getNetwork);
+const territorio = vi.mocked(getTerritorioDeLaRed);
 
 /*
  * El catálogo territorial ahora se PIDE (antes estaba escrito a mano en el
@@ -26,9 +30,30 @@ vi.mock("@/services/territorio", () => ({
 const elGrafo = () => screen.getByRole("img", { name: /^Red de / });
 const laCoropleta = () => screen.getByRole("img", { name: /por región de Chile/i });
 
-beforeEach(() => red.mockReset());
+beforeEach(() => {
+  red.mockReset();
+  territorio.mockReset();
+  // Por defecto la sesión ve el mapa, vacío: las pruebas que miran el grafo
+  // no dependen de los conteos. Quien quiera cifras en el mapa las pone aquí.
+  territorio.mockResolvedValue({ byRegion: [], umbralSmallN: 5 });
+});
 
 describe("RedContexto", () => {
+  it("sin permiso territorial, no pinta el mapa del país como si estuviera en cero", async () => {
+    territorio.mockResolvedValue(null);
+    red.mockResolvedValue({
+      nodes: [
+        { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
+      ],
+      edges: [],
+    });
+    render(<RedContexto />);
+    expect(
+      await screen.findByText(/lo ve el gobierno regional que observa su región/i),
+    ).toBeDefined();
+    expect(screen.queryByRole("img", { name: /por región de Chile/i })).toBeNull();
+  });
+
   it("carga la red y monta el grafo y la coropleta", async () => {
     red.mockResolvedValue({
       nodes: [

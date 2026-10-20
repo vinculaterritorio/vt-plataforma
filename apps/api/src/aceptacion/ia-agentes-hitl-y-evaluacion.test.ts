@@ -71,12 +71,6 @@ interface Candidato {
   origin: string;
   invitationId: string | null;
 }
-interface Comparacion {
-  rows: { organizationName: string; value: number; sampleSize: number }[];
-  hiddenBySmallN: number;
-  threshold: number;
-}
-
 describe("Aceptación IA — HITL, evaluación multiinstitucional, memoria y narrativa", () => {
   let api: AplicacionDePrueba;
   /** Empresa A: registra dos necesidades para las pruebas de memoria/ámbito. */
@@ -536,33 +530,18 @@ describe("Aceptación IA — HITL, evaluación multiinstitucional, memoria y nar
       );
     }
 
-    // Autorizados: cada organización sólo ve LA SUYA aunque la otra también
-    // midió el mismo indicador en la misma ventana.
-    const propia = await api.ok<Comparacion>(
-      await api.pedir(`/indicators/definitions/${MARCA}-COMP-A/comparison?from=2026-09-01&to=2026-09-30`, uniB.sid),
-    );
-    expect(propia.rows.length, "sólo la fila del ámbito autorizado").toBe(1);
-    expect(propia.rows[0]!.organizationName, "la fila es la de la organización que pregunta").toContain(
-      "Universidad de Poscosecha",
-    );
-    expect(propia.rows[0]!.value).toBe(42);
-    expect(JSON.stringify(propia), "la organización ajena no aparece por ningún lado").not.toContain(
-      "Universidad del Secado",
-    );
-    expect(propia.hiddenBySmallN, "con celdas visibles no se escondió nada").toBe(0);
-
-    const delOtroLado = await api.ok<Comparacion>(
-      await api.pedir(`/indicators/definitions/${MARCA}-COMP-A/comparison?from=2026-09-01&to=2026-09-30`, uniC.sid),
-    );
-    expect(delOtroLado.rows.length).toBe(1);
-    expect(delOtroLado.rows[0]!.value, "la otra organización ve la suya").toBe(99);
-
-    // Disponibles: una celda bajo el umbral (k = 5, P-16) no se estima ni se
-    // fabrica: se esconde y la respuesta DECLARA que escondió una.
-    const conSmallN = await api.ok<Comparacion>(
-      await api.pedir(`/indicators/definitions/${MARCA}-COMP-B/comparison?from=2026-09-01&to=2026-09-30`, uniB.sid),
-    );
-    expect(conSmallN.rows, "la celda bajo umbral no se publica").toEqual([]);
-    expect(conSmallN.hiddenBySmallN, "y se dice cuántas se escondieron").toBe(1);
+    // #332 (I-11): la comparación entre organizaciones es del gobierno regional.
+    // Una universidad no la abre, ni para ver la suya ni la ajena.
+    for (const [sid, codigo] of [
+      [uniB.sid, `${MARCA}-COMP-A`],
+      [uniC.sid, `${MARCA}-COMP-A`],
+      [uniB.sid, `${MARCA}-COMP-B`],
+    ] as const) {
+      const res = await api.pedir(
+        `/indicators/definitions/${codigo}/comparison?from=2026-09-01&to=2026-09-30`,
+        sid,
+      );
+      expect(res.status, codigo).toBe(403);
+    }
   });
 });

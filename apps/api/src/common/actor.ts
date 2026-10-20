@@ -113,3 +113,29 @@ export const tieneObservacionVigente = async (tx: Tx, ctx: RequestContext): Prom
  */
 export const esGobiernoRegional = async (tx: Tx, ctx: RequestContext): Promise<boolean> =>
   esOrganismoDelEstado(ctx) && (await tieneObservacionVigente(tx, ctx));
+
+/**
+ * ¿Ve esta sesión la analítica AGREGADA del territorio? — #332, interina I-11
+ * del 07-10-2026: «la vista agregada del territorio es de GORE (y de la
+ * administración de plataforma), siempre con k = 5». Lo usan la comparación
+ * entre organizaciones de M10 y el conteo territorial de `/network/by-region`.
+ *
+ * La regla tiene las dos autoridades del resto de las políticas territoriales:
+ *   · el gobierno regional: `estado` + `gestor_regional` + relación VIGENTE
+ *     (la lee aquí, en la base, con el inquilino del contexto);
+ *   · la administración de la plataforma: otro eje que el rol (LEARN-003), que
+ *     la ve sin ser organismo del Estado ni tener relación.
+ *
+ * Para cualquier otra sesión responde `false` SIN tocar la base: el
+ * cortocircuito de `esGobiernoRegional` decide por tipo y rol, que el contexto
+ * ya trae. Que devuelva `false` NO autoriza a denegar por sí solo: es la
+ * condición que USA el servicio para callar o servir; el 403 lo escribe quien
+ * protege la ruta (la comparación) o `territorioDeLaRed` (el conteo).
+ */
+export const puedeVerAgregadosTerritoriales = async (
+  tx: Tx,
+  ctx: RequestContext,
+): Promise<boolean> => {
+  if (ctx.platformAdmin === true) return true;
+  return esGobiernoRegional(tx, ctx);
+};

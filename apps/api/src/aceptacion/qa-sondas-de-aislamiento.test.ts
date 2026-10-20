@@ -60,10 +60,6 @@ interface Convocatoria {
   officialUrl: string;
   verifiedOn: string;
 }
-interface Comparacion {
-  rows: { organizationName: string; value: number; sampleSize: number }[];
-  hiddenBySmallN: number;
-}
 interface ResultadoSalud {
   estado: string;
   comprobaciones: { nombre: string; estado: string; nota?: string }[];
@@ -620,32 +616,23 @@ describe("Aceptación QA — sondeos de aislamiento, revocación y resiliencia",
     ).toBe(0);
   });
 
-  it("VT-TST-SEC-TEN-006 · aislamiento cross-tenant en analítica: cada organización compara sólo su fila y la celda bajo umbral se declara, no se estima", async () => {
-    // Dos organizaciones midieron el mismo indicador en la misma ventana: cada
-    // una ve SÓLO la suya.
-    const deA = await api.ok<Comparacion>(
-      await api.pedir(
+  it("VT-TST-SEC-TEN-006 · aislamiento cross-tenant en analítica: la comparación entre organizaciones es del gobierno regional, y la serie propia no mezcla", async () => {
+    // #332 (I-11): comparar entre organizaciones ya no es de cada membresía.
+    // Empresa y universidad reciben 403; no ven la fila ajena ni la propia por
+    // esta ruta. Lo propio sigue en la serie.
+    for (const sid of [empA.sid, uniB.sid]) {
+      const res = await api.pedir(
         `/indicators/definitions/${MARCA}-COMP/comparison?from=2026-09-01&to=2026-09-30`,
-        empA.sid,
-      ),
+        sid,
+      );
+      expect(res.status, sid).toBe(403);
+    }
+    const small = await api.pedir(
+      `/indicators/definitions/${MARCA}-SMALL/comparison?from=2026-09-01&to=2026-09-30`,
+      empA.sid,
     );
-    expect(deA.rows.length, "la dueña ve una sola fila").toBe(1);
-    expect(deA.rows[0]!.value).toBe(42);
-    expect(JSON.stringify(deA), "la organización ajena no aparece por ningún lado").not.toContain(
-      "Universidad de los sondeos",
-    );
+    expect(small.status).toBe(403);
 
-    const deB = await api.ok<Comparacion>(
-      await api.pedir(
-        `/indicators/definitions/${MARCA}-COMP/comparison?from=2026-09-01&to=2026-09-30`,
-        uniB.sid,
-      ),
-    );
-    expect(deB.rows.length).toBe(1);
-    expect(deB.rows[0]!.value, "la otra organización ve la suya").toBe(99);
-    expect(JSON.stringify(deB)).not.toContain("Empresa de los sondeos");
-
-    // La serie propia tampoco mezcla: la de A no contiene la medición de B.
     const serieA = await api.ok<{ value: number }[]>(
       await api.pedir(
         `/indicators/definitions/${MARCA}-COMP/series?from=2026-09-01&to=2026-09-30`,
@@ -653,17 +640,6 @@ describe("Aceptación QA — sondeos de aislamiento, revocación y resiliencia",
       ),
     );
     expect(serieA.map((m) => m.value), "la serie de A es sólo suya").toEqual([42]);
-
-    // La celda bajo el umbral small-N no se publica estimada: se esconde y la
-    // respuesta DECLARA cuántas escondió.
-    const conSmallN = await api.ok<Comparacion>(
-      await api.pedir(
-        `/indicators/definitions/${MARCA}-SMALL/comparison?from=2026-09-01&to=2026-09-30`,
-        empA.sid,
-      ),
-    );
-    expect(conSmallN.rows, "la celda bajo umbral no se publica").toEqual([]);
-    expect(conSmallN.hiddenBySmallN, "y se dice cuántas se escondieron").toBe(1);
   });
 
   it("VT-TST-SEC-OPER-001 · sustituir al operador regional: el sucesor queda puesto antes de revocar, el saliente pierde el acceso en su petición siguiente y el acto queda registrado", async () => {
