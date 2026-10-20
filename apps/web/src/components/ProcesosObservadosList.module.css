@@ -1,0 +1,122 @@
+/*
+ * ProcesosObservadosList — la bandeja de procesos de la región (#331).
+ *
+ * Reutiliza la hoja de NeedsList (la tabla y sus celdas) como hace
+ * ChallengesList: la consistencia visual entre listados la da una sola hoja,
+ * y lo específico de esta bandeja vive aquí.
+ */
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/*
+ * El título de un proceso abre su ficha, así que es un botón con pinta de
+ * enlace: mismo color y subrayado al pasar que `.titleLink`, sin la ruta a la
+ * que un enlace obligaría —la ficha llega al mismo sitio.
+ */
+.titulo {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary, #1d4ed8);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.titulo:hover {
+  text-decoration-thickness: 0.15em;
+}
+
+.titulo:focus-visible {
+  outline: 2px solid var(--color-primary, #1d4ed8);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Una celda suprimida por small-N: «—», distinta de un 0 y de una celda vacía. */
+.suprimida {
+  color: var(--color-text-muted, #6b7280);
+}
+
+.recuentos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.filaDetalle > td {
+  padding-top: 0;
+}
+
+.detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--color-border, #d1d5db);
+  background: var(--color-surface-subtle, #f9fafb);
+}
+
+.ficha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  margin: 0;
+}
+
+.ficha > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.ficha dt {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.ficha dd {
+  margin: 0;
+}
+
+.notaLectura {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.leyenda {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted, #6b7280);
+  max-width: 60ch;
+}
+
+/*
+ * La leyenda accesible del <caption>: está en el DOM para quien navega por
+ * regiones y listados, y fuera de la vista para quien ve la tabla.
+ */
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .ficha {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+}

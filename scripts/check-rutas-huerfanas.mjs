@@ -86,14 +86,12 @@ export const SIN_PANTALLA = new Map([
       "la global se conserva para una web desplegada antes de #368 —sin ella, su llamada daría 404— y su retiro lo decide el concilio",
   ],
   /*
-   * #331 (15-10-2026): la pieza base + API del gobierno regional que ve los
-   * procesos de su región se integra ANTES que su pantalla, por orden de
-   * construcción (la web de #331 va después). Con la 0116 retenida, en
-   * producción estas rutas responden 500 hasta migrar. Al llegar la pantalla,
-   * estas dos líneas se borran; si se quedan con pantalla, este control lo dice.
+   * #331 (19-10-2026): las dos rutas de la región observada tienen pantalla:
+   * `/procesos` (bandeja del gobierno regional) las llama por
+   * `listarProcesosObservados` y `obtenerProcesoObservado`
+   * (apps/web/src/services/procesos.ts). Se borran las dos declaraciones que
+   * las exceptuaban mientras la web de #331 no existía.
    */
-  ["GET /regional-observation/challenges", "#331 · procesos de la región observada: la pantalla del gobierno regional es la pieza web de #331, pendiente"],
-  ["GET /regional-observation/challenges/:id", "#331 · un proceso de la región observada: ídem"],
   [
     "GET /auth/callback",
     "vuelta del ingreso OIDC: la llama el navegador redirigido por el proveedor de identidad, no una pantalla",
