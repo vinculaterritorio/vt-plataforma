@@ -116,6 +116,52 @@ export function juzgar(fila, campo, { status, tipo, cuerpo }, rol) {
   return { ok: true, codigo, motivo: "" };
 }
 
+/**
+ * ¿La sesión de este fichero es la del rol que dice su nombre? (#348)
+ * `declarada` viene de `set.sesiones[rol]`; `sesion`, de GET /api/v1/session.
+ * Devuelve null si coincide o el motivo si no. Una cookie de otro rol guardada
+ * con este nombre mediría a otro y el humo daría su verde por éste.
+ */
+export function comprobarSesion(declarada, sesion) {
+  if (!declarada) return null;
+  const activo = sesion?.activeContext ?? null;
+  if (declarada.platformAdmin !== undefined && (sesion?.platformAdmin === true) !== declarada.platformAdmin) {
+    return `platformAdmin=${sesion?.platformAdmin === true}, el set espera ${declarada.platformAdmin}`;
+  }
+  if (declarada.contexto === true && !activo) return "sin contexto activo, el set lo exige";
+  if (declarada.role && activo?.role !== declarada.role) {
+    return `rol=${activo?.role ?? "ninguno"}, el set espera ${declarada.role}`;
+  }
+  if (declarada.organizationKind && activo?.organizationKind !== declarada.organizationKind) {
+    return `tipo=${activo?.organizationKind ?? "ninguno"}, el set espera ${declarada.organizationKind}`;
+  }
+  return null;
+}
+
+/**
+ * Lo que una respuesta deja ver de sí: estado, código y mensaje. Sin
+ * `correlationId`, que cambia en cada petición.
+ */
+function huella({ status, cuerpo }) {
+  let error = {};
+  try {
+    error = JSON.parse(cuerpo ?? "")?.error ?? {};
+  } catch {
+    /* no es JSON */
+  }
+  return `${status} ${error.code ?? ""} ${error.message ?? ""}`;
+}
+
+/**
+ * Criterio 3 de #348: una fila de otra organización responde EXACTAMENTE lo
+ * mismo que una que no existe. Un 404 con otro mensaje ya dice «aquí hay algo».
+ */
+export function indistinguible(ajena, inexistente) {
+  const a = huella(ajena);
+  const b = huella(inexistente);
+  return a === b ? null : `la ajena da «${a}» y la inexistente «${b}»`;
+}
+
 const AYUDA = `Humo autenticado del set Burp (#67, #348).
 
   VT_SID_FILE=<fichero fuera del repo> [SMOKE_BASE=<origen>] [SMOKE_MODE=tras_redeploy|ahora] [SMOKE_ROL=<rol>] node scripts/smoke-prod-burp-set.mjs
@@ -159,11 +205,26 @@ async function sondear(base, campo, filas, sid, rol) {
       return { medido: false, fallos: 0 };
     }
     const cuerpo = await respuesta.text();
-    const veredicto = juzgar(fila, campo, {
+    let veredicto = juzgar(fila, campo, {
       status: respuesta.status,
       tipo: respuesta.headers.get("content-type"),
       cuerpo,
     }, rol);
+    if (veredicto.ok && fila.control_inexistente) {
+      let control;
+      try {
+        control = await fetch(`${base}${fila.control_inexistente}`, { method: fila.method, headers, redirect: "manual" });
+      } catch (error) {
+        console.error(`NO MEDIDO: ${base} no responde (${error?.cause?.code ?? error?.message ?? error}).`);
+        return { medido: false, fallos: 0 };
+      }
+      const motivo = indistinguible(
+        { status: respuesta.status, cuerpo },
+        { status: control.status, cuerpo: await control.text() },
+      );
+      if (motivo) veredicto = { ...veredicto, ok: false, motivo: `distinguible: ${motivo}` };
+      else veredicto = { ...veredicto, motivo: "indistinguible de una inexistente" };
+    }
     if (!veredicto.ok) fallos += 1;
     cuenta.set(respuesta.status, (cuenta.get(respuesta.status) ?? 0) + 1);
     const quien = rol ? `${rol} ` : "";
@@ -212,6 +273,26 @@ async function principal() {
         return 2;
       }
       console.log(`\n# ${rol}`);
+      const declarada = set.sesiones?.[rol];
+      if (declarada) {
+        let sesion;
+        try {
+          const r = await fetch(`${base}/api/v1/session`, {
+            headers: { Accept: "application/json", Cookie: `vt_sid=${cookie.sid}` },
+            redirect: "manual",
+          });
+          sesion = r.status === 200 ? await r.json() : { estado: r.status };
+        } catch (error) {
+          console.error(`NO MEDIDO: ${base} no responde (${error?.cause?.code ?? error?.message ?? error}).`);
+          return 2;
+        }
+        const motivo = comprobarSesion(declarada, sesion);
+        if (motivo) {
+          console.error(`NO MEDIDO: la sesión de ${rol} no es la que el set declara (${motivo}).`);
+          return 2;
+        }
+        console.log(`sesión de ${rol}: coincide con lo declarado`);
+      }
       const resultado = await sondear(base, campo, filasPara(set, rol), cookie.sid, rol);
       if (!resultado.medido) return 2;
       fallos += resultado.fallos;

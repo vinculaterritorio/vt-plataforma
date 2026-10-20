@@ -5,7 +5,16 @@ import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync, readdirSync } from "node:fs";
-import { dentroDelRepo, elegirCampo, filasPara, juzgar, leerCookie, listaEsperada } from "../smoke-prod-burp-set.mjs";
+import {
+  comprobarSesion,
+  dentroDelRepo,
+  elegirCampo,
+  filasPara,
+  indistinguible,
+  juzgar,
+  leerCookie,
+  listaEsperada,
+} from "../smoke-prod-burp-set.mjs";
 import { denominador } from "../denominador-del-humo.mjs";
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -140,4 +149,52 @@ test("el denominador escrito coincide con un recuento de los servicios", () => {
   assert.deepEqual(red.por_rol.representante_empresarial, [403]);
   assert.deepEqual(red.por_rol.gestor_regional_gore, [200]);
   assert.deepEqual(red.por_rol.administracion_plataforma, [200]);
+});
+
+test("la sesión: una cookie de otro rol, de otro tipo o sin plataforma no mide este rol (#348)", () => {
+  const gore = { role: "gestor_regional", organizationKind: "estado", platformAdmin: false };
+  const sesion = (role, organizationKind, platformAdmin = false) => ({
+    platformAdmin,
+    activeContext: role ? { role, organizationKind } : null,
+  });
+  assert.equal(comprobarSesion(gore, sesion("gestor_regional", "estado")), null);
+  assert.match(comprobarSesion(gore, sesion("gestor_regional", "operador")), /tipo=operador/);
+  assert.match(comprobarSesion(gore, sesion("gestor_institucional", "estado")), /rol=gestor_institucional/);
+  assert.match(comprobarSesion(gore, sesion("gestor_regional", "estado", true)), /platformAdmin/);
+  const plataforma = { platformAdmin: true, contexto: true };
+  assert.equal(comprobarSesion(plataforma, sesion("representante_empresarial", "empresa", true)), null);
+  assert.match(comprobarSesion(plataforma, sesion(null, null, true)), /sin contexto/);
+  assert.match(comprobarSesion(plataforma, sesion("representante_empresarial", "empresa")), /platformAdmin/);
+  assert.match(comprobarSesion(gore, { estado: 401 }), /platformAdmin|rol/);
+});
+
+test("el aislamiento: un 404 con otro código o mensaje que el de una inexistente es distinguible (#348)", () => {
+  const no = (code, message, correlationId) => JSON.stringify({ error: { code, message, correlationId } });
+  const inexistente = { status: 404, cuerpo: no("VT_NOT_FOUND", "La necesidad no existe o no está disponible.", "a") };
+  assert.equal(
+    indistinguible({ status: 404, cuerpo: no("VT_NOT_FOUND", "La necesidad no existe o no está disponible.", "b") }, inexistente),
+    null,
+  );
+  assert.match(indistinguible({ status: 404, cuerpo: no("VT_NOT_FOUND", "No tienes acceso.", "b") }, inexistente), /ajena/);
+  assert.match(indistinguible({ status: 403, cuerpo: no("VT_AUTH_FORBIDDEN", "x", "b") }, inexistente), /403/);
+});
+
+test("el set: cada fila dice qué espera cada rol, cada rol declara su sesión y cada aislamiento su control (#348)", () => {
+  const set = JSON.parse(readFileSync(join(RAIZ, "docs/api/smoke-prod-burp-set.json"), "utf8"));
+  const roles = set.roles_exigidos;
+  for (const f of [...set.core_vs01, ...set.diseno_skew_404, ...set.web_main]) {
+    for (const rol of roles) {
+      assert.ok(Array.isArray(f.por_rol?.[rol]) && f.por_rol[rol].length > 0, `${f.method} ${f.path} sin por_rol de ${rol}`);
+      assert.ok(!f.por_rol[rol].includes(401), `${f.method} ${f.path}: un 401 no mide el producto`);
+    }
+  }
+  for (const rol of roles) assert.ok(set.sesiones?.[rol], `sin sesión declarada para ${rol}`);
+  for (const rol of roles) {
+    const suyas = set.aislamiento.filter((f) => f.rol === rol);
+    assert.ok(suyas.length >= 1, `${rol} sin fila de aislamiento`);
+    for (const f of suyas) {
+      assert.deepEqual(f.por_rol[rol], [404]);
+      assert.ok(f.control_inexistente && f.control_inexistente !== f.path, `${f.path} sin control inexistente`);
+    }
+  }
 });
