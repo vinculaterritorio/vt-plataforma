@@ -48,3 +48,24 @@ Fuera de producción el guion compara por defecto la columna
 `esperado_tras_redeploy`, que es la del código de `main`.
 
 `F:\Code\VT-backups\` está fuera del monorepo a propósito.
+
+## Local por rol — los cinco perfiles de #348
+
+`SMOKE_SESIONES` es un directorio fuera del repo con un fichero por clave de
+`roles_exigidos`. Antes de sondear, el guion pide `GET /api/v1/session` con
+cada uno y lo compara con `sesiones` del set (rol, tipo de organización,
+`platformAdmin`): una cookie guardada con el nombre de otro rol sale NO MEDIDO
+(2), no mide a otro. Qué hace falta para cada clave:
+
+| Clave | Sesión |
+|---|---|
+| `gestor_institucional_universidad` | María (…031) en la UnACh (…001), `gestor_institucional` |
+| `representante_empresarial` | Rodrigo (…032) en Agrícola Las Vegas (…004) |
+| `gestor_regional_secretaria` | María (…031) en la Secretaría Técnica (…002), `gestor_regional` |
+| `gestor_regional_gore` | organismo `estado` con `gestor_regional` y relación de observación **vigente**, otorgada por HTTP (`POST /admin/organizations/:id/regional-observation`). El corpus no lo trae: fixture con marca, como `apps/api/src/pruebas/gobierno-regional.ts` |
+| `administracion_plataforma` | identidad en `platform_admin` **con contexto** en una organización propia: las políticas de dominio exigen contexto, y sin él trece filas dan 403 `VT_CONTEXT_INVALID` |
+
+El límite es de 300 peticiones por minuto y por identidad, y María va en dos
+claves: entre dos corridas seguidas, espera un minuto o saldrán `429`, que el
+guion marca como límite, no como fallo del producto. Corrida medida:
+`gobernanza/evidencia/issue-348/CORRIDA_LOCAL_2026-10-20.md`.
