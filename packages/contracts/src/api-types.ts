@@ -82,6 +82,29 @@ export interface RegionalObservationStatus {
   declaredRegion: string | null;
 }
 
+/**
+ * #331 (0116, I-10 e I-34): un proceso que CUENTA el gobierno regional
+ * (OpenAPI §RegionalObservedProcess). Sin candidatos, nombres ni textos.
+ */
+export interface RegionalObservedProcess {
+  challengeId: string;
+  title: string;
+  status: "published" | "closed";
+  /** La región que declara la empresa dueña (la observada). */
+  region: string | null;
+  /** Cuándo se envió a matching (se publicó). */
+  publishedAt: string | null;
+  closedAt: string | null;
+  /** Recuentos por estado con small-N: `null` = suprimido (existe y no se dice cuánto), nunca 0 por vacío. */
+  invitations: {
+    enviada: number | null;
+    aceptada: number | null;
+    rechazada: number | null;
+    expirada: number | null;
+    total: number | null;
+  };
+}
+
 export interface NeedDraftInput {
   title?: string;
   description?: string;

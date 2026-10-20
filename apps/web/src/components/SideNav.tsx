@@ -98,6 +98,7 @@ import {
   ChartColumn,
   CircleUser,
   ClipboardList,
+  Eye,
   FileCheck,
   FolderKanban,
   Gauge,
@@ -122,6 +123,7 @@ import {
   canManageMemberships,
   canRegisterNeed,
   canSeeMembershipsNav,
+  puedeVerProcesosDeLaRegion,
 } from '@/services/roles';
 import { EnlaceAccion } from './EnlaceAccion';
 import styles from './SideNav.module.css';
@@ -164,6 +166,14 @@ export function SideNav({
   const hasTenant = Boolean(
     session?.activeContext?.organizationId || session?.actingOrganization?.organizationId,
   );
+  // #331: la bandeja de procesos de la región la ve el gobierno regional —
+  // gestor_regional en una organización `estado` (I-2/I-3/I-4). Cortesía, no
+  // control: la relación de observación vigente la exige el servidor, y sin
+  // ella la entrada lleva a una pantalla que lo dice con la frase del API.
+  const showProcesosDeLaRegion = puedeVerProcesosDeLaRegion(
+    role,
+    session?.activeContext?.organizationKind,
+  );
 
   const grupos: Grupo[] = [
     {
@@ -205,6 +215,21 @@ export function SideNav({
           icono: Target,
           match: (p: string) => p.startsWith('/challenges'),
         },
+        ...(showProcesosDeLaRegion
+          ? [
+              {
+                // #331: los procesos (matches) de la región, en la profundidad
+                // que fijan I-10 e I-34: sólo los que llegaron a invitación, con
+                // recuentos small-N. Va pegado a Desafíos porque habla de lo
+                // mismo —lo que el territorio puso en marcha—, vista desde el
+                // territorio y no desde la organización dueña.
+                href: '/procesos',
+                label: 'Procesos de la región',
+                icono: Eye,
+                match: (p: string) => p.startsWith('/procesos'),
+              },
+            ]
+          : []),
         ...(hasTenant
           ? [
               {

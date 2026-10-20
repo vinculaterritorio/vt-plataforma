@@ -75,6 +75,14 @@ export const CLAVES_DE_DETALLE = new Set([
   // La lección aprendida que se registró (#314 G3, I-31). Su texto vive en
   // `knowledge_lesson.statement`; aquí sólo el identificador.
   "lessonId",
+  // LA MARCA DE OFRECIMIENTO PROPIO (#384, I-33, opción B): el acto —proponer,
+  // pasar a lista corta, invitar, responder— fue sobre una capacidad de la
+  // MISMA organización que gestiona el matching del desafío. Es la marca que
+  // en la lista viaja como `offeredByManager`; aquí va sólo cuando el conflicto
+  // existió (`true`), y se guarda AL ACTUAR porque la regla territorial de la
+  // 0095 (operador, región declarada) no se puede recalcular al leer la
+  // bitácora. Booleano, sin texto.
+  "selfOffer",
   // QUIÉN DECIDIÓ, cuando la decisión de admisibilidad la toma otra organización
   // (0081). El evento vive en la bitácora de la dueña del desafío, y sin esta
   // clave su historial no podría decir qué organización lo revisó. Es un uuid de
@@ -175,12 +183,16 @@ const TRANSICION_DE_DESAFIO: Readonly<Record<string, Regla>> = {
 const RESPUESTAS_A_UNA_INVITACION = new Set(["aceptada", "rechazada"]);
 const esRespuestaAUnaInvitacion: Regla = (v) => typeof v === "string" && RESPUESTAS_A_UNA_INVITACION.has(v);
 const esLadoDeLaRespuesta: Regla = (v) => typeof v === "string" && (LADOS_DE_LA_RESPUESTA as readonly string[]).includes(v);
+const esBooleano: Regla = (v) => typeof v === "boolean";
 
 const RESPUESTA_A_UNA_INVITACION: Readonly<Record<string, Regla>> = {
   subjectId: esUuid,
   disposition: esRespuestaAUnaInvitacion,
   capabilityId: esUuid,
   respondedBy: esLadoDeLaRespuesta,
+  // #384 (I-33, opción B): si la invitación era por una capacidad de quien
+  // gestiona el matching, la respuesta también lleva la marca.
+  selfOffer: esBooleano,
 };
 
 /*

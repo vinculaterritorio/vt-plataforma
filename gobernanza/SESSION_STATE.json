@@ -1,895 +1,895 @@
 {
- "proyecto": "VinculaTerritorio",
- "actualizado": "2026-10-15 (L-241 a L-246): origin/main 8a02d571 mezclado (#314 g3/g4, #355 web, #388 CONTRA); #382, #385, #381 y #383 cerradas; concilio D1–D6; #388 de la otra sesión; main local sin empujar",
- "rama": "main",
- "sha": "811d5908f7e715b664a2f24a54ec781bde647777",
- "pr": null,
- "modulo_en_curso": "Cola de este ciclo vacía: #388 la construye y la cierra la otra sesión (PR #389 mezclado). Producción: API en 15142f0b; 0099–0113 RETENIDAS a la espera de orden del dueño (concilio 15-10: por tramos).",
- "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
- "wip": 1,
- "bounded_loop_max": 3,
- "estado_fase": "Producción (14-10, L-222): API 15142f0b (despliegue 6e49ffbd; punto de retorno 8aabe028); base con 84 de 84 recibos (0094, 0096, 0098 y 0095 aplicadas); la Secretaría Técnica es operador con 3 gestor_regional (#359). NO MEDIDO: el comportamiento con una sesión real (#348, cuenta de prueba).",
- "fuentes": [
-  "gobernanza/LEDGER.md",
-  "gobernanza/PLAN_SPRINTS_2026-10.md",
-  "gobernanza/evidencia/issue-242/RECONCILIACION_2026-10-02.md",
-  "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
-  "docs/agent-memory/INDEX.md"
- ],
- "destino_github": {
-  "repositorio": "vinculaterritorio/vt-plataforma",
-  "propietario": "vinculaterritorio",
-  "proyecto_numero": 1,
-  "proyecto_id": "PVT_kwHOEwV7jM4Biv8r",
-  "items_observados": 314,
-  "evidencia": "Medición en vivo 2026-10-13 (Project 1: 298 Done, 4 In progress, 12 Todo; 15 abiertas en repo)",
-  "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso",
-  "items_detalle": "314 ítems: 298 Done, 4 In progress, 12 Todo. Abiertas en el repositorio, 15: #5, #307, #314, #329, #331, #332, #335, #348, #350, #351, #352, #353, #355, #357, #358.",
-  "issues": {
-   "total": 225,
-   "abiertas": 15,
-   "cerradas": 210
-  }
- },
- "hallazgos_verificados": [
-  "2026-10-14 (L-221, L-222): #364, #363, #357 (I-19 ratificada por orden de cierre), #359 (ST → operador en producción) y #351 cerradas y desplegadas; 0096, 0098 y 0095 aplicadas en producción con ensayo sobre copia fiel.",
-  "2026-10-14 (L-218 a L-220): 0094 aplicada en producción; #360 y #361 cerradas; acta gobernanza/gates/CONCILIO_2026-10-14_ACTA.md; PR #362 cerrado y rescatado en la etiqueta rescate/pr362-lucid-gates-20261014 (inventario de #332a, LEARN-069 y la prueba de control de #360 integrados).",
-  "2026-10-13 (L-217): cc/343-relleno integrada. 0094 sellada ffebe117; m04 123 veredictos y rf004 16, con mínimo declarado; el juez cuenta casos distintos. Concilio 6 de 6 (acta CONCILIO_2026-10-13_NOCHE_0094_ACTA.md). La 0094 no está en producción.",
-  "2026-10-13 (L-213): producción en f2ecad0. Migraciones 0089 y 0093 aplicadas como vt_migrator tras respaldo (sha256 973476da…) y ensayo sobre copia con los propietarios de producción; 79 recibos; 0092 retenida. API desplegado; pnpm vigilar salida 0. pnpm gate «Todo pasa» y pnpm e2e m04-invitada.spec.ts 13 de 13 sobre f2ecad0.",
-  "2026-10-13: #327 (merge aca619e4), #356 (merge 400922b9) y #343 (merge 66ddff12, más el e2e en 8cf3a7ce) están en origin/main y cerradas con evidencia. Abiertas por ellas: #355, #357 y #358.",
-  "2026-10-13: #337 integrada en origin/main (e72f9b053c295fe67568c744014ff3d2fca9c18a) mediante integrar-rama (--empujar). Verificación e2e en navegador Chromium (e2e/auto-activate-last-context.spec.ts) con oráculo de base de datos pasando 6/6 (1.2m). Verificación HTTP API (15/15), componentes y contexto (45/45), @vt/ui (524/524), tsc limpio en web/api/ui, openapi válido. Vercel desplegado en e72f9b05. Issue #337 cerrada con bloque ## Evidencia (check-cierres 93/93) y tarjeta en Project 1 actualizada a Done / Hecho (L-208).",
-  "[SUPERADO el 13-10 por L-210: #327 se integró en aca619e4] 2026-10-13: #327 implementado en worktree-agent-a84408df3e8805324 (cb9b8b1e, migración 0092), pero NO integrado a main. Decisiones de región no declarada y GORE en datos abiertas. #329 y #331 continúan bloqueadas técnicamente.",
-  "2026-10-13: Tablero GitHub Project 1 reconciliado: 304 ítems totales (293 Done, 5 In Progress, 6 Todo). 12 issues abiertas en el repositorio.",
-  "2026-10-02: pnpm verify sobre 698c4c5 exit 0, 16 de 16 pasos (medido por el supervisor; este encargo no lo corre).",
-  "2026-10-02: node scripts/vigilar-produccion.mjs exit 0: api=e0afd123 main=e0afd123, vercel=success, 52 rutas servidas, 37 cierres readiness-v1 con «## Evidencia». «main» ahí es origin/main.",
-  "2026-10-02: el API de producción corre e0afd12 y el LEDGER no registra ese despliegue (último registrado: 5802c85, L-174).",
-  "2026-10-02: node --test scripts/pruebas: 338 pruebas, 331 pasan, 0 fallan, 6 omitidas, 1 pendiente.",
-  "2026-10-02: check:learning exit 0 con 51 lecciones activas (LEARN-053 nueva, #302); INDEX.md al día.",
-  "2026-10-02: tablero: Status coherente con el estado de cada issue; Estado no (20 cerradas con Estado distinto de Hecho, 14 abiertas sin Estado, 44 cerradas fuera del tablero). Sin corregir: este encargo no escribe en GitHub.",
-  "2026-10-02: #310, #311, #312, #313, #315 y #276 siguen abiertas en GitHub con su arreglo ya mezclado en el main local, sin empujar.",
-  "LEDGER: numeración no monótona (L-145, L-050…L-054, L-059, L-146) e IDs repetidos (L-156, L-157), ya explicados en L-158. Es de sólo añadir: no se corrige."
- ],
- "siguientes": [
-  352,
-  353,
-  358,
-  355,
-  331,
-  332,
-  314,
-  335,
-  348
- ],
- "bloqueos": [
-  "#355: qué organización real es el gobierno regional (dueño); de esto dependen #331 y el resto de #332.",
-  "#314 grupo 2: quién postula a prácticas (dueño).",
-  "S3 de #351: ¿el operador puede proponerse, invitarse y aceptarse a sí mismo? (dueño; hoy «sin regla»).",
-  "#348: cuenta de prueba de producción (dueño).",
-  "#335 2.2: las 8 preguntas del §8 del diseño (dueño).",
-  "Otra sesión trabaja en paralelo en claude/lucid-gates-58krcc (#358): decidir si se detiene."
- ],
- "invariantes": {
-  "definicion_solo_lectura": true,
-  "evidencia_o_silencio": true,
-  "cero_dato_sintetico": true,
-  "ids_vt_inmutables": true,
-  "hogar_unico_adr": "docs/adr/",
-  "base_final_codigo": "apps/ + packages/"
- },
- "incertidumbres": [
-  "Cifras A/B/C y global del acta: NO MEDIDO. Falta que el dueño o quien audite fije la regla de puntuación por dimensión.",
-  "Producción: quién desplegó e0afd12 y cuándo; si la migración 0076 está aplicada. Exige credenciales de producción.",
-  "e2e: cuatro corridas completas a solas el 05-10 (237 de 246, 255 de 256, 256 de 256, 265 de 265). La intermitente de la segunda (m07-practicas.spec.ts:85) no tiene causa demostrada. #301 sigue abierta a criterio de Codex.",
-  "Producción: falta un ingreso real de una persona tras el despliegue.",
-  "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión interina del dueño (L-174); P-27 sin ratificar.",
-  "Base local: 02a290c declara vt y el .env seguía en vt_dev (L-168). Decisión del dueño (#290). Sin re-medir el 02-10.",
-  "Decisiones abiertas: 19 issues con decision-humana o type:decision, entre ellas #281, #282, #283, #287, #314 y P-27 (#14)."
- ],
- "historial_sesiones": [
-  {
-   "historico": true,
-   "motivo": "Snapshot anterior preservado íntegro: contiene referencias contradictorias; no representa el estado activo al 29-09.",
-   "estado": {
-    "proyecto": "VinculaTerritorio",
-    "actualizado": "2026-09-28 (L-155 · cierre V1.0 readiness: 7 issues integradas en main 6f0d90c)",
-    "modulo_en_curso": "Cierre V1.0 readiness (gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). Integrado en main 6f0d90c: #231, #232, #235, #236, #250, #252 y el andamiaje E0 (#246). Siguiente: #237 (SHA en /health), #238..#244, #253, #254, #255; re-medir #233.",
-    "fase_actual": "Readiness V1.0: main pasa verify:quick 10/10; pnpm gate 6/27 en rojo, todos preexistentes (metrics_fact/metric_aggregates, sellos 0065-0069, /metrics sin pantalla, 20 fallos de API: ai/Gemini, bootstrap, postura-de-seguridad…).",
-    "readiness_v1": {
-     "prompt": "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
-     "acta": "G-V1.0-READINESS corte 27-09 según el prompt (NO-GO, C 66 %, global 80,5 %); el fichero versionado en 666c336 es el corte 15-09",
-     "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
-     "rama_e0": "chore/readiness-andamiaje",
-     "pr_e0": "#246 (abierto, sin merge)",
-     "project": {
-      "url": "https://github.com/users/vinculaterritorio/projects/1",
-      "numero": 1,
-      "id": "PVT_kwHOEwV7jM4Biv8r",
-      "titulo": "VinculaTerritorio Plataforma Backlog (2026-09-07)",
-      "propietario": "vinculaterritorio (oficial; declarado en gobernanza/PROMPT_TRIAJE_TABLERO.md y L-130)",
-      "identidad_para_escribir": "gh api user = vinculaterritorio (GH_TOKEN heredado del proceso; nunca se imprime ni se lee el .env)",
-      "items_totales": 216,
-      "subconjunto_readiness": "24/24 (15 añadidos en L-149, 9 ya presentes)",
-      "campos_readiness": "Estado, Hallazgo, Condición GO, Dueño, Orden, Aporte a C (pp) creados; Status y Priority reutilizados",
-      "vistas_readiness": "6 «Readiness · Tablero», 7 «Readiness · Tabla», 8 «Readiness · Decisiones»; 5 vistas previas intactas",
-      "pendiente_manual": "Readiness · Tablero: agrupar columnas por Estado (hoy por Status). Readiness · Tabla: ordenar por Orden. La API GraphQL no expone agrupar ni ordenar vistas."
-     },
-     "project_erroneo": "https://github.com/users/cherrera0001/projects/4 (nº 4 de cherrera0001): INCORRECTO y en desuso desde L-149. Creado por consultar bajo identidad equivocada. No se borra (sin autorización) ni se modifica (exigiría cambiar de cuenta).",
-     "proyecto_fuera_de_alcance": "nº 2 de vinculaterritorio (landing)",
-     "ejecutables": {
-      "E1": 231,
-      "E2": 232,
-      "E3": 233,
-      "E4": 234,
-      "E5": 235,
-      "E6": 236,
-      "E7": 237,
-      "E8": 71,
-      "E9": 67,
-      "E10": 238,
-      "E11": 239,
-      "E12": 240,
-      "E13": 241,
-      "E14": 242
-     },
-     "decisiones_humanas": {
-      "P-11/P-23": 9,
-      "H-2": 16,
-      "C-01": 17,
-      "A6": 15,
-      "D-3": 243,
-      "P-03": 244,
-      "P-16": 245,
-      "P-05": 8,
-      "P-26/P-30": 13,
-      "P-27": 14
-     },
-     "listas_sin_dependencias": [
-      231,
-      233,
-      235,
-      236,
-      71,
-      239,
-      240
-     ],
-     "precondiciones_humanas": [
-      "#238: CREAR verify.yml está autorizado por el dueño (encargo 28-09, L-148); sólo el required check depende de P-11 (#9)",
-      "#67 en producción: credencial D-3 (#243)"
-     ],
-     "estado_e0": "NO APROBADO. Evidencia pendiente (L-148, L-149): (1) Project reconciliado en el oficial nº 1 de vinculaterritorio, pendiente de verificación independiente de Codex. (2) pnpm verify:quick exit 1 por LEARN-037/038 (preexistente, E1 #231 y E2 #232); no se toca producto ni checks.",
-     "evidencia_e0": "docs/auditoria/E0_READINESS_2026-09-28/"
-    },
-    "estado_fase": "PENDIENTE DEL DUEÑO: desplegar el API. Producción corre e243c6e, con ficheros del API sin desplegar; 0071 corrige el 500 al revocar/reactivar membresías en producción (#252). Orden: respaldo → migraciones 0070 y 0071 (y las anteriores que falten) en la base vt → bash scripts/desplegar-api.sh → pnpm vigilar.",
-    "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
-    "gate_anterior": {
-     "id": "G-F0",
-     "veredicto": "APROBADO CON HALLAZGOS (F0_INVENTARIO.md hallazgos F0-1..F0-4, ninguno bloqueante)",
-     "acta": "F0 INVENTARIO + REFERENCIA_AUTORESEARCH · L-100"
-    },
-    "gate_en_puerta": {
-     "id": "G2",
-     "requisitos": [
-      "Contrato descubrible en clon limpio (sin .claude/, sin .env)",
-      "AGENTS.md legible y completo (concilio + 4 agentes)",
-      "CLAUDE.md accesible (instrucciones permanentes)",
-      "program.md funcional (13 pasos ejecutables)",
-      "Invariantes I1-I9 verificadas en contrato"
-     ],
-     "veredicto": "PASSED (L-104 F2_CONTRATO.md documenta prueba)",
-     "acta": "docs/agent-memory/F2_CONTRATO.md"
-    },
-    "gates_cerrados": [
-     "G-F0: APPROVE_WITH_FINDINGS",
-     "G-F1: APPROVE_WITH_FINDINGS",
-     "G-F2: APPROVE_WITH_FINDINGS",
-     "G-CODE-01: APPROVE",
-     "G-CODE-02: APPROVE_WITH_FINDINGS",
-     "G-F3: APPROVE_WITH_FINDINGS",
-     "G-CODE-03: APPROVE_WITH_FINDINGS (L-051 rebaja)",
-     "G-CODE-04: APPROVE_WITH_FINDINGS (L-051 rebaja)",
-     "G-CODE-05-backend: READY_FOR_HANDOFF (L-051 rebaja; resuelto en T-01)",
-     "FASE-A: MATRIZ_ENTREGADA (L-051, gobernanza/GAPS_VS01.md)",
-     "G-T-00: APPROVE_WITH_FINDINGS (L-052, data/roles.md)",
-     "G-T-01: APPROVE_WITH_FINDINGS (L-053, sesión única real)",
-     "G-T-02: APPROVE_WITH_FINDINGS (L-054, contratos + roles catálogo)",
-     "G-T-03: APPROVE_WITH_FINDINGS (L-056, Postgres 18.1 :55432 + RLS runtime)",
-     "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)",
-     "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
-     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
-    ],
-    "wip": 1,
-    "deployment_status": "PRODUCCION SIN CAMBIOS en esta corrida. Ojo: la raiz de plataforma.vinculaterritorio.cl pinta «Aqui no hay nada» hasta desplegar #185, y `pnpm vigilar` ya lo marca en rojo. Orden al desplegar: respaldo, 0060 y 0061 en `vt`, luego `bash scripts/desplegar-api.sh`; mezclar a main solo despliega la web (#70).",
-    "iteracion": 1,
-    "bounded_loop_max": 3,
-    "rama": "integration/reconciliacion-2026-09-17 (PR #185 -> main)",
-    "hogar_repo": "F:\\Code\\VT",
-    "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
-    "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
-    "hallazgos_abiertos": [
-     "#185 ONDA 1 integrada: esperando OK del dueño para mezclar y orden para desplegar",
-     "P-30 residual: preautorizada() crea identidad con JIT apagado si hay invitacion viva y correo verificado (traida por orden del dueño; pregunta formal abierta)",
-     "Produccion: la raiz pinta el 404 hasta desplegar #185",
-     "ONDA 2 sin empezar: diseno/40-topbar, diseno/40-login",
-     "Ramas propuestas para borrar (sin OK): fix/campos-sin-doble-marco, dev",
-     "Login con Google en local: falta registrar http://localhost:3000/api/v1/auth/callback en la consola de Google",
-     "#168 seis pruebas e2e rojas: puesto platform_admin ocupado y localizador ambiguo",
-     "#126 seis componentes de la Direccion 40 pendientes",
-     "#178 higiene de produccion: Data UI en base vacia, PGSSLMODE=disable",
-     "Navegador local: Chrome sin --enable-automation. La franja de prueba automatizada no es uso adecuado (orden 25-09-2026)",
-     "#69 ejecutor de migraciones con recibos (48 recibos vs 50 migraciones, en los dos sentidos)",
-     "#70 Railway no despliega desde git (consola del dueno)",
-     "#95 rotacion secretos NO ACREDITADA",
-     "#71 OpenAPI 35 rutas vs Nest (~198)",
-     "#99 total de /capabilities sin umbral small-N (P-16)",
-     "#27 documentacion de estado (CLAUDE.md corregido; resto abierto)",
-     "P-11 branch protection",
-     "A6 Auth0/MFA",
-     "P-05 P-26 P-03 P-16"
-    ],
-    "bloqueos": [
-     "A6: Auth0 tenant real",
-     "P-11/P-12: plan GitHub + CI",
-     "#94: facturación Actions",
-     "#95: rotación secretos",
-     "P-05: visibilidad ST",
-     "P-26: GORE/CORFO/SERCOTEC",
-     "P-27: Gemini pago / Vertex",
-     "H-2: rotar secret Google si aplica"
-    ],
-    "decisiones_humanas_pendientes": [
-     "P-01..P-12, P-14 residual, P-16..P-27; H-2; #94 #95"
-    ],
-    "invariantes": {
-     "definicion_solo_lectura": true,
-     "evidencia_o_silencio": true,
-     "cero_dato_sintetico": true,
-     "ids_vt_inmutables": true,
-     "hogar_unico_adr": "docs/adr/",
-     "base_final_codigo": "apps/ + packages/"
-    },
-    "learning_loop": {
-     "status": "L1 → L2 (captura + retrieval mecanizado ACTIVO en F1)",
-     "maturity": "L1 + F0.5 Bootstrap + F1 Harness (lecciones reales materializadas + validadores congelados)",
-     "harness_hash": "e291feffafa6444f89fc362cbd451955e08555e136ed4baed2cb7472fe6e7645",
-     "harness_components": [
-      "docs/agent-memory/SCHEMA.md",
-      "docs/agent-memory/program.md",
-      "scripts/check-agent-learning.mjs"
-     ],
-     "harness_status": "FROZEN — changes require G1.2 checkpoint",
-     "last_run": "2026-09-23-topbar-responsive",
-     "open_experiments": 0,
-     "lessons_active": 8,
-     "lessons_total": 8,
-     "lessons_from_real_errors": 3,
-     "runs_recorded": 1,
-     "f0_complete": true,
-     "f0_5_complete": true,
-     "f1_complete": true,
-     "f0_artifacts": [
-      "docs/agent-memory/F0_INVENTARIO.md",
-      "docs/agent-memory/REFERENCIA_AUTORESEARCH.md",
-      "docs/agent-memory/F0_5_BOOTSTRAP_DESDE_REALIDAD.md"
-     ],
-     "f1_artifacts": [
-      "docs/agent-memory/program.md (13 pasos formalizados)",
-      "docs/agent-memory/F1_HARNESS.md (DoD + gates)",
-      "docs/agent-memory/harness.sha256 (congelado)",
-      "scripts/retrieve.mjs (búsqueda pre-plan)",
-      "scripts/check-agent-learning.mjs (3 detectores antipattern)"
-     ],
-     "f2_artifacts": [
-      "docs/agent-memory/F2_CONTRATO.md (portabilidad verificada)"
-     ],
-     "gate_g0_verdict": "APPROVED — 'construir en base a realidad de errores'",
-     "gate_g1_verdict": "APPROVED — Harness congelado formalmente (L-103)",
-     "gate_g2_status": "PASSED — Contrato portable verificado en clon limpio (L-104)",
-     "gate_g3_status": "PASSED — Golden set creado (10 queries) + baseline métricas (L-105)",
-     "gate_g4_status": "PASSED — Causalidad verificada (TopBar→SideNav demostrativo) (L-105)",
-     "gate_g5_status": "APPROVED — Dictamen L4 completado, brechas L5 documentadas (L-105)",
-     "l4_completion_date": "2026-09-23",
-     "l4_status": "VERIFIED_DONE",
-     "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
-    },
-    "readiness_v1_e1": {
-     "encargo": "E1 · issue #231 (R27-P0-01): esquema de LEARN-035..038",
-     "fecha": "2026-09-28T10:09-03:00 (America/Santiago)",
-     "rama": "fix/231-esquema-lecciones (desde origin/main 666c336, sin commits de E0)",
-     "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
-     "sha_verificado": "b9ab863140674a2c6538f948bddb6cc878bcbca7",
-     "destino_confirmado": "gh api user = vinculaterritorio; origin = vinculaterritorio/vt-plataforma; Project nº 1 = PVT_kwHOEwV7jM4Biv8r",
-     "estado_project": "En curso durante el trabajo; Evidencia pendiente al abrir el PR (no Hecho: sin merge por P-11)",
-     "resultado": {
-      "node scripts/check-agent-learning.mjs": "exit 0 · 36/36 lecciones válidas (antes: 32 errores, 8 por fichero en LEARN-035..038)",
-      "pnpm check:learning": "exit 0",
-      "pnpm verify:quick": "exit 1 · 9/10 pasos ok · falla «pruebas de los guiones» en scripts/pruebas/check-agent-learning.test.mjs:175 (actual 0 / expected 1): es E2 (#232), fixture en memoria, independiente de las lecciones; no se toca"
-     },
-     "artefactos": "gobernanza/evidencia/issue-231/",
-     "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una issue de metadatos); E2 pendiente",
-     "ledger": "L-150",
-     "pr": "pendiente de apertura; Closes #231; sin merge"
-    },
-    "readiness_v1_e2": {
-     "encargo": "E2 · issue #232 (R27-P0-01): prueba de check-agent-learning",
-     "fecha": "2026-09-28T11:20-03:00 (America/Santiago)",
-     "rama": "fix/232-prueba-agent-learning (desde origin/main 666c336)",
-     "sha_verificado": "e4278f3",
-     "causa": "merge 0ec6c34 descartó la implementación real de 07005d6; 87168b9 dejó stubs (validateSchema siempre válido, ledgerPrefix string, validateStore async). La suite fallaba 24/24, no 1",
-     "resultado": {
-      "node --test scripts/pruebas/check-agent-learning.test.mjs": "exit 0 · 29/29 (antes 0/24; +5 casos de la puerta como proceso)",
-      "mutación: sin control de type": "falla el caso «invalid type» (28/29): el negativo muerde",
-      "pnpm verify:quick --seguir (sola)": "exit 1 · 9/10 · falla sólo «memoria de aprendizaje» = #231",
-      "pnpm verify:quick --seguir (231+232 en rama local integration/verificacion-231-232, cee02c3, sin empujar)": "exit 0 · 10/10 · «Rápida: todo pasa»"
-     },
-     "artefactos": "gobernanza/evidencia/issue-232/",
-     "no_medido": "pnpm verify completo, pnpm gate, pnpm e2e",
-     "ledger": "L-152",
-     "pr": "Closes #232; sin merge (P-11); mezclar después de #247"
-    },
-    "readiness_v1_e5": {
-     "encargo": "E5 · issue #235 (flaky): auto-dismiss del Toast determinista",
-     "fecha": "2026-09-28T11:01-03:00 (America/Santiago)",
-     "rama": "fix/235-toast-determinista (desde origin/main 666c336)",
-     "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
-     "sha_verificado": "df51355c530f4299fb6c13f09dd5274f3d74219b",
-     "destino_confirmado": "origin = vinculaterritorio/vt-plataforma; Project nº 1 (no se crea ninguno)",
-     "resultado": {
-      "node gobernanza/evidencia/toast-235-20260928/repetir-ui-con-web.mjs 20": "exit 0 · ui_ok=20 ui_fallos=0 web_fallos=0 de 20 · por corrida: UI 359 pasan + 7 omitidas (366, las 7 ya existen en origin/main), web 535/535",
-      "reproduccion-toast.test.tsx": "ANTES falla (Number of calls: 0) y DESPUÉS pasa con la misma congelación de 350 ms",
-      "pnpm verify:quick --seguir": "exit 2 · 8/10 pasos ok · fallan «memoria de aprendizaje» (#231) y «pruebas de los guiones» (#232), ambos previos en origin/main y ajenos al Toast"
-     },
-     "artefactos": "gobernanza/evidencia/toast-235-20260928/",
-     "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una prueba de UI)",
-     "ledger": "L-151",
-     "pr": "Closes #235; sin merge (P-11)"
-    },
-    "readiness_v1_250": {
-     "encargo": "#250 (P0) · opción A del dueño: 0070 retira vt_session_identity_context_unique",
-     "fecha": "2026-09-28T12:10-03:00 (America/Santiago)",
-     "rama": "fix/250-sesion-sin-unicidad (desde origin/main 666c336)",
-     "sha_codigo": "3ecd9f6",
-     "produccion": "consultada en sólo lectura: ni vt ni vt_dev tienen la constraint (vt_session: 322 filas en vt)",
-     "resultado": {
-      "suite SQL vt-session-reingreso-mismo-contexto.sql (re-medida por el supervisor)": "con 0070: 5 de 5 · con la constraint repuesta: 1 de 5 (duplicate key en el reingreso)",
-      "vitest aceptacion.qa.test.ts -t #250 (agente de construcción)": "sin 0070: 2 fallan (500 ≠ 200) · con 0070: 16/16 del fichero",
-      "QA navegador, 4 casos (Playwright)": "ANTES: A 500 + expulsión con «Tu sesión caducó» · B 500 + sesión perdida (401) · C 500 · D 200 · DESPUÉS: los 4 en 200 · firma en log API 5 → 0",
-      "COMPOSE_PROJECT_NAME=vt pnpm gate (sólo origin/main + 0070)": "exit 8 · API 33 fallan | 1423 pasan | 1 omitida (1457) frente a 45 | 883 | 527 (1455) · ficheros en rojo 19/118 frente a 58/118 · firma 0 · suites SQL 17/17"
-     },
-     "hallazgos_nuevos": "H-1 rotar() copia el contexto antes de revocar (descarta la opción B) · H-2 triggers de 0064 violan RLS de audit_event (500 al revocar/reactivar membresía) · H-3 contaminación entre ficheros derivada de H-2 · H-4 permission denied idempotency_record",
-     "artefactos": "gobernanza/evidencia/issue-250/",
-     "no_medido": "producción tras el arreglo (no se despliega), pnpm e2e, verify completo, la rama combinada con #246/#247/#249",
-     "ledger": "L-153",
-     "pr": "Closes #250; sin merge (P-11)"
-    },
-    "readiness_v1_252": {
-     "encargo": "#252 (P1) · opción A del dueño: 0071 retira los triggers de auditoría de membresía de 0064",
-     "fecha": "2026-09-28T13:00-03:00 (America/Santiago)",
-     "rama": "fix/252-auditoria-membresia-rls (desde origin/main 666c336)",
-     "sha_codigo": "bbb8562",
-     "causa": "funciones SECURITY DEFINER de 0064 con dueño vt_migrator (sin superusuario ni BYPASSRLS) sobre audit_event con FORCE RLS; withTx no fija el tenant antes del UPDATE; además duplicaban la auditoría de la API",
-     "produccion": "sólo lectura: 0064 aplicada (dueño vt_migrator), 0 filas MembershipStatusChanged; deducido: revocar/reactivar desde administración da 500 hoy",
-     "resultado": {
-      "suite SQL m01-auditoria-de-membresia.sql (re-medida por el supervisor)": "con 0071: 9 pasan / 0 fallan · con 0064 reinstalada (dueño vt_migrator): 5 / 4, RLS en audit_event + 2 filas sin actor",
-      "admin-memberships.test.ts (agente)": "sin 0071: 3 fallan · con 0071: 11/11",
-      "QA navegador (Playwright, vt_qa252)": "ANTES: revocar y reactivar 500, sin cambio de estado · DESPUÉS: 200, 1 fila con actor y organización correcta; aislamiento intacto",
-      "puerta en medir/252 (= #252 + #250, local)": "API 23 fallan | 1434 pasan | 1 omitida (1458) frente a 33 | 1423 | 1 · ficheros en rojo 6/118 frente a 19 · líneas RLS audit_event 15 → 0 · suites SQL 18/18"
-     },
-     "derivadas": "#253 catch del ingreso por invitación · #254 membership sin RLS · #255 accesibilidad/UX de membresías",
-     "conflicto_conocido": "SELLOS.txt choca con #251 (0070 vs 0071): resolver dejando ambas líneas en orden",
-     "no_medido": "puerta con bbb8562 (sólo aislado, 11/11), verify completo, e2e, producción tras despliegue, H-4 idempotency_record",
-     "ledger": "L-154",
-     "pr": "Closes #252; sin merge (P-11)"
-    },
-    "metodo_de_trabajo": "LEARN-043: agente de construcción (backend/frontend) + agente qa (.claude/agents/qa.md) por issue; el supervisor re-mide; integración a main sin ramas persistentes (orden del dueño 28-09)."
-   }
-  },
-  {
-   "historico": true,
-   "motivo": "Estado de origin/main (e2ab1c3) al integrarlo el 29-09, preservado íntegro: incluye readiness_v1_257 y readiness_v1_258.",
-   "estado": {
-    "proyecto": "VinculaTerritorio",
-    "actualizado": "2026-09-29 (L-157 · #258 clave de Gemini fuera del árbol)",
-    "modulo_en_curso": "Cierre V1.0 readiness (gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). Integrado en main 6f0d90c: #231, #232, #235, #236, #250, #252 y el andamiaje E0 (#246). Siguiente: #237 (SHA en /health), #238..#244, #253, #254, #255; re-medir #233.",
-    "fase_actual": "Readiness V1.0: con #257, pnpm gate 28/28 en verde (M10 falso, POST /organizations y dev-login fuera; 0065 neutralizada; sellos completos). Siguen, por decisión del dueño del 28-09: #258 (clave de Gemini fuera del árbol), VT-06 (#217, nombre de comuna), registro de P-03 (#244) y P-16 (#245), y el PR del diagnóstico de datos sin mezclar.",
-    "readiness_v1": {
-     "prompt": "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
-     "acta": "G-V1.0-READINESS corte 27-09 según el prompt (NO-GO, C 66 %, global 80,5 %); el fichero versionado en 666c336 es el corte 15-09",
-     "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
-     "rama_e0": "chore/readiness-andamiaje",
-     "pr_e0": "#246 (abierto, sin merge)",
-     "project": {
-      "url": "https://github.com/users/vinculaterritorio/projects/1",
-      "numero": 1,
-      "id": "PVT_kwHOEwV7jM4Biv8r",
-      "titulo": "VinculaTerritorio Plataforma Backlog (2026-09-07)",
-      "propietario": "vinculaterritorio (oficial; declarado en gobernanza/PROMPT_TRIAJE_TABLERO.md y L-130)",
-      "identidad_para_escribir": "gh api user = vinculaterritorio (GH_TOKEN heredado del proceso; nunca se imprime ni se lee el .env)",
-      "items_totales": 216,
-      "subconjunto_readiness": "24/24 (15 añadidos en L-149, 9 ya presentes)",
-      "campos_readiness": "Estado, Hallazgo, Condición GO, Dueño, Orden, Aporte a C (pp) creados; Status y Priority reutilizados",
-      "vistas_readiness": "6 «Readiness · Tablero», 7 «Readiness · Tabla», 8 «Readiness · Decisiones»; 5 vistas previas intactas",
-      "pendiente_manual": "Readiness · Tablero: agrupar columnas por Estado (hoy por Status). Readiness · Tabla: ordenar por Orden. La API GraphQL no expone agrupar ni ordenar vistas."
-     },
-     "project_erroneo": "https://github.com/users/cherrera0001/projects/4 (nº 4 de cherrera0001): INCORRECTO y en desuso desde L-149. Creado por consultar bajo identidad equivocada. No se borra (sin autorización) ni se modifica (exigiría cambiar de cuenta).",
-     "proyecto_fuera_de_alcance": "nº 2 de vinculaterritorio (landing)",
-     "ejecutables": {
-      "E1": 231,
-      "E2": 232,
-      "E3": 233,
-      "E4": 234,
-      "E5": 235,
-      "E6": 236,
-      "E7": 237,
-      "E8": 71,
-      "E9": 67,
-      "E10": 238,
-      "E11": 239,
-      "E12": 240,
-      "E13": 241,
-      "E14": 242
-     },
-     "decisiones_humanas": {
-      "P-11/P-23": 9,
-      "H-2": 16,
-      "C-01": 17,
-      "A6": 15,
-      "D-3": 243,
-      "P-03": 244,
-      "P-16": 245,
-      "P-05": 8,
-      "P-26/P-30": 13,
-      "P-27": 14
-     },
-     "listas_sin_dependencias": [
-      231,
-      233,
-      235,
-      236,
-      71,
-      239,
-      240
-     ],
-     "precondiciones_humanas": [
-      "#238: CREAR verify.yml está autorizado por el dueño (encargo 28-09, L-148); sólo el required check depende de P-11 (#9)",
-      "#67 en producción: credencial D-3 (#243)"
-     ],
-     "estado_e0": "NO APROBADO. Evidencia pendiente (L-148, L-149): (1) Project reconciliado en el oficial nº 1 de vinculaterritorio, pendiente de verificación independiente de Codex. (2) pnpm verify:quick exit 1 por LEARN-037/038 (preexistente, E1 #231 y E2 #232); no se toca producto ni checks.",
-     "evidencia_e0": "docs/auditoria/E0_READINESS_2026-09-28/"
-    },
-    "estado_fase": "PENDIENTE DEL DUEÑO: desplegar el API. Producción corre e243c6e, con ficheros del API sin desplegar; 0071 corrige el 500 al revocar/reactivar membresías en producción (#252). Orden: respaldo → migraciones 0070 y 0071 (y las anteriores que falten) en la base vt → bash scripts/desplegar-api.sh → pnpm vigilar.",
-    "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
-    "gate_anterior": {
-     "id": "G-F0",
-     "veredicto": "APROBADO CON HALLAZGOS (F0_INVENTARIO.md hallazgos F0-1..F0-4, ninguno bloqueante)",
-     "acta": "F0 INVENTARIO + REFERENCIA_AUTORESEARCH · L-100"
-    },
-    "gate_en_puerta": {
-     "id": "G2",
-     "requisitos": [
-      "Contrato descubrible en clon limpio (sin .claude/, sin .env)",
-      "AGENTS.md legible y completo (concilio + 4 agentes)",
-      "CLAUDE.md accesible (instrucciones permanentes)",
-      "program.md funcional (13 pasos ejecutables)",
-      "Invariantes I1-I9 verificadas en contrato"
-     ],
-     "veredicto": "PASSED (L-104 F2_CONTRATO.md documenta prueba)",
-     "acta": "docs/agent-memory/F2_CONTRATO.md"
-    },
-    "gates_cerrados": [
-     "G-F0: APPROVE_WITH_FINDINGS",
-     "G-F1: APPROVE_WITH_FINDINGS",
-     "G-F2: APPROVE_WITH_FINDINGS",
-     "G-CODE-01: APPROVE",
-     "G-CODE-02: APPROVE_WITH_FINDINGS",
-     "G-F3: APPROVE_WITH_FINDINGS",
-     "G-CODE-03: APPROVE_WITH_FINDINGS (L-051 rebaja)",
-     "G-CODE-04: APPROVE_WITH_FINDINGS (L-051 rebaja)",
-     "G-CODE-05-backend: READY_FOR_HANDOFF (L-051 rebaja; resuelto en T-01)",
-     "FASE-A: MATRIZ_ENTREGADA (L-051, gobernanza/GAPS_VS01.md)",
-     "G-T-00: APPROVE_WITH_FINDINGS (L-052, data/roles.md)",
-     "G-T-01: APPROVE_WITH_FINDINGS (L-053, sesión única real)",
-     "G-T-02: APPROVE_WITH_FINDINGS (L-054, contratos + roles catálogo)",
-     "G-T-03: APPROVE_WITH_FINDINGS (L-056, Postgres 18.1 :55432 + RLS runtime)",
-     "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)",
-     "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
-     "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
-    ],
-    "wip": 1,
-    "deployment_status": "PRODUCCION SIN CAMBIOS en esta corrida. Ojo: la raiz de plataforma.vinculaterritorio.cl pinta «Aqui no hay nada» hasta desplegar #185, y `pnpm vigilar` ya lo marca en rojo. Orden al desplegar: respaldo, 0060 y 0061 en `vt`, luego `bash scripts/desplegar-api.sh`; mezclar a main solo despliega la web (#70).",
-    "iteracion": 1,
-    "bounded_loop_max": 3,
-    "rama": "integration/reconciliacion-2026-09-17 (PR #185 -> main)",
-    "hogar_repo": "F:\\Code\\VT",
-    "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
-    "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
-    "hallazgos_abiertos": [
-     "#185 ONDA 1 integrada: esperando OK del dueño para mezclar y orden para desplegar",
-     "P-30 residual: preautorizada() crea identidad con JIT apagado si hay invitacion viva y correo verificado (traida por orden del dueño; pregunta formal abierta)",
-     "Produccion: la raiz pinta el 404 hasta desplegar #185",
-     "ONDA 2 sin empezar: diseno/40-topbar, diseno/40-login",
-     "Ramas propuestas para borrar (sin OK): fix/campos-sin-doble-marco, dev",
-     "Login con Google en local: falta registrar http://localhost:3000/api/v1/auth/callback en la consola de Google",
-     "#168 seis pruebas e2e rojas: puesto platform_admin ocupado y localizador ambiguo",
-     "#126 seis componentes de la Direccion 40 pendientes",
-     "#178 higiene de produccion: Data UI en base vacia, PGSSLMODE=disable",
-     "Navegador local: Chrome sin --enable-automation. La franja de prueba automatizada no es uso adecuado (orden 25-09-2026)",
-     "#69 ejecutor de migraciones con recibos (48 recibos vs 50 migraciones, en los dos sentidos)",
-     "#70 Railway no despliega desde git (consola del dueno)",
-     "#95 rotacion secretos NO ACREDITADA",
-     "#71 OpenAPI 35 rutas vs Nest (~198)",
-     "#99 total de /capabilities sin umbral small-N (P-16)",
-     "#27 documentacion de estado (CLAUDE.md corregido; resto abierto)",
-     "P-11 branch protection",
-     "A6 Auth0/MFA",
-     "P-05 P-26 P-03 P-16"
-    ],
-    "bloqueos": [
-     "A6: Auth0 tenant real",
-     "P-11/P-12: plan GitHub + CI",
-     "#94: facturación Actions",
-     "#95: rotación secretos",
-     "P-05: visibilidad ST",
-     "P-26: GORE/CORFO/SERCOTEC",
-     "P-27: Gemini pago / Vertex",
-     "H-2: rotar secret Google si aplica"
-    ],
-    "decisiones_humanas_pendientes": [
-     "P-01..P-12, P-14 residual, P-16..P-27; H-2; #94 #95"
-    ],
-    "invariantes": {
-     "definicion_solo_lectura": true,
-     "evidencia_o_silencio": true,
-     "cero_dato_sintetico": true,
-     "ids_vt_inmutables": true,
-     "hogar_unico_adr": "docs/adr/",
-     "base_final_codigo": "apps/ + packages/"
-    },
-    "learning_loop": {
-     "status": "L1 → L2 (captura + retrieval mecanizado ACTIVO en F1)",
-     "maturity": "L1 + F0.5 Bootstrap + F1 Harness (lecciones reales materializadas + validadores congelados)",
-     "harness_hash": "e291feffafa6444f89fc362cbd451955e08555e136ed4baed2cb7472fe6e7645",
-     "harness_components": [
-      "docs/agent-memory/SCHEMA.md",
-      "docs/agent-memory/program.md",
-      "scripts/check-agent-learning.mjs"
-     ],
-     "harness_status": "FROZEN — changes require G1.2 checkpoint",
-     "last_run": "2026-09-23-topbar-responsive",
-     "open_experiments": 0,
-     "lessons_active": 8,
-     "lessons_total": 8,
-     "lessons_from_real_errors": 3,
-     "runs_recorded": 1,
-     "f0_complete": true,
-     "f0_5_complete": true,
-     "f1_complete": true,
-     "f0_artifacts": [
-      "docs/agent-memory/F0_INVENTARIO.md",
-      "docs/agent-memory/REFERENCIA_AUTORESEARCH.md",
-      "docs/agent-memory/F0_5_BOOTSTRAP_DESDE_REALIDAD.md"
-     ],
-     "f1_artifacts": [
-      "docs/agent-memory/program.md (13 pasos formalizados)",
-      "docs/agent-memory/F1_HARNESS.md (DoD + gates)",
-      "docs/agent-memory/harness.sha256 (congelado)",
-      "scripts/retrieve.mjs (búsqueda pre-plan)",
-      "scripts/check-agent-learning.mjs (3 detectores antipattern)"
-     ],
-     "f2_artifacts": [
-      "docs/agent-memory/F2_CONTRATO.md (portabilidad verificada)"
-     ],
-     "gate_g0_verdict": "APPROVED — 'construir en base a realidad de errores'",
-     "gate_g1_verdict": "APPROVED — Harness congelado formalmente (L-103)",
-     "gate_g2_status": "PASSED — Contrato portable verificado en clon limpio (L-104)",
-     "gate_g3_status": "PASSED — Golden set creado (10 queries) + baseline métricas (L-105)",
-     "gate_g4_status": "PASSED — Causalidad verificada (TopBar→SideNav demostrativo) (L-105)",
-     "gate_g5_status": "APPROVED — Dictamen L4 completado, brechas L5 documentadas (L-105)",
-     "l4_completion_date": "2026-09-23",
-     "l4_status": "VERIFIED_DONE",
-     "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
-    },
-    "readiness_v1_e1": {
-     "encargo": "E1 · issue #231 (R27-P0-01): esquema de LEARN-035..038",
-     "fecha": "2026-09-28T10:09-03:00 (America/Santiago)",
-     "rama": "fix/231-esquema-lecciones (desde origin/main 666c336, sin commits de E0)",
-     "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
-     "sha_verificado": "b9ab863140674a2c6538f948bddb6cc878bcbca7",
-     "destino_confirmado": "gh api user = vinculaterritorio; origin = vinculaterritorio/vt-plataforma; Project nº 1 = PVT_kwHOEwV7jM4Biv8r",
-     "estado_project": "En curso durante el trabajo; Evidencia pendiente al abrir el PR (no Hecho: sin merge por P-11)",
-     "resultado": {
-      "node scripts/check-agent-learning.mjs": "exit 0 · 36/36 lecciones válidas (antes: 32 errores, 8 por fichero en LEARN-035..038)",
-      "pnpm check:learning": "exit 0",
-      "pnpm verify:quick": "exit 1 · 9/10 pasos ok · falla «pruebas de los guiones» en scripts/pruebas/check-agent-learning.test.mjs:175 (actual 0 / expected 1): es E2 (#232), fixture en memoria, independiente de las lecciones; no se toca"
-     },
-     "artefactos": "gobernanza/evidencia/issue-231/",
-     "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una issue de metadatos); E2 pendiente",
-     "ledger": "L-150",
-     "pr": "pendiente de apertura; Closes #231; sin merge"
-    },
-    "readiness_v1_e2": {
-     "encargo": "E2 · issue #232 (R27-P0-01): prueba de check-agent-learning",
-     "fecha": "2026-09-28T11:20-03:00 (America/Santiago)",
-     "rama": "fix/232-prueba-agent-learning (desde origin/main 666c336)",
-     "sha_verificado": "e4278f3",
-     "causa": "merge 0ec6c34 descartó la implementación real de 07005d6; 87168b9 dejó stubs (validateSchema siempre válido, ledgerPrefix string, validateStore async). La suite fallaba 24/24, no 1",
-     "resultado": {
-      "node --test scripts/pruebas/check-agent-learning.test.mjs": "exit 0 · 29/29 (antes 0/24; +5 casos de la puerta como proceso)",
-      "mutación: sin control de type": "falla el caso «invalid type» (28/29): el negativo muerde",
-      "pnpm verify:quick --seguir (sola)": "exit 1 · 9/10 · falla sólo «memoria de aprendizaje» = #231",
-      "pnpm verify:quick --seguir (231+232 en rama local integration/verificacion-231-232, cee02c3, sin empujar)": "exit 0 · 10/10 · «Rápida: todo pasa»"
-     },
-     "artefactos": "gobernanza/evidencia/issue-232/",
-     "no_medido": "pnpm verify completo, pnpm gate, pnpm e2e",
-     "ledger": "L-152",
-     "pr": "Closes #232; sin merge (P-11); mezclar después de #247"
-    },
-    "readiness_v1_e5": {
-     "encargo": "E5 · issue #235 (flaky): auto-dismiss del Toast determinista",
-     "fecha": "2026-09-28T11:01-03:00 (America/Santiago)",
-     "rama": "fix/235-toast-determinista (desde origin/main 666c336)",
-     "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
-     "sha_verificado": "df51355c530f4299fb6c13f09dd5274f3d74219b",
-     "destino_confirmado": "origin = vinculaterritorio/vt-plataforma; Project nº 1 (no se crea ninguno)",
-     "resultado": {
-      "node gobernanza/evidencia/toast-235-20260928/repetir-ui-con-web.mjs 20": "exit 0 · ui_ok=20 ui_fallos=0 web_fallos=0 de 20 · por corrida: UI 359 pasan + 7 omitidas (366, las 7 ya existen en origin/main), web 535/535",
-      "reproduccion-toast.test.tsx": "ANTES falla (Number of calls: 0) y DESPUÉS pasa con la misma congelación de 350 ms",
-      "pnpm verify:quick --seguir": "exit 2 · 8/10 pasos ok · fallan «memoria de aprendizaje» (#231) y «pruebas de los guiones» (#232), ambos previos en origin/main y ajenos al Toast"
-     },
-     "artefactos": "gobernanza/evidencia/toast-235-20260928/",
-     "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una prueba de UI)",
-     "ledger": "L-151",
-     "pr": "Closes #235; sin merge (P-11)"
-    },
-    "readiness_v1_250": {
-     "encargo": "#250 (P0) · opción A del dueño: 0070 retira vt_session_identity_context_unique",
-     "fecha": "2026-09-28T12:10-03:00 (America/Santiago)",
-     "rama": "fix/250-sesion-sin-unicidad (desde origin/main 666c336)",
-     "sha_codigo": "3ecd9f6",
-     "produccion": "consultada en sólo lectura: ni vt ni vt_dev tienen la constraint (vt_session: 322 filas en vt)",
-     "resultado": {
-      "suite SQL vt-session-reingreso-mismo-contexto.sql (re-medida por el supervisor)": "con 0070: 5 de 5 · con la constraint repuesta: 1 de 5 (duplicate key en el reingreso)",
-      "vitest aceptacion.qa.test.ts -t #250 (agente de construcción)": "sin 0070: 2 fallan (500 ≠ 200) · con 0070: 16/16 del fichero",
-      "QA navegador, 4 casos (Playwright)": "ANTES: A 500 + expulsión con «Tu sesión caducó» · B 500 + sesión perdida (401) · C 500 · D 200 · DESPUÉS: los 4 en 200 · firma en log API 5 → 0",
-      "COMPOSE_PROJECT_NAME=vt pnpm gate (sólo origin/main + 0070)": "exit 8 · API 33 fallan | 1423 pasan | 1 omitida (1457) frente a 45 | 883 | 527 (1455) · ficheros en rojo 19/118 frente a 58/118 · firma 0 · suites SQL 17/17"
-     },
-     "hallazgos_nuevos": "H-1 rotar() copia el contexto antes de revocar (descarta la opción B) · H-2 triggers de 0064 violan RLS de audit_event (500 al revocar/reactivar membresía) · H-3 contaminación entre ficheros derivada de H-2 · H-4 permission denied idempotency_record",
-     "artefactos": "gobernanza/evidencia/issue-250/",
-     "no_medido": "producción tras el arreglo (no se despliega), pnpm e2e, verify completo, la rama combinada con #246/#247/#249",
-     "ledger": "L-153",
-     "pr": "Closes #250; sin merge (P-11)"
-    },
-    "readiness_v1_252": {
-     "encargo": "#252 (P1) · opción A del dueño: 0071 retira los triggers de auditoría de membresía de 0064",
-     "fecha": "2026-09-28T13:00-03:00 (America/Santiago)",
-     "rama": "fix/252-auditoria-membresia-rls (desde origin/main 666c336)",
-     "sha_codigo": "bbb8562",
-     "causa": "funciones SECURITY DEFINER de 0064 con dueño vt_migrator (sin superusuario ni BYPASSRLS) sobre audit_event con FORCE RLS; withTx no fija el tenant antes del UPDATE; además duplicaban la auditoría de la API",
-     "produccion": "sólo lectura: 0064 aplicada (dueño vt_migrator), 0 filas MembershipStatusChanged; deducido: revocar/reactivar desde administración da 500 hoy",
-     "resultado": {
-      "suite SQL m01-auditoria-de-membresia.sql (re-medida por el supervisor)": "con 0071: 9 pasan / 0 fallan · con 0064 reinstalada (dueño vt_migrator): 5 / 4, RLS en audit_event + 2 filas sin actor",
-      "admin-memberships.test.ts (agente)": "sin 0071: 3 fallan · con 0071: 11/11",
-      "QA navegador (Playwright, vt_qa252)": "ANTES: revocar y reactivar 500, sin cambio de estado · DESPUÉS: 200, 1 fila con actor y organización correcta; aislamiento intacto",
-      "puerta en medir/252 (= #252 + #250, local)": "API 23 fallan | 1434 pasan | 1 omitida (1458) frente a 33 | 1423 | 1 · ficheros en rojo 6/118 frente a 19 · líneas RLS audit_event 15 → 0 · suites SQL 18/18"
-     },
-     "derivadas": "#253 catch del ingreso por invitación · #254 membership sin RLS · #255 accesibilidad/UX de membresías",
-     "conflicto_conocido": "SELLOS.txt choca con #251 (0070 vs 0071): resolver dejando ambas líneas en orden",
-     "no_medido": "puerta con bbb8562 (sólo aislado, 11/11), verify completo, e2e, producción tras despliegue, H-4 idempotency_record",
-     "ledger": "L-154",
-     "pr": "Closes #252; sin merge (P-11)"
-    },
-    "metodo_de_trabajo": "LEARN-043: agente de construcción (backend/frontend) + agente qa (.claude/agents/qa.md) por issue; el supervisor re-mide; integración a main sin ramas persistentes (orden del dueño 28-09).",
-    "readiness_v1_257": {
-     "encargo": "#257 · decisiones del dueño del 28-09: retirar el M10 falso y POST /organizations; puerta verde",
-     "fecha": "2026-09-29 (America/Santiago)",
-     "rama": "fix/257-puerta-verde (desde origin/main 0271915)",
-     "sha_codigo": "6da5d07",
-     "autoria": "commits creados con la API de GitHub (gh api git/blobs, git/trees, git/commits): autor vinculaterritorio; árbol de cada commit comprobado igual al local",
-     "resultado": {
-      "pnpm gate": "28/28 «Todo pasa» (antes, en main: 6/27 en rojo)",
-      "contrato-openapi": "distancia 170 en origin/main → 168 (POST /organizations y GET /auth/dev-login fuera)",
-      "pruebas de los guiones": "236/240 en origin/main (macOS) → 240/240 (realpathSync en 4 guiones)"
-     },
-     "observado": "TrainingGaps.test.tsx falló una vez dentro de la puerta (suites en paralelo) y pasa 3×20/20 sola",
-     "no_medido": "e2e; producción (el despliegue es del dueño, con docs/operaciones/RUNBOOK_DESPLIEGUE_2026-09-29.md cuando se integre)",
-     "ledger": "L-156",
-     "pr": "Closes #257; mezcla por orden del dueño con la puerta verde (P-11 sigue abierta)"
-    },
-    "readiness_v1_258": {
-     "encargo": "#258 · clave de Gemini en claro en LEDGER (L-116) y LEARN-015; check-secretos sin el formato AQ.",
-     "fecha": "2026-09-29 (America/Santiago)",
-     "rama": "fix/258-clave-gemini (desde main 51f79fb)",
-     "sha_codigo": "fb5ae53",
-     "resultado": {
-      "pnpm gate": "28/28 «Todo pasa»",
-      "check-secretos": "1583 ficheros sin credenciales; prueba 11/11",
-      "contra": "detector nuevo sobre 0271915: 2 claves AQ.; sobre la rama: 0"
-     },
-     "pendiente_del_dueno": "E-3: revocar la clave en Google Cloud; sigue en el historial (83bdcce)",
-     "ledger": "L-157",
-     "pr": "Closes #258"
+  "proyecto": "VinculaTerritorio",
+  "actualizado": "2026-10-15 (L-241 · #331 base+API integrándose; 0099–0113 y 0116 RETENIDAS)",
+  "rama": "claude/lucid-gates-58krcc-331-web",
+  "sha": "79a5e33d608139ea815003665c1e9a9620148461",
+  "pr": null,
+  "modulo_en_curso": "Web de #331 en claude/lucid-gates-58krcc-331-web. Cola: 0114 (bitácora de plataforma + firma), #391 (0115), #384, #395, #392. Producción: API en 15142f0b; 0099–0113 y 0116 RETENIDAS.",
+  "fase_actual": "Medido el 14-10 sobre d223a620: pnpm gate Todo pasa (84 migraciones, 35 suites SQL, API 2811 + 1 omitida, web 2304, ui 524). Producción: web y API en 15142f0b, pnpm vigilar al día, 51 rutas.",
+  "wip": 1,
+  "bounded_loop_max": 3,
+  "estado_fase": "Producción (14-10, L-222): API 15142f0b (despliegue 6e49ffbd; punto de retorno 8aabe028); base con 84 de 84 recibos (0094, 0096, 0098 y 0095 aplicadas); la Secretaría Técnica es operador con 3 gestor_regional (#359). NO MEDIDO: el comportamiento con una sesión real (#348, cuenta de prueba).",
+  "fuentes": [
+    "gobernanza/LEDGER.md",
+    "gobernanza/PLAN_SPRINTS_2026-10.md",
+    "gobernanza/evidencia/issue-242/RECONCILIACION_2026-10-02.md",
+    "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
+    "docs/agent-memory/INDEX.md"
+  ],
+  "destino_github": {
+    "repositorio": "vinculaterritorio/vt-plataforma",
+    "propietario": "vinculaterritorio",
+    "proyecto_numero": 1,
+    "proyecto_id": "PVT_kwHOEwV7jM4Biv8r",
+    "items_observados": 314,
+    "evidencia": "Medición en vivo 2026-10-13 (Project 1: 298 Done, 4 In progress, 12 Todo; 15 abiertas en repo)",
+    "credencial": "GITHUB_TOKEN_CLASIC del único .env raíz, GH_TOKEN sólo por proceso",
+    "items_detalle": "314 ítems: 298 Done, 4 In progress, 12 Todo. Abiertas en el repositorio, 15: #5, #307, #314, #329, #331, #332, #335, #348, #350, #351, #352, #353, #355, #357, #358.",
+    "issues": {
+      "total": 225,
+      "abiertas": 15,
+      "cerradas": 210
     }
-   }
   },
-  {
-   "historico": true,
-   "motivo": "Decisiones del dueño del 28-09 (P-03, P-16) registradas el 29-09",
-   "evidencia": {
-    "issues": "#244 y #245 (cerradas por el PR); seguimiento #264, #265; flaky #266",
-    "sha_codigo": "786ab92 sobre main 18520ba",
-    "gate": "28/28 (API 1469/1470, web 569/569); intentos previos en gobernanza/evidencia/issue-244-245/",
-    "ledger": "L-161",
-    "no_medido": "producción; firma de las definiciones (acto del dueño en el producto)"
-   }
+  "hallazgos_verificados": [
+    "2026-10-14 (L-221, L-222): #364, #363, #357 (I-19 ratificada por orden de cierre), #359 (ST → operador en producción) y #351 cerradas y desplegadas; 0096, 0098 y 0095 aplicadas en producción con ensayo sobre copia fiel.",
+    "2026-10-14 (L-218 a L-220): 0094 aplicada en producción; #360 y #361 cerradas; acta gobernanza/gates/CONCILIO_2026-10-14_ACTA.md; PR #362 cerrado y rescatado en la etiqueta rescate/pr362-lucid-gates-20261014 (inventario de #332a, LEARN-069 y la prueba de control de #360 integrados).",
+    "2026-10-13 (L-217): cc/343-relleno integrada. 0094 sellada ffebe117; m04 123 veredictos y rf004 16, con mínimo declarado; el juez cuenta casos distintos. Concilio 6 de 6 (acta CONCILIO_2026-10-13_NOCHE_0094_ACTA.md). La 0094 no está en producción.",
+    "2026-10-13 (L-213): producción en f2ecad0. Migraciones 0089 y 0093 aplicadas como vt_migrator tras respaldo (sha256 973476da…) y ensayo sobre copia con los propietarios de producción; 79 recibos; 0092 retenida. API desplegado; pnpm vigilar salida 0. pnpm gate «Todo pasa» y pnpm e2e m04-invitada.spec.ts 13 de 13 sobre f2ecad0.",
+    "2026-10-13: #327 (merge aca619e4), #356 (merge 400922b9) y #343 (merge 66ddff12, más el e2e en 8cf3a7ce) están en origin/main y cerradas con evidencia. Abiertas por ellas: #355, #357 y #358.",
+    "2026-10-13: #337 integrada en origin/main (e72f9b053c295fe67568c744014ff3d2fca9c18a) mediante integrar-rama (--empujar). Verificación e2e en navegador Chromium (e2e/auto-activate-last-context.spec.ts) con oráculo de base de datos pasando 6/6 (1.2m). Verificación HTTP API (15/15), componentes y contexto (45/45), @vt/ui (524/524), tsc limpio en web/api/ui, openapi válido. Vercel desplegado en e72f9b05. Issue #337 cerrada con bloque ## Evidencia (check-cierres 93/93) y tarjeta en Project 1 actualizada a Done / Hecho (L-208).",
+    "[SUPERADO el 13-10 por L-210: #327 se integró en aca619e4] 2026-10-13: #327 implementado en worktree-agent-a84408df3e8805324 (cb9b8b1e, migración 0092), pero NO integrado a main. Decisiones de región no declarada y GORE en datos abiertas. #329 y #331 continúan bloqueadas técnicamente.",
+    "2026-10-13: Tablero GitHub Project 1 reconciliado: 304 ítems totales (293 Done, 5 In Progress, 6 Todo). 12 issues abiertas en el repositorio.",
+    "2026-10-02: pnpm verify sobre 698c4c5 exit 0, 16 de 16 pasos (medido por el supervisor; este encargo no lo corre).",
+    "2026-10-02: node scripts/vigilar-produccion.mjs exit 0: api=e0afd123 main=e0afd123, vercel=success, 52 rutas servidas, 37 cierres readiness-v1 con «## Evidencia». «main» ahí es origin/main.",
+    "2026-10-02: el API de producción corre e0afd12 y el LEDGER no registra ese despliegue (último registrado: 5802c85, L-174).",
+    "2026-10-02: node --test scripts/pruebas: 338 pruebas, 331 pasan, 0 fallan, 6 omitidas, 1 pendiente.",
+    "2026-10-02: check:learning exit 0 con 51 lecciones activas (LEARN-053 nueva, #302); INDEX.md al día.",
+    "2026-10-02: tablero: Status coherente con el estado de cada issue; Estado no (20 cerradas con Estado distinto de Hecho, 14 abiertas sin Estado, 44 cerradas fuera del tablero). Sin corregir: este encargo no escribe en GitHub.",
+    "2026-10-02: #310, #311, #312, #313, #315 y #276 siguen abiertas en GitHub con su arreglo ya mezclado en el main local, sin empujar.",
+    "LEDGER: numeración no monótona (L-145, L-050…L-054, L-059, L-146) e IDs repetidos (L-156, L-157), ya explicados en L-158. Es de sólo añadir: no se corrige."
+  ],
+  "siguientes": [
+    352,
+    353,
+    358,
+    355,
+    331,
+    332,
+    314,
+    335,
+    348
+  ],
+  "bloqueos": [
+    "#355: qué organización real es el gobierno regional (dueño); de esto dependen #331 y el resto de #332.",
+    "#314 grupo 2: quién postula a prácticas (dueño).",
+    "S3 de #351: ¿el operador puede proponerse, invitarse y aceptarse a sí mismo? (dueño; hoy «sin regla»).",
+    "#348: cuenta de prueba de producción (dueño).",
+    "#335 2.2: las 8 preguntas del §8 del diseño (dueño).",
+    "Otra sesión trabaja en paralelo en claude/lucid-gates-58krcc (#358): decidir si se detiene."
+  ],
+  "invariantes": {
+    "definicion_solo_lectura": true,
+    "evidencia_o_silencio": true,
+    "cero_dato_sintetico": true,
+    "ids_vt_inmutables": true,
+    "hogar_unico_adr": "docs/adr/",
+    "base_final_codigo": "apps/ + packages/"
   },
-  {
-   "historico": true,
-   "motivo": "Raíz anterior a la reconciliación del 02-10-2026 (#242, L-176), preservada: afirmaba producción «en dc299bd hasta desplegar», 226 ítems en el tablero y un HEAD local que ya no eran ciertos.",
-   "estado": {
-    "actualizado": "2026-10-01 (L-175 · 503 del asistente resuelto; concilio del contrato: 212 contratadas, 211 servidas)",
-    "sha": "132ed517a816e328eea11d5040f74290daf35e89",
-    "modulo_en_curso": "Sprint 1 · Asistente real en el flujo de necesidades (EP-1 #304, EP-2 #305). Plan: gobernanza/PLAN_SPRINTS_2026-10.md.",
-    "fase_actual": "Certificación completada: pnpm verify 16/16 ok, pnpm gate 28/28 ok sobre vt_ci (19 suites SQL, API 1936, Web 856, UI 431). Ciclo cerrado Human-in-the-Loop ejecutado con el adaptador simulado (ver L-170) en http://localhost:3000 con sesión gestor_institucional: Gemini responde 503 VT_AI_PROVIDER_UNAVAILABLE (<2s) ante límite 429 de Google AI Studio, degradando con elegancia y sin pérdida de datos. Con asistencia activa, 4 sugerencias emitidas, linaje auditado en ai_interaction, ai_suggestion y audit_event, sugerencia aplicada con edición humana y KPI M-08 recalculado en /indicators (25 % de emitidas). Catálogo ai_agent restaurado a herencia limpia.",
-    "estado_fase": "main con gate 28/28 (API 2038, web 897). Producción en dc299bd hasta desplegar.",
-    "items_observados": 226,
-    "evidencia_tablero": "gobernanza/evidencia/issue-239/recibo.json (observación 2026-09-29)",
-    "hallazgos_verificados": [
-     "2026-10-01 (L-169): pnpm verify 16/16 ok; pnpm gate 28/28 ok. Google AI Studio free tier satura en 20 RPD devolviendo 429 RESOURCE_EXHAUSTED; el adaptador mapea a 503 VT_AI_PROVIDER_UNAVAILABLE en 1.0s permitiendo edición manual. Ciclo HITL completado en vivo con sugerencia aplicada y M-08 recalculado a 25% (1 de 4). Base vt_dev sincronizada con comuna_cut=08101 para UBB. docker-compose.yml monta packages/contracts/src en web.",
-     "HEAD local incluye cuatro commits de #237 posteriores a origin/main; no acreditar despliegue por su presencia local.",
-     "Docker responde con contexto default; contexto desktop-linux seleccionado no resuelve su tubería. Servicios compose de VT en ejecución y PostgreSQL saludable.",
-     "2026-09-29: check:learning 44 lecciones, exit 0. evaluar: recall@3 0.941, MRR 0.852, falso recuerdo 0, set ciego 19/20. El 20/20 escrito en LEARN-046 quedó corregido. INDEX.md regenerado (42 nodos en disco contra 44 lecciones era el corte a medias).",
-     "origin/main e2ab1c3: #257 dejó pnpm gate 28/28 y #258 retiró la clave de Gemini del árbol (según readiness_v1_257/258 del remoto; se re-mide tras el merge).",
-     "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
-    ],
-    "siguientes": [
-     310,
-     312,
-     311,
-     313,
-     315,
-     298,
-     297
-    ],
-    "bloqueos": [
-     "A6: Auth0 tenant real",
-     "P-11/P-12: plan GitHub + CI",
-     "#94: facturación Actions",
-     "#95: rotación secretos",
-     "P-05: visibilidad ST",
-     "P-26: GORE/CORFO/SERCOTEC",
-     "P-27: Gemini pago / Vertex",
-     "H-2: rotar secret Google si aplica"
-    ],
-    "incertidumbres": [
-     "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión del dueño.",
-     "pnpm e2e sin correr con los cinco specs actualizados por el rediseño.",
-     "Producción: falta un ingreso real de una persona tras el despliegue. GEMINI_FALLBACK_MODELS no fijada en Railway (P-27).",
-     "Base local: 02a290c declara vt, el .env sigue en vt_dev. Decisión del dueño (#290).",
-     "pnpm e2e en limpio sin medir: dos sesiones corriendo suites a la vez.",
-     "Decisiones abiertas: #281, #283, P-27 (#14)."
-    ]
-   }
-  },
-  {
-   "historico": true,
-   "fecha": "2026-10-13",
-   "nota": "Cabecera anterior, reemplazada por L-213 porque afirmaba cosas que dejaron de ser ciertas (producción en la 0088 y API en 37b8883d; despliegues no autorizados; gate y e2e NO MEDIDO; #327 sin integrar).",
-   "cabecera_anterior": {
-    "actualizado": "2026-10-13 (L-212 · #343 integrada en origin/main: 0089 sellada c5b92465, API y web; abierta #355)",
-    "sha": "66ddff124621395798726c7fb3482726d37243f6",
-    "modulo_en_curso": "#343 integrada a origin/main (merge 66ddff12 desde claude/343 4f60c9ce). Tipos 6/6 verde, Vitest web 97/97, 80 migraciones selladas y sin cambios, retenidas 12/12. #327 y #337 integradas previamente. Pendiente: decisión del dueño sobre #355 (gobierno regional).",
-    "fase_actual": "Medido el 13-10-2026: #343, #337, #330 y #344 integradas en origin/main. 80 migraciones en repositorio, 0089 sellada c5b92465, 0092 retenida en RETENIDAS.txt, 0093 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
-    "estado_fase": "Producción: base en la 0088 y API en 37b8883d; la web corre e72f9b05 (Vercel success) con la solución de #337 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO."
-   }
-  },
-  {
-   "historico": true,
-   "fecha": "2026-10-13",
-   "nota": "Cabecera anterior, reemplazada por L-217 al integrarse cc/343-relleno.",
-   "cabecera_anterior": {
-    "actualizado": "2026-10-13 (L-216 · #329 y #350 integradas y medidas; lote listo para producción: API → 0092 → web; #359 abierta)",
-    "sha": "f2ecad02a2aaa50e36c3f974128369f9753ffa39",
-    "modulo_en_curso": "Único encargo activo (WIP=1): rama cc/343-relleno — migración 0094 (la respuesta a una invitación se fecha al responder), falsos verdes de las suites SQL rf004 y m04, recuento mínimo del juez y párrafos del runbook sobre la 0089. Sin integrar. #343 cerrada (L-212) y medida después con puerta y e2e (L-213).",
-    "fase_actual": "Medido el 13-10-2026 (noche): pnpm gate «Todo pasa» sobre 2f235c3 (API 2763, web 2302, ui 524, 33 suites SQL, 80 migraciones); e2e 336 pruebas en verde en dos tandas. Ensayo de la 0092 sobre copia fiel, limpio. En producción la Secretaría Técnica es estado, no operador (#359).",
-    "estado_fase": "Producción (pnpm vigilar salida 0, 13-10): web y API sirven el código de f2ecad0; origin/main va un commit por delante, c207e5a, que sólo trae gobernanza (LEDGER L-213, orquestación, incidentes) y no cambia nada desplegable. Base con 79 recibos: 0089 (sello c5b92465) y 0093 aplicadas con autorización del dueño en sesión; la 0092 RETENIDA hasta #329. La 0094 no está autorizada en producción: necesita su propia orden."
-   }
-  }
- ],
- "supervisiones_agy": [
-  {
-   "fecha": "2026-09-30T16:30:00.000000+00:00",
-   "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
-   "estado": "DEV_LOGIN_HABILITADO_LOCAL",
-   "evidencia": "apps/api/src/auth/dev-login-flow.test.ts; apps/api/src/modules/auth/dev-login.controller.ts; apps/api/src/sin-entrada-de-desarrollo.test.ts",
-   "observado": [
-    "Foco Dev-Login: GET /api/v1/auth/providers devuelve arreglo desarrollo cuando AUTH_DEV_LOGIN=true y NODE_ENV!=production.",
-    "Acuñación de sesión: DevLoginController montado condicionalmente en AuthModule; endpoints GET/POST /api/v1/auth/dev-login/:identityId acuñan vt_sid y redirigen a /mi-trabajo.",
-    "Verificación de estado: GET /api/v1/auth/status devuelve HTTP 200 OK con identidad activa y displayName María Fuentes al presentar cookie vt_sid.",
-    "Defensa en profundidad: sin-entrada-de-desarrollo.test.ts 2/2 verde (en producción o con AUTH_DEV_LOGIN=false el controlador no se registra en el router).",
-    "Frontend: apps/web/src/app/login/page.tsx renderiza tarjetas de acceso directo para las personas sembradas (Admin, Universidad, Empresa) con estilos y tokens validados.",
-    "Suites: dev-login-flow.test.ts 5/5 verde; auth.test.ts 46/46 verde; web tests 837/837 verde; verify:quick 11/11 verde."
-   ],
-   "no_medido": [
-    "Produccion real en GCP (reservado al dueno)",
-    "pnpm e2e y gate full en entorno Docker"
-   ],
-   "siguiente": "WIP=1: levantar docker compose y recorrer flujo visual en http://localhost:3000"
-  },
-  {
-   "fecha": "2026-09-30T16:04:00.000000+00:00",
-   "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
-   "estado": "RESOLUCION_COMPLETA_LOCAL",
-   "evidencia": "scripts/smoke-gemini-live.mjs; apps/api/src/modules/ai/ai.test.ts; apps/api/src/modules/network/network-small-n.test.ts",
-   "observado": [
-    "Foco Gemini: API key autentica; modelos 1.5/2.0 retirados (404), 3.6 con picos 503; modelo estable en vivo con HTTP 200 y structured output es gemini-3.5-flash. Actualizado .env raiz y fallback en ai.registry.ts.",
-    "Adapter unit test: ai.test.ts ampliado con 33/33 tests pasando (cubre 401, 403, 404, 429, timeout y respuesta 200 con provider gemini sin mock silencioso).",
-    "Smoke test en vivo: scripts/smoke-gemini-live.mjs ejecuta con datos sinteticos, obteniendo HTTP 200 y 4 sugerencias estructuradas.",
-    "Catalogo de agentes: 0024_catalogo_de_agentes.sql verificado con AI-01 enabled=true y herencia limpia provider/model de .env.",
-    "Foco Ciencia de Datos: small-N k=5 (#245, #265) implementado en network.service.ts y suite unitaria network-small-n.test.ts con 10/10 pasando.",
-    "Matching territorial: auditado match.service.ts; cumple aislamiento RLS, determinismo y conservacion estricta del sello humano antes de invitacion.",
-    "Verificacion repo: pnpm verify:quick ejecutado 11/11 ok; network-http.test.ts 8/8 ok."
-   ],
-   "no_medido": [
-    "Produccion real en GCP (reservado al dueno)",
-    "pnpm e2e y gate full en entorno Docker"
-   ],
-   "siguiente": "WIP=1: dictamen de concilio emitido; aguardar instrucciones de integracion del dueno"
-  },
-  {
-   "fecha": "2026-09-30T15:32:51.002195+00:00",
-   "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
-   "estado": "DIAGNOSTICO_PARCIAL",
-   "evidencia": "gobernanza/evidencia/supervision-agy-20260930/recibo.json",
-   "observado": [
-    "GET models Google 200: clave local autentica; no prueba cuota generateContent",
-    "Unitarias AI 28/28; verify:quick 10/10",
-    "Catalogo no medido: PostgreSQL ECONNREFUSED, Docker no responde"
-   ],
-   "no_medido": [
-    "Generacion real por adaptador",
-    "ai_agent en DB",
-    "Produccion y metricas territoriales"
-   ],
-   "siguiente": "WIP=1: corregir diagnostico Gemini en la sesion existente antes del foco BI"
-  },
-  {
-   "fecha": "2026-09-30T22:37:49.302755+00:00",
-   "sha": "ffdc372cbb0b69e0a2090a4b31058549625bda00",
-   "estado": "REVISION_PARCIAL_INDEPENDIENTE",
-   "evidencia": "gobernanza/evidencia/supervision-agy-revision-20260930/recibo.json",
-   "observado": [
-    "44/44 offline: 33 IA, 11 small-N",
-    "smoke-gemini-live.mjs usa fetch propio y puede cambiar a un modelo alternativo; no ejecuta AsistenteGemini ni obtenerAsistentePara",
-    "Leer el seed de ai_agent no acredita la fila viva del catálogo"
-   ],
-   "no_medido": [
-    "generateContent por el adaptador real",
-    "catalogo vivo",
-    "resistencia global a reconstruccion por filtros/totales",
-    "produccion"
-   ],
-   "siguiente": "Antes del cierre, comprobar adaptador y catálogo efectivos; no equiparar el smoke directo con integración completa."
-  },
-  {
-   "fecha": "2026-10-01",
-   "sha": "5449efc59da01b86377c4e8201ed1d19d6c3ae4f",
-   "estado": "ADAPTADOR_Y_CATALOGO_ACREDITADOS_LOCAL",
-   "evidencia": "gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json",
-   "observado": [
-    "Catálogo vivo: AI-01 enabled=true, hereda proveedor y modelo; AI-02..AI-11 apagados",
-    "Adaptador real sin acotar: timeout a 20 s, 65,9 s, 503 y 10 s; ~1150 tokens de razonamiento por llamada",
-    "Con thinkingBudget=0: 5 de 5 entre 2,4 y 3,7 s",
-    "structure-with-ai por HTTP sobre vt_dev: 200 en 4,4 s, 4 sugerencias, linaje en tres tablas",
-    "contra-small-n por HTTP: 8 pasan, 0 omitidas, 1 TODO (#281)",
-    "Stack de Docker: base vt a medio migrar e imagen con packages viejos (#290)"
-   ],
-   "no_medido": [
-    "produccion",
-    "calidad de las sugerencias",
-    "adjuntos binarios y textos largos",
-    "pnpm e2e"
-   ],
-   "siguiente": "#284/#285 (rama sin integrar, 65 commits detrás), #286 y #290."
-  }
- ],
- "siguientes_nota": "Construibles sin decisión del dueño, en orden. El resto de las abiertas depende de él (checklist en #7) o es épica."
+  "incertidumbres": [
+    "Cifras A/B/C y global del acta: NO MEDIDO. Falta que el dueño o quien audite fije la regla de puntuación por dimensión.",
+    "Producción: quién desplegó e0afd12 y cuándo; si la migración 0076 está aplicada. Exige credenciales de producción.",
+    "e2e: cuatro corridas completas a solas el 05-10 (237 de 246, 255 de 256, 256 de 256, 265 de 265). La intermitente de la segunda (m07-practicas.spec.ts:85) no tiene causa demostrada. #301 sigue abierta a criterio de Codex.",
+    "Producción: falta un ingreso real de una persona tras el despliegue.",
+    "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión interina del dueño (L-174); P-27 sin ratificar.",
+    "Base local: 02a290c declara vt y el .env seguía en vt_dev (L-168). Decisión del dueño (#290). Sin re-medir el 02-10.",
+    "Decisiones abiertas: 19 issues con decision-humana o type:decision, entre ellas #281, #282, #283, #287, #314 y P-27 (#14)."
+  ],
+  "historial_sesiones": [
+    {
+      "historico": true,
+      "motivo": "Snapshot anterior preservado íntegro: contiene referencias contradictorias; no representa el estado activo al 29-09.",
+      "estado": {
+        "proyecto": "VinculaTerritorio",
+        "actualizado": "2026-09-28 (L-155 · cierre V1.0 readiness: 7 issues integradas en main 6f0d90c)",
+        "modulo_en_curso": "Cierre V1.0 readiness (gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). Integrado en main 6f0d90c: #231, #232, #235, #236, #250, #252 y el andamiaje E0 (#246). Siguiente: #237 (SHA en /health), #238..#244, #253, #254, #255; re-medir #233.",
+        "fase_actual": "Readiness V1.0: main pasa verify:quick 10/10; pnpm gate 6/27 en rojo, todos preexistentes (metrics_fact/metric_aggregates, sellos 0065-0069, /metrics sin pantalla, 20 fallos de API: ai/Gemini, bootstrap, postura-de-seguridad…).",
+        "readiness_v1": {
+          "prompt": "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
+          "acta": "G-V1.0-READINESS corte 27-09 según el prompt (NO-GO, C 66 %, global 80,5 %); el fichero versionado en 666c336 es el corte 15-09",
+          "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+          "rama_e0": "chore/readiness-andamiaje",
+          "pr_e0": "#246 (abierto, sin merge)",
+          "project": {
+            "url": "https://github.com/users/vinculaterritorio/projects/1",
+            "numero": 1,
+            "id": "PVT_kwHOEwV7jM4Biv8r",
+            "titulo": "VinculaTerritorio Plataforma Backlog (2026-09-07)",
+            "propietario": "vinculaterritorio (oficial; declarado en gobernanza/PROMPT_TRIAJE_TABLERO.md y L-130)",
+            "identidad_para_escribir": "gh api user = vinculaterritorio (GH_TOKEN heredado del proceso; nunca se imprime ni se lee el .env)",
+            "items_totales": 216,
+            "subconjunto_readiness": "24/24 (15 añadidos en L-149, 9 ya presentes)",
+            "campos_readiness": "Estado, Hallazgo, Condición GO, Dueño, Orden, Aporte a C (pp) creados; Status y Priority reutilizados",
+            "vistas_readiness": "6 «Readiness · Tablero», 7 «Readiness · Tabla», 8 «Readiness · Decisiones»; 5 vistas previas intactas",
+            "pendiente_manual": "Readiness · Tablero: agrupar columnas por Estado (hoy por Status). Readiness · Tabla: ordenar por Orden. La API GraphQL no expone agrupar ni ordenar vistas."
+          },
+          "project_erroneo": "https://github.com/users/cherrera0001/projects/4 (nº 4 de cherrera0001): INCORRECTO y en desuso desde L-149. Creado por consultar bajo identidad equivocada. No se borra (sin autorización) ni se modifica (exigiría cambiar de cuenta).",
+          "proyecto_fuera_de_alcance": "nº 2 de vinculaterritorio (landing)",
+          "ejecutables": {
+            "E1": 231,
+            "E2": 232,
+            "E3": 233,
+            "E4": 234,
+            "E5": 235,
+            "E6": 236,
+            "E7": 237,
+            "E8": 71,
+            "E9": 67,
+            "E10": 238,
+            "E11": 239,
+            "E12": 240,
+            "E13": 241,
+            "E14": 242
+          },
+          "decisiones_humanas": {
+            "P-11/P-23": 9,
+            "H-2": 16,
+            "C-01": 17,
+            "A6": 15,
+            "D-3": 243,
+            "P-03": 244,
+            "P-16": 245,
+            "P-05": 8,
+            "P-26/P-30": 13,
+            "P-27": 14
+          },
+          "listas_sin_dependencias": [
+            231,
+            233,
+            235,
+            236,
+            71,
+            239,
+            240
+          ],
+          "precondiciones_humanas": [
+            "#238: CREAR verify.yml está autorizado por el dueño (encargo 28-09, L-148); sólo el required check depende de P-11 (#9)",
+            "#67 en producción: credencial D-3 (#243)"
+          ],
+          "estado_e0": "NO APROBADO. Evidencia pendiente (L-148, L-149): (1) Project reconciliado en el oficial nº 1 de vinculaterritorio, pendiente de verificación independiente de Codex. (2) pnpm verify:quick exit 1 por LEARN-037/038 (preexistente, E1 #231 y E2 #232); no se toca producto ni checks.",
+          "evidencia_e0": "docs/auditoria/E0_READINESS_2026-09-28/"
+        },
+        "estado_fase": "PENDIENTE DEL DUEÑO: desplegar el API. Producción corre e243c6e, con ficheros del API sin desplegar; 0071 corrige el 500 al revocar/reactivar membresías en producción (#252). Orden: respaldo → migraciones 0070 y 0071 (y las anteriores que falten) en la base vt → bash scripts/desplegar-api.sh → pnpm vigilar.",
+        "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
+        "gate_anterior": {
+          "id": "G-F0",
+          "veredicto": "APROBADO CON HALLAZGOS (F0_INVENTARIO.md hallazgos F0-1..F0-4, ninguno bloqueante)",
+          "acta": "F0 INVENTARIO + REFERENCIA_AUTORESEARCH · L-100"
+        },
+        "gate_en_puerta": {
+          "id": "G2",
+          "requisitos": [
+            "Contrato descubrible en clon limpio (sin .claude/, sin .env)",
+            "AGENTS.md legible y completo (concilio + 4 agentes)",
+            "CLAUDE.md accesible (instrucciones permanentes)",
+            "program.md funcional (13 pasos ejecutables)",
+            "Invariantes I1-I9 verificadas en contrato"
+          ],
+          "veredicto": "PASSED (L-104 F2_CONTRATO.md documenta prueba)",
+          "acta": "docs/agent-memory/F2_CONTRATO.md"
+        },
+        "gates_cerrados": [
+          "G-F0: APPROVE_WITH_FINDINGS",
+          "G-F1: APPROVE_WITH_FINDINGS",
+          "G-F2: APPROVE_WITH_FINDINGS",
+          "G-CODE-01: APPROVE",
+          "G-CODE-02: APPROVE_WITH_FINDINGS",
+          "G-F3: APPROVE_WITH_FINDINGS",
+          "G-CODE-03: APPROVE_WITH_FINDINGS (L-051 rebaja)",
+          "G-CODE-04: APPROVE_WITH_FINDINGS (L-051 rebaja)",
+          "G-CODE-05-backend: READY_FOR_HANDOFF (L-051 rebaja; resuelto en T-01)",
+          "FASE-A: MATRIZ_ENTREGADA (L-051, gobernanza/GAPS_VS01.md)",
+          "G-T-00: APPROVE_WITH_FINDINGS (L-052, data/roles.md)",
+          "G-T-01: APPROVE_WITH_FINDINGS (L-053, sesión única real)",
+          "G-T-02: APPROVE_WITH_FINDINGS (L-054, contratos + roles catálogo)",
+          "G-T-03: APPROVE_WITH_FINDINGS (L-056, Postgres 18.1 :55432 + RLS runtime)",
+          "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)",
+          "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
+          "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
+        ],
+        "wip": 1,
+        "deployment_status": "PRODUCCION SIN CAMBIOS en esta corrida. Ojo: la raiz de plataforma.vinculaterritorio.cl pinta «Aqui no hay nada» hasta desplegar #185, y `pnpm vigilar` ya lo marca en rojo. Orden al desplegar: respaldo, 0060 y 0061 en `vt`, luego `bash scripts/desplegar-api.sh`; mezclar a main solo despliega la web (#70).",
+        "iteracion": 1,
+        "bounded_loop_max": 3,
+        "rama": "integration/reconciliacion-2026-09-17 (PR #185 -> main)",
+        "hogar_repo": "F:\\Code\\VT",
+        "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
+        "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
+        "hallazgos_abiertos": [
+          "#185 ONDA 1 integrada: esperando OK del dueño para mezclar y orden para desplegar",
+          "P-30 residual: preautorizada() crea identidad con JIT apagado si hay invitacion viva y correo verificado (traida por orden del dueño; pregunta formal abierta)",
+          "Produccion: la raiz pinta el 404 hasta desplegar #185",
+          "ONDA 2 sin empezar: diseno/40-topbar, diseno/40-login",
+          "Ramas propuestas para borrar (sin OK): fix/campos-sin-doble-marco, dev",
+          "Login con Google en local: falta registrar http://localhost:3000/api/v1/auth/callback en la consola de Google",
+          "#168 seis pruebas e2e rojas: puesto platform_admin ocupado y localizador ambiguo",
+          "#126 seis componentes de la Direccion 40 pendientes",
+          "#178 higiene de produccion: Data UI en base vacia, PGSSLMODE=disable",
+          "Navegador local: Chrome sin --enable-automation. La franja de prueba automatizada no es uso adecuado (orden 25-09-2026)",
+          "#69 ejecutor de migraciones con recibos (48 recibos vs 50 migraciones, en los dos sentidos)",
+          "#70 Railway no despliega desde git (consola del dueno)",
+          "#95 rotacion secretos NO ACREDITADA",
+          "#71 OpenAPI 35 rutas vs Nest (~198)",
+          "#99 total de /capabilities sin umbral small-N (P-16)",
+          "#27 documentacion de estado (CLAUDE.md corregido; resto abierto)",
+          "P-11 branch protection",
+          "A6 Auth0/MFA",
+          "P-05 P-26 P-03 P-16"
+        ],
+        "bloqueos": [
+          "A6: Auth0 tenant real",
+          "P-11/P-12: plan GitHub + CI",
+          "#94: facturación Actions",
+          "#95: rotación secretos",
+          "P-05: visibilidad ST",
+          "P-26: GORE/CORFO/SERCOTEC",
+          "P-27: Gemini pago / Vertex",
+          "H-2: rotar secret Google si aplica"
+        ],
+        "decisiones_humanas_pendientes": [
+          "P-01..P-12, P-14 residual, P-16..P-27; H-2; #94 #95"
+        ],
+        "invariantes": {
+          "definicion_solo_lectura": true,
+          "evidencia_o_silencio": true,
+          "cero_dato_sintetico": true,
+          "ids_vt_inmutables": true,
+          "hogar_unico_adr": "docs/adr/",
+          "base_final_codigo": "apps/ + packages/"
+        },
+        "learning_loop": {
+          "status": "L1 → L2 (captura + retrieval mecanizado ACTIVO en F1)",
+          "maturity": "L1 + F0.5 Bootstrap + F1 Harness (lecciones reales materializadas + validadores congelados)",
+          "harness_hash": "e291feffafa6444f89fc362cbd451955e08555e136ed4baed2cb7472fe6e7645",
+          "harness_components": [
+            "docs/agent-memory/SCHEMA.md",
+            "docs/agent-memory/program.md",
+            "scripts/check-agent-learning.mjs"
+          ],
+          "harness_status": "FROZEN — changes require G1.2 checkpoint",
+          "last_run": "2026-09-23-topbar-responsive",
+          "open_experiments": 0,
+          "lessons_active": 8,
+          "lessons_total": 8,
+          "lessons_from_real_errors": 3,
+          "runs_recorded": 1,
+          "f0_complete": true,
+          "f0_5_complete": true,
+          "f1_complete": true,
+          "f0_artifacts": [
+            "docs/agent-memory/F0_INVENTARIO.md",
+            "docs/agent-memory/REFERENCIA_AUTORESEARCH.md",
+            "docs/agent-memory/F0_5_BOOTSTRAP_DESDE_REALIDAD.md"
+          ],
+          "f1_artifacts": [
+            "docs/agent-memory/program.md (13 pasos formalizados)",
+            "docs/agent-memory/F1_HARNESS.md (DoD + gates)",
+            "docs/agent-memory/harness.sha256 (congelado)",
+            "scripts/retrieve.mjs (búsqueda pre-plan)",
+            "scripts/check-agent-learning.mjs (3 detectores antipattern)"
+          ],
+          "f2_artifacts": [
+            "docs/agent-memory/F2_CONTRATO.md (portabilidad verificada)"
+          ],
+          "gate_g0_verdict": "APPROVED — 'construir en base a realidad de errores'",
+          "gate_g1_verdict": "APPROVED — Harness congelado formalmente (L-103)",
+          "gate_g2_status": "PASSED — Contrato portable verificado en clon limpio (L-104)",
+          "gate_g3_status": "PASSED — Golden set creado (10 queries) + baseline métricas (L-105)",
+          "gate_g4_status": "PASSED — Causalidad verificada (TopBar→SideNav demostrativo) (L-105)",
+          "gate_g5_status": "APPROVED — Dictamen L4 completado, brechas L5 documentadas (L-105)",
+          "l4_completion_date": "2026-09-23",
+          "l4_status": "VERIFIED_DONE",
+          "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
+        },
+        "readiness_v1_e1": {
+          "encargo": "E1 · issue #231 (R27-P0-01): esquema de LEARN-035..038",
+          "fecha": "2026-09-28T10:09-03:00 (America/Santiago)",
+          "rama": "fix/231-esquema-lecciones (desde origin/main 666c336, sin commits de E0)",
+          "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+          "sha_verificado": "b9ab863140674a2c6538f948bddb6cc878bcbca7",
+          "destino_confirmado": "gh api user = vinculaterritorio; origin = vinculaterritorio/vt-plataforma; Project nº 1 = PVT_kwHOEwV7jM4Biv8r",
+          "estado_project": "En curso durante el trabajo; Evidencia pendiente al abrir el PR (no Hecho: sin merge por P-11)",
+          "resultado": {
+            "node scripts/check-agent-learning.mjs": "exit 0 · 36/36 lecciones válidas (antes: 32 errores, 8 por fichero en LEARN-035..038)",
+            "pnpm check:learning": "exit 0",
+            "pnpm verify:quick": "exit 1 · 9/10 pasos ok · falla «pruebas de los guiones» en scripts/pruebas/check-agent-learning.test.mjs:175 (actual 0 / expected 1): es E2 (#232), fixture en memoria, independiente de las lecciones; no se toca"
+          },
+          "artefactos": "gobernanza/evidencia/issue-231/",
+          "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una issue de metadatos); E2 pendiente",
+          "ledger": "L-150",
+          "pr": "pendiente de apertura; Closes #231; sin merge"
+        },
+        "readiness_v1_e2": {
+          "encargo": "E2 · issue #232 (R27-P0-01): prueba de check-agent-learning",
+          "fecha": "2026-09-28T11:20-03:00 (America/Santiago)",
+          "rama": "fix/232-prueba-agent-learning (desde origin/main 666c336)",
+          "sha_verificado": "e4278f3",
+          "causa": "merge 0ec6c34 descartó la implementación real de 07005d6; 87168b9 dejó stubs (validateSchema siempre válido, ledgerPrefix string, validateStore async). La suite fallaba 24/24, no 1",
+          "resultado": {
+            "node --test scripts/pruebas/check-agent-learning.test.mjs": "exit 0 · 29/29 (antes 0/24; +5 casos de la puerta como proceso)",
+            "mutación: sin control de type": "falla el caso «invalid type» (28/29): el negativo muerde",
+            "pnpm verify:quick --seguir (sola)": "exit 1 · 9/10 · falla sólo «memoria de aprendizaje» = #231",
+            "pnpm verify:quick --seguir (231+232 en rama local integration/verificacion-231-232, cee02c3, sin empujar)": "exit 0 · 10/10 · «Rápida: todo pasa»"
+          },
+          "artefactos": "gobernanza/evidencia/issue-232/",
+          "no_medido": "pnpm verify completo, pnpm gate, pnpm e2e",
+          "ledger": "L-152",
+          "pr": "Closes #232; sin merge (P-11); mezclar después de #247"
+        },
+        "readiness_v1_e5": {
+          "encargo": "E5 · issue #235 (flaky): auto-dismiss del Toast determinista",
+          "fecha": "2026-09-28T11:01-03:00 (America/Santiago)",
+          "rama": "fix/235-toast-determinista (desde origin/main 666c336)",
+          "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+          "sha_verificado": "df51355c530f4299fb6c13f09dd5274f3d74219b",
+          "destino_confirmado": "origin = vinculaterritorio/vt-plataforma; Project nº 1 (no se crea ninguno)",
+          "resultado": {
+            "node gobernanza/evidencia/toast-235-20260928/repetir-ui-con-web.mjs 20": "exit 0 · ui_ok=20 ui_fallos=0 web_fallos=0 de 20 · por corrida: UI 359 pasan + 7 omitidas (366, las 7 ya existen en origin/main), web 535/535",
+            "reproduccion-toast.test.tsx": "ANTES falla (Number of calls: 0) y DESPUÉS pasa con la misma congelación de 350 ms",
+            "pnpm verify:quick --seguir": "exit 2 · 8/10 pasos ok · fallan «memoria de aprendizaje» (#231) y «pruebas de los guiones» (#232), ambos previos en origin/main y ajenos al Toast"
+          },
+          "artefactos": "gobernanza/evidencia/toast-235-20260928/",
+          "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una prueba de UI)",
+          "ledger": "L-151",
+          "pr": "Closes #235; sin merge (P-11)"
+        },
+        "readiness_v1_250": {
+          "encargo": "#250 (P0) · opción A del dueño: 0070 retira vt_session_identity_context_unique",
+          "fecha": "2026-09-28T12:10-03:00 (America/Santiago)",
+          "rama": "fix/250-sesion-sin-unicidad (desde origin/main 666c336)",
+          "sha_codigo": "3ecd9f6",
+          "produccion": "consultada en sólo lectura: ni vt ni vt_dev tienen la constraint (vt_session: 322 filas en vt)",
+          "resultado": {
+            "suite SQL vt-session-reingreso-mismo-contexto.sql (re-medida por el supervisor)": "con 0070: 5 de 5 · con la constraint repuesta: 1 de 5 (duplicate key en el reingreso)",
+            "vitest aceptacion.qa.test.ts -t #250 (agente de construcción)": "sin 0070: 2 fallan (500 ≠ 200) · con 0070: 16/16 del fichero",
+            "QA navegador, 4 casos (Playwright)": "ANTES: A 500 + expulsión con «Tu sesión caducó» · B 500 + sesión perdida (401) · C 500 · D 200 · DESPUÉS: los 4 en 200 · firma en log API 5 → 0",
+            "COMPOSE_PROJECT_NAME=vt pnpm gate (sólo origin/main + 0070)": "exit 8 · API 33 fallan | 1423 pasan | 1 omitida (1457) frente a 45 | 883 | 527 (1455) · ficheros en rojo 19/118 frente a 58/118 · firma 0 · suites SQL 17/17"
+          },
+          "hallazgos_nuevos": "H-1 rotar() copia el contexto antes de revocar (descarta la opción B) · H-2 triggers de 0064 violan RLS de audit_event (500 al revocar/reactivar membresía) · H-3 contaminación entre ficheros derivada de H-2 · H-4 permission denied idempotency_record",
+          "artefactos": "gobernanza/evidencia/issue-250/",
+          "no_medido": "producción tras el arreglo (no se despliega), pnpm e2e, verify completo, la rama combinada con #246/#247/#249",
+          "ledger": "L-153",
+          "pr": "Closes #250; sin merge (P-11)"
+        },
+        "readiness_v1_252": {
+          "encargo": "#252 (P1) · opción A del dueño: 0071 retira los triggers de auditoría de membresía de 0064",
+          "fecha": "2026-09-28T13:00-03:00 (America/Santiago)",
+          "rama": "fix/252-auditoria-membresia-rls (desde origin/main 666c336)",
+          "sha_codigo": "bbb8562",
+          "causa": "funciones SECURITY DEFINER de 0064 con dueño vt_migrator (sin superusuario ni BYPASSRLS) sobre audit_event con FORCE RLS; withTx no fija el tenant antes del UPDATE; además duplicaban la auditoría de la API",
+          "produccion": "sólo lectura: 0064 aplicada (dueño vt_migrator), 0 filas MembershipStatusChanged; deducido: revocar/reactivar desde administración da 500 hoy",
+          "resultado": {
+            "suite SQL m01-auditoria-de-membresia.sql (re-medida por el supervisor)": "con 0071: 9 pasan / 0 fallan · con 0064 reinstalada (dueño vt_migrator): 5 / 4, RLS en audit_event + 2 filas sin actor",
+            "admin-memberships.test.ts (agente)": "sin 0071: 3 fallan · con 0071: 11/11",
+            "QA navegador (Playwright, vt_qa252)": "ANTES: revocar y reactivar 500, sin cambio de estado · DESPUÉS: 200, 1 fila con actor y organización correcta; aislamiento intacto",
+            "puerta en medir/252 (= #252 + #250, local)": "API 23 fallan | 1434 pasan | 1 omitida (1458) frente a 33 | 1423 | 1 · ficheros en rojo 6/118 frente a 19 · líneas RLS audit_event 15 → 0 · suites SQL 18/18"
+          },
+          "derivadas": "#253 catch del ingreso por invitación · #254 membership sin RLS · #255 accesibilidad/UX de membresías",
+          "conflicto_conocido": "SELLOS.txt choca con #251 (0070 vs 0071): resolver dejando ambas líneas en orden",
+          "no_medido": "puerta con bbb8562 (sólo aislado, 11/11), verify completo, e2e, producción tras despliegue, H-4 idempotency_record",
+          "ledger": "L-154",
+          "pr": "Closes #252; sin merge (P-11)"
+        },
+        "metodo_de_trabajo": "LEARN-043: agente de construcción (backend/frontend) + agente qa (.claude/agents/qa.md) por issue; el supervisor re-mide; integración a main sin ramas persistentes (orden del dueño 28-09)."
+      }
+    },
+    {
+      "historico": true,
+      "motivo": "Estado de origin/main (e2ab1c3) al integrarlo el 29-09, preservado íntegro: incluye readiness_v1_257 y readiness_v1_258.",
+      "estado": {
+        "proyecto": "VinculaTerritorio",
+        "actualizado": "2026-09-29 (L-157 · #258 clave de Gemini fuera del árbol)",
+        "modulo_en_curso": "Cierre V1.0 readiness (gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md). Integrado en main 6f0d90c: #231, #232, #235, #236, #250, #252 y el andamiaje E0 (#246). Siguiente: #237 (SHA en /health), #238..#244, #253, #254, #255; re-medir #233.",
+        "fase_actual": "Readiness V1.0: con #257, pnpm gate 28/28 en verde (M10 falso, POST /organizations y dev-login fuera; 0065 neutralizada; sellos completos). Siguen, por decisión del dueño del 28-09: #258 (clave de Gemini fuera del árbol), VT-06 (#217, nombre de comuna), registro de P-03 (#244) y P-16 (#245), y el PR del diagnóstico de datos sin mezclar.",
+        "readiness_v1": {
+          "prompt": "gobernanza/PROMPT_CIERRE_V1.0_GITHUB.md",
+          "acta": "G-V1.0-READINESS corte 27-09 según el prompt (NO-GO, C 66 %, global 80,5 %); el fichero versionado en 666c336 es el corte 15-09",
+          "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+          "rama_e0": "chore/readiness-andamiaje",
+          "pr_e0": "#246 (abierto, sin merge)",
+          "project": {
+            "url": "https://github.com/users/vinculaterritorio/projects/1",
+            "numero": 1,
+            "id": "PVT_kwHOEwV7jM4Biv8r",
+            "titulo": "VinculaTerritorio Plataforma Backlog (2026-09-07)",
+            "propietario": "vinculaterritorio (oficial; declarado en gobernanza/PROMPT_TRIAJE_TABLERO.md y L-130)",
+            "identidad_para_escribir": "gh api user = vinculaterritorio (GH_TOKEN heredado del proceso; nunca se imprime ni se lee el .env)",
+            "items_totales": 216,
+            "subconjunto_readiness": "24/24 (15 añadidos en L-149, 9 ya presentes)",
+            "campos_readiness": "Estado, Hallazgo, Condición GO, Dueño, Orden, Aporte a C (pp) creados; Status y Priority reutilizados",
+            "vistas_readiness": "6 «Readiness · Tablero», 7 «Readiness · Tabla», 8 «Readiness · Decisiones»; 5 vistas previas intactas",
+            "pendiente_manual": "Readiness · Tablero: agrupar columnas por Estado (hoy por Status). Readiness · Tabla: ordenar por Orden. La API GraphQL no expone agrupar ni ordenar vistas."
+          },
+          "project_erroneo": "https://github.com/users/cherrera0001/projects/4 (nº 4 de cherrera0001): INCORRECTO y en desuso desde L-149. Creado por consultar bajo identidad equivocada. No se borra (sin autorización) ni se modifica (exigiría cambiar de cuenta).",
+          "proyecto_fuera_de_alcance": "nº 2 de vinculaterritorio (landing)",
+          "ejecutables": {
+            "E1": 231,
+            "E2": 232,
+            "E3": 233,
+            "E4": 234,
+            "E5": 235,
+            "E6": 236,
+            "E7": 237,
+            "E8": 71,
+            "E9": 67,
+            "E10": 238,
+            "E11": 239,
+            "E12": 240,
+            "E13": 241,
+            "E14": 242
+          },
+          "decisiones_humanas": {
+            "P-11/P-23": 9,
+            "H-2": 16,
+            "C-01": 17,
+            "A6": 15,
+            "D-3": 243,
+            "P-03": 244,
+            "P-16": 245,
+            "P-05": 8,
+            "P-26/P-30": 13,
+            "P-27": 14
+          },
+          "listas_sin_dependencias": [
+            231,
+            233,
+            235,
+            236,
+            71,
+            239,
+            240
+          ],
+          "precondiciones_humanas": [
+            "#238: CREAR verify.yml está autorizado por el dueño (encargo 28-09, L-148); sólo el required check depende de P-11 (#9)",
+            "#67 en producción: credencial D-3 (#243)"
+          ],
+          "estado_e0": "NO APROBADO. Evidencia pendiente (L-148, L-149): (1) Project reconciliado en el oficial nº 1 de vinculaterritorio, pendiente de verificación independiente de Codex. (2) pnpm verify:quick exit 1 por LEARN-037/038 (preexistente, E1 #231 y E2 #232); no se toca producto ni checks.",
+          "evidencia_e0": "docs/auditoria/E0_READINESS_2026-09-28/"
+        },
+        "estado_fase": "PENDIENTE DEL DUEÑO: desplegar el API. Producción corre e243c6e, con ficheros del API sin desplegar; 0071 corrige el 500 al revocar/reactivar membresías en producción (#252). Orden: respaldo → migraciones 0070 y 0071 (y las anteriores que falten) en la base vt → bash scripts/desplegar-api.sh → pnpm vigilar.",
+        "prompt_rector": "AGENT LEARNING LOOP v1.0 (pasted 2026-09-23) — Fases F0-F5, restricciones I1-I9, loops OBSERVE-LEARN. ONDA 1 vive en PR #185, paralela.",
+        "gate_anterior": {
+          "id": "G-F0",
+          "veredicto": "APROBADO CON HALLAZGOS (F0_INVENTARIO.md hallazgos F0-1..F0-4, ninguno bloqueante)",
+          "acta": "F0 INVENTARIO + REFERENCIA_AUTORESEARCH · L-100"
+        },
+        "gate_en_puerta": {
+          "id": "G2",
+          "requisitos": [
+            "Contrato descubrible en clon limpio (sin .claude/, sin .env)",
+            "AGENTS.md legible y completo (concilio + 4 agentes)",
+            "CLAUDE.md accesible (instrucciones permanentes)",
+            "program.md funcional (13 pasos ejecutables)",
+            "Invariantes I1-I9 verificadas en contrato"
+          ],
+          "veredicto": "PASSED (L-104 F2_CONTRATO.md documenta prueba)",
+          "acta": "docs/agent-memory/F2_CONTRATO.md"
+        },
+        "gates_cerrados": [
+          "G-F0: APPROVE_WITH_FINDINGS",
+          "G-F1: APPROVE_WITH_FINDINGS",
+          "G-F2: APPROVE_WITH_FINDINGS",
+          "G-CODE-01: APPROVE",
+          "G-CODE-02: APPROVE_WITH_FINDINGS",
+          "G-F3: APPROVE_WITH_FINDINGS",
+          "G-CODE-03: APPROVE_WITH_FINDINGS (L-051 rebaja)",
+          "G-CODE-04: APPROVE_WITH_FINDINGS (L-051 rebaja)",
+          "G-CODE-05-backend: READY_FOR_HANDOFF (L-051 rebaja; resuelto en T-01)",
+          "FASE-A: MATRIZ_ENTREGADA (L-051, gobernanza/GAPS_VS01.md)",
+          "G-T-00: APPROVE_WITH_FINDINGS (L-052, data/roles.md)",
+          "G-T-01: APPROVE_WITH_FINDINGS (L-053, sesión única real)",
+          "G-T-02: APPROVE_WITH_FINDINGS (L-054, contratos + roles catálogo)",
+          "G-T-03: APPROVE_WITH_FINDINGS (L-056, Postgres 18.1 :55432 + RLS runtime)",
+          "G-GD-1b: APPROVE_WITH_FINDINGS (L-057, file_asset alimenta estructuración)",
+          "G-H009: APPROVE_WITH_FINDINGS (L-087, activate contexto 200; #54/#19)",
+          "G-H010: APPROVE_WITH_FINDINGS (L-089, RLS S-004/S-005 34/34; sin tabla sesión)"
+        ],
+        "wip": 1,
+        "deployment_status": "PRODUCCION SIN CAMBIOS en esta corrida. Ojo: la raiz de plataforma.vinculaterritorio.cl pinta «Aqui no hay nada» hasta desplegar #185, y `pnpm vigilar` ya lo marca en rojo. Orden al desplegar: respaldo, 0060 y 0061 en `vt`, luego `bash scripts/desplegar-api.sh`; mezclar a main solo despliega la web (#70).",
+        "iteracion": 1,
+        "bounded_loop_max": 3,
+        "rama": "integration/reconciliacion-2026-09-17 (PR #185 -> main)",
+        "hogar_repo": "F:\\Code\\VT",
+        "postgres_local": "docker vt_postgres :55432; no interpolar POSTGRES_* de Vercel",
+        "matriz_aceptacion": "gobernanza/gates/G-VS01-HISTORIAS.md",
+        "hallazgos_abiertos": [
+          "#185 ONDA 1 integrada: esperando OK del dueño para mezclar y orden para desplegar",
+          "P-30 residual: preautorizada() crea identidad con JIT apagado si hay invitacion viva y correo verificado (traida por orden del dueño; pregunta formal abierta)",
+          "Produccion: la raiz pinta el 404 hasta desplegar #185",
+          "ONDA 2 sin empezar: diseno/40-topbar, diseno/40-login",
+          "Ramas propuestas para borrar (sin OK): fix/campos-sin-doble-marco, dev",
+          "Login con Google en local: falta registrar http://localhost:3000/api/v1/auth/callback en la consola de Google",
+          "#168 seis pruebas e2e rojas: puesto platform_admin ocupado y localizador ambiguo",
+          "#126 seis componentes de la Direccion 40 pendientes",
+          "#178 higiene de produccion: Data UI en base vacia, PGSSLMODE=disable",
+          "Navegador local: Chrome sin --enable-automation. La franja de prueba automatizada no es uso adecuado (orden 25-09-2026)",
+          "#69 ejecutor de migraciones con recibos (48 recibos vs 50 migraciones, en los dos sentidos)",
+          "#70 Railway no despliega desde git (consola del dueno)",
+          "#95 rotacion secretos NO ACREDITADA",
+          "#71 OpenAPI 35 rutas vs Nest (~198)",
+          "#99 total de /capabilities sin umbral small-N (P-16)",
+          "#27 documentacion de estado (CLAUDE.md corregido; resto abierto)",
+          "P-11 branch protection",
+          "A6 Auth0/MFA",
+          "P-05 P-26 P-03 P-16"
+        ],
+        "bloqueos": [
+          "A6: Auth0 tenant real",
+          "P-11/P-12: plan GitHub + CI",
+          "#94: facturación Actions",
+          "#95: rotación secretos",
+          "P-05: visibilidad ST",
+          "P-26: GORE/CORFO/SERCOTEC",
+          "P-27: Gemini pago / Vertex",
+          "H-2: rotar secret Google si aplica"
+        ],
+        "decisiones_humanas_pendientes": [
+          "P-01..P-12, P-14 residual, P-16..P-27; H-2; #94 #95"
+        ],
+        "invariantes": {
+          "definicion_solo_lectura": true,
+          "evidencia_o_silencio": true,
+          "cero_dato_sintetico": true,
+          "ids_vt_inmutables": true,
+          "hogar_unico_adr": "docs/adr/",
+          "base_final_codigo": "apps/ + packages/"
+        },
+        "learning_loop": {
+          "status": "L1 → L2 (captura + retrieval mecanizado ACTIVO en F1)",
+          "maturity": "L1 + F0.5 Bootstrap + F1 Harness (lecciones reales materializadas + validadores congelados)",
+          "harness_hash": "e291feffafa6444f89fc362cbd451955e08555e136ed4baed2cb7472fe6e7645",
+          "harness_components": [
+            "docs/agent-memory/SCHEMA.md",
+            "docs/agent-memory/program.md",
+            "scripts/check-agent-learning.mjs"
+          ],
+          "harness_status": "FROZEN — changes require G1.2 checkpoint",
+          "last_run": "2026-09-23-topbar-responsive",
+          "open_experiments": 0,
+          "lessons_active": 8,
+          "lessons_total": 8,
+          "lessons_from_real_errors": 3,
+          "runs_recorded": 1,
+          "f0_complete": true,
+          "f0_5_complete": true,
+          "f1_complete": true,
+          "f0_artifacts": [
+            "docs/agent-memory/F0_INVENTARIO.md",
+            "docs/agent-memory/REFERENCIA_AUTORESEARCH.md",
+            "docs/agent-memory/F0_5_BOOTSTRAP_DESDE_REALIDAD.md"
+          ],
+          "f1_artifacts": [
+            "docs/agent-memory/program.md (13 pasos formalizados)",
+            "docs/agent-memory/F1_HARNESS.md (DoD + gates)",
+            "docs/agent-memory/harness.sha256 (congelado)",
+            "scripts/retrieve.mjs (búsqueda pre-plan)",
+            "scripts/check-agent-learning.mjs (3 detectores antipattern)"
+          ],
+          "f2_artifacts": [
+            "docs/agent-memory/F2_CONTRATO.md (portabilidad verificada)"
+          ],
+          "gate_g0_verdict": "APPROVED — 'construir en base a realidad de errores'",
+          "gate_g1_verdict": "APPROVED — Harness congelado formalmente (L-103)",
+          "gate_g2_status": "PASSED — Contrato portable verificado en clon limpio (L-104)",
+          "gate_g3_status": "PASSED — Golden set creado (10 queries) + baseline métricas (L-105)",
+          "gate_g4_status": "PASSED — Causalidad verificada (TopBar→SideNav demostrativo) (L-105)",
+          "gate_g5_status": "APPROVED — Dictamen L4 completado, brechas L5 documentadas (L-105)",
+          "l4_completion_date": "2026-09-23",
+          "l4_status": "VERIFIED_DONE",
+          "l5_roadmap": "Meta-learning: optimize retrieve.mjs + golden set evaluation + auto-backfill tagging"
+        },
+        "readiness_v1_e1": {
+          "encargo": "E1 · issue #231 (R27-P0-01): esquema de LEARN-035..038",
+          "fecha": "2026-09-28T10:09-03:00 (America/Santiago)",
+          "rama": "fix/231-esquema-lecciones (desde origin/main 666c336, sin commits de E0)",
+          "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+          "sha_verificado": "b9ab863140674a2c6538f948bddb6cc878bcbca7",
+          "destino_confirmado": "gh api user = vinculaterritorio; origin = vinculaterritorio/vt-plataforma; Project nº 1 = PVT_kwHOEwV7jM4Biv8r",
+          "estado_project": "En curso durante el trabajo; Evidencia pendiente al abrir el PR (no Hecho: sin merge por P-11)",
+          "resultado": {
+            "node scripts/check-agent-learning.mjs": "exit 0 · 36/36 lecciones válidas (antes: 32 errores, 8 por fichero en LEARN-035..038)",
+            "pnpm check:learning": "exit 0",
+            "pnpm verify:quick": "exit 1 · 9/10 pasos ok · falla «pruebas de los guiones» en scripts/pruebas/check-agent-learning.test.mjs:175 (actual 0 / expected 1): es E2 (#232), fixture en memoria, independiente de las lecciones; no se toca"
+          },
+          "artefactos": "gobernanza/evidencia/issue-231/",
+          "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una issue de metadatos); E2 pendiente",
+          "ledger": "L-150",
+          "pr": "pendiente de apertura; Closes #231; sin merge"
+        },
+        "readiness_v1_e2": {
+          "encargo": "E2 · issue #232 (R27-P0-01): prueba de check-agent-learning",
+          "fecha": "2026-09-28T11:20-03:00 (America/Santiago)",
+          "rama": "fix/232-prueba-agent-learning (desde origin/main 666c336)",
+          "sha_verificado": "e4278f3",
+          "causa": "merge 0ec6c34 descartó la implementación real de 07005d6; 87168b9 dejó stubs (validateSchema siempre válido, ledgerPrefix string, validateStore async). La suite fallaba 24/24, no 1",
+          "resultado": {
+            "node --test scripts/pruebas/check-agent-learning.test.mjs": "exit 0 · 29/29 (antes 0/24; +5 casos de la puerta como proceso)",
+            "mutación: sin control de type": "falla el caso «invalid type» (28/29): el negativo muerde",
+            "pnpm verify:quick --seguir (sola)": "exit 1 · 9/10 · falla sólo «memoria de aprendizaje» = #231",
+            "pnpm verify:quick --seguir (231+232 en rama local integration/verificacion-231-232, cee02c3, sin empujar)": "exit 0 · 10/10 · «Rápida: todo pasa»"
+          },
+          "artefactos": "gobernanza/evidencia/issue-232/",
+          "no_medido": "pnpm verify completo, pnpm gate, pnpm e2e",
+          "ledger": "L-152",
+          "pr": "Closes #232; sin merge (P-11); mezclar después de #247"
+        },
+        "readiness_v1_e5": {
+          "encargo": "E5 · issue #235 (flaky): auto-dismiss del Toast determinista",
+          "fecha": "2026-09-28T11:01-03:00 (America/Santiago)",
+          "rama": "fix/235-toast-determinista (desde origin/main 666c336)",
+          "sha_partida": "666c33654f4eb5f2a69e548e17740d61eb9f1641",
+          "sha_verificado": "df51355c530f4299fb6c13f09dd5274f3d74219b",
+          "destino_confirmado": "origin = vinculaterritorio/vt-plataforma; Project nº 1 (no se crea ninguno)",
+          "resultado": {
+            "node gobernanza/evidencia/toast-235-20260928/repetir-ui-con-web.mjs 20": "exit 0 · ui_ok=20 ui_fallos=0 web_fallos=0 de 20 · por corrida: UI 359 pasan + 7 omitidas (366, las 7 ya existen en origin/main), web 535/535",
+            "reproduccion-toast.test.tsx": "ANTES falla (Number of calls: 0) y DESPUÉS pasa con la misma congelación de 350 ms",
+            "pnpm verify:quick --seguir": "exit 2 · 8/10 pasos ok · fallan «memoria de aprendizaje» (#231) y «pruebas de los guiones» (#232), ambos previos en origin/main y ajenos al Toast"
+          },
+          "artefactos": "gobernanza/evidencia/toast-235-20260928/",
+          "no_medido": "pnpm verify completo, pnpm gate y pnpm e2e (fuera del alcance de una prueba de UI)",
+          "ledger": "L-151",
+          "pr": "Closes #235; sin merge (P-11)"
+        },
+        "readiness_v1_250": {
+          "encargo": "#250 (P0) · opción A del dueño: 0070 retira vt_session_identity_context_unique",
+          "fecha": "2026-09-28T12:10-03:00 (America/Santiago)",
+          "rama": "fix/250-sesion-sin-unicidad (desde origin/main 666c336)",
+          "sha_codigo": "3ecd9f6",
+          "produccion": "consultada en sólo lectura: ni vt ni vt_dev tienen la constraint (vt_session: 322 filas en vt)",
+          "resultado": {
+            "suite SQL vt-session-reingreso-mismo-contexto.sql (re-medida por el supervisor)": "con 0070: 5 de 5 · con la constraint repuesta: 1 de 5 (duplicate key en el reingreso)",
+            "vitest aceptacion.qa.test.ts -t #250 (agente de construcción)": "sin 0070: 2 fallan (500 ≠ 200) · con 0070: 16/16 del fichero",
+            "QA navegador, 4 casos (Playwright)": "ANTES: A 500 + expulsión con «Tu sesión caducó» · B 500 + sesión perdida (401) · C 500 · D 200 · DESPUÉS: los 4 en 200 · firma en log API 5 → 0",
+            "COMPOSE_PROJECT_NAME=vt pnpm gate (sólo origin/main + 0070)": "exit 8 · API 33 fallan | 1423 pasan | 1 omitida (1457) frente a 45 | 883 | 527 (1455) · ficheros en rojo 19/118 frente a 58/118 · firma 0 · suites SQL 17/17"
+          },
+          "hallazgos_nuevos": "H-1 rotar() copia el contexto antes de revocar (descarta la opción B) · H-2 triggers de 0064 violan RLS de audit_event (500 al revocar/reactivar membresía) · H-3 contaminación entre ficheros derivada de H-2 · H-4 permission denied idempotency_record",
+          "artefactos": "gobernanza/evidencia/issue-250/",
+          "no_medido": "producción tras el arreglo (no se despliega), pnpm e2e, verify completo, la rama combinada con #246/#247/#249",
+          "ledger": "L-153",
+          "pr": "Closes #250; sin merge (P-11)"
+        },
+        "readiness_v1_252": {
+          "encargo": "#252 (P1) · opción A del dueño: 0071 retira los triggers de auditoría de membresía de 0064",
+          "fecha": "2026-09-28T13:00-03:00 (America/Santiago)",
+          "rama": "fix/252-auditoria-membresia-rls (desde origin/main 666c336)",
+          "sha_codigo": "bbb8562",
+          "causa": "funciones SECURITY DEFINER de 0064 con dueño vt_migrator (sin superusuario ni BYPASSRLS) sobre audit_event con FORCE RLS; withTx no fija el tenant antes del UPDATE; además duplicaban la auditoría de la API",
+          "produccion": "sólo lectura: 0064 aplicada (dueño vt_migrator), 0 filas MembershipStatusChanged; deducido: revocar/reactivar desde administración da 500 hoy",
+          "resultado": {
+            "suite SQL m01-auditoria-de-membresia.sql (re-medida por el supervisor)": "con 0071: 9 pasan / 0 fallan · con 0064 reinstalada (dueño vt_migrator): 5 / 4, RLS en audit_event + 2 filas sin actor",
+            "admin-memberships.test.ts (agente)": "sin 0071: 3 fallan · con 0071: 11/11",
+            "QA navegador (Playwright, vt_qa252)": "ANTES: revocar y reactivar 500, sin cambio de estado · DESPUÉS: 200, 1 fila con actor y organización correcta; aislamiento intacto",
+            "puerta en medir/252 (= #252 + #250, local)": "API 23 fallan | 1434 pasan | 1 omitida (1458) frente a 33 | 1423 | 1 · ficheros en rojo 6/118 frente a 19 · líneas RLS audit_event 15 → 0 · suites SQL 18/18"
+          },
+          "derivadas": "#253 catch del ingreso por invitación · #254 membership sin RLS · #255 accesibilidad/UX de membresías",
+          "conflicto_conocido": "SELLOS.txt choca con #251 (0070 vs 0071): resolver dejando ambas líneas en orden",
+          "no_medido": "puerta con bbb8562 (sólo aislado, 11/11), verify completo, e2e, producción tras despliegue, H-4 idempotency_record",
+          "ledger": "L-154",
+          "pr": "Closes #252; sin merge (P-11)"
+        },
+        "metodo_de_trabajo": "LEARN-043: agente de construcción (backend/frontend) + agente qa (.claude/agents/qa.md) por issue; el supervisor re-mide; integración a main sin ramas persistentes (orden del dueño 28-09).",
+        "readiness_v1_257": {
+          "encargo": "#257 · decisiones del dueño del 28-09: retirar el M10 falso y POST /organizations; puerta verde",
+          "fecha": "2026-09-29 (America/Santiago)",
+          "rama": "fix/257-puerta-verde (desde origin/main 0271915)",
+          "sha_codigo": "6da5d07",
+          "autoria": "commits creados con la API de GitHub (gh api git/blobs, git/trees, git/commits): autor vinculaterritorio; árbol de cada commit comprobado igual al local",
+          "resultado": {
+            "pnpm gate": "28/28 «Todo pasa» (antes, en main: 6/27 en rojo)",
+            "contrato-openapi": "distancia 170 en origin/main → 168 (POST /organizations y GET /auth/dev-login fuera)",
+            "pruebas de los guiones": "236/240 en origin/main (macOS) → 240/240 (realpathSync en 4 guiones)"
+          },
+          "observado": "TrainingGaps.test.tsx falló una vez dentro de la puerta (suites en paralelo) y pasa 3×20/20 sola",
+          "no_medido": "e2e; producción (el despliegue es del dueño, con docs/operaciones/RUNBOOK_DESPLIEGUE_2026-09-29.md cuando se integre)",
+          "ledger": "L-156",
+          "pr": "Closes #257; mezcla por orden del dueño con la puerta verde (P-11 sigue abierta)"
+        },
+        "readiness_v1_258": {
+          "encargo": "#258 · clave de Gemini en claro en LEDGER (L-116) y LEARN-015; check-secretos sin el formato AQ.",
+          "fecha": "2026-09-29 (America/Santiago)",
+          "rama": "fix/258-clave-gemini (desde main 51f79fb)",
+          "sha_codigo": "fb5ae53",
+          "resultado": {
+            "pnpm gate": "28/28 «Todo pasa»",
+            "check-secretos": "1583 ficheros sin credenciales; prueba 11/11",
+            "contra": "detector nuevo sobre 0271915: 2 claves AQ.; sobre la rama: 0"
+          },
+          "pendiente_del_dueno": "E-3: revocar la clave en Google Cloud; sigue en el historial (83bdcce)",
+          "ledger": "L-157",
+          "pr": "Closes #258"
+        }
+      }
+    },
+    {
+      "historico": true,
+      "motivo": "Decisiones del dueño del 28-09 (P-03, P-16) registradas el 29-09",
+      "evidencia": {
+        "issues": "#244 y #245 (cerradas por el PR); seguimiento #264, #265; flaky #266",
+        "sha_codigo": "786ab92 sobre main 18520ba",
+        "gate": "28/28 (API 1469/1470, web 569/569); intentos previos en gobernanza/evidencia/issue-244-245/",
+        "ledger": "L-161",
+        "no_medido": "producción; firma de las definiciones (acto del dueño en el producto)"
+      }
+    },
+    {
+      "historico": true,
+      "motivo": "Raíz anterior a la reconciliación del 02-10-2026 (#242, L-176), preservada: afirmaba producción «en dc299bd hasta desplegar», 226 ítems en el tablero y un HEAD local que ya no eran ciertos.",
+      "estado": {
+        "actualizado": "2026-10-01 (L-175 · 503 del asistente resuelto; concilio del contrato: 212 contratadas, 211 servidas)",
+        "sha": "132ed517a816e328eea11d5040f74290daf35e89",
+        "modulo_en_curso": "Sprint 1 · Asistente real en el flujo de necesidades (EP-1 #304, EP-2 #305). Plan: gobernanza/PLAN_SPRINTS_2026-10.md.",
+        "fase_actual": "Certificación completada: pnpm verify 16/16 ok, pnpm gate 28/28 ok sobre vt_ci (19 suites SQL, API 1936, Web 856, UI 431). Ciclo cerrado Human-in-the-Loop ejecutado con el adaptador simulado (ver L-170) en http://localhost:3000 con sesión gestor_institucional: Gemini responde 503 VT_AI_PROVIDER_UNAVAILABLE (<2s) ante límite 429 de Google AI Studio, degradando con elegancia y sin pérdida de datos. Con asistencia activa, 4 sugerencias emitidas, linaje auditado en ai_interaction, ai_suggestion y audit_event, sugerencia aplicada con edición humana y KPI M-08 recalculado en /indicators (25 % de emitidas). Catálogo ai_agent restaurado a herencia limpia.",
+        "estado_fase": "main con gate 28/28 (API 2038, web 897). Producción en dc299bd hasta desplegar.",
+        "items_observados": 226,
+        "evidencia_tablero": "gobernanza/evidencia/issue-239/recibo.json (observación 2026-09-29)",
+        "hallazgos_verificados": [
+          "2026-10-01 (L-169): pnpm verify 16/16 ok; pnpm gate 28/28 ok. Google AI Studio free tier satura en 20 RPD devolviendo 429 RESOURCE_EXHAUSTED; el adaptador mapea a 503 VT_AI_PROVIDER_UNAVAILABLE en 1.0s permitiendo edición manual. Ciclo HITL completado en vivo con sugerencia aplicada y M-08 recalculado a 25% (1 de 4). Base vt_dev sincronizada con comuna_cut=08101 para UBB. docker-compose.yml monta packages/contracts/src en web.",
+          "HEAD local incluye cuatro commits de #237 posteriores a origin/main; no acreditar despliegue por su presencia local.",
+          "Docker responde con contexto default; contexto desktop-linux seleccionado no resuelve su tubería. Servicios compose de VT en ejecución y PostgreSQL saludable.",
+          "2026-09-29: check:learning 44 lecciones, exit 0. evaluar: recall@3 0.941, MRR 0.852, falso recuerdo 0, set ciego 19/20. El 20/20 escrito en LEARN-046 quedó corregido. INDEX.md regenerado (42 nodos en disco contra 44 lecciones era el corte a medias).",
+          "origin/main e2ab1c3: #257 dejó pnpm gate 28/28 y #258 retiró la clave de Gemini del árbol (según readiness_v1_257/258 del remoto; se re-mide tras el merge).",
+          "LEDGER: choque de IDs L-156/L-157 entre ramas, resuelto sin reescribir en L-158."
+        ],
+        "siguientes": [
+          310,
+          312,
+          311,
+          313,
+          315,
+          298,
+          297
+        ],
+        "bloqueos": [
+          "A6: Auth0 tenant real",
+          "P-11/P-12: plan GitHub + CI",
+          "#94: facturación Actions",
+          "#95: rotación secretos",
+          "P-05: visibilidad ST",
+          "P-26: GORE/CORFO/SERCOTEC",
+          "P-27: Gemini pago / Vertex",
+          "H-2: rotar secret Google si aplica"
+        ],
+        "incertidumbres": [
+          "#291: producción envía el texto de las necesidades al nivel gratuito de Gemini. Decisión del dueño.",
+          "pnpm e2e sin correr con los cinco specs actualizados por el rediseño.",
+          "Producción: falta un ingreso real de una persona tras el despliegue. GEMINI_FALLBACK_MODELS no fijada en Railway (P-27).",
+          "Base local: 02a290c declara vt, el .env sigue en vt_dev. Decisión del dueño (#290).",
+          "pnpm e2e en limpio sin medir: dos sesiones corriendo suites a la vez.",
+          "Decisiones abiertas: #281, #283, P-27 (#14)."
+        ]
+      }
+    },
+    {
+      "historico": true,
+      "fecha": "2026-10-13",
+      "nota": "Cabecera anterior, reemplazada por L-213 porque afirmaba cosas que dejaron de ser ciertas (producción en la 0088 y API en 37b8883d; despliegues no autorizados; gate y e2e NO MEDIDO; #327 sin integrar).",
+      "cabecera_anterior": {
+        "actualizado": "2026-10-13 (L-212 · #343 integrada en origin/main: 0089 sellada c5b92465, API y web; abierta #355)",
+        "sha": "66ddff124621395798726c7fb3482726d37243f6",
+        "modulo_en_curso": "#343 integrada a origin/main (merge 66ddff12 desde claude/343 4f60c9ce). Tipos 6/6 verde, Vitest web 97/97, 80 migraciones selladas y sin cambios, retenidas 12/12. #327 y #337 integradas previamente. Pendiente: decisión del dueño sobre #355 (gobierno regional).",
+        "fase_actual": "Medido el 13-10-2026: #343, #337, #330 y #344 integradas en origin/main. 80 migraciones en repositorio, 0089 sellada c5b92465, 0092 retenida en RETENIDAS.txt, 0093 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO.",
+        "estado_fase": "Producción: base en la 0088 y API en 37b8883d; la web corre e72f9b05 (Vercel success) con la solución de #337 integrada. Despliegues de API y migraciones en producción no autorizados. pnpm verify completo, pnpm gate y pnpm e2e: NO MEDIDO."
+      }
+    },
+    {
+      "historico": true,
+      "fecha": "2026-10-13",
+      "nota": "Cabecera anterior, reemplazada por L-217 al integrarse cc/343-relleno.",
+      "cabecera_anterior": {
+        "actualizado": "2026-10-13 (L-216 · #329 y #350 integradas y medidas; lote listo para producción: API → 0092 → web; #359 abierta)",
+        "sha": "f2ecad02a2aaa50e36c3f974128369f9753ffa39",
+        "modulo_en_curso": "Único encargo activo (WIP=1): rama cc/343-relleno — migración 0094 (la respuesta a una invitación se fecha al responder), falsos verdes de las suites SQL rf004 y m04, recuento mínimo del juez y párrafos del runbook sobre la 0089. Sin integrar. #343 cerrada (L-212) y medida después con puerta y e2e (L-213).",
+        "fase_actual": "Medido el 13-10-2026 (noche): pnpm gate «Todo pasa» sobre 2f235c3 (API 2763, web 2302, ui 524, 33 suites SQL, 80 migraciones); e2e 336 pruebas en verde en dos tandas. Ensayo de la 0092 sobre copia fiel, limpio. En producción la Secretaría Técnica es estado, no operador (#359).",
+        "estado_fase": "Producción (pnpm vigilar salida 0, 13-10): web y API sirven el código de f2ecad0; origin/main va un commit por delante, c207e5a, que sólo trae gobernanza (LEDGER L-213, orquestación, incidentes) y no cambia nada desplegable. Base con 79 recibos: 0089 (sello c5b92465) y 0093 aplicadas con autorización del dueño en sesión; la 0092 RETENIDA hasta #329. La 0094 no está autorizada en producción: necesita su propia orden."
+      }
+    }
+  ],
+  "supervisiones_agy": [
+    {
+      "fecha": "2026-09-30T16:30:00.000000+00:00",
+      "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
+      "estado": "DEV_LOGIN_HABILITADO_LOCAL",
+      "evidencia": "apps/api/src/auth/dev-login-flow.test.ts; apps/api/src/modules/auth/dev-login.controller.ts; apps/api/src/sin-entrada-de-desarrollo.test.ts",
+      "observado": [
+        "Foco Dev-Login: GET /api/v1/auth/providers devuelve arreglo desarrollo cuando AUTH_DEV_LOGIN=true y NODE_ENV!=production.",
+        "Acuñación de sesión: DevLoginController montado condicionalmente en AuthModule; endpoints GET/POST /api/v1/auth/dev-login/:identityId acuñan vt_sid y redirigen a /mi-trabajo.",
+        "Verificación de estado: GET /api/v1/auth/status devuelve HTTP 200 OK con identidad activa y displayName María Fuentes al presentar cookie vt_sid.",
+        "Defensa en profundidad: sin-entrada-de-desarrollo.test.ts 2/2 verde (en producción o con AUTH_DEV_LOGIN=false el controlador no se registra en el router).",
+        "Frontend: apps/web/src/app/login/page.tsx renderiza tarjetas de acceso directo para las personas sembradas (Admin, Universidad, Empresa) con estilos y tokens validados.",
+        "Suites: dev-login-flow.test.ts 5/5 verde; auth.test.ts 46/46 verde; web tests 837/837 verde; verify:quick 11/11 verde."
+      ],
+      "no_medido": [
+        "Produccion real en GCP (reservado al dueno)",
+        "pnpm e2e y gate full en entorno Docker"
+      ],
+      "siguiente": "WIP=1: levantar docker compose y recorrer flujo visual en http://localhost:3000"
+    },
+    {
+      "fecha": "2026-09-30T16:04:00.000000+00:00",
+      "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
+      "estado": "RESOLUCION_COMPLETA_LOCAL",
+      "evidencia": "scripts/smoke-gemini-live.mjs; apps/api/src/modules/ai/ai.test.ts; apps/api/src/modules/network/network-small-n.test.ts",
+      "observado": [
+        "Foco Gemini: API key autentica; modelos 1.5/2.0 retirados (404), 3.6 con picos 503; modelo estable en vivo con HTTP 200 y structured output es gemini-3.5-flash. Actualizado .env raiz y fallback en ai.registry.ts.",
+        "Adapter unit test: ai.test.ts ampliado con 33/33 tests pasando (cubre 401, 403, 404, 429, timeout y respuesta 200 con provider gemini sin mock silencioso).",
+        "Smoke test en vivo: scripts/smoke-gemini-live.mjs ejecuta con datos sinteticos, obteniendo HTTP 200 y 4 sugerencias estructuradas.",
+        "Catalogo de agentes: 0024_catalogo_de_agentes.sql verificado con AI-01 enabled=true y herencia limpia provider/model de .env.",
+        "Foco Ciencia de Datos: small-N k=5 (#245, #265) implementado en network.service.ts y suite unitaria network-small-n.test.ts con 10/10 pasando.",
+        "Matching territorial: auditado match.service.ts; cumple aislamiento RLS, determinismo y conservacion estricta del sello humano antes de invitacion.",
+        "Verificacion repo: pnpm verify:quick ejecutado 11/11 ok; network-http.test.ts 8/8 ok."
+      ],
+      "no_medido": [
+        "Produccion real en GCP (reservado al dueno)",
+        "pnpm e2e y gate full en entorno Docker"
+      ],
+      "siguiente": "WIP=1: dictamen de concilio emitido; aguardar instrucciones de integracion del dueno"
+    },
+    {
+      "fecha": "2026-09-30T15:32:51.002195+00:00",
+      "sha": "8140bfc3eba1a11279a72d19fd7f0dd7d6966bcc",
+      "estado": "DIAGNOSTICO_PARCIAL",
+      "evidencia": "gobernanza/evidencia/supervision-agy-20260930/recibo.json",
+      "observado": [
+        "GET models Google 200: clave local autentica; no prueba cuota generateContent",
+        "Unitarias AI 28/28; verify:quick 10/10",
+        "Catalogo no medido: PostgreSQL ECONNREFUSED, Docker no responde"
+      ],
+      "no_medido": [
+        "Generacion real por adaptador",
+        "ai_agent en DB",
+        "Produccion y metricas territoriales"
+      ],
+      "siguiente": "WIP=1: corregir diagnostico Gemini en la sesion existente antes del foco BI"
+    },
+    {
+      "fecha": "2026-09-30T22:37:49.302755+00:00",
+      "sha": "ffdc372cbb0b69e0a2090a4b31058549625bda00",
+      "estado": "REVISION_PARCIAL_INDEPENDIENTE",
+      "evidencia": "gobernanza/evidencia/supervision-agy-revision-20260930/recibo.json",
+      "observado": [
+        "44/44 offline: 33 IA, 11 small-N",
+        "smoke-gemini-live.mjs usa fetch propio y puede cambiar a un modelo alternativo; no ejecuta AsistenteGemini ni obtenerAsistentePara",
+        "Leer el seed de ai_agent no acredita la fila viva del catálogo"
+      ],
+      "no_medido": [
+        "generateContent por el adaptador real",
+        "catalogo vivo",
+        "resistencia global a reconstruccion por filtros/totales",
+        "produccion"
+      ],
+      "siguiente": "Antes del cierre, comprobar adaptador y catálogo efectivos; no equiparar el smoke directo con integración completa."
+    },
+    {
+      "fecha": "2026-10-01",
+      "sha": "5449efc59da01b86377c4e8201ed1d19d6c3ae4f",
+      "estado": "ADAPTADOR_Y_CATALOGO_ACREDITADOS_LOCAL",
+      "evidencia": "gobernanza/evidencia/asistente-en-vivo-20261001/recibo.json",
+      "observado": [
+        "Catálogo vivo: AI-01 enabled=true, hereda proveedor y modelo; AI-02..AI-11 apagados",
+        "Adaptador real sin acotar: timeout a 20 s, 65,9 s, 503 y 10 s; ~1150 tokens de razonamiento por llamada",
+        "Con thinkingBudget=0: 5 de 5 entre 2,4 y 3,7 s",
+        "structure-with-ai por HTTP sobre vt_dev: 200 en 4,4 s, 4 sugerencias, linaje en tres tablas",
+        "contra-small-n por HTTP: 8 pasan, 0 omitidas, 1 TODO (#281)",
+        "Stack de Docker: base vt a medio migrar e imagen con packages viejos (#290)"
+      ],
+      "no_medido": [
+        "produccion",
+        "calidad de las sugerencias",
+        "adjuntos binarios y textos largos",
+        "pnpm e2e"
+      ],
+      "siguiente": "#284/#285 (rama sin integrar, 65 commits detrás), #286 y #290."
+    }
+  ],
+  "siguientes_nota": "Construibles sin decisión del dueño, en orden. El resto de las abiertas depende de él (checklist en #7) o es épica."
 }

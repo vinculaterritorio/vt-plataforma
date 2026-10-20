@@ -323,6 +323,19 @@ export function ChallengeMatching({
                   {c.capabilityTitle}
                   {c.organizationName ? ` · ${c.organizationName}` : ''}
                 </span>
+                {/* #384 (I-33, opción B). La marca del conflicto visible: la
+                    capacidad es de la MISMA organización que gestiona el
+                    matching. La pinta quien gestiona y quien decide —la
+                    empresa en lectura—: es información para decidir, no un
+                    aviso de error, y no bloquea ninguna acción de la fila. Lo
+                    manda el servidor (`offeredByManager`); sin el dato no se
+                    dice nada. */}
+                {c.offeredByManager === true && (
+                  <span className={propio.marcaDeLaSecretaria}>
+                    Propuesta por la propia Secretaría Técnica, que es también la
+                    oferente.
+                  </span>
+                )}
                 {/* El fundamento se muestra SIEMPRE: es lo que permite discutir
                     el match, y un match que no se puede discutir no se puede
                     rechazar con argumentos. */}

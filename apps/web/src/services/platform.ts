@@ -11,6 +11,7 @@
 
 import { apiClient } from "./api";
 import type { Session } from "./session";
+import type { OrganizationFicha } from "./organizations";
 
 export interface PlatformOrganization {
   organizationId: string;
@@ -133,6 +134,22 @@ export function updateOrganizationAdmin(
   cambios: CambiosDeFicha,
 ): Promise<{ organizationId: string; organizationName: string; kind: string }> {
   return apiClient.patch(`/admin/organizations/${encodeURIComponent(organizationId)}`, cambios);
+}
+
+/**
+ * #392: la ficha completa de una organización bajo `platform.admin`, SIN
+ * contexto de inquilino. La ficha de administración (`admin/organizations/[id]`)
+ * la pedía a `GET /organizations/:id` (`obtenerOrganizacion`), que exige
+ * contexto activo: quien administra la plataforma sin membresías no tiene
+ * ninguno que activar, recibía 403 «Activa un contexto para continuar» y no se
+ * pintaba ni la ficha ni la sección de observación regional (#355, H5 del
+ * CONTRA). Misma forma de respuesta que la ficha pública: la elige el
+ * servidor, aquí sólo se pinta.
+ */
+export function getOrganizationAsAdmin(organizationId: string): Promise<OrganizationFicha> {
+  return apiClient.get<OrganizationFicha>(
+    `/admin/organizations/${encodeURIComponent(organizationId)}`,
+  );
 }
 
 /**

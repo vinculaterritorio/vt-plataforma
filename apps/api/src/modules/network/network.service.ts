@@ -108,6 +108,14 @@ const filas = <T>(r: unknown): T[] => (Array.isArray(r) ? (r as T[]) : []);
  * `region` NULL —sin comuna declarada— es una celda más y sigue la misma regla:
  * es la cifra que dice cuánto falta por ubicar, y bajo k se dice «menos de k».
  *
+ * ESTE ARTEFACTO NO PUBLICA EL TOTAL de estas celdas, y es un invariante del
+ * contrato: `totalVinculos` cuenta vínculos del tenant y `nodes` sólo las
+ * organizaciones con aristas devueltas; ninguno suma `byRegion`. La supresión
+ * complementaria protege sólo frente a quien no conozca el total por otra
+ * vía; cuáles son esas vías y por qué quedan abiertas está inventariado en
+ * #395 (`docs/architecture/INVENTARIO_SMALL_N_TOTALES_395.md`, §1) y medido en
+ * `network-http.test.ts`.
+ *
  * El orden es por NOMBRE y no por total: ordenar por el conteo real delataría,
  * por la posición, cuál de dos regiones suprimidas tiene más organizaciones.
  *

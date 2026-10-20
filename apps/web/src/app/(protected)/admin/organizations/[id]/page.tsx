@@ -4,6 +4,12 @@
  * Esta es la FICHA DE ADMINISTRADOR: permite editar campos de la organización
  * bajo platform_admin. La ficha PÚBLICA (/organizations/[id]) permite editar
  * solo a quien gestiona la org (via /organizations/[id] con /organizations/mine).
+ *
+ * #392: la ficha se pide a `GET /admin/organizations/:id` y no a la ficha
+ * pública: ésta última exige contexto activo de inquilino, y quien administra
+ * la plataforma sin membresías no tiene ninguno que activar — recibía 403
+ * «Activa un contexto para continuar» y no se pintaba ni la ficha ni la
+ * sección de observación regional (#355).
  */
 
 'use client';
@@ -12,8 +18,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Button, Input, Combobox, Textarea } from '@vt/ui';
 import { useSession } from '@/contexts/SessionContext';
-import { obtenerOrganizacion, type OrganizationFicha } from '@/services/organizations';
-import { updateOrganizationAdmin } from '@/services/platform';
+import { type OrganizationFicha } from '@/services/organizations';
+import { getOrganizationAsAdmin, updateOrganizationAdmin } from '@/services/platform';
 import { getComunas, getRegiones } from '@/services/territorio';
 import { Cargando } from '@/components/Cargando';
 import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
@@ -53,7 +59,7 @@ export default function AdminOrganizationDetailPage() {
   const cargarFicha = useCallback(() => {
     setLoading(true);
     setSinFicha(null);
-    void obtenerOrganizacion(params.id)
+    void getOrganizationAsAdmin(params.id)
       .then((f) => {
         setFicha(f);
         setAbbreviation(f?.abbreviation ?? '');
@@ -109,7 +115,7 @@ export default function AdminOrganizationDetailPage() {
       });
       setNotice(`${updated.organizationName} se guardó correctamente.`);
       // Volver a cargar para confirmar
-      const reloaded = await obtenerOrganizacion(params.id);
+      const reloaded = await getOrganizationAsAdmin(params.id);
       if (reloaded) setFicha(reloaded);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar.');

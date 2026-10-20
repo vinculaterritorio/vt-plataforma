@@ -41,6 +41,17 @@
  * el directorio entero y pida ficha por ficha reconstruye cualquier conteo. Eso
  * era la opción C de #281 (¿es la ubicación de una organización un dato del
  * directorio?): el dueño eligió la A y la C no se construye.
+ *
+ * ──────────────────────────────── EL TOTAL ANCLA LO PUBLICA byRegion (#395)
+ *
+ * La región sólo sirve recortes si su celda está publicada en `/network`
+ * (`regionPublicadaEnLaRed` es condición del predicado), así que el total de la
+ * región S es público siempre que el oráculo de comunas pueda decir «callada».
+ * La resta `S − Σ comunas servidas` da la suma escondida —aceptado por diseño:
+ * «la resta sólo da la suma, y esa suma alcanza k»—, y con S y n conocidas las
+ * celdas escondidas quedan acotadas (S = n·(k−1) las revela exactas) para
+ * quien sepa qué comunas son celdas, que es lo que el directorio abierto ya
+ * permite. Por qué no se cambia la semántica aquí: inventario #395 §2.
  */
 import type { Tx } from "@vt/auth";
 import { suprimirConComplemento } from "../../common/small-n";

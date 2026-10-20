@@ -140,6 +140,69 @@ const deQuienEsElDesafio = (lado: Lado): Record<string, string> =>
   lado.ajeno ? { organizationId: lado.duena } : {};
 
 /**
+ * #384 (I-33, opción B). ¿Esta capacidad es de la organización que gestiona el
+ * matching del desafío? Misma regla territorial de la 0095 que `offered_by_manager`
+ * en `listarCandidatos` —operador, misma región declarada que la dueña, y no la
+ * dueña—, calculada por el servidor al escribir la bitácora: el evento guarda
+ * el dato (`selfOffer: true`) porque la bitácora no puede recalcularlo al leer
+ * —la región o el tipo de una organización pueden cambiar, y la marca refleja
+ * cómo era la cosa CUANDO se actuó. Cuando no hay conflicto la clave no se
+ * escribe: en la bitácora, como en la lista, «no hay marca». Las dos EXISTS de
+ * este archivo y la de `listarCandidatos` son la MISMA regla: si la 0095
+ * cambia, cambian las tres.
+ *
+ * Esta variante cruza la capacidad porque los caminos que la usan —proponer,
+ * pasar a lista corta e invitar— YA leen la capacidad al actuar.
+ */
+const esOfrecimientoPropio = async (t: Tx, duena: string, capabilityId: string): Promise<boolean> => {
+  const fila = rows(
+    await t.query(
+      `SELECT EXISTS (
+         SELECT 1
+           FROM capability c
+           JOIN organization gestora ON gestora.id = c.organization_id
+           JOIN organization d       ON d.id = $2::uuid
+          WHERE c.id = $1
+            AND gestora.kind = 'operador'
+            AND gestora.id <> d.id
+            AND public.vt_misma_region_declarada(gestora.region, d.region)
+       ) AS propia`,
+      [capabilityId, duena],
+    ),
+  )[0];
+  return fila?.propia === true;
+};
+
+/**
+ * La MISMA regla, sobre la oferente ya conocida. La usa la respuesta a la
+ * invitación, que no lee la capacidad por ningún camino —en el de la invitada
+ * la capacidad ni se lee—, pero la invitación la sella en
+ * `invited_organization_id` (0089): la oferente es la invitada. Sólo se lee
+ * `organization`, que se lee en todos los alcances (es el directorio).
+ */
+const oferenteGestionaElMatchingDe = async (t: Tx, duena: string, oferente: string): Promise<boolean> => {
+  const fila = rows(
+    await t.query(
+      `SELECT EXISTS (
+         SELECT 1
+           FROM organization gestora
+           JOIN organization d ON d.id = $2::uuid
+          WHERE gestora.id = $1::uuid
+            AND gestora.kind = 'operador'
+            AND gestora.id <> d.id
+            AND public.vt_misma_region_declarada(gestora.region, d.region)
+       ) AS propia`,
+      [oferente, duena],
+    ),
+  )[0];
+  return fila?.propia === true;
+};
+
+/** La marca de bitácora: la clave sólo viaja cuando el conflicto existió. */
+const marcaDeOfrecimientoPropio = (propia: boolean): Record<string, unknown> =>
+  propia ? { selfOffer: true } : {};
+
+/**
  * Corre `fn` sobre un desafío por el camino que corresponda: el propio, sin
  * alcance, o —sólo para un operador y sólo si no es suyo— el gestionado, con el
  * alcance de matching declarado. Ninguno de los dos: 404.
@@ -774,7 +837,11 @@ export const proponerCandidato = async (
       eventType: "MatchCandidateProposed",
       subjectType: "challenge",
       subjectId: challengeId,
-      detail: { disposition: String(input.origin), ...deQuienEsElDesafio(lado) },
+      detail: {
+        disposition: String(input.origin),
+        ...deQuienEsElDesafio(lado),
+        ...marcaDeOfrecimientoPropio(await esOfrecimientoPropio(t, lado.duena, capabilityId)),
+      },
     });
     return fila!;
   });
@@ -823,7 +890,10 @@ export const ponerEnShortlist = async (
       eventType: "MatchCandidateShortlisted",
       subjectType: "challenge",
       subjectId: String(actual.challenge_id ?? ""),
-      detail: deQuienEsElDesafio(lado),
+      detail: {
+        ...deQuienEsElDesafio(lado),
+        ...marcaDeOfrecimientoPropio(await esOfrecimientoPropio(t, lado.duena, String(actual.capability_id ?? ""))),
+      },
     });
     return fila!;
   });
@@ -1007,7 +1077,10 @@ export const invitar = async (
       eventType: "CollaborationInvitationSent",
       subjectType: "challenge",
       subjectId: String(actual.challenge_id ?? ""),
-      detail: deQuienEsElDesafio(lado),
+      detail: {
+        ...deQuienEsElDesafio(lado),
+        ...marcaDeOfrecimientoPropio(await esOfrecimientoPropio(t, lado.duena, String(actual.capability_id ?? ""))),
+      },
     });
     return fila!;
   });
@@ -1096,8 +1169,17 @@ export const responderInvitacion = async (
   // La nota es texto de una persona que acaba en una fila: texto o nada (#219).
   validarCampoDeTexto("note", nota);
 
-  const anotar = (t: Tx, fila: Row) =>
-    registrarEvento(t, ctx, {
+  const anotar = async (t: Tx, fila: Row) => {
+    // #384 (I-33, opción B): la marca de «la Secretaría Técnica es también la
+    // oferente» acompaña la respuesta. Quien responde una autoinvitación es el
+    // propio gestor; la oferente es la invitada, sellada en la invitación
+    // (0089), y la bitácora de quien responde —la del contexto— lleva el dato.
+    const propia = await oferenteGestionaElMatchingDe(
+      t,
+      String(fila.organization_id ?? ""),
+      String(fila.invited_organization_id ?? ""),
+    );
+    await registrarEvento(t, ctx, {
       eventType: "CollaborationInvitationAnswered",
       subjectType: "challenge",
       // Hasta la 0089 aquí iba el id del CANDIDATO bajo `subject_type =
@@ -1110,8 +1192,10 @@ export const responderInvitacion = async (
         // De qué lado vino, tal como QUEDÓ en la fila (lo devuelve el UPDATE):
         // no lo que este código cree haber escrito.
         respondedBy: ladoDeLaRespuesta(fila.responded_side),
+        ...marcaDeOfrecimientoPropio(propia),
       },
     });
+  };
 
   // 1. Es de mi organización: o me invité a mí misma, o no la respondo yo (I-19).
   const comoQuienInvita = await withTenantContext(tx, ctx, async (t) => {
@@ -1365,6 +1449,17 @@ export const listarCandidatos = async (
     // una capacidad que dejó de leer (una compartida que su dueña retiró). Es
     // la misma omisión, anterior a #351; abrirla cambia la pantalla de la
     // empresa, que hoy está en producción, y se decide aparte.
+    //
+    // LA MARCA DE OFRECIMIENTO PROPIO (#384, I-33, opción B; concilio del
+    // 15-10-2026). `offered_by_manager`: la capacidad del candidato es de la
+    // MISMA organización que gestiona el matching del desafío —la Secretaría
+    // Técnica es también la oferente—. Se calcula aquí, con la MISMA regla
+    // territorial de la 0095: el dueño de la capacidad es `operador`, declara
+    // la misma región que la dueña del desafío y no ES la dueña (quien
+    // gestiona su propio desafío no se marca a sí misma: allá la marca de
+    // «invitación a sí misma» es `invitationToOwnOrganization`). Visible y sin
+    // bloqueo: la empresa decide con ese dato en pantalla, y nada de esto
+    // cambia los 404/409 de siempre.
     return rows(
       await t.query(
         `SELECT mc.*, c.title AS capability_title, c.subject_type, o.legal_name,
@@ -1373,7 +1468,16 @@ export const listarCandidatos = async (
                 i.expires_at AS invitation_expires_at,
                 i.responded_side AS invitation_responded_side,
                 COALESCE(i.invited_organization_id = $2::uuid, false)
-                  AS invitation_to_own_organization
+                  AS invitation_to_own_organization,
+                EXISTS (
+                  SELECT 1
+                    FROM organization gestora
+                    JOIN organization duena ON duena.id = mc.organization_id
+                   WHERE gestora.id = c.organization_id
+                     AND gestora.kind = 'operador'
+                     AND gestora.id <> duena.id
+                     AND public.vt_misma_region_declarada(gestora.region, duena.region)
+                ) AS offered_by_manager
            FROM match_candidate mc
            LEFT JOIN capability c   ON c.id = mc.capability_id
            LEFT JOIN organization o ON o.id = c.organization_id

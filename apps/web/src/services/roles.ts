@@ -115,6 +115,29 @@ export function rolesQueSePuedenDar(
 }
 
 /**
+ * La bandeja de procesos de la región (#331) — quién la VE en navegación.
+ *
+ * La lee el gobierno regional: organismo del Estado (`organizationKind`
+ * `'estado'`) con el rol de su tipo (`gestor_regional`, I-3/I-4). La
+ * Secretaría Técnica (`operador`) gestiona el matching pero NO entra en esta
+ * fila (I-2, decisión del dueño del 13-10), y CORFO/SERCOTEC son `estado` que
+ * publica financiación y no observa: por eso el rol solo no basta, va atado al
+ * tipo igual que `canRegisterNeed` (#333).
+ *
+ * Mismo criterio que las demás reglas de este archivo: sin tipo conocido la
+ * respuesta es NO, y es «cortesía, no control» — la relación de observación
+ * vigente la exige el SERVIDOR (vive en la base); una organización `estado`
+ * sin relación verá la entrada, pedirá y recibirá 403 con la frase del API,
+ * que la pantalla enseña tal cual.
+ */
+export function puedeVerProcesosDeLaRegion(
+  role: string | undefined,
+  organizationKind: string | undefined | null,
+): boolean {
+  return role === 'gestor_regional' && organizationKind === 'estado';
+}
+
+/**
  * ¿Se SABE de qué tipo es la organización? — «tipo ausente» no es «tipo distinto».
  *
  * `canRegisterNeed` y `rolesQueSePuedenDar` responden «no» en los dos casos, y

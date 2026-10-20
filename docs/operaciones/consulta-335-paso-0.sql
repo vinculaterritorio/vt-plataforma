@@ -92,6 +92,15 @@
 --       que la 0113 crea (`ocupados` 0); y `vt_app_runtime` y quien actúa como
 --       él sin superusuario, BYPASSRLS ni membresía del propietario
 --       (`puerta_del_propietario` false en todas las filas).
+--   D13: 0116 (#331, I-10/I-34): la 0112 aplicada y exacta
+--       (`vt_empresas_que_observa` con el md5 de su cuerpo: `el_medido` true);
+--       nadie lleva ya el nombre que crea (`ocupados` 0: si es 1, la 0116 la
+--       reemplaza); las dos políticas por las que la función cuenta con el
+--       inquilino de la dueña, exactas (`el_medido` true); propietario y RLS de
+--       `challenge`, `match_candidate`, `collaboration_invitation` y
+--       `regional_observation` (habilitada y forzada) y `organization` (sin
+--       RLS). Informativo: relaciones de observación vigentes y desafíos
+--       publicados o cerrados con invitación (lo que se contaría).
 BEGIN READ ONLY;
 -- Sin superusuario ni BYPASSRLS, la RLS forzada esconde filas y cada recuento
 -- sale 0 sin error: un «0 cruzados» falso (CONTRA de #377, H-2). Con
@@ -458,4 +467,29 @@ SELECT 'D12 actúan como vt_app_runtime' AS que, r.rolname, r.rolsuper, r.rolbyp
         OR pg_has_role(r.oid, (SELECT relowner FROM pg_class WHERE oid = 'public.organization'::regclass), 'MEMBER'))
          AS puerta_del_propietario
   FROM miembros m JOIN pg_roles r ON r.oid = m.oid ORDER BY r.rolname;
+-- 0116 (D13, #331, I-10/I-34): lo que la 0116 exige antes de crear la función.
+SELECT 'D13 la regla de la 0112' AS que,
+       COALESCE(bool_and(NOT p.prosecdef AND p.provolatile = 's' AND md5(p.prosrc) = 'f7f50b40011504f425cda5f4540b063c'), false) AS el_medido
+  FROM pg_proc p WHERE p.oid = to_regprocedure('public.vt_empresas_que_observa()');
+SELECT 'D13 nombre que crea la 0116' AS que,
+       (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'vt_procesos_que_observa') AS ocupados;
+SELECT 'D13 políticas por las que cuenta' AS que, p.polname,
+       (p.polcmd IN ('*', 'r') AND p.polpermissive AND p.polroles = '{0}'::oid[]
+        AND pg_get_expr(p.polqual, p.polrelid) = '(organization_id = vt_current_org())') AS el_medido
+  FROM pg_policy p
+ WHERE (p.polrelid = 'public.challenge'::regclass AND p.polname = 'challenge_tenant_isolation')
+    OR (p.polrelid = 'public.collaboration_invitation'::regclass AND p.polname = 'collaboration_invitation_la_lee_su_duena')
+ ORDER BY 2;
+-- D13: propietario y RLS. Las cuatro primeras habilitadas y forzadas; `organization` sin RLS.
+-- Si alguna no es de vt_migrator, la 0116 va a mano como superusuario (§4.2).
+SELECT 'D13 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('challenge'), ('match_candidate'), ('collaboration_invitation'), ('regional_observation'), ('organization')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
+SELECT 'D13 relaciones de observación vigentes (informativo)' AS que, count(*) AS vigentes
+  FROM regional_observation WHERE revoked_at IS NULL;
+SELECT 'D13 desafíos publicados o cerrados con invitación (informativo)' AS que, count(DISTINCT c.id) AS desafios
+  FROM challenge c JOIN collaboration_invitation i ON i.challenge_id = c.id AND i.organization_id = c.organization_id
+ WHERE c.status IN ('published', 'closed') AND c.sent_to_matching_at IS NOT NULL;
 ROLLBACK;

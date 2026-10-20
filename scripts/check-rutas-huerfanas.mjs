@@ -85,6 +85,13 @@ export const SIN_PANTALLA = new Map([
     "#368 · la pantalla llama a la ruta por desafío (POST /challenges/:id/collaboration-invitations/actions/expire-overdue); " +
       "la global se conserva para una web desplegada antes de #368 —sin ella, su llamada daría 404— y su retiro lo decide el concilio",
   ],
+  /*
+   * #331 (19-10-2026): las dos rutas de la región observada tienen pantalla:
+   * `/procesos` (bandeja del gobierno regional) las llama por
+   * `listarProcesosObservados` y `obtenerProcesoObservado`
+   * (apps/web/src/services/procesos.ts). Se borran las dos declaraciones que
+   * las exceptuaban mientras la web de #331 no existía.
+   */
   [
     "GET /auth/callback",
     "vuelta del ingreso OIDC: la llama el navegador redirigido por el proveedor de identidad, no una pantalla",

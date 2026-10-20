@@ -71,6 +71,16 @@ const comoCandidato = (f: Row) => ({
    * el listado; en las respuestas de una acción va `false`.
    */
   invitationToOwnOrganization: f.invitation_to_own_organization === true,
+  /*
+   * #384 (I-33, opción B). La capacidad de este candidato es de la MISMA
+   * organización que gestiona el matching del desafío: «la Secretaría Técnica
+   * es también la oferente». Lo calcula el servidor en el listado, con la
+   * regla territorial de la 0095; la pantalla no lo deduce (ADR-026). Visible
+   * y sin bloqueo: la empresa decide con este dato en pantalla. Sólo lo trae
+   * el listado; en la respuesta de una acción va `null`, como
+   * `capabilityVisible`.
+   */
+  offeredByManager: typeof f.offered_by_manager === "boolean" ? f.offered_by_manager : null,
   createdAt: f.created_at,
 });
 

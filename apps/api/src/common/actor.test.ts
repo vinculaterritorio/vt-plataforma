@@ -144,7 +144,9 @@ describe("common/actor — esGobiernoRegional exige la relación de observación
       llamadas,
       query: async (sql: string) => {
         llamadas.push(sql);
-        return sql.includes("regional_observation") ? { rows: filas } : { rows: [] };
+        // La tabla de la 0112 existe (la ausencia se mide abajo, O-4 de #331).
+        if (sql.includes("to_regclass('public.regional_observation')")) return { rows: [{ existe: true }] };
+        return sql.includes("FROM regional_observation") ? { rows: filas } : { rows: [] };
       },
     };
   };
@@ -162,7 +164,7 @@ describe("common/actor — esGobiernoRegional exige la relación de observación
     const tx = txQueResponde([{ vigente: 1 }]);
     await esGobiernoRegional(tx, enEstado);
     expect(tx.llamadas[0]).toContain("set_config('vt.organization_id'");
-    const consulta = tx.llamadas.find((q) => q.includes("regional_observation")) ?? "";
+    const consulta = tx.llamadas.find((q) => q.includes("FROM regional_observation")) ?? "";
     expect(consulta).toContain("observer_organization_id = vt_current_org()");
     expect(consulta).toContain("revoked_at IS NULL");
   });
@@ -176,5 +178,49 @@ describe("common/actor — esGobiernoRegional exige la relación de observación
         expect(tx.llamadas, `${tipo} + ${rol}`).toEqual([]);
       }
     }
+  });
+});
+
+/**
+ * O-4 del CONTRA de #331: la 0112 va RETENIDA, así que el API puede correr
+ * sobre una base SIN `regional_observation`. El falso `Tx` se porta como
+ * PostgreSQL: consultar la tabla ausente lanza 42P01 y deja la transacción
+ * abortada (toda consulta posterior falla). Con la tabla ausente, la relación
+ * es «ninguna» y la transacción sigue sana.
+ */
+describe("common/actor — sin la tabla de la 0112, «sin relación» y nunca 500", () => {
+  const txSinLaTabla = () => {
+    let abortada = false;
+    const consultas: string[] = [];
+    return {
+      consultas,
+      get abortada() {
+        return abortada;
+      },
+      async query(sql: string) {
+        consultas.push(sql);
+        if (abortada) throw Object.assign(new Error("current transaction is aborted"), { code: "25P02" });
+        if (/to_regclass\('public\.regional_observation'\)/.test(sql)) return [{ existe: false }];
+        if (/\bFROM regional_observation\b/.test(sql)) {
+          abortada = true;
+          throw Object.assign(new Error('relation "regional_observation" does not exist'), { code: "42P01" });
+        }
+        return [];
+      },
+    };
+  };
+  const gore = ctx({ organizationKind: "estado", role: "gestor_regional" });
+
+  it("el gobierno regional sin la tabla: no observa, sin lanzar y sin abortar la transacción", async () => {
+    const tx = txSinLaTabla();
+    await expect(esGobiernoRegional(tx, gore)).resolves.toBe(false);
+    expect(tx.abortada, "la transacción quedó abortada").toBe(false);
+    expect(tx.consultas.some((q) => /\bFROM regional_observation\b/.test(q)), "consultó la tabla ausente").toBe(false);
+  });
+
+  it("control: si se consultara la tabla ausente, el falso Tx lanza 42P01 como la base", async () => {
+    const tx = txSinLaTabla();
+    await expect(tx.query("SELECT 1 FROM regional_observation")).rejects.toMatchObject({ code: "42P01" });
+    expect(tx.abortada).toBe(true);
   });
 });

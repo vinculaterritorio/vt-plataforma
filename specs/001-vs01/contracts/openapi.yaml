@@ -804,6 +804,48 @@ paths:
         "404": {description: "La organización no existe (o el id no es un uuid) — VT_NOT_FOUND", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "409": {description: "VT_CONFLICT: la organización no tiene una relación vigente; no hay nada que revocar", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /regional-observation/challenges:
+    get:
+      tags: [matching]
+      operationId: listRegionalObservedProcesses
+      summary: "Los procesos de la región que observa el gobierno regional, sólo con recuentos (#331, I-10 e I-34) — regional.observe"
+      x-vt-policy: regional.observe
+      description: >-
+        De cada desafío publicado o cerrado de una empresa de la región que el
+        gobierno regional observa (relación de observación vigente, #355),
+        enviado a matching y que llegó a invitación (I-10): título, estado,
+        región, fecha de publicación y de cierre, y cuántas invitaciones hay en
+        cada estado con small-N (k = 5 o más; una celda bajo k sale null, nunca
+        0, y el total sólo se publica si ninguna celda está suprimida). Sin
+        candidatos, sin nombres de organizaciones ni de capacidades, sin textos
+        (objetivo, alcance, motivo de cierre, mensajes, notas) y sin personas.
+        La base decide lo que sale (vt_procesos_que_observa, 0116) y no abre
+        ninguna fila de challenge, match_candidate ni collaboration_invitation.
+        Sólo lectura: gobernar un candidato o una invitación es match.manage
+        (403 para el gobierno regional). No deja evento en la bitácora.
+      responses:
+        "200": {description: "Los procesos, del más reciente al más antiguo (puede ser una lista vacía)", content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/RegionalObservedProcess"}}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.regional.observe"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /regional-observation/challenges/{id}:
+    get:
+      tags: [matching]
+      operationId: getRegionalObservedProcess
+      summary: "Un proceso de la región que observa el gobierno regional, sólo con recuentos (#331) — regional.observe"
+      x-vt-policy: regional.observe
+      description: >-
+        Lo mismo que el listado, para un desafío. Si no está entre los que el
+        gobierno regional cuenta (de otra región, de una organización que no es
+        empresa, en borrador o en revisión, sin invitación) responde 404 con el
+        mismo cuerpo que un id inexistente o malformado.
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      responses:
+        "200": {description: "El proceso", content: {application/json: {schema: {$ref: "#/components/schemas/RegionalObservedProcess"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.regional.observe"}
+        "404": {description: "No está entre los que se cuentan, no existe o el id no es un uuid — VT_NOT_FOUND, con el mismo mensaje en los tres casos", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/directory:
     get:
       tags: [admin]
@@ -6282,6 +6324,22 @@ paths:
         "429": {$ref: "#/components/responses/RateLimited"}
   /admin/organizations/{id}:
     parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    get:
+      tags: [admin]
+      operationId: getOrganizationAsAdmin
+      summary: Ficha completa de una organización para quien administra la plataforma (sin contexto de inquilino)
+      description: Misma forma de respuesta que `GET /organizations/{id}` (la ficha pública), pero bajo `platform.admin` y sin exigir contexto activo — quien administra sin membresías no tiene ninguno que activar (#392). Va aquí y no como excepción de alcance en la ruta pública porque la edición y la observación regional de la misma ficha ya viven bajo `/admin/organizations/{id}`.
+      x-vt-policy: platform.admin
+      responses:
+        "200":
+          description: Ficha (OrganizationProfile)
+          content: {application/json: {schema: {$ref: "#/components/schemas/OrganizationProfile"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
+        "404":
+          description: No está en el directorio o el id no es uuid — VT_NOT_FOUND
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
     patch:
       tags: [admin]
       operationId: updateOrganizationAsAdmin
@@ -6658,6 +6716,9 @@ components:
     Forbidden.platform.admin:
       description: Sin capacidad de plataforma — VT_AUTH_FORBIDDEN
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+    Forbidden.regional.observe:
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. #331: la vista es del gobierno regional, un organismo del Estado (kind estado) con el rol gestor_regional Y con una relación de observación vigente (#355); cualquier otro contexto —una empresa, una universidad, la Secretaría Técnica, CORFO u otro organismo del Estado sin relación, o uno con la relación revocada— recibe VT_AUTH_FORBIDDEN con la misma frase. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+      content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.project.create:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `project.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -6940,6 +7001,29 @@ components:
       properties:
         current: {allOf: [{$ref: "#/components/schemas/RegionalObservation"}], nullable: true, description: "La relación vigente; null si no observa"}
         declaredRegion: {type: string, nullable: true, description: "organization.region sin espacios de borde; null si no declara región (otorgar respondería 409)"}
+    RegionalObservedProcess:
+      type: object
+      additionalProperties: false
+      required: [challengeId, title, status, region, publishedAt, closedAt, invitations]
+      description: "#331 (0116, I-10 e I-34): un proceso que cuenta el gobierno regional. Sin candidatos, nombres de organizaciones o capacidades, textos ni personas"
+      properties:
+        challengeId: {type: string, format: uuid}
+        title: {type: string}
+        status: {type: string, enum: [published, closed]}
+        region: {type: string, nullable: true, description: "La región que declara la empresa dueña (la observada)"}
+        publishedAt: {type: string, format: date-time, nullable: true, description: "Cuándo se envió a matching"}
+        closedAt: {type: string, format: date-time, nullable: true}
+        invitations:
+          type: object
+          additionalProperties: false
+          required: [enviada, aceptada, rechazada, expirada, total]
+          description: "Recuentos de invitaciones por estado con small-N (k = 5 o más): null = suprimido, existe y no se dice cuánto; nunca 0 por vacío. El total sólo sale si alcanza k y NINGUNA celda está suprimida (con el total y la cota k−1 de cada escondida se reconstruirían)"
+          properties:
+            enviada: {type: integer, nullable: true, minimum: 5}
+            aceptada: {type: integer, nullable: true, minimum: 5}
+            rechazada: {type: integer, nullable: true, minimum: 5}
+            expirada: {type: integer, nullable: true, minimum: 5}
+            total: {type: integer, nullable: true, minimum: 5}
     ChallengeDraftInput:
       type: object
       properties:
@@ -7705,6 +7789,11 @@ components:
           type: boolean
           readOnly: true
           description: "true si la última invitación de este candidato es una que la organización activa se hizo a sí misma (la capacidad es suya): ahí es también la invitada, y es la única invitación que responde desde esta lista, en POST /collaboration-invitations/{id}/actions/respond, como invitada. Por las demás responde la otra organización (I-19, #357: quien invita recibe 403). false si la invitación es a otra organización o si no hay invitación. Sale de invited_organization_id, que sella el motor al invitar. «Sí misma» es la organización que LEE la lista (#352): para la Secretaría Técnica que lee los candidatos del desafío de otra organización (0095, #351) una invitación de la dueña a sí misma es false —la responde la dueña—, y sólo es true si la invitada es la propia Secretaría Técnica. Lo trae GET /challenges/{id}/candidates; en las respuestas de una acción sobre el candidato va false"
+        offeredByManager:
+          type: boolean
+          nullable: true
+          readOnly: true
+          description: "Sólo en el listado; en las respuestas de una acción sobre el candidato va null (#384, I-33, opción B; concilio del 15-10-2026). true si la capacidad de este candidato es de la MISMA organización que gestiona el matching del desafío —la Secretaría Técnica es también la oferente—: el dueño de la capacidad es operador, declara la misma región que la dueña del desafío y no es la dueña (regla territorial de la 0095). Lo calcula el servidor; la pantalla no lo deduce. Visible y sin bloqueo: la empresa decide con este dato en pantalla, y ninguna acción de la fila cambia. Para quien gestiona su propio desafío es false aunque la capacidad sea suya: allí «invitación a sí misma» es invitationToOwnOrganization"
         createdAt: {type: string, format: date-time}
     CollaborationInvitation:
       type: object

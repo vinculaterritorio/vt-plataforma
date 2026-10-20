@@ -780,6 +780,73 @@ describe("ChallengeMatching — #352, la empresa en lectura", () => {
   });
 });
 
+/*
+ * #384 (I-33, opción B; concilio del 15-10-2026). El conflicto de la Secretaría
+ * Técnica oferente se hace visible: la marca «Propuesta por la propia
+ * Secretaría Técnica, que es también la oferente» acompaña al candidato cuya
+ * capacidad es de quien gestiona el matching. La pinta quien gestiona y la
+ * empresa que decide; sin el dato del servidor (`offeredByManager`) no se
+ * dice nada.
+ */
+describe("ChallengeMatching — #384, la marca de la Secretaría Técnica oferente", () => {
+  const propia = cand({
+    id: "c-propia",
+    capabilityTitle: "Mesa técnica regional",
+    status: "en_shortlist",
+    shortlistedAt: "2026-10-15T12:00:00.000Z",
+    offeredByManager: true,
+  });
+  const ajena = cand({
+    id: "c-ajena",
+    capabilityTitle: "Laboratorio de poscosecha",
+    status: "en_shortlist",
+    shortlistedAt: "2026-10-15T12:00:00.000Z",
+    offeredByManager: false,
+  });
+
+  it("la empresa en lectura ve la marca en el candidato propio de la Secretaría Técnica", async () => {
+    candidatos.mockResolvedValue([propia, ajena] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    const fila = await screen.findByTestId("cand-c-propia");
+    expect(
+      within(fila).getByText(/Propuesta por la propia Secretaría Técnica, que es también la oferente/),
+    ).toBeDefined();
+    // Y no la ve en el de capacidad ajena.
+    expect(within(screen.getByTestId("cand-c-ajena")).queryByText(/también la oferente/)).toBeNull();
+  });
+
+  it("sin el dato —un API anterior— no se dice nada", async () => {
+    candidatos.mockResolvedValue([ajena] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    await screen.findByTestId("cand-c-ajena");
+    expect(screen.queryByText(/también la oferente/)).toBeNull();
+  });
+
+  it("quien gestiona la ve igual al proponer y al invitar: la calcula el servidor para quien lee", async () => {
+    candidatos.mockResolvedValue([propia] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    const fila = await screen.findByTestId("cand-c-propia");
+    expect(
+      within(fila).getByText(/Propuesta por la propia Secretaría Técnica, que es también la oferente/),
+    ).toBeDefined();
+  });
+
+  it("la marca no bloquea las acciones de la fila", async () => {
+    candidatos.mockResolvedValue([propia] as never);
+    render(<ChallengeMatching challengeId="ch-1" modo="gestion" />);
+    const fila = await screen.findByTestId("cand-c-propia");
+    expect(within(fila).getByText(/también la oferente/)).toBeDefined();
+    expect(within(fila).getByRole("button", { name: "Invitar a colaborar" })).toBeDefined();
+  });
+
+  it("axe sin violaciones con la marca pintada", async () => {
+    candidatos.mockResolvedValue([propia] as never);
+    const { container } = render(<ChallengeMatching challengeId="ch-1" modo="lectura" />);
+    await screen.findByTestId("cand-c-propia");
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
 describe("ChallengeMatching — #352, quien gestiona tiene la herramienta completa", () => {
   it("ve propuestos, lista corta y descartados, con sus acciones y el buscador", async () => {
     candidatos.mockResolvedValue([

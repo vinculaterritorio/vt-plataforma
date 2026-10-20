@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canManageCapabilities, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed, rolesQueSePuedenDar, seConoceElTipo, TIPO_SIN_COMPROBAR, SIN_ROLES_QUE_DAR } from "./roles";
+import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canManageCapabilities, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed, rolesQueSePuedenDar, seConoceElTipo, TIPO_SIN_COMPROBAR, SIN_ROLES_QUE_DAR, puedeVerProcesosDeLaRegion } from "./roles";
 
 describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   it("mapea los tres ids del catálogo", () => {
@@ -221,6 +221,33 @@ describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
       "sin tipo fiable (%j) no se ofrece la gestión, aunque el rol sea el debido",
       (tipo) => {
         expect(canManageCapabilities("gestor_institucional", tipo)).toBe(false);
+      },
+    );
+  });
+
+  describe("puedeVerProcesosDeLaRegion — la bandeja del gobierno regional (#331)", () => {
+    it("gestor regional en un organismo del Estado: sí", () => {
+      expect(puedeVerProcesosDeLaRegion("gestor_regional", "estado")).toBe(true);
+    });
+
+    it("el MISMO rol en la Secretaría Técnica (operador): no — no entra en esa fila (I-2)", () => {
+      expect(puedeVerProcesosDeLaRegion("gestor_regional", "operador")).toBe(false);
+    });
+
+    it.each(["empresa", "universidad"])("gestor regional en %s: no", (tipo) => {
+      expect(puedeVerProcesosDeLaRegion("gestor_regional", tipo)).toBe(false);
+    });
+
+    it("ningún otro rol, tampoco en un organismo del Estado", () => {
+      expect(puedeVerProcesosDeLaRegion("representante_empresarial", "estado")).toBe(false);
+      expect(puedeVerProcesosDeLaRegion("gestor_institucional", "estado")).toBe(false);
+      expect(puedeVerProcesosDeLaRegion(undefined, "estado")).toBe(false);
+    });
+
+    it.each([undefined, null, "", "Estado", "estado "])(
+      "sin tipo fiable (%j) no se ofrece la entrada, aunque el rol sea el debido",
+      (tipo) => {
+        expect(puedeVerProcesosDeLaRegion("gestor_regional", tipo)).toBe(false);
       },
     );
   });
