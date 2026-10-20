@@ -105,6 +105,43 @@ export interface RegionalObservedProcess {
   };
 }
 
+/** #332 pieza C (0117): las métricas de la vista territorial (6.5). */
+export type TerritorialMetricId = "M-03" | "M-04" | "M-05";
+
+/**
+ * #332 pieza C (0117, I-11 y propuesta I-35): una celda del agregado del
+ * territorio (OpenAPI §TerritorialIndicatorCell). `valor`, `nOrganizaciones` y
+ * `nCasos` son `null` cuando la celda está suprimida —bajo k de organizaciones
+ * o de casos, por complemento, o sin ningún caso—: nunca 0 por vacío.
+ */
+export interface TerritorialIndicatorCell {
+  metrica: TerritorialMetricId;
+  /** Código CUT de la región del catálogo; `null` = «Sin ubicar» (sin comuna). */
+  regionCodigo: string | null;
+  /** Nombre corto de la región del catálogo, o «Sin ubicar». */
+  region: string;
+  /** Mes calendario en UTC, `YYYY-MM`. */
+  mes: string;
+  /** M-03 y M-04: recuento; M-05: porcentaje con un decimal. `null` = suprimida. */
+  valor: number | null;
+  nOrganizaciones: number | null;
+  nCasos: number | null;
+  suprimida: boolean;
+}
+
+/** #332 pieza C: `GET /regional-observation/indicators`. */
+export interface TerritorialIndicators {
+  kind: "territorial";
+  propuesta: true;
+  aviso: string;
+  /** De quién es la vista: el gobierno regional (con la región que observa) o la plataforma. */
+  ambito: { tipo: "observacion"; region: string } | { tipo: "plataforma"; region: null };
+  umbralSmallN: number;
+  ventana: { tipo: "meses"; desde: string; hasta: string; meses: number };
+  metricas: { id: TerritorialMetricId; nombre: string; unidad: "necesidades" | "desafios" | "porcentaje"; definicion: string }[];
+  celdas: TerritorialIndicatorCell[];
+}
+
 export interface NeedDraftInput {
   title?: string;
   description?: string;

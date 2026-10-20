@@ -846,6 +846,37 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden.regional.observe"}
         "404": {description: "No está entre los que se cuentan, no existe o el id no es un uuid — VT_NOT_FOUND, con el mismo mensaje en los tres casos", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /regional-observation/indicators:
+    get:
+      tags: [indicators]
+      operationId: getTerritorialIndicators
+      summary: "Las cifras del territorio —M-03, M-04 y M-05 por mes y región del catálogo— en celdas con small-N (#332 pieza C, 0117) — regional.analytics.view"
+      x-vt-policy: regional.analytics.view
+      description: >-
+        El agregado del territorio de la interina I-11. Lo ve el gobierno
+        regional —organismo del Estado con el rol gestor_regional Y relación de
+        observación vigente (#355, 0112)—, con su región y «Sin ubicar», y quien
+        administra la plataforma, por su camino y sin contexto (aunque tenga una
+        organización activa), con las 16 regiones y «Sin ubicar». Los últimos 12
+        meses calendario (UTC), el en curso incluido. La región de una celda es
+        la de la comuna del catálogo (CUT) de la necesidad; el desafío toma la
+        de su necesidad, y el directo o la necesidad sin comuna van a «Sin
+        ubicar». Universo: las empresas (las que observa el gobierno regional:
+        las que declaran su región). Una celda se publica sólo con k o más
+        organizaciones Y k o más casos (k = 5 o más, P-16), y dentro de cada
+        métrica y mes se esconde además la menor publicable mientras quede una
+        sola escondida o las escondidas sumen menos de k (complemento); una
+        celda escondida, o sin ningún caso, sale con valor, nOrganizaciones y
+        nCasos null y suprimida true: nunca 0. n se cuenta en la base desde las
+        necesidades y los desafíos, nunca desde el sampleSize declarado de una
+        medición. Fórmulas PROPUESTA (P-03): no es resultado atribuible. Ni
+        nombres ni identificadores de organizaciones. Sólo lectura; no deja
+        evento en la bitácora.
+      responses:
+        "200": {description: "Las celdas, por métrica, región (de norte a sur, «Sin ubicar» al final) y mes", content: {application/json: {schema: {$ref: "#/components/schemas/TerritorialIndicators"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.regional.analytics.view"}
+        "429": {$ref: "#/components/responses/RateLimited"}
   /admin/persons/directory:
     get:
       tags: [admin]
@@ -5559,7 +5590,7 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403":
-          description: "El indicador es de nivel plataforma: no se publica desde una sesión con contexto — VT_AUTH_FORBIDDEN (lo lanza el servicio). Sin contexto de organización activo — VT_CONTEXT_INVALID. `indicator.record` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
+          description: "El indicador es de nivel plataforma: no se publica desde una sesión con contexto — VT_AUTH_FORBIDDEN (lo lanza el servicio). Sin contexto de organización activo — VT_CONTEXT_INVALID. `indicator.record` no distingue roles, pero sí el TIPO de organización: un organismo del Estado (kind estado: el gobierno regional, con o sin relación de observación, CORFO, SERCOTEC) observa las cifras y no registra mediciones — VT_AUTH_FORBIDDEN (#332, pregunta 6.4, propuesta I-35). Empresa, universidad y operador registran las suyas. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "404":
           description: No existe un indicador con ese código — VT_NOT_FOUND
@@ -6744,7 +6775,7 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. #331: la vista es del gobierno regional, un organismo del Estado (kind estado) con el rol gestor_regional Y con una relación de observación vigente (#355); cualquier otro contexto —una empresa, una universidad, la Secretaría Técnica, CORFO u otro organismo del Estado sin relación, o uno con la relación revocada— recibe VT_AUTH_FORBIDDEN con la misma frase. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.regional.analytics.view:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. #332 (I-11): el agregado del territorio —la comparación entre organizaciones de M10 y el conteo por región de GET /network/by-region— es del gobierno regional, un organismo del Estado (kind estado) con el rol gestor_regional Y con una relación de observación vigente (#355, 0112), y de quien administra la plataforma, que también necesita un contexto activo (sin él, VT_CONTEXT_INVALID, no VT_AUTH_FORBIDDEN). Cualquier otro contexto —una empresa, una universidad, la Secretaría Técnica, CORFO u otro organismo del Estado sin relación o con la relación revocada— recibe VT_AUTH_FORBIDDEN con la misma frase que regional.observe. Las cifras de la propia organización (snapshot, serie, agregado) siguen siendo de cualquier membresía: I-1 conserva lo de cada uno sobre lo suyo."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. #332 (I-11): el agregado del territorio —la comparación entre organizaciones de M10, el conteo por región de GET /network/by-region y las cifras de GET /regional-observation/indicators (#332 pieza C)— es del gobierno regional, un organismo del Estado (kind estado) con el rol gestor_regional Y con una relación de observación vigente (#355, 0112), y de quien administra la plataforma, que también necesita un contexto activo (sin él, VT_CONTEXT_INVALID, no VT_AUTH_FORBIDDEN). Cualquier otro contexto —una empresa, una universidad, la Secretaría Técnica, CORFO u otro organismo del Estado sin relación o con la relación revocada— recibe VT_AUTH_FORBIDDEN con la misma frase que regional.observe. Las cifras de la propia organización (snapshot, serie, agregado) siguen siendo de cualquier membresía: I-1 conserva lo de cada uno sobre lo suyo."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.project.create:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `project.create` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -7051,6 +7082,58 @@ components:
             rechazada: {type: integer, nullable: true, minimum: 5}
             expirada: {type: integer, nullable: true, minimum: 5}
             total: {type: integer, nullable: true, minimum: 5}
+    TerritorialIndicatorCell:
+      type: object
+      additionalProperties: false
+      required: [metrica, regionCodigo, region, mes, valor, nOrganizaciones, nCasos, suprimida]
+      description: "#332 pieza C (0117): una celda del agregado del territorio. Escondida (bajo k de organizaciones o de casos, por complemento, o sin ningún caso): valor, nOrganizaciones y nCasos null y suprimida true; nunca 0 por vacío"
+      properties:
+        metrica: {type: string, enum: [M-03, M-04, M-05]}
+        regionCodigo: {type: string, nullable: true, pattern: "^[0-9]{2}$", description: "Código CUT de la región del catálogo; null = «Sin ubicar» (sin comuna)"}
+        region: {type: string, description: "Nombre corto de la región del catálogo, o «Sin ubicar»"}
+        mes: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$", description: "Mes calendario en UTC"}
+        valor: {type: number, nullable: true, description: "M-03 y M-04: recuento (5 o más); M-05: porcentaje con un decimal, que puede ser 0 de verdad (k o más necesidades y ninguna convertida). null = suprimida"}
+        nOrganizaciones: {type: integer, nullable: true, minimum: 5, description: "Organizaciones que aportan casos a la celda"}
+        nCasos: {type: integer, nullable: true, minimum: 5, description: "Necesidades (M-03 y M-05) o desafíos (M-04) de la celda, contados en la base"}
+        suprimida: {type: boolean}
+    TerritorialIndicators:
+      type: object
+      additionalProperties: false
+      required: [kind, propuesta, aviso, ambito, umbralSmallN, ventana, metricas, celdas]
+      description: "#332 pieza C (0117, I-11 y propuesta I-35): GET /regional-observation/indicators"
+      properties:
+        kind: {type: string, enum: [territorial]}
+        propuesta: {type: boolean, enum: [true], description: "Fórmulas PROPUESTA (P-03): no es resultado atribuible"}
+        aviso: {type: string}
+        ambito:
+          type: object
+          additionalProperties: false
+          required: [tipo, region]
+          properties:
+            tipo: {type: string, enum: [observacion, plataforma]}
+            region: {type: string, nullable: true, description: "La región que fija la relación de observación; null en la plataforma"}
+        umbralSmallN: {type: integer, minimum: 5, description: "El k con el que se suprimió, para que la pantalla diga «menos de k»"}
+        ventana:
+          type: object
+          additionalProperties: false
+          required: [tipo, desde, hasta, meses]
+          properties:
+            tipo: {type: string, enum: [meses]}
+            desde: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$"}
+            hasta: {type: string, pattern: "^[0-9]{4}-[0-9]{2}$"}
+            meses: {type: integer, minimum: 1, maximum: 24}
+        metricas:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, nombre, unidad, definicion]
+            properties:
+              id: {type: string, enum: [M-03, M-04, M-05]}
+              nombre: {type: string}
+              unidad: {type: string, enum: [necesidades, desafios, porcentaje]}
+              definicion: {type: string}
+        celdas: {type: array, items: {$ref: "#/components/schemas/TerritorialIndicatorCell"}}
     ChallengeDraftInput:
       type: object
       properties:

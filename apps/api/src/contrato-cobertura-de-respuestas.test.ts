@@ -122,17 +122,25 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         manda la que imprima.
  */
 /*
- *   207 · 19-10-2026 (#332): SUBE con una operación nueva, `GET /network/by-region`
- *         (`getNetworkByRegion`, que #407 sacó de `GET /network`), validada con
- *         filas por `network-http.test.ts` y `analitica-territorial-http.test.ts`.
- *         Y vuelve a validarse `GET /indicators/definitions/{code}/comparison`
- *         (`compareIndicatorAcrossOrganizations`): desde #407 ninguna prueba
- *         recibía su 200 —todas pedían con una membresía común, que recibe 403— y
- *         en `origin/main` quedaba «fuera»; ahora la piden el gobierno regional y
- *         la plataforma con contexto, con una fila. De 218: 207 + 6 + 5. MEDIDO
- *         en la corrida completa de la rama `claude/332-cobertura-por-rol`.
+ *   207 · 19-10-2026 (#332 pieza C, 0117): SUBE con una operación nueva,
+ *         `GET /regional-observation/indicators` (`getTerritorialIndicators`),
+ *         las cifras del territorio en celdas con small-N; validada con filas
+ *         por `gobierno-regional-cuenta-las-cifras-http.test.ts`. De 218:
+ *         207 + 6 + 5. DERIVADO de la cifra anterior; si la corrida completa
+ *         imprime otra, manda la que imprima.
  */
-const VALIDADAS = 207;
+/*
+ *   207 · 19-10-2026 (#332, en la rama, antes de mezclar la pieza C): SUBE con
+ *         `GET /network/by-region` (`getNetworkByRegion`) y vuelve a validar
+ *         `GET /indicators/definitions/{code}/comparison`. De 218: 207 + 6 + 5.
+ *         MEDIDO en la corrida completa de `claude/332-cobertura-por-rol`.
+ */
+/*
+ *   208 · 20-10-2026: al mezclar esa rama con main. Las dos habían subido
+ *         206→207 por operaciones distintas (`getNetworkByRegion` y
+ *         `getTerritorialIndicators`). Juntas: 208 + 6 + 5 = 219.
+ */
+const VALIDADAS = 208;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;
