@@ -79,6 +79,15 @@ describe("IndicatorCatalog", () => {
     expect(within(fila).queryByText(/sin firmar|no acordada/i)).toBeNull();
   });
 
+  it("una retirada se dice retirada: ni propuesta ni acordada (0114)", async () => {
+    definiciones.mockResolvedValue([def({ status: "retirada" }) as never]);
+    render(<IndicatorCatalog />);
+
+    const fila = await screen.findByTestId("ind-M-03");
+    expect(within(fila).getByText(/retirada/i)).toBeDefined();
+    expect(within(fila).queryByText(/sin firmar|acordada/i)).toBeNull();
+  });
+
   it("una acordada lo dice EN POSITIVO, no por la ausencia del aviso", async () => {
     // Distinguirlas por lo que NO pone obliga a tener las dos tarjetas delante:
     // con una sola a la vista, «sin distintivo» tanto puede ser «acordada» como
