@@ -423,6 +423,29 @@ describe('la cuenta propia y la seguridad de la plataforma', () => {
     expect(dentro).not.toContain('/cuenta');
   });
 
+  it('la firma de indicadores (#314 G4c) sólo la ve quien el guard deja firmar: platform.admin', () => {
+    sesion = GESTORA;
+    const { unmount } = render(<SideNav />);
+    // Ni con contexto ni con rol de gestión: firmar es de plataforma.
+    expect(destinos()).not.toContain('/admin/indicadores');
+    unmount();
+
+    sesion = { ...GESTORA, platformAdmin: true };
+    render(<SideNav />);
+    const encabezado = within(nav())
+      .getAllByRole('heading', { level: 2 })
+      .find((h) => h.textContent === 'Plataforma');
+    const dentro = [...encabezado!.parentElement!.querySelectorAll('a')].map((a) =>
+      a.getAttribute('href'),
+    );
+    expect(dentro).toContain('/admin/indicadores');
+    // Con las de operar, antes de las de observar.
+    expect(dentro.indexOf('/admin/indicadores')).toBeLessThan(dentro.indexOf('/admin/seguridad'));
+    expect(
+      screen.getAllByRole('link', { name: 'Firma de indicadores' })[0]!.getAttribute('href'),
+    ).toBe('/admin/indicadores');
+  });
+
   it('sin contexto activo la cuenta sigue estando: no depende de hasTenant', () => {
     sesion = SIN_CONTEXTO;
     render(<SideNav />);

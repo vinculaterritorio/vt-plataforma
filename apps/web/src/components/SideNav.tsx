@@ -109,6 +109,7 @@ import {
   Plus,
   Settings,
   ShieldCheck,
+  Signature,
   Target,
   UserCheck,
   UserCog,
@@ -400,6 +401,15 @@ export function SideNav({
               label: 'Organizaciones',
               icono: Building2,
               match: (p: string) => p.startsWith('/admin/organizations'),
+            },
+            {
+              // #314 G4c: firmar la fórmula de un indicador es `platform.admin`
+              // (la fórmula acordada lo es para todo el ecosistema). Va con
+              // las de operar, antes de las de observar.
+              href: '/admin/indicadores',
+              label: 'Firma de indicadores',
+              icono: Signature,
+              match: (p: string) => p.startsWith('/admin/indicadores'),
             },
             {
               href: '/admin',
