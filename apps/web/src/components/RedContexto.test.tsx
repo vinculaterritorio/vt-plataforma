@@ -61,7 +61,6 @@ describe("RedContexto", () => {
         { id: "b", nombre: "Agrícola Las Vegas", kind: "empresa", region: "Ñuble" },
       ],
       edges: [{ desde: "a", hasta: "b", tipo: "convenio" }],
-      byRegion: [{ region: "Ñuble", total: 2 }],
     });
     render(<RedContexto />);
 
@@ -79,14 +78,14 @@ describe("RedContexto", () => {
   it("mientras carga, lo dice; no pinta un lienzo a medias", async () => {
     // Promesa que resolvemos NOSOTROS: deja ver el estado de carga sin dejarla
     // colgada al desmontar (una promesa infinita cuelga el teardown).
-    let resolver!: (r: { nodes: []; edges: []; byRegion: [] }) => void;
+    let resolver!: (r: { nodes: []; edges: [] }) => void;
     red.mockReturnValue(new Promise((r) => (resolver = r)));
     render(<RedContexto />);
 
     expect(screen.getByText(/cargando/i)).toBeDefined();
     expect(screen.queryByRole("img")).toBeNull();
 
-    resolver({ nodes: [], edges: [], byRegion: [] });
+    resolver({ nodes: [], edges: [] });
     await waitFor(() => expect(screen.queryByText(/cargando/i)).toBeNull());
   });
 
@@ -103,7 +102,7 @@ describe("RedContexto", () => {
    */
 
   it("sin vínculos, el grafo dice que no hay red y la coropleta sigue mostrando el país en cero", async () => {
-    red.mockResolvedValue({ nodes: [], edges: [], byRegion: [] });
+    red.mockResolvedValue({ nodes: [], edges: [] });
     render(<RedContexto />);
     await waitFor(() => expect(screen.getByText(/todav[íi]a no hay v[íi]nculos/i)).toBeDefined());
     // La coropleta sí se pinta (las 16 regiones en cero es información).
@@ -120,7 +119,6 @@ describe("RedContexto", () => {
         { id: "b", nombre: "Agrícola", kind: "empresa", region: "Ñuble" },
       ],
       edges: [{ desde: "a", hasta: "b", tipo: "convenio" }],
-      byRegion: [{ region: "Ñuble", total: 2 }],
       totalVinculos: 250,
       truncado: true,
     });
@@ -134,7 +132,6 @@ describe("RedContexto", () => {
     red.mockResolvedValue({
       nodes: [{ id: "a", nombre: "U", kind: "universidad", region: "Ñuble" }],
       edges: [],
-      byRegion: [],
       totalVinculos: 0,
       truncado: false,
     });
@@ -152,10 +149,6 @@ describe("RedContexto", () => {
         { id: "b", nombre: "U del Biobío", kind: "universidad", region: "Biobío" },
       ],
       edges: [{ desde: "a", hasta: "b", tipo: "convenio" }],
-      byRegion: [
-        { region: "Ñuble", total: 1 },
-        { region: "Biobío", total: 1 },
-      ],
     });
     render(<RedContexto />);
     await waitFor(() => expect(screen.getAllByRole("img").length).toBe(2));
@@ -199,10 +192,6 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
       { desde: "a", hasta: "b", tipo: "convenio" as const },
       { desde: "a", hasta: "c", tipo: "proyecto" as const },
     ],
-    byRegion: [
-      { region: "Ñuble", total: 2 },
-      { region: "Biobío", total: 1 },
-    ],
   };
 
   it("la cabecera cuenta organizaciones, vínculos y regiones con red", async () => {
@@ -232,11 +221,11 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
    * nodos, así que pasa con las dos derivaciones. Éste las separa a propósito.
    */
   it("con organizaciones en el mapa pero sin vínculos, NO hay regiones con red", async () => {
-    red.mockResolvedValue({
-      nodes: [],
-      edges: [],
+    territorio.mockResolvedValue({
       byRegion: [{ region: "Ñuble", total: 3 }],
+      umbralSmallN: 5,
     });
+    red.mockResolvedValue({ nodes: [], edges: [] });
     render(<RedContexto />);
 
     const cifras = await screen.findByRole("list", { name: /cifras de la red/i });
@@ -257,12 +246,15 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
         { id: "b", nombre: "Agrícola Las Vegas", kind: "empresa", region: "Ñuble" },
       ],
       edges: [{ desde: "a", hasta: "b", tipo: "convenio" as const }],
+    });
+    territorio.mockResolvedValue({
       byRegion: [
         { region: "Ñuble", total: 9 },
         { region: "Biobío", total: 4 },
         { region: "Maule", total: 2 },
         { region: "Araucanía", total: 1 },
       ],
+      umbralSmallN: 5,
     });
     render(<RedContexto />);
 
@@ -289,7 +281,7 @@ describe("RedContexto · las cifras de la pantalla salen del dato", () => {
   });
 
   it("sin vínculos no inventa un «más conectado»", async () => {
-    red.mockResolvedValue({ nodes: [], edges: [], byRegion: [] });
+    red.mockResolvedValue({ nodes: [], edges: [] });
     render(<RedContexto />);
 
     const pie = await screen.findByRole("list", { name: /lectura de la red/i });
@@ -316,10 +308,6 @@ describe("RedContexto · recortada, no deriva cifras de la muestra", () => {
       { desde: "a", hasta: "b", tipo: "convenio" as const },
       { desde: "a", hasta: "c", tipo: "proyecto" as const },
       { desde: "b", hasta: "c", tipo: "convenio" as const },
-    ],
-    byRegion: [
-      { region: "Ñuble", total: 9 },
-      { region: "Biobío", total: 7 },
     ],
     totalVinculos: 250,
     truncado: true,
@@ -405,7 +393,6 @@ describe('RedContexto · el recorte se deduce, no se cree', () => {
         { id: 'b', nombre: 'Otra', kind: 'empresa', region: 'Ñuble' },
       ],
       edges: [{ desde: 'a', hasta: 'b', tipo: 'convenio' as const }],
-      byRegion: [{ region: 'Ñuble', total: 2 }],
       totalVinculos: 9, // el API dice que hay nueve y manda una
     });
     render(<RedContexto />);
@@ -419,7 +406,6 @@ describe('RedContexto · el recorte se deduce, no se cree', () => {
         { id: 'b', nombre: 'Otra', kind: 'empresa', region: 'Ñuble' },
       ],
       edges: [{ desde: 'a', hasta: 'b', tipo: 'convenio' as const }],
-      byRegion: [{ region: 'Ñuble', total: 2 }],
       totalVinculos: 1,
     });
     render(<RedContexto />);
