@@ -1,0 +1,194 @@
+/*
+ * CifrasDelTerritorio — el agregado territorial (#332 pieza D). Sólo tokens de
+ * tokens.css: ni literales de color ni primitivos. Nada se anima: ni la
+ * entrada de filas, ni las cifras, ni el reemplazo de la carga por la tabla.
+ *
+ * Responsive declarado:
+ *  · 1440 y 1024: la tabla cabe entera (región + 12 meses).
+ *  · 390: la tabla se desplaza en horizontal dentro de su propio contenedor
+ *    (`.desplazable`), que recibe el foco con `vt-focus-inset`; la columna de
+ *    región queda fija a la izquierda para no perder de qué fila se lee.
+ */
+
+.contenedor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+}
+
+.encabezado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-left: var(--vt-border-thick) solid var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-surface);
+}
+
+/* El rótulo PROPUESTA va con el aviso del API al lado: texto, no sólo color. */
+.rotulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--vt-space-sm);
+  margin: 0;
+  color: var(--vt-sem-text-primary);
+  font-size: var(--vt-type-body);
+}
+
+.ficha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-md) var(--vt-space-2xl);
+  margin: 0;
+}
+
+.ficha > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-hair);
+  max-width: 48ch;
+}
+
+.ficha dt {
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.ficha dd {
+  margin: 0;
+  color: var(--vt-sem-text-primary);
+}
+
+.leyenda {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  max-width: 72ch;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.leyenda p {
+  margin: 0;
+}
+
+.metrica {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+.tituloMetrica {
+  margin: 0;
+  font-size: var(--vt-type-lead);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.definicion {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.desplazable {
+  overflow-x: auto;
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-surface);
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--vt-type-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.caption {
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  text-align: left;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+  caption-side: top;
+}
+
+.tabla th,
+.tabla td {
+  padding: var(--vt-density-cell-y) var(--vt-density-cell-x);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  white-space: nowrap;
+}
+
+.tabla thead th {
+  background: var(--vt-sem-bg-sunken);
+  font-size: var(--vt-type-caption);
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+  text-align: right;
+}
+
+.tabla thead th:first-child,
+.tabla tbody th {
+  text-align: left;
+}
+
+.tabla tbody th {
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+  background: var(--vt-sem-bg-surface);
+}
+
+.cifra {
+  text-align: right;
+  color: var(--vt-sem-text-primary);
+}
+
+/* «—»: distinto de un 0 y de una celda vacía; lo explica la leyenda. */
+.suprimida {
+  text-align: right;
+  color: var(--vt-sem-text-secondary);
+}
+
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.esqueleto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.barras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+@media (max-width: 768px) {
+  /* La región queda a la vista mientras se desplazan los meses. */
+  .tabla thead th:first-child,
+  .tabla tbody th {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+  }
+
+  .tabla thead th:first-child {
+    background: var(--vt-sem-bg-sunken);
+  }
+
+  .ficha {
+    flex-direction: column;
+    gap: var(--vt-space-sm);
+  }
+}

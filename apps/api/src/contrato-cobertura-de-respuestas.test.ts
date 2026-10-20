@@ -121,7 +121,15 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         DERIVADO de la cifra anterior; si la corrida completa imprime otra,
  *         manda la que imprima.
  */
-const VALIDADAS = 206;
+/*
+ *   207 · 19-10-2026 (#332 pieza C, 0117): SUBE con una operación nueva,
+ *         `GET /regional-observation/indicators` (`getTerritorialIndicators`),
+ *         las cifras del territorio en celdas con small-N; validada con filas
+ *         por `gobierno-regional-cuenta-las-cifras-http.test.ts`. De 218:
+ *         207 + 6 + 5. DERIVADO de la cifra anterior; si la corrida completa
+ *         imprime otra, manda la que imprima.
+ */
+const VALIDADAS = 207;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;

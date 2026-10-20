@@ -521,6 +521,36 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/regional-observation/indicators",
+      "esperado_ahora": [
+        404,
+        403
+      ],
+      "esperado_tras_redeploy": [
+        200,
+        403
+      ],
+      "por_rol": {
+        "gestor_institucional_universidad": [
+          403
+        ],
+        "representante_empresarial": [
+          403
+        ],
+        "gestor_regional_secretaria": [
+          403
+        ],
+        "gestor_regional_gore": [
+          200
+        ],
+        "administracion_plataforma": [
+          200
+        ]
+      },
+      "nota": "#332 pieza D: las cifras del territorio (M-03, M-04, M-05 con small-N) son del gobierno regional con relación vigente y de la administración; /territorio/cifras"
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/challenges?scope=invited&limit=200",
       "esperado_ahora": [
         404,
@@ -787,10 +817,10 @@
     }
   ],
   "denominador": {
-    "medido_el": "2026-10-19",
-    "rutas_distintas_que_llama_la_web": 50,
-    "rutas_del_set": 41,
-    "cubiertas": 29,
+    "medido_el": "2026-10-20",
+    "rutas_distintas_que_llama_la_web": 51,
+    "rutas_del_set": 42,
+    "cubiertas": 30,
     "sin_cubrir": 21,
     "nota": "Se recalcula con node scripts/denominador-del-humo.mjs. Lo que queda sin cubrir pide el id de una fila propia o es una acción; el set cubre el listado y, donde la autorización cambia de rol, dice el estado de cada uno."
   }

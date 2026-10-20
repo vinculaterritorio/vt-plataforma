@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canManageCapabilities, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed, rolesQueSePuedenDar, seConoceElTipo, TIPO_SIN_COMPROBAR, SIN_ROLES_QUE_DAR, puedeVerProcesosDeLaRegion } from "./roles";
+import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canManageCapabilities, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed, rolesQueSePuedenDar, seConoceElTipo, TIPO_SIN_COMPROBAR, SIN_ROLES_QUE_DAR, puedeVerProcesosDeLaRegion, puedeVerCifrasDelTerritorio } from "./roles";
 
 describe("getRoleLabel — etiquetas UI data/roles.md §1", () => {
   it("mapea los tres ids del catálogo", () => {
@@ -305,5 +305,26 @@ describe("canConvertNeed — policy need.convert (#224)", () => {
     expect(canConvertNeed("gestor_regional")).toBe(false);
     expect(canConvertNeed("admin")).toBe(false);
     expect(canConvertNeed(undefined)).toBe(false);
+  });
+});
+
+describe("puedeVerCifrasDelTerritorio — la entrada del agregado territorial (#332 pieza D)", () => {
+  it("gobierno regional (gestor regional en un organismo del Estado): sí", () => {
+    expect(puedeVerCifrasDelTerritorio("gestor_regional", "estado", false)).toBe(true);
+  });
+
+  it("la plataforma, con o sin contexto: sí (6.7)", () => {
+    expect(puedeVerCifrasDelTerritorio(undefined, undefined, true)).toBe(true);
+    expect(puedeVerCifrasDelTerritorio("representante_empresarial", "empresa", true)).toBe(true);
+  });
+
+  it.each([
+    ["representante_empresarial", "empresa"],
+    ["gestor_institucional", "universidad"],
+    ["gestor_regional", "operador"],
+    ["gestor_regional", undefined],
+    [undefined, undefined],
+  ])("%s en %s, sin plataforma: no", (rol, tipo) => {
+    expect(puedeVerCifrasDelTerritorio(rol, tipo, false)).toBe(false);
   });
 });

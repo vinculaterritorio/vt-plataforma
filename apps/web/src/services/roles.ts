@@ -138,6 +138,26 @@ export function puedeVerProcesosDeLaRegion(
 }
 
 /**
+ * Las cifras del territorio (#332 pieza D, I-11/I-35) — quién VE la entrada.
+ *
+ * El servidor (`regional.analytics.view`) las da al gobierno regional
+ * —organismo del Estado con `gestor_regional` Y relación de observación
+ * vigente— y a quien administra la plataforma, por su camino y aunque tenga
+ * una organización activa (6.7). La relación vive en la base y la sesión no la
+ * expone: el menú sólo puede atar rol y tipo, igual que
+ * `puedeVerProcesosDeLaRegion`. Es cortesía, no control: CORFO o SERCOTEC
+ * (`estado` sin relación) verán la entrada, pedirán y recibirán el 403 con la
+ * frase del API. Empresa, universidad y Secretaría Técnica no la ven.
+ */
+export function puedeVerCifrasDelTerritorio(
+  role: string | undefined,
+  organizationKind: string | undefined | null,
+  platformAdmin: boolean,
+): boolean {
+  return platformAdmin || puedeVerProcesosDeLaRegion(role, organizationKind);
+}
+
+/**
  * ¿Se SABE de qué tipo es la organización? — «tipo ausente» no es «tipo distinto».
  *
  * `canRegisterNeed` y `rolesQueSePuedenDar` responden «no» en los dos casos, y
