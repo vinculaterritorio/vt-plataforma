@@ -1,6 +1,6 @@
 # Tareas 004
 
-Una tarea por requisito. El número de issue se anota al crearla. Ninguna se construye hasta que la anterior del plan esté verificada (WIP=1).
+Una tarea por requisito. El encargo que lee el agente está en `encargos/`, y es el cuerpo de la issue. Ninguna se construye hasta que la anterior del plan esté verificada (WIP=1).
 
 | Tarea | Requisito | Issue | Hecho cuando |
 |---|---|---|---|

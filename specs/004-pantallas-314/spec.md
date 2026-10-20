@@ -11,8 +11,8 @@ El control imprime hoy 16 operaciones. Cada requisito de abajo se cierra cuando 
 ## S-012 — Tiempos por estado de un objeto
 **Estado:** propuesto
 **Origen:** #314 · `GET /audit/:subjectType/:subjectId/times` · política `audit.view` · VT-BPM-008
-**Necesidad:** quien mira el historial de una necesidad, un desafío u otro objeto con estados quiere saber cuánto tardó en cada uno, no sólo qué pasó.
-**Comportamiento:** en la vista de historial del objeto, una sección «Tiempos» pide esa ruta. Muestra cada estado con su duración. Si el objeto no tiene transiciones, lo dice en texto. Un objeto de otra organización responde 404, igual que el historial.
+**Necesidad:** quien mira el historial de un desafío quiere saber cuánto tardó en cada estado, no sólo qué pasó.
+**Comportamiento:** en el historial del desafío (`ChallengeLifecycle`), una sección «Tiempos» pide esa ruta. El API sólo mide `subjectType=challenge` (`TIPOS_CON_TRANSICION` en `audit.controller.ts`); otro tipo responde 400 y no se le pide. Muestra cada estado con su duración. Si no hay transiciones, lo dice en texto. Un desafío de otra organización responde 404, igual que el historial.
 **Criterio de aceptación:**
 - [ ] Con sesión y contexto, abrir el historial de un objeto propio dispara `GET /audit/{tipo}/{id}/times` y pinta la duración de cada estado.
 - [ ] Sin sesión, 401. Sin permiso `audit.view`, 403. Objeto ajeno, 404 indistinguible.
