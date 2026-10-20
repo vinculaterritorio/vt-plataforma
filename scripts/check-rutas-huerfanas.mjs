@@ -131,7 +131,8 @@ export const SIN_PANTALLA = new Map([
     "GET /indicators/definitions/:code/comparison",
     "#314 · comparación entre periodos de un indicador: servicio sin llamador, getComparison()",
   ],
-  ["POST /indicators/definitions/:code/actions/sign", "#314 · firmar la definición de un indicador: el front no la llama"],
+  // La firma salió de esta lista el 20-10-2026: /admin/indicadores la llama
+  // (firmarDefinicion, #314 G4c, PR #416). Dejarla aquí pone el control en rojo.
   // M09 prácticas
   ["GET /internships/assignments", "#314 · listar asignaciones de práctica: servicio sin llamador, listAssignments()"],
   [
