@@ -8,8 +8,8 @@
 -- Idempotente: ON CONFLICT DO NOTHING sobre PKs deterministas.
 --
 -- UUIDs deterministas (convención mock-corpus.ts 00000000-0000-4000-8000-0000000000NN):
---   01..05 organizaciones · 11..15 membresías · 21..23 person · 31..33 vt_identity ·
---   41..43 authentication_identity · 51..52 needs del arnés.
+--   01..06 organizaciones · 11..17 membresías · 21..23 person · 31..33 vt_identity ·
+--   41..45 authentication_identity · 51..52 needs del arnés.
 --
 -- SEED FIXTURE (no es lógica S-002, prohibido merge por email — ADR-045):
 --   El mock OIDC local (:9090) emite subs google-oauth2|* (T-QA: tres personas).
@@ -42,8 +42,25 @@ INSERT INTO organization (id, legal_name, kind, comuna_cut) VALUES
   ('00000000-0000-4000-8000-000000000002', 'Secretaría Técnica Ñuble',        'operador',    '16101'),
   ('00000000-0000-4000-8000-000000000003', 'Consultora Andes SpA',            'empresa',     '13101'),
   ('00000000-0000-4000-8000-000000000004', 'Agrícola Las Vegas Ltda.',        'empresa',     '06110'),
-  ('00000000-0000-4000-8000-000000000005', 'Universidad del Biobío',          'universidad', '08101')
+  ('00000000-0000-4000-8000-000000000005', 'Universidad del Biobío',          'universidad', '08101'),
+  ('00000000-0000-4000-8000-000000000006', 'Corporación Territorial de Chillán', 'territorial', '16101')
 ON CONFLICT (id) DO UPDATE SET comuna_cut = EXCLUDED.comuna_cut;
+
+-- ── Organización territorial del canal (#005, Q1=A del 20-10-2026) ────────────
+--
+-- La …006 es la organización territorial de desarrollo: el «actor territorial»
+-- del canal territorial de ingesta, sobre la misma comuna del corpus (16101,
+-- Chillán — el CUT está verificado contra `comuna` por la FK, que es lo único
+-- que esta línea puede prometer, igual que las cinco de arriba). El tipo
+-- `territorial` y su rol (`gestor_regional`) los añade la migración 0118;
+-- sin ella aplicada este INSERT aborta en el CHECK — el seed va detrás de la
+-- migración, no delante.
+--
+-- El gestor comunal del piloto es Carla (…033): entra con el mock OIDC como
+-- las demás personas del corpus y su membresía …017 cumple la regla de la
+-- 0085 tal como la amplió la 0118. Los nombres son DATO DE PRUEBA, no un
+-- registro: la organización real de cada comuna la da de alta la
+-- administración de la plataforma por los caminos de siempre (0113).
 
 -- ── Personas + identidad canónica + mecanismo de acceso ──────────────────────
 INSERT INTO person (id, full_name) VALUES
@@ -90,6 +107,10 @@ ON CONFLICT (id) DO NOTHING;
 SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000005', true);
 INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
   ('00000000-0000-4000-8000-000000000015', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000005', 'gestor_institucional',      'active')
+ON CONFLICT (id) DO NOTHING;
+SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000006', true);
+INSERT INTO membership (id, vt_identity_id, organization_id, role, status) VALUES
+  ('00000000-0000-4000-8000-000000000017', '00000000-0000-4000-8000-000000000033', '00000000-0000-4000-8000-000000000006', 'gestor_regional',           'active')
 ON CONFLICT (id) DO NOTHING;
 
 -- ── FILAS ANTERIORES A LA REGLA DE #333 (I-4) ────────────────────────────────

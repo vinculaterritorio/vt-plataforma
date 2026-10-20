@@ -26,7 +26,7 @@ description: "Task list for the canal territorial de ingesta feature"
 
 **Purpose**: scaffolding de la feature sobre el repo existente; sin esto nada de lo demás corre en local.
 
-- [ ] T001 [P] Crear en `db/seed-dev.sql` la organización territorial de desarrollo sobre una comuna real del catálogo CUT (16101) con su membresía `gestor_regional`, siguiendo el patrón de organizaciones ya sembradas, para que US1–US4 sean validables en local.
+- [x] T001 [P] Crear en `db/seed-dev.sql` la organización territorial de desarrollo sobre una comuna real del catálogo CUT (16101) con su membresía `gestor_regional`, siguiendo el patrón de organizaciones ya sembradas, para que US1–US4 sean validables en local.
 
 **Checkpoint**: el entorno de desarrollo puede representar a los tres roles del piloto (gestor, validador UNACH, observador `estado`).
 
