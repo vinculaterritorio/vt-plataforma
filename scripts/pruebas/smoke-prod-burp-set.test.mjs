@@ -165,7 +165,7 @@ test("la sesión: una cookie de otro rol, de otro tipo o sin plataforma no mide 
   assert.equal(comprobarSesion(plataforma, sesion("representante_empresarial", "empresa", true)), null);
   assert.match(comprobarSesion(plataforma, sesion(null, null, true)), /sin contexto/);
   assert.match(comprobarSesion(plataforma, sesion("representante_empresarial", "empresa")), /platformAdmin/);
-  assert.match(comprobarSesion(gore, { estado: 401 }), /platformAdmin|rol/);
+  assert.match(comprobarSesion(gore, { estado: 429 }), /respondió 429/);
 });
 
 test("el aislamiento: un 404 con otro código o mensaje que el de una inexistente es distinguible (#348)", () => {
@@ -197,4 +197,10 @@ test("el set: cada fila dice qué espera cada rol, cada rol declara su sesión y
       assert.ok(f.control_inexistente && f.control_inexistente !== f.path, `${f.path} sin control inexistente`);
     }
   }
+});
+
+test("un 429 falla y se nombra como límite de peticiones, no como fallo del producto (#348)", () => {
+  const v = juzgar(fila, "esperado_tras_redeploy", { status: 429, ...json({ error: { code: "VT_RATE_LIMITED" } }) });
+  assert.equal(v.ok, false);
+  assert.match(v.motivo, /límite de peticiones/);
 });

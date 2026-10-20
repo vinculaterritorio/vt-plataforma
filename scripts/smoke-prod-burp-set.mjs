@@ -105,6 +105,9 @@ export function juzgar(fila, campo, { status, tipo, cuerpo }, rol) {
   if ((tipo ?? "").toLowerCase().includes("text/html") || /^\s*<(!doctype|html)/i.test(texto)) {
     return { ok: false, codigo, motivo: "respondió HTML: el proxy no resolvió el API" };
   }
+  if (status === 429) {
+    return { ok: false, codigo, motivo: "429: límite de peticiones por identidad; espera un minuto (esto no mide el producto)" };
+  }
   if (status === 401) {
     return esperados.includes(401)
       ? { ok: true, codigo, motivo: "" }
@@ -124,6 +127,7 @@ export function juzgar(fila, campo, { status, tipo, cuerpo }, rol) {
  */
 export function comprobarSesion(declarada, sesion) {
   if (!declarada) return null;
+  if (sesion?.estado !== undefined) return `GET /session respondió ${sesion.estado}`;
   const activo = sesion?.activeContext ?? null;
   if (declarada.platformAdmin !== undefined && (sesion?.platformAdmin === true) !== declarada.platformAdmin) {
     return `platformAdmin=${sesion?.platformAdmin === true}, el set espera ${declarada.platformAdmin}`;
