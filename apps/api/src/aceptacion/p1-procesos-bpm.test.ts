@@ -56,7 +56,6 @@ const MARCA = `o8bpm-${Date.now().toString(36)}`;
 const hashSid = (sid: string) => createHash("sha256").update(sid, "utf8").digest("hex");
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-const HOY = iso(new Date());
 const HACE = (n: number) => iso(new Date(Date.now() - n * 86_400_000));
 const EN_DIAS = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
 
@@ -136,8 +135,6 @@ describe("Aceptación Procesos — degradación, configuración, ciclo de vida, 
   let capacidadValidacion = "";
   /** Segunda gestora de la universidad: valida lo que creó la primera. */
   let uniB2: PersonaPropia;
-  let proyectoCiclo = "";
-  let convenioCiclo = "";
 
   /** Ciclo mínimo publicado: crear → enviar → revisar (la ST de SU región) → matching. */
   const publicarDesafio = async (
@@ -544,7 +541,6 @@ describe("Aceptación Procesos — degradación, configuración, ciclo de vida, 
       }),
       201,
     );
-    proyectoCiclo = proyecto.id;
     expect(proyecto.status, "el proyecto nace en revisión").toBe("revision");
     const aEjecucion = await api.ok<Proyecto>(
       await api.enviar(`/projects/${proyecto.id}/status`, empA.sid, { status: "ejecucion" }, "PATCH"),
@@ -607,7 +603,6 @@ describe("Aceptación Procesos — degradación, configuración, ciclo de vida, 
       }),
       201,
     );
-    convenioCiclo = convenio.id;
     const activado = await api.ok<Convenio>(
       await api.enviar(`/agreements/${convenio.id}/actions/activate`, stC.sid, {
         validFrom: HACE(1),

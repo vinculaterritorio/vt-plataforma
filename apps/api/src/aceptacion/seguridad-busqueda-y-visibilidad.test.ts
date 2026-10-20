@@ -129,6 +129,8 @@ describe("Aceptación Seguridad — VT-SEC-SEARCH-001 · VT-SEC-VIS-001", () => 
       // Los metadatos tampoco delatan: la respuesta entera se reduce a cero
       // resultados y la consulta normalizada no menciona el objeto.
       expect(buscado.items.length, `${quien}: cero resultados para un término que sólo casa la ajena`).toBe(0);
+      // Patrón escrito en esta prueba sobre ficheros del repositorio, no entrada de usuario.
+      // eslint-disable-next-line security/detect-non-literal-regexp
       expect(buscado.consulta).toMatch(new RegExp(MARCA.replace(/-/g, ".*"), "i"));
       expect(JSON.stringify(buscado)).not.toContain(necesidadAjena);
     }

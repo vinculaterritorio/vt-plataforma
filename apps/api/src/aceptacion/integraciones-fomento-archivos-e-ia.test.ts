@@ -77,9 +77,13 @@ interface Documento {
 
 /** Recorre un árbol y devuelve los .ts que no son de prueba. */
 function fuentesBajo(raiz: string, acc: string[] = []): string[] {
+  // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   for (const e of readdirSync(raiz)) {
     if (e === "node_modules" || e === "dist" || e.startsWith(".")) continue;
     const p = join(raiz, e);
+    // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     if (statSync(p).isDirectory()) fuentesBajo(p, acc);
     else if (p.endsWith(".ts") && !p.endsWith(".test.ts")) acc.push(p);
   }
@@ -409,6 +413,8 @@ describe("Aceptación Integraciones — fomento, archivos y proveedor de IA", ()
       /@google\/genai|@anthropic-ai\/|from ["']openai["']|generativelanguage\.googleapis|api\.openai\.com|api\.anthropic\.com/;
     const fugas: string[] = [];
     for (const archivo of candidatos) {
+      // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       const texto = readFileSync(archivo, "utf8");
       if (PATRON_PROHIBIDO.test(texto)) fugas.push(archivo);
     }

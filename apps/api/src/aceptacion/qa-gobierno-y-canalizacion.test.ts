@@ -51,7 +51,7 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { arrancar, type AplicacionDePrueba, type PersonaPropia } from "./arnes";
@@ -61,9 +61,6 @@ const MARCA = `gov5x-${Date.now().toString(36)}`;
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const hashSid = (sid: string) => createHash("sha256").update(sid, "utf8").digest("hex");
 
-interface Envelope {
-  error?: { code?: string; message?: string; correlationId?: string };
-}
 interface Necesidad {
   id: string;
   status: string;
@@ -107,6 +104,8 @@ interface Medicion {
 
 /** Todos los ficheros (recursivo) bajo un directorio. */
 const archivosBajo = (dir: string, acc: string[] = []): string[] => {
+  // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) archivosBajo(p, acc);
@@ -228,6 +227,8 @@ describe("Aceptación Gobierno — baseline, arquitectura y recorrido V1.0", () 
     const porId = new Set<string>();
     const malFormados: string[] = [];
     for (const r of rtm) {
+      // Los segmentos van separados por «-», así que no hay retroceso catastrófico; corre sobre ficheros del repositorio.
+      // eslint-disable-next-line security/detect-unsafe-regex
       if (!/^VT-[A-Z0-9]+(?:-[A-Z0-9]+)*-\d{3}$/.test(r.id)) malFormados.push(r.id);
       if (porId.has(r.id)) malFormados.push(`duplicado: ${r.id}`);
       porId.add(r.id);
@@ -245,8 +246,12 @@ describe("Aceptación Gobierno — baseline, arquitectura y recorrido V1.0", () 
     expect(existsSync(dirBacklog), "el backlog consolidado está en el repositorio").toBe(true);
     const corpus = archivosBajo(dirBacklog)
       .filter((f) => f.endsWith(".csv"))
+      // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       .map((f) => readFileSync(f, "utf8"))
       .join("\n");
+    // Los segmentos van separados por «-», así que no hay retroceso catastrófico; corre sobre ficheros del repositorio.
+    // eslint-disable-next-line security/detect-unsafe-regex
     const IDs = /VT-[A-Z0-9]+(?:-[A-Z0-9]+)*-\d{3}/g;
     const heredados = new Set<string>();
     for (const m of corpus.matchAll(IDs)) heredados.add(m[0]);
@@ -282,6 +287,8 @@ describe("Aceptación Gobierno — baseline, arquitectura y recorrido V1.0", () 
     const EDIFICIOS = /^(node_modules|dist|build|coverage|out|\.next|\.turbo|\.vercel)$/;
     const sospechoso = /(por[-_]?cliente|clientes?$|por[-_]?region|region[-_]|regiones$|codebase|white[-_]?label)/i;
     const dirsBajo = (dir: string, acc: string[] = []): string[] => {
+      // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       for (const e of readdirSync(dir, { withFileTypes: true })) {
         if (!e.isDirectory() || EDIFICIOS.test(e.name)) continue;
         const p = join(dir, e.name);
@@ -680,8 +687,12 @@ describe("Aceptación Gobierno — baseline, arquitectura y recorrido V1.0", () 
     const CORREO_REAL = /[a-z0-9._%+-]+@(gmail|yahoo|hotmail|outlook|live|icloud)\.[a-z]{2,}/i;
     const hallazgos: string[] = [];
     for (const f of ficheros) {
+      // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       const texto = readFileSync(f, "utf8");
       const rel = f.slice(dirAceptacion.length + 1);
+      // Patrón escrito en esta prueba sobre ficheros del repositorio, no entrada de usuario.
+      // eslint-disable-next-line security/detect-non-literal-regexp
       for (const m of texto.matchAll(new RegExp(CORREO_REAL.source, "gi"))) {
         hallazgos.push(`${rel}: correo ${m[0]}`);
       }
@@ -694,6 +705,8 @@ describe("Aceptación Gobierno — baseline, arquitectura y recorrido V1.0", () 
     // marca tiene que nacer de la corrida misma.
     const sinMarcaDeCorrida: string[] = [];
     for (const f of ficheros.filter((x) => x.endsWith(".test.ts"))) {
+      // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       const texto = readFileSync(f, "utf8");
       // La marca nace de la corrida: `${Date.now()...}` dentro de la plantilla
       // (todas las suites vigentes usan `...-${Date.now().toString(36)}`).

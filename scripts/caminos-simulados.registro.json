@@ -126,6 +126,9 @@
         },
         "apps/api/src/tools/acunar-sesion.ts": {
           "marcas": { "termino-simulado": 1 }
+        },
+        "apps/api/src/aceptacion/arnes.ts": {
+          "marcas": { "termino-simulado": 2 }
         }
       }
     },

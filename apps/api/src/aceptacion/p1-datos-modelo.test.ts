@@ -153,7 +153,6 @@ describe("Aceptación Datos — procedencia, origen, historia, vigencia, version
   let convenioVencido = "";
   let capacidadTax = "";
   let nodoTaxonomia = "";
-  let definicionOrg = "";
   let fuenteId = "";
   let instrumentoId = "";
   let convocatoriaId = "";
@@ -740,7 +739,6 @@ describe("Aceptación Datos — procedencia, origen, historia, vigencia, version
     expect(deOrg, "existe una definición de ámbito organización").toBeDefined();
     expect(deOrg.code, "la definición se direcciona por código estable").toMatch(/^M-/);
     expect(deOrg.unit, "con su unidad declarada").toBeTruthy();
-    definicionOrg = deOrg.code;
     const filaDef = await api.migrador.sinTenant<{ formula_numerator: string | null; value: unknown }>(
       `SELECT formula_numerator FROM indicator_definition WHERE code = $1`,
       [deOrg.code],

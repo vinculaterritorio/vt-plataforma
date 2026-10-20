@@ -811,7 +811,7 @@ describe("Aceptación M03/M04/M11/M12/M13 — confidencialidad, procesos bajo de
   });
 
   it("VT-M12-RF-007 · las decisiones críticas exigen confirmación humana: aplicar o descartar lo propone la IA pero lo decide una persona, y la bitácora lo confirma acto a acto", async () => {
-    const asistencia = await api.ok<{ suggestions: Sugerencia[] }>(
+    await api.ok<{ suggestions: Sugerencia[] }>(
       await api.enviar(`/needs/${necesidadA}/actions/structure-with-ai`, empA.sid),
     );
     const vigentesAntes = await api.ok<{ suggestions: Sugerencia[] }>(
