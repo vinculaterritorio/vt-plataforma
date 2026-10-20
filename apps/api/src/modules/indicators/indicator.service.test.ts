@@ -27,6 +27,14 @@ const ctx: RequestContext = {
   scope: [],
 };
 
+/**
+ * La comparación entre organizaciones es analítica del territorio (#332, I-11):
+ * la ven el gobierno regional y la administración de la plataforma. Estas
+ * pruebas miden su small-N y su orden con la plataforma; la denegación tiene
+ * su propio caso.
+ */
+const ctxPlataforma: RequestContext = { ...ctx, platformAdmin: true };
+
 function fakeTx(responder: (sql: string) => unknown[]) {
   const calls: { sql: string; params: unknown[] }[] = [];
   return {
@@ -193,6 +201,19 @@ describe("agregar (RF-006): lo que SÍ", () => {
 });
 
 describe("comparaciones (RF-007, RF-008)", () => {
+  it("#332: una membresía institucional sin relación de gobierno regional recibe 403", async () => {
+    const tx = fakeTx(() => [
+      { organization_id: "org-5", legal_name: "Cinco", value: 1, sample_size: 5 },
+    ]);
+    await expect(
+      compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", { umbral: 5 }),
+    ).rejects.toMatchObject({ code: "VT_AUTH_FORBIDDEN" });
+    expect(
+      tx.calls.some((c) => /indicator_measurement/i.test(c.sql)),
+      "no se leyó ninguna medición",
+    ).toBe(false);
+  });
+
   /*
    * P-16, decidida el 28-09-2026 (#245): k = 5. Hasta entonces, sin umbral se
    * denegaba con 400 porque la cifra estaba [VACÍO]; ahora el suelo es 5 y
@@ -204,7 +225,7 @@ describe("comparaciones (RF-007, RF-008)", () => {
       { organization_id: "org-5", legal_name: "Cinco", value: 1, sample_size: 5 },
       { organization_id: "org-6", legal_name: "Seis", value: 1, sample_size: 6 },
     ]);
-    const r = await compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
+    const r = await compararEntreOrganizaciones(tx, ctxPlataforma, "M-03", "2026-08-01", "2026-08-31", {
       umbral: undefined,
     });
     expect(r.threshold).toBe(5);
@@ -216,7 +237,7 @@ describe("comparaciones (RF-007, RF-008)", () => {
     const tx = fakeTx(() => [
       { organization_id: "org-4", legal_name: "Cuatro", value: 1, sample_size: 4 },
     ]);
-    const r = await compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
+    const r = await compararEntreOrganizaciones(tx, ctxPlataforma, "M-03", "2026-08-01", "2026-08-31", {
       umbral: 1,
     });
     expect(r.threshold).toBe(5);
@@ -231,7 +252,7 @@ describe("comparaciones (RF-007, RF-008)", () => {
       { organization_id: "org-A", legal_name: "UnACh", value: 10, sample_size: 12 },
       { organization_id: "org-B", legal_name: "Agrícola", value: 3, sample_size: 2 },
     ]);
-    const r = await compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
+    const r = await compararEntreOrganizaciones(tx, ctxPlataforma, "M-03", "2026-08-01", "2026-08-31", {
       umbral: 5,
     });
     expect(r.rows.length).toBe(1);
@@ -250,7 +271,7 @@ describe("comparaciones (RF-007, RF-008)", () => {
       { organization_id: "org-B", legal_name: "Beta", value: 99, sample_size: 30 },
       { organization_id: "org-A", legal_name: "Alfa", value: 3, sample_size: 30 },
     ]);
-    const r = await compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
+    const r = await compararEntreOrganizaciones(tx, ctxPlataforma, "M-03", "2026-08-01", "2026-08-31", {
       umbral: 5,
     });
     expect(r.rows.map((x) => x.organizationName), "orden alfabetico, no por valor").toEqual([
@@ -271,7 +292,7 @@ describe("comparaciones (RF-007, RF-008)", () => {
     ] as const) {
       const tx = fakeTx(() => [{ id: "def-1" }]);
       await expect(
-        compararEntreOrganizaciones(tx, ctx, "M-03", desde, hasta, { umbral: 5 }),
+        compararEntreOrganizaciones(tx, ctxPlataforma, "M-03", desde, hasta, { umbral: 5 }),
         `${String(desde)} · ${String(hasta)}`,
       ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED", message: expect.stringMatching(nombra) });
       expect(tx.calls, "se valida antes de abrir nada").toEqual([]);
@@ -281,7 +302,7 @@ describe("comparaciones (RF-007, RF-008)", () => {
   it("#323: un código que no existe es NOT_FOUND, no una comparación vacía", async () => {
     const tx = fakeTx(() => []);
     await expect(
-      compararEntreOrganizaciones(tx, ctx, "NO-EXISTE", "2026-08-01", "2026-08-31", { umbral: 5 }),
+      compararEntreOrganizaciones(tx, ctxPlataforma, "NO-EXISTE", "2026-08-01", "2026-08-31", { umbral: 5 }),
     ).rejects.toMatchObject({ code: "VT_NOT_FOUND" });
     expect(
       tx.calls.some((c) => c.sql.includes("FROM indicator_measurement")),
@@ -292,7 +313,7 @@ describe("comparaciones (RF-007, RF-008)", () => {
   it("la consulta pide el orden a la base por nombre, no por valor", async () => {
     // La definición existe; mediciones, ninguna.
     const tx = fakeTx((sql) => (sql.includes("FROM indicator_definition WHERE code") ? [{ id: "def-1" }] : []));
-    await compararEntreOrganizaciones(tx, ctx, "M-03", "2026-08-01", "2026-08-31", {
+    await compararEntreOrganizaciones(tx, ctxPlataforma, "M-03", "2026-08-01", "2026-08-31", {
       umbral: 5,
     });
     const sel = tx.calls.find((c) => c.sql.includes("FROM indicator_measurement"))!;
