@@ -20,7 +20,6 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
-import { randomUUID } from "node:crypto";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
