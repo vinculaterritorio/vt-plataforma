@@ -113,3 +113,22 @@ export async function borrarBitacoraDeActores(migrador: Consultor, identidades: 
   }
   return borradas;
 }
+
+/**
+ * Retira organizaciones que sembró la prueba, con su bitácora. Va al final del
+ * `afterAll`, cuando la suite ya borró lo suyo que cuelga de ellas (necesidades,
+ * membresías, sesiones…): si queda algo, el DELETE de la organización falla
+ * nombrando la clave foránea, y así se sabe qué falta, en vez de dejar la fila.
+ *
+ * Varias suites decían «la organización se queda: la bitácora la referencia y
+ * no admite DELETE». Es cierto para la APLICACIÓN (`vt_app_runtime` sólo tiene
+ * INSERT y SELECT sobre `audit_event`), no para el migrador que limpia los
+ * fixtures, que es su dueño; lo que hace falta es el inquilino, porque la tabla
+ * lleva RLS forzada (#404).
+ */
+export async function borrarOrganizacionesSembradas(migrador: Consultor, organizaciones: readonly string[]): Promise<void> {
+  for (const org of organizaciones) {
+    await migrador.comoOrg(org, `DELETE FROM audit_event WHERE organization_id = $1`, [org]);
+    await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [org]);
+  }
+}

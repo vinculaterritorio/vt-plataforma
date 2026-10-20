@@ -31,6 +31,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { afirmarSinResiduos, borrarOrganizacionesSembradas } from "./pruebas/sin-residuos";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import { CARLA_VT_IDENTITY, RODRIGO_VT_IDENTITY } from "./mocks/mock-corpus";
 
@@ -102,19 +103,20 @@ describe("#264: M-08 porcentaje y M-12 por HTTP", () => {
   });
 
   afterAll(async () => {
-    // `audit_event` no admite DELETE (bitácora); lo demás se retira.
-    await migrador.query(`DELETE FROM ai_suggestion WHERE organization_id = $1`, [ORG]).catch(() => undefined);
+    // La aplicación no borra `audit_event`; el migrador, con el inquilino, sí.
+    // Sin `.catch` (#404): un borrado que falla pone el fichero en rojo.
+    await migrador.query(`DELETE FROM ai_suggestion WHERE organization_id = $1`, [ORG]);
     for (const id of desafios) {
-      await migrador.query(`DELETE FROM challenge WHERE id = $1`, [id]).catch(() => undefined);
+      await migrador.query(`DELETE FROM challenge WHERE id = $1`, [id]);
     }
-    if (needId) await migrador.query(`DELETE FROM need WHERE id = $1`, [needId]).catch(() => undefined);
+    if (needId) await migrador.query(`DELETE FROM need WHERE id = $1`, [needId]);
     // La membresía de Carla en la organización de prueba no puede quedar viva:
-    // otras suites cuentan sus contextos. La organización se queda —la
-    // bitácora la referencia y no admite DELETE—, sin comuna y sin miembros.
-    await migrador
-      .sinTenant(`DELETE FROM vt_session WHERE organization_id = $1`, [ORG])
-      .catch(() => undefined);
-    await migrador.query(`DELETE FROM membership WHERE id = $1`, [MEMBRESIA]).catch(() => undefined);
+    // otras suites cuentan sus contextos. La organización tampoco (#404): se
+    // quedaba, con nombre sin marca de corrida, y tumbaba VT-SEC-SDLC-001.
+    await migrador.sinTenant(`DELETE FROM vt_session WHERE organization_id = $1`, [ORG]);
+    await migrador.query(`DELETE FROM membership WHERE id = $1`, [MEMBRESIA]);
+    await borrarOrganizacionesSembradas(migrador, [ORG]);
+    await afirmarSinResiduos(migrador, "indicadores-p03-http", { organizaciones: [ORG] });
     await app.close();
     await closePool();
   });
