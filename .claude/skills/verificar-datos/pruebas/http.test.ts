@@ -20,7 +20,8 @@ const conApi = async (
 ) => {
   const { api, cerrar } = await apiFalso(rutas);
   try {
-    await cuerpo(contexto({ api }));
+    // El API falso sirve a las dos sesiones: la común y la territorial (#332).
+    await cuerpo(contexto({ api, apiTerritorial: api }));
   } finally {
     await cerrar();
   }
@@ -33,7 +34,7 @@ test("V-05 · con k nulo, una celda por región publicada es una violación", ()
     {
       ...DEFINICIONES,
       "/indicators/definitions/M-03/comparison": SIN_K,
-      "/network": { cuerpo: { byRegion: [{ region: "Ñuble", total: 3 }, { region: null, total: 0 }] } },
+      "/network/by-region": { cuerpo: { byRegion: [{ region: "Ñuble", total: 3 }, { region: null, total: 0 }] } },
     },
     async (ctx) => {
       const r = await smallN(ctx);
@@ -42,21 +43,83 @@ test("V-05 · con k nulo, una celda por región publicada es una violación", ()
     },
   ));
 
-test("V-05 · con k nulo y nada publicado entre instituciones, verde", () =>
+test("V-05 · con k nulo y una celda callada, verde", () =>
   conApi(
-    { ...DEFINICIONES, "/indicators/definitions/M-03/comparison": SIN_K, "/network": { cuerpo: { byRegion: [] } } },
+    {
+      ...DEFINICIONES,
+      "/indicators/definitions/M-03/comparison": SIN_K,
+      "/network/by-region": { cuerpo: { byRegion: [{ region: "Ñuble", total: null }] } },
+    },
     async (ctx) => {
       const r = await smallN(ctx);
       assert.equal(r.estado, "VERDE", r.detalle.join("\n"));
     },
   ));
 
+// #332: lo que no trae celdas no mide nada. Hasta #332 se leía `byRegion ?? []`
+// de GET /network y, cuando el campo salió de ahí, el control seguía en ✓.
+for (const [caso, ruta] of [
+  ["una lista vacía", { cuerpo: { byRegion: [] } }],
+  ["un campo ausente", { cuerpo: { nodes: [], edges: [] } }],
+  ["un 403 (la sesión no es territorial)", { status: 403, cuerpo: { error: { code: "VT_AUTH_FORBIDDEN" } } }],
+] as const) {
+  test(`V-05 · ${caso} en /network/by-region no es verde: es NO MEDIDO (#332)`, () =>
+    conApi(
+      {
+        ...DEFINICIONES,
+        "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [{ sampleSize: 6 }] } },
+        "/network/by-region": ruta,
+      },
+      async (ctx) => {
+        const r = await smallN(ctx);
+        assert.equal(r.estado, "NO MEDIDO", r.detalle.join("\n"));
+        assert.ok(r.detalle.some((d) => d.startsWith("~ red.porRegion")), r.detalle.join("\n"));
+      },
+    ));
+}
+
+test("V-05 · sin sesión territorial es NO MEDIDO, aunque la común responda (#332)", async () => {
+  const { api, cerrar } = await apiFalso({
+    ...DEFINICIONES,
+    "/indicators/definitions/M-03/comparison": { status: 403, cuerpo: { error: { code: "VT_AUTH_FORBIDDEN" } } },
+  });
+  try {
+    const r = await smallN(contexto({ api, apiTerritorial: null, motivoSinApiTerritorial: "ninguna candidata" }));
+    assert.equal(r.estado, "NO MEDIDO", r.detalle.join("\n"));
+    assert.ok(r.detalle.some((d) => d.includes("ninguna candidata")));
+  } finally {
+    await cerrar();
+  }
+});
+
+test("V-05 · lee la comparación y el territorio con la sesión TERRITORIAL, no con la común (#332)", async () => {
+  // La común da 403 en todo lo territorial; la territorial publica una celda bajo k.
+  const comun = await apiFalso({
+    ...DEFINICIONES,
+    "/indicators/definitions/M-03/comparison": { status: 403, cuerpo: {} },
+    "/network/by-region": { status: 403, cuerpo: {} },
+  });
+  const territorial = await apiFalso({
+    ...DEFINICIONES,
+    "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [{ sampleSize: 6 }] } },
+    "/network/by-region": { cuerpo: { byRegion: [{ region: "Ñuble", total: 3 }] } },
+  });
+  try {
+    const r = await smallN(contexto({ api: comun.api, apiTerritorial: territorial.api }));
+    assert.equal(r.estado, "ROJO", r.detalle.join("\n"));
+    assert.match(r.valor, /^1 celda/);
+  } finally {
+    await comun.cerrar();
+    await territorial.cerrar();
+  }
+});
+
 test("V-05 · con k fijado, una fila con n < k es una violación", () =>
   conApi(
     {
       ...DEFINICIONES,
       "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [{ sampleSize: 3 }, { sampleSize: 9 }] } },
-      "/network": { cuerpo: { byRegion: [{ region: "Ñuble", total: 7 }] } },
+      "/network/by-region": { cuerpo: { byRegion: [{ region: "Ñuble", total: 7 }] } },
     },
     async (ctx) => {
       const r = await smallN(ctx);
@@ -70,7 +133,7 @@ test("V-05 · con k fijado y todas las celdas ≥ k, verde", () =>
     {
       ...DEFINICIONES,
       "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [{ sampleSize: 6 }] } },
-      "/network": { cuerpo: { byRegion: [{ region: "Ñuble", total: 7 }] } },
+      "/network/by-region": { cuerpo: { byRegion: [{ region: "Ñuble", total: 7 }] } },
     },
     async (ctx) => {
       assert.equal((await smallN(ctx)).estado, "VERDE");
@@ -82,7 +145,7 @@ test("V-05 · una comparación sin filas no es verde: es NO MEDIDO (#288)", () =
     {
       ...DEFINICIONES,
       "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [] } },
-      "/network": { cuerpo: { byRegion: [{ region: "Ñuble", total: 7 }] } },
+      "/network/by-region": { cuerpo: { byRegion: [{ region: "Ñuble", total: 7 }] } },
     },
     async (ctx) => {
       const r = await smallN(ctx);
@@ -96,7 +159,7 @@ test("V-05 · busca filas en todos los códigos, no sólo en el primero (#288)",
       "/indicators/definitions": { cuerpo: [{ code: "M-01" }, { code: "M-03" }] },
       "/indicators/definitions/M-01/comparison": { cuerpo: { threshold: 5, rows: [] } },
       "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [{ sampleSize: 3 }] } },
-      "/network": { cuerpo: { byRegion: [] } },
+      "/network/by-region": { cuerpo: { byRegion: [] } },
     },
     async (ctx) => {
       const r = await smallN(ctx);
@@ -110,7 +173,7 @@ test("V-05 · una celda suprimida (total null) no cuenta como publicada", () =>
     {
       ...DEFINICIONES,
       "/indicators/definitions/M-03/comparison": { cuerpo: { threshold: 5, rows: [{ sampleSize: 6 }] } },
-      "/network": { cuerpo: { byRegion: [{ region: "Ñuble", total: null }, { region: "Biobío", total: null }] } },
+      "/network/by-region": { cuerpo: { byRegion: [{ region: "Ñuble", total: null }, { region: "Biobío", total: null }] } },
     },
     async (ctx) => {
       const r = await smallN(ctx);
@@ -124,7 +187,7 @@ test("V-05 · una comparación que responde 500 no demuestra que falle cerrado",
     {
       ...DEFINICIONES,
       "/indicators/definitions/M-03/comparison": { status: 500, cuerpo: {} },
-      "/network": { cuerpo: { byRegion: [] } },
+      "/network/by-region": { cuerpo: { byRegion: [] } },
     },
     async (ctx) => {
       assert.equal((await smallN(ctx)).estado, "ROJO");
@@ -140,6 +203,7 @@ const RAPIDO = {
   "/indicators/definitions/M-03/aggregate": { cuerpo: {} },
   "/indicators/definitions/M-03/comparison": SIN_K,
   "/network": { cuerpo: {} },
+  "/network/by-region": { cuerpo: { byRegion: [] } },
 };
 
 test("V-09 · endpoints rápidos, verde", () =>
@@ -147,7 +211,7 @@ test("V-09 · endpoints rápidos, verde", () =>
     ctx.criterios["V-09"] = { ...ctx.criterios["V-09"]!, repeticiones: 3 };
     const r = await latencia(ctx);
     assert.equal(r.estado, "VERDE", r.detalle.join("\n"));
-    assert.equal(r.valor, "6/6 endpoints con P95 < 800 ms");
+    assert.equal(r.valor, "7/7 endpoints con P95 < 800 ms");
   }));
 
 test("V-09 · un endpoint por encima de 800 ms, rojo", () =>
@@ -157,6 +221,19 @@ test("V-09 · un endpoint por encima de 800 ms, rojo", () =>
     assert.equal(r.estado, "ROJO");
     assert.ok(r.detalle.some((d) => d.startsWith("✗ GET /network")), r.detalle.join("\n"));
   }));
+
+test("V-09 · sin sesión territorial, la comparación y by-region no se miden: se dice (#332)", async () => {
+  const { api, cerrar } = await apiFalso(RAPIDO);
+  try {
+    const ctx = contexto({ api, apiTerritorial: null, motivoSinApiTerritorial: "ninguna candidata" });
+    ctx.criterios["V-09"] = { ...ctx.criterios["V-09"]!, repeticiones: 3 };
+    const r = await latencia(ctx);
+    assert.equal(r.valor, "5/5 endpoints con P95 < 800 ms", r.detalle.join("\n"));
+    assert.equal(r.detalle.filter((d) => d.includes("sin sesión territorial")).length, 2, r.detalle.join("\n"));
+  } finally {
+    await cerrar();
+  }
+});
 
 test("V-09 · un 401 no es una latencia: NO MEDIDO", () =>
   conApi(

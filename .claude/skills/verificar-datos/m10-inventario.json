@@ -15,7 +15,8 @@
     { "metodo": "GET", "ruta": "/indicators/definitions/:code/series", "pantalla": null, "latencia": true },
     { "metodo": "GET", "ruta": "/indicators/definitions/:code/aggregate", "pantalla": "IndicatorCatalog", "latencia": true },
     { "metodo": "GET", "ruta": "/indicators/definitions/:code/comparison", "pantalla": null, "latencia": true },
-    { "metodo": "GET", "ruta": "/network", "pantalla": "/red", "latencia": true }
+    { "metodo": "GET", "ruta": "/network", "pantalla": "/red", "latencia": true },
+    { "metodo": "GET", "ruta": "/network/by-region", "pantalla": "/red · CoropletaRegiones", "latencia": true, "nota": "#332 (I-11): sólo gobierno regional con relación vigente y plataforma con contexto (regional.analytics.view). La skill la mide con su sesión territorial" }
   ],
   "numeros": [
     { "id": "snapshot.M-03", "endpoint": "GET /indicators/snapshot", "campo": "indicators[id=M-03].numerador", "widget": "/indicators · Cifras de operación", "metricas": ["M-03"] },
@@ -31,7 +32,7 @@
     { "id": "catalogo.serie", "endpoint": "GET /indicators/definitions/:code/series", "campo": "[].value", "widget": null, "metricas": "por_definicion" },
     { "id": "comparacion.filas", "endpoint": "GET /indicators/definitions/:code/comparison", "campo": "rows[].value", "widget": null, "metricas": "por_definicion", "celda_entre_instituciones": true },
     { "id": "comparacion.ocultas", "endpoint": "GET /indicators/definitions/:code/comparison", "campo": "hiddenBySmallN", "widget": null, "metricas": [], "nota": "Cuántas organizaciones quedaron fuera por estar bajo k. Es un número entre instituciones sin métrica; sin pantalla (RF-007 es decisión del dueño)" },
-    { "id": "red.porRegion", "endpoint": "GET /network", "campo": "byRegion[].total", "widget": "CoropletaRegiones", "metricas": [], "celda_entre_instituciones": true, "nota": "Cuenta TODAS las organizaciones del país por región. P-16 ya decidió (28-09-2026, #245): es una vista territorial y lleva k = 5; bajo k sale `total: null`. La nota anterior —«P-16 decide si la alcanza»— quedó obsoleta. Canales que reconstruyen lo suprimido: #281" },
+    { "id": "red.porRegion", "endpoint": "GET /network/by-region", "campo": "byRegion[].total", "widget": "CoropletaRegiones", "metricas": [], "celda_entre_instituciones": true, "nota": "Desde #332 (I-11) sale de GET /network/by-region, no de GET /network: sólo la leen el gobierno regional con relación vigente y la plataforma con contexto; V-05 la mide con la sesión territorial, y un campo ausente o una lista vacía es NO MEDIDO. Cuenta TODAS las organizaciones del país por región. P-16 ya decidió (28-09-2026, #245): es una vista territorial y lleva k = 5; bajo k sale `total: null`. La nota anterior —«P-16 decide si la alcanza»— quedó obsoleta. Canales que reconstruyen lo suprimido: #281" },
     { "id": "red.totalVinculos", "endpoint": "GET /network", "campo": "totalVinculos", "widget": "/red · VÍNCULOS", "metricas": [], "nota": "Total bajo RLS antes del tope. Desde #315 es lo que pinta «VÍNCULOS»; antes pintaba edges.length" },
     { "id": "red.cifrasDeCliente", "endpoint": "GET /network", "campo": "(calculadas en el navegador desde nodes/edges: organizaciones vinculadas, regiones con red, convenios y proyectos, densidad, organización más conectada)", "widget": "/red · RedContexto", "metricas": [], "nota": "Cinco cifras que ningún endpoint sirve. Con la respuesta recortada no se pintan (#315). «Más conectada» es un ranking: nombrarla o retirarla es decisión del dueño (H-08)" },
     { "id": "admin.metricas.totalNeeds", "endpoint": "GET /admin/metrics", "campo": "totalNeeds", "widget": "/admin/dashboard", "metricas": [], "nota": "Conteo bruto, sin ventana, archivadas incluidas. Se parece a M-03 y no lo es (#315)" },
@@ -63,7 +64,7 @@
   },
   "excluidos": [
     { "endpoint": "GET/PUT /organizations/mine/cobertura", "widget": "CoberturaTerritorial", "motivo": "Muestra la cobertura que declara la propia organización: es un dato de dominio, no un agregado" },
-    { "endpoint": "GET /network", "campo": "umbralSmallN", "widget": "CoropletaRegiones («menos de k»)", "motivo": "Parámetro de privacidad (k de P-16, common/small-n.ts), no una medida" },
+    { "endpoint": "GET /network/by-region", "campo": "umbralSmallN", "widget": "CoropletaRegiones («menos de k»)", "motivo": "Parámetro de privacidad (k de P-16, common/small-n.ts), no una medida" },
     { "endpoint": "GET /indicators/snapshot", "campo": "umbralSmallN", "widget": "IndicadoresPorTerritorio («menos de k»)", "motivo": "El mismo parámetro k; viaja desde #315 para que la pantalla no lo copie" },
     { "endpoint": "GET /indicators/definitions/:code/comparison", "campo": "threshold", "widget": null, "motivo": "El mismo parámetro k" },
     { "endpoint": "GET /indicators/snapshot", "campo": "indicators[].nCelda y bajoUmbral", "widget": "/indicators · n de celda", "motivo": "Tamaño de la celda de cada indicador y su aviso de umbral: acompañan a la métrica, no son otra" }
