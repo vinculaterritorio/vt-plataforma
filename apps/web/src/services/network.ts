@@ -5,7 +5,7 @@
  * quien mira, no la del país. El conteo de organizaciones por región, de toda
  * la plataforma, vive en `GET /api/v1/network/by-region` (#332): lo ve el
  * gobierno regional y la administración de la plataforma. Para el resto esa
- * ruta responde 403 y `getTerritorioDeLaRed` devuelve `null`.
+ * ruta responde 403 `VT_AUTH_FORBIDDEN` y `getTerritorioDeLaRed` devuelve `null`.
  */
 import { apiClient } from "./api";
 
@@ -61,14 +61,19 @@ export function getNetwork(): Promise<Red> {
 }
 
 /**
- * El agregado territorial. `null` cuando la sesión no puede verlo (403): no es
- * un fallo de la red propia, es la reserva de #332.
+ * El agregado territorial. `null` SÓLO cuando la sesión no tiene el permiso
+ * (403 `VT_AUTH_FORBIDDEN`): no es un fallo de la red propia, es la reserva de
+ * #332. Otro 403 no es esa reserva: `VT_CONTEXT_INVALID` (sin contexto
+ * activo) se relanza para que la pantalla lo diga, en vez de explicar que el
+ * conteo es del gobierno regional a quien quizá sí lo puede ver. Un 500 o un
+ * corte, igual: se relanzan.
  */
 export async function getTerritorioDeLaRed(): Promise<TerritorioDeLaRed | null> {
   try {
     return await apiClient.get<TerritorioDeLaRed>("/network/by-region");
   } catch (e: unknown) {
-    if ((e as { status?: number }).status === 403) return null;
+    const { status, code } = e as { status?: number; code?: string };
+    if (status === 403 && code === "VT_AUTH_FORBIDDEN") return null;
     throw e;
   }
 }

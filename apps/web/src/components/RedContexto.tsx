@@ -89,8 +89,13 @@ function Lectura({
 
 export function RedContexto() {
   const [red, setRed] = useState<Red | null>(null);
-  /** `null` = la sesión no ve el agregado territorial (403). No es un error. */
-  const [territorio, setTerritorio] = useState<TerritorioDeLaRed | null>(null);
+  /**
+   * `undefined` = todavía no llegó; `null` = la sesión no ve el agregado
+   * territorial (403 de permiso, #332), que no es un error.
+   */
+  const [territorio, setTerritorio] = useState<TerritorioDeLaRed | null | undefined>(undefined);
+  /** El conteo territorial falló (un 500, sin conexión): se dice en SU panel, no tumba la red. */
+  const [errorTerritorio, setErrorTerritorio] = useState<string | null>(null);
   /*
    * El catálogo del Estado, pedido al API. Las dieciséis regiones estaban
    * escritas a mano en el frontend y eran una segunda copia de la tabla
@@ -108,18 +113,32 @@ export function RedContexto() {
     (async () => {
       try {
         // Las dos a la vez: la pantalla no sirve sin ninguna de ellas.
-        const [r, cat, terr] = await Promise.all([
-          getNetwork(),
-          getRegiones(),
-          getTerritorioDeLaRed(),
-        ]);
+        const [r, cat] = await Promise.all([getNetwork(), getRegiones()]);
         if (vivo) {
           setRed(r);
           setRegiones(cat);
-          setTerritorio(terr);
         }
       } catch (e: unknown) {
         if (vivo) setError(e instanceof Error ? e.message : 'No se pudo cargar la red.');
+      }
+    })();
+    /*
+     * El conteo territorial va APARTE (#332): es otra ruta, con otro permiso,
+     * y un fallo suyo —un 500, un corte— no puede dejar sin su red propia a
+     * quien sí la puede ver. Dentro del `Promise.all` de arriba lo hacía.
+     */
+    (async () => {
+      try {
+        const terr = await getTerritorioDeLaRed();
+        if (vivo) setTerritorio(terr);
+      } catch (e: unknown) {
+        if (vivo) {
+          setErrorTerritorio(
+            e instanceof Error && e.message
+              ? e.message
+              : 'No se pudo cargar el conteo del territorio. Vuelve a intentarlo en unos minutos.',
+          );
+        }
       }
     })();
     return () => {
@@ -270,10 +289,18 @@ export function RedContexto() {
             <p className={styles.pista}>
               {territorio
                 ? 'todas las de la plataforma · clic en una región'
-                : 'el conteo del país es del gobierno regional'}
+                : territorio === null
+                  ? 'el conteo del país es del gobierno regional'
+                  : ''}
             </p>
           </header>
-          {territorio ? (
+          {errorTerritorio ? (
+            <div className={styles.error} role="alert">
+              {errorTerritorio}
+            </div>
+          ) : territorio === undefined ? (
+            <Cargando>Cargando el conteo del territorio…</Cargando>
+          ) : territorio ? (
             <CoropletaRegiones
               byRegion={territorio.byRegion}
               umbral={territorio.umbralSmallN}

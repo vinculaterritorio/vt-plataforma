@@ -101,6 +101,32 @@ describe("RedContexto", () => {
    * deja fuera antes que meter un test verde a fuerza de trucos frágiles.
    */
 
+  it("#332: si el conteo territorial falla (500), la red propia se pinta igual y el fallo se dice en su panel", async () => {
+    // Antes iba en el mismo `Promise.all` que la red: un 500 de by-region dejaba
+    // sin su red propia a quien sí la puede ver.
+    territorio.mockImplementation(async () => {
+      throw Object.assign(new Error("El servidor no respondió. Vuelve a intentarlo en unos minutos."), {
+        status: 500,
+        code: "VT_INTERNAL",
+      });
+    });
+    red.mockResolvedValue({
+      nodes: [
+        { id: "a", nombre: "Universidad Adventista", kind: "universidad", region: "Ñuble" },
+        { id: "b", nombre: "Agrícola Las Vegas", kind: "empresa", region: "Ñuble" },
+      ],
+      edges: [{ desde: "a", hasta: "b", tipo: "convenio" }],
+    });
+    render(<RedContexto />);
+
+    await waitFor(() => expect(elGrafo()).toBeDefined());
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toMatch(/servidor no respondió/i);
+    // Ni el mapa en cero ni la explicación de «es del gobierno regional»: no es eso.
+    expect(screen.queryByRole("img", { name: /por región de Chile/i })).toBeNull();
+    expect(screen.queryByText(/lo ve el gobierno regional/i)).toBeNull();
+  });
+
   it("sin vínculos, el grafo dice que no hay red y la coropleta sigue mostrando el país en cero", async () => {
     red.mockResolvedValue({ nodes: [], edges: [] });
     render(<RedContexto />);
