@@ -18,19 +18,23 @@
  * El nombre legal y el tipo. Se dice en voz alta en vez de esconder los campos:
  * quien busca cambiarlos tiene que saber que se puede y por dónde, o concluirá
  * que el producto no sabe hacerlo.
+ *
+ * Y desde #391 (I-32, migración 0115) tampoco la COMUNA: la leen el
+ * emparejamiento (afinidad territorial) y el directorio por territorio, y pasó a
+ * ser de autoridad, como la región. Se enseña cuál es y se dice dónde se cambia
+ * —el mantenedor de organizaciones de la plataforma—, con un enlace.
  */
 
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
-import { Button, Input, Select, Textarea } from '@vt/ui';
+import { FormEvent, useState } from 'react';
+import Link from 'next/link';
+import { Button, Input, Textarea } from '@vt/ui';
 import {
   actualizarMiOrganizacion,
   type CambiosDeFicha,
   type OrganizationFicha,
 } from '@/services/organizations';
-import { getComunas } from '@/services/territorio';
-import { Cargando } from './Cargando';
 
 interface Props {
   ficha: OrganizationFicha;
@@ -46,35 +50,9 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
   const [correo, setCorreo] = useState(ficha.email ?? '');
   const [web, setWeb] = useState(ficha.website ?? '');
   const [descripcion, setDescripcion] = useState(ficha.description ?? '');
-  const [comunaCut, setComunaCut] = useState(ficha.comunaCut ?? '');
-  const [comunas, setComunas] = useState<{ value: string; label: string }[]>([]);
-  /*
-   * Cargando y fallo son dos estados distintos. Con uno solo, mientras el catálogo
-   * viaja la pantalla decía «no se pudo cargar», que es falso durante ese medio
-   * segundo y enseña a desconfiar del aviso cuando sí es verdad.
-   */
-  const [catalogo, setCatalogo] = useState<'cargando' | 'listo' | 'fallo'>('cargando');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-
-  useEffect(() => {
-    /*
-     * El catálogo del Estado, no una lista escrita a mano. Si no se puede
-     * cargar, el resto del formulario SIGUE funcionando y se dice que la comuna
-     * no se puede elegir ahora: un desplegable vacío se lee como «no hay
-     * comunas», que es falso.
-     */
-    void getComunas()
-      .then((cs) => {
-        setComunas(cs.map((c) => ({ value: c.cut, label: `${c.nombre} (${c.region})` })));
-        setCatalogo('listo');
-      })
-      .catch(() => {
-        setComunas([]);
-        setCatalogo('fallo');
-      });
-  }, []);
 
   async function onGuardar(e: FormEvent) {
     e.preventDefault();
@@ -83,7 +61,7 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
     setGuardando(true);
     try {
       /*
-       * Se mandan las cinco claves SIEMPRE, incluidas las vacías. Mandar sólo lo
+       * Se mandan las cuatro claves SIEMPRE, incluidas las vacías. Mandar sólo lo
        * que cambió obligaría a comparar aquí contra la ficha cargada, y esa
        * comparación se desincroniza si alguien más la editó mientras tanto:
        * el formulario enseña lo que hay y es lo que se guarda.
@@ -93,7 +71,6 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
         email: oNulo(correo),
         website: oNulo(web),
         description: oNulo(descripcion),
-        comunaCut: oNulo(comunaCut),
       };
       await actualizarMiOrganizacion(cambios);
       setAviso('Ficha guardada.');
@@ -161,25 +138,22 @@ export function FichaDeMiOrganizacion({ ficha, alGuardar }: Props) {
         placeholder="Qué hace esta organización, en una o dos frases."
       />
 
-      {catalogo === 'cargando' ? (
-        <Cargando variante="linea">Cargando el catálogo de comunas…</Cargando>
-      ) : catalogo === 'listo' && comunas.length > 0 ? (
-        <Select
-          id="ficha-comuna"
-          label="Comuna"
-          value={comunaCut}
-          options={[{ value: '', label: 'Sin declarar' }, ...comunas]}
-          onChange={(e) => setComunaCut(e.target.value)}
-        />
-      ) : (
-        <p>
-          No se pudo cargar el catálogo de comunas, así que la comuna no se puede
-          cambiar ahora. Lo demás sí se guarda.
-        </p>
-      )}
+      <h3 id="ficha-comuna-titulo">Comuna</h3>
       <p>
-        Sin comuna, esta organización no aparece en el mapa. La lista es el catálogo
-        oficial del Estado: 346 comunas.
+        {ficha.comuna ? (
+          <>
+            Comuna declarada: <strong>{ficha.comuna}</strong>.
+          </>
+        ) : (
+          <>Sin comuna declarada: esta organización no aparece en el mapa.</>
+        )}{' '}
+        La comuna no se cambia desde esta ficha: la leen el emparejamiento y el
+        directorio por territorio, así que, como la región, la cambia la
+        administración de la plataforma en el{' '}
+        <Link href={`/admin/organizations/${encodeURIComponent(ficha.id)}`}>
+          mantenedor de organizaciones
+        </Link>
+        .
       </p>
 
       {error && <p role="alert">{error}</p>}
