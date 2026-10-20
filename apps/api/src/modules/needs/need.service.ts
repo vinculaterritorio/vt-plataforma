@@ -360,6 +360,37 @@ export const crearNecesidad = async (
   const delCanal = ctx.organizationKind === "territorial" ? validarCamposDelCanal(input) : CAMPOS_DEL_CANAL_VACIOS;
   const origin = ctx.organizationKind === "territorial" ? "canal_formulario" : "plataforma";
 
+  /*
+   * #005 (T010): el formulario del canal se envía completo o no se envía. La
+   * comuna, el sector y el correo son parte del formulario breve (FR-001) y su
+   * ausencia es un 400 que dice cuál falta — no un borrador a medias que parece
+   * enviado. Sólo el alta por el canal exige completitud: el guardado
+   * progresivo del borrador (`guardarBorrador`) sigue campo a campo.
+   */
+  if (ctx.organizationKind === "territorial") {
+    if (typeof pedida !== "string") {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta la comuna del catálogo y no se guardó nada. Elígela de la lista y vuelve a enviar.",
+        [{ field: "communeCut" }],
+      );
+    }
+    if (delCanal.sectorCode === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el sector y no se guardó nada. Elígelo de la lista y vuelve a enviar.",
+        [{ field: "sectorCode" }],
+      );
+    }
+    if (delCanal.contactEmail === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el correo de la organización y no se guardó nada. Escríbelo y vuelve a enviar.",
+        [{ field: "contactEmail" }],
+      );
+    }
+  }
+
   return traducirRestricciones(() => withTenantContext(tx, ctx, async (t) => {
     // #005 (T009): con candado por (organización, clave), el reenvío devuelve
     // el borrador original —mismo 201— sin crear ni auditar de más.
