@@ -14,6 +14,12 @@
  *  - Que lo firmado no se puede editar por detrás.
  *  - Que RLS aísla lo de cada organización, y qué queda de RF-007 cuando quien
  *    compara sólo puede leer lo suyo.
+ *  - #332 (I-11): las cifras de plataforma y la comparación entre
+ *    organizaciones son del gobierno regional con relación vigente (y de la
+ *    plataforma). Del lado que niega lo miden las membresías del corpus; del
+ *    lado que permite, una sesión de gobierno regional sembrada con
+ *    `pruebas/gobierno-regional.ts`. La matriz completa por rol vive en
+ *    `analitica-territorial-http.test.ts`.
  *
  * Requiere `db/migrations/0032_indicadores.sql` aplicada.
  */
@@ -36,6 +42,7 @@ import {
   ORG_ST_NUBLE,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { sembrarGobiernoRegional, type GobiernoRegional } from "./pruebas/gobierno-regional";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
@@ -61,6 +68,8 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
   let app: INestApplication;
   let baseUrl: string;
   let migrador: MigradorConTenant;
+  /** El gobierno regional con relación vigente: el lado que SÍ lee lo territorial (#332). */
+  let gore: GobiernoRegional;
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -117,6 +126,12 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
     });
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+    gore = await sembrarGobiernoRegional({
+      migrador,
+      sesiones: svc,
+      baseUrl,
+      marca: `m10gore-${Date.now().toString(36)}`,
+    });
 
     // Las mediciones de organización se borran con el tenant puesto (la política
     // «propia» es FOR ALL). Las de PLATAFORMA no tienen política de borrado a
@@ -144,17 +159,22 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
   });
 
   afterAll(async () => {
-    for (const org of [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS, ORG_ST_NUBLE]) {
-      await migrador.comoOrg(
-        org,
-        `DELETE FROM indicator_measurement m
-          USING indicator_definition d
-          WHERE d.id = m.definition_id AND d.code LIKE 'ZQ-M10-%'`,
-      );
+    try {
+      for (const org of [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS, ORG_ST_NUBLE]) {
+        await migrador.comoOrg(
+          org,
+          `DELETE FROM indicator_measurement m
+            USING indicator_definition d
+            WHERE d.id = m.definition_id AND d.code LIKE 'ZQ-M10-%'`,
+        );
+      }
+      // Lanza si algún paso falla o si queda algo con su marca.
+      await gore?.limpiar();
+    } finally {
+      await migrador.end();
+      await app.close();
+      await closePool();
     }
-    await migrador.end();
-    await app.close();
-    await closePool();
   });
 
   // ==========================================================================
@@ -282,6 +302,15 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
       expect(serie.map((x) => x.value)).not.toContain(6);
     });
 
+    it("#332: el gobierno regional con relación vigente SÍ lee las cifras de plataforma", async () => {
+      // El otro lado del filtro de `serie`: sin él, «nadie lee la plataforma»
+      // se vería igual de verde que «sólo la lee quien debe».
+      const res = await pedir(`/indicators/definitions/${COD_PLATAFORMA}/series`, gore.sid);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const serie = (await res.json()) as { value: number; scopeLevel?: string }[];
+      expect(serie.map((x) => x.value).sort((a, b) => a - b)).toEqual([5, 6]);
+    });
+
     it("una sesión con contexto no publica a nombre de la plataforma, y se le explica", async () => {
       const res = await registrar(SID_UNACH, {
         code: COD_PLATAFORMA,
@@ -358,6 +387,17 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
         await pedir(`/indicators/definitions/${COD_PLATAFORMA}/aggregate`, SID_ST_NUBLE)
       ).json()) as Agregado;
       expect(agg.ok, agg.reason).toBe(false);
+    });
+
+    it("#332: el gobierno regional agrega las dos ventanas de plataforma: abril 5 + mayo 6", async () => {
+      // Lo que esta prueba afirmaba antes de #407 con la Secretaría Técnica,
+      // ahora con quien puede leer la plataforma.
+      const res = await pedir(`/indicators/definitions/${COD_PLATAFORMA}/aggregate`, gore.sid);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const agg = (await res.json()) as Agregado;
+      expect(agg.ok, agg.reason).toBe(true);
+      expect(agg.value).toBe(11);
+      expect(agg.parts).toBe(2);
     });
   });
 
@@ -613,6 +653,72 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
       const cuerpo = (await res.json()) as { error: { code: string; message: string } };
       expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
       expect(cuerpo.error.message).toMatch(/gobierno regional/);
+    });
+
+    /*
+     * P-16, decidida el 28-09-2026 (#245): k = 5. Sin variable rige 5, y una
+     * variable menor no lo rebaja. Desde #332 se mide con quien puede comparar.
+     */
+    const compararComoGore = async (umbral: string | undefined) => {
+      const previo = process.env.VT_SMALL_N_THRESHOLD;
+      if (umbral === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
+      else process.env.VT_SMALL_N_THRESHOLD = umbral;
+      try {
+        const res = await pedir(
+          `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
+          gore.sid,
+        );
+        expect(res.status, await res.clone().text()).toBe(200);
+        return (await res.json()) as {
+          threshold: number;
+          rows: { organizationName: string }[];
+          hiddenBySmallN: number;
+        };
+      } finally {
+        if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
+        else process.env.VT_SMALL_N_THRESHOLD = previo;
+      }
+    };
+
+    it("sin variable de entorno compara con k = 5 (P-16), no con un 400 de decisión pendiente", async () => {
+      expect((await compararComoGore(undefined)).threshold).toBe(5);
+    });
+
+    it("VT_SMALL_N_THRESHOLD=1 no rebaja k por debajo de 5", async () => {
+      expect((await compararComoGore("1")).threshold).toBe(5);
+    });
+
+    /**
+     * RF-007 («Permitir comparaciones autorizadas», P1) NO está implementado, y
+     * este test lo congela con nombre y apellido para que el día que se
+     * implemente salga en rojo y haya que venir a decidir.
+     *
+     * `compararEntreOrganizaciones` corre dentro de `withTenantContext`, así que
+     * la RLS de `indicator_measurement` le deja ver sólo la organización del
+     * contexto. En marzo midieron UnACh (11, muestra 11) y Agrícola (7, muestra
+     * 7), las dos sobre k; el gobierno regional no midió nada. Responde cero
+     * filas y `hiddenBySmallN = 0`: quien lo lea concluirá que nadie tiene
+     * datos. Qué cifras ajenas ve el gobierno regional, y con qué agregación,
+     * es una decisión (I-11 dice «la vista agregada», no cuál).
+     */
+    it("hoy la comparación sólo devuelve la propia organización: el gobierno regional no ve las de UnACh ni Agrícola", async () => {
+      const c = await compararComoGore("1");
+      expect(c.rows.map((r) => r.organizationName)).toEqual([]);
+      expect(c.hiddenBySmallN, "lo ajeno no cuenta ni como escondido").toBe(0);
+      // El supuesto del caso: las dos mediciones ajenas existen en la ventana.
+      for (const [org, valor] of [
+        [ORG_UNACH, 11],
+        [ORG_AGRICOLA_LAS_VEGAS, 7],
+      ] as const) {
+        const hay = await migrador.comoOrg<{ n: string }>(
+          org,
+          `SELECT count(*) AS n FROM indicator_measurement m
+             JOIN indicator_definition d ON d.id = m.definition_id
+            WHERE d.code = $1 AND m.period_start = DATE '2026-03-01' AND m.value = $2`,
+          [COD_CONTEO, valor],
+        );
+        expect(Number(hay.rows[0]?.n), org).toBe(1);
+      }
     });
   });
 });
