@@ -52,6 +52,8 @@ export default function PlatformAdminPage() {
         <Link href="/admin/users">Ir al mantenedor de personas</Link>
         {' · '}
         <Link href="/admin/organizations">Ir al mantenedor de organizaciones</Link>
+        {' · '}
+        <Link href="/admin/indicadores">Firma de indicadores</Link>
         {/* El remoto borraba SOLO el enlace a /memberships de este parrafo y dejaba
             la pantalla en pie: supresion sin sentido. Se conserva HEAD entero.
             Aviso: este ENLACE no lo mide nadie. Los specs entran por URL

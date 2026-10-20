@@ -1,7 +1,7 @@
 -- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
 -- la 0107 (#374), de la 0108 (#375), de la 0109 y la 0110 (#377) y de la
--- 0111 (#314 grupo 2), de la 0112 (#355), de la 0113 (#388), de la 0115 (#391)
--- y de la 0116 (#331), en
+-- 0111 (#314 grupo 2), de la 0112 (#355), de la 0113 (#388), de la 0114
+-- (#314 grupo 4c), de la 0115 (#391), de la 0116 (#331) y de la 0117 (#332), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
@@ -126,6 +126,17 @@
 --       relaciones vigentes y su región resuelta en el catálogo (una que no
 --       se resuelve sólo verá «sin ubicar»), y necesidades de empresas de los
 --       últimos 12 meses con y sin comuna.
+--   D16: 0114 (#314 g4c, I-31): `indicator_definition` y `auth_event` con
+--       propietario conocido; `indicator_definition` con RLS habilitada y
+--       forzada y su política de lectura de la 0079 exacta; un solo disparador de
+--       usuario (el de la 0032) con el cuerpo de la 0032 (`el_medido` true, o
+--       `ya_0114` true si la 0114 ya está); las diecisiete columnas
+--       (`el_medido` true); el CHECK de `auth_event` de la 0076 (`el_medido`
+--       true, o `ya_0114`). Informativo, no aborta (lo pide el acta de I-31):
+--       cuántas FIRMADAS carecen de alguna de las cuatro piezas (denominador,
+--       exclusiones, frescura, fuente) y sus códigos; cuántas RETIRADAS hay, con
+--       y sin firma; y cuántas filas tiene `auth_event`, para estimar cuánto
+--       dura el ACCESS EXCLUSIVE que toma la 0114 al cambiar su CHECK.
 BEGIN READ ONLY;
 -- Sin superusuario ni BYPASSRLS, la RLS forzada esconde filas y cada recuento
 -- sale 0 sin error: un «0 cruzados» falso (CONTRA de #377, H-2). Con
@@ -592,4 +603,44 @@ SELECT 'D15 necesidades de empresas de los últimos 12 meses (informativo)' AS q
        count(*) FILTER (WHERE n.commune_cut IS NULL) AS sin_ubicar
   FROM need n JOIN organization o ON o.id = n.organization_id
  WHERE o.kind = 'empresa' AND n.created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months';
+
+-- 0114 (D16, #314 g4c, I-31): lo que la 0114 exige y lo que el acta pide contar.
+SELECT 'D16 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('indicator_definition'), ('auth_event')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
+SELECT 'D16 política de lectura de la 0079' AS que,
+       EXISTS (SELECT 1 FROM pg_policy p
+                WHERE p.polrelid = 'public.indicator_definition'::regclass
+                  AND p.polname = 'indicator_definition_la_lee_cualquiera'
+                  AND p.polcmd = 'r' AND p.polpermissive AND p.polroles = '{0}'::oid[]
+                  AND pg_get_expr(p.polqual, p.polrelid) = 'true') AS el_medido;
+SELECT 'D16 columnas de indicator_definition' AS que,
+       string_agg(attname, ',' ORDER BY attnum)
+         = 'id,code,name,description,formula_numerator,formula_denominator,exclusions,window_label,freshness_hours,unit,scope_level,source_ref,status,signed_by,signed_at,created_at,updated_at' AS el_medido
+  FROM pg_attribute WHERE attrelid = 'public.indicator_definition'::regclass AND attnum > 0 AND NOT attisdropped;
+SELECT 'D16 disparadores de indicator_definition' AS que, count(*) AS de_usuario,
+       string_agg(t.tgname || ':' || t.tgenabled::text, ', ' ORDER BY t.tgname) AS cuales
+  FROM pg_trigger t WHERE t.tgrelid = 'public.indicator_definition'::regclass AND NOT t.tgisinternal;
+SELECT 'D16 el disparador de la 0032' AS que,
+       md5(p.prosrc) = 'b24590ad986b56a50562e6275aa60660' AS el_medido,
+       md5(p.prosrc) = '5125f7a57e33faae16d537e43b1c6b93' AS ya_0114
+  FROM pg_proc p WHERE p.oid = to_regprocedure('public.indicator_definition_firmada_es_inmutable()');
+SELECT 'D16 CHECK de auth_event de la 0076' AS que,
+       pg_get_constraintdef(k.oid) = 'CHECK ((event_type = ANY (ARRAY[''LoginStarted''::text, ''LoginSucceeded''::text, ''LoginFailed''::text, ''IdentityLinked''::text, ''LinkRequested''::text, ''ContextSwitched''::text, ''SessionRevoked''::text, ''PlatformGrantNotApplied''::text, ''PlatformAdminGranted''::text])))' AS el_medido,
+       pg_get_constraintdef(k.oid) LIKE '%''IndicatorDefinitionSigned''::text%' AS ya_0114
+  FROM pg_constraint k WHERE k.conrelid = 'public.auth_event'::regclass AND k.conname = 'auth_event_event_type_check';
+SELECT 'D16 firmadas sin alguna de las cuatro piezas (informativo)' AS que, count(*) AS definiciones,
+       string_agg(code, ', ' ORDER BY code) AS codigos
+  FROM indicator_definition
+ WHERE status = 'firmada'
+   AND (NULLIF(btrim(formula_denominator), '') IS NULL OR NULLIF(btrim(exclusions), '') IS NULL
+        OR freshness_hours IS NULL OR NULLIF(btrim(source_ref), '') IS NULL);
+SELECT 'D16 definiciones por estado (informativo)' AS que, status,
+       count(*) AS definiciones, count(*) FILTER (WHERE signed_by IS NOT NULL) AS con_firma
+  FROM indicator_definition GROUP BY status ORDER BY status;
+SELECT 'D16 filas de auth_event (para estimar la ventana)' AS que, count(*) AS filas,
+       pg_size_pretty(pg_total_relation_size('public.auth_event')) AS tamano
+  FROM auth_event;
 ROLLBACK;

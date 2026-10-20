@@ -25,9 +25,13 @@ export interface IndicatorDefinition {
   unit: string;
   scopeLevel: string;
   sourceRef: string | null;
-  status: string;
+  /** `IndicatorDefinition.status` del contrato: no hay otros tres. */
+  status: EstadoDeDefinicion;
   signedAt: string | null;
 }
+
+/** Los tres estados de `indicator_definition` (openapi.yaml, `IndicatorDefinition`). */
+export type EstadoDeDefinicion = "propuesta" | "firmada" | "retirada";
 
 export interface IndicatorMeasurement {
   id: string;
@@ -136,5 +140,79 @@ export function getAggregate(code: string, from?: string, to?: string): Promise<
 export function getComparison(code: string, from: string, to: string): Promise<Comparison> {
   return apiClient.get<Comparison>(
     `/indicators/definitions/${code}/comparison?from=${from}&to=${to}`,
+  );
+}
+
+/*
+ * ──────────────────────────────────────────────── LA FIRMA (#314 G4c, I-31)
+ *
+ * `POST /indicators/definitions/:code/actions/sign`, `x-vt-policy:
+ * platform.admin`. Sólo se firma una `propuesta` con sus seis piezas; una
+ * firma no se pisa ni se rehace (0114). Respuestas que la pantalla traduce:
+ *
+ *   · 400 VT_VALIDATION_FAILED con un `details[].field` por pieza ausente;
+ *   · 409 VT_CONFLICT: ya firmada, retirada, o dejó de ser propuesta mientras
+ *     se firmaba. El código es el mismo en los tres: el caso lo dice el estado
+ *     que el servidor tiene AHORA, que la pantalla vuelve a leer;
+ *   · 404 VT_NOT_FOUND, sin eco del código;
+ *   · 403 VT_AUTH_FORBIDDEN, sin capacidad de plataforma.
+ */
+
+/**
+ * Las seis piezas, en el orden y con los nombres del API
+ * (`PIEZAS_DE_LA_FIRMA` en `indicator.service.ts`). `campo` es lo que viaja
+ * en `details[].field`. Numerador y ventana los pedía ya la 0015; las otras
+ * cuatro, el acta del 15-10-2026 (I-31).
+ */
+export const PIEZAS_DE_LA_FIRMA = [
+  { campo: "formulaNumerator", nombre: "el numerador", rotulo: "Numerador" },
+  { campo: "formulaDenominator", nombre: "el denominador", rotulo: "Denominador" },
+  { campo: "exclusions", nombre: "las exclusiones", rotulo: "Exclusiones" },
+  { campo: "windowLabel", nombre: "la ventana", rotulo: "Ventana" },
+  { campo: "freshnessHours", nombre: "la frescura", rotulo: "Frescura" },
+  { campo: "sourceRef", nombre: "la fuente", rotulo: "Fuente" },
+] as const;
+
+export type PiezaDeLaFirma = (typeof PIEZAS_DE_LA_FIRMA)[number];
+export type CampoDeLaFirma = PiezaDeLaFirma["campo"];
+
+/** Escrita: un número finito, o un texto que no sea sólo espacios (mismo criterio que el API). */
+export function piezaEscrita(def: IndicatorDefinition, campo: CampoDeLaFirma): boolean {
+  const v: unknown = def[campo];
+  return typeof v === "number" ? Number.isFinite(v) : String(v ?? "").trim().length > 0;
+}
+
+/** Las piezas que le faltan, en el orden del API. Vacío = se puede firmar. */
+export function piezasQueFaltan(def: IndicatorDefinition): PiezaDeLaFirma[] {
+  return PIEZAS_DE_LA_FIRMA.filter((p) => !piezaEscrita(def, p.campo));
+}
+
+/**
+ * Las piezas que nombra un 400 (`details[].field`). Un campo que la pantalla
+ * no conoce no se inventa ni se enseña crudo: se descarta, y quien llama dice
+ * lo que dijo el servidor.
+ */
+export function piezasDelRechazo(details: unknown): PiezaDeLaFirma[] {
+  if (!Array.isArray(details)) return [];
+  const campos = new Set(
+    details
+      .map((d) => (d && typeof d === "object" ? (d as { field?: unknown }).field : undefined))
+      .filter((f): f is string => typeof f === "string"),
+  );
+  return PIEZAS_DE_LA_FIRMA.filter((p) => campos.has(p.campo));
+}
+
+/** «a», «a y b», «a, b y c». */
+export function enumerarPiezas(piezas: readonly PiezaDeLaFirma[]): string {
+  const nombres = piezas.map((p) => p.nombre);
+  const ultima = nombres.at(-1) ?? "";
+  const antes = nombres.slice(0, -1);
+  return antes.length ? `${antes.join(", ")} y ${ultima}` : ultima;
+}
+
+/** Firma una definición. Devuelve la definición tal como quedó en el servidor. */
+export function firmarDefinicion(code: string): Promise<IndicatorDefinition> {
+  return apiClient.post<IndicatorDefinition>(
+    `/indicators/definitions/${encodeURIComponent(code)}/actions/sign`,
   );
 }

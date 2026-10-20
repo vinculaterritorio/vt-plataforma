@@ -167,13 +167,18 @@ export function IndicatorCatalog() {
       {defs.map((d) => {
         const a = agregados[d.code];
         const { texto, apoyo } = cifra(a);
-        const sinFirmar = d.status !== 'firmada';
+        const sinFirmar = d.status === 'propuesta';
+        const retirada = d.status === 'retirada';
 
         return (
           <li key={d.code} className={propio.tarjeta} data-testid={`ind-${d.code}`}>
             <div className={propio.cabecera}>
               <span className={propio.codigo}>{d.code}</span>
-              {sinFirmar ? (
+              {retirada ? (
+                // Retirada es final (0114): ni propuesta ni acordada. Sus cifras
+                // no se citan.
+                <Badge status="archived">Fórmula retirada</Badge>
+              ) : sinFirmar ? (
                 // No es decoración: es lo que impide que la cifra se cite como
                 // acordada. Ver la cabecera del archivo.
                 <Badge status="draft">Fórmula propuesta, sin firmar</Badge>
