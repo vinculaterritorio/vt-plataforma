@@ -380,7 +380,15 @@ const ORGANIZATION_EXPORT_ROLES = ["gestor_institucional"] as const;
  * pero no origina; la ST (gestor_regional) es contexto/home — admisibilidad
  * es el siguiente incremento, no una policy inventada aquí.
  */
-const NEED_CREATE_ROLES = ["representante_empresarial"] as const;
+/**
+ * #005 (0120/0122): el alta la registra una empresa o una organización
+ * territorial, y el rol de cada una es el de su tipo. Este gate sólo descarta
+ * roles que no registran necesidades en NINGÚN tipo (gestor institucional);
+ * cuál de los dos tipos registra lo decide el chequeo de tipo de abajo, igual
+ * que la base con el disparador. Antes sólo entraba el representante: con el
+ * quinto tipo, el gestor regional de una territorial también ingresa.
+ */
+const NEED_CREATE_ROLES = ["representante_empresarial", "gestor_regional"] as const;
 /**
  * `need.create` mira además el TIPO de la organización del contexto — #333,
  * decisión interina I-4 del 07-10-2026 («el permiso se decide con rol y tipo

@@ -154,6 +154,15 @@ export interface NeedDraftInput {
   communeCut?: string | null;
   /** B-06: precondición optimista (opcional en VS-01). */
   expectedVersion?: number;
+  /** #005 canal territorial: sector del problema (catálogo `need_sector`, 0121). */
+  sectorCode?: string;
+  /** #005: correo de contacto de la organización. PII mínima, jamás en logs. */
+  contactEmail?: string;
+  /** #005: estimación de personas afectadas. Ausente = null, nunca 0 (FR-012). */
+  estimatedBeneficiaries?: number;
+  /** #005: el DESEO de visibilidad del gestor. Nunca gobierna: la visibilidad
+   * efectiva la fija quien valida (FR-003, Q2=A). */
+  desiredVisibility?: string;
 }
 
 /**

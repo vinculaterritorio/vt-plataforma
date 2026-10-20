@@ -267,25 +267,110 @@ function validarTextosDeNecesidad(input: NeedDraftInput): void {
   }
 }
 
+/* ─────────────────────────────────────────── #005: los campos del canal
+ *
+ * Sólo una sesión TERRITORIAL los escribe (el formulario del canal); cualquier
+ * otra sesión los ignora y su alta sigue naciendo `plataforma` con las columnas
+ * del canal en NULL. `origin` lo fija la SESIÓN, jamás el cliente (ADR-026):
+ * «de dónde nace» es procedencia, no un dato que se elige. Los valores se
+ * validan aquí —contra catálogo y forma— porque un rechazo del DDL saldría
+ * como 500 por un dato del cliente.
+ */
+const VISIBILIDADES_DESEADAS = ["private", "ecosystem", "public"] as const;
+const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const CAMPOS_DEL_CANAL_VACIOS = {
+  desiredVisibility: null,
+  sectorCode: null,
+  contactEmail: null,
+  estimatedBeneficiaries: null,
+} as const;
+
+function validarCamposDelCanal(input: NeedDraftInput): {
+  desiredVisibility: string | null;
+  sectorCode: string | null;
+  contactEmail: string | null;
+  estimatedBeneficiaries: number | null;
+} {
+  if (
+    typeof input.desiredVisibility === "string" &&
+    input.desiredVisibility.trim() !== "" &&
+    !(VISIBILIDADES_DESEADAS as readonly string[]).includes(input.desiredVisibility)
+  ) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "La visibilidad que marcaste no es una de las opciones y no se guardó nada. Elígela de la lista.",
+      [{ field: "desiredVisibility" }],
+    );
+  }
+  if (typeof input.contactEmail === "string" && input.contactEmail.trim() !== "" && !ES_CORREO.test(input.contactEmail.trim())) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "El correo de la organización no tiene forma de correo y no se guardó nada. Revísalo.",
+      [{ field: "contactEmail" }],
+    );
+  }
+  if (
+    input.estimatedBeneficiaries != null &&
+    (!Number.isInteger(input.estimatedBeneficiaries) || input.estimatedBeneficiaries < 0)
+  ) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "La cantidad de personas afectadas tiene que ser un número entero de cero o más, y no se guardó nada. Revísala.",
+      [{ field: "estimatedBeneficiaries" }],
+    );
+  }
+  return {
+    desiredVisibility:
+      typeof input.desiredVisibility === "string" && input.desiredVisibility.trim() !== ""
+        ? input.desiredVisibility
+        : null,
+    sectorCode:
+      typeof input.sectorCode === "string" && input.sectorCode.trim() !== "" ? input.sectorCode.trim() : null,
+    contactEmail:
+      typeof input.contactEmail === "string" && input.contactEmail.trim() !== "" ? input.contactEmail.trim() : null,
+    estimatedBeneficiaries: input.estimatedBeneficiaries ?? null,
+  };
+}
+
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
 export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> => {
   validarTextosDeNecesidad(input);
   const pedida = comunaPedida(input);
 
   /*
-   * #333 (I-4): una necesidad la registra una empresa. Quien lo decide primero
-   * es el guard (`need.create` mira `ctx.organizationKind`); la base lo impone
-   * por su cuenta con el disparador `need_la_registra_una_empresa` (0085), que
+   * #333 (I-4), ampliada por #005 (0120): una necesidad la registra una
+   * empresa o una organización territorial. Quien lo decide primero es el
+   * guard (`need.create` mira `ctx.organizationKind`); la base lo impone por su
+   * cuenta con el disparador `need_la_registra_una_empresa` (0085/0120), que
    * mira a la organización dueña y no a la membresía. Si alguien llega aquí sin
    * pasar por el guard, ese rechazo sale como 403 con la misma frase, no como
    * un 500 con el texto del motor.
    */
+  // #005: el canal sólo se escribe desde una sesión territorial; el origen
+  // lo fija la sesión, no el cliente.
+  const delCanal = ctx.organizationKind === "territorial" ? validarCamposDelCanal(input) : CAMPOS_DEL_CANAL_VACIOS;
+  const origin = ctx.organizationKind === "territorial" ? "canal_formulario" : "plataforma";
+
   return traducirRestricciones(() => withTenantContext(tx, ctx, async (t) => {
     const comuna = typeof pedida === "string" ? await comunaDelCatalogo(t, pedida) : null;
+    // #005: el sector se valida contra el catálogo ANTES de escribir (23503
+    // saldría como 500 por un dato del cliente).
+    if (delCanal.sectorCode) {
+      const sector = rows(await t.query(`SELECT 1 AS ok FROM need_sector WHERE code = $1`, [delCanal.sectorCode]));
+      if (sector.length === 0) {
+        throw new DomainError(
+          ErrorCodes.VALIDATION_FAILED,
+          "El sector que elegiste no está en el catálogo y no se guardó nada. Vuelve a elegirlo de la lista.",
+          [{ field: "sectorCode" }],
+        );
+      }
+    }
     const res = await t.query(
       `WITH n AS (
-         INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
+         INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut,
+                           origin, desired_visibility, sector_code, contact_email, estimated_beneficiaries)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *
        )
        SELECT ${CON_COMUNA} FROM n ${UNIR_COMUNA}`,
       [
@@ -297,6 +382,11 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
         // Con comuna, el nombre sale del catálogo y no del cuerpo (#296).
         comuna ? comuna.nombre : territorioComoNombre(input.territory),
         comuna ? comuna.cut : null,
+        origin, // #005: procedencia, la fija la sesión
+        delCanal.desiredVisibility,
+        delCanal.sectorCode,
+        delCanal.contactEmail,
+        delCanal.estimatedBeneficiaries,
       ],
     );
     const need = rows(res)[0];
