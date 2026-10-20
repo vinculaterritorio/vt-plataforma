@@ -1,33 +1,35 @@
 # Specification Quality Checklist: Canal territorial de ingesta
 
-**Purpose**: validar que `spec.md` cumple el molde de `/speckit.specify` antes de pasar a tareas
+**Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-10-20
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
 
-- [x] No hay detalles de implementación (frameworks, rutas, SQL) en la spec
-- [x] Está centrada en el valor para quien ingresa, quien valida y quien observa
-- [x] Obligatoria para quien no es del equipo técnico
-- [x] Todas las secciones obligatorias del molde están presentes
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
 
 ## Requirement Completeness
 
-- [x] No queda marca [NEEDS CLARIFICATION] sin dueño: son tres, FR-006, FR-007 y FR-008
-- [x] Los requisitos se pueden probar
-- [x] Los criterios de éxito son medibles
-- [x] Los criterios de éxito no nombran la tecnología
-- [x] Los escenarios de aceptación están en Given / When / Then
-- [x] Los casos de borde están nombrados
-- [x] El alcance está acotado (sin segunda plataforma, sin ranking, sin analítica nueva)
-- [x] Las suposiciones y las dependencias están nombradas
+- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
 
 ## Feature Readiness
 
-- [x] Cada requisito funcional tiene un criterio de éxito o un escenario
-- [ ] Los criterios de aceptación de usuario están completos — no, hasta responder las tres aclaraciones
-- [ ] La spec no afirma que se pueda construir esta semana — el plan lo deja bloqueado a propósito
+- [ ] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
 
 ## Notes
 
-La spec está lista para la revisión humana de las tres aclaraciones. No está lista para `/speckit.tasks`.
+- Quedan tres marcadores [NEEDS CLARIFICATION] en FR-006, FR-007 y FR-008. El comando `speckit.specify` del CLI 1.2.1 exige presentarlos y esperar respuesta antes de `speckit.plan`.
+- `plan.md` y `research.md` se escribieron antes de ese paso. No cuentan como salida de `speckit.plan`.
