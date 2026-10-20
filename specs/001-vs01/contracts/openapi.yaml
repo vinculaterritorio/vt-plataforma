@@ -2977,35 +2977,39 @@ paths:
     post:
       tags: [internships]
       operationId: applyToInternshipOpportunity
-      summary: "CERRADA (#314 grupo 2, I-30): responde 403 siempre. Al abrirse, registrará la postulación de la persona de la sesión"
-      description: "CERRADA desde el 15-10-2026 (#314 grupo 2, interina I-30; acta del concilio del 15-10-2026, §2): hasta que el dueño decida quién postula —la estudiante con cuenta propia o la institución en su nombre—, toda petición con sesión y contexto válidos responde 403 VT_AUTH_FORBIDDEN «La postulación todavía no está disponible en la plataforma…», ANTES de mirar la oportunidad, el id de ruta, el cuerpo o la Idempotency-Key, y no escribe nada. Hoy NINGUNA petición obtiene el 201, el 400, el 404 ni el 409: se conservan para el día que se abra (la reversa es quitar la guarda). Entonces: #364, postula la persona de la SESIÓN, con su membresía vigente en la organización del contexto (ADR-026); el cuerpo no dice quién, y un cuerpo que trae `applicantPersonId` es 400 aunque nombre a la propia persona. La base (0111) sólo deja dar de alta a la organización postulante, en `postulada` y sobre una oportunidad que ve."
+      summary: "Una universidad postula a su estudiante (#314 grupo 2, D-20.1)"
+      description: "Decisión del dueño D-20.1 (20-10-2026, «Postula la universidad»), que reemplaza la guarda interina de I-30: un gestor institucional (`gestor_institucional`) de una organización `universidad` postula a SU estudiante a una oportunidad publicada por otra organización. La estudiante no tiene cuenta: figura por el nombre que escribe su universidad (`applicantName`, columna `applicant_label` de la 0118); no se crea ninguna `person`. La postulante es la organización del CONTEXTO (ADR-026) y el alta la firma la identidad de la sesión (0111). Un cuerpo que trae `applicantPersonId` es 400 aunque nombre a la propia persona (#364). La empresa que publica recibe el nombre y la motivación sólo cuando selecciona (ver el GET). Deja en la bitácora `InternshipApplicationSubmitted` con sólo el id de la postulación (sin nombre ni motivación). Lo que NO comprueba la base: el rol y el tipo (sólo el API, 0118 «LO QUE NO CIERRA»)."
       x-vt-policy: internship.apply
       parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
               type: object
+              required: [applicantName]
               properties:
-                motivation: {type: string}
+                applicantName:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+                  description: "PII. El nombre de la persona estudiante, tal como lo escribe su universidad. Se guarda sin espacios en los extremos ni repetidos; de 2 a 120 caracteres (`MIN_NOMBRE_ESTUDIANTE`/`MAX_NOMBRE_ESTUDIANTE`, CHECK `internship_application_nombre_dicho` de la 0118)"
+                motivation: {type: string, description: "PII posible (texto libre sobre la persona). Opcional"}
               not: {required: [applicantPersonId]}
       responses:
         "201":
-          description: "Hoy NINGUNA petición lo obtiene (ruta cerrada, I-30). Al abrirse: TODAS las postulaciones de la oportunidad que la organización del contexto puede ver tras registrar (no sólo la nueva)"
+          description: "TODAS las postulaciones de la oportunidad que la universidad del contexto puede ver tras registrar (las suyas, con nombre), no sólo la nueva"
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipApplication"}}}}
         "400":
-          description: "Hoy inalcanzable (ruta cerrada, I-30). Al abrirse: el cuerpo trae applicantPersonId — VT_VALIDATION_FAILED con details [{field: applicantPersonId}], sin mirar a quién nombra (#364); o Idempotency-Key malformada"
+          description: "VT_VALIDATION_FAILED: el cuerpo trae applicantPersonId — details [{field: applicantPersonId}], sin mirar a quién nombra (#364); falta applicantName o no tiene de 2 a 120 caracteres — details [{field: applicantName}]; motivation no es texto — details [{field: motivation}]; el cuerpo no es un objeto; o Idempotency-Key malformada"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
-        "403":
-          description: "Postular está cerrado (#314 grupo 2, I-30): VT_AUTH_FORBIDDEN con el mensaje «La postulación todavía no está disponible en la plataforma. Si te interesa esta práctica, contacta directamente a la organización que la publica.», el mismo sea cual sea la oportunidad, el id de ruta o el cuerpo; no escribe nada. Antes, lo de `Forbidden.internship.apply`: sin contexto de organización activo — VT_CONTEXT_INVALID; en act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN"
-          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "403": {$ref: "#/components/responses/Forbidden.internship.apply"}
         "404":
-          description: "Hoy inalcanzable (ruta cerrada, I-30). Al abrirse: oportunidad inexistente o no visible para la organización del contexto — VT_NOT_FOUND; también un id de ruta que no es uuid (#284)"
+          description: "Oportunidad inexistente o no visible para la organización del contexto (en borrador de otra) — VT_NOT_FOUND, el mismo para las dos; también un id de ruta que no es uuid (#284)"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
-          description: "Hoy inalcanzable (ruta cerrada, I-30). Al abrirse: no publicada, plazo vencido o la persona de la sesión ya postuló, también desde otra de sus organizaciones — VT_CONFLICT; o Idempotency-Key en curso o reutilizada con otro cuerpo"
+          description: "VT_CONFLICT: la oportunidad es de la propia organización; no está publicada; cerró el plazo; o la universidad ya postuló a una persona con ese nombre (sin distinguir mayúsculas ni espacios repetidos) a esta oportunidad (también con dos altas a la vez: UNIQUE `internship_application_nombre_unico`). También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "413": {$ref: "#/components/responses/PayloadTooLarge"}
         "415": {$ref: "#/components/responses/UnsupportedMediaType"}
@@ -3018,7 +3022,7 @@ paths:
       x-vt-policy: internship.view
       responses:
         "200":
-          description: "Postulaciones en orden de llegada. applicantName (person.full_name) y motivation son PII: la organización postulante los recibe siempre; la que publica la oportunidad, sólo en las postulaciones `seleccionada` (null en las demás; #314 grupo 2, I-30)"
+          description: "Postulaciones en orden de llegada. applicantName (el nombre que escribió la universidad, `applicant_label` de la 0118, o person.full_name en las anteriores) y motivation son PII: la organización postulante los recibe siempre; la que publica la oportunidad, sólo en las postulaciones `seleccionada` (null en las demás; #314 grupo 2, I-30 y D-20.1). Una retirada sale con los dos null (anonimizada)"
           content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/InternshipApplication"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.internship.view"}
@@ -3048,6 +3052,31 @@ paths:
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "409":
           description: "La postulación no está en 'postulada' — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /internships/applications/{id}/actions/withdraw:
+    parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+    post:
+      tags: [internships]
+      operationId: withdrawInternshipApplication
+      summary: "La universidad retira la postulación de su estudiante, y se anonimiza (#314 grupo 2)"
+      description: "Sólo la organización POSTULANTE (la universidad del contexto, con la misma regla de rol y tipo que postular), desde `postulada` o `seleccionada` sin práctica asignada. En la misma escritura se borran el nombre, la persona y la motivación (acta del 15-10-2026, §2, «retirarse anonimiza»; la 0118 sólo lo admite así). No se deshace. Deja `InternshipApplicationWithdrawn` en la bitácora, sin PII."
+      x-vt-policy: internship.apply
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      responses:
+        "200":
+          description: "Postulación en 'retirada', con applicantName y motivation null"
+          content: {application/json: {schema: {$ref: "#/components/schemas/InternshipApplication"}}}
+        "400":
+          description: Idempotency-Key malformada — VT_VALIDATION_FAILED
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden.internship.apply"}
+        "404":
+          description: "Postulación inexistente, no visible, o que no postuló la organización del contexto (la empresa que publica recibe este mismo 404) — VT_NOT_FOUND. También un id de ruta que no es uuid (#284)"
+          content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
+        "409":
+          description: "La postulación no está en 'postulada' ni en 'seleccionada', o ya tiene práctica asignada («Esa postulación ya tiene una práctica asignada: ciérrala primero desde Asignaciones.») — VT_CONFLICT. También: Idempotency-Key en curso o reutilizada con otro cuerpo"
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "429": {$ref: "#/components/responses/RateLimited"}
   /internships/applications/{id}/actions/discard:
@@ -6718,7 +6747,7 @@ components:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `indicator.view` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.internship.apply:
-      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.apply` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN. Defensa en profundidad (#364): si la sesión no es de una persona habilitada con membresía vigente en la organización del contexto, el servicio responde VT_AUTH_FORBIDDEN con un único mensaje para las tres causas; en la práctica la capa de sesión lo ataja antes con VT_CONTEXT_INVALID (membresía no vigente) o 401 VT_AUTH_REQUIRED (persona deshabilitada)."
+      description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. Con contexto, `internship.apply` es sólo de un gestor institucional en una universidad (#314 grupo 2, D-20.1): en otro tipo de organización (empresa, secretaría técnica, organismo del Estado) o con otro rol, VT_AUTH_FORBIDDEN con un mensaje que dice qué hacer (`common/quien-postula-a-practicas.ts`). En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN. Defensa en profundidad (#364): si la sesión no es de una persona habilitada con membresía vigente en la organización del contexto, el servicio responde VT_AUTH_FORBIDDEN con un único mensaje para las tres causas; en la práctica la capa de sesión lo ataja antes con VT_CONTEXT_INVALID (membresía no vigente) o 401 VT_AUTH_REQUIRED (persona deshabilitada)."
       content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
     Forbidden.internship.manage:
       description: "Sin contexto de organización activo — VT_CONTEXT_INVALID. `internship.manage` no distingue roles: basta una membresía activa. En act-as de plataforma (sin membresía) — VT_AUTH_FORBIDDEN."
@@ -7631,7 +7660,7 @@ components:
         opportunityId: {type: string, format: uuid}
         applicantName:
           type: string
-          description: "PII. Null en las respuestas de selección/descarte (la fila no la trae), y en el listado para la organización que publica mientras la postulación no está `seleccionada` (#314 grupo 2, I-30)"
+          description: "PII. El nombre de la persona estudiante que escribió su universidad (D-20.1). Null en las respuestas de selección/descarte/retiro (la fila no la trae), en una retirada (anonimizada), y en el listado para la organización que publica mientras la postulación no está `seleccionada` (#314 grupo 2, I-30)"
           nullable: true
         applicantOrganizationName: {type: string, nullable: true}
         motivation:

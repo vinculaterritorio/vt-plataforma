@@ -100,6 +100,15 @@ export const MIN_MOTIVO_TERMINO_CONVENIO = 10;
 export const MIN_MOTIVO_DESCARTE_POSTULACION = 10;
 
 /**
+ * internship.service.ts · `registrarPostulacion` (#314 g2, D-20.1): el nombre
+ * de la persona estudiante que su universidad postula, sin contar los espacios
+ * de los extremos. CHECK `internship_application_nombre_dicho` de la 0118
+ * (`length(btrim(applicant_label)) BETWEEN 2 AND 120`). Pantalla: InternshipsList.
+ */
+export const MIN_NOMBRE_ESTUDIANTE = 2;
+export const MAX_NOMBRE_ESTUDIANTE = 120;
+
+/**
  * internship.service.ts · `cerrarAsignacion`: cómo terminó la práctica. CHECK
  * de `0019_practicas_y_tesis.sql` (`closing_note >= 10`). Ninguna pantalla lo
  * envía todavía.

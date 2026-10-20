@@ -94,6 +94,14 @@ export const TIPO_QUE_REGISTRA_NECESIDADES: TipoDeOrganizacion = 'empresa';
 export const TIPO_QUE_REGISTRA_CAPACIDADES: TipoDeOrganizacion = 'universidad';
 
 /**
+ * Sólo una universidad postula a su estudiante a una práctica o tesis (#314
+ * grupo 2, decisión del dueño D-20.1, «Postula la universidad»). Es la mitad
+ * «tipo» de `internship.apply`; la otra mitad, el rol (gestor institucional),
+ * la lleva cada aplicación (`apps/api/src/common/quien-postula-a-practicas.ts`).
+ */
+export const TIPO_QUE_POSTULA_A_PRACTICAS: TipoDeOrganizacion = 'universidad';
+
+/**
  * Sólo la Secretaría Técnica (`operador`) mantiene el catálogo común de
  * financiamiento —fuentes, instrumentos y convocatorias— (#342).
  *

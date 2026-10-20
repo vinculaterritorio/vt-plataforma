@@ -49,6 +49,7 @@ import {
   impedimentoParaGestionarElMatching,
   mensajeDeNoGestionarElMatching,
 } from "../common/quien-gestiona-el-matching";
+import { impedimentoParaPostular, mensajeDeNoPostular } from "../common/quien-postula-a-practicas";
 
 export const REQUIRE_POLICY = "vt:policy";
 
@@ -864,6 +865,23 @@ export class PolicyGuard implements CanActivate {
           correlationId,
         },
       });
+    }
+
+    // #314 g2 (D-20.1, «Postula la universidad»): postular a una práctica (y
+    // retirar esa postulación) es de un gestor institucional de una
+    // universidad. Rol y tipo atados, con la regla y sus frases en
+    // `common/quien-postula-a-practicas`, que también lee el servicio.
+    if (requiredPolicy === "internship.apply") {
+      const impedimento = impedimentoParaPostular(ctx);
+      if (impedimento) {
+        throw new ForbiddenException({
+          error: {
+            code: "VT_AUTH_FORBIDDEN",
+            message: mensajeDeNoPostular(impedimento),
+            correlationId,
+          },
+        });
+      }
     }
 
     // #330: capability.create y capability.update exigen gestor_institucional

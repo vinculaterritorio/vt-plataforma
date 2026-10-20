@@ -8,7 +8,7 @@
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { MIN_MOTIVO_DESCARTE_POSTULACION, MIN_NOTA_CIERRE_PRACTICA, MIN_RESUMEN_SEGUIMIENTO } from "@vt/contracts";
-import { MENSAJE_POSTULACION_ASIGNADA, MENSAJE_POSTULACION_CERRADA } from "./modules/internships/internship.service";
+import { MENSAJE_POSTULACION_ASIGNADA } from "./modules/internships/internship.service";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
@@ -298,29 +298,30 @@ describe("M07: prácticas por HTTP", () => {
     expect(intruso.status).toBe(404);
   });
 
-  it("#314 g2 (I-30): postular responde 403 diciendo qué pasa y qué hacer, y no escribe nada", async () => {
-    const contar = async () =>
-      Number(
-        (
-          await migrador.query<{ n: string }>(
-            `SELECT count(*) AS n FROM internship_application WHERE opportunity_id = $1`,
-            [oportunidad],
-          )
-        ).rows[0]!.n,
-      );
-    const antes = await contar();
-    const res = await pedir(`/internships/opportunities/${oportunidad}/applications`, SID_UNACH, {
+  it("#314 g2 (D-20.1): la universidad postula por HTTP a su estudiante, por su nombre", async () => {
+    // Una oportunidad aparte: las pruebas de abajo cuentan las postulaciones de
+    // `oportunidad` y esperan exactamente la que siembran.
+    const o = (await (
+      await pedir("/internships/opportunities", SID_AGRICOLA, {
+        method: "POST",
+        body: JSON.stringify({ kind: "practica", title: "Práctica para postular por HTTP" }),
+      })
+    ).json()) as Oportunidad;
+    const publicar = await pedir(`/internships/opportunities/${o.id}/actions/publish`, SID_AGRICOLA, {
       method: "POST",
-      body: JSON.stringify({ motivation: "Quiere trabajar en cadena de frío." }),
+      body: JSON.stringify({ applicationsCloseOn: enDias(30) }),
+    });
+    expect(publicar.status, await publicar.clone().text()).toBe(200);
+    const res = await pedir(`/internships/opportunities/${o.id}/applications`, SID_UNACH, {
+      method: "POST",
+      body: JSON.stringify({ applicantName: "Estudiante de la prueba M07", motivation: "Quiere trabajar en cadena de frío." }),
     });
     const texto = await res.clone().text();
-    expect(res.status, texto).toBe(403);
-    const { error } = (await res.json()) as { error: { code: string; message: string } };
-    expect(error.code).toBe("VT_AUTH_FORBIDDEN");
-    expect(error.message).toBe(MENSAJE_POSTULACION_CERRADA);
-    // Sin internos: ni tablas, ni políticas, ni el nombre de la guarda.
-    expect(texto).not.toMatch(/internship|PostulacionCerrada|policy|apply/i);
-    expect(await contar(), "la ruta cerrada escribió una postulación").toBe(antes);
+    expect(res.status, texto).toBe(201);
+    const lista = (await res.json()) as Postulacion[];
+    expect(lista.map((p) => p.applicantName)).toContain("Estudiante de la prueba M07");
+    // Sin internos: ni tablas, ni políticas.
+    expect(texto).not.toMatch(/internship_|policy/i);
   });
 
   it("RF-009: la postulación la ven las DOS partes y NADIE más; quien publica no recibe el NOMBRE antes de seleccionar (I-30)", async () => {
@@ -474,12 +475,9 @@ describe("M07: prácticas por HTTP", () => {
     ).rejects.toThrow(/permission denied|permiso/i);
   });
 
-  // «No se postula fuera de plazo» (RF-005) daba aquí 409 por HTTP hasta #314
-  // g2. Con la ruta cerrada (I-30) la respuesta es el 403 y NO depende de la
-  // oportunidad: una vencida, una inexistente y un id que no es uuid reciben
-  // lo mismo. El 409 del plazo sigue en `registrarPostulacion`
-  // (internship.service.test.ts) para el día que se abra.
-  it("con la ruta cerrada, el 403 no depende de la oportunidad: vencida, inexistente o id inválido (I-30)", async () => {
+  // «No se postula fuera de plazo» (RF-005). Volvió a medirse por HTTP con
+  // #314 g2 (D-20.1): la guarda de I-30 respondía 403 a todo.
+  it("RF-005: fuera de plazo es 409 con la fecha; una inexistente o un id inválido, 404", async () => {
     const o = (await (
       await pedir("/internships/opportunities", SID_AGRICOLA, {
         method: "POST",
@@ -493,15 +491,16 @@ describe("M07: prácticas por HTTP", () => {
     );
 
     const postular = (id: string) =>
-      pedir(`/internships/opportunities/${id}/applications`, SID_UNACH, { method: "POST", body: "{}" });
-    const cuerpo = async (res: Response) => {
-      const { error } = (await res.json()) as { error: { code: string; message: string } };
-      return { estado: res.status, code: error.code, message: error.message };
-    };
-    const esperado = { estado: 403, code: "VT_AUTH_FORBIDDEN", message: MENSAJE_POSTULACION_CERRADA };
-    expect(await cuerpo(await postular(o.id)), "vencida").toEqual(esperado);
-    expect(await cuerpo(await postular("00000000-0000-4000-8000-000000031400")), "inexistente").toEqual(esperado);
-    expect(await cuerpo(await postular("no-es-un-uuid")), "id inválido").toEqual(esperado);
+      pedir(`/internships/opportunities/${id}/applications`, SID_UNACH, {
+        method: "POST",
+        body: JSON.stringify({ applicantName: "Estudiante fuera de plazo" }),
+      });
+    const vencida = await postular(o.id);
+    const texto = await vencida.clone().text();
+    expect(vencida.status, texto).toBe(409);
+    expect(texto).toContain(enDias(-1));
+    expect((await postular("00000000-0000-4000-8000-000000031400")).status, "inexistente").toBe(404);
+    expect((await postular("no-es-un-uuid")).status, "id inválido").toBe(404);
   });
 
   /*

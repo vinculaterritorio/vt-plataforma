@@ -150,23 +150,27 @@ describe("oportunidades (RF-001 a RF-004)", () => {
 });
 
 /*
- * #364. La persona que postula sale de la SESIÓN —identidad y membresía del
- * contexto, que fija el servidor—, nunca del cuerpo. Estos contextos llevan
- * identificadores con forma de uuid porque el servicio los exige antes de
- * consultar: uno que no la tiene no es una sesión de persona.
+ * #314 g2 (D-20.1, «Postula la universidad») y #364. Postula un gestor
+ * institucional de una universidad, a su estudiante, por su nombre; la
+ * organización postulante y la firma salen de la SESIÓN, nunca del cuerpo.
+ * Los contextos llevan identificadores con forma de uuid porque el servicio los
+ * exige antes de consultar.
  */
 const ctxPostula: RequestContext = {
   ...ctx,
+  organizationId: "org-U",
+  organizationKind: "universidad",
+  role: "gestor_institucional",
   identityId: "00000000-0000-4000-8000-0000000364a1",
   membershipId: "00000000-0000-4000-8000-0000000364b1",
 };
-const PERSONA_DE_LA_SESION = "00000000-0000-4000-8000-0000000364c1";
 const publicadaAbierta = { ...oportunidad, status: "publicada", applications_close_on: "2099-01-01" };
-/** La sesión tiene persona; la oportunidad, la que se pase; ninguna postulación previa. */
-const paraPostular = (op: Record<string, unknown> = publicadaAbierta, persona: unknown[] = [{ id: PERSONA_DE_LA_SESION }]) =>
+const CUERPO = { applicantName: "  Javiera   Soto ", motivation: " Quiero hacerla. " };
+/** La sesión tiene membresía vigente; la oportunidad, la que se pase; ninguna postulación previa. */
+const paraPostular = (op: Record<string, unknown> = publicadaAbierta, sesion: unknown[] = [{ "?column?": 1 }]) =>
   base((sql) =>
     /FROM vt_identity/.test(sql)
-      ? persona
+      ? sesion
       : /FROM internship_opportunity/.test(sql)
         ? [op]
         : /FROM internship_application/.test(sql)
@@ -174,35 +178,62 @@ const paraPostular = (op: Record<string, unknown> = publicadaAbierta, persona: u
           : null,
   );
 
-describe("postular (RF-005, #364): postula la persona de la sesión", () => {
-  it("la persona y la organización salen de la sesión, no del input", async () => {
+describe("postular (RF-005, D-20.1): postula la universidad, por el nombre de su estudiante", () => {
+  it("la organización y la firma salen de la sesión; el nombre se guarda limpio y sin persona", async () => {
     const tx = fakeTx(paraPostular());
-    await registrarPostulacion(tx, ctxPostula, "op-1", { motivation: "Quiero hacerla." });
+    await registrarPostulacion(tx, ctxPostula, "op-1", CUERPO);
 
     const quien = tx.calls.find((c) => /FROM vt_identity/.test(c.sql))!;
-    expect(quien.params, "la persona se busca por la identidad y la membresía de la sesión").toEqual([
+    expect(quien.params, "la sesión se comprueba por su identidad y su membresía").toEqual([
       ctxPostula.identityId,
       ctxPostula.membershipId,
       ctxPostula.organizationId,
     ]);
     const ins = tx.calls.find((c) => c.sql.includes("INSERT INTO internship_application"))!;
-    expect(ins.params.slice(0, 4)).toEqual(["op-1", PERSONA_DE_LA_SESION, "org-A", ctxPostula.identityId]);
+    expect(ins.sql, "ninguna person inventada").toMatch(/VALUES \(\$1, NULL, \$2/);
+    expect(ins.params).toEqual(["op-1", "Javiera Soto", "org-U", ctxPostula.identityId, "Quiero hacerla."]);
+    const evento = tx.calls.find((c) => c.sql.includes("INSERT INTO audit_event"))!;
+    expect(JSON.stringify(evento.params), "la bitácora lleva el nombre").not.toContain("Javiera");
   });
 
-  it("un cuerpo que nombra a la persona es 400, con el campo, y no se consulta nada", async () => {
-    // Ni a quién nombra: la respuesta no puede depender de si existe.
-    for (const nombrada of ["00000000-0000-4000-8000-0000000364d1", PERSONA_DE_LA_SESION, null, ""]) {
+  it("empresa, secretaría técnica, organismo del Estado u otro rol: 403 antes de consultar nada", async () => {
+    for (const otro of [
+      { organizationKind: "empresa", role: "representante_empresarial" },
+      { organizationKind: "operador", role: "gestor_regional" },
+      { organizationKind: "estado", role: "gestor_regional" },
+      { organizationKind: "universidad", role: "representante_empresarial" },
+      { organizationKind: undefined, role: "gestor_institucional" },
+    ]) {
+      const tx = fakeTx(paraPostular());
+      await expect(registrarPostulacion(tx, { ...ctxPostula, ...otro }, "op-1", CUERPO), JSON.stringify(otro))
+        .rejects.toMatchObject({ code: "VT_AUTH_FORBIDDEN" });
+      expect(tx.calls, JSON.stringify(otro)).toEqual([]);
+    }
+  });
+
+  it("un cuerpo que nombra a una persona es 400, con el campo, y no se consulta nada (#364)", async () => {
+    for (const nombrada of ["00000000-0000-4000-8000-0000000364d1", null, ""]) {
       const tx = fakeTx(paraPostular());
       await expect(
-        registrarPostulacion(tx, ctxPostula, "op-1", { applicantPersonId: nombrada }),
+        registrarPostulacion(tx, ctxPostula, "op-1", { ...CUERPO, applicantPersonId: nombrada }),
       ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED", details: [{ field: "applicantPersonId" }] });
       expect(tx.calls, `con applicantPersonId = ${JSON.stringify(nombrada)}`).toEqual([]);
     }
   });
 
-  it("una sesión sin persona válida es 403, y se dice antes de mirar la oportunidad", async () => {
+  it("sin nombre, o con uno de menos de 2 o más de 120 caracteres, 400 con el campo y sin consultar", async () => {
+    for (const nombre of [undefined, "", " a ", "x".repeat(121), 7]) {
+      const tx = fakeTx(paraPostular());
+      await expect(
+        registrarPostulacion(tx, ctxPostula, "op-1", { applicantName: nombre }),
+      ).rejects.toMatchObject({ code: "VT_VALIDATION_FAILED", details: [{ field: "applicantName" }] });
+      expect(tx.calls).toEqual([]);
+    }
+  });
+
+  it("una sesión sin membresía vigente es 403, y se dice antes de mirar la oportunidad", async () => {
     const tx = fakeTx(paraPostular(publicadaAbierta, []));
-    await expect(registrarPostulacion(tx, ctxPostula, "op-1", {})).rejects.toMatchObject({
+    await expect(registrarPostulacion(tx, ctxPostula, "op-1", CUERPO)).rejects.toMatchObject({
       code: "VT_AUTH_FORBIDDEN",
       message: expect.stringMatching(/Vuelve a elegir tu organización o entra de nuevo/),
     });
@@ -210,11 +241,11 @@ describe("postular (RF-005, #364): postula la persona de la sesión", () => {
     expect(tx.calls.some((c) => c.sql.includes("INSERT"))).toBe(false);
   });
 
-  it("sin identidad o membresía con forma de uuid es el mismo 403, sin consultar la persona", async () => {
+  it("sin identidad o membresía con forma de uuid es el mismo 403, sin consultar la sesión", async () => {
     for (const roto of [{ membershipId: "" }, { identityId: "id-maria" }]) {
       const tx = fakeTx(paraPostular());
       await expect(
-        registrarPostulacion(tx, { ...ctxPostula, ...roto }, "op-1", {}),
+        registrarPostulacion(tx, { ...ctxPostula, ...roto }, "op-1", CUERPO),
       ).rejects.toMatchObject({ code: "VT_AUTH_FORBIDDEN" });
       expect(tx.calls.some((c) => /FROM vt_identity|FROM person/.test(c.sql))).toBe(false);
     }
@@ -222,16 +253,24 @@ describe("postular (RF-005, #364): postula la persona de la sesión", () => {
 
   it("ninguna consulta lee `person` con algo que no sea la identidad de la sesión", async () => {
     const tx = fakeTx(paraPostular());
-    await registrarPostulacion(tx, ctxPostula, "op-1", {});
+    await registrarPostulacion(tx, ctxPostula, "op-1", CUERPO);
     for (const c of tx.calls.filter((x) => /\bperson\b/.test(x.sql))) {
       expect(c.sql).toMatch(/WHERE vi\.id = \$1/);
       expect(c.params[0]).toBe(ctxPostula.identityId);
     }
   });
 
+  it("no se postula a una oportunidad de la propia organización", async () => {
+    const tx = fakeTx(paraPostular({ ...publicadaAbierta, organization_id: "org-U" }));
+    await expect(registrarPostulacion(tx, ctxPostula, "op-1", CUERPO)).rejects.toMatchObject({
+      code: "VT_CONFLICT",
+      message: expect.stringMatching(/tu propia organización/),
+    });
+  });
+
   it("no se postula a una oportunidad en borrador", async () => {
     const tx = fakeTx(paraPostular(oportunidad));
-    await expect(registrarPostulacion(tx, ctxPostula, "op-1", {})).rejects.toMatchObject({
+    await expect(registrarPostulacion(tx, ctxPostula, "op-1", CUERPO)).rejects.toMatchObject({
       code: "VT_CONFLICT",
     });
   });
@@ -240,12 +279,12 @@ describe("postular (RF-005, #364): postula la persona de la sesión", () => {
     // Aceptar tarde es peor que rechazar: crea una expectativa que nadie va a
     // cumplir.
     const tx = fakeTx(paraPostular({ ...oportunidad, status: "publicada", applications_close_on: "2020-01-01" }));
-    await expect(registrarPostulacion(tx, ctxPostula, "op-1", {})).rejects.toThrow(/plazo/i);
+    await expect(registrarPostulacion(tx, ctxPostula, "op-1", CUERPO)).rejects.toThrow(/plazo/i);
   });
 
-  it("postular otra vez —también desde otra organización de la persona— es 409, no 500", async () => {
-    // Desde otra organización la consulta previa no ve la postulación (RLS):
-    // la que lo impide es la UNIQUE de 0019, y su error se traduce.
+  it("el mismo nombre otra vez, también con dos altas a la vez, es 409, no 500", async () => {
+    // A la vez, la consulta previa no ve la otra: la que lo impide es la UNIQUE
+    // parcial de la 0118, y su error se traduce.
     const tx = {
       calls: [] as { sql: string; params: unknown[] }[],
       query(sql: string, params: unknown[] = []) {
@@ -253,15 +292,15 @@ describe("postular (RF-005, #364): postula la persona de la sesión", () => {
         if (sql.includes("INSERT INTO internship_application")) {
           return Promise.reject(Object.assign(new Error("duplicate key"), {
             code: "23505",
-            constraint: "internship_application_unica",
+            constraint: "internship_application_nombre_unico",
           }));
         }
         return Promise.resolve(paraPostular()(sql));
       },
     };
-    await expect(registrarPostulacion(tx, ctxPostula, "op-1", {})).rejects.toMatchObject({
+    await expect(registrarPostulacion(tx, ctxPostula, "op-1", CUERPO)).rejects.toMatchObject({
       code: "VT_CONFLICT",
-      message: expect.stringMatching(/Ya postulaste/),
+      message: expect.stringMatching(/ya postuló a una persona con ese nombre/),
     });
   });
 });

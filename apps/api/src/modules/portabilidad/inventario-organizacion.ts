@@ -323,8 +323,9 @@ export const INVENTARIO_COLGADAS: readonly EntradaColgada[] = [
   },
   // #314 grupo 2 · interina I-30. Las postulaciones a las prácticas que ofrece
   // esta organización: la fila es suya en la decisión (estado, sello, motivo de
-  // descarte), pero quién es la persona, quién la registró y lo que escribió
-  // son de la organización postulante. Esas tres columnas van vacías (null)
+  // descarte), pero quién es la persona (su `person` o, desde la 0118, su
+  // nombre), quién la registró y lo que escribió son de la organización
+  // postulante. Esas cuatro columnas van vacías (null)
   // en las filas que registró otra organización; en las que registró ésta
   // (sus propias postulantes a su propia práctica) van enteras.
   {
@@ -343,6 +344,17 @@ export const INVENTARIO_COLGADAS: readonly EntradaColgada[] = [
           "ofrece ésta (#314 grupo 2, interina I-30): el identificador de la persona que " +
           "postula es un dato personal de alguien de otra organización, y la copia de ésta no " +
           "es por donde sale. Va vacío (null) sólo en las filas de otra organización postulante",
+      },
+      {
+        columna: "applicant_label",
+        soloCuando: (o) =>
+          `${o}.applicant_organization_id IS DISTINCT FROM ` +
+          `(SELECT op.organization_id FROM internship_opportunity op WHERE op.id = ${o}.opportunity_id)`,
+        motivo:
+          "Postulación que registró OTRA organización (la universidad postulante, D-20.1) a una " +
+          "práctica que ofrece ésta: el nombre de la persona estudiante (0118) es un dato " +
+          "personal de alguien de otra organización, y la copia de ésta no es por donde sale, " +
+          "tampoco si la seleccionó. Va vacío (null) sólo en las filas de otra organización postulante",
       },
       {
         columna: "registered_by",

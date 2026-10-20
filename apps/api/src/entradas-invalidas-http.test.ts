@@ -137,7 +137,7 @@ function noServidas(operaciones: readonly string[], servidas: ReadonlySet<string
  * el catálogo (`SID_MARIA_ST`) y las dos con un cuerpo válido (`CUERPO_PROPIO`).
  *
  * Por eso la lista estuvo VACÍA, y vacía es su estado normal (desde el 15-10-2026
- * lleva una, la de postular, cerrada por I-30; y desde #331, la del gobierno regional). Una entrada nueva
+ * llevó una, la de postular, cerrada por I-30 hasta D-20.1 (#314 g2); y desde #331, la del gobierno regional). Una entrada nueva
  * se justifica sólo si ninguna sesión del corpus tiene la política o si el
  * contrato manda validar el cuerpo antes de mirar el recurso, y no basta con
  * escribirla: `juzgarInexistentes` exige que la operación sea del contrato, que
@@ -150,18 +150,6 @@ interface OtraRespuesta {
   motivo: string;
 }
 const OTRA_RESPUESTA_AL_INEXISTENTE: Readonly<Record<string, OtraRespuesta>> = {
-  // #314 grupo 2, interina I-30 (acta del concilio del 15-10-2026, §2). Única
-  // entrada desde que la lista se vació, y por la segunda razón de arriba: el
-  // contrato manda responder 403 ANTES de mirar el recurso, el id o el cuerpo
-  // (`PostulacionCerrada`), para todas las sesiones. Lo mismo con un id
-  // malformado (prueba H-71-09). Sale de aquí el día que se abra la ruta.
-  "POST /internships/opportunities/{id}/applications": {
-    estado: 403,
-    codigo: "VT_AUTH_FORBIDDEN",
-    motivo:
-      "postular está cerrado hasta que el dueño decida quién postula (I-30): el contrato declara un 403 " +
-      "que responde siempre, antes de mirar la oportunidad, el id de ruta o el cuerpo, y no escribe nada",
-  },
   // #331 (0116), por la PRIMERA razón de arriba: ninguna sesión del corpus es el
   // gobierno regional (un organismo del Estado con relación de observación
   // vigente, que sólo otorga la administración, #355). Para cualquier otra

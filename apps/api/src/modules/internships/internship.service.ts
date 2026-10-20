@@ -20,16 +20,20 @@
  * contexto. Ver la cabecera de la migración 0019 y la decisión 5 de
  * gobernanza/DECISIONES_PENDIENTES.
  *
- * Desde #364 (14-10-2026) eso NO se hace: el API tomaba a la persona del
- * cuerpo sin mirar pertenencia ni consentimiento. Hasta que el dueño decida
- * quién postula (#314, grupo 2), la postulante es la persona de la sesión.
- * Ver `registrarPostulacion`.
+ * Desde #364 (14-10-2026) la persona ya no viene del cuerpo: el API la tomaba
+ * sin mirar pertenencia ni consentimiento. Y desde #314 grupo 2 (decisión del
+ * dueño D-20.1, 20-10-2026, «Postula la universidad») postula un gestor
+ * institucional de una universidad, a SU estudiante, que figura por el nombre
+ * que escribe su universidad (`applicant_label`, migración 0118): no hay
+ * `person` detrás. Ver `registrarPostulacion` y `retirarPostulacion`.
  */
 import type { RequestContext } from "@vt/contracts";
 import {
   DomainError,
   ErrorCodes,
+  MAX_NOMBRE_ESTUDIANTE,
   MIN_MOTIVO_DESCARTE_POSTULACION,
+  MIN_NOMBRE_ESTUDIANTE,
   MIN_NOTA_CIERRE_PRACTICA,
   MIN_RESUMEN_SEGUIMIENTO,
 } from "@vt/contracts";
@@ -38,6 +42,7 @@ import { registrarEvento } from "../audit/audit.service";
 import { esFecha, esFechaOVacia } from "../../common/fecha";
 import { ES_UUID } from "../../common/uuid";
 import { traducirRestricciones } from "../../common/errores-pg";
+import { impedimentoParaPostular, mensajeDeNoPostular } from "../../common/quien-postula-a-practicas";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -244,18 +249,24 @@ export const listarOportunidades = async (
   );
 
 /**
- * Lo que admite el alta de una postulación. `applicantPersonId` figura SÓLO
- * para poder rechazarlo con nombre: ver `registrarPostulacion`.
+ * Lo que admite el alta de una postulación (#314 g2, D-20.1): el nombre de la
+ * persona estudiante y, si se quiere, la motivación. `applicantPersonId`
+ * figura SÓLO para poder rechazarlo con nombre (#364): ver `registrarPostulacion`.
  */
 export interface PostulacionInput {
-  motivation?: string;
+  applicantName?: unknown;
+  motivation?: unknown;
   applicantPersonId?: unknown;
 }
 
 /** #364. Qué pasó y qué hacer, sin nombrar el campo ni el identificador. */
 export const MENSAJE_POSTULANTE_EN_EL_CUERPO =
-  "La postulación se registra a nombre de quien tiene la sesión: no se puede indicar " +
-  "a otra persona. Envíala sin elegir a la persona postulante.";
+  "La persona estudiante se indica por su nombre, no eligiendo a una persona de la plataforma. " +
+  "Envía la postulación con su nombre escrito.";
+
+/** Descartar o retirar una postulación que ya tiene práctica asignada (CONTRA de la 0111, H2). */
+export const MENSAJE_POSTULACION_ASIGNADA =
+  "Esa postulación ya tiene una práctica asignada: ciérrala primero desde Asignaciones.";
 
 /**
  * #364. El MISMO texto para las tres causas —la identidad no tiene persona, la
@@ -263,48 +274,45 @@ export const MENSAJE_POSTULANTE_EN_EL_CUERPO =
  * esta organización—: decir cuál sería contar algo de la cuenta a quien quizá
  * no es su dueño.
  */
-/**
- * #314 grupo 2 · interina I-30 (acta del concilio del 15-10-2026, §2). Quién
- * postula —la estudiante con cuenta propia o la institución en su nombre— lo
- * decide el dueño, y hasta entonces la ruta de postular responde 403 con este
- * mensaje ANTES de cualquier otra validación salvo la sesión (la guarda
- * `PostulacionCerrada` del controlador). Dice qué pasó y qué hacer, sin
- * internos. La reversa es quitar la guarda.
- */
-export const MENSAJE_POSTULACION_CERRADA =
-  "La postulación todavía no está disponible en la plataforma. Si te interesa esta " +
-  "práctica, contacta directamente a la organización que la publica.";
-
-/** Descartar una postulación que ya tiene práctica asignada (CONTRA de la 0111, H2). */
-export const MENSAJE_POSTULACION_ASIGNADA =
-  "Esa postulación ya tiene una práctica asignada: ciérrala primero desde Asignaciones.";
-
 export const MENSAJE_SESION_SIN_POSTULANTE =
   "No pudimos confirmar que esta sesión sea de una persona con una membresía vigente " +
   "en la organización activa, así que no puede postular. Vuelve a elegir tu " +
   "organización o entra de nuevo; si sigue pasando, avisa a la administración de la plataforma.";
 
-const MENSAJE_YA_POSTULASTE =
-  "Ya postulaste a esta oportunidad, quizá desde otra de tus organizaciones. Si necesitas " +
-  "cambiar algo, avisa a quien la publicó.";
+export const MENSAJE_NOMBRE_DE_ESTUDIANTE =
+  `Escribe el nombre de la persona estudiante que postulas (de ${MIN_NOMBRE_ESTUDIANTE} a ` +
+  `${MAX_NOMBRE_ESTUDIANTE} caracteres). La empresa lo verá sólo si la selecciona.`;
+
+export const MENSAJE_YA_POSTULADA =
+  "Tu universidad ya postuló a una persona con ese nombre a esta oportunidad. Si son dos " +
+  "personas distintas, escribe el nombre completo de la segunda (con su segundo apellido) " +
+  "para distinguirlas.";
+
+export const MENSAJE_OPORTUNIDAD_PROPIA =
+  "Esa oportunidad la publicó tu propia organización: se postula a las que publican otras. " +
+  "Si quieres asignarla a alguien de tu universidad, hazlo fuera de la postulación.";
+
+/** El nombre tal como se guarda: sin espacios en los extremos ni repetidos. */
+export const normalizarNombre = (v: unknown): string =>
+  typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "";
 
 /**
- * La persona de la SESIÓN, con membresía vigente en la organización del
- * contexto, o nadie. Todo sale de `ctx` —identidad y membresía las fija el
- * servidor desde la cookie (ADR-026)—, nunca de la petición.
+ * Que quien tiene la sesión es una persona habilitada con membresía vigente en
+ * la organización del contexto. Todo sale de `ctx` —identidad y membresía las
+ * fija el servidor desde la cookie (ADR-026)—, nunca de la petición.
  *
  * `vt_identity` y `person` no llevan RLS (medido el 14-10-2026 sobre una base
  * construida desde cero: `relrowsecurity = false` en las dos), así que el
  * filtro por la identidad de la sesión ES la barrera. `membership` sí la lleva
  * (0075): bajo el inquilino sólo se leen las de la organización activa.
  */
-const personaDeLaSesion = async (t: Tx, ctx: RequestContext): Promise<string | null> => {
+const sesionConMembresiaVigente = async (t: Tx, ctx: RequestContext): Promise<boolean> => {
   if (!ES_UUID.test(String(ctx.identityId ?? "")) || !ES_UUID.test(String(ctx.membershipId ?? ""))) {
-    return null;
+    return false;
   }
   const fila = rows(
     await t.query(
-      `SELECT p.id
+      `SELECT 1
          FROM vt_identity vi
          JOIN person p     ON p.id = vi.person_id AND p.deactivated_at IS NULL
          JOIN membership m ON m.vt_identity_id = vi.id
@@ -317,26 +325,32 @@ const personaDeLaSesion = async (t: Tx, ctx: RequestContext): Promise<string | n
       [ctx.identityId, ctx.membershipId, ctx.organizationId],
     ),
   )[0];
-  return fila ? String(fila.id) : null;
+  return Boolean(fila);
+};
+
+/** Rol y tipo (D-20.1), dicho con la misma frase que el guard. */
+const exigirQuePostule = (ctx: RequestContext): void => {
+  const impedimento = impedimentoParaPostular(ctx);
+  if (impedimento) throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, mensajeDeNoPostular(impedimento));
 };
 
 /**
- * RF-005 · #364. La postulante es la persona de la SESIÓN, en la organización
- * del contexto.
+ * RF-005 · #314 grupo 2, decisión del dueño D-20.1 («Postula la universidad»).
  *
- * Hasta el 14-10-2026 la persona venía del cuerpo (`applicantPersonId`) y sólo
- * se comprobaba que existiera: cualquiera con una membresía postulaba a nombre
- * de una persona de otra organización, sin su consentimiento, y el 201 le
- * devolvía su nombre completo. Quién postula —la estudiante con cuenta propia o
- * la institución en su nombre— es una decisión del dueño (#314, grupo 2); hasta
- * que la tome, la opción que no expone a nadie es que cada sesión postule sólo
- * a su propia persona: actuar uno mismo es el consentimiento.
+ * Un gestor institucional de una universidad (`exigirQuePostule`; también lo
+ * comprueba el guard) postula a SU estudiante, que figura por el nombre que
+ * escribe (`applicant_label`, 0118): la estudiante no tiene cuenta y no se le
+ * inventa una `person`. La postulante es la organización del CONTEXTO
+ * (ADR-026) y el alta la firma la identidad de la sesión (`registered_by`,
+ * 0111).
  *
- * Un cuerpo que trae `applicantPersonId` se RECHAZA con 400, aunque nombre a la
- * propia persona, y antes de leer nada: ignorarlo en silencio haría creer a un
- * cliente que registró a la persona que nombró, cuando la fila diría otra; y
- * compararlo con la sesión volvería a dar una respuesta distinta según de quién
- * sea el identificador.
+ * Un cuerpo que trae `applicantPersonId` se sigue rechazando con 400 (#364),
+ * aunque nombre a la propia persona, y antes de leer nada: ignorarlo en
+ * silencio haría creer al cliente que registró a la persona que nombró.
+ *
+ * El orden de las respuestas: 400 por la forma del cuerpo (no depende de nada
+ * de la base) → 403 por la sesión → 404 si la oportunidad no se ve → 409 si es
+ * propia, no está publicada, cerró el plazo o ese nombre ya está postulado.
  */
 export const registrarPostulacion = async (
   tx: Tx,
@@ -344,28 +358,50 @@ export const registrarPostulacion = async (
   opportunityId: string,
   input: PostulacionInput,
 ): Promise<Row> => {
+  exigirQuePostule(ctx);
   // CONTRA de #364: un cuerpo que no es un objeto plano (un array, por
   // ejemplo `[{"applicantPersonId":…}]`) no cumple el contrato y se rechaza,
   // en vez de ignorarse en silencio.
   if (input != null && (typeof input !== "object" || Array.isArray(input))) {
-    validacion("El cuerpo de la postulación tiene que ser un objeto con, como mucho, la motivación.");
+    validacion("El cuerpo de la postulación tiene que ser un objeto con el nombre de la persona estudiante y, si quieres, la motivación.");
   }
   if (input && Object.prototype.hasOwnProperty.call(input, "applicantPersonId")) {
     throw new DomainError(ErrorCodes.VALIDATION_FAILED, MENSAJE_POSTULANTE_EN_EL_CUERPO, [
       { field: "applicantPersonId" },
     ]);
   }
+  const nombre = normalizarNombre(input?.applicantName);
+  if (nombre.length < MIN_NOMBRE_ESTUDIANTE || nombre.length > MAX_NOMBRE_ESTUDIANTE) {
+    throw new DomainError(ErrorCodes.VALIDATION_FAILED, MENSAJE_NOMBRE_DE_ESTUDIANTE, [
+      { field: "applicantName" },
+    ]);
+  }
+  if (input?.motivation != null && typeof input.motivation !== "string") {
+    throw new DomainError(ErrorCodes.VALIDATION_FAILED, "La motivación se escribe como texto.", [
+      { field: "motivation" },
+    ]);
+  }
+  const motivacion = typeof input?.motivation === "string" && input.motivation.trim()
+    ? input.motivation.trim()
+    : null;
+
   return withTenantContext(tx, ctx, async (t) => {
     // Primero quién pregunta, y después por qué: la respuesta a una sesión sin
-    // postulante no depende de la oportunidad que nombre.
-    const postulante = await personaDeLaSesion(t, ctx);
-    if (!postulante) throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_SESION_SIN_POSTULANTE);
+    // membresía vigente no depende de la oportunidad que nombre.
+    if (!(await sesionConMembresiaVigente(t, ctx))) {
+      throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_SESION_SIN_POSTULANTE);
+    }
 
+    // Bajo el inquilino: la RLS decide qué oportunidad se ve. Una en borrador
+    // de otra organización y una inexistente dan el mismo 404.
     const oportunidad = rows(
       await t.query(`SELECT * FROM internship_opportunity WHERE id = $1`, [opportunityId]),
     )[0];
     if (!oportunidad) noEncontrado("Esa oportunidad");
 
+    if (String(oportunidad!.organization_id) === ctx.organizationId) {
+      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_OPORTUNIDAD_PROPIA);
+    }
     if (oportunidad!.status !== "publicada") {
       throw new DomainError(
         ErrorCodes.CONFLICT,
@@ -382,24 +418,20 @@ export const registrarPostulacion = async (
       );
     }
 
+    // La UNIQUE parcial de la 0118 (`internship_application_nombre_unico`) es
+    // la que lo impide de verdad, también con dos altas a la vez; la consulta
+    // previa sólo da el 409 sin pasar por el error del motor.
     const yaEsta = rows(
       await t.query(
         `SELECT 1 FROM internship_application
-          WHERE opportunity_id = $1 AND applicant_person_id = $2`,
-        [opportunityId, postulante],
+          WHERE opportunity_id = $1 AND applicant_organization_id = $2
+            AND applicant_label IS NOT NULL
+            AND lower(regexp_replace(btrim(applicant_label), '\\s+', ' ', 'g')) = lower($3)`,
+        [opportunityId, ctx.organizationId, nombre],
       ),
     );
-    if (yaEsta.length > 0) {
-      throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_YA_POSTULASTE);
-    }
+    if (yaEsta.length > 0) throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_YA_POSTULADA);
 
-    /*
-     * La consulta de arriba ve sólo lo que la RLS deja ver a ESTA organización.
-     * Una persona con membresías en dos organizaciones que ya postuló desde la
-     * otra no aparece ahí, y la que lo impide es la UNIQUE de 0019: sin
-     * traducir, salía 500 con el nombre de la restricción dentro (B3 §32). Es
-     * su propia postulación, así que decírselo no cuenta nada ajeno.
-     */
     // 0111: el alta la firma la identidad de la SESIÓN (`registered_by =
     // vt_current_identity()`); se fija aquí, en la misma transacción.
     const fila = rows(
@@ -407,21 +439,84 @@ export const registrarPostulacion = async (
         () =>
           withIdentityContext(t, String(ctx.identityId ?? ""), (ti) => ti.query(
             `INSERT INTO internship_application
-               (opportunity_id, applicant_person_id, applicant_organization_id,
+               (opportunity_id, applicant_person_id, applicant_label, applicant_organization_id,
                 registered_by, motivation)
-             VALUES ($1, $2, $3, $4, $5)
+             VALUES ($1, NULL, $2, $3, $4, $5)
              RETURNING *`,
             [
               opportunityId,
-              postulante, // de la sesión, nunca del cuerpo (#364)
-              ctx.organizationId, // de ctx
+              nombre, // lo escribe la universidad (D-20.1); ninguna `person`
+              ctx.organizationId, // de ctx, nunca del cuerpo
               ctx.identityId,
-              input.motivation ?? null,
+              motivacion,
             ],
           )),
-        { internship_application_unica: { mensaje: MENSAJE_YA_POSTULASTE } },
+        { internship_application_nombre_unico: { mensaje: MENSAJE_YA_POSTULADA } },
       ),
     )[0];
+
+    // Sin PII: el identificador de la postulación y nada de su contenido.
+    await registrarEvento(t, ctx, {
+      eventType: "InternshipApplicationSubmitted",
+      subjectType: "internship_opportunity",
+      subjectId: opportunityId,
+      detail: { applicationId: String(fila!.id) },
+    });
+    return fila!;
+  });
+};
+
+/**
+ * La postulante se retira (#314 g2; acta del 15-10, §2: «retirarse
+ * anonimiza», Ley 21.719). Sólo la organización postulante, desde `postulada`
+ * o `seleccionada` sin práctica asignada. En la MISMA escritura se borran la
+ * persona, el nombre y la motivación: la 0118 lo admite sólo así, sólo a NULL
+ * y sólo para la postulante. Lo que queda es que hubo una postulación
+ * retirada, sin saber de quién.
+ *
+ * Una postulación ajena —o de una oportunidad que no se ve— da el mismo 404
+ * que una inexistente.
+ */
+export const retirarPostulacion = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+): Promise<Row> => {
+  exigirQuePostule(ctx);
+  return withTenantContext(tx, ctx, async (t) => {
+    const actual = rows(
+      await t.query(`SELECT * FROM internship_application WHERE id = $1`, [id]),
+    )[0];
+    if (!actual || String(actual.applicant_organization_id) !== ctx.organizationId) {
+      noEncontrado("Esa postulación");
+    }
+    if (actual!.status !== "postulada" && actual!.status !== "seleccionada") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        `Esa postulación está «${actual!.status}»: sólo se retira una que sigue en pie.`,
+      );
+    }
+    const asignada = rows(
+      await t.query(`SELECT 1 FROM internship_assignment WHERE application_id = $1`, [id]),
+    );
+    if (asignada.length > 0) throw new DomainError(ErrorCodes.CONFLICT, MENSAJE_POSTULACION_ASIGNADA);
+
+    const fila = rows(
+      await t.query(
+        `UPDATE internship_application
+            SET status = 'retirada', selected_by = NULL, selected_at = NULL, rejected_reason = NULL,
+                applicant_person_id = NULL, applicant_label = NULL, motivation = NULL,
+                updated_at = now()
+          WHERE id = $1 RETURNING *`,
+        [id],
+      ),
+    )[0];
+
+    await registrarEvento(t, ctx, {
+      eventType: "InternshipApplicationWithdrawn",
+      subjectType: "internship_application",
+      subjectId: id,
+    });
     return fila!;
   });
 };
@@ -556,12 +651,14 @@ export const listarPostulaciones = async (
         `SELECT a.id, a.opportunity_id, a.applicant_organization_id, a.status,
                 a.selected_at, a.rejected_reason, a.created_at,
                 CASE WHEN a.applicant_organization_id = $2 OR a.status = 'seleccionada'
-                     THEN p.full_name END AS full_name,
+                     THEN COALESCE(a.applicant_label, p.full_name) END AS full_name,
                 CASE WHEN a.applicant_organization_id = $2 OR a.status = 'seleccionada'
                      THEN a.motivation END AS motivation,
                 org.legal_name AS applicant_organization_name
            FROM internship_application a
-           JOIN person p        ON p.id = a.applicant_person_id
+           -- 0118: una postulación de universidad no tiene persona (la
+           -- estudiante va por su nombre), y una retirada se anonimiza.
+           LEFT JOIN person p   ON p.id = a.applicant_person_id
            JOIN organization org ON org.id = a.applicant_organization_id
           WHERE a.opportunity_id = $1
           ORDER BY a.created_at`,
@@ -754,11 +851,12 @@ export const listarAsignaciones = async (
   withTenantContext(tx, ctx, async (t) =>
     rows(
       await t.query(
-        `SELECT s.*, a.applicant_person_id, p.full_name, o.title AS opportunity_title
+        `SELECT s.*, a.applicant_person_id, COALESCE(a.applicant_label, p.full_name) AS full_name,
+                o.title AS opportunity_title
            FROM internship_assignment s
            JOIN internship_application a  ON a.id = s.application_id
            JOIN internship_opportunity o  ON o.id = a.opportunity_id
-           JOIN person p                  ON p.id = a.applicant_person_id
+           LEFT JOIN person p             ON p.id = a.applicant_person_id
           ORDER BY s.starts_on DESC`,
         [],
       ),
