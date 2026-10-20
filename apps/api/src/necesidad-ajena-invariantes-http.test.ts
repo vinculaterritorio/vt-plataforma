@@ -408,7 +408,12 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
 
   it("A5b · el alcance de región lo declara UN solo módulo, y sólo lo usan el servicio de necesidades y los procesos observados (#331)", () => {
     // Las fuentes del API que no son pruebas.
-    const fuentes = new Map([...todoElCodigoDelApi()].filter(([ruta]) => !ruta.endsWith(".test.ts")));
+    // Fuera también `pruebas/`: son ayudantes que sólo importan las pruebas
+    // (#391 fija ahí el alcance de plataforma para sembrar cobertura), no
+    // código que sirva una petición.
+    const fuentes = new Map(
+      [...todoElCodigoDelApi()].filter(([ruta]) => !ruta.endsWith(".test.ts") && !ruta.startsWith("pruebas/")),
+    );
     const lasQue = (patron: RegExp) =>
       [...fuentes].filter(([, texto]) => patron.test(texto)).map(([ruta]) => ruta).sort();
 

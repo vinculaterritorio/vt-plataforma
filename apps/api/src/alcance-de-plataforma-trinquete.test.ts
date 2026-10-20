@@ -52,7 +52,17 @@ describe("#388 · withPlatformScope sólo bajo @RequirePolicy(\"platform.admin\"
     }
     // Hoy son tres: el alta, la importación y la edición de /admin/organizations.
     expect(usos.length, "se encontraron los usos de withPlatformScope").toBeGreaterThanOrEqual(3);
-    const fuera = usos.filter((u) => u.politica !== "platform.admin").map((u) => `${u.donde} (${u.politica ?? "sin política"})`);
+    // `organization.manage` vale lo mismo que `platform.admin` mientras ningún
+    // rol de organización la administre (#342, L-196): el guard la concede sólo
+    // a la plataforma si `ROLES_DE_ORGANIZACION_QUE_ADMINISTRAN` está vacía.
+    // Si alguien le añade un rol, esta excepción se cae sola y el trinquete
+    // vuelve a exigir platform.admin (#391, `PUT /organizations/mine/cobertura`).
+    const guard = readFileSync(join(RAIZ, "guards/policy.guard.ts"), "utf8");
+    const soloPlataforma = /ROLES_DE_ORGANIZACION_QUE_ADMINISTRAN:\s*readonly string\[\]\s*=\s*\[\s*\];/.test(guard);
+    const admitidas = new Set(soloPlataforma ? ["platform.admin", "organization.manage"] : ["platform.admin"]);
+    const fuera = usos
+      .filter((u) => !admitidas.has(u.politica ?? ""))
+      .map((u) => `${u.donde} (${u.politica ?? "sin política"})`);
     expect(fuera, "withPlatformScope fuera de una ruta platform.admin").toEqual([]);
   });
 });
