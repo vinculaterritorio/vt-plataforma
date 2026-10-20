@@ -7,3 +7,13 @@
  */
 export const MENSAJE_NO_OBSERVA =
   "Esta vista es del gobierno regional que observa su región. Si tu organización debería tenerla, pídeselo a la administración de la plataforma.";
+
+/**
+ * #332 (pregunta 6.4 del inventario, propuesta I-35): un organismo del Estado
+ * OBSERVA las cifras del territorio; no registra mediciones. La frase del 403
+ * de `indicator.record` para una organización `estado` —gobierno regional con
+ * o sin relación, CORFO, SERCOTEC—. Empresa, universidad y operador siguen
+ * registrando las suyas.
+ */
+export const MENSAJE_ESTADO_NO_REGISTRA_MEDICIONES =
+  "Un organismo del Estado consulta las cifras del territorio; no registra mediciones. Cada organización registra las suyas.";

@@ -328,6 +328,65 @@ describe('procesos de la región — la puerta del gobierno regional (#331)', ()
   });
 });
 
+/**
+ * Las cifras del territorio (#332 pieza D, I-11). La entrada es del gobierno
+ * regional y de la plataforma; empresa, universidad y Secretaría Técnica no la
+ * ven. La relación de observación no viaja en la sesión: un organismo del
+ * Estado con el rol de su tipo y SIN relación (CORFO, SERCOTEC) ve la entrada
+ * y el servidor le responde 403 — eso lo prueba la pantalla, no el menú.
+ */
+describe('cifras del territorio — la entrada del agregado (#332 pieza D)', () => {
+  const ROTULO = 'Cifras del territorio';
+  const GORE: SesionDePrueba = {
+    displayName: 'Paola Soto',
+    activeContext: {
+      organizationId: 'org-gore',
+      organizationName: 'Gobierno Regional de Ñuble',
+      organizationKind: 'estado',
+      role: 'gestor_regional',
+    },
+    platformAdmin: false,
+  };
+
+  it('el gobierno regional la ve, bajo Territorio, hacia /territorio/cifras', () => {
+    sesion = GORE;
+    render(<SideNav />);
+    const enlace = within(nav()).getByRole('link', { name: ROTULO });
+    expect(enlace.getAttribute('href')).toBe('/territorio/cifras');
+    const territorio = within(nav()).getByRole('heading', { level: 2, name: 'Territorio' });
+    expect(territorio.parentElement!.contains(enlace)).toBe(true);
+  });
+
+  it('la plataforma la ve, también sin contexto (6.7)', () => {
+    sesion = { ...SIN_CONTEXTO, platformAdmin: true };
+    render(<SideNav />);
+    expect(within(nav()).getByRole('link', { name: ROTULO }).getAttribute('href')).toBe(
+      '/territorio/cifras',
+    );
+  });
+
+  it.each([
+    ['una empresa', REPRESENTANTE],
+    ['una universidad', GESTORA],
+    [
+      'la Secretaría Técnica (operador)',
+      { ...GORE, activeContext: { ...GORE.activeContext!, organizationKind: 'operador' } },
+    ],
+    ['sin contexto y sin plataforma', SIN_CONTEXTO],
+  ])('%s: no la ve', (_quien, s) => {
+    sesion = s;
+    render(<SideNav />);
+    expect(within(nav()).queryByRole('link', { name: ROTULO })).toBeNull();
+  });
+
+  it('sin el tipo de la organización, no se ofrece', () => {
+    const { organizationKind: _sinTipo, ...contextoSinTipo } = GORE.activeContext!;
+    sesion = { ...GORE, activeContext: contextoSinTipo };
+    render(<SideNav />);
+    expect(within(nav()).queryByRole('link', { name: ROTULO })).toBeNull();
+  });
+});
+
 describe('administrar membresías tiene puerta de menú (#255)', () => {
   // Desde #342 (decisión del dueño, L-196) ningún rol de organización administra
   // su organización: la puerta es de la administración de la plataforma, y sólo
