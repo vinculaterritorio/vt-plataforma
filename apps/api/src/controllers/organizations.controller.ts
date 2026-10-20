@@ -41,7 +41,7 @@ import {
   Res,
 } from "@nestjs/common";
 import { Request, Response } from "express";
-import { withTenantContext } from "@vt/auth";
+import { withPlatformScope, withTenantContext } from "@vt/auth";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
 import { RequirePolicy } from "../guards/policy.guard";
@@ -398,6 +398,10 @@ export class OrganizationsController {
    * que una organización creada sin comuna no podía recibirla NUNCA, por ninguna
    * ruta. Se quedaba en «sin ubicar» del mapa nacional para siempre.
    *
+   * Desde #391 (I-32, migración 0115) la comuna YA NO se cambia aquí: la leen la
+   * afinidad territorial del matching y el umbral del directorio, y pasó a ser de
+   * autoridad, como la región. La cambia `PATCH /admin/organizations/:id`.
+   *
    * ──────────────────────────────────────────── QUÉ NO SE PUEDE CAMBIAR AQUÍ
    *
    * El NOMBRE LEGAL y el TIPO. No es un olvido y la pantalla lo dice:
@@ -457,44 +461,29 @@ export class OrganizationsController {
       malo("Ese correo no tiene forma de correo: falta la arroba o sobra un espacio.");
     }
 
+    /*
+     * #391 (I-32, migración 0115): la comuna es de AUTORIDAD, como la región.
+     * La leen la afinidad territorial del matching y el umbral small-N del
+     * directorio, así que la cambia la administración de la plataforma desde la
+     * ficha de administración (`PATCH /admin/organizations/:id`), con su
+     * alcance, y no desde la ficha propia. Si llega aquí se rechaza la petición
+     * ENTERA, con una frase: ignorarla en silencio diría «guardado» sobre algo
+     * que no se guardó (X-01). La base la rechaza igual (42501
+     * `organization_autoridad_de_la_plataforma`, traducido a 403).
+     */
     if ("comunaCut" in body) {
-      const crudo = body.comunaCut;
-      if (crudo === null || String(crudo).trim() === "") {
-        ficha.comunaCut = null;
-      } else {
-        const cut = String(crudo).trim();
-        if (!/^[0-9]{5}$/.test(cut)) {
-          malo("La comuna se identifica con su código territorial de 5 dígitos (CUT). Consulta /territorio/comunas.");
-        }
-        ficha.comunaCut = cut;
-      }
+      malo(
+        "La comuna de una organización no se cambia desde su ficha: la cambia la administración de la " +
+          "plataforma en la ficha de administración de esa organización. No se guardó ningún cambio.",
+      );
     }
 
     if (Object.keys(ficha).length === 0) {
-      malo("No mandaste ningún campo que se pueda cambiar: abbreviation, email, website, description o comunaCut.");
+      malo("No mandaste ningún campo que se pueda cambiar: abbreviation, email, website o description.");
     }
 
     // 0113 (#388): si la base rechaza por autoridad, 403 con una frase, no 500.
     return conLaReglaDeLaBase(() => withTx(async (tx) => {
-      /*
-       * La comuna se comprueba contra el catálogo ANTES de escribir. La clave
-       * foránea la cazaría igual, pero como «error interno del servidor»: quien
-       * está corrigiendo su ficha leería que el producto está roto en vez de que
-       * ese código no existe.
-       */
-      if (typeof ficha.comunaCut === "string") {
-        const hay = (await tx.query(`SELECT 1 FROM comuna WHERE cut = $1`, [ficha.comunaCut])) as Fila[];
-        if (!(Array.isArray(hay) ? hay : []).length) {
-          throw new BadRequestException({
-            error: {
-              code: "VT_VALIDATION_FAILED",
-              message: `No existe ninguna comuna con el código ${ficha.comunaCut}. Consulta /territorio/comunas.`,
-              correlationId: cid(req),
-            },
-          });
-        }
-      }
-
       // 0113 (#388): la base sólo deja editar la ficha de la organización del
       // inquilino. Antes corría sin inquilino y la base no podía distinguirla.
       const org = await withTenantContext(tx, ctx, (t) =>
@@ -530,8 +519,9 @@ export class OrganizationsController {
    * Dónde OPERA mi organización — ADR-075, migración 0062.
    *
    * Leer la propia basta con `organization.view`: quien puede ver la ficha puede
-   * ver dónde dice operar. Escribirla exige `organization.manage`, porque es una
-   * afirmación sobre uno mismo que el directorio entero va a leer.
+   * ver dónde dice operar. Escribirla exige `organization.manage` (sólo la
+   * administración de la plataforma, #342), y desde la 0115 (#391) también la
+   * base: pesa en el matching y en el umbral territorial del directorio.
    */
   @Get("mine/cobertura")
   @RequirePolicy("organization.view")
@@ -627,7 +617,18 @@ export class OrganizationsController {
         }
 
         const { subsumidas } = normalizar(entradas);
-        const cobertura = await reemplazarCobertura(t, String(ctx.organizationId), entradas);
+        /*
+         * #391 (I-32, migración 0115): la cobertura la declara y la retira sólo
+         * el alcance de plataforma (`vt_alcance_de_plataforma()`), como la comuna.
+         * El guard ya exige que quien llega aquí administre la plataforma
+         * (`organization.manage`, #342); esto le pone la segunda llave en la base,
+         * que comprueba la identidad contra `platform_admin`. La organización sigue
+         * siendo la del CONTEXTO (ADR-026), y el alcance se retira antes de la
+         * bitácora, que va con el inquilino.
+         */
+        const cobertura = await withPlatformScope(t, String(ctx.identityId), (p) =>
+          reemplazarCobertura(p, String(ctx.organizationId), entradas),
+        );
 
         /*
          * La bitácora no lleva texto libre —ni la lista de comunas, que además

@@ -5943,7 +5943,7 @@ paths:
       tags: [organizations]
       operationId: updateMyOrganization
       summary: "Editar la ficha de la organización del CONTEXTO (ADR-026): nunca otra"
-      description: "Campo ausente = se conserva; null o vacío = se borra. legalName, kind y region no se editan aquí (PATCH /admin/organizations/{id}, platform.admin sin contexto). Desde #342 la edita sólo quien administra la plataforma con esta organización como contexto; ningún rol de organización. Es la única operación que fija comunaCut."
+      description: "Campo ausente = se conserva; null o vacío = se borra. legalName, kind, region y comunaCut no se editan aquí (PATCH /admin/organizations/{id}, platform.admin sin contexto). Desde #342 la edita sólo quien administra la plataforma con esta organización como contexto; ningún rol de organización. Desde #391 (I-32, migración 0115) la comuna es de autoridad: si el cuerpo trae comunaCut, la petición entera se rechaza con 400 y no se guarda nada; y la base rechaza con 42501 (403) que la organización cambie su comuna con su inquilino."
       x-vt-policy: organization.manage
       requestBody:
         required: true
@@ -5956,7 +5956,6 @@ paths:
                 email: {type: string, maxLength: 254, pattern: "^[^@\\s]+@[^@\\s]+$", nullable: true}
                 website: {type: string, maxLength: 400, nullable: true}
                 description: {type: string, maxLength: 2000, nullable: true}
-                comunaCut: {type: string, pattern: "^[0-9]{5}$", nullable: true}
       responses:
         "200":
           description: Resumen; audita OrganizationUpdated con rowCount
@@ -5970,7 +5969,7 @@ paths:
                   organizationName: {type: string}
                   kind: {type: string, enum: [universidad, empresa, estado, operador]}
         "400":
-          description: Ningún campo editable, largo excedido, correo sin forma, CUT con otra forma o inexistente — VT_VALIDATION_FAILED
+          description: Ningún campo editable, largo excedido, correo sin forma, o el cuerpo trae comunaCut (#391) — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.organization.manage"}
@@ -6010,7 +6009,7 @@ paths:
       tags: [organizations]
       operationId: setMyCoverage
       summary: Reemplazar la cobertura (lista completa; vacía = no cubre nada)
-      description: "Una comuna cuya región completa también se declara queda subsumida y se devuelve aparte. Desde #342 la declara sólo quien administra la plataforma con esta organización como contexto; leerla (GET) sigue siendo de cualquier membresía activa."
+      description: "Una comuna cuya región completa también se declara queda subsumida y se devuelve aparte. Desde #342 la declara sólo quien administra la plataforma con esta organización como contexto; leerla (GET) sigue siendo de cualquier membresía activa. Desde #391 (I-32, migración 0115) también la base: escribe con el alcance de plataforma, y una sesión con el inquilino de la organización sin ese alcance no la declara ni la retira."
       x-vt-policy: organization.manage
       requestBody:
         required: true
@@ -6379,11 +6378,16 @@ paths:
                 region:
                   type: string
                   maxLength: 120
-                  description: Texto libre heredado; la comuna la edita la propia organización
+                  description: Texto libre heredado
                   nullable: true
                 email: {type: string, maxLength: 254, pattern: "^[^@\\s]+@[^@\\s]+$", nullable: true}
                 website: {type: string, maxLength: 400, nullable: true}
                 description: {type: string, maxLength: 2000, nullable: true}
+                comunaCut:
+                  type: string
+                  pattern: "^[0-9]{5}$"
+                  nullable: true
+                  description: "CUT de la comuna (catálogo del Estado). Desde #391 (I-32, migración 0115) es de autoridad, como la región: sólo la cambia la administración, aquí, porque la leen la afinidad territorial del matching y el umbral del directorio. null o vacío la borra"
       responses:
         "200":
           description: Resumen; audita OrganizationUpdated
@@ -6397,7 +6401,7 @@ paths:
                   organizationName: {type: string}
                   kind: {type: string, enum: [universidad, empresa, estado, operador]}
         "400":
-          description: Nombre fuera de 2..200, tipo fuera del catálogo, largo excedido o correo sin forma — VT_VALIDATION_FAILED
+          description: Nombre fuera de 2..200, tipo fuera del catálogo, largo excedido, correo sin forma, o CUT con otra forma o inexistente — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}

@@ -222,8 +222,8 @@ export const conLaReglaDeLaBase = <T>(fn: () => Promise<T>): Promise<T> =>
     [RESTRICCION_AUTORIDAD_DE_LA_PLATAFORMA]: {
       codigo: ErrorCodes.AUTH_FORBIDDEN,
       mensaje:
-        "No se guardó ningún cambio: el nombre legal, el tipo y la región de una organización los cambia " +
-        "la administración de la plataforma. Pídeselo a ella; el resto de la ficha sí lo puedes editar.",
+        "No se guardó ningún cambio: el nombre legal, el tipo, la región y la comuna de una organización los " +
+        "cambia la administración de la plataforma. Pídeselo a ella; el resto de la ficha sí lo puedes editar.",
     },
     [RESTRICCION_ALTA_DE_LA_PLATAFORMA]: {
       codigo: ErrorCodes.AUTH_FORBIDDEN,

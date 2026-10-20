@@ -25,7 +25,7 @@ const rechazo = async (constraint: string | undefined) =>
 describe("#388 · conLaReglaDeLaBase traduce los rechazos de la 0113", () => {
   for (const [restriccion, dice] of [
     [RESTRICCION_SOLO_LA_PROPIA, /sólo puede editar su propia ficha/],
-    [RESTRICCION_AUTORIDAD_DE_LA_PLATAFORMA, /nombre legal, el tipo y la región/],
+    [RESTRICCION_AUTORIDAD_DE_LA_PLATAFORMA, /nombre legal, el tipo, la región y la comuna/],
     [RESTRICCION_ALTA_DE_LA_PLATAFORMA, /el alta la hace la administración/],
   ] as const) {
     it(`${restriccion} → 403 VT_AUTH_FORBIDDEN con qué pasó y qué hacer`, async () => {

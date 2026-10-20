@@ -56,6 +56,7 @@ import { AppModule } from "./app.module";
 import { REQUIRE_POLICY } from "./guards/policy.guard";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { coberturaComoPlataforma } from "./pruebas/cobertura-como-plataforma";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import {
   MARIA_VT_IDENTITY,
@@ -441,16 +442,16 @@ describe("#342: administrar una organización es de la plataforma (HTTP real, PG
         organizacion,
         original.descripcion,
       ]);
-      await migrador.comoOrg(organizacion, `DELETE FROM organization_cobertura WHERE organization_id = $1`, [
-        organizacion,
-      ]);
-      for (const c of original.cobertura) {
-        await migrador.comoOrg(
-          organizacion,
-          `INSERT INTO organization_cobertura (organization_id, region_codigo, comuna_cut) VALUES ($1, $2, $3)`,
-          [organizacion, c.region_codigo, c.comuna_cut],
-        );
-      }
+      // Desde la 0115 (#391) la cobertura la escribe sólo el alcance de plataforma.
+      await coberturaComoPlataforma(candado, async (cx) => {
+        await cx.query(`DELETE FROM organization_cobertura WHERE organization_id = $1`, [organizacion]);
+        for (const c of original.cobertura) {
+          await cx.query(
+            `INSERT INTO organization_cobertura (organization_id, region_codigo, comuna_cut) VALUES ($1, $2, $3)`,
+            [organizacion, c.region_codigo, c.comuna_cut],
+          );
+        }
+      });
     }
   };
 
