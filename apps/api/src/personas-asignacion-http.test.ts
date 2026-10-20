@@ -105,8 +105,7 @@ describe("Personas: correo visible y asignación de organización (HTTP real, PG
 
   async function limpiar() {
     await migrator.query(`DELETE FROM audit_event WHERE subject_id IN (
-        SELECT id FROM membership WHERE vt_identity_id = $1)`, [IDENTIDAD_NUEVA])
-      .catch(() => undefined);
+        SELECT id FROM membership WHERE vt_identity_id = $1)`, [IDENTIDAD_NUEVA]);
     // Una vez por organización (0073, #254): membership se borra sólo con el
     // inquilino de su organización; sin él, cero filas y sin error, y la
     // siguiente corrida encontraría la asignación ya hecha. Y desde la 0075

@@ -21,6 +21,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { closePool } from "@vt/auth";
 import { migradorConTenant, type MigradorConTenant } from "../pruebas/migrador-con-tenant";
+import { afirmarSinResiduos, borrarOrganizacionesSembradas } from "../pruebas/sin-residuos";
 import { RODRIGO_VT_IDENTITY } from "../mocks/mock-corpus";
 import {
   casarTerritorio,
@@ -203,10 +204,16 @@ describe("conciliar contra PostgreSQL: escribe sólo lo que casa, bajo el inquil
   });
 
   afterAll(async () => {
-    // `audit_event` no admite DELETE; las necesidades sí, y las organizaciones se quedan.
+    // Las necesidades y las dos organizaciones de prueba, con su bitácora
+    // (#404): se quedaban, con nombre sin marca de corrida, y tumbaban
+    // VT-SEC-SDLC-001. `audit_event` no lo borra la aplicación; el migrador sí,
+    // con el inquilino. Sin `.catch`: lo que falle se ve.
     for (const org of SOLO) {
-      await migrador.comoOrg(org, `DELETE FROM need WHERE organization_id = $1`, [org]).catch(() => undefined);
+      await migrador.comoOrg(org, `DELETE FROM field_origin WHERE organization_id = $1`, [org]);
+      await migrador.comoOrg(org, `DELETE FROM need WHERE organization_id = $1`, [org]);
     }
+    await borrarOrganizacionesSembradas(migrador, SOLO);
+    await afirmarSinResiduos(migrador, "conciliar-territorio", { organizaciones: SOLO });
     await migrador.end();
     await closePool();
   });
