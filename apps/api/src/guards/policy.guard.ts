@@ -35,7 +35,7 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { esOrganismoDelEstado } from "../common/actor";
-import { MENSAJE_NO_OBSERVA } from "../common/quien-observa";
+import { MENSAJE_ESTADO_NO_REGISTRA_MEDICIONES, MENSAJE_NO_OBSERVA } from "../common/quien-observa";
 import { TIPO_QUE_REGISTRA_NECESIDADES, type RequestContext } from "@vt/contracts";
 import {
   impedimentoParaMantenerCapacidades,
@@ -846,6 +846,21 @@ export class PolicyGuard implements CanActivate {
         error: {
           code: "VT_AUTH_FORBIDDEN",
           message: MENSAJE_NO_OBSERVA,
+          correlationId,
+        },
+      });
+    }
+
+    // #332 (6.4, propuesta I-35): un organismo del Estado observa las cifras y
+    // no registra mediciones. Por TIPO de organización, con cualquier rol: el
+    // gobierno regional con relación, CORFO o SERCOTEC, igual. Lo que registra
+    // una organización es «lo suyo» (I-1), y una medición declarada por quien
+    // observa el territorio entraría en la comparación como si fuera de otra.
+    if (requiredPolicy === "indicator.record" && ctx.organizationKind === "estado") {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: MENSAJE_ESTADO_NO_REGISTRA_MEDICIONES,
           correlationId,
         },
       });

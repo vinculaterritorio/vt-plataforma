@@ -1,7 +1,7 @@
 -- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
 -- la 0107 (#374), de la 0108 (#375), de la 0109 y la 0110 (#377) y de la
 -- 0111 (#314 grupo 2), de la 0112 (#355), de la 0113 (#388), de la 0114
--- (#314 grupo 4c), de la 0115 (#391) y de la 0116 (#331), en
+-- (#314 grupo 4c), de la 0115 (#391), de la 0116 (#331) y de la 0117 (#332), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
@@ -115,6 +115,17 @@
 --       cuántas filas, y cuántos eventos `OrganizationUpdated` y
 --       `OrganizationCoverageSet` hizo quien NO administra la plataforma (lo
 --       ya escrito por una organización no lo corrige la 0115).
+--   D15: 0117 (#332 pieza C, I-11 y propuesta I-35): la 0112 aplicada y
+--       exacta (`vt_empresas_que_observa`, `el_medido` true); nadie lleva ya
+--       el nombre que crea (`ocupados` 0: si es 1, la 0117 la reemplaza);
+--       `need_tenant_isolation` y `challenge_tenant_isolation`, exactas
+--       (`el_medido` true); `need.commune_cut` (la 0069) y
+--       `vt_alcance_de_plataforma` (la 0075) presentes; propietario y RLS de
+--       `need`, `challenge` y `regional_observation` (habilitada y forzada) y
+--       de `organization`, `comuna` y `region` (sin RLS). Informativos:
+--       relaciones vigentes y su región resuelta en el catálogo (una que no
+--       se resuelve sólo verá «sin ubicar»), y necesidades de empresas de los
+--       últimos 12 meses con y sin comuna.
 --   D16: 0114 (#314 g4c, I-31): `indicator_definition` y `auth_event` con
 --       propietario conocido; `indicator_definition` con RLS habilitada y
 --       forzada y su política de lectura de la 0079 exacta; un solo disparador de
@@ -559,6 +570,40 @@ SELECT 'D14 eventos de ficha y cobertura por quien no administra (informativo)' 
  WHERE a.event_type IN ('OrganizationUpdated', 'OrganizationCoverageSet')
    AND NOT EXISTS (SELECT 1 FROM platform_admin pa WHERE pa.vt_identity_id = a.actor_identity)
  GROUP BY 2 ORDER BY 2;
+-- 0117 (D15, #332 pieza C, I-11 y propuesta I-35): lo que la 0117 exige antes de crear la función.
+SELECT 'D15 la regla de la 0112' AS que,
+       COALESCE(bool_and(NOT p.prosecdef AND p.provolatile = 's' AND md5(p.prosrc) = 'f7f50b40011504f425cda5f4540b063c'), false) AS el_medido
+  FROM pg_proc p WHERE p.oid = to_regprocedure('public.vt_empresas_que_observa()');
+SELECT 'D15 nombre que crea la 0117' AS que,
+       (SELECT count(*) FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'vt_indicadores_del_territorio') AS ocupados;
+SELECT 'D15 políticas por las que cuenta' AS que, p.polname,
+       (p.polcmd = '*' AND p.polpermissive AND p.polroles = '{0}'::oid[]
+        AND pg_get_expr(p.polqual, p.polrelid) = '(organization_id = vt_current_org())'
+        AND pg_get_expr(p.polwithcheck, p.polrelid) = '(organization_id = vt_current_org())') AS el_medido
+  FROM pg_policy p
+ WHERE (p.polrelid = 'public.need'::regclass AND p.polname = 'need_tenant_isolation')
+    OR (p.polrelid = 'public.challenge'::regclass AND p.polname = 'challenge_tenant_isolation')
+ ORDER BY 2;
+SELECT 'D15 lo que exige de la 0069 y la 0075' AS que,
+       EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = 'public.need'::regclass AND a.attname = 'commune_cut'
+                AND NOT a.attisdropped AND a.atttypid = 'text'::regtype) AS commune_cut,
+       COALESCE((SELECT NOT p.prosecdef FROM pg_proc p WHERE p.oid = to_regprocedure('public.vt_alcance_de_plataforma()')), false) AS alcance_de_plataforma;
+-- D15: propietario y RLS. Las tres primeras habilitadas y forzadas; las otras tres sin RLS.
+-- Si alguna no es de vt_migrator, la 0117 va a mano como superusuario (§4.2).
+SELECT 'D15 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('need'), ('challenge'), ('regional_observation'), ('organization'), ('comuna'), ('region')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
+SELECT 'D15 relaciones vigentes y su región en el catálogo (informativo)' AS que, ro.region,
+       (SELECT r.codigo FROM region r WHERE lower(btrim(ro.region)) IN (lower(r.nombre), lower(r.nombre_corto))) AS region_codigo
+  FROM regional_observation ro WHERE ro.revoked_at IS NULL ORDER BY 2;
+SELECT 'D15 necesidades de empresas de los últimos 12 meses (informativo)' AS que,
+       count(*) FILTER (WHERE n.commune_cut IS NOT NULL) AS con_comuna,
+       count(*) FILTER (WHERE n.commune_cut IS NULL) AS sin_ubicar
+  FROM need n JOIN organization o ON o.id = n.organization_id
+ WHERE o.kind = 'empresa' AND n.created_at >= date_trunc('month', now() AT TIME ZONE 'UTC') - interval '11 months';
+
 -- 0114 (D16, #314 g4c, I-31): lo que la 0114 exige y lo que el acta pide contar.
 SELECT 'D16 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
        c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada

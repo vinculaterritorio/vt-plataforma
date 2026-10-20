@@ -104,6 +104,7 @@ import {
   Gauge,
   GraduationCap,
   LayoutDashboard,
+  MapPinned,
   Library,
   Network,
   Plus,
@@ -124,6 +125,7 @@ import {
   canManageMemberships,
   canRegisterNeed,
   canSeeMembershipsNav,
+  puedeVerCifrasDelTerritorio,
   puedeVerProcesosDeLaRegion,
 } from '@/services/roles';
 import { EnlaceAccion } from './EnlaceAccion';
@@ -174,6 +176,13 @@ export function SideNav({
   const showProcesosDeLaRegion = puedeVerProcesosDeLaRegion(
     role,
     session?.activeContext?.organizationKind,
+  );
+  // #332 pieza D: las cifras del territorio, para el gobierno regional y la
+  // plataforma (I-11). Cortesía también: la relación vigente la exige el API.
+  const showCifrasDelTerritorio = puedeVerCifrasDelTerritorio(
+    role,
+    session?.activeContext?.organizationKind,
+    platformAdmin,
   );
 
   const grupos: Grupo[] = [
@@ -228,6 +237,19 @@ export function SideNav({
                 label: 'Procesos de la región',
                 icono: Eye,
                 match: (p: string) => p.startsWith('/procesos'),
+              },
+            ]
+          : []),
+        ...(showCifrasDelTerritorio
+          ? [
+              {
+                // #332 pieza D: M-03, M-04 y M-05 por región y mes, con
+                // small-N. Va tras Procesos porque es la misma mirada —el
+                // territorio desde fuera de cada organización—, ya agregada.
+                href: '/territorio/cifras',
+                label: 'Cifras del territorio',
+                icono: MapPinned,
+                match: (p: string) => p.startsWith('/territorio/cifras'),
               },
             ]
           : []),
