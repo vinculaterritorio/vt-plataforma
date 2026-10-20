@@ -142,9 +142,11 @@ SELECT CASE WHEN pg_temp.intenta($$
 END AS resultado;
 ROLLBACK;
 SET ROLE vt_app_runtime;
-SELECT CASE WHEN (SELECT count(*) FROM need_sector) = 0
-  THEN 'PASA  005-11 (el catálogo de sectores nace vacío: el seed es T005, no esta migración)'
-  ELSE 'FALLA 005-11 (0119 sembró sectores: eso es trabajo de T005)'
+SELECT CASE WHEN (SELECT count(*) FROM need_sector) = 6
+           AND NOT EXISTS (SELECT 1 FROM need_sector
+                            WHERE code NOT IN ('salud','educacion','vivienda','medioambiente','personas_mayores','juventud'))
+  THEN 'PASA  005-11 (el catálogo trae exactamente los seis sectores de la propuesta §5.1: 0121)'
+  ELSE 'FALLA 005-11 (el catálogo no trae exactamente los seis sectores de la propuesta §5.1)'
 END AS resultado;
 
 RESET ROLE;
