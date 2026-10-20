@@ -73,6 +73,22 @@ export function getComunasParaCombobox(region: string): Promise<ComunaConCUT[]> 
 }
 
 /**
+ * Un sector del catálogo del canal (#005, T005): lo que el formulario breve
+ * ofrece para clasificar el problema. Viene de la tabla `need_sector` vía
+ * `GET /territorio/sectores` — nunca una lista escrita aquí: la pantalla ofrece
+ * exactamente lo que el servidor valida en `sectorCode`.
+ */
+export interface SectorDelCanal {
+  code: string;
+  name: string;
+}
+
+/** Los sectores del catálogo, ordenados por nombre en español (lo hace el API). */
+export function getSectoresDelCanal(): Promise<SectorDelCanal[]> {
+  return apiClient.get<SectorDelCanal[]>('/territorio/sectores');
+}
+
+/**
  * El territorio que se GUARDA es el nombre de la comuna, no su CUT.
  *
  * El combobox usa el CUT como valor (es único; el nombre no lo es entre

@@ -95,3 +95,23 @@ export const listarComunas = async (tx: Tx, region?: string): Promise<Comuna[]> 
     region: f.region_codigo,
   }));
 };
+
+export interface SectorDelCanal {
+  code: string;
+  name: string;
+}
+
+/**
+ * Los sectores del catálogo `need_sector` (#005, T005): lo que el formulario del
+ * canal ofrece para clasificar el problema. Lee la tabla del catálogo y no una
+ * lista escrita en el cliente: la taxonomía crecerá y una copia en el frontend
+ * se desincroniza de la que valida el servidor (cero hardcoding). Misma
+ * excepción de tope que regiones y comunas: el tamaño no es función de los
+ * datos de nadie. Orden en español, como las comunas.
+ */
+export const listarSectoresDelCanal = async (tx: Tx): Promise<SectorDelCanal[]> => {
+  const r = await tx.query(
+    `SELECT code, name FROM need_sector ORDER BY name COLLATE "es-CL-x-icu"`,
+  );
+  return filas<{ code: string; name: string }>(r).map((f) => ({ code: f.code, name: f.name }));
+};

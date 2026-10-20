@@ -1,0 +1,36 @@
+/*
+ * Región y comuna, una al lado de la otra: son una sola pregunta («¿dónde?»).
+ * Clases extraídas de NeedForm.module.css (#005, T011): el selector vive ahora
+ * en su propio componente y el formulario viejo hereda el mismo dibujo.
+ */
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  min-width: 0;
+}
+
+.ayuda {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+}
+
+.territorio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--vt-space-lg);
+  align-items: start;
+}
+
+.quitar {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 767px) {
+  .territorio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

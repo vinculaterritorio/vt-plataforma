@@ -74,6 +74,25 @@ export function canRegisterNeed(
 }
 
 /**
+ * El formulario del canal territorial (#005, US1): quién puede usar
+ * `/canal-territorial/nueva`.
+ *
+ * Mismo criterio que `canRegisterNeed` (#333): rol Y tipo de la organización,
+ * los dos atados. El servidor decide `need.create` con
+ * `NEED_CREATE_ORGANIZATION_KIND = 'empresa' | 'territorial'` y
+ * `NEED_CREATE_ROLES` (que desde T007 incluye `gestor_regional`); esta función
+ * dice lo mismo para EL CANAL: la organización del contexto es territorial y
+ * el rol es el de su tipo. Y el tipo que no venga del servidor es NO, igual
+ * que arriba: no saber no autoriza a ofrecer lo que el servidor puede negar.
+ */
+export function canUseCanalTerritorial(
+  role: string | undefined,
+  organizationKind: string | undefined | null,
+): boolean {
+  return role === 'gestor_regional' && organizationKind === 'territorial';
+}
+
+/**
  * Policy capability.create y capability.update (#330, decisión interina I-4).
  *
  * Crea y edita capacidades quien tiene `gestor_institucional` Y cuya

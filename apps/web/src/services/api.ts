@@ -398,6 +398,25 @@ class ApiClient {
     });
   }
 
+  /**
+   * `POST` con la clave de idempotencia QUE MANDA QUIEN LLAMA (#005, T011).
+   *
+   * `post` genera una clave nueva por llamada, que es lo correcto para casi
+   * todo: dos intenciones distintas no son la misma operación. Pero hay
+   * formularios donde la clave representa EL ENVÍO, no la llamada: el
+   * formulario del canal la genera una vez al montarse y la reutiliza en cada
+   * reintento, y el servidor devuelve el borrador ya creado en vez de crear una
+   * ráfaga (T009). Sin esto, un reintento tras un fallo de red crearía un
+   * segundo borrador.
+   */
+  async postConIdempotencia<T>(path: string, body: unknown, clave: string): Promise<T> {
+    return this.request<T>(path, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: { 'Idempotency-Key': clave },
+    });
+  }
+
   async postForm<T>(path: string, form: FormData): Promise<T> {
     const response = await pedirSinFugas(`${this.baseUrl}${path}`, {
       method: 'POST',
