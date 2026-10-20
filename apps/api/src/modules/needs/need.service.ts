@@ -334,9 +334,17 @@ function validarCamposDelCanal(input: NeedDraftInput): {
 }
 
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
-export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> => {
+export const crearNecesidad = async (
+  tx: Tx,
+  ctx: RequestContext,
+  input: NeedDraftInput,
+  idempotencyKey?: string,
+): Promise<Row> => {
   validarTextosDeNecesidad(input);
   const pedida = comunaPedida(input);
+  // #005 (T009): la clave de idempotencia acota su longitud; el UNIQUE la
+  // hace de segunda llave y el advisory lock serializa a las concurrentes.
+  const clave = idempotencyKey && idempotencyKey.trim() !== "" ? idempotencyKey.trim().slice(0, 200) : null;
 
   /*
    * #333 (I-4), ampliada por #005 (0120): una necesidad la registra una
@@ -353,6 +361,25 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
   const origin = ctx.organizationKind === "territorial" ? "canal_formulario" : "plataforma";
 
   return traducirRestricciones(() => withTenantContext(tx, ctx, async (t) => {
+    // #005 (T009): con candado por (organización, clave), el reenvío devuelve
+    // el borrador original —mismo 201— sin crear ni auditar de más.
+    if (clave) {
+      await t.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`${ctx.organizationId}:${clave}`]);
+      const previas = rows(
+        await t.query(
+          `SELECT need_id FROM need_idempotencia WHERE organization_id = $1 AND idempotency_key = $2`,
+          [ctx.organizationId, clave],
+        ),
+      );
+      if (previas.length > 0) {
+        const original = rows(
+          await t.query(`SELECT ${CON_COMUNA} FROM need n ${UNIR_COMUNA} WHERE n.id = $1`, [
+            (previas[0] as { need_id: string }).need_id,
+          ]),
+        )[0];
+        if (original) return original;
+      }
+    }
     const comuna = typeof pedida === "string" ? await comunaDelCatalogo(t, pedida) : null;
     // #005: el sector se valida contra el catálogo ANTES de escribir (23503
     // saldría como 500 por un dato del cliente).
@@ -391,6 +418,12 @@ export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDra
     );
     const need = rows(res)[0];
     if (!need) throw new DomainError(ErrorCodes.CONFLICT, "La necesidad no pudo crearse.");
+    if (clave) {
+      await t.query(
+        `INSERT INTO need_idempotencia (organization_id, idempotency_key, need_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+        [ctx.organizationId, clave, need.id],
+      );
+    }
     await audit(t, ctx, "NeedCreated", "need", need.id);
     return need;
   }), {

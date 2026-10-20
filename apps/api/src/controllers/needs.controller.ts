@@ -17,6 +17,7 @@ import {
   Post,
   Patch,
   Body,
+  Headers,
   Param,
   Query,
   Req,
@@ -371,12 +372,16 @@ export class NeedsController {
   @RequirePolicy("need.create")
   // Las marcas HTML las rechaza `TextoSinMarcasPipe`, global (#219): la misma
   // regla para POST y PATCH, y para toda ruta que venga después.
-  async createNeed(@Body() input: NeedDraftInput, @Req() req: Request) {
+  async createNeed(
+    @Body() input: NeedDraftInput,
+    @Req() req: Request,
+    @Headers("idempotency-key") idempotencyKey?: string,
+  ) {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     // Un borrador puede nacer sin título (S-005): no se valida aquí.
     const fila = await enTransaccion(async (tx) => {
-      const creada = await needService.crearNecesidad(tx, ctx, input ?? {});
+      const creada = await needService.crearNecesidad(tx, ctx, input ?? {}, idempotencyKey);
       await marcarOrigen(tx, ctx, "need", String(creada.id), camposMandados(input), "manual");
       return creada;
     });
