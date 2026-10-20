@@ -31,6 +31,7 @@ import { Pool } from "pg";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
+import { coberturaComoPlataforma } from "./pruebas/cobertura-como-plataforma";
 import {
   MARIA_VT_IDENTITY,
   RODRIGO_VT_IDENTITY,
@@ -85,10 +86,10 @@ describe("GET/PUT /organizations/mine/cobertura", () => {
     ).rows as { region_codigo: string; comuna_cut: string | null }[];
 
   /*
-   * La limpieza va con el inquilino PUESTO, organización por organización. La
-   * 0062 lleva FORCE ROW LEVEL SECURITY y la política del DELETE exige
-   * `organization_id = vt_current_org()`: sin inquilino el DELETE no falla,
-   * borra cero filas. Medido el 05-10-2026: esta limpieza era un no-op, la
+   * La limpieza va con el ALCANCE DE PLATAFORMA (0115, #391; hasta entonces,
+   * con el inquilino de cada organización). La 0062 lleva FORCE ROW LEVEL
+   * SECURITY y la política del DELETE alcanza también al propietario: sin la
+   * autoridad que pide, el DELETE no falla, borra cero filas. Medido el 05-10-2026: esta limpieza era un no-op, la
    * cobertura «toda Ñuble» de UnACh sobrevivía a la corrida y
    * `directorio-small-n-http.test.ts` fallaba 2 de 9, dentro de `pnpm verify`
    * y a solas. Es el mismo defecto que `directorio-alcance-http.test.ts` anotó
@@ -98,26 +99,17 @@ describe("GET/PUT /organizations/mine/cobertura", () => {
   const limpiar = async () => {
     // La UBB también (#342): es la de la gestora que NO debe poder escribirla.
     const orgs = [ORG_UNACH, ORG_AGRICOLA_LAS_VEGAS, ORG_UBB];
-    const c = await migrador.connect();
-    try {
-      for (const orgId of orgs) {
-        await c.query("BEGIN");
-        await c.query("SELECT set_config('vt.organization_id', $1, true)", [orgId]);
-        await c.query("DELETE FROM organization_cobertura WHERE organization_id = $1", [orgId]);
-        await c.query("COMMIT");
-      }
-      const quedan = await c.query(
-        "SELECT count(*)::int AS n FROM organization_cobertura WHERE organization_id = ANY($1::uuid[])",
-        [orgs],
-      );
-      if (quedan.rows[0].n !== 0) {
-        throw new Error(`la limpieza de cobertura dejó ${quedan.rows[0].n} fila(s)`);
-      }
-    } catch (e) {
-      await c.query("ROLLBACK").catch(() => undefined);
-      throw e;
-    } finally {
-      c.release();
+    // Desde la 0115 (#391) la retira sólo el alcance de plataforma: con el
+    // inquilino, como hasta entonces, este DELETE borraría cero filas.
+    await coberturaComoPlataforma(migrador, async (c) => {
+      await c.query("DELETE FROM organization_cobertura WHERE organization_id = ANY($1::uuid[])", [orgs]);
+    });
+    const quedan = await migrador.query(
+      "SELECT count(*)::int AS n FROM organization_cobertura WHERE organization_id = ANY($1::uuid[])",
+      [orgs],
+    );
+    if (quedan.rows[0].n !== 0) {
+      throw new Error(`la limpieza de cobertura dejó ${quedan.rows[0].n} fila(s)`);
     }
   };
 

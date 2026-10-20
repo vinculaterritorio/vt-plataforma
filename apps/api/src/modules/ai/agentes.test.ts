@@ -45,8 +45,7 @@ afterAll(async () => {
   // `ai_interaction` no admite DELETE para la aplicación (0022) pero sí para su
   // dueño, que es quien limpia. Sólo las filas de esta corrida.
   await migrador
-    .query("DELETE FROM ai_interaction WHERE subject_type = $1", [RUN])
-    .catch(() => undefined);
+    .query("DELETE FROM ai_interaction WHERE subject_type = $1", [RUN]);
   await migrador.end();
 });
 

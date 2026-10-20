@@ -20,7 +20,6 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { Pool } from "pg";
-import { randomUUID } from "node:crypto";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
@@ -243,7 +242,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
     try {
       for (const { tabla, org, ids } of limpiar.reverse()) {
         for (const id of ids) {
-          await migrador.comoOrg(org, `DELETE FROM ${tabla} WHERE id = $1`, [id]).catch(() => undefined);
+          await migrador.comoOrg(org, `DELETE FROM ${tabla} WHERE id = $1`, [id]);
         }
       }
       /*
@@ -252,9 +251,11 @@ describe("GET /network: la red de vínculos del contexto", () => {
        * después. Un `afterAll` que 'limpia' poniendo NULL no restaura: rompe.
        */
       for (const o of comunasOriginales) {
-        await migrador
-          .comoOrg(ORG_UNACH, `UPDATE organization SET comuna_cut = $2 WHERE id = $1`, [o.id, o.cut])
-          .catch(() => undefined);
+        await migrador.comoOrg(
+          ORG_UNACH,
+          `UPDATE organization SET comuna_cut = $2 WHERE id = $1`,
+          [o.id, o.cut],
+        );
       }
       if (gore?.org) {
         // La relación no se borra por la aplicación: se revoca. Para RETIRARLA
@@ -433,7 +434,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
       expect(celdas).toEqual([{ region: "Los Lagos", total: 6 }]);
     } finally {
       for (const id of creadas) {
-        await migrador.query(`DELETE FROM organization WHERE id = $1`, [id]).catch(() => undefined);
+        await migrador.query(`DELETE FROM organization WHERE id = $1`, [id]);
       }
     }
   });
@@ -495,7 +496,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
       }
     } finally {
       for (const id of creadas) {
-        await migrador.query(`DELETE FROM organization WHERE id = $1`, [id]).catch(() => undefined);
+        await migrador.query(`DELETE FROM organization WHERE id = $1`, [id]);
       }
     }
   });

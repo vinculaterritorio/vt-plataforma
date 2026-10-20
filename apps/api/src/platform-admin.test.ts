@@ -360,6 +360,28 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
       kind: "universidad",
       region: "Ñuble",
     });
+
+    /*
+     * La COMUNA también es de autoridad desde #391 (I-32, migración 0115), y
+     * la administración la cambia aquí. Hasta #391 esta ruta la ignoraba en
+     * silencio con 200 aunque la pantalla de administración la mandaba.
+     */
+    const conComuna = await patch(SID_MARIA, { comunaCut: "16101" });
+    expect(conComuna.status, await conComuna.clone().text()).toBe(200);
+    const inventada = await patch(SID_MARIA, { comunaCut: "99999" });
+    expect(inventada.status).toBe(400);
+    expect(JSON.stringify(await inventada.json())).toMatch(/No existe ninguna comuna con el código 99999/);
+    expect((await patch(SID_MARIA, { comunaCut: "161" })).status).toBe(400);
+    const comuna = await migrator.query(`SELECT comuna_cut FROM organization WHERE id = $1`, [
+      created.organizationId,
+    ]);
+    expect(comuna.rows[0].comuna_cut, "la inventada y la mal formada no tocaron la puesta").toBe("16101");
+    const sinComuna = await patch(SID_MARIA, { comunaCut: null });
+    expect(sinComuna.status).toBe(200);
+    expect(
+      (await migrator.query(`SELECT comuna_cut FROM organization WHERE id = $1`, [created.organizationId]))
+        .rows[0].comuna_cut,
+    ).toBeNull();
     await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [
       created.organizationId,
     ]);

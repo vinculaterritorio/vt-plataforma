@@ -90,14 +90,15 @@ export function obtenerOrganizacion(id: string): Promise<OrganizationFicha> {
  * No están `legalName` ni `kind`, y no es un olvido: el nombre legal no es único
  * en la base, así que renombrarse a voluntad permitiría adoptar el de otra
  * institución; y el tipo decide cómo entra en el emparejamiento. Las dos las
- * cambia quien administra la plataforma, que puede comprobarlas.
+ * cambia quien administra la plataforma, que puede comprobarlas. Desde #391
+ * tampoco la comuna (`comunaCut`): el servidor rechaza la petición entera si
+ * llega, y se cambia con `updateOrganizationAdmin` (services/platform).
  */
 export interface CambiosDeFicha {
   abbreviation?: string | null;
   email?: string | null;
   website?: string | null;
   description?: string | null;
-  comunaCut?: string | null;
 }
 
 export function actualizarMiOrganizacion(

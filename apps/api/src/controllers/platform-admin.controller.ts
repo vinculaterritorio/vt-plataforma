@@ -557,6 +557,25 @@ export class PlatformAdminController {
     if (typeof ficha.email === "string" && !/^[^@\s]+@[^@\s]+$/.test(ficha.email)) {
       malo("Ese correo no tiene forma de correo: falta la arroba o sobra un espacio.");
     }
+    /*
+     * #391 (I-32, migración 0115): la comuna es de AUTORIDAD, como la región, y
+     * sólo la cambia la administración —aquí, con el alcance de plataforma—. La
+     * leen la afinidad territorial del matching y el umbral del directorio. Hasta
+     * #391 esta ruta la ignoraba en silencio aunque la pantalla de administración
+     * la mandaba (X-01): «guardado» sobre algo que no se guardaba.
+     */
+    if ("comunaCut" in body) {
+      const crudo = body.comunaCut;
+      if (crudo === null || String(crudo).trim() === "") {
+        ficha.comunaCut = null;
+      } else {
+        const cut = String(crudo).trim();
+        if (!/^[0-9]{5}$/.test(cut)) {
+          malo("La comuna se identifica con su código territorial de 5 dígitos (CUT). Consulta /territorio/comunas.");
+        }
+        ficha.comunaCut = cut;
+      }
+    }
 
     const ctx = await domainCtx(req);
     // `conLaReglaDeLaBase`: si el cambio de tipo llegara a la base sin la
@@ -594,7 +613,16 @@ export class PlatformAdminController {
         }
       }
 
-      // 0113 (#388): nombre legal, tipo y región, sólo con el alcance de plataforma.
+      /*
+       * La comuna, contra el catálogo ANTES de escribir: la clave foránea la
+       * cazaría igual, pero como «error interno del servidor».
+       */
+      if (typeof ficha.comunaCut === "string" && !(await existeComuna(tx, ficha.comunaCut))) {
+        malo(`No existe ninguna comuna con el código ${ficha.comunaCut}. Consulta /territorio/comunas.`);
+      }
+
+      // 0113 (#388) y 0115 (#391): nombre legal, tipo, región y comuna, sólo con
+      // el alcance de plataforma.
       const org = await withPlatformScope(tx, String(ctx.identityId), (t) =>
         updateOrganization(t, id, ficha),
       );

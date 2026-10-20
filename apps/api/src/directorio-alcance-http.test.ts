@@ -29,6 +29,7 @@ import {
   MEMBERSHIP_MARIA_UNACH,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { coberturaComoPlataforma } from "./pruebas/cobertura-como-plataforma";
 import {
   NUBLE_Y_BIOBIO_PUBLICABLES,
   sembrarOrganizaciones,
@@ -54,43 +55,33 @@ describe("GET /organizations?comuna= · domicilio y cobertura", () => {
 
 
   /*
-   * La cobertura se siembra con el inquilino PUESTO, y no es un rodeo: la 0062
-   * lleva FORCE ROW LEVEL SECURITY, así que la política del INSERT alcanza
-   * también al dueño de la tabla. Sin esto el fixture muere con «new row
-   * violates row-level security policy», que es el motor haciendo su trabajo.
+   * La cobertura se siembra y se limpia con el ALCANCE DE PLATAFORMA (0115,
+   * #391; hasta entonces, con el inquilino puesto). La 0062 lleva FORCE ROW
+   * LEVEL SECURITY, así que la política alcanza también al dueño de la tabla:
+   * sin la autoridad que pide, el INSERT muere con «new row violates
+   * row-level security policy» y el DELETE —peor— no falla y borra cero filas.
+   * Medido aquí el 21-09-2026 con el inquilino: la limpieza era un no-op, la
+   * fila sobrevivía a la corrida, y en la SIGUIENTE el primer caso veía
+   * «ambas» donde esperaba «domicilio». Por eso, además, se cuenta lo que queda.
    */
-  const sembrarCobertura = async (orgId: string, region: string, cut: string | null) => {
-    const c = await migrador.connect();
-    try {
-      await c.query("SELECT set_config('vt.organization_id', $1, false)", [orgId]);
+  const sembrarCobertura = (orgId: string, region: string, cut: string | null) =>
+    coberturaComoPlataforma(migrador, async (c) => {
       await c.query(
         `INSERT INTO organization_cobertura (organization_id, region_codigo, comuna_cut)
          VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
         [orgId, region, cut],
       );
-    } finally {
-      c.release();
-    }
-  };
+    });
 
-  /*
-   * Y LA LIMPIEZA TAMBIÉN, por un motivo peor que el del INSERT.
-   *
-   * Un `INSERT` sin inquilino FALLA en voz alta. Un `DELETE` sin inquilino no:
-   * la política no lo rechaza, simplemente no encuentra filas que borrar y
-   * devuelve cero. Medido aquí el 21-09-2026: la limpieza del tercer caso era un
-   * no-op, la fila sobrevivía a la corrida, y en la SIGUIENTE el primer caso
-   * veía «ambas» donde esperaba «domicilio». Una prueba que depende de cómo
-   * terminó la anterior no mide.
-   */
   const limpiarCobertura = async (orgId: string) => {
-    const c = await migrador.connect();
-    try {
-      await c.query("SELECT set_config('vt.organization_id', $1, false)", [orgId]);
+    await coberturaComoPlataforma(migrador, async (c) => {
       await c.query("DELETE FROM organization_cobertura WHERE organization_id = $1", [orgId]);
-    } finally {
-      c.release();
-    }
+    });
+    const quedan = await migrador.query(
+      "SELECT count(*)::int AS n FROM organization_cobertura WHERE organization_id = $1",
+      [orgId],
+    );
+    if (quedan.rows[0].n !== 0) throw new Error(`la limpieza de cobertura dejó ${quedan.rows[0].n} fila(s)`);
   };
 
   const buscar = async (query: string): Promise<FilaDelDirectorio[]> => {

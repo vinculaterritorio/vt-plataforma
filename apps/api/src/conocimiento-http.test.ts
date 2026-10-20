@@ -491,7 +491,7 @@ describe("M11 · #335 SB-4: la procedencia «necesidad» es una necesidad propia
     await migrador.comoOrg(ORG_UNACH, `DELETE FROM knowledge_asset WHERE title = $1`, [TITULO]);
     await migrador.query(`DELETE FROM knowledge_asset WHERE title = $1`, [TITULO]);
     if (necesidadDeAgricola) {
-      await migrador.query(`DELETE FROM need WHERE id = $1`, [necesidadDeAgricola]).catch(() => undefined);
+      await migrador.query(`DELETE FROM need WHERE id = $1`, [necesidadDeAgricola]);
     }
     await migrador.end();
     await app.close();

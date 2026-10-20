@@ -16,8 +16,8 @@
  *  2. **Que el nombre legal y el tipo NO se puedan cambiar por aquí.**
  *     `legal_name` no es único en la base: renombrarse a voluntad permite adoptar
  *     el nombre de otra institución.
- *  3. **Que una comuna inventada no entre.** La clave foránea la cazaría, pero
- *     como 500: quien corrige su ficha leería que el producto está roto.
+ *  3. **Que la comuna no se cambie por aquí** (#391, I-32): es de autoridad,
+ *     como la región, y la cambia la administración desde su ficha.
  *
  * QUIÉN LA EDITA — #342 (L-196, decisión del dueño del 07-10-2026): «nadie
  * puede administrar o auto administrar su organización». Esta ruta nació para
@@ -25,8 +25,8 @@
  * contrario, y ningún rol de organización la edita ya. La ruta sigue, y sigue
  * escribiendo en la organización del contexto: la usa quien administra la
  * PLATAFORMA con esa organización como contexto. María lo hace aquí porque se
- * la sienta en `platform_admin` en `beforeAll`. Sigue siendo, además, la única
- * ruta que pone la comuna (`PATCH /admin/organizations/:id` no la admite).
+ * la sienta en `platform_admin` en `beforeAll`. Hasta #391 era además la única
+ * ruta que ponía la comuna; desde #391 la pone `PATCH /admin/organizations/:id`.
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -272,23 +272,38 @@ describe("PATCH /organizations/mine", () => {
     }
   });
 
-  it("pone la comuna que faltaba, que es lo que la sacaba del mapa", async () => {
-    await migrador.query(`UPDATE organization SET comuna_cut = NULL WHERE id = $1`, [ORG_UNACH]);
+  /*
+   * #391 (I-32, migración 0115): la comuna es de AUTORIDAD, como la región. La
+   * leen la afinidad territorial del matching y el umbral del directorio, así
+   * que ya no se pone desde la ficha propia: la cambia `PATCH
+   * /admin/organizations/:id` (platform-admin.test.ts). Hasta #391 esta ruta
+   * era la única que la ponía.
+   *
+   * OJO: esta prueba es del contrato del API, no de la barrera. Con el API de
+   * #391 pasa también sobre una base SIN la 0115, porque la petición no llega a
+   * la base. La barrera la acredita la suite SQL
+   * `db/tests/la-comuna-y-la-cobertura-las-escribe-la-plataforma.sql`.
+   */
+  it("la comuna ya no se cambia por aquí: 400 con la petición ENTERA, aunque venga con otros campos", async () => {
+    await migrador.query(`UPDATE organization SET comuna_cut = $2 WHERE id = $1`, [ORG_UNACH, CUT_CHILLAN]);
+    const antesDe = (await ficha(ORG_UNACH)) as typeof antes;
 
-    const r = await editar(SID_MARIA, { comunaCut: CUT_CHILLAN });
-    expect(r.status).toBe(200);
+    for (const cuerpo of [
+      { comunaCut: "16103" },
+      { comunaCut: null },
+      { comunaCut: "16103", website: "https://comuna-colada.invalid" },
+    ]) {
+      const r = await editar(SID_MARIA, cuerpo);
+      expect(r.status, JSON.stringify(cuerpo)).toBe(400);
+      const cuerpoDeError = (await r.json()) as { error: { code: string; message: string } };
+      expect(cuerpoDeError.error.code).toBe("VT_VALIDATION_FAILED");
+      expect(cuerpoDeError.error.message).toMatch(/la cambia la administración de la plataforma/);
+      expect(cuerpoDeError.error.message).not.toMatch(/comuna_cut|42501|organization_/);
+    }
 
     const f = (await ficha(ORG_UNACH)) as typeof antes;
-    expect(f.comuna_cut).toBe(CUT_CHILLAN);
-  });
-
-  it("una comuna inventada se rechaza con 400, no con un 500 de la clave foránea", async () => {
-    const r = await editar(SID_MARIA, { comunaCut: "99999" });
-    expect(r.status).toBe(400);
-    expect(JSON.stringify(await r.json())).toMatch(/No existe ninguna comuna con el código 99999/);
-    // Y la que tenía sigue puesta: el rechazo no borró nada.
-    const f = (await ficha(ORG_UNACH)) as typeof antes;
-    expect(f.comuna_cut).toBe(CUT_CHILLAN);
+    expect(f.comuna_cut, "la comuna no se movió").toBe(CUT_CHILLAN);
+    expect(f.website, "ni lo que venía con ella: no se guarda la mitad").toBe(antesDe.website);
   });
 
   it("el NOMBRE LEGAL y el TIPO no se cambian por aquí, y se ignoran en silencio no: 400", async () => {
