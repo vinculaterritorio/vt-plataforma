@@ -164,9 +164,13 @@ describe("Aceptación Seguridad — VT-SEC-AUTH-002 · VT-SEC-SECRET-001", () =>
     const archivosBajo = (dir: string): string[] => {
       const entrada = join(RAIZ, dir);
       const out: string[] = [];
+      // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
       for (const e of readdirSync(entrada)) {
         if (OMITIR_DIR.has(e)) continue;
         const p = join(entrada, e);
+        // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+        // eslint-disable-next-line security/detect-non-literal-fs-filename
         if (statSync(p).isDirectory()) out.push(...archivosBajo(join(dir, e)));
         else if (FUENTES.test(e) && !ES_PRUEBA.test(e)) out.push(p);
       }
@@ -176,6 +180,8 @@ describe("Aceptación Seguridad — VT-SEC-AUTH-002 · VT-SEC-SECRET-001", () =>
     const hallazgos: string[] = [];
     for (const raiz of BAJO) {
       for (const archivo of archivosBajo(raiz)) {
+        // Rutas compuestas desde la raíz del repositorio y nombres leídos del propio árbol.
+        // eslint-disable-next-line security/detect-non-literal-fs-filename
         const lineas = readFileSync(archivo, "utf8").split("\n");
         lineas.forEach((linea, i) => {
           for (const { nombre, re } of PATRONES) {

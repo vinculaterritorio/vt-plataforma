@@ -21,6 +21,9 @@
  *   --gate      base sana.
  *   Todos miden además la carga: conexiones de otras corridas de prueba a la
  *   base y CPU ocupada. Una puerta sobre una máquina saturada da falsos rojos.
+ *   Y, antes que nada, si el árbol va detrás de `origin/main` (`arbol-al-dia`,
+ *   #382): detrás con reglas cambiadas es NO LISTO; sin poder traer el remoto,
+ *   NO MEDIDO.
  *
  * Salida: 0 LISTO · 1 NO LISTO (dice qué arreglar) · 2 NO MEDIDO.
  */
@@ -66,6 +69,144 @@ export function evaluarCarga({ conexionesAjenas, cpuOcupada }) {
     detalle: `CPU ocupada ${cpuOcupada}% (tope ${TOPE_CPU}%)${cpuOcupada > TOPE_CPU ? ': la máquina está saturada; los tiempos de las pruebas no significan nada' : ''}`,
   });
   return out;
+}
+
+/**
+ * ¿El árbol va detrás de `origin/main`? (#382)
+ *
+ * El 13-10 una sesión trabajó 85 commits detrás de `origin/main` y el 15-10
+ * otra, 92: el preflight decía LISTO porque nada miraba `HEAD` contra el
+ * remoto, y las reglas que se cargaron (CLAUDE.md, el concilio de L-205, las
+ * migraciones reservadas) eran las de un árbol viejo.
+ *
+ * Detrás sin tocar reglas es legítimo —la rama de otro agente lo está casi
+ * siempre— y queda LISTO con aviso. Detrás con reglas cambiadas es NO LISTO y
+ * nombra los ficheros. Sin poder traer el remoto, NO MEDIDO: comparar con un
+ * `origin/main` que no se ha refrescado es justo el falso verde que se cierra.
+ *
+ * El preflight informa; no toca el árbol: ni merge ni rebase.
+ */
+export const REGLAS_DE_TRABAJO = [
+  /^CLAUDE\.md$/,
+  /^gobernanza\/PROMPT_[^/]*\.md$/,
+  /^\.claude\/orquestacion\.json$/,
+  /^\.claude\/skills\//,
+  /^db\/migrations\//,
+];
+
+export function esReglaDeTrabajo(fichero) {
+  return REGLAS_DE_TRABAJO.some((r) => r.test(fichero));
+}
+
+/**
+ * Puro. `detras` null = no se pudo medir. `cambiados` son los ficheros que
+ * cambian en `origin/main` desde la base común con `HEAD`.
+ */
+export function evaluarArbolAlDia({ remoto = 'origin/main', sha = null, detras, cambiados = [], motivo = '' }) {
+  const nombre = 'arbol-al-dia';
+  if (detras == null) {
+    return { nombre, estado: NO_MEDIDO, detalle: `no se pudo comparar HEAD con ${remoto}${motivo ? ` (${motivo})` : ''}: sin eso no se sabe si las reglas de este árbol son las vigentes` };
+  }
+  const base = `${remoto}${sha ? ` (${sha})` : ''}`;
+  if (!Number.isInteger(detras) || detras < 0) {
+    return { nombre, estado: NO_MEDIDO, detalle: `la cuenta de commits contra ${remoto} no es un número (${detras})` };
+  }
+  if (detras === 0) return { nombre, estado: LISTO, detalle: `HEAD al día con ${base}: 0 commits detrás` };
+  const reglas = cambiados.filter(esReglaDeTrabajo);
+  if (reglas.length) {
+    const muestra = reglas.slice(0, 5).join(', ') + (reglas.length > 5 ? ` y ${reglas.length - 5} más` : '');
+    return {
+      nombre,
+      estado: NO_LISTO,
+      detalle: `HEAD va ${detras} commit(s) detrás de ${base} y ahí cambian ${reglas.length} fichero(s) de reglas: ${muestra}. Avanza el árbol (git merge --ff-only ${remoto}) o trabaja en un árbol de ${remoto}`,
+    };
+  }
+  return { nombre, estado: LISTO, detalle: `aviso: HEAD va ${detras} commit(s) detrás de ${base}, sin ficheros de reglas cambiados` };
+}
+
+/**
+ * El token del único `.env` raíz (LEARN-049), sin imprimirlo. null si no hay.
+ * Un árbol de trabajo de agente no tiene `.env`: se busca también en el árbol
+ * principal, el que guarda el `.git` común.
+ */
+async function tokenGithub(raiz) {
+  const candidatos = [join(raiz, '.env')];
+  try {
+    const comun = (await ejecutar('git', ['-C', raiz, 'rev-parse', '--path-format=absolute', '--git-common-dir'], { timeout: 10_000 })).stdout.trim();
+    candidatos.push(join(dirname(comun), '.env'));
+  } catch {
+    /* sin git común: sólo el .env de este árbol */
+  }
+  for (const fichero of candidatos) {
+    try {
+      const linea = readFileSync(fichero, 'utf8').split(/\r?\n/).find((l) => l.startsWith('GITHUB_TOKEN_CLASIC='));
+      const valor = linea ? linea.slice('GITHUB_TOKEN_CLASIC='.length).trim().replace(/^["']|["']$/g, '') : '';
+      if (valor) return valor;
+    } catch {
+      /* no existe: el siguiente */
+    }
+  }
+  return null;
+}
+
+/**
+ * Puro. La credencial sólo para github.com —si `origin` apuntara a otro host,
+ * no se le entrega— y el token por la variable VT_TOK, nunca en la línea de
+ * órdenes, que cualquiera lee en la lista de procesos.
+ */
+export function argumentosDeCredencial(token) {
+  if (!token) return [];
+  return [
+    '-c', 'credential.https://github.com.helper=',
+    '-c', 'credential.https://github.com.helper=!f() { echo username=vinculaterritorio; echo "password=$VT_TOK"; }; f',
+  ];
+}
+
+/**
+ * Trae `origin/main` y lo compara con `HEAD`. Sin red, sin remoto o sin la rama
+ * remota: NO MEDIDO. Con `traer: false` compara con lo que ya hay (sólo para
+ * las pruebas, que construyen el remoto a mano).
+ */
+export async function medirArbolAlDia(raiz = RAIZ_REPO, { traer = true, esperaMs = 20_000 } = {}) {
+  const git = (args, opciones = {}) => ejecutar('git', ['-C', raiz, ...args], { timeout: 10_000, ...opciones });
+  const remoto = 'origin/main';
+  try {
+    await git(['remote', 'get-url', 'origin']);
+  } catch {
+    return evaluarArbolAlDia({ remoto, detras: null, motivo: 'no hay remoto origin' });
+  }
+  if (traer) {
+    const token = await tokenGithub(raiz);
+    // Con el token del .env, como scripts/integrar-rama.sh: la cuenta activa de
+    // la máquina no es la del proyecto. El token va por el entorno del proceso,
+    // nunca en la línea de órdenes. Sin terminal: una pregunta de usuario
+    // colgaría el preflight en vez de fallar.
+    const credencial = argumentosDeCredencial(token);
+    try {
+      // Refspec explícito: sin él, un clon sin `remote.origin.fetch` deja el
+      // fetch en FETCH_HEAD y se compararía con un origin/main viejo (CONTRA A).
+      await git([...credencial, 'fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main'], {
+        timeout: esperaMs,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(token ? { VT_TOK: token } : {}) },
+      });
+    } catch (e) {
+      const causa = e.killed ? `git fetch no terminó en ${esperaMs / 1000} s` : 'git fetch falló';
+      return evaluarArbolAlDia({ remoto, detras: null, motivo: causa });
+    }
+  }
+  try {
+    const sha = (await git(['rev-parse', '--short', 'refs/remotes/origin/main'])).stdout.trim();
+    const detras = Number((await git(['rev-list', '--count', 'HEAD..refs/remotes/origin/main'])).stdout.trim());
+    const cambiados = detras
+      ? // Sin renombres: mover una migración fuera de db/migrations lista también
+      // la ruta vieja. Sin comillas: un nombre no ASCII saldría entre "…" y las
+      // anclas de las reglas no lo verían (CONTRA C y D).
+      (await git(['-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', 'HEAD...refs/remotes/origin/main'])).stdout.split('\n').filter(Boolean)
+      : [];
+    return evaluarArbolAlDia({ remoto, sha, detras, cambiados });
+  } catch {
+    return evaluarArbolAlDia({ remoto, detras: null, motivo: `no existe ${remoto} en este clon` });
+  }
 }
 
 /**
@@ -311,7 +452,9 @@ function artefactosDeNext() {
 }
 
 export async function medir(modo) {
-  const m = [];
+  // Primero, en los tres modos (#382): con un árbol viejo, todo lo demás mide
+  // el código y las reglas de otro momento.
+  const m = [await medirArbolAlDia()];
   let baseOk = false;
   try {
     const salud = (await ejecutar('docker', ['inspect', '-f', '{{.State.Health.Status}}', 'vt_postgres'], { timeout: 10_000 })).stdout.trim();
@@ -375,7 +518,7 @@ export async function medir(modo) {
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const modo = process.argv.includes('--e2e') ? 'e2e' : process.argv.includes('--gate') ? 'gate' : 'stack';
   const mediciones = await medir(modo);
-  for (const x of mediciones) console.log(`${x.estado === LISTO ? '✓' : x.estado === NO_LISTO ? '✗' : '~'} ${x.nombre}: ${x.detalle}`);
+  for (const x of mediciones) console.log(`${x.estado === LISTO ? (x.detalle.startsWith('aviso:') ? '!' : '✓') : x.estado === NO_LISTO ? '✗' : '~'} ${x.nombre}: ${x.detalle}`);
   const v = veredicto(mediciones);
   console.log(`\nentorno (${modo}): ${v.estado}${v.codigo ? ' — no se prueba hasta arreglarlo' : ''}`);
   process.exit(v.codigo);

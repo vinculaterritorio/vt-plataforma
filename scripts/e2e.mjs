@@ -59,7 +59,7 @@ export function ordenDePsql(entorno, puertoPg, quienPublica) {
   return ["docker", "exec", "-i", contenedor, "psql"];
 }
 
-function quienPublicaElPuerto(puerto) {
+export function quienPublicaElPuerto(puerto) {
   try {
     const salida = execFileSync("docker", ["ps", "--filter", `publish=${puerto}`, "--format", "{{.Names}}"], { encoding: "utf8" });
     return salida.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? null;

@@ -6,8 +6,8 @@
       "paquete": "braces <= 3.0.3",
       "issue": 319,
       "aceptado": "2026-10-07",
-      "revisar": "2026-10-19",
-      "decision": "interina del supervisor por orden del dueño (gobernanza/DECISIONES_INTERINAS_2026-10-07.md); a ratificar",
+      "revisar": "2026-11-02",
+      "decision": "interina del supervisor por orden del dueño (gobernanza/DECISIONES_INTERINAS_2026-10-07.md); a ratificar. Renovada el 2026-10-19 por 14 días: `npm view braces versions` sigue terminando en 3.0.3 (la afectada), no hay parche que aplicar",
       "motivo": "sin versión parcheada; sólo entra por herramientas de desarrollo (nest cli, tsc-alias, eslint, jest-axe) y ningún camino recibe patrones de un cliente; en rojo tapó avisos nuevos dos veces"
     }
   ]

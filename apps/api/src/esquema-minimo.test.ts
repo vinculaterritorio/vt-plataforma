@@ -66,6 +66,8 @@ describe("evaluar el esquema mínimo", () => {
 
     for (const tabla of TABLAS_MINIMAS) {
       expect(
+        // `tabla` sale de TABLAS_MINIMAS, una lista constante de identificadores; sin entrada externa.
+        // eslint-disable-next-line security/detect-non-literal-regexp
         new RegExp(`CREATE TABLE (IF NOT EXISTS )?${tabla}\\b`, "i").test(ddl),
         `«${tabla}» no se crea en ninguna migración`,
       ).toBe(true);

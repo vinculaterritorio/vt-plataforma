@@ -3,51 +3,56 @@
  *
  * Reutiliza la hoja de NeedsList (la tabla y sus celdas) como hace
  * ChallengesList: la consistencia visual entre listados la da una sola hoja,
- * y lo específico de esta bandeja vive aquí.
+ * y lo específico de esta bandeja vive aquí. Sólo tokens de tokens.css: la
+ * versión del 19-10 traía `--color-*` inexistentes con literales de reserva,
+ * que en el tema oscuro pintaban gris claro sobre fondo claro.
  */
 
 .lista {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: var(--vt-space-md);
 }
 
 /*
  * El título de un proceso abre su ficha, así que es un botón con pinta de
  * enlace: mismo color y subrayado al pasar que `.titleLink`, sin la ruta a la
- * que un enlace obligaría —la ficha llega al mismo sitio.
+ * que un enlace obligaría —la ficha llega al mismo sitio. El subrayado se
+ * queda siempre: el color no es el único portador de «esto se abre».
  */
 .titulo {
   padding: 0;
   border: none;
   background: none;
-  color: var(--color-primary, #1d4ed8);
+  color: var(--vt-sem-text-link);
   font: inherit;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 0.15em;
+  transition: color var(--vt-motion-fast) var(--vt-ease-standard);
 }
 
 .titulo:hover {
-  text-decoration-thickness: 0.15em;
+  text-decoration-thickness: var(--vt-border-thick);
 }
 
 .titulo:focus-visible {
-  outline: 2px solid var(--color-primary, #1d4ed8);
-  outline-offset: 2px;
-  border-radius: 2px;
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-ring-offset);
+  border-radius: var(--vt-radius-xs);
 }
 
 /* Una celda suprimida por small-N: «—», distinta de un 0 y de una celda vacía. */
 .suprimida {
-  color: var(--color-text-muted, #6b7280);
+  color: var(--vt-sem-text-secondary);
 }
 
 .recuentos {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 0.75rem;
+  gap: 0 var(--vt-space-md);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -60,28 +65,28 @@
 .detalle {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border-left: 3px solid var(--color-border, #d1d5db);
-  background: var(--color-surface-subtle, #f9fafb);
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-md) var(--vt-space-lg);
+  border-left: var(--vt-border-thick) solid var(--vt-sem-border-default);
+  background: var(--vt-sem-bg-sunken);
 }
 
 .ficha {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 2rem;
+  gap: var(--vt-space-md) var(--vt-space-2xl);
   margin: 0;
 }
 
 .ficha > div {
   display: flex;
   flex-direction: column;
-  gap: 0.125rem;
+  gap: var(--vt-space-hair);
 }
 
 .ficha dt {
-  font-size: 0.8125rem;
-  color: var(--color-text-muted, #6b7280);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
 }
 
 .ficha dd {
@@ -90,14 +95,14 @@
 
 .notaLectura {
   margin: 0;
-  font-size: 0.8125rem;
-  color: var(--color-text-muted, #6b7280);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
 }
 
 .leyenda {
   margin: 0;
-  font-size: 0.8125rem;
-  color: var(--color-text-muted, #6b7280);
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
   max-width: 60ch;
 }
 
@@ -115,8 +120,14 @@
 }
 
 @media (max-width: 768px) {
+  .titulo {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
   .ficha {
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--vt-space-sm);
   }
 }

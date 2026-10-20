@@ -26,6 +26,10 @@
 # `packages/ui` si la rama los toca. No corre `pnpm verify`, `gate` ni `e2e`
 # (una suite pesada a la vez: eso lo decide quien integra). Las pruebas del API
 # necesitan base y tampoco se corren aquí: si la rama toca `apps/api`, lo dice.
+#
+# Para MEDIR una rama que trae migraciones, o con las pruebas del API contra una
+# base construida desde sus migraciones, está `scripts/medir-rama.sh` (#383):
+# árbol y base desechables, sin integrar ni empujar.
 
 set -euo pipefail
 
@@ -81,7 +85,7 @@ git log --oneline "HEAD..$RAMA" | cut -c1-100 | sed 's/^/    /'
 TOCA="$(git diff --name-only "HEAD...$RAMA")"
 RESERVADOS="$(printf '%s\n' "$TOCA" | grep -E '^(definicion/|db/migrations/)' || true)"
 if [ -n "$RESERVADOS" ]; then
-  echo "✗ la rama toca rutas que no se integran por este camino (migraciones o definicion/):" >&2
+  echo "✗ la rama toca rutas que no se integran por este camino (migraciones o definicion/); mídela con scripts/medir-rama.sh:" >&2
   printf '%s\n' "$RESERVADOS" | sed 's/^/    /' >&2
   exit 5
 fi

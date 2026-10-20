@@ -782,6 +782,8 @@ test.describe("GD-1a · documentos de la necesidad", () => {
 
     expect(bajado.suggestedFilename()).toBe(nombre);
     const ruta = await bajado.path();
+    // `ruta` es el fichero temporal donde Playwright guardó la descarga de la propia prueba.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
     expect(readFileSync(ruta, "utf8"), "se descargó otra cosa distinta").toBe(contenido);
   });
 

@@ -9,7 +9,7 @@ Un solo camino: `scripts/integrar-rama.sh`. No se arma la secuencia a mano (LEAR
 
 ## Pasos
 
-1. **Mira antes de integrar.** `git log --oneline origin/main..<rama>` y `git diff --stat origin/main...<rama>`. Si la rama toca `db/migrations/` o `definicion/`, este camino no vale: las migraciones llevan su ensayo y su orden de despliegue (runbook).
+1. **Mira antes de integrar.** `git log --oneline origin/main..<rama>` y `git diff --stat origin/main...<rama>`. Si la rama toca `db/migrations/` o `definicion/`, este camino no vale: se mide con `bash scripts/medir-rama.sh <rama> [--spec <ruta>]` (árbol y base desechables, suite del API contra la base de la rama; #383), y la migración lleva además su ensayo sobre copia fiel y su orden de despliegue (runbook).
 2. **Mide sin empujar.**
    ```bash
    bash scripts/integrar-rama.sh <rama> "merge: #<n> … (<agente>)"

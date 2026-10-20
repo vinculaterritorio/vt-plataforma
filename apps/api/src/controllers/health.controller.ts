@@ -71,7 +71,12 @@ type Estado = "ok" | "degradado" | "caido";
 interface Comprobacion {
   nombre: string;
   estado: Estado;
-  latenciaMs: number;
+  /**
+   * Milisegundos medidos, o `null` cuando no se midió nada: sin base
+   * configurada no hay consulta, y la IA no llama al proveedor. Un `0` ahí se
+   * leía como «respondió al instante» (S-30 de `INVENTARIO_CIFRAS_332.md`, #332).
+   */
+  latenciaMs: number | null;
   /** Sólo para lo que puede estar apagado a propósito, como la IA. */
   nota?: string;
 }
@@ -160,7 +165,7 @@ export class HealthController {
   private async base(): Promise<Comprobacion> {
     const desde = Date.now();
     if (!hayBaseDeDatos()) {
-      return { nombre: "base-de-datos", estado: "caido", latenciaMs: 0 };
+      return { nombre: "base-de-datos", estado: "caido", latenciaMs: null };
     }
     try {
       /*
@@ -222,7 +227,7 @@ export class HealthController {
     return {
       nombre: "asistencia-ia",
       estado: apagada ? "degradado" : "ok",
-      latenciaMs: 0,
+      latenciaMs: null,
       ...(apagada ? { nota: "interruptor de emergencia activado" } : {}),
     };
   }

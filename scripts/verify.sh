@@ -102,6 +102,23 @@ echo
 # esto sin tocar nada tarda menos de un segundo. Es el caché que el proyecto ya
 # tenía y que en Actions se pagaba a minuto.
 paso "estado de sesión vigente" node scripts/check-session-state.mjs
+
+# #381: el LEDGER sólo se añade y las decisiones del dueño no desaparecen. El
+# 13-10 la mezcla de #354 borró L-206 a L-213 y D-13.1 a D-13.8 sin que nada lo
+# parara. Compara dos ficheros contra la base común con origin/main: barato, va
+# en la rápida. Sale 2 si no hay origin/main, y eso es NO MEDIDO, no verde.
+printf '▸ %-34s ' "LEDGER sólo se añade"
+salida=$(node scripts/check-ledger-solo-anade.mjs 2>&1)
+case $? in
+  0) echo "ok"; printf '%s\n' "$salida" | tail -1 | sed 's/^[✓✗] /    │ /' ;;
+  2) echo "NO MEDIDO"; printf '%s\n' "$salida" | sed 's/^/    /'; fallos=$((fallos + 1)) ;;
+  *) echo "FALLÓ"; printf '%s\n' "$salida" | tail -15 | sed 's/^/    /'; fallos=$((fallos + 1)) ;;
+esac
+if [ "$fallos" -gt 0 ] && [ "$SEGUIR" -eq 0 ]; then
+  echo
+  echo "════ Detenido en «LEDGER sólo se añade». Arréglalo y vuelve a correr. ════"
+  exit 1
+fi
 paso "lint (api·web·ui)"      pnpm run lint
 paso "tipos (api·web)"        pnpm run typecheck
 paso "fronteras (ADR-001)"    node scripts/check-boundaries.mjs

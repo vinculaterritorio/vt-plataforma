@@ -25,6 +25,8 @@ import { ROLE_LABELS } from '@/services/roles';
 
 /** Lee un archivo del API. Si la ruta se rompe, el test falla, no pasa. */
 const fuenteApi = (relativa: string) =>
+  // `relativa` son literales de este fichero, bajo ../api/src; sin entrada externa.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
   readFileSync(resolve(process.cwd(), '../api/src', relativa), 'utf8');
 
 describe('contratos con el API', () => {

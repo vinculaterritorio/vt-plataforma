@@ -185,5 +185,14 @@ Decididas por el concilio del 15-10 (`gobernanza/gates/CONCILIO_2026-10-15_ACTA_
 | I-31 | #314 g3/g4: pantalla para lecciones, taxonomía e instrumento, cada una con su endurecimiento: bitácora, topes, ciclo bajo candado y el sello de verificación que se limpia al cambiar el contenido. La firma del indicador no tiene pantalla hasta exigir las cuatro piezas, impedir que se vuelva a firmar una retirada (API y base, 0114) y registrar en la bitácora | 3 de 3 | Ocultar las rutas en la web. Los endurecimientos se quedan |
 | I-32 | #391: `comuna_cut` y la cobertura sólo las escribe la plataforma, también en la base (0115) | 3 de 3 | Otra migración que devuelva la condición de la 0113 y la política de la 0062 |
 | I-33 | #384: el conflicto de la Secretaría Técnica oferente se hace visible (`offeredByManager`, `selfOffer` en la bitácora, marca en la web); no se bloquea. Compatible con «Sin regla por ahora» | 3 de 3; el CONTRA pone una condición: que la empresa decida después de ver la marca | Quitar el campo y la etiqueta |
-
 | I-34 | #331: el gobierno regional ve, de los desafíos `published` o `closed` con invitación de su región, el título, el estado, la región, las fechas y los recuentos de invitaciones por estado con small-N (el total sólo si no hay celdas escondidas). Ni candidatos ni sus recuentos: manda I-10. Ni nombres, ni textos, ni personas | Quien preside, por la regla del 07-10; corrige la primera forma, que contaba candidatos | Migración nueva que retire la función `vt_procesos_que_observa` o amplíe lo que devuelve |
+
+## Ratificadas por el concilio del 15-10-2026 (tarde), por mandato del dueño
+
+Acta: `gobernanza/gates/CONCILIO_2026-10-15_ACTA_DECISIONES_PENDIENTES.md` (D6). El dueño puede revertir cualquiera. Ratificar no autoriza ninguna migración retenida.
+
+- **Ratificadas:** I-1, I-2, I-3, I-7, I-8, I-9, I-10, I-12, I-13 a I-16 (forma del 09-10), I-17, I-18, I-20, I-21, I-22, I-24, I-25, I-26, I-27.
+- **Ratificada con condición:** I-11 (k = 5, grano región; ninguna comparación entre organizaciones fuera de `small-n.ts`).
+- **Ratificada en su regla (3–2):** I-4, para altas nuevas; las 4 membresías fuera de regla siguen siendo del dueño (D-6).
+- **Siguen interinas:** I-23 (hasta la nota de M-06 en P-03), I-28 (4–1), I-29, I-30.
+- **Concordancia** con el concilio de la otra sesión del mismo día (I-31, I-32, I-33): I-33 es la opción B de D3 (#384); I-31 coincide con D4 en lecciones e instrumento y endurece la firma del indicador. Donde difieran, manda la más protectora, y ante la duda la posterior.

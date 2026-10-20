@@ -24,6 +24,7 @@ Referencia completa: `docs/agent-memory/README.md` (SCHEMA.md para validadores).
 ## Arranque (Claude Code / Cursor)
 
 ```
+Antes de leer nada: `pnpm preflight` y mira `arbol-al-dia` (#382). Trae origin/main con el token del .env y cuenta cuántos commits va detrás HEAD. NO LISTO = detrás con reglas cambiadas (CLAUDE.md, PROMPT_*, orquestación, skills, migraciones): avanza el árbol o trabaja en uno de origin/main. Las reglas de un árbol viejo no son las vigentes. Sin red da NO MEDIDO, y entonces `pnpm gate` y `pnpm e2e` no corren. La rama de un agente que quede detrás de una regla o una migración nueva mezcla `origin/main` antes de su puerta.
 Lee MAPA.md, spec.md, gobernanza/PROMPT_NUBLE.md, gobernanza/PROMPT_CONCILIO.md y gobernanza/SESSION_STATE.json.
 Revisa: docs/agent-memory/README.md (protocolo L4) + docs/agent-memory/INDEX.md (lecciones vigentes).
 WIP=1. No contestes P-01..P-26. No edites definicion/.
@@ -175,8 +176,10 @@ no sólo que la conexión responde. Antes hacía `SELECT 1` y una base vacía lo
 pasaba igual. Si falta esquema: `caido` + `nota: "esquema incompleto"` + **503**,
 y los nombres de tabla al log, nunca a la respuesta.
 
-`asistencia-ia: ok` con **0 ms** no prueba Gemini real (#75): mide el interruptor
-propio, no llama al proveedor.
+`asistencia-ia: ok` no prueba Gemini real (#75): mide el interruptor propio, no
+llama al proveedor. Por eso su `latenciaMs` es `null`, igual que la de la base
+cuando no hay base configurada; hasta el 15-10 salía `0`, y «0 ms» se leía como
+una latencia medida (#332, S-30).
 
 ## Variables de Entorno — REGLA CRÍTICA
 
@@ -789,7 +792,7 @@ migración **y luego** `--sellar`; al revés, sella el contenido viejo.
 - El código y la evidencia viven **en la raíz** (L-004). Los ADR están en `docs/adr/`. Hasta el 08-09-2026 todo esto colgaba de `vinculaterritorio-repo/`; ese directorio ya no existe. Se subió a la raíz porque **GitHub Actions solo lee `.github/workflows/` de la raíz** y los cinco workflows de dentro no se ejecutaron nunca.
 - **La puerta de verificación es `scripts/verificacion-autoritativa.sh` (`pnpm gate`), no `pnpm verify`**: la segunda no corre las suites SQL ni comprueba que las migraciones apliquen sobre una base vacía. Desde el 15-09-2026 `pnpm verify` **sí** corre el lint, el `pnpm audit` y el build del front, que antes sólo existían en Actions. El arnés de demo (`apps/api/src/demo`) no es producción.
 - **CI/CD: LOCAL-FIRST desde el 15-09-2026.** `.github/workflows/` **no existe**: los cinco workflows se retiraron al agotarse la cuota de Actions (L-129). GitHub queda como repositorio —ramas, commits, PR, issues— y ningún push, PR ni `schedule` arranca un *runner*. Todo lo que comprobaban corre en local: `pnpm verify:quick` mientras se trabaja, `pnpm verify` antes de empujar, `pnpm gate` y `pnpm e2e` antes de dar algo por terminado, `pnpm vigilar` tras cada merge a `main`. **Cuidado con `pnpm e2e`:** los 6 fallos de #168 están resueltos en la rama `fix/209-168-alta-organizacion` (la suite completa no se volvió a medir), y estuvo dos días **sin coleccionar** —abortaba entera por un título duplicado y no corría ni una prueba— sin que nada lo dijera. Una puerta que no arranca no informa de lo que no midió: comprueba siempre cuántas corrieron, no sólo el color. Equivalencias workflow por workflow y lo que se pierde: `docs/operaciones/CI-LOCAL.md`. **No se crean workflows nuevos ni runners propios sin decisión del dueño.** Excepción autorizada (E10, L-148): `verify.yml` (#238, PR #262, sin mezclar). Su primera corrida **no arrancó** por facturación de la cuenta («recent account payments have failed or your spending limit needs to be increased»); regularizarla es del dueño. Su secuencia, ensayada en local sobre PostgreSQL 18 efímero, da 16/16. Desde el 29-09, `pnpm verify` y `pnpm gate` imprimen cuántas pruebas corrieron también en verde, y `pnpm vigilar` incluye `check-cierres` (#240): ninguna issue `readiness-v1` cerrada sin `## Evidencia`.
-- Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`); las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
+- Evidencia o silencio; cero dato sintético; IDs `VT-*` inmutables; WIP=1; ledger append-only (`gobernanza/LEDGER.md`), impuesto desde #381 por `scripts/check-ledger-solo-anade.mjs`, que va en `pnpm verify:quick` y `pnpm verify`: ningún asiento `L-###` ni ninguna decisión `D-*` de `DECISIONES_DUENO_*.md` de la base común con `origin/main` puede desaparecer ni cambiar (sin `origin/main`, NO MEDIDO). Un PR que toque el LEDGER se rebasa antes de mezclar; las decisiones humanas viven en `gobernanza/PREGUNTAS_ABIERTAS.md` y el agente no las contesta.
 - Specs vigentes: `specs/` (S-### citan VT-*). Modelo de datos destilado: `data/`. Ante conflicto con `definicion/`, manda `specs/` con la conciliación citada.
 - El rol UI/UX se ejerce con el agente `.claude/agents/ui-ux.md`. En **Cursor**, Claude Design entra por `.cursor/mcp.json` + skill `claude-design-vt` + comando `/design` (ver `gobernanza/MCP_SETUP.md`). En Claude Code, DesignSync. Los HTML de C1 no son freeze visual; pantallas hi-fi: `specs/001-vs01-ui/handoff/PROMPT_CLAUDE_DESIGN.md`.
 - **Stack tecnológico rector:** `STACK_TECNOLOGICO_SAAS.docx` v1.3 — TypeScript; NestJS 10+; MER = DDL. **Deploy ahora: Vercel, no GCP** (P-25). Anexo §12 no se deroga. No FastAPI, Redis, S3, JWT-en-cliente. No afirmar tests HTTP ni Drizzle como si existieran (L-046/L-047).

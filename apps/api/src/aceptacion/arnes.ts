@@ -21,7 +21,6 @@ import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { SessionService, closePool, type Tx } from "@vt/auth";
-import type { RequestContext } from "@vt/contracts";
 import { AppModule } from "../app.module";
 import { migradorConTenant, type MigradorConTenant } from "../pruebas/migrador-con-tenant";
 import { escucharEnLoopback } from "../pruebas/escuchar";
