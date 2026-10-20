@@ -6,7 +6,7 @@
 
 ## Formato del archivo
 
-- Texto CSV con las **mismas columnas del formulario**: `title`, `description`, `communeCut`, `sectorCode`, `contactEmail`, opcionales `estimatedBeneficiaries`, `desiredVisibility`.
+- Texto CSV con las **mismas columnas del formulario** (enmienda 1.1): `regionCode`, `communeCut`, `sectorCode`, `beneficiaryKind`, `urgency`, `title`, `description`, `contactEmail`, `consent`, y las opcionales `areaKind`, `localityLabel`, `geoLat`, `geoLng`, `collectionProgram`, `contextNote`, `counterpartOffer`, `estimatedBeneficiaries`, `desiredVisibility`. El nombre y el cargo no viajan en el archivo.
 - Separador `;` (Excel en español), comillas, `\r\n`, BOM UTF-8 aceptado — mismo parser que la ingesta de organizaciones (`apps/api/src/modules/organizaciones/ingesta.ts`).
 - Tope de filas: el mismo criterio de `FILAS_MAXIMAS` de la ingesta existente; un archivo de miles de filas informa, no corta en silencio.
 

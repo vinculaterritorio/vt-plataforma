@@ -4,7 +4,7 @@
 
 **Created**: 2026-10-20
 
-**Status**: Ready for planning (aclaraciones cerradas 2026-10-20: Q1=A, Q2=A, Q3=A)
+**Status**: Enmienda 1.1 (2026-10-20). Aclaraciones cerradas: Q1=A, Q2=A, Q3=A. Esta enmienda añade localización, segmentación y privacidad del contacto. No reabre esas tres aclaraciones.
 
 **Input**: User description: `gobernanza/propuestas/PROPUESTA_CANAL_TERRITORIAL_2026-10-19.md` — un gestor comunal deja entrar una necesidad al flujo que ya existe, sin una segunda plataforma.
 
@@ -81,6 +81,9 @@ Quien observa el territorio ve agregados y fichas ya autorizadas. No crea necesi
 - Texto que nombra a una persona: se guarda como lo escribió el gestor, no se publica, y el validador lo ve antes que nadie.
 - Cantidad de afectados igual a cero o ausente: no se muestra como cero en ningún agregado.
 - El gestor no tiene cuenta todavía: fuera de esta spec. El formulario exige una cuenta ya vinculada a su organización territorial (Q1=A, FR-006); dar de alta la organización y la membresía es un paso previo de gestión de la plataforma, no del canal.
+- El punto en el mapa nombra un lugar (plaza, ruta, establecimiento). Si el texto nombra a una persona, se guarda como lo escribió el gestor y no se publica.
+- Falta el consentimiento: el envío no se guarda.
+- La región no está en el catálogo, o la comuna no pertenece a esa región: no se crea la necesidad.
 
 ## Requirements *(mandatory)*
 
@@ -98,7 +101,15 @@ Quien observa el territorio ve agregados y fichas ya autorizadas. No crea necesi
 - **FR-010**: Una organización que no es la dueña ni quien valida MUST recibir la misma respuesta que si la necesidad no existiera.
 - **FR-011**: Quien sólo observa MUST NOT crear, validar ni leer el contacto ni el texto cerrado.
 - **FR-012**: El sistema MUST NOT publicar un conteo de afectados que permita reconocer a pocas personas. Si no hay dato, no se muestra cero.
-- **FR-013**: El sistema MUST NOT ofrecer un ranking de comunas ni una aplicación distinta para comunidades.
+- **FR-013**: El sistema MUST NOT ofrecer un ranking de comunas ni una aplicación distinta para comunidades. Los campos de lugar dejan el registro listo para un estudio posterior. El mapa de calor no forma parte de esta spec.
+- **FR-014**: El formulario MUST pedir región y comuna del catálogo, en cascada. En el piloto la región parte en Ñuble. La comuna es la clave de segmentación. El código es el del catálogo ya cargado (cinco dígitos, como 16101). La región se deduce de esa comuna.
+- **FR-015**: El formulario MUST permitir, sin obligar, el ámbito del lugar (urbano, rural o área indígena), una localidad en texto y un punto geográfico del lugar. El punto y el ámbito describen el territorio donde ocurre la necesidad. MUST NOT usarse para ubicar a una persona. Si se ofrece el punto, el formulario muestra el aviso: «No registrar datos de personas, solo del lugar».
+- **FR-016**: El formulario MUST pedir el tipo de beneficiario (personas, familias, organizaciones o el territorio en general) y la urgencia (baja, media o alta). MUST permitir, sin obligar, el programa de levantamiento, el contexto de desde cuándo existe el problema y qué puede aportar la comuna.
+- **FR-017**: La asistencia MAY sugerir etiquetas de segundo nivel a partir del texto. Esas etiquetas quedan pendientes hasta que quien valida las confirme. Sin esa confirmación no se tratan como clasificación vigente.
+- **FR-018**: El sistema MUST guardar solo, en cada borrador del canal, el instante de creación que la necesidad ya registra y la versión del formulario. Esos dos datos no se piden al gestor.
+- **FR-019**: El identificador del registro MUST ser el correo institucional de la organización. El nombre y el cargo de la persona son opcionales. Si se ingresan, MUST guardarse fuera del cuerpo de la necesidad, con el aviso «Opcional, solo para contacto directo sobre este registro». Quien observa y los agregados MUST NOT recibir ese nombre ni ese cargo.
+- **FR-020**: El formulario MUST exigir, para poder enviarse, la declaración: «Declaro que esta información se entrega para gestionar necesidades territoriales en VinculaTerritorio y puedo solicitar su actualización o eliminación». Sin esa declaración no hay borrador.
+- **FR-021**: La necesidad MUST nacer con visibilidad privada. El deseo del gestor no la cambia. La visibilidad amplia la confirma quien valida, con el defecto de ecosistema ya decidido (Q2=A). La supresión de celdas pequeñas aplica a tableros y exportaciones. El almacenamiento conserva el registro.
 
 ### Key Entities
 
@@ -108,6 +119,10 @@ Quien observa el territorio ve agregados y fichas ya autorizadas. No crea necesi
 - **Candidata a fusionar**: una fila del archivo que se parece a un borrador ya existente y espera decisión humana.
 - **Quien valida**: la persona u organización con mandato para admitir y fijar visibilidad en el piloto.
 - **Quien observa**: lee lo ya autorizado. No ingresa.
+- **Lugar de la necesidad**: región y comuna del catálogo, más el ámbito, la localidad y el punto cuando existan. Describe el territorio, no a una persona.
+- **Programa de levantamiento**: la instancia que originó el registro (el diagnóstico de las 21 comunas, un levantamiento propio u otra). No es un actor que ingresa.
+- **Contacto de la persona**: nombre y cargo opcionales, separados de la necesidad. El correo de la organización sigue siendo el identificador del registro.
+- **Versión del formulario**: la etiqueta del instrumento con el que se capturó el registro.
 
 ## Success Criteria *(mandatory)*
 
@@ -128,3 +143,5 @@ Quien observa el territorio ve agregados y fichas ya autorizadas. No crea necesi
 - El nombre y el cargo de la persona no son obligatorios. El contacto obligatorio es el correo de la organización.
 - Las metas de 21 comunas, 80 % en cinco días y diez emparejamientos son del piloto de treinta días, no criterios de esta spec para darla por construida.
 - La regla comercial (quién paga, plazo de la observación, sublicencias) se firma fuera de esta spec, antes de abrir la puerta. No la decide este documento.
+- El plazo para revisar o depurar el nombre y el cargo opcionales queda propuesto en doce meses de inactividad del registro. No hay borrado automático hasta que el protocolo de piloto confirme ese plazo.
+- La unidad académica (asignatura, carrera, centro) no se pide en el formulario. La propone el emparejamiento que ya existe.

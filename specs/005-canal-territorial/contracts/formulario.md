@@ -16,9 +16,22 @@ El endpoint ya existe para el flujo de plataforma (`apps/api/src/controllers/nee
 {
   "title": "Acceso al centro de salud de la comuna",
   "description": "El problema, en palabras de quien lo vive…",
+  "regionCode": "16",
   "communeCut": "16101",
+  "areaKind": "rural",
+  "localityLabel": "sector centro",
+  "geoLat": null,
+  "geoLng": null,
   "sectorCode": "salud",
-  "contactEmail": "contacto@municipalidad.cl",
+  "beneficiaryKind": "personas",
+  "urgency": "media",
+  "collectionProgram": "diagnostico_21_comunas",
+  "contextNote": "Desde el invierno pasado",
+  "counterpartOffer": "La comuna puede facilitar el salón",
+  "contactEmail": "secpladeco@municipio.cl",
+  "contactName": null,
+  "contactRole": null,
+  "consent": true,
   "estimatedBeneficiaries": 120,
   "desiredVisibility": "ecosystem"
 }
@@ -27,11 +40,21 @@ El endpoint ya existe para el flujo de plataforma (`apps/api/src/controllers/nee
 | Campo | Tipo | Obligatorio | Regla |
 |---|---|---|---|
 | `title` / `description` | texto | sí | `description` se preserva verbatim (`original_text`, FR-002); la estructuración posterior sigue siendo sugerencia que una persona acepta |
-| `communeCut` | texto (CUT 5 dígitos) | sí | debe existir en el catálogo `comuna`; si no, 400 con el motivo |
+| `regionCode` | texto | sí | región del catálogo; en el piloto el formulario la trae en Ñuble (`16`). La comuna tiene que pertenecerle |
+| `communeCut` | texto (CUT de 5 dígitos) | sí | clave de segmentación. Debe existir en `comuna`. El catálogo vigente no usa seis dígitos |
+| `areaKind` | `urbana` \| `rural` \| `area_indigena` | no | ámbito del lugar, no de una persona (FR-015) |
+| `localityLabel` | texto | no | localidad o barrio. Sin autocompletado en esta enmienda |
+| `geoLat` / `geoLng` | número | no | los dos o ninguno. Punto del lugar. El formulario muestra el aviso de no registrar personas |
 | `sectorCode` | texto | sí | debe existir en `need_sector`; si no, 400 |
-| `contactEmail` | correo | sí | formato válido; PII mínima — jamás a logs ni a `audit_event.detail` |
+| `beneficiaryKind` | `personas` \| `familias` \| `organizaciones` \| `territorio` | sí | FR-016 |
+| `urgency` | `baja` \| `media` \| `alta` | sí | FR-016 |
+| `collectionProgram` | `diagnostico_21_comunas` \| `levantamiento_propio` \| `otra` | no | instancia del estudio. No abre un canal de ingreso a la Seremi |
+| `contextNote` / `counterpartOffer` | texto | no | historia y aporte posible de la comuna |
+| `contactEmail` | correo de la organización | sí | identificador del registro. Jamás a logs ni a `audit_event.detail` |
+| `contactName` / `contactRole` | texto | no | si vienen, van a `canal_contacto`, no al cuerpo de la necesidad (FR-019) |
+| `consent` | verdadero | sí | sin la declaración FR-020 el servidor responde 400 y no crea el borrador |
 | `estimatedBeneficiaries` | entero ≥ 0 | no | ausencia = `null`; nunca se materializa como 0 (FR-012) |
-| `desiredVisibility` | `private` \| `ecosystem` \| `public` | no | el deseo del gestor (FR-003); se guarda en `desired_visibility` y NO gobierna. Para sesiones no territoriales el campo se ignora |
+| `desiredVisibility` | `private` \| `ecosystem` \| `public` | no | deseo del gestor (FR-003). No gobierna. El borrador nace `private` (FR-021) |
 
 **Idempotencia**: la cabecera `Idempotency-Key` (UUID generado por la página al abrir el formulario) evita la ráfaga de envíos repetidos: con la misma clave, el segundo POST devuelve el borrador ya creado (201 idéntico), sin crear otro. Sin cabecera, cada POST crea un borrador. Caso de borde de la spec: «un solo borrador, no una ráfaga».
 

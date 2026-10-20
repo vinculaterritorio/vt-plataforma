@@ -14,6 +14,8 @@ description: "Task list for the canal territorial de ingesta feature"
 
 **Reglas transversales** (de la constitución y el plan): `pnpm preflight` LISTO antes de cualquier suite y una sola suite pesada a la vez. Ninguna migración se numera hasta que su constructor verifique la siguiente libre contra `origin/main`. Nada se despliega ni migra en producción. Cero datos sintéticos: los seeds son de desarrollo sobre catálogos reales (CUT).
 
+**Enmienda 1.1 (2026-10-20):** localización, segmentación y contacto disociado están en `spec.md` (FR-014…FR-021) y en `data-model.md`. No abren una tarea paralela ni un número nuevo. Cuando se construya T003, las columnas y las tablas `canal_contacto` y `need_tag` van en ese mismo corte. El formulario de T011 y la carga de T020 leen el contrato ya enmendado. El mapa de calor no se construye en T001–T030.
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: can run in parallel (different files, no dependencies)

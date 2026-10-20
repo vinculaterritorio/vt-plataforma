@@ -25,6 +25,16 @@ Columnas nuevas (todas aplican a nacimientos del canal; las existentes quedan co
 | `sector_code` | `text NULL REFERENCES need_sector(code)` | catálogo; nulo en necesidades de plataforma existentes | Sector del problema (FR-001); obligatorio en el formulario del canal y en filas del archivo; clave de la deduplicación (Q3=A) |
 | `contact_email` | `text NULL` | formato de correo, validado en servicio | Contacto de la organización que deja el gestor (FR-001); PII mínima: jamás en logs ni en `audit_event.detail`, y la ficha del observador no lo lleva |
 | `estimated_beneficiaries` | `integer NULL` | `CHECK (estimated_beneficiaries IS NULL OR estimated_beneficiaries >= 0)`; ausencia = NULL, nunca 0 | Estimación de afectados (FR-012: no se publica como cero; los agregados existentes aplican small-N k=5) |
+| `area_kind` | `text NULL` | `CHECK (area_kind IS NULL OR area_kind IN ('urbana','rural','area_indigena'))` | Ámbito del lugar, no de una persona (FR-015) |
+| `locality_label` | `text NULL` | texto libre; el autocompletado contra catálogo queda fuera de esta enmienda | Localidad, sector o barrio (FR-015) |
+| `geo_lat` / `geo_lng` | `numeric NULL` | ambos nulos o ambos presentes; rango geográfico válido | Punto del lugar. Aviso en el formulario: no registrar personas (FR-015) |
+| `beneficiary_kind` | `text NULL` | `CHECK (beneficiary_kind IS NULL OR beneficiary_kind IN ('personas','familias','organizaciones','territorio'))`; obligatorio en el canal | Eje social o productivo (FR-016). Nulo sólo en necesidades de plataforma ya existentes |
+| `urgency` | `text NULL` | `CHECK (urgency IS NULL OR urgency IN ('baja','media','alta'))`; obligatorio en el canal | Priorización (FR-016) |
+| `collection_program` | `text NULL` | `CHECK` contra `diagnostico_21_comunas`, `levantamiento_propio`, `otra` | Instancia del levantamiento (FR-016). No autoriza a la Seremi a ingresar |
+| `context_note` | `text NULL` | texto | Desde cuándo existe y qué se ha intentado (FR-016) |
+| `counterpart_offer` | `text NULL` | texto | Qué puede aportar la comuna (FR-016) |
+| `form_version` | `text NULL` | obligatorio cuando `origin` es del canal; valor de esta enmienda `2026-10-20.1` | Instrumento con el que se capturó (FR-018). El instante es el de creación de la necesidad |
+| `consent_at` | `timestamptz NULL` | obligatorio cuando `origin` es del canal | Declaración FR-020. El texto vigente es el de `form_version`, no una copia por fila |
 
 Disciplina obligatoria al migrar `need` (precedentes 0104/0105/0106): los grants sobre `need` son columnares — la migración concede INSERT/UPDATE sólo sobre las columnas nuevas a `vt_app_runtime`; `need` vuelve a quedar con RLS habilitada y forzada al terminar (`NO FORCE` mientras se trabaja, `FORCE` al cerrar, en la misma transacción).
 
@@ -54,6 +64,30 @@ vigente          boolean NOT NULL DEFAULT true
 ```
 
 Quien valida los borradores del canal (FR-007) es la organización con mandato vigente; en el piloto, una sola fila: Universidad Adventista de Chile (seed-dev). Política RLS: lectura con sesión; escritura sólo plataforma. Cambiar el validador del piloto es cambiar una fila, no el código (constitución III; research R4).
+
+### canal_contacto — nombre y cargo, fuera de la necesidad
+
+```text
+id            uuid PRIMARY KEY DEFAULT gen_random_uuid()
+need_id       uuid NOT NULL UNIQUE REFERENCES need(id)
+full_name     text NULL
+role_title    text NULL
+created_at    timestamptz NOT NULL DEFAULT now()
+```
+
+Sólo existe si la persona escribió nombre o cargo (FR-019). No es columna de `need`. Quien observa no la lee. No entra en `audit_event.detail` ni en logs. El correo de la organización sigue en `need.contact_email` y es el identificador del registro. El plazo de doce meses para revisar esta fila es una propuesta: no hay borrado automático hasta que el protocolo de piloto lo confirme.
+
+### need_tag — etiqueta de segundo nivel, pendiente de quien valida
+
+```text
+id          uuid PRIMARY KEY DEFAULT gen_random_uuid()
+need_id     uuid NOT NULL REFERENCES need(id)
+label       text NOT NULL
+status      text NOT NULL DEFAULT 'pendiente'
+            CHECK (status IN ('pendiente','confirmada','descartada'))
+```
+
+La asistencia puede proponerlas (FR-017). Vigente para segmentar es sólo `confirmada`. Confirmar o descartar lo hace quien valida.
 
 ### canal_carga — lote del archivo
 

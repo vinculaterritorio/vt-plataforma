@@ -1,6 +1,6 @@
 # Especificación — Canal territorial de ingesta
 
-**Fecha:** 2026-10-20 · **Estado:** especificación vigente del piloto · **Versión:** 1.0
+**Fecha:** 2026-10-20 · **Estado:** especificación vigente del piloto · **Versión:** 1.1 (enmienda de localización, segmentación y contacto)
 **Audiencia:** equipo de plataforma (backend, frontend, asistencia), gobernanza y VCM UNACH
 **Origen:** `PROPUESTA_CANAL_TERRITORIAL_2026-10-19.md` (sigue siendo el pedido del 19-10; no se reescribe)
 **Detalle ejecutable:** `specs/005-canal-territorial/` (spec-kit 1.2.1, constitución `.specify/memory/constitution.md` 1.0.0)
@@ -75,7 +75,7 @@ Un envío repetido del mismo formulario en pocos segundos produce un solo borrad
 
 ## 4. Qué se guarda
 
-Sobre la necesidad que ya existe se añaden cinco datos. Las necesidades de hoy nacen con origen `plataforma` y no cambian de significado.
+Sobre la necesidad que ya existe se añaden los datos del canal. Las necesidades de hoy nacen con origen `plataforma` y no cambian de significado. La enmienda 1.1 suma el lugar, la segmentación y el contacto separado.
 
 | Dato | Regla |
 |---|---|
@@ -83,7 +83,21 @@ Sobre la necesidad que ya existe se añaden cinco datos. Las necesidades de hoy 
 | Deseo de visibilidad | Lo que el gestor marcó (`private`, `ecosystem` o `public`). No es la visibilidad vigente. Al nacer, la visibilidad vigente sigue en privado. |
 | Sector | Uno del catálogo: salud, educación, vivienda, medioambiente, personas mayores, juventud. Ampliar el catálogo es un dato, no un cambio de regla. |
 | Correo de la organización | Obligatorio en el canal. No se publica al observador. |
-| Afectados estimados | Entero o vacío. Vacío no se muestra como cero. Un agregado sigue la regla small-N ya vigente (suelo 5). |
+| Afectados estimados | Entero o vacío. Vacío no se muestra como cero. Un agregado sigue la regla small-N ya vigente (suelo 5). La supresión vale para tableros y exportaciones. El registro se guarda igual. |
+| Región y comuna | Catálogo en cascada. En el piloto la región parte en Ñuble. La comuna es la clave, con el código que el catálogo ya tiene (cinco dígitos, por ejemplo 16101). |
+| Ámbito, localidad y punto | Opcionales. Urbano, rural o área indígena; un texto de localidad; un punto del lugar. Describen el territorio. El formulario avisa: «No registrar datos de personas, solo del lugar». |
+| Tipo de beneficiario y urgencia | Obligatorios. Beneficiario: personas, familias, organizaciones o el territorio. Urgencia: baja, media o alta. |
+| Programa de levantamiento | Opcional: diagnóstico de las 21 comunas, levantamiento propio u otra. Nombra el estudio. No autoriza a la Seremi a cargar necesidades. |
+| Contexto y aporte de la comuna | Opcionales. Desde cuándo existe el problema, y qué puede aportar la comuna. |
+| Etiquetas finas | Las sugiere la asistencia a partir del texto. Quedan pendientes hasta que UNACH las confirme. |
+| Versión del formulario | Automática, no visible. Junto con la fecha de creación permite comparar después instrumentos distintos. Esta enmienda es `2026-10-20.1`. |
+| Correo institucional | Identificador del registro. Si cambia el gestor, el registro sigue en la organización y la comuna. |
+| Nombre y cargo | Opcionales, con el aviso «Opcional, solo para contacto directo sobre este registro». Se guardan fuera del cuerpo de la necesidad. Quien observa no los recibe. |
+| Declaración | Obligatoria para enviar: «Declaro que esta información se entrega para gestionar necesidades territoriales en VinculaTerritorio y puedo solicitar su actualización o eliminación». Sin ella no hay borrador. |
+
+La unidad académica no se pide aquí. La propone el emparejamiento que ya existe.
+
+El plazo de doce meses para revisar el nombre y el cargo queda propuesto. No hay borrado automático hasta que el protocolo de piloto lo confirme. El mapa de calor no se construye en este canal: los campos de lugar dejan el registro listo para ese estudio.
 
 Organizaciones. El tipo `territorial` entra al lado de `empresa`, `universidad`, `operador` y `estado`. Su rol de membresía es `gestor_regional`. La comuna es un código CUT del catálogo que ya existe. En la carga, la organización dueña de una fila se reconoce por tipo territorial y código de comuna. Si esa organización no existe, la fila se rechaza con el motivo.
 
