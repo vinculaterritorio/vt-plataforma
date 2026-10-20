@@ -29,6 +29,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { afirmarSinResiduos, borrarOrganizacionesSembradas } from "./pruebas/sin-residuos";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import { CARLA_VT_IDENTITY } from "./mocks/mock-corpus";
 
@@ -121,15 +122,20 @@ describe("#315: M-07 por HTTP", () => {
   });
 
   afterAll(async () => {
-    // `audit_event` y `ai_interaction` no admiten DELETE; lo demás se retira.
-    await migrador.query(`DELETE FROM ai_suggestion WHERE organization_id = $1`, [ORG]).catch(() => undefined);
+    // La aplicación no borra `audit_event` ni `ai_interaction`; el migrador, con
+    // el inquilino, sí. Sin `.catch` (#404): un borrado que falla pone el
+    // fichero en rojo. La organización se retira al final, con su bitácora.
+    await migrador.query(`DELETE FROM ai_suggestion WHERE organization_id = $1`, [ORG]);
     for (const id of necesidades) {
-      await migrador.query(`DELETE FROM need WHERE id = $1`, [id]).catch(() => undefined);
+      await migrador.query(`DELETE FROM need WHERE id = $1`, [id]);
     }
-    await migrador
-      .sinTenant(`DELETE FROM vt_session WHERE organization_id = $1`, [ORG])
-      .catch(() => undefined);
-    await migrador.query(`DELETE FROM membership WHERE id = $1`, [MEMBRESIA]).catch(() => undefined);
+    await migrador.sinTenant(`DELETE FROM vt_session WHERE organization_id = $1`, [ORG]);
+    await migrador.query(`DELETE FROM membership WHERE id = $1`, [MEMBRESIA]);
+    // La interacción de IA de la corrida referencia a la organización
+    // (ai_interaction_organization_id_fkey): va antes que ella.
+    await migrador.query(`DELETE FROM ai_interaction WHERE organization_id = $1`, [ORG]);
+    await borrarOrganizacionesSembradas(migrador, [ORG]);
+    await afirmarSinResiduos(migrador, "indicadores-m07-http", { organizaciones: [ORG] });
     await migrador.end();
     await app.close();
     await closePool();

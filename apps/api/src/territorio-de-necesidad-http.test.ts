@@ -34,6 +34,7 @@ import type { INestApplication } from "@nestjs/common";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
+import { afirmarSinResiduos, borrarOrganizacionesSembradas } from "./pruebas/sin-residuos";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import {
   MARIA_VT_IDENTITY,
@@ -203,14 +204,18 @@ describe("#296: el territorio de la necesidad es una comuna del catálogo", () =
   });
 
   afterAll(async () => {
-    // `audit_event` no admite DELETE (bitácora); lo demás se retira. Las dos
-    // organizaciones se quedan, sin miembros: la bitácora las referencia.
+    // Todo lo de las dos organizaciones de prueba, y ellas mismas con su
+    // bitácora (#404): hasta el 19-10 se quedaban, con nombre sin marca de
+    // corrida, y tumbaban VT-SEC-SDLC-001. Sin `.catch`: un borrado que falla
+    // pone el fichero en rojo y dice qué clave foránea falta.
     for (const org of [ORG, ORG_SNAPSHOT]) {
-      await migrador.comoOrg(org, `DELETE FROM field_origin WHERE organization_id = $1`, [org]).catch(() => undefined);
-      await migrador.comoOrg(org, `DELETE FROM need WHERE organization_id = $1`, [org]).catch(() => undefined);
-      await migrador.sinTenant(`DELETE FROM vt_session WHERE organization_id = $1`, [org]).catch(() => undefined);
-      await migrador.comoOrg(org, `DELETE FROM membership WHERE organization_id = $1`, [org]).catch(() => undefined);
+      await migrador.comoOrg(org, `DELETE FROM field_origin WHERE organization_id = $1`, [org]);
+      await migrador.comoOrg(org, `DELETE FROM need WHERE organization_id = $1`, [org]);
+      await migrador.sinTenant(`DELETE FROM vt_session WHERE organization_id = $1`, [org]);
+      await migrador.comoOrg(org, `DELETE FROM membership WHERE organization_id = $1`, [org]);
     }
+    await borrarOrganizacionesSembradas(migrador, [ORG, ORG_SNAPSHOT]);
+    await afirmarSinResiduos(migrador, "territorio-de-necesidad-http", { organizaciones: [ORG, ORG_SNAPSHOT] });
     await migrador.end();
     await app.close();
     await closePool();

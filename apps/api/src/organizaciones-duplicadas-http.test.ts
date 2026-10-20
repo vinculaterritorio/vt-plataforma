@@ -9,6 +9,7 @@ import { AppModule } from './app.module';
 import { MARIA_VT_IDENTITY } from './mocks/mock-corpus';
 import { aislarPlatformAdmin } from './pruebas/platform-admin-aislado';
 import { escucharEnLoopback } from './pruebas/escuchar';
+import { afirmarSinResiduos, borrarOrganizacionesSembradas, desdePool } from './pruebas/sin-residuos';
 
 describe('#344 · alta de organización sin duplicados', () => {
   let app: INestApplication;
@@ -16,7 +17,10 @@ describe('#344 · alta de organización sin duplicados', () => {
   let pool: Pool;
   let restaurar: () => Promise<void>;
   const sid = 'eeee1111-2222-4333-8444-555555550344';
-  const marca = `ZZ Prueba duplicados 344 ${randomUUID()}`;
+  // Con la marca de corrida que reconoce VT-SEC-SDLC-001 (minúsculas y guiones,
+  // luego un espacio): si la limpieza no llegara a correr, el residuo se sabe
+  // de arnés. Hasta el 19-10 era «ZZ Prueba duplicados 344 …» y no se borraba (#404).
+  const marca = `zz-duplicados-344-${randomUUID()}`;
   const alta = (legalName: string, kind = 'empresa') => fetch(`${base}/api/v1/admin/organizations`, {
     method: 'POST', headers: { cookie: `vt_sid=${sid}`, 'content-type': 'application/json' }, body: JSON.stringify({ legalName, kind }),
   });
@@ -34,7 +38,18 @@ describe('#344 · alta de organización sin duplicados', () => {
     await app.get(SessionService).registerFixture(sid, { identityId: MARIA_VT_IDENTITY });
   });
   afterAll(async () => {
-    // La base es desechable y la elimina el ejecutor; no borrar auditoría histórica.
+    // Hasta el 19-10 decía «la base es desechable y la elimina el ejecutor»; la
+    // suite completa corre sobre vt_dev, que no se elimina, y cada corrida
+    // dejaba cuatro organizaciones (#404). Se retiran las de ESTA corrida, con
+    // su bitácora, por la marca única: la auditoría ajena no se toca.
+    if (pool) {
+      const migrador = desdePool(pool);
+      const mias = (
+        await pool.query<{ id: string }>('SELECT id FROM organization WHERE legal_name LIKE $1', [`${marca} %`])
+      ).rows.map((r) => r.id);
+      await borrarOrganizacionesSembradas(migrador, mias);
+      await afirmarSinResiduos(migrador, 'organizaciones-duplicadas-http', { organizaciones: mias });
+    }
     if (app) await app.close();
     if (restaurar) await restaurar();
     if (pool) await pool.end();

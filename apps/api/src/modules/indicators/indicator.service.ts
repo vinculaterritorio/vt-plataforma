@@ -19,6 +19,8 @@ import { withTenantContext, type Tx } from "@vt/auth";
 import { esFecha } from "../../common/fecha";
 import { traducirRestricciones } from "../../common/errores-pg";
 import { K_SMALL_N } from "../../common/small-n";
+import { puedeVerAgregadosTerritoriales } from "../../common/actor";
+import { MENSAJE_NO_OBSERVA } from "../../common/quien-observa";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
@@ -346,15 +348,29 @@ export const registrarMedicion = async (
     )[0]!;
   });
 
-/** Serie propia de un indicador. Lo que RLS deja ver, sin agregar nada. */
+/**
+ * Serie propia de un indicador. Lo que RLS deja ver, sin agregar nada.
+ *
+ * #332 (I-11): las mediciones de ámbito `plataforma` son agregados de TODO el
+ * territorio, no de la organización del contexto: la política
+ * `indicator_measurement_plataforma_lectura` (0015:204-206) las deja leer a
+ * cualquiera con inquilino, y así una empresa veía cifras de toda la
+ * plataforma desde su sesión. Se filtran aquí: sólo las ve quien puede ver
+ * agregados territoriales —el gobierno regional con relación vigente o quien
+ * administra la plataforma— (`common/actor.ts`). Las de `organizacion` siguen
+ * saliendo a cualquier membresía: son las cifras de la suya (I-1). Hoy la base
+ * local no tiene mediciones de plataforma —la fuga era latente—; el filtro la
+ * cierra igual, que es lo que vale la pena fijar por HTTP.
+ */
 export const serie = async (
   tx: Tx,
   ctx: RequestContext,
   code: string,
   desde?: string,
   hasta?: string,
-): Promise<Row[]> =>
-  withTenantContext(tx, ctx, async (t) => {
+): Promise<Row[]> => {
+  const incluirPlataforma = await puedeVerAgregadosTerritoriales(tx, ctx);
+  return withTenantContext(tx, ctx, async (t) => {
     // El periodo aquí es opcional, pero si llega tiene que ser un día: sin
     // mirarlo llegaba al motor y «ayer» era un 500 (22007). Salió al medir #323.
     for (const [nombre, valor] of [
@@ -366,7 +382,7 @@ export const serie = async (
       }
     }
     const def = await leerDefinicion(t, code);
-    const params: unknown[] = [def.id];
+    const params: unknown[] = [def.id, incluirPlataforma];
     let ventana = "";
     if (desde) {
       params.push(desde);
@@ -381,12 +397,14 @@ export const serie = async (
         `SELECT m.*, d.code, d.name, d.unit, d.status AS definition_status
            FROM indicator_measurement m
            JOIN indicator_definition d ON d.id = m.definition_id
-          WHERE m.definition_id = $1${ventana}
+          WHERE m.definition_id = $1
+            AND ($2 OR m.scope_level <> 'plataforma')${ventana}
           ORDER BY m.period_start`,
         params,
       ),
     );
   });
+};
 
 /**
  * RF-001. Firmar es un acto con nombre y fecha.
@@ -531,6 +549,19 @@ export const compararEntreOrganizaciones = async (
   hasta: string | undefined,
   opciones: { umbral?: number | undefined } = {},
 ): Promise<Comparacion> => {
+  /*
+   * #332 (I-11, 07-10-2026): la comparación entre organizaciones ES la
+   * analítica del territorio que la decisión reserva al gobierno regional y
+   * a la administración de la plataforma. El guard ya exigió ser organismo
+   * del Estado con el rol de su tipo (o plataforma); aquí se exige además la
+   * relación de observación vigente, con la misma frase que `regional.observe`
+   * (#331). CORFO, una relación revocada o un organismo sin ella: 403, antes
+   * de mirar siquiera los parámetros. La primera llave es el guard; ésta es la
+   * segunda, la de la base.
+   */
+  if (!(await puedeVerAgregadosTerritoriales(tx, ctx))) {
+    throw new DomainError(ErrorCodes.AUTH_FORBIDDEN, MENSAJE_NO_OBSERVA);
+  }
   /*
    * El periodo es OBLIGATORIO (#323): el contrato lo dice desde el principio
    * —`from` y `to`, `required: true`— y aquí no se exigía. Sin ellos la

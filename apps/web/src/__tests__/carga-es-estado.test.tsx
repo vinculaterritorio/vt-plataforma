@@ -31,7 +31,6 @@ import PlatformUsersPage from '@/app/(protected)/admin/users/page';
 import { AiUsagePanel } from '@/components/AiUsagePanel';
 import { IndicatorCatalog } from '@/components/IndicatorCatalog';
 import { RedContexto } from '@/components/RedContexto';
-import { FichaDeMiOrganizacion } from '@/components/FichaDeMiOrganizacion';
 import { AgreementsList } from '@/components/AgreementsList';
 import { NeedForm } from '@/components/NeedForm';
 
@@ -79,16 +78,6 @@ vi.mock('@/services/projects', async (o) => ({
 /** Una consulta que no contesta: la pantalla se queda en «todavía no sé». */
 const enVuelo = () => new Promise<never>(() => {});
 
-const ficha = {
-  id: 'org-1',
-  legalName: 'Universidad Adventista de Chile',
-  abbreviation: 'UnACh',
-  email: null,
-  website: null,
-  description: null,
-  comunaCut: null,
-};
-
 beforeEach(() => {
   vi.mocked(platform.listPersonDirectory).mockReset().mockReturnValue(enVuelo());
   vi.mocked(ai.listAiUsage).mockReset().mockReturnValue(enVuelo());
@@ -110,11 +99,8 @@ const CASOS: Caso[] = [
   { nombre: 'AiUsagePanel', monta: () => <AiUsagePanel />, texto: 'Cargando consumo…' },
   { nombre: 'IndicatorCatalog', monta: () => <IndicatorCatalog />, texto: 'Cargando indicadores…' },
   { nombre: 'RedContexto', monta: () => <RedContexto />, texto: 'Cargando la red de vínculos…' },
-  {
-    nombre: 'FichaDeMiOrganizacion — catálogo de comunas',
-    monta: () => <FichaDeMiOrganizacion ficha={ficha as never} alGuardar={() => {}} />,
-    texto: 'Cargando el catálogo de comunas…',
-  },
+  // FichaDeMiOrganizacion ya no carga el catálogo de comunas (#391): la comuna
+  // no se elige ahí. Su prueba vive en FichaDeMiOrganizacion.test.tsx.
 ];
 
 describe.each(CASOS)('#311 · $nombre — la carga es una región de estado', (caso) => {

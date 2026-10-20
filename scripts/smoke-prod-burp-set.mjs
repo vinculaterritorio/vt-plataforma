@@ -21,6 +21,10 @@
  *   VT_SID       la cookie en el entorno del proceso (alternativa; no dejarla en el historial).
  *   SMOKE_BASE   origen a sondear. Por defecto, `base` del set (producción).
  *   SMOKE_MODE   `tras_redeploy` (por defecto fuera de producción) o `ahora`.
+ *   SMOKE_ROL    una clave de `por_rol` (el set dice qué espera ESE rol).
+ *   SMOKE_SESIONES  directorio FUERA del repo, un fichero por rol exigido.
+ *                Cada fichero se llama como la clave y contiene su cookie.
+ *                Así corre el humo local de #348 (un rol detrás de otro).
  *
  * Nunca imprime ni persiste la cookie. Sale con 0 si no hay fallos, 1 si los hay
  * y 2 si no pudo medir (sin cookie, fichero dentro del repo, origen inalcanzable).
@@ -77,12 +81,17 @@ export function elegirCampo(modo, base, baseDelSet) {
 }
 
 /**
- * Juzga UNA respuesta. Falla si el estado no está entre los esperados, y falla
- * SIEMPRE —lo espere el set o no— si el cuerpo es HTML o un «Cannot <VERBO>»:
- * eso no es el API contestando, es la ruta que no existe o el proxy que no llega.
+ * Qué estados valen para esta fila. Con rol, manda `por_rol` de esa fila:
+ * un 200 donde ese rol debía recibir 403 no se diluye en la columna compartida
+ * (#348). Sin rol, sigue la columna de siempre (#67).
  */
-export function juzgar(fila, campo, { status, tipo, cuerpo }) {
-  const esperados = fila[campo] ?? [];
+export function listaEsperada(fila, campo, rol) {
+  if (rol && Array.isArray(fila.por_rol?.[rol])) return fila.por_rol[rol];
+  return fila[campo] ?? [];
+}
+
+export function juzgar(fila, campo, { status, tipo, cuerpo }, rol) {
+  const esperados = listaEsperada(fila, campo, rol);
   const texto = cuerpo ?? "";
   let codigo = "";
   try {
@@ -107,36 +116,36 @@ export function juzgar(fila, campo, { status, tipo, cuerpo }) {
   return { ok: true, codigo, motivo: "" };
 }
 
-const AYUDA = `Humo autenticado del set Burp (#67).
+const AYUDA = `Humo autenticado del set Burp (#67, #348).
 
-  VT_SID_FILE=<fichero fuera del repo> [SMOKE_BASE=<origen>] [SMOKE_MODE=tras_redeploy|ahora] node scripts/smoke-prod-burp-set.mjs
+  VT_SID_FILE=<fichero fuera del repo> [SMOKE_BASE=<origen>] [SMOKE_MODE=tras_redeploy|ahora] [SMOKE_ROL=<rol>] node scripts/smoke-prod-burp-set.mjs
 
-Sesión local para probarlo contra el stack de Docker (base \`vt\`, no \`vt_dev\`):
+  SMOKE_SESIONES=<directorio fuera del repo> SMOKE_BASE=http://localhost:3000 node scripts/smoke-prod-burp-set.mjs
+
+El directorio trae un fichero por rol de \`roles_exigidos\` en el set. El nombre
+del fichero es la clave (gestor_institucional_universidad, …) y el contenido es
+la cookie. Un 200 donde ese rol debía 403 deja el humo en rojo.
+
+Sesión local (base \`vt\`, no \`vt_dev\`):
   desde apps/api, con DATABASE_URL y DATABASE_MIGRATION_URL apuntando a \`vt\`:
     pnpm exec tsx src/tools/acunar-sesion.cli.ts <identityId> <organizationId> <rol> > <fichero fuera del repo>
-  y después:
-    SMOKE_BASE=http://localhost:3000 VT_SID_FILE=<ese fichero> node scripts/smoke-prod-burp-set.mjs
+
+El punto 4 de #348 (producción, cuenta de prueba, D-3) no lo corre este guion
+solo: hace falta la cookie que sólo puede crear el dueño. Sin ella sale y lo dice.
 `;
 
-async function principal() {
-  if (process.argv.includes("--ayuda") || process.argv.includes("--help")) {
-    console.log(AYUDA);
-    return 0;
-  }
-  const set = JSON.parse(readFileSync(join(RAIZ, "docs/api/smoke-prod-burp-set.json"), "utf8"));
-  const cookie = leerCookie(process.env);
-  if (cookie.error) {
-    console.error(`NO MEDIDO: ${cookie.error}`);
-    return 2;
-  }
-  const base = (process.env.SMOKE_BASE ?? set.base).trim().replace(/\/+$/, "");
-  const campo = elegirCampo(process.env.SMOKE_MODE, base, set.base);
-  const filas = [...set.core_vs01, ...set.diseno_skew_404];
+/** Las filas que se sondean con una sesión, más el aislamiento de ESE rol. */
+export function filasPara(set, rol) {
+  const comunes = [...set.core_vs01, ...set.diseno_skew_404, ...(set.web_main ?? [])];
+  const aislamiento = (set.aislamiento ?? []).filter((fila) => !rol || fila.rol === rol);
+  return [...comunes, ...aislamiento];
+}
 
+async function sondear(base, campo, filas, sid, rol) {
   let fallos = 0;
   const cuenta = new Map();
   for (const fila of filas) {
-    const headers = { Accept: "application/json", Cookie: `vt_sid=${cookie.sid}` };
+    const headers = { Accept: "application/json", Cookie: `vt_sid=${sid}` };
     const init = { method: fila.method, headers, redirect: "manual" };
     if (fila.method !== "GET" && fila.method !== "HEAD") {
       headers["Content-Type"] = "application/json";
@@ -147,18 +156,19 @@ async function principal() {
       respuesta = await fetch(`${base}${fila.path}`, init);
     } catch (error) {
       console.error(`NO MEDIDO: ${base} no responde (${error?.cause?.code ?? error?.message ?? error}).`);
-      return 2;
+      return { medido: false, fallos: 0 };
     }
     const cuerpo = await respuesta.text();
     const veredicto = juzgar(fila, campo, {
       status: respuesta.status,
       tipo: respuesta.headers.get("content-type"),
       cuerpo,
-    });
+    }, rol);
     if (!veredicto.ok) fallos += 1;
     cuenta.set(respuesta.status, (cuenta.get(respuesta.status) ?? 0) + 1);
+    const quien = rol ? `${rol} ` : "";
     console.log(
-      `${veredicto.ok ? "OK  " : "FAIL"} ${fila.method} ${fila.path} → ${respuesta.status}` +
+      `${veredicto.ok ? "OK  " : "FAIL"} ${quien}${fila.method} ${fila.path} → ${respuesta.status}` +
         (veredicto.codigo ? ` ${veredicto.codigo}` : "") +
         (veredicto.motivo ? `  ← ${veredicto.motivo}` : ""),
     );
@@ -167,8 +177,65 @@ async function principal() {
     .sort((a, b) => a[0] - b[0])
     .map(([estado, n]) => `${n}×${estado}`)
     .join(" ");
-  console.log(`\norigen=${base} columna=${campo} filas=${filas.length} fallos=${fallos} · ${porEstado}`);
-  return fallos === 0 ? 0 : 1;
+  return { medido: true, fallos, porEstado, filas: filas.length };
+}
+
+async function principal() {
+  if (process.argv.includes("--ayuda") || process.argv.includes("--help")) {
+    console.log(AYUDA);
+    return 0;
+  }
+  const set = JSON.parse(readFileSync(join(RAIZ, "docs/api/smoke-prod-burp-set.json"), "utf8"));
+  if (set.denominador) {
+    const d = set.denominador;
+    console.log(
+      `denominador: la web llama ${d.rutas_distintas_que_llama_la_web} rutas distintas; ` +
+        `el set cubre ${d.cubiertas}; quedan ${d.sin_cubrir} sin cubrir ` +
+        `(la mayoría pide el id de una fila propia).`,
+    );
+  }
+  const base = (process.env.SMOKE_BASE ?? set.base).trim().replace(/\/+$/, "");
+  const campo = elegirCampo(process.env.SMOKE_MODE, base, set.base);
+  const directorio = (process.env.SMOKE_SESIONES ?? "").trim();
+
+  if (directorio) {
+    if (dentroDelRepo(directorio)) {
+      console.error("NO MEDIDO: SMOKE_SESIONES apunta dentro del repositorio. Las cookies no se guardan aquí.");
+      return 2;
+    }
+    const roles = set.roles_exigidos ?? [];
+    let fallos = 0;
+    for (const rol of roles) {
+      const cookie = leerCookie({ VT_SID_FILE: join(directorio, rol) });
+      if (cookie.error) {
+        console.error(`NO MEDIDO: falta la sesión de ${rol}. ${cookie.error}`);
+        return 2;
+      }
+      console.log(`\n# ${rol}`);
+      const resultado = await sondear(base, campo, filasPara(set, rol), cookie.sid, rol);
+      if (!resultado.medido) return 2;
+      fallos += resultado.fallos;
+      console.log(`rol=${rol} filas=${resultado.filas} fallos=${resultado.fallos} · ${resultado.porEstado}`);
+    }
+    console.log(`\norigen=${base} columna=${campo} roles=${roles.length} fallos=${fallos}`);
+    console.log(
+      "producción (#348 criterio 4): NO MEDIDO. Espera la cuenta de prueba (D-3, #243) y la cookie fuera del repo.",
+    );
+    return fallos === 0 ? 0 : 1;
+  }
+
+  const rol = (process.env.SMOKE_ROL ?? "").trim() || undefined;
+  const cookie = leerCookie(process.env);
+  if (cookie.error) {
+    console.error(`NO MEDIDO: ${cookie.error}`);
+    return 2;
+  }
+  const resultado = await sondear(base, campo, filasPara(set, rol), cookie.sid, rol);
+  if (!resultado.medido) return 2;
+  console.log(
+    `\norigen=${base} columna=${campo} rol=${rol ?? "(sin rol)"} filas=${resultado.filas} fallos=${resultado.fallos} · ${resultado.porEstado}`,
+  );
+  return resultado.fallos === 0 ? 0 : 1;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -44,6 +44,7 @@ import { AppModule } from "./app.module";
 import { escucharEnLoopback } from "./pruebas/escuchar";
 import { validarContraContrato } from "./pruebas/contrato";
 import { enOrganizacion } from "./pruebas/en-organizacion";
+import { afirmarSinResiduos, borrarBitacoraDeActores, desdePool } from "./pruebas/sin-residuos";
 import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 import { enTransaccion } from "./db/pool";
 import * as needService from "./modules/needs/need.service";
@@ -111,6 +112,8 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
   let reponerPlataforma: (() => Promise<void>) | undefined;
 
   const necesidadesCreadas: string[] = [];
+  /** Las organizaciones dadas de alta por la corrida (F4): el `afterAll` comprueba que no quedan. */
+  const organizacionesCreadas: string[] = [];
 
   const pedir = (ruta: string, sid: string, init: RequestInit = {}) =>
     fetch(`${baseUrl}/api/v1${ruta}`, {
@@ -180,7 +183,7 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
                    OR (vt_identity_id = $4 AND organization_id = $5)
                    OR (vt_identity_id = $6 AND organization_id = $5)))`,
         [org, M_LEGADO, IDENTIDAD_INVITADA, RODRIGO_VT_IDENTITY, ORG_UNACH, CARLA_VT_IDENTITY],
-      ).catch(() => undefined);
+      );
       await enOrganizacion(
         migrador,
         org,
@@ -198,14 +201,12 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
           CARLA_VT_IDENTITY,
           ORG_AGRICOLA_LAS_VEGAS,
         ],
-      ).catch(() => undefined);
+      );
     }
-    await migrador
-      .query(`DELETE FROM membership_pendiente WHERE lower(email) = $1 OR email LIKE $2`, [
-        CORREO_INVITADA,
-        "%333-http@ejemplo.cl",
-      ])
-      .catch(() => undefined);
+    await migrador.query(`DELETE FROM membership_pendiente WHERE lower(email) = $1 OR email LIKE $2`, [
+      CORREO_INVITADA,
+      "%333-http@ejemplo.cl",
+    ]);
   }
 
   beforeAll(async () => {
@@ -276,12 +277,25 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
   afterAll(async () => {
     try {
       for (const id of necesidadesCreadas) {
-        await enOrganizacion(migrador, ORG_AGRICOLA_LAS_VEGAS, `DELETE FROM field_origin WHERE subject_id = $1`, [id]).catch(() => undefined);
-        await enOrganizacion(migrador, ORG_AGRICOLA_LAS_VEGAS, `DELETE FROM need WHERE id = $1`, [id]).catch(() => undefined);
+        await enOrganizacion(migrador, ORG_AGRICOLA_LAS_VEGAS, `DELETE FROM field_origin WHERE subject_id = $1`, [id]);
+        await enOrganizacion(migrador, ORG_AGRICOLA_LAS_VEGAS, `DELETE FROM need WHERE id = $1`, [id]);
       }
       await limpiar();
-      await migrador.query(`DELETE FROM vt_identity WHERE id = $1`, [IDENTIDAD_INVITADA]).catch(() => undefined);
-      await migrador.query(`DELETE FROM person WHERE id = $1`, [PERSONA_INVITADA]).catch(() => undefined);
+      /*
+       * Sin `.catch` (#404). Hasta el 19-10 estos borrados lo llevaban y se
+       * tragaban «violates foreign key constraint audit_event_actor_identity_fkey»:
+       * la invitada actúa (deja bitácora en la Universidad Adventista) y la
+       * identidad no se puede borrar antes que esa bitácora. La persona quedaba
+       * tras cada corrida y tumbaba VT-SEC-SDLC-001.
+       */
+      await borrarBitacoraDeActores(desdePool(migrador), [IDENTIDAD_INVITADA]);
+      await migrador.query(`DELETE FROM vt_identity WHERE id = $1`, [IDENTIDAD_INVITADA]);
+      await migrador.query(`DELETE FROM person WHERE id = $1`, [PERSONA_INVITADA]);
+      await afirmarSinResiduos(desdePool(migrador), "rol-y-tipo-de-organizacion-http", {
+        personas: [PERSONA_INVITADA],
+        identidades: [IDENTIDAD_INVITADA],
+        organizaciones: organizacionesCreadas,
+      });
     } finally {
       await reponerPlataforma?.();
       await migrador.end();
@@ -767,13 +781,14 @@ describe("#333: rol y tipo de organización van atados (HTTP real, PG real)", ()
       });
       expect(alta.status).toBe(201);
       const { organizationId } = (await alta.json()) as { organizationId: string };
+      organizacionesCreadas.push(organizationId);
       try {
         const res = await cambiarTipo(organizationId, "empresa");
         expect(res.status).toBe(200);
         expect(await tipoDe(organizationId)).toBe("empresa");
       } finally {
-        await enOrganizacion(migrador, organizationId, `DELETE FROM audit_event WHERE organization_id = $1`, [organizationId]).catch(() => undefined);
-        await migrador.query(`DELETE FROM organization WHERE id = $1`, [organizationId]).catch(() => undefined);
+        await enOrganizacion(migrador, organizationId, `DELETE FROM audit_event WHERE organization_id = $1`, [organizationId]);
+        await migrador.query(`DELETE FROM organization WHERE id = $1`, [organizationId]);
       }
     });
 

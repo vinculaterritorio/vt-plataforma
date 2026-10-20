@@ -44,9 +44,8 @@ export default function RedPage() {
             La red son las organizaciones con las que{' '}
             <strong>{org?.organizationName ?? 'tu organización'}</strong> comparte
             convenios y proyectos: ahí sólo se ve lo que tu contexto puede ver. El
-            mapa es otra cosa y por eso se dice aparte — pinta{' '}
-            <strong>todas</strong> las organizaciones registradas en la
-            plataforma, estén o no vinculadas contigo.
+            conteo de organizaciones por región, de toda la plataforma, lo ve el
+            gobierno regional que observa su región.
           </>
         }
       />

@@ -151,6 +151,16 @@ const DOMAIN_POLICIES = [
   // `match.view`: ésa la tiene cualquier membresía, y lo que cada una lee lo
   // recorta la base por su organización; ésta abre una vía ajena.
   "regional.observe",
+  // #332 (I-11, 07-10-2026; relación de la 0112, #355): la analítica AGREGADA
+  // DEL TERRITORIO —la comparación entre organizaciones de M10 y el conteo
+  // territorial de `/network/by-region`— es del gobierno regional y de quien
+  // administra la plataforma, siempre con k = 5. `indicator.view` sigue dando
+  // las cifras de la PROPIA organización a cualquier membresía (I-1): ésta es
+  // la otra mitad de I-11, la vista que cruza organizaciones. Igual que
+  // `regional.observe` (#331): aquí sólo se exige ser organismo del Estado con
+  // el rol de su tipo (o plataforma); la relación vigente la comprueba el
+  // servicio en la base, con la misma frase del 403.
+  "regional.analytics.view",
   "capability.view",
   "capability.create",
   "capability.update",
@@ -814,6 +824,24 @@ export class PolicyGuard implements CanActivate {
     // Estado con el rol de su tipo. La relación vigente la exige el servicio
     // (vive en la base), con la misma frase.
     if (requiredPolicy === "regional.observe" && !esOrganismoDelEstado(ctx)) {
+      throw new ForbiddenException({
+        error: {
+          code: "VT_AUTH_FORBIDDEN",
+          message: MENSAJE_NO_OBSERVA,
+          correlationId,
+        },
+      });
+    }
+
+    // #332 (I-11): la analítica agregada del territorio es del gobierno
+    // regional o de quien administra la plataforma (otro eje que el rol,
+    // LEARN-003). La relación vigente la exige el servicio (vive en la base),
+    // con la misma frase que `regional.observe`.
+    if (
+      requiredPolicy === "regional.analytics.view" &&
+      ctx.platformAdmin !== true &&
+      !esOrganismoDelEstado(ctx)
+    ) {
       throw new ForbiddenException({
         error: {
           code: "VT_AUTH_FORBIDDEN",

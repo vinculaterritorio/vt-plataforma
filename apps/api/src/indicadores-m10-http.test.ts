@@ -221,7 +221,7 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
   // Ámbito de plataforma
   // ==========================================================================
   describe("ámbito de plataforma", () => {
-    it("una cifra de plataforma escrita sin tenant la leen las tres organizaciones", async () => {
+    it("#332: una cifra de plataforma no la lee una membresía", async () => {
       await migrador.sinTenant(
         `INSERT INTO indicator_measurement
            (definition_id, scope_level, organization_id, period_start, period_end,
@@ -237,7 +237,7 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
         const serie = (await (
           await pedir(`/indicators/definitions/${COD_PLATAFORMA}/series`, sid)
         ).json()) as { value: number }[];
-        expect(serie.map((x) => x.value), sid).toContain(5);
+        expect(serie.map((x) => x.value), sid).not.toContain(5);
       }
     });
 
@@ -279,7 +279,7 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
       const serie = (await (
         await pedir(`/indicators/definitions/${COD_PLATAFORMA}/series`, SID_UNACH)
       ).json()) as { value: number }[];
-      expect(serie.map((x) => x.value)).toContain(6);
+      expect(serie.map((x) => x.value)).not.toContain(6);
     });
 
     it("una sesión con contexto no publica a nombre de la plataforma, y se le explica", async () => {
@@ -353,14 +353,11 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
       expect(agg.parts).toBe(2);
     });
 
-    it("el mismo mes en DOS organizaciones se suma: es para lo que sirve agregar", async () => {
-      // Sólo lo ve quien pueda leer las dos filas; aquí se comprueba la regla,
-      // no la visibilidad. Se usa la serie de plataforma, que todos leen.
+    it("#332: una membresía no agrega las cifras de plataforma", async () => {
       const agg = (await (
         await pedir(`/indicators/definitions/${COD_PLATAFORMA}/aggregate`, SID_ST_NUBLE)
       ).json()) as Agregado;
-      expect(agg.ok, agg.reason).toBe(true);
-      expect(agg.value).toBe(11); // abril 5 + mayo 6
+      expect(agg.ok, agg.reason).toBe(false);
     });
   });
 
@@ -602,99 +599,20 @@ describe("M10: indicadores por HTTP y contra la tabla", () => {
   // ==========================================================================
   describe("RF-007: comparación entre organizaciones", () => {
     /*
-     * P-16, decidida el 28-09-2026 (#245): k = 5. Hasta entonces esta prueba
-     * exigía un 400 «decisión pendiente» sin la variable; con la decisión
-     * tomada, ese 400 sería una respuesta falsa. Ahora: sin variable rige 5, y
-     * una variable menor no lo rebaja.
+     * #332 (I-11): comparar entre organizaciones es la analítica del territorio.
+     * Una universidad no la recibe: 403, con la misma frase que la observación
+     * regional. El umbral k = 5 sigue dentro del servicio, para quien sí puede
+     * (gobierno regional con relación vigente, o administración de plataforma).
      */
-    it("sin variable de entorno compara con k = 5 (P-16), no con un 400 de decisión pendiente", async () => {
-      const previo = process.env.VT_SMALL_N_THRESHOLD;
-      delete process.env.VT_SMALL_N_THRESHOLD;
-      try {
-        const res = await pedir(
-          `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
-          SID_UNACH,
-        );
-        expect(res.status, await res.clone().text()).toBe(200);
-        expect(((await res.json()) as { threshold: number }).threshold).toBe(5);
-      } finally {
-        if (previo !== undefined) process.env.VT_SMALL_N_THRESHOLD = previo;
-      }
-    });
-
-    it("VT_SMALL_N_THRESHOLD=1 no rebaja k por debajo de 5", async () => {
-      const previo = process.env.VT_SMALL_N_THRESHOLD;
-      process.env.VT_SMALL_N_THRESHOLD = "1";
-      try {
-        const res = await pedir(
-          `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
-          SID_UNACH,
-        );
-        expect(res.status).toBe(200);
-        expect(((await res.json()) as { threshold: number }).threshold).toBe(5);
-      } finally {
-        if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
-        else process.env.VT_SMALL_N_THRESHOLD = previo;
-      }
-    });
-
-    /**
-     * RF-007 («Permitir comparaciones autorizadas», P1) no está implementado y
-     * este test lo deja escrito en vez de describirlo.
-     *
-     * `compararEntreOrganizaciones` corre dentro de `withTenantContext`, así que
-     * RLS le deja ver únicamente las mediciones de SU organización: la
-     * «comparación» sólo puede traer una fila, la propia, y `hiddenBySmallN`
-     * vale 0 porque no hay nada que contar como escondido. Quien lea la
-     * respuesta concluirá que sólo hay una organización con datos.
-     *
-     * No se arregla aquí: hacerlo exige decidir QUIÉN está autorizado a ver
-     * cifras ajenas y bajo qué agregación, que es una decisión del dueño del
-     * mismo tipo que P-16 —el umbral small-N—, no algo que se destile del
-     * código. Marcado `skip` para que quede en el informe y no en rojo
-     * permanente.
-     */
-    it.skip("con umbral configurado, María compara UnACh con Agrícola (RF-007, no implementado)", async () => {
-      const previo = process.env.VT_SMALL_N_THRESHOLD;
-      process.env.VT_SMALL_N_THRESHOLD = "1";
-      try {
-        const res = await pedir(
-          `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
-          SID_UNACH,
-        );
-        expect(res.status).toBe(200);
-        const cuerpo = (await res.json()) as { rows: { organizationName: string }[] };
-        expect(cuerpo.rows.length).toBeGreaterThan(1);
-      } finally {
-        if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
-        else process.env.VT_SMALL_N_THRESHOLD = previo;
-      }
-    });
-
-    it("hoy la comparación sólo devuelve la propia organización, y no dice que escondió nada", async () => {
-      // Este test NO aprueba el comportamiento: lo congela con nombre y apellido
-      // para que el día que RF-007 se implemente salga en rojo y haya que venir
-      // a borrarlo. Un hueco sin test es un hueco que se olvida.
-      const previo = process.env.VT_SMALL_N_THRESHOLD;
-      process.env.VT_SMALL_N_THRESHOLD = "1";
-      try {
-        const res = await pedir(
-          `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
-          SID_UNACH,
-        );
-        expect(res.status).toBe(200);
-        const cuerpo = (await res.json()) as {
-          rows: { organizationName: string }[];
-          hiddenBySmallN: number;
-        };
-        expect(cuerpo.rows.map((r) => r.organizationName)).toEqual([
-          "Universidad Adventista de Chile",
-        ]);
-        expect(cuerpo.hiddenBySmallN).toBe(0);
-      } finally {
-        if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
-        else process.env.VT_SMALL_N_THRESHOLD = previo;
-      }
+    it("una universidad no compara entre organizaciones", async () => {
+      const res = await pedir(
+        `/indicators/definitions/${COD_CONTEO}/comparison?from=2026-03-01&to=2026-03-31`,
+        SID_UNACH,
+      );
+      expect(res.status, await res.clone().text()).toBe(403);
+      const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+      expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(cuerpo.error.message).toMatch(/gobierno regional/);
     });
   });
 });

@@ -56,7 +56,7 @@
 --     ninguna firma corre con el cuerpo viejo a mitad del cambio;
 --   · ACCESS EXCLUSIVE sobre `auth_event` (lo exige cambiar su CHECK, que
 --     recorre la tabla): la escriben el ingreso y el cambio de contexto, que
---     esperan lo que dure el recorrido. El paso 0 (D14) cuenta sus filas para
+--     esperan lo que dure el recorrido. El paso 0 (D16) cuenta sus filas para
 --     estimarlo.
 -- No lleva `SET LOCAL row_security = off` ni quita el forzado: no lee filas de
 -- `indicator_definition`. El recuento informativo de abajo lee por la política
@@ -70,7 +70,7 @@
 -- ni la regla de la 0112: una nueva aplicación de la 0116 no aborta por ésta.
 --
 -- ─── PRODUCCIÓN ─────────────────────────────────────────────────────────────
--- RETENIDA (`RETENIDAS.txt`), con el paso 0 (D14) de
+-- RETENIDA (`RETENIDAS.txt`), con el paso 0 (D16) de
 -- `docs/operaciones/consulta-335-paso-0.sql` medido en producción y ensayo
 -- sobre copia fiel. Va detrás de la 0113 y, en las bases ya migradas, detrás
 -- de la 0116 (su número es menor, pero se aplica después); es independiente de
@@ -182,7 +182,7 @@ LOCK TABLE indicator_definition IN SHARE ROW EXCLUSIVE MODE;
 LOCK TABLE auth_event IN ACCESS EXCLUSIVE MODE;
 
 -- ---------------------------------------------------------------------------
--- 1. Informativo, no aborta: lo que el paso 0 (D14) ya midió en producción.
+-- 1. Informativo, no aborta: lo que el paso 0 (D16) ya midió en producción.
 --    Sólo códigos de indicador (catálogo) y recuentos.
 -- ---------------------------------------------------------------------------
 DO $datos$

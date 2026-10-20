@@ -1,6 +1,7 @@
 -- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
 -- la 0107 (#374), de la 0108 (#375), de la 0109 y la 0110 (#377) y de la
--- 0111 (#314 grupo 2) y de la 0114 (#314 grupo 4c), en
+-- 0111 (#314 grupo 2), de la 0112 (#355), de la 0113 (#388), de la 0114
+-- (#314 grupo 4c), de la 0115 (#391) y de la 0116 (#331), en
 -- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
@@ -101,7 +102,20 @@
 --       `regional_observation` (habilitada y forzada) y `organization` (sin
 --       RLS). Informativo: relaciones de observación vigentes y desafíos
 --       publicados o cerrados con invitación (lo que se contaría).
---   D14: 0114 (#314 g4c, I-31): `indicator_definition` y `auth_event` con
+--   D14: 0115 (#391, I-32): la función del disparador de `organization`,
+--       exactamente la de la 0113 o ya la de la 0115 (`el_medido` true);
+--       sus disparadores de usuario, los tres conocidos (`desconocidos` 0);
+--       las políticas de `organization_cobertura`, sólo las de la 0062 o ya
+--       las de la 0115 (`desconocidas` 0); quién tiene qué privilegio sobre
+--       la cobertura y quién lo concedió (`concedio` el propietario; SELECT,
+--       INSERT y DELETE a vt_app_runtime, ni UPDATE ni TRUNCATE, nada de
+--       escritura a PUBLIC); propietario y RLS (`organization` sin RLS,
+--       `organization_cobertura` habilitada y forzada). Informativos: cuántas
+--       organizaciones tienen comuna, cuántas declaran cobertura y con
+--       cuántas filas, y cuántos eventos `OrganizationUpdated` y
+--       `OrganizationCoverageSet` hizo quien NO administra la plataforma (lo
+--       ya escrito por una organización no lo corrige la 0115).
+--   D16: 0114 (#314 g4c, I-31): `indicator_definition` y `auth_event` con
 --       propietario conocido; `indicator_definition` con RLS habilitada y
 --       forzada y su política de lectura de la 0079 exacta; un solo disparador de
 --       usuario (el de la 0032) con el cuerpo de la 0032 (`el_medido` true, o
@@ -503,43 +517,85 @@ SELECT 'D13 relaciones de observación vigentes (informativo)' AS que, count(*) 
 SELECT 'D13 desafíos publicados o cerrados con invitación (informativo)' AS que, count(DISTINCT c.id) AS desafios
   FROM challenge c JOIN collaboration_invitation i ON i.challenge_id = c.id AND i.organization_id = c.organization_id
  WHERE c.status IN ('published', 'closed') AND c.sent_to_matching_at IS NOT NULL;
--- 0114 (D14, #314 g4c, I-31): lo que la 0114 exige y lo que el acta pide contar.
+-- 0115 (D14, #391, I-32): la comuna y la cobertura las escribe la plataforma.
+SELECT 'D14 la función del disparador de organization' AS que,
+       COALESCE(bool_and(NOT p.prosecdef
+                AND p.proconfig = '{"search_path=pg_catalog, public, pg_temp"}'::text[]
+                AND md5(p.prosrc) IN ('74d7e3c0d6ce8bcb06818cf6044f4845', 'ffa1ba7988f0bf2af93b85c71407d1cb')), false) AS el_medido,
+       max(CASE md5(p.prosrc) WHEN '74d7e3c0d6ce8bcb06818cf6044f4845' THEN '0113'
+                              WHEN 'ffa1ba7988f0bf2af93b85c71407d1cb' THEN '0115' ELSE 'otra' END) AS cual
+  FROM pg_proc p WHERE p.oid = to_regprocedure('public.vt_organization_la_escribe_su_duena_o_la_plataforma()');
+SELECT 'D14 disparadores de organization' AS que,
+       count(*) FILTER (WHERE t.tgname NOT IN ('organization_tipo_no_cambia_con_historia',
+                                               'organization_tipo_no_cambia_si_observa',
+                                               'organization_la_escribe_su_duena_o_la_plataforma')) AS desconocidos,
+       string_agg(t.tgname || ':' || t.tgenabled::text, ', ' ORDER BY t.tgname) AS cuales
+  FROM pg_trigger t WHERE t.tgrelid = 'public.organization'::regclass AND NOT t.tgisinternal;
+SELECT 'D14 políticas de organization_cobertura' AS que,
+       count(*) FILTER (WHERE p.polname NOT IN ('cobertura_la_lee_cualquiera',
+                                                'cobertura_solo_la_propia_se_escribe', 'cobertura_solo_la_propia_se_retira',
+                                                'cobertura_la_declara_la_plataforma', 'cobertura_la_retira_la_plataforma')) AS desconocidas,
+       string_agg(p.polname || ':' || p.polcmd::text, ', ' ORDER BY p.polname) AS cuales
+  FROM pg_policy p WHERE p.polrelid = 'public.organization_cobertura'::regclass;
+SELECT 'D14 concesiones de organization_cobertura' AS que, COALESCE(pg_get_userbyid(NULLIF(e.grantee, 0)), 'PUBLIC') AS a_quien,
+       pg_get_userbyid(e.grantor) AS concedio, e.privilege_type, e.is_grantable
+  FROM pg_class c, aclexplode(c.relacl) e
+ WHERE c.oid = 'public.organization_cobertura'::regclass
+   AND pg_get_userbyid(e.grantee) IS DISTINCT FROM pg_get_userbyid(c.relowner)
+ ORDER BY 2, 4;
+-- D14: propietario y RLS. `organization` sin RLS; `organization_cobertura` habilitada y forzada.
+-- Si alguna no es de vt_migrator, la 0115 va a mano como superusuario (§4.2).
 SELECT 'D14 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM (VALUES ('organization'), ('organization_cobertura')) AS t(relname)
+  LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+ ORDER BY 2;
+SELECT 'D14 comuna y cobertura declaradas (informativo)' AS que,
+       (SELECT count(*) FROM organization WHERE comuna_cut IS NOT NULL) AS organizaciones_con_comuna,
+       (SELECT count(DISTINCT organization_id) FROM organization_cobertura) AS organizaciones_con_cobertura,
+       (SELECT count(*) FROM organization_cobertura) AS filas_de_cobertura;
+SELECT 'D14 eventos de ficha y cobertura por quien no administra (informativo)' AS que, a.event_type, count(*) AS eventos
+  FROM audit_event a
+ WHERE a.event_type IN ('OrganizationUpdated', 'OrganizationCoverageSet')
+   AND NOT EXISTS (SELECT 1 FROM platform_admin pa WHERE pa.vt_identity_id = a.actor_identity)
+ GROUP BY 2 ORDER BY 2;
+-- 0114 (D16, #314 g4c, I-31): lo que la 0114 exige y lo que el acta pide contar.
+SELECT 'D16 dueño' AS que, t.relname, pg_get_userbyid(c.relowner) AS propietario,
        c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
   FROM (VALUES ('indicator_definition'), ('auth_event')) AS t(relname)
   LEFT JOIN pg_class c ON c.relname = t.relname AND c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
  ORDER BY 2;
-SELECT 'D14 política de lectura de la 0079' AS que,
+SELECT 'D16 política de lectura de la 0079' AS que,
        EXISTS (SELECT 1 FROM pg_policy p
                 WHERE p.polrelid = 'public.indicator_definition'::regclass
                   AND p.polname = 'indicator_definition_la_lee_cualquiera'
                   AND p.polcmd = 'r' AND p.polpermissive AND p.polroles = '{0}'::oid[]
                   AND pg_get_expr(p.polqual, p.polrelid) = 'true') AS el_medido;
-SELECT 'D14 columnas de indicator_definition' AS que,
+SELECT 'D16 columnas de indicator_definition' AS que,
        string_agg(attname, ',' ORDER BY attnum)
          = 'id,code,name,description,formula_numerator,formula_denominator,exclusions,window_label,freshness_hours,unit,scope_level,source_ref,status,signed_by,signed_at,created_at,updated_at' AS el_medido
   FROM pg_attribute WHERE attrelid = 'public.indicator_definition'::regclass AND attnum > 0 AND NOT attisdropped;
-SELECT 'D14 disparadores de indicator_definition' AS que, count(*) AS de_usuario,
+SELECT 'D16 disparadores de indicator_definition' AS que, count(*) AS de_usuario,
        string_agg(t.tgname || ':' || t.tgenabled::text, ', ' ORDER BY t.tgname) AS cuales
   FROM pg_trigger t WHERE t.tgrelid = 'public.indicator_definition'::regclass AND NOT t.tgisinternal;
-SELECT 'D14 el disparador de la 0032' AS que,
+SELECT 'D16 el disparador de la 0032' AS que,
        md5(p.prosrc) = 'b24590ad986b56a50562e6275aa60660' AS el_medido,
        md5(p.prosrc) = '5125f7a57e33faae16d537e43b1c6b93' AS ya_0114
   FROM pg_proc p WHERE p.oid = to_regprocedure('public.indicator_definition_firmada_es_inmutable()');
-SELECT 'D14 CHECK de auth_event de la 0076' AS que,
+SELECT 'D16 CHECK de auth_event de la 0076' AS que,
        pg_get_constraintdef(k.oid) = 'CHECK ((event_type = ANY (ARRAY[''LoginStarted''::text, ''LoginSucceeded''::text, ''LoginFailed''::text, ''IdentityLinked''::text, ''LinkRequested''::text, ''ContextSwitched''::text, ''SessionRevoked''::text, ''PlatformGrantNotApplied''::text, ''PlatformAdminGranted''::text])))' AS el_medido,
        pg_get_constraintdef(k.oid) LIKE '%''IndicatorDefinitionSigned''::text%' AS ya_0114
   FROM pg_constraint k WHERE k.conrelid = 'public.auth_event'::regclass AND k.conname = 'auth_event_event_type_check';
-SELECT 'D14 firmadas sin alguna de las cuatro piezas (informativo)' AS que, count(*) AS definiciones,
+SELECT 'D16 firmadas sin alguna de las cuatro piezas (informativo)' AS que, count(*) AS definiciones,
        string_agg(code, ', ' ORDER BY code) AS codigos
   FROM indicator_definition
  WHERE status = 'firmada'
    AND (NULLIF(btrim(formula_denominator), '') IS NULL OR NULLIF(btrim(exclusions), '') IS NULL
         OR freshness_hours IS NULL OR NULLIF(btrim(source_ref), '') IS NULL);
-SELECT 'D14 definiciones por estado (informativo)' AS que, status,
+SELECT 'D16 definiciones por estado (informativo)' AS que, status,
        count(*) AS definiciones, count(*) FILTER (WHERE signed_by IS NOT NULL) AS con_firma
   FROM indicator_definition GROUP BY status ORDER BY status;
-SELECT 'D14 filas de auth_event (para estimar la ventana)' AS que, count(*) AS filas,
+SELECT 'D16 filas de auth_event (para estimar la ventana)' AS que, count(*) AS filas,
        pg_size_pretty(pg_total_relation_size('public.auth_event')) AS tamano
   FROM auth_event;
 ROLLBACK;

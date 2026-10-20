@@ -42,7 +42,6 @@ const CONCEPCION = "08101";
 const PUERTO_MONTT = "10101";
 
 type Fila = { id: string; legalName: string; alcance?: string };
-type Red = { byRegion: { region: string | null; total: number | null }[]; umbralSmallN: number };
 
 describe("GET /organizations con filtro territorial · umbral small-N (#281)", () => {
   let app: INestApplication;
@@ -242,37 +241,27 @@ describe("GET /organizations con filtro territorial · umbral small-N (#281)", (
     expect(r.suprimido).toBe("true");
   });
 
-  it("lo que byRegion esconde, el filtro no lo entrega: ni las celdas bajo k ni su complemento", async () => {
+  it("la universidad no lee el conteo territorial, y el filtro sigue callando el complemento", async () => {
+    /*
+     * #332: `byRegion` salió de GET /network. Esta sesión es universidad, así
+     * que la ruta nueva responde 403. El directorio (#281) sigue callando igual:
+     * con el corpus limpio, Biobío tiene 6 (k o más) y aun así no se sirve,
+     * porque es el complemento de las celdas bajo k.
+     */
     const red = (await (
       await fetch(`${baseUrl}/api/v1/network`, { headers: { cookie: `vt_sid=${SID}` } })
-    ).json()) as Red;
-    const codigos = new Map(
-      (
-        await migrador.query<{ codigo: string; nombre_corto: string }>(
-          `SELECT codigo, nombre_corto FROM region`,
-        )
-      ).rows.map((f) => [f.nombre_corto, f.codigo]),
-    );
+    ).json()) as { byRegion?: unknown };
+    expect(red.byRegion, "el conteo ya no viaja en la red propia").toBeUndefined();
 
-    const calladas = red.byRegion.filter((c) => c.total === null && c.region !== null);
-    expect(calladas.length, "el supuesto: byRegion calla alguna región").toBeGreaterThan(0);
-    for (const celda of calladas) {
-      const r = await leer(`region=${codigos.get(celda.region!)}`);
-      expect(r.total, `${celda.region} está callada en byRegion`).toBeNull();
-      expect(r.filas, `${celda.region} está callada en byRegion`).toEqual([]);
-    }
+    const territorio = await fetch(`${baseUrl}/api/v1/network/by-region`, {
+      headers: { cookie: `vt_sid=${SID}` },
+    });
+    expect(territorio.status).toBe(403);
 
-    /*
-     * Con el corpus limpio el caso se conoce entero: bajo k quedan Los Lagos
-     * (2), O'Higgins (1) y la Metropolitana (1), que suman 4 —menos que k—, así
-     * que `byRegion` esconde además la publicada más pequeña, Biobío, que tiene
-     * 6. Ésa es la celda que importa aquí: tiene k o más y el filtro la entregaba.
-     */
     const corpusLimpio =
       (await enLaBase(`SELECT count(*)::int AS n FROM organization`, [])) === 5 + sembradas.ids.length;
     if (corpusLimpio) {
       expect(await enRegion("08")).toBe(6);
-      expect(calladas.map((c) => c.region)).toContain("Biobío");
       expect((await leer("region=08")).suprimido).toBe("true");
     }
   });
