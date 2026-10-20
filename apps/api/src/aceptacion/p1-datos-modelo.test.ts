@@ -66,6 +66,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { createHash, randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { diaEnChile } from "../common/fecha";
 import { arrancar, type AplicacionDePrueba, type PersonaPropia } from "./arnes";
 import { aislarPlatformAdmin } from "../pruebas/platform-admin-aislado";
 
@@ -134,7 +135,9 @@ interface Fuente {
 }
 
 const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+// El día en Chile, como lo calcula el servicio (`diaEnChile`): en UTC, entre
+// las 21:00 y la medianoche de Chile «ayer» todavía es hoy y la prueba caía.
+const iso = (d: Date) => diaEnChile(d);
 const HOY = iso(new Date());
 const HACE = (n: number) => iso(new Date(Date.now() - n * 86_400_000));
 const EN_DIAS = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
