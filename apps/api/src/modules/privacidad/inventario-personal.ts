@@ -261,6 +261,17 @@ export const INVENTARIO: readonly EntradaInventario[] = [
 
   // ──────────────────────────── Datos personales SIN identidad que los alcance
   {
+    tabla: "internship_application",
+    columna: "applicant_label",
+    clase: "titular",
+    alcance: "sin-identidad",
+    porque:
+      "NOMBRE EN TEXTO LIBRE de la estudiante a la que su universidad postula a una " +
+      "práctica (0118, #314 g2, D-20.1): no tiene cuenta, así que ninguna consulta por " +
+      "identidad lo encuentra. Lo escribe un tercero (la universidad), y retirarse lo " +
+      "borra. La organización que publica lo recibe sólo al seleccionar. No aparece en §1.",
+  },
+  {
     tabla: "training_enrollment",
     columna: "person_label",
     clase: "titular",

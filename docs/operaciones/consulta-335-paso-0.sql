@@ -1,8 +1,8 @@
 -- consulta-335-paso-0.sql — paso 0 de las migraciones 0102 a 0106 (#335), de
 -- la 0107 (#374), de la 0108 (#375), de la 0109 y la 0110 (#377) y de la
 -- 0111 (#314 grupo 2), de la 0112 (#355), de la 0113 (#388), de la 0114
--- (#314 grupo 4c), de la 0115 (#391), de la 0116 (#331) y de la 0117 (#332), en
--- SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
+-- (#314 grupo 4c), de la 0115 (#391), de la 0116 (#331), de la 0117 (#332) y de
+-- la 0118 (#314 grupo 2, D-20.1), en SÓLO LECTURA. Lo pide el acta del concilio del 15-10-2026 (I-25, §2): se mide
 -- en producción ANTES de aplicar, y el resultado se anota en el LEDGER.
 --
 -- Cómo se corre: como superusuario (ve todo, sin RLS), contra la base `vt` de
@@ -137,6 +137,17 @@
 --       exclusiones, frescura, fuente) y sus códigos; cuántas RETIRADAS hay, con
 --       y sin firma; y cuántas filas tiene `auth_event`, para estimar cuánto
 --       dura el ACCESS EXCLUSIVE que toma la 0114 al cambiar su CHECK.
+--   D17: 0118 (#314 g2, D-20.1): `internship_application` con propietario
+--       conocido, RLS habilitada y forzada; la política de la 0019 única y
+--       exacta (`el_medido` true, `politicas` 1); las trece columnas de la 0111
+--       (`el_medido` true, o `ya_0118` true si la 0118 ya está); un solo
+--       disparador de usuario, el de la 0111, con el cuerpo de la 0111
+--       (`el_medido` true, o `ya_0118`); la UNIQUE `internship_application_unica`
+--       de la 0019 exacta; y nada lleva ya los nombres que la 0118 crea
+--       (`ocupados` 0, salvo que `ya_0118`). Informativo, no aborta:
+--       postulaciones por estado y sin persona (`applicant_person_id` NULL;
+--       con la 0111 tiene que ser 0), para estimar cuánto dura el ACCESS
+--       EXCLUSIVE de la 0118 al añadir la columna y validar dos CHECK.
 BEGIN READ ONLY;
 -- Sin superusuario ni BYPASSRLS, la RLS forzada esconde filas y cada recuento
 -- sale 0 sin error: un «0 cruzados» falso (CONTRA de #377, H-2). Con
@@ -643,4 +654,43 @@ SELECT 'D16 definiciones por estado (informativo)' AS que, status,
 SELECT 'D16 filas de auth_event (para estimar la ventana)' AS que, count(*) AS filas,
        pg_size_pretty(pg_total_relation_size('public.auth_event')) AS tamano
   FROM auth_event;
+
+-- 0118 (D17, #314 g2, D-20.1): lo que la 0118 exige antes de aplicar.
+SELECT 'D17 dueño' AS que, c.relname, pg_get_userbyid(c.relowner) AS propietario,
+       c.relrowsecurity AS habilitada, c.relforcerowsecurity AS forzada
+  FROM pg_class c WHERE c.oid = to_regclass('public.internship_application');
+SELECT 'D17 política internship_application_partes' AS que,
+       COALESCE(bool_and(p.polcmd = '*' AND p.polpermissive AND p.polroles = '{0}'::oid[]
+                AND pg_get_expr(p.polqual, p.polrelid) = e.esperado
+                AND pg_get_expr(p.polwithcheck, p.polrelid) = e.esperado), false) AS el_medido,
+       (SELECT count(*) FROM pg_policy WHERE polrelid = 'public.internship_application'::regclass) AS politicas
+  FROM (VALUES ('((applicant_organization_id = vt_current_org()) OR (EXISTS ( SELECT 1
+   FROM internship_opportunity o
+  WHERE ((o.id = internship_application.opportunity_id) AND (o.organization_id = vt_current_org())))))')) AS e(esperado)
+  LEFT JOIN pg_policy p ON p.polrelid = 'public.internship_application'::regclass
+                       AND p.polname = 'internship_application_partes';
+SELECT 'D17 columnas de internship_application' AS que,
+       string_agg(attname, ',' ORDER BY attnum)
+         = 'id,opportunity_id,applicant_person_id,applicant_organization_id,registered_by,motivation,status,selected_by,selected_at,assignable,rejected_reason,created_at,updated_at' AS el_medido,
+       string_agg(attname, ',' ORDER BY attnum)
+         = 'id,opportunity_id,applicant_person_id,applicant_organization_id,registered_by,motivation,status,selected_by,selected_at,assignable,rejected_reason,created_at,updated_at,applicant_label' AS ya_0118
+  FROM pg_attribute WHERE attrelid = 'public.internship_application'::regclass AND attnum > 0 AND NOT attisdropped;
+SELECT 'D17 disparadores de internship_application' AS que, count(*) AS de_usuario,
+       string_agg(t.tgname || ':' || t.tgenabled::text, ', ' ORDER BY t.tgname) AS cuales
+  FROM pg_trigger t WHERE t.tgrelid = 'public.internship_application'::regclass AND NOT t.tgisinternal;
+SELECT 'D17 el disparador de la 0111' AS que,
+       md5(p.prosrc) = 'c54374474dd4822ba0365e3ccfdc9474' AS el_medido,
+       md5(p.prosrc) = 'f6adfce44cf93a35f3d892c7095891e3' AS ya_0118
+  FROM pg_proc p WHERE p.oid = to_regprocedure('public.vt_internship_application_cada_parte()');
+SELECT 'D17 UNIQUE internship_application_unica de la 0019' AS que,
+       COALESCE(bool_and(pg_get_constraintdef(k.oid) = 'UNIQUE (opportunity_id, applicant_person_id)'), false) AS el_medido
+  FROM pg_constraint k WHERE k.conrelid = 'public.internship_application'::regclass AND k.conname = 'internship_application_unica';
+SELECT 'D17 nombres que crea la 0118' AS que, count(*) AS ocupados
+  FROM (SELECT conname AS nombre FROM pg_constraint WHERE conrelid = 'public.internship_application'::regclass
+        UNION ALL SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace) n
+ WHERE n.nombre IN ('internship_application_nombre_dicho', 'internship_application_postulante_dicha',
+                    'internship_application_nombre_unico');
+SELECT 'D17 postulaciones por estado (informativo)' AS que, status, count(*) AS filas,
+       count(*) FILTER (WHERE applicant_person_id IS NULL) AS sin_persona
+  FROM internship_application GROUP BY status ORDER BY status;
 ROLLBACK;
