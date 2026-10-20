@@ -2,47 +2,58 @@
 
 **Branch**: `005-canal-territorial` | **Date**: 2026-10-20 | **Spec**: [spec.md](spec.md)
 
-**Input**: `gobernanza/propuestas/PROPUESTA_CANAL_TERRITORIAL_2026-10-19.md`
+**Input**: Feature specification from `/specs/005-canal-territorial/spec.md` (aclaraciones Q1=A, Q2=A, Q3=A del 2026-10-20) · `gobernanza/propuestas/PROPUESTA_CANAL_TERRITORIAL_2026-10-19.md`
 
-**Método**: [github/spec-kit](https://github.com/github/spec-kit), camino largo `specify → clarify → plan → checklist → tasks → analyze → implement → converge`. Este archivo es el plan. **No hay `tasks.md`**: las tres aclaraciones de la spec bloquean el desglose. Implementar ahora construiría la puerta con el autor, el validador o el umbral sin decidir.
+**Método**: [github/spec-kit](https://github.com/github/spec-kit), camino `specify → plan → tasks → implement → converge`. Este archivo se regeneró con `/speckit-plan` tras cerrar las tres aclaraciones; las versiones anteriores de `plan.md` y `research.md` se escribieron antes de tiempo y no contaban como salida del comando.
 
 ## Summary
 
-Se extiende la plataforma que ya existe. No se crea otra. El trabajo nuevo es cómo nace un borrador (formulario y archivo) y qué organización puede traerlo. La secuencia `draft → structured → converted`, la sugerencia que una persona acepta, la admisión y el emparejamiento se reutilizan.
+Se extiende la plataforma que ya existe; no se crea otra (FR-004, FR-013). El trabajo nuevo es cómo nace un borrador del canal y quién lo gobierna después:
 
-La propuesta del 19-10 dice que la lectura de la Seremi «ya existe» porque cualquier organización `estado` lee sin filtro territorial. Eso dejó de ser cierto el mismo diseño que cerró la observación: quien observa lee la ficha mínima y **no** puede filtrar por comuna, precisamente para no convertir el listado en un oráculo. El canal no debe reabrir ese filtro.
+1. **Tipo `territorial`** en `organization.kind`, atado a `gestor_regional` en la misma regla de la migración 0085 y en su espejo de `@vt/contracts` (R2). El gestor entra con una cuenta ya vinculada a su organización territorial; el `organizationId` lo fija la sesión, nunca el cliente (FR-006, Q1=A).
+2. **Formulario con sesión** que crea el borrador reutilizando `POST /needs`. El servidor deriva el origen del contexto (`canal_formulario`), guarda el deseo de visibilidad aparte de la visibilidad que manda (FR-003), y exige comuna de catálogo, sector, texto y correo de la organización (FR-001).
+3. **Validación por mandato**: una tabla de configuración (`canal_validador`) dice qué organización valida en el piloto (UNACH-VCM, Q2=A). Quien valida admite (`draft → structured`, visibilidad por defecto `ecosystem`, `public` sólo si lo fija), pide antecedentes (queda en `draft` con constancia) o archiva (`draft → archived`). La transición `draft → structured` no existe hoy como endpoint: se construye acotada a necesidades del canal (verificado 20-10: ningún módulo asigna `structured` ni `archived`).
+4. **Carga por archivo** con las columnas del formulario, modo ensayo por defecto como la ingesta de organizaciones (`apps/api/src/modules/organizaciones/ingesta.ts`). Cada fila válida crea un borrador atribuido a la organización territorial de esa comuna (resuelta por `organization.comuna_cut`); misma comuna + mismo sector que un borrador existente deja la fila como candidata a fusionar, sin umbral numérico y a decisión humana (FR-008, Q3=A). El informe cuadra: creadas + rechazadas + candidatas = filas.
+5. **Observación intacta**: el organismo `estado` sigue sin filtro por comuna y con ficha mínima (`condicionesDeListado`, migración 0112). Este canal no le agrega nada (FR-011).
 
 ## Technical Context
 
-**Language/Version**: TypeScript, NestJS en `apps/api`, Next.js en `apps/web`
+**Language/Version**: TypeScript — NestJS 10+ en `apps/api`, Next.js en `apps/web`, contratos en `packages/contracts`. PostgreSQL 18.
 
-**Primary Dependencies**: PostgreSQL 18, contrato OpenAPI en `specs/001-vs01/contracts/openapi.yaml`, catálogo CUT ya usado al crear una necesidad
+**Primary Dependencies**: las que ya tiene el repo; nada nuevo. El patrón de referencia para la carga por archivo es la ingesta de organizaciones existente (`ingesta.ts`: separador `;`, BOM UTF-8, comillas, `\r\n`, tope de filas, ensayo por defecto).
 
-**Storage**: las mismas tablas `organization`, `membership`, `need`. Cero tabla paralela de «necesidad comunal».
+**Storage**: tablas `organization`, `membership`, `need` existentes, extendidas. Tablas nuevas: `need_sector` (catálogo), `canal_validador` (mandato del piloto), `canal_carga` y `canal_carga_fila` (lotes del archivo y resultado fila a fila). Cero tabla paralela de «necesidad comunal».
 
-**Testing**: prueba HTTP del alta en borrador, del rechazo cruzado (404 indistinguible) y de la fila duplicada. `pnpm preflight` antes de cualquier suite. Una suite pesada a la vez.
+**Testing**: pruebas HTTP en `apps/api/src/*.http.test.ts` (alta en borrador, rechazo cruzado 404 indistinguible, validación, fila duplicada, observación), prueba SQL en `db/tests/`, espejo contrato↔base en `rol-y-tipo-de-organizacion-http.test.ts` (E1). `pnpm preflight` antes de cualquier suite y una sola suite pesada a la vez (candado `.vt-suite.lock`).
 
-**Target Platform**: la web y el API actuales. Sin aplicación móvil.
+**Target Platform**: la web y el API actuales. Sin aplicación móvil, sin segunda plataforma (FR-013).
 
-**Project Type**: web (API + front)
+**Project Type**: web (API + front).
 
-**Constraints**: `organizationId` jamás llega como autoridad desde el cliente. Rol y tipo de organización van atados (0085). Guardar no es publicar. small-N con suelo 5. Nada de datos personales en logs ni en el detalle de auditoría. `definicion/` no se edita. WIP=1.
+**Performance Goals**: ninguno nuevo; el objetivo de <3 minutos del formulario es métrica de usuario (SC-001), no de sistema.
 
-**Scale/Scope**: piloto de 21 comunas. La meta de negocio (treinta días, diez emparejamientos) no es el criterio de construcción.
+**Constraints**: `organizationId` jamás del cliente (constitución III; ADR-026). Rol atado al tipo (constitución XII; 0085). Guardar ≠ publicar (constitución IV). Small-N: `estimated_beneficiaries` nunca se publica como celda bajo el suelo y ausencia ≠ 0 (constitución V). Cero dato sintético (constitución VI): la regla de deduplicación no inventa umbral. Nada de PII en logs ni en `audit_event.detail`. `definicion/` no se edita (constitución I). No despliegue ni migración de producción en este plan (constitución IX).
+
+**Scale/Scope**: piloto de 21 comunas de Ñuble. La meta de negocio (treinta días, diez emparejamientos) no es criterio de construcción.
 
 ## Constitution Check
 
-La constitución de este repositorio ya está escrita (`CLAUDE.md`, decisiones interinas, ledger). No se crea una segunda.
+*GATE: pasa antes de la Fase 0 y se reevalúa tras la Fase 1. Constitución vigente: `.specify/memory/constitution.md` v1.0.0 (2026-10-20).*
 
-| Principio vigente | Cómo lo trata este plan | Estado |
+| Principio | Cómo lo trata este plan | Estado |
 |---|---|---|
-| Una sola máquina de estados de la necesidad | El formulario y el archivo sólo crean `draft` | Pasa |
-| Rol atado al tipo (0085, I-4) | Un tipo nuevo exige su rol en la misma migración. Hoy los tipos son `universidad`, `empresa`, `estado`, `operador` | Bloqueado por FR-006 |
-| Quien observa no filtra por comuna (`need.service.ts`, condiciones de listado) | No se «arregla» la Seremi dándole el filtro que el código rechaza a propósito | Pasa, con corrección a la propuesta |
-| Guardar ≠ publicar | La visibilidad del formulario es deseo | Bloqueado por FR-007 |
-| small-N | El número de afectados no se publica como celda | Pasa |
-| Cero dato sintético | El piloto usa las comunas reales del catálogo | Pasa |
-| No desplegar ni migrar producción sin orden | Este plan no incluye go-live | Pasa |
+| I. Baseline congelado | Nada toca `definicion/`. | Pasa |
+| II. Jerarquía de fuentes | La spec 005 manda sobre la propuesta donde difieren (formulario con sesión vs público, Q1=A). | Pasa |
+| III. organizationId del servidor | `POST /needs` canal toma la organización del contexto de sesión; el cuerpo no lleva organizationId. La resolución comuna→organización en la carga la hace el servidor. | Pasa |
+| IV. Guardar ≠ publicar | El borrador nace `private`; el deseo del gestor vive en `desired_visibility` y no gobierna; la visibilidad efectiva la fija quien valida. | Pasa |
+| V. Small-N | `estimated_beneficiaries` es dato de entrada; los agregados existentes (M10) ya aplican el suelo k=5 y `null` en ausencia. Este plan no añade agregado nuevo. | Pasa |
+| VI. Cero dato sintético | Catálogo de sectores = lista de la propuesta §5.1; deduplicación sin umbral inventado; seeds sólo de desarrollo sobre catálogos reales (CUT). | Pasa |
+| VII. WIP=1 | Una pieza por tarea; árbol propio del constructor. | Pasa |
+| VIII. Una suite a la vez | Verificación con `pnpm preflight` previo; candado impuesto por scripts. | Pasa |
+| IX. Producción con orden | El plan no incluye go-live ni migraciones de producción; numera nada. | Pasa |
+| X. Gate del concilio | Este plan se somete al gate con CONTRA antes de implementar. | Pasa |
+| XI. CONTRA objeta | El mejor argumento en contra se documenta en Complexity Tracking. | Pasa |
+| XII. Rol atado al tipo | `territorial → gestor_regional` entra por `vt_rol_que_corresponde_al_tipo` y su espejo en `@vt/contracts`, verificados tipo por tipo por la prueba E1. | Pasa |
 
 ## Project Structure
 
@@ -50,58 +61,56 @@ La constitución de este repositorio ya está escrita (`CLAUDE.md`, decisiones i
 
 ```text
 specs/005-canal-territorial/
-├── spec.md
-├── plan.md
-├── research.md
-└── checklists/requirements.md
+├── spec.md                 # /speckit-specify (cerrada 2026-10-20)
+├── plan.md                 # este archivo (/speckit-plan)
+├── research.md             # Fase 0 (/speckit-plan)
+├── data-model.md           # Fase 1 (/speckit-plan)
+├── quickstart.md           # Fase 1 (/speckit-plan)
+├── contracts/              # Fase 1 (/speckit-plan)
+│   ├── formulario.md
+│   ├── validacion.md
+│   ├── carga.md
+│   └── candidatas.md
+├── tasks.md                # /speckit-tasks (no lo crea /speckit-plan)
+└── checklists/
+    └── requirements.md
 ```
-
-`data-model.md`, `contracts/` y `tasks.md` se escriben cuando las tres aclaraciones tengan respuesta. Hasta entonces un contrato inventaría el autor del borrador.
 
 ### Source Code (repository root)
 
 ```text
-apps/api/src/modules/needs/          # alta en borrador; no un módulo paralelo
-apps/web/src/app/                    # formulario; la ruta pública depende de FR-006
-db/migrations/                       # tipo nuevo + rol, sólo tras FR-006
-packages/contracts/                  # el mapa rol↔tipo vive aquí y en 0085
-specs/001-vs01/contracts/openapi.yaml
+apps/api/src/
+├── modules/needs/             # crearNecesidad se extiende (origen canal, campos canal);
+│                              # validación y transiciones del canal; sin módulo paralelo de "necesidades comunales"
+├── controllers/               # needs.controller.ts (POST /needs canal) y canal-territorial.controller.ts nuevo
+├── modules/organizaciones/    # ingesta.ts: patrón reutilizado por el parser del archivo
+└── common/                    # policy guard (need.create empresa|territorial; need.validate nuevo)
+
+apps/web/src/
+├── app/(protected)/canal-territorial/   # nueva: nueva / validacion / carga / candidatas
+├── services/canal-territorial.ts        # cliente del API vía proxy BFF
+└── components/NeedForm.tsx              # selector Región→Comuna (CUT) reutilizado
+
+packages/contracts/src/
+└── tipo-de-organizacion.ts    # + territorial en TIPOS, ROL_POR_TIPO, frase; espejo verificado por E1
+
+db/migrations/                 # la siguiente migración libre (verificada contra origin/main; NO numerada aquí)
+db/tests/                      # rol-y-tipo-de-organizacion.sql + suite nueva del canal
 ```
 
-## Cómo se modifica la plataforma
-
-Cuatro cortes, en este orden. El 2 y el 3 no empiezan si su aclaración sigue abierta.
-
-### 1. Tipo de organización territorial (FR-006)
-
-Hoy `vt_rol_que_corresponde_al_tipo` devuelve un rol por tipo y `NULL` para un tipo desconocido, que no autoriza nada. Un «actor territorial» sin fila en ese mapa no puede tener membresía.
-
-Cuando se sepa si el gestor entra con cuenta:
-
-- Si entra con cuenta: el tipo nuevo se ata a un rol de membresía ya existente o a uno nuevo, en migración y en `@vt/contracts`, y el formulario es una pantalla autenticada que crea el borrador en el contexto de esa organización. El `organizationId` lo pone la sesión.
-- Si el formulario es anónimo: no se crea la organización desde el navegador. El borrador queda en un buzón de quien valida, sin membresía falsa, y la asociación a la comuna es un paso humano. Esa variante es otro corte de amenaza (abuso, datos personales sin sesión) y exige revisión de seguridad antes del go-live, como ya dice el riesgo de la propuesta.
-
-### 2. Formulario que sólo crea borrador (FR-001 a FR-005)
-
-Reutiliza el alta de necesidad que ya exige comuna de catálogo y que ya conserva el texto. Se añade el deseo de visibilidad como dato aparte del campo que manda. El gestor no recibe la acción de convertir ni la de ampliar visibilidad. La sugerencia de estructura sigue siendo la que ya emite el módulo de asistencia: si no responde, el borrador queda guardado.
-
-### 3. Archivo (FR-008, FR-009)
-
-Mismas columnas, una fila un borrador, informe de válidas / rechazadas / candidatas. La fusión no es automática. El umbral no se elige en el código «para salir del paso».
-
-### 4. Observación (FR-011)
-
-No se toca el listado del organismo `estado`. El canal no le agrega filtro por comuna ni le muestra el correo. La regla comercial de plazo y licencia queda fuera del código hasta que se firme.
-
-## Lo que este plan no hace
-
-- No abre `tasks.md` ni issues de construcción.
-- No numera una migración.
-- No responde las cuatro reglas de gobernanza de la propuesta (validador, visibilidad por defecto, plazo de la Seremi, sublicencias). Son decisión del equipo, pedida en la sección 13 de esa propuesta.
-- No promete el mapa de calor ni la detección de brechas multi-comuna. La propia propuesta los deja fuera de esta puerta y dentro de la capacidad actual de indicadores.
+**Structure Decision**: la web y el API actuales, sin opciones alternativas. La decisión de no crear un módulo paralelo ni una tabla paralela de necesidades es la contribución central de este plan (FR-004).
 
 ## Complexity Tracking
 
-| Violación | Por qué hace falta | Alternativa rechazada |
+> Sin violaciones que justificar: las tablas y columnas nuevas son las que FR-001, FR-003, FR-006, FR-007 y FR-008 exigen. El argumento CONTRA más fuerte y su respuesta:
+
+| Cuestión CONTRA | Argumento en contra | Respuesta del plan |
 |---|---|---|
-| Ninguna todavía | El tipo nuevo cabe en la regla rol↔tipo si FR-006 elige cuenta vinculada | Una plataforma paralela, descartada por la propuesta y por esta spec |
+| ¿Por qué 3 tablas nuevas y no cero? | `canal_carga`/`canal_carga_fila` podrían evitarse importando a ciegas y reportando por correo | SC-004 exige que el informe cuadre fila a fila y que una candidata espere decisión humana persistida; eso no cabe en `audit_event` (append-only, sin PII, sin estados) ni en columnas de `need` |
+| ¿Por qué catálogo `need_sector` y no un CHECK? | Un CHECK enum es menos superficie | La propuesta cierra la lista con «…»: la taxonomía crecerá; un CHECK fuerza migración por cada sector nuevo y la deduplicación (Q3=A) necesita un código estable, no texto libre |
+| ¿Por qué `canal_validador` y no una constante de código con el id de UNACH? | Una fila de configuración es más partes móviles | Constitución III y política de cero hardcoding: el mandato es dato, no código; el piloto lo siembra con la Universidad Adventista de Chile (seed-dev) y cambiar de validador no toca código |
+| ¿Por qué extender `POST /needs` y no un endpoint propio? | Mezcla dos pobladores en una ruta | El cuerpo del canal es un `NeedDraftInput` más campos opcionales; el servidor deriva el origen del contexto (`ctx.organizationKind`), así la ruta no decide nada por el cliente |
+
+## Reevaluación post-diseño (Fase 1)
+
+El diseño de Fase 1 (data-model.md y contracts/) no introduce violaciones nuevas: los contratos repiten «organizationId nunca en el cuerpo», «404 indistinguible para quien no es dueño ni validador» (FR-010) y «visibilidad por defecto ecosystem, public sólo por decisión del validador» (Q2=A). Gate de constitución: **pasa**.

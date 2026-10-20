@@ -4,11 +4,11 @@
 
 **Created**: 2026-10-20
 
-**Status**: Draft
+**Status**: Ready for planning (aclaraciones cerradas 2026-10-20: Q1=A, Q2=A, Q3=A)
 
 **Input**: User description: `gobernanza/propuestas/PROPUESTA_CANAL_TERRITORIAL_2026-10-19.md` — un gestor comunal deja entrar una necesidad al flujo que ya existe, sin una segunda plataforma.
 
-Fuente del método: [github/spec-kit](https://github.com/github/spec-kit) (`/speckit.specify`). Esta spec dice qué y por qué. El cómo está en `plan.md` y no se construye hasta cerrar las tres aclaraciones.
+Fuente del método: [github/spec-kit](https://github.com/github/spec-kit) (`/speckit.specify`). Esta spec dice qué y por qué. Las tres aclaraciones (Q1, Q2, Q3) se cerraron el 2026-10-20 con la respuesta humana; el cómo está en `plan.md`.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -46,7 +46,7 @@ Quien tiene el mandato del piloto revisa el borrador, pide antecedentes si falta
 
 ### User Story 3 - El diagnóstico que ya está en planilla entra como borradores (Priority: P2)
 
-Quien valida carga un archivo con una fila por necesidad, mismas columnas que el formulario. Cada fila válida nace borrador. Una fila que se parece a otra ya ingresada (misma comuna, mismo sector, texto parecido) no se duplica: queda marcada para que una persona decida si es la misma.
+Quien valida carga un archivo con una fila por necesidad, mismas columnas que el formulario. Cada fila válida nace borrador. Una fila que coincide en comuna y sector con un borrador ya ingresado no se duplica: queda marcada como candidata a fusionar, para que una persona decida si es la misma.
 
 **Why this priority**: El diagnóstico de las 21 comunas ya está levantado. Reescribirlo a mano rompe el plazo del piloto. No sustituye al formulario.
 
@@ -55,7 +55,7 @@ Quien valida carga un archivo con una fila por necesidad, mismas columnas que el
 **Acceptance Scenarios**:
 
 1. **Given** una plantilla con las columnas del formulario, **When** quien valida la carga, **Then** cada fila válida crea un borrador con el texto original de la fila.
-2. **Given** una fila que coincide en comuna y sector con un borrador ya existente y cuyo texto supera el umbral de parecido, **When** se carga, **Then** no se crea un segundo borrador y la fila queda como candidata a fusionar.
+2. **Given** una fila que coincide en comuna y sector con un borrador ya existente, **When** se carga, **Then** no se crea un segundo borrador y la fila queda como candidata a fusionar, a decisión humana.
 3. **Given** una fila sin comuna o sin texto, **When** se carga, **Then** esa fila se rechaza con el motivo y el resto del archivo sigue.
 
 ---
@@ -80,7 +80,7 @@ Quien observa el territorio ve agregados y fichas ya autorizadas. No crea necesi
 - Comuna que no está en el catálogo: no se crea la necesidad.
 - Texto que nombra a una persona: se guarda como lo escribió el gestor, no se publica, y el validador lo ve antes que nadie.
 - Cantidad de afectados igual a cero o ausente: no se muestra como cero en ningún agregado.
-- El gestor no tiene cuenta todavía: [NEEDS CLARIFICATION: ver FR-006].
+- El gestor no tiene cuenta todavía: fuera de esta spec. El formulario exige una cuenta ya vinculada a su organización territorial (Q1=A, FR-006); dar de alta la organización y la membresía es un paso previo de gestión de la plataforma, no del canal.
 
 ## Requirements *(mandatory)*
 
@@ -91,9 +91,9 @@ Quien observa el territorio ve agregados y fichas ya autorizadas. No crea necesi
 - **FR-003**: El sistema MUST tratar la visibilidad marcada en el formulario como deseo. La visibilidad efectiva la fija quien valida.
 - **FR-004**: El sistema MUST nacer cada necesidad del canal en borrador y MUST usar la misma secuencia de estados que el resto de las necesidades. No hay un segundo circuito.
 - **FR-005**: El sistema MUST negar al gestor convertir el borrador o ampliar quién lo ve.
-- **FR-006**: El sistema MUST atribuir el borrador a la organización territorial [NEEDS CLARIFICATION: si el gestor entra con una cuenta ya vinculada a esa organización, o si el formulario público crea el borrador sin sesión y una persona de la plataforma asocia después la organización].
-- **FR-007**: Quien valida MUST poder admitir, pedir antecedentes o archivar, y MUST fijar la visibilidad en ese acto. [NEEDS CLARIFICATION: en el piloto, ¿esa persona es sólo UNACH-VCM, o también la Secretaría Técnica cuando tenga contrato propio?]
-- **FR-008**: El sistema MUST aceptar un archivo con las mismas columnas del formulario, crear un borrador por fila válida y no duplicar una fila parecida. [NEEDS CLARIFICATION: umbral de parecido y si la carga entra en el piloto o sólo como puente de los datos que ya están en planilla.]
+- **FR-006**: El sistema MUST atribuir el borrador a la organización territorial de la sesión del gestor: el gestor entra con una cuenta ya vinculada a esa organización, el formulario es una pantalla con sesión y el organizationId lo fija la sesión, nunca el cliente. No hay formulario anónimo ni alta de organización desde el navegador (Q1=A).
+- **FR-007**: Quien valida MUST poder admitir, pedir antecedentes o archivar, y MUST fijar la visibilidad en ese acto. En el piloto esa persona pertenece sólo a UNACH-VCM: la Secretaría Técnica no valida. La visibilidad por defecto es la de ecosistema que ya existe; el deseo marcado en el formulario no es la visibilidad vigente; público sólo si UNACH-VCM lo fija (Q2=A).
+- **FR-008**: El sistema MUST aceptar un archivo con las mismas columnas del formulario, crear un borrador por fila válida y no duplicar una fila parecida. La carga del archivo entra en esta misma spec. No hay umbral numérico de parecido: misma comuna y mismo sector dejan la fila como candidata a fusionar, una persona decide y no se crea el segundo borrador (Q3=A).
 - **FR-009**: El sistema MUST rechazar la fila o el envío inválido con el motivo, sin abortar el resto del archivo.
 - **FR-010**: Una organización que no es la dueña ni quien valida MUST recibir la misma respuesta que si la necesidad no existiera.
 - **FR-011**: Quien sólo observa MUST NOT crear, validar ni leer el contacto ni el texto cerrado.
