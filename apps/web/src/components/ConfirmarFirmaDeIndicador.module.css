@@ -1,0 +1,120 @@
+/**
+ * Confirmar la firma de un indicador (#314 G4c). Misma construcción que
+ * `ConfirmarCierreDeProyecto`, sólo con tokens. Nada se anima más allá de lo
+ * que ya hace el `Dialog` de @vt/ui.
+ *
+ * Responsive: 1440 y 1024, las piezas en dos columnas (rótulo | valor) y los
+ * botones en fila a la derecha; 390, una columna y los botones apilados a lo
+ * ancho (el `Button` de @vt/ui ya sube a 44 px bajo 768).
+ */
+
+.cabecera {
+  padding: var(--vt-space-lg);
+  border-bottom: var(--vt-border-hair) solid var(--vt-sem-border-default);
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--vt-type-h2);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+/* Recibe el foco por programa mientras se firma; el anillo no se suprime. */
+.titulo:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-space-xs);
+}
+
+.contenido {
+  padding: var(--vt-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+}
+
+.mensaje,
+.subtitulo {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  color: var(--vt-sem-text-primary);
+}
+
+.subtitulo {
+  margin-bottom: var(--vt-space-sm);
+  font-weight: 600;
+}
+
+.piezas {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-sm);
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-sunken);
+}
+
+.pieza {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) 1fr;
+  gap: var(--vt-space-md);
+  font-size: var(--vt-type-ui);
+}
+
+.pieza dt {
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+}
+
+.pieza dd {
+  margin: 0;
+  color: var(--vt-sem-text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Lo irreversible se dice con texto e icono, no sólo con el color. */
+.advertencia {
+  display: flex;
+  gap: var(--vt-space-md);
+  align-items: flex-start;
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-fb-warning-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-warning-border);
+  border-radius: var(--vt-radius-sm);
+}
+
+.icono {
+  width: var(--vt-space-lg);
+  height: var(--vt-space-lg);
+  flex-shrink: 0;
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.lista {
+  margin: 0;
+  padding-left: var(--vt-space-lg);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-fb-warning-text);
+}
+
+.acciones {
+  display: flex;
+  gap: var(--vt-space-md);
+  justify-content: flex-end;
+  padding: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-default);
+}
+
+@media (max-width: 767px) {
+  .pieza {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .acciones {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
