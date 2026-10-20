@@ -1,0 +1,126 @@
+/**
+ * Firma de indicadores (#314 G4c). Sólo tokens.
+ *
+ * Responsive: la rejilla es `auto-fill` de 20rem —tres columnas a 1440, dos a
+ * 1024, una a 390— y `min(100%, …)` evita el desborde en 390. Nada se anima:
+ * ni la entrada de las tarjetas ni el cambio de estado tras firmar.
+ */
+
+/* Contenedor del aviso: recibe el foco por programa al terminar una firma
+   (tabindex=-1, fuera de la tabulación); el anillo no se suprime. */
+.aviso {
+  margin-bottom: var(--vt-space-lg);
+}
+
+.aviso:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-space-xs);
+}
+
+.resumen {
+  margin: 0 0 var(--vt-space-md);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.rejilla {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--vt-space-lg);
+}
+
+.tarjeta {
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+  padding: var(--vt-space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vt-space-sm);
+  flex-wrap: wrap;
+}
+
+.codigo {
+  font-family: var(--vt-font-mono);
+  font-size: var(--vt-type-caption);
+  font-weight: 600;
+  color: var(--vt-sem-text-secondary);
+}
+
+.nombre {
+  margin: 0;
+  font-size: var(--vt-type-body);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.cuenta,
+.nota {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.piezas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+}
+
+/* Cada pieza: icono de FORMA distinta (círculo con marca / círculo de
+   trazos) y la palabra «escrita» o «falta», subrayada con puntos la que falta. */
+.escrita,
+.falta {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-sm);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+/* Los tonos de feedback sólo están medidos sobre su propia superficie
+   (`check-contrast.mjs`), no sobre la de la tarjeta: aquí el estado lo portan
+   la forma del icono y la palabra, con el texto en pares medidos. */
+.icono {
+  width: var(--vt-space-lg);
+  height: var(--vt-space-lg);
+  flex-shrink: 0;
+  color: var(--vt-sem-text-secondary);
+}
+
+.estadoPieza {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.falta .estadoPieza {
+  text-decoration: underline dotted;
+  text-underline-offset: var(--vt-space-xs);
+}
+
+.accion {
+  margin-top: var(--vt-space-sm);
+  display: flex;
+}
+
+@media (max-width: 767px) {
+  /* A lo ancho bajo 768: el objetivo táctil ya mide 44 px de alto por
+     `--vt-density-control`; así además se alcanza con el pulgar. */
+  .accion > * {
+    flex: 1;
+  }
+}

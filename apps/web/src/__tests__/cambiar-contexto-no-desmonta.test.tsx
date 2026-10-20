@@ -13,7 +13,8 @@
  *
  * `SessionGuard` ya lo hacía bien (`loading && !session`). Esta tabla fija que
  * todas las demás hagan lo mismo, con el universo a la vista: son las 22
- * pantallas que leen `loading` de la sesión.
+ * pantallas que leen `loading` de la sesión (23 desde #314 G4c, con
+ * `/admin/indicadores`).
  *
  * El API no responde nunca en estas pruebas (promesas que no terminan): lo que
  * se mide es qué pinta la pantalla según la SESIÓN, no según sus datos.
@@ -23,6 +24,7 @@ import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 
 import AdminDashboardPage from '@/app/(protected)/admin/dashboard/page';
+import FirmaDeIndicadoresPage from '@/app/(protected)/admin/indicadores/page';
 import AdminMembershipsPage from '@/app/(protected)/admin/memberships/page';
 import PlatformOrganizationsPage from '@/app/(protected)/admin/organizations/page';
 import PlatformAdminPage from '@/app/(protected)/admin/page';
@@ -116,6 +118,7 @@ vi.mock('@/services/api', async (o) => ({
 
 const PANTALLAS: Array<{ ruta: string; monta: () => ReactElement }> = [
   { ruta: '/admin/dashboard', monta: () => <AdminDashboardPage /> },
+  { ruta: '/admin/indicadores', monta: () => <FirmaDeIndicadoresPage /> },
   { ruta: '/admin/memberships', monta: () => <AdminMembershipsPage /> },
   { ruta: '/admin/organizations', monta: () => <PlatformOrganizationsPage /> },
   { ruta: '/admin', monta: () => <PlatformAdminPage /> },
@@ -158,8 +161,8 @@ afterEach(() => {
   globalThis.fetch = fetchOriginal;
 });
 
-it('el universo: son las 22 pantallas que leen `loading` de la sesión', () => {
-  expect(PANTALLAS).toHaveLength(22);
+it('el universo: son las 23 pantallas que leen `loading` de la sesión', () => {
+  expect(PANTALLAS).toHaveLength(23);
 });
 
 describe.each(PANTALLAS)('$ruta', ({ monta }) => {
