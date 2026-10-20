@@ -121,7 +121,18 @@ import { DESAJUSTES_CONOCIDOS } from "./pruebas/contrato-desajustes";
  *         DERIVADO de la cifra anterior; si la corrida completa imprime otra,
  *         manda la que imprima.
  */
-const VALIDADAS = 206;
+/*
+ *   207 · 19-10-2026 (#332): SUBE con una operación nueva, `GET /network/by-region`
+ *         (`getNetworkByRegion`, que #407 sacó de `GET /network`), validada con
+ *         filas por `network-http.test.ts` y `analitica-territorial-http.test.ts`.
+ *         Y vuelve a validarse `GET /indicators/definitions/{code}/comparison`
+ *         (`compareIndicatorAcrossOrganizations`): desde #407 ninguna prueba
+ *         recibía su 200 —todas pedían con una membresía común, que recibe 403— y
+ *         en `origin/main` quedaba «fuera»; ahora la piden el gobierno regional y
+ *         la plataforma con contexto, con una fila. De 218: 207 + 6 + 5. MEDIDO
+ *         en la corrida completa de la rama `claude/332-cobertura-por-rol`.
+ */
+const VALIDADAS = 207;
 
 /** Operaciones cuyo 2xx no declara JSON (descargas y 204). Lo dice el contrato; aquí sólo se fija cuántas. */
 const SIN_ESQUEMA_QUE_COMPARAR = 6;
