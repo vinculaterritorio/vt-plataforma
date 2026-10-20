@@ -6,11 +6,21 @@
  * FORCE RLS) y proyectos (`project_organization`). Lo que aquí se mide y un `tx`
  * falso no puede: que RLS acota la red al tenant —otra organización no ve la mía—,
  * porque son las políticas del motor las que lo imponen, no el servicio.
+ *
+ * El conteo territorial —`byRegion`, la coropleta— se mide en `GET
+ * /network/by-region`: desde #332 (I-11) es la analítica agregada del territorio
+ * y sólo la ve el gobierno regional con relación vigente (#355, 0112) o quien
+ * administra la plataforma. Los casos de aquí entran con una sesión de gobierno
+ * regional sembrada para la corrida (organismo `estado`, relación otorgada por
+ * la API). Quién recibe 403 está en este mismo fichero
+ * («by-region: la universidad y la empresa reciben 403»).
  */
 import "reflect-metadata";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { Test } from "@nestjs/testing";
 import type { INestApplication } from "@nestjs/common";
+import { Pool } from "pg";
+import { randomUUID } from "node:crypto";
 import { SessionService, closePool } from "@vt/auth";
 import { AppModule } from "./app.module";
 import { migradorConTenant, type MigradorConTenant } from "./pruebas/migrador-con-tenant";
@@ -25,10 +35,16 @@ import {
   ORG_AGRICOLA_LAS_VEGAS,
 } from "./mocks/mock-corpus";
 import { escucharEnLoopback } from "./pruebas/escuchar";
+import { aislarPlatformAdmin } from "./pruebas/platform-admin-aislado";
 
 const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const SID_UNACH = "5f000000-0000-4000-8000-00000000e001";
 const SID_AGRICOLA = "5f000000-0000-4000-8000-00000000e002";
+const SID_GORE = "5f000000-0000-4000-8000-00000000e003";
+const SID_ADMIN = "5f000000-0000-4000-8000-00000000e004";
+/** La frase del 403, única fuente `common/quien-observa.ts`. */
+const FRASE_DEL_TERRITORIO =
+  "Esta vista es del gobierno regional que observa su región.";
 
 interface Nodo {
   id: string;
@@ -44,10 +60,12 @@ interface Arista {
 interface Red {
   nodes: Nodo[];
   edges: Arista[];
-  byRegion: { region: string | null; total: number | null }[];
-  umbralSmallN: number;
   totalVinculos: number;
   truncado: boolean;
+}
+interface Territorio {
+  byRegion: { region: string | null; total: number | null }[];
+  umbralSmallN: number;
 }
 
 describe("GET /network: la red de vínculos del contexto", () => {
@@ -57,9 +75,19 @@ describe("GET /network: la red de vínculos del contexto", () => {
   let comunasOriginales: { id: string; cut: string | null }[] = [];
   let migrador: MigradorConTenant;
   const limpiar: { tabla: string; org: string; ids: string[] }[] = [];
+  /** El gobierno regional sembrado para medir `/network/by-region` (#332). */
+  let gore: { org: string; persona: string; identidad: string; region: string };
+  let admin: { persona: string; identidad: string };
+  let candado: Pool;
+  let restaurarPlataforma: (() => Promise<void>) | undefined;
 
-  const pedir = (sid: string) =>
-    fetch(`${baseUrl}/api/v1/network`, { headers: { cookie: `vt_sid=${sid}` } });
+  const pedir = (ruta: string, sid: string) =>
+    fetch(`${baseUrl}/api/v1${ruta}`, { headers: { cookie: `vt_sid=${sid}` } });
+  const territorio = async (sid = SID_GORE) => {
+    const res = await pedir("/network/by-region", sid);
+    expect(res.status, await res.clone().text()).toBe(200);
+    return (await res.json()) as Territorio;
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -82,6 +110,70 @@ describe("GET /network: la red de vínculos del contexto", () => {
     });
 
     migrador = migradorConTenant(ORG_UNACH, URL_MIGRADOR);
+
+    // La administración de la plataforma otorga la relación de observación —
+    // es la única que puede, y usar la API real (no un INSERT por detrás) es
+    // lo que ejercita el camino de producción.
+    gore = {
+      org: "",
+      persona: "",
+      identidad: "",
+      region: `Región GORE network-http ${Date.now().toString(36)}`,
+    };
+    gore.persona = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO person (full_name) VALUES ($1) RETURNING id`,
+        [`GORE network-http`],
+      )
+    ).rows[0]!.id;
+    gore.identidad = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO vt_identity (person_id) VALUES ($1) RETURNING id`,
+        [gore.persona],
+      )
+    ).rows[0]!.id;
+    gore.org = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO organization (legal_name, kind, region) VALUES ($1, 'estado', $2) RETURNING id`,
+        [`GORE network-http`, gore.region],
+      )
+    ).rows[0]!.id;
+    const membresiaGore = (
+      await migrador.comoOrg<{ id: string }>(
+        gore.org,
+        `INSERT INTO membership (vt_identity_id, organization_id, role) VALUES ($1, $2, 'gestor_regional') RETURNING id`,
+        [gore.identidad, gore.org],
+      )
+    ).rows[0]!.id;
+    await svc.registerFixture(SID_GORE, {
+      identityId: gore.identidad,
+      organizationId: gore.org,
+      membershipId: membresiaGore,
+      role: "gestor_regional",
+    });
+
+    const personaAdmin = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO person (full_name) VALUES ($1) RETURNING id`,
+        [`Administración network-http`],
+      )
+    ).rows[0]!.id;
+    const identidadAdmin = (
+      await migrador.sinTenant<{ id: string }>(
+        `INSERT INTO vt_identity (person_id) VALUES ($1) RETURNING id`,
+        [personaAdmin],
+      )
+    ).rows[0]!.id;
+    admin = { persona: personaAdmin, identidad: identidadAdmin };
+    candado = new Pool({ connectionString: URL_MIGRADOR, max: 1 });
+    restaurarPlataforma = await aislarPlatformAdmin(candado, [identidadAdmin]);
+    await svc.registerFixture(SID_ADMIN, { identityId: identidadAdmin });
+
+    const otorgar = await fetch(`${baseUrl}/api/v1/admin/organizations/${gore.org}/regional-observation`, {
+      method: "POST",
+      headers: { cookie: `vt_sid=${SID_ADMIN}`, "content-type": "application/json" },
+    });
+    expect(otorgar.status, await otorgar.clone().text()).toBe(201);
 
     // Región a las tres organizaciones que entran en la red (organization NO
     // lleva RLS: se leen sus nombres y regiones aunque sean de otro tenant, que
@@ -148,27 +240,73 @@ describe("GET /network: la red de vínculos del contexto", () => {
   });
 
   afterAll(async () => {
-    for (const { tabla, org, ids } of limpiar.reverse()) {
-      for (const id of ids) {
-        await migrador.comoOrg(org, `DELETE FROM ${tabla} WHERE id = $1`, [id]).catch(() => undefined);
+    try {
+      for (const { tabla, org, ids } of limpiar.reverse()) {
+        for (const id of ids) {
+          await migrador.comoOrg(org, `DELETE FROM ${tabla} WHERE id = $1`, [id]).catch(() => undefined);
+        }
+      }
+      /*
+       * Se devuelve lo que HABÍA, no un NULL: el corpus trae comunas desde el
+       * 19-09-2026 y dejarlas vacías movería el mapa para toda suite que corra
+       * después. Un `afterAll` que 'limpia' poniendo NULL no restaura: rompe.
+       */
+      for (const o of comunasOriginales) {
+        await migrador
+          .comoOrg(ORG_UNACH, `UPDATE organization SET comuna_cut = $2 WHERE id = $1`, [o.id, o.cut])
+          .catch(() => undefined);
+      }
+      if (gore?.org) {
+        // La relación no se borra por la aplicación: se revoca. Para RETIRARLA
+        // (lo que toca a un fixture), el dueño de la tabla quita el forzado,
+        // borra las de SU organización y lo repone en la MISMA transacción,
+        // bajo bloqueo exclusivo — igual que la limpieza de
+        // gobierno-regional-observa-http.test.ts (#355). El UUID se interpola
+        // (es de esta corrida) porque el protocolo simple no admite parámetros
+        // en consultas multi-sentencia.
+        await migrador.sinTenant(
+          `LOCK TABLE regional_observation IN ACCESS EXCLUSIVE MODE;
+           ALTER TABLE regional_observation NO FORCE ROW LEVEL SECURITY;
+           DELETE FROM regional_observation WHERE observer_organization_id = '${gore.org}';
+           ALTER TABLE regional_observation FORCE ROW LEVEL SECURITY;`,
+        );
+        await migrador.comoOrg(gore.org, `DELETE FROM audit_event WHERE organization_id = $1`, [gore.org]);
+        // platform_admin apunta a la identidad del fixture. Se repone la tabla
+        // ANTES de borrar esa identidad; si no, la clave foránea aborta el afterAll.
+        await restaurarPlataforma?.();
+        restaurarPlataforma = undefined;
+        // El orden lo fijan las claves foráneas: la sesión del fixture apunta a
+        // la membresión (`vt_session_active_membership_id_fkey`), así que las
+        // sesiones mueren antes que la membresía, ésta antes que la
+        // organización, y las identidades al final.
+        await migrador.sinTenant(
+          `DELETE FROM vt_session WHERE vt_identity_id IN ('${gore.identidad}', '${admin.identidad}')`,
+        );
+        await migrador.comoOrg(gore.org, `DELETE FROM membership WHERE organization_id = $1`, [gore.org]);
+        await migrador.sinTenant(`DELETE FROM organization WHERE id = $1`, [gore.org]);
+        await migrador.sinTenant(
+          `DELETE FROM vt_identity WHERE id IN ('${gore.identidad}', '${admin.identidad}')`,
+        );
+        await migrador.sinTenant(`DELETE FROM person WHERE id IN ('${gore.persona}', '${admin.persona}')`);
+      }
+    } finally {
+      try {
+        await restaurarPlataforma?.();
+      } finally {
+        const forzada = await migrador.sinTenant<{ f: boolean }>(
+          `SELECT relforcerowsecurity AS f FROM pg_class WHERE oid = 'public.regional_observation'::regclass`,
+        );
+        expect(forzada.rows[0]?.f, "regional_observation tiene que quedar FORZADA").toBe(true);
+        await candado?.end();
+        await migrador.end();
+        await app.close();
+        await closePool();
       }
     }
-    /*
-     * Se devuelve lo que HABÍA, no un NULL: el corpus trae comunas desde el
-     * 19-09-2026 y dejarlas vacías movería el mapa para toda suite que corra
-     * después. Un `afterAll` que 'limpia' poniendo NULL no restaura: rompe.
-     */
-    for (const o of comunasOriginales) {
-      await migrador
-        .comoOrg(ORG_UNACH, `UPDATE organization SET comuna_cut = $2 WHERE id = $1`, [o.id, o.cut])
-        .catch(() => undefined);
-    }
-    await app.close();
-    await closePool();
   });
 
   it("el grafo trae los nodos y las aristas de la red visible", async () => {
-    const res = await pedir(SID_UNACH);
+    const res = await pedir("/network", SID_UNACH);
     expect(res.status).toBe(200);
     const red = (await res.json()) as Red;
 
@@ -207,16 +345,17 @@ describe("GET /network: la red de vínculos del contexto", () => {
    *
    * Ahora cuenta TODAS las del directorio —ya visibles para cualquiera con
    * contexto (ADR-045), luego no abre nada— y esta prueba fija el significado
-   * nuevo: el corpus entero, no el subconjunto vinculado.
+   * nuevo: el corpus entero, no el subconjunto vinculado. Desde #332 (I-11) la
+   * lectura es con la sesión del gobierno regional: es la vista agregada del
+   * territorio, no la red del contexto.
    */
   it("byRegion cuenta el ECOSISTEMA por región, esté vinculado o no", async () => {
-    const res = await pedir(SID_UNACH);
-    const red = (await res.json()) as Red;
+    const terr = await territorio();
 
     // Biobío existe aunque su única organización (UBB) esté vinculada o no, y
     // Ñuble cuenta también a la ST, que no está en la red de UnACh.
-    expect(red.byRegion.some((r) => r.region === "Biobío")).toBe(true);
-    expect(red.byRegion.some((r) => r.region === "Ñuble")).toBe(true);
+    expect(terr.byRegion.some((r) => r.region === "Biobío")).toBe(true);
+    expect(terr.byRegion.some((r) => r.region === "Ñuble")).toBe(true);
 
     // Cada región es una del catálogo, o NULL («sin ubicar»): el texto libre
     // se canoniza en el servidor, antes de contar (#265, iteración 2).
@@ -225,10 +364,10 @@ describe("GET /network: la red de vínculos del contexto", () => {
         (r) => r.n,
       ),
     );
-    for (const c of red.byRegion) {
+    for (const c of terr.byRegion) {
       if (c.region !== null) expect(catalogo.has(c.region), String(c.region)).toBe(true);
       // Nada publicado bajo k.
-      if (c.total !== null) expect(c.total).toBeGreaterThanOrEqual(red.umbralSmallN);
+      if (c.total !== null) expect(c.total).toBeGreaterThanOrEqual(terr.umbralSmallN);
     }
   });
 
@@ -240,8 +379,8 @@ describe("GET /network: la red de vínculos del contexto", () => {
    * cualquiera de los dos sentidos, Ñuble no queda en medio.
    */
   it("byRegion va entero en orden de nombre, sin región al final; no por conteo", async () => {
-    const red = (await (await pedir(SID_UNACH)).json()) as Red;
-    const nombres = red.byRegion.map((r) => r.region);
+    const terr = await territorio();
+    const nombres = terr.byRegion.map((r) => r.region);
     const conNombre = nombres.filter((n): n is string => n !== null);
     const esperado: (string | null)[] = [...conNombre].sort((x, y) => x.localeCompare(y, "es"));
     if (nombres.includes(null)) esperado.push(null);
@@ -262,9 +401,9 @@ describe("GET /network: la red de vínculos del contexto", () => {
   it("byRegion: 4 sin número; la 5ª por texto libre suma a la MISMA celda y publica 5; 6 publica 6", async () => {
     const creadas: string[] = [];
     const losLagos = async () => {
-      const red = (await (await pedir(SID_UNACH)).json()) as Red;
-      expect(red.umbralSmallN, "k sale de common/small-n.ts").toBe(5);
-      return red.byRegion.filter((r) => r.region === "Los Lagos" || /lagos/i.test(String(r.region)));
+      const terr = await territorio();
+      expect(terr.umbralSmallN, "k sale de common/small-n.ts").toBe(5);
+      return terr.byRegion.filter((r) => r.region === "Los Lagos" || /lagos/i.test(String(r.region)));
     };
     const alta = async (i: number, comuna: string | null, region: string | null) => {
       const fila = (
@@ -321,7 +460,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
       // Otras suites pueden haber dejado organizaciones en otras regiones o sin
       // ubicar. Cada una de esas celdas recibe 5 más, así queda publicada
       // sea cual sea su tamaño, y Ñuble es la ÚNICA bajo k.
-      const antes = ((await (await pedir(SID_UNACH)).json()) as Red).byRegion;
+      const antes = (await territorio()).byRegion;
       const extras = antes
         .map((c) => c.region)
         .filter((r) => r !== "Ñuble" && r !== "Biobío" && r !== "O'Higgins");
@@ -343,9 +482,9 @@ describe("GET /network: la red de vínculos del contexto", () => {
         await alta(`ohi-${i}`, "06101");
       }
 
-      const red = (await (await pedir(SID_UNACH)).json()) as Red;
-      const celda = (r: string) => red.byRegion.find((c) => c.region === r)!.total;
-      const escondidas = red.byRegion.filter((c) => c.total === null);
+      const terr = await territorio();
+      const celda = (r: string) => terr.byRegion.find((c) => c.region === r)!.total;
+      const escondidas = terr.byRegion.filter((c) => c.total === null);
       expect(celda("Ñuble"), "Ñuble tiene 3").toBeNull();
       expect(escondidas.length, "Ñuble sola la revelaría por diferencia").toBe(2);
       if (extras.length === 0) {
@@ -369,34 +508,39 @@ describe("GET /network: la red de vínculos del contexto", () => {
    * inventario de #395 (docs/architecture/INVENTARIO_SMALL_N_TOTALES_395.md).
    * `totalVinculos` cuenta aristas del tenant y `nodes` sólo las organizaciones
    * con aristas devueltas: ninguno es la suma del territorio.
+   *
+   * #332: el territorio vive en su propio endpoint —la mitad de este caso es
+   * que `/network` ya no lo lleva.
    */
-  it("byRegion: la respuesta no trae ningún campo que totalice el territorio (#395)", async () => {
-    const crudo = (await (await pedir(SID_UNACH)).json()) as Record<string, unknown>;
-    expect(Object.keys(crudo).sort()).toEqual([
-      "byRegion",
+  it("byRegion: ninguna respuesta trae un campo que totalice el territorio (#395)", async () => {
+    const grafo = (await (await pedir("/network", SID_UNACH)).json()) as Record<string, unknown>;
+    expect(Object.keys(grafo).sort()).toEqual([
       "edges",
       "nodes",
       "realzaCobertura",
       "totalVinculos",
       "truncado",
-      "umbralSmallN",
     ]);
-    expect(typeof crudo.totalVinculos).toBe("number");
-    expect(Array.isArray(crudo.nodes)).toBe(true);
+    expect(typeof grafo.totalVinculos).toBe("number");
+    expect(Array.isArray(grafo.nodes)).toBe(true);
+
+    const terr = (await territorio()) as unknown as Record<string, unknown>;
+    expect(Object.keys(terr).sort()).toEqual(["byRegion", "umbralSmallN"]);
+    expect(Array.isArray(terr.byRegion)).toBe(true);
   });
 
   it("byRegion: VT_SMALL_N_THRESHOLD=1 no rebaja k; =7 lo endurece", async () => {
     const previo = process.env.VT_SMALL_N_THRESHOLD;
     try {
       process.env.VT_SMALL_N_THRESHOLD = "1";
-      let red = (await (await pedir(SID_UNACH)).json()) as Red;
-      expect(red.umbralSmallN).toBe(5);
+      let terr = await territorio();
+      expect(terr.umbralSmallN).toBe(5);
       // Ñuble tiene 2 en el corpus: bajo 5, suprimida aunque la variable diga 1.
-      expect(red.byRegion.find((r) => r.region === "Ñuble")!.total).toBeNull();
+      expect(terr.byRegion.find((r) => r.region === "Ñuble")!.total).toBeNull();
 
       process.env.VT_SMALL_N_THRESHOLD = "7";
-      red = (await (await pedir(SID_UNACH)).json()) as Red;
-      expect(red.umbralSmallN).toBe(7);
+      terr = await territorio();
+      expect(terr.umbralSmallN).toBe(7);
     } finally {
       if (previo === undefined) delete process.env.VT_SMALL_N_THRESHOLD;
       else process.env.VT_SMALL_N_THRESHOLD = previo;
@@ -410,7 +554,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
     const antes = process.env.VT_RED_MAX_VINCULOS;
     process.env.VT_RED_MAX_VINCULOS = "1";
     try {
-      const red = (await (await pedir(SID_UNACH)).json()) as Red;
+      const red = (await (await pedir("/network", SID_UNACH)).json()) as Red;
       expect(red.totalVinculos).toBeGreaterThanOrEqual(2);
       expect(red.edges.length).toBe(1);
       expect(red.truncado).toBe(true);
@@ -424,7 +568,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
     const antes = process.env.VT_RED_MAX_VINCULOS;
     process.env.VT_RED_MAX_VINCULOS = "1000";
     try {
-      const red = (await (await pedir(SID_UNACH)).json()) as Red;
+      const red = (await (await pedir("/network", SID_UNACH)).json()) as Red;
       expect(red.truncado).toBe(false);
       expect(red.edges.length).toBe(red.totalVinculos);
     } finally {
@@ -434,7 +578,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
   });
 
   it("RLS aísla: otra organización sin vínculos no ve la red de UnACh", async () => {
-    const res = await pedir(SID_AGRICOLA);
+    const res = await pedir("/network", SID_AGRICOLA);
     expect(res.status).toBe(200);
     const red = (await res.json()) as Red;
     // Agrícola no comparte convenio ni proyecto con UnACh: su red no incluye
@@ -463,9 +607,14 @@ describe("GET /network: la red de vínculos del contexto", () => {
    * revierte el día que alguien vuelva a calcular `byRegion` desde los nodos
    * «para que no diverja de lo que se pinta» — que es exactamente el motivo por
    * el que estaba así.
+   *
+   * Desde #332 el territorio se pide aparte (`GET /network/by-region`), así que
+   * el caso queda en dos mitades: la red propia sigue siendo de cualquier
+   * contexto (I-1), y el conteo territorial sigue existiendo aunque no haya ni
+   * un vínculo en TODA la plataforma —lo mide la sesión del gobierno regional.
    */
   it("SIN VÍNCULOS el territorio sigue contando: el mapa no se queda en blanco", async () => {
-    const red = (await (await pedir(SID_AGRICOLA)).json()) as Red;
+    const red = (await (await pedir("/network", SID_AGRICOLA)).json()) as Red;
 
     expect(red.edges.length, "el supuesto de este caso: no hay aristas").toBe(0);
     expect(red.nodes.length, "y por tanto tampoco nodos").toBe(0);
@@ -474,7 +623,8 @@ describe("GET /network: la red de vínculos del contexto", () => {
     // Antes se comprobaba que la SUMA cuadrara con `count(organization)`; con
     // k = 5 las celdas bajo el umbral no dicen su número, así que lo que se
     // exige es que estén las regiones con organizaciones, no que sumen.
-    expect(red.byRegion.length, "pero el territorio existe igual").toBeGreaterThan(0);
+    const terr = await territorio();
+    expect(terr.byRegion.length, "pero el territorio existe igual").toBeGreaterThan(0);
     const conComuna = (
       await migrador.query<{ n: string }>(
         `SELECT DISTINCT r.nombre_corto AS n
@@ -484,8 +634,33 @@ describe("GET /network: la red de vínculos del contexto", () => {
       )
     ).rows.map((r) => r.n);
     for (const region of conComuna) {
-      expect(red.byRegion.some((c) => c.region === region), region).toBe(true);
+      expect(terr.byRegion.some((c) => c.region === region), region).toBe(true);
     }
+  });
+
+  /*
+   * #332 (I-11) — QUIÉN VE EL TERRITORIO. La matriz completa (empresa,
+   * universidad, operador, CORFO, relación revocada, plataforma) está en
+   * analitica-territorial-http.test.ts; aquí se fija la frontera de este
+   * endpoint con las dos sesiones del corpus y la del gobierno regional.
+   */
+  it("by-region: la universidad y la empresa reciben 403 con la frase del gobierno regional", async () => {
+    for (const sid of [SID_UNACH, SID_AGRICOLA]) {
+      const res = await pedir("/network/by-region", sid);
+      expect(res.status).toBe(403);
+      const cuerpo = (await res.json()) as { error: { code: string; message: string } };
+      expect(cuerpo.error.code).toBe("VT_AUTH_FORBIDDEN");
+      expect(cuerpo.error.message).toContain(FRASE_DEL_TERRITORIO);
+    }
+    // Y la red propia sigue siendo suya (I-1): /network no se toca para nadie.
+    expect((await pedir("/network", SID_UNACH)).status).toBe(200);
+    expect((await pedir("/network", SID_AGRICOLA)).status).toBe(200);
+  });
+
+  it("by-region: el gobierno regional con relación vigente recibe el conteo", async () => {
+    const terr = await territorio();
+    expect(terr.umbralSmallN).toBeGreaterThanOrEqual(5);
+    expect(terr.byRegion.length).toBeGreaterThan(0);
   });
 
   /*
@@ -515,7 +690,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
     );
     limpiar.push({ tabla: "agreement", org: ORG_UNACH, ids: [conv.id] });
 
-    const red = (await (await pedir(SID_UNACH)).json()) as Red;
+    const red = (await (await pedir("/network", SID_UNACH)).json()) as Red;
     const par = (a: string, b: string) =>
       red.edges.some(
         (e) => (e.desde === a && e.hasta === b) || (e.desde === b && e.hasta === a),
@@ -527,7 +702,7 @@ describe("GET /network: la red de vínculos del contexto", () => {
   });
 
   it("la misma pareja no se dibuja dos veces por el mismo convenio", async () => {
-    const red = (await (await pedir(SID_UNACH)).json()) as Red;
+    const red = (await (await pedir("/network", SID_UNACH)).json()) as Red;
     const claves = red.edges.map((e) => [e.desde, e.hasta].sort().join("|") + "·" + e.tipo);
     expect(new Set(claves).size, "aristas duplicadas").toBe(claves.length);
   });

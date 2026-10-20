@@ -1,8 +1,11 @@
 /**
- * La red de vínculos del contexto — lo que alimenta el grafo y la coropleta.
+ * La red de vínculos del contexto — lo que alimenta el grafo.
  *
  * `GET /api/v1/network` ya viene acotado por RLS: es la red del ecosistema de
- * quien mira, no la del país. El front sólo la pinta.
+ * quien mira, no la del país. El conteo de organizaciones por región, de toda
+ * la plataforma, vive en `GET /api/v1/network/by-region` (#332): lo ve el
+ * gobierno regional y la administración de la plataforma. Para el resto esa
+ * ruta responde 403 y `getTerritorioDeLaRed` devuelve `null`.
  */
 import { apiClient } from "./api";
 
@@ -30,13 +33,6 @@ export interface AristaRed {
 export interface Red {
   nodes: NodoRed[];
   edges: AristaRed[];
-  /**
-   * Organizaciones por región. `total: null` = la región tiene menos de
-   * `umbralSmallN` organizaciones y el API no publica cuántas (P-16, #245).
-   */
-  byRegion: { region: string | null; total: number | null }[];
-  /** El k con el que se suprimió `byRegion`. Ausente en un API anterior a #265. */
-  umbralSmallN?: number;
   /** Total real de vínculos bajo RLS, antes del tope de /network. Opcional por
    *  compatibilidad; ausente se trata como «no recortada». */
   totalVinculos?: number;
@@ -50,6 +46,29 @@ export interface Red {
   realzaCobertura?: boolean;
 }
 
+/**
+ * Organizaciones por región de toda la plataforma. `total: null` = la región
+ * tiene menos de `umbralSmallN` organizaciones y el API no publica cuántas
+ * (P-16, #245).
+ */
+export interface TerritorioDeLaRed {
+  byRegion: { region: string | null; total: number | null }[];
+  umbralSmallN: number;
+}
+
 export function getNetwork(): Promise<Red> {
   return apiClient.get<Red>("/network");
+}
+
+/**
+ * El agregado territorial. `null` cuando la sesión no puede verlo (403): no es
+ * un fallo de la red propia, es la reserva de #332.
+ */
+export async function getTerritorioDeLaRed(): Promise<TerritorioDeLaRed | null> {
+  try {
+    return await apiClient.get<TerritorioDeLaRed>("/network/by-region");
+  } catch (e: unknown) {
+    if ((e as { status?: number }).status === 403) return null;
+    throw e;
+  }
 }

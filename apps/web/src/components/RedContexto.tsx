@@ -5,9 +5,10 @@
  * sesión: aquí vive el estado (cargando / error / datos) y los dos componentes
  * puros que lo pintan. La página sólo le pone la cabecera.
  *
- * El grafo desaparece cuando no hay vínculos —no hay nada que dibujar—, pero la
- * coropleta se queda: el país en cero también es información, y esconderla sería
- * el mismo defecto de «ausencia leída como dato» que el resto del producto evita.
+ * El grafo desaparece cuando no hay vínculos —no hay nada que dibujar—. La
+ * coropleta del país sólo se pinta si la sesión puede ver el conteo territorial
+ * (`GET /network/by-region`, #332). Si no, el panel dice que esa vista es del
+ * gobierno regional: un mapa en cero se leería como «no hay organizaciones».
  *
  * ──────────────────────────── LA COMPOSICIÓN, Y POR QUÉ SE PARECE A LA DEMO
  *
@@ -44,7 +45,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { getNetwork, type Red } from '@/services/network';
+import { getNetwork, getTerritorioDeLaRed, type Red, type TerritorioDeLaRed } from '@/services/network';
 import { GrafoVinculos } from './GrafoVinculos';
 import { CoropletaRegiones } from './CoropletaRegiones';
 import { crearCanon } from '@/lib/regionesChile';
@@ -88,6 +89,8 @@ function Lectura({
 
 export function RedContexto() {
   const [red, setRed] = useState<Red | null>(null);
+  /** `null` = la sesión no ve el agregado territorial (403). No es un error. */
+  const [territorio, setTerritorio] = useState<TerritorioDeLaRed | null>(null);
   /*
    * El catálogo del Estado, pedido al API. Las dieciséis regiones estaban
    * escritas a mano en el frontend y eran una segunda copia de la tabla
@@ -105,10 +108,15 @@ export function RedContexto() {
     (async () => {
       try {
         // Las dos a la vez: la pantalla no sirve sin ninguna de ellas.
-        const [r, cat] = await Promise.all([getNetwork(), getRegiones()]);
+        const [r, cat, terr] = await Promise.all([
+          getNetwork(),
+          getRegiones(),
+          getTerritorioDeLaRed(),
+        ]);
         if (vivo) {
           setRed(r);
           setRegiones(cat);
+          setTerritorio(terr);
         }
       } catch (e: unknown) {
         if (vivo) setError(e instanceof Error ? e.message : 'No se pudo cargar la red.');
@@ -260,16 +268,26 @@ export function RedContexto() {
               * pantalla parecen hablar de lo mismo y se contradicen a la vista.
               */}
             <p className={styles.pista}>
-              todas las de la plataforma · clic en una región
+              {territorio
+                ? 'todas las de la plataforma · clic en una región'
+                : 'el conteo del país es del gobierno regional'}
             </p>
           </header>
-          <CoropletaRegiones
-            byRegion={red.byRegion}
-            umbral={red.umbralSmallN}
-            regiones={regiones}
-            regionExterna={regionActiva}
-            onRegionHover={setRegionActiva}
-          />
+          {territorio ? (
+            <CoropletaRegiones
+              byRegion={territorio.byRegion}
+              umbral={territorio.umbralSmallN}
+              regiones={regiones}
+              regionExterna={regionActiva}
+              onRegionHover={setRegionActiva}
+            />
+          ) : (
+            <p role="status">
+              El conteo de organizaciones por región lo ve el gobierno regional que
+              observa su región, y la administración de la plataforma. Tu red de
+              vínculos está al lado.
+            </p>
+          )}
         </section>
         <section className={styles.panel} aria-labelledby="red-grafo-titulo">
           <header className={styles.panelCab}>
