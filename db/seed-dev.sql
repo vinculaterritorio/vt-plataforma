@@ -172,6 +172,18 @@ ON CONFLICT (id) DO NOTHING;
 ALTER TABLE membership ENABLE TRIGGER membership_rol_corresponde_al_tipo;
 ALTER TABLE need       ENABLE TRIGGER need_la_registra_una_empresa;
 
+-- ── Mandato del validador del piloto (#005, FR-007, Q2=A) ────────────────────
+--
+-- En el piloto valida sólo UNACH-VCM: la Secretaría Técnica no valida. El
+-- mandato es UNA FILA de `canal_validador` (0122): cambiar el validador es
+-- cambiar la fila, no el código. El seed la crea sobre la organización del
+-- corpus (…001). En producción la fila la firma la plataforma cuando se
+-- protocolice el piloto — el UUID de UNACH allá es otro y por eso esta fila
+-- NO puede vivir en la migración.
+INSERT INTO canal_validador (organization_id) VALUES
+  ('00000000-0000-4000-8000-000000000001')
+ON CONFLICT (organization_id) DO NOTHING;
+
 -- ── La otra need LITERAL del arnés (mem-db.ts:65-67): de una empresa ─────────
 -- Ésta cumple la regla y entra con el disparador encendido.
 SELECT set_config('vt.organization_id', '00000000-0000-4000-8000-000000000004', true);
