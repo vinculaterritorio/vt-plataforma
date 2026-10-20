@@ -484,10 +484,12 @@ const PIEZAS_DE_LA_FIRMA = [
 const estaEscrita = (v: unknown): boolean =>
   typeof v === "number" ? Number.isFinite(v) : String(v ?? "").trim().length > 0;
 
-const enumerar = (partes: readonly string[]): string =>
-  partes.length <= 1
-    ? (partes[0] ?? "")
-    : `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}`;
+/** «a», «a y b», «a, b y c». */
+const enumerar = (partes: readonly string[]): string => {
+  const ultima = partes.at(-1) ?? "";
+  const antes = partes.slice(0, -1);
+  return antes.length ? `${antes.join(", ")} y ${ultima}` : ultima;
+};
 
 export interface FilaComparada {
   organizationId: string;
