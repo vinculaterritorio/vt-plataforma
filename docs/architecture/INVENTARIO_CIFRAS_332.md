@@ -5,6 +5,9 @@
 **Rescate:** viene del PR #362, cerrado sin mezclar (etiqueta `rescate/pr362-lucid-gates-20261014`). El rol BI del concilio del 14-10 lo contrastó contra `main` en `487ea159`: comprobó 10 filas al azar y las 10 coinciden. Se aplicaron sus tres correcciones (§5.1 y §5.3 citan la relación de observación del acta de #355, y la brecha B-xx se sustituye por #355).
 **Rol:** BI del concilio, sin firma. P-03 está huérfana: este documento no define ninguna métrica ni decide nada. Toda fórmula citada sigue siendo `PROPUESTA` mientras P-03 no la firme. Las decisiones que hacen falta se nombran y quedan para el dueño.
 
+> **Actualizado tras #407 (19-10-2026), rama `claude/332-cobertura-por-rol`.** `byRegion` ya no viaja en `GET /network`: se sirve en `GET /network/by-region` (`network.controller.ts`, `territorioDeLaRed` en `network.service.ts`) bajo `regional.analytics.view`, igual que `GET /indicators/definitions/:code/comparison`. Las dos las ven el gobierno regional con relación de observación vigente (0112) y la administración de la plataforma con contexto; el resto recibe 403 `VT_AUTH_FORBIDDEN` (sin contexto, `VT_CONTEXT_INVALID`). La serie y el agregado ya no entregan filas de ámbito plataforma a una membresía común. Lo mide `apps/api/src/analitica-territorial-http.test.ts`. Las filas marcadas «Actualizado» lo reflejan; el resto conserva la medición de su fecha.
+
+
 > El hallazgo de #332 citaba `policy.guard.ts` «cerca de la línea 95». En `12eca87a`, `indicator.view` e `indicator.record` están en `apps/api/src/guards/policy.guard.ts:126-127`. Entre las líneas 598 y 790 no hay ninguna rama `requiredPolicy === "indicator.*"`: basta con el contexto activo (`:542-545`), y `canActivate` termina en `return true` (`:790`). El hallazgo se sostiene; solo cambió la línea.
 
 ---
@@ -102,7 +105,7 @@ Las políticas cruzadas de `need` y `challenge` (0081, 0082, 0089, 0092) **solo 
 | Pantalla | **Ninguna**. `getComparison` (`indicator-catalog.ts:135-140`) no tiene consumidores, y su comentario («Falla con 400 mientras el umbral small-N no esté fijado», `:135`) ya no describe el API: k = 5 está fijado (`indicator.service.ts:500-509`) |
 | Cifras | Valor por organización, en orden alfabético y sin ranking (`:528-532`, `ranked: false` en `:546`) |
 | Alcance real | **Organización activa, aunque se llame «entre organizaciones»**. La consulta corre bajo `withTenantContext` (`:511`), y la RLS de `indicator_measurement` solo deja ver lo propio y lo de plataforma (S-03). El `JOIN organization` (`:520`) descarta las filas de plataforma, que tienen `organization_id` NULL. Resultado: a lo sumo vuelve **una** fila, la de la propia organización. Ninguna sesión puede comparar entre instituciones hoy |
-| Política / quién | `indicator.view`: cualquier membresía activa |
+| Política / quién | **Actualizado (#407):** `regional.analytics.view` (`indicators-m10.controller.ts`, segunda llave en `compararEntreOrganizaciones`): gobierno regional con relación vigente y plataforma con contexto; el resto 403. Hasta #407, `indicator.view` |
 | Small-N | k = 5, solo endurecible (`:509`). Se ocultan las filas con `sample_size` nulo o menor que k (`:529`) y se informa `hiddenBySmallN` (`:545`) |
 | Vacío | `rows: []` con `hiddenBySmallN`. Un código inexistente da 404 (`:515`) |
 
@@ -122,13 +125,13 @@ Las políticas cruzadas de `need` y `challenge` (0081, 0082, 0089, 0092) **solo 
 |---|---|
 | Ruta API | `apps/api/src/controllers/network.controller.ts:19-25` → `redDelContexto` (`apps/api/src/modules/network/network.service.ts:246-360`) |
 | Pantalla | `apps/web/src/app/(protected)/red/page.tsx:53` → `apps/web/src/components/RedContexto.tsx`. Entrada de menú: `SideNav.tsx:236-242`, solo `hasTenant` |
-| Cifras API | `totalVinculos`, conteo (`network.service.ts:257-261`). `byRegion`, organizaciones por región (`:139-170`). `umbralSmallN` |
+| Cifras API | `totalVinculos`, conteo (`network.service.ts`). **Actualizado (#407):** `byRegion` y `umbralSmallN` ya **no** van en `GET /network`: salen de `GET /network/by-region` (`territorioDeLaRed`) |
 | Cifras calculadas en el navegador | `nOrgs`, `nVinculos`, `nConv`, `nProy`, `regionesConRed`, `masConectada` (organización con más vínculos y su grado) y `densidad` (`RedContexto.tsx:135-197`; `masConectada` se pinta en `:324-326`) |
 | Alcance | `totalVinculos`, aristas y nodos: **organización activa**, porque `agreement` y `project` aíslan por inquilino (`db/migrations/0017_convenios.sql:147`, `0012_proyectos.sql:179`). `byRegion`: **plataforma entera**, porque `organization` no tiene RLS (`network.service.ts:13-15`, `:99-101`) |
-| Política | `organization.view` (`policy.guard.ts:133`): cualquier membresía activa |
-| Quién la ve hoy | Los cuatro tipos, cualquier rol |
+| Política | `GET /network`: `organization.view`, cualquier membresía activa. **Actualizado (#407):** `GET /network/by-region`: `regional.analytics.view` |
+| Quién la ve hoy | La red propia, los cuatro tipos. **Actualizado (#407):** el conteo por región, sólo el gobierno regional con relación vigente y la plataforma con contexto; el resto recibe 403 y la pantalla lo explica |
 | Small-N | `byRegion`: k = 5, con supresión complementaria. Por debajo de k sale `total: null` (`network.service.ts:103-112`, `:139-163`). Las cifras del navegador no aplican umbral; son de la red propia |
-| Vacío | Sin vínculos: `nodes: []`, `edges: []`, `totalVinculos: 0`, y `byRegion` se calcula igual (`:289-306`). `densidad` es `null` con 0 nodos (`RedContexto.tsx:196`) |
+| Vacío | Sin vínculos: `nodes: []`, `edges: []`, `totalVinculos: 0`; el conteo de `by-region` se calcula igual. `densidad` es `null` con 0 nodos (`RedContexto.tsx`) |
 | M-xx | — Ninguna de estas cifras tiene ID |
 
 ---
@@ -274,7 +277,7 @@ Según la decisión interina I-2 (`gobernanza/DECISIONES_INTERINAS_2026-10-07.md
 | **S-01** snapshot M-03…M-12 + `porTerritorio` | Empresa, universidad y Secretaría Técnica, con cualquier rol | `indicators.controller.ts:15` (`need.view`); `policy.guard.ts:20`; menú `SideNav.tsx:338-346` sin condición de rol |
 | **S-02 / S-03 / S-04 / S-05** catálogo, agregados, serie y comparación M10 | Los cuatro tipos | `policy.guard.ts:126` sin rama de rol; `indicators-m10.controller.ts:58`, `:98`, `:117`, `:135` |
 | **S-06** registrar mediciones | Los cuatro tipos **escriben** cifras que S-03 muestra | `policy.guard.ts:127`; `IndicatorCatalog.tsx:235-255` sin condición |
-| **S-07** red y coropleta (`byRegion`, que cubre la plataforma entera) | Los cuatro tipos | `network.controller.ts:20` (`organization.view`); `SideNav.tsx:236-242` |
+| **S-07** red y coropleta (`byRegion`, que cubre la plataforma entera, en `GET /network/by-region` desde #407) | Red: los cuatro tipos. Coropleta: gobierno regional con relación vigente y plataforma | `network.controller.ts` (`organization.view` y `regional.analytics.view`); `SideNav.tsx` |
 | **S-12** consumo de IA | Los cuatro tipos, **por el API**. La pantalla ya está limitada a plataforma | `needs.controller.ts:369` (`audit.view`) frente a `admin/page.tsx:28` |
 
 **Advertencia para quien implemente la parte (b):** restringir solo `indicator.view` **no cierra S-01**, que cuelga de `need.view`. Y `need.view` no se puede restringir sin quitarle el listado de necesidades a la universidad, que la regla sí le da. S-01 necesita su propia política. Tampoco cierra S-07, que cuelga de `organization.view`, ni S-12, que cuelga de `audit.view`.

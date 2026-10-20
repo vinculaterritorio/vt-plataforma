@@ -45,6 +45,7 @@
       "apps/api/src/db/pool.ts"
     ],
     "DATABASE_MIGRATION_URL": [
+      "apps/api/src/aceptacion/arnes.ts",
       "apps/api/src/tools/aprovisionar-cuenta.ts"
     ],
     "DATABASE_POOL_IDLE_TIMEOUT_MS": [

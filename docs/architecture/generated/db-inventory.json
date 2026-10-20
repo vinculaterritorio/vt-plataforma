@@ -1,19 +1,20 @@
 {
   "summary": {
-    "tables": 73,
+    "tables": 74,
     "views": 3,
-    "columns": 676,
-    "foreign_keys": 159,
-    "fk_nullable": 69,
-    "fk_one_to_one": 2,
-    "unique_indexes": 109,
-    "check_constraints": 209,
-    "functions": 28,
+    "columns": 689,
+    "foreign_keys": 175,
+    "fk_nullable": 76,
+    "fk_one_to_one": 3,
+    "unique_indexes": 114,
+    "check_constraints": 215,
+    "functions": 59,
     "security_definer": [
-      "membership_reactivada_cierra_sustitucion"
+      "membership_reactivada_cierra_sustitucion",
+      "vt_conceder_plataforma_pendiente"
     ],
-    "triggers": 16,
-    "indexes": 210,
+    "triggers": 36,
+    "indexes": 218,
     "roles": [
       {
         "name": "postgres",
@@ -48,7 +49,7 @@
         "member_of": null
       }
     ],
-    "migrations_applied": 73,
+    "migrations_applied": 100,
     "tables_without_endpoint": 4,
     "tables_not_referenced_in_code": []
   },
@@ -147,7 +148,7 @@
       "name": "capability",
       "rls": true,
       "force": true,
-      "columns": 17,
+      "columns": 18,
       "has_org": true,
       "pk": "id",
       "indexes": 6
@@ -168,7 +169,7 @@
       "columns": 24,
       "has_org": true,
       "pk": "id",
-      "indexes": 7
+      "indexes": 8
     },
     {
       "name": "challenge_taxonomy",
@@ -183,10 +184,10 @@
       "name": "collaboration_invitation",
       "rls": true,
       "force": true,
-      "columns": 11,
+      "columns": 16,
       "has_org": true,
       "pk": "id",
-      "indexes": 4
+      "indexes": 7
     },
     {
       "name": "comuna",
@@ -222,7 +223,7 @@
       "columns": 11,
       "has_org": true,
       "pk": "id",
-      "indexes": 4
+      "indexes": 5
     },
     {
       "name": "funding_application",
@@ -253,8 +254,8 @@
     },
     {
       "name": "funding_call",
-      "rls": false,
-      "force": false,
+      "rls": true,
+      "force": true,
       "columns": 11,
       "has_org": false,
       "pk": "id",
@@ -262,8 +263,8 @@
     },
     {
       "name": "funding_instrument",
-      "rls": false,
-      "force": false,
+      "rls": true,
+      "force": true,
       "columns": 8,
       "has_org": false,
       "pk": "id",
@@ -289,8 +290,8 @@
     },
     {
       "name": "funding_source",
-      "rls": false,
-      "force": false,
+      "rls": true,
+      "force": true,
       "columns": 7,
       "has_org": false,
       "pk": "id",
@@ -546,7 +547,7 @@
       "columns": 14,
       "has_org": true,
       "pk": "id",
-      "indexes": 4
+      "indexes": 5
     },
     {
       "name": "project_member",
@@ -592,6 +593,15 @@
       "has_org": false,
       "pk": "codigo",
       "indexes": 4
+    },
+    {
+      "name": "regional_observation",
+      "rls": true,
+      "force": true,
+      "columns": 7,
+      "has_org": false,
+      "pk": "id",
+      "indexes": 2
     },
     {
       "name": "role_grant",
@@ -1462,6 +1472,13 @@
       "default": "to_tsvector('spanish'::regconfig, translate(((COALESCE(title, ''::text) || ' '::text) || COALESCE(description, ''::text)), 'ñÑ'::text, 'nN'::text))"
     },
     {
+      "table": "capability",
+      "column": "last_edited_by",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
       "table": "capability_taxonomy",
       "column": "id",
       "type": "uuid",
@@ -1773,6 +1790,41 @@
       "table": "collaboration_invitation",
       "column": "response_note",
       "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "collaboration_invitation",
+      "column": "invited_organization_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "collaboration_invitation",
+      "column": "challenge_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "collaboration_invitation",
+      "column": "capability_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "collaboration_invitation",
+      "column": "responded_side",
+      "type": "text",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "collaboration_invitation",
+      "column": "responded_by",
+      "type": "uuid",
       "nullable": true,
       "default": null
     },
@@ -4605,6 +4657,55 @@
       "default": null
     },
     {
+      "table": "regional_observation",
+      "column": "id",
+      "type": "uuid",
+      "nullable": false,
+      "default": "gen_random_uuid()"
+    },
+    {
+      "table": "regional_observation",
+      "column": "observer_organization_id",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "regional_observation",
+      "column": "region",
+      "type": "text",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "regional_observation",
+      "column": "granted_by",
+      "type": "uuid",
+      "nullable": false,
+      "default": null
+    },
+    {
+      "table": "regional_observation",
+      "column": "granted_at",
+      "type": "timestamp with time zone",
+      "nullable": false,
+      "default": "now()"
+    },
+    {
+      "table": "regional_observation",
+      "column": "revoked_by",
+      "type": "uuid",
+      "nullable": true,
+      "default": null
+    },
+    {
+      "table": "regional_observation",
+      "column": "revoked_at",
+      "type": "timestamp with time zone",
+      "nullable": true,
+      "default": null
+    },
+    {
       "table": "role_grant",
       "column": "id",
       "type": "uuid",
@@ -6597,6 +6698,17 @@
     },
     {
       "table": "capability",
+      "name": "capability_last_edited_by_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (last_edited_by) REFERENCES vt_identity(id)",
+      "cols": [
+        "last_edited_by"
+      ],
+      "ref_table": "vt_identity",
+      "on_delete": "a"
+    },
+    {
+      "table": "capability",
       "name": "capability_organization_id_fkey",
       "type": "f",
       "def": "FOREIGN KEY (organization_id) REFERENCES organization(id)",
@@ -6995,6 +7107,18 @@
     },
     {
       "table": "challenge",
+      "name": "challenge_need_misma_organizacion",
+      "type": "f",
+      "def": "FOREIGN KEY (need_id, organization_id) REFERENCES need(id, organization_id)",
+      "cols": [
+        "need_id",
+        "organization_id"
+      ],
+      "ref_table": "need",
+      "on_delete": "a"
+    },
+    {
+      "table": "challenge",
       "name": "challenge_organization_id_fkey",
       "type": "f",
       "def": "FOREIGN KEY (organization_id) REFERENCES organization(id)",
@@ -7286,6 +7410,51 @@
     },
     {
       "table": "collaboration_invitation",
+      "name": "collaboration_invitation_capability_id_not_null",
+      "type": "n",
+      "def": "NOT NULL capability_id",
+      "cols": [
+        "capability_id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_capacidad_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (capability_id) REFERENCES capability(id)",
+      "cols": [
+        "capability_id"
+      ],
+      "ref_table": "capability",
+      "on_delete": "a"
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_challenge_id_not_null",
+      "type": "n",
+      "def": "NOT NULL challenge_id",
+      "cols": [
+        "challenge_id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_desafio_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (challenge_id, organization_id) REFERENCES challenge(id, organization_id)",
+      "cols": [
+        "challenge_id",
+        "organization_id"
+      ],
+      "ref_table": "challenge",
+      "on_delete": "a"
+    },
+    {
+      "table": "collaboration_invitation",
       "name": "collaboration_invitation_expires_at_not_null",
       "type": "n",
       "def": "NOT NULL expires_at",
@@ -7319,6 +7488,28 @@
     },
     {
       "table": "collaboration_invitation",
+      "name": "collaboration_invitation_invitada_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (invited_organization_id) REFERENCES organization(id)",
+      "cols": [
+        "invited_organization_id"
+      ],
+      "ref_table": "organization",
+      "on_delete": "a"
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_invited_organization_id_not_null",
+      "type": "n",
+      "def": "NOT NULL invited_organization_id",
+      "cols": [
+        "invited_organization_id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "collaboration_invitation",
       "name": "collaboration_invitation_organization_id_fkey",
       "type": "f",
       "def": "FOREIGN KEY (organization_id) REFERENCES organization(id)",
@@ -7346,6 +7537,53 @@
       "def": "PRIMARY KEY (id)",
       "cols": [
         "id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_responded_by_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (responded_by) REFERENCES vt_identity(id)",
+      "cols": [
+        "responded_by"
+      ],
+      "ref_table": "vt_identity",
+      "on_delete": "a"
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_responded_side_check",
+      "type": "c",
+      "def": "CHECK ((responded_side = ANY (ARRAY['invitada'::text, 'quien_invita'::text])))",
+      "cols": [
+        "responded_side"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_respondida_despues_de_enviada",
+      "type": "c",
+      "def": "CHECK ((responded_at >= sent_at))",
+      "cols": [
+        "responded_at",
+        "sent_at"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_respuesta_atribuida",
+      "type": "c",
+      "def": "CHECK ((((status = ANY (ARRAY['aceptada'::text, 'rechazada'::text])) = (responded_side IS NOT NULL)) AND ((status = ANY (ARRAY['aceptada'::text, 'rechazada'::text])) = (responded_by IS NOT NULL))))",
+      "cols": [
+        "status",
+        "responded_side",
+        "responded_by"
       ],
       "ref_table": null,
       "on_delete": " "
@@ -7532,6 +7770,18 @@
     },
     {
       "table": "deliverable",
+      "name": "deliverable_evidencia_misma_organizacion",
+      "type": "f",
+      "def": "FOREIGN KEY (evidence_file_id, organization_id) REFERENCES file_asset(id, organization_id)",
+      "cols": [
+        "evidence_file_id",
+        "organization_id"
+      ],
+      "ref_table": "file_asset",
+      "on_delete": "a"
+    },
+    {
+      "table": "deliverable",
       "name": "deliverable_id_not_null",
       "type": "n",
       "def": "NOT NULL id",
@@ -7540,6 +7790,18 @@
       ],
       "ref_table": null,
       "on_delete": " "
+    },
+    {
+      "table": "deliverable",
+      "name": "deliverable_misma_organizacion_que_su_proyecto",
+      "type": "f",
+      "def": "FOREIGN KEY (project_id, organization_id) REFERENCES project(id, organization_id)",
+      "cols": [
+        "project_id",
+        "organization_id"
+      ],
+      "ref_table": "project",
+      "on_delete": "a"
     },
     {
       "table": "deliverable",
@@ -7810,6 +8072,18 @@
     },
     {
       "table": "file_asset",
+      "name": "file_asset_id_org_unica",
+      "type": "u",
+      "def": "UNIQUE (id, organization_id)",
+      "cols": [
+        "id",
+        "organization_id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "file_asset",
       "name": "file_asset_mime_type_not_null",
       "type": "n",
       "def": "NOT NULL mime_type",
@@ -7826,6 +8100,18 @@
       "def": "FOREIGN KEY (need_id) REFERENCES need(id)",
       "cols": [
         "need_id"
+      ],
+      "ref_table": "need",
+      "on_delete": "a"
+    },
+    {
+      "table": "file_asset",
+      "name": "file_asset_need_misma_organizacion",
+      "type": "f",
+      "def": "FOREIGN KEY (need_id, organization_id) REFERENCES need(id, organization_id)",
+      "cols": [
+        "need_id",
+        "organization_id"
       ],
       "ref_table": "need",
       "on_delete": "a"
@@ -8038,6 +8324,18 @@
       "def": "FOREIGN KEY (project_id) REFERENCES project(id)",
       "cols": [
         "project_id"
+      ],
+      "ref_table": "project",
+      "on_delete": "a"
+    },
+    {
+      "table": "funding_application",
+      "name": "funding_application_proyecto_misma_organizacion",
+      "type": "f",
+      "def": "FOREIGN KEY (project_id, organization_id) REFERENCES project(id, organization_id)",
+      "cols": [
+        "project_id",
+        "organization_id"
       ],
       "ref_table": "project",
       "on_delete": "a"
@@ -10879,6 +11177,18 @@
     },
     {
       "table": "match_candidate",
+      "name": "match_candidate_desafio_de_su_organizacion",
+      "type": "f",
+      "def": "FOREIGN KEY (challenge_id, organization_id) REFERENCES challenge(id, organization_id) ON DELETE CASCADE",
+      "cols": [
+        "challenge_id",
+        "organization_id"
+      ],
+      "ref_table": "challenge",
+      "on_delete": "c"
+    },
+    {
+      "table": "match_candidate",
       "name": "match_candidate_desafio_en_matching_not_null",
       "type": "n",
       "def": "NOT NULL desafio_en_matching",
@@ -12153,6 +12463,18 @@
     },
     {
       "table": "milestone",
+      "name": "milestone_misma_organizacion_que_su_proyecto",
+      "type": "f",
+      "def": "FOREIGN KEY (project_id, organization_id) REFERENCES project(id, organization_id)",
+      "cols": [
+        "project_id",
+        "organization_id"
+      ],
+      "ref_table": "project",
+      "on_delete": "a"
+    },
+    {
+      "table": "milestone",
       "name": "milestone_organization_id_fkey",
       "type": "f",
       "def": "FOREIGN KEY (organization_id) REFERENCES organization(id)",
@@ -13074,6 +13396,18 @@
     },
     {
       "table": "project",
+      "name": "project_id_org_unica",
+      "type": "u",
+      "def": "UNIQUE (id, organization_id)",
+      "cols": [
+        "id",
+        "organization_id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "project",
       "name": "project_organization_id_fkey",
       "type": "f",
       "def": "FOREIGN KEY (organization_id) REFERENCES organization(id)",
@@ -13406,6 +13740,18 @@
     },
     {
       "table": "project_risk",
+      "name": "project_risk_misma_organizacion_que_su_proyecto",
+      "type": "f",
+      "def": "FOREIGN KEY (project_id, organization_id) REFERENCES project(id, organization_id)",
+      "cols": [
+        "project_id",
+        "organization_id"
+      ],
+      "ref_table": "project",
+      "on_delete": "a"
+    },
+    {
+      "table": "project_risk",
       "name": "project_risk_organization_id_fkey",
       "type": "f",
       "def": "FOREIGN KEY (organization_id) REFERENCES organization(id)",
@@ -13669,6 +14015,140 @@
       ],
       "ref_table": null,
       "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_granted_at_not_null",
+      "type": "n",
+      "def": "NOT NULL granted_at",
+      "cols": [
+        "granted_at"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_granted_by_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (granted_by) REFERENCES vt_identity(id)",
+      "cols": [
+        "granted_by"
+      ],
+      "ref_table": "vt_identity",
+      "on_delete": "a"
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_granted_by_not_null",
+      "type": "n",
+      "def": "NOT NULL granted_by",
+      "cols": [
+        "granted_by"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_id_not_null",
+      "type": "n",
+      "def": "NOT NULL id",
+      "cols": [
+        "id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_observer_organization_id_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (observer_organization_id) REFERENCES organization(id)",
+      "cols": [
+        "observer_organization_id"
+      ],
+      "ref_table": "organization",
+      "on_delete": "a"
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_observer_organization_id_not_null",
+      "type": "n",
+      "def": "NOT NULL observer_organization_id",
+      "cols": [
+        "observer_organization_id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_pkey",
+      "type": "p",
+      "def": "PRIMARY KEY (id)",
+      "cols": [
+        "id"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_region_declarada",
+      "type": "c",
+      "def": "CHECK (((region = btrim(region)) AND ((char_length(region) >= 1) AND (char_length(region) <= 120))))",
+      "cols": [
+        "region"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_region_not_null",
+      "type": "n",
+      "def": "NOT NULL region",
+      "cols": [
+        "region"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_revocacion_completa",
+      "type": "c",
+      "def": "CHECK (((revoked_at IS NULL) = (revoked_by IS NULL)))",
+      "cols": [
+        "revoked_at",
+        "revoked_by"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_revocada_despues",
+      "type": "c",
+      "def": "CHECK (((revoked_at IS NULL) OR (revoked_at >= granted_at)))",
+      "cols": [
+        "revoked_at",
+        "granted_at"
+      ],
+      "ref_table": null,
+      "on_delete": " "
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_revoked_by_fkey",
+      "type": "f",
+      "def": "FOREIGN KEY (revoked_by) REFERENCES vt_identity(id)",
+      "cols": [
+        "revoked_by"
+      ],
+      "ref_table": "vt_identity",
+      "on_delete": "a"
     },
     {
       "table": "role_grant",
@@ -15688,6 +16168,15 @@
       "has_expr": false
     },
     {
+      "table": "challenge",
+      "index": "challenge_una_conversion_por_necesidad",
+      "cols": [
+        "need_id"
+      ],
+      "partial": false,
+      "has_expr": false
+    },
+    {
       "table": "challenge_taxonomy",
       "index": "challenge_taxonomy_pkey",
       "cols": [
@@ -15732,6 +16221,16 @@
         "subject_type",
         "subject_id",
         "field"
+      ],
+      "partial": false,
+      "has_expr": false
+    },
+    {
+      "table": "file_asset",
+      "index": "file_asset_id_org_unica",
+      "cols": [
+        "id",
+        "organization_id"
       ],
       "partial": false,
       "has_expr": false
@@ -16289,6 +16788,16 @@
     },
     {
       "table": "project",
+      "index": "project_id_org_unica",
+      "cols": [
+        "id",
+        "organization_id"
+      ],
+      "partial": false,
+      "has_expr": false
+    },
+    {
+      "table": "project",
       "index": "project_pkey",
       "cols": [
         "id"
@@ -16370,6 +16879,24 @@
         "codigo"
       ],
       "partial": false,
+      "has_expr": false
+    },
+    {
+      "table": "regional_observation",
+      "index": "regional_observation_pkey",
+      "cols": [
+        "id"
+      ],
+      "partial": false,
+      "has_expr": false
+    },
+    {
+      "table": "regional_observation",
+      "index": "regional_observation_una_vigente",
+      "cols": [
+        "observer_organization_id"
+      ],
+      "partial": true,
       "has_expr": false
     },
     {
@@ -16586,6 +17113,13 @@
       "lang": "plpgsql"
     },
     {
+      "name": "challenge_need_id_inmutable",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
       "name": "challenge_quien_revisa_solo_decide",
       "args": "",
       "secdef": false,
@@ -16607,7 +17141,49 @@
       "lang": "plpgsql"
     },
     {
+      "name": "collaboration_invitation_el_operador_dueno_no_la_reescribe",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "collaboration_invitation_la_invitada_solo_responde",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "collaboration_invitation_sella_a_quien_se_invita",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "collaboration_invitation_su_envio_lo_revisa_la_base",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
       "name": "indicator_definition_firmada_es_inmutable",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "match_candidate_el_operador_dueno_solo_decide",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "match_candidate_quien_gestiona_solo_decide",
       "args": "",
       "secdef": false,
       "volatility": "v",
@@ -16670,6 +17246,13 @@
       "lang": "plpgsql"
     },
     {
+      "name": "vt_agreement_project_proyecto_valido",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
       "name": "vt_alcance_de_plataforma",
       "args": "",
       "secdef": false,
@@ -16677,9 +17260,23 @@
       "lang": "plpgsql"
     },
     {
+      "name": "vt_capacidad_la_lee",
+      "args": "p_capability_id uuid, p_organization_id uuid",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "plpgsql"
+    },
+    {
       "name": "vt_coejecuta_con_el_inquilino",
       "args": "p_organization_id uuid",
       "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_conceder_plataforma_pendiente",
+      "args": "p_identidad uuid, p_correo text, p_correo_verificado boolean",
+      "secdef": true,
       "volatility": "v",
       "lang": "plpgsql"
     },
@@ -16698,7 +17295,21 @@
       "lang": "sql"
     },
     {
+      "name": "vt_desafio_en_matching_gestionado",
+      "args": "p_challenge_id uuid, p_organization_id uuid",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "plpgsql"
+    },
+    {
       "name": "vt_desafio_en_revision",
+      "args": "p_challenge_id uuid, p_organization_id uuid",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_desafio_publicado_del_operador_dueno",
       "args": "p_challenge_id uuid, p_organization_id uuid",
       "secdef": false,
       "volatility": "s",
@@ -16712,8 +17323,71 @@
       "lang": "plpgsql"
     },
     {
+      "name": "vt_desafios_con_invitacion_vigente",
+      "args": "",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
+    },
+    {
+      "name": "vt_empresas_cuya_necesidad_convertida_lee",
+      "args": "p_tipo_lector text",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
+    },
+    {
       "name": "vt_empresas_que_lee_la_universidad",
       "args": "",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
+    },
+    {
+      "name": "vt_empresas_que_observa",
+      "args": "",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
+    },
+    {
+      "name": "vt_file_asset_sujeto_valido",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_funding_application_item_documento_valido",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_inquilino_gestiona_el_matching",
+      "args": "",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
+    },
+    {
+      "name": "vt_inquilino_mantiene_el_catalogo_de_financiamiento",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_internship_application_cada_parte",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_invitacion_vigente",
+      "args": "p_status text, p_expires_at timestamp with time zone",
       "secdef": false,
       "volatility": "s",
       "lang": "sql"
@@ -16724,6 +17398,13 @@
       "secdef": false,
       "volatility": "v",
       "lang": "plpgsql"
+    },
+    {
+      "name": "vt_misma_region_declarada",
+      "args": "p_una text, p_otra text",
+      "secdef": false,
+      "volatility": "i",
+      "lang": "sql"
     },
     {
       "name": "vt_necesidad_convertida_que_lee_la_universidad",
@@ -16747,6 +17428,20 @@
       "lang": "plpgsql"
     },
     {
+      "name": "vt_organizacion_invitada",
+      "args": "",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
+    },
+    {
+      "name": "vt_organizaciones_cuyo_matching_gestiona",
+      "args": "",
+      "secdef": false,
+      "volatility": "s",
+      "lang": "sql"
+    },
+    {
       "name": "vt_organizaciones_en_revision",
       "args": "",
       "secdef": false,
@@ -16754,7 +17449,49 @@
       "lang": "sql"
     },
     {
+      "name": "vt_organization_la_escribe_su_duena_o_la_plataforma",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
       "name": "vt_organization_tipo_no_cambia_con_historia",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_organization_tipo_no_cambia_si_observa",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_platform_admin_sin_reclamo_nuevo",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_procedencia_need_valida",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_procesos_que_observa",
+      "args": "p_k integer",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
+    },
+    {
+      "name": "vt_regional_observation_valida",
       "args": "",
       "secdef": false,
       "volatility": "v",
@@ -16766,13 +17503,40 @@
       "secdef": false,
       "volatility": "i",
       "lang": "sql"
+    },
+    {
+      "name": "vt_sujeto_need_valido",
+      "args": "",
+      "secdef": false,
+      "volatility": "v",
+      "lang": "plpgsql"
     }
   ],
   "triggers": [
     {
+      "table": "agreement_project",
+      "name": "agreement_project_proyecto_valido",
+      "function": "vt_agreement_project_proyecto_valido"
+    },
+    {
+      "table": "ai_interaction",
+      "name": "ai_interaction_sujeto_need_valido",
+      "function": "vt_sujeto_need_valido"
+    },
+    {
+      "table": "audit_event",
+      "name": "audit_event_sujeto_need_valido",
+      "function": "vt_sujeto_need_valido"
+    },
+    {
       "table": "challenge",
       "name": "challenge_el_ciclo_lo_manda_el_motor",
       "function": "challenge_ciclo_de_vida"
+    },
+    {
+      "table": "challenge",
+      "name": "challenge_need_id_inmutable",
+      "function": "challenge_need_id_inmutable"
     },
     {
       "table": "challenge",
@@ -16790,9 +17554,69 @@
       "function": "challenge_taxonomy_no_toca_cerrado"
     },
     {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_la_invitada_solo_responde",
+      "function": "collaboration_invitation_la_invitada_solo_responde"
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_sella_a_quien_se_invita",
+      "function": "collaboration_invitation_sella_a_quien_se_invita"
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_sin_reescribir_la_del_operador_dueno",
+      "function": "collaboration_invitation_el_operador_dueno_no_la_reescribe"
+    },
+    {
+      "table": "collaboration_invitation",
+      "name": "collaboration_invitation_su_envio_lo_revisa_la_base",
+      "function": "collaboration_invitation_su_envio_lo_revisa_la_base"
+    },
+    {
+      "table": "field_origin",
+      "name": "field_origin_sujeto_need_valido",
+      "function": "vt_sujeto_need_valido"
+    },
+    {
+      "table": "file_asset",
+      "name": "file_asset_sujeto_valido",
+      "function": "vt_file_asset_sujeto_valido"
+    },
+    {
+      "table": "funding_application_item",
+      "name": "funding_application_item_documento_valido",
+      "function": "vt_funding_application_item_documento_valido"
+    },
+    {
       "table": "indicator_definition",
       "name": "indicator_definition_firmada_es_inmutable_trg",
       "function": "indicator_definition_firmada_es_inmutable"
+    },
+    {
+      "table": "internship_application",
+      "name": "internship_application_cada_parte_su_transicion",
+      "function": "vt_internship_application_cada_parte"
+    },
+    {
+      "table": "knowledge_asset",
+      "name": "knowledge_asset_procedencia_need_valida",
+      "function": "vt_procedencia_need_valida"
+    },
+    {
+      "table": "match_candidate",
+      "name": "match_candidate_el_operador_dueno_solo_decide",
+      "function": "match_candidate_el_operador_dueno_solo_decide"
+    },
+    {
+      "table": "match_candidate",
+      "name": "match_candidate_quien_gestiona_solo_decide",
+      "function": "match_candidate_quien_gestiona_solo_decide"
+    },
+    {
+      "table": "meeting",
+      "name": "meeting_sujeto_need_valido",
+      "function": "vt_sujeto_need_valido"
     },
     {
       "table": "membership",
@@ -16811,8 +17635,28 @@
     },
     {
       "table": "organization",
+      "name": "organization_la_escribe_su_duena_o_la_plataforma",
+      "function": "vt_organization_la_escribe_su_duena_o_la_plataforma"
+    },
+    {
+      "table": "organization",
       "name": "organization_tipo_no_cambia_con_historia",
       "function": "vt_organization_tipo_no_cambia_con_historia"
+    },
+    {
+      "table": "organization",
+      "name": "organization_tipo_no_cambia_si_observa",
+      "function": "vt_organization_tipo_no_cambia_si_observa"
+    },
+    {
+      "table": "platform_admin",
+      "name": "platform_admin_sin_reclamo_nuevo",
+      "function": "vt_platform_admin_sin_reclamo_nuevo"
+    },
+    {
+      "table": "regional_observation",
+      "name": "regional_observation_valida",
+      "function": "vt_regional_observation_valida"
     },
     {
       "table": "security_incident",
@@ -16924,7 +17768,7 @@
     {
       "table": "challenge",
       "grantee": "vt_app_runtime",
-      "privileges": "DELETE,INSERT,SELECT,UPDATE"
+      "privileges": "INSERT,SELECT,UPDATE"
     },
     {
       "table": "challenge_taxonomy",
@@ -17099,12 +17943,12 @@
     {
       "table": "need",
       "grantee": "vt_app_runtime",
-      "privileges": "DELETE,INSERT,SELECT,UPDATE"
+      "privileges": "SELECT"
     },
     {
       "table": "organization",
       "grantee": "vt_app_runtime",
-      "privileges": "INSERT,SELECT,UPDATE"
+      "privileges": "SELECT"
     },
     {
       "table": "organization_cobertura",
@@ -17124,7 +17968,7 @@
     {
       "table": "platform_admin",
       "grantee": "vt_app_runtime",
-      "privileges": "DELETE,INSERT,SELECT"
+      "privileges": "SELECT"
     },
     {
       "table": "platform_admin_pendiente",
@@ -17165,6 +18009,11 @@
       "table": "region",
       "grantee": "vt_app_runtime",
       "privileges": "SELECT"
+    },
+    {
+      "table": "regional_observation",
+      "grantee": "vt_app_runtime",
+      "privileges": "INSERT,SELECT"
     },
     {
       "table": "role_grant",
@@ -17349,6 +18198,7 @@
         "GET /api/v1/audit/exports",
         "GET /api/v1/audit/:subjectType/:subjectId/times",
         "POST /api/v1/capabilities",
+        "PATCH /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
         "POST /api/v1/challenges",
@@ -17383,6 +18233,7 @@
         "POST /api/v1/knowledge/assets",
         "POST /api/v1/knowledge/assets/:id/actions/publish",
         "POST /api/v1/knowledge/assets/:id/actions/retire",
+        "POST /api/v1/knowledge/assets/:id/lessons",
         "POST /api/v1/challenges/:id/candidates",
         "POST /api/v1/match-candidates/:id/actions/shortlist",
         "POST /api/v1/match-candidates/:id/actions/discard",
@@ -17403,6 +18254,8 @@
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
+        "POST /api/v1/admin/organizations/:id/regional-observation",
+        "POST /api/v1/admin/organizations/:id/regional-observation/actions/revoke",
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "GET /api/v1/mi-organizacion/datos",
         "POST /api/v1/projects",
@@ -17480,6 +18333,9 @@
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
+        "GET /api/v1/admin/organizations/:id/regional-observation",
+        "POST /api/v1/admin/organizations/:id/regional-observation",
+        "POST /api/v1/admin/organizations/:id/regional-observation/actions/revoke",
         "GET /api/v1/admin/persons/directory",
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
@@ -17501,12 +18357,17 @@
         "POST /api/v1/capabilities",
         "GET /api/v1/capabilities",
         "GET /api/v1/capabilities/:id",
+        "PATCH /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
+        "GET /api/v1/challenges",
+        "GET /api/v1/challenges/:id",
         "GET /api/v1/mis-datos-personales",
         "GET /api/v1/challenges/:id/compatible-capabilities",
         "POST /api/v1/challenges/:id/candidates",
-        "GET /api/v1/challenges/:id/candidates"
+        "GET /api/v1/challenges/:id/candidates",
+        "POST /api/v1/match-candidates/:id/actions/shortlist",
+        "POST /api/v1/match-candidates/:id/actions/invite"
       ],
       "referenced_in_code": true
     },
@@ -17517,6 +18378,7 @@
         "POST /api/v1/capabilities",
         "GET /api/v1/capabilities",
         "GET /api/v1/capabilities/:id",
+        "PATCH /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
         "GET /api/v1/capability-taxonomy",
@@ -17550,7 +18412,9 @@
         "GET /api/v1/indicators/snapshot",
         "GET /api/v1/challenges/:id/compatible-capabilities",
         "POST /api/v1/challenges/:id/candidates",
+        "POST /api/v1/challenges/:id/collaboration-invitations/actions/expire-overdue",
         "GET /api/v1/challenges/:id/candidates",
+        "POST /api/v1/collaboration-invitations/:id/actions/respond",
         "GET /api/v1/needs/:id",
         "POST /api/v1/needs/:id/actions/convert",
         "GET /api/v1/admin/metrics",
@@ -17571,6 +18435,17 @@
     {
       "table": "collaboration_invitation",
       "endpoints": [
+        "GET /api/v1/work-queue",
+        "POST /api/v1/challenges",
+        "GET /api/v1/challenges",
+        "GET /api/v1/challenges/:id",
+        "PATCH /api/v1/challenges/:id",
+        "POST /api/v1/challenges/:id/actions/submit",
+        "POST /api/v1/challenges/:id/actions/review",
+        "POST /api/v1/challenges/:id/actions/send-to-matching",
+        "POST /api/v1/challenges/:id/actions/close",
+        "PATCH /api/v1/challenges/:id/priority",
+        "POST /api/v1/challenges/:id/collaboration-invitations/actions/expire-overdue",
         "GET /api/v1/challenges/:id/candidates",
         "POST /api/v1/match-candidates/:id/actions/discard",
         "POST /api/v1/match-candidates/:id/actions/invite",
@@ -17592,12 +18467,14 @@
         "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion",
         "GET /api/v1/network",
+        "GET /api/v1/network/by-region",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
-        "PATCH /api/v1/organizations/mine",
         "PUT /api/v1/organizations/mine/cobertura",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
+        "PATCH /api/v1/admin/organizations/:id",
+        "GET /api/v1/admin/organizations/:id",
         "GET /api/v1/territorio/comunas"
       ],
       "referenced_in_code": true
@@ -17784,6 +18661,7 @@
     {
       "table": "internship_assignment",
       "endpoints": [
+        "POST /api/v1/internships/applications/:id/actions/discard",
         "POST /api/v1/internships/applications/:id/assignment",
         "GET /api/v1/internships/assignments",
         "POST /api/v1/internships/assignments/:id/checkpoints",
@@ -17851,7 +18729,8 @@
         "POST /api/v1/challenges/:id/candidates",
         "GET /api/v1/challenges/:id/candidates",
         "POST /api/v1/match-candidates/:id/actions/shortlist",
-        "POST /api/v1/match-candidates/:id/actions/discard"
+        "POST /api/v1/match-candidates/:id/actions/discard",
+        "POST /api/v1/match-candidates/:id/actions/invite"
       ],
       "referenced_in_code": true
     },
@@ -17915,6 +18794,7 @@
         "POST /api/v1/capabilities",
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
+        "POST /api/v1/internships/opportunities/:id/applications",
         "GET /api/v1/meetings",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
@@ -17970,12 +18850,15 @@
       "table": "need",
       "endpoints": [
         "GET /api/v1/search",
+        "GET /api/v1/challenges",
+        "GET /api/v1/challenges/:id",
+        "POST /api/v1/challenges/:id/actions/review",
         "POST /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents",
         "GET /api/v1/needs/:id/documents/:docId/content",
         "GET /api/v1/exports/needs.csv",
+        "GET /api/v1/exports/challenges.csv",
         "GET /api/v1/indicators/snapshot",
-        "GET /api/v1/challenges/:id/compatible-capabilities",
         "GET /api/v1/needs",
         "POST /api/v1/needs",
         "GET /api/v1/needs/:id",
@@ -18007,35 +18890,38 @@
         "POST /api/v1/capabilities",
         "GET /api/v1/capabilities",
         "GET /api/v1/capabilities/:id",
+        "PATCH /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
-        "POST /api/v1/challenges",
         "GET /api/v1/challenges",
         "GET /api/v1/challenges/:id",
-        "PATCH /api/v1/challenges/:id",
-        "POST /api/v1/challenges/:id/actions/submit",
-        "POST /api/v1/challenges/:id/actions/review",
-        "POST /api/v1/challenges/:id/actions/send-to-matching",
-        "POST /api/v1/challenges/:id/actions/close",
-        "PATCH /api/v1/challenges/:id/priority",
         "GET /api/v1/contexts",
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
+        "GET /api/v1/exports/needs.csv",
         "GET /api/v1/exports/challenges.csv",
         "POST /api/v1/funding/applications/:id/parties",
         "GET /api/v1/funding/applications/:id/parties",
         "GET /api/v1/indicators/definitions/:code/comparison",
+        "POST /api/v1/internships/opportunities",
         "GET /api/v1/internships/opportunities",
+        "POST /api/v1/internships/opportunities/:id/actions/publish",
         "POST /api/v1/internships/opportunities/:id/applications",
         "GET /api/v1/internships/opportunities/:id/applications",
         "GET /api/v1/knowledge/assets",
         "GET /api/v1/knowledge/assets/:id",
         "GET /api/v1/challenges/:id/compatible-capabilities",
+        "POST /api/v1/challenges/:id/candidates",
         "GET /api/v1/challenges/:id/candidates",
+        "POST /api/v1/match-candidates/:id/actions/shortlist",
+        "POST /api/v1/match-candidates/:id/actions/invite",
+        "POST /api/v1/collaboration-invitations/:id/actions/respond",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
+        "GET /api/v1/needs",
         "GET /api/v1/needs/:id",
         "GET /api/v1/network",
+        "GET /api/v1/network/by-region",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
         "PATCH /api/v1/organizations/mine",
@@ -18044,12 +18930,14 @@
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
         "POST /api/v1/admin/organizations/:id/actions/act-as",
+        "GET /api/v1/admin/organizations/:id/regional-observation",
         "GET /api/v1/admin/persons/directory",
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
         "POST /api/v1/admin/persons/:id/actions/reactivate",
         "GET /api/v1/admin/metrics",
         "GET /api/v1/admin/organizations/audit",
+        "GET /api/v1/admin/organizations/:id",
         "GET /api/v1/admin/memberships/audit",
         "POST /api/v1/projects/:id/organizations",
         "GET /api/v1/projects/:id/organizations",
@@ -18093,6 +18981,7 @@
         "POST /api/v1/capabilities",
         "GET /api/v1/capabilities",
         "GET /api/v1/capabilities/:id",
+        "PATCH /api/v1/capabilities/:id",
         "PATCH /api/v1/capabilities/:id/validation",
         "PATCH /api/v1/capabilities/:id/visibility",
         "GET /api/v1/capability-taxonomy",
@@ -18117,6 +19006,9 @@
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
+        "GET /api/v1/admin/organizations/:id/regional-observation",
+        "POST /api/v1/admin/organizations/:id/regional-observation",
+        "POST /api/v1/admin/organizations/:id/regional-observation/actions/revoke",
         "GET /api/v1/admin/persons/directory",
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
@@ -18137,7 +19029,6 @@
       "endpoints": [
         "POST /api/v1/contexts/actions/activate",
         "GET /api/v1/mis-datos-personales",
-        "GET /api/v1/auth/callback",
         "GET /api/v1/auth/status"
       ],
       "referenced_in_code": true
@@ -18234,11 +19125,27 @@
         "GET /api/v1/needs/:id/suggestions",
         "POST /api/v1/needs/:id/actions/apply-suggestion",
         "GET /api/v1/network",
+        "GET /api/v1/network/by-region",
         "GET /api/v1/organizations",
         "GET /api/v1/organizations/:id",
         "PUT /api/v1/organizations/mine/cobertura",
+        "GET /api/v1/admin/organizations/:id",
         "GET /api/v1/territorio/regiones",
         "GET /api/v1/territorio/comunas"
+      ],
+      "referenced_in_code": true
+    },
+    {
+      "table": "regional_observation",
+      "endpoints": [
+        "GET /api/v1/indicators/definitions/:code/series",
+        "GET /api/v1/indicators/definitions/:code/aggregate",
+        "GET /api/v1/indicators/definitions/:code/comparison",
+        "GET /api/v1/needs/:id",
+        "GET /api/v1/network/by-region",
+        "GET /api/v1/admin/organizations/:id/regional-observation",
+        "GET /api/v1/regional-observation/challenges",
+        "GET /api/v1/regional-observation/challenges/:id"
       ],
       "referenced_in_code": true
     },
@@ -18378,11 +19285,15 @@
         "POST /api/v1/admin/incidents/:id/actions/set-status",
         "POST /api/v1/indicators/definitions/:code/actions/sign",
         "GET /api/v1/indicators/snapshot",
+        "POST /api/v1/internships/opportunities/:id/applications",
         "POST /api/v1/meetings/:id/participants",
         "GET /api/v1/meetings/:id/participants",
         "POST /api/v1/admin/organizations",
         "POST /api/v1/admin/organizations/import",
         "PATCH /api/v1/admin/organizations/:id",
+        "GET /api/v1/admin/organizations/:id/regional-observation",
+        "POST /api/v1/admin/organizations/:id/regional-observation",
+        "POST /api/v1/admin/organizations/:id/regional-observation/actions/revoke",
         "GET /api/v1/admin/persons/directory",
         "POST /api/v1/admin/persons/:id/actions/assign-organization",
         "POST /api/v1/admin/persons/:id/actions/deactivate",
