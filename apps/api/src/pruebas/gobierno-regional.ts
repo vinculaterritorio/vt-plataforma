@@ -270,11 +270,13 @@ export async function sembrarGobiernoRegional(opciones: {
       }
     });
   } catch (error) {
+    // Se relanza el error de montar; si además falla la limpieza, se le añade
+    // al mensaje (ES2020 no tiene `cause`) para que ninguno de los dos se pierda.
     try {
       await limpiar();
     } catch (alLimpiar) {
-      const texto = (e: unknown) => (e instanceof Error ? e.message : String(e));
-      throw new Error(`montar el gobierno regional falló (${texto(error)}), y su limpieza también (${texto(alLimpiar)})`);
+      const texto = alLimpiar instanceof Error ? alLimpiar.message : String(alLimpiar);
+      if (error instanceof Error) error.message += ` — y su limpieza también falló: ${texto}`;
     }
     throw error;
   }
