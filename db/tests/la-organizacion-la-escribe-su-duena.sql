@@ -7,8 +7,8 @@
 --   · el alta, y el nombre legal, el tipo y la región, sólo con el alcance de
 --     plataforma verificado (`vt_alcance_de_plataforma()`, 0075);
 --   · con el inquilino, la propia organización edita el resto de su ficha
---     (sigla, correo, web, descripción, comuna) y ninguna ajena, declare el
---     alcance que declare;
+--     (sigla, correo, web, descripción; la comuna, hasta la 0115) y ninguna
+--     ajena, declare el alcance que declare;
 --   · id, ecosystem_id y created_at no los escribe la aplicación (privilegio
 --     por columna); DELETE tampoco.
 --
@@ -213,13 +213,15 @@ SELECT pg_temp.veredicto(pg_temp.escribe(:'GORE', 'observacion', :'IDENT', forma
 -- 388-P — LA PROPIA ORGANIZACIÓN EDITA SU FICHA.
 -- ===========================================================================
 \echo '388-P — la propia organización edita su ficha legítima: aceptado'
+-- Desde la 0115 (#391) la comuna es de la plataforma: la mide
+-- `la-comuna-y-la-cobertura-las-escribe-la-plataforma.sql`.
 SELECT pg_temp.veredicto(pg_temp.escribe(:'EMP_B', NULL, :'IDENT', format(
-    'UPDATE organization SET abbreviation = %L, email = %L, website = %L, description = %L, comuna_cut = %L, updated_at = now() WHERE id = %L',
-    'EB', 'contacto@empresa.cl', 'empresa.cl', 'Lo que hacemos', '08101', :'EMP_B')) = 'aceptado',
-  '388-P-1', 'sigla, correo, web, descripción, comuna y updated_at de la propia: aceptado (como PATCH /organizations/mine)',
+    'UPDATE organization SET abbreviation = %L, email = %L, website = %L, description = %L, updated_at = now() WHERE id = %L',
+    'EB', 'contacto@empresa.cl', 'empresa.cl', 'Lo que hacemos', :'EMP_B')) = 'aceptado',
+  '388-P-1', 'sigla, correo, web, descripción y updated_at de la propia: aceptado (como PATCH /organizations/mine)',
   'la propia no puede editar su ficha: ' || pg_temp.escribe(:'EMP_B', NULL, :'IDENT', format(
-    'UPDATE organization SET abbreviation = %L, email = %L, website = %L, description = %L, comuna_cut = %L, updated_at = now() WHERE id = %L',
-    'EB', 'contacto@empresa.cl', 'empresa.cl', 'Lo que hacemos', '08101', :'EMP_B'))) AS resultado;
+    'UPDATE organization SET abbreviation = %L, email = %L, website = %L, description = %L, updated_at = now() WHERE id = %L',
+    'EB', 'contacto@empresa.cl', 'empresa.cl', 'Lo que hacemos', :'EMP_B'))) AS resultado;
 SELECT pg_temp.veredicto(pg_temp.escribe(:'GORE', 'observacion', :'IDENT', format('UPDATE organization SET description = %L WHERE id = %L', 'El gobierno regional', :'GORE')) = 'aceptado',
   '388-P-2', 'la propia con un alcance declarado edita su ficha: aceptado',
   'el alcance estorba a la ficha propia: ' || pg_temp.escribe(:'GORE', 'observacion', :'IDENT', format('UPDATE organization SET description = %L WHERE id = %L', 'El gobierno regional', :'GORE'))) AS resultado;
