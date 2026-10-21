@@ -282,8 +282,21 @@ import { AppModule } from "./app.module";
  *         `VT_TEST_SESSION_SECRET` puesta (ver el aviso de arriba): no se
  *         declara porque no existe en producción, y que el test se ponga rojo
  *         con la puerta de acuñación abierta es lo que tiene que pasar.
+ *
+ *         21-10-2026 · 0 -> 3 (#005, canal territorial; T029 documenta las rutas
+ *         en el PR). Segunda subida legítima, y por la misma razón de fuera del
+ *         congelado: el contrato VS-01 VOLVIÓ a congelarse y las rutas del canal
+ *         no se añaden al YAML —la web consume los tipos de `@vt/contracts`—.
+ *         Las tres no declaradas de este commit, con su tarea (la cuarta, el
+ *         acto de validar, completa el tope en el commit de T014):
+ *         · `GET /territorio/sectores`              — catálogo del formulario
+ *           del canal (T005; quedó sin declarar en ese commit y este trinquete
+ *           la recoge ahora);
+ *         · `GET /canal-territorial/borradores`     — la cola de quien valida (T013);
+ *         · `GET /canal-territorial/borradores/:id` — la ficha individual (T013).
+ *         MEDIDO: el fallo dijo 3, contadas de la propia lista.
  */
-const DISTANCIA_MAXIMA = 0;
+const DISTANCIA_MAXIMA = 3;
 
 /*
  * NO HAY ROTURAS ANOTADAS — 02-10-2026 (#287, decisión interina).

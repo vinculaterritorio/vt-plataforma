@@ -17,8 +17,8 @@ import { MotivoDeConflicto, motivoDeConflicto } from "../../common/motivo-de-con
 import { traducirRestricciones } from "../../common/errores-pg";
 import { RESTRICCION_NECESIDAD_DE_EMPRESA } from "../../common/rol-y-tipo";
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
-import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
+import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput, type NeedValidacionInput } from "@vt/contracts";
+import { withAdmissibilityReviewContext, withCanalValidationContext, withTenantContext, type Tx } from "@vt/auth";
 import { conLecturaDeLaRegion } from "./lectura-de-la-region";
 import { esGobiernoRegional } from "../../common/actor";
 
@@ -92,6 +92,7 @@ const mandado = (input: object, clave: string): boolean =>
  * Registra un evento de negocio. `detalle` admite sólo identificadores y códigos
  * estables: nada de texto libre, correos ni nombres (data/privacidad.md §2.2, L-049).
  * Lo que no cumpla, no se escribe: se lanza.
+ *
  */
 export async function auditar(
   tx: Tx,
@@ -799,6 +800,123 @@ export const obtenerNecesidadParaLeer = async (
     if (!need) noExiste();
     return need!;
   });
+
+/*
+ * ─────────────────────────────────────────── #005 (T013–T015): el canal se
+ * valida CON MANDATO y cruza inquilinos SÓLO en la base.
+ *
+ * La cola y el acto de validar leen y escriben necesidades de CUALQUIER
+ * organización territorial. Ningún filtro por organización se escribe aquí
+ * (S-004): el alcance `canal_validacion` lo declara `withCanalValidationContext`
+ * (@vt/auth) y la base decide qué filas existen para él — función, políticas y
+ * disparador de la 0124, misma idea que la revisión de admisibilidad (0081).
+ * Tres reglas que el servicio mantiene por encima de la base:
+ *
+ *   · Sin mandato la LECTURA devuelve cola vacía (200) y la FICHA/DECISIÓN dan
+ *     el mismo 404 que «no existe» (validacion.md: la ruta de decisión es la
+ *     que 404; el guard ya niega con ese cuerpo antes de llegar aquí).
+ *   · Lo que la política SELECT no deja ver (plataforma, ajena, convertida)
+ *     responde 404 indistinguible; lo que SÍ se ve pero ya no es un borrador
+ *     pendiente responde 409: alguien decidió entre la lectura y el envío.
+ *   · La `nota` de texto libre jamás entra en la bitácora ni en logs
+ *     (data/privacidad.md §2.2); la constancia del acto es un evento propio
+ *     con detalle cerrado (bitacora/detalle.ts).
+ */
+
+/**
+ * ¿La organización del contexto tiene mandato vigente en `canal_validador`?
+ * El mandato es dato, no código (0122): esta consulta es la única puerta del
+ * servicio, y el guard la vuelve a exigir antes (policy.guard.ts, need.validate).
+ * La tabla es catálogo sin RLS: se lee tal cual, con el inquilino de la sesión.
+ */
+const tieneMandatoDelCanal = async (tx: Tx, ctx: RequestContext): Promise<boolean> =>
+  rows(
+    await tx.query(`SELECT 1 AS ok FROM canal_validador WHERE organization_id = $1 AND vigente LIMIT 1`, [
+      ctx.organizationId ?? "",
+    ]),
+  ).length > 0;
+
+/** La cola conoce dos vistas; cualquier otra cosa es un 400, no una cola vacía
+ *  que esconda la errata de quien llama (mismo criterio que `listarNecesidades`). */
+const VISTAS_DE_LA_COLA = new Set(["draft", "archivados"]);
+
+/** El WHERE de la cola: una sola política para ambas vistas, como la de arriba. */
+const statusDeLaVista = (vista: string): string => (vista === "archivados" ? "archived" : "draft");
+
+/**
+ * La ficha individual de quien valida, fila completa. El `contact_email` sale
+ * AQUÍ y sólo aquí (FR-001: PII mínima, jamás en listados). La comuna se une
+ * del catálogo como en `CON_COMUNA`; el nombre de la organización dueña sí
+ * viaja —el directorio no lleva RLS y quien valida decide sobre territorios
+ * ajenos, tiene que saber de quién habla—.
+ */
+const CONSULTA_DE_FICHA_DEL_CANAL = `SELECT n.id, n.title, n.description, n.status, n.visibility, n.sector_code,
+       n.commune_cut, c.nombre AS commune_name, n.created_at, n.desired_visibility,
+       n.contact_email, o.legal_name AS organization_name
+  FROM need n
+  LEFT JOIN comuna c ON c.cut = n.commune_cut
+  JOIN organization o ON o.id = n.organization_id`;
+
+/**
+ * La cola de quien valida (validacion.md). Ficha mínima: título, sector,
+ * comuna, fecha y el deseo del gestor como nota — NUNCA el contacto, que es
+ * sólo de la ficha individual. Sin mandato: 200 con la cola vacía.
+ */
+export const listarBorradoresDelCanal = async (
+  tx: Tx,
+  ctx: RequestContext,
+  vista: string,
+): Promise<{ items: Row[]; total: number }> => {
+  if (!VISTAS_DE_LA_COLA.has(vista)) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      `El estado "${vista}" no existe en la cola del canal. Usa draft o archivados.`,
+      [{ field: "estado" }],
+    );
+  }
+  // Sin mandato no se niega: se devuelve la cola vacía. El contrato de
+  // validación lo dice así —la lectura no filtra por parámetros lo que la
+  // identidad no puede ver— y además es la respuesta que menos dice: una
+  // negación revelaría que la ruta distingue quién pregunta.
+  if (!(await tieneMandatoDelCanal(tx, ctx))) return { items: [], total: 0 };
+  return withCanalValidationContext(tx, ctx, async (t) => {
+    const status = statusDeLaVista(vista);
+    // FIFO: la cola se trabaja de la más vieja a la más nueva. El tope de la
+    // cola es el del listado (200): son pocos borradores en el piloto y el
+    // corte se dice con `total`.
+    const items = rows(
+      await t.query(
+        `SELECT n.id, n.title, n.sector_code, n.commune_cut, c.nombre AS commune_name,
+                n.created_at, n.desired_visibility
+           FROM need n LEFT JOIN comuna c ON c.cut = n.commune_cut
+          WHERE n.status = $1
+          ORDER BY n.created_at ASC, n.id ASC
+          LIMIT ${TOPE_DEL_LISTADO}`,
+        [status],
+      ),
+    );
+    const total = rows(
+      await t.query(`SELECT count(*)::text AS n FROM need WHERE status = $1`, [status]),
+    )[0] as { n: string } | undefined;
+    return { items, total: Number(total?.n ?? 0) };
+  });
+};
+
+/**
+ * La ficha individual de quien valida: la de la cola MÁS el texto y el
+ * `contact_email` (FR-001), que jamás sale en listados ni agregados. Sin
+ * mandato, para una plataforma o para una convertida: el mismo 404 que si no
+ * existiera (FR-010) — lo decide la política SELECT de la 0124.
+ */
+export const obtenerBorradorDelCanal = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> => {
+  if (!(await tieneMandatoDelCanal(tx, ctx))) noExiste();
+  return withCanalValidationContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
+    const need = rows(await t.query(`${CONSULTA_DE_FICHA_DEL_CANAL} WHERE n.id = $1`, [id]))[0];
+    if (!need) noExiste();
+    return need!;
+  });
+};
 
 /**
  * Estados en los que la necesidad ya no es un borrador.

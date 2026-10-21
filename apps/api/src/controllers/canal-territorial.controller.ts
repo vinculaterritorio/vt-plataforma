@@ -1,0 +1,105 @@
+/**
+ * CanalTerritorialController — #005, US2 (T013, T014).
+ *
+ * Las rutas del canal territorial. Una decisión de emplazamiento, tomada antes
+ * de escribir nada y quedando aquí escrita:
+ *
+ *   · `GET /canal-territorial/borradores` y `GET /canal-territorial/borradores/:id`
+ *     llevan el prefijo propio y vivirían naturalmente en
+ *     `@Controller("canal-territorial")`.
+ *   · `POST /needs/:id/validacion` NO: su prefijo es `/needs`, que ya es de
+ *     `NeedsController`. Las opciones eran o abrir un segundo
+ *     `@Controller("needs")` aquí (la superficie `/needs` partida en dos
+ *     ficheros, y dos clases peleando por el mismo prefijo), o poner el
+ *     handler en `NeedsController` (el acto del canal viviendo lejos del canal).
+ *
+ * Se elige la tercera vía: `@Controller()` a secas, con las rutas COMPLETAS en
+ * cada método. Así las tres rutas de US2 viven en UN solo controlador, como
+ * pide tasks.md («el mismo controlador/servicio»), sin tocar la superficie de
+ * `NeedsController`. El costo —el prefijo deja de estar en el decorador de
+ * clase— se paga de una forma visible; el `politicas-cableadas` sigue viendo
+ * el router real y exigiendo su `@RequirePolicy` en cada handler.
+ *
+ * QUÉ NO HACE este controlador: decidir quién ve qué. La cola y el acto
+ * delegan en `need.service`, y lo que cada sesión lee lo decide la base — la
+ * política de la 0124 con el alcance `canal_validacion` que declara
+ * `@vt/auth` —, no un filtro por organización escrito aquí (S-004).
+ */
+import { Controller, Get, Param, Query, Req } from "@nestjs/common";
+import type { Request } from "express";
+import type { RequestContext } from "@vt/contracts";
+import * as needService from "../modules/needs/need.service";
+import { enTransaccion } from "../db/pool";
+import { RequirePolicy } from "../guards/policy.guard";
+import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
+
+type Fila = Record<string, unknown>;
+
+/**
+ * La ficha mínima de la cola (validacion.md): título, sector, comuna, fecha y
+ * el `desiredVisibility` como NOTA — el deseo del gestor, que nunca gobierna
+ * (FR-003). El `contactEmail` NO viaja en listados, jamás: es PII mínima
+ * (FR-001) y sólo sale en la ficha individual de quien valida.
+ */
+const comoBorradorDeLaCola = (fila: Fila) => ({
+  id: fila.id,
+  title: fila.title,
+  sectorCode: fila.sector_code ?? null,
+  communeCut: fila.commune_cut ?? null,
+  communeName: fila.commune_name ?? null,
+  createdAt: fila.created_at,
+  desiredVisibility: fila.desired_visibility ?? null,
+});
+
+/**
+ * La ficha individual de quien valida: la de la cola más el texto, el estado,
+ * de quién es y el contacto. Ésta es la ÚNICA respuesta del API donde el
+ * `contactEmail` de una necesidad del canal sale a otra organización, y sólo
+ * para la que tiene el mandato (0122).
+ */
+const comoBorradorDelCanal = (fila: Fila) => ({
+  ...comoBorradorDeLaCola(fila),
+  description: fila.description,
+  status: fila.status,
+  // La visibilidad VIGENTE: la que quien valida fijó al admitir. El deseo
+  // del gestor viaja aparte, como nota (`desiredVisibility`), y nunca gobierna.
+  visibility: fila.visibility,
+  organizationName: fila.organization_name ?? null,
+  contactEmail: fila.contact_email ?? null,
+});
+
+@Controller()
+export class CanalTerritorialController {
+  /**
+   * La cola de quien valida (T013, FR-007). `?estado=draft` (defecto) son los
+   * borradores pendientes del canal, de CUALQUIER organización territorial;
+   * `?estado=archivados` los que el canal archivó. Para quien no tiene mandato
+   * la respuesta es 200 con la cola vacía — el contrato de validación lo dice
+   * así: la lectura no filtra por parámetros lo que la identidad no puede ver,
+   * y la ruta de decisión es la que 404.
+   */
+  @Get("canal-territorial/borradores")
+  @RequirePolicy("need.view")
+  async cola(@Req() req: Request, @Query("estado") estado?: string) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const vista = (estado ?? "").trim() || "draft";
+    const { items, total } = await enTransaccion((tx) => needService.listarBorradoresDelCanal(tx, ctx, vista));
+    return { items: items.map(comoBorradorDeLaCola), total };
+  }
+
+  /**
+   * La ficha individual (T013): el contacto y el texto, sólo para el mandato.
+   * Para cualquier otra organización —y para lo que la política de la 0124 no
+   * deja ver: plataforma, ajena, convertida— responde el MISMO 404 que si la
+   * necesidad no existiera (FR-010).
+   */
+  @Get("canal-territorial/borradores/:id")
+  @RequirePolicy("need.view")
+  async ficha(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const fila = await enTransaccion((tx) => needService.obtenerBorradorDelCanal(tx, ctx, id));
+    return comoBorradorDelCanal(fila);
+  }
+}
