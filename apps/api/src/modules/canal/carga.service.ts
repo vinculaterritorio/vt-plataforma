@@ -1,0 +1,537 @@
+/**
+ * Servicio de la carga por archivo del canal territorial (#005, US3; T020, T021).
+ * Specs: contracts/carga.md (autoridad), spec.md FR-008/FR-009/FR-020/SC-004.
+ * DDL: migración 0125 (canal_carga, canal_carga_fila, políticas del nacimiento
+ * cruzado) sobre 0124 (alcance canal_validacion) y 0119/0120/0122.
+ *
+ * ─────────────────────────────────────────────────── POR QUÉ MÓDULO PROPIO
+ *
+ * Vive en `modules/canal/` y no en `modules/needs/` a propósito, y la decisión
+ * es de emplazamiento, no de permiso: la COLA y el ACTO de validar leen y
+ * deciden sobre necesidades ajenas, y por eso su servicio es el de needs —
+ * actúan SOBRE la entidad need. La carga es otra cosa: su objeto propio es el
+ * LOTE (canal_carga + canal_carga_fila), need sólo es donde cada fila válida
+ * termina. El parser del archivo (`carga-parser.ts`) tampoco es de needs.
+ * Quien decide qué sesión carga es la MISMA autoridad de siempre —el mandato
+ * (canal_validador, 0122), exigido por el guard `need.validate`—, y lo que la
+ * carga puede ver y escribir lo decide la base, igual que en la validación:
+ * ningún filtro por organización se escribe aquí (S-004).
+ *
+ * ──────────────────────────────────────────── EL ALTA: DUEÑA DE LA FILA, NO
+ * ──────────────────────────────────────────────────────────── DE LA SESIÓN
+ *
+ * El formulario (US1) atribuye el borrador a la organización de la SESIÓN
+ * (FR-006). La carga no puede: quien carga es la organización con mandato —la
+ * Universidad— y cada fila nace dueña de la ORGANIZACIÓN TERRITORIAL DE LA
+ * COMUNA DE LA FILA (FR-006 dice «el organizationId lo fija el servidor», y
+ * data-model.md lo concreta: la clave de resolución es
+ * `(kind='territorial', comuna_cut)`). Por eso este servicio NO reutiliza
+ * `crearNecesidad` —que atribuye por `ctx.organizationId`— sino que inserta
+ * con `organization_id` resuelto por fila. El cruce de inquilinos es el mismo
+ * problema que la 0124 resolvió para leer y decidir, y se resuelve igual: la
+ * transacción declara el alcance `canal_validacion` y la base comprueba —
+ * política INSERT `need_nace_por_la_carga_del_canal` (0125): la fila sólo
+ * entra si su dueña ES la territorial de su comuna, si la escribe la
+ * identidad de la sesión y si nace borrador privado. La regla 2 del contrato
+ * (sin territorial para la comuna → fila rechazada) la dice este servicio con
+ * su motivo, ANTES de tocar la base: un rechazo del motor saldría como 500,
+ * y esto es un dato del archivo.
+ *
+ * ───────────────────────────────────────────────────── ENSAYO Y APLICADO
+ *
+ * Ensayo por defecto, `?aplicar=1` escribe (fail-closed: sólo `1`/`true`).
+ * En ensayo la regla 4 no escribe el borrador pero sí reporta la fila como
+ * `creada` —el informe dice qué SE CREARÍA— y el lote se persiste igual
+ * (`ensayo = true`): es lo que permite `GET /imports/:id` después de un
+ * ensayo. Las candidatas se evalúan igual en ambos modos (no dependen de
+ * escribir). El informe CUADRA siempre: creadas + rechazadas + candidatas =
+ * filas (SC-004): cada fila recibe exactamente un veredicto.
+ *
+ * ───────────────────────────────────────────────────── LA BRECHA FR-016
+ *
+ * FR-016 marca `beneficiaryKind` y `urgency` como «obligatorio en el canal»,
+ * pero el formulario de US1 (ya integrado) no las pide y la enmienda 1.1
+ * llegó después. Para no inventar reglas contra lo construido, el CSV las
+ * GUARDA cuando vienen y no las exige para aceptar la fila (la regla 1 del
+ * contrato manda: comuna/texto/correo/sector). Exigirlas es decisión del
+ * dueño, no de este servicio.
+ */
+import type { Tx } from "@vt/auth";
+import { withCanalValidationContext } from "@vt/auth";
+import type { RequestContext } from "@vt/contracts";
+import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  consentimientoVerdadero,
+  leerListadoDelCanal,
+  type FilaDelListadoDelCanal,
+} from "./carga-parser";
+
+type Row = Record<string, unknown>;
+const rows = (r: unknown): Row[] => (Array.isArray(r) ? (r as Row[]) : []);
+
+/** El MISMO 404 que da RLS en la validación del canal, palabra por palabra:
+ *  para quien no tiene mandato un lote ajeno es indistinguible de uno
+ *  inexistente, y el guard (`need.validate`) ya respondió esto mismo antes. */
+const noExiste = (): never => {
+  throw new DomainError(ErrorCodes.NOT_FOUND, "La necesidad no existe o no está disponible.");
+};
+
+export type ResultadoDeLaFila = "creada" | "rechazada" | "candidata";
+export type ResolucionDeLaCandidata = "pendiente" | "fusionada" | "descartada";
+
+export interface ItemDelInformeDeLaCarga {
+  numero: number;
+  resultado: ResultadoDeLaFila;
+  motivo: string | null;
+  needId: string | null;
+  candidataDe: string | null;
+  /** Sólo aplica a las candidatas: la decisión humana es T024; al nacer,
+   *  'pendiente' (CHECK de la 0125). */
+  resolucion: ResolucionDeLaCandidata | null;
+}
+
+export interface InformeDeLaCarga {
+  importId: string;
+  ensayo: boolean;
+  filas: number;
+  creadas: number;
+  rechazadas: number;
+  candidatas: number;
+  items: ItemDelInformeDeLaCarga[];
+  /** La fila cruda por número de fila, para persistir `canal_carga_fila.columnas`. */
+  crudas: Map<number, Record<string, string>>;
+}
+
+/** El resumen del contrato (carga.md): lo que POST responde. */
+export const resumirLaCarga = (informe: InformeDeLaCarga) => ({
+  importId: informe.importId,
+  ensayo: informe.ensayo,
+  filas: informe.filas,
+  creadas: informe.creadas,
+  rechazadas: informe.rechazadas,
+  candidatas: informe.candidatas,
+});
+
+/* ─────────────────────────────────────────── Los catálogos de la validación
+ * (regla 1 del contrato). Mismos vocabularios que el data-model.md (0125). */
+const BENEFICIARIOS = ["personas", "familias", "organizaciones", "territorio"] as const;
+const URGENCIAS = ["baja", "media", "alta"] as const;
+const AMBITOS = ["urbana", "rural", "area_indigena"] as const;
+const PROGRAMAS = ["diagnostico_21_comunas", "levantamiento_propio", "otra"] as const;
+const VISIBILIDADES_DESEADAS = ["private", "ecosystem", "public"] as const;
+const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ES_CUT = /^[0-9]{5}$/;
+const TITULO_MAXIMO = 300;
+
+const vacio = (v: string | undefined): boolean => (v ?? "").trim() === "";
+
+/** Un valor opcional: ausente o vacío → null; si viene, se valida con `debe`. */
+function opcional<T>(fila: Record<string, string>, columna: string, debe: (v: string) => T | string): T | null | string {
+  const crudo = (fila[columna] ?? "").trim();
+  if (crudo === "") return null;
+  return debe(crudo);
+}
+
+const enteroNoNegativo = (v: string): number | string =>
+  /^\d+$/.test(v) ? Number(v) : "tiene que ser un número entero de cero o más";
+
+const coordenada = (v: string, min: number, max: number): number | string => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < min || n > max) return `tiene que ser un número entre ${min} y ${max}`;
+  return n;
+};
+
+interface ComunaDelCatalogo {
+  cut: string;
+  nombre: string;
+  regionCodigo: string;
+}
+
+/** Resuelve y valida UNA fila contra catálogo y forma. Devuelve el motivo del
+ *  rechazo o la fila ya tipada para el alta. No toca `need`: eso lo decide el
+ *  caller tras la deduplicación. */
+function validarFila(
+  fila: FilaDelListadoDelCanal,
+  comunas: ReadonlyMap<string, ComunaDelCatalogo>,
+  sectores: ReadonlySet<string>,
+): { motivo: string } | { comuna: ComunaDelCatalogo; valores: ValoresDeLaFila } {
+  const c = fila.columnas;
+
+  /* Regla 1 (carga.md): comuna/texto/correo/sector ausentes o fuera de
+   * catálogo → rechazada con el motivo; el resto del archivo sigue. */
+  const cut = (c.communeCut ?? "").trim();
+  if (cut === "") return { motivo: "Falta la comuna (communeCut) de la fila." };
+  if (!ES_CUT.test(cut)) {
+    return { motivo: `La comuna «${cut}» no tiene forma de código territorial: son 5 dígitos (CUT).` };
+  }
+  const comuna = comunas.get(cut);
+  if (!comuna) {
+    return { motivo: `La comuna ${cut} no está en el catálogo de comunas.` };
+  }
+
+  const region = (c.regionCode ?? "").trim();
+  if (region !== "" && region !== comuna.regionCodigo) {
+    return {
+      motivo: `La comuna ${cut} no pertenece a la región ${region}: pertenece a la ${comuna.regionCodigo}.`,
+    };
+  }
+
+  const texto = (c.description ?? "").trim();
+  if (texto === "") return { motivo: "Falta el texto del problema (description) de la fila." };
+
+  const correo = (c.contactEmail ?? "").trim();
+  if (correo === "") return { motivo: "Falta el correo de la organización (contactEmail) de la fila." };
+  if (!ES_CORREO.test(correo)) return { motivo: `El correo «${correo}» no tiene forma de correo.` };
+
+  const sector = (c.sectorCode ?? "").trim();
+  if (sector === "") return { motivo: "Falta el sector (sectorCode) de la fila." };
+  if (!sectores.has(sector)) {
+    return { motivo: `El sector «${sector}» no está en el catálogo. Los sectores son: ${[...sectores].join(", ")}.` };
+  }
+
+  /* FR-020 aplica también al archivo: sin la declaración la fila no se carga. */
+  if (!consentimientoVerdadero(c.consent)) {
+    return { motivo: "Falta el consentimiento (consent = verdadero): la declaración de la carga no está aceptada en la fila." };
+  }
+
+  const titulo = (c.title ?? "").trim();
+  if (titulo.length > TITULO_MAXIMO) {
+    return { motivo: `El título no puede pasar de ${TITULO_MAXIMO} caracteres (mide ${titulo.length}).` };
+  }
+
+  /* La brecha FR-016: se guardan cuando vienen y no se exigen. */
+  const beneficiario = opcional(c, "beneficiaryKind", (v) =>
+    (BENEFICIARIOS as readonly string[]).includes(v) ? v : `«${v}» no es un tipo de beneficiario: ${BENEFICIARIOS.join(", ")}.`,
+  );
+  if (typeof beneficiario === "string") return { motivo: `El tipo de beneficiario ${beneficiario}` };
+
+  const urgencia = opcional(c, "urgency", (v) =>
+    (URGENCIAS as readonly string[]).includes(v) ? v : `«${v}» no es una urgencia: ${URGENCIAS.join(", ")}.`,
+  );
+  if (typeof urgencia === "string") return { motivo: `La urgencia ${urgencia}` };
+
+  const ambito = opcional(c, "areaKind", (v) =>
+    (AMBITOS as readonly string[]).includes(v) ? v : `«${v}» no es un ámbito: ${AMBITOS.join(", ")}.`,
+  );
+  if (typeof ambito === "string") return { motivo: `El ámbito ${ambito}` };
+
+  const programa = opcional(c, "collectionProgram", (v) =>
+    (PROGRAMAS as readonly string[]).includes(v) ? v : `«${v}» no es un programa: ${PROGRAMAS.join(", ")}.`,
+  );
+  if (typeof programa === "string") return { motivo: `El programa de levantamiento ${programa}` };
+
+  const deseo = opcional(c, "desiredVisibility", (v) =>
+    (VISIBILIDADES_DESEADAS as readonly string[]).includes(v) ? v : `«${v}» no es una visibilidad: ${VISIBILIDADES_DESEADAS.join(", ")}.`,
+  );
+  if (typeof deseo === "string") return { motivo: `La visibilidad deseada ${deseo}` };
+
+  const estimacion = opcional(c, "estimatedBeneficiaries", enteroNoNegativo);
+  if (typeof estimacion === "string") return { motivo: `La cantidad de personas afectadas ${estimacion}.` };
+
+  /* El punto describe el LUGAR, no a una persona (FR-015): ambas coordenadas
+   * juntas o ninguna, y en rango geográfico válido (mismo CHECK de la 0125). */
+  const latCruda = (c.geoLat ?? "").trim();
+  const lngCruda = (c.geoLng ?? "").trim();
+  let geoLat: number | null = null;
+  let geoLng: number | null = null;
+  if (latCruda !== "" || lngCruda !== "") {
+    const lat = coordenada(latCruda, -90, 90);
+    if (typeof lat === "string") return { motivo: `La latitud ${lat}.` };
+    const lng = coordenada(lngCruda, -180, 180);
+    if (typeof lng === "string") return { motivo: `La longitud ${lng}.` };
+    if (latCruda === "" || lngCruda === "") {
+      return { motivo: "El punto geográfico pide latitud y longitud juntas, o ninguna de las dos." };
+    }
+    geoLat = lat;
+    geoLng = lng;
+  }
+
+  return {
+    comuna,
+    valores: {
+      titulo,
+      texto,
+      correo,
+      sector,
+      deseo,
+      estimacion,
+      beneficiario,
+      urgencia,
+      ambito,
+      programa,
+      localidad: opcional(c, "localityLabel", (v) => v),
+      contexto: opcional(c, "contextNote", (v) => v),
+      contraparte: opcional(c, "counterpartOffer", (v) => v),
+      geoLat,
+      geoLng,
+    },
+  };
+}
+
+interface ValoresDeLaFila {
+  titulo: string;
+  texto: string;
+  correo: string;
+  sector: string;
+  deseo: string | null;
+  estimacion: number | null;
+  beneficiario: string | null;
+  urgencia: string | null;
+  ambito: string | null;
+  programa: string | null;
+  localidad: string | null;
+  contexto: string | null;
+  contraparte: string | null;
+  geoLat: number | null;
+  geoLng: number | null;
+}
+
+/** Una organización territorial por comuna del archivo, con su ambigüedad:
+ *  más de una territorial para una comuna es un dato a corregir, no algo que
+ *  se resuelva eligiendo una en silencio (la atribución es la regla del canal). */
+interface TerritorialPorComuna {
+  id: string;
+  cuantas: number;
+}
+
+/**
+ * La carga (T020): lee, juzga fila a fila y —sólo con `aplicar`— escribe los
+ * borradores. El informe se persiste en canal_carga + canal_carga_fila en
+ * AMBOS modos, dentro del alcance `canal_validacion` (0124): la base decide
+ * qué se ve y quién escribe, este servicio no filtra por organización (S-004).
+ */
+export const importarDelCanal = async (
+  tx: Tx,
+  ctx: RequestContext,
+  csv: string,
+  aplicar: boolean,
+): Promise<InformeDeLaCarga> => {
+  const lectura = leerListadoDelCanal(csv);
+  /* El CSV no parsea (vacío, cabecera que no es la plantilla, tope de filas):
+   * 400 que dice el motivo —informa, no corta en silencio (carga.md). */
+  if (lectura.problemas.length > 0) {
+    throw new DomainError(ErrorCodes.VALIDATION_FAILED, lectura.problemas.join(" "));
+  }
+  if (lectura.filas.length === 0) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "El archivo está vacío: trae la cabecera pero ninguna fila de datos.",
+    );
+  }
+
+  return withCanalValidationContext(tx, ctx, async (t) => {
+    const comunas = new Map<string, ComunaDelCatalogo>(
+      rows(
+        await t.query(`SELECT cut, nombre, region_codigo AS region FROM comuna`),
+      ).map((fila) => [String(fila.cut), { cut: String(fila.cut), nombre: String(fila.nombre), regionCodigo: String(fila.region) }]),
+    );
+    const sectores = new Set<string>(rows(await t.query(`SELECT code FROM need_sector`)).map((fila) => String(fila.code)));
+
+    /* Las territoriales de las comunas que el archivo nombra, UNA consulta. */
+    const cuts = [...new Set(lectura.filas.map((f) => (f.columnas.communeCut ?? "").trim()).filter((c) => ES_CUT.test(c)))];
+    const territoriales = new Map<string, TerritorialPorComuna>();
+    for (const fila of rows(
+      await t.query(
+        `SELECT comuna_cut AS cut, count(*)::int AS cuantas, (array_agg(id ORDER BY id))[1] AS id
+           FROM organization
+          WHERE kind = 'territorial' AND comuna_cut = ANY($1::text[])
+          GROUP BY comuna_cut`,
+        [cuts],
+      ),
+    )) {
+      territoriales.set(String(fila.cut), { id: String(fila.id), cuantas: Number(fila.cuantas) });
+    }
+
+    const lote = rows(
+      await t.query(
+        `INSERT INTO canal_carga (validador_org_id, subida_por, ensayo)
+         VALUES ($1, $2, $3) RETURNING id`,
+        [ctx.organizationId ?? "", ctx.identityId, !aplicar],
+      ),
+    )[0] as { id: string } | undefined;
+    if (!lote) throw new DomainError(ErrorCodes.CONFLICT, "El lote de la carga no pudo crearse.");
+    const importId = String(lote.id);
+
+    const items: ItemDelInformeDeLaCarga[] = [];
+    const crudas = new Map<number, Record<string, string>>();
+
+    for (const fila of lectura.filas) {
+      crudas.set(fila.numero, fila.columnas);
+      const valida = validarFila(fila, comunas, sectores);
+      if ("motivo" in valida) {
+        items.push({ numero: fila.numero, resultado: "rechazada", motivo: valida.motivo, needId: null, candidataDe: null, resolucion: null });
+        continue;
+      }
+
+      /* Regla 2 (carga.md): sin organización territorial para la comuna de la
+       * fila no se crea nada —el alta de organizaciones es previa al canal
+       * (research R7), el canal jamás crea organizaciones. */
+      const territorial = territoriales.get(valida.comuna.cut);
+      if (!territorial) {
+        items.push({
+          numero: fila.numero,
+          resultado: "rechazada",
+          motivo: `No hay una organización territorial para la comuna ${valida.comuna.cut} (${valida.comuna.nombre}): el alta de organizaciones es previa al canal.`,
+          needId: null,
+          candidataDe: null,
+          resolucion: null,
+        });
+        continue;
+      }
+      if (territorial.cuantas > 1) {
+        items.push({
+          numero: fila.numero,
+          resultado: "rechazada",
+          motivo: `Hay más de una organización territorial para la comuna ${valida.comuna.cut} (${valida.comuna.nombre}): consolídala antes de cargar.`,
+          needId: null,
+          candidataDe: null,
+          resolucion: null,
+        });
+        continue;
+      }
+
+      /* Regla 3 (Q3=A): misma comuna y mismo sector que un borrador del canal
+       * de ESA organización → candidata, sin crear el segundo borrador. No hay
+       * umbral de parecido: decide una persona (T024), no un número. */
+      const existente = rows(
+        await t.query(
+          `SELECT id FROM need
+            WHERE organization_id = $1 AND commune_cut = $2 AND sector_code = $3
+              AND status = 'draft' AND origin IN ('canal_formulario', 'canal_archivo')
+            ORDER BY created_at ASC, id ASC LIMIT 1`,
+          [territorial.id, valida.comuna.cut, valida.valores.sector],
+        ),
+      )[0] as { id: string } | undefined;
+      if (existente) {
+        items.push({
+          numero: fila.numero,
+          resultado: "candidata",
+          motivo: null,
+          needId: null,
+          candidataDe: String(existente.id),
+          resolucion: null,
+        });
+        continue;
+      }
+
+      /* Regla 4: el borrador nace de la territorial de la comuna de la fila,
+       * privado, con el texto verbatim (FR-002/SC-002). En ensayo no se
+       * escribe: la fila queda `creada` y need_id vacío (reporta qué se
+       * crearía). */
+      let needId: string | null = null;
+      if (aplicar) {
+        const creada = rows(
+          await t.query(
+            `INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut,
+                               origin, desired_visibility, sector_code, contact_email, estimated_beneficiaries,
+                               area_kind, locality_label, geo_lat, geo_lng, beneficiary_kind, urgency,
+                               collection_program, context_note, counterpart_offer)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,'canal_archivo',$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+             RETURNING id`,
+            [
+              territorial.id,
+              ctx.identityId,
+              valida.valores.titulo,
+              valida.valores.texto,
+              valida.valores.texto, // original_text: el texto de la fila, tal cual
+              valida.comuna.nombre,
+              valida.comuna.cut,
+              valida.valores.deseo,
+              valida.valores.sector,
+              valida.valores.correo,
+              valida.valores.estimacion,
+              valida.valores.ambito,
+              valida.valores.localidad,
+              valida.valores.geoLat,
+              valida.valores.geoLng,
+              valida.valores.beneficiario,
+              valida.valores.urgencia,
+              valida.valores.programa,
+              valida.valores.contexto,
+              valida.valores.contraparte,
+            ],
+          ),
+        )[0] as { id: string } | undefined;
+        if (!creada) throw new DomainError(ErrorCodes.CONFLICT, "El borrador de la fila no pudo crearse.");
+        needId = String(creada.id);
+
+        /* La constancia cae en el historial de la DUEÑA (0125, mismo reparto
+         * que 0081/0124): es ella quien lee qué pasó con su borrador. Detalle
+         * cerrado: sólo identificadores, nunca texto libre ni PII. */
+        await t.query(
+          `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
+           VALUES ($1, $2, 'NeedCreated', 'need', $3, false, $4::jsonb, $5)`,
+          [territorial.id, ctx.identityId, needId, JSON.stringify({ subjectId: needId }), ctx.correlationId ?? ""],
+        );
+      }
+
+      items.push({ numero: fila.numero, resultado: "creada", motivo: null, needId, candidataDe: null, resolucion: null });
+    }
+
+    /* El informe fila a fila se persiste en ambos modos: es lo que después
+     * sirve GET /imports/:id, también para un ensayo. */
+    for (const item of items) {
+      await t.query(
+        `INSERT INTO canal_carga_fila (carga_id, numero_fila, columnas, resultado, motivo, need_id, candidata_de)
+         VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7)`,
+        [importId, item.numero, JSON.stringify(crudas.get(item.numero) ?? {}), item.resultado, item.motivo, item.needId, item.candidataDe],
+      );
+    }
+
+    return {
+      importId,
+      ensayo: !aplicar,
+      filas: items.length,
+      creadas: items.filter((i) => i.resultado === "creada").length,
+      rechazadas: items.filter((i) => i.resultado === "rechazada").length,
+      candidatas: items.filter((i) => i.resultado === "candidata").length,
+      items,
+      crudas,
+    };
+  });
+};
+
+/**
+ * El reporte persistente (T021): el lote con su informe fila a fila. Sólo lo
+ * lee quien tiene mandato, con el alcance declarado (0125): para los demás el
+ * lote no existe y la respuesta es el MISMO 404 —indistinguible—.
+ */
+export const obtenerInformeDeLaCarga = async (tx: Tx, ctx: RequestContext, id: string): Promise<InformeDeLaCarga> =>
+  withCanalValidationContext(tx, ctx, async (t) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) noExiste();
+    const lote = rows(
+      await t.query(
+        `SELECT id, ensayo FROM canal_carga WHERE id = $1`,
+        [id],
+      ),
+    )[0] as { id: string; ensayo: boolean } | undefined;
+    if (!lote) noExiste();
+
+    const filas = rows(
+      await t.query(
+        `SELECT numero_fila, resultado, motivo, need_id, candidata_de, resolucion
+           FROM canal_carga_fila WHERE carga_id = $1 ORDER BY numero_fila ASC`,
+        [id],
+      ),
+    );
+
+    const items: ItemDelInformeDeLaCarga[] = filas.map((fila) => ({
+      numero: Number(fila.numero_fila),
+      resultado: String(fila.resultado) as ResultadoDeLaFila,
+      motivo: (fila.motivo as string | null) ?? null,
+      needId: (fila.need_id as string | null) ?? null,
+      candidataDe: (fila.candidata_de as string | null) ?? null,
+      resolucion: (fila.resolucion as ResolucionDeLaCandidata | null) ?? null,
+    }));
+
+    return {
+      importId: String(lote!.id),
+      ensayo: Boolean(lote!.ensayo),
+      filas: items.length,
+      creadas: items.filter((i) => i.resultado === "creada").length,
+      rechazadas: items.filter((i) => i.resultado === "rechazada").length,
+      candidatas: items.filter((i) => i.resultado === "candidata").length,
+      items,
+      crudas: new Map(),
+    };
+  });

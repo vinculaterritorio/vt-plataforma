@@ -1,5 +1,5 @@
 /**
- * CanalTerritorialController — #005, US2 (T013, T014).
+ * CanalTerritorialController — #005, US2 (T013, T014) y US3 (T020, T021).
  *
  * Las rutas del canal territorial. Una decisión de emplazamiento, tomada antes
  * de escribir nada y quedando aquí escrita:
@@ -14,21 +14,23 @@
  *     handler en `NeedsController` (el acto del canal viviendo lejos del canal).
  *
  * Se elige la tercera vía: `@Controller()` a secas, con las rutas COMPLETAS en
- * cada método. Así las tres rutas de US2 viven en UN solo controlador, como
+ * cada método. Así las rutas de US2 y US3 viven en UN solo controlador, como
  * pide tasks.md («el mismo controlador/servicio»), sin tocar la superficie de
  * `NeedsController`. El costo —el prefijo deja de estar en el decorador de
  * clase— se paga de una forma visible; el `politicas-cableadas` sigue viendo
  * el router real y exigiendo su `@RequirePolicy` en cada handler.
  *
- * QUÉ NO HACE este controlador: decidir quién ve qué. La cola y el acto
- * delegan en `need.service`, y lo que cada sesión lee lo decide la base — la
- * política de la 0124 con el alcance `canal_validacion` que declara
- * `@vt/auth` —, no un filtro por organización escrito aquí (S-004).
+ * QUÉ NO HACE este controlador: decidir quién ve qué. La cola, el acto y la
+ * carga delegan en `need.service` y `canal/carga.service`, y lo que cada
+ * sesión lee lo decide la base — la política de la 0124 con el alcance
+ * `canal_validacion` que declara `@vt/auth`, y la 0125 para el lote—, no un
+ * filtro por organización escrito aquí (S-004).
  */
-import { Controller, Get, Post, Body, Param, Query, Req, HttpCode } from "@nestjs/common";
+import { Controller, Get, Post, Body, Param, Query, Req, HttpCode, BadRequestException } from "@nestjs/common";
 import type { Request } from "express";
 import type { RequestContext, NeedValidacionInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
+import * as cargaService from "../modules/canal/carga.service";
 import { enTransaccion } from "../db/pool";
 import { RequirePolicy } from "../guards/policy.guard";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
@@ -122,5 +124,53 @@ export class CanalTerritorialController {
     // existente, como `apply-suggestion` — no se crea nada.
     const fila = await enTransaccion((tx) => needService.validarBorradorDelCanal(tx, ctx, id, input ?? ({} as NeedValidacionInput)));
     return comoBorradorDelCanal(fila);
+  }
+
+  /**
+   * La carga por archivo (T020, FR-008, FR-009). Quien carga es la MISMA
+   * autoridad que valida —el mandato (canal_validador, 0122)—: el guard
+   * `need.validate` ya cerró la puerta antes de que este handler corra, y sin
+   * mandato responde el MISMO 404 indistinguible que en el acto de validar
+   * (carga.md dice «403 sin mandato»; el guard deliberó el 404 el 20-10 para
+   * FR-010 y se queda consistente con T013/T014 —el cuerpo es el de `noExiste`
+   * y no dice por qué no existe—).
+   *
+   * ENSAYO POR DEFECTO: sin `?aplicar=1` no se crea ningún borrador; el
+   * informe se persiste igual (0125), que es lo que después sirve el GET. Sólo
+   * `1`/`true` escriben: fail-closed, ante la duda no se escribe.
+   *
+   * El CSV entra como texto en el campo `csv` (el cuerpo JSON de esta
+   * plataforma admite 100 KB —mismo límite que la ingesta de organizaciones—,
+   * y el tope de filas de `FILAS_MAXIMAS` cabe de sobra en él). Si el archivo
+   * no parsea —vacío, cabecera que no es la plantilla, tope excedido— la
+   * respuesta es 400 con el motivo: informa, no corta en silencio.
+   *
+   * 200 y no 201, como la ingesta de organizaciones: la respuesta es un
+   * INFORME y puede describir cero creaciones.
+   */
+  @Post("canal-territorial/imports")
+  @HttpCode(200)
+  @RequirePolicy("need.validate")
+  async cargar(@Body() body: { csv?: unknown }, @Query("aplicar") aplicar: string | undefined, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const csv = typeof body?.csv === "string" ? body.csv : null;
+    if (csv === null) {
+      throw new BadRequestException({
+        error: {
+          code: "VT_VALIDATION_FAILED",
+          message:
+            "Manda el archivo en el campo `csv`, como texto. La primera línea son " +
+            "las cabeceras: communeCut, sectorCode, description, contactEmail, consent…",
+          correlationId: (req as { correlationId?: string }).correlationId || "",
+        },
+      });
+    }
+    // Sólo `1` y `true` aplican; cualquier otra cosa —incluido `?aplicar=0`—
+    // se queda en ensayo. Fail-closed: ante una duda sobre lo que quiso decir
+    // quien llamó, la respuesta correcta es no escribir.
+    const escribir = aplicar === "1" || aplicar === "true";
+    const informe = await enTransaccion((tx) => cargaService.importarDelCanal(tx, ctx, csv, escribir));
+    return cargaService.resumirLaCarga(informe);
   }
 }
