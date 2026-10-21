@@ -1,0 +1,208 @@
+/**
+ * Validación del canal territorial (#005, US2) — solo tokens semánticos, cero
+ * literales. Modelado por `nueva/page.module.css`: la misma columna, el mismo
+ * «paso» convertido en panel de dos zonas (cola · ficha).
+ */
+
+.page {
+  width: 100%;
+  /* La cola y la ficha se leen una al lado de la otra: dos medidas de formulario. */
+  max-width: calc(var(--vt-measure-form) * 2);
+}
+
+.aviso {
+  margin-bottom: var(--vt-space-lg);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  color: var(--vt-sem-fb-danger-text);
+  border-radius: var(--vt-radius-md);
+}
+
+.constancia {
+  margin: 0 0 var(--vt-space-lg);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-fb-success-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-success-border);
+  color: var(--vt-sem-fb-success-text);
+  border-radius: var(--vt-radius-md);
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--vt-space-md);
+  margin-bottom: var(--vt-space-xl);
+}
+
+.recuento {
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.contenido {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--vt-space-xl);
+  align-items: start;
+}
+
+.seccionTitulo {
+  margin: 0 0 var(--vt-space-md);
+  font-size: var(--vt-type-h2);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--vt-sem-text-primary);
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * La fila entera es el botón: el detalle vive en la misma pantalla y elegir
+ * una fila es una decisión de lectura, no una navegación. El estado «elegida»
+ * lo dice `aria-current` —quien use lector de pantalla oye cuál está abierta—
+ * y la clase dibuja el mismo estado.
+ */
+.fila {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  width: 100%;
+  padding: var(--vt-space-md);
+  text-align: left;
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+  cursor: pointer;
+}
+
+.fila:hover {
+  border-color: var(--vt-sem-border-strong);
+}
+
+.filaActiva {
+  border-color: var(--vt-sem-fb-info-border);
+  box-shadow: 0 0 0 var(--vt-border-hair) var(--vt-sem-fb-info-border);
+}
+
+.filaTitulo {
+  font-size: var(--vt-type-ui);
+  font-weight: 600;
+  color: var(--vt-sem-text-primary);
+}
+
+.filaMeta {
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.notaDeseo {
+  font-size: var(--vt-type-caption);
+  line-height: 1.5;
+  color: var(--vt-sem-text-secondary);
+}
+
+.notaDeseo strong {
+  color: var(--vt-sem-text-primary);
+}
+
+.filaAccion {
+  align-self: flex-start;
+  font-size: var(--vt-type-caption);
+  font-weight: 600;
+  color: var(--vt-sem-fb-info-text);
+}
+
+.ficha {
+  padding: var(--vt-space-xl);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.fichaMeta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--vt-space-sm) var(--vt-space-lg);
+  margin: 0 0 var(--vt-space-lg);
+}
+
+.fichaMeta dt {
+  font-size: var(--vt-type-micro);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vt-sem-text-tertiary);
+}
+
+.fichaMeta dd {
+  margin: var(--vt-space-xs) 0 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+.texto {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: var(--vt-type-ui);
+  line-height: 1.6;
+  color: var(--vt-sem-text-primary);
+  /* El texto del gestor se conserva verbatim: se respira tal cual, sin cortes. */
+  white-space: pre-wrap;
+}
+
+.contacto {
+  margin: 0 0 var(--vt-space-lg);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.actos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+  padding-top: var(--vt-space-lg);
+  border-top: var(--vt-border-hair) solid var(--vt-sem-border-default);
+}
+
+.botonesDelActo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-md);
+}
+
+.cerrada {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.sinSeleccion {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+@media (max-width: 900px) {
+  .contenido {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .ficha {
+    padding: var(--vt-space-lg);
+  }
+
+  .botonesDelActo {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

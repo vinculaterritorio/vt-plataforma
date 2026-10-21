@@ -44,6 +44,7 @@ function fuentes(dir: string): string[] {
 /** Fichero (relativo a src, con `/`) → nivel que deben llevar TODOS sus vacíos. */
 const ESPERADO: Record<string, 2 | 3> = {
   'app/(protected)/admin/organizations/page.tsx': 2, // <h1>Organizaciones</h1>
+  'app/(protected)/canal-territorial/validacion/page.tsx': 3, // <h2>Pendientes de decidir</h2>
   'app/(protected)/funding/page.tsx': 2, // PageHeader
   'app/(protected)/mi-trabajo/page.tsx': 2, // PageHeader
   'app/(protected)/organizations/page.tsx': 2, // PageHeader

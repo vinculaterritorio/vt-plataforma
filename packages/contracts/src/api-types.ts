@@ -327,6 +327,55 @@ export interface NeedValidacionInput {
   nota?: string;
 }
 
+/**
+ * La ficha MÍNIMA de la cola de validación del canal — #005, US2 (T013,
+ * FR-007; specs/005-canal-territorial/contracts/validacion.md). Espejo exacto
+ * de `comoBorradorDeLaCola` en `apps/api/src/controllers/canal-territorial.controller.ts`:
+ * título, sector, comuna, fecha y el `desiredVisibility` del gestor como NOTA —
+ * el deseo nunca gobierna (FR-003). El `contactEmail` NO viaja aquí jamás: es
+ * PII mínima (FR-001) y sólo sale en la ficha individual de quien valida.
+ */
+export interface BorradorEnColaDelCanal {
+  id: string;
+  title: string;
+  /** Código del catálogo `need_sector`; `null` si la fila no lo trae. */
+  sectorCode: string | null;
+  /** CUT de la comuna; `null` si la fila no la trae. */
+  communeCut: string | null;
+  /** Nombre oficial del catálogo; `null` sin comuna. */
+  communeName: string | null;
+  createdAt: string;
+  /**
+   * El DESEO del gestor (FR-003): nota, no visibilidad vigente. `null` cuando
+   * el gestor no marcó nada.
+   */
+  desiredVisibility: Visibility | null;
+}
+
+/** La cola de quien valida: `GET /canal-territorial/borradores` (200). */
+export interface ColaDeValidacionDelCanal {
+  items: BorradorEnColaDelCanal[];
+  total: number;
+}
+
+/**
+ * La ficha individual de quien valida — #005, US2 (T013/T014). Espejo exacto de
+ * `comoBorradorDelCanal`: la de la cola más el texto, el estado, la visibilidad
+ * VIGENTE (la que quien valida fijó al admitir), de quién es y el contacto.
+ * Ésta es la ÚNICA respuesta del API donde el `contactEmail` de una necesidad
+ * del canal sale a otra organización, y sólo para la que tiene el mandato
+ * (0122, FR-010).
+ */
+export interface BorradorDelCanal extends BorradorEnColaDelCanal {
+  description: string;
+  status: NeedStatus;
+  /** La visibilidad VIGENTE, decidida al admitir; el deseo viaja en `desiredVisibility`. */
+  visibility: Visibility;
+  organizationName: string | null;
+  /** Sólo en esta ficha, nunca en listados ni agregados (FR-001, SC-005). */
+  contactEmail: string | null;
+}
+
 /** Códigos estables del envelope de error (B3 §30-31). */
 export const ErrorCodes = {
   AUTH_REQUIRED: "VT_AUTH_REQUIRED",

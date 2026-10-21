@@ -1,5 +1,6 @@
 /**
- * Servicio del formulario del canal territorial (#005, US1).
+ * Servicio del canal territorial (#005): el formulario del gestor (US1) y la
+ * validación de quien tiene mandato (US2).
  *
  * El formulario breve del gestor: comuna de catálogo, sector, texto del
  * problema y correo de la organización (FR-001). El envío es `POST /needs` —
@@ -7,10 +8,22 @@
  * organización de la sesión (`canal_formulario` sólo para territoriales) y el
  * `organizationId` lo pone la sesión, jamás el cliente (FR-006). La página no
  * manda ni puede mandar la organización.
+ *
+ * La cola y el acto de validar (T017): `GET /canal-territorial/borradores`
+ * devuelve la cola de quien valida —para quien no tiene mandato, 200 con la
+ * cola vacía, no un 403; la LECTURA no filtra por parámetros lo que la
+ * identidad no puede ver (validacion.md)—, la ficha individual lleva el
+ * `contactEmail` y `POST /needs/:id/validacion` ejecuta los tres actos
+ * (FR-007). 404 indistinguible y 409 decidida por otro: lo decide el servidor.
  */
 
 import { apiClient } from './api';
 import type { Need, NeedVisibility } from './needs';
+import type {
+  BorradorDelCanal,
+  ColaDeValidacionDelCanal,
+  NeedValidacionInput,
+} from '@vt/contracts';
 
 /** Lo que el formulario del canal exige para poder enviarse (FR-001, FR-020). */
 export interface EnvioDelCanal {
@@ -39,4 +52,56 @@ export function crearNecesidadDelCanal(
   idempotencyKey: string,
 ): Promise<Need> {
   return apiClient.postConIdempotencia<Need>('/needs', envio, idempotencyKey);
+}
+
+/* ─────────────────────────────── #005, US2 (T013–T017): la validación.
+ * Lo que cada sesión lee lo decide la base (canal_validador, 0122; el alcance
+ * canal_validacion, 0124), no este cliente: sin mandato la cola viene vacía
+ * y el acto da 404 indistinguible. La web sólo habla por `apiClient`, igual
+ * que el resto de los servicios.
+ */
+
+/**
+ * Las dos vistas de la cola (validacion.md): `draft` son los pendientes,
+ * `archivados` los que el canal archivó. Cualquier otra cosa la rechaza el
+ * servidor con 400 — aquí la firma lo impide antes.
+ */
+export type VistaDeLaColaDelCanal = 'draft' | 'archivados';
+
+/**
+ * La cola de quien valida (FR-007). `estado` va como `?estado=`; el defecto
+ * del servidor es `draft`, y se manda igual para que la URL se lea entera.
+ */
+export function listarColaDelCanal(
+  estado: VistaDeLaColaDelCanal,
+): Promise<ColaDeValidacionDelCanal> {
+  return apiClient.get<ColaDeValidacionDelCanal>(
+    `/canal-territorial/borradores?estado=${estado}`,
+  );
+}
+
+/**
+ * La ficha individual: el texto completo y el `contactEmail` (FR-001), que
+ * jamás viaja en listados. Para quien no tiene mandato —o para lo que la
+ * política no deja ver— el MISMO 404 que si no existiera (FR-010).
+ */
+export function obtenerBorradorDelCanal(id: string): Promise<BorradorDelCanal> {
+  return apiClient.get<BorradorDelCanal>(`/canal-territorial/borradores/${id}`);
+}
+
+/** Las tres acciones del acto (T014). El servidor valida el vocabulario. */
+export type AccionDeValidacion = 'admitir' | 'pedir_antecedentes' | 'archivar';
+
+/**
+ * El acto de validar (FR-007): `admitir` (con la visibilidad decidida; el
+ * defecto `ecosystem` lo pone quien llama al arrancar el selector en
+ * «Del ecosistema», y `public`/`private` sólo llegan si se eligen),
+ * `pedir_antecedentes` (el borrador sigue pendiente) y `archivar`. 409 si
+ * otra persona decidió entre la lectura y el envío.
+ */
+export function validarBorradorDelCanal(
+  id: string,
+  acto: NeedValidacionInput,
+): Promise<BorradorDelCanal> {
+  return apiClient.post<BorradorDelCanal>(`/needs/${id}/validacion`, acto);
 }
