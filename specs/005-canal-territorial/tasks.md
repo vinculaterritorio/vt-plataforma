@@ -105,7 +105,7 @@ description: "Task list for the canal territorial de ingesta feature"
 **Independent Test**: la candidata de US3 se resuelve (`fusionar` la vincula, `descartar` la cierra, 409 si otra persona ya decidió); la sesión `estado` no ve el contacto ni el texto cerrado, no filtra por comuna y es negada al formulario, la carga y la validación.
 
 - [x] T024 [US3] `GET /canal-territorial/candidatas` y `POST /canal-territorial/candidatas/:id` ({`resolucion`: `fusionar`|`descartar`}) en `canal-territorial.controller.ts` + servicio: `fusionar` vincula sin copiar ni borrar; 404 indistinguible; 409 en doble resolución. FR-008.
-- [ ] T025 [P] [US3] Pruebas HTTP en `apps/api/src/candidatas-del-canal-http.test.ts`: listar con contexto, resolver ambas, 409, 404 para sin mandato.
+- [x] T025 [P] [US3] Pruebas HTTP en `apps/api/src/candidatas-del-canal-http.test.ts`: listar con contexto, resolver ambas, 409, 404 para sin mandato.
 - [ ] T026 [US3] Página de candidatas en `apps/web/src/app/(protected)/canal-territorial/candidatas/page.tsx` (fila cruda junto al borrador existente, decisión humana explícita).
 - [ ] T027 [US4] Pruebas HTTP de regresión de la observación en `apps/api/src/observacion-del-canal-http.test.ts`: el `estado` sigue sin filtro por comuna (error vigente de `condicionesDeListado`) y con ficha mínima; un borrador del canal en `draft` es invisible para él hasta la admisión con `ecosystem`/`public`; el `contact_email` no aparece en su ficha; `estimated_beneficiaries` ausente nunca se muestra como 0 (FR-011, FR-012, SC-005). Ningún endpoint del canal acepta la sesión `estado`.
 
