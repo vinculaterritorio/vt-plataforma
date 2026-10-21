@@ -418,6 +418,37 @@ export interface InformeDeLaCargaDelCanal extends ResumenDeLaCargaDelCanal {
   items: ItemDelInformeDeLaCarga[];
 }
 
+/* ─────────────────────────────── #005, US3 (T024–T026): candidatas a fusionar.
+ * Espejo de `listarCandidatasDelCanal` / `resolverCandidataDelCanal` y de
+ * `GET|POST /canal-territorial/candidatas` (contracts/candidatas.md).
+ */
+
+/** El borrador existente con el que chocó la fila. */
+export interface BorradorDeLaCandidataDelCanal {
+  id: string;
+  title: string;
+  sectorCode: string | null;
+  communeCut: string | null;
+  communeName: string | null;
+  createdAt: string;
+}
+
+/** Una fila del archivo que espera decisión humana. El `id` es el de la fila. */
+export interface CandidataDelCanal {
+  id: string;
+  nroFila: number;
+  columnas: Record<string, unknown>;
+  candidataDe: BorradorDeLaCandidataDelCanal | null;
+  lote: { importId: string; createdAt: string; ensayo: boolean };
+}
+
+export interface ListaDeCandidatasDelCanal {
+  items: CandidataDelCanal[];
+  total: number;
+}
+
+export type ResolucionDeLaCandidata = "fusionar" | "descartar";
+
 /** Códigos estables del envelope de error (B3 §30-31). */
 export const ErrorCodes = {
   AUTH_REQUIRED: "VT_AUTH_REQUIRED",

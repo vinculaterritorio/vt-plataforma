@@ -1,0 +1,88 @@
+/**
+ * Candidatas a fusionar del canal territorial (#005, US3) — solo tokens
+ * semánticos, cero literales. La misma columna que la carga: la fila cruda
+ * junto al borrador que ya existe.
+ */
+
+.page {
+  width: 100%;
+  max-width: calc(var(--vt-measure-form) * 1.6);
+}
+
+.aviso {
+  margin-bottom: var(--vt-space-lg);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-fb-danger-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-danger-border);
+  color: var(--vt-sem-fb-danger-text);
+  border-radius: var(--vt-radius-md);
+}
+
+.constancia {
+  margin-bottom: var(--vt-space-lg);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-fb-success-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-fb-success-border);
+  color: var(--vt-sem-fb-success-text);
+  border-radius: var(--vt-radius-md);
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tarjeta {
+  padding: var(--vt-space-lg);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-subtle);
+  border-radius: var(--vt-radius-md);
+  background: var(--vt-sem-bg-surface);
+}
+
+.par {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--vt-space-lg);
+}
+
+@media (min-width: 768px) {
+  .par {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.etiqueta {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: var(--vt-type-caption);
+  font-weight: 700;
+  color: var(--vt-sem-text-secondary);
+}
+
+.titulo {
+  margin: 0 0 var(--vt-space-sm);
+  font-size: var(--vt-type-body);
+  color: var(--vt-sem-text-primary);
+}
+
+.texto {
+  margin: 0;
+  color: var(--vt-sem-text-primary);
+  font-size: var(--vt-type-body);
+}
+
+.meta {
+  margin: var(--vt-space-sm) 0 0;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
+
+.actos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--vt-space-md);
+  margin-top: var(--vt-space-lg);
+}

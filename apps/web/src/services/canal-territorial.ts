@@ -21,8 +21,11 @@ import { apiClient } from './api';
 import type { Need, NeedVisibility } from './needs';
 import type {
   BorradorDelCanal,
+  CandidataDelCanal,
   ColaDeValidacionDelCanal,
   InformeDeLaCargaDelCanal,
+  ListaDeCandidatasDelCanal,
+  ResolucionDeLaCandidata,
   NeedValidacionInput,
   ResumenDeLaCargaDelCanal,
 } from '@vt/contracts';
@@ -137,4 +140,23 @@ export function obtenerInformeDeLaCarga(
   return apiClient.get<InformeDeLaCargaDelCanal>(
     `/canal-territorial/imports/${importId}`,
   );
+}
+
+/* ─────────────────────────────── #005, US3 (T024/T026): candidatas a fusionar.
+ * Misma autoridad que la carga: sin mandato el servidor responde 404
+ * indistinguible. Fusionar vincula la fila al borrador que ya existe; no
+ * copia ni borra. Descartar cierra la fila. 409 si otra persona ya decidió.
+ */
+
+export function listarCandidatasDelCanal(): Promise<ListaDeCandidatasDelCanal> {
+  return apiClient.get<ListaDeCandidatasDelCanal>('/canal-territorial/candidatas');
+}
+
+export function resolverCandidataDelCanal(
+  id: string,
+  resolucion: ResolucionDeLaCandidata,
+): Promise<CandidataDelCanal> {
+  return apiClient.post<CandidataDelCanal>(`/canal-territorial/candidatas/${id}`, {
+    resolucion,
+  });
 }
