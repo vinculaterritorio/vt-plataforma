@@ -59,7 +59,7 @@ description: "Task list for the canal territorial de ingesta feature"
 - [x] T009 [US1] Idempotencia del alta por cabecera `Idempotency-Key` en `apps/api/src/controllers/needs.controller.ts`: con la misma clave, el segundo POST devuelve el borrador ya creado (201 idéntico) sin crear otro; sin cabecera, cada POST crea. Caso de borde «un solo borrador, no una ráfaga».
 - [x] T010 [P] [US1] Pruebas HTTP en `apps/api/src/canal-formulario-territorial-http.test.ts`: 201 con atribución y origen correctos; 400 por comuna/sector/correo ausentes o fuera de catálogo; 403 para organización no autorizada; 404 indistinguible para ajena; `desired_visibility` guardado y `visibility` sigue `private`; idempotencia (T009); texto verbatim (SC-002).
 - [x] T011 [P] [US1] Página del formulario en `apps/web/src/app/(protected)/canal-territorial/nueva/page.tsx` con su servicio en `apps/web/src/services/canal-territorial.ts`, reutilizando el selector Región→Comuna de `apps/web/src/components/NeedForm.tsx`; si la sesión no es territorial, la vista no se ofrece (sin fuga de existencia).
-- [ ] T012 [US1] Recorrido en navegador (Chrome instalado, sin `--enable-automation`) con el gestor: alta en menos de tres minutos con los datos a mano (SC-001), borrador visible en «sus» necesidades con el texto tal cual, y evidencia antes/después publicada.
+- [x] T012 [US1] Recorrido en navegador (Chrome instalado, sin `--enable-automation`) con el gestor: alta en menos de tres minutos con los datos a mano (SC-001), borrador visible en «sus» necesidades con el texto tal cual, y evidencia antes/después publicada.
 
 **Checkpoint**: US1 funciona sola y es medible (SC-001, SC-002).
 
