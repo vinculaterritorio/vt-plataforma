@@ -173,4 +173,20 @@ export class CanalTerritorialController {
     const informe = await enTransaccion((tx) => cargaService.importarDelCanal(tx, ctx, csv, escribir));
     return cargaService.resumirLaCarga(informe);
   }
+
+  /**
+   * El reporte persistente del lote (T021): totales y, fila a fila, resultado,
+   * motivo, `needId`/`candidataDe` y la `resolucion` de cada candidata. Sólo
+   * para quien tiene mandato, con el mismo guard que la carga: para los demás
+   * el MISMO 404 indistinguible —para ellos el lote no existe—.
+   */
+  @Get("canal-territorial/imports/:id")
+  @RequirePolicy("need.validate")
+  async informeDeLaCarga(@Param("id") id: string, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    const informe = await enTransaccion((tx) => cargaService.obtenerInformeDeLaCarga(tx, ctx, id));
+    const { crudas: _crudas, ...contrato } = informe;
+    return contrato;
+  }
 }
