@@ -376,6 +376,48 @@ export interface BorradorDelCanal extends BorradorEnColaDelCanal {
   contactEmail: string | null;
 }
 
+/* ─────────────────────────────── #005, US3 (T020–T023): la carga por archivo.
+ * Espejo de `apps/api/src/modules/canal/carga.service.ts` y de las rutas
+ * `POST /canal-territorial/imports` y `GET /canal-territorial/imports/:id`
+ * (specs/005-canal-territorial/contracts/carga.md). El `csv` viaja como texto
+ * en el cuerpo: el JSON de esta plataforma admite 100 KB y el tope de filas
+ * (`FILAS_MAXIMAS` de la ingesta) cabe de sobra.
+ */
+
+/** El veredicto de UNA fila (regla a regla del contrato, carga.md). */
+export type ResultadoDeLaCarga = "creada" | "rechazada" | "candidata";
+
+/** El resumen que responde el POST: el informe que cuadra (SC-004). */
+export interface ResumenDeLaCargaDelCanal {
+  importId: string;
+  /** Ensayo por defecto; `?aplicar=1` escribe los borradores. */
+  ensayo: boolean;
+  filas: number;
+  creadas: number;
+  rechazadas: number;
+  candidatas: number;
+}
+
+/** Una fila del informe persistente: lo que el GET devuelve fila a fila. */
+export interface ItemDelInformeDeLaCarga {
+  nroFila: number;
+  resultado: ResultadoDeLaCarga;
+  /** Por qué se rechazó; `null` en creadas y candidatas. */
+  motivo: string | null;
+  /** El borrador creado; `null` en ensayo (no se escribe) y en rechazadas. */
+  needId: string | null;
+  /** El borrador existente con el que chocó (misma comuna + mismo sector, Q3=A). */
+  candidataDe: string | null;
+  /** Sólo las candidatas: la decisión humana (fusionar/descartar) la construye
+   *  T024; al nacer, 'pendiente'. */
+  resolucion: "pendiente" | "fusionada" | "descartada" | null;
+}
+
+/** El reporte persistente del lote: `GET /canal-territorial/imports/:id`. */
+export interface InformeDeLaCargaDelCanal extends ResumenDeLaCargaDelCanal {
+  items: ItemDelInformeDeLaCarga[];
+}
+
 /** Códigos estables del envelope de error (B3 §30-31). */
 export const ErrorCodes = {
   AUTH_REQUIRED: "VT_AUTH_REQUIRED",

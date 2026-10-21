@@ -22,7 +22,9 @@ import type { Need, NeedVisibility } from './needs';
 import type {
   BorradorDelCanal,
   ColaDeValidacionDelCanal,
+  InformeDeLaCargaDelCanal,
   NeedValidacionInput,
+  ResumenDeLaCargaDelCanal,
 } from '@vt/contracts';
 
 /** Lo que el formulario del canal exige para poder enviarse (FR-001, FR-020). */
@@ -104,4 +106,35 @@ export function validarBorradorDelCanal(
   acto: NeedValidacionInput,
 ): Promise<BorradorDelCanal> {
   return apiClient.post<BorradorDelCanal>(`/needs/${id}/validacion`, acto);
+}
+
+/* ─────────────────────────────── #005, US3 (T020/T021/T023): la carga por
+ * archivo. Misma autoridad que la validación: el MANDATO es dato de la base
+ * (canal_validador, 0122), no de la sesión; sin él el servidor responde 404
+ * indistinguible y esta capa lo único que hace es dejarlo subir.
+ */
+
+/**
+ * La carga (FR-008, FR-009): ensayo por defecto, `aplicar = true` escribe.
+ * La respuesta es el resumen del contrato; el detalle fila a fila se lee con
+ * `obtenerInformeDeLaCarga` (el lote se persiste en ambos modos).
+ */
+export function cargarArchivoDelCanal(
+  csv: string,
+  aplicar: boolean,
+): Promise<ResumenDeLaCargaDelCanal> {
+  return apiClient.post<ResumenDeLaCargaDelCanal>(
+    `/canal-territorial/imports${aplicar ? '?aplicar=1' : ''}`,
+    { csv },
+  );
+}
+
+/** El reporte persistente del lote, fila a fila (SC-004). 404 indistinguible
+ *  para quien no tiene mandato (FR-010). */
+export function obtenerInformeDeLaCarga(
+  importId: string,
+): Promise<InformeDeLaCargaDelCanal> {
+  return apiClient.get<InformeDeLaCargaDelCanal>(
+    `/canal-territorial/imports/${importId}`,
+  );
 }

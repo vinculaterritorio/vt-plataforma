@@ -92,7 +92,7 @@ description: "Task list for the canal territorial de ingesta feature"
 - [x] T020 [US3] `POST /canal-territorial/imports` (ensayo por defecto, `?aplicar=1` escribe) en `canal-territorial.controller.ts` + servicio: validación fila a fila (columnas, comuna en catálogo, sector, correo, texto), resolución de la organización dueña por `(kind='territorial', comuna_cut)`, deduplicación misma comuna + mismo sector contra borrador existente → `candidata` sin crear el segundo borrador (Q3=A), informe `creadas + rechazadas + candidatas = filas`. FR-008, FR-009.
 - [x] T021 [US3] `GET /canal-territorial/imports/:id` con el reporte fila a fila (`resultado`, `motivo`, `need_id`/`candidata_de`, `resolucion`). 404 indistinguible para quien no tiene mandato.
 - [x] T022 [P] [US3] Pruebas HTTP en `apps/api/src/carga-del-canal-http.test.ts`: el caso de las tres filas en ensayo y aplicado; informe que cuadra (SC-004); rechazo con motivo sin abortar el resto (FR-009); fila sin organización territorial para su comuna rechazada con motivo; tope de filas informado, no cortado en silencio.
-- [ ] T023 [P] [US3] Página de carga en `apps/web/src/app/(protected)/canal-territorial/carga/page.tsx` (subida, modo ensayo/aplicar, informe fila a fila).
+- [x] T023 [P] [US3] Página de carga en `apps/web/src/app/(protected)/canal-territorial/carga/page.tsx` (subida, modo ensayo/aplicar, informe fila a fila).
 
 **Checkpoint**: US3 funciona sola sobre la base de US1 (necesita borradores existentes para chocar candidatas).
 
