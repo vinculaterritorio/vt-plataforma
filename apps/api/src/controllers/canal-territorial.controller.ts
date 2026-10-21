@@ -1,5 +1,5 @@
 /**
- * CanalTerritorialController — #005, US2 (T013, T014) y US3 (T020, T021).
+ * CanalTerritorialController — #005, US2 (T013, T014) y US3 (T020, T021, T024).
  *
  * Las rutas del canal territorial. Una decisión de emplazamiento, tomada antes
  * de escribir nada y quedando aquí escrita:
@@ -198,5 +198,46 @@ export class CanalTerritorialController {
         resolucion: item.resolucion,
       })),
     };
+  }
+
+  /**
+   * Las candidatas a fusionar pendientes (T024, FR-008/Q3=A): la fila cruda
+   * junto al borrador existente con el que chocó (misma comuna + mismo
+   * sector) y el lote del que vino. Sólo para quien tiene mandato —mismo
+   * guard que la carga y el informe—: para los demás, el MISMO 404
+   * indistinguible.
+   */
+  @Get("canal-territorial/candidatas")
+  @RequirePolicy("need.validate")
+  async candidatas(@Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return enTransaccion((tx) => cargaService.listarCandidatasDelCanal(tx, ctx));
+  }
+
+  /**
+   * El acto de resolver una candidata (T024): `fusionar` la deja `fusionada`
+   * vinculada a `candidata_de` —NADA se copia ni se borra; enriquecer el
+   * borrador existente es del camino ordinario de edición— y `descartar` la
+   * deja `descartada`. 404 indistinguible para quien no tiene mandato o para
+   * una candidata que no existe; 409 si otra persona ya la resolvió (la carrera
+   * la convierte el candado de la fila en 409); 400 con `resolucion`
+   * desconocida. El `:id` es el de la fila del lote (`canal_carga_fila`): la
+   * candidata ES la fila, y su vínculo al borrador ya es `candidata_de` —un
+   * identificador propio sería una tercera clave que nadie tiene a mano.
+   *
+   * La segunda barrera del acto vive en la base (ADR-042): el disparador
+   * `canal_carga_fila_solo_se_resuelve` (0126) impide reescribir la fila y
+   * re-resolver, y firma la decisión con la identidad de la sesión.
+   */
+  @Post("canal-territorial/candidatas/:id")
+  @HttpCode(200)
+  @RequirePolicy("need.validate")
+  async resolverCandidata(@Param("id") id: string, @Body() input: { resolucion?: unknown }, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    // 200 y no 201: es un ACTO sobre una fila existente, como la validación —
+    // no se crea nada; ni siquiera un vínculo, porque candidata_de ya existía.
+    return enTransaccion((tx) => cargaService.resolverCandidataDelCanal(tx, ctx, id, input ?? {}));
   }
 }

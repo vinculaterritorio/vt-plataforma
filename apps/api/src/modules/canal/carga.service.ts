@@ -60,6 +60,7 @@ import type { Tx } from "@vt/auth";
 import { withCanalValidationContext } from "@vt/auth";
 import type { RequestContext } from "@vt/contracts";
 import { DomainError, ErrorCodes } from "@vt/contracts";
+import { TOPE_DEL_LISTADO } from "../../listado/tope";
 import {
   consentimientoVerdadero,
   leerListadoDelCanal,
@@ -536,3 +537,212 @@ export const obtenerInformeDeLaCarga = async (tx: Tx, ctx: RequestContext, id: s
       crudas: new Map(),
     };
   });
+
+/* ─────────────────────────────────────────── #005, US3 (T024): las candidatas
+ * a fusionar. Una fila del archivo que chocó en comuna y sector con un
+ * borrador existente (Q3=A, la carga la dejó `candidata` con `candidata_de`
+ * puesto) espera la decisión humana: `fusionar` la vincula, `descartar` la
+ * cierra. NADA se copia ni se borra en ninguna de las dos: la fusión es un
+ * acto sobre LA FILA DEL LOTE, y enriquecer el borrador existente queda para
+ * el camino ordinario de edición (candidatas.md).
+ *
+ * EL IDENTIFICADOR es el de la fila (`canal_carga_fila.id`), no uno propio:
+ * la candidata ES la fila del lote, y su vínculo al borrador ya es
+ * `candidata_de`. Un identificador nuevo añadiría una tercera clave que nadie
+ * tiene a mano; el de la fila es el que el informe y la pantalla ya manejan.
+ *
+ * QUIÉN puede leer y resolver lo decide la base, como siempre (S-004): la RLS
+ * de la 0125 (`canal_carga_fila_vive_con_su_lote`, FOR ALL) exige el alcance
+ * `canal_validacion` declarado y el mandato vigente (0124), y el disparador de
+ * la 0126 cierra el acto a su evidencia: la fila no se reescribe, la
+ * resolución se decide una sola vez y queda a nombre de la sesión. Este
+ * servicio no filtra por organización ni reinventa esas reglas: lectura →
+ * existencia; escritura → candado con la condición en el WHERE (la carrera la
+ * convierte en 409, como en `validarBorradorDelCanal`).
+ */
+
+/** El borrador existente con el que chocó la fila: lo que el contrato pide
+ *  (título, sector, comuna y fecha) para comparar a la vista. */
+export interface BorradorDeLaCandidata {
+  id: string;
+  title: string;
+  sectorCode: string | null;
+  communeCut: string | null;
+  communeName: string | null;
+  createdAt: string;
+}
+
+/** El lote del que vino la candidata: de qué carga se está decidiendo. */
+export interface LoteDeLaCandidata {
+  importId: string;
+  createdAt: string;
+  ensayo: boolean;
+}
+
+export interface CandidataDelCanal {
+  /** El identificador de la candidata es el de su fila en el lote. */
+  id: string;
+  nroFila: number;
+  /** La fila cruda tal cual vino en el archivo (columnas del formulario). */
+  columnas: Record<string, unknown>;
+  /** El borrador existente con el que chocó (misma comuna + mismo sector);
+   *  `null` si dejó de ser visible para el mandato (convertida), que no lo
+   *  bloquea: la decisión es sobre la fila, no sobre el borrador. */
+  candidataDe: BorradorDeLaCandidata | null;
+  lote: LoteDeLaCandidata;
+}
+
+const ES_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** El SELECT con el contexto completo: fila + lote + borrador existente. */
+const CONSULTA_DE_CANDIDATA = `SELECT f.id, f.numero_fila, f.columnas,
+       f.candidata_de,
+       c.id AS lote_id, c.created_at AS lote_created_at, c.ensayo AS lote_ensayo,
+       n.id AS borrador_id, n.title AS borrador_title, n.sector_code AS borrador_sector,
+       n.commune_cut AS borrador_commune_cut, com.nombre AS borrador_commune_name,
+       n.created_at AS borrador_created_at
+  FROM canal_carga_fila f
+  JOIN canal_carga c ON c.id = f.carga_id
+  LEFT JOIN need n ON n.id = f.candidata_de
+  LEFT JOIN comuna com ON com.cut = n.commune_cut`;
+
+type FilaDeCandidata = Row & {
+  candidata_de: string | null;
+  lote_id: string;
+  lote_created_at: string;
+  lote_ensayo: boolean;
+  borrador_id: string | null;
+};
+
+/** La fila de la base → candidata del contrato. `columnas` llega parseada
+ *  (jsonb); una fila cruda corrupta no rompe la lista entera. */
+const comoCandidata = (fila: Row): CandidataDelCanal => {
+  const f = fila as FilaDeCandidata;
+  let columnas: Record<string, unknown> = {};
+  try {
+    columnas = (typeof f.columnas === "string" ? JSON.parse(f.columnas) : (f.columnas as Record<string, unknown>)) ?? {};
+  } catch {
+    columnas = {};
+  }
+  return {
+    id: String(f.id),
+    nroFila: Number(f.numero_fila),
+    columnas,
+    candidataDe:
+      f.borrador_id != null
+        ? {
+            id: String(f.borrador_id),
+            title: String(fila.borrador_title ?? ""),
+            sectorCode: (fila.borrador_sector as string | null) ?? null,
+            communeCut: f.borrador_commune_cut != null ? String(f.borrador_commune_cut) : null,
+            communeName: (fila.borrador_commune_name as string | null) ?? null,
+            createdAt: String(fila.borrador_created_at ?? ""),
+          }
+        : null,
+    lote: {
+      importId: String(f.lote_id),
+      createdAt: String(f.lote_created_at),
+      ensayo: Boolean(f.lote_ensayo),
+    },
+  };
+};
+
+/**
+ * La cola de candidatas pendientes (T024). FIFO: del lote más viejo al más
+ * nuevo y por número de fila dentro del lote. Sólo para quien tiene mandato,
+ * con el alcance declarado (0124/0125): para los demás, 404 indistinguible
+ * (el guard `need.validate` ya lo respondió antes de llegar aquí).
+ */
+export const listarCandidatasDelCanal = async (
+  tx: Tx,
+  ctx: RequestContext,
+): Promise<{ items: CandidataDelCanal[]; total: number }> =>
+  withCanalValidationContext(tx, ctx, async (t) => {
+    const filas = rows(
+      await t.query(
+        `${CONSULTA_DE_CANDIDATA}
+          WHERE f.resultado = 'candidata' AND f.resolucion = 'pendiente'
+          ORDER BY c.created_at ASC, f.numero_fila ASC
+          LIMIT ${TOPE_DEL_LISTADO}`,
+      ),
+    );
+    const total = rows(
+      await t.query(
+        `SELECT count(*)::text AS n
+           FROM canal_carga_fila f
+           JOIN canal_carga c ON c.id = f.carga_id
+          WHERE f.resultado = 'candidata' AND f.resolucion = 'pendiente'`,
+      ),
+    )[0] as { n: string } | undefined;
+    return { items: filas.map(comoCandidata), total: Number(total?.n ?? 0) };
+  });
+
+const RESOLUCIONES_DE_LA_CANDIDATA = new Set(["fusionar", "descartar"]);
+const ESTADO_POR_RESOLUCION = { fusionar: "fusionada", descartar: "descartada" } as const;
+
+/**
+ * El acto de resolver (T024). `fusionar` deja la candidata `fusionada`
+ * vinculada a `candidata_de` (que ya existía: nada se copia ni se borra);
+ * `descartar` la deja `descartada`. 404 indistinguible para quien no tiene
+ * mandato o para una candidata que no existe (FR-010); 409 si otra persona la
+ * resolvió entre la lectura y el envío; 400 con `resolucion` desconocida.
+ */
+export const resolverCandidataDelCanal = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: { resolucion?: unknown },
+): Promise<CandidataDelCanal> => {
+  // La acción se valida antes de tocar la base: su vocabulario es público
+  // (el contrato) y un cuerpo mal formado es un 400 del cliente.
+  const pedida = typeof input?.resolucion === "string" ? input.resolucion.trim() : "";
+  if (!RESOLUCIONES_DE_LA_CANDIDATA.has(pedida)) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "La resolución no existe. Usa fusionar o descartar.",
+      [{ field: "resolucion" }],
+    );
+  }
+
+  return withCanalValidationContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
+    /*
+     * Primero la LECTURA, sin candado: decide la existencia (404 — lo que la
+     * política SELECT no deja ver responde como si no existiera) y, sobre lo
+     * visible, si aún está pendiente (409 si ya fue resuelta). El candado va
+     * DESPUÉS, con la resolución en el WHERE: exige que la política UPDATE de
+     * la 0125 pase (mandato + alcance) y el re-check convierte la carrera —
+     * otra sesión del mandato resolvió entre la lectura y el envío— en 409.
+     */
+    const visible = rows(
+      await t.query(`SELECT id, resolucion FROM canal_carga_fila WHERE id = $1`, [id]),
+    )[0] as { id: string; resolucion: ResolucionDeLaCandidata } | undefined;
+    if (!visible) noExiste();
+    if (visible!.resolucion !== "pendiente") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Esta candidata ya fue resuelta. Recarga la lista y vuelve a intentarlo.",
+      );
+    }
+
+    const movida = rows(
+      await t.query(
+        `UPDATE canal_carga_fila
+            SET resolucion = $2, resuelta_por = $3, resuelta_en = now()
+          WHERE id = $1 AND resultado = 'candidata' AND resolucion = 'pendiente'
+          RETURNING id`,
+        [id, ESTADO_POR_RESOLUCION[pedida as "fusionar" | "descartar"], ctx.identityId],
+      ),
+    )[0] as { id: string } | undefined;
+    if (!movida) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Esta candidata ya fue resuelta. Recarga la lista y vuelve a intentarlo.",
+      );
+    }
+
+    const fila = rows(await t.query(`${CONSULTA_DE_CANDIDATA} WHERE f.id = $1`, [id]))[0];
+    if (!fila) throw new DomainError(ErrorCodes.CONFLICT, "La candidata resuelta no pudo leerse.");
+    return comoCandidata(fila);
+  });
+};

@@ -3,7 +3,7 @@
 -- nacimiento cruzado de la carga por archivo (migración 0125), medidos como
 -- vt_app_runtime.
 --
--- LO QUE MIDE (20 veredictos):
+-- LO QUE MIDE (26 veredictos):
 --   005-101 el validador (alcance canal_validacion puesto) escribe y lee su lote;
 --   005-102 sin alcance, el validador NO escribe el lote: la capacidad la
 --           comprueba la base, no el API;
@@ -30,14 +30,19 @@
 --   005-118 el CHECK del punto exige rango geográfico válido;
 --   005-119 el rol de la aplicación escribe y edita las nueve columnas de la
 --           enmienda (grants columnarios, patrón 0119);
---   005-120 la candidata nace con resolucion 'pendiente' (la resolución es T024).
+--   005-120 la candidata nace con resolucion 'pendiente' (la resolución es T024);
+--   005-121 el mandato resuelve (fusionar) y queda fusionada, firmada y fechada;
+--   005-122 la fila del lote no se reescribe: tocar su contenido, rechazado (0126);
+--   005-123 la resolución se decide una sola vez: la segunda vuelta, rechazada (0126);
+--   005-124 quien resuelve queda a nombre de la sesión: otra identidad, rechazada (0126);
+--   005-125 una resolución sin firma no vale: sin resuelta_en, rechazada (0126).
 --
 -- La partida ocurre en UNA transacción que termina en ROLLBACK, como
 -- `canal-validacion.sql`: se siembra como quien ejecuta el archivo
 -- (superusuario, sin RLS) y los casos corren como `vt_app_runtime` con el
 -- inquilino, la identidad y el alcance fijados como lo hace el API.
 --
--- juez: al menos 20 PASA
+-- juez: al menos 26 PASA
 
 \set ON_ERROR_STOP on
 
@@ -347,5 +352,59 @@ SELECT CASE WHEN pg_temp.afecta(:'VAL', 'canal_validacion', :'IDE1',
   ELSE 'FALLA 005-120 (la candidata no nació con la resolución pendiente)'
 END AS resultado;
 
+
+-- ---------------------------------------------------------------------------
+\echo '== (121-125) La candidata se resuelve una sola vez y la fila no se reescribe (0126) =='
+SELECT CASE WHEN pg_temp.afecta(:'VAL', 'canal_validacion', :'IDE1',
+        'UPDATE canal_carga_fila SET resolucion = ''fusionada'', resuelta_por = ''' || :'IDE1' || ''', resuelta_en = now()'
+        || ' WHERE carga_id = ''' || :'L1' || ''' AND numero_fila = 3') = 1
+  AND pg_temp.cuenta(:'VAL', 'canal_validacion', :'IDE1',
+        'SELECT count(*) FROM canal_carga_fila WHERE carga_id = ''' || :'L1' || ''' AND numero_fila = 3'
+        || ' AND resolucion = ''fusionada'' AND resuelta_por = ''' || :'IDE1' || ''' AND resuelta_en IS NOT NULL') = 1
+  THEN 'PASA  005-121 (el mandato resuelve fusionar: la candidata queda fusionada, firmada y fechada)'
+  ELSE 'FALLA 005-121 (la resolución no quedó fusionada, firmada y fechada)'
+END AS resultado;
+
+SELECT CASE WHEN pg_temp.intento(:'VAL', 'canal_validacion', :'IDE1', ARRAY[
+        'UPDATE canal_carga_fila SET columnas = ''{"communeCut":"16101"}''::jsonb'
+        || ' WHERE carga_id = ''' || :'L1' || ''' AND numero_fila = 4'
+      ]) LIKE 'rechazado-P0001-%'
+  THEN 'PASA  005-122a (la fila del lote no se reescribe: tocar columnas, rechazado por el disparador)'
+  ELSE 'FALLA 005-122a (se reescribió la fila cruda del lote)'
+END AS resultado;
+
+SELECT CASE WHEN pg_temp.intento(:'VAL', 'canal_validacion', :'IDE1', ARRAY[
+        'UPDATE canal_carga_fila SET resultado = ''rechazada'''
+        || ' WHERE carga_id = ''' || :'L1' || ''' AND numero_fila = 4'
+      ]) LIKE 'rechazado-P0001-%'
+  THEN 'PASA  005-122b (la fila del lote no se reescribe: tocar el veredicto, rechazado por el disparador)'
+  ELSE 'FALLA 005-122b (se reescribió el veredicto de la fila del lote)'
+END AS resultado;
+
+SELECT CASE WHEN pg_temp.intento(:'VAL', 'canal_validacion', :'IDE1', ARRAY[
+        'UPDATE canal_carga_fila SET resolucion = ''descartada'', resuelta_por = ''' || :'IDE1' || ''', resuelta_en = now()'
+        || ' WHERE carga_id = ''' || :'L1' || ''' AND numero_fila = 3'
+      ]) LIKE 'rechazado-P0001-%'
+  THEN 'PASA  005-123 (la resolución se decide una sola vez: la segunda vuelta, rechazada)'
+  ELSE 'FALLA 005-123 (una candidata resuelta se pudo re-resolver)'
+END AS resultado;
+
+SELECT CASE WHEN pg_temp.intento(:'VAL', 'canal_validacion', :'IDE1', ARRAY[
+        'UPDATE canal_carga_fila SET resolucion = ''descartada'', resuelta_por = ''' || :'IDE2' || ''', resuelta_en = now()'
+        || ' WHERE carga_id = ''' || :'L1' || ''' AND numero_fila = 4'
+      ]) LIKE 'rechazado-P0001-%'
+  THEN 'PASA  005-124 (quien resuelve queda a nombre de la sesión: otra identidad, rechazada)'
+  ELSE 'FALLA 005-124 (la resolución quedó a nombre de otra identidad)'
+END AS resultado;
+
+SELECT CASE WHEN pg_temp.intento(:'VAL', 'canal_validacion', :'IDE1', ARRAY[
+        'UPDATE canal_carga_fila SET resolucion = ''descartada'', resuelta_por = ''' || :'IDE1' || ''''
+        || ' WHERE carga_id = ''' || :'L1' || ''' AND numero_fila = 4'
+      ]) LIKE 'rechazado-P0001-%'
+  THEN 'PASA  005-125 (una resolución sin firma no vale: sin resuelta_en, rechazada)'
+  ELSE 'FALLA 005-125 (una resolución sin fecha quedó escrita)'
+END AS resultado;
+
 RESET ROLE;
 ROLLBACK;
+
