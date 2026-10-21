@@ -98,6 +98,11 @@ export const CLAVES_DE_DETALLE = new Set([
   // Qué pasó, en códigos.
   "disposition", "outcomeCode", "reason", "code", "status", "role", "origin",
   "priority", "previous", "from", "to", "format", "depth", "kind", "result", "gapId",
+  // La visibilidad que fijó quien valida al admitir un borrador del canal
+  // (#005, 0124; evento `NeedAdmitted`). Es un código del CHECK de `need`
+  // (private/ecosystem/public), nunca texto libre; el DESEO del gestor no
+  // viaja — vive en su columna y jamás gobierna (FR-003).
+  "visibility",
   // Contadores. `version` es el ordinal del documento de un convenio, no un
   // número de esquema: la carga N no reemplaza a la N-1 (M06 RF-004).
   // `subsumidas` (ADR-075): cuántas entradas de cobertura territorial descartó
@@ -216,6 +221,50 @@ const CORRECCION_DE_INSTRUMENTO: Readonly<Record<string, Regla>> = {
   officialUrl: esUrlDeCatalogo,
 };
 
+/*
+ * Los TRES ACTOS de validar el canal (#005, 21-10-2026; migración 0124;
+ * specs/005-canal-territorial/contracts/validacion.md). Quien valida puede
+ * escribir una nota de texto libre en la petición, y la nota NO puede entrar
+ * en la bitácora (data/privacidad.md §2.2): el detalle queda cerrado, como en
+ * las transiciones del desafío. De qué estado a cuál —y, al admitir, la
+ * visibilidad fijada—; al pedir antecedentes no hay transición y consta el
+ * estado vigente. El deseo del gestor no viaja: no gobierna (FR-003).
+ */
+const ESTADOS_DE_NECESIDAD = new Set(["draft", "structured", "converted", "archived"]);
+const VISIBILIDADES_DE_NECESIDAD = new Set(["private", "ecosystem", "public"]);
+const esEstadoDeNecesidad: Regla = (v) => typeof v === "string" && ESTADOS_DE_NECESIDAD.has(v);
+const esVisibilidadDeNecesidad: Regla = (v) => typeof v === "string" && VISIBILIDADES_DE_NECESIDAD.has(v);
+
+const ADMISION_DE_LA_NECESIDAD: Readonly<Record<string, Regla>> = {
+  subjectId: esUuid,
+  from: esEstadoDeNecesidad,
+  to: esEstadoDeNecesidad,
+  visibility: esVisibilidadDeNecesidad,
+  // Quién validó: la constancia cae en el historial de la DUEÑA (0124), y sin
+  // esta clave su historial no podría decir qué organización lo revisó. Mismo
+  // papel que en las transiciones del desafío (0081).
+  reviewerOrganizationId: esUuid,
+};
+const ARCHIVO_DE_LA_NECESIDAD: Readonly<Record<string, Regla>> = {
+  subjectId: esUuid,
+  from: esEstadoDeNecesidad,
+  to: esEstadoDeNecesidad,
+  reviewerOrganizationId: esUuid,
+};
+const ANTECEDENTES_DE_LA_NECESIDAD: Readonly<Record<string, Regla>> = {
+  subjectId: esUuid,
+  status: esEstadoDeNecesidad,
+  reviewerOrganizationId: esUuid,
+};
+const CONVERSION_DE_LA_NECESIDAD: Readonly<Record<string, Regla>> = {
+  subjectId: esUuid,
+  from: esEstadoDeNecesidad,
+  to: esEstadoDeNecesidad,
+  // Sólo cuando convierte el mandato sobre una necesidad del canal ajena; la
+  // dueña convierte la suya sin esta firma (su organización ya es la del acto).
+  reviewerOrganizationId: esUuid,
+};
+
 /** Las reglas que, cumplidas, reemplazan la forma genérica del valor. */
 const REGLAS_CON_FORMA_PROPIA: ReadonlySet<Regla> = new Set([esUrlDeCatalogo]);
 
@@ -228,6 +277,11 @@ export const DETALLE_CERRADO: Readonly<Record<string, Readonly<Record<string, Re
   ChallengeClosed: TRANSICION_DE_DESAFIO,
   CollaborationInvitationAnswered: RESPUESTA_A_UNA_INVITACION,
   FundingInstrumentUpdated: CORRECCION_DE_INSTRUMENTO,
+  // #005 (0124): los actos de validar el canal y la conversión por el mandato.
+  NeedAdmitted: ADMISION_DE_LA_NECESIDAD,
+  NeedArchived: ARCHIVO_DE_LA_NECESIDAD,
+  NeedInfoRequested: ANTECEDENTES_DE_LA_NECESIDAD,
+  NeedConverted: CONVERSION_DE_LA_NECESIDAD,
 };
 
 const rechaza = (mensaje: string): never => {

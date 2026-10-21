@@ -6,11 +6,18 @@
  * piloto, …001 (Universidad Adventista de Chile, seed-dev). Con base real,
  * porque el permiso ES la lectura del mandato: medido con contexto puro no se
  * podría distinguir de un catálogo inventado en el test.
+ *
+ * Y la negación ES el 404, no un 403: lo manda el contrato de validación del
+ * canal (specs/005-canal-territorial/contracts/validacion.md, FR-010 — «la
+ * ruta de decisión es la que 404»), y `validacion-del-canal-http.test.ts` lo
+ * mide byte a byte contra el 404 de una necesidad inexistente. Un 403 con su
+ * propio texto distinguía a quien pregunta; el 404 con el cuerpo de
+ * `noExiste()` no distingue nada. Cambiado el 21-10-2026 al construirse T014.
  */
 import "../env";
 import "reflect-metadata";
 import { describe, it, expect, afterAll } from "vitest";
-import { ForbiddenException, type ExecutionContext } from "@nestjs/common";
+import { NotFoundException, type ExecutionContext } from "@nestjs/common";
 import type { Reflector } from "@nestjs/core";
 import type { RequestContext } from "@vt/contracts";
 import { cerrarPool } from "../db/pool";
@@ -30,7 +37,7 @@ const ctxDe = (organizationId: string, membershipId: string, role: string, organ
   scope: [],
 });
 
-async function evaluar(policy: string, ctx: RequestContext): Promise<true | ForbiddenException> {
+async function evaluar(policy: string, ctx: RequestContext): Promise<true | NotFoundException> {
   const reflector = {
     get: (clave: string) => (clave === REQUIRE_POLICY ? policy : undefined),
   } as unknown as Reflector;
@@ -42,12 +49,9 @@ async function evaluar(policy: string, ctx: RequestContext): Promise<true | Forb
   try {
     return (await guard.canActivate(contexto)) as true;
   } catch (e) {
-    return e as ForbiddenException;
+    return e as NotFoundException;
   }
 }
-
-const mensajeDe = (e: ForbiddenException): string =>
-  (e.getResponse() as { error: { code: string; message: string } }).error.message;
 
 describe("PolicyGuard · need.validate exige el mandato del canal (#005)", () => {
   it("la organización con mandato vigente (…001 UnACh): pasa", async () => {
@@ -56,18 +60,17 @@ describe("PolicyGuard · need.validate exige el mandato del canal (#005)", () =>
     ).toBe(true);
   });
 
-  it("una organización sin mandato (…004): 403, con qué pasó y qué hacer", async () => {
+  it("una organización sin mandato (…004): 404 indistinguible de «no existe» (validacion.md, FR-010)", async () => {
     const r = await evaluar(
       "need.validate",
       { ...ctxDe(AGRICOLA, "00000000-0000-4000-8000-000000000014", "representante_empresarial", "empresa"), identityId: "00000000-0000-4000-8000-000000000032" },
     );
-    expect(r).toBeInstanceOf(ForbiddenException);
-    const e = r as ForbiddenException;
-    expect((e.getResponse() as { error: { code: string } }).error.code).toBe("VT_AUTH_FORBIDDEN");
-    expect(mensajeDe(e)).toMatch(/mandato del piloto/);
-    expect(mensajeDe(e)).toMatch(/quien administra la plataforma/);
-    // Ni ids ni snake_case: es un mensaje para una persona.
-    expect(mensajeDe(e)).not.toMatch(/[a-z]_[a-z]/);
+    expect(r).toBeInstanceOf(NotFoundException);
+    const cuerpo = (r as NotFoundException).getResponse() as { error: { code: string; message: string } };
+    // EL MISMO cuerpo que `noExiste()` de need.service.ts: lo indistinguible
+    // se construye con la misma pieza, no con dos textos que «dicen lo mismo».
+    expect(cuerpo.error.code).toBe("VT_NOT_FOUND");
+    expect(cuerpo.error.message).toBe("La necesidad no existe o no está disponible.");
   });
 
   it("need.validate no sustituye al rol: el rol sigue decidiendo sus propias rutas", async () => {

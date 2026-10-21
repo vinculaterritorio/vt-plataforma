@@ -31,6 +31,7 @@ import {
   Injectable,
   UnauthorizedException,
   ForbiddenException,
+  NotFoundException,
   SetMetadata,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
@@ -797,22 +798,31 @@ export class PolicyGuard implements CanActivate {
 
     // #005 (FR-007, Q2=A): validar el canal es del mandato. La organización del
     // contexto tiene que tener una fila VIGENTE en canal_validador (0122) — en
-    // el piloto, sólo UNACH-VCM. El mandato es dato, no código; sin mandato la
-    // ruta se niega como cualquier otra 403. La lectura cruza inquilinos a
-    // propósito: la tabla no lleva RLS y el guard la consulta por la conexión
-    // del pool, nunca con nada del cliente (ADR-026).
+    // el piloto, sólo UNACH-VCM. El mandato es dato, no código; la lectura cruza
+    // inquilinos a propósito: la tabla no lleva RLS y el guard la consulta por la
+    // conexión del pool, nunca con nada del cliente (ADR-026).
+    //
+    // Sin mandato la negación ES el 404 de «no existe», no un 403: es lo que
+    // manda el contrato de validación del canal (validacion.md, FR-010 — «la
+    // ruta de decisión es la que 404»), y T014 lo mide byte a byte contra el
+    // 404 de una necesidad inexistente. Hasta el 20-10-2026 esto negaba con
+    // 403 y su propio texto; ese cuerpo distinguía a quien preguntaba (decía
+    // «tu organización no tiene el mandato»), que es justo lo que FR-010
+    // prohíbe para la decisión. El guard sigue siendo la barrera: sin mandato
+    // no se llega al servicio.
     if (requiredPolicy === "need.validate") {
       return consultar(
         `SELECT 1 AS uno FROM canal_validador WHERE organization_id = $1 AND vigente LIMIT 1`,
         [ctx.organizationId ?? ""],
       ).then((mandato) => {
         if (mandato.length === 0) {
-          throw new ForbiddenException({
+          throw new NotFoundException({
             error: {
-              code: "VT_AUTH_FORBIDDEN",
-              message:
-                "La revisión del canal territorial la hace la organización que tiene el mandato del piloto, y la tuya no lo tiene. " +
-                "Si crees que es un error, escribe a quien administra la plataforma.",
+              code: "VT_NOT_FOUND",
+              // EL MISMO cuerpo que `noExiste()` de need.service.ts: lo
+              // indistinguible se construye con la misma pieza, no con dos
+              // textos que «dicen lo mismo».
+              message: "La necesidad no existe o no está disponible.",
               correlationId,
             },
           });

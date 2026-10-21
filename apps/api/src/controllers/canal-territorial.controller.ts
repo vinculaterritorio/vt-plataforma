@@ -25,9 +25,9 @@
  * política de la 0124 con el alcance `canal_validacion` que declara
  * `@vt/auth` —, no un filtro por organización escrito aquí (S-004).
  */
-import { Controller, Get, Param, Query, Req } from "@nestjs/common";
+import { Controller, Get, Post, Body, Param, Query, Req, HttpCode } from "@nestjs/common";
 import type { Request } from "express";
-import type { RequestContext } from "@vt/contracts";
+import type { RequestContext, NeedValidacionInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import { enTransaccion } from "../db/pool";
 import { RequirePolicy } from "../guards/policy.guard";
@@ -100,6 +100,27 @@ export class CanalTerritorialController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const fila = await enTransaccion((tx) => needService.obtenerBorradorDelCanal(tx, ctx, id));
+    return comoBorradorDelCanal(fila);
+  }
+
+  /**
+   * El acto de validar (T014, FR-007). `admitir` (draft → structured, con la
+   * visibilidad decidida: defecto `ecosystem`, `public` sólo explícito),
+   * `pedir_antecedentes` (sin transición: constancia en la bitácora y sigue
+   * draft) y `archivar` (draft → archived). 404 indistinguible para quien no
+   * tiene mandato o para lo que no es del canal; 409 si ya fue decidido; 400
+   * con `accion` desconocida. El guard (`need.validate`) ya cerró la primera
+   * puerta antes de que este handler corra.
+   */
+  @Post("needs/:id/validacion")
+  @HttpCode(200)
+  @RequirePolicy("need.validate")
+  async validar(@Param("id") id: string, @Body() input: NeedValidacionInput, @Req() req: Request) {
+    const ctx = exigirContexto(req);
+    exigirBaseDeDatos(req);
+    // 200 y no el 201 por defecto de Nest: es un ACTO sobre un recurso
+    // existente, como `apply-suggestion` — no se crea nada.
+    const fila = await enTransaccion((tx) => needService.validarBorradorDelCanal(tx, ctx, id, input ?? ({} as NeedValidacionInput)));
     return comoBorradorDelCanal(fila);
   }
 }

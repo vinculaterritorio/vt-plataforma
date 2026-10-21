@@ -298,6 +298,35 @@ export interface ChallengeDraftInput {
   expectedVersion?: number;
 }
 
+/**
+ * El acto de validar un borrador del canal — #005, US2 (FR-007, Q2=A;
+ * specs/005-canal-territorial/contracts/validacion.md).
+ *
+ * Quien lo envía es la organización con mandato vigente en `canal_validador`
+ * (0122); para cualquier otra el endpoint responde el mismo 404 que si la
+ * necesidad no existiera (FR-010).
+ */
+export interface NeedValidacionInput {
+  /**
+   * `admitir` (draft → structured; fija la visibilidad), `pedir_antecedentes`
+   * (sin transición; constancia en la bitácora y el borrador sigue draft) o
+   * `archivar` (draft → archived).
+   */
+  accion?: string;
+  /**
+   * Sólo con `admitir`. `ecosystem` por defecto; `public` (o `private`) sólo
+   * si se fija explícitamente. El `desiredVisibility` del gestor queda como
+   * nota y jamás gobierna (FR-003). Ignorada en las demás acciones.
+   */
+  visibility?: string;
+  /**
+   * Texto libre opcional para quien valida. Jamás a logs ni a
+   * `audit_event.detail` si contiene datos personales (data/privacidad.md
+   * §2.2): este corte no lo persiste; la constancia del acto es el evento.
+   */
+  nota?: string;
+}
+
 /** Códigos estables del envelope de error (B3 §30-31). */
 export const ErrorCodes = {
   AUTH_REQUIRED: "VT_AUTH_REQUIRED",

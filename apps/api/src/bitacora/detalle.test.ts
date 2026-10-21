@@ -118,7 +118,17 @@ describe("#287 · el detalle cerrado de las transiciones del desafío", () => {
     // Si alguien añade un evento a la lista, esto cae hasta que diga de qué
     // familia es y le escriba sus dos lados.
     expect(Object.keys(DETALLE_CERRADO).sort()).toEqual(
-      [...TRANSICIONES, "CollaborationInvitationAnswered", "FundingInstrumentUpdated"].sort(),
+      [
+        ...TRANSICIONES,
+        "CollaborationInvitationAnswered",
+        "FundingInstrumentUpdated",
+        // #005 (0124): los actos de validar el canal y la conversión por el
+        // mandato; su familia se prueba en el describe de abajo.
+        "NeedAdmitted",
+        "NeedArchived",
+        "NeedInfoRequested",
+        "NeedConverted",
+      ].sort(),
     );
   });
 
@@ -205,6 +215,93 @@ describe("#287 · el detalle cerrado de las transiciones del desafío", () => {
       detalleParaLeer("NeedsExported", { rowCount: 3, format: "csv", contacto: "ana", outcomeCode: "Ana Rojas" }),
     ).toEqual({ rowCount: 3, format: "csv" });
     expect(detalleParaLeer("ChallengeClosed", null)).toEqual({});
+  });
+});
+
+/**
+ * #005 (0124; specs/005-canal-territorial/contracts/validacion.md). Los tres
+ * actos de validar el canal son la cuarta familia de detalle cerrado: quien
+ * valida puede escribir una NOTA de texto libre en la petición, y la nota no
+ * puede entrar en la bitácora (data/privacidad.md §2.2) — igual que el motivo
+ * de las transiciones del desafío. Al admitir consta además la visibilidad
+ * FIJADA (código del CHECK, no el deseo del gestor: `desired_visibility` no
+ * viaja, FR-003); al pedir antecedentes no hay transición y consta el estado
+ * vigente.
+ */
+describe("#005 · el detalle cerrado de los actos de validar el canal", () => {
+  const NECESIDAD = "00000000-0000-4000-8000-0000000000d1";
+  const UNACH = "00000000-0000-4000-8000-000000000001";
+  // Los tres actos de validar la llevan siempre: su constancia cae en el
+  // historial de la dueña y sin esta firma no se podría escribir (la política
+  // de la 0124 la exige igual al inquilino). La conversión la lleva sólo
+  // cuando convierte el mandato sobre una necesidad ajena.
+  const DE_LA_VALIDACION = ["NeedAdmitted", "NeedArchived", "NeedInfoRequested"];
+
+  it("EL LADO QUE DEBE PASAR: la transición y, al admitir, la visibilidad fijada", () => {
+    expect(() => validarDetalle({ from: "draft", to: "structured", visibility: "ecosystem", reviewerOrganizationId: UNACH }, "NeedAdmitted")).not.toThrow();
+    expect(() => validarDetalle({ from: "draft", to: "structured", visibility: "public", reviewerOrganizationId: UNACH }, "NeedAdmitted")).not.toThrow();
+    expect(() => validarDetalle({ from: "draft", to: "archived", reviewerOrganizationId: UNACH }, "NeedArchived")).not.toThrow();
+    expect(() => validarDetalle({ status: "draft", reviewerOrganizationId: UNACH }, "NeedInfoRequested")).not.toThrow();
+    expect(() => validarDetalle({ subjectId: NECESIDAD, status: "draft", reviewerOrganizationId: UNACH }, "NeedInfoRequested")).not.toThrow();
+    expect(() => validarDetalle({ reviewerOrganizationId: UNACH }, "NeedAdmitted")).not.toThrow();
+    // La conversión: la dueña convierte la suya sin firma; el mandato, con ella.
+    expect(() => validarDetalle({ from: "structured", to: "converted" }, "NeedConverted")).not.toThrow();
+    expect(() => validarDetalle({ from: "structured", to: "converted", reviewerOrganizationId: UNACH }, "NeedConverted")).not.toThrow();
+  });
+
+  it("EL LADO QUE DEBE CAER: la nota de texto libre y todo lo que no es de su vocabulario", () => {
+    for (const malo of [
+      // La nota que escribió quien valida: texto libre, jamás a la bitácora.
+      { note: "Se pidió acta de la reunión de vecinos" },
+      { nota: "Se pidió acta de la reunión de vecinos" },
+      { reason: "Falta el acta" },
+      { visibility: "lo-que-pidio-el-gestor" },
+      // El DESEO del gestor no viaja: la bitácora registra lo que se fijó.
+      { from: "draft", to: "structured", visibility: "public", desiredVisibility: "public" },
+      { from: "JuanPerez", to: "structured" },
+      { from: "draft", to: "structured", visibility: "JuanPerez" },
+      { status: "JuanPerez" },
+      // Quién validó es una organización, no texto.
+      { status: "draft", reviewerOrganizationId: "SecretaríaTécnica" },
+    ]) {
+      for (const evento of [...DE_LA_VALIDACION, "NeedConverted"]) {
+        expect(() => validarDetalle(malo, evento), `${evento} ${JSON.stringify(malo)}`).toThrow();
+      }
+    }
+    // La visibilidad no es de la familia «pedir antecedentes»: no hay transición.
+    expect(() => validarDetalle({ status: "draft", visibility: "ecosystem", reviewerOrganizationId: UNACH }, "NeedInfoRequested")).toThrow();
+    // Y al revés: un estado de NECESIDAD no vale como estado de desafío.
+    expect(() => validarDetalle({ from: "draft", to: "archived" }, "ChallengeClosed")).toThrow();
+  });
+
+  it("auditar, la puerta del módulo, lo aplica: la nota rechaza y no escribe", async () => {
+    const { tx, llamadas } = txEspia();
+    await expect(
+      auditar(tx, ctx, "NeedInfoRequested", "need", NECESIDAD, false, {
+        nota: "Se pidió acta de la reunión de vecinos",
+      }),
+    ).rejects.toThrow();
+    expect(llamadas).toHaveLength(0);
+
+    const bien = txEspia();
+    await auditar(bien.tx, ctx, "NeedAdmitted", "need", NECESIDAD, false, {
+      from: "draft",
+      to: "structured",
+      visibility: "ecosystem",
+    });
+    expect(bien.llamadas.filter((s) => s.includes("INSERT INTO audit_event"))).toHaveLength(1);
+  });
+
+  it("detalleParaLeer: de una fila con nota vieja sale sólo lo que cumple", () => {
+    expect(
+      detalleParaLeer("NeedAdmitted", {
+        from: "draft",
+        to: "structured",
+        visibility: "ecosystem",
+        nota: "con espacios dentro",
+      }),
+    ).toEqual({ from: "draft", to: "structured", visibility: "ecosystem" });
+    expect(detalleParaLeer("NeedInfoRequested", { status: "draft", note: "vieja" })).toEqual({ status: "draft" });
   });
 });
 

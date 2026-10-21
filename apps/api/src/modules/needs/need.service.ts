@@ -93,6 +93,15 @@ const mandado = (input: object, clave: string): boolean =>
  * estables: nada de texto libre, correos ni nombres (data/privacidad.md §2.2, L-049).
  * Lo que no cumpla, no se escribe: se lanza.
  *
+ * `organizacionDelHistorial` es, casi siempre, la del contexto. La excepción,
+ * desde la 0124 (#005): la constancia de validar el canal —y la conversión de
+ * una necesidad del canal ajena— se escribe en el historial de la DUEÑA de la
+ * necesidad. Lo exige el disparador `audit_event_sujeto_need_valido` (un evento
+ * sobre una necesidad es de su organización) y lo confirma la política
+ * `audit_event_decision_de_validacion_del_canal`: ese INSERT sólo pasa con
+ * mandato, identidad de la sesión, `detail.reviewerOrganizationId` = la del
+ * contexto y la necesidad movida en ESTA transacción (mismo reparto que la
+ * 0081 escribió en la bitácora de quien presenta el desafío).
  */
 export async function auditar(
   tx: Tx,
@@ -102,6 +111,7 @@ export async function auditar(
   subjectId: unknown,
   performedByAi = false,
   detalle: Record<string, unknown> = {},
+  organizacionDelHistorial: string = ctx.organizationId ?? "",
 ): Promise<void> {
   validarDetalle(detalle, eventType);
   // audit_event está bajo RLS con FORCE: su política exige
@@ -123,7 +133,7 @@ export async function auditar(
     `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
     [
-      ctx.organizationId,
+      organizacionDelHistorial,
       ctx.identityId,
       eventType,
       subjectType,
@@ -915,6 +925,165 @@ export const obtenerBorradorDelCanal = async (tx: Tx, ctx: RequestContext, id: s
     const need = rows(await t.query(`${CONSULTA_DE_FICHA_DEL_CANAL} WHERE n.id = $1`, [id]))[0];
     if (!need) noExiste();
     return need!;
+  });
+};
+
+const ACCIONES_DE_VALIDACION = new Set(["admitir", "pedir_antecedentes", "archivar"]);
+const VISIBILIDADES_DEL_ACTO = new Set(["private", "ecosystem", "public"]);
+
+/**
+ * El acto de validar (T014, FR-007). Los tres actos y sus reglas están en
+ * validacion.md; los errores, en el contrato: 404 indistinguible para quien no
+ * tiene mandato o para lo que la política no deja ver, 409 si el borrador ya
+ * fue decidido, 400 con `accion` desconocida.
+ *
+ * Devuelve la ficha individual del estado resultante: para `admitir` y
+ * `archivar` la fila movida; para `pedir_antecedentes` el borrador intacto.
+ */
+export const validarBorradorDelCanal = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: NeedValidacionInput,
+): Promise<Row> => {
+  // 1. Sin mandato no se mira ni el cuerpo: la decisión es indistinguible de
+  //    «no existe» (FR-010). El guard ya cerró esta misma puerta antes.
+  if (!(await tieneMandatoDelCanal(tx, ctx))) noExiste();
+
+  // 2. La acción se valida antes de tocar la base: su vocabulario es público
+  //    (el contrato) y un cuerpo mal formado es un 400 del cliente, no un
+  //    asunto de existencia.
+  const accion = typeof input?.accion === "string" ? input.accion : "";
+  if (!ACCIONES_DE_VALIDACION.has(accion)) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "La acción no existe. Usa admitir, pedir_antecedentes o archivar.",
+      [{ field: "accion" }],
+    );
+  }
+  if (input?.nota != null && typeof input.nota !== "string") {
+    throw new DomainError(ErrorCodes.VALIDATION_FAILED, "La nota tiene que ser texto.", [{ field: "nota" }]);
+  }
+  let visibilidad: string | null = null;
+  if (accion === "admitir") {
+    // FR-007 (Q2=A): la visibilidad por defecto es la de ecosistema que ya
+    // existe; `public` (o `private`) sólo si se fija explícitamente. El deseo
+    // del gestor (`desired_visibility`) queda guardado en su columna como
+    // nota y jamás gobierna: no se lee aquí a propósito.
+    const pedida =
+      typeof input?.visibility === "string" && input.visibility.trim() !== "" ? input.visibility.trim() : null;
+    if (pedida !== null && !VISIBILIDADES_DEL_ACTO.has(pedida)) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "La visibilidad tiene que ser private, ecosystem o public, y no se guardó nada. Elígela de la lista.",
+        [{ field: "visibility" }],
+      );
+    }
+    visibilidad = pedida ?? "ecosystem";
+  }
+
+  return withCanalValidationContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
+    /*
+     * Primero la LECTURA, sin candado: decide la existencia (404 — lo que la
+     * política SELECT no deja ver responde como si no existiera) y, sobre lo
+     * visible, si aún es un borrador pendiente (409 si ya fue decidido).
+     *
+     * El candado va DESPUÉS y sólo sobre el borrador que esta transacción va a
+     * mover, con el estado en el WHERE: FOR UPDATE exige que la fila pase la
+     * política UPDATE, y ésta no admite la archivada (medido el 21-10-2026:
+     * candadear a ciegas devolvía 404 donde el contrato dice 409). Sobre el
+     * borrador pendiente la política sí pasa, y el WHERE re-check convierte la
+     * carrera —otra sesión decidió entre la lectura y el candado— en el 409.
+     */
+    const visible = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
+    if (!visible) noExiste();
+    // El `!` tras el guard es la idiom de este archivo: `noExiste` no estrecha.
+    if (visible!.status !== "draft") {
+      // Lo que la cola enseñó como pendiente ya fue decidido —por esta u otra
+      // sesión del mandato— entre la lectura y el envío. No es 404: la
+      // necesidad existe y quien valida la ve; es 409, que se resuelve
+      // recargando la cola.
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Este borrador ya fue decidido. Recarga la cola y vuelve a intentarlo.",
+        motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+      );
+    }
+    const need = rows(
+      await t.query(`SELECT * FROM need WHERE id = $1 AND status = 'draft' FOR UPDATE`, [id]),
+    )[0];
+    if (!need) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Este borrador ya fue decidido. Recarga la cola y vuelve a intentarlo.",
+        motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+      );
+    }
+
+    if (accion === "admitir") {
+      const movida = rows(
+        await t.query(
+          `WITH n AS (
+             UPDATE need SET status = 'structured', visibility = $2, version = version + 1, updated_at = now()
+              WHERE id = $1 AND status = 'draft' RETURNING *
+           )
+           SELECT id FROM n`,
+          [id, visibilidad],
+        ),
+      )[0];
+      if (!movida) {
+        throw new DomainError(
+          ErrorCodes.CONFLICT,
+          "Este borrador ya fue decidido. Recarga la cola y vuelve a intentarlo.",
+          motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+        );
+      }
+      await audit(t, ctx, "NeedAdmitted", "need", id, false, {
+        from: "draft",
+        to: "structured",
+        visibility: visibilidad,
+        // La constancia cae en el historial de la dueña (0124): quién validó
+        // lo dice este campo, que la política exige igual al inquilino.
+        reviewerOrganizationId: ctx.organizationId,
+      }, String(need!.organization_id));
+    } else if (accion === "archivar") {
+      const movida = rows(
+        await t.query(
+          `WITH n AS (
+             UPDATE need SET status = 'archived', version = version + 1, updated_at = now()
+              WHERE id = $1 AND status = 'draft' RETURNING *
+           )
+           SELECT id FROM n`,
+          [id],
+        ),
+      )[0];
+      if (!movida) {
+        throw new DomainError(
+          ErrorCodes.CONFLICT,
+          "Este borrador ya fue decidido. Recarga la cola y vuelve a intentarlo.",
+          motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+        );
+      }
+      await audit(t, ctx, "NeedArchived", "need", id, false, {
+        from: "draft",
+        to: "archived",
+        reviewerOrganizationId: ctx.organizationId,
+      }, String(need!.organization_id));
+    } else {
+      // pedir_antecedentes: sin transición. La constancia ES el evento, en el
+      // historial de la dueña (0124), con su detalle cerrado (estado vigente);
+      // la nota de texto libre que pudo mandar quien valida jamás entra en
+      // `detail` ni en logs.
+      await audit(t, ctx, "NeedInfoRequested", "need", id, false, {
+        status: "draft",
+        reviewerOrganizationId: ctx.organizationId,
+      }, String(need!.organization_id));
+    }
+
+    const ficha = rows(await t.query(`${CONSULTA_DE_FICHA_DEL_CANAL} WHERE n.id = $1`, [id]))[0];
+    if (!ficha) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo leerse tras la decisión.");
+    return ficha;
   });
 };
 
