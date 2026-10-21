@@ -92,8 +92,11 @@ describe("crearNecesidad", () => {
 });
 
 describe("convertirEnDesafio", () => {
+  // Desde la 0124 (#005) la conversión lee primero SIN candado (la existencia
+  // y, para el canal, si la ajena está admitida) y candadéa después con el
+  // estado en el WHERE; los dos SELECT de need devuelven la misma fila aquí.
   it("T4: una need ya convertida lanza VT_NEED_ALREADY_CONVERTED", async () => {
-    const tx = fakeTx((sql) => (sql.includes("FOR UPDATE") ? [needRow({ status: "converted" })] : []));
+    const tx = fakeTx((sql) => (sql.includes("FROM need") ? [needRow({ status: "converted" })] : []));
     await expect(convertirEnDesafio(tx, ctx, NEED_ID, {})).rejects.toMatchObject({
       code: "VT_NEED_ALREADY_CONVERTED",
     });
@@ -101,7 +104,7 @@ describe("convertirEnDesafio", () => {
 
   it("T4b: la conversión crea challenge vinculado, marca converted y audita dos eventos", async () => {
     const tx = fakeTx((sql) => {
-      if (sql.includes("FOR UPDATE")) return [needRow()];
+      if (sql.includes("FROM need")) return [needRow()];
       if (sql.includes("INSERT INTO challenge")) return [{ id: "ch-1", need_id: NEED_ID, status: "draft" }];
       return [];
     });

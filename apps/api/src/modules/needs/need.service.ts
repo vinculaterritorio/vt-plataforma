@@ -1233,20 +1233,80 @@ const RESTRICCIONES_DE_LA_CONVERSION = {
   challenge_una_conversion_por_necesidad: { mensaje: YA_CONVERTIDA, codigo: ErrorCodes.NEED_ALREADY_CONVERTED },
 } as const;
 
-/** Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002). */
-export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
+/**
+ * Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002).
+ *
+ * #005 (T015, FR-005): la conversión la hace la dueña por el camino de siempre
+ * Y la organización con mandato del canal sobre una necesidad del canal
+ * ADMITIDA (structured). El alcance lo elige aquí y lo comprueba la base
+ * (0124): con mandato se declara `canal_validacion` y la necesidad ajena del
+ * canal se deja ver; sin él se abre el alcance de siempre y la ajena sigue
+ * siendo un 404 indistinguible (FR-010). Al gestor territorial se lo niega
+ * SIEMPRE, y más arriba: `need.convert` no admite su rol (policy.guard.ts).
+ */
+export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> => {
+  // Una consulta de más por conversión, sobre una tabla de una fila con PK:
+  // es lo que cuesta no duplicar el camino de conversión para el canal.
+  const alcance = (await tieneMandatoDelCanal(tx, ctx)) ? withCanalValidationContext : withTenantContext;
+  return alcance(tx, ctx, async (t) => {
     validarCamposDeTexto(input, ["title", "objective", "scope"]);
     if (!ES_UUID.test(needId)) noExiste();
-    const need = rows(await t.query(`SELECT * FROM need WHERE id = $1 FOR UPDATE`, [needId]))[0];
-    if (!need) noExiste();
+    /*
+     * Primero la LECTURA, sin candado: decide la existencia (404) y, para
+     * quien valida, si la ajena está admitida (409 — la conversión del canal
+     * abre SÓLO la admitida; validacion.md, «seguir el camino existente»).
+     * El candado va después con el estado en el WHERE: FOR UPDATE exige que
+     * la fila pase la política UPDATE (que no admite la archivada), así que
+     * sólo se candadeará la fila que esta transacción va a mover de verdad; y
+     * el WHERE re-check convierte la carrera entre la lectura y el candado en
+     * un conflicto que se resuelve reintentando.
+     */
+    const visible = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [needId]))[0];
+    if (!visible) noExiste();
+    const ajena = String(visible!.organization_id) !== String(ctx.organizationId);
+    if (ajena && visible!.status !== "structured") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Una necesidad del canal que no es de tu organización sólo se convierte admitida: " +
+          "quien valida la admite primero y convierte después.",
+        motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+      );
+    }
+    const candado = ajena
+      ? `SELECT * FROM need WHERE id = $1 AND status = 'structured' FOR UPDATE`
+      : `SELECT * FROM need WHERE id = $1 FOR UPDATE`;
+    const need = rows(await t.query(candado, [needId]))[0];
+    if (!need) {
+      if (ajena) {
+        throw new DomainError(
+          ErrorCodes.CONFLICT,
+          "La necesidad cambió mientras se convertía. Vuelve a abrirla.",
+          motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+        );
+      }
+      noExiste();
+    }
     if (need!.status === "converted") throw new DomainError(ErrorCodes.NEED_ALREADY_CONVERTED, YA_CONVERTIDA);
     const res = await traducirRestricciones(
       () =>
         t.query(
           `INSERT INTO challenge (organization_id, need_id, created_by, title, objective, scope)
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-          [ctx.organizationId, needId, ctx.identityId, input.title ?? need!.title, input.objective ?? null, input.scope ?? null],
+          [
+            /*
+             * El desafío nace en la organización DE LA NECESIDAD. Para la dueña
+             * es el mismo valor que `ctx.organizationId` (comportamiento intacto);
+             * para quien valida lo exige la clave `challenge_need_misma_organizacion`
+             * (0102): el desafío nacido de una necesidad es de su organización.
+             * Quien convierte queda en `created_by`.
+             */
+            need!.organization_id,
+            needId,
+            ctx.identityId,
+            input.title ?? need!.title,
+            input.objective ?? null,
+            input.scope ?? null,
+          ],
         ),
       RESTRICCIONES_DE_LA_CONVERSION,
     );
@@ -1254,6 +1314,15 @@ export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: st
     if (!challenge) throw new DomainError(ErrorCodes.CONFLICT, "El desafío no pudo crearse.");
     await t.query(`UPDATE need SET status = 'converted', updated_at = now() WHERE id = $1`, [needId]);
     await audit(t, ctx, "ChallengeCreated", "challenge", challenge.id);
-    await audit(t, ctx, "NeedConverted", "need", needId);
+    // La constancia de la conversión cae en el historial de la dueña de la
+    // necesidad cuando quien convierte es el mandato (0124): es ella quien
+    // lee que su necesidad siguió el camino. Para la dueña, en la suya.
+    const conversionAjena = String(need!.organization_id) !== String(ctx.organizationId);
+    await audit(t, ctx, "NeedConverted", "need", needId, false, {
+      from: "structured",
+      to: "converted",
+      ...(conversionAjena ? { reviewerOrganizationId: ctx.organizationId } : {}),
+    }, String(need!.organization_id));
     return challenge;
   });
+};
