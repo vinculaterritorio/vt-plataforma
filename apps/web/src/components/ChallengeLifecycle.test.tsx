@@ -32,12 +32,15 @@ import {
   type Challenge,
 } from '@/services/challenges';
 import { listTaxonomy } from '@/services/capabilities';
-import { getAuditLog } from '@/services/audit';
+import { getAuditLog, getTiempos } from '@/services/audit';
 
 expect.extend(toHaveNoViolations);
 
 vi.mock('@/services/capabilities', () => ({ listTaxonomy: vi.fn() }));
-vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn() }));
+vi.mock('@/services/audit', () => ({
+  getAuditLog: vi.fn(),
+  getTiempos: vi.fn(async () => ({ cicloHoras: null, tramos: [] })),
+}));
 
 vi.mock('@/services/challenges', async () => {
   const real = await vi.importActual<typeof import('@/services/challenges')>(
@@ -118,6 +121,7 @@ beforeEach(() => {
   vi.mocked(listChallengeTaxonomies).mockReset().mockResolvedValue([]);
   vi.mocked(listTaxonomy).mockReset().mockResolvedValue([]);
   vi.mocked(getAuditLog).mockReset().mockResolvedValue([]);
+  vi.mocked(getTiempos).mockReset().mockResolvedValue({ cicloHoras: null, tramos: [] });
   vi.mocked(setChallengePriority).mockReset();
 });
 
@@ -658,6 +662,7 @@ describe('jerarquía de encabezados y regiones únicas (#345)', () => {
     expect(textos).toContain('Prioridad');
     expect(textos).toContain('Clasificación');
     expect(textos).toContain('Historial');
+    expect(textos).toContain('Tiempos');
 
     // No hay saltos a h3 en las secciones principales
     expect(screen.queryAllByRole('heading', { level: 3 })).toHaveLength(0);
@@ -666,6 +671,62 @@ describe('jerarquía de encabezados y regiones únicas (#345)', () => {
     const regiones = document.querySelectorAll('section[aria-labelledby]');
     const labels = Array.from(regiones).map((r) => r.getAttribute('aria-labelledby'));
     expect(new Set(labels).size).toBe(labels.length);
+  });
+});
+
+/**
+ * S-012 (#421). Los tiempos los calcula el API. La pantalla los pide sólo del
+ * desafío y no los confunde con el historial: un fallo de una lectura no borra
+ * la otra, y la ausencia no se escribe como cero.
+ */
+describe('S-012 · tiempos por estado en el historial del desafío', () => {
+  it('con un id de desafío pide GET /audit/challenge/{id}/times y muestra la duración', async () => {
+    vi.mocked(getTiempos).mockResolvedValue({
+      cicloHoras: 5,
+      tramos: [
+        {
+          estado: 'submitted',
+          desde: '2026-09-02T10:00:00.000Z',
+          hasta: null,
+          horas: 2.5,
+          abierto: true,
+        },
+      ],
+    });
+    await pintar(desafio({ id: 'ch-77', status: 'draft' }));
+
+    expect(getTiempos).toHaveBeenCalledWith('challenge', 'ch-77');
+    expect(await screen.findByRole('heading', { name: /^tiempos$/i })).toBeDefined();
+    expect(screen.getByText('Enviado')).toBeDefined();
+    expect(screen.getByText(/2,5 horas/)).toBeDefined();
+    expect(screen.getByText(/sigue en este estado/)).toBeDefined();
+  });
+
+  it('sin transiciones dice que no hay tiempos y no muestra cero', async () => {
+    vi.mocked(getTiempos).mockResolvedValue({ cicloHoras: null, tramos: [] });
+    await pintar(desafio({ status: 'draft' }));
+
+    expect(await screen.findByText(/No hay tiempos por estado/)).toBeDefined();
+    expect(screen.queryByText(/0 horas/)).toBeNull();
+    expect(screen.queryByText(/^0$/)).toBeNull();
+  });
+
+  it('si los tiempos fallan, los eventos del historial siguen en pantalla', async () => {
+    vi.mocked(getAuditLog).mockResolvedValue([
+      {
+        eventType: 'ChallengeSubmitted',
+        performedByAi: false,
+        occurredAt: '2026-09-02T10:00:00.000Z',
+      },
+    ]);
+    vi.mocked(getTiempos).mockRejectedValue(new Error('se cayó la red'));
+    await pintar(desafio({ status: 'draft' }));
+
+    expect(await screen.findByText('Enviado a revisión de admisibilidad')).toBeDefined();
+    expect(screen.getByTestId('tiempos-sin-leer')).toBeDefined();
+    expect(screen.getByText(/No se pudieron leer los tiempos de este desafío/)).toBeDefined();
+    expect(screen.getByText(/se cayó la red/)).toBeDefined();
+    expect(screen.queryByTestId('historial-sin-leer')).toBeNull();
   });
 });
 

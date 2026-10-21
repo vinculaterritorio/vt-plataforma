@@ -27,12 +27,15 @@ import {
   type Challenge,
 } from '@/services/challenges';
 import { listTaxonomy } from '@/services/capabilities';
-import { getAuditLog } from '@/services/audit';
+import { getAuditLog, getTiempos } from '@/services/audit';
 
 expect.extend(toHaveNoViolations);
 
 vi.mock('@/services/capabilities', () => ({ listTaxonomy: vi.fn() }));
-vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn() }));
+vi.mock('@/services/audit', () => ({
+  getAuditLog: vi.fn(),
+  getTiempos: vi.fn(async () => ({ cicloHoras: null, tramos: [] })),
+}));
 vi.mock('@/services/challenges', async () => {
   const real = await vi.importActual<typeof import('@/services/challenges')>(
     '@/services/challenges',
@@ -83,6 +86,7 @@ beforeEach(() => {
   vi.mocked(listChallengeTaxonomies).mockReset().mockResolvedValue([]);
   vi.mocked(listTaxonomy).mockReset().mockResolvedValue([]);
   vi.mocked(getAuditLog).mockReset().mockResolvedValue([]);
+  vi.mocked(getTiempos).mockReset().mockResolvedValue({ cicloHoras: null, tramos: [] });
   vi.mocked(reviewChallenge).mockReset();
   vi.mocked(submitChallenge).mockReset();
 });
@@ -241,6 +245,7 @@ describe('la Secretaría Técnica · decide la admisibilidad y nada más', () =>
     expect(screen.queryByRole('heading', { name: /^prioridad$/i })).toBeNull();
     expect(screen.queryByRole('heading', { name: /clasificación/i })).toBeNull();
     expect(screen.queryByRole('heading', { name: /historial/i })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /^tiempos$/i })).toBeNull();
     // Sólo los tres botones de la decisión.
     expect(screen.getAllByRole('button')).toHaveLength(3);
   });
@@ -251,6 +256,7 @@ describe('la Secretaría Técnica · decide la admisibilidad y nada más', () =>
     await waitFor(() => expect(screen.getByRole('button', { name: 'Declarar admisible' })).toBeDefined());
     expect(listChallengeTaxonomies).not.toHaveBeenCalled();
     expect(getAuditLog).not.toHaveBeenCalled();
+    expect(getTiempos).not.toHaveBeenCalled();
     expect(listTaxonomy).not.toHaveBeenCalled();
   });
 
@@ -264,6 +270,7 @@ describe('la Secretaría Técnica · decide la admisibilidad y nada más', () =>
     expect(reviewChallenge).toHaveBeenCalledWith('ch-81', 'admisible');
     // Tampoco después de decidir se pide el historial ajeno.
     expect(getAuditLog).not.toHaveBeenCalled();
+    expect(getTiempos).not.toHaveBeenCalled();
   });
 
   it('pedir antecedentes exige decir qué falta; con el texto, lo manda recortado', async () => {

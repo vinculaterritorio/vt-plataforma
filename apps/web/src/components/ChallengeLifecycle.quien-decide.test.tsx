@@ -36,7 +36,10 @@ import { getAuditLog } from '@/services/audit';
 expect.extend(toHaveNoViolations);
 
 vi.mock('@/services/capabilities', () => ({ listTaxonomy: vi.fn() }));
-vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn() }));
+vi.mock('@/services/audit', () => ({
+  getAuditLog: vi.fn(),
+  getTiempos: vi.fn(async () => ({ cicloHoras: null, tramos: [] })),
+}));
 vi.mock('@/services/challenges', async () => {
   const real = await vi.importActual<typeof import('@/services/challenges')>(
     '@/services/challenges',

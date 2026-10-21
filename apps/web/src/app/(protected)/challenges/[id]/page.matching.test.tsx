@@ -62,7 +62,10 @@ vi.mock('@/services/challenges', async () => {
   };
 });
 vi.mock('@/services/capabilities', () => ({ listTaxonomy: vi.fn() }));
-vi.mock('@/services/audit', () => ({ getAuditLog: vi.fn() }));
+vi.mock('@/services/audit', () => ({
+  getAuditLog: vi.fn(),
+  getTiempos: vi.fn(async () => ({ cicloHoras: null, tramos: [] })),
+}));
 vi.mock('@/services/matching', () => ({ respondInvitation: vi.fn() }));
 vi.mock('@/services/projects', () => ({
   listProjects: vi.fn(async () => ({ proyectos: [], total: 0 })),
