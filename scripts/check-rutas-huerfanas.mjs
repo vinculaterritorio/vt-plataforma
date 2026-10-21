@@ -117,8 +117,11 @@ export const SIN_PANTALLA = new Map([
    * servicio— y «servicio sin llamador» —la función existe en
    * `apps/web/src/services/` y ninguna pantalla la importa—.
    */
-  // Auditoría
-  ["GET /audit/:subjectType/:subjectId/times", "#314 · tiempos por estado (VT-BPM-008): el front no la llama"],
+  /*
+   * #421 (S-012): GET /audit/:subjectType/:subjectId/times ya tiene pantalla.
+   * La sección «Tiempos» del historial del desafío la llama. La ruta sigue en
+   * el API; no se mide una necesidad ni un proyecto.
+   */
   // Acceso
   ["GET /auth/logout", "#314 · cierre de sesión por navegación: el front cierra con POST /auth/logout; ésta no la llama nadie"],
   ["GET /auth/status", "#314 · estado de la sesión: el front lee GET /session; ésta no la llama nadie"],
@@ -131,7 +134,11 @@ export const SIN_PANTALLA = new Map([
     "GET /indicators/definitions/:code/comparison",
     "#314 · comparación entre periodos de un indicador: servicio sin llamador, getComparison()",
   ],
-  ["POST /indicators/definitions/:code/actions/sign", "#314 · firmar la definición de un indicador: el front no la llama"],
+  /*
+   * POST /indicators/definitions/:code/actions/sign ya la llama
+   * `firmarDefinicion` desde admin/indicadores. La declaración «el front no la
+   * llama» había quedado vieja y ponía el control en rojo.
+   */
   // M09 prácticas
   ["GET /internships/assignments", "#314 · listar asignaciones de práctica: servicio sin llamador, listAssignments()"],
   [
