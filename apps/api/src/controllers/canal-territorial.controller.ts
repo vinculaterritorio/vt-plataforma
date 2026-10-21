@@ -186,7 +186,17 @@ export class CanalTerritorialController {
     const ctx = exigirContexto(req);
     exigirBaseDeDatos(req);
     const informe = await enTransaccion((tx) => cargaService.obtenerInformeDeLaCarga(tx, ctx, id));
-    const { crudas: _crudas, ...contrato } = informe;
-    return contrato;
+    const { items, crudas: _crudas, ...totales } = informe;
+    return {
+      ...totales,
+      items: items.map((item) => ({
+        nroFila: item.numero,
+        resultado: item.resultado,
+        motivo: item.motivo,
+        needId: item.needId,
+        candidataDe: item.candidataDe,
+        resolucion: item.resolucion,
+      })),
+    };
   }
 }

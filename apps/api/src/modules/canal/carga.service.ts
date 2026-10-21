@@ -125,21 +125,40 @@ const TITULO_MAXIMO = 300;
 
 const vacio = (v: string | undefined): boolean => (v ?? "").trim() === "";
 
+/** El resultado de validar un valor OPCIONAL: no vino (null), vino bien o vino
+ *  mal. Es discriminado a propósito: el valor válido puede ser texto, y
+ *  confundirlo con el motivo del error rechazaría hasta lo correcto. */
+type Opcional<T> = { ok: true; valor: T } | { ok: false; motivo: string } | null;
+
 /** Un valor opcional: ausente o vacío → null; si viene, se valida con `debe`. */
-function opcional<T>(fila: Record<string, string>, columna: string, debe: (v: string) => T | string): T | null | string {
+function opcional<T>(fila: Record<string, string>, columna: string, debe: (v: string) => { ok: true; valor: T } | { ok: false; motivo: string }): Opcional<T> {
   const crudo = (fila[columna] ?? "").trim();
   if (crudo === "") return null;
   return debe(crudo);
 }
 
-const enteroNoNegativo = (v: string): number | string =>
-  /^\d+$/.test(v) ? Number(v) : "tiene que ser un número entero de cero o más";
+/** Contra un catálogo cerrado: el valor o el motivo, con la lista a mano. */
+const deCatalogo = (catalogo: readonly string[], que: string) =>
+  (v: string): { ok: true; valor: string } | { ok: false; motivo: string } =>
+    (catalogo as readonly string[]).includes(v)
+      ? { ok: true, valor: v }
+      : { ok: false, motivo: `«${v}» no es ${que}: ${catalogo.join(", ")}.` };
 
-const coordenada = (v: string, min: number, max: number): number | string => {
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < min || n > max) return `tiene que ser un número entre ${min} y ${max}`;
-  return n;
-};
+const textoLibre = (v: string): { ok: true; valor: string } => ({ ok: true, valor: v });
+
+const enteroNoNegativo = (v: string): { ok: true; valor: number } | { ok: false; motivo: string } =>
+  /^\d+$/.test(v)
+    ? { ok: true, valor: Number(v) }
+    : { ok: false, motivo: "tiene que ser un número entero de cero o más" };
+
+const coordenada = (min: number, max: number) =>
+  (v: string): { ok: true; valor: number } | { ok: false; motivo: string } => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < min || n > max) {
+      return { ok: false, motivo: `tiene que ser un número entre ${min} y ${max}` };
+    }
+    return { ok: true, valor: n };
+  };
 
 interface ComunaDelCatalogo {
   cut: string;
@@ -200,50 +219,32 @@ function validarFila(
   }
 
   /* La brecha FR-016: se guardan cuando vienen y no se exigen. */
-  const beneficiario = opcional(c, "beneficiaryKind", (v) =>
-    (BENEFICIARIOS as readonly string[]).includes(v) ? v : `«${v}» no es un tipo de beneficiario: ${BENEFICIARIOS.join(", ")}.`,
-  );
-  if (typeof beneficiario === "string") return { motivo: `El tipo de beneficiario ${beneficiario}` };
+  const beneficiario = opcional(c, "beneficiaryKind", deCatalogo(BENEFICIARIOS, "un tipo de beneficiario"));
+  if (beneficiario && !beneficiario.ok) return { motivo: `El tipo de beneficiario ${beneficiario.motivo}` };
 
-  const urgencia = opcional(c, "urgency", (v) =>
-    (URGENCIAS as readonly string[]).includes(v) ? v : `«${v}» no es una urgencia: ${URGENCIAS.join(", ")}.`,
-  );
-  if (typeof urgencia === "string") return { motivo: `La urgencia ${urgencia}` };
+  const urgencia = opcional(c, "urgency", deCatalogo(URGENCIAS, "una urgencia"));
+  if (urgencia && !urgencia.ok) return { motivo: `La urgencia ${urgencia.motivo}` };
 
-  const ambito = opcional(c, "areaKind", (v) =>
-    (AMBITOS as readonly string[]).includes(v) ? v : `«${v}» no es un ámbito: ${AMBITOS.join(", ")}.`,
-  );
-  if (typeof ambito === "string") return { motivo: `El ámbito ${ambito}` };
+  const ambito = opcional(c, "areaKind", deCatalogo(AMBITOS, "un ámbito"));
+  if (ambito && !ambito.ok) return { motivo: `El ámbito ${ambito.motivo}` };
 
-  const programa = opcional(c, "collectionProgram", (v) =>
-    (PROGRAMAS as readonly string[]).includes(v) ? v : `«${v}» no es un programa: ${PROGRAMAS.join(", ")}.`,
-  );
-  if (typeof programa === "string") return { motivo: `El programa de levantamiento ${programa}` };
+  const programa = opcional(c, "collectionProgram", deCatalogo(PROGRAMAS, "un programa de levantamiento"));
+  if (programa && !programa.ok) return { motivo: `El programa de levantamiento ${programa.motivo}` };
 
-  const deseo = opcional(c, "desiredVisibility", (v) =>
-    (VISIBILIDADES_DESEADAS as readonly string[]).includes(v) ? v : `«${v}» no es una visibilidad: ${VISIBILIDADES_DESEADAS.join(", ")}.`,
-  );
-  if (typeof deseo === "string") return { motivo: `La visibilidad deseada ${deseo}` };
+  const deseo = opcional(c, "desiredVisibility", deCatalogo(VISIBILIDADES_DESEADAS, "una visibilidad"));
+  if (deseo && !deseo.ok) return { motivo: `La visibilidad deseada ${deseo.motivo}` };
 
   const estimacion = opcional(c, "estimatedBeneficiaries", enteroNoNegativo);
-  if (typeof estimacion === "string") return { motivo: `La cantidad de personas afectadas ${estimacion}.` };
+  if (estimacion && !estimacion.ok) return { motivo: `La cantidad de personas afectadas ${estimacion.motivo}.` };
 
   /* El punto describe el LUGAR, no a una persona (FR-015): ambas coordenadas
    * juntas o ninguna, y en rango geográfico válido (mismo CHECK de la 0125). */
-  const latCruda = (c.geoLat ?? "").trim();
-  const lngCruda = (c.geoLng ?? "").trim();
-  let geoLat: number | null = null;
-  let geoLng: number | null = null;
-  if (latCruda !== "" || lngCruda !== "") {
-    const lat = coordenada(latCruda, -90, 90);
-    if (typeof lat === "string") return { motivo: `La latitud ${lat}.` };
-    const lng = coordenada(lngCruda, -180, 180);
-    if (typeof lng === "string") return { motivo: `La longitud ${lng}.` };
-    if (latCruda === "" || lngCruda === "") {
-      return { motivo: "El punto geográfico pide latitud y longitud juntas, o ninguna de las dos." };
-    }
-    geoLat = lat;
-    geoLng = lng;
+  const lat = opcional(c, "geoLat", coordenada(-90, 90));
+  if (lat && !lat.ok) return { motivo: `La latitud ${lat.motivo}.` };
+  const lng = opcional(c, "geoLng", coordenada(-180, 180));
+  if (lng && !lng.ok) return { motivo: `La longitud ${lng.motivo}.` };
+  if ((lat?.ok ? 1 : 0) !== (lng?.ok ? 1 : 0)) {
+    return { motivo: "El punto geográfico pide latitud y longitud juntas, o ninguna de las dos." };
   }
 
   return {
@@ -253,17 +254,17 @@ function validarFila(
       texto,
       correo,
       sector,
-      deseo,
-      estimacion,
-      beneficiario,
-      urgencia,
-      ambito,
-      programa,
-      localidad: opcional(c, "localityLabel", (v) => v),
-      contexto: opcional(c, "contextNote", (v) => v),
-      contraparte: opcional(c, "counterpartOffer", (v) => v),
-      geoLat,
-      geoLng,
+      deseo: deseo?.ok ? deseo.valor : null,
+      estimacion: estimacion?.ok ? estimacion.valor : null,
+      beneficiario: beneficiario?.ok ? beneficiario.valor : null,
+      urgencia: urgencia?.ok ? urgencia.valor : null,
+      ambito: ambito?.ok ? ambito.valor : null,
+      programa: programa?.ok ? programa.valor : null,
+      localidad: opcional(c, "localityLabel", textoLibre)?.ok ? (c.localityLabel ?? "").trim() : null,
+      contexto: opcional(c, "contextNote", textoLibre)?.ok ? (c.contextNote ?? "").trim() : null,
+      contraparte: opcional(c, "counterpartOffer", textoLibre)?.ok ? (c.counterpartOffer ?? "").trim() : null,
+      geoLat: lat?.ok ? lat.valor : null,
+      geoLng: lng?.ok ? lng.valor : null,
     },
   };
 }
