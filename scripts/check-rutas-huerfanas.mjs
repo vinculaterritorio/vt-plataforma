@@ -122,9 +122,17 @@ export const SIN_PANTALLA = new Map([
    * La sección «Tiempos» del historial del desafío la llama. La ruta sigue en
    * el API; no se mide una necesidad ni un proyecto.
    */
-  // Acceso
-  ["GET /auth/logout", "#314 · cierre de sesión por navegación: el front cierra con POST /auth/logout; ésta no la llama nadie"],
-  ["GET /auth/status", "#314 · estado de la sesión: el front lee GET /session; ésta no la llama nadie"],
+  // Acceso. #422 (S-013): no esperan decisión. El cierre visible es el POST
+  // y el estado visible es GET /session. Se retiran del API sólo si un cliente
+  // externo depende de estas GET y no puede usar esas dos.
+  [
+    "GET /auth/logout",
+    "el producto cierra con POST /auth/logout y lee la sesión con GET /session; esta GET se retira del API sólo si un cliente externo depende de ella y no puede usar esas dos",
+  ],
+  [
+    "GET /auth/status",
+    "el producto cierra con POST /auth/logout y lee la sesión con GET /session; esta GET se retira del API sólo si un cliente externo depende de ella y no puede usar esas dos",
+  ],
   // M02 capacidades y taxonomía
   ["POST /capability-taxonomy", "#314 · crear una categoría de la taxonomía: el front no la llama"],
   ["PATCH /capability-taxonomy/:id/parent", "#314 · mover una categoría de la taxonomía: el front no la llama"],
