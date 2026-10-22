@@ -28,7 +28,7 @@
  */
 import { Controller, Get, Post, Body, Param, Query, Req, HttpCode, BadRequestException } from "@nestjs/common";
 import type { Request } from "express";
-import type { RequestContext, NeedValidacionInput } from "@vt/contracts";
+import type { NeedValidacionInput } from "@vt/contracts";
 import * as needService from "../modules/needs/need.service";
 import * as cargaService from "../modules/canal/carga.service";
 import { enTransaccion } from "../db/pool";

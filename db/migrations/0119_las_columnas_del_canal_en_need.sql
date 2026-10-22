@@ -73,9 +73,7 @@ ALTER TABLE need ADD CONSTRAINT need_desired_visibility_check
 
 ALTER TABLE need ADD COLUMN IF NOT EXISTS sector_code text;
 ALTER TABLE need DROP CONSTRAINT IF EXISTS need_sector_code_fkey;
--- #339: el migrador, bajo RLS forzada, validaría la clave sin ver filas.
--- need_sector es catálogo sin RLS; se apaga igual, en esta transacción.
-SET LOCAL row_security = off;
+-- rls-no-aplica: need_sector es catálogo sin RLS; no hay filas de inquilino que el migrador deje de ver. Apagar row_security bajo FORCE RLS aborta el ALTER.
 ALTER TABLE need ADD CONSTRAINT need_sector_code_fkey
   FOREIGN KEY (sector_code) REFERENCES need_sector (code);
 

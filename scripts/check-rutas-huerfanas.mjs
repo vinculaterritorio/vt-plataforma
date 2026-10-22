@@ -131,7 +131,7 @@ export const SIN_PANTALLA = new Map([
     "GET /indicators/definitions/:code/comparison",
     "#314 · comparación entre periodos de un indicador: servicio sin llamador, getComparison()",
   ],
-  ["POST /indicators/definitions/:code/actions/sign", "#314 · firmar la definición de un indicador: el front no la llama"],
+  // POST /indicators/definitions/:code/actions/sign: el front ya la llama.
   // M09 prácticas
   ["GET /internships/assignments", "#314 · listar asignaciones de práctica: servicio sin llamador, listAssignments()"],
   [

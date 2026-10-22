@@ -124,8 +124,6 @@ const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ES_CUT = /^[0-9]{5}$/;
 const TITULO_MAXIMO = 300;
 
-const vacio = (v: string | undefined): boolean => (v ?? "").trim() === "";
-
 /** El resultado de validar un valor OPCIONAL: no vino (null), vino bien o vino
  *  mal. Es discriminado a propósito: el valor válido puede ser texto, y
  *  confundirlo con el motivo del error rechazaría hasta lo correcto. */
@@ -618,7 +616,7 @@ type FilaDeCandidata = Row & {
  *  (jsonb); una fila cruda corrupta no rompe la lista entera. */
 const comoCandidata = (fila: Row): CandidataDelCanal => {
   const f = fila as FilaDeCandidata;
-  let columnas: Record<string, unknown> = {};
+  let columnas: Record<string, unknown>;
   try {
     columnas = (typeof f.columnas === "string" ? JSON.parse(f.columnas) : (f.columnas as Record<string, unknown>)) ?? {};
   } catch {
