@@ -52,7 +52,7 @@ export default function InternshipsPage() {
         titulo="Prácticas y tesis"
         bajada="Las oportunidades que publica tu organización y las que publicaron las demás. Publicar exige un plazo. La postulación todavía no está disponible en la plataforma: quién postula está por decidir."
       />
-      <InternshipsList organizationId={org.organizationId} />
+      <InternshipsList organizationId={org.organizationId} puedeGestionar />
     </div>
   );
 }

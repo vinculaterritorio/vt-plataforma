@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, EmptyState, Input, Select } from '@vt/ui';
+import { Button, EmptyState, Input, Select, Textarea } from '@vt/ui';
 import { Briefcase } from 'lucide-react';
 import {
   listOpportunities,
@@ -27,8 +27,15 @@ import {
   listApplications,
   selectApplication,
   discardApplication,
+  createAssignment,
+  listAssignments,
+  listCheckpoints,
+  createCheckpoint,
+  closeAssignment,
   type Opportunity,
   type Application,
+  type Assignment,
+  type Checkpoint,
 } from '@/services/internships';
 import {
   internshipKindLabel,
@@ -37,7 +44,11 @@ import {
 } from '@/services/labels';
 import { Badge } from './Badge';
 import { BloqueAlta } from './BloqueAlta';
-import { MIN_MOTIVO_DESCARTE_POSTULACION } from '@vt/contracts';
+import {
+  MIN_MOTIVO_DESCARTE_POSTULACION,
+  MIN_NOTA_CIERRE_PRACTICA,
+  MIN_RESUMEN_SEGUIMIENTO,
+} from '@vt/contracts';
 import { NotaDelMinimo, avisoDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './NeedsList.module.css';
 import propio from './ChallengeMatching.module.css';
@@ -53,7 +64,32 @@ const plazoCerrado = (o: Opportunity): boolean =>
   o.applicationsCloseOn !== null &&
   o.applicationsCloseOn.slice(0, 10) < new Date().toISOString().slice(0, 10);
 
-export function InternshipsList({ organizationId }: { organizationId: string }) {
+const TIPOS_DE_HITO = [
+  { value: 'seguimiento', label: 'Seguimiento' },
+  { value: 'evaluacion_intermedia', label: 'Evaluación intermedia' },
+  { value: 'evaluacion_final', label: 'Evaluación final' },
+] as const;
+
+const CIERRES = [
+  { value: 'completada', label: 'Completada' },
+  { value: 'interrumpida', label: 'Interrumpida' },
+] as const;
+
+const estadoDeAsignacion = (status: string): string =>
+  CIERRES.find((c) => c.value === status)?.label ?? (status === 'en_curso' ? 'En curso' : status);
+
+/**
+ * `puedeGestionar` es `internship.manage`. Hoy cualquier membresía con contexto
+ * lo tiene; quien sólo tiene `internship.view` ve asignaciones e hitos y no
+ * asigna ni cierra. La página lo pasa en true porque el guard no distingue roles.
+ */
+export function InternshipsList({
+  organizationId,
+  puedeGestionar = true,
+}: {
+  organizationId: string;
+  puedeGestionar?: boolean;
+}) {
   const [oportunidades, setOportunidades] = useState<Opportunity[]>([]);
   /** Cuantos hay en total. `null` es «no lo se», y no es cero. */
   const [totalOportunidades, setTotalOportunidades] = useState<number | null>(null);
@@ -80,6 +116,22 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
   const [descartando, setDescartando] = useState<string | null>(null);
   const [motivo, setMotivo] = useState('');
   const [plazo, setPlazo] = useState('');
+  const [asignaciones, setAsignaciones] = useState<Assignment[] | null>(null);
+  const [hitos, setHitos] = useState<Record<string, Checkpoint[] | null>>({});
+  const [falloAsignaciones, setFalloAsignaciones] = useState<{ detalle: string | null } | null>(null);
+  const [asignando, setAsignando] = useState<string | null>(null);
+  const [inicio, setInicio] = useState('');
+  const [fin, setFin] = useState('');
+  const [tutor, setTutor] = useState('');
+  const [hitoDe, setHitoDe] = useState<string | null>(null);
+  const [fechaHito, setFechaHito] = useState('');
+  const [tipoHito, setTipoHito] = useState('seguimiento');
+  const [resumenHito, setResumenHito] = useState('');
+  const [notaHito, setNotaHito] = useState('');
+  const [cerrando, setCerrando] = useState<string | null>(null);
+  const [estadoCierre, setEstadoCierre] = useState('completada');
+  const [notaCierre, setNotaCierre] = useState('');
+  const [confirmandoCierre, setConfirmandoCierre] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     const { oportunidades: lista, total } = await listOpportunities();
@@ -102,6 +154,21 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
    */
   const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
 
+  const cargarAsignaciones = useCallback(async () => {
+    try {
+      const lista = await listAssignments();
+      setAsignaciones(lista);
+      const pares = await Promise.all(
+        lista.map(async (a) => [a.id, await listCheckpoints(a.id).catch(() => null)] as const),
+      );
+      setHitos(Object.fromEntries(pares));
+      setFalloAsignaciones(null);
+    } catch (err) {
+      setAsignaciones(null);
+      setFalloAsignaciones({ detalle: detalleDelFallo(err) });
+    }
+  }, []);
+
   const cargar = useCallback(async () => {
     try {
       setLoading(true);
@@ -110,10 +177,10 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
       setFallo(null);
     } catch (err) {
       setFallo({ detalle: detalleDelFallo(err) });
-    } finally {
-      setLoading(false);
     }
-  }, [recargar]);
+    await cargarAsignaciones();
+    setLoading(false);
+  }, [recargar, cargarAsignaciones]);
 
   useEffect(() => {
     void cargar();
@@ -288,6 +355,70 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
                           </Button>
                         </form>
                       )}
+                      {puedeGestionar && esMia && p.status === 'seleccionada' && (
+                        asignando === p.id ? (
+                          <form
+                            className={propio.formulario}
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (!inicio) return;
+                              void accion(async () => {
+                                const creada = await createAssignment(p.id, inicio, {
+                                  endsOn: fin || undefined,
+                                  tutorMembershipId: tutor.trim() || undefined,
+                                });
+                                setAsignaciones((prev) =>
+                                  prev?.some((a) => a.id === creada.id) ? prev : [...(prev ?? []), creada],
+                                );
+                                setAsignando(null);
+                                setInicio('');
+                                setFin('');
+                                setTutor('');
+                              });
+                            }}
+                          >
+                            <Input
+                              id={`inicio-${p.id}`}
+                              required
+                              label="Desde cuándo"
+                              type="date"
+                              size="compact"
+                              value={inicio}
+                              onChange={(e) => setInicio(e.target.value)}
+                            />
+                            <Input
+                              id={`fin-${p.id}`}
+                              label="Hasta cuándo, si ya se sabe"
+                              type="date"
+                              size="compact"
+                              value={fin}
+                              onChange={(e) => setFin(e.target.value)}
+                            />
+                            <Input
+                              id={`tutor-${p.id}`}
+                              label="Membresía de quien tutoriza, si la hay"
+                              size="compact"
+                              value={tutor}
+                              onChange={(e) => setTutor(e.target.value)}
+                            />
+                            <Button type="submit" variant="secondary" disabled={!inicio}>
+                              Crear la asignación
+                            </Button>
+                          </form>
+                        ) : (
+                          <Button
+                            variant="tertiary"
+                            onClick={() => {
+                              setAsignando(p.id);
+                              setInicio('');
+                              setFin('');
+                              setTutor('');
+                            }}
+                          >
+                            Asignar
+                          </Button>
+                        )
+                      )}
                     </span>
                   ))}
                 </span>
@@ -335,6 +466,230 @@ export function InternshipsList({ organizationId }: { organizationId: string }) 
         </ul>
         </>
       )}
+
+      <section aria-labelledby="asignaciones-titulo">
+        <h2 id="asignaciones-titulo" className={propio.titulo}>
+          Asignaciones
+        </h2>
+        <p className={propio.meta}>
+          Una asignación nace de una postulación seleccionada. Un hito se agrega y no se
+          corrige. Cerrar deja constancia de cómo terminó y no se vuelve a abrir.
+        </p>
+        {falloAsignaciones ? (
+          <FalloDeCarga
+            que="No se pudieron cargar las asignaciones."
+            detalle={falloAsignaciones.detalle}
+            onReintentar={() => void cargarAsignaciones()}
+          />
+        ) : (asignaciones ?? []).length === 0 ? (
+          <p>Todavía no hay asignaciones de práctica.</p>
+        ) : (
+          <ul className={propio.lista}>
+            {(asignaciones ?? []).map((a) => {
+              const suyos = hitos[a.id];
+              const cerrada = a.status !== 'en_curso';
+              return (
+                <li key={a.id} className={propio.fila} data-testid={`asig-${a.id}`}>
+                  <span className={propio.texto}>
+                    <span className={propio.titulo}>
+                      {a.applicantName ?? 'Postulación seleccionada'}
+                      {a.opportunityTitle ? ` · ${a.opportunityTitle}` : ''}
+                    </span>
+                    <span className={propio.meta}>
+                      {estadoDeAsignacion(a.status)}
+                      {a.startsOn ? ` · desde ${a.startsOn}` : ''}
+                      {a.endsOn ? ` · hasta ${a.endsOn}` : ''}
+                    </span>
+                    {a.closingNote && <span className={propio.fundamento}>{a.closingNote}</span>}
+                    {cerrada && (
+                      <span className={propio.fundamento}>
+                        Esta asignación está cerrada. No se vuelve a abrir.
+                      </span>
+                    )}
+                    {suyos === null ? (
+                      <span className={propio.fundamento} role="status">
+                        No se pudieron leer los hitos de esta asignación.
+                      </span>
+                    ) : (suyos ?? []).length === 0 ? (
+                      <span className={propio.fundamento}>Todavía no hay hitos.</span>
+                    ) : (
+                      <ul>
+                        {(suyos ?? []).map((h) => (
+                          <li key={h.id}>
+                            {h.occurredOn}: {h.summary}
+                            {h.score != null ? ` · nota ${h.score}` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {puedeGestionar && !cerrada && hitoDe === a.id && (
+                      <form
+                        className={propio.formulario}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (esCorto(resumenHito, MIN_RESUMEN_SEGUIMIENTO) || !fechaHito) {
+                            setError(
+                              avisoDelMinimo('El hito', MIN_RESUMEN_SEGUIMIENTO),
+                            );
+                            return;
+                          }
+                          const nota = notaHito.trim();
+                          void accion(async () => {
+                            const creado = await createCheckpoint(a.id, {
+                              occurredOn: fechaHito,
+                              kind: tipoHito,
+                              summary: resumenHito.trim(),
+                              ...(nota ? { score: Number(nota) } : {}),
+                            });
+                            setHitos((prev) => {
+                              const actuales = prev[a.id] ?? [];
+                              if (actuales?.some((h) => h.id === creado.id)) return prev;
+                              return { ...prev, [a.id]: [...(actuales ?? []), creado] };
+                            });
+                            setHitoDe(null);
+                            setResumenHito('');
+                            setFechaHito('');
+                            setNotaHito('');
+                          });
+                        }}
+                      >
+                        <Input
+                          id={`hito-fecha-${a.id}`}
+                          required
+                          label="Fecha del hito"
+                          type="date"
+                          size="compact"
+                          value={fechaHito}
+                          onChange={(e) => setFechaHito(e.target.value)}
+                        />
+                        <Select
+                          id={`hito-tipo-${a.id}`}
+                          label="Tipo"
+                          value={tipoHito}
+                          onChange={(e) => setTipoHito(e.target.value)}
+                          options={TIPOS_DE_HITO.map((t) => ({ value: t.value, label: t.label }))}
+                        />
+                        <Textarea
+                          id={`hito-resumen-${a.id}`}
+                          required
+                          label="Qué se observó"
+                          value={resumenHito}
+                          onChange={(e) => setResumenHito(e.target.value)}
+                        />
+                        {esCorto(resumenHito, MIN_RESUMEN_SEGUIMIENTO) && (
+                          <NotaDelMinimo
+                            id={`hito-${a.id}-motivo`}
+                            minimo={MIN_RESUMEN_SEGUIMIENTO}
+                            para="registrar el hito"
+                          />
+                        )}
+                        <Input
+                          id={`hito-nota-${a.id}`}
+                          label="Nota, si corresponde"
+                          size="compact"
+                          value={notaHito}
+                          onChange={(e) => setNotaHito(e.target.value)}
+                        />
+                        <Button
+                          type="submit"
+                          variant="secondary"
+                          disabled={esCorto(resumenHito, MIN_RESUMEN_SEGUIMIENTO) || !fechaHito}
+                        >
+                          Registrar hito
+                        </Button>
+                      </form>
+                    )}
+                    {puedeGestionar && !cerrada && confirmandoCierre === a.id && (
+                      <div role="group" aria-labelledby={`cierre-${a.id}`}>
+                        <p id={`cierre-${a.id}`}>
+                          Cerrar deja la práctica como {estadoDeAsignacion(estadoCierre)} y no se
+                          vuelve a abrir. La nota queda escrita.
+                        </p>
+                        <Button
+                          variant="secondary"
+                          onClick={() =>
+                            void accion(async () => {
+                              const cerradaAhora = await closeAssignment(a.id, {
+                                status: estadoCierre,
+                                note: notaCierre.trim(),
+                              });
+                              setAsignaciones((prev) =>
+                                (prev ?? []).map((fila) =>
+                                  fila.id === cerradaAhora.id ? cerradaAhora : fila,
+                                ),
+                              );
+                              setConfirmandoCierre(null);
+                              setCerrando(null);
+                              setNotaCierre('');
+                            })
+                          }
+                        >
+                          Cerrar la asignación
+                        </Button>
+                        <Button variant="tertiary" onClick={() => setConfirmandoCierre(null)}>
+                          Volver
+                        </Button>
+                      </div>
+                    )}
+                  </span>
+                  {puedeGestionar && !cerrada && confirmandoCierre !== a.id && (
+                    <span className={propio.acciones}>
+                      {hitoDe !== a.id && (
+                        <Button variant="tertiary" onClick={() => setHitoDe(a.id)}>
+                          Anotar hito
+                        </Button>
+                      )}
+                      {cerrando === a.id ? (
+                        <form
+                          className={propio.formulario}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            if (esCorto(notaCierre, MIN_NOTA_CIERRE_PRACTICA)) return;
+                            setConfirmandoCierre(a.id);
+                          }}
+                        >
+                          <Select
+                            id={`cierre-estado-${a.id}`}
+                            label="Cómo terminó"
+                            value={estadoCierre}
+                            onChange={(e) => setEstadoCierre(e.target.value)}
+                            options={CIERRES.map((c) => ({ value: c.value, label: c.label }))}
+                          />
+                          <Textarea
+                            id={`cierre-nota-${a.id}`}
+                            required
+                            label="Cómo terminó, en una nota"
+                            value={notaCierre}
+                            onChange={(e) => setNotaCierre(e.target.value)}
+                          />
+                          {esCorto(notaCierre, MIN_NOTA_CIERRE_PRACTICA) && (
+                            <NotaDelMinimo
+                              id={`cierre-${a.id}-motivo`}
+                              minimo={MIN_NOTA_CIERRE_PRACTICA}
+                              para="cerrar la asignación"
+                            />
+                          )}
+                          <Button
+                            type="submit"
+                            variant="secondary"
+                            disabled={esCorto(notaCierre, MIN_NOTA_CIERRE_PRACTICA)}
+                          >
+                            Revisar el cierre
+                          </Button>
+                        </form>
+                      ) : (
+                        <Button variant="tertiary" onClick={() => setCerrando(a.id)}>
+                          Cerrar
+                        </Button>
+                      )}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       <BloqueAlta
         obligatorios

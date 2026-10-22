@@ -402,6 +402,6 @@ test("rojo: una declarada «sin pantalla» que una pantalla ya llama sobra", () 
 test("toda declaración tiene motivo, y las que esperan decisión nombran su issue", () => {
   const pendientes = [...SIN_PANTALLA].filter(([, motivo]) => motivo.includes(DECISION_PENDIENTE));
   for (const [ruta, motivo] of SIN_PANTALLA) assert.ok(motivo.trim().length > 0, `${ruta} sin motivo`);
-  // 24 el 01-10-2026. Sólo baja: cada una sale al recibir pantalla o al retirarse.
-  assert.ok(pendientes.length <= 24, `hay ${pendientes.length} a la espera de ${DECISION_PENDIENTE}; eran 24`);
+  // 24 el 01-10-2026. #425 sacó las cinco de la asignación de práctica. Sólo baja.
+  assert.ok(pendientes.length <= 19, `hay ${pendientes.length} a la espera de ${DECISION_PENDIENTE}; eran 19`);
 });

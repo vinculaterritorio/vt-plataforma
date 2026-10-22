@@ -139,15 +139,10 @@ export const SIN_PANTALLA = new Map([
    * `firmarDefinicion` desde admin/indicadores. La declaración «el front no la
    * llama» había quedado vieja y ponía el control en rojo.
    */
-  // M09 prácticas
-  ["GET /internships/assignments", "#314 · listar asignaciones de práctica: servicio sin llamador, listAssignments()"],
-  [
-    "POST /internships/applications/:id/assignment",
-    "#314 · asignar una postulación seleccionada: servicio sin llamador, createAssignment()",
-  ],
-  ["GET /internships/assignments/:id/checkpoints", "#314 · listar hitos de seguimiento de una práctica: el front no la llama"],
-  ["POST /internships/assignments/:id/checkpoints", "#314 · registrar un hito de seguimiento: el front no la llama"],
-  ["POST /internships/assignments/:id/actions/close", "#314 · cerrar una asignación de práctica: el front no la llama"],
+  /*
+   * #425 (S-016): asignar, listar, anotar hitos y cerrar ya los llama
+   * InternshipsList. La postulación sigue cerrada (#314, grupo 2).
+   */
   // M11 conocimiento
   ["GET /knowledge/assets/:id", "#314 · ficha de un activo de conocimiento: el front no la llama"],
   ["PATCH /knowledge/assets/:id", "#314 · editar un activo de conocimiento: el front no la llama"],
