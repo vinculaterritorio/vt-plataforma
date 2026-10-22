@@ -52,7 +52,7 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 
 const RUN = `r005k-${Date.now().toString(36)}`;
 const CUT_CHILLAN = "16101";
-const CABECERA = "communeCut;sectorCode;title;description;contactEmail;consent";
+const CABECERA = "communeCut;sectorCode;title;description;contactEmail;consent;beneficiaryKind;urgency";
 const CORREO = "gestion@corporacionchillan.cl";
 const UUID_INEXISTENTE = "00500000-0000-4000-8000-00000000f00f";
 const UUID_MALFORMADO = "no-es-un-uuid";
@@ -144,7 +144,7 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
   const csvDeUnaCandidata = () =>
     [
       CABECERA,
-      `16101;salud;${RUN} Repetida;La misma comuna y sector que el borrador existente;${CORREO};true`,
+      `16101;salud;${RUN} Repetida;La misma comuna y sector que el borrador existente;${CORREO};true;personas;media`,
     ].join("\n");
 
   /** Carga aplicada de una fila repetida: devuelve la candidata pendiente.
@@ -159,6 +159,8 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: "salud",
         contactEmail: CORREO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       }),
     });
     expect(alta.status, "dejar un borrador en salud antes de la fila repetida").toBe(201);
@@ -245,6 +247,8 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: "salud",
         contactEmail: CORREO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       }),
     });
     expect(res.status, "crear el borrador previo").toBe(201);
@@ -257,9 +261,9 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
       body: JSON.stringify({
         csv: [
           CABECERA,
-          `16101;educacion;${RUN} Talleres;Falta de capacitación técnica;${CORREO};true`,
-          `99999;salud;${RUN} Inventada;Una comuna que no existe;${CORREO};true`,
-          `16101;salud;${RUN} Atención rural;La misma comuna y sector que el borrador;${CORREO};true`,
+          `16101;educacion;${RUN} Talleres;Falta de capacitación técnica;${CORREO};true;personas;media`,
+          `99999;salud;${RUN} Inventada;Una comuna que no existe;${CORREO};true;personas;media`,
+          `16101;salud;${RUN} Atención rural;La misma comuna y sector que el borrador;${CORREO};true;personas;media`,
         ].join("\n"),
       }),
     });
@@ -399,6 +403,8 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
           communeCut: CUT_CHILLAN,
           sectorCode: "vivienda",
           contactEmail: CORREO,
+          beneficiaryKind: "familias",
+          urgency: "baja",
         }),
       });
       expect(deOtroSector.status).toBe(201);
@@ -410,7 +416,7 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
         body: JSON.stringify({
           csv: [
             CABECERA,
-            `16101;vivienda;${RUN} Repetida de vivienda;La misma comuna y sector que el borrador de vivienda;${CORREO};true`,
+            `16101;vivienda;${RUN} Repetida de vivienda;La misma comuna y sector que el borrador de vivienda;${CORREO};true;familias;baja`,
           ].join("\n"),
         }),
       });

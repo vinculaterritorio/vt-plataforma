@@ -288,6 +288,10 @@ function validarTextosDeNecesidad(input: NeedDraftInput): void {
  * como 500 por un dato del cliente.
  */
 const VISIBILIDADES_DESEADAS = ["private", "ecosystem", "public"] as const;
+/** Los mismos CHECK de la 0125. El archivo los repite en `carga.service`: este
+ *  módulo no importa el interior del canal (ADR-001). */
+const BENEFICIARIOS_DEL_CANAL = ["personas", "familias", "organizaciones", "territorio"] as const;
+const URGENCIAS_DEL_CANAL = ["baja", "media", "alta"] as const;
 const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const CAMPOS_DEL_CANAL_VACIOS = {
@@ -295,6 +299,8 @@ const CAMPOS_DEL_CANAL_VACIOS = {
   sectorCode: null,
   contactEmail: null,
   estimatedBeneficiaries: null,
+  beneficiaryKind: null,
+  urgency: null,
 } as const;
 
 function validarCamposDelCanal(input: NeedDraftInput): {
@@ -302,6 +308,8 @@ function validarCamposDelCanal(input: NeedDraftInput): {
   sectorCode: string | null;
   contactEmail: string | null;
   estimatedBeneficiaries: number | null;
+  beneficiaryKind: string | null;
+  urgency: string | null;
 } {
   if (
     typeof input.desiredVisibility === "string" &&
@@ -341,7 +349,32 @@ function validarCamposDelCanal(input: NeedDraftInput): {
     contactEmail:
       typeof input.contactEmail === "string" && input.contactEmail.trim() !== "" ? input.contactEmail.trim() : null,
     estimatedBeneficiaries: input.estimatedBeneficiaries ?? null,
+    beneficiaryKind: deCatalogoDelCanal(
+      input.beneficiaryKind,
+      BENEFICIARIOS_DEL_CANAL,
+      "beneficiaryKind",
+      "El tipo de beneficiario no es uno de la lista y no se guardó nada. Elígelo de nuevo.",
+    ),
+    urgency: deCatalogoDelCanal(
+      input.urgency,
+      URGENCIAS_DEL_CANAL,
+      "urgency",
+      "La urgencia no es una de la lista (baja, media o alta) y no se guardó nada. Elígela de nuevo.",
+    ),
   };
+}
+
+/** Un valor del catálogo, o null si no vino. Fuera de la lista es 400: un
+ *  CHECK del DDL saldría como 500 por un dato del cliente. */
+function deCatalogoDelCanal(
+  valor: unknown,
+  lista: readonly string[],
+  campo: string,
+  invalido: string,
+): string | null {
+  if (typeof valor !== "string" || valor.trim() === "") return null;
+  if ((lista as readonly string[]).includes(valor)) return valor;
+  throw new DomainError(ErrorCodes.VALIDATION_FAILED, invalido, [{ field: campo }]);
 }
 
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
@@ -373,11 +406,13 @@ export const crearNecesidad = async (
 
   /*
    * #005 (T010): el formulario del canal se envía completo o no se envía. La
-   * comuna, el sector y el correo son parte del formulario breve (FR-001) y su
-   * ausencia es un 400 que dice cuál falta — no un borrador a medias que parece
-   * enviado. Sólo el alta por el canal exige completitud: el guardado
-   * progresivo del borrador (`guardarBorrador`) sigue campo a campo.
+   * comuna, el sector, el correo, el título (formulario.md) y el tipo de
+   * beneficiario y la urgencia (FR-016) son del alta del canal, y su ausencia
+   * es un 400 que dice cuál falta. El alta de plataforma puede nacer sin
+   * título (S-005). El guardado progresivo (`guardarBorrador`) sigue campo a
+   * campo.
    */
+  const tituloDelCanal = typeof input.title === "string" ? input.title.trim() : "";
   if (ctx.organizationKind === "territorial") {
     if (typeof pedida !== "string") {
       throw new DomainError(
@@ -398,6 +433,27 @@ export const crearNecesidad = async (
         ErrorCodes.VALIDATION_FAILED,
         "Falta el correo de la organización y no se guardó nada. Escríbelo y vuelve a enviar.",
         [{ field: "contactEmail" }],
+      );
+    }
+    if (tituloDelCanal === "") {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el título y no se guardó nada. Escríbelo y vuelve a enviar.",
+        [{ field: "title" }],
+      );
+    }
+    if (delCanal.beneficiaryKind === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el tipo de beneficiario y no se guardó nada. Elígelo de la lista y vuelve a enviar.",
+        [{ field: "beneficiaryKind" }],
+      );
+    }
+    if (delCanal.urgency === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta la urgencia y no se guardó nada. Elígela de la lista y vuelve a enviar.",
+        [{ field: "urgency" }],
       );
     }
   }
@@ -438,14 +494,15 @@ export const crearNecesidad = async (
     const res = await t.query(
       `WITH n AS (
          INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut,
-                           origin, desired_visibility, sector_code, contact_email, estimated_beneficiaries)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *
+                           origin, desired_visibility, sector_code, contact_email, estimated_beneficiaries,
+                           beneficiary_kind, urgency)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *
        )
        SELECT ${CON_COMUNA} FROM n ${UNIR_COMUNA}`,
       [
         ctx.organizationId, // nunca de input
         ctx.identityId,
-        input.title ?? "",
+        ctx.organizationKind === "territorial" ? tituloDelCanal : (input.title ?? ""),
         input.description ?? "",
         input.description ?? null, // texto original preservado desde el primer guardado (WF-06)
         // Con comuna, el nombre sale del catálogo y no del cuerpo (#296).
@@ -456,6 +513,8 @@ export const crearNecesidad = async (
         delCanal.sectorCode,
         delCanal.contactEmail,
         delCanal.estimatedBeneficiaries,
+        delCanal.beneficiaryKind,
+        delCanal.urgency,
       ],
     );
     const need = rows(res)[0];

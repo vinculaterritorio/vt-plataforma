@@ -88,6 +88,8 @@ interface FilaDeNeed {
   desired_visibility: string | null;
   sector_code: string | null;
   contact_email: string | null;
+  beneficiary_kind: string | null;
+  urgency: string | null;
   visibility: string;
   status: string;
 }
@@ -120,7 +122,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         org,
         `SELECT id, organization_id, created_by, title, description, original_text,
                 commune_cut, origin, desired_visibility, sector_code, contact_email,
-                visibility, status
+                beneficiary_kind, urgency, visibility, status
            FROM need WHERE id = $1`,
         [id],
       )
@@ -207,6 +209,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
         desiredVisibility: "public",
       });
       expect(res.status).toBe(201);
@@ -224,6 +228,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
       expect(fila!.commune_cut).toBe(CUT_CHILLAN);
       expect(fila!.sector_code).toBe(SECTOR_DEL_CASO);
       expect(fila!.contact_email).toBe(CORREO_DEL_CASO);
+      expect(fila!.beneficiary_kind).toBe("personas");
+      expect(fila!.urgency).toBe("media");
       expect(fila!.desired_visibility).toBe("public");
       expect(fila!.visibility, "el deseo no es la visibilidad vigente").toBe("private");
       expect(fila!.status).toBe("draft");
@@ -236,6 +242,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
         organizationId: ORG_AGRICOLA_LAS_VEGAS,
         organizationKind: "empresa",
         membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
@@ -255,6 +263,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       });
       expect(res.status).toBe(201);
       const { id } = (await res.json()) as { id: string };
@@ -308,7 +318,13 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
     for (const [nombre, cuerpo, campo] of casos400) {
       it(`B · ${nombre}: 400 con el campo, y la organización no gana ninguna necesidad`, async () => {
         const antes = await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN);
-        const res = await postNeeds(SID_TERRITORIAL, { title: `${RUN} ${nombre}`, description: "texto", ...cuerpo });
+        const res = await postNeeds(SID_TERRITORIAL, {
+          title: `${RUN} ${nombre}`,
+          description: "texto",
+          beneficiaryKind: "personas",
+          urgency: "media",
+          ...cuerpo,
+        });
         expect(res.status, nombre).toBe(400);
         const cuerpoError = (await res.json()) as Sobre;
         validarContraContrato("post", "/needs", 400, cuerpoError);
@@ -318,6 +334,70 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         expect(await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN)).toBe(antes);
       });
     }
+
+    it("B · título vacío: 400 y no deja fila (el alta de plataforma sí puede nacer sin título)", async () => {
+      const antes = await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN);
+      const res = await postNeeds(SID_TERRITORIAL, {
+        title: "   ",
+        description: "texto",
+        communeCut: CUT_CHILLAN,
+        sectorCode: SECTOR_DEL_CASO,
+        contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
+      });
+      expect(res.status).toBe(400);
+      const cuerpo = (await res.json()) as Sobre;
+      expect(cuerpo.error?.details?.[0]?.field).toBe("title");
+      expect(cuerpo.error?.message).toMatch(/no se guardó nada/);
+      expect(await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN)).toBe(antes);
+
+      const empresa = await postNeeds(SID_EMPRESA, {
+        title: "",
+        description: `${RUN} empresa sin título`,
+        communeCut: CUT_CHILLAN,
+      });
+      expect(empresa.status).toBe(201);
+      const id = ((await empresa.json()) as { id: string }).id;
+      creadas.push({ org: ORG_AGRICOLA_LAS_VEGAS, id });
+      const fila = await filaEnBase(ORG_AGRICOLA_LAS_VEGAS, id);
+      expect(fila!.origin).toBe("plataforma");
+      expect(fila!.title).toBe("");
+    });
+
+    it("B · sin tipo de beneficiario o con uno fuera de lista: 400 en beneficiaryKind", async () => {
+      const base = {
+        title: `${RUN} sin beneficiario`,
+        description: "texto",
+        communeCut: CUT_CHILLAN,
+        sectorCode: SECTOR_DEL_CASO,
+        contactEmail: CORREO_DEL_CASO,
+        urgency: "media",
+      };
+      const falta = await postNeeds(SID_TERRITORIAL, base);
+      expect(falta.status).toBe(400);
+      expect(((await falta.json()) as Sobre).error?.details?.[0]?.field).toBe("beneficiaryKind");
+      const ajeno = await postNeeds(SID_TERRITORIAL, { ...base, beneficiaryKind: "vecinos" });
+      expect(ajeno.status).toBe(400);
+      expect(((await ajeno.json()) as Sobre).error?.details?.[0]?.field).toBe("beneficiaryKind");
+    });
+
+    it("B · sin urgencia o con una fuera de lista: 400 en urgency", async () => {
+      const base = {
+        title: `${RUN} sin urgencia`,
+        description: "texto",
+        communeCut: CUT_CHILLAN,
+        sectorCode: SECTOR_DEL_CASO,
+        contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+      };
+      const falta = await postNeeds(SID_TERRITORIAL, base);
+      expect(falta.status).toBe(400);
+      expect(((await falta.json()) as Sobre).error?.details?.[0]?.field).toBe("urgency");
+      const ajena = await postNeeds(SID_TERRITORIAL, { ...base, urgency: "suprema" });
+      expect(ajena.status).toBe(400);
+      expect(((await ajena.json()) as Sobre).error?.details?.[0]?.field).toBe("urgency");
+    });
   });
 
   // ─────────────────────────────────────────── C · quien no es
@@ -330,6 +410,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       });
       expect(res.status).toBe(403);
       const cuerpo = (await res.json()) as Sobre;
@@ -345,6 +427,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
         desiredVisibility: "public",
       });
       expect(res.status).toBe(201);
@@ -355,6 +439,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
       expect(fila!.origin, "el canal es sólo de las territoriales").toBe("plataforma");
       expect(fila!.sector_code).toBeNull();
       expect(fila!.contact_email).toBeNull();
+      expect(fila!.beneficiary_kind).toBeNull();
+      expect(fila!.urgency).toBeNull();
       expect(fila!.desired_visibility).toBeNull();
       expect(fila!.commune_cut).toBe(CUT_CHILLAN);
     });
@@ -371,6 +457,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       });
       expect(res.status).toBe(201);
       ajena = ((await res.json()) as { id: string }).id;
@@ -416,6 +504,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       };
       const primero = await postNeeds(SID_TERRITORIAL, cuerpo, { "idempotency-key": clave });
       expect(primero.status).toBe(201);
@@ -443,6 +533,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       };
       const uno = await postNeeds(SID_TERRITORIAL, cuerpo);
       const dos = await postNeeds(SID_TERRITORIAL, cuerpo);
@@ -467,6 +559,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
         desiredVisibility: "ecosystem",
       });
       expect(res.status).toBe(201);
@@ -484,6 +578,8 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       });
       expect(res.status).toBe(201);
       const { id } = (await res.json()) as { id: string };

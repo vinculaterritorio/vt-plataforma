@@ -163,6 +163,11 @@ export interface NeedDraftInput {
   /** #005: el DESEO de visibilidad del gestor. Nunca gobierna: la visibilidad
    * efectiva la fija quien valida (FR-003, Q2=A). */
   desiredVisibility?: string;
+  /** #005, FR-016: personas, familias, organizaciones o territorio. Obligatorio
+   *  en el alta del canal; el alta de plataforma lo ignora. */
+  beneficiaryKind?: string;
+  /** #005, FR-016: baja, media o alta. Obligatorio en el alta del canal. */
+  urgency?: string;
 }
 
 /**

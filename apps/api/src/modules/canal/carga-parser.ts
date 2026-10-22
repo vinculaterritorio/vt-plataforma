@@ -35,14 +35,13 @@
  *     sigue (regla 1 del contrato, FR-009).
  *
  * Qué se exige de la cabecera, y por qué exactamente esto: las columnas sin
- * las que TODA fila sería rechazada —`communeCut`, `sectorCode`,
- * `description`, `contactEmail` y `consent` (FR-020 aplica también al
- * archivo)—. Lo demás es opcional y se toma cuando viene: `title` (el
- * formulario lo permite vacío), `regionCode` (la región se deduce de la
- * comuna, FR-014), `beneficiaryKind` y `urgency` (FR-016 las marca
- * obligatorias en el canal, pero el formulario integrado no las pide —brecha
- * conocida: se guardan cuando vienen y no se exigen para aceptar la fila; la
- * regla 1 del contrato manda—) y las nueve opcionales de la enmienda 1.1.
+ * las que TODA fila sería rechazada —`communeCut`, `sectorCode`, `title`,
+ * `description`, `contactEmail`, `consent` (FR-020), `beneficiaryKind` y
+ * `urgency` (FR-016)—. Lo demás es opcional y se toma cuando viene:
+ * `regionCode` (la región se deduce de la comuna, FR-014) y las opcionales
+ * de la enmienda 1.1 (ámbito, localidad, punto, programa, contexto, aporte,
+ * estimación y deseo). Una celda exigida vacía no es error de archivo: la
+ * fila se rechaza y el resto sigue.
  */
 
 import {
@@ -56,7 +55,16 @@ import {
  * Las columnas que la cabecera TIENE que traer: sin ninguna de ellas cada fila
  * se rechazaría, así que su ausencia es del archivo, no de una fila.
  */
-export const COLUMNAS_EXIGIDAS = ["communeCut", "sectorCode", "description", "contactEmail", "consent"] as const;
+export const COLUMNAS_EXIGIDAS = [
+  "communeCut",
+  "sectorCode",
+  "title",
+  "description",
+  "contactEmail",
+  "consent",
+  "beneficiaryKind",
+  "urgency",
+] as const;
 
 /**
  * Cabecera normalizada → nombre canónico de la columna. La normalización es la

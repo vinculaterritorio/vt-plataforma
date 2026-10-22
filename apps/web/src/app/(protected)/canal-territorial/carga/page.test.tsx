@@ -180,6 +180,18 @@ describe('/canal-territorial/carga', () => {
     expect(mandarInforme).not.toHaveBeenCalled();
   });
 
+  it('un 404 indistinguible se muestra tal cual y no nombra el mandato', async () => {
+    mandarCarga.mockRejectedValue(new Error('La necesidad no existe o no está disponible.'));
+    render(<CargaDelCanalPage />);
+    fireEvent.change(screen.getByLabelText(/Contenido del archivo/), {
+      target: { value: 'communeCut;sectorCode\n16101;salud' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ensayar la carga' }));
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toContain('La necesidad no existe o no está disponible.');
+    expect(aviso.textContent).not.toMatch(/mandato|canal_validador|no tienes permiso para este canal/i);
+  });
+
   it('el informe anterior se pide por importId', async () => {
     render(<CargaDelCanalPage />);
 

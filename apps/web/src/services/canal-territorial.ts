@@ -30,10 +30,10 @@ import type {
   ResumenDeLaCargaDelCanal,
 } from '@vt/contracts';
 
-/** Lo que el formulario del canal exige para poder enviarse (FR-001, FR-020). */
+/** Lo que el formulario del canal exige para poder enviarse (FR-001, FR-016, FR-020). */
 export interface EnvioDelCanal {
-  /** Título opcional: el caso se cuenta en el texto. */
-  title?: string;
+  /** Título del registro. El alta del canal no lo acepta vacío. */
+  title: string;
   /** El texto del problema, verbatim: el servidor lo conserva tal cual (SC-002). */
   description: string;
   /** Código CUT de la comuna elegida del catálogo. */
@@ -42,6 +42,10 @@ export interface EnvioDelCanal {
   sectorCode: string;
   /** Correo institucional de la organización: el identificador del registro (FR-019). */
   contactEmail: string;
+  /** FR-016: personas, familias, organizaciones o territorio. */
+  beneficiaryKind: 'personas' | 'familias' | 'organizaciones' | 'territorio';
+  /** FR-016: baja, media o alta. */
+  urgency: 'baja' | 'media' | 'alta';
   /** El deseo de visibilidad (FR-003): no es la visibilidad vigente. */
   desiredVisibility?: NeedVisibility;
 }

@@ -1,8 +1,8 @@
 /**
- * Registrar una necesidad territorial (#005, US1) — el formulario breve del
- * canal: comuna de catálogo, sector, texto del problema y correo de la
- * organización (FR-001), con el deseo de visibilidad aparte (FR-003) y la
- * declaración de consentimiento (FR-020).
+ * Registrar una necesidad territorial (#005, US1) — el formulario del canal:
+ * título, comuna de catálogo, sector, tipo de beneficiario, urgencia, texto
+ * del problema y correo de la organización (FR-001, FR-016), con el deseo de
+ * visibilidad aparte (FR-003) y la declaración de consentimiento (FR-020).
  *
  * QUIÉN: entra con la cuenta ya vinculada a su organización territorial y el
  * `organizationId` lo pone la SESIÓN, no el cliente (FR-006): esta página no
@@ -45,19 +45,38 @@ const DESEOS_DE_VISIBILIDAD: Array<{ value: NeedVisibility; label: string }> = [
 
 const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const BENEFICIARIOS = [
+  { value: 'personas', label: 'Personas' },
+  { value: 'familias', label: 'Familias' },
+  { value: 'organizaciones', label: 'Organizaciones' },
+  { value: 'territorio', label: 'El territorio' },
+] as const;
+
+const URGENCIAS = [
+  { value: 'baja', label: 'Baja' },
+  { value: 'media', label: 'Media' },
+  { value: 'alta', label: 'Alta' },
+] as const;
+
 interface ValoresDelCanal {
+  title: string;
   description: string;
   territory: string | null;
   communeCut?: string | null;
   sectorCode: string;
+  beneficiaryKind: '' | (typeof BENEFICIARIOS)[number]['value'];
+  urgency: '' | (typeof URGENCIAS)[number]['value'];
   contactEmail: string;
   desiredVisibility: '' | NeedVisibility;
 }
 
-/** Qué falta para poder enviar, dicho campo a campo (FR-001, FR-020). */
+/** Qué falta para poder enviar, dicho campo a campo (FR-001, FR-016, FR-020). */
 function validar(v: ValoresDelCanal, declara: boolean): string | null {
   if (!v.communeCut) return 'Elige la comuna del listado.';
+  if (!v.title.trim()) return 'Escribe un título para este registro.';
   if (!v.sectorCode) return 'Elige el sector del listado.';
+  if (!v.beneficiaryKind) return 'Elige el tipo de beneficiario.';
+  if (!v.urgency) return 'Elige la urgencia.';
   if (!v.description.trim()) return 'Cuenta el problema con tus palabras.';
   if (!v.contactEmail.trim()) return 'Escribe el correo de tu organización.';
   if (!ES_CORREO.test(v.contactEmail.trim()))
@@ -70,9 +89,12 @@ export default function NuevaNecesidadTerritorialPage() {
   const router = useRouter();
   const { session, loading } = useSession();
   const [valores, setValores] = useState<ValoresDelCanal>({
+    title: '',
     description: '',
     territory: null,
     sectorCode: '',
+    beneficiaryKind: '',
+    urgency: '',
     contactEmail: '',
     desiredVisibility: '',
   });
@@ -130,9 +152,12 @@ export default function NuevaNecesidadTerritorialPage() {
     try {
       const creada = await crearNecesidadDelCanal(
         {
+          title: valores.title.trim(),
           description: valores.description,
           communeCut: valores.communeCut!,
           sectorCode: valores.sectorCode,
+          beneficiaryKind: valores.beneficiaryKind as 'personas' | 'familias' | 'organizaciones' | 'territorio',
+          urgency: valores.urgency as 'baja' | 'media' | 'alta',
           contactEmail: valores.contactEmail.trim(),
           ...(valores.desiredVisibility
             ? { desiredVisibility: valores.desiredVisibility }
@@ -186,6 +211,20 @@ export default function NuevaNecesidadTerritorialPage() {
           />
 
           <div className={styles.campo}>
+            <Input
+              id="canal-titulo"
+              label="Título"
+              value={valores.title}
+              error={campoRechazado === 'title' ? 'Revisa este campo.' : undefined}
+              aria-describedby="canal-titulo-ayuda"
+              onChange={(e) => setValores((prev) => ({ ...prev, title: e.target.value }))}
+            />
+            <p id="canal-titulo-ayuda" className={styles.ayuda}>
+              Un nombre corto del problema. El texto de abajo se guarda tal cual.
+            </p>
+          </div>
+
+          <div className={styles.campo}>
             {sinSectores ? (
               <FalloDeCarga
                 tono="nota"
@@ -212,6 +251,45 @@ export default function NuevaNecesidadTerritorialPage() {
             )}
             <p id="canal-sector-ayuda" className={styles.ayuda}>
               El sector clasifica el problema: lo elige tu organización del listado oficial.
+            </p>
+          </div>
+
+          <div className={styles.campo}>
+            <Combobox
+              id="canal-beneficiario"
+              label="Tipo de beneficiario"
+              placeholder="Selecciona a quién afecta"
+              value={valores.beneficiaryKind}
+              onValueChange={(beneficiaryKind) =>
+                setValores((prev) => ({
+                  ...prev,
+                  beneficiaryKind: beneficiaryKind as ValoresDelCanal['beneficiaryKind'],
+                }))
+              }
+              options={[...BENEFICIARIOS]}
+              error={campoRechazado === 'beneficiaryKind' ? 'Revisa este campo.' : undefined}
+              aria-describedby="canal-beneficiario-ayuda"
+            />
+            <p id="canal-beneficiario-ayuda" className={styles.ayuda}>
+              Personas, familias, organizaciones o el territorio en general.
+            </p>
+          </div>
+
+          <div className={styles.campo}>
+            <Combobox
+              id="canal-urgencia"
+              label="Urgencia"
+              placeholder="Selecciona la urgencia"
+              value={valores.urgency}
+              onValueChange={(urgency) =>
+                setValores((prev) => ({ ...prev, urgency: urgency as ValoresDelCanal['urgency'] }))
+              }
+              options={[...URGENCIAS]}
+              error={campoRechazado === 'urgency' ? 'Revisa este campo.' : undefined}
+              aria-describedby="canal-urgencia-ayuda"
+            />
+            <p id="canal-urgencia-ayuda" className={styles.ayuda}>
+              Baja, media o alta. Quien valida puede pedir más antecedentes después.
             </p>
           </div>
 

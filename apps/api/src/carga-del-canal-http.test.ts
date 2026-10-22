@@ -19,8 +19,9 @@
  *      motivo (regla 2, R7); fila sin consentimiento → rechazada (FR-020);
  *      comuna que no pertenece a la región declarada → rechazada; dos filas
  *      de la misma comuna y sector DENTRO del mismo archivo → la segunda es
- *      candidata de la primera; las columnas opcionales de la enmienda 1.1 se
- *      guardan cuando vienen (brecha FR-016: no se exigen).
+ *      candidata de la primera; título vacío rechaza la fila; beneficiaryKind
+ *      y urgency se exigen (FR-016) y el resto de la enmienda se guarda cuando
+ *      viene.
  *  D · Los errores del ARCHIVO informan, no cortan en silencio: tope de filas
  *      excedido → 400 que dice el tope y cuántas trajo; archivo vacío,
  *      cabecera con columnas desconocidas, cabecera sin una columna exigida y
@@ -69,8 +70,9 @@ const URL_MIGRADOR = process.env.DATABASE_MIGRATION_URL!;
 const RUN = `r005c-${Date.now().toString(36)}`;
 const CUT_CHILLAN = "16101";
 const CUT_BULNES = "16102";
-/** La cabecera mínima de la plantilla (las cinco exigidas). */
-const CABECERA = "communeCut;sectorCode;title;description;contactEmail;consent";
+/** La cabecera mínima: las ocho columnas sin las que el archivo es 400. */
+const CABECERA = "communeCut;sectorCode;title;description;contactEmail;consent;beneficiaryKind;urgency";
+const SEGMENTO = "personas;media";
 const CORREO = "gestion@corporacionchillan.cl";
 const UUID_INEXISTENTE = "00500000-0000-4000-8000-00000000f00f";
 
@@ -163,9 +165,9 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
   const csvDeLasTresFilas = () =>
     [
       CABECERA,
-      `16101;educacion;${RUN} Talleres de oficio;Falta de capacitación técnica en la comuna;${CORREO};true`,
-      `99999;salud;${RUN} Comuna inventada;Una fila con comuna que no existe;${CORREO};true`,
-      `16101;salud;${RUN} Atención rural;La misma comuna y sector que el borrador existente;${CORREO};true`,
+      `16101;educacion;${RUN} Talleres de oficio;Falta de capacitación técnica en la comuna;${CORREO};true;${SEGMENTO}`,
+      `99999;salud;${RUN} Comuna inventada;Una fila con comuna que no existe;${CORREO};true;${SEGMENTO}`,
+      `16101;salud;${RUN} Atención rural;La misma comuna y sector que el borrador existente;${CORREO};true;${SEGMENTO}`,
     ].join("\n");
 
   const filaDeNeed = async (id: string): Promise<Record<string, unknown> | undefined> =>
@@ -246,6 +248,8 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
         communeCut: CUT_CHILLAN,
         sectorCode: "salud",
         contactEmail: CORREO,
+        beneficiaryKind: "personas",
+        urgency: "media",
       }),
     });
     expect(res.status, "crear el borrador previo").toBe(201);
@@ -376,6 +380,23 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       // El texto de la fila se conserva tal cual, en description y original_text.
       expect(fila!.description).toBe("Falta de capacitación técnica en la comuna");
       expect(fila!.original_text).toBe("Falta de capacitación técnica en la comuna");
+      expect(fila!.beneficiary_kind).toBe("personas");
+      expect(fila!.urgency).toBe("media");
+
+      const bitacora = (
+        await enOrganizacion<{ detail: Record<string, unknown> }>(
+          migrador,
+          ORG_TERRITORIAL_CHILLAN,
+          `SELECT detail FROM audit_event WHERE subject_id = $1 AND event_type = 'NeedCreated'`,
+          [needId],
+        )
+      ).rows;
+      expect(bitacora.length, "el alta deja constancia").toBeGreaterThan(0);
+      const plano = JSON.stringify(bitacora.map((evento) => evento.detail));
+      expect(plano).not.toContain(CORREO);
+      expect(plano).not.toContain("Falta de capacitación");
+      expect(plano).not.toContain("Talleres de oficio");
+      expect(bitacora[0]!.detail).toEqual({ subjectId: needId });
 
       // Y quien valida lo ve en su cola: cruza inquilinos por el alcance (0124).
       const ficha = await pedir(`/canal-territorial/borradores/${needId}`, SID_VALIDADOR);
@@ -430,7 +451,7 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
         SID_VALIDADOR,
         [
           CABECERA,
-          `16102;vivienda;${RUN} Bulnes;Una fila de comuna sin territorial;${CORREO};true`,
+          `16102;vivienda;${RUN} Bulnes;Una fila de comuna sin territorial;${CORREO};true;${SEGMENTO}`,
         ].join("\n"),
         true,
       );
@@ -453,7 +474,7 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
         SID_VALIDADOR,
         [
           CABECERA,
-          `16101;vivienda;${RUN} Sin consentir;Una fila que no declara;${CORREO};false`,
+          `16101;vivienda;${RUN} Sin consentir;Una fila que no declara;${CORREO};false;${SEGMENTO}`,
         ].join("\n"),
         true,
       );
@@ -471,8 +492,8 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       const res = await postImports(
         SID_VALIDADOR,
         [
-          "regionCode;communeCut;sectorCode;title;description;contactEmail;consent",
-          `15;16101;medioambiente;${RUN} Región mala;La región no casa con la comuna;${CORREO};true`,
+          "regionCode;communeCut;sectorCode;title;description;contactEmail;consent;beneficiaryKind;urgency",
+          `15;16101;medioambiente;${RUN} Región mala;La región no casa con la comuna;${CORREO};true;${SEGMENTO}`,
         ].join("\n"),
         true,
       );
@@ -491,8 +512,8 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
         SID_VALIDADOR,
         [
           CABECERA,
-          `16101;juventud;${RUN} Primera;La primera fila de juventud;${CORREO};true`,
-          `16101;juventud;${RUN} Segunda;La segunda fila de juventud;${CORREO};1`,
+          `16101;juventud;${RUN} Primera;La primera fila de juventud;${CORREO};true;${SEGMENTO}`,
+          `16101;juventud;${RUN} Segunda;La segunda fila de juventud;${CORREO};1;${SEGMENTO}`,
         ].join("\n"),
         true,
       );
@@ -513,7 +534,7 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       creadas.push(primera.needId!);
     });
 
-    it("C5 · las columnas de la enmienda se guardan cuando vienen (brecha FR-016: no se exigen)", async () => {
+    it("C5 · beneficiario y urgencia se guardan, y el resto de la enmienda sigue opcional", async () => {
       const res = await postImports(
         SID_VALIDADOR,
         [
@@ -552,8 +573,8 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       const res = await postImports(
         SID_VALIDADOR,
         [
-          "communeCut;sectorCode;title;description;contactEmail;consent;urgency",
-          `16101;educacion;${RUN} Urgencia mala;Una urgencia fuera de catálogo;${CORREO};true;suprema`,
+          "communeCut;sectorCode;title;description;contactEmail;consent;beneficiaryKind;urgency",
+          `16101;educacion;${RUN} Urgencia mala;Una urgencia fuera de catálogo;${CORREO};true;personas;suprema`,
         ].join("\n"),
         true,
       );
@@ -567,6 +588,29 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       };
       expect(informe.items[0]!.motivo).toContain("urgencia");
       expect(informe.items[0]!.motivo).toContain("baja, media, alta");
+    });
+
+    it("C7 · título vacío rechaza esa fila y la siguiente, completa, se crea", async () => {
+      const res = await postImports(
+        SID_VALIDADOR,
+        [
+          CABECERA,
+          `16101;vivienda;;${RUN} sin título en la celda;${CORREO};true;${SEGMENTO}`,
+          `16101;medioambiente;${RUN} Con título;Una fila completa;${CORREO};true;${SEGMENTO}`,
+        ].join("\n"),
+        true,
+      );
+      expect(res.status).toBe(200);
+      const cuerpo = (await res.json()) as ResumenDeLaCarga;
+      lotes.push(cuerpo.importId);
+      expect(cuerpo.rechazadas).toBe(1);
+      expect(cuerpo.creadas).toBe(1);
+      const informe = (await (await getInforme(SID_VALIDADOR, cuerpo.importId)).json()) as {
+        items: ItemDelInforme[];
+      };
+      expect(informe.items[0]!.motivo).toContain("título");
+      expect(informe.items[1]!.resultado).toBe("creada");
+      creadas.push(informe.items[1]!.needId!);
     });
   });
 
@@ -604,13 +648,23 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       expect(sobre.error?.message).toContain("nombre");
     });
 
-    it("D4 · cabecera sin una columna exigida → 400 que dice cuál falta", async () => {
+    it("D4 · cabecera sin consent → 400 que dice cuál falta", async () => {
       const res = await postImports(
         SID_VALIDADOR,
         ["communeCut;sectorCode;description;contactEmail", "16101;salud;x;y@z.cl"].join("\n"),
       );
       expect(res.status).toBe(400);
       expect(((await res.json()) as Sobre).error?.message).toContain("consent");
+    });
+
+    it("D4b · sin title, beneficiaryKind o urgency la cabecera es 400 y nombra la columna", async () => {
+      const base = ["communeCut", "sectorCode", "title", "description", "contactEmail", "consent", "beneficiaryKind", "urgency"];
+      for (const falta of ["title", "beneficiaryKind", "urgency"]) {
+        const columnas = base.filter((c) => c !== falta);
+        const res = await postImports(SID_VALIDADOR, [columnas.join(";"), "16101;salud;x;y;z@z.cl;true;personas;media"].join("\n"));
+        expect(res.status, falta).toBe(400);
+        expect(((await res.json()) as Sobre).error?.message, falta).toContain(falta);
+      }
     });
 
     it("D5 · cuerpo sin el campo `csv` → 400", async () => {

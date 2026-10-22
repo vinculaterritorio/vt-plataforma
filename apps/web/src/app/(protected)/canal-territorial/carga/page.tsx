@@ -154,7 +154,7 @@ function CargadorDelCanal({ organizacion }: { organizacion: string }) {
           rows={10}
           helpText={
             'Pega el contenido de la planilla o elige el archivo. La primera línea son las ' +
-            'cabeceras: communeCut, sectorCode, description, contactEmail, consent…'
+            'cabeceras: communeCut, sectorCode, title, description, contactEmail, consent, beneficiaryKind, urgency…'
           }
           onChange={(e) => {
             setCsv(e.target.value);

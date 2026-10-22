@@ -84,6 +84,14 @@ beforeEach(() => {
 });
 
 describe('candidatas del canal', () => {
+  it('un 404 indistinguible no nombra el mandato', async () => {
+    listar.mockRejectedValue(new Error('La necesidad no existe o no está disponible.'));
+    render(<CandidatasDelCanalPage />);
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toContain('La necesidad no existe o no está disponible.');
+    expect(aviso.textContent).not.toMatch(/mandato|canal_validador|no tienes permiso para este canal/i);
+  });
+
   it('muestra la fila de la planilla junto al borrador que ya existe', async () => {
     render(<CandidatasDelCanalPage />);
     expect(await screen.findByText('Atención rural')).toBeTruthy();

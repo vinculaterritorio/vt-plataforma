@@ -126,6 +126,8 @@ describe("#005 · la observación queda intacta (US4, FR-011, FR-012, SC-005)", 
       communeCut: CUT_CHILLAN,
       sectorCode: "salud",
       contactEmail: CORREO_DEL_CANAL,
+      beneficiaryKind: "personas",
+      urgency: "media",
     });
     expect(res.status, await res.clone().text()).toBe(201);
     const { id } = await json<{ id: string }>(res);

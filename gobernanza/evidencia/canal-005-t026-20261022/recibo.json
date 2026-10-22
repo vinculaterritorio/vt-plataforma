@@ -1,0 +1,63 @@
+{
+  "pasos": [
+    {
+      "nombre": "Carla deja el borrador de salud",
+      "ok": true,
+      "detalle": "status=201"
+    },
+    {
+      "nombre": "Carla deja el borrador de educación",
+      "ok": true,
+      "detalle": "status=201"
+    },
+    {
+      "nombre": "la carga aplicada deja dos candidatas y nada creado",
+      "ok": false,
+      "detalle": "status=200 creadas=0 candidatas=2 ensayo=false"
+    },
+    {
+      "nombre": "la fila cruda de salud se ve junto a su borrador",
+      "ok": false,
+      "detalle": null
+    },
+    {
+      "nombre": "la fila cruda de educación se ve junto a su borrador",
+      "ok": false,
+      "detalle": null
+    },
+    {
+      "nombre": "cada fila ofrece fusionar y descartar",
+      "ok": false,
+      "detalle": null
+    },
+    {
+      "nombre": "fusionar vincula y no crea otro borrador",
+      "ok": false,
+      "detalle": "resolucion=fusionada needId=null candidataDe=01fdadb5-6e3d-43cc-ba14-fe6228dd5b50"
+    },
+    {
+      "nombre": "descartar cierra la fila y deja el borrador",
+      "ok": true,
+      "detalle": "resolucion=descartada candidataDe=10bad6b1-315a-4ada-9aa9-c0f391a28440"
+    },
+    {
+      "nombre": "los dos borradores siguen, sin copia ni borrado",
+      "ok": true,
+      "detalle": "salud=200 educacion=200"
+    },
+    {
+      "nombre": "las decididas salen de la cola",
+      "ok": true,
+      "detalle": "quedan=0"
+    }
+  ],
+  "medidas": {
+    "run": "r026-mvjqyozk",
+    "importId": "6618564c-6641-4a4a-861d-d89bba89a995",
+    "borradores": {
+      "salud": "d8b36ac7-a3f5-4f06-b3d8-acea56fff796",
+      "educacion": "10bad6b1-315a-4ada-9aa9-c0f391a28440"
+    }
+  },
+  "fallo": true
+}

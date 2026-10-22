@@ -194,6 +194,14 @@ describe('/canal-territorial/validacion · la cola', () => {
     expect(await screen.findByText(/No se pudo cargar la cola de validación./)).not.toBeNull();
     expect(screen.queryByText('No hay borradores pendientes')).toBeNull();
   });
+
+  it('un 404 indistinguible no nombra el mandato', async () => {
+    pedirCola.mockRejectedValue(new Error('La necesidad no existe o no está disponible.'));
+    render(<ValidacionDelCanalPage />);
+    const aviso = await screen.findByRole('alert');
+    expect(aviso.textContent).toContain('La necesidad no existe o no está disponible.');
+    expect(aviso.textContent).not.toMatch(/mandato|canal_validador|no tienes permiso para este canal/i);
+  });
 });
 
 describe('/canal-territorial/validacion · la ficha individual', () => {

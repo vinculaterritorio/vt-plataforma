@@ -47,14 +47,10 @@
  * escribir). El informe CUADRA siempre: creadas + rechazadas + candidatas =
  * filas (SC-004): cada fila recibe exactamente un veredicto.
  *
- * ───────────────────────────────────────────────────── LA BRECHA FR-016
- *
- * FR-016 marca `beneficiaryKind` y `urgency` como «obligatorio en el canal»,
- * pero el formulario de US1 (ya integrado) no las pide y la enmienda 1.1
- * llegó después. Para no inventar reglas contra lo construido, el CSV las
- * GUARDA cuando vienen y no las exige para aceptar la fila (la regla 1 del
- * contrato manda: comuna/texto/correo/sector). Exigirlas es decisión del
- * dueño, no de este servicio.
+ * Título, tipo de beneficiario y urgencia son obligatorios en el canal
+ * (formulario.md; FR-016). Sin la columna, el archivo es 400. Con la columna
+ * y la celda vacía o fuera de catálogo, se rechaza esa fila y el resto sigue.
+ * El programa, el contexto y el aporte de la comuna siguen opcionales.
  */
 import type { Tx } from "@vt/auth";
 import { withCanalValidationContext } from "@vt/auth";
@@ -128,6 +124,18 @@ const TITULO_MAXIMO = 300;
  *  mal. Es discriminado a propósito: el valor válido puede ser texto, y
  *  confundirlo con el motivo del error rechazaría hasta lo correcto. */
 type Opcional<T> = { ok: true; valor: T } | { ok: false; motivo: string } | null;
+
+/** Una columna exigida: vacía es el motivo de la fila; si trae valor, lo juzga `debe`. */
+function exigido<T>(
+  fila: Record<string, string>,
+  columna: string,
+  debe: (v: string) => { ok: true; valor: T } | { ok: false; motivo: string },
+  falta: string,
+): { ok: true; valor: T } | { ok: false; motivo: string } {
+  const crudo = (fila[columna] ?? "").trim();
+  if (crudo === "") return { ok: false, motivo: falta };
+  return debe(crudo);
+}
 
 /** Un valor opcional: ausente o vacío → null; si viene, se valida con `debe`. */
 function opcional<T>(fila: Record<string, string>, columna: string, debe: (v: string) => { ok: true; valor: T } | { ok: false; motivo: string }): Opcional<T> {
@@ -213,16 +221,38 @@ function validarFila(
   }
 
   const titulo = (c.title ?? "").trim();
+  if (titulo === "") return { motivo: "Falta el título (title) de la fila." };
   if (titulo.length > TITULO_MAXIMO) {
     return { motivo: `El título no puede pasar de ${TITULO_MAXIMO} caracteres (mide ${titulo.length}).` };
   }
 
-  /* La brecha FR-016: se guardan cuando vienen y no se exigen. */
-  const beneficiario = opcional(c, "beneficiaryKind", deCatalogo(BENEFICIARIOS, "un tipo de beneficiario"));
-  if (beneficiario && !beneficiario.ok) return { motivo: `El tipo de beneficiario ${beneficiario.motivo}` };
+  /* FR-016: las dos son del formulario. Vacío rechaza la fila; fuera de
+   * catálogo también. La ausencia de la columna ya la cortó el archivo. */
+  const beneficiario = exigido(
+    c,
+    "beneficiaryKind",
+    deCatalogo(BENEFICIARIOS, "un tipo de beneficiario"),
+    "Falta el tipo de beneficiario (beneficiaryKind) de la fila.",
+  );
+  if (!beneficiario.ok) {
+    return {
+      motivo: beneficiario.motivo.startsWith("Falta")
+        ? beneficiario.motivo
+        : `El tipo de beneficiario ${beneficiario.motivo}`,
+    };
+  }
 
-  const urgencia = opcional(c, "urgency", deCatalogo(URGENCIAS, "una urgencia"));
-  if (urgencia && !urgencia.ok) return { motivo: `La urgencia ${urgencia.motivo}` };
+  const urgencia = exigido(
+    c,
+    "urgency",
+    deCatalogo(URGENCIAS, "una urgencia"),
+    "Falta la urgencia (urgency) de la fila.",
+  );
+  if (!urgencia.ok) {
+    return {
+      motivo: urgencia.motivo.startsWith("Falta") ? urgencia.motivo : `La urgencia ${urgencia.motivo}`,
+    };
+  }
 
   const ambito = opcional(c, "areaKind", deCatalogo(AMBITOS, "un ámbito"));
   if (ambito && !ambito.ok) return { motivo: `El ámbito ${ambito.motivo}` };

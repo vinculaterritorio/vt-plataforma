@@ -130,6 +130,8 @@ describe("#005: validación del canal territorial (HTTP real, PG real)", () => {
         communeCut: CUT_CHILLAN,
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
         ...extras,
       }),
     });
