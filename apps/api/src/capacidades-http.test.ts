@@ -43,7 +43,8 @@ const SID_UNACH_REP = "5f000000-0000-4000-8000-00000000c006";
 const SID_UNACH_REVISOR = "5f000000-0000-4000-8000-00000000c007";
 const DIEGO_VT_IDENTITY = "00000000-0000-4000-8000-000000000034";
 const DIEGO_PERSON = "00000000-0000-4000-8000-000000000024";
-const MEMBERSHIP_DIEGO_UNACH = "00000000-0000-4000-8000-000000000017";
+// El 017 lo ocupa la membresía de Carla en la territorial de Chillán (seed).
+const MEMBERSHIP_DIEGO_UNACH = "00000000-0000-4000-8000-0000000000d4";
 // Una TERCERA gestora de la misma universidad: ni registra ni edita las
 // capacidades de estas pruebas. Sin ella, «quien editó por última vez tampoco
 // valida» se cumpliría con un servicio que no deja validar a nadie.

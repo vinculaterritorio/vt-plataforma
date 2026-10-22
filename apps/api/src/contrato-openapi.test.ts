@@ -294,9 +294,15 @@ import { AppModule } from "./app.module";
  *         · `GET /canal-territorial/borradores`     — la cola de quien valida (T013);
  *         · `GET /canal-territorial/borradores/:id` — la ficha individual (T013);
  *         · `POST /needs/:id/validacion`            — el acto de validar (T014).
- *         MEDIDO: el fallo dijo 4, contadas de la propia lista.
+ *         22-10-2026 · 4 -> 8. La carga y las candidatas entraron por la misma
+ *         puerta (US3) y tampoco van al YAML congelado:
+ *         · `POST /canal-territorial/imports`       — la planilla (T020);
+ *         · `GET /canal-territorial/imports/:id`    — el informe del lote (T021);
+ *         · `GET /canal-territorial/candidatas`     — la cola a fusionar (T024);
+ *         · `POST /canal-territorial/candidatas/:id` — resolver una fila (T024).
+ *         MEDIDO: el fallo dijo 8, contadas de la propia lista.
  */
-const DISTANCIA_MAXIMA = 4;
+const DISTANCIA_MAXIMA = 8;
 
 /*
  * NO HAY ROTURAS ANOTADAS — 02-10-2026 (#287, decisión interina).
