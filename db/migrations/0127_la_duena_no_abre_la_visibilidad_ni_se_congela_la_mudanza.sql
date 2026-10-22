@@ -10,10 +10,12 @@
 -- territorial (0120) moría antes de que need_la_registra_una_empresa juzgara
 -- el tipo, y un documento de la necesidad ya no llegaba a su clave foránea.
 --
--- QUÉ HACE. Sustituye la función. Sin inquilino, sigue el mantenimiento.
--- La dueña escribe lo suyo y no mueve visibility. Quien valida no muda la
--- organización. El resto del acto (transiciones, visibilidad sólo al admitir,
--- contenido intocable) queda como en la 0124.
+-- QUÉ HACE. Sustituye la función. Sin el rol de la aplicación, o sin
+-- inquilino, sigue el mantenimiento: RESET ROLE no borra vt.organization_id,
+-- y un archivo de ficha no es un acto de quien valida. La dueña escribe lo
+-- suyo y no mueve visibility. Quien valida no muda la organización. El resto
+-- del acto (transiciones, visibilidad sólo al admitir, contenido intocable)
+-- queda como en la 0124.
 --
 -- QUÉ NO HACE. No revoca el grant: la admisión lo necesita. No toca filas.
 -- =============================================================================
@@ -27,8 +29,10 @@ LANGUAGE plpgsql AS $$
 DECLARE
   inquilino uuid := vt_current_org();
 BEGIN
-  -- Mantenimiento sin inquilino: las otras barreras (tipo, claves) juzgan.
-  IF inquilino IS NULL THEN
+  -- Mantenimiento: el rol de la aplicación es el único que decide. Postgres y
+  -- el migrador archivan o mudan aunque la sesión haya dejado el inquilino
+  -- puesto. Las otras barreras (tipo, claves) siguen juzgando.
+  IF current_user IS DISTINCT FROM 'vt_app_runtime' OR inquilino IS NULL THEN
     RETURN NEW;
   END IF;
 

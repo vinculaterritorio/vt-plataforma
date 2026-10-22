@@ -23,11 +23,13 @@ import {
   ORG_ST_NUBLE,
   ORG_AGRICOLA_LAS_VEGAS,
   ORG_UBB,
+  ORG_TERRITORIAL_CHILLAN,
   MEMBERSHIP_MARIA_UNACH,
   MEMBERSHIP_MARIA_ST_NUBLE,
   MEMBERSHIP_MARIA_ANDES_REVOKED,
   MEMBERSHIP_RODRIGO_AGRICOLA,
   MEMBERSHIP_CARLA_UBB,
+  MEMBERSHIP_CARLA_CHILLAN,
   NEED_FRAMBUESA_UNACH,
   NEED_MIEL_AGRICOLA,
 } from "./mocks/mock-corpus";
@@ -450,9 +452,13 @@ describe("T-QA: matriz aceptación por rol (OIDC → API)", () => {
 
       const ctxRes = await fetch(`${baseUrl}/api/v1/contexts`, { headers: cookieHeader(sid) });
       const ctxs = (await ctxRes.json()) as { membershipId: string; organizationId: string }[];
-      expect(ctxs).toHaveLength(1);
-      expect(ctxs[0].membershipId).toBe(MEMBERSHIP_CARLA_UBB);
-      expect(ctxs[0].organizationId).toBe(ORG_UBB);
+      // La 0118 le suma a Carla la territorial de Chillán (gestor_regional).
+      // La UBB sigue siendo la que esta prueba activa.
+      expect(ctxs).toHaveLength(2);
+      const ubb = ctxs.find((c) => c.membershipId === MEMBERSHIP_CARLA_UBB);
+      const chillan = ctxs.find((c) => c.membershipId === MEMBERSHIP_CARLA_CHILLAN);
+      expect(ubb?.organizationId).toBe(ORG_UBB);
+      expect(chillan?.organizationId).toBe(ORG_TERRITORIAL_CHILLAN);
 
       const activacion = await activarContexto(baseUrl, sid, { membershipId: MEMBERSHIP_CARLA_UBB });
       const act = activacion.res;

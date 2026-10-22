@@ -66,7 +66,13 @@ const PANTALLAS = pantallasDelArbol(RAIZ)
  * ellas la revalidación se mide sólo por el remontaje. Si una de éstas empieza
  * a pedir, o una que pedía deja de hacerlo, la prueba lo dice.
  */
-const SIN_PETICION_AL_MONTAR = new Set<string>(['/needs/new', '/projects/new', '/canal-territorial/nueva']);
+const SIN_PETICION_AL_MONTAR = new Set<string>([
+  '/needs/new',
+  '/projects/new',
+  '/canal-territorial/nueva',
+  // La carga espera el archivo: no hay cola que leer al montar.
+  '/canal-territorial/carga',
+]);
 
 /**
  * El framework envuelve cada segmento con su UI de «no encontrado»: cuando una

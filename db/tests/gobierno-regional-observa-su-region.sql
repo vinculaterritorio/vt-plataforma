@@ -517,9 +517,10 @@ SELECT pg_temp.veredicto(
   '355-W-16', 'la necesidad conserva su título, su estado, su documento, su desafío, su evento y su sugerencia',
   'algún intento dejó huella en la necesidad observada') AS resultado;
 
-\echo '355-P — la política de need es de sólo lectura y la regla no la usa ninguna otra'
+\echo '355-P — fuera de las dos del canal, need tiene una sola política de escritura, y la regla no la usa ninguna otra'
 SELECT pg_temp.veredicto(
-  (SELECT count(*) FROM pg_policy WHERE polrelid = 'public.need'::regclass AND polcmd <> 'r') = 1
+  (SELECT count(*) FROM pg_policy WHERE polrelid = 'public.need'::regclass AND polcmd <> 'r'
+      AND polname NOT IN ('need_lo_decide_quien_valida_el_canal', 'need_nace_por_la_carga_del_canal')) = 1
   AND (SELECT count(*) FROM pg_depend d WHERE d.classid = 'pg_policy'::regclass AND d.refclassid = 'pg_proc'::regclass
          AND d.refobjid = 'public.vt_empresas_que_observa()'::regprocedure) = 1,
   '355-P-1', 'need sigue con una sola política de escritura (la del inquilino) y la regla la usa una sola política',
