@@ -1,0 +1,96 @@
+{
+  "pasos": [
+    {
+      "nombre": "el gestor deja el borrador «admitir-defecto»",
+      "ok": true,
+      "detalle": "status=201"
+    },
+    {
+      "nombre": "el gestor deja el borrador «admitir-publica»",
+      "ok": true,
+      "detalle": "status=201"
+    },
+    {
+      "nombre": "el gestor deja el borrador «antecedentes»",
+      "ok": true,
+      "detalle": "status=201"
+    },
+    {
+      "nombre": "el gestor deja el borrador «archivar»",
+      "ok": true,
+      "detalle": "status=201"
+    },
+    {
+      "nombre": "la cola se ofrece a la sesión con mandato",
+      "ok": true
+    },
+    {
+      "nombre": "la fila lleva el deseo del gestor como nota",
+      "ok": true
+    },
+    {
+      "nombre": "la fila NO lleva el contacto (sólo la ficha individual)",
+      "ok": true
+    },
+    {
+      "nombre": "la ficha del borrador elegido se abre",
+      "ok": true,
+      "detalle": "r017-mvjou83q admitir-defecto"
+    },
+    {
+      "nombre": "la ficha muestra el deseo como nota, no como vigente (FR-003)",
+      "ok": true,
+      "detalle": "El gestor pidió que se viera: pública. Es un deseo, no la visibilidad vigente: la fija qui"
+    },
+    {
+      "nombre": "el contacto sale en la ficha individual",
+      "ok": true,
+      "detalle": "Contacto del registro: gestion@corporacionchillan.cl"
+    },
+    {
+      "nombre": "el selector de visibilidad arranca en «Del ecosistema»",
+      "ok": true
+    },
+    {
+      "nombre": "admitir con el defecto: draft → structured, visibility=ecosystem",
+      "ok": true,
+      "detalle": "status=structured visibility=ecosystem"
+    },
+    {
+      "nombre": "admitir marcando «Pública»: visibility=public",
+      "ok": true,
+      "detalle": "visibility=public"
+    },
+    {
+      "nombre": "pedir antecedentes: el borrador sigue draft",
+      "ok": true,
+      "detalle": "status=draft"
+    },
+    {
+      "nombre": "archivar: sale de la cola y aparece en «Archivados»",
+      "ok": true
+    }
+  ],
+  "medidas": {
+    "run": "r017-mvjou83q",
+    "ids": {
+      "admitir-defecto": "55ce8f59-9e7f-47b7-b786-0bd59985052f",
+      "admitir-publica": "c78176ad-7379-4c7e-a25d-0bf130642f70",
+      "antecedentes": "6a0a4521-0073-494c-894d-eadf599fc095",
+      "archivar": "57280e3b-d96b-4111-b5fe-37a14595dabd"
+    },
+    "admitirDefecto": {
+      "status": "structured",
+      "visibility": "ecosystem"
+    },
+    "admitirPublica": {
+      "visibility": "public"
+    },
+    "antecedentes": {
+      "status": "draft"
+    },
+    "archivado": {
+      "enArchivados": true
+    }
+  }
+}
