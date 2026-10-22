@@ -35,7 +35,7 @@
     {
       "nombre": "la ficha del borrador elegido se abre",
       "ok": true,
-      "detalle": "r017-mvjou83q admitir-defecto"
+      "detalle": "r017-mvjp5g1k admitir-defecto"
     },
     {
       "nombre": "la ficha muestra el deseo como nota, no como vigente (FR-003)",
@@ -72,12 +72,12 @@
     }
   ],
   "medidas": {
-    "run": "r017-mvjou83q",
+    "run": "r017-mvjp5g1k",
     "ids": {
-      "admitir-defecto": "55ce8f59-9e7f-47b7-b786-0bd59985052f",
-      "admitir-publica": "c78176ad-7379-4c7e-a25d-0bf130642f70",
-      "antecedentes": "6a0a4521-0073-494c-894d-eadf599fc095",
-      "archivar": "57280e3b-d96b-4111-b5fe-37a14595dabd"
+      "admitir-defecto": "8d482849-cc35-468b-8ecf-446e2978f0b6",
+      "admitir-publica": "cc21c407-0e1e-4ecf-98f2-543fa6c5d5bf",
+      "antecedentes": "e9dca595-d1ab-4210-8c11-bc2289ef9616",
+      "archivar": "64ef07eb-1994-4591-a560-c5dc759d3912"
     },
     "admitirDefecto": {
       "status": "structured",
