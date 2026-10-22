@@ -548,6 +548,32 @@ describe('la cuenta propia y la seguridad de la plataforma', () => {
  * - @media (max-width: 767px): .nav display:none; .bottom display:flex
  * - @media (min-width: 768px): .nav visible con estilos de riel o completo
  */
+describe('taxonomía de capacidades (#423)', () => {
+  it('la administración de la plataforma ve /admin/taxonomia', () => {
+    sesion = { ...GESTORA, platformAdmin: true };
+    render(<SideNav />);
+    expect(screen.getByRole('link', { name: 'Taxonomía' }).getAttribute('href')).toBe(
+      '/admin/taxonomia',
+    );
+  });
+
+  it.each([
+    ['una universidad', GESTORA],
+    ['una empresa', REPRESENTANTE],
+    [
+      'la Secretaría Técnica',
+      {
+        ...GESTORA,
+        activeContext: { ...GESTORA.activeContext!, organizationKind: 'operador', role: 'gestor_regional' },
+      },
+    ],
+  ])('%s no ve el enlace', (_quien, s) => {
+    sesion = s;
+    render(<SideNav />);
+    expect(screen.queryByRole('link', { name: 'Taxonomía' })).toBeNull();
+  });
+});
+
 describe('responsive — breakpoints SideNav', () => {
   it('placement="side" renderiza .nav para PC/tablet (≥768px)', () => {
     render(<SideNav placement="side" />);
