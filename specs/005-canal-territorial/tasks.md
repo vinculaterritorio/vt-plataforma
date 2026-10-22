@@ -119,7 +119,7 @@ description: "Task list for the canal territorial de ingesta feature"
 
 - [x] T028 [P] Validar `quickstart.md` historia por historia contra el entorno local y dejar la evidencia de cada escenario (US1–US4) con los comandos y resultados.
 - [x] T029 [P] Revisar que `specs/001-vs01/contracts/openapi.yaml` congelado no se haya tocado y documentar en el PR las rutas nuevas del canal (no se añaden al YAML congelado; la web consume tipos de `@vt/contracts`).
-- [ ] T030 Correr la puerta completa (`pnpm gate`) sobre el HEAD de la rama y dejar el resultado; atar los issues a la evidencia.
+- [x] T030 Correr la puerta completa (`pnpm gate`) sobre el HEAD de la rama y dejar el resultado; atar los issues a la evidencia. Puerta en `80e813c6`: «Todo pasa». SQL 57/57. API 3233 passed, 16 skipped (217 ficheros). Web 2578 (159). UI 524 (26). Landing 14 (3).
 
 ---
 
