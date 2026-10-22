@@ -46,6 +46,8 @@ export interface EnvioDelCanal {
   beneficiaryKind: 'personas' | 'familias' | 'organizaciones' | 'territorio';
   /** FR-016: baja, media o alta. */
   urgency: 'baja' | 'media' | 'alta';
+  /** FR-020: la declaración marcada. El servidor responde 400 sin ella. */
+  consent: true;
   /** El deseo de visibilidad (FR-003): no es la visibilidad vigente. */
   desiredVisibility?: NeedVisibility;
 }

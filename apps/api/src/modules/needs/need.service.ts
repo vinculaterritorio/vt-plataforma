@@ -406,9 +406,9 @@ export const crearNecesidad = async (
 
   /*
    * #005 (T010): el formulario del canal se envía completo o no se envía. La
-   * comuna, el sector, el correo, el título (formulario.md) y el tipo de
-   * beneficiario y la urgencia (FR-016) son del alta del canal, y su ausencia
-   * es un 400 que dice cuál falta. El alta de plataforma puede nacer sin
+   * comuna, el sector, el correo, el título (formulario.md), el tipo de
+   * beneficiario y la urgencia (FR-016) y la declaración (FR-020) son del
+   * alta del canal, y su ausencia es un 400 que dice cuál falta. El alta de plataforma puede nacer sin
    * título (S-005). El guardado progresivo (`guardarBorrador`) sigue campo a
    * campo.
    */
@@ -454,6 +454,16 @@ export const crearNecesidad = async (
         ErrorCodes.VALIDATION_FAILED,
         "Falta la urgencia y no se guardó nada. Elígela de la lista y vuelve a enviar.",
         [{ field: "urgency" }],
+      );
+    }
+    /* FR-020: sin la declaración no hay borrador. Sólo `true` la declara: un
+     * «true» de texto, un 1 o la ausencia no son una declaración. La pantalla
+     * ya lo impide, pero el contrato (formulario.md) lo pide al servidor. */
+    if (input.consent !== true) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta la declaración de que la información se entrega para gestionar necesidades territoriales, y no se guardó nada. Márcala y vuelve a enviar.",
+        [{ field: "consent" }],
       );
     }
   }

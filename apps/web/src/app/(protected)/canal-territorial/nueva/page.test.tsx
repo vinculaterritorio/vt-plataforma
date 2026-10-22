@@ -164,6 +164,7 @@ describe('/canal-territorial/nueva', () => {
       beneficiaryKind: 'personas',
       urgency: 'media',
       contactEmail: 'gestion@corporacionchillan.cl',
+      consent: true,
     });
     expect(cuerpo).not.toHaveProperty('organizationId');
   });

@@ -132,6 +132,7 @@ describe("#005: validación del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
         ...extras,
       }),
     });

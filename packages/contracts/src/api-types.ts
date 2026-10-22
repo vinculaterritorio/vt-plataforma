@@ -168,6 +168,9 @@ export interface NeedDraftInput {
   beneficiaryKind?: string;
   /** #005, FR-016: baja, media o alta. Obligatorio en el alta del canal. */
   urgency?: string;
+  /** #005, FR-020: la declaración del formulario. El alta del canal exige
+   *  `true`; sin ella responde 400 y no crea el borrador. */
+  consent?: boolean;
 }
 
 /**

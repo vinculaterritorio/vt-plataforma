@@ -250,6 +250,7 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
         contactEmail: CORREO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       }),
     });
     expect(res.status, "crear el borrador previo").toBe(201);

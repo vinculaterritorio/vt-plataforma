@@ -159,6 +159,8 @@ export default function NuevaNecesidadTerritorialPage() {
           beneficiaryKind: valores.beneficiaryKind as 'personas' | 'familias' | 'organizaciones' | 'territorio',
           urgency: valores.urgency as 'baja' | 'media' | 'alta',
           contactEmail: valores.contactEmail.trim(),
+          // Sólo se llega aquí con la declaración marcada (validar lo exige).
+          consent: true,
           ...(valores.desiredVisibility
             ? { desiredVisibility: valores.desiredVisibility }
             : {}),

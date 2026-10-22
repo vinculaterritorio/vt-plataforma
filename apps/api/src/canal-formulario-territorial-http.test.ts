@@ -211,6 +211,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
         desiredVisibility: "public",
       });
       expect(res.status).toBe(201);
@@ -244,6 +245,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
         organizationId: ORG_AGRICOLA_LAS_VEGAS,
         organizationKind: "empresa",
         membershipId: MEMBERSHIP_RODRIGO_AGRICOLA,
@@ -265,6 +267,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       });
       expect(res.status).toBe(201);
       const { id } = (await res.json()) as { id: string };
@@ -323,6 +326,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
           description: "texto",
           beneficiaryKind: "personas",
           urgency: "media",
+          consent: true,
           ...cuerpo,
         });
         expect(res.status, nombre).toBe(400);
@@ -345,6 +349,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       });
       expect(res.status).toBe(400);
       const cuerpo = (await res.json()) as Sobre;
@@ -373,6 +378,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
         urgency: "media",
+        consent: true,
       };
       const falta = await postNeeds(SID_TERRITORIAL, base);
       expect(falta.status).toBe(400);
@@ -390,6 +396,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         sectorCode: SECTOR_DEL_CASO,
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
+        consent: true,
       };
       const falta = await postNeeds(SID_TERRITORIAL, base);
       expect(falta.status).toBe(400);
@@ -397,6 +404,31 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
       const ajena = await postNeeds(SID_TERRITORIAL, { ...base, urgency: "suprema" });
       expect(ajena.status).toBe(400);
       expect(((await ajena.json()) as Sobre).error?.details?.[0]?.field).toBe("urgency");
+    });
+
+    it("B · FR-020: sin la declaración, o con una que no es `true`, es 400 en consent y no hay borrador", async () => {
+      const base = {
+        title: `${RUN} sin declaración`,
+        description: "texto",
+        communeCut: CUT_CHILLAN,
+        sectorCode: SECTOR_DEL_CASO,
+        contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
+      };
+      const antes = await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN);
+      // Ausente, falsa y las grafías que una planilla llamaría «verdadero»: en
+      // el JSON del formulario sólo el booleano declara.
+      for (const consent of [undefined, false, "true", 1]) {
+        const cuerpo = consent === undefined ? base : { ...base, consent };
+        const res = await postNeeds(SID_TERRITORIAL, cuerpo);
+        expect(res.status, `consent=${String(consent)}`).toBe(400);
+        const sobre = (await res.json()) as Sobre;
+        validarContraContrato("post", "/needs", 400, sobre);
+        expect(sobre.error?.details?.[0]?.field, `consent=${String(consent)}`).toBe("consent");
+        expect(sobre.error?.message).toMatch(/no se guardó nada/);
+      }
+      expect(await cuantasConEsteRun(ORG_TERRITORIAL_CHILLAN), "ninguna dejó borrador").toBe(antes);
     });
   });
 
@@ -412,6 +444,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       });
       expect(res.status).toBe(403);
       const cuerpo = (await res.json()) as Sobre;
@@ -429,6 +462,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
         desiredVisibility: "public",
       });
       expect(res.status).toBe(201);
@@ -459,6 +493,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       });
       expect(res.status).toBe(201);
       ajena = ((await res.json()) as { id: string }).id;
@@ -506,6 +541,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       };
       const primero = await postNeeds(SID_TERRITORIAL, cuerpo, { "idempotency-key": clave });
       expect(primero.status).toBe(201);
@@ -535,6 +571,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       };
       const uno = await postNeeds(SID_TERRITORIAL, cuerpo);
       const dos = await postNeeds(SID_TERRITORIAL, cuerpo);
@@ -561,6 +598,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
         desiredVisibility: "ecosystem",
       });
       expect(res.status).toBe(201);
@@ -580,6 +618,7 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
         contactEmail: CORREO_DEL_CASO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       });
       expect(res.status).toBe(201);
       const { id } = (await res.json()) as { id: string };

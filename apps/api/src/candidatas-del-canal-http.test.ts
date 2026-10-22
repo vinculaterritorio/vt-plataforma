@@ -161,6 +161,7 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
         contactEmail: CORREO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       }),
     });
     expect(alta.status, "dejar un borrador en salud antes de la fila repetida").toBe(201);
@@ -249,6 +250,7 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
         contactEmail: CORREO,
         beneficiaryKind: "personas",
         urgency: "media",
+        consent: true,
       }),
     });
     expect(res.status, "crear el borrador previo").toBe(201);
@@ -405,6 +407,7 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
           contactEmail: CORREO,
           beneficiaryKind: "familias",
           urgency: "baja",
+          consent: true,
         }),
       });
       expect(deOtroSector.status).toBe(201);
