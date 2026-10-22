@@ -75,14 +75,16 @@ async function elegir(nombre: string, opcion: string) {
   fireEvent.click(await screen.findByRole('option', { name: opcion }));
 }
 
-async function rellenarSinDeclarar() {
+async function rellenarSinDeclarar(omitir?: 'Título' | 'Tipo de beneficiario' | 'Urgencia') {
   render(<NuevaNecesidadTerritorialPage />);
-  fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Agua en el canal' } });
+  if (omitir !== 'Título') {
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Agua en el canal' } });
+  }
   await elegir('Región (opcional)', 'Ñuble');
   await elegir('Comuna (opcional)', 'Chillán');
   await elegir('Sector', 'Salud');
-  await elegir('Tipo de beneficiario', 'Personas');
-  await elegir('Urgencia', 'Media');
+  if (omitir !== 'Tipo de beneficiario') await elegir('Tipo de beneficiario', 'Personas');
+  if (omitir !== 'Urgencia') await elegir('Urgencia', 'Media');
   fireEvent.change(screen.getByLabelText('El problema, con tus palabras'), {
     target: { value: 'Cuesta llegar al centro de salud.' },
   });
@@ -102,6 +104,20 @@ describe('/canal-territorial/nueva', () => {
     sesion.organizationKind = 'empresa';
     conSesion();
     expect(() => render(<NuevaNecesidadTerritorialPage />)).toThrow(/404/);
+
+    // Territorial, pero con otro rol: tampoco. Hacen falta los dos.
+    sesion.role = 'gestor_institucional';
+    sesion.organizationKind = 'territorial';
+    conSesion();
+    expect(() => render(<NuevaNecesidadTerritorialPage />)).toThrow(/404/);
+
+    // Sin contexto activo no hay a quién atribuir el borrador.
+    vi.mocked(useSession).mockReturnValue({
+      loading: false,
+      session: { platformAdmin: false, activeContext: null },
+    } as never);
+    expect(() => render(<NuevaNecesidadTerritorialPage />)).toThrow(/404/);
+    expect(enviar).not.toHaveBeenCalled();
   });
 
   it('dice que guardar no publica y que el deseo no es la visibilidad vigente', () => {
@@ -118,6 +134,20 @@ describe('/canal-territorial/nueva', () => {
     fireEvent.click(boton);
     expect(enviar).not.toHaveBeenCalled();
   });
+
+  it.each(['Título', 'Tipo de beneficiario', 'Urgencia'] as const)(
+    'sin %s no envía, aunque esté declarada (título del contrato; FR-016)',
+    async (falta) => {
+      await rellenarSinDeclarar(falta);
+      fireEvent.click(
+        screen.getByRole('checkbox', { name: /Declaro que esta información se entrega/ }),
+      );
+      const boton = screen.getByRole('button', { name: 'Enviar borrador' });
+      expect((boton as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(boton);
+      expect(enviar).not.toHaveBeenCalled();
+    },
+  );
 
   it('el alta no lleva organizationId', async () => {
     await rellenarSinDeclarar();

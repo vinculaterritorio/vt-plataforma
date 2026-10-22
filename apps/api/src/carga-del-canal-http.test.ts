@@ -383,6 +383,18 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       expect(fila!.beneficiary_kind).toBe("personas");
       expect(fila!.urgency).toBe("media");
 
+      // Y quien valida lo ve en su cola: cruza inquilinos por el alcance (0124).
+      const ficha = await pedir(`/canal-territorial/borradores/${needId}`, SID_VALIDADOR);
+      expect(ficha.status).toBe(200);
+      expect(((await ficha.json()) as { organizationName: string }).organizationName).toBe(
+        "Corporación Territorial de Chillán",
+      );
+      creadas.push(needId);
+    });
+
+    it("B2b · la bitácora del alta guarda sólo el sujeto: ni el correo, ni el texto de la fila, ni el título", async () => {
+      // Mismo criterio que validacion-del-canal-http D1: nada de PII ni de texto
+      // libre en audit_event.detail (data/privacidad.md §2.2).
       const bitacora = (
         await enOrganizacion<{ detail: Record<string, unknown> }>(
           migrador,
@@ -391,20 +403,12 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
           [needId],
         )
       ).rows;
-      expect(bitacora.length, "el alta deja constancia").toBeGreaterThan(0);
-      const plano = JSON.stringify(bitacora.map((evento) => evento.detail));
-      expect(plano).not.toContain(CORREO);
-      expect(plano).not.toContain("Falta de capacitación");
-      expect(plano).not.toContain("Talleres de oficio");
+      expect(bitacora.length, "el alta deja constancia").toBe(1);
       expect(bitacora[0]!.detail).toEqual({ subjectId: needId });
-
-      // Y quien valida lo ve en su cola: cruza inquilinos por el alcance (0124).
-      const ficha = await pedir(`/canal-territorial/borradores/${needId}`, SID_VALIDADOR);
-      expect(ficha.status).toBe(200);
-      expect(((await ficha.json()) as { organizationName: string }).organizationName).toBe(
-        "Corporación Territorial de Chillán",
-      );
-      creadas.push(needId);
+      const plano = JSON.stringify(bitacora[0]!.detail);
+      expect(plano).not.toContain(CORREO);
+      expect(plano).not.toContain("Falta de capacitación técnica en la comuna");
+      expect(plano).not.toContain(`${RUN} Talleres de oficio`);
     });
 
     it("B3 · la candidata NO creó el segundo borrador: la carga dejó un solo borrador, el de la fila válida", async () => {
@@ -534,11 +538,13 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       creadas.push(primera.needId!);
     });
 
-    it("C5 · beneficiario y urgencia se guardan, y el resto de la enmienda sigue opcional", async () => {
+    it("C5 · FR-016: beneficiario y urgencia vacíos rechazan sólo su fila; la completa se crea y guarda la enmienda", async () => {
       const res = await postImports(
         SID_VALIDADOR,
         [
           "communeCut;sectorCode;title;description;contactEmail;consent;beneficiaryKind;urgency;areaKind;localityLabel;geoLat;geoLng;collectionProgram;contextNote;counterpartOffer;estimatedBeneficiaries;desiredVisibility",
+          `16101;salud;${RUN} Sin beneficiario;Una fila sin tipo de beneficiario;${CORREO};true;;media;;;;;;;;;`,
+          `16101;salud;${RUN} Sin urgencia;Una fila sin urgencia;${CORREO};true;personas;;;;;;;;;;`,
           `16101;personas_mayores;${RUN} Columnas nuevas;Una fila con toda la enmienda;${CORREO};true;familias;media;rural;Santa Fe;-36.6;-72.1;diagnostico_21_comunas;Desde 2024;Aula de innovación;120;ecosystem`,
         ].join("\n"),
         true,
@@ -546,12 +552,19 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       expect(res.status).toBe(200);
       const cuerpo = (await res.json()) as ResumenDeLaCarga;
       lotes.push(cuerpo.importId);
+      expect(cuerpo.filas).toBe(3);
+      expect(cuerpo.rechazadas).toBe(2);
       expect(cuerpo.creadas).toBe(1);
 
       const informe = (await (await getInforme(SID_VALIDADOR, cuerpo.importId)).json()) as {
         items: ItemDelInforme[];
       };
-      const fila = await filaDeNeed(informe.items[0]!.needId!);
+      expect(informe.items[0]!.resultado).toBe("rechazada");
+      expect(informe.items[0]!.motivo).toContain("beneficiario");
+      expect(informe.items[1]!.resultado).toBe("rechazada");
+      expect(informe.items[1]!.motivo).toContain("urgencia");
+      expect(informe.items[2]!.resultado).toBe("creada");
+      const fila = await filaDeNeed(informe.items[2]!.needId!);
       expect(fila).toBeDefined();
       expect(fila!.beneficiary_kind).toBe("familias");
       expect(fila!.urgency).toBe("media");
@@ -566,7 +579,7 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       // El deseo del gestor se guarda como nota; la visibilidad vigente sigue privada.
       expect(fila!.desired_visibility).toBe("ecosystem");
       expect(fila!.visibility).toBe("private");
-      creadas.push(informe.items[0]!.needId!);
+      creadas.push(informe.items[2]!.needId!);
     });
 
     it("C6 · una fila con datos de la enmienda malos se rechaza con el motivo, sin exigirlas a las demás", async () => {
