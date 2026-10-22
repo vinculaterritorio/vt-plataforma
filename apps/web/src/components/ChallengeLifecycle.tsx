@@ -79,10 +79,10 @@ import {
   type ChallengeTaxonomy,
 } from '@/services/challenges';
 import { listTaxonomy, type TaxonomyNode } from '@/services/capabilities';
-import { getAuditLog, type AuditEvent } from '@/services/audit';
+import { getAuditLog, getTiempos, type AuditEvent, type Tiempos } from '@/services/audit';
 import { auditEventLabel, challengeStatusLabel, conPunto } from '@/services/labels';
 import { MIN_MOTIVO_DESAFIO } from '@vt/contracts';
-import { FalloDeCarga } from './FalloDeCarga';
+import { detalleDelFallo, FalloDeCarga } from './FalloDeCarga';
 import { NotaDelMinimo, esCorto } from './NotaDelMinimo';
 import styles from './ChallengeLifecycle.module.css';
 
@@ -229,6 +229,17 @@ function textoDelDominio(
  * de catálogo —quién decidió, qué categoría— vienen en el evento, fuera de
  * `detail`.
  */
+/**
+ * La duración que ya calculó el API, en castellano. No mide nada: sólo escribe
+ * el número que vino. `2.5` se lee «2,5 horas».
+ */
+function duracionLegible(horas: number): string {
+  const [entera, frac = ''] = String(horas).split('.');
+  const decimales = frac.replace(/0+$/, '');
+  const texto = decimales === '' ? entera : `${entera},${decimales}`;
+  return `${texto} horas`;
+}
+
 function detalleLegible(
   evento: AuditEvent,
   delDominio: { reason?: string; request?: string; solicitudAnterior?: boolean },
@@ -282,6 +293,13 @@ export function ChallengeLifecycle({
   const [etiquetas, setEtiquetas] = useState<ChallengeTaxonomy[] | null>([]);
   const [catalogo, setCatalogo] = useState<TaxonomyNode[] | null>([]);
   const [eventos, setEventos] = useState<AuditEvent[] | null>([]);
+  /**
+   * `undefined` es «todavía se está leyendo», `null` es «falló» y un objeto con
+   * `tramos` vacíos es «no hay transiciones». No se colapsan: un fallo leído
+   * como vacío diría que el desafío tardó cero.
+   */
+  const [tiempos, setTiempos] = useState<Tiempos | null | undefined>(undefined);
+  const [detalleTiempos, setDetalleTiempos] = useState<string | null>(null);
   const [nodoElegido, setNodoElegido] = useState('');
   const [nota, setNota] = useState('');
   const [motivo, setMotivo] = useState('');
@@ -334,9 +352,24 @@ export function ChallengeLifecycle({
     enRevision && !puedeRevisar && canReview && motivoDelServidor === null && !decididoPorOtra;
   const id = challenge.id;
 
+  const cargarTiempos = useCallback(() => {
+    setTiempos(undefined);
+    setDetalleTiempos(null);
+    return getTiempos('challenge', id)
+      .then((leidos) => {
+        setTiempos(leidos);
+      })
+      .catch((err: unknown) => {
+        setTiempos(null);
+        setDetalleTiempos(detalleDelFallo(err));
+      });
+  }, [id]);
+
   const recargarApoyo = useCallback(async () => {
     // Quien revisa desde otra organización no lee ni la clasificación ni el
     // historial: son de la dueña y el servidor responde 404. No se piden.
+    // Tampoco los tiempos: el API sólo los mide de un desafío propio, y desde
+    // fuera respondería 404, que aquí se leería como «tardó cero».
     if (externa) return;
     // Que falle no puede impedir operar el ciclo: son datos de apoyo.
     await Promise.all([
@@ -346,8 +379,11 @@ export function ChallengeLifecycle({
       // afirmaba «aún no hay eventos», que es una declaración FALSA sobre la
       // bitácora, no una ausencia de datos.
       getAuditLog('challenge', id).then(setEventos).catch(() => setEventos(null)),
+      // Aparte del historial a propósito: si los tiempos fallan, los eventos
+      // siguen. Un Promise.all sin este catch tumbaría las dos lecturas.
+      cargarTiempos(),
     ]);
-  }, [id, externa]);
+  }, [id, externa, cargarTiempos]);
 
   useEffect(() => {
     void recargarApoyo();
@@ -948,6 +984,55 @@ export function ChallengeLifecycle({
               );
             })}
           </ul>
+        )}
+      </section>
+
+      <section className={styles.bloque} aria-labelledby="tiempos-titulo">
+        <h2 id="tiempos-titulo" className={styles.encabezado}>
+          Tiempos
+        </h2>
+        <p className={styles.explicacion}>
+          Cuánto duró cada estado. Lo mide el servidor a partir de las
+          transiciones; aquí no se recalcula.
+        </p>
+        {tiempos === undefined ? (
+          <p className={styles.vacio} role="status">
+            Leyendo los tiempos por estado.
+          </p>
+        ) : tiempos === null ? (
+          <div data-testid="tiempos-sin-leer">
+            <FalloDeCarga
+              tono="nota"
+              que="No se pudieron leer los tiempos de este desafío."
+              detalle={detalleTiempos}
+              onReintentar={() => void cargarTiempos()}
+            />
+          </div>
+        ) : tiempos.tramos.length === 0 ? (
+          <p className={styles.vacio}>
+            No hay tiempos por estado. Este desafío no tiene transiciones.
+          </p>
+        ) : (
+          <>
+            {tiempos.cicloHoras !== null && (
+              <p className={styles.estadoActual}>
+                Ciclo: {duracionLegible(tiempos.cicloHoras)}
+              </p>
+            )}
+            <ul className={styles.linea}>
+              {tiempos.tramos.map((tramo, i) => (
+                <li key={`${tramo.estado}-${tramo.desde}-${i}`} className={styles.evento}>
+                  <span className={styles.eventoNombre}>
+                    {challengeStatusLabel(tramo.estado)}
+                  </span>
+                  <span className={styles.eventoFecha}>
+                    {duracionLegible(tramo.horas)}
+                    {tramo.abierto ? ' · sigue en este estado' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
       </>

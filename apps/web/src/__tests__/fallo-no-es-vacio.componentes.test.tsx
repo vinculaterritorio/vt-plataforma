@@ -114,6 +114,7 @@ vi.mock('@/services/knowledge', async (o) => ({
 vi.mock('@/services/audit', async (o) => ({
   ...((await o()) as object),
   getAuditLog: vi.fn(),
+  getTiempos: vi.fn(),
 }));
 vi.mock('@/services/organizations', async (o) => ({
   ...((await o()) as object),
@@ -278,6 +279,7 @@ beforeEach(() => {
   vi.mocked(internships.listApplications).mockReset().mockResolvedValue([]);
   vi.mocked(knowledge.listAssets).mockReset().mockResolvedValue({ activos: [], total: 0 });
   vi.mocked(audit.getAuditLog).mockReset().mockResolvedValue([]);
+  vi.mocked(audit.getTiempos).mockReset().mockResolvedValue({ cicloHoras: null, tramos: [] });
   vi.mocked(organizations.listOrganizationDirectory).mockReset().mockResolvedValue([]);
   vi.mocked(projects.listProjects).mockReset().mockResolvedValue({ proyectos: [], total: 0 });
   vi.mocked(bandeja.getWorkQueue).mockReset();

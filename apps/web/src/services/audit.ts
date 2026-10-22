@@ -103,3 +103,31 @@ export async function getAuditLog(
 ): Promise<AuditEvent[]> {
   return apiClient.get<AuditEvent[]>(`/audit/${subjectType}/${subjectId}`);
 }
+
+/**
+ * Cuánto duró cada estado. Lo calcula el API (`tiemposDe`); aquí sólo se pide.
+ *
+ * Hoy el servidor sólo acepta `challenge`. Pedirlo de una necesidad o de un
+ * proyecto responde 400, y un 400 leído como lista vacía diría que tardó cero.
+ */
+export interface TramoEnEstado {
+  estado: string;
+  desde: string;
+  /** `null` mientras el objeto siga en ese estado. */
+  hasta: string | null;
+  horas: number;
+  abierto: boolean;
+}
+
+export interface Tiempos {
+  /** Horas entre la primera y la última transición; `null` si no hubo ninguna. */
+  cicloHoras: number | null;
+  tramos: TramoEnEstado[];
+}
+
+export function getTiempos(
+  subjectType: AuditSubjectType,
+  subjectId: string,
+): Promise<Tiempos> {
+  return apiClient.get<Tiempos>(`/audit/${subjectType}/${subjectId}/times`);
+}
