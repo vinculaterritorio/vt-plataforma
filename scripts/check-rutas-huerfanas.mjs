@@ -128,12 +128,10 @@ export const SIN_PANTALLA = new Map([
   // M02 capacidades y taxonomía
   ["POST /capability-taxonomy", "#314 · crear una categoría de la taxonomía: el front no la llama"],
   ["PATCH /capability-taxonomy/:id/parent", "#314 · mover una categoría de la taxonomía: el front no la llama"],
-  // M10 indicadores
-  ["GET /indicators/definitions/:code/series", "#314 · serie de un indicador: servicio sin llamador, getSeries()"],
-  [
-    "GET /indicators/definitions/:code/comparison",
-    "#314 · comparación entre periodos de un indicador: servicio sin llamador, getComparison()",
-  ],
+  /*
+   * #424 (S-015): GET …/series la llama el catálogo de indicadores.
+   * GET …/comparison la llama el bloque de /territorio/cifras.
+   */
   /*
    * POST /indicators/definitions/:code/actions/sign ya la llama
    * `firmarDefinicion` desde admin/indicadores. La declaración «el front no la

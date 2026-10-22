@@ -27,9 +27,9 @@
  * pedírselo. La lectura se repite al cambiar de contexto
  * (`useClaveDeContexto`): un permiso no se arrastra de una organización a otra.
  *
- * Úsalo para la vista del agregado territorial. No lo uses para las cifras de
- * la propia organización —eso es `/indicators`, que no cambia— ni para
- * comparar organizaciones entre sí.
+ * Úsalo para la vista del agregado territorial. Las cifras de la propia
+ * organización siguen en `/indicators`. La comparación entre organizaciones
+ * es otro bloque, debajo de las tablas: no las sustituye.
  */
 
 'use client';
@@ -43,6 +43,7 @@ import {
   type TerritorialIndicatorCell,
   type TerritorialIndicators,
 } from '@/services/cifrasDelTerritorio';
+import { getComparison, type Comparison } from '@/services/indicator-catalog';
 import { useClaveDeContexto } from '@/contexts/clave-de-contexto';
 import { Cargando } from './Cargando';
 import { FalloDeCarga, detalleDelFallo } from './FalloDeCarga';
@@ -301,7 +302,119 @@ function Cuerpo({ datos }: { datos: TerritorialIndicators }) {
           description={`En esta ventana ninguna celda llega al mínimo de ${k} organizaciones y ${k} casos, o no hay casos. Las cifras aparecerán cuando lo alcancen.`}
         />
       )}
+      {datos.metricas[0] ? (
+        <ComparacionDelTerritorio codigo={datos.metricas[0].id} ventana={datos.ventana} />
+      ) : null}
     </>
+  );
+}
+
+/** Primer día del mes de inicio y último día del mes de cierre, en calendario. */
+function periodoDe(ventana: TerritorialIndicators['ventana']): { from: string; to: string } {
+  const [anioHasta, mesHasta] = ventana.hasta.split('-');
+  const ultimo = new Date(Date.UTC(Number(anioHasta), Number(mesHasta), 0)).getUTCDate();
+  return {
+    from: `${ventana.desde}-01`,
+    to: `${ventana.hasta}-${String(ultimo).padStart(2, '0')}`,
+  };
+}
+
+function textoDeComparacion(valor: number | null | undefined): string {
+  if (valor === null || valor === undefined) return 'sin dato';
+  return Number(valor).toLocaleString('es-CL');
+}
+
+type EstadoComparacion =
+  | { tipo: 'cargando' }
+  | { tipo: 'sin_contexto' }
+  | { tipo: 'no_observa' }
+  | { tipo: 'fallo'; detalle: string | null }
+  | { tipo: 'listo'; datos: Comparison };
+
+function ComparacionDelTerritorio({
+  codigo,
+  ventana,
+}: {
+  codigo: string;
+  ventana: TerritorialIndicators['ventana'];
+}) {
+  const [estado, setEstado] = useState<EstadoComparacion>({ tipo: 'cargando' });
+  const { from, to } = periodoDe(ventana);
+
+  useEffect(() => {
+    let vigente = true;
+    setEstado({ tipo: 'cargando' });
+    getComparison(codigo, from, to)
+      .then((datos) => {
+        if (vigente) setEstado({ tipo: 'listo', datos });
+      })
+      .catch((err: unknown) => {
+        if (!vigente) return;
+        const e = err as { status?: number; code?: string } | null;
+        if (e?.status === 403 && e.code === 'VT_CONTEXT_INVALID') {
+          setEstado({ tipo: 'sin_contexto' });
+        } else if (e?.status === 403) {
+          setEstado({ tipo: 'no_observa' });
+        } else {
+          setEstado({ tipo: 'fallo', detalle: detalleDelFallo(err) });
+        }
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [codigo, from, to]);
+
+  let cuerpo: ReactNode;
+  if (estado.tipo === 'cargando') {
+    cuerpo = <p className={styles.definicion}>Cargando la comparación…</p>;
+  } else if (estado.tipo === 'sin_contexto') {
+    cuerpo = (
+      <p className={styles.definicion}>
+        Elige un contexto de trabajo para comparar organizaciones. Sin él no se muestran cifras.
+      </p>
+    );
+  } else if (estado.tipo === 'no_observa') {
+    cuerpo = <p className={styles.definicion}>{NO_OBSERVA_POR_DEFECTO}</p>;
+  } else if (estado.tipo === 'fallo') {
+    cuerpo = (
+      <p className={styles.definicion} role="alert">
+        No se pudo cargar la comparación.{estado.detalle ? ` ${estado.detalle}` : ''}
+      </p>
+    );
+  } else if (estado.datos.rows.length === 0) {
+    cuerpo = (
+      <p className={styles.definicion}>
+        No hay organizaciones que se puedan comparar en este periodo.
+        {estado.datos.hiddenBySmallN > 0
+          ? ` ${estado.datos.hiddenBySmallN} no se publican: no llegan al mínimo.`
+          : ''}
+      </p>
+    );
+  } else {
+    cuerpo = (
+      <ul className={styles.comparacion}>
+        {estado.datos.rows.map((fila) => (
+          <li key={fila.organizationId}>
+            {fila.organizationName}: {textoDeComparacion(fila.value)}
+          </li>
+        ))}
+        {estado.datos.hiddenBySmallN > 0 ? (
+          <li>{estado.datos.hiddenBySmallN} no se publican: no llegan al mínimo.</li>
+        ) : null}
+      </ul>
+    );
+  }
+
+  return (
+    <section>
+      <h2 className={styles.tituloMetrica}>
+        Comparación entre organizaciones · {codigo}
+      </h2>
+      <p className={styles.definicion}>
+        Cada fila es una organización del territorio. Una lista vacía no es cero.
+      </p>
+      {cuerpo}
+    </section>
   );
 }
 

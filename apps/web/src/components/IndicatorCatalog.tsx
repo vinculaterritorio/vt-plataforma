@@ -25,7 +25,9 @@ import { useEffect, useState } from 'react';
 import {
   listDefinitions,
   getAggregate,
+  getSeries,
   type IndicatorDefinition,
+  type IndicatorMeasurement,
   type Aggregate,
   registrarMedicion,
 } from '@/services/indicator-catalog';
@@ -36,6 +38,12 @@ import styles from './NeedsList.module.css';
 import { Button, Input, RequiredLegend, Select } from '@vt/ui';
 import propio from './IndicatorCatalog.module.css';
 import { Cargando } from './Cargando';
+
+/** Un valor ausente no es 0: 0 sería una medición que nadie hizo. */
+function textoDeLaSerie(valor: number | null): string {
+  if (valor === null) return 'sin dato';
+  return Number(valor).toLocaleString('es-CL');
+}
 
 /** Formatea según la unidad. Una tasa sin su denominador no se puede juzgar. */
 function cifra(a: Aggregate | undefined): { texto: string; apoyo: string | null } {
@@ -79,6 +87,8 @@ export function IndicatorCatalog() {
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
+  const [serie, setSerie] = useState<IndicatorMeasurement[] | null>(null);
+  const [serieFallo, setSerieFallo] = useState<string | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -110,6 +120,30 @@ export function IndicatorCatalog() {
     })();
   }, []);
 
+  const alimentables = defs.filter((d) => d.status !== 'retirada' && d.scopeLevel !== 'plataforma');
+  const codigoElegido = alimentables.some((d) => d.code === codigo)
+    ? codigo
+    : (alimentables[0]?.code ?? '');
+
+  useEffect(() => {
+    if (!codigoElegido) return;
+    let vigente = true;
+    setSerie(null);
+    setSerieFallo(null);
+    getSeries(codigoElegido)
+      .then((filas) => {
+        if (vigente) setSerie(filas);
+      })
+      .catch((err: unknown) => {
+        if (!vigente) return;
+        setSerie(null);
+        setSerieFallo(err instanceof Error ? err.message : 'No se pudo cargar la serie.');
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [codigoElegido]);
+
   if (loading) return <Cargando>Cargando indicadores…</Cargando>;
 
   if (error) {
@@ -133,24 +167,6 @@ export function IndicatorCatalog() {
   }
 
   const firmadas = defs.filter((d) => d.status === 'firmada').length;
-
-  /** Los que admiten una medición desde una sesión con contexto. */
-
-  const alimentables = defs.filter((d) => d.status !== 'retirada' && d.scopeLevel !== 'plataforma');
-
-  /*
-   * #289: EL INDICADOR QUE SE VE ES EL QUE SE ENVÍA.
-   *
-   * El desplegable no tiene opción vacía, así que el navegador enseña la
-   * primera, pero `codigo` arranca en '' y quien no lo tocaba mandaba
-   * `code: ''`: 404 «No existe el indicador ""». Se DERIVA en vez de sembrar el
-   * estado en un efecto: mientras la persona no elija (o si lo elegido dejó de
-   * ser alimentable), vale el primero de la lista, que es justo el que la
-   * pantalla muestra.
-   */
-  const codigoElegido = alimentables.some((d) => d.code === codigo)
-    ? codigo
-    : (alimentables[0]?.code ?? '');
 
   return (
     <>
@@ -226,6 +242,34 @@ export function IndicatorCatalog() {
         );
       })}
       </ul>
+
+      {codigoElegido ? (
+        <section className={propio.serie} aria-labelledby="serie-titulo">
+          <h3 id="serie-titulo" className={propio.nombre}>
+            Serie de tu organización · {codigoElegido}
+          </h3>
+          <p className={propio.pie}>
+            Son las mediciones de tu organización. Esta pantalla no compara con las demás.
+          </p>
+          {serieFallo ? (
+            <p className={propio.motivo} role="alert">
+              No se pudo cargar la serie. {serieFallo}
+            </p>
+          ) : serie === null ? (
+            <p className={propio.pie}>Cargando la serie…</p>
+          ) : serie.length === 0 ? (
+            <p className={propio.pie}>Todavía no hay mediciones de tu organización para este indicador.</p>
+          ) : (
+            <ul className={propio.serieLista}>
+              {serie.map((fila) => (
+                <li key={fila.id}>
+                  {fila.periodStart} a {fila.periodEnd}: {textoDeLaSerie(fila.value)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
       {/*
         SÓLO LOS QUE SE PUEDEN ALIMENTAR DE VERDAD.

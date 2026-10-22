@@ -11,7 +11,13 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { IndicatorCatalog } from "./IndicatorCatalog";
 import { esperaObligatorio, esperaOpcional, leyendaEn } from "@/__tests__/obligatorio";
-import { listDefinitions, getAggregate, registrarMedicion } from "@/services/indicator-catalog";
+import {
+  listDefinitions,
+  getAggregate,
+  getSeries,
+  getComparison,
+  registrarMedicion,
+} from "@/services/indicator-catalog";
 
 vi.mock("@/services/indicator-catalog", () => ({
   listDefinitions: vi.fn(),
@@ -23,6 +29,8 @@ vi.mock("@/services/indicator-catalog", () => ({
 
 const definiciones = vi.mocked(listDefinitions);
 const agregado = vi.mocked(getAggregate);
+const serie = vi.mocked(getSeries);
+const comparacion = vi.mocked(getComparison);
 
 const def = (over: Record<string, unknown> = {}) => ({
   code: "M-03",
@@ -45,6 +53,9 @@ beforeEach(() => {
   definiciones.mockReset();
   agregado.mockReset();
   agregado.mockResolvedValue({ ok: true, value: 12, parts: 1, unit: "conteo" });
+  serie.mockReset();
+  serie.mockResolvedValue([]);
+  comparacion.mockReset();
 });
 
 describe("IndicatorCatalog", () => {
@@ -265,6 +276,48 @@ describe("#289 — el indicador que se ve elegido es el que se envía", () => {
     fireEvent.submit(selector.closest("form")!);
     await waitFor(() => expect(registrar).toHaveBeenCalledTimes(1));
     expect(registrar.mock.calls[0]![0]).toMatchObject({ code: "M-04" });
+  });
+});
+
+describe("serie de la organización (#424)", () => {
+  const fila = (valor: number | null) => ({
+    id: "m-1",
+    code: "M-03",
+    scopeLevel: "organizacion",
+    periodStart: "2026-09-01",
+    periodEnd: "2026-09-30",
+    value: valor,
+    denominator: null,
+    sampleSize: null,
+    source: "mesa",
+    definitionStatus: "propuesta",
+  });
+
+  it("pide la serie del indicador elegido y no pide la comparación", async () => {
+    serie.mockResolvedValue([fila(4)]);
+    definiciones.mockResolvedValue([def() as never]);
+    render(<IndicatorCatalog />);
+    expect(await screen.findByText(/2026-09-01 a 2026-09-30: 4/)).toBeTruthy();
+    expect(serie).toHaveBeenCalledWith("M-03");
+    expect(comparacion).not.toHaveBeenCalled();
+  });
+
+  it("un valor ausente se lee «sin dato» y no como 0", async () => {
+    serie.mockResolvedValue([fila(null)]);
+    definiciones.mockResolvedValue([def() as never]);
+    render(<IndicatorCatalog />);
+    const item = await screen.findByText(/2026-09-01 a 2026-09-30: sin dato/);
+    expect(item.textContent).not.toMatch(/:\s*0$/);
+  });
+
+  it("si la serie falla, el texto es de error y no una lista vacía ni un cero", async () => {
+    serie.mockRejectedValue(new Error("Sin conexión."));
+    definiciones.mockResolvedValue([def() as never]);
+    render(<IndicatorCatalog />);
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toMatch(/No se pudo cargar la serie/);
+    expect(aviso.textContent).toMatch(/Sin conexión/);
+    expect(screen.queryByText(/Todavía no hay mediciones/)).toBeNull();
   });
 });
 

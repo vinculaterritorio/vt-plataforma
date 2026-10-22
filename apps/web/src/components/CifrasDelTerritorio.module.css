@@ -162,6 +162,16 @@
   white-space: nowrap;
 }
 
+.comparacion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  margin: 0;
+  padding-left: var(--vt-space-lg);
+  color: var(--vt-sem-text-primary);
+  font-size: var(--vt-type-ui);
+}
+
 .esqueleto {
   display: flex;
   flex-direction: column;
