@@ -903,7 +903,7 @@ export default function ProjectDetailPage() {
             hizo; el historial de eventos es la traza de quien toco que. */}
         <section className={styles.section}>
           <h2 className={styles.sectionTitle}>Reuniones y acuerdos</h2>
-          <ProjectMeetings projectId={id} />
+          <ProjectMeetings projectId={id} puedeGestionar />
         </section>
 
         <section className={styles.section}>

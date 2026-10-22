@@ -153,8 +153,11 @@ export const SIN_PANTALLA = new Map([
   ["PATCH /knowledge/assets/:id", "#314 · editar un activo de conocimiento: el front no la llama"],
   // M13 financiamiento
   ["PATCH /funding/sources/:id", "#314 · editar una fuente de financiamiento: servicio sin llamador, updateSource()"],
-  // M07 reuniones
-  ["POST /meetings/:id/participants", "#314 · sumar un participante a una reunión: servicio sin llamador, addParticipant()"],
+  /*
+   * #428 (S-019): la ficha de la reunión llama a addParticipant con la
+   * membresía elegida. Quitar un participante y el invitado externo siguen
+   * fuera.
+   */
 ]);
 
 /**

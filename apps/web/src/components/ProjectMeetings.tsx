@@ -22,12 +22,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Input, Textarea } from '@vt/ui';
+import { Button, Input, Select, Textarea } from '@vt/ui';
 import { AltaDesplegable } from './AltaDesplegable';
+import { listCandidateMembers, type MemberCandidate } from '@/services/projects';
+import { getRoleLabel } from '@/services/roles';
 import {
   listMeetings,
   createMeeting,
   listParticipants,
+  addParticipant,
   listAgreements,
   createAgreement,
   closeAgreement,
@@ -132,7 +135,18 @@ const sinLeer = (d: Detalle): string | null => {
   return `No se pudo leer ${lista} de esta reunión.`;
 };
 
-export function ProjectMeetings({ projectId }: { projectId: string }) {
+/**
+ * `puedeGestionar` es `meeting.manage`. Cualquier membresía con contexto lo
+ * tiene; sin él no se ofrece sumar a nadie. El selector son membresías, no un
+ * nombre escrito.
+ */
+export function ProjectMeetings({
+  projectId,
+  puedeGestionar = false,
+}: {
+  projectId: string;
+  puedeGestionar?: boolean;
+}) {
   const [reuniones, setReuniones] = useState<Meeting[]>([]);
   /** La carga falló: ni lista ni vacío, se dice que no se pudo leer. */
   const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
@@ -147,6 +161,8 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
   const [textoAcuerdo, setTextoAcuerdo] = useState('');
   const [actaDe, setActaDe] = useState<string | null>(null);
   const [textoActa, setTextoActa] = useState('');
+  const [miembros, setMiembros] = useState<MemberCandidate[]>([]);
+  const [elegido, setElegido] = useState('');
 
   const recargar = useCallback(async () => {
     const { reuniones: lista, total } = await listMeetings('project', projectId);
@@ -188,6 +204,21 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    if (!puedeGestionar) return;
+    let vivo = true;
+    listCandidateMembers(projectId)
+      .then((filas) => {
+        if (vivo) setMiembros(filas);
+      })
+      .catch(() => {
+        if (vivo) setMiembros([]);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [puedeGestionar, projectId]);
 
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -243,6 +274,51 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                     <span className={propio.meta}>
                       {participantes.map(participante).join(' · ')}
                     </span>
+                  )}
+                  {puedeGestionar && (
+                    <form
+                      className={propio.formulario}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!elegido) return;
+                        void (async () => {
+                          setError(null);
+                          try {
+                            const lista = await addParticipant(m.id, { membershipId: elegido });
+                            setDetalle((prev) => ({
+                              ...prev,
+                              [m.id]: {
+                                participantes: lista,
+                                acuerdos: prev[m.id]?.acuerdos ?? [],
+                                actas: prev[m.id]?.actas ?? [],
+                              },
+                            }));
+                            setElegido('');
+                          } catch (err) {
+                            setError(
+                              err instanceof Error ? err.message : 'No se pudo sumar a la persona.',
+                            );
+                          }
+                        })();
+                      }}
+                    >
+                      <Select
+                        id={`sumar-${m.id}`}
+                        label="Persona de la organización"
+                        value={elegido}
+                        onChange={(e) => setElegido(e.target.value)}
+                        options={[
+                          { value: '', label: 'Elige a alguien' },
+                          ...miembros.map((c) => ({
+                            value: c.membershipId,
+                            label: `${c.fullName} · ${getRoleLabel(c.membershipRole)}`,
+                          })),
+                        ]}
+                      />
+                      <Button type="submit" variant="secondary" disabled={!elegido}>
+                        Sumar a la reunión
+                      </Button>
+                    </form>
                   )}
 
                   {noLeido && (
