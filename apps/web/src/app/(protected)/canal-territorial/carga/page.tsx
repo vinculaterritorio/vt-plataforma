@@ -35,7 +35,7 @@ import { useSession } from '@/contexts/SessionContext';
 import { workingOrganization } from '@/services/session';
 import { PageHeader } from '@/components/PageHeader';
 import { Cargando } from '@/components/Cargando';
-import { FalloDeCarga, detalleDelFallo } from '@/components/FalloDeCarga';
+import { detalleDelFallo } from '@/components/FalloDeCarga';
 import {
   cargarArchivoDelCanal,
   obtenerInformeDeLaCarga,

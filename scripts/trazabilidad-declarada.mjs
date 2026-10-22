@@ -199,43 +199,13 @@ export const SIN_CITAR = [
    * nada más. Poner controles sobre una recuperación que no existe sería teatro;
    * lo que hay que dejar escrito es qué exigirá cada uno el día que exista, y
    * está escrito.
-   */
-  {
-    id: "VT-AI-DAT-002",
-    estado: "no aplica todavía (P0)",
-    motivo:
-      "«La recuperación de información para IA debe respetar ámbitos y permisos». No hay recuperación: lo único que cruza es el texto de la necesidad del tenant que pregunta. Misma causa que VT-SEC-AI-002, y se cierran juntas.",
-  },
-  {
-    id: "VT-AI-SEC-002",
-    estado: "no aplica todavía (P0)",
-    motivo:
-      "«Aplicar autorización antes o durante retrieval». Lo mismo: sin índice no hay recuperación que autorizar. Cuando lo haya, el filtro va DELANTE, no después.",
-  },
-  {
-    id: "VT-AI-RAG-001",
-    estado: "no está (P0)",
-    motivo:
-      "«Los índices semánticos deben respetar scopes, visibilidad y permisos». No hay índices semánticos: cero extensiones de vectores en las 34 migraciones. Es la misma ausencia que VT-M02-RF-004, y su decisión previa es de infraestructura.",
-  },
+   */
   {
     id: "VT-AI-ARCH-002",
     estado: "necesita algo de fuera",
     motivo:
       "«Fallback controlado entre modelos o hacia modo degradado». El modo degradado SÍ está -si la IA cae, se sigue guardando: VT-BPM-003-. El fallback entre modelos no, y necesita un segundo proveedor real: caer al mock en silencio devolvería texto plausible presentado como salida de un modelo. Misma causa que VT-M12-RF-009.",
-  },
-  {
-    id: "VT-AI-11-001",
-    estado: "no existe ese agente (P0)",
-    motivo:
-      "«El Copiloto de Secretaría Técnica sólo usa información autorizada para esa función». No hay copiloto de Secretaría Técnica: el catálogo de agentes de ANX-09 lo contempla y la tabla no lo trae habilitado. Y tropieza además con la decisión 4-bis: hoy la Secretaría Técnica no ve lo de otra organización ni para leerlo.",
-  },
-  {
-    id: "VT-AI-TOOL-001",
-    estado: "no aplica todavía (P0)",
-    motivo:
-      "«Cada agente dispone sólo de las herramientas necesarias para su función». Los agentes NO tienen herramientas: no hay tool calling en ninguna parte, la interacción es una llamada de texto a texto. El mínimo privilegio de herramientas no tiene sujeto todavía; el de datos sí, y está en el contexto mínimo.",
-  },
+  },
   {
     id: "VT-AI-GOV-001",
     estado: "a medias",
@@ -282,13 +252,7 @@ export const SIN_CITAR = [
     estado: "no aplica todavía",
     motivo:
       "«Enfoque API-first cuando resulte razonable». Hay una API y la consume el propio front, pero API-first se refiere a diseñar el contrato antes que el consumidor, y el contrato congelado de VS-01 declara 16 rutas mientras se sirven 137: la práctica fue la contraria.",
-  },
-  {
-    id: "VT-INT-ARCH-003",
-    estado: "a medias (P0)",
-    motivo:
-      "«Clasificar integraciones por prioridad y evitar que todas sean obligatorias en V1.0». La parte que el código sí demuestra: la integración de IA NO es obligatoria —el adaptador por defecto es el mock y hay kill switch—. La clasificación por prioridad vive en ANX-10, no aquí.",
-  },
+  },
   {
     id: "VT-INT-ARCH-005",
     estado: "no aplica todavía",
@@ -317,52 +281,15 @@ export const SIN_CITAR = [
    * La declaración se borra porque el requisito ya se cita en el código. El propio
    * `check-trazabilidad.mjs` se pondría rojo si se dejara: una declaración de algo
    * que sí aparece es una mentira que envejece sola.
-   */
-  {
-    id: "VT-INT-STO-001",
-    estado: "a medias (P0)",
-    motivo:
-      "«Abstraer almacenamiento de archivos con controles de permisos, cifrado y " +
-      "versiones». Medido: los archivos viven en la base como `bytea` en `file_asset`, " +
-      "con `organization_id` y RLS. " +
-      "PERMISOS: están, y son la parte fuerte. " +
-      "VERSIONES: **el motivo anterior decía que tampoco, y era falso**. La 0017 decidió " +
-      "que `file_asset` fuera APPEND-ONLY --el rol de ejecución sólo tiene INSERT y " +
-      "SELECT-- así que cada carga se conserva y el orden por fecha ES el historial; un " +
-      "número de versión que nadie sabe rellenar produce una columna llena de unos. Lo " +
-      "que sí faltaba era que alguien lo COMPROBARA: el modelo entero descansaba en un " +
-      "GRANT que ninguna suite miraba, y un `GRANT UPDATE` en una migración futura lo " +
-      "habría vuelto reescribible sin que nada se pusiera rojo. Desde el 21-09-2026 lo " +
-      "ataca `db/tests/archivos-append-only.sql`, por los dos lados. " +
-      "LO QUE SIGUE SIN ESTAR, y es lo que mantiene esto declarado: ABSTRACCIÓN --es " +
-      "PostgreSQL directo, sin adaptador, y `bytea` no aguanta volumen-- y CIFRADO, que " +
-      "además exige decidir dónde vive la clave.",
-  },
+   */
   {
     id: "VT-INT-API-001",
     estado: "no aplica todavía",
     motivo:
       "«Versionar contratos de APIs externas». No hay API expuesta a terceros. La interna lleva prefijo `/api/v1`, que es el gesto correcto para cuando la haya.",
-  },
-  {
-    id: "VT-INT-SEC-002",
-    estado: "no aplica todavía (P0)",
-    motivo:
-      "«Las APIs externas aplican el mismo modelo de autorización que la UI». No hay APIs externas. Lo que sí es cierto y conviene dejar dicho: el guard y RLS no distinguen quién llama —la UI no tiene ningún atajo—, así que el día que se abra una API a terceros el modelo ya es el mismo.",
-  },
+  },
 
-  /* ─── Estrategia de pruebas (familia TST) ──────────────────────────────── */
-  {
-    id: "VT-TST-PR-001",
-    estado: "no está, y el propio paquete congelado lo explica",
-    motivo:
-      "«Incorporar QA y criterios de aceptación desde la definición del requisito». Es " +
-      "justo lo que NO ocurrió: 129 de los 367 requisitos comparten el texto " +
-      "«CA-FUN-01..15 + CA de módulo / Gate 5» en su columna de aceptación, y esos CA-FUN " +
-      "no están definidos en ninguna parte del paquete entregado. Sólo los 26 requisitos " +
-      "del backlog D1 traen criterios ejecutables. No es algo que el código pueda " +
-      "arreglar hacia atrás.",
-  },
+  /* ─── Estrategia de pruebas (familia TST) ──────────────────────────────── */
   /*
    * VT-TST-CORE-001 estaba aquí hasta el 21-09-2026, declarado «a medias (P0)»:
    * «la suite existe y corre en cada corrida de la puerta; lo que no hay es
@@ -527,95 +454,11 @@ export const SIN_CITAR = [
    * envejece sola.
    */
 
-  /* ─── Procesos de negocio (familia BPM) ────────────────────────────────── */
-  {
-    id: "VT-BPM-005",
-    estado: "a medias",
-    motivo:
-      "«Los procesos deben ser configurables sin fragmentarse por cliente». Es la misma " +
-      "carencia que VT-CORE-RF-004 y se cierra con ella: no hay una sola bifurcación de " +
-      "código por cliente —lo que varía es DATO bajo RLS—, pero tampoco hay " +
-      "configuración por organización: el umbral small-N, el proveedor de IA y el kill " +
-      "switch son variables de entorno globales.",
-  },
-  {
-    id: "VT-BPM-007",
-    estado: "a medias",
-    motivo:
-      "«Cada objeto operacional crítico debe tener responsable identificable». Todo " +
-      "objeto tiene AUTOR —`created_by`, en las 49 claves foráneas que apuntan a " +
-      "identidad— pero autor no es responsable: medido al implementar VT-M01-RF-009, en " +
-      "el esquema NO existe ninguna columna de asignación. Hoy la responsabilidad se " +
-      "deduce del ámbito (quién tiene membresía y rol), y eso responde «quién puede», " +
-      "no «quién debe».",
-  },
-  {
-    id: "VT-BPM-010",
-    estado: "no está, y ya no por falta de modelo",
-    motivo:
-      "«La colaboración interregional debe requerir autorización de ámbito». El motivo " +
-      "anterior decía que no existe modelo de región y que autorizar cruzar un límite " +
-      "inexistente sería teatro. Eso CADUCÓ el 21-09-2026: la 0057 trajo el catálogo y " +
-      "la 0062 la cobertura, así que el límite existe y se puede cruzar de verdad. Lo " +
-      "que falta ahora es la autorización en sí, y su decisión —quién la concede, con " +
-      "qué alcance y por cuánto tiempo—, que no la responde el esquema. Ver ADR-075.",
-  },
+  /* ─── Procesos de negocio (familia BPM) ────────────────────────────────── */
 
-  /* ─── Modelo de datos (familia DAT) ────────────────────────────────────── */
-  {
-    id: "VT-DAT-006",
-    estado: "no está",
-    motivo:
-      "«Modelo preparado para internacionalización técnica». Medido: no hay columna de " +
-      "idioma ni tabla de traducciones en ninguna de las 61 tablas, y los textos de " +
-      "catálogo —estados, roles, papeles— son literales en español dentro de los CHECK. " +
-      "Prepararlo es una decisión de alcance: hoy el producto es de una región de Chile.",
-  },
-  {
-    id: "VT-DAT-010",
-    estado: "a medias",
-    motivo:
-      "«Versionar información cuando la evidencia o la trazabilidad lo requiera». Hay " +
-      "versionado donde se decidió que hacía falta: `ai_interaction.prompt_version` deja " +
-      "reconstruir con qué configuración se produjo una salida, y la sustitución de puesto " +
-      "congela el rol traspasado. Lo que falta está identificado desde el 05-09 y sigue " +
-      "abierto: el historial de versiones del documento de un ítem de checklist, donde " +
-      "`file_id` es una columna y tendría que ser una lista.",
-  },
+  /* ─── Modelo de datos (familia DAT) ────────────────────────────────────── */
 
-  /* ─── Identidad y acceso (familia IAM) ─────────────────────────────────── */
-  {
-    id: "VT-IAM-RF-005",
-    estado: "a medias (P0)",
-    motivo:
-      "«La autorización efectiva combina rol, ámbito, relación, atributos, estado del " +
-      "objeto y políticas». Medido, hay CUATRO de los seis: rol y ámbito en " +
-      "`active_role_grant`; relación en RLS (`organization_id = vt_current_org()`); " +
-      "estado del objeto en los CHECK del motor —el de no autorrevisión de M03 mira " +
-      "quién creó el desafío—. Faltan ATRIBUTOS: no hay ABAC en ninguna parte. " +
-      "Declararlo citado sería contar cuatro sextos como seis.",
-  },
-  {
-    id: "VT-IAM-RF-007",
-    estado: "a medias",
-    motivo:
-      "«La administración institucional se limita al ámbito propio y puede delegarse " +
-      "bajo control». La primera mitad ESTÁ: `AdminMembershipsController` administra " +
-      "siempre `ctx.organizationId` (ADR-026) y cada consulta del repositorio repite " +
-      "el filtro como segunda barrera. La segunda —delegar— es el act-as, parado en " +
-      "`CR-VT-0001`.",
-  },
-  {
-    id: "VT-IAM-RF-008",
-    estado: "a medias",
-    motivo:
-      "«La designación del Operador Regional debe ser temporal, reemplazable y acotada " +
-      "al ecosistema». Dos de tres: TEMPORAL —`membership.valid_from`/`valid_until` y " +
-      "las mismas fechas en `role_grant`— y REEMPLAZABLE —la sustitución de puesto, " +
-      "VT-M01-RF-009, cerrada el 06-09—. La tercera, «acotada al ecosistema», la " +
-      "bloquea la decisión 1: no existe modelo de región, `organization.ecosystem_id` " +
-      "es un uuid sin tabla detrás y nulo en las cinco organizaciones del seed.",
-  },
+  /* ─── Identidad y acceso (familia IAM) ─────────────────────────────────── */
 
   /* ─── Privacidad (familia PRIV) ────────────────────────────────────────── */
   {
@@ -729,29 +572,7 @@ export const SIN_CITAR = [
       "proveedor de identidad, no del producto: medido, no hay una sola línea de " +
       "MFA en el código, `auth.service.ts` consume el callback y nada más. Además " +
       "hace falta decidir QUÉ funciones cuentan como privilegiadas, que es producto.",
-  },
-  {
-    id: "VT-SEC-IAM-004",
-    estado: "parado en una decisión",
-    motivo:
-      "El acceso de soporte de Digital Ventures, excepcional y auditado, es el act-as, " +
-      "y el act-as está parado en `CR-VT-0001` sin firmar. Su historia está en la " +
-      "primera sección de ESTADO_MEDIDO: figuró como verificado meses sin haber " +
-      "funcionado nunca.",
-  },
-  {
-    id: "VT-SEC-ADM-001",
-    estado: "parado en una decisión",
-    motivo: "La misma que VT-SEC-IAM-004, escrita dos veces en el registro.",
-  },
-  {
-    id: "VT-SEC-IAM-007",
-    estado: "no está",
-    motivo:
-      "Recuperación y acceso de emergencia sin romper trazabilidad. No existe ningún " +
-      "camino de acceso de emergencia en el código, y añadirlo antes de decidir el de " +
-      "soporte (CR-VT-0001) sería abrir la puerta ancha antes que la estrecha.",
-  },
+  },
   {
     id: "VT-SEC-ADM-002",
     estado: "no está",
@@ -765,16 +586,7 @@ export const SIN_CITAR = [
       "código de esta aplicación, y no se ha verificado sobre el despliegue (#67). " +
       "Medido en el repositorio: el entorno local corre con `PGSSLMODE=disable` y no hay " +
       "terminación TLS en ninguna parte del código.",
-  },
-  {
-    id: "VT-SEC-CRYPT-002",
-    estado: "no está",
-    motivo:
-      "Cifrar datos y archivos en reposo según riesgo. El cifrado de disco es del " +
-      "alojamiento; el cifrado por columna NO está: medido, `pgcrypto` no se usa en " +
-      "ninguna de las 33 migraciones. Y «según riesgo» exige decidir qué campos, que " +
-      "es producto con asesoría legal.",
-  },
+  },
   {
     id: "VT-SEC-BACK-001",
     estado: "no es código de esta aplicación",
@@ -797,33 +609,8 @@ export const SIN_CITAR = [
       "Vincular credenciales de integración a ámbitos definidos. Hoy hay UNA integración " +
       "externa —el proveedor de IA— con una sola clave global. Atarla a ámbitos exige " +
       "primero que haya ámbitos que distinguir, y eso llega con la segunda integración.",
-  },
-  {
-    id: "VT-SEC-AI-002",
-    estado: "no está, y no puede estar todavía",
-    motivo:
-      "Filtros de autorización antes o durante el retrieval para IA. **No hay retrieval**: " +
-      "el adaptador manda el texto de la necesidad del propio tenant y nada más " +
-      "(contexto mínimo, VT-AI-PRIV-001). Un filtro sobre una recuperación que no existe " +
-      "sería teatro; el día que haya índice, el filtro va DELANTE.",
-  },
-
-  {
-    id: "VT-M01-RF-008",
-    estado: "parado en una decisión",
-    motivo:
-      "Es el act-as, y el act-as está parado en CR-VT-0001, sin firmar. Su historia " +
-      "está en la primera sección de ESTADO_MEDIDO: figuró como verificado meses sin " +
-      "haber funcionado nunca. Implementarlo antes de que se firme sería repetirlo.",
-  },
-  {
-    id: "VT-M02-RF-004",
-    estado: "no está",
-    motivo:
-      "Búsqueda semántica asistida por IA. Cero coincidencias de `semantic`/`semántica` " +
-      "en todo el código. Pide decidir antes con qué se indexa —no hay extensión de " +
-      "vectores en las 31 migraciones— y eso es infraestructura, no una pantalla.",
-  },
+  },
+
   {
     id: "VT-M05-RF-012",
     estado: "no está",

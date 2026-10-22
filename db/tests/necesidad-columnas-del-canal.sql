@@ -1,3 +1,4 @@
+-- juez: al menos 11 PASA
 -- necesidad-columnas-del-canal.sql — #005: las cinco columnas del canal en
 -- need (migración 0119): origin, desired_visibility, sector_code,
 -- contact_email y estimated_beneficiaries.
@@ -106,9 +107,9 @@ BEGIN;
   END AS resultado;
   SELECT CASE WHEN pg_temp.intenta($$
       UPDATE need SET visibility = 'public' WHERE id = '00000000-0000-4000-8000-000000000052'
-    $$) LIKE 'rechazada:42501:%'
-    THEN 'PASA  005-07 (visibility sigue cerrada para la aplicación: I-26)'
-    ELSE 'FALLA 005-07 (visibility se abrió a la aplicación)'
+    $$) = 'rechazada:P0001:need_la_visibilidad_la_fija_quien_valida'
+    THEN 'PASA  005-07 (la dueña no abre visibility: lo corta el disparador, 0127)'
+    ELSE 'FALLA 005-07 (la dueña pudo abrir visibility)'
   END AS resultado;
 ROLLBACK;
 

@@ -8,7 +8,7 @@
  * «mismo parser que la ingesta de organizaciones»: separador `;` de Excel en
  * español, BOM UTF-8, comillas, `\r\n` y tope de `FILAS_MAXIMAS`. En vez de
  * copiar el bucle, se REUTILIZAN las primitivas exportadas de
- * `organizaciones/ingesta` —`partirLinea`, `detectarSeparador`,
+ * `common/csv-de-planilla` —`partirLinea`, `detectarSeparador`,
  * `normalizarNombre` y `FILAS_MAXIMAS`—, que es donde viven documentadas las
  * trampas del mundo real (la comilla doblada `""`, la cabecera con BOM, el
  * retorno de carro invisible). Copiar el bucle sería tener dos parsers que un
@@ -50,7 +50,7 @@ import {
   FILAS_MAXIMAS,
   normalizarNombre,
   partirLinea,
-} from "../organizaciones/ingesta";
+} from "../../common/csv-de-planilla";
 
 /**
  * Las columnas que la cabecera TIENE que traer: sin ninguna de ellas cada fila

@@ -1,3 +1,4 @@
+-- juez: al menos 3 PASA
 -- canal-validador.sql — #005, T006: la tabla del mandato de validación del
 -- canal (migración 0122) y su seed del piloto (seed-dev: …001 UnACh).
 --

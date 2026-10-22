@@ -817,11 +817,11 @@
     }
   ],
   "denominador": {
-    "medido_el": "2026-10-20",
-    "rutas_distintas_que_llama_la_web": 51,
+    "medido_el": "2026-10-22",
+    "rutas_distintas_que_llama_la_web": 54,
     "rutas_del_set": 42,
     "cubiertas": 30,
-    "sin_cubrir": 21,
+    "sin_cubrir": 24,
     "nota": "Se recalcula con node scripts/denominador-del-humo.mjs. Lo que queda sin cubrir pide el id de una fila propia o es una acción; el set cubre el listado y, donde la autorización cambia de rol, dice el estado de cada uno."
   }
 }

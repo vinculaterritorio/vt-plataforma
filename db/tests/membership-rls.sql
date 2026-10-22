@@ -248,9 +248,10 @@ BEGIN;
   SET LOCAL ROLE vt_app_runtime;
   SELECT set_config('vt.alcance', 'plataforma', true);
   SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000033', true);
-  SELECT CASE WHEN count(*) = 6
-    THEN 'PASA  263-06a (plataforma + identidad en platform_admin: las 6 membresías)'
-    ELSE 'FALLA 263-06a (la consola de plataforma ve ' || count(*) || ' membresías; esperaba 6)'
+  -- El seed del canal suma la membresía …017 de Carla (…033) en la territorial …006.
+  SELECT CASE WHEN count(*) = 7
+    THEN 'PASA  263-06a (plataforma + identidad en platform_admin: las 7 membresías)'
+    ELSE 'FALLA 263-06a (la consola de plataforma ve ' || count(*) || ' membresías; esperaba 7)'
   END AS resultado
   FROM membership;
   -- El GUC solo no basta: …032 no administra la plataforma.
@@ -270,8 +271,9 @@ BEGIN;
   -- La capacidad sin declarar el alcance tampoco: sólo lo propio.
   SELECT set_config('vt.alcance', '', true);
   SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000033', true);
-  SELECT CASE WHEN count(*) = 1
-    THEN 'PASA  263-06d (admin de plataforma sin alcance declarado: sólo la propia)'
+  -- Carla (…033) tiene dos membresías propias: la universidad y la territorial del canal.
+  SELECT CASE WHEN count(*) = 2
+    THEN 'PASA  263-06d (admin de plataforma sin alcance declarado: sólo las propias)'
     ELSE 'FALLA 263-06d (platform_admin sin alcance ve ' || count(*) || ' membresías)'
   END AS resultado
   FROM membership;
@@ -284,8 +286,8 @@ BEGIN;
   SET LOCAL ROLE vt_app_runtime;
   SELECT set_config('vt.alcance', 'plataforma', true);
   SELECT set_config('vt.identity_id', '00000000-0000-4000-8000-000000000033', true);
-  SELECT CASE WHEN count(*) = 1
-    THEN 'PASA  263-06e (admin de plataforma DESHABILITADO: sólo la propia)'
+  SELECT CASE WHEN count(*) = 2
+    THEN 'PASA  263-06e (admin de plataforma DESHABILITADO: sólo las propias)'
     ELSE 'FALLA 263-06e (un admin deshabilitado ve ' || count(*) || ' membresías)'
   END AS resultado
   FROM membership;

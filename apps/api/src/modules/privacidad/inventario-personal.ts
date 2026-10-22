@@ -102,6 +102,8 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   "reported_by",
   "requested_by",
   "resolved_by",
+  // 0126: quién resolvió una fila candidata de la carga del canal.
+  "resuelta_por",
   // 0089: qué persona registró la respuesta a una invitación de colaboración
   // (#343, concilio del 13-10-2026). El API no la publica: a las dos partes
   // sólo les dice de qué LADO vino la respuesta.
@@ -112,6 +114,8 @@ export const COLUMNAS_DE_AUTORIA: readonly string[] = [
   // lo hizo, como `granted_by` en la misma tabla.
   "revoked_by",
   "selected_by",
+  // 0125: quién subió el lote del canal territorial.
+  "subida_por",
   "sent_by",
   "shortlisted_by",
   "signed_by",
@@ -427,6 +431,22 @@ export const INVENTARIO: readonly EntradaInventario[] = [
     clase: "no-personal",
     alcance: "no-aplica",
     porque: "Nombre del archivo de una migración.",
+  },
+  {
+    tabla: "need",
+    columna: "contact_email",
+    clase: "titular",
+    alcance: "sin-identidad",
+    porque:
+      "Correo de contacto que escribe quien registra la necesidad del canal. " +
+      "Es texto, no una identidad: no se alcanza desde person ni vt_identity.",
+  },
+  {
+    tabla: "need",
+    columna: "locality_label",
+    clase: "no-personal",
+    alcance: "no-aplica",
+    porque: "Nombre del lugar dentro de la comuna (un sector o una localidad), no de una persona.",
   },
 ];
 

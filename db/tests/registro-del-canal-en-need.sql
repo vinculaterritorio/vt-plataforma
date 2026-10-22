@@ -1,3 +1,4 @@
+-- juez: al menos 5 PASA
 -- registro-del-canal-en-need.sql — #005, T004: el disparador del alta de need
 -- admite dueño 'empresa' o 'territorial' (migración 0120, que sustituye la
 -- función de la 0085 conservando nombre de función y de disparador).

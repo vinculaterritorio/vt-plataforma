@@ -14,7 +14,7 @@
 # alguien lo vea. Se regenera a proposito, como el sello de las migraciones:
 #   docker exec vt_ci_pg psql -U postgres -d vt_ci -tAF"|" -c "SELECT relname, relrowsecurity::int, relforcerowsecurity::int FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=|public| AND c.relkind=|r| ORDER BY relname"
 #
-# Hoy: 74 tablas, 55 con FORCE RLS, 19 sin (identidad, catalogos y sesiones,
+# Hoy: 79 tablas, 58 con FORCE RLS, 21 sin (identidad, catalogos y sesiones,
 # que son globales por diseno). CONTADO sobre las lineas de abajo, no sumado de
 # cabeza: esta cabecera decia «47 con FORCE, 26 sin» y las lineas ya sumaban 48
 # y 25 antes de la 0079.
@@ -44,6 +44,11 @@
 # entera se contrasto con la consulta de arriba sobre una base efimera migrada
 # desde cero. Si el dueno no ratifica la interina, vuelven a 0|0 con la
 # migracion que la revierta.
+#
+# 22-10-2026 · 74 -> 79 (#005): canal_carga, canal_carga_fila y
+# need_idempotencia entran 1|1 (dato de inquilino, RLS forzada).
+# need_sector y canal_validador entran 0|0: catálogo de plataforma,
+# sin RLS, igual que region y comuna.
 agreement_organization|1|1
 agreement_project|1|1
 agreement|1|1
@@ -54,14 +59,14 @@ audit_event|1|1
 auth_event|0|0
 auth_transaction|0|0
 authentication_identity|0|0
+canal_carga_fila|1|1
+canal_carga|1|1
+canal_validador|0|0
 capability_taxonomy|1|1
 capability|1|1
 challenge_taxonomy|1|1
 challenge|1|1
 collaboration_invitation|1|1
-#
-# comuna y region (0057): el catalogo territorial del Estado. Publico, sin
-# dueno y el mismo para todos, asi que sin RLS.
 comuna|0|0
 deliverable|1|1
 field_origin|1|1
@@ -90,52 +95,26 @@ meeting_agreement|1|1
 meeting_minutes|1|1
 meeting_participant|1|1
 meeting|1|1
-#
-# membership_pendiente (0060): SIN RLS, y es deliberado. Misma postura que
-# membership y que platform_admin_pendiente --las tres en 0|0-- porque cada
-# consulta lleva su WHERE organization_id y esa es la segunda barrera. Y sobre
-# todo porque la concesion en el ingreso TIENE que cruzar organizaciones: busca
-# por correo las invitaciones de TODAS, y ocurre antes de que exista un
-# inquilino. Con RLS no podria hacer lo unico que hace.
 membership_pendiente|0|0
 membership_substitution|1|1
-#
-# membership (0073, #254): RLS SÍ desde el 29-09-2026, con las politicas
-# partidas por operacion como organization_cobertura. SELECT con USING (true):
-# es el plano de identidad (sesion, eleccion de contexto, proyectos
-# multi-institucionales, plataforma), y leerla por inquilino daria cero filas
-# y ningun error. INSERT, UPDATE y DELETE exigen vt_current_org(): hasta aqui
-# el runtime con el contexto de una organizacion modificaba membresias de otra.
-# El parrafo de membership_pendiente de arriba describe la postura anterior.
 membership|1|1
 milestone|1|1
+need_idempotencia|1|1
+need_sector|0|0
 need|1|1
-organization|0|0
-#
-# organization_cobertura (0062): RLS SÍ, pero con las politicas partidas por
-# operacion, no la de inquilino de siempre. Leer la cobertura ajena es lo unico
-# que esta tabla existe para permitir --«quien opera en mi comuna» son
-# organizaciones AJENAS-- asi que el SELECT va con USING (true), como
-# `organization`, que es 0|0 por lo mismo. Con la politica de inquilino ese
-# SELECT daria cero filas y ningun error, que se lee como «no hay nadie».
-# Escribir sigue siendo de cada uno: INSERT y DELETE exigen vt_current_org().
 organization_cobertura|1|1
+organization|0|0
 person|0|0
 platform_admin_pendiente|0|0
 platform_admin|0|0
-# privacy_request (0058): SIN RLS por organizacion A PROPOSITO, y no por olvido.
-# Es el registro de solicitudes de derechos del titular (Ley 21.719): no es dato
-# de inquilino, y darle RLS por organizacion habria dejado que los administradores
-# de una institucion cualquiera leyeran que una persona ejercio un derecho. Por eso
-# tampoco vive en audit_event, que si lleva FORCE RLS.
 privacy_request|0|0
 project_member|1|1
 project_organization|1|1
 project_risk|1|1
 project|1|1
 rate_limit_counter|0|0
-region|0|0
 regional_observation|1|1
+region|0|0
 role_grant|0|0
 schema_migration|0|0
 security_incident|1|1
