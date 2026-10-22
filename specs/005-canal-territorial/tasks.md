@@ -118,7 +118,7 @@ description: "Task list for the canal territorial de ingesta feature"
 **Purpose**: cierre transversal de la feature.
 
 - [x] T028 [P] Validar `quickstart.md` historia por historia contra el entorno local y dejar la evidencia de cada escenario (US1–US4) con los comandos y resultados.
-- [ ] T029 [P] Revisar que `specs/001-vs01/contracts/openapi.yaml` congelado no se haya tocado y documentar en el PR las rutas nuevas del canal (no se añaden al YAML congelado; la web consume tipos de `@vt/contracts`).
+- [x] T029 [P] Revisar que `specs/001-vs01/contracts/openapi.yaml` congelado no se haya tocado y documentar en el PR las rutas nuevas del canal (no se añaden al YAML congelado; la web consume tipos de `@vt/contracts`).
 - [ ] T030 Correr la puerta completa (`pnpm gate`) sobre el HEAD de la rama y dejar el resultado; atar los issues a la evidencia.
 
 ---
