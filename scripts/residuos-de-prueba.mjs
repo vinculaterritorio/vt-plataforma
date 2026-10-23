@@ -35,6 +35,7 @@ export const CORPUS_ORGS = Object.freeze([
   "Consultora Andes SpA",
   "Agrícola Las Vegas Ltda.",
   "Universidad del Biobío",
+  "Corporación Territorial de Chillán",
 ]);
 /** Fixture de arnés: nombre prefijado con la marca de su corrida (minúsculas y guiones) y un espacio. */
 export const MARCA_DE_ARNES = /^[a-z0-9][a-z0-9-]*[a-z0-9] /;

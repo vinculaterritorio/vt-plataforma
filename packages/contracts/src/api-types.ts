@@ -154,6 +154,23 @@ export interface NeedDraftInput {
   communeCut?: string | null;
   /** B-06: precondición optimista (opcional en VS-01). */
   expectedVersion?: number;
+  /** #005 canal territorial: sector del problema (catálogo `need_sector`, 0121). */
+  sectorCode?: string;
+  /** #005: correo de contacto de la organización. PII mínima, jamás en logs. */
+  contactEmail?: string;
+  /** #005: estimación de personas afectadas. Ausente = null, nunca 0 (FR-012). */
+  estimatedBeneficiaries?: number;
+  /** #005: el DESEO de visibilidad del gestor. Nunca gobierna: la visibilidad
+   * efectiva la fija quien valida (FR-003, Q2=A). */
+  desiredVisibility?: string;
+  /** #005, FR-016: personas, familias, organizaciones o territorio. Obligatorio
+   *  en el alta del canal; el alta de plataforma lo ignora. */
+  beneficiaryKind?: string;
+  /** #005, FR-016: baja, media o alta. Obligatorio en el alta del canal. */
+  urgency?: string;
+  /** #005, FR-020: la declaración del formulario. El alta del canal exige
+   *  `true`; sin ella responde 400 y no crea el borrador. */
+  consent?: boolean;
 }
 
 /**
@@ -288,6 +305,157 @@ export interface ChallengeDraftInput {
   /** B-06: precondición optimista (opcional en VS-01). */
   expectedVersion?: number;
 }
+
+/**
+ * El acto de validar un borrador del canal — #005, US2 (FR-007, Q2=A;
+ * specs/005-canal-territorial/contracts/validacion.md).
+ *
+ * Quien lo envía es la organización con mandato vigente en `canal_validador`
+ * (0122); para cualquier otra el endpoint responde el mismo 404 que si la
+ * necesidad no existiera (FR-010).
+ */
+export interface NeedValidacionInput {
+  /**
+   * `admitir` (draft → structured; fija la visibilidad), `pedir_antecedentes`
+   * (sin transición; constancia en la bitácora y el borrador sigue draft) o
+   * `archivar` (draft → archived).
+   */
+  accion?: string;
+  /**
+   * Sólo con `admitir`. `ecosystem` por defecto; `public` (o `private`) sólo
+   * si se fija explícitamente. El `desiredVisibility` del gestor queda como
+   * nota y jamás gobierna (FR-003). Ignorada en las demás acciones.
+   */
+  visibility?: string;
+  /**
+   * Texto libre opcional para quien valida. Jamás a logs ni a
+   * `audit_event.detail` si contiene datos personales (data/privacidad.md
+   * §2.2): este corte no lo persiste; la constancia del acto es el evento.
+   */
+  nota?: string;
+}
+
+/**
+ * La ficha MÍNIMA de la cola de validación del canal — #005, US2 (T013,
+ * FR-007; specs/005-canal-territorial/contracts/validacion.md). Espejo exacto
+ * de `comoBorradorDeLaCola` en `apps/api/src/controllers/canal-territorial.controller.ts`:
+ * título, sector, comuna, fecha y el `desiredVisibility` del gestor como NOTA —
+ * el deseo nunca gobierna (FR-003). El `contactEmail` NO viaja aquí jamás: es
+ * PII mínima (FR-001) y sólo sale en la ficha individual de quien valida.
+ */
+export interface BorradorEnColaDelCanal {
+  id: string;
+  title: string;
+  /** Código del catálogo `need_sector`; `null` si la fila no lo trae. */
+  sectorCode: string | null;
+  /** CUT de la comuna; `null` si la fila no la trae. */
+  communeCut: string | null;
+  /** Nombre oficial del catálogo; `null` sin comuna. */
+  communeName: string | null;
+  createdAt: string;
+  /**
+   * El DESEO del gestor (FR-003): nota, no visibilidad vigente. `null` cuando
+   * el gestor no marcó nada.
+   */
+  desiredVisibility: Visibility | null;
+}
+
+/** La cola de quien valida: `GET /canal-territorial/borradores` (200). */
+export interface ColaDeValidacionDelCanal {
+  items: BorradorEnColaDelCanal[];
+  total: number;
+}
+
+/**
+ * La ficha individual de quien valida — #005, US2 (T013/T014). Espejo exacto de
+ * `comoBorradorDelCanal`: la de la cola más el texto, el estado, la visibilidad
+ * VIGENTE (la que quien valida fijó al admitir), de quién es y el contacto.
+ * Ésta es la ÚNICA respuesta del API donde el `contactEmail` de una necesidad
+ * del canal sale a otra organización, y sólo para la que tiene el mandato
+ * (0122, FR-010).
+ */
+export interface BorradorDelCanal extends BorradorEnColaDelCanal {
+  description: string;
+  status: NeedStatus;
+  /** La visibilidad VIGENTE, decidida al admitir; el deseo viaja en `desiredVisibility`. */
+  visibility: Visibility;
+  organizationName: string | null;
+  /** Sólo en esta ficha, nunca en listados ni agregados (FR-001, SC-005). */
+  contactEmail: string | null;
+}
+
+/* ─────────────────────────────── #005, US3 (T020–T023): la carga por archivo.
+ * Espejo de `apps/api/src/modules/canal/carga.service.ts` y de las rutas
+ * `POST /canal-territorial/imports` y `GET /canal-territorial/imports/:id`
+ * (specs/005-canal-territorial/contracts/carga.md). El `csv` viaja como texto
+ * en el cuerpo: el JSON de esta plataforma admite 100 KB y el tope de filas
+ * (`FILAS_MAXIMAS` de la ingesta) cabe de sobra.
+ */
+
+/** El veredicto de UNA fila (regla a regla del contrato, carga.md). */
+export type ResultadoDeLaCarga = "creada" | "rechazada" | "candidata";
+
+/** El resumen que responde el POST: el informe que cuadra (SC-004). */
+export interface ResumenDeLaCargaDelCanal {
+  importId: string;
+  /** Ensayo por defecto; `?aplicar=1` escribe los borradores. */
+  ensayo: boolean;
+  filas: number;
+  creadas: number;
+  rechazadas: number;
+  candidatas: number;
+}
+
+/** Una fila del informe persistente: lo que el GET devuelve fila a fila. */
+export interface ItemDelInformeDeLaCarga {
+  nroFila: number;
+  resultado: ResultadoDeLaCarga;
+  /** Por qué se rechazó; `null` en creadas y candidatas. */
+  motivo: string | null;
+  /** El borrador creado; `null` en ensayo (no se escribe) y en rechazadas. */
+  needId: string | null;
+  /** El borrador existente con el que chocó (misma comuna + mismo sector, Q3=A). */
+  candidataDe: string | null;
+  /** Sólo las candidatas: la decisión humana (fusionar/descartar) la construye
+   *  T024; al nacer, 'pendiente'. */
+  resolucion: "pendiente" | "fusionada" | "descartada" | null;
+}
+
+/** El reporte persistente del lote: `GET /canal-territorial/imports/:id`. */
+export interface InformeDeLaCargaDelCanal extends ResumenDeLaCargaDelCanal {
+  items: ItemDelInformeDeLaCarga[];
+}
+
+/* ─────────────────────────────── #005, US3 (T024–T026): candidatas a fusionar.
+ * Espejo de `listarCandidatasDelCanal` / `resolverCandidataDelCanal` y de
+ * `GET|POST /canal-territorial/candidatas` (contracts/candidatas.md).
+ */
+
+/** El borrador existente con el que chocó la fila. */
+export interface BorradorDeLaCandidataDelCanal {
+  id: string;
+  title: string;
+  sectorCode: string | null;
+  communeCut: string | null;
+  communeName: string | null;
+  createdAt: string;
+}
+
+/** Una fila del archivo que espera decisión humana. El `id` es el de la fila. */
+export interface CandidataDelCanal {
+  id: string;
+  nroFila: number;
+  columnas: Record<string, unknown>;
+  candidataDe: BorradorDeLaCandidataDelCanal | null;
+  lote: { importId: string; createdAt: string; ensayo: boolean };
+}
+
+export interface ListaDeCandidatasDelCanal {
+  items: CandidataDelCanal[];
+  total: number;
+}
+
+export type ResolucionDeLaCandidata = "fusionar" | "descartar";
 
 /** Códigos estables del envelope de error (B3 §30-31). */
 export const ErrorCodes = {

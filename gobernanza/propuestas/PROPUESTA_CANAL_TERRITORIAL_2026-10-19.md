@@ -1,6 +1,8 @@
 # Propuesta de decisión — Canal Territorial de Ingesta: comunidades → VinculaTerritorio
 
 **Fecha:** 2026-10-19 · **Estado:** propuesta para decisión del equipo · **Audiencia:** equipo plataforma (backend, frontend, IA), gobernanza y VCM UNACH
+
+**Especificación vigente (20-10-2026):** [`ESPECIFICACION_CANAL_TERRITORIAL_2026-10-20.md`](ESPECIFICACION_CANAL_TERRITORIAL_2026-10-20.md). Este archivo conserva el pedido del 19-10. Donde difiera (formulario con sesión, rol `gestor_regional`, visibilidad y deduplicación), manda la especificación.
 **Contexto:** 21 comunas de Ñuble levantan diagnóstico territorial; UNACH Vinculación con el Medio quiere asociar necesidades a asignaturas y proyectos (~100–120 por semestre); la Seremi quiere observar el territorio. La pregunta que este documento responde: **¿cómo deja entrar VinculaTerritorio al gestor comunal sin crear un segundo sistema?**
 
 ---

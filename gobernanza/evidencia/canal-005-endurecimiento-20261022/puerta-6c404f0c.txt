@@ -1,0 +1,40 @@
+════ Verificación autoritativa ════
+▸ base creada desde cero                   ok
+▸ migraciones sobre base vacía            ok  · 113 migraciones
+▸ rol de aplicación                       ok  · NOTICE:  role "vt_app" has already been granted membership in role "vt_app_runtime" by role "postgres"
+▸ esquema completo                         ok  · 79 tablas y 3 vistas
+▸ huella RLS del esquema                   ok  · 79 tablas, huella RLS sin cambios
+▸ bases de las suites                      ok  · (1 row)
+▸ suites SQL de ataque                     ok  · 57 suites, todas en verde
+▸ fronteras (ADR-001)                      ok  · ADR-001 verificado: 27 módulo(s) revisado(s), sin cruces nuevos (12 aristas publicadas en uso, tope 12).
+▸ pruebas de los guiones                   ok  · # duration_ms 24102.999251
+▸ memoria de aprendizaje                   ok  · Status: 67 active lessons
+▸ sin bytes de control                     ok  ·       · security/SAST_EVIDENCE/baseline-run.txt:1:1
+▸ autor que despliega                      ok  · 57 commit(s) nuevo(s), todos con autor que despliega (vinculaterritorio@gmail.com).
+▸ imagenes sin root                        ok  · Ninguna imagen corre como root: 3 Dockerfile(s) revisado(s).
+▸ catalogo territorial                     ok  ·   ⚠ 16207: el decreto dice «Trehuaco» y la planilla «Treguaco». El contraste NO lo ve --la migración y la planilla coinciden--. Se sigue «Treguaco»: es lo que SUBDERE usa HOY: la planilla v04 (guardada en 2022) y su propia ficha de la comuna. El decreto es de 2018 y dice «Trehuaco».
+▸ inventario personal                      ok  · ⚠ 11 columnas con datos personales que NO se alcanzan por identidad: sin procedimiento manual, el derecho de acceso no se puede servir a quien no tiene cuenta.
+▸ inventario de organizacion               ok  · 40 tabla(s) de organización (35 servidas, 5 omitidas con motivo) · 13 colgada(s) de segundo nivel (12 servidas) · 6 columna(s) excluida(s) con motivo
+▸ sin credenciales dentro                  ok  · Sin credenciales: 2573 archivos versionados revisados.
+▸ migraciones selladas                     ok  · 113 migraciones selladas y sin cambios.
+▸ migraciones no validan a ciegas          ok  · migraciones posteriores a la 0084 revisadas: 41 · con excepción escrita: 2 · en falta: 0
+▸ trazabilidad de la linea base            ok  · 367 requisitos en ANX-01 · 305 citados en el código · 62 declarados con motivo · 0 sin trazar (tope 0) · P0: 139/156 citados · 1652 archivos revisados
+▸ formas de paginacion                     ok  · 2 forma(s) de paginación en uso (tope 2): cabeceras X-Total-Count · envoltorio {data, meta} · el contrato declara cada una en su operación; elegir una sigue abierto
+▸ rutas sin pantalla                       ok  ·       · POST /meetings/:id/participants
+▸ contrato OpenAPI valido                  ok  · specs/001-vs01/contracts/openapi.yaml is valid
+▸ sin vulnerabilidades criticas            ok  · Severity: 5 low | 18 moderate | 3 high
+▸ contraste AA                             ok  · ✓ Todos los pares críticos cumplen WCAG 2.2 AA.
+▸ tokens consumidos existen                ok  · Tokens verificados: 189 definidos · 785 CSS revisados · 0 referencias huérfanas.
+▸ tests, tipos y lint                      ok  ·   Time:    7m50.317s
+    │ @vt/ui:test:  Test Files  26 passed (26)
+    │ @vt/ui:test:       Tests  524 passed (524)
+    │ @vt/landing:test:  Test Files  3 passed (3)
+    │ @vt/landing:test:       Tests  14 passed (14)
+    │ @vt/web:test:  Test Files  160 passed (160)
+    │ @vt/web:test:       Tests  2588 passed (2588)
+    │ @vt/api:test:  Test Files  217 passed (217)
+    │ @vt/api:test:       Tests  3245 passed | 11 skipped (3256)
+▸ la suite corrió contra ESTA base        ok  · 429 eventos nuevos
+▸ build del front                          ok  ·   Time:    18.396s
+════ Todo pasa ════
+gate_exit=0

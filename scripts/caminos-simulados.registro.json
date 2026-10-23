@@ -140,7 +140,7 @@
       "porQue": "Sólo los importan ficheros de prueba; medido: ningún fichero del producto los importa, y si uno lo hiciera este control lo marca como `importa-simulado` sin declarar. No se movieron bajo una carpeta de pruebas porque `mock-corpus.ts` lo importan 78 suites del API que otras ramas están tocando a la vez: es un cambio mecánico que conviene hacer solo. `test-session.controller.ts` lo nombra en un comentario, no lo importa.",
       "ficheros": {
         "apps/api/src/mocks/mock-corpus.ts": {
-          "marcas": { "fichero-simulado": 1, "uuid-literal": 16 }
+          "marcas": { "fichero-simulado": 1, "uuid-literal": 18 }
         },
         "apps/web/src/mocks/catalogo-territorial.ts": {
           "marcas": { "fichero-simulado": 1 }

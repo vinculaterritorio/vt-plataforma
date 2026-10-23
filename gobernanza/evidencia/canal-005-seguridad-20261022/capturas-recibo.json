@@ -1,0 +1,41 @@
+{
+  "pasos": [
+    {
+      "nombre": "el gestor deja un borrador con deseo de visibilidad",
+      "ok": true,
+      "detalle": "status=201"
+    },
+    {
+      "nombre": "el formulario se ofrece al gestor territorial",
+      "ok": true
+    },
+    {
+      "nombre": "la pantalla dice que guardar no publica",
+      "ok": true
+    },
+    {
+      "nombre": "la ficha muestra el deseo como nota (FR-003)",
+      "ok": true
+    },
+    {
+      "nombre": "la vigente que se fija es decisión de quien valida",
+      "ok": true
+    },
+    {
+      "nombre": "la ruta del canal no se ofrece a la universidad",
+      "ok": true,
+      "detalle": "texto=\"Aquí no hay nada La dirección es correcta como dirección; lo que no hay es contenido que m\""
+    },
+    {
+      "nombre": "la ruta del canal no se ofrece al observador",
+      "ok": true,
+      "detalle": "texto=\"Aquí no hay nada La dirección es correcta como dirección; lo que no hay es contenido que m\""
+    },
+    {
+      "nombre": "la carga tampoco se ofrece al observador",
+      "ok": false,
+      "detalle": "texto=\"Saltar al contenido VinculaTerritorio OP Organismo público de prueba 333 Gestor institucio\""
+    }
+  ],
+  "fallo": true
+}

@@ -1,7 +1,8 @@
 // La credencial de GitHub para los guiones (LEARN-049): GITHUB_TOKEN_CLASIC del
 // .env raíz, nunca la cuenta activa de `gh`, que es estado del equipo y cambia.
-// Si el proceso ya trae GH_TOKEN, manda ése (precedencia de CLAUDE.md: entorno
-// real > .env). El valor nunca se imprime ni se devuelve en un mensaje.
+// GITHUB_TOKEN_CLASIC del .env manda sobre un GH_TOKEN heredado: ese heredado
+// es la cuenta personal del equipo. Sin .env se conserva el del proceso (CI).
+// El valor nunca se imprime ni se devuelve en un mensaje.
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,9 +18,9 @@ export function tokenDelEnv(raiz = RAIZ) {
   return valor || null;
 }
 
-/** El entorno con el que se lanza `gh`: GH_TOKEN del proceso o, si falta, el del .env. */
+/** El entorno con el que se lanza `gh`. Si el .env trae el token, ése reemplaza al heredado. */
 export function entornoGh(entorno = process.env, raiz = RAIZ) {
-  if (entorno.GH_TOKEN) return entorno;
   const token = tokenDelEnv(raiz);
-  return token ? { ...entorno, GH_TOKEN: token } : entorno;
+  if (token) return { ...entorno, GH_TOKEN: token };
+  return entorno;
 }

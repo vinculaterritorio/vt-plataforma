@@ -180,7 +180,9 @@ describe("PolicyGuard · capability.create y capability.update (#330)", () => {
     it("la tabla tiene los dos lados: hay contextos que pasan y contextos que no", () => {
       const pasan = contextos.filter((c) => impedimentoParaMantenerCapacidades(c.ctx) === null);
       expect(pasan.map((c) => c.nombre)).toEqual(["gestor_institucional en universidad"]);
-      expect(contextos.length).toBe(15);
+      // 3 roles × (los tipos del catálogo + sin tipo): eran 15 con cuatro tipos
+      // (#333) y 18 con cinco, desde que la 0118 (#005) abrió `territorial`.
+      expect(contextos.length).toBe(18);
     });
   });
 

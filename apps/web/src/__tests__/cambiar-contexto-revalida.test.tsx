@@ -37,7 +37,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import type { ComponentType } from 'react';
+import { Component, type ComponentType, type ReactNode } from 'react';
 
 import { Shell } from '@/components/Shell';
 
@@ -66,7 +66,37 @@ const PANTALLAS = pantallasDelArbol(RAIZ)
  * ellas la revalidación se mide sólo por el remontaje. Si una de éstas empieza
  * a pedir, o una que pedía deja de hacerlo, la prueba lo dice.
  */
-const SIN_PETICION_AL_MONTAR = new Set<string>(['/needs/new', '/projects/new']);
+const SIN_PETICION_AL_MONTAR = new Set<string>([
+  '/needs/new',
+  '/projects/new',
+  '/canal-territorial/nueva',
+  // La carga espera el archivo: no hay cola que leer al montar.
+  '/canal-territorial/carga',
+]);
+
+/**
+ * El framework envuelve cada segmento con su UI de «no encontrado»: cuando una
+ * pantalla llama a `notFound()`, ES esa UI la que se pinta DENTRO de `<main>` y
+ * el marco sobrevive. jsdom no trae ese boundary: este lo emula para las rutas
+ * que se niegan a ofrecerse cuando el contexto no califica (las del canal — la
+ * sesión del fixture no es territorial —, sin fuga de existencia). Como el
+ * contenido lleva la `key` de la membresía (#321), al cambiar de contexto el
+ * boundary se remonta entero y la frase «no existe» que pinta también: lo del
+ * contexto anterior desaparece, que es lo que esta prueba mide. Cualquier OTRO
+ * error sigue subiendo y rompe la prueba, como debe.
+ */
+class ConNotFound extends Component<{ children: ReactNode }> {
+  state = { noEsta: false };
+  static getDerivedStateFromError(error: unknown) {
+    if ((error as { digest?: string }).digest === 'NEXT_HTTP_ERROR_FALLBACK;404') {
+      return { noEsta: true };
+    }
+    throw error;
+  }
+  render() {
+    return this.state.noEsta ? <p>no existe</p> : this.props.children;
+  }
+}
 
 interface SesionDePrueba {
   identityId: string;
@@ -140,6 +170,13 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/needs',
   useSearchParams: () => new URLSearchParams(),
+  // Lo que hace el de verdad: lanzar. La UI 404 la pinta el boundary del
+  // segmento (emulado por `ConNotFound`), con el marco intacto.
+  notFound: () => {
+    throw Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;404'), {
+      digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
+    });
+  },
 }));
 vi.mock('@/services/api', async (o) => ({
   ...((await o()) as object),
@@ -210,7 +247,9 @@ describe.each(PANTALLAS)('$ruta', ({ fichero, ruta }) => {
     const Pantalla = await cargar(fichero);
     const { rerender } = render(
       <Shell>
-        <Pantalla />
+        <ConNotFound>
+          <Pantalla />
+        </ConNotFound>
       </Shell>,
     );
     await asentar();
@@ -234,7 +273,9 @@ describe.each(PANTALLAS)('$ruta', ({ fichero, ruta }) => {
     ESTADO.loading = true;
     rerender(
       <Shell>
-        <Pantalla />
+        <ConNotFound>
+          <Pantalla />
+        </ConNotFound>
       </Shell>,
     );
     await asentar();
@@ -248,7 +289,9 @@ describe.each(PANTALLAS)('$ruta', ({ fichero, ruta }) => {
     ESTADO.loading = false;
     rerender(
       <Shell>
-        <Pantalla />
+        <ConNotFound>
+          <Pantalla />
+        </ConNotFound>
       </Shell>,
     );
     await asentar();

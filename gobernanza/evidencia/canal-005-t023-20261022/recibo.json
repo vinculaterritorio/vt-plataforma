@@ -1,0 +1,63 @@
+{
+  "pasos": [
+    {
+      "nombre": "el gestor deja el borrador preexistente",
+      "ok": true,
+      "detalle": "status=201"
+    },
+    {
+      "nombre": "la página de carga se ofrece a la sesión con mandato",
+      "ok": true
+    },
+    {
+      "nombre": "el modo por defecto es ensayo (no escribe)",
+      "ok": true
+    },
+    {
+      "nombre": "el informe del ensayo aparece marcado como ensayo",
+      "ok": true,
+      "detalle": "Informe de la carga (ensayo)"
+    },
+    {
+      "nombre": "los totales cuadran (SC-004)",
+      "ok": true,
+      "detalle": "3 filas: 1 creada · 1 rechazada · 1 candidata — el informe cuadra"
+    },
+    {
+      "nombre": "el informe va fila a fila",
+      "ok": true,
+      "detalle": "4 filas listadas"
+    },
+    {
+      "nombre": "el ensayo no escribió nada",
+      "ok": true,
+      "detalle": "borradores del run: 1 (sólo el preexistente)"
+    },
+    {
+      "nombre": "el informe de la carga aplicada aparece (sin marca de ensayo)",
+      "ok": true,
+      "detalle": "Informe de la carga"
+    },
+    {
+      "nombre": "los totales del aplicado cuadran (SC-004)",
+      "ok": true,
+      "detalle": "3 filas: 1 creada · 1 rechazada · 1 candidata — el informe cuadra"
+    },
+    {
+      "nombre": "fila a fila: 1 creada + 1 rechazada (motivo) + 1 candidata",
+      "ok": true,
+      "detalle": "creada=true rechazada=true candidata=true"
+    },
+    {
+      "nombre": "aplicar creó exactamente un borrador nuevo (la fila válida)",
+      "ok": true,
+      "detalle": "nuevos del run: 1"
+    }
+  ],
+  "medidas": {
+    "run": "r023-mvjri7cu",
+    "creadoPorLaCarga": [
+      "1171880a-de53-48d4-8aef-149693ab8c82"
+    ]
+  }
+}

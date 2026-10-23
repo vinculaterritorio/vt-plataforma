@@ -712,7 +712,7 @@ paths:
               required: [legalName, kind]
               properties:
                 legalName: {type: string, minLength: 2, maxLength: 200}
-                kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                kind: {type: string, enum: [universidad, empresa, estado, operador, territorial]}
       responses:
         "201":
           description: Organización creada (sin membresía inventada)
@@ -724,7 +724,7 @@ paths:
                 properties:
                   organizationId: {type: string, format: uuid}
                   organizationName: {type: string}
-                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                  kind: {type: string, enum: [universidad, empresa, estado, operador, territorial]}
                   comunaCut: {type: string, nullable: true, pattern: "^[0-9]{5}$", description: "CUT de la comuna con que se creó, o null. #312: el API lo servía y el contrato no lo declaraba"}
         "400": {description: Nombre o tipo inválido — VT_VALIDATION_FAILED, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
@@ -883,7 +883,7 @@ paths:
       operationId: listPersonsDirectory
       summary: Directorio de personas (incl. deshabilitadas) — platform.admin
       responses:
-        "200": {description: "Persona con su correo (de authentication_identity, nunca duplicado en person) y sus membresias vigentes. memberships vacio = sin organizacion, que es un estado valido", content: {application/json: {schema: {type: array, items: {type: object, required: [personId, vtIdentityId, fullName, deactivated, email, memberships], properties: {personId: {type: string, format: uuid}, vtIdentityId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}, email: {type: string, nullable: true, description: "El del proveedor OIDC. Se muestra para distinguir personas; jamas autoriza"}, memberships: {type: array, items: {type: object, required: [membershipId, organizationId, organizationName, organizationKind, role], properties: {membershipId: {type: string, format: uuid}, organizationId: {type: string, format: uuid}, organizationName: {type: string}, organizationKind: {type: string, enum: [universidad, empresa, estado, operador]}, role: {type: string}}}}}}}}}}
+        "200": {description: "Persona con su correo (de authentication_identity, nunca duplicado en person) y sus membresias vigentes. memberships vacio = sin organizacion, que es un estado valido", content: {application/json: {schema: {type: array, items: {type: object, required: [personId, vtIdentityId, fullName, deactivated, email, memberships], properties: {personId: {type: string, format: uuid}, vtIdentityId: {type: string, format: uuid}, fullName: {type: string}, deactivated: {type: boolean}, email: {type: string, nullable: true, description: "El del proveedor OIDC. Se muestra para distinguir personas; jamas autoriza"}, memberships: {type: array, items: {type: object, required: [membershipId, organizationId, organizationName, organizationKind, role], properties: {membershipId: {type: string, format: uuid}, organizationId: {type: string, format: uuid}, organizationName: {type: string}, organizationKind: {type: string, enum: [universidad, empresa, estado, operador, territorial]}, role: {type: string}}}}}}}}}}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden.platform.admin"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -5998,7 +5998,7 @@ paths:
                 properties:
                   organizationId: {type: string, format: uuid}
                   organizationName: {type: string}
-                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                  kind: {type: string, enum: [universidad, empresa, estado, operador, territorial]}
         "400":
           description: Ningún campo editable, largo excedido, correo sin forma, o el cuerpo trae comunaCut (#391) — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -6330,7 +6330,7 @@ paths:
                       properties:
                         organizationId: {type: string, format: uuid}
                         organizationName: {type: string}
-                        kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                        kind: {type: string, enum: [universidad, empresa, estado, operador, territorial]}
                         totalMembers: {type: integer, nullable: true, minimum: 5, description: "Miembros activos, o null si el umbral small-N lo suprime (#282). null no es cero"}
                         totalNeeds: {type: integer, nullable: true, minimum: 5, description: "Necesidades, o null si el umbral small-N lo suprime (#282). null no es cero"}
                   meta: {$ref: "#/components/schemas/PageMeta"}
@@ -6404,7 +6404,7 @@ paths:
               type: object
               properties:
                 legalName: {type: string, minLength: 2, maxLength: 200}
-                kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                kind: {type: string, enum: [universidad, empresa, estado, operador, territorial]}
                 abbreviation: {type: string, maxLength: 32, nullable: true}
                 region:
                   type: string
@@ -6430,7 +6430,7 @@ paths:
                 properties:
                   organizationId: {type: string, format: uuid}
                   organizationName: {type: string}
-                  kind: {type: string, enum: [universidad, empresa, estado, operador]}
+                  kind: {type: string, enum: [universidad, empresa, estado, operador, territorial]}
         "400":
           description: Nombre fuera de 2..200, tipo fuera del catálogo, largo excedido, correo sin forma, o CUT con otra forma o inexistente — VT_VALIDATION_FAILED
           content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}
@@ -6973,7 +6973,7 @@ components:
         organizationName: {type: string}
         organizationKind:
           type: string
-          enum: [universidad, empresa, estado, operador]
+          enum: [universidad, empresa, estado, operador, territorial]
           description: >-
             Tipo de la organización (organization.kind), resuelto por el
             servidor en cada respuesta; nunca lo manda el cliente (ADR-026).
@@ -7989,7 +7989,7 @@ components:
       properties:
         id: {type: string, format: uuid}
         legalName: {type: string}
-        kind: {type: string, enum: [universidad, empresa, estado, operador]}
+        kind: {type: string, enum: [universidad, empresa, estado, operador, territorial]}
         abbreviation: {type: string, nullable: true}
         region:
           type: string

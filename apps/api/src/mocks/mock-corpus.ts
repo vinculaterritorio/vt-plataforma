@@ -11,7 +11,7 @@
  * única de UUIDs para seed y tests, y como forma wire ContextOption.
  *
  * Convención UUID: 00000000-0000-4000-8000-0000000000NN
- *   NN 01..05 = organizaciones · NN 11..15 = membresías (ver db/seed-dev.sql
+ *   NN 01..06 = organizaciones · NN 11..17 = membresías (ver db/seed-dev.sql
  *   para person 21..23 · vt_identity 31..33 · authentication_identity 41..43 ·
  *   needs del arnés 51..52).
  *
@@ -44,6 +44,8 @@ export const ORG_ST_NUBLE = "00000000-0000-4000-8000-000000000002"; // Secretar�
 export const ORG_ANDES_SPA = "00000000-0000-4000-8000-000000000003"; // Consultora Andes SpA
 export const ORG_AGRICOLA_LAS_VEGAS = "00000000-0000-4000-8000-000000000004"; // Agrícola Las Vegas Ltda.
 export const ORG_UBB = "00000000-0000-4000-8000-000000000005"; // Universidad del Biobío
+/** #005 (T001): organización TERRITORIAL del corpus, sobre la comuna real CUT 16101 (Chillán). */
+export const ORG_TERRITORIAL_CHILLAN = "00000000-0000-4000-8000-000000000006"; // Corporación Territorial de Chillán
 
 // Membresías (roles.md §3, db/seed-dev.sql). María multi-membresía (WF-02);
 // la de Consultora Andes está REVOKED (fixture 403 VT_CONTEXT_INVALID).
@@ -66,6 +68,8 @@ export const MEMBERSHIP_RODRIGO_AGRICOLA = "00000000-0000-4000-8000-000000000014
 export const MEMBERSHIP_CARLA_UBB = "00000000-0000-4000-8000-000000000015";
 /** ANTERIOR a la regla de #333: no registra necesidades, no se reactiva ni se traspasa. */
 export const MEMBERSHIP_MARIA_UNACH_REPRESENTANTE = "00000000-0000-4000-8000-000000000016";
+/** #005 (T001): gestor_regional en la organización territorial …006 — registra por el canal. */
+export const MEMBERSHIP_CARLA_CHILLAN = "00000000-0000-4000-8000-000000000017";
 
 // Needs literales del arnés (mem-db.ts:65-67 → db/seed-dev.sql)
 /** ANTERIOR a la regla de #333: es de una universidad. Se lee y se edita; no se puede crear otra así. */

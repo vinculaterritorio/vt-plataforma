@@ -19,6 +19,7 @@ import { AuthModule } from "./modules/auth/auth.module";
 import { SessionController } from "./controllers/session.controller";
 import { ContextController } from "./controllers/context.controller";
 import { NeedsController } from "./controllers/needs.controller";
+import { CanalTerritorialController } from "./controllers/canal-territorial.controller";
 import { ChallengesController } from "./controllers/challenges.controller";
 import { ProjectsController, ProjectItemsController } from "./controllers/projects.controller";
 import { OrganizationsController } from "./controllers/organizations.controller";
@@ -245,6 +246,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     SessionController,
     ContextController,
     NeedsController,
+    CanalTerritorialController,
     ChallengesController,
     ProjectsController,
     ProjectItemsController,

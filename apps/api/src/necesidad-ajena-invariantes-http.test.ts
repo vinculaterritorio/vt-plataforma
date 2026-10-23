@@ -425,7 +425,9 @@ describe("#327 · necesidad ajena por HTTP: lo que NO depende de quién la lea",
     // Quién USA la lectura de la región.
     // #331 (0116): también los procesos que cuenta el gobierno regional, que
     // declaran el alcance de observación por la MISMA función (no lo fijan solos).
+    // Las cifras del territorio entran por la misma función.
     expect(lasQue(/\bconLecturaDeLaRegion\b/)).toEqual([
+      "modules/needs/indicadores-del-territorio.ts",
       "modules/needs/lectura-de-la-region.ts",
       "modules/needs/need.service.ts",
       "modules/needs/procesos-observados.ts",

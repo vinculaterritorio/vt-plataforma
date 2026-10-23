@@ -298,10 +298,11 @@ describe("Aceptación Seguridad/Privacidad — VT-SEC-DAT-001 · FILE-001 · PRI
   });
 
   it("VT-SEC-SDLC-001 · la base de pruebas contiene sólo datos sintéticos del corpus C1 y fixtures de arnés", async () => {
-    // El corpus C1 (data/roles.md §3): las tres personas y las cinco
-    // organizaciones del seed. Todo lo demás tiene que ser fixture de arnés:
-    // nombre prefijado con la marca de su corrida (minúsculas y guiones), que
-    // es cómo se nombran en TODAS las suites (arnés incluido).
+    // El corpus C1 (data/roles.md §3): las tres personas y las organizaciones
+    // del seed, incluida la territorial de Chillán (canal, 0118). Todo lo demás
+    // tiene que ser fixture de arnés: nombre prefijado con la marca de su
+    // corrida (minúsculas y guiones), que es cómo se nombran en TODAS las
+    // suites (arnés incluido).
     const CORPUS_PERSONAS = new Set(["María Fuentes", "Rodrigo Pérez", "Carla Muñoz"]);
     const CORPUS_ORGS = new Set([
       "Universidad Adventista de Chile",
@@ -309,6 +310,7 @@ describe("Aceptación Seguridad/Privacidad — VT-SEC-DAT-001 · FILE-001 · PRI
       "Consultora Andes SpA",
       "Agrícola Las Vegas Ltda.",
       "Universidad del Biobío",
+      "Corporación Territorial de Chillán",
     ]);
     const MARCA_DE_ARNES = /^[a-z0-9][a-z0-9-]*[a-z0-9] /;
 

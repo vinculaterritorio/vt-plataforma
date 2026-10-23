@@ -113,9 +113,27 @@ INSERT INTO clasificacion VALUES
   ('status',          false, true),
   ('version',         false, true),
   ('updated_at',      false, true),
-  ('visibility',      false, false),
+  -- 0124 concede UPDATE (visibility) para la admisión. La dueña no la mueve:
+  -- lo corta el disparador (0127), no el grant. 336-C.visibility lo mide.
+  ('visibility',      false, true),
   ('created_at',      false, false),
-  ('busqueda',        false, false);
+  ('busqueda',        false, false),
+  -- 0119: el alta del canal escribe las cinco; origin no se actualiza.
+  ('origin',                    true,  false),
+  ('desired_visibility',        true,  true),
+  ('sector_code',               true,  true),
+  ('contact_email',             true,  true),
+  ('estimated_beneficiaries',   true,  true),
+  -- 0125: las nueve del formulario extendido se escriben al nacer y al guardar.
+  ('area_kind',                 true,  true),
+  ('locality_label',            true,  true),
+  ('geo_lat',                   true,  true),
+  ('geo_lng',                   true,  true),
+  ('beneficiary_kind',          true,  true),
+  ('urgency',                   true,  true),
+  ('collection_program',        true,  true),
+  ('context_note',              true,  true),
+  ('counterpart_offer',         true,  true);
 
 -- ---------------------------------------------------------------------------
 \echo '== Partida: la empresa A con tres necesidades (una sin hijas) y un desafío =='
@@ -304,13 +322,17 @@ SELECT pg_temp.espera('336-B.' || b.col, 'nacer con ' || b.col || ' elegido',
 -- ===========================================================================
 -- C · El guardado no reescribe lo que no es suyo (I-22, I-26, VT-DAT-011).
 -- ===========================================================================
-\echo '336-C — reescribir original_text, visibility, created_by, created_at, id u organization_id: 42501 por privilegio'
+\echo '336-C — reescribir original_text, created_by, created_at, id u organization_id: 42501 por privilegio'
 SELECT pg_temp.espera('336-C.' || c.col, 'la dueña reescribe ' || c.col,
   pg_temp.intento(:'ORG_A', ARRAY[format('UPDATE need SET %I = %s WHERE id = %L', c.col, c.valor, :'N2')]),
   'rechazado-permiso') AS resultado
-  FROM (VALUES ('original_text', '''Reescrito'''), ('visibility', '''public'''), ('created_by', 'created_by'),
+  FROM (VALUES ('original_text', '''Reescrito'''), ('created_by', 'created_by'),
                ('created_at', 'now()'), ('id', 'gen_random_uuid()'), ('organization_id', 'organization_id')) AS c(col, valor)
  ORDER BY c.col;
+-- visibility sí tiene grant (0124, la admisión). A la dueña se lo niega el disparador (0127).
+SELECT pg_temp.espera('336-C.visibility', 'la dueña reescribe visibility',
+  pg_temp.intento(:'ORG_A', ARRAY[format('UPDATE need SET visibility = %L WHERE id = %L', 'public', :'N2')]),
+  'rechazado-P0001-need_la_visibilidad_la_fija_quien_valida') AS resultado;
 SELECT pg_temp.espera('336-C.junto-al-titulo', 'original_text junto al título, en la misma sentencia',
   pg_temp.intento(:'ORG_A', ARRAY[format('UPDATE need SET title = %L, original_text = %L WHERE id = %L', 'Nuevo', 'Reescrito', :'N2')]),
   'rechazado-permiso') AS resultado;

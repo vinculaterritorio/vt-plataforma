@@ -214,6 +214,22 @@ export const INVENTARIO_ORGANIZACION: readonly EntradaDelInventario[] = [
   { tabla: "membership_substitution", sirve: true, orden: "id" },
   { tabla: "milestone", sirve: true, orden: "created_at, id" },
   { tabla: "need", sirve: true, orden: "created_at, id" },
+  {
+    tabla: "need_idempotencia",
+    sirve: false,
+    motivo:
+      "Llave técnica del POST idempotente. No es contenido de la necesidad: " +
+      "eso ya sale en need. Exportarla entregaría la clave con la que se " +
+      "evitó el duplicado, que no le sirve a quien se va.",
+  },
+  {
+    tabla: "canal_validador",
+    sirve: false,
+    motivo:
+      "Mandato de plataforma: qué organización valida el canal. No es " +
+      "contenido que la organización haya producido. Llevárselo copiaría un " +
+      "permiso, no sus datos.",
+  },
   { tabla: "organization_cobertura", sirve: true, orden: "region_codigo, comuna_cut" },
   { tabla: "project", sirve: true, orden: "created_at, id" },
   { tabla: "project_organization", sirve: true, orden: "project_id, organization_id" },
@@ -414,6 +430,15 @@ export const INVENTARIO_COLGADAS: readonly EntradaColgada[] = [
     sirve: true,
     via: { padre: "training_offer", columna: "offer_id" },
     orden: "linked_at, offer_id",
+  },
+  {
+    tabla: "canal_carga_fila",
+    sirve: false,
+    motivo:
+      "Papel de trabajo de quien valida: la fila cruda del archivo, incluidas " +
+      "las rechazadas. La necesidad que sí nació ya sale en need. Exportar " +
+      "`columnas` duplicaría ese contacto y se llevaría filas que nunca " +
+      "fueron una necesidad.",
   },
 ];
 

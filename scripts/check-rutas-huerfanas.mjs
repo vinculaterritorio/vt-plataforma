@@ -275,6 +275,7 @@ const VERBO_DE_CLIENTE = {
   getConTotal: "GET",
   post: "POST",
   postForm: "POST",
+  postConIdempotencia: "POST",
   patch: "PATCH",
   put: "PUT",
   delete: "DELETE",

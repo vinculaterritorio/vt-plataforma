@@ -39,6 +39,14 @@
  */
 
 import { MIN_NOMBRE_LEGAL_ORGANIZACION } from "@vt/contracts";
+import {
+  FILAS_MAXIMAS,
+  normalizarNombre,
+  partirLinea,
+  detectarSeparador,
+} from "../../common/csv-de-planilla";
+
+export { FILAS_MAXIMAS, normalizarNombre, partirLinea, detectarSeparador };
 
 /** Los cuatro tipos que la base admite (CHECK `organization_kind_check`). */
 export const TIPOS = ["universidad", "empresa", "estado", "operador"] as const;
@@ -75,8 +83,6 @@ export type TipoOrganizacion = (typeof TIPOS)[number];
  * tocar este número. `ingesta-organizaciones-http.test.ts` manda el tope con
  * nombres del largo máximo, así que se pondrá rojo aquí y no en producción.
  */
-export const FILAS_MAXIMAS = 400;
-
 export interface FilaLeida {
   /** 1 = la primera fila de datos. La cabecera no cuenta: así se lee en Excel. */
   numero: number;
@@ -114,84 +120,6 @@ export interface LecturaDelListado {
   problemas: string[];
   /** Con qué separador se leyó. Viaja en la respuesta para que no haya misterio. */
   separador: string;
-}
-
-/**
- * Normaliza un nombre para compararlo.
- *
- * Minúsculas, espacios colapsados y sin acentos. Lo de los acentos NO es cosmético:
- * «Universidad de Concepción» y «Universidad de Concepcion» son la misma
- * institución tecleada por dos personas distintas, y sin esto la segunda carga
- * crearía un duplicado que nadie vería hasta que los convenios estuvieran repartidos
- * entre las dos fichas.
- */
-export function normalizarNombre(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * Parte una línea de CSV respetando las comillas.
- *
- * Se escribe aquí y no se trae una dependencia porque el formato que hay que
- * soportar es exactamente éste: campos simples, comillas dobles para envolver, y
- * comillas dobladas (`""`) para una comilla literal. Traer un paquete para esto es
- * más superficie que código.
- */
-export function partirLinea(linea: string, separador: string): string[] {
-  const campos: string[] = [];
-  let actual = "";
-  let entreComillas = false;
-  for (let i = 0; i < linea.length; i++) {
-    const c = linea[i];
-    if (entreComillas) {
-      if (c === '"') {
-        if (linea[i + 1] === '"') {
-          actual += '"';
-          i++;
-        } else {
-          entreComillas = false;
-        }
-      } else {
-        actual += c;
-      }
-    } else if (c === '"') {
-      entreComillas = true;
-    } else if (c === separador) {
-      campos.push(actual);
-      actual = "";
-    } else {
-      actual += c;
-    }
-  }
-  campos.push(actual);
-  return campos.map((c) => c.trim());
-}
-
-/**
- * Qué separador usa este archivo.
- *
- * Se decide con la CABECERA y no con el cuerpo: es la línea que sabemos cómo tiene
- * que ser. Gana el que produzca más columnas reconocibles; a igualdad, la coma,
- * que es el estándar. Un archivo de una sola columna no tiene separador que
- * detectar y da lo mismo cuál se elija.
- */
-export function detectarSeparador(cabecera: string): string {
-  const candidatos = [",", ";", "\t"];
-  let mejor = ",";
-  let mejorCuenta = -1;
-  for (const s of candidatos) {
-    const cuenta = partirLinea(cabecera, s).length;
-    if (cuenta > mejorCuenta) {
-      mejor = s;
-      mejorCuenta = cuenta;
-    }
-  }
-  return mejor;
 }
 
 /** Cabeceras aceptadas por columna. En castellano, que es el idioma del producto. */

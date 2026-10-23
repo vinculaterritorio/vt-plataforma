@@ -28,7 +28,7 @@ const ctxBase: RequestContext = {
 };
 
 /** Evalúa el guard para una policy y un contexto. `true`, o la excepción lanzada. */
-function evaluar(policy: string, ctx: RequestContext): true | ForbiddenException {
+async function evaluar(policy: string, ctx: RequestContext): Promise<true | ForbiddenException> {
   const reflector = {
     get: (clave: string) => (clave === REQUIRE_POLICY ? policy : undefined),
   } as unknown as Reflector;
@@ -38,7 +38,9 @@ function evaluar(policy: string, ctx: RequestContext): true | ForbiddenException
     switchToHttp: () => ({ getRequest: () => ({ context: ctx, correlationId: "c" }) }),
   } as unknown as ExecutionContext;
   try {
-    return guard.canActivate(contexto) as true;
+    // canActivate es async desde #005 (need.validate consulta el mandato): las
+    // policies de contexto puro resuelven igual, pero hay que await-izar.
+    return (await guard.canActivate(contexto)) as true;
   } catch (e) {
     return e as ForbiddenException;
   }
@@ -50,14 +52,14 @@ const codigoDe = (e: ForbiddenException): string =>
   (e.getResponse() as { error: { code: string; message: string } }).error.code;
 
 describe("PolicyGuard · need.create exige rol y tipo de organización (#333)", () => {
-  it("representante empresarial en una EMPRESA: pasa", () => {
-    expect(evaluar("need.create", { ...ctxBase, organizationKind: "empresa" })).toBe(true);
+  it("representante empresarial en una EMPRESA: pasa", async () => {
+    expect(await evaluar("need.create", { ...ctxBase, organizationKind: "empresa" })).toBe(true);
   });
 
   it.each(["universidad", "operador", "estado"])(
     "el mismo rol en una organización de tipo %s: 403 con qué pasó y qué hacer",
-    (tipo) => {
-      const r = evaluar("need.create", { ...ctxBase, organizationKind: tipo });
+    async (tipo) => {
+      const r = await evaluar("need.create", { ...ctxBase, organizationKind: tipo });
       expect(r).toBeInstanceOf(ForbiddenException);
       const e = r as ForbiddenException;
       expect(codigoDe(e)).toBe("VT_AUTH_FORBIDDEN");
@@ -69,12 +71,12 @@ describe("PolicyGuard · need.create exige rol y tipo de organización (#333)", 
     },
   );
 
-  it("sin tipo en el contexto (no se pudo resolver): se deniega, no se supone empresa", () => {
-    expect(evaluar("need.create", { ...ctxBase })).toBeInstanceOf(ForbiddenException);
+  it("sin tipo en el contexto (no se pudo resolver): se deniega, no se supone empresa", async () => {
+    expect(await evaluar("need.create", { ...ctxBase })).toBeInstanceOf(ForbiddenException);
   });
 
-  it("el tipo no sustituye al rol: gestor institucional en una empresa sigue sin crear", () => {
-    const r = evaluar("need.create", {
+  it("el tipo no sustituye al rol: gestor institucional en una empresa sigue sin crear", async () => {
+    const r = await evaluar("need.create", {
       ...ctxBase,
       role: "gestor_institucional",
       organizationKind: "empresa",
@@ -83,11 +85,11 @@ describe("PolicyGuard · need.create exige rol y tipo de organización (#333)", 
     expect(mensajeDe(r as ForbiddenException)).toMatch(/corresponde a la industria/i);
   });
 
-  it("el tipo sólo decide need.create: ver y editar lo propio no cambia en una universidad", () => {
+  it("el tipo sólo decide need.create: ver y editar lo propio no cambia en una universidad", async () => {
     const enUniversidad = { ...ctxBase, organizationKind: "universidad" };
-    expect(evaluar("need.view", enUniversidad)).toBe(true);
-    expect(evaluar("need.update", enUniversidad)).toBe(true);
-    expect(evaluar("need.convert", enUniversidad)).toBe(true);
+    expect(await evaluar("need.view", enUniversidad)).toBe(true);
+    expect(await evaluar("need.update", enUniversidad)).toBe(true);
+    expect(await evaluar("need.convert", enUniversidad)).toBe(true);
   });
 });
 
@@ -109,8 +111,8 @@ describe("PolicyGuard · en una empresa el 403 dice a quién pedírselo de verda
     "need.export",
     "challenge.export",
     "organization.export",
-  ])("%s en una empresa: sigue siendo 403, y manda a quien administra la plataforma", (policy) => {
-    const r = evaluar(policy, enEmpresa);
+  ])("%s en una empresa: sigue siendo 403, y manda a quien administra la plataforma", async (policy) => {
+    const r = await evaluar(policy, enEmpresa);
     expect(r).toBeInstanceOf(ForbiddenException);
     const mensaje = mensajeDe(r as ForbiddenException);
     expect(codigoDe(r as ForbiddenException)).toBe("VT_AUTH_FORBIDDEN");
@@ -119,16 +121,16 @@ describe("PolicyGuard · en una empresa el 403 dice a quién pedírselo de verda
     expect(mensaje).not.toMatch(/[a-z]_[a-z]/);
   });
 
-  it("challenge.review en una empresa: 403, y dice que revisa la Secretaría Técnica", () => {
-    const r = evaluar("challenge.review", enEmpresa);
+  it("challenge.review en una empresa: 403, y dice que revisa la Secretaría Técnica", async () => {
+    const r = await evaluar("challenge.review", enEmpresa);
     expect(r).toBeInstanceOf(ForbiddenException);
     expect(mensajeDe(r as ForbiddenException)).toMatch(/la revisa la Secretaría Técnica/);
   });
 
-  it("fuera de una empresa: la copia completa sigue mandando al gestor; las membresías, a la plataforma", () => {
+  it("fuera de una empresa: la copia completa sigue mandando al gestor; las membresías, a la plataforma", async () => {
     // El mismo rol en una universidad (una membresía anterior a la regla): para
     // la copia completa ahí sí hay un gestor a quien pedírsela.
-    expect(mensajeDe(evaluar("organization.export", enUniversidad) as ForbiddenException)).toMatch(
+    expect(mensajeDe(await evaluar("organization.export", enUniversidad) as ForbiddenException)).toMatch(
       /gestor institucional de tu institución/,
     );
     // Las membresías dejaron de ser un caso de empresa en #342 (L-196): no las
@@ -141,7 +143,7 @@ describe("PolicyGuard · en una empresa el 403 dice a quién pedírselo de verda
       "no la propia organización. Si hay que dar, cambiar o retirar un acceso, " +
       "pídeselo a quien administra la plataforma.";
     for (const ctx of [enUniversidad, enEmpresa, ctxBase]) {
-      expect(mensajeDe(evaluar("membership.manage", ctx) as ForbiddenException)).toBe(enPlataforma);
+      expect(mensajeDe(await evaluar("membership.manage", ctx) as ForbiddenException)).toBe(enPlataforma);
     }
   });
 });

@@ -85,6 +85,13 @@ describe("VT-INT-ARCH-004 · una operación repetida es el mismo hecho", () => {
   });
 
   afterAll(async () => {
+    // La 0123 (#005) hizo de `need_idempotencia.need_id` una FK hacia `need`
+    // (sin CASCADE): la clave se borra ANTES que el borrador o la limpieza
+    // choca con `need_idempotencia_need_id_fkey`.
+    await migrador.query(
+      `DELETE FROM need_idempotencia WHERE need_id IN (SELECT id FROM need WHERE title LIKE $1)`,
+      [`${MARCA}%`],
+    );
     await migrador.query(`DELETE FROM need WHERE title LIKE $1`, [`${MARCA}%`]);
     await migrador.query(`DELETE FROM idempotency_record WHERE key LIKE $1`, [`${MARCA}%`]);
     await migrador.query(

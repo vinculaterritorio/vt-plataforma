@@ -282,8 +282,27 @@ import { AppModule } from "./app.module";
  *         `VT_TEST_SESSION_SECRET` puesta (ver el aviso de arriba): no se
  *         declara porque no existe en producción, y que el test se ponga rojo
  *         con la puerta de acuñación abierta es lo que tiene que pasar.
+ *
+ *         21-10-2026 · 0 -> 4 (#005, canal territorial; T029 documenta las rutas
+ *         en el PR). Segunda subida legítima, y por la misma razón de fuera del
+ *         congelado: el contrato VS-01 VOLVIÓ a congelarse y las rutas del canal
+ *         no se añaden al YAML —la web consume los tipos de `@vt/contracts`—.
+ *         Las cuatro no declaradas, con su tarea:
+ *         · `GET /territorio/sectores`              — catálogo del formulario
+ *           del canal (T005; quedó sin declarar en ese commit y este trinquete
+ *           la recoge ahora);
+ *         · `GET /canal-territorial/borradores`     — la cola de quien valida (T013);
+ *         · `GET /canal-territorial/borradores/:id` — la ficha individual (T013);
+ *         · `POST /needs/:id/validacion`            — el acto de validar (T014).
+ *         22-10-2026 · 4 -> 8. La carga y las candidatas entraron por la misma
+ *         puerta (US3) y tampoco van al YAML congelado:
+ *         · `POST /canal-territorial/imports`       — la planilla (T020);
+ *         · `GET /canal-territorial/imports/:id`    — el informe del lote (T021);
+ *         · `GET /canal-territorial/candidatas`     — la cola a fusionar (T024);
+ *         · `POST /canal-territorial/candidatas/:id` — resolver una fila (T024).
+ *         MEDIDO: el fallo dijo 8, contadas de la propia lista.
  */
-const DISTANCIA_MAXIMA = 0;
+const DISTANCIA_MAXIMA = 8;
 
 /*
  * NO HAY ROTURAS ANOTADAS — 02-10-2026 (#287, decisión interina).

@@ -289,12 +289,15 @@ BEGIN;
     ELSE 'FALLA 327-A6 (algún intento dejó huella en una necesidad de C)' END AS resultado;
 COMMIT;
 
-\echo '327-A7 — la única política de need que no es de sólo lectura es la del inquilino (0003)'
-SELECT CASE WHEN count(*) FILTER (WHERE polcmd <> 'r') = 1
-             AND count(*) FILTER (WHERE polcmd <> 'r' AND polname = 'need_tenant_isolation') = 1
+\echo '327-A7 — la política de escritura del inquilino sigue, y las otras dos son las del canal (0124, 0125)'
+SELECT CASE WHEN count(*) FILTER (WHERE polcmd <> 'r' AND polname = 'need_tenant_isolation') = 1
+             AND count(*) FILTER (WHERE polcmd <> 'r' AND polname NOT IN (
+                   'need_tenant_isolation',
+                   'need_lo_decide_quien_valida_el_canal',
+                   'need_nace_por_la_carga_del_canal')) = 0
              AND count(*) FILTER (WHERE polcmd = 'r' AND polwithcheck IS NOT NULL) = 0
              AND count(*) FILTER (WHERE NOT polpermissive) = 0
-  THEN 'PASA  327-A7 (' || count(*) || ' políticas en need: una de escritura, la del inquilino; el resto, sólo lectura)'
+  THEN 'PASA  327-A7 (' || count(*) || ' políticas en need: la del inquilino más las dos del canal; el resto, sólo lectura)'
   ELSE 'FALLA 327-A7 (need tiene una política de escritura que no es la del inquilino, o una restrictiva)' END AS resultado
   FROM pg_policy WHERE polrelid = 'public.need'::regclass;
 

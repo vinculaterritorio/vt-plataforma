@@ -26,7 +26,7 @@ import type { Request } from "express";
 import { RequirePolicy } from "../guards/policy.guard";
 import { enTransaccion } from "../db/pool";
 import { exigirBaseDeDatos, exigirContexto } from "./needs.controller";
-import { listarRegiones, listarComunas } from "../modules/territorio/territorio.service";
+import { listarRegiones, listarComunas, listarSectoresDelCanal } from "../modules/territorio/territorio.service";
 
 /** Dos dígitos: es la forma del código de región en el CUT. */
 const ES_CODIGO_DE_REGION = /^\d{2}$/;
@@ -55,5 +55,18 @@ export class TerritorioController {
      */
     const codigo = region && ES_CODIGO_DE_REGION.test(region) ? region : undefined;
     return enTransaccion((tx) => listarComunas(tx, codigo));
+  }
+
+  /**
+   * Los sectores del catálogo del canal (#005): lo lee cualquier sesión, como
+   * regiones y comunas (`organization.view`). El formulario del canal lo pide
+   * para ofrecer exactamente lo que el servidor valida en `sectorCode`.
+   */
+  @Get("sectores")
+  @RequirePolicy("organization.view")
+  async sectores(@Req() req: Request) {
+    exigirContexto(req);
+    exigirBaseDeDatos(req);
+    return enTransaccion((tx) => listarSectoresDelCanal(tx));
   }
 }

@@ -17,8 +17,8 @@ import { MotivoDeConflicto, motivoDeConflicto } from "../../common/motivo-de-con
 import { traducirRestricciones } from "../../common/errores-pg";
 import { RESTRICCION_NECESIDAD_DE_EMPRESA } from "../../common/rol-y-tipo";
 import type { RequestContext } from "@vt/contracts";
-import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput } from "@vt/contracts";
-import { withAdmissibilityReviewContext, withTenantContext, type Tx } from "@vt/auth";
+import { DomainError, ErrorCodes, type NeedDraftInput, type ChallengeDraftInput, type NeedValidacionInput } from "@vt/contracts";
+import { withAdmissibilityReviewContext, withCanalValidationContext, withTenantContext, type Tx } from "@vt/auth";
 import { conLecturaDeLaRegion } from "./lectura-de-la-region";
 import { esGobiernoRegional } from "../../common/actor";
 
@@ -92,6 +92,16 @@ const mandado = (input: object, clave: string): boolean =>
  * Registra un evento de negocio. `detalle` admite sólo identificadores y códigos
  * estables: nada de texto libre, correos ni nombres (data/privacidad.md §2.2, L-049).
  * Lo que no cumpla, no se escribe: se lanza.
+ *
+ * `organizacionDelHistorial` es, casi siempre, la del contexto. La excepción,
+ * desde la 0124 (#005): la constancia de validar el canal —y la conversión de
+ * una necesidad del canal ajena— se escribe en el historial de la DUEÑA de la
+ * necesidad. Lo exige el disparador `audit_event_sujeto_need_valido` (un evento
+ * sobre una necesidad es de su organización) y lo confirma la política
+ * `audit_event_decision_de_validacion_del_canal`: ese INSERT sólo pasa con
+ * mandato, identidad de la sesión, `detail.reviewerOrganizationId` = la del
+ * contexto y la necesidad movida en ESTA transacción (mismo reparto que la
+ * 0081 escribió en la bitácora de quien presenta el desafío).
  */
 export async function auditar(
   tx: Tx,
@@ -101,6 +111,7 @@ export async function auditar(
   subjectId: unknown,
   performedByAi = false,
   detalle: Record<string, unknown> = {},
+  organizacionDelHistorial: string = ctx.organizationId ?? "",
 ): Promise<void> {
   validarDetalle(detalle, eventType);
   // audit_event está bajo RLS con FORCE: su política exige
@@ -122,7 +133,7 @@ export async function auditar(
     `INSERT INTO audit_event (organization_id, actor_identity, event_type, subject_type, subject_id, performed_by_ai, detail, correlation_id)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8)`,
     [
-      ctx.organizationId,
+      organizacionDelHistorial,
       ctx.identityId,
       eventType,
       subjectType,
@@ -267,48 +278,271 @@ function validarTextosDeNecesidad(input: NeedDraftInput): void {
   }
 }
 
+/* ─────────────────────────────────────────── #005: los campos del canal
+ *
+ * Sólo una sesión TERRITORIAL los escribe (el formulario del canal); cualquier
+ * otra sesión los ignora y su alta sigue naciendo `plataforma` con las columnas
+ * del canal en NULL. `origin` lo fija la SESIÓN, jamás el cliente (ADR-026):
+ * «de dónde nace» es procedencia, no un dato que se elige. Los valores se
+ * validan aquí —contra catálogo y forma— porque un rechazo del DDL saldría
+ * como 500 por un dato del cliente.
+ */
+const VISIBILIDADES_DESEADAS = ["private", "ecosystem", "public"] as const;
+/** Los mismos CHECK de la 0125. El archivo los repite en `carga.service`: este
+ *  módulo no importa el interior del canal (ADR-001). */
+const BENEFICIARIOS_DEL_CANAL = ["personas", "familias", "organizaciones", "territorio"] as const;
+const URGENCIAS_DEL_CANAL = ["baja", "media", "alta"] as const;
+const ES_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const CAMPOS_DEL_CANAL_VACIOS = {
+  desiredVisibility: null,
+  sectorCode: null,
+  contactEmail: null,
+  estimatedBeneficiaries: null,
+  beneficiaryKind: null,
+  urgency: null,
+} as const;
+
+function validarCamposDelCanal(input: NeedDraftInput): {
+  desiredVisibility: string | null;
+  sectorCode: string | null;
+  contactEmail: string | null;
+  estimatedBeneficiaries: number | null;
+  beneficiaryKind: string | null;
+  urgency: string | null;
+} {
+  if (
+    typeof input.desiredVisibility === "string" &&
+    input.desiredVisibility.trim() !== "" &&
+    !(VISIBILIDADES_DESEADAS as readonly string[]).includes(input.desiredVisibility)
+  ) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "La visibilidad que marcaste no es una de las opciones y no se guardó nada. Elígela de la lista.",
+      [{ field: "desiredVisibility" }],
+    );
+  }
+  if (typeof input.contactEmail === "string" && input.contactEmail.trim() !== "" && !ES_CORREO.test(input.contactEmail.trim())) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "El correo de la organización no tiene forma de correo y no se guardó nada. Revísalo.",
+      [{ field: "contactEmail" }],
+    );
+  }
+  if (
+    input.estimatedBeneficiaries != null &&
+    (!Number.isInteger(input.estimatedBeneficiaries) || input.estimatedBeneficiaries < 0)
+  ) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "La cantidad de personas afectadas tiene que ser un número entero de cero o más, y no se guardó nada. Revísala.",
+      [{ field: "estimatedBeneficiaries" }],
+    );
+  }
+  return {
+    desiredVisibility:
+      typeof input.desiredVisibility === "string" && input.desiredVisibility.trim() !== ""
+        ? input.desiredVisibility
+        : null,
+    sectorCode:
+      typeof input.sectorCode === "string" && input.sectorCode.trim() !== "" ? input.sectorCode.trim() : null,
+    contactEmail:
+      typeof input.contactEmail === "string" && input.contactEmail.trim() !== "" ? input.contactEmail.trim() : null,
+    estimatedBeneficiaries: input.estimatedBeneficiaries ?? null,
+    beneficiaryKind: deCatalogoDelCanal(
+      input.beneficiaryKind,
+      BENEFICIARIOS_DEL_CANAL,
+      "beneficiaryKind",
+      "El tipo de beneficiario no es uno de la lista y no se guardó nada. Elígelo de nuevo.",
+    ),
+    urgency: deCatalogoDelCanal(
+      input.urgency,
+      URGENCIAS_DEL_CANAL,
+      "urgency",
+      "La urgencia no es una de la lista (baja, media o alta) y no se guardó nada. Elígela de nuevo.",
+    ),
+  };
+}
+
+/** Un valor del catálogo, o null si no vino. Fuera de la lista es 400: un
+ *  CHECK del DDL saldría como 500 por un dato del cliente. */
+function deCatalogoDelCanal(
+  valor: unknown,
+  lista: readonly string[],
+  campo: string,
+  invalido: string,
+): string | null {
+  if (typeof valor !== "string" || valor.trim() === "") return null;
+  if ((lista as readonly string[]).includes(valor)) return valor;
+  throw new DomainError(ErrorCodes.VALIDATION_FAILED, invalido, [{ field: campo }]);
+}
+
 /** Crear necesidad en borrador. Privada por defecto (default del DDL); org derivada del contexto. */
-export const crearNecesidad = async (tx: Tx, ctx: RequestContext, input: NeedDraftInput): Promise<Row> => {
+export const crearNecesidad = async (
+  tx: Tx,
+  ctx: RequestContext,
+  input: NeedDraftInput,
+  idempotencyKey?: string,
+): Promise<Row> => {
   validarTextosDeNecesidad(input);
   const pedida = comunaPedida(input);
+  // #005 (T009): la clave de idempotencia acota su longitud; el UNIQUE la
+  // hace de segunda llave y el advisory lock serializa a las concurrentes.
+  const clave = idempotencyKey && idempotencyKey.trim() !== "" ? idempotencyKey.trim().slice(0, 200) : null;
 
   /*
-   * #333 (I-4): una necesidad la registra una empresa. Quien lo decide primero
-   * es el guard (`need.create` mira `ctx.organizationKind`); la base lo impone
-   * por su cuenta con el disparador `need_la_registra_una_empresa` (0085), que
+   * #333 (I-4), ampliada por #005 (0120): una necesidad la registra una
+   * empresa o una organización territorial. Quien lo decide primero es el
+   * guard (`need.create` mira `ctx.organizationKind`); la base lo impone por su
+   * cuenta con el disparador `need_la_registra_una_empresa` (0085/0120), que
    * mira a la organización dueña y no a la membresía. Si alguien llega aquí sin
    * pasar por el guard, ese rechazo sale como 403 con la misma frase, no como
    * un 500 con el texto del motor.
    */
+  // #005: el canal sólo se escribe desde una sesión territorial; el origen
+  // lo fija la sesión, no el cliente.
+  const delCanal = ctx.organizationKind === "territorial" ? validarCamposDelCanal(input) : CAMPOS_DEL_CANAL_VACIOS;
+  const origin = ctx.organizationKind === "territorial" ? "canal_formulario" : "plataforma";
+
+  /*
+   * #005 (T010): el formulario del canal se envía completo o no se envía. La
+   * comuna, el sector, el correo, el título (formulario.md), el tipo de
+   * beneficiario y la urgencia (FR-016) y la declaración (FR-020) son del
+   * alta del canal, y su ausencia es un 400 que dice cuál falta. El alta de plataforma puede nacer sin
+   * título (S-005). El guardado progresivo (`guardarBorrador`) sigue campo a
+   * campo.
+   */
+  const tituloDelCanal = typeof input.title === "string" ? input.title.trim() : "";
+  if (ctx.organizationKind === "territorial") {
+    if (typeof pedida !== "string") {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta la comuna del catálogo y no se guardó nada. Elígela de la lista y vuelve a enviar.",
+        [{ field: "communeCut" }],
+      );
+    }
+    if (delCanal.sectorCode === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el sector y no se guardó nada. Elígelo de la lista y vuelve a enviar.",
+        [{ field: "sectorCode" }],
+      );
+    }
+    if (delCanal.contactEmail === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el correo de la organización y no se guardó nada. Escríbelo y vuelve a enviar.",
+        [{ field: "contactEmail" }],
+      );
+    }
+    if (tituloDelCanal === "") {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el título y no se guardó nada. Escríbelo y vuelve a enviar.",
+        [{ field: "title" }],
+      );
+    }
+    if (delCanal.beneficiaryKind === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta el tipo de beneficiario y no se guardó nada. Elígelo de la lista y vuelve a enviar.",
+        [{ field: "beneficiaryKind" }],
+      );
+    }
+    if (delCanal.urgency === null) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta la urgencia y no se guardó nada. Elígela de la lista y vuelve a enviar.",
+        [{ field: "urgency" }],
+      );
+    }
+    /* FR-020: sin la declaración no hay borrador. Sólo `true` la declara: un
+     * «true» de texto, un 1 o la ausencia no son una declaración. La pantalla
+     * ya lo impide, pero el contrato (formulario.md) lo pide al servidor. */
+    if (input.consent !== true) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "Falta la declaración de que la información se entrega para gestionar necesidades territoriales, y no se guardó nada. Márcala y vuelve a enviar.",
+        [{ field: "consent" }],
+      );
+    }
+  }
+
   return traducirRestricciones(() => withTenantContext(tx, ctx, async (t) => {
+    // #005 (T009): con candado por (organización, clave), el reenvío devuelve
+    // el borrador original —mismo 201— sin crear ni auditar de más.
+    if (clave) {
+      await t.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`${ctx.organizationId}:${clave}`]);
+      const previas = rows(
+        await t.query(
+          `SELECT need_id FROM need_idempotencia WHERE organization_id = $1 AND idempotency_key = $2`,
+          [ctx.organizationId, clave],
+        ),
+      );
+      if (previas.length > 0) {
+        const original = rows(
+          await t.query(`SELECT ${CON_COMUNA} FROM need n ${UNIR_COMUNA} WHERE n.id = $1`, [
+            (previas[0] as { need_id: string }).need_id,
+          ]),
+        )[0];
+        if (original) return original;
+      }
+    }
     const comuna = typeof pedida === "string" ? await comunaDelCatalogo(t, pedida) : null;
+    // #005: el sector se valida contra el catálogo ANTES de escribir (23503
+    // saldría como 500 por un dato del cliente).
+    if (delCanal.sectorCode) {
+      const sector = rows(await t.query(`SELECT 1 AS ok FROM need_sector WHERE code = $1`, [delCanal.sectorCode]));
+      if (sector.length === 0) {
+        throw new DomainError(
+          ErrorCodes.VALIDATION_FAILED,
+          "El sector que elegiste no está en el catálogo y no se guardó nada. Vuelve a elegirlo de la lista.",
+          [{ field: "sectorCode" }],
+        );
+      }
+    }
     const res = await t.query(
       `WITH n AS (
-         INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *
+         INSERT INTO need (organization_id, created_by, title, description, original_text, territory, commune_cut,
+                           origin, desired_visibility, sector_code, contact_email, estimated_beneficiaries,
+                           beneficiary_kind, urgency)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *
        )
        SELECT ${CON_COMUNA} FROM n ${UNIR_COMUNA}`,
       [
         ctx.organizationId, // nunca de input
         ctx.identityId,
-        input.title ?? "",
+        ctx.organizationKind === "territorial" ? tituloDelCanal : (input.title ?? ""),
         input.description ?? "",
         input.description ?? null, // texto original preservado desde el primer guardado (WF-06)
         // Con comuna, el nombre sale del catálogo y no del cuerpo (#296).
         comuna ? comuna.nombre : territorioComoNombre(input.territory),
         comuna ? comuna.cut : null,
+        origin, // #005: procedencia, la fija la sesión
+        delCanal.desiredVisibility,
+        delCanal.sectorCode,
+        delCanal.contactEmail,
+        delCanal.estimatedBeneficiaries,
+        delCanal.beneficiaryKind,
+        delCanal.urgency,
       ],
     );
     const need = rows(res)[0];
     if (!need) throw new DomainError(ErrorCodes.CONFLICT, "La necesidad no pudo crearse.");
+    if (clave) {
+      await t.query(
+        `INSERT INTO need_idempotencia (organization_id, idempotency_key, need_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`,
+        [ctx.organizationId, clave, need.id],
+      );
+    }
     await audit(t, ctx, "NeedCreated", "need", need.id);
     return need;
   }), {
     [RESTRICCION_NECESIDAD_DE_EMPRESA]: {
       codigo: ErrorCodes.AUTH_FORBIDDEN,
       mensaje:
-        "Las necesidades las registra una empresa, y la organización con la que estás trabajando no lo es. " +
-        "Si representas a una empresa, cambia a ese contexto desde la barra superior; " +
+        "Las necesidades las registra una empresa o una organización territorial, y la organización con la que estás trabajando no lo es. " +
+        "Si representas a una empresa o a una organización territorial, cambia a ese contexto desde la barra superior; " +
         "si todavía no tienes acceso a ella, pídeselo a quien administra la plataforma.",
     },
   });
@@ -646,6 +880,282 @@ export const obtenerNecesidadParaLeer = async (
     return need!;
   });
 
+/*
+ * ─────────────────────────────────────────── #005 (T013–T015): el canal se
+ * valida CON MANDATO y cruza inquilinos SÓLO en la base.
+ *
+ * La cola y el acto de validar leen y escriben necesidades de CUALQUIER
+ * organización territorial. Ningún filtro por organización se escribe aquí
+ * (S-004): el alcance `canal_validacion` lo declara `withCanalValidationContext`
+ * (@vt/auth) y la base decide qué filas existen para él — función, políticas y
+ * disparador de la 0124, misma idea que la revisión de admisibilidad (0081).
+ * Tres reglas que el servicio mantiene por encima de la base:
+ *
+ *   · Sin mandato la LECTURA devuelve cola vacía (200) y la FICHA/DECISIÓN dan
+ *     el mismo 404 que «no existe» (validacion.md: la ruta de decisión es la
+ *     que 404; el guard ya niega con ese cuerpo antes de llegar aquí).
+ *   · Lo que la política SELECT no deja ver (plataforma, ajena, convertida)
+ *     responde 404 indistinguible; lo que SÍ se ve pero ya no es un borrador
+ *     pendiente responde 409: alguien decidió entre la lectura y el envío.
+ *   · La `nota` de texto libre jamás entra en la bitácora ni en logs
+ *     (data/privacidad.md §2.2); la constancia del acto es un evento propio
+ *     con detalle cerrado (bitacora/detalle.ts).
+ */
+
+/**
+ * ¿La organización del contexto tiene mandato vigente en `canal_validador`?
+ * El mandato es dato, no código (0122): esta consulta es la única puerta del
+ * servicio, y el guard la vuelve a exigir antes (policy.guard.ts, need.validate).
+ * La tabla es catálogo sin RLS: se lee tal cual, con el inquilino de la sesión.
+ */
+const tieneMandatoDelCanal = async (tx: Tx, ctx: RequestContext): Promise<boolean> =>
+  rows(
+    await tx.query(`SELECT 1 AS ok FROM canal_validador WHERE organization_id = $1 AND vigente LIMIT 1`, [
+      ctx.organizationId ?? "",
+    ]),
+  ).length > 0;
+
+/** La cola conoce dos vistas; cualquier otra cosa es un 400, no una cola vacía
+ *  que esconda la errata de quien llama (mismo criterio que `listarNecesidades`). */
+const VISTAS_DE_LA_COLA = new Set(["draft", "archivados"]);
+
+/** El WHERE de la cola: una sola política para ambas vistas, como la de arriba. */
+const statusDeLaVista = (vista: string): string => (vista === "archivados" ? "archived" : "draft");
+
+/**
+ * La ficha individual de quien valida, fila completa. El `contact_email` sale
+ * AQUÍ y sólo aquí (FR-001: PII mínima, jamás en listados). La comuna se une
+ * del catálogo como en `CON_COMUNA`; el nombre de la organización dueña sí
+ * viaja —el directorio no lleva RLS y quien valida decide sobre territorios
+ * ajenos, tiene que saber de quién habla—.
+ */
+const CONSULTA_DE_FICHA_DEL_CANAL = `SELECT n.id, n.title, n.description, n.status, n.visibility, n.sector_code,
+       n.commune_cut, c.nombre AS commune_name, n.created_at, n.desired_visibility,
+       n.contact_email, o.legal_name AS organization_name
+  FROM need n
+  LEFT JOIN comuna c ON c.cut = n.commune_cut
+  JOIN organization o ON o.id = n.organization_id`;
+
+/**
+ * La cola de quien valida (validacion.md). Ficha mínima: título, sector,
+ * comuna, fecha y el deseo del gestor como nota — NUNCA el contacto, que es
+ * sólo de la ficha individual. Sin mandato: 200 con la cola vacía.
+ */
+export const listarBorradoresDelCanal = async (
+  tx: Tx,
+  ctx: RequestContext,
+  vista: string,
+): Promise<{ items: Row[]; total: number }> => {
+  if (!VISTAS_DE_LA_COLA.has(vista)) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      `El estado "${vista}" no existe en la cola del canal. Usa draft o archivados.`,
+      [{ field: "estado" }],
+    );
+  }
+  // Sin mandato no se niega: se devuelve la cola vacía. El contrato de
+  // validación lo dice así —la lectura no filtra por parámetros lo que la
+  // identidad no puede ver— y además es la respuesta que menos dice: una
+  // negación revelaría que la ruta distingue quién pregunta.
+  if (!(await tieneMandatoDelCanal(tx, ctx))) return { items: [], total: 0 };
+  return withCanalValidationContext(tx, ctx, async (t) => {
+    const status = statusDeLaVista(vista);
+    // FIFO: la cola se trabaja de la más vieja a la más nueva. El tope de la
+    // cola es el del listado (200): son pocos borradores en el piloto y el
+    // corte se dice con `total`.
+    const items = rows(
+      await t.query(
+        `SELECT n.id, n.title, n.sector_code, n.commune_cut, c.nombre AS commune_name,
+                n.created_at, n.desired_visibility
+           FROM need n LEFT JOIN comuna c ON c.cut = n.commune_cut
+          WHERE n.status = $1
+          ORDER BY n.created_at ASC, n.id ASC
+          LIMIT ${TOPE_DEL_LISTADO}`,
+        [status],
+      ),
+    );
+    const total = rows(
+      await t.query(`SELECT count(*)::text AS n FROM need WHERE status = $1`, [status]),
+    )[0] as { n: string } | undefined;
+    return { items, total: Number(total?.n ?? 0) };
+  });
+};
+
+/**
+ * La ficha individual de quien valida: la de la cola MÁS el texto y el
+ * `contact_email` (FR-001), que jamás sale en listados ni agregados. Sin
+ * mandato, para una plataforma o para una convertida: el mismo 404 que si no
+ * existiera (FR-010) — lo decide la política SELECT de la 0124.
+ */
+export const obtenerBorradorDelCanal = async (tx: Tx, ctx: RequestContext, id: string): Promise<Row> => {
+  if (!(await tieneMandatoDelCanal(tx, ctx))) noExiste();
+  return withCanalValidationContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
+    const need = rows(await t.query(`${CONSULTA_DE_FICHA_DEL_CANAL} WHERE n.id = $1`, [id]))[0];
+    if (!need) noExiste();
+    return need!;
+  });
+};
+
+const ACCIONES_DE_VALIDACION = new Set(["admitir", "pedir_antecedentes", "archivar"]);
+const VISIBILIDADES_DEL_ACTO = new Set(["private", "ecosystem", "public"]);
+
+/**
+ * El acto de validar (T014, FR-007). Los tres actos y sus reglas están en
+ * validacion.md; los errores, en el contrato: 404 indistinguible para quien no
+ * tiene mandato o para lo que la política no deja ver, 409 si el borrador ya
+ * fue decidido, 400 con `accion` desconocida.
+ *
+ * Devuelve la ficha individual del estado resultante: para `admitir` y
+ * `archivar` la fila movida; para `pedir_antecedentes` el borrador intacto.
+ */
+export const validarBorradorDelCanal = async (
+  tx: Tx,
+  ctx: RequestContext,
+  id: string,
+  input: NeedValidacionInput,
+): Promise<Row> => {
+  // 1. Sin mandato no se mira ni el cuerpo: la decisión es indistinguible de
+  //    «no existe» (FR-010). El guard ya cerró esta misma puerta antes.
+  if (!(await tieneMandatoDelCanal(tx, ctx))) noExiste();
+
+  // 2. La acción se valida antes de tocar la base: su vocabulario es público
+  //    (el contrato) y un cuerpo mal formado es un 400 del cliente, no un
+  //    asunto de existencia.
+  const accion = typeof input?.accion === "string" ? input.accion : "";
+  if (!ACCIONES_DE_VALIDACION.has(accion)) {
+    throw new DomainError(
+      ErrorCodes.VALIDATION_FAILED,
+      "La acción no existe. Usa admitir, pedir_antecedentes o archivar.",
+      [{ field: "accion" }],
+    );
+  }
+  if (input?.nota != null && typeof input.nota !== "string") {
+    throw new DomainError(ErrorCodes.VALIDATION_FAILED, "La nota tiene que ser texto.", [{ field: "nota" }]);
+  }
+  let visibilidad: string | null = null;
+  if (accion === "admitir") {
+    // FR-007 (Q2=A): la visibilidad por defecto es la de ecosistema que ya
+    // existe; `public` (o `private`) sólo si se fija explícitamente. El deseo
+    // del gestor (`desired_visibility`) queda guardado en su columna como
+    // nota y jamás gobierna: no se lee aquí a propósito.
+    const pedida =
+      typeof input?.visibility === "string" && input.visibility.trim() !== "" ? input.visibility.trim() : null;
+    if (pedida !== null && !VISIBILIDADES_DEL_ACTO.has(pedida)) {
+      throw new DomainError(
+        ErrorCodes.VALIDATION_FAILED,
+        "La visibilidad tiene que ser private, ecosystem o public, y no se guardó nada. Elígela de la lista.",
+        [{ field: "visibility" }],
+      );
+    }
+    visibilidad = pedida ?? "ecosystem";
+  }
+
+  return withCanalValidationContext(tx, ctx, async (t) => {
+    if (!ES_UUID.test(id)) noExiste();
+    /*
+     * Primero la LECTURA, sin candado: decide la existencia (404 — lo que la
+     * política SELECT no deja ver responde como si no existiera) y, sobre lo
+     * visible, si aún es un borrador pendiente (409 si ya fue decidido).
+     *
+     * El candado va DESPUÉS y sólo sobre el borrador que esta transacción va a
+     * mover, con el estado en el WHERE: FOR UPDATE exige que la fila pase la
+     * política UPDATE, y ésta no admite la archivada (medido el 21-10-2026:
+     * candadear a ciegas devolvía 404 donde el contrato dice 409). Sobre el
+     * borrador pendiente la política sí pasa, y el WHERE re-check convierte la
+     * carrera —otra sesión decidió entre la lectura y el candado— en el 409.
+     */
+    const visible = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [id]))[0];
+    if (!visible) noExiste();
+    // El `!` tras el guard es la idiom de este archivo: `noExiste` no estrecha.
+    if (visible!.status !== "draft") {
+      // Lo que la cola enseñó como pendiente ya fue decidido —por esta u otra
+      // sesión del mandato— entre la lectura y el envío. No es 404: la
+      // necesidad existe y quien valida la ve; es 409, que se resuelve
+      // recargando la cola.
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Este borrador ya fue decidido. Recarga la cola y vuelve a intentarlo.",
+        motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+      );
+    }
+    const need = rows(
+      await t.query(`SELECT * FROM need WHERE id = $1 AND status = 'draft' FOR UPDATE`, [id]),
+    )[0];
+    if (!need) {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Este borrador ya fue decidido. Recarga la cola y vuelve a intentarlo.",
+        motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+      );
+    }
+
+    if (accion === "admitir") {
+      const movida = rows(
+        await t.query(
+          `WITH n AS (
+             UPDATE need SET status = 'structured', visibility = $2, version = version + 1, updated_at = now()
+              WHERE id = $1 AND status = 'draft' RETURNING *
+           )
+           SELECT id FROM n`,
+          [id, visibilidad],
+        ),
+      )[0];
+      if (!movida) {
+        throw new DomainError(
+          ErrorCodes.CONFLICT,
+          "Este borrador ya fue decidido. Recarga la cola y vuelve a intentarlo.",
+          motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+        );
+      }
+      await audit(t, ctx, "NeedAdmitted", "need", id, false, {
+        from: "draft",
+        to: "structured",
+        visibility: visibilidad,
+        // La constancia cae en el historial de la dueña (0124): quién validó
+        // lo dice este campo, que la política exige igual al inquilino.
+        reviewerOrganizationId: ctx.organizationId,
+      }, String(need!.organization_id));
+    } else if (accion === "archivar") {
+      const movida = rows(
+        await t.query(
+          `WITH n AS (
+             UPDATE need SET status = 'archived', version = version + 1, updated_at = now()
+              WHERE id = $1 AND status = 'draft' RETURNING *
+           )
+           SELECT id FROM n`,
+          [id],
+        ),
+      )[0];
+      if (!movida) {
+        throw new DomainError(
+          ErrorCodes.CONFLICT,
+          "Este borrador ya fue decidido. Recarga la cola y vuelve a intentarlo.",
+          motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+        );
+      }
+      await audit(t, ctx, "NeedArchived", "need", id, false, {
+        from: "draft",
+        to: "archived",
+        reviewerOrganizationId: ctx.organizationId,
+      }, String(need!.organization_id));
+    } else {
+      // pedir_antecedentes: sin transición. La constancia ES el evento, en el
+      // historial de la dueña (0124), con su detalle cerrado (estado vigente);
+      // la nota de texto libre que pudo mandar quien valida jamás entra en
+      // `detail` ni en logs.
+      await audit(t, ctx, "NeedInfoRequested", "need", id, false, {
+        status: "draft",
+        reviewerOrganizationId: ctx.organizationId,
+      }, String(need!.organization_id));
+    }
+
+    const ficha = rows(await t.query(`${CONSULTA_DE_FICHA_DEL_CANAL} WHERE n.id = $1`, [id]))[0];
+    if (!ficha) throw new DomainError(ErrorCodes.CONFLICT, "El borrador no pudo leerse tras la decisión.");
+    return ficha;
+  });
+};
+
 /**
  * Estados en los que la necesidad ya no es un borrador.
  *
@@ -792,20 +1302,80 @@ const RESTRICCIONES_DE_LA_CONVERSION = {
   challenge_una_conversion_por_necesidad: { mensaje: YA_CONVERTIDA, codigo: ErrorCodes.NEED_ALREADY_CONVERTED },
 } as const;
 
-/** Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002). */
-export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> =>
-  withTenantContext(tx, ctx, async (t) => {
+/**
+ * Conversión transaccional Need→Challenge: conserva la Need y el vínculo (S-007, VT-M03-RF-002).
+ *
+ * #005 (T015, FR-005): la conversión la hace la dueña por el camino de siempre
+ * Y la organización con mandato del canal sobre una necesidad del canal
+ * ADMITIDA (structured). El alcance lo elige aquí y lo comprueba la base
+ * (0124): con mandato se declara `canal_validacion` y la necesidad ajena del
+ * canal se deja ver; sin él se abre el alcance de siempre y la ajena sigue
+ * siendo un 404 indistinguible (FR-010). Al gestor territorial se lo niega
+ * SIEMPRE, y más arriba: `need.convert` no admite su rol (policy.guard.ts).
+ */
+export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: string, input: ChallengeDraftInput): Promise<Row> => {
+  // Una consulta de más por conversión, sobre una tabla de una fila con PK:
+  // es lo que cuesta no duplicar el camino de conversión para el canal.
+  const alcance = (await tieneMandatoDelCanal(tx, ctx)) ? withCanalValidationContext : withTenantContext;
+  return alcance(tx, ctx, async (t) => {
     validarCamposDeTexto(input, ["title", "objective", "scope"]);
     if (!ES_UUID.test(needId)) noExiste();
-    const need = rows(await t.query(`SELECT * FROM need WHERE id = $1 FOR UPDATE`, [needId]))[0];
-    if (!need) noExiste();
+    /*
+     * Primero la LECTURA, sin candado: decide la existencia (404) y, para
+     * quien valida, si la ajena está admitida (409 — la conversión del canal
+     * abre SÓLO la admitida; validacion.md, «seguir el camino existente»).
+     * El candado va después con el estado en el WHERE: FOR UPDATE exige que
+     * la fila pase la política UPDATE (que no admite la archivada), así que
+     * sólo se candadeará la fila que esta transacción va a mover de verdad; y
+     * el WHERE re-check convierte la carrera entre la lectura y el candado en
+     * un conflicto que se resuelve reintentando.
+     */
+    const visible = rows(await t.query(`SELECT * FROM need WHERE id = $1`, [needId]))[0];
+    if (!visible) noExiste();
+    const ajena = String(visible!.organization_id) !== String(ctx.organizationId);
+    if (ajena && visible!.status !== "structured") {
+      throw new DomainError(
+        ErrorCodes.CONFLICT,
+        "Una necesidad del canal que no es de tu organización sólo se convierte admitida: " +
+          "quien valida la admite primero y convierte después.",
+        motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+      );
+    }
+    const candado = ajena
+      ? `SELECT * FROM need WHERE id = $1 AND status = 'structured' FOR UPDATE`
+      : `SELECT * FROM need WHERE id = $1 FOR UPDATE`;
+    const need = rows(await t.query(candado, [needId]))[0];
+    if (!need) {
+      if (ajena) {
+        throw new DomainError(
+          ErrorCodes.CONFLICT,
+          "La necesidad cambió mientras se convertía. Vuelve a abrirla.",
+          motivoDeConflicto(MotivoDeConflicto.NO_ES_BORRADOR),
+        );
+      }
+      noExiste();
+    }
     if (need!.status === "converted") throw new DomainError(ErrorCodes.NEED_ALREADY_CONVERTED, YA_CONVERTIDA);
     const res = await traducirRestricciones(
       () =>
         t.query(
           `INSERT INTO challenge (organization_id, need_id, created_by, title, objective, scope)
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-          [ctx.organizationId, needId, ctx.identityId, input.title ?? need!.title, input.objective ?? null, input.scope ?? null],
+          [
+            /*
+             * El desafío nace en la organización DE LA NECESIDAD. Para la dueña
+             * es el mismo valor que `ctx.organizationId` (comportamiento intacto);
+             * para quien valida lo exige la clave `challenge_need_misma_organizacion`
+             * (0102): el desafío nacido de una necesidad es de su organización.
+             * Quien convierte queda en `created_by`.
+             */
+            need!.organization_id,
+            needId,
+            ctx.identityId,
+            input.title ?? need!.title,
+            input.objective ?? null,
+            input.scope ?? null,
+          ],
         ),
       RESTRICCIONES_DE_LA_CONVERSION,
     );
@@ -813,6 +1383,15 @@ export const convertirEnDesafio = async (tx: Tx, ctx: RequestContext, needId: st
     if (!challenge) throw new DomainError(ErrorCodes.CONFLICT, "El desafío no pudo crearse.");
     await t.query(`UPDATE need SET status = 'converted', updated_at = now() WHERE id = $1`, [needId]);
     await audit(t, ctx, "ChallengeCreated", "challenge", challenge.id);
-    await audit(t, ctx, "NeedConverted", "need", needId);
+    // La constancia de la conversión cae en el historial de la dueña de la
+    // necesidad cuando quien convierte es el mandato (0124): es ella quien
+    // lee que su necesidad siguió el camino. Para la dueña, en la suya.
+    const conversionAjena = String(need!.organization_id) !== String(ctx.organizationId);
+    await audit(t, ctx, "NeedConverted", "need", needId, false, {
+      from: "structured",
+      to: "converted",
+      ...(conversionAjena ? { reviewerOrganizationId: ctx.organizationId } : {}),
+    }, String(need!.organization_id));
     return challenge;
   });
+};

@@ -231,3 +231,48 @@ export async function withMatchingManagementContext<T>(
     return resultado;
   });
 }
+
+/**
+ * Declara el alcance de VALIDACIÓN DEL CANAL para la transacción — #005, 0124.
+ *
+ * La organización con mandato vigente en `canal_validador` (0122) lee los
+ * borradores del canal de CUALQUIER organización territorial y decide sobre
+ * ellos (admitir, pedir antecedentes, archivar) y convierte la admitida. Las
+ * políticas de la 0124 sólo se abren si la transacción declara
+ * `vt.alcance = 'canal_validacion'`: con él, el inquilino lee las necesidades
+ * del canal que aún no convirtieron y las mueve por sus transiciones; sin él —
+ * o declarándolo sin mandato, que `vt_el_inquilino_valida_el_canal()` comprueba
+ * en la base— ve exactamente lo mismo que cualquier otra organización: sólo lo
+ * suyo (fallo seguro).
+ *
+ * Es el mismo patrón que la admisibilidad (0081): el API declara la intención
+ * y la base comprueba la capacidad. Mismo GUC, un solo valor: no se combina con
+ * los demás alcances; una operación que necesite dos hace dos lecturas.
+ *
+ * Fija también la identidad de la sesión: la conversión de una necesidad del
+ * canal ajena crea el desafío con `created_by` de quien convierte (la política
+ * `challenge_nace_de_la_necesidad_del_canal` lo exige) y los eventos de
+ * validación quedan a nombre de la persona que actúa. Sale SIEMPRE de la
+ * sesión (ADR-026). Al terminar `fn` se RETIRAN el alcance y la identidad.
+ * NO se llama dentro de un `Promise.all` con otras consultas de la misma
+ * transacción: se intercalarían con el alcance puesto.
+ */
+export async function withCanalValidationContext<T>(
+  tx: Tx,
+  ctx: RequestContext,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return withTenantContext(tx, ctx, async (t) => {
+    const identidad = String(ctx.identityId ?? "");
+    await t.query(
+      "SELECT set_config('vt.alcance', 'canal_validacion', true) AS _ctx_set, " +
+        "set_config('vt.identity_id', $1::text, true) AS _id_set",
+      [ES_UUID.test(identidad) ? identidad : ""],
+    );
+    const resultado = await fn(t);
+    await t.query(
+      "SELECT set_config('vt.alcance', '', true) AS _ctx_set, set_config('vt.identity_id', '', true) AS _id_set",
+    );
+    return resultado;
+  });
+}

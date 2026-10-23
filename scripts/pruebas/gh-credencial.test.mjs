@@ -23,8 +23,13 @@ test('sin GH_TOKEN en el proceso, gh recibe el del .env', (t) => {
   assert.equal(entornoGh({ PATH: 'x' }, raiz).GH_TOKEN, 'ghp_ficticio');
 });
 
-test('un GH_TOKEN ya presente en el proceso manda (entorno real > .env)', (t) => {
+test('GITHUB_TOKEN_CLASIC del .env manda sobre un GH_TOKEN heredado', (t) => {
   const raiz = raizCon(t, 'GITHUB_TOKEN_CLASIC=ghp_ficticio\n');
+  assert.equal(entornoGh({ GH_TOKEN: 'del-proceso' }, raiz).GH_TOKEN, 'ghp_ficticio');
+});
+
+test('sin .env, un GH_TOKEN del proceso se conserva', (t) => {
+  const raiz = raizCon(t, null);
   assert.equal(entornoGh({ GH_TOKEN: 'del-proceso' }, raiz).GH_TOKEN, 'del-proceso');
 });
 

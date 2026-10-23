@@ -1,0 +1,44 @@
+{
+  "pasos": [
+    {
+      "nombre": "el formulario del canal se ofrece a la sesión territorial",
+      "ok": true
+    },
+    {
+      "nombre": "SC-001: alta cronometrada con los datos a mano",
+      "ok": true,
+      "detalle": "6.1 s (< 180 s)"
+    },
+    {
+      "nombre": "SC-002: GET /needs/:id devuelve el texto original verbatim",
+      "ok": true,
+      "detalle": "byte a byte"
+    },
+    {
+      "nombre": "FR-021: la visibilidad vigente nace privada aunque el deseo fue «ecosistema»",
+      "ok": true,
+      "detalle": "visibility=private status=draft"
+    },
+    {
+      "nombre": "FR-001: comuna de catálogo guardada",
+      "ok": true,
+      "detalle": "communeCut=16101"
+    },
+    {
+      "nombre": "el borrador aparece en el listado del gestor, como suyo",
+      "ok": true,
+      "detalle": "status=draft"
+    }
+  ],
+  "medidas": {
+    "sc001_segundos": 6.131,
+    "needId": "4f3b2b5f-271a-4fc0-84dc-86bc6cdec866",
+    "ficha": {
+      "status": "draft",
+      "visibility": "private",
+      "communeCut": "16101",
+      "organizationName": "Corporación Territorial de Chillán",
+      "ownedByActiveOrganization": true
+    }
+  }
+}
