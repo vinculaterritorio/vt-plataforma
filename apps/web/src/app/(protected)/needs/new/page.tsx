@@ -31,6 +31,7 @@ import { workingOrganization } from '@/services/session';
 import { PageHeader } from '@/components/PageHeader';
 import { conPunto } from '@/services/labels';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
+import { comoDescripcion } from '@/components/diagnostico-pyme/preguntas';
 import styles from './page.module.css';
 import { Cargando } from '@/components/Cargando';
 
@@ -41,6 +42,7 @@ export default function NewNeedPage() {
     title: '',
     description: '',
     territory: null,
+    respuestasDelDiagnostico: {},
   });
   /*
    * Los documentos se eligen aquí y se suben al guardar: la necesidad todavía no
@@ -133,7 +135,15 @@ export default function NewNeedPage() {
     try {
       const need = await createNeed({
         title: valores.title.trim() || undefined,
-        description: valores.description.trim() || undefined,
+        /*
+         * #006: el párrafo que la persona escribió manda; si está vacío, el
+         * texto del cuestionario ES la descripción. Las respuestas viajaron en
+         * `valores` y se funden aquí: el API no recibe la estructura del
+         * cuestionario, sólo el texto (VT-AI-PRIV-001 aplica igual: el
+         * asistente corre después, sobre lo guardado).
+         */
+        description:
+          valores.description.trim() || comoDescripcion(valores.respuestasDelDiagnostico) || undefined,
         // Con comuna elegida viaja su código y el servidor deriva el nombre
         // oficial (#296); sin ella no se manda territorio.
         ...(valores.communeCut
@@ -191,6 +201,7 @@ export default function NewNeedPage() {
       !valores.description.trim() &&
       !valores.territory &&
       !valores.communeCut &&
+      !comoDescripcion(valores.respuestasDelDiagnostico) &&
       archivos.length === 0;
 
     if (estaVacio) {
@@ -241,6 +252,7 @@ export default function NewNeedPage() {
           onCambio={(parcial) => setValores((prev) => ({ ...prev, ...parcial }))}
           onGuardar={() => void guardar(false)}
           orgName={ctx.organizationName}
+          organizationKind={ctx.organizationKind}
           guardando={guardando === 'borrador'}
           documentos={archivos.map((archivo, i) => ({
             clave: `${archivo.name}-${i}`,

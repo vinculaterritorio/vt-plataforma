@@ -85,6 +85,7 @@ import { Badge } from '@/components/Badge';
 import { PageHeader } from '@/components/PageHeader';
 import { ConvertStepper } from '@/components/ConvertStepper';
 import { NeedForm, type ValoresDeNecesidad } from '@/components/NeedForm';
+import { comoDescripcion, semillaDelObjetivo } from '@/components/diagnostico-pyme/preguntas';
 import { NeedAssistant } from '@/components/NeedAssistant';
 import { NecesidadEnLectura } from '@/components/NecesidadEnLectura';
 import { MarcaObservada } from '@/components/MarcaObservada';
@@ -127,6 +128,7 @@ export default function NeedDetailPage() {
     title: '',
     description: '',
     territory: null,
+    respuestasDelDiagnostico: {},
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -355,7 +357,10 @@ export default function NeedDetailPage() {
       const guardada = await updateNeed(need.id, {
         expectedVersion: versionLeida,
         title: valores.title,
-        description: valores.description,
+        // #006: el párrafo escrito manda; si está vacío, el texto del
+        // cuestionario ES la descripción (se funde aquí, no se persiste aparte).
+        description:
+          valores.description || comoDescripcion(valores.respuestasDelDiagnostico),
         /*
          * #296. Con comuna elegida viaja el CÓDIGO y el servidor deriva el
          * nombre oficial. Si se quitó el territorio se limpian los dos. Y si la
@@ -739,6 +744,7 @@ export default function NeedDetailPage() {
             onCambio={(parcial) => setValores((prev) => ({ ...prev, ...parcial }))}
             onGuardar={() => void guardar()}
             orgName={orgName}
+            organizationKind={org?.organizationKind}
             soloLectura={soloLectura}
             convertida={need.status === 'converted'}
             guardando={saving}
@@ -840,6 +846,13 @@ export default function NeedDetailPage() {
                 orgName={orgName}
                 converting={converting}
                 objetivoPropuesto={objetivoParaDesafio}
+                /*
+                 * #006: la semilla del cuestionario (el «resultado que busca»)
+                 * se lee de la descripción guardada. Sólo rellena el objetivo
+                 * si la persona no escribió ya uno; la propuesta de la
+                 * asistencia sigue mandando al pulsarse «Usar en el desafío».
+                 */
+                objetivoSemilla={semillaDelObjetivo(need.description)}
                 tituloExterno="paso-conversion"
                 onConvert={async (input) => {
                   setConverting(true);

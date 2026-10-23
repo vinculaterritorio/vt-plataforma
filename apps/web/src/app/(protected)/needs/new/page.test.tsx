@@ -80,13 +80,16 @@ async function rellenar() {
 }
 
 describe('registrar necesidad · paso 1 del flujo', () => {
-  it('tiene los mismos campos que la ficha y dice quién puede verlo', async () => {
+  it('tiene los mismos campos que la ficha, el cuestionario de empresa y dice quién puede verlo', async () => {
     const { container } = render(<NewNeedPage />);
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Paso 1 Cuenta la necesidad');
-    expect(screen.getAllByRole('textbox').map((c) => c.id)).toEqual([
-      'need-title',
-      'need-description',
-    ]);
+    const cajas = screen.getAllByRole('textbox').map((c) => c.id);
+    expect(cajas[0]).toBe('need-title');
+    expect(cajas.at(-1)).toBe('need-description');
+    // #006 · Q4: el cuestionario es un bloque único antes del párrafo.
+    expect(cajas).toHaveLength(2 + 7);
+    expect(screen.getByLabelText('Qué produce o vende')).toBeTruthy();
+    expect(screen.getByLabelText('Resultado que busca')).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Región (opcional)' })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Comuna (opcional)' })).toBeTruthy();
     expect(screen.getByLabelText('Adjuntar archivo')).toBeTruthy();
@@ -221,6 +224,84 @@ describe('registrar necesidad · paso 1 del flujo', () => {
     render(<NewNeedPage />);
     expect(screen.queryByLabelText('Título')).toBeNull();
     expect(screen.getByText(/las registra un representante empresarial/)).toBeTruthy();
+  });
+});
+
+describe('#006 · el cuestionario de empresa forma el borrador en palabras de ella', () => {
+  function responder(respuestas: Record<string, string>) {
+    for (const [label, texto] of Object.entries(respuestas)) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: texto } });
+    }
+  }
+
+  it('guardar sin asistencia crea la necesidad con el texto compuesto de sus respuestas', async () => {
+    render(<NewNeedPage />);
+    responder({
+      'Qué produce o vende': 'Frutilla de temporada',
+      'A quién vende hoy y a quién no llega': 'Sólo a mayoristas de Chillán',
+      'Resultado que busca': 'Llegar al retail de Ñuble',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    expect(createNeed).toHaveBeenCalledWith({
+      description:
+        'Qué produce o vende: Frutilla de temporada\n\n' +
+        'A quién vende hoy y a quién no llega: Sólo a mayoristas de Chillán\n\n' +
+        'Resultado que busca: Llegar al retail de Ñuble',
+    });
+  });
+
+  it('dos recorridos —un predio y una empresa grande— no terminan en el mismo párrafo (SC-001)', async () => {
+    const { unmount } = render(<NewNeedPage />);
+    responder({
+      'Qué produce o vende': 'Un predio: dos hectáreas de hortalizas para la feria',
+      'Resultado que busca': 'Vender la cosecha entera en la comuna',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    const delPredio = (vi.mocked(createNeed).mock.calls[0][0] as { description: string })
+      .description;
+    expect(delPredio).toContain('dos hectáreas');
+    unmount();
+
+    render(<NewNeedPage />);
+    responder({
+      'Qué produce o vende': 'Planta procesadora con tres líneas de envasado',
+      'A quién vende hoy y a quién no llega': 'Exporto a tres países; no vendo en línea',
+      'Resultado que busca': 'Abrir canal digital en un año',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    const deLaGrande = (vi.mocked(createNeed).mock.calls[1][0] as { description: string })
+      .description;
+    expect(deLaGrande).toContain('tres líneas');
+    expect(deLaGrande).not.toBe(delPredio);
+  });
+
+  it('el API recibe sólo el texto: ni la estructura del cuestionario ni la organización', async () => {
+    render(<NewNeedPage />);
+    responder({ 'Qué produce o vende': 'Miel de ulmo' });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    const payload = vi.mocked(createNeed).mock.calls[0][0] as Record<string, unknown>;
+    // VT-AI-PRIV-001 por construcción: el cuerpo del alta es title/description/
+    // territorio; las respuestas ya se fundieron en el texto. (`createNeed`
+    // recibe también `title`/`territory` con `undefined`, que el servicio no
+    // envía; lo que aquí se comprueba es que no viaje nada más.)
+    const claves = Object.entries(payload)
+      .filter(([, valor]) => valor !== undefined)
+      .map(([clave]) => clave)
+      .sort();
+    expect(claves).toEqual(['description']);
+  });
+
+  it('si sólo responde el cuestionario, no se pide confirmación de «Sin título» (#345)', async () => {
+    render(<NewNeedPage />);
+    responder({ 'Qué produce o vende': 'Miel de ulmo' });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar borrador' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/needs/need-1'));
+    expect(createNeed).toHaveBeenCalledTimes(1);
   });
 });
 

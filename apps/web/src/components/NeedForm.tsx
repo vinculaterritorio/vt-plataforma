@@ -26,6 +26,10 @@ import { Button, Input, Textarea } from '@vt/ui';
 import { SelectorRegionComuna } from './SelectorRegionComuna';
 import { FalloDeCarga } from './FalloDeCarga';
 import { FORMATOS_ADMITIDOS, TIPOS_DE_ARCHIVO, pesoLegible, revisarAdjunto } from '@/lib/adjuntos';
+import {
+  PREGUNTAS_DEL_DIAGNOSTICO,
+  type RespuestasDelDiagnostico,
+} from '@/components/diagnostico-pyme/preguntas';
 import styles from './NeedForm.module.css';
 
 export interface ValoresDeNecesidad {
@@ -38,6 +42,12 @@ export interface ValoresDeNecesidad {
    * antiguo en texto libre, aún sin casar con el catálogo): no se manda.
    */
   communeCut?: string | null;
+  /**
+   * Respuestas del cuestionario de empresa (#006), por clave de pregunta. No se
+   * persisten aparte: al guardar se funden en la descripción. El bloque se
+   * ofrece sólo mientras la descripción está vacía (Q3).
+   */
+  respuestasDelDiagnostico?: RespuestasDelDiagnostico;
 }
 
 export interface DocumentoDelFormulario {
@@ -54,6 +64,12 @@ export interface NeedFormProps {
   onGuardar: () => void;
   /** Nombre de la organización dueña: se usa para decir quién puede verlo. */
   orgName: string;
+  /**
+   * Tipo de la organización del contexto, como lo manda el servidor (#333).
+   * Sólo se usa para ofrecer el cuestionario de empresa a una `empresa` (#006);
+   * ausente u otro tipo = no se ofrece.
+   */
+  organizationKind?: string | null;
   soloLectura?: boolean;
   guardando?: boolean;
   /** Si la necesidad ya se convirtió en desafío (#345). */
@@ -88,6 +104,7 @@ export function NeedForm({
   onCambio,
   onGuardar,
   orgName,
+  organizationKind = null,
   soloLectura = false,
   guardando = false,
   convertida = false,
@@ -123,6 +140,16 @@ export function NeedForm({
   const original = textoOriginal ?? '';
   const mostrarOriginal = original.trim() !== '' && original.trim() !== valores.description.trim();
 
+  /*
+   * El cuestionario de empresa (#006): antes del párrafo, sólo mientras éste
+   * está vacío (Q3) y sólo para `kind='empresa'`. Las respuestas se funden en
+   * la descripción al guardar (la página compone con `comoDescripcion`), así
+   * que aquí no se toca el párrafo: seguirá vacío hasta el guardado y el bloque
+   * no desaparece a mitad de respuesta. Quien lee (soloLectura) jamás lo ve.
+   */
+  const mostrarDiagnostico =
+    !soloLectura && organizationKind === 'empresa' && valores.description === '';
+
   return (
     <form className={styles.form} onSubmit={alEnviar} noValidate>
       <Input
@@ -134,6 +161,36 @@ export function NeedForm({
         error={campoRechazado === 'title' ? AVISO_DEL_CAMPO : undefined}
         onChange={(e) => onCambio({ title: e.target.value })}
       />
+
+      {mostrarDiagnostico && (
+        <div className={styles.campo} role="group" aria-labelledby="diag-titulo">
+          <h3 id="diag-titulo" className={styles.subtitulo}>
+            Antes de escribir el párrafo, respóndete esto
+          </h3>
+          <p className={styles.ayuda}>
+            Con tus palabras, como se lo contarías a alguien de tu comuna. Lo que
+            respondas forma tu borrador; puedes dejar en blanco lo que no aplique
+            y corregirlo todo después.
+          </p>
+          {PREGUNTAS_DEL_DIAGNOSTICO.map((p) => (
+            <Textarea
+              key={p.id}
+              id={`diag-${p.id}`}
+              label={p.label}
+              value={valores.respuestasDelDiagnostico?.[p.id] ?? ''}
+              rows={2}
+              onChange={(e) =>
+                onCambio({
+                  respuestasDelDiagnostico: {
+                    ...(valores.respuestasDelDiagnostico ?? {}),
+                    [p.id]: e.target.value,
+                  },
+                })
+              }
+            />
+          ))}
+        </div>
+      )}
 
       <div className={styles.campo}>
         <Textarea

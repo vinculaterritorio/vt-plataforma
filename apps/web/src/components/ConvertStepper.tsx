@@ -10,7 +10,7 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, Input, Textarea } from '@vt/ui';
 import type { Need } from '@/services/needs';
 import { AVISO_LECTURA_AL_CONVERTIR } from '@/services/labels';
@@ -24,6 +24,7 @@ export function ConvertStepper({
   converting,
   onConvert,
   objetivoPropuesto,
+  objetivoSemilla,
   tituloExterno,
 }: {
   need: Need;
@@ -43,6 +44,14 @@ export function ConvertStepper({
    * guarda nada hasta que la persona convierte. HITL, igual que en el panel.
    */
   objetivoPropuesto?: string | null;
+  /**
+   * Semilla del cuestionario de empresa (#006): el «resultado que busca» que la
+   * persona escribió al registrar. Sólo rellena el objetivo si éste sigue
+   * vacío tras recuperar lo escrito: nunca pisa lo que la persona ya escribió.
+   * La propuesta de la asistencia (`objetivoPropuesto`) sigue su regla: se
+   * adopta al pulsarse «Usar en el desafío», acto explícito.
+   */
+  objetivoSemilla?: string | null;
   /**
    * `id` del encabezado que YA nombra este bloque en la pantalla que lo aloja.
    *
@@ -106,6 +115,20 @@ export function ConvertStepper({
   useEffect(() => {
     if (objetivoPropuesto) setObjective(objetivoPropuesto);
   }, [objetivoPropuesto]);
+
+  /*
+   * La semilla del cuestionario se aplica UNA vez, después de recuperar lo que
+   * hubiera escrito la persona, y sólo si el objetivo sigue vacío: con
+   * `setObjective((prev) => …)` la decisión se toma sobre el valor vigente
+   * (recuperado incluido), no sobre el del primer render. Si no hay semilla o
+   * la persona ya escribió, este efecto no toca nada.
+   */
+  const semillaAplicada = useRef(false);
+  useEffect(() => {
+    if (!recuperado || !objetivoSemilla || semillaAplicada.current) return;
+    semillaAplicada.current = true;
+    setObjective((prev) => (prev === '' ? objetivoSemilla : prev));
+  }, [recuperado, objetivoSemilla]);
 
   const last = step === STEPS.length - 1;
 
