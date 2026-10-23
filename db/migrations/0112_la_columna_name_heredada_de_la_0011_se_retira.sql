@@ -23,7 +23,9 @@
 -- distinto de su `legal_name`, la migración aborta y lo dice, en vez de
 -- borrarlo.
 --
--- rls-no-aplica: no lee ni escribe filas para cambiar datos; sólo cuenta, como superusuario o dueño, antes de quitar una columna que nadie usa.
+-- Sin `SET LOCAL row_security = off`: organization no lleva RLS (medido en la
+-- copia de producción y en vt_dev), y esa sentencia, el día que la llevara
+-- forzada, abortaría la migración en vez de ayudarla.
 
 DO $$
 DECLARE
@@ -37,7 +39,6 @@ BEGIN
     RETURN;
   END IF;
 
-  SET LOCAL row_security = off;
   EXECUTE 'SELECT count(*) FROM public.organization
             WHERE name IS NOT NULL AND name IS DISTINCT FROM legal_name'
      INTO distintas;
