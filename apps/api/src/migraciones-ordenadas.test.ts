@@ -30,6 +30,19 @@ import { resolve } from "node:path";
 const DUPLICADOS_CONOCIDOS: Record<string, string[]> = {
   "0004": ["0004_bff_session_google.sql", "0004_roles_check_grants.sql"],
   "0005": ["0005_membership_admin_grants.sql", "0005_role_grant_ambitos.sql"],
+  /*
+   * 23-10-2026. La segunda 0112 retira `organization.name`, columna que sólo
+   * producción conserva de la antigua 0011 y que hace abortar la postcondición
+   * de la 0113; tiene que correr ANTES de la 0113, y la 0112 era el único
+   * número libre en ese hueco. Revisado: las dos son independientes (la del
+   * gobierno regional no lee ni escribe `name`; su disparador sobre
+   * organization mira sólo `kind`), y su orden sale igual con las
+   * intercalaciones C, es_CL.UTF-8 y en_US.UTF-8.
+   */
+  "0112": [
+    "0112_el_gobierno_regional_observa_su_region.sql",
+    "0112_la_columna_name_heredada_de_la_0011_se_retira.sql",
+  ],
 };
 
 const DIRECTORIO = resolve(process.cwd(), "../../db/migrations");
