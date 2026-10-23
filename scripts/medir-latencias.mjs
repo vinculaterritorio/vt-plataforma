@@ -49,6 +49,10 @@ const PRODUCCION = "plataforma.vinculaterritorio.cl";
 /** Los cuatro requisitos, con su umbral y la ruta que los representa. */
 const CLASES = [
   { id: "perf-1", nombre: "lecturas", umbralMs: 2000, metodo: "GET", ruta: "/api/v1/organizations?limit=20" },
+  // Las lecturas habituales son también los listados que la gente abre a diario
+  // (#462): necesidades y desafíos de su organización, con RLS por medio.
+  { id: "perf-1", nombre: "lecturas · necesidades", umbralMs: 2000, metodo: "GET", ruta: "/api/v1/needs?limit=20" },
+  { id: "perf-1", nombre: "lecturas · desafíos", umbralMs: 2000, metodo: "GET", ruta: "/api/v1/challenges?limit=20" },
   { id: "perf-3", nombre: "búsqueda", umbralMs: 3000, metodo: "GET", ruta: "/api/v1/search?q=universidad" },
   { id: "perf-5", nombre: "tablero", umbralMs: 5000, metodo: "GET", ruta: "/api/v1/indicators/snapshot" },
   { id: "perf-2", nombre: "escrituras", umbralMs: 2500, metodo: "POST", ruta: "/api/v1/needs", cuerpo: () => ({ title: `Medición de latencia ${Date.now()}`, originalText: "Fila sintética creada por scripts/medir-latencias.mjs" }) },
@@ -76,11 +80,37 @@ async function unaPeticion(clase) {
      * milisegundos y metido en el percentil lo baja: sería medir la velocidad a
      * la que el producto dice que no.
      */
-    return { ok: r.status < 400, estado: r.status, ms: Date.now() - empezo };
+    const retryAfter = Number(r.headers.get("retry-after"));
+    return {
+      ok: r.status < 400,
+      estado: r.status,
+      ms: Date.now() - empezo,
+      retryAfter: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+    };
   } catch {
     return { ok: false, estado: 0, ms: Date.now() - empezo };
   } finally {
     clearTimeout(reloj);
+  }
+}
+
+/*
+ * El API limita peticiones por identidad en ventana fija (VT-INT-API-002). El
+ * instrumento mide con UNA sesión, así que pasado el límite todo es 429 y la
+ * clase salía NO MEDIDO con 0 muestras (#462, 23-10). Un 429 no es latencia del
+ * producto: se espera lo que dice `Retry-After` y la petición se repite. Esa
+ * espera no entra en la muestra, y el número de esperas se informa.
+ */
+const ESPERAS_MAXIMAS = 5;
+const dormir = (ms) => new Promise((ok) => setTimeout(ok, ms));
+let esperasPorLimite = 0;
+
+async function unaPeticionRespetandoElLimite(clase) {
+  for (let intento = 0; ; intento++) {
+    const r = await unaPeticion(clase);
+    if (r.estado !== 429 || intento >= ESPERAS_MAXIMAS) return r;
+    esperasPorLimite++;
+    await dormir(((r.retryAfter ?? 1) + 1) * 1000);
   }
 }
 
@@ -89,7 +119,7 @@ async function medirClase(clase) {
   const fallos = [];
   for (let hecho = 0; hecho < PETICIONES; hecho += CONCURRENCIA) {
     const tanda = Math.min(CONCURRENCIA, PETICIONES - hecho);
-    const res = await Promise.all(Array.from({ length: tanda }, () => unaPeticion(clase)));
+    const res = await Promise.all(Array.from({ length: tanda }, () => unaPeticionRespetandoElLimite(clase)));
     for (const r of res) (r.ok ? muestras : fallos).push(r.ok ? r.ms : r.estado);
   }
   return { muestras, fallos };
@@ -155,6 +185,9 @@ async function principal() {
   console.log("  volumen no es lento. Para que estos números cierren los requisitos hace");
   console.log("  falta medirlos contra un corpus del tamaño que el requisito supone.");
   console.log("");
+  if (esperasPorLimite > 0) {
+    linea("~", `${esperasPorLimite} petición(es) esperaron al límite por identidad (429 + Retry-After); esa espera no entra en ninguna muestra.`);
+  }
   console.log(fallos === 0 ? "════ Ningún umbral superado ════" : `════ ${fallos} umbral(es) superado(s) ════`);
   process.exit(fallos === 0 ? 0 : 1);
 }
