@@ -1,0 +1,60 @@
+{
+  "pasos": [
+    {
+      "nombre": "el alta ofrece «Organización territorial» con su etiqueta",
+      "ok": true,
+      "detalle": "[{\"valor\":\"universidad\",\"texto\":\"Universidad\"},{\"valor\":\"empresa\",\"texto\":\"Empresa\"},{\"valor\":\"estado\",\"texto\":\"Estado\"},{\"valor\":\"operador\",\"texto\":\"Operador\"},{\"valor\":\"territorial\",\"texto\":\"Organización territorial\"}]"
+    },
+    {
+      "nombre": "el alta crea la organización territorial y la tabla dice su tipo",
+      "ok": true,
+      "detalle": "Organización territorial"
+    },
+    {
+      "nombre": "con la territorial elegida el diálogo ofrece sólo «Gestor regional»",
+      "ok": true,
+      "detalle": "[{\"valor\":\"gestor_regional\",\"texto\":\"Gestor regional\"}]"
+    },
+    {
+      "nombre": "el chip del gestor territorial se lee «Gestor regional · Organización territorial»",
+      "ok": true,
+      "detalle": null
+    },
+    {
+      "nombre": "el conmutador distingue la territorial de la Secretaría Técnica por el tipo",
+      "ok": true,
+      "detalle": null
+    }
+  ],
+  "medidas": {
+    "tiposDelAlta": [
+      {
+        "valor": "universidad",
+        "texto": "Universidad"
+      },
+      {
+        "valor": "empresa",
+        "texto": "Empresa"
+      },
+      {
+        "valor": "estado",
+        "texto": "Estado"
+      },
+      {
+        "valor": "operador",
+        "texto": "Operador"
+      },
+      {
+        "valor": "territorial",
+        "texto": "Organización territorial"
+      }
+    ],
+    "tipoEnTabla": "Organización territorial",
+    "rolesParaLaTerritorial": [
+      {
+        "valor": "gestor_regional",
+        "texto": "Gestor regional"
+      }
+    ]
+  }
+}
