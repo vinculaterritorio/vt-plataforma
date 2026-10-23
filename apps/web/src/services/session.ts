@@ -10,8 +10,8 @@ export interface ContextOption {
   organizationId: string;
   organizationName: string;
   /**
-   * Tipo de la organización (`organization.kind`): universidad, empresa, estado
-   * u operador. Lo resuelve el SERVIDOR y viene en el contexto activo y en cada
+   * Tipo de la organización (`organization.kind`): universidad, empresa,
+   * estado, operador o territorial. Lo resuelve el SERVIDOR y viene en el contexto activo y en cada
    * opción de `/contexts` (#333). Aquí sólo sirve para no ofrecer lo que el
    * servidor va a negar; quien decide es él, con el tipo que lee por su cuenta.
    *

@@ -16,6 +16,7 @@ import { Button, Combobox, Input, RequiredLegend, Select, EmptyState } from '@vt
 import { useSession } from '@/contexts/SessionContext';
 import { ListFilters } from '@/components/ListFilters';
 import { organizationKindLabel } from '@/services/labels';
+import { TIPOS_DE_ORGANIZACION, type TipoDeOrganizacion } from '@vt/contracts';
 import {
   listOrganizations,
   createOrganization,
@@ -49,7 +50,7 @@ export default function PlatformOrganizationsPage() {
 
   // Alta de organización
   const [legalName, setLegalName] = useState('');
-  const [kind, setKind] = useState<'universidad' | 'empresa' | 'estado' | 'operador'>('empresa');
+  const [kind, setKind] = useState<TipoDeOrganizacion>('empresa');
   // `undefined` = todavía no sé; `null` = no se pudo cargar; lista = respuesta.
   // Antes era `[]` para los tres casos y el formulario decía «No se pudo cargar
   // el catálogo de comunas» también MIENTRAS cargaba.
@@ -330,14 +331,15 @@ export default function PlatformOrganizationsPage() {
           label="Tipo"
           value={kind}
           onChange={(e) =>
-            setKind(e.target.value as 'universidad' | 'empresa' | 'estado' | 'operador')
+            setKind(e.target.value as TipoDeOrganizacion)
           }
-          options={[
-            { value: 'universidad', label: 'Universidad' },
-            { value: 'empresa', label: 'Empresa' },
-            { value: 'estado', label: 'Estado' },
-            { value: 'operador', label: 'Operador' },
-          ]}
+          // Los tipos del contrato (el CHECK de organization.kind), con su
+          // etiqueta. Escrita a mano, esta lista se quedó en cuatro y la
+          // organización territorial no se podía dar de alta (#469).
+          options={TIPOS_DE_ORGANIZACION.map((tipo) => ({
+            value: tipo,
+            label: organizationKindLabel(tipo),
+          }))}
         />
         {comunas === undefined ? (
           <Cargando variante="linea">Cargando el catálogo de comunas…</Cargando>

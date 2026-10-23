@@ -1,3 +1,4 @@
+import { organizationKindLabel } from './labels';
 import { describe, it, expect } from "vitest";
 import {
   auditEventLabel,
@@ -358,5 +359,12 @@ describe("etiquetas de producto", () => {
       expect(conPunto("Universidad de Concepción")).toBe("Universidad de Concepción.");
       expect(conPunto("UdeC")).toBe("UdeC.");
     });
+  });
+});
+
+describe('organizationKindLabel · territorial (#469)', () => {
+  it('nombra la organización territorial, no la palabra cruda del catálogo', () => {
+    expect(organizationKindLabel('territorial')).toBe('Organización territorial');
+    expect(organizationKindLabel('territorial')).not.toBe('territorial');
   });
 });

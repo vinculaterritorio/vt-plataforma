@@ -12,7 +12,7 @@ import { Button } from '@vt/ui';
 import styles from './TopBar.module.css';
 import { useSession } from '@/contexts/SessionContext';
 import { logout } from '@/services/session';
-import { getRoleLabel } from '@/services/roles';
+import { getRoleWithKindLabel } from '@/services/roles';
 import { BuscadorGlobal } from './BuscadorGlobal';
 import { Marca } from './Marca';
 
@@ -98,7 +98,9 @@ export function TopBar({ onContextClick }: TopBarProps) {
    * catálogo, devuelve el id crudo en vez de inventarse una etiqueta: peor es
    * enseñar un nombre bonito para un rol que nadie definió.
    */
-  const etiquetaRol = ctx ? getRoleLabel(ctx.role) : '';
+  // Con el tipo de la organización: dos `gestor_regional` (Secretaría Técnica y
+  // organización territorial) no se distinguen por el rol (#469).
+  const etiquetaRol = ctx ? getRoleWithKindLabel(ctx.role, ctx.organizationKind) : '';
 
   const abrirContexto = () => {
     if (onContextClick) {

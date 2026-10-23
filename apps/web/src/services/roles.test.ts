@@ -1,3 +1,4 @@
+import { getRoleWithKindLabel } from './roles';
 import { describe, it, expect } from "vitest";
 import { getRoleLabel, ROLE_LABELS, canRegisterNeed, canManageCapabilities, canStructureNeed, canEditNeedDraft, canManageMemberships, canManageUnits, canReviewChallenge, canSeeMembershipsNav, canConvertNeed, rolesQueSePuedenDar, seConoceElTipo, TIPO_SIN_COMPROBAR, SIN_ROLES_QUE_DAR, puedeVerProcesosDeLaRegion, puedeVerCifrasDelTerritorio } from "./roles";
 
@@ -326,5 +327,15 @@ describe("puedeVerCifrasDelTerritorio — la entrada del agregado territorial (#
     [undefined, undefined],
   ])("%s en %s, sin plataforma: no", (rol, tipo) => {
     expect(puedeVerCifrasDelTerritorio(rol, tipo, false)).toBe(false);
+  });
+});
+
+describe('getRoleWithKindLabel (#469)', () => {
+  it('el rol se guarda igual y la pantalla dice además el tipo', () => {
+    expect(getRoleWithKindLabel('gestor_regional', 'territorial')).toBe(
+      'Gestor regional · Organización territorial',
+    );
+    expect(getRoleWithKindLabel('gestor_regional', 'operador')).toBe('Gestor regional · Operador');
+    expect(getRoleWithKindLabel('gestor_regional', undefined)).toBe('Gestor regional');
   });
 });

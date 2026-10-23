@@ -14,6 +14,7 @@
  * consume código público sería mudar de sitio decisiones de autorización.
  */
 export { ROLE_LABELS } from '@vt/contracts';
+import { organizationKindLabel } from './labels';
 import {
   ROLE_LABELS,
   TIPO_QUE_REGISTRA_NECESIDADES,
@@ -28,6 +29,21 @@ import {
  */
 export function getRoleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role;
+}
+
+/**
+ * El rol junto al tipo de su organización: «Gestor regional · Operador»,
+ * «Gestor regional · Organización territorial» (#469).
+ *
+ * El rol solo no distingue a quien registra brechas por el canal (gestor de una
+ * organización territorial) de la Secretaría Técnica (gestor de un operador):
+ * los dos son `gestor_regional`, y el catálogo sigue en tres roles a propósito.
+ * Lo que los separa es el tipo, y la pantalla lo dice. Sin tipo —un API
+ * anterior a #333— queda el rol solo, que es lo que había.
+ */
+export function getRoleWithKindLabel(role: string, organizationKind?: string | null): string {
+  const rol = getRoleLabel(role);
+  return organizationKind ? `${rol} · ${organizationKindLabel(organizationKind)}` : rol;
 }
 
 /**

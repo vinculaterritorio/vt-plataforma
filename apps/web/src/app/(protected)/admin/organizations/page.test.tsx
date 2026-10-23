@@ -60,6 +60,7 @@ vi.mock('@/services/labels', () => ({
       empresa: 'Empresa',
       estado: 'Estado',
       operador: 'Operador',
+      territorial: 'Organización territorial',
     };
     return labels[kind] || kind;
   },
@@ -90,6 +91,17 @@ describe('AdminOrganizationsPage', () => {
   it('incluye el componente de importación', () => {
     render(<PlatformOrganizationsPage />);
     expect(screen.getByTestId('importador')).toBeTruthy();
+  });
+
+  it('el alta ofrece la organización territorial con su etiqueta (#469)', () => {
+    render(<PlatformOrganizationsPage />);
+    const tipo = screen.getByLabelText('Tipo') as HTMLSelectElement;
+    const opciones = Array.from(tipo.options).map((o) => [o.value, o.textContent]);
+    expect(opciones).toContainEqual(['territorial', 'Organización territorial']);
+    // Los cinco del contrato, ni uno más: el rol no es un tipo.
+    expect(opciones.map(([v]) => v).sort()).toEqual(
+      ['empresa', 'estado', 'operador', 'territorial', 'universidad'],
+    );
   });
 
   it('tiene campo de búsqueda', () => {

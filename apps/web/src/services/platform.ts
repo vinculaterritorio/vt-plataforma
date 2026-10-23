@@ -9,6 +9,7 @@
  * `session.platformAdmin`, que lo resuelve el servidor en cada petición.
  */
 
+import type { TipoDeOrganizacion } from "@vt/contracts";
 import { apiClient } from "./api";
 import type { Session } from "./session";
 import type { OrganizationFicha } from "./organizations";
@@ -24,7 +25,7 @@ export interface PlatformPersonMembership {
   membershipId: string;
   organizationId: string;
   organizationName: string;
-  /** 'universidad' | 'empresa' | 'estado' | 'operador' — el tipo, no la organizacion. */
+  /** 'universidad' | 'empresa' | 'estado' | 'operador' | 'territorial' — el tipo, no la organizacion. */
   organizationKind: string;
   role: string;
 }
@@ -62,7 +63,8 @@ export function listOrganizations(): Promise<PlatformOrganization[]> {
 
 export function createOrganization(input: {
   legalName: string;
-  kind: "universidad" | "empresa" | "estado" | "operador";
+  /** Los tipos del contrato (`TIPOS_DE_ORGANIZACION`), territorial incluido (#469). */
+  kind: TipoDeOrganizacion;
   /**
    * Comuna oficial (CUT). OPCIONAL, y hasta el 19-09-2026 no estaba.
    *

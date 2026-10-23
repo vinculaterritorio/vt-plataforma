@@ -395,4 +395,41 @@ describe("C-16: platform_admin (HTTP real, PG real)", () => {
     );
     expect(resto.rows[0].n, "la limpieza dejó la organización o su bitácora").toBe(0);
   });
+
+  /*
+   * #469: el tipo `territorial` (0118) existe en la base y en el contrato, y el
+   * alta lo rechazaba porque el API llevaba su propia lista de cuatro. Sin esta
+   * alta, en producción nadie puede crear la organización que usa el canal.
+   */
+  it("(7b) alta de una organización territorial: 201 con su comuna; el tipo inventado sigue en 400", async () => {
+    const malo = await post("/admin/organizations", SID_MARIA, {
+      legalName: "Corporación Territorial de Prueba",
+      kind: "comunidad",
+    });
+    expect(malo.status).toBe(400);
+    expect(((await malo.json()) as { error: { message: string } }).error.message).toMatch(/territorial/);
+
+    const res = await post("/admin/organizations", SID_MARIA, {
+      legalName: "Corporación Territorial de Prueba",
+      kind: "territorial",
+      comunaCut: "16101",
+    });
+    expect(res.status, await res.clone().text()).toBe(201);
+    const creada = (await res.json()) as { organizationId: string; kind: string };
+    expect(creada.kind).toBe("territorial");
+    const fila = await migrator.query(`SELECT kind, comuna_cut FROM organization WHERE id = $1`, [
+      creada.organizationId,
+    ]);
+    expect(fila.rows[0]).toEqual({ kind: "territorial", comuna_cut: "16101" });
+
+    await migrator.query(`SELECT set_config('vt.organization_id', $1, false)`, [creada.organizationId]);
+    await migrator.query(`DELETE FROM audit_event WHERE organization_id = $1`, [creada.organizationId]);
+    await migrator.query(`DELETE FROM organization WHERE id = $1`, [creada.organizationId]);
+    const resto = await migrator.query(
+      `SELECT (SELECT count(*) FROM audit_event WHERE organization_id = $1)::int
+            + (SELECT count(*) FROM organization WHERE id = $1)::int AS n`,
+      [creada.organizationId],
+    );
+    expect(resto.rows[0].n, "la limpieza dejó la organización o su bitácora").toBe(0);
+  });
 });

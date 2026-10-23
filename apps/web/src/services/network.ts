@@ -12,7 +12,7 @@ import { apiClient } from "./api";
 export interface NodoRed {
   id: string;
   nombre: string;
-  /** 'universidad' | 'empresa' | 'estado' | 'operador' — el catálogo de kind. */
+  /** 'universidad' | 'empresa' | 'estado' | 'operador' | 'territorial' — el catálogo de kind. */
   kind: string;
   /** Dónde ESTÁ: la región de su domicilio. Es lo que sitúa su punto. */
   region: string | null;

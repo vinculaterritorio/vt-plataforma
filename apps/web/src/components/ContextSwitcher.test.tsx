@@ -165,3 +165,40 @@ describe('ContextSwitcher · administración de plataforma', () => {
     expect(screen.queryByRole('link', { name: 'directorio de personas', hidden: true })).toBeNull();
   });
 });
+
+describe('ContextSwitcher · el tipo junto al rol (#469)', () => {
+  it('dos gestor_regional se distinguen por el tipo: operador y organización territorial', async () => {
+    render(<ContextSwitcher onClose={() => {}} />);
+    await act(async () => {
+      resolver([
+        {
+          membershipId: 'm-st',
+          organizationId: 'o-st',
+          organizationName: 'Secretaría Técnica Ñuble',
+          organizationKind: 'operador',
+          role: 'gestor_regional',
+        },
+        {
+          membershipId: 'm-ct',
+          organizationId: 'o-ct',
+          organizationName: 'Corporación Territorial de Chillán',
+          organizationKind: 'territorial',
+          role: 'gestor_regional',
+        },
+      ]);
+    });
+    expect(
+      screen.getByRole('button', {
+        name: 'Secretaría Técnica Ñuble, Gestor regional · Operador',
+        hidden: true,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Corporación Territorial de Chillán, Gestor regional · Organización territorial',
+        hidden: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('Gestor regional · Organización territorial')).toBeTruthy();
+  });
+});

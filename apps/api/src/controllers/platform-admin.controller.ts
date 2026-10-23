@@ -332,7 +332,7 @@ export class PlatformAdminController {
         error: {
           code: "VT_VALIDATION_FAILED",
           message:
-            "El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.",
+            "El tipo debe ser universidad, empresa, estado, operador o territorial. No se inventan roles.",
           correlationId: cid(req),
         },
       });
@@ -547,7 +547,7 @@ export class PlatformAdminController {
     if ("kind" in body) {
       const v = String(body.kind ?? "").trim();
       if (!isOrgKind(v)) {
-        malo("El tipo debe ser universidad, empresa, estado u operador. No se inventan roles.");
+        malo("El tipo debe ser universidad, empresa, estado, operador o territorial. No se inventan roles.");
       }
       ficha.kind = v;
     }

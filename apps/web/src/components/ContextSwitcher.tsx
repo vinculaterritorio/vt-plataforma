@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { useSession } from '@/contexts/SessionContext';
 import { getContexts } from '@/services/session';
 import type { ContextOption } from '@/services/session';
-import { getRoleLabel } from '@/services/roles';
+import { getRoleWithKindLabel } from '@/services/roles';
 import styles from './ContextSwitcher.module.css';
 import { X } from 'lucide-react';
 import { Button } from '@vt/ui';
@@ -201,7 +201,7 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
             }`}
             onClick={() => handleActivate(ctx.membershipId)}
             disabled={loading}
-            aria-label={`${ctx.organizationName}, ${getRoleLabel(ctx.role)}`}
+            aria-label={`${ctx.organizationName}, ${getRoleWithKindLabel(ctx.role, ctx.organizationKind)}`}
             aria-pressed={
               session?.activeContext?.membershipId === ctx.membershipId
             }
@@ -210,7 +210,9 @@ export function ContextSwitcher({ onClose }: ContextSwitcherProps) {
               <div className={styles.optionName}>
                 {ctx.organizationName}
               </div>
-              <div className={styles.optionRole}>{getRoleLabel(ctx.role)}</div>
+              <div className={styles.optionRole}>
+                {getRoleWithKindLabel(ctx.role, ctx.organizationKind)}
+              </div>
               {ctx.ecosystemName && (
                 <div className={styles.optionEcosystem}>
                   {ctx.ecosystemName}

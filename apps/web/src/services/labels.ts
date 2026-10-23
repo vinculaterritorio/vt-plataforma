@@ -768,6 +768,10 @@ export const ORGANIZATION_KIND_LABEL: Record<string, string> = {
   empresa: "Empresa",
   estado: "Estado",
   operador: "Operador",
+  // 0118, #005: la organización del canal territorial. Su rol es gestor_regional,
+  // el mismo que el de la Secretaría Técnica (operador): lo que los distingue en
+  // pantalla es este tipo, no un rol nuevo (#469).
+  territorial: "Organización territorial",
 };
 
 export function organizationKindLabel(kind: string): string {

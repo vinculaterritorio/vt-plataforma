@@ -23,6 +23,7 @@ interface CtxDePrueba {
   membershipId: string;
   organizationId: string;
   organizationName: string;
+  organizationKind?: string;
   role: string;
 }
 
@@ -107,6 +108,17 @@ describe('el chip de contexto', () => {
       expect(screen.queryByText(id)).toBeNull();
       unmount();
     }
+  });
+
+  it('el chip dice el tipo junto al rol: el gestor territorial no se lee como la Secretaría Técnica (#469)', () => {
+    contexto = { ...conRol('gestor_regional'), organizationKind: 'territorial' };
+    const { unmount } = render(<TopBar />);
+    expect(screen.getByText('Gestor regional · Organización territorial')).toBeTruthy();
+    unmount();
+
+    contexto = { ...conRol('gestor_regional'), organizationKind: 'operador' };
+    render(<TopBar />);
+    expect(screen.getByText('Gestor regional · Operador')).toBeTruthy();
   });
 
   it('un rol fuera del catálogo se enseña crudo antes que inventarle nombre', () => {

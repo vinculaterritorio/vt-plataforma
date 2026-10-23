@@ -3,7 +3,13 @@
  */
 import { getPool } from "@vt/auth";
 import type { Tx } from "@vt/auth";
-import { DomainError, ErrorCodes } from "@vt/contracts";
+import {
+  DomainError,
+  ErrorCodes,
+  TIPOS_DE_ORGANIZACION,
+  esTipoDeOrganizacion,
+  type TipoDeOrganizacion,
+} from "@vt/contracts";
 import { isUuid } from "./membership.repository";
 
 export async function isPlatformAdmin(vtIdentityId: string): Promise<boolean> {
@@ -135,11 +141,17 @@ export async function otorgamientoPlataformaVivo(
   return (res.rowCount ?? 0) > 0;
 }
 
-export const ORG_KINDS =["universidad", "empresa", "estado", "operador"] as const;
-export type OrgKind = (typeof ORG_KINDS)[number];
+/*
+ * Los tipos que la administración puede dar de alta son los del contrato
+ * (`TIPOS_DE_ORGANIZACION`, el CHECK de organization.kind). Hasta el 23-10 esta
+ * lista era propia y se quedó en cuatro: la 0118 añadió `territorial` a la base
+ * y al contrato, y el alta lo rechazaba con 400 (#469).
+ */
+export const ORG_KINDS = TIPOS_DE_ORGANIZACION;
+export type OrgKind = TipoDeOrganizacion;
 
 export function isOrgKind(value: string): value is OrgKind {
-  return (ORG_KINDS as readonly string[]).includes(value);
+  return esTipoDeOrganizacion(value);
 }
 
 /** Una membresia vigente de la persona, con la organizacion resuelta. */
@@ -147,7 +159,7 @@ export interface PlatformPersonMembership {
   membershipId: string;
   organizationId: string;
   organizationName: string;
-  /** 'universidad' | 'empresa' | 'estado' | 'operador'. El TIPO, no la organizacion. */
+  /** 'universidad' | 'empresa' | 'estado' | 'operador' | 'territorial'. El TIPO, no la organizacion. */
   organizationKind: string;
   role: string;
 }
