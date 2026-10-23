@@ -48,7 +48,13 @@ import {
 
 export { FILAS_MAXIMAS, normalizarNombre, partirLinea, detectarSeparador };
 
-/** Los cuatro tipos que la base admite (CHECK `organization_kind_check`). */
+/**
+ * La base admite CINCO tipos desde la 0118 (`organization_kind_check`: los de
+ * aquí más `territorial`), y esta planilla sigue sin él a propósito (#469): el
+ * alta de una organización territorial es un acto de la administración de la
+ * plataforma, no una fila de planilla (specs/005-canal-territorial/contracts/
+ * carga.md, R7). Ningún contrato escrito exige `territorial` aquí.
+ */
 export const TIPOS = ["universidad", "empresa", "estado", "operador"] as const;
 export type TipoOrganizacion = (typeof TIPOS)[number];
 
