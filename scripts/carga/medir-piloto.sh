@@ -18,6 +18,11 @@
 #   5. scripts/medir-latencias.mjs con la carga del piloto: 21 concurrentes,
 #      una por comuna, 105 peticiones por clase.
 #
+#   VT_CARGA_MODO=capacidad (#468): 5× el pico del piloto, 105 concurrentes y 525
+#   peticiones por clase, con las lecturas repartidas entre 22 identidades (UNACH
+#   y los 21 gestores del corpus): el límite es por identidad, y con una sola la
+#   prueba mediría el limitador en vez del servidor.
+#
 # No toca `vt`, `vt_dev` ni producción. Sale con lo que salga la medición.
 set -euo pipefail
 
@@ -26,8 +31,14 @@ cd "$RAIZ"
 
 BASE="vt_e2e_mr_carga_$(date +%Y%m%d_%H%M%S)_$$"
 PUERTO="${VT_CARGA_API_PORT:-3201}"
-CONCURRENCIA="${VT_CARGA_CONCURRENCIA:-21}"
-PETICIONES="${VT_CARGA_N:-105}"
+MODO="${VT_CARGA_MODO:-piloto}"
+if [ "$MODO" = "capacidad" ]; then
+  CONCURRENCIA="${VT_CARGA_CONCURRENCIA:-105}"
+  PETICIONES="${VT_CARGA_N:-525}"
+else
+  CONCURRENCIA="${VT_CARGA_CONCURRENCIA:-21}"
+  PETICIONES="${VT_CARGA_N:-105}"
+fi
 REGISTRO="$(mktemp -t vt-carga-api.XXXXXX.log)"
 API_PID=""
 
@@ -77,8 +88,17 @@ echo "▸ sesiones"
 acunar() { (cd apps/api && env $ENTORNO pnpm exec tsx src/tools/acunar-sesion.cli.ts "$@" 2>/dev/null); }
 SID_LECTURA="$(acunar "$MARIA" "$UNACH")"
 SID_ESCRITURA="$(acunar "$RODRIGO" "$AGRICOLA")"
+SIDS=""
+if [ "$MODO" = "capacidad" ]; then
+  SIDS="$SID_LECTURA"
+  while IFS='|' read -r identidad organizacion; do
+    SIDS="${SIDS},$(acunar "$identidad" "$organizacion")"
+  done < <(docker exec vt_postgres psql -U postgres -d "$BASE" -At -c \
+    "SELECT m.vt_identity_id, m.organization_id FROM membership m JOIN organization o ON o.id = m.organization_id WHERE o.legal_name LIKE 'Territorial de carga — %' ORDER BY o.legal_name")
+  echo "  $(echo "$SIDS" | tr ',' '\n' | grep -c .) sesiones de lectura"
+fi
 
-echo "▸ medición: ${PETICIONES} peticiones por clase, ${CONCURRENCIA} concurrentes"
-VT_MEDIR_BASE="http://localhost:${PUERTO}" VT_MEDIR_SID="$SID_LECTURA" VT_MEDIR_SID_ESCRITURA="$SID_ESCRITURA" \
+echo "▸ medición ($MODO): ${PETICIONES} peticiones por clase, ${CONCURRENCIA} concurrentes"
+VT_MEDIR_SIDS="$SIDS" VT_MEDIR_BASE="http://localhost:${PUERTO}" VT_MEDIR_SID="$SID_LECTURA" VT_MEDIR_SID_ESCRITURA="$SID_ESCRITURA" \
   VT_MEDIR_N="$PETICIONES" VT_MEDIR_CONCURRENCIA="$CONCURRENCIA" \
   node scripts/medir-latencias.mjs --escribir-de-verdad

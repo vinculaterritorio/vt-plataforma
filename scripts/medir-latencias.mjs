@@ -49,6 +49,15 @@ const SID = process.env.VT_MEDIR_SID ?? "";
  * sesión la clase no medía nunca: todo era error y quedaba NO MEDIDO.
  */
 const SID_ESCRITURA = process.env.VT_MEDIR_SID_ESCRITURA ?? "";
+/*
+ * Varias sesiones de lectura, separadas por coma (#468). El límite es POR
+ * IDENTIDAD: con una sola, una prueba de capacidad mide el limitador y no el
+ * servidor. Cien personas son cien identidades; las lecturas se reparten entre
+ * las sesiones en turno rotativo. Sin la variable, la sesión de VT_MEDIR_SID.
+ */
+const SIDS_LECTURA = (process.env.VT_MEDIR_SIDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+let turno = 0;
+const sesionDeLectura = () => (SIDS_LECTURA.length ? SIDS_LECTURA[turno++ % SIDS_LECTURA.length] : SID);
 const PETICIONES = Number(process.env.VT_MEDIR_N ?? 60);
 const CONCURRENCIA = Number(process.env.VT_MEDIR_CONCURRENCIA ?? 6);
 const PRODUCCION = "plataforma.vinculaterritorio.cl";
@@ -79,7 +88,7 @@ async function unaPeticion(clase) {
     const r = await fetch(`${BASE}${clase.ruta}`, {
       method: clase.metodo,
       headers: {
-        cookie: `vt_sid=${clase.escritura ? SID_ESCRITURA : SID}`,
+        cookie: `vt_sid=${clase.escritura ? SID_ESCRITURA : sesionDeLectura()}`,
         ...(clase.cuerpo ? { "content-type": "application/json" } : {}),
       },
       body: clase.cuerpo ? JSON.stringify(clase.cuerpo()) : undefined,
@@ -142,6 +151,7 @@ async function principal() {
   console.log("════ Latencias, percentil 95 ════");
   console.log(`  destino     : ${BASE}`);
   console.log(`  baseline    : ${PETICIONES} peticiones por clase, ${CONCURRENCIA} concurrentes`);
+  console.log(`  sesiones    : ${SIDS_LECTURA.length || 1} de lectura${SID_ESCRITURA ? ", 1 de escritura" : ""}`);
   console.log("");
 
   if (!SID) {

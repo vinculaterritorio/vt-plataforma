@@ -82,3 +82,21 @@ test("las escrituras van con su propia sesión y un cuerpo que el alta acepta (#
     servidor.close();
   }
 });
+
+test("las lecturas se reparten entre las sesiones de VT_MEDIR_SIDS (#468)", async () => {
+  const vistas = new Set();
+  const servidor = createServer((req, res) => {
+    if (req.method === "GET") vistas.add(String(req.headers.cookie));
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end("[]");
+  });
+  await new Promise((ok) => servidor.listen(0, "127.0.0.1", ok));
+  const { port } = servidor.address();
+  try {
+    const { salida } = await correr(`http://127.0.0.1:${port}`, { env: { VT_MEDIR_SIDS: "sid-a,sid-b,sid-c" } });
+    assert.match(salida, /sesiones {4}: 3 de lectura/);
+    assert.deepEqual([...vistas].sort(), ["vt_sid=sid-a", "vt_sid=sid-b", "vt_sid=sid-c"]);
+  } finally {
+    servidor.close();
+  }
+});
