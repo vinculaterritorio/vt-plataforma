@@ -258,6 +258,45 @@ describe("#005: formulario del canal territorial (HTTP real, PG real)", () => {
       expect(fila!.origin).toBe("canal_formulario");
     });
 
+    it("A2b · el cuerpo no fija la procedencia ni la visibilidad vigente; el deseo sí viaja y queda como nota (FR-003, FR-006)", async () => {
+      // Territorial que pide pasar por plataforma y nacer pública.
+      const delCanal = await postNeeds(SID_TERRITORIAL, {
+        title: `${RUN} cuerpo que manda procedencia`,
+        description: "texto",
+        communeCut: CUT_CHILLAN,
+        sectorCode: SECTOR_DEL_CASO,
+        contactEmail: CORREO_DEL_CASO,
+        beneficiaryKind: "personas",
+        urgency: "media",
+        consent: true,
+        origin: "plataforma",
+        visibility: "public",
+        desiredVisibility: "ecosystem",
+      });
+      expect(delCanal.status, await delCanal.clone().text()).toBe(201);
+      const idCanal = ((await delCanal.json()) as { id: string }).id;
+      creadas.push({ org: ORG_TERRITORIAL_CHILLAN, id: idCanal });
+      const filaCanal = await filaEnBase(ORG_TERRITORIAL_CHILLAN, idCanal);
+      expect(filaCanal!.origin, "la procedencia la fija la sesión").toBe("canal_formulario");
+      expect(filaCanal!.visibility, "la vigente no la fija el cuerpo").toBe("private");
+      expect(filaCanal!.desired_visibility, "el deseo sí viaja, como nota").toBe("ecosystem");
+
+      // Empresa que pide pasar por el canal y nacer pública.
+      const deEmpresa = await postNeeds(SID_EMPRESA, {
+        title: `${RUN} empresa que manda procedencia`,
+        description: "texto",
+        communeCut: CUT_CHILLAN,
+        origin: "canal_formulario",
+        visibility: "public",
+      });
+      expect(deEmpresa.status, await deEmpresa.clone().text()).toBe(201);
+      const idEmpresa = ((await deEmpresa.json()) as { id: string }).id;
+      creadas.push({ org: ORG_AGRICOLA_LAS_VEGAS, id: idEmpresa });
+      const filaEmpresa = await filaEnBase(ORG_AGRICOLA_LAS_VEGAS, idEmpresa);
+      expect(filaEmpresa!.origin).toBe("plataforma");
+      expect(filaEmpresa!.visibility).toBe("private");
+    });
+
     it("A3 · el texto original se conserva verbatim, byte a byte (SC-002)", async () => {
       const res = await postNeeds(SID_TERRITORIAL, {
         title: `${RUN} verbatim`,
