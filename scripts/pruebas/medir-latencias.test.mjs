@@ -9,10 +9,10 @@ import { fileURLToPath } from "node:url";
 
 const GUION = fileURLToPath(new URL("../medir-latencias.mjs", import.meta.url));
 
-function correr(base) {
+function correr(base, { args = [], env = {} } = {}) {
   return new Promise((ok) => {
-    const hijo = spawn(process.execPath, [GUION], {
-      env: { ...process.env, VT_MEDIR_BASE: base, VT_MEDIR_SID: "sid-de-prueba", VT_MEDIR_N: "30", VT_MEDIR_CONCURRENCIA: "6" },
+    const hijo = spawn(process.execPath, [GUION, ...args], {
+      env: { ...process.env, VT_MEDIR_BASE: base, VT_MEDIR_SID: "sid-de-prueba", VT_MEDIR_N: "30", VT_MEDIR_CONCURRENCIA: "6", ...env },
     });
     let salida = "";
     hijo.stdout.on("data", (d) => (salida += d));
@@ -39,6 +39,45 @@ test("un 429 con Retry-After se espera y se repite: la clase se mide entera", as
     const { salida } = await correr(`http://127.0.0.1:${port}`);
     assert.match(salida, /✓ lecturas \(perf-1\): p95 \d+ ms · umbral 2000 ms · 30 muestras/);
     assert.match(salida, /6 petición\(es\) esperaron al límite por identidad/);
+  } finally {
+    servidor.close();
+  }
+});
+
+test("las escrituras van con su propia sesión y un cuerpo que el alta acepta (#463)", async () => {
+  let cuerposMalos = 0;
+  const servidor = createServer((req, res) => {
+    if (req.method !== "POST") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end("[]");
+    }
+    let cuerpo = "";
+    req.on("data", (d) => (cuerpo += d));
+    req.on("end", () => {
+      // Como el API: sólo quien puede registrar necesidades escribe.
+      if (!String(req.headers.cookie).includes("vt_sid=sid-que-escribe")) {
+        res.writeHead(403, { "content-type": "application/json" });
+        return res.end("{}");
+      }
+      const leido = JSON.parse(cuerpo || "{}");
+      if (typeof leido.description !== "string" || leido.description === "") cuerposMalos++;
+      res.writeHead(201, { "content-type": "application/json" });
+      res.end("{}");
+    });
+  });
+  await new Promise((ok) => servidor.listen(0, "127.0.0.1", ok));
+  const { port } = servidor.address();
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    const sinSesion = await correr(base, { args: ["--escribir-de-verdad"] });
+    assert.match(sinSesion.salida, /escrituras \(perf-2\): NO MEDIDO — sin VT_MEDIR_SID_ESCRITURA/);
+
+    const conSesion = await correr(base, {
+      args: ["--escribir-de-verdad"],
+      env: { VT_MEDIR_SID_ESCRITURA: "sid-que-escribe" },
+    });
+    assert.match(conSesion.salida, /✓ escrituras \(perf-2\): p95 \d+ ms · umbral 2500 ms · 30 muestras/);
+    assert.equal(cuerposMalos, 0, "el cuerpo del alta lleva description");
   } finally {
     servidor.close();
   }

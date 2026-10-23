@@ -42,6 +42,13 @@ import { percentil, veredicto } from "./percentiles.mjs";
 
 const BASE = process.env.VT_MEDIR_BASE ?? "http://localhost:3001";
 const SID = process.env.VT_MEDIR_SID ?? "";
+/*
+ * Las escrituras van con OTRA sesión (#463): el alta de necesidades es del
+ * representante empresarial (o de la territorial, por el canal), y la sesión de
+ * lectura —una gestora universitaria— recibe 403 en cada POST. Con la misma
+ * sesión la clase no medía nunca: todo era error y quedaba NO MEDIDO.
+ */
+const SID_ESCRITURA = process.env.VT_MEDIR_SID_ESCRITURA ?? "";
 const PETICIONES = Number(process.env.VT_MEDIR_N ?? 60);
 const CONCURRENCIA = Number(process.env.VT_MEDIR_CONCURRENCIA ?? 6);
 const PRODUCCION = "plataforma.vinculaterritorio.cl";
@@ -55,7 +62,7 @@ const CLASES = [
   { id: "perf-1", nombre: "lecturas · desafíos", umbralMs: 2000, metodo: "GET", ruta: "/api/v1/challenges?limit=20" },
   { id: "perf-3", nombre: "búsqueda", umbralMs: 3000, metodo: "GET", ruta: "/api/v1/search?q=universidad" },
   { id: "perf-5", nombre: "tablero", umbralMs: 5000, metodo: "GET", ruta: "/api/v1/indicators/snapshot" },
-  { id: "perf-2", nombre: "escrituras", umbralMs: 2500, metodo: "POST", ruta: "/api/v1/needs", cuerpo: () => ({ title: `Medición de latencia ${Date.now()}`, originalText: "Fila sintética creada por scripts/medir-latencias.mjs" }) },
+  { id: "perf-2", nombre: "escrituras", umbralMs: 2500, metodo: "POST", ruta: "/api/v1/needs", escritura: true, cuerpo: () => ({ title: `Medición de latencia ${Date.now()}`, description: "Fila sintética creada por scripts/medir-latencias.mjs" }) },
 ];
 
 const linea = (icono, texto) => console.log(`${icono} ${texto}`);
@@ -69,7 +76,7 @@ async function unaPeticion(clase) {
     const r = await fetch(`${BASE}${clase.ruta}`, {
       method: clase.metodo,
       headers: {
-        cookie: `vt_sid=${SID}`,
+        cookie: `vt_sid=${clase.escritura ? SID_ESCRITURA : SID}`,
         ...(clase.cuerpo ? { "content-type": "application/json" } : {}),
       },
       body: clase.cuerpo ? JSON.stringify(clase.cuerpo()) : undefined,
@@ -142,6 +149,11 @@ async function principal() {
 
   let fallos = 0;
   for (const clase of CLASES) {
+    if (clase.escritura && !SID_ESCRITURA && !esProduccion && escribirDeVerdad) {
+      linea("~", `${clase.nombre} (${clase.id}): NO MEDIDO — sin VT_MEDIR_SID_ESCRITURA.`);
+      console.log("  Las escrituras necesitan la sesión de quien puede escribirlas (un representante empresarial).");
+      continue;
+    }
     if (clase.metodo !== "GET" && (esProduccion || !escribirDeVerdad)) {
       linea("~", `${clase.nombre} (${clase.id}): NO MEDIDO — crea filas.`);
       console.log(
