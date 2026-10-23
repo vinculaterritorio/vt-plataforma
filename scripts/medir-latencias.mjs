@@ -60,6 +60,9 @@ const CLASES = [
   // (#462): necesidades y desafíos de su organización, con RLS por medio.
   { id: "perf-1", nombre: "lecturas · necesidades", umbralMs: 2000, metodo: "GET", ruta: "/api/v1/needs?limit=20" },
   { id: "perf-1", nombre: "lecturas · desafíos", umbralMs: 2000, metodo: "GET", ruta: "/api/v1/challenges?limit=20" },
+  // La cola de quien valida el canal (UNACH en el piloto): devuelve TODOS los
+  // borradores pendientes, sin paginar. Es la lectura más pesada del piloto.
+  { id: "perf-1", nombre: "lecturas · cola del canal", umbralMs: 2000, metodo: "GET", ruta: "/api/v1/canal-territorial/borradores" },
   { id: "perf-3", nombre: "búsqueda", umbralMs: 3000, metodo: "GET", ruta: "/api/v1/search?q=universidad" },
   { id: "perf-5", nombre: "tablero", umbralMs: 5000, metodo: "GET", ruta: "/api/v1/indicators/snapshot" },
   { id: "perf-2", nombre: "escrituras", umbralMs: 2500, metodo: "POST", ruta: "/api/v1/needs", escritura: true, cuerpo: () => ({ title: `Medición de latencia ${Date.now()}`, description: "Fila sintética creada por scripts/medir-latencias.mjs" }) },
