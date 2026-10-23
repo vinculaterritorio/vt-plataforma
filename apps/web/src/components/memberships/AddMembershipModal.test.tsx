@@ -85,6 +85,9 @@ describe('AddMembershipModal · el rol que se ofrece es el del tipo de la organi
     ['universidad', 'Gestor institucional'],
     ['operador', 'Gestor regional'],
     ['estado', 'Gestor regional'],
+    // 0118 (#005, #469): la organización territorial recibe el MISMO rol que la
+    // Secretaría Técnica; lo que la distingue es el tipo, no un rol nuevo.
+    ['territorial', 'Gestor regional'],
   ])('en una organización de tipo %s: sólo %s', (tipo, rol) => {
     render(
       <AddMembershipModal

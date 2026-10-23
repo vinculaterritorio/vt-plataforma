@@ -17,7 +17,10 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { TopBar, inicialesDe } from './TopBar';
+
+expect.extend(toHaveNoViolations);
 
 interface CtxDePrueba {
   membershipId: string;
@@ -119,6 +122,12 @@ describe('el chip de contexto', () => {
     contexto = { ...conRol('gestor_regional'), organizationKind: 'operador' };
     render(<TopBar />);
     expect(screen.getByText('Gestor regional · Operador')).toBeTruthy();
+  });
+
+  it('axe sin violaciones con el tipo junto al rol (#469)', async () => {
+    contexto = { ...conRol('gestor_regional'), organizationKind: 'territorial' };
+    const { container } = render(<TopBar />);
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('un rol fuera del catálogo se enseña crudo antes que inventarle nombre', () => {

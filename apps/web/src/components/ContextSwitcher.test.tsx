@@ -8,8 +8,11 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
+import { axe, toHaveNoViolations } from 'jest-axe';
 import { ContextSwitcher } from './ContextSwitcher';
 import type { ContextOption } from '@/services/session';
+
+expect.extend(toHaveNoViolations);
 
 const sesion = { platformAdmin: false, activeContext: null };
 
@@ -200,5 +203,28 @@ describe('ContextSwitcher · el tipo junto al rol (#469)', () => {
       }),
     ).toBeTruthy();
     expect(screen.getByText('Gestor regional · Organización territorial')).toBeTruthy();
+  });
+
+  it('axe sin violaciones con el tipo junto al rol en cada opción (#469)', async () => {
+    const { container } = render(<ContextSwitcher onClose={() => {}} />);
+    await act(async () => {
+      resolver([
+        {
+          membershipId: 'm-st',
+          organizationId: 'o-st',
+          organizationName: 'Secretaría Técnica Ñuble',
+          organizationKind: 'operador',
+          role: 'gestor_regional',
+        } as ContextOption,
+        {
+          membershipId: 'm-ct',
+          organizationId: 'o-ct',
+          organizationName: 'Corporación Territorial de Chillán',
+          organizationKind: 'territorial',
+          role: 'gestor_regional',
+        } as ContextOption,
+      ]);
+    });
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
