@@ -77,7 +77,7 @@ description: "Task list for the diagnóstico pyme feature (cuestionario de empre
 ## Phase 5: Polish & Cross-Cutting Concerns
 
 - [x] T011 Revisión de textos de la UI: el bloque enuncia que guardar no publica y quién ve el borrador (constitución IV), en el tono de `NeedForm.tsx:285-287`.
-- [ ] T012 `pnpm preflight` LISTO y suites de la web en verde (una a la vez, candado); recorrido humano de los cuatro criterios SC-001…SC-004 con dos perfiles distintos (predio y empresa grande).
+- [x] T012 `pnpm preflight` LISTO y suites de la web en verde (una a la vez, candado); recorrido humano de los cuatro criterios SC-001…SC-004 con dos perfiles distintos (predio y empresa grande).
 
 ## Dependencies & Execution Order
 

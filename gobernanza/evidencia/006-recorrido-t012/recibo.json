@@ -1,0 +1,39 @@
+{
+  "pasos": [
+    {
+      "nombre": "SC-002 · el borrador del predio se lee en sus palabras",
+      "ok": true,
+      "detalle": "Qué produce o vende: Un predio: dos hectáreas de hortalizas para la feria · A quién vende hoy y a quién no llega: Sólo a la feria de Chillán; no llego a mayoristas · Resultado que busca: Vender la cosecha entera en la comuna"
+    },
+    {
+      "nombre": "SC-001 · un predio y una empresa grande no terminan en el mismo párrafo",
+      "ok": true,
+      "detalle": "Qué produce o vende: Planta procesadora con tres líneas de envasado · A quién vende hoy y a quién no llega: Exporto a tres países; no vendo en línea · Resultado que busca: Abrir canal digital en un año"
+    },
+    {
+      "nombre": "SC-003a · el objetivo se pre-rellena con su «resultado que busca», editable",
+      "ok": true,
+      "detalle": "Abrir canal digital en un año"
+    },
+    {
+      "nombre": "SC-003b · convertir no publica: el desafío nace en borrador",
+      "ok": true,
+      "detalle": null
+    },
+    {
+      "nombre": "SC-004 · la universidad de la región lee la necesidad convertida",
+      "ok": false,
+      "detalle": "status=404"
+    },
+    {
+      "nombre": "SC-004 · la universidad de la región lee la necesidad convertida (tras declarar la región en ambas fichas)",
+      "ok": true,
+      "detalle": "status=200; la política 0093 exige organization.region declarada y coincidente"
+    }
+  ],
+  "medidas": {
+    "needPredio": "88070367-5a4f-42c7-b175-eace909f3c1a",
+    "needEmpresaGrande": "7696be49-e0f9-40c3-ae23-bd4578460e28",
+    "regionDeclaradaPor": "la administración (PATCH /admin/organizations, región Ñuble en ambas fichas)"
+  }
+}

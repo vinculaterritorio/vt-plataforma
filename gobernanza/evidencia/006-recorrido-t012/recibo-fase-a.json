@@ -1,0 +1,26 @@
+{
+  "pasos": [
+    {
+      "nombre": "la empresa de Ñuble ya estaba dada de alta (corrida anterior)",
+      "ok": true,
+      "detalle": "536e6b0f-227a-4cde-982c-a342484bfa25"
+    },
+    {
+      "nombre": "la organización nueva responde en el API",
+      "ok": true,
+      "detalle": "536e6b0f-227a-4cde-982c-a342484bfa25"
+    },
+    {
+      "nombre": "para la empresa, el diálogo ofrece sólo el rol de su tipo",
+      "ok": true,
+      "detalle": "[{\"value\":\"representante_empresarial\",\"texto\":\"Representante empresarial\"}]"
+    },
+    {
+      "nombre": "la membresía de Rodrigo quedó asignada",
+      "ok": true,
+      "detalle": null
+    }
+  ],
+  "organizationId": "536e6b0f-227a-4cde-982c-a342484bfa25",
+  "orgUniversidad": "00000000-0000-4000-8000-000000000001"
+}
