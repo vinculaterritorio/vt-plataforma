@@ -616,7 +616,7 @@ describe('#337 · si el último contexto ya no está disponible no se abre ningu
     // La otra de la misma organización se ofrece; la revocada, no. Se espera
     // a que la lista esté antes de afirmar lo que NO trae.
     const laOtra = await within(dialogo).findByRole('button', {
-      name: 'Universidad Adventista de Chile, Representante empresarial',
+      name: 'Universidad Adventista de Chile, Representante empresarial · Universidad',
     });
     expect(within(dialogo).queryByRole('button', { name: /Gestor institucional/ })).toBeNull();
     fireEvent.click(laOtra);
@@ -1023,7 +1023,7 @@ describe('#337 · si la persona elige a mano mientras se abre el último, manda 
     });
     fireEvent.click(
       await within(dialogo).findByRole('button', {
-        name: 'Universidad Adventista de Chile, Representante empresarial',
+        name: 'Universidad Adventista de Chile, Representante empresarial · Universidad',
       }),
     );
     expect(await screen.findByRole('heading', { level: 1, name: /como representante_empresarial$/ })).toBeDefined();

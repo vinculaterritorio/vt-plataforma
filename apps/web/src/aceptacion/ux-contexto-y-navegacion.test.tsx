@@ -118,7 +118,9 @@ describe('VT-UX-IAM-001 · contexto activo visible y sin confusión entre organi
       name: /Contexto activo: Agrícola Las Vegas Ltda\., Representante empresarial/,
     });
     expect(within(chip).getByText('Agrícola Las Vegas Ltda.')).toBeDefined();
-    expect(within(chip).getByText('Representante empresarial')).toBeDefined();
+    // Con el tipo de la organización desde #469: el rol solo no distingue a
+    // dos gestor_regional de tipos distintos.
+    expect(within(chip).getByText('Representante empresarial · Empresa')).toBeDefined();
     // Un id de rol snake_case sería una fuga del modelo: se prohíbe en pantalla.
     expect(chip.textContent).not.toMatch(/representante_empresarial/);
   });
@@ -188,11 +190,11 @@ describe('VT-UX-CTX-001 · selector de contexto con múltiples ámbitos', () => 
     render(<ContextSwitcher onClose={() => {}} />);
 
     const universidad = await screen.findByRole('button', {
-      name: 'Universidad Adventista de Chile, Gestor institucional',
+      name: 'Universidad Adventista de Chile, Gestor institucional · Universidad',
       hidden: true,
     });
     const empresa = await screen.findByRole('button', {
-      name: 'Agrícola Las Vegas Ltda., Representante empresarial',
+      name: 'Agrícola Las Vegas Ltda., Representante empresarial · Empresa',
       hidden: true,
     });
 
@@ -207,7 +209,7 @@ describe('VT-UX-CTX-001 · selector de contexto con múltiples ámbitos', () => 
     render(<ContextSwitcher onClose={() => {}} />);
 
     const universidad = await screen.findByRole('button', {
-      name: 'Universidad Adventista de Chile, Gestor institucional',
+      name: 'Universidad Adventista de Chile, Gestor institucional · Universidad',
       hidden: true,
     });
     fireEvent.click(universidad);
@@ -261,21 +263,21 @@ describe('VT-UX-CTX-002 · diferenciar contextos organizacionales o regionales',
     render(<ContextSwitcher onClose={() => {}} />);
 
     const regional = await screen.findByRole('button', {
-      name: 'Secretaría Técnica de Ñuble, Gestor regional',
+      name: 'Secretaría Técnica de Ñuble, Gestor regional · Operador',
       hidden: true,
     });
     const empresarial = await screen.findByRole('button', {
-      name: 'Agrícola Las Vegas Ltda., Representante empresarial',
+      name: 'Agrícola Las Vegas Ltda., Representante empresarial · Empresa',
       hidden: true,
     });
 
     // Nombres accesibles distintos: con lector de pantalla no hay ambigüedad.
     expect(regional.getAttribute('aria-label')).not.toBe(empresarial.getAttribute('aria-label'));
     // Y a la vista: cada opción dice su organización y su función.
-    expect(within(regional).getByText('Gestor regional')).toBeDefined();
-    expect(within(empresarial).getByText('Representante empresarial')).toBeDefined();
+    expect(within(regional).getByText('Gestor regional · Operador')).toBeDefined();
+    expect(within(empresarial).getByText('Representante empresarial · Empresa')).toBeDefined();
     expect(
-      within(regional).queryByText('Representante empresarial'),
+      within(regional).queryByText(/Representante empresarial/),
       'las funciones se mezclan entre opciones',
     ).toBeNull();
   });
@@ -285,7 +287,7 @@ describe('VT-UX-CTX-002 · diferenciar contextos organizacionales o regionales',
     render(<ContextSwitcher onClose={() => {}} />);
 
     const regional = await screen.findByRole('button', {
-      name: 'Secretaría Técnica de Ñuble, Gestor regional',
+      name: 'Secretaría Técnica de Ñuble, Gestor regional · Operador',
       hidden: true,
     });
     expect(within(regional).getByText('Ecosistema Ñuble')).toBeDefined();
