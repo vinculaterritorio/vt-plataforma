@@ -20,15 +20,30 @@ import {
   type TerritorialIndicatorCell,
   type TerritorialIndicators,
 } from '@/services/cifrasDelTerritorio';
+import { getComparison, type Comparison } from '@/services/indicator-catalog';
 
 expect.extend(toHaveNoViolations);
 
 vi.mock('@/services/cifrasDelTerritorio', () => ({ obtenerCifrasDelTerritorio: vi.fn() }));
+vi.mock('@/services/indicator-catalog', () => ({ getComparison: vi.fn() }));
 
 let claveDeContexto = 'm-1';
 vi.mock('@/contexts/clave-de-contexto', () => ({ useClaveDeContexto: () => claveDeContexto }));
 
 const pedir = vi.mocked(obtenerCifrasDelTerritorio);
+const comparar = vi.mocked(getComparison);
+
+// Con el tipo del servicio: un fixture con su propio tipo, más ancho
+// (`value: number | null`), dejaba de compilar sin que la prueba lo notara.
+const comparacionVacia: Comparison = {
+  code: 'M-03',
+  periodStart: '2026-09-01',
+  periodEnd: '2026-10-31',
+  rows: [],
+  hiddenBySmallN: 0,
+  ranked: false,
+  threshold: 5,
+};
 
 const AVISO = 'Fórmulas en propuesta (P-03): no es un resultado atribuible.';
 
@@ -74,6 +89,7 @@ const error = (status: number, message: string, code?: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   claveDeContexto = 'm-1';
+  comparar.mockResolvedValue(comparacionVacia);
 });
 
 describe('CifrasDelTerritorio — la tabla', () => {
@@ -255,7 +271,103 @@ describe('CifrasDelTerritorio — teclado y axe', () => {
     pedir.mockResolvedValue(datos({ celdas: [] }));
     const b = render(<CifrasDelTerritorio />);
     await screen.findByRole('heading', { name: /Todavía no hay cifras/ });
+    await screen.findByText(/No hay mediciones que se puedan mostrar/);
     expect(await axe(b.container)).toHaveNoViolations();
+  });
+});
+
+describe('comparación entre organizaciones (#424)', () => {
+  const bloque = async () =>
+    (await screen.findByRole('heading', { name: /Comparación entre organizaciones/ })).closest('section')!;
+
+  it('pide la comparación del primer indicador y pinta la fila', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockResolvedValue({
+      ...comparacionVacia,
+      rows: [{ organizationId: 'o-1', organizationName: 'Agrícola Las Vegas', value: 3, sampleSize: 6 }],
+    });
+    render(<CifrasDelTerritorio />);
+    expect(await screen.findByText('Agrícola Las Vegas: 3')).not.toBeNull();
+    expect(comparar).toHaveBeenCalledWith('M-03', '2026-09-01', '2026-10-31');
+  });
+
+  it('sin filas no dibuja un cero', async () => {
+    pedir.mockResolvedValue(datos());
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(await within(zona).findByText(/No hay mediciones que se puedan mostrar/)).not.toBeNull();
+    expect(within(zona).queryByText('0')).toBeNull();
+  });
+
+  // Rama DEFENSIVA, inalcanzable hoy: indicator_measurement.value es NOT NULL
+  // (0015) y el API hace Number(r.value). Esta prueba vigila que un null futuro
+  // no se pinte como 0; no cubre un caso que llegue hoy (CONTRA, 27-10-2026).
+  it('un valor ausente se lee «sin dato»', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockResolvedValue({
+      ...comparacionVacia,
+      // El tipo dice `number` porque es lo que llega: el null se fuerza a propósito.
+      rows: [{ organizationId: 'o-1', organizationName: 'Cooperativa', value: null as unknown as number, sampleSize: null }],
+    });
+    render(<CifrasDelTerritorio />);
+    const fila = await screen.findByText(/Cooperativa: sin dato/);
+    expect(fila.textContent).not.toMatch(/:\s*0$/);
+  });
+
+  it('un 403 muestra el aviso de quien no observa y no un cero', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockRejectedValue(error(403, 'No.', 'VT_AUTH_FORBIDDEN'));
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(await within(zona).findByText(/gobierno regional que observa su región/)).not.toBeNull();
+    expect(within(zona).queryByText('0')).toBeNull();
+  });
+
+  it('sin contexto, VT_CONTEXT_INVALID no inventa cifras', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockRejectedValue(error(403, 'Elige una organización.', 'VT_CONTEXT_INVALID'));
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(await within(zona).findByText(/Elige un contexto de trabajo/)).not.toBeNull();
+    expect(within(zona).queryByText('0')).toBeNull();
+    expect(within(zona).queryByText('Agrícola Las Vegas: 3')).toBeNull();
+  });
+
+  // CONTRA de la integración (27-10-2026): el API devuelve una fila por
+  // medición. Con dos meses, la misma organización salía dos veces, idéntica y
+  // con la misma `key`.
+  it('la misma organización en dos periodos son dos filas que se distinguen', async () => {
+    const consola = vi.spyOn(console, 'error').mockImplementation(() => {});
+    pedir.mockResolvedValue(datos());
+    comparar.mockResolvedValue({
+      ...comparacionVacia,
+      rows: [
+        { organizationId: 'o-1', organizationName: 'Agrícola Las Vegas', periodStart: '2026-09-01', periodEnd: '2026-09-30', value: 3, sampleSize: 6 },
+        { organizationId: 'o-1', organizationName: 'Agrícola Las Vegas', periodStart: '2026-10-01', periodEnd: '2026-10-31', value: 5, sampleSize: 6 },
+      ],
+    });
+    render(<CifrasDelTerritorio />);
+    expect(await screen.findByText('Agrícola Las Vegas · 2026-09-01 a 2026-09-30: 3')).not.toBeNull();
+    expect(screen.getByText('Agrícola Las Vegas · 2026-10-01 a 2026-10-31: 5')).not.toBeNull();
+    const repetida = consola.mock.calls.some((c) => String(c[0]).includes('same key'));
+    consola.mockRestore();
+    expect(repetida, 'React avisó de una key repetida').toBe(false);
+  });
+
+  it('no promete que la lista sea de todo el territorio: cruzar organizaciones no está habilitado', async () => {
+    pedir.mockResolvedValue(datos());
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(within(zona).getByText(/cruzar organizaciones todavía no está habilitado/)).not.toBeNull();
+    expect(within(zona).queryByText(/Cada fila es una organización del territorio/)).toBeNull();
+  });
+
+  it('lo oculto se cuenta como mediciones, no como organizaciones', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockResolvedValue({ ...comparacionVacia, hiddenBySmallN: 1 });
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(await within(zona).findByText(/1 medición no se publica/)).not.toBeNull();
   });
 });
 

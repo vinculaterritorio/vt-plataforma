@@ -64,12 +64,17 @@ export interface Comparison {
   code: string;
   periodStart: string;
   periodEnd: string;
+  /** Una fila por medición, no por organización: puede repetir organización. */
   rows: {
     organizationId: string;
     organizationName: string;
+    /** Opcionales: el API los manda desde el 27-10-2026; uno anterior, no. */
+    periodStart?: string;
+    periodEnd?: string;
     value: number;
     sampleSize: number | null;
   }[];
+  /** Mediciones ocultas por no llegar al umbral, no organizaciones. */
   hiddenBySmallN: number;
   ranked: boolean;
   threshold: number;

@@ -512,6 +512,13 @@ const enumerar = (partes: readonly string[]): string => {
 export interface FilaComparada {
   organizationId: string;
   organizationName: string;
+  /**
+   * Cada fila es una MEDICIÓN, no una organización: con mediciones mensuales,
+   * una organización sale una vez por mes de la ventana. Sin el periodo, la
+   * pantalla pintaba filas idénticas (CONTRA de la integración, 27-10-2026).
+   */
+  periodStart: string;
+  periodEnd: string;
   value: number;
   sampleSize: number | null;
 }
@@ -613,12 +620,13 @@ export const compararEntreOrganizaciones = async (
     await leerDefinicion(t, code);
     const todas = rows(
       await t.query(
-        `SELECT m.organization_id, o.legal_name, m.value, m.sample_size
+        `SELECT m.organization_id, o.legal_name, m.period_start, m.period_end,
+                m.value, m.sample_size
            FROM indicator_measurement m
            JOIN indicator_definition d ON d.id = m.definition_id
            JOIN organization o         ON o.id = m.organization_id
           WHERE d.code = $1 AND m.period_start >= $2 AND m.period_end <= $3
-          ORDER BY o.legal_name`,
+          ORDER BY o.legal_name, m.period_start`,
         [code, periodStart, periodEnd],
       ),
     );
@@ -628,7 +636,12 @@ export const compararEntreOrganizaciones = async (
       // Se ordena TAMBIÉN aquí, no sólo en la consulta. Es barato y significa
       // que un cambio futuro en el SQL no puede colar un orden por valor sin
       // que este control lo deshaga: RF-008 no depende de que nadie se olvide.
-      .sort((a, b) => String(a.legal_name).localeCompare(String(b.legal_name), "es"));
+      // Dentro de una organización, por periodo: nunca por valor.
+      .sort(
+        (a, b) =>
+          String(a.legal_name).localeCompare(String(b.legal_name), "es") ||
+          comoDia(a.period_start).localeCompare(comoDia(b.period_start)),
+      );
 
     return {
       code,
@@ -637,6 +650,8 @@ export const compararEntreOrganizaciones = async (
       rows: visibles.map((r) => ({
         organizationId: String(r.organization_id),
         organizationName: String(r.legal_name),
+        periodStart: comoDia(r.period_start),
+        periodEnd: comoDia(r.period_end),
         value: Number(r.value),
         sampleSize: r.sample_size == null ? null : Number(r.sample_size),
       })),

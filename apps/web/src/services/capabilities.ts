@@ -144,6 +144,24 @@ export function listTaxonomy(): Promise<TaxonomyNode[]> {
   return apiClient.get<TaxonomyNode[]>("/capability-taxonomy");
 }
 
+/**
+ * #423 (S-014). Crear y mover son del catálogo compartido: la tabla no lleva
+ * organización, así que el cuerpo no manda `organizationId`. Quién puede
+ * escribirlo lo decide el guard `platform.admin`.
+ */
+export function crearNodo(input: {
+  code: string;
+  label: string;
+  parentId?: string | null;
+}): Promise<TaxonomyNode> {
+  return apiClient.post<TaxonomyNode>("/capability-taxonomy", input);
+}
+
+/** `parentId` null deja el nodo en la raíz. El API rechaza el ciclo. */
+export function moverNodo(id: string, parentId: string | null): Promise<TaxonomyNode> {
+  return apiClient.patch<TaxonomyNode>(`/capability-taxonomy/${id}/parent`, { parentId });
+}
+
 export interface UpdateCapabilityInput {
   title?: string;
   description?: string | null;

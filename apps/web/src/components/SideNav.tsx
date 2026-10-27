@@ -100,6 +100,7 @@ import {
   ClipboardList,
   Eye,
   FileCheck,
+  FolderTree,
   FolderKanban,
   Gauge,
   GraduationCap,
@@ -432,6 +433,14 @@ export function SideNav({
               label: 'Firma de indicadores',
               icono: Signature,
               match: (p: string) => p.startsWith('/admin/indicadores'),
+            },
+            {
+              // #423 (S-014): crear y mover categorías. Escribir el árbol es
+              // platform.admin; el enlace sólo sale en este bloque.
+              href: '/admin/taxonomia',
+              label: 'Taxonomía',
+              icono: FolderTree,
+              match: (p: string) => p.startsWith('/admin/taxonomia'),
             },
             {
               href: '/admin',

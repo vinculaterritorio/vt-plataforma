@@ -22,12 +22,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
-import { Button, Input, Textarea } from '@vt/ui';
+import { Button, Input, Select, Textarea } from '@vt/ui';
 import { AltaDesplegable } from './AltaDesplegable';
+import { listCandidateMembers, type MemberCandidate } from '@/services/projects';
+import { getRoleLabel } from '@/services/roles';
 import {
   listMeetings,
   createMeeting,
   listParticipants,
+  addParticipant,
   listAgreements,
   createAgreement,
   closeAgreement,
@@ -132,7 +135,18 @@ const sinLeer = (d: Detalle): string | null => {
   return `No se pudo leer ${lista} de esta reunión.`;
 };
 
-export function ProjectMeetings({ projectId }: { projectId: string }) {
+/**
+ * `puedeGestionar` es `meeting.manage`. Cualquier membresía con contexto lo
+ * tiene; sin él no se ofrece sumar a nadie. El selector son membresías, no un
+ * nombre escrito.
+ */
+export function ProjectMeetings({
+  projectId,
+  puedeGestionar = false,
+}: {
+  projectId: string;
+  puedeGestionar?: boolean;
+}) {
   const [reuniones, setReuniones] = useState<Meeting[]>([]);
   /** La carga falló: ni lista ni vacío, se dice que no se pudo leer. */
   const [fallo, setFallo] = useState<{ detalle: string | null } | null>(null);
@@ -147,6 +161,11 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
   const [textoAcuerdo, setTextoAcuerdo] = useState('');
   const [actaDe, setActaDe] = useState<string | null>(null);
   const [textoActa, setTextoActa] = useState('');
+  const [miembros, setMiembros] = useState<MemberCandidate[]>([]);
+  // Que no se pudiera leer a quién sumar no es que no haya nadie (#428, CONTRA).
+  const [miembrosSinLeer, setMiembrosSinLeer] = useState(false);
+  // Uno por reunión: elegir en una no debe verse elegido en las demás.
+  const [elegidos, setElegidos] = useState<Record<string, string>>({});
 
   const recargar = useCallback(async () => {
     const { reuniones: lista, total } = await listMeetings('project', projectId);
@@ -188,6 +207,25 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  useEffect(() => {
+    if (!puedeGestionar) return;
+    let vivo = true;
+    listCandidateMembers(projectId)
+      .then((filas) => {
+        if (!vivo) return;
+        setMiembros(filas);
+        setMiembrosSinLeer(false);
+      })
+      .catch(() => {
+        if (!vivo) return;
+        setMiembros([]);
+        setMiembrosSinLeer(true);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [puedeGestionar, projectId]);
 
   const accion = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -232,6 +270,7 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
             const participantes = d.participantes ?? [];
             const acuerdos = d.acuerdos ?? [];
             const actas = d.actas ?? [];
+            const elegido = elegidos[m.id] ?? '';
             return (
               <li key={m.id} className={propio.fila} data-testid={`mt-${m.id}`}>
                 <span className={propio.texto}>
@@ -243,6 +282,59 @@ export function ProjectMeetings({ projectId }: { projectId: string }) {
                     <span className={propio.meta}>
                       {participantes.map(participante).join(' · ')}
                     </span>
+                  )}
+                  {puedeGestionar && (
+                    <form
+                      className={propio.formulario}
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!elegido) return;
+                        void (async () => {
+                          setError(null);
+                          try {
+                            const lista = await addParticipant(m.id, { membershipId: elegido });
+                            setDetalle((prev) => ({
+                              ...prev,
+                              [m.id]: {
+                                participantes: lista,
+                                // `null` es «no se pudo leer» y se conserva:
+                                // sumar a alguien no lee acuerdos ni actas.
+                                acuerdos: prev[m.id]?.acuerdos ?? null,
+                                actas: prev[m.id]?.actas ?? null,
+                              },
+                            }));
+                            setElegidos((prev) => ({ ...prev, [m.id]: '' }));
+                          } catch (err) {
+                            setError(
+                              err instanceof Error ? err.message : 'No se pudo sumar a la persona.',
+                            );
+                          }
+                        })();
+                      }}
+                    >
+                      <Select
+                        id={`sumar-${m.id}`}
+                        label="Persona de la organización"
+                        value={elegido}
+                        onChange={(e) => {
+                          const valor = e.target.value;
+                          setElegidos((prev) => ({ ...prev, [m.id]: valor }));
+                        }}
+                        options={[
+                          { value: '', label: 'Elige a alguien' },
+                          ...miembros.map((c) => ({
+                            value: c.membershipId,
+                            label: `${c.fullName} · ${getRoleLabel(c.membershipRole)}`,
+                          })),
+                        ]}
+                      />
+                      <Button type="submit" variant="secondary" disabled={!elegido}>
+                        Sumar a la reunión
+                      </Button>
+                      {miembrosSinLeer && (
+                        <FalloDeCarga tono="nota" que="No se pudo leer a quién se puede sumar a la reunión." />
+                      )}
+                    </form>
                   )}
 
                   {noLeido && (

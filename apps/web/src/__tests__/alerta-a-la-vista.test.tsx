@@ -35,6 +35,10 @@ const internships = vi.hoisted(() => ({
   listOpportunities: vi.fn(),
   listApplications: vi.fn(),
   discardApplication: vi.fn(),
+  // #425: la pantalla lee también asignaciones e hitos. Sin simularlos, la
+  // llamada iba a la red, fallaba y pintaba su propia alerta.
+  listAssignments: vi.fn(),
+  listCheckpoints: vi.fn(),
 }));
 vi.mock('@/services/internships', async (o) => ({ ...((await o()) as object), ...internships }));
 
@@ -58,6 +62,8 @@ beforeEach(() => {
   for (const grupo of [agreements, internships, matching]) {
     for (const f of Object.values(grupo)) f.mockReset();
   }
+  internships.listAssignments.mockResolvedValue([]);
+  internships.listCheckpoints.mockResolvedValue([]);
   desplazar.mockReset();
   Element.prototype.scrollIntoView = desplazar;
 });

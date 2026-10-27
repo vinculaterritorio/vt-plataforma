@@ -277,6 +277,22 @@ describe("#286 · H-71-07: plataforma sin contexto de organización", () => {
       expect(traslado.status, traslado.texto).toBe(200);
       expect(traslado.cuerpo.parentId).toBe(raiz.cuerpo.id);
 
+      // #423: colgar la raíz de su hoja cerraría un ciclo. El API lo rechaza
+      // y el padre de la raíz sigue siendo null.
+      const ciclo = await pedir(
+        "PATCH",
+        `/capability-taxonomy/${raiz.cuerpo.id}/parent`,
+        SID_PLATAFORMA,
+        { parentId: hoja.cuerpo.id },
+      );
+      expect(ciclo.status, ciclo.texto).toBe(400);
+      expect(ciclo.cuerpo.error?.message).toMatch(/ciclo/);
+      const padre = await migrador.query(
+        `SELECT parent_id FROM capability_taxonomy WHERE id = $1`,
+        [raiz.cuerpo.id],
+      );
+      expect(padre.rows[0]?.parent_id).toBeNull();
+
       const repetido = await pedir("POST", "/capability-taxonomy", SID_PLATAFORMA, {
         code: `${MARCA}.raiz`,
         label: "Otra vez",

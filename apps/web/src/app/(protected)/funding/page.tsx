@@ -43,6 +43,7 @@ import {
   listSources,
   listInstruments,
   createSource,
+  updateSource,
   createInstrument,
   createCall,
   updateCall,
@@ -769,6 +770,143 @@ export default function FundingPage() {
                 Añadir convocatoria
               </Button>
             </div>
+          )}
+
+          {/*
+            * #427 (S-018). Corregir una fuente que ya existe. El nombre que se
+            * pinta es el que devolvió el PATCH, no una copia escrita antes de
+            * la respuesta. Quien no mantiene el catálogo no llega a este bloque.
+            */}
+          {fuentes.length > 0 && (
+            <>
+              <h3 className={propio.titulo}>Fuentes</h3>
+              <ul className={propio.lista}>
+                {fuentes.map((f) => {
+                  const editando = abierto === `fuente:${f.id}`;
+                  const corto = nombre.trim().length < MIN_NOMBRE_FINANCIAMIENTO;
+                  return (
+                    <li key={f.id} className={propio.fila} data-testid={`fuente-${f.id}`}>
+                      <span className={propio.texto}>
+                        <span className={propio.titulo}>{f.name}</span>
+                        <span className={propio.meta}>
+                          {f.kind}
+                          {` · comprobada el ${formatDay(f.verifiedOn)}`}
+                        </span>
+                        {editando && (
+                          <form
+                            className={propio.formulario}
+                            aria-label={`Corregir la fuente ${f.name}`}
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (corto) return avisarNombreCorto('La fuente');
+                              const cambia =
+                                nombre.trim() !== f.name ||
+                                tipo !== f.kind ||
+                                url.trim() !== f.officialUrl;
+                              if (cambia && !verificadaEl) {
+                                return setError(AVISO_SELLO('el nombre, el tipo o la página oficial'));
+                              }
+                              void (async () => {
+                                setError(null);
+                                setAviso(null);
+                                setGuardando(true);
+                                try {
+                                  const guardada = await updateSource(f.id, {
+                                    name: nombre.trim(),
+                                    kind: tipo,
+                                    officialUrl: url.trim(),
+                                    ...(verificadaEl ? { verifiedOn: verificadaEl } : {}),
+                                  });
+                                  setFuentes((prev) =>
+                                    prev.map((fila) => (fila.id === guardada.id ? { ...fila, ...guardada } : fila)),
+                                  );
+                                  setAbierto(null);
+                                  setAviso('Fuente corregida. Ya lo ve todo el ecosistema.');
+                                  setEnfocar(`corregir-fuente-${f.id}`);
+                                } catch (err) {
+                                  setError(err instanceof Error ? err.message : 'No se pudo guardar.');
+                                } finally {
+                                  setGuardando(false);
+                                }
+                              })();
+                            }}
+                          >
+                            <RequiredLegend />
+                            <Input
+                              id={`fuente-editar-nombre-${f.id}`}
+                              label="Nombre de la fuente"
+                              value={nombre}
+                              onChange={(e) => setNombre(e.target.value)}
+                              required
+                            />
+                            <Select
+                              id={`fuente-editar-tipo-${f.id}`}
+                              label="Tipo"
+                              value={tipo}
+                              onChange={(e) => setTipo(e.target.value)}
+                              options={TIPOS}
+                            />
+                            <Input
+                              id={`fuente-editar-url-${f.id}`}
+                              label="Página oficial de la fuente"
+                              type="url"
+                              value={url}
+                              onChange={(e) => setUrl(e.target.value)}
+                              required
+                            />
+                            <Input
+                              id={`fuente-editar-verificado-${f.id}`}
+                              label="Comprobado el"
+                              type="date"
+                              value={verificadaEl}
+                              onChange={(e) => setVerificadaEl(e.target.value)}
+                              required={
+                                nombre.trim() !== f.name || tipo !== f.kind || url.trim() !== f.officialUrl
+                              }
+                            />
+                            <div className={propio.acciones}>
+                              <Button type="submit" disabled={guardando || corto}>
+                                Guardar fuente
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => {
+                                  setAbierto(null);
+                                  setEnfocar(`corregir-fuente-${f.id}`);
+                                }}
+                              >
+                                Cancelar
+                              </Button>
+                            </div>
+                          </form>
+                        )}
+                      </span>
+                      <span className={propio.acciones}>
+                        {!editando && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            id={`corregir-fuente-${f.id}`}
+                            aria-label={`Corregir la fuente ${f.name}`}
+                            onClick={() => {
+                              setAbierto(`fuente:${f.id}`);
+                              setNombre(f.name);
+                              setTipo(f.kind);
+                              setUrl(f.officialUrl);
+                              setVerificadaEl('');
+                              setEnfocar(`fuente-editar-nombre-${f.id}`);
+                            }}
+                          >
+                            Corregir
+                          </Button>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
 
           {/*

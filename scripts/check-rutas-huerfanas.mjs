@@ -122,39 +122,52 @@ export const SIN_PANTALLA = new Map([
    * La sección «Tiempos» del historial del desafío la llama. La ruta sigue en
    * el API; no se mide una necesidad ni un proyecto.
    */
-  // Acceso
-  ["GET /auth/logout", "#314 · cierre de sesión por navegación: el front cierra con POST /auth/logout; ésta no la llama nadie"],
-  ["GET /auth/status", "#314 · estado de la sesión: el front lee GET /session; ésta no la llama nadie"],
-  // M02 capacidades y taxonomía
-  ["POST /capability-taxonomy", "#314 · crear una categoría de la taxonomía: el front no la llama"],
-  ["PATCH /capability-taxonomy/:id/parent", "#314 · mover una categoría de la taxonomía: el front no la llama"],
-  // M10 indicadores
-  ["GET /indicators/definitions/:code/series", "#314 · serie de un indicador: servicio sin llamador, getSeries()"],
+  // Acceso. #422 (S-013): no esperan decisión. El cierre visible es el POST
+  // y el estado visible es GET /session. Se retiran del API sólo si un cliente
+  // externo depende de estas GET y no puede usar esas dos.
   [
-    "GET /indicators/definitions/:code/comparison",
-    "#314 · comparación entre periodos de un indicador: servicio sin llamador, getComparison()",
+    "GET /auth/logout",
+    "el producto cierra con POST /auth/logout y lee la sesión con GET /session; esta GET se retira del API sólo si un cliente externo depende de ella y no puede usar esas dos",
   ],
+  [
+    "GET /auth/status",
+    "el producto cierra con POST /auth/logout y lee la sesión con GET /session; esta GET se retira del API sólo si un cliente externo depende de ella y no puede usar esas dos",
+  ],
+  // M02 capacidades y taxonomía
+  /*
+   * #423 (S-014): POST /capability-taxonomy y PATCH /capability-taxonomy/:id/parent
+   * las llama /admin/taxonomia (crearNodo, moverNodo). Salen de la espera.
+   */
+  // M10 indicadores
+  /*
+   * #424 (S-015): GET …/series la llama el catálogo de indicadores.
+   * GET …/comparison la llama el bloque de /territorio/cifras.
+   */
   /*
    * POST /indicators/definitions/:code/actions/sign ya la llama
    * `firmarDefinicion` desde admin/indicadores. La declaración «el front no la
    * llama» había quedado vieja y ponía el control en rojo.
    */
-  // M09 prácticas
-  ["GET /internships/assignments", "#314 · listar asignaciones de práctica: servicio sin llamador, listAssignments()"],
-  [
-    "POST /internships/applications/:id/assignment",
-    "#314 · asignar una postulación seleccionada: servicio sin llamador, createAssignment()",
-  ],
-  ["GET /internships/assignments/:id/checkpoints", "#314 · listar hitos de seguimiento de una práctica: el front no la llama"],
-  ["POST /internships/assignments/:id/checkpoints", "#314 · registrar un hito de seguimiento: el front no la llama"],
-  ["POST /internships/assignments/:id/actions/close", "#314 · cerrar una asignación de práctica: el front no la llama"],
+  /*
+   * #425 (S-016): asignar, listar, anotar hitos y cerrar ya los llama
+   * InternshipsList. La postulación sigue cerrada (#314, grupo 2).
+   */
   // M11 conocimiento
-  ["GET /knowledge/assets/:id", "#314 · ficha de un activo de conocimiento: el front no la llama"],
-  ["PATCH /knowledge/assets/:id", "#314 · editar un activo de conocimiento: el front no la llama"],
+  /*
+   * #426 (S-017): la ficha `/knowledge/[id]` llama al GET y, quien administra
+   * el activo, al PATCH. Publicar, retirar y las lecciones siguen en el listado.
+   */
   // M13 financiamiento
-  ["PATCH /funding/sources/:id", "#314 · editar una fuente de financiamiento: servicio sin llamador, updateSource()"],
+  /*
+   * #427 (S-018): `/funding` llama a updateSource al corregir una fuente.
+   * El instrumento sigue en su propia pantalla de corrección.
+   */
   // M07 reuniones
-  ["POST /meetings/:id/participants", "#314 · sumar un participante a una reunión: servicio sin llamador, addParticipant()"],
+  /*
+   * #428 (S-019): la ficha de la reunión llama a addParticipant con la
+   * membresía elegida. Quitar un participante y el invitado externo siguen
+   * fuera.
+   */
 ]);
 
 /**

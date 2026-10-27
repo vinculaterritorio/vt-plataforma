@@ -70,6 +70,21 @@ export async function listAssets(
   return { activos: datos, total };
 }
 
+export function getAsset(id: string): Promise<KnowledgeAsset> {
+  return apiClient.get<KnowledgeAsset>(`/knowledge/assets/${id}`);
+}
+
+/**
+ * Manda sólo lo que la persona corrigió. La procedencia no viaja: el API no
+ * la acepta.
+ */
+export function updateAsset(
+  id: string,
+  input: { title?: string; summary?: string },
+): Promise<KnowledgeAsset> {
+  return apiClient.patch<KnowledgeAsset>(`/knowledge/assets/${id}`, input);
+}
+
 export function createAsset(input: {
   kind: string;
   title: string;

@@ -106,6 +106,10 @@ vi.mock('@/services/internships', async (o) => ({
   ...((await o()) as object),
   listOpportunities: vi.fn(),
   listApplications: vi.fn(),
+  // #425: la pantalla lee también asignaciones e hitos. Sin simularlos, la
+  // llamada iba a la red, fallaba y pintaba su propia alerta.
+  listAssignments: vi.fn(),
+  listCheckpoints: vi.fn(),
 }));
 vi.mock('@/services/knowledge', async (o) => ({
   ...((await o()) as object),
@@ -277,6 +281,8 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ oportunidades: [], total: 0 });
   vi.mocked(internships.listApplications).mockReset().mockResolvedValue([]);
+  vi.mocked(internships.listAssignments).mockReset().mockResolvedValue([]);
+  vi.mocked(internships.listCheckpoints).mockReset().mockResolvedValue([]);
   vi.mocked(knowledge.listAssets).mockReset().mockResolvedValue({ activos: [], total: 0 });
   vi.mocked(audit.getAuditLog).mockReset().mockResolvedValue([]);
   vi.mocked(audit.getTiempos).mockReset().mockResolvedValue({ cicloHoras: null, tramos: [] });

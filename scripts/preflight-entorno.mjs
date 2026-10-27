@@ -40,6 +40,43 @@ import { resolverEntornoE2e, evaluarPuertosE2e } from './e2e-entorno.mjs';
 const RAIZ_REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const ejecutar = promisify(execFile);
+
+/**
+ * `ejecutar` con un tope que de verdad corta. El `timeout` de execFile mata al
+ * hijo, pero la promesa espera a que se cierren sus tuberías, y en Windows
+ * matar `git.exe` no mata a su nieto `git-remote-http`, que las conserva
+ * mientras el servidor no conteste: el tope no cortaba nada (prueba F de
+ * preflight-arbol-al-dia-contra, 27-10-2026). Aquí, al vencer, se mata el
+ * ÁRBOL —en Windows con `taskkill /T`; el nieto vivo además retenía el
+ * directorio del clon— y se sueltan las tuberías propias. El error lleva
+ * `killed` como el de execFile.
+ */
+function ejecutarConTope(orden, args, { timeout, ...opciones }) {
+  return new Promise((resolver, rechazar) => {
+    let vencido = false;
+    const hijo = execFile(orden, args, opciones, (error, stdout, stderr) => {
+      clearTimeout(reloj);
+      if (vencido) return;
+      if (error) rechazar(error);
+      else resolver({ stdout, stderr });
+    });
+    const soltar = () => {
+      hijo.stdout?.destroy();
+      hijo.stderr?.destroy();
+      rechazar(Object.assign(new Error(`${orden} no terminó en ${timeout} ms`), { killed: true }));
+    };
+    const reloj = setTimeout(() => {
+      vencido = true;
+      if (process.platform === 'win32' && hijo.pid) {
+        execFile('taskkill', ['/pid', String(hijo.pid), '/T', '/F'], { windowsHide: true }, soltar);
+      } else {
+        hijo.kill();
+        soltar();
+      }
+    }, timeout);
+  });
+}
+
 export const LISTO = 'LISTO';
 export const NO_LISTO = 'NO LISTO';
 export const NO_MEDIDO = 'NO MEDIDO';
@@ -181,13 +218,20 @@ export async function medirArbolAlDia(raiz = RAIZ_REPO, { traer = true, esperaMs
     // la máquina no es la del proyecto. El token va por el entorno del proceso,
     // nunca en la línea de órdenes. Sin terminal: una pregunta de usuario
     // colgaría el preflight en vez de fallar.
+    //
+    // Y sin ventana: GIT_TERMINAL_PROMPT no apaga el Git Credential Manager de
+    // Windows, que ante un 401 de un host que no es github.com (el ayudante
+    // del sistema sigue puesto para él) abre su diálogo y espera. El tope
+    // mata a git, pero el GCM nieto conserva las tuberías y la promesa no
+    // resuelve nunca: la prueba G de preflight-arbol-al-dia-contra colgó la
+    // puerta rápida el 27-10-2026. GCM_INTERACTIVE=never lo hace fallar.
     const credencial = argumentosDeCredencial(token);
     try {
       // Refspec explícito: sin él, un clon sin `remote.origin.fetch` deja el
       // fetch en FETCH_HEAD y se compararía con un origin/main viejo (CONTRA A).
-      await git([...credencial, 'fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main'], {
+      await ejecutarConTope('git', ['-C', raiz, ...credencial, 'fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main'], {
         timeout: esperaMs,
-        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...(token ? { VT_TOK: token } : {}) },
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', ...(token ? { VT_TOK: token } : {}) },
       });
     } catch (e) {
       const causa = e.killed ? `git fetch no terminó en ${esperaMs / 1000} s` : 'git fetch falló';

@@ -4,10 +4,18 @@
  * aprenderla, y en M07 las reglas son sobre quién decide sobre quién.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import { InternshipsList } from "./InternshipsList";
 import { esperaObligatorio, leyendaEn } from "@/__tests__/obligatorio";
-import { listOpportunities, listApplications } from "@/services/internships";
+import {
+  listOpportunities,
+  listApplications,
+  listAssignments,
+  listCheckpoints,
+  createAssignment,
+  createCheckpoint,
+  closeAssignment,
+} from "@/services/internships";
 
 vi.mock("@/services/internships", () => ({
   listOpportunities: vi.fn(),
@@ -19,10 +27,18 @@ vi.mock("@/services/internships", () => ({
   discardApplication: vi.fn(),
   createAssignment: vi.fn(),
   listAssignments: vi.fn(),
+  listCheckpoints: vi.fn(),
+  createCheckpoint: vi.fn(),
+  closeAssignment: vi.fn(),
 }));
 
 const oportunidades = vi.mocked(listOpportunities);
 const postulaciones = vi.mocked(listApplications);
+const asignaciones = vi.mocked(listAssignments);
+const hitos = vi.mocked(listCheckpoints);
+const asignar = vi.mocked(createAssignment);
+const anotar = vi.mocked(createCheckpoint);
+const cerrar = vi.mocked(closeAssignment);
 
 const MI_ORG = "org-A";
 
@@ -59,7 +75,14 @@ const post = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   oportunidades.mockReset();
   postulaciones.mockReset();
+  asignaciones.mockReset();
+  hitos.mockReset();
+  asignar.mockReset();
+  anotar.mockReset();
+  cerrar.mockReset();
   postulaciones.mockResolvedValue([]);
+  asignaciones.mockResolvedValue([]);
+  hitos.mockResolvedValue([]);
 });
 
 describe("InternshipsList", () => {
@@ -244,6 +267,194 @@ describe("InternshipsList — las postulaciones no se callan al fallar", () => {
       screen.queryByTestId("post-fallo-op-1"),
       "avisa de un fallo que no hubo",
     ).toBeNull();
+  });
+});
+
+const asignacion = (over: Record<string, unknown> = {}) => ({
+  id: "as-1",
+  applicationId: "ap-1",
+  applicantName: "Ana Soto",
+  opportunityTitle: "Práctica en packing",
+  startsOn: "2026-10-01",
+  endsOn: null,
+  status: "en_curso",
+  closingNote: null,
+  ...over,
+});
+
+describe("#425 — asignar, anotar hitos y cerrar", () => {
+  it("asignar una postulación seleccionada crea la fila y la lista la muestra", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockResolvedValue([post({ status: "seleccionada" }) as never]);
+    asignar.mockResolvedValue(asignacion() as never);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("op-op-1");
+    fireEvent.click(await within(fila).findByRole("button", { name: "Asignar" }));
+    fireEvent.change(within(fila).getByLabelText("Desde cuándo"), {
+      target: { value: "2026-10-01" },
+    });
+    fireEvent.click(within(fila).getByRole("button", { name: "Crear la asignación" }));
+
+    expect(await screen.findByTestId("asig-as-1")).toBeDefined();
+    expect(asignar).toHaveBeenCalledWith("ap-1", "2026-10-01", {
+      endsOn: undefined,
+      tutorMembershipId: undefined,
+    });
+    expect(screen.queryByRole("button", { name: /postular/i })).toBeNull();
+  });
+
+  it("un segundo hito no borra el primero", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    asignaciones.mockResolvedValue([asignacion() as never]);
+    hitos.mockResolvedValue([
+      { id: "h-1", occurredOn: "2026-10-02", kind: "seguimiento", summary: "Llegó al packing.", score: null },
+    ] as never);
+    anotar.mockResolvedValue({
+      id: "h-2",
+      occurredOn: "2026-10-15",
+      kind: "seguimiento",
+      summary: "Entregó el informe de avance.",
+      score: null,
+    } as never);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("asig-as-1");
+    expect(within(fila).getByText(/Llegó al packing/)).toBeDefined();
+    fireEvent.click(within(fila).getByRole("button", { name: "Anotar hito" }));
+    fireEvent.change(within(fila).getByLabelText("Fecha del hito"), {
+      target: { value: "2026-10-15" },
+    });
+    fireEvent.change(within(fila).getByLabelText("Qué se observó"), {
+      target: { value: "Entregó el informe de avance." },
+    });
+    fireEvent.click(within(fila).getByRole("button", { name: "Registrar hito" }));
+
+    expect(await within(fila).findByText(/Entregó el informe de avance/)).toBeDefined();
+    expect(within(fila).getByText(/Llegó al packing/)).toBeDefined();
+  });
+
+  it("cerrar deja la asignación cerrada y no ofrece volver a abrirla", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    asignaciones.mockResolvedValue([asignacion() as never]);
+    cerrar.mockResolvedValue(
+      asignacion({
+        status: "completada",
+        closingNote: "Completó las horas y entregó el informe.",
+      }) as never,
+    );
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("asig-as-1");
+    fireEvent.click(within(fila).getByRole("button", { name: "Cerrar" }));
+    fireEvent.change(within(fila).getByLabelText("Cómo terminó, en una nota"), {
+      target: { value: "Completó las horas y entregó el informe." },
+    });
+    fireEvent.click(within(fila).getByRole("button", { name: "Revisar el cierre" }));
+    expect(within(fila).getByText(/no se vuelve a abrir/i)).toBeDefined();
+    fireEvent.click(within(fila).getByRole("button", { name: "Cerrar la asignación" }));
+
+    expect(await within(fila).findByText(/Esta asignación está cerrada/)).toBeDefined();
+    expect(within(fila).queryByRole("button", { name: "Cerrar" })).toBeNull();
+    expect(within(fila).queryByRole("button", { name: "Cerrar la asignación" })).toBeNull();
+  });
+
+  // CONTRA de la integración (27-10). El POST de cierre devuelve `RETURNING *`
+  // de internship_assignment: sin nombre ni oportunidad. La prueba de arriba
+  // los simulaba en la respuesta, que es justo el caso donde no se ve.
+  it("cerrar conserva el nombre y la oportunidad aunque la respuesta no los traiga", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    asignaciones.mockResolvedValue([asignacion() as never]);
+    cerrar.mockResolvedValue(
+      asignacion({
+        applicantName: null,
+        opportunityTitle: null,
+        status: "completada",
+        closingNote: "Completó las horas y entregó el informe.",
+      }) as never,
+    );
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("asig-as-1");
+    fireEvent.click(within(fila).getByRole("button", { name: "Cerrar" }));
+    fireEvent.change(within(fila).getByLabelText("Cómo terminó, en una nota"), {
+      target: { value: "Completó las horas y entregó el informe." },
+    });
+    fireEvent.click(within(fila).getByRole("button", { name: "Revisar el cierre" }));
+    fireEvent.click(within(fila).getByRole("button", { name: "Cerrar la asignación" }));
+
+    expect(await within(fila).findByText(/Esta asignación está cerrada/)).toBeDefined();
+    expect(within(fila).getByText(/Ana Soto/)).toBeDefined();
+    expect(within(fila).getByText(/Práctica en packing/)).toBeDefined();
+  });
+
+  it("registrar un hito no convierte «no se pudieron leer los hitos» en una lista de uno", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    asignaciones.mockResolvedValue([asignacion() as never]);
+    const previo = { id: "h-1", occurredOn: "2026-10-02", kind: "seguimiento", summary: "Llegó al packing.", score: null };
+    const nuevo = { id: "h-2", occurredOn: "2026-10-15", kind: "seguimiento", summary: "Entregó el informe de avance.", score: null };
+    hitos.mockRejectedValueOnce(new Error("caído")).mockResolvedValue([previo, nuevo] as never);
+    anotar.mockResolvedValue(nuevo as never);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("asig-as-1");
+    expect(await within(fila).findByText(/No se pudieron leer los hitos/)).toBeDefined();
+    fireEvent.click(within(fila).getByRole("button", { name: "Anotar hito" }));
+    fireEvent.change(within(fila).getByLabelText("Fecha del hito"), { target: { value: "2026-10-15" } });
+    fireEvent.change(within(fila).getByLabelText("Qué se observó"), {
+      target: { value: "Entregó el informe de avance." },
+    });
+    fireEvent.click(within(fila).getByRole("button", { name: "Registrar hito" }));
+
+    expect(await within(fila).findByText(/Entregó el informe de avance/)).toBeDefined();
+    // El anterior también: se volvieron a leer, no se supuso que no había.
+    expect(within(fila).getByText(/Llegó al packing/)).toBeDefined();
+  });
+
+  it("una nota que no es un entero del 1 al 7 no se envía: se dice", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    asignaciones.mockResolvedValue([asignacion() as never]);
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const fila = await screen.findByTestId("asig-as-1");
+    fireEvent.click(within(fila).getByRole("button", { name: "Anotar hito" }));
+    fireEvent.change(within(fila).getByLabelText("Fecha del hito"), { target: { value: "2026-10-15" } });
+    fireEvent.change(within(fila).getByLabelText("Qué se observó"), {
+      target: { value: "Entregó el informe de avance." },
+    });
+    fireEvent.change(within(fila).getByLabelText("Nota, si corresponde"), { target: { value: "5,8" } });
+    fireEvent.click(within(fila).getByRole("button", { name: "Registrar hito" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("del 1 al 7");
+    expect(anotar).not.toHaveBeenCalled();
+  });
+
+  it("sin internship.manage no están asignar ni cerrar, y sí se ven hitos", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    postulaciones.mockResolvedValue([post({ status: "seleccionada" }) as never]);
+    asignaciones.mockResolvedValue([asignacion() as never]);
+    hitos.mockResolvedValue([
+      { id: "h-1", occurredOn: "2026-10-02", kind: "seguimiento", summary: "Llegó al packing.", score: null },
+    ] as never);
+    render(<InternshipsList organizationId={MI_ORG} puedeGestionar={false} />);
+
+    const oportunidad = await screen.findByTestId("op-op-1");
+    await within(oportunidad).findByText(/Ana Soto/);
+    expect(within(oportunidad).queryByRole("button", { name: "Asignar" })).toBeNull();
+    const fila = screen.getByTestId("asig-as-1");
+    expect(within(fila).getByText(/Llegó al packing/)).toBeDefined();
+    expect(within(fila).queryByRole("button", { name: "Cerrar" })).toBeNull();
+    expect(within(fila).queryByRole("button", { name: "Anotar hito" })).toBeNull();
+  });
+
+  it("si las asignaciones no se pudieron leer, no dice que no hay", async () => {
+    oportunidades.mockResolvedValue({ oportunidades: [op() as never], total: 1 });
+    asignaciones.mockRejectedValue(new Error("Sin conexión"));
+    render(<InternshipsList organizationId={MI_ORG} />);
+
+    const aviso = await screen.findByText(/No se pudieron cargar las asignaciones/);
+    expect(aviso).toBeDefined();
+    expect(screen.queryByText(/Todavía no hay asignaciones/)).toBeNull();
   });
 });
 

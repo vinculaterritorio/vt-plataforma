@@ -53,6 +53,15 @@ export interface Assignment {
   closingNote: string | null;
 }
 
+/** Un hito no se edita: el API lo agrega y la base no concede UPDATE. */
+export interface Checkpoint {
+  id: string;
+  occurredOn: string;
+  kind: string;
+  summary: string;
+  score: number | null;
+}
+
 /**
  * Desde el 12-09-2026 el API respeta el `limit` que este servicio YA le mandaba
  * via `conTope` —hasta hoy lo IGNORABA, asi que la pantalla creia estar acotando
@@ -122,15 +131,46 @@ export function discardApplication(id: string, reason: string): Promise<Applicat
   });
 }
 
+/**
+ * Asigna una postulación ya seleccionada. Fin y tutor se mandan sólo si la
+ * persona los escribió: el API los acepta y no son obligatorios.
+ */
 export function createAssignment(
   applicationId: string,
   startsOn: string,
+  extra?: { endsOn?: string; tutorMembershipId?: string },
 ): Promise<Assignment> {
-  return apiClient.post<Assignment>(`/internships/applications/${applicationId}/assignment`, {
-    startsOn,
-  });
+  const cuerpo: { startsOn: string; endsOn?: string; tutorMembershipId?: string } = { startsOn };
+  if (extra?.endsOn) cuerpo.endsOn = extra.endsOn;
+  if (extra?.tutorMembershipId) cuerpo.tutorMembershipId = extra.tutorMembershipId;
+  return apiClient.post<Assignment>(
+    `/internships/applications/${applicationId}/assignment`,
+    cuerpo,
+  );
 }
 
 export function listAssignments(): Promise<Assignment[]> {
   return apiClient.get<Assignment[]>("/internships/assignments");
+}
+
+export function listCheckpoints(assignmentId: string): Promise<Checkpoint[]> {
+  return apiClient.get<Checkpoint[]>(`/internships/assignments/${assignmentId}/checkpoints`);
+}
+
+export function createCheckpoint(
+  assignmentId: string,
+  input: { occurredOn: string; kind?: string; summary: string; score?: number },
+): Promise<Checkpoint> {
+  return apiClient.post<Checkpoint>(`/internships/assignments/${assignmentId}/checkpoints`, input);
+}
+
+/** Cerrar es irreversible: un segundo cierre no reabre. */
+export function closeAssignment(
+  assignmentId: string,
+  input: { status: string; note: string },
+): Promise<Assignment> {
+  return apiClient.post<Assignment>(
+    `/internships/assignments/${assignmentId}/actions/close`,
+    input,
+  );
 }

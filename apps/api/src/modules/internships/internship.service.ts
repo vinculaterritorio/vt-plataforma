@@ -629,6 +629,16 @@ export const crearAsignacion = async (
               "Esa postulación ya tiene una asignación. Búscala en «Asignaciones» y registra " +
               "allí el seguimiento; si hay que cambiarla, ciérrala primero.",
           },
+          // Desde que la web ofrece asignar (#425), las dos salían 500 y la
+          // pantalla decía «inténtalo de nuevo», que no arregla nada (CONTRA
+          // de la integración, 27-10-2026).
+          internship_assignment_fechas: {
+            mensaje: "La fecha de término no puede ser anterior a la de inicio.",
+          },
+          internship_assignment_tutor_membership_id_fkey: {
+            mensaje: "La persona tutora no existe: elígela de la lista de tu organización.",
+            codigo: ErrorCodes.VALIDATION_FAILED,
+          },
         },
       ),
     )[0];

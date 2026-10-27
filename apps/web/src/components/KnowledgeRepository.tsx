@@ -21,6 +21,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { MIN_TITULO_ACTIVO } from '@vt/contracts';
 import { ListaCortada } from './ListaCortada';
 import { TOPE_DEL_LISTADO } from '@/services/listado';
@@ -203,7 +204,8 @@ export function KnowledgeRepository({ organizationId }: { organizationId: string
               <li key={a.id} className={propio.fila} data-testid={`k-${a.id}`}>
                 <span className={propio.texto}>
                   <span className={propio.titulo}>
-                    {a.title} · {knowledgeKindLabel(a.kind)}
+                    <Link href={`/knowledge/${a.id}`}>{a.title}</Link>
+                    {` · ${knowledgeKindLabel(a.kind)}`}
                   </span>
                   <span className={propio.meta}>
                     {a.organizationName}
