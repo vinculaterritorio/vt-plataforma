@@ -849,6 +849,29 @@ describe("#284: entradas inválidas responden 4xx que dicen qué hacer, no 500",
         200,
       );
 
+      // #425 (CONTRA de la integración, 27-10-2026): la web ya ofrece asignar, y
+      // unas fechas al revés o un tutor que no existe salían 500 con el nombre
+      // de la restricción. Van antes de la primera asignación: con una ya
+      // creada, la UNIQUE contestaría primero.
+      const alReves = await post(`/internships/applications/${postulacion}/assignment`, SID_RODRIGO, {
+        startsOn: "2026-12-10",
+        endsOn: "2026-12-01",
+      });
+      expect(alReves.status, await alReves.clone().text()).toBe(400);
+      const errorFechas = (await envelope(alReves)).error;
+      expect(errorFechas.code).toBe("VT_VALIDATION_FAILED");
+      expect(errorFechas.message).toMatch(/anterior a la de inicio/);
+      expect(errorFechas.message).not.toMatch(/internship_assignment/);
+
+      const sinTutor = await post(`/internships/applications/${postulacion}/assignment`, SID_RODRIGO, {
+        startsOn: "2026-12-01",
+        tutorMembershipId: "00000000-0000-4000-8000-0000000f0425",
+      });
+      expect(sinTutor.status, await sinTutor.clone().text()).toBe(400);
+      const errorTutor = (await envelope(sinTutor)).error;
+      expect(errorTutor.code).toBe("VT_VALIDATION_FAILED");
+      expect(errorTutor.message).toMatch(/tutora no existe/);
+
       const primera = await post(`/internships/applications/${postulacion}/assignment`, SID_RODRIGO, {
         startsOn: "2026-12-01",
       });
