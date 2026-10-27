@@ -420,4 +420,63 @@ describe("#428 — sumar un participante", () => {
     expect(within(fila).getByText(/Kickoff con la cooperativa/)).toBeDefined();
     expect(screen.queryByText(/no tiene participantes/i)).toBeNull();
   });
+
+  // CONTRA de la integración (27-10): `prev.actas ?? []` convertía el «no se
+  // pudo leer» en lista vacía al sumar a alguien, y la fila pasaba a ofrecer
+  // «Redactar acta» sobre una reunión que quizá ya la tenía (#310).
+  it("sumar a alguien no borra el «no se pudo leer las actas»", async () => {
+    actas.mockRejectedValue(new Error("caído"));
+    candidatos.mockResolvedValue([
+      {
+        membershipId: "mem-1",
+        fullName: "Ana Soto",
+        organizationName: "Universidad Adventista de Chile",
+        membershipRole: "gestor_institucional",
+      },
+    ] as never);
+    sumar.mockResolvedValue([persona] as never);
+    render(<ProjectMeetings projectId="proj-1" puedeGestionar />);
+
+    const fila = await screen.findByTestId("mt-mt-1");
+    expect(await within(fila).findByText(/No se pudo leer las actas/)).toBeDefined();
+    fireEvent.change(within(fila).getByLabelText("Persona de la organización"), {
+      target: { value: "mem-1" },
+    });
+    fireEvent.click(within(fila).getByRole("button", { name: "Sumar a la reunión" }));
+
+    await waitFor(() => expect(within(fila).getByText("Ana Soto")).toBeDefined());
+    expect(within(fila).getByText(/No se pudo leer las actas/)).toBeDefined();
+  });
+
+  it("si no se pudo leer a quién sumar, lo dice en vez de dejar el selector vacío", async () => {
+    candidatos.mockRejectedValue(new Error("caído"));
+    render(<ProjectMeetings projectId="proj-1" puedeGestionar />);
+    const fila = await screen.findByTestId("mt-mt-1");
+    expect(await within(fila).findByText("No se pudo leer a quién se puede sumar a la reunión.")).toBeDefined();
+  });
+
+  it("lo elegido en una reunión no aparece elegido en otra", async () => {
+    reuniones.mockResolvedValue({
+      reuniones: [reunion as never, { ...reunion, id: "mt-2", title: "Segunda reunión" } as never],
+      total: 2,
+    });
+    candidatos.mockResolvedValue([
+      {
+        membershipId: "mem-1",
+        fullName: "Ana Soto",
+        organizationName: "Universidad Adventista de Chile",
+        membershipRole: "gestor_institucional",
+      },
+    ] as never);
+    render(<ProjectMeetings projectId="proj-1" puedeGestionar />);
+
+    const una = await screen.findByTestId("mt-mt-1");
+    const otra = await screen.findByTestId("mt-mt-2");
+    await within(una).findByRole("option", { name: /Ana Soto/ });
+    fireEvent.change(within(una).getByLabelText("Persona de la organización"), {
+      target: { value: "mem-1" },
+    });
+    expect((within(una).getByLabelText("Persona de la organización") as HTMLSelectElement).value).toBe("mem-1");
+    expect((within(otra).getByLabelText("Persona de la organización") as HTMLSelectElement).value).toBe("");
+  });
 });

@@ -162,7 +162,10 @@ export function ProjectMeetings({
   const [actaDe, setActaDe] = useState<string | null>(null);
   const [textoActa, setTextoActa] = useState('');
   const [miembros, setMiembros] = useState<MemberCandidate[]>([]);
-  const [elegido, setElegido] = useState('');
+  // Que no se pudiera leer a quién sumar no es que no haya nadie (#428, CONTRA).
+  const [miembrosSinLeer, setMiembrosSinLeer] = useState(false);
+  // Uno por reunión: elegir en una no debe verse elegido en las demás.
+  const [elegidos, setElegidos] = useState<Record<string, string>>({});
 
   const recargar = useCallback(async () => {
     const { reuniones: lista, total } = await listMeetings('project', projectId);
@@ -210,10 +213,14 @@ export function ProjectMeetings({
     let vivo = true;
     listCandidateMembers(projectId)
       .then((filas) => {
-        if (vivo) setMiembros(filas);
+        if (!vivo) return;
+        setMiembros(filas);
+        setMiembrosSinLeer(false);
       })
       .catch(() => {
-        if (vivo) setMiembros([]);
+        if (!vivo) return;
+        setMiembros([]);
+        setMiembrosSinLeer(true);
       });
     return () => {
       vivo = false;
@@ -263,6 +270,7 @@ export function ProjectMeetings({
             const participantes = d.participantes ?? [];
             const acuerdos = d.acuerdos ?? [];
             const actas = d.actas ?? [];
+            const elegido = elegidos[m.id] ?? '';
             return (
               <li key={m.id} className={propio.fila} data-testid={`mt-${m.id}`}>
                 <span className={propio.texto}>
@@ -289,11 +297,13 @@ export function ProjectMeetings({
                               ...prev,
                               [m.id]: {
                                 participantes: lista,
-                                acuerdos: prev[m.id]?.acuerdos ?? [],
-                                actas: prev[m.id]?.actas ?? [],
+                                // `null` es «no se pudo leer» y se conserva:
+                                // sumar a alguien no lee acuerdos ni actas.
+                                acuerdos: prev[m.id]?.acuerdos ?? null,
+                                actas: prev[m.id]?.actas ?? null,
                               },
                             }));
-                            setElegido('');
+                            setElegidos((prev) => ({ ...prev, [m.id]: '' }));
                           } catch (err) {
                             setError(
                               err instanceof Error ? err.message : 'No se pudo sumar a la persona.',
@@ -306,7 +316,10 @@ export function ProjectMeetings({
                         id={`sumar-${m.id}`}
                         label="Persona de la organización"
                         value={elegido}
-                        onChange={(e) => setElegido(e.target.value)}
+                        onChange={(e) => {
+                          const valor = e.target.value;
+                          setElegidos((prev) => ({ ...prev, [m.id]: valor }));
+                        }}
                         options={[
                           { value: '', label: 'Elige a alguien' },
                           ...miembros.map((c) => ({
@@ -318,6 +331,9 @@ export function ProjectMeetings({
                       <Button type="submit" variant="secondary" disabled={!elegido}>
                         Sumar a la reunión
                       </Button>
+                      {miembrosSinLeer && (
+                        <FalloDeCarga tono="nota" que="No se pudo leer a quién se puede sumar a la reunión." />
+                      )}
                     </form>
                   )}
 
