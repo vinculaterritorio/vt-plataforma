@@ -163,7 +163,11 @@ export const SIN_PANTALLA = new Map([
    * El instrumento sigue en su propia pantalla de corrección.
    */
   // M07 reuniones
-  ["POST /meetings/:id/participants", "#314 · sumar un participante a una reunión: servicio sin llamador, addParticipant()"],
+  /*
+   * #428 (S-019): la ficha de la reunión llama a addParticipant con la
+   * membresía elegida. Quitar un participante y el invitado externo siguen
+   * fuera.
+   */
 ]);
 
 /**

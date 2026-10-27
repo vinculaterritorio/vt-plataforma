@@ -403,5 +403,5 @@ test("toda declaración tiene motivo, y las que esperan decisión nombran su iss
   const pendientes = [...SIN_PANTALLA].filter(([, motivo]) => motivo.includes(DECISION_PENDIENTE));
   for (const [ruta, motivo] of SIN_PANTALLA) assert.ok(motivo.trim().length > 0, `${ruta} sin motivo`);
   // 24 el 01-10-2026. Sólo baja. Lo bajan las pantallas de #314 (spec 004).
-  assert.ok(pendientes.length <= 1, `hay ${pendientes.length} a la espera de ${DECISION_PENDIENTE}; el tope vigente es 1`);
+  assert.ok(pendientes.length <= 0, `hay ${pendientes.length} a la espera de ${DECISION_PENDIENTE}; el tope vigente es 0`);
 });
