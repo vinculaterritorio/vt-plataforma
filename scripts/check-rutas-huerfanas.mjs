@@ -158,7 +158,10 @@ export const SIN_PANTALLA = new Map([
    * el activo, al PATCH. Publicar, retirar y las lecciones siguen en el listado.
    */
   // M13 financiamiento
-  ["PATCH /funding/sources/:id", "#314 · editar una fuente de financiamiento: servicio sin llamador, updateSource()"],
+  /*
+   * #427 (S-018): `/funding` llama a updateSource al corregir una fuente.
+   * El instrumento sigue en su propia pantalla de corrección.
+   */
   // M07 reuniones
   ["POST /meetings/:id/participants", "#314 · sumar un participante a una reunión: servicio sin llamador, addParticipant()"],
 ]);
