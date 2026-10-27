@@ -55,6 +55,15 @@ beforeEach(() => {
 });
 
 describe("KnowledgeRepository", () => {
+  it("el título abre la ficha del activo (#426)", async () => {
+    activos.mockResolvedValue({ activos: [asset() as never], total: 1 });
+    render(<KnowledgeRepository organizationId={MI_ORG} />);
+    const fila = await screen.findByTestId("k-k-1");
+    expect(within(fila).getByRole("link", { name: "Cadena de frío en packing" }).getAttribute("href")).toBe(
+      "/knowledge/k-1",
+    );
+  });
+
   it("un activo ajeno dice de quién es y no ofrece gobernarlo", async () => {
     activos.mockResolvedValue({ activos: [
       asset({

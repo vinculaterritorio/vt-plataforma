@@ -153,8 +153,10 @@ export const SIN_PANTALLA = new Map([
    * InternshipsList. La postulación sigue cerrada (#314, grupo 2).
    */
   // M11 conocimiento
-  ["GET /knowledge/assets/:id", "#314 · ficha de un activo de conocimiento: el front no la llama"],
-  ["PATCH /knowledge/assets/:id", "#314 · editar un activo de conocimiento: el front no la llama"],
+  /*
+   * #426 (S-017): la ficha `/knowledge/[id]` llama al GET y, quien administra
+   * el activo, al PATCH. Publicar, retirar y las lecciones siguen en el listado.
+   */
   // M13 financiamiento
   ["PATCH /funding/sources/:id", "#314 · editar una fuente de financiamiento: servicio sin llamador, updateSource()"],
   // M07 reuniones
