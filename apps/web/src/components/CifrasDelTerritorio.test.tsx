@@ -37,7 +37,14 @@ const comparacionVacia = {
   code: 'M-03',
   periodStart: '2026-09-01',
   periodEnd: '2026-10-31',
-  rows: [] as { organizationId: string; organizationName: string; value: number | null; sampleSize: number | null }[],
+  rows: [] as {
+    organizationId: string;
+    organizationName: string;
+    periodStart?: string;
+    periodEnd?: string;
+    value: number | null;
+    sampleSize: number | null;
+  }[],
   hiddenBySmallN: 0,
   ranked: false,
   threshold: 5,
@@ -269,7 +276,7 @@ describe('CifrasDelTerritorio — teclado y axe', () => {
     pedir.mockResolvedValue(datos({ celdas: [] }));
     const b = render(<CifrasDelTerritorio />);
     await screen.findByRole('heading', { name: /Todavía no hay cifras/ });
-    await screen.findByText(/No hay organizaciones que se puedan comparar/);
+    await screen.findByText(/No hay mediciones que se puedan mostrar/);
     expect(await axe(b.container)).toHaveNoViolations();
   });
 });
@@ -293,7 +300,7 @@ describe('comparación entre organizaciones (#424)', () => {
     pedir.mockResolvedValue(datos());
     render(<CifrasDelTerritorio />);
     const zona = await bloque();
-    expect(await within(zona).findByText(/No hay organizaciones que se puedan comparar/)).not.toBeNull();
+    expect(await within(zona).findByText(/No hay mediciones que se puedan mostrar/)).not.toBeNull();
     expect(within(zona).queryByText('0')).toBeNull();
   });
 
@@ -325,6 +332,43 @@ describe('comparación entre organizaciones (#424)', () => {
     expect(await within(zona).findByText(/Elige un contexto de trabajo/)).not.toBeNull();
     expect(within(zona).queryByText('0')).toBeNull();
     expect(within(zona).queryByText('Agrícola Las Vegas: 3')).toBeNull();
+  });
+
+  // CONTRA de la integración (27-10-2026): el API devuelve una fila por
+  // medición. Con dos meses, la misma organización salía dos veces, idéntica y
+  // con la misma `key`.
+  it('la misma organización en dos periodos son dos filas que se distinguen', async () => {
+    const consola = vi.spyOn(console, 'error').mockImplementation(() => {});
+    pedir.mockResolvedValue(datos());
+    comparar.mockResolvedValue({
+      ...comparacionVacia,
+      rows: [
+        { organizationId: 'o-1', organizationName: 'Agrícola Las Vegas', periodStart: '2026-09-01', periodEnd: '2026-09-30', value: 3, sampleSize: 6 },
+        { organizationId: 'o-1', organizationName: 'Agrícola Las Vegas', periodStart: '2026-10-01', periodEnd: '2026-10-31', value: 5, sampleSize: 6 },
+      ],
+    });
+    render(<CifrasDelTerritorio />);
+    expect(await screen.findByText('Agrícola Las Vegas · 2026-09-01 a 2026-09-30: 3')).not.toBeNull();
+    expect(screen.getByText('Agrícola Las Vegas · 2026-10-01 a 2026-10-31: 5')).not.toBeNull();
+    const repetida = consola.mock.calls.some((c) => String(c[0]).includes('same key'));
+    consola.mockRestore();
+    expect(repetida, 'React avisó de una key repetida').toBe(false);
+  });
+
+  it('no promete que la lista sea de todo el territorio: cruzar organizaciones no está habilitado', async () => {
+    pedir.mockResolvedValue(datos());
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(within(zona).getByText(/cruzar organizaciones todavía no está habilitado/)).not.toBeNull();
+    expect(within(zona).queryByText(/Cada fila es una organización del territorio/)).toBeNull();
+  });
+
+  it('lo oculto se cuenta como mediciones, no como organizaciones', async () => {
+    pedir.mockResolvedValue(datos());
+    comparar.mockResolvedValue({ ...comparacionVacia, hiddenBySmallN: 1 });
+    render(<CifrasDelTerritorio />);
+    const zona = await bloque();
+    expect(await within(zona).findByText(/1 medición no se publica/)).not.toBeNull();
   });
 });
 

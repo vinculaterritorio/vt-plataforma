@@ -282,6 +282,23 @@ describe("comparaciones (RF-007, RF-008)", () => {
     expect(r.ranked).toBe(false);
   });
 
+  it("cada fila es una medición: lleva su periodo y, dentro de una organización, va por periodo", async () => {
+    // CONTRA de la integración (27-10-2026): con mediciones mensuales una
+    // organización sale una vez por mes, y sin el periodo eran filas idénticas.
+    // Septiembre lleva el valor BAJO: por periodo y por valor dan órdenes distintos.
+    const tx = fakeTx(() => [
+      { organization_id: "org-A", legal_name: "Alfa", period_start: "2026-10-01", period_end: "2026-10-31", value: 9, sample_size: 30 },
+      { organization_id: "org-A", legal_name: "Alfa", period_start: "2026-09-01", period_end: "2026-09-30", value: 2, sample_size: 30 },
+    ]);
+    const r = await compararEntreOrganizaciones(tx, ctxPlataforma, "M-03", "2026-09-01", "2026-10-31", {
+      umbral: 5,
+    });
+    expect(r.rows.map((x) => [x.periodStart, x.periodEnd])).toEqual([
+      ["2026-09-01", "2026-09-30"],
+      ["2026-10-01", "2026-10-31"],
+    ]);
+  });
+
   it("#323: sin periodo, o con un día que no existe, es validación y NO se consulta nada", async () => {
     for (const [desde, hasta, nombra] of [
       [undefined, undefined, /«from» y «to»/],

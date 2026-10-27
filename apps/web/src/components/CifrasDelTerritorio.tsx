@@ -324,6 +324,17 @@ function textoDeComparacion(valor: number | null | undefined): string {
   return Number(valor).toLocaleString('es-CL');
 }
 
+function textoDelPeriodo(desde: string | undefined, hasta: string | undefined): string {
+  if (!desde) return '';
+  return hasta && hasta !== desde ? ` · ${desde} a ${hasta}` : ` · ${desde}`;
+}
+
+function textoDeOcultas(n: number): string {
+  return n === 1
+    ? '1 medición no se publica: no llega al mínimo.'
+    : `${n} mediciones no se publican: no llegan al mínimo.`;
+}
+
 type EstadoComparacion =
   | { tipo: 'cargando' }
   | { tipo: 'sin_contexto' }
@@ -384,34 +395,40 @@ function ComparacionDelTerritorio({
   } else if (estado.datos.rows.length === 0) {
     cuerpo = (
       <p className={styles.definicion}>
-        No hay organizaciones que se puedan comparar en este periodo.
-        {estado.datos.hiddenBySmallN > 0
-          ? ` ${estado.datos.hiddenBySmallN} no se publican: no llegan al mínimo.`
-          : ''}
+        No hay mediciones que se puedan mostrar en este periodo.
+        {estado.datos.hiddenBySmallN > 0 ? ` ${textoDeOcultas(estado.datos.hiddenBySmallN)}` : ''}
       </p>
     );
   } else {
     cuerpo = (
       <ul className={styles.comparacion}>
-        {estado.datos.rows.map((fila) => (
-          <li key={fila.organizationId}>
-            {fila.organizationName}: {textoDeComparacion(fila.value)}
+        {/* Una fila por medición: la organización se repite, una vez por periodo. */}
+        {estado.datos.rows.map((fila, i) => (
+          <li key={`${fila.organizationId}|${fila.periodStart ?? ''}|${i}`}>
+            {fila.organizationName}
+            {textoDelPeriodo(fila.periodStart, fila.periodEnd)}: {textoDeComparacion(fila.value)}
           </li>
         ))}
-        {estado.datos.hiddenBySmallN > 0 ? (
-          <li>{estado.datos.hiddenBySmallN} no se publican: no llegan al mínimo.</li>
-        ) : null}
+        {estado.datos.hiddenBySmallN > 0 ? <li>{textoDeOcultas(estado.datos.hiddenBySmallN)}</li> : null}
       </ul>
     );
   }
 
+  // CONTRA de la integración (27-10-2026). Decía «cada fila es una organización
+  // del territorio», y no lo es por dos razones: el API devuelve una fila por
+  // medición, y RF-007 no está implementado —la consulta corre con la RLS del
+  // contexto y sólo ve las mediciones de su organización (lo congela
+  // indicadores-m10-http.test.ts)—. Al gobierno regional le llegaba una lista
+  // vacía que se leía «nadie midió».
   return (
     <section>
       <h2 className={styles.tituloMetrica}>
         Comparación entre organizaciones · {codigo}
       </h2>
       <p className={styles.definicion}>
-        Cada fila es una organización del territorio. Una lista vacía no es cero.
+        Cada fila es una medición, con su periodo. Por ahora sólo se ven las de la organización
+        del contexto de trabajo: cruzar organizaciones todavía no está habilitado, así que una
+        lista vacía no quiere decir que nadie haya medido. Tampoco es cero.
       </p>
       {cuerpo}
     </section>

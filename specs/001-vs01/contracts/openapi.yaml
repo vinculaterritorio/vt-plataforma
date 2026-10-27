@@ -5712,15 +5712,18 @@ paths:
                   periodEnd: {type: string}
                   rows:
                     type: array
+                    description: "Una fila por MEDICIÓN, no por organización: con mediciones mensuales una organización sale una vez por mes de la ventana. Ordenadas por organización y, dentro de ella, por periodo; nunca por valor (RF-008)."
                     items:
                       type: object
-                      required: [organizationId, organizationName, value, sampleSize]
+                      required: [organizationId, organizationName, periodStart, periodEnd, value, sampleSize]
                       properties:
                         organizationId: {type: string, format: uuid}
                         organizationName: {type: string}
+                        periodStart: {type: string, format: date}
+                        periodEnd: {type: string, format: date}
                         value: {type: number}
                         sampleSize: {type: integer, nullable: true}
-                  hiddenBySmallN: {type: integer, minimum: 0}
+                  hiddenBySmallN: {type: integer, minimum: 0, description: "Cuántas MEDICIONES se ocultaron por no llegar al umbral, no cuántas organizaciones."}
                   ranked: {type: boolean, enum: [false]}
                   threshold: {type: integer, minimum: 1}
         "400":
