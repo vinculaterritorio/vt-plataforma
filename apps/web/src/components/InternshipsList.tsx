@@ -363,10 +363,18 @@ export function InternshipsList({
                               e.preventDefault();
                               if (!inicio) return;
                               void accion(async () => {
-                                const creada = await createAssignment(p.id, inicio, {
+                                const respuesta = await createAssignment(p.id, inicio, {
                                   endsOn: fin || undefined,
                                   tutorMembershipId: tutor.trim() || undefined,
                                 });
+                                // El POST devuelve la fila de la asignación, sin
+                                // nombre ni oportunidad (los trae sólo el listado):
+                                // se completan con lo que la pantalla ya sabe.
+                                const creada = {
+                                  ...respuesta,
+                                  applicantName: respuesta.applicantName ?? p.applicantName ?? null,
+                                  opportunityTitle: respuesta.opportunityTitle ?? o.title,
+                                };
                                 setAsignaciones((prev) =>
                                   prev?.some((a) => a.id === creada.id) ? prev : [...(prev ?? []), creada],
                                 );
@@ -534,6 +542,14 @@ export function InternshipsList({
                             return;
                           }
                           const nota = notaHito.trim();
+                          // El API acepta un entero del 1 al 7. `Number('5,8')`
+                          // es NaN, JSON lo manda como null y el hito se
+                          // guardaba sin nota y sin aviso (CONTRA de la
+                          // integración): se dice antes de enviar.
+                          if (nota && !/^[1-7]$/.test(nota)) {
+                            setError('La nota es un número entero del 1 al 7, o se deja vacía.');
+                            return;
+                          }
                           void accion(async () => {
                             const creado = await createCheckpoint(a.id, {
                               occurredOn: fechaHito,
@@ -541,8 +557,14 @@ export function InternshipsList({
                               summary: resumenHito.trim(),
                               ...(nota ? { score: Number(nota) } : {}),
                             });
+                            // `null` es «no se pudieron leer»: un hito nuevo no
+                            // dice cuántos había, así que se vuelve a leer.
+                            const releidos =
+                              hitos[a.id] === null ? await listCheckpoints(a.id).catch(() => null) : undefined;
                             setHitos((prev) => {
-                              const actuales = prev[a.id] ?? [];
+                              if (releidos !== undefined) return { ...prev, [a.id]: releidos };
+                              const actuales = prev[a.id];
+                              if (actuales === null) return prev;
                               if (actuales?.some((h) => h.id === creado.id)) return prev;
                               return { ...prev, [a.id]: [...(actuales ?? []), creado] };
                             });
@@ -613,9 +635,18 @@ export function InternshipsList({
                                 status: estadoCierre,
                                 note: notaCierre.trim(),
                               });
+                              // La respuesta no trae nombre ni oportunidad: se
+                              // conservan los de la fila (CONTRA de la integración).
                               setAsignaciones((prev) =>
                                 (prev ?? []).map((fila) =>
-                                  fila.id === cerradaAhora.id ? cerradaAhora : fila,
+                                  fila.id === cerradaAhora.id
+                                    ? {
+                                        ...fila,
+                                        ...cerradaAhora,
+                                        applicantName: cerradaAhora.applicantName ?? fila.applicantName,
+                                        opportunityTitle: cerradaAhora.opportunityTitle ?? fila.opportunityTitle,
+                                      }
+                                    : fila,
                                 ),
                               );
                               setConfirmandoCierre(null);
