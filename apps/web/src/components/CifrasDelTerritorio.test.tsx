@@ -20,7 +20,7 @@ import {
   type TerritorialIndicatorCell,
   type TerritorialIndicators,
 } from '@/services/cifrasDelTerritorio';
-import { getComparison } from '@/services/indicator-catalog';
+import { getComparison, type Comparison } from '@/services/indicator-catalog';
 
 expect.extend(toHaveNoViolations);
 
@@ -33,18 +33,13 @@ vi.mock('@/contexts/clave-de-contexto', () => ({ useClaveDeContexto: () => clave
 const pedir = vi.mocked(obtenerCifrasDelTerritorio);
 const comparar = vi.mocked(getComparison);
 
-const comparacionVacia = {
+// Con el tipo del servicio: un fixture con su propio tipo, más ancho
+// (`value: number | null`), dejaba de compilar sin que la prueba lo notara.
+const comparacionVacia: Comparison = {
   code: 'M-03',
   periodStart: '2026-09-01',
   periodEnd: '2026-10-31',
-  rows: [] as {
-    organizationId: string;
-    organizationName: string;
-    periodStart?: string;
-    periodEnd?: string;
-    value: number | null;
-    sampleSize: number | null;
-  }[],
+  rows: [],
   hiddenBySmallN: 0,
   ranked: false,
   threshold: 5,
@@ -311,7 +306,8 @@ describe('comparación entre organizaciones (#424)', () => {
     pedir.mockResolvedValue(datos());
     comparar.mockResolvedValue({
       ...comparacionVacia,
-      rows: [{ organizationId: 'o-1', organizationName: 'Cooperativa', value: null, sampleSize: null }],
+      // El tipo dice `number` porque es lo que llega: el null se fuerza a propósito.
+      rows: [{ organizationId: 'o-1', organizationName: 'Cooperativa', value: null as unknown as number, sampleSize: null }],
     });
     render(<CifrasDelTerritorio />);
     const fila = await screen.findByText(/Cooperativa: sin dato/);

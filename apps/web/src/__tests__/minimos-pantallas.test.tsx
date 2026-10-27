@@ -62,6 +62,10 @@ const internships = vi.hoisted(() => ({
   listOpportunities: vi.fn(),
   listApplications: vi.fn(),
   discardApplication: vi.fn(),
+  // #425: la pantalla lee también asignaciones e hitos. Sin simularlos, la
+  // llamada real fallaba, pintaba su propia alerta y había dos `role="alert"`.
+  listAssignments: vi.fn(),
+  listCheckpoints: vi.fn(),
 }));
 vi.mock('@/services/internships', async (o) => ({ ...((await o()) as object), ...internships }));
 
@@ -87,6 +91,8 @@ vi.mock('@/services/meetings', async (o) => ({ ...((await o()) as object), ...me
 const indicators = vi.hoisted(() => ({
   listDefinitions: vi.fn(),
   getAggregate: vi.fn(),
+  // #424: el catálogo lee la serie del indicador elegido; ver arriba.
+  getSeries: vi.fn(),
   registrarMedicion: vi.fn(),
 }));
 vi.mock('@/services/indicator-catalog', async (o) => ({ ...((await o()) as object), ...indicators }));
@@ -129,6 +135,9 @@ beforeEach(() => {
   agreements.listProjects.mockResolvedValue([]);
   agreements.listDocuments.mockResolvedValue([]);
   internships.listApplications.mockResolvedValue([]);
+  internships.listAssignments.mockResolvedValue([]);
+  internships.listCheckpoints.mockResolvedValue([]);
+  indicators.getSeries.mockResolvedValue([]);
   matching.listCandidates.mockResolvedValue([]);
   matching.listCompatibleCapabilities.mockResolvedValue([]);
   matching.expireOverdueInvitations.mockResolvedValue({ expired: 0 });
