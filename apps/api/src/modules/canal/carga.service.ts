@@ -47,6 +47,19 @@
  * escribir). El informe CUADRA siempre: creadas + rechazadas + candidatas =
  * filas (SC-004): cada fila recibe exactamente un veredicto.
  *
+ * «No dependen de escribir» tiene una consecuencia que la consulta a la base
+ * sola no cumplía (#470): dos filas del MISMO archivo con la misma comuna y el
+ * mismo sector. Aplicando, la primera ya está insertada cuando se evalúa la
+ * segunda y la base la encuentra; en ensayo no hay nada insertado, y el
+ * informe decía `creadas: 400` de un archivo que, aplicado, crea 6. Por eso el
+ * servicio recuerda lo que el propio archivo ya creó (o crearía) y lo mira
+ * antes que la base, en los dos modos.
+ *
+ * Y la cola de candidatas (`listarCandidatasDelCanal`) sólo lee lotes
+ * APLICADOS: la candidata de un ensayo no tiene nada que fusionar —su fila no
+ * se cargó— y, como lo normal es ensayar y después aplicar el mismo archivo,
+ * cada candidata real salía dos veces en la cola.
+ *
  * Título, tipo de beneficiario y urgencia son obligatorios en el canal
  * (formulario.md; FR-016). Sin la columna, el archivo es 400. Con la columna
  * y la celda vacía o fuera de catálogo, se rechaza esa fila y el resto sigue.
@@ -384,6 +397,9 @@ export const importarDelCanal = async (
 
     const items: ItemDelInformeDeLaCarga[] = [];
     const crudas = new Map<number, Record<string, string>>();
+    /* Lo que este archivo ya creó —o crearía, en ensayo— por organización,
+     * comuna y sector: la regla 3 dentro del mismo archivo (#470). */
+    const previstas = new Map<string, { numero: number; needId: string | null }>();
 
     for (const fila of lectura.filas) {
       crudas.set(fila.numero, fila.columnas);
@@ -422,7 +438,24 @@ export const importarDelCanal = async (
 
       /* Regla 3 (Q3=A): misma comuna y mismo sector que un borrador del canal
        * de ESA organización → candidata, sin crear el segundo borrador. No hay
-       * umbral de parecido: decide una persona (T024), no un número. */
+       * umbral de parecido: decide una persona (T024), no un número.
+       *
+       * Primero lo que el propio archivo ya creó o crearía (#470): así el
+       * veredicto no depende de haber escrito. En ensayo no hay borrador que
+       * nombrar y `candidata_de` queda vacío; el motivo dice de qué fila. */
+      const clave = `${territorial.id}|${valida.comuna.cut}|${valida.valores.sector}`;
+      const prevista = previstas.get(clave);
+      if (prevista) {
+        items.push({
+          numero: fila.numero,
+          resultado: "candidata",
+          motivo: `Misma comuna y sector que la fila ${prevista.numero} de este archivo.`,
+          needId: null,
+          candidataDe: prevista.needId,
+          resolucion: null,
+        });
+        continue;
+      }
       const existente = rows(
         await t.query(
           `SELECT id FROM need
@@ -495,6 +528,7 @@ export const importarDelCanal = async (
         );
       }
 
+      previstas.set(clave, { numero: fila.numero, needId });
       items.push({ numero: fila.numero, resultado: "creada", motivo: null, needId, candidataDe: null, resolucion: null });
     }
 
@@ -680,6 +714,9 @@ const comoCandidata = (fila: Row): CandidataDelCanal => {
  * nuevo y por número de fila dentro del lote. Sólo para quien tiene mandato,
  * con el alcance declarado (0124/0125): para los demás, 404 indistinguible
  * (el guard `need.validate` ya lo respondió antes de llegar aquí).
+ *
+ * Sólo lotes aplicados (#470): la candidata de un ensayo se lee en su informe
+ * (`GET /imports/:id`), no se resuelve —su fila no se cargó—.
  */
 export const listarCandidatasDelCanal = async (
   tx: Tx,
@@ -689,7 +726,7 @@ export const listarCandidatasDelCanal = async (
     const filas = rows(
       await t.query(
         `${CONSULTA_DE_CANDIDATA}
-          WHERE f.resultado = 'candidata' AND f.resolucion = 'pendiente'
+          WHERE f.resultado = 'candidata' AND f.resolucion = 'pendiente' AND NOT c.ensayo
           ORDER BY c.created_at ASC, f.numero_fila ASC
           LIMIT ${TOPE_DEL_LISTADO}`,
       ),
@@ -699,7 +736,7 @@ export const listarCandidatasDelCanal = async (
         `SELECT count(*)::text AS n
            FROM canal_carga_fila f
            JOIN canal_carga c ON c.id = f.carga_id
-          WHERE f.resultado = 'candidata' AND f.resolucion = 'pendiente'`,
+          WHERE f.resultado = 'candidata' AND f.resolucion = 'pendiente' AND NOT c.ensayo`,
       ),
     )[0] as { n: string } | undefined;
     return { items: filas.map(comoCandidata), total: Number(total?.n ?? 0) };
@@ -742,8 +779,15 @@ export const resolverCandidataDelCanal = async (
      * la 0125 pase (mandato + alcance) y el re-check convierte la carrera —
      * otra sesión del mandato resolvió entre la lectura y el envío— en 409.
      */
+    // La de un ensayo no está en la cola (#470): responde como inexistente.
     const visible = rows(
-      await t.query(`SELECT id, resolucion FROM canal_carga_fila WHERE id = $1`, [id]),
+      await t.query(
+        `SELECT f.id, f.resolucion
+           FROM canal_carga_fila f
+           JOIN canal_carga c ON c.id = f.carga_id
+          WHERE f.id = $1 AND f.resultado = 'candidata' AND NOT c.ensayo`,
+        [id],
+      ),
     )[0] as { id: string; resolucion: ResolucionDeLaCandidata } | undefined;
     if (!visible) noExiste();
     if (visible!.resolucion !== "pendiente") {

@@ -25,6 +25,8 @@
 
 En modo ensayo, la regla 4 no escribe: reporta qué se crearía. Las candidatas se evalúan igual en ambos modos (no dependen de escribir).
 
+Eso incluye las filas del **mismo archivo** (#470): una fila con la misma organización, comuna y sector que otra anterior del archivo que fue `creada` es `candidata` en los dos modos. Aplicando, `candidata_de` es el borrador que creó esa fila; en ensayo no existe todavía, así que va vacío y el motivo nombra la fila («Misma comuna y sector que la fila N de este archivo»). Antes, el ensayo de un archivo de 400 filas que aplicado crea 6 decía `creadas: 400`.
+
 **Response 200/201**:
 
 ```json

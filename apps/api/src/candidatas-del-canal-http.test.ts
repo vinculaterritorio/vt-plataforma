@@ -519,4 +519,67 @@ describe("#005: candidatas a fusionar del canal (HTTP real, PG real)", () => {
       expect(fila.resolucion).toBe("pendiente");
     });
   });
+
+  // ─────────────────────────────────────────── E · el ensayo no llena la cola
+  /*
+   * #470: lo normal es ensayar y después aplicar el mismo archivo. Si la
+   * candidata del ensayo entrase en la cola, cada candidata real saldría dos
+   * veces, y la del ensayo se podría «fusionar» sin que su fila se cargara.
+   */
+  describe("E · #470: la candidata de un ensayo no entra en la cola ni se resuelve", () => {
+    it("E1 · el ensayo deja sus candidatas en el informe, no en la cola, y resolverlas es el 404 de una inexistente", async () => {
+      // Un borrador de salud propio: tras B3 el de la cola ya no está en borrador.
+      const alta = await pedir("/needs", SID_TERRITORIAL, {
+        method: "POST",
+        body: JSON.stringify({
+          title: `${RUN} borrador para el ensayo`,
+          description: "Borrador contra el que choca la fila del ensayo.",
+          communeCut: CUT_CHILLAN,
+          sectorCode: "salud",
+          contactEmail: CORREO,
+          beneficiaryKind: "personas",
+          urgency: "media",
+          consent: true,
+        }),
+      });
+      expect(alta.status).toBe(201);
+      creadas.push(((await alta.json()) as { id: string }).id);
+
+      // Una candidata contra la base y otra dentro del archivo (juventud no
+      // tiene borrador en este fichero).
+      const ensayo = await pedir("/canal-territorial/imports", SID_VALIDADOR, {
+        method: "POST",
+        body: JSON.stringify({
+          csv: [
+            CABECERA,
+            `16101;salud;${RUN} Ensayo contra el previo;La misma comuna y sector que el borrador;${CORREO};true;personas;media`,
+            `16101;juventud;${RUN} Ensayo uno;Primera de juventud;${CORREO};true;personas;media`,
+            `16101;juventud;${RUN} Ensayo dos;Segunda de juventud;${CORREO};true;personas;media`,
+          ].join("\n"),
+        }),
+      });
+      expect(ensayo.status).toBe(200);
+      const resumen = (await ensayo.json()) as { importId: string; ensayo: boolean; candidatas: number };
+      lotes.push(resumen.importId);
+      expect(resumen.ensayo).toBe(true);
+      expect(resumen.candidatas, "el informe del ensayo sí las cuenta").toBe(2);
+
+      const lista = (await (await getCandidatas(SID_VALIDADOR)).json()) as { items: Candidata[]; total: number };
+      expect(lista.items.filter((i) => i.lote.importId === resumen.importId)).toEqual([]);
+      expect(lista.items.every((i) => i.lote.ensayo === false), "la cola sólo trae lotes aplicados").toBe(true);
+
+      const delEnsayo = await enElCanal<{ id: string }>(
+        migrador,
+        `SELECT id FROM canal_carga_fila WHERE carga_id = $1 AND resultado = 'candidata' ORDER BY numero_fila`,
+        [resumen.importId],
+      );
+      expect(delEnsayo).toHaveLength(2);
+      const cuerpoInexistente = sinCorrelacion(await (await postResolucion(SID_VALIDADOR, UUID_INEXISTENTE, "fusionar")).json());
+      for (const { id } of delEnsayo) {
+        const res = await postResolucion(SID_VALIDADOR, id, "fusionar");
+        expect(res.status, id).toBe(404);
+        expect(sinCorrelacion(await res.json())).toBe(cuerpoInexistente);
+      }
+    });
+  });
 });

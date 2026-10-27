@@ -626,6 +626,82 @@ describe("#005: carga por archivo del canal territorial (HTTP real, PG real)", (
       expect(informe.items[1]!.resultado).toBe("creada");
       creadas.push(informe.items[1]!.needId!);
     });
+
+    /*
+     * #470: la regla 3 dentro del MISMO archivo, en ensayo. La consulta a la
+     * base sólo veía borradores ya escritos, así que en ensayo la segunda fila
+     * de la misma comuna y sector salía `creada` y el informe prometía más
+     * borradores de los que la carga crea. 16101 + vivienda no tiene borrador
+     * en ninguna prueba anterior de este archivo (sus filas de vivienda se
+     * rechazan antes de la regla 3).
+     */
+    it("C8 · #470: en ensayo, la segunda fila de la misma comuna y sector del archivo es candidata, como aplicando", async () => {
+      const antes = await contarNecesidadesDeChillan();
+      const res = await postImports(
+        SID_VALIDADOR,
+        [
+          CABECERA,
+          `16101;vivienda;${RUN} Vivienda uno;La primera fila de vivienda;${CORREO};true;${SEGMENTO}`,
+          `16101;vivienda;${RUN} Vivienda dos;La segunda fila de vivienda;${CORREO};true;${SEGMENTO}`,
+        ].join("\n"),
+      );
+      expect(res.status).toBe(200);
+      const cuerpo = (await res.json()) as ResumenDeLaCarga;
+      lotes.push(cuerpo.importId);
+      expect(cuerpo.ensayo).toBe(true);
+      expect(cuerpo.creadas).toBe(1);
+      expect(cuerpo.candidatas).toBe(1);
+
+      const informe = (await (await getInforme(SID_VALIDADOR, cuerpo.importId)).json()) as {
+        items: ItemDelInforme[];
+      };
+      expect(informe.items[0]!.resultado).toBe("creada");
+      const segunda = informe.items[1]!;
+      expect(segunda.resultado).toBe("candidata");
+      // En ensayo no hay borrador que nombrar: el motivo dice de qué fila.
+      expect(segunda.candidataDe).toBeNull();
+      expect(segunda.motivo).toContain("fila 1");
+      expect(await contarNecesidadesDeChillan(), "el ensayo sigue sin escribir").toBe(antes);
+    });
+
+    it("C9 · #470: el mismo archivo da el mismo veredicto fila a fila en ensayo y aplicado", async () => {
+      const csv = [
+        CABECERA,
+        `16101;vivienda;${RUN} Mismo uno;Primera de vivienda;${CORREO};true;${SEGMENTO}`,
+        `99999;vivienda;${RUN} Inventada;Una comuna que no existe;${CORREO};true;${SEGMENTO}`,
+        `16101;vivienda;${RUN} Mismo dos;Segunda de vivienda;${CORREO};true;${SEGMENTO}`,
+        `16101;salud;${RUN} Contra el previo;Choca con el borrador existente;${CORREO};true;${SEGMENTO}`,
+        `16101;vivienda;${RUN} Mismo tres;Tercera de vivienda;${CORREO};true;${SEGMENTO}`,
+      ].join("\n");
+
+      const ensayo = (await (await postImports(SID_VALIDADOR, csv)).json()) as ResumenDeLaCarga;
+      lotes.push(ensayo.importId);
+      const aplicado = (await (await postImports(SID_VALIDADOR, csv, true)).json()) as ResumenDeLaCarga;
+      lotes.push(aplicado.importId);
+
+      const deEnsayo = ((await (await getInforme(SID_VALIDADOR, ensayo.importId)).json()) as { items: ItemDelInforme[] })
+        .items;
+      const deAplicado = (
+        (await (await getInforme(SID_VALIDADOR, aplicado.importId)).json()) as { items: ItemDelInforme[] }
+      ).items;
+      const creada = deAplicado.find((i) => i.resultado === "creada");
+      if (creada?.needId) creadas.push(creada.needId);
+
+      expect(deEnsayo.map((i) => i.resultado)).toEqual(["creada", "rechazada", "candidata", "candidata", "candidata"]);
+      expect(deEnsayo.map((i) => i.resultado), "el ensayo dice lo que hará la carga").toEqual(
+        deAplicado.map((i) => i.resultado),
+      );
+      expect([ensayo.creadas, ensayo.rechazadas, ensayo.candidatas]).toEqual([
+        aplicado.creadas,
+        aplicado.rechazadas,
+        aplicado.candidatas,
+      ]);
+      // Aplicando, las repetidas apuntan al borrador que creó la primera fila,
+      // y la de salud al borrador previo.
+      expect(deAplicado[2]!.candidataDe).toBe(creada!.needId);
+      expect(deAplicado[4]!.candidataDe).toBe(creada!.needId);
+      expect(deAplicado[3]!.candidataDe).toBe(borradorExistente);
+    });
   });
 
   // ─────────────────────────────────────────── D · los errores del archivo
