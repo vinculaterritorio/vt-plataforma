@@ -101,4 +101,14 @@ describe('ficha de un activo (#426)', () => {
     expect(screen.queryByLabelText('Título')).toBeNull();
     expect(screen.queryByText(/No hay activos/)).toBeNull();
   });
+
+  // CONTRA de la integración (27-10): la RLS de la 0020 deja leer a todas las
+  // organizaciones lo publicado al ecosistema, y el PATCH no despublica.
+  it('publicado al ecosistema, dice que lo guardado lo ve todo el ecosistema', async () => {
+    leer.mockResolvedValue(activo({ status: 'publicado', visibility: 'ecosistema' }) as never);
+    render(<FichaDeActivoPage />);
+
+    expect(await screen.findByText(/lo ve de inmediato todo el ecosistema/)).toBeDefined();
+    expect(screen.queryByText(/Lo que guardes lo ve tu organización/)).toBeNull();
+  });
 });

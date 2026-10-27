@@ -149,12 +149,20 @@ function Ficha({
     }
   };
 
+  // Quién ve lo que se guarda lo decide la RLS de la 0020: un activo publicado
+  // al ecosistema lo lee cualquier organización, y corregirlo no lo despublica
+  // (CONTRA de la integración, 27-10-2026: el texto decía «tu organización»).
+  const loVeElEcosistema = activo.status === 'publicado' && activo.visibility === 'ecosistema';
+  const quienLoVe = loVeElEcosistema
+    ? 'Está publicado: lo que guardes lo ve de inmediato todo el ecosistema.'
+    : 'Lo que guardes lo ve tu organización. Publicarlo, para que lo vea el ecosistema, se hace desde el listado y pide una razón: guardar no publica.';
+
   return (
     <div className={styles.page}>
       <PageHeader
         organizacion={organizacion}
         titulo={activo.title}
-        bajada={`${knowledgeKindLabel(activo.kind)} · ${knowledgeStatusLabel(activo.status)}. Lo que guardes lo ve tu organización. Publicarlo, para que lo vea el ecosistema, se hace desde el listado y pide una razón: guardar no publica.`}
+        bajada={`${knowledgeKindLabel(activo.kind)} · ${knowledgeStatusLabel(activo.status)}. ${quienLoVe}`}
       />
       {error && (
         <div className={styles.error} role="alert">
