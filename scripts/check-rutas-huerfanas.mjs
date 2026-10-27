@@ -134,8 +134,10 @@ export const SIN_PANTALLA = new Map([
     "el producto cierra con POST /auth/logout y lee la sesión con GET /session; esta GET se retira del API sólo si un cliente externo depende de ella y no puede usar esas dos",
   ],
   // M02 capacidades y taxonomía
-  ["POST /capability-taxonomy", "#314 · crear una categoría de la taxonomía: el front no la llama"],
-  ["PATCH /capability-taxonomy/:id/parent", "#314 · mover una categoría de la taxonomía: el front no la llama"],
+  /*
+   * #423 (S-014): POST /capability-taxonomy y PATCH /capability-taxonomy/:id/parent
+   * las llama /admin/taxonomia (crearNodo, moverNodo). Salen de la espera.
+   */
   // M10 indicadores
   ["GET /indicators/definitions/:code/series", "#314 · serie de un indicador: servicio sin llamador, getSeries()"],
   [

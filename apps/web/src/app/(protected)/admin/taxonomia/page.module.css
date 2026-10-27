@@ -1,0 +1,91 @@
+/**
+ * Taxonomía de capacidades (#423). Sólo tokens.
+ *
+ * La lista es una columna: a 1440, 1024 y 390 se lee igual, de arriba abajo.
+ * Nada se anima: ni la entrada de un nodo ni el cambio de padre.
+ */
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-lg);
+  max-width: 48rem;
+}
+
+.titulo {
+  margin: 0;
+  font-size: var(--vt-type-h1);
+  color: var(--vt-sem-text-primary);
+}
+
+.nota {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-secondary);
+}
+
+.alta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+  padding: var(--vt-space-lg);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-xs);
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+.campo input,
+.campo select {
+  min-height: var(--vt-density-control);
+  padding: var(--vt-space-xs) var(--vt-space-sm);
+  font: inherit;
+  color: var(--vt-sem-text-primary);
+  background: var(--vt-sem-bg-canvas);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-sm);
+}
+
+.campo input:focus-visible,
+.campo select:focus-visible {
+  outline: var(--vt-ring-width) solid var(--vt-sem-focus-ring);
+  outline-offset: var(--vt-space-xs);
+}
+
+.arbol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-md);
+}
+
+.nodo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  padding: var(--vt-space-md);
+  background: var(--vt-sem-bg-surface);
+  border: var(--vt-border-hair) solid var(--vt-sem-border-default);
+  border-radius: var(--vt-radius-md);
+}
+
+.nombre {
+  margin: 0;
+  font-size: var(--vt-type-ui);
+  color: var(--vt-sem-text-primary);
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--vt-type-caption);
+  color: var(--vt-sem-text-secondary);
+}
